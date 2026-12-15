@@ -1618,6 +1618,17 @@ bool UOrdersSubsystem::IsCeilingWallTool() const
 	return Def.kind() == "Things" && Def.flag("building.holdsRoof") && Def.has("visual.link");  // the wall
 }
 
+bool UOrdersSubsystem::HandleWallStoreyKey(int32 Storeys)
+{
+	if (!IsCeilingWallTool() || ImGui::GetIO().WantTextInput)
+	{
+		return false;
+	}
+	WallStoreys = FMath::Clamp(Storeys, 1, 3);
+	Say(WallStoreys == 1 ? FString(TEXT("Walls: 1 storey (3 m)")) : FString::Printf(TEXT("Walls: %d storeys (%d m), built from the bottom up"), WallStoreys, WallStoreys * 3));
+	return true;
+}
+
 bool UOrdersSubsystem::CanPlace(colony::DefId Def, colony::CellPos Origin, colony::Rot4 Rot) const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -1722,6 +1733,18 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Submit(colony::PlaceBlueprintCommand{DefName, StuffName, Origin, BuildRot});
 			}
 			const int32 Planned = CommandsSent - SentBefore;
+			if (Planned > 0 && WallStoreys > 1 && IsCeilingWallTool())
+			{
+				// Taller walls (keys 2 and 3): each storey over the one planned under it, bottom up; the sim refuses any
+				// that would go past the third level or onto nothing.
+				for (int32 Storey = 1; Storey < WallStoreys; ++Storey)
+				{
+					for (const colony::CellPos& Origin : Origins)
+					{
+						Submit(colony::PlaceBlueprintCommand{DefName, StuffName, colony::CellPos{Origin.x, Origin.y, Origin.level + Storey}, BuildRot});
+					}
+				}
+			}
 			if (Planned > 0 && bAddCeiling && IsCeilingWallTool() && !Origins.IsEmpty())
 			{
 				// "Add ceiling" (sneed 2026-12-10): after the walls, ceilings over any room they close in. Any wall cell of the
@@ -4604,6 +4627,18 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					ImGui::SameLine(0.0f, 12.0f * Scale);
 					ImGui::Checkbox("Add ceiling (C)", &bAddCeiling);
 					ColonyHud::Tip(TEXT("Rooms these walls close in get a ceiling planned on top, as far as the walls hold it up"));
+					ImGui::SameLine(0.0f, 12.0f * Scale);
+					ImGui::TextUnformatted("Storeys:");
+					for (int32 Storey = 1; Storey <= 3; ++Storey)
+					{
+						ImGui::SameLine();
+						const FString StoreyLabel = FString::Printf(TEXT("%s%d%s"), WallStoreys == Storey ? TEXT("[") : TEXT(""), Storey, WallStoreys == Storey ? TEXT("]") : TEXT(""));
+						if (ColonyHud::Button(*StoreyLabel))
+						{
+							HandleWallStoreyKey(Storey);
+						}
+					}
+					ColonyHud::Tip(TEXT("Keys 1, 2, 3: how many storeys the walls go up (3 m each). Builders finish each storey, then climb onto the wall beside it to build the next."));
 				}
 				ImGui::EndGroup();
 

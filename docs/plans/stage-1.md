@@ -28,7 +28,7 @@ starting gear, mental break behaviour, trade, events other than the one raid, pl
 
 ## Rules for every Stage 1 task
 
-1. Read `STATUS.md`, your task's row below, the architecture sections it names, and the
+1. Read the newest `docs/status/` notes, your task's row below, the architecture sections it names, and the
    `docs/design/` doc of the system you touch. Nothing else unless you need it.
 2. A task that starts a new system writes its short doc in `docs/design/<system>.md`.
 3. Numbers come from the hand-written defs in `data/defs/` (`docs/design/starting-data.md`). If a
@@ -40,7 +40,7 @@ starting gear, mental break behaviour, trade, events other than the one raid, pl
    "Is the PC free for about 45 minutes?" and compile, run the smoke test and take screenshots in
    one Remote Control session at low priority. Never run Unreal while sneed is gaming or running
    local AI tools.
-6. Finish with: tick your row (✓) in this file, update `STATUS.md`, open the PR, merge it once CI
+6. Finish with: tick your row (✓) in this file, write your note in `docs/status/<branch-suffix>.md`, open the PR, merge it once CI
    is green, and tell sneed in plain words what changed and which task and model come next.
 
 **Where it runs:**

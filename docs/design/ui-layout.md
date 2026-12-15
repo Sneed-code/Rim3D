@@ -183,6 +183,10 @@ text), made with ChatGPT as 3x3 sheets in one chat and cut into 256 px PNGs in `
 with 128/64/32 px copies so they stay smooth at any scale (`UI.HudIcons 0` turns them off). They show on the bottom bar
 tabs (icon left of the label), the Build categories, the order and zone tiles (in place of the coloured rings), Draft /
 Stand down, the alarm button and the area Paint / Erase buttons. A missing file falls back to the text or drawn icon.
+**Item icons** (sneed 2026-12-13): every item but the weapons has a painted `item_<defname>` icon (sheets itm00-itm16; all
+meats share `item_meat`, leathers `item_leather`, wools `item_wool`, eggs `item_egg_small` / `item_egg_large`), shown
+first by `ItemIconTile`; weapons (guns, melee, grenades, shells), mech cores, mineaxes and shields show a picture of
+their own model, a gun as its guns.json body and parts seen from the side, so the icon is the thing held.
 The speed, Keys, helper, Factions and Menu buttons keep their line icons. Since 2026-12-09 every Build menu building has a
 painted `build_<defname>` icon (sheets bld00-bld19; a building without one falls back to its mesh picture), every crop a
 `crop_<name>` icon in the growing zone's crop picker (`Plant_Rice` is `crop_rice`; else the picture of its harvest), and

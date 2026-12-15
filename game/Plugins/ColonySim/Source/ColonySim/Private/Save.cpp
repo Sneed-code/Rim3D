@@ -715,6 +715,7 @@ struct SaveData {
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
+    GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
     std::vector<OutfitPolicy> outfits;  // section "apparel"; empty: the outfits the defs make
@@ -1458,6 +1459,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("rot", c.rot);
             ar.value("cancel", c.cancel);
             ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
+            ar.value("action", c.action);
+            ar.value("pawn", c.pawn);
+            ar.value("building", c.building);
+            ar.text("recipe", c.recipe);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(GodModeAction::Make), "the save file has a bad god mode command");
         } else if constexpr (std::is_same_v<Type, ThingMarkCommand>) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
@@ -4620,6 +4627,27 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
         });
     });
+    ar.section("godMode", 1, [&] {  // god mode for testing (docs/design/god-mode.md)
+        ar.value("on", d.godMode.on);
+        ar.text("researchCurrent", d.godMode.researchCurrent);
+        ar.list("researchDone", d.godMode.researchDone, [&](std::string& name) { ar.text(nullptr, name); });
+        std::vector<std::string> names;
+        std::vector<double> points;
+        for (const auto& [name, value] : d.godMode.researchProgress) {
+            names.push_back(name);
+            points.push_back(value);
+        }
+        ar.list("progressNames", names, [&](std::string& name) { ar.text(nullptr, name); });
+        ar.list("progressPoints", points, [&](double& value) { ar.value(nullptr, value); });
+        ar.require(names.size() == points.size(), "the save file's god mode research lists don't match");
+        if (Ar::kReading) {
+            d.godMode.researchProgress.clear();
+            for (size_t i = 0; i < names.size(); ++i) {
+                d.godMode.researchProgress[names[i]] = points[i];
+            }
+        }
+        ar.list("gifts", d.godMode.gifts, [&](Entity& gift) { ar.value(nullptr, gift); });
+    });
     ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
         saveParts(ar, "fuel", e, &SaveEntity::jumpPackFuel, [&](JumpPackFuel& f) {
             ar.value("fuel", f.fuel);
@@ -6532,6 +6560,12 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomStats = sim.roomStats_->state();
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
+    d.godMode = sim.godMode_;
+    {
+        // Only gifts still standing are kept (an id may have been reused since one went).
+        const entt::registry& godReg = sim.things_->registry();
+        std::erase_if(d.godMode.gifts, [&](Entity gift) { return !godReg.valid(gift) || !godReg.all_of<GodGift>(gift); });
+    }
     d.upperFloors = sim.map_.upperFloorCells();
     d.roofs = sim.roofCollapse_->state();
     d.roofMarks = sim.rooms_->roofMarks();
@@ -7050,6 +7084,14 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.landing_->restore(d.landing, error)) {
         return false;
+    }
+    sim.godMode_ = d.godMode;
+    {
+        entt::registry& godReg = sim.things_->registry();
+        std::erase_if(sim.godMode_.gifts, [&](Entity gift) { return !godReg.valid(gift); });
+        for (const Entity gift : sim.godMode_.gifts) {
+            godReg.emplace_or_replace<GodGift>(gift);
+        }
     }
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;

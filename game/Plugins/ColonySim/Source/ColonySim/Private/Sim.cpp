@@ -1810,6 +1810,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* god = std::get_if<GodModeCommand>(&command)) {
+        applyGodModeCommand(*god, id);
+        return;
+    }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const Entity thing = mark->thing;
@@ -3384,6 +3388,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         jobs_->fuel().step();  // fuel burns by the day
     }
     { SimLap lap(profile_, "jobs"); jobs_->step(); }
+    stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
         entt::registry& reg = things_->registry();
@@ -3894,6 +3899,22 @@ void Sim::writeSnapshot(Snapshot& out) const {
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
                 view.z = perch->z;
+            } else if (const Worker* builder = reg.try_get<Worker>(entity);
+                       builder != nullptr && builder->job.type == JobType::BuildFrame && reg.valid(builder->job.thing) &&
+                       cellOf(pos) == builder->job.cell) {
+                // Building a wall's upper storey (sneed 2026-12-13): it stands up on the wall top beside it while it works.
+                const ConstructionSite* tall = reg.try_get<ConstructionSite>(builder->job.thing);
+                CellPos up;
+                if (tall != nullptr && construction_->stackedWall(reg.get<Thing>(builder->job.thing).def, tall->origin) &&
+                    construction_->wallTopPerch(tall->origin, builder->job.cell, up)) {
+                    view.x = static_cast<float>(up.x) + 0.5f;
+                    view.y = static_cast<float>(up.y) + 0.5f;
+                    view.level = up.level;
+                    view.z = map_.heightAt(view.x, view.y, up.level);
+                    view.perched = true;
+                    view.vx = 0.0f;
+                    view.vy = 0.0f;
+                }
             }
             if (const Entity pack = wornJumpPack(entity); pack != kNoEntity) {
                 const Def& packDef = defs_->get(reg.get<Thing>(pack).def);
@@ -4869,6 +4890,13 @@ uint64_t Sim::stateHash() const {
     h.add(rng_.state());
     h.add(rng_.increment());
     h.add(stockpileCell_.has_value());
+    if (godMode_.on) {  // only while on, so hashes recorded before god mode still match
+        h.add(true);
+        h.add(static_cast<uint64_t>(godMode_.gifts.size()));
+        for (const Entity gift : godMode_.gifts) {
+            h.add(entt::to_integral(gift));
+        }
+    }
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);
     }

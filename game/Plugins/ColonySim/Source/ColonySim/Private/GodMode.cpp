@@ -1,0 +1,297 @@
+// God mode for testing (sneed 2026-12-14, docs/design/god-mode.md): GodModeCommand and the plans that build themselves.
+#include "ColonySim/Apparel.h"
+#include "ColonySim/Bills.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
+#include "ColonySim/Crafting.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Plants.h"
+#include "ColonySim/Research.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace colony {
+
+namespace {
+
+// The ingredient a god-made product is "made of": a common stuff where the recipe takes one, else the first it accepts.
+DefId godModeIngredient(const DefDatabase& defs, const RecipeIngredient& ingredient) {
+    for (const char* preferred : {"Steel", "Cloth", "WoodLog", "Leather_Plain"}) {
+        const DefId id = defs.idOf("Things", preferred);
+        if (id.valid() && std::find(ingredient.items.begin(), ingredient.items.end(), id) != ingredient.items.end()) {
+            return id;
+        }
+    }
+    return ingredient.items.empty() ? DefId{} : ingredient.items.front();
+}
+
+}  // namespace
+
+void Sim::applyGodModeCommand(const GodModeCommand& command, uint64_t id) {
+    std::string error;
+    switch (command.action) {
+        case GodModeAction::On: {
+            if (godMode_.on) {
+                commandFailed(id, "god mode is on already");
+                return;
+            }
+            Entity pawn = command.pawn;
+            if (pawn == kNoEntity || !things_->exists(pawn)) {
+                for (const auto [entity, colonist] : things_->registry().view<const Colonist>().each()) {
+                    if (colonist.protagonist && things_->spawned(entity)) {
+                        pawn = entity;
+                        break;
+                    }
+                }
+            }
+            godMode_.on = true;
+            // Every project done; the colony's own research is kept to come back to.
+            ResearchState& research = research_->state();
+            godMode_.researchCurrent = research.current;
+            godMode_.researchDone = research.done;
+            godMode_.researchProgress = research.progress;
+            for (const ResearchProject& project : research_->projects()) {
+                research_->unlock(project.defName, error);
+            }
+            if (pawn != kNoEntity && things_->spawned(pawn)) {
+                godModeGiveWeapons(pawn);
+            }
+            return;
+        }
+        case GodModeAction::Off: {
+            if (!godMode_.on) {
+                commandFailed(id, "god mode is off already");
+                return;
+            }
+            ResearchState& research = research_->state();
+            research.current = godMode_.researchCurrent;
+            research.done = godMode_.researchDone;
+            research.progress = godMode_.researchProgress;
+            godModeTakeWeapons();
+            godMode_ = GodModeState{};
+            return;
+        }
+        case GodModeAction::Make:
+            if (!godMode_.on) {
+                commandFailed(id, "god mode is off");
+            } else if (!godModeMake(command.building, command.recipe, error)) {
+                commandFailed(id, error);
+            }
+            return;
+    }
+    commandFailed(id, "no such god mode action");
+}
+
+void Sim::godModeGiveWeapons(Entity pawn) {
+    entt::registry& reg = things_->registry();
+    // Every weapon a person can hold (no machine-only guns), lightest first so the most fit in the bag.
+    std::vector<std::pair<double, DefId>> weapons;
+    for (const DefId def : defs_->idsOfKind("Things")) {
+        const Def& d = defs_->get(def);
+        if ((combat_->isGun(def) || combat_->isMeleeWeapon(def)) && !d.flag("mechOnly") && d.text("category", "Item") == "Item") {
+            weapons.emplace_back(jobs_->massFor(pawn, def), def);
+        }
+    }
+    std::sort(weapons.begin(), weapons.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first < b.first : a.second.value < b.second.value; });
+    for (const auto& [mass, def] : weapons) {
+        if (jobs_->loadMass(pawn) + mass > jobs_->carryCapacity(pawn) + 1e-9) {
+            continue;  // no room for this one; a lighter one may still fit
+        }
+        const Entity item = things_->make(def, 1);
+        if (item == kNoEntity) {
+            continue;
+        }
+        if (reg.get<Thing>(item).category != ThingCategory::Item) {
+            things_->destroy(item);
+            continue;
+        }
+        reg.get_or_emplace<Gear>(pawn).inventory.push_back(item);
+        reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
+        reg.emplace<GodGift>(item);
+        godMode_.gifts.push_back(item);
+    }
+}
+
+void Sim::godModeTakeWeapons() {
+    entt::registry& reg = things_->registry();
+    for (const Entity item : godMode_.gifts) {
+        if (!reg.valid(item) || !reg.all_of<Thing, GodGift>(item)) {
+            continue;  // used up or destroyed since (its id may be another thing's now)
+        }
+        if (const EquippedBy* owner = reg.try_get<EquippedBy>(item)) {
+            const Entity pawn = owner->pawn;
+            if (Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr) {
+                if (gear->offhand == item) {
+                    gear->offhand = kNoEntity;
+                }
+                if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn); change != nullptr && change->to == item) {
+                    *change = WeaponSwitch{};
+                }
+            }
+            combat_->unequip(pawn, item);  // onto the ground, out of every list it was in
+            if (reg.all_of<EquippedBy>(item)) {
+                continue;  // couldn't be taken off (its pawn is off the map): left alone rather than leave a hole
+            }
+        }
+        jobs_->forget(item);
+        things_->destroy(item);
+    }
+    godMode_.gifts.clear();
+}
+
+bool Sim::godModeMake(Entity building, const std::string& recipeName, std::string& error) {
+    entt::registry& reg = things_->registry();
+    if (!things_->spawned(building) || !reg.all_of<Thing>(building)) {
+        error = "that building isn't there";
+        return false;
+    }
+    BillSystem& bills = jobs_->bills();
+    const Recipe* recipe = bills.recipe(defs_->idOf("Recipes", recipeName));
+    if (recipe == nullptr) {
+        error = "no Recipes def '" + recipeName + "'";
+        return false;
+    }
+    if (!bills.canMake(reg.get<Thing>(building).def, *recipe)) {
+        error = "that building can't make " + recipe->label;
+        return false;
+    }
+    if (recipe->products.empty()) {
+        error = recipe->label + " makes nothing to put down";
+        return false;
+    }
+    std::vector<BillUsed> used;
+    for (const RecipeIngredient& ingredient : recipe->ingredients) {
+        const DefId item = godModeIngredient(*defs_, ingredient);
+        if (item.valid()) {
+            used.push_back(BillUsed{item, std::max(1, static_cast<int>(ingredient.amount))});
+        }
+    }
+    // Beside the bench, at its work spot first, in the nearest free cells.
+    CellPos centre = cellOf(reg.get<Position>(building));
+    construction_->workSpotOf(building, centre);
+    std::vector<Entity> made;
+    for (const RecipeProduct& product : recipe->products) {
+        const int limit = std::max(1, jobs_->stackLimit(product.item));
+        for (int left = product.count; left > 0;) {
+            const Entity item = things_->make(product.item, std::min(left, limit));
+            if (item == kNoEntity) {
+                break;
+            }
+            left -= reg.all_of<StackCount>(item) ? reg.get<StackCount>(item).count : 1;
+            crafting_->finishProduct(item, *recipe, 20, used, 0);
+            made.push_back(item);
+        }
+    }
+    size_t next = 0;
+    for (int r = 0; r <= 8 && next < made.size(); ++r) {
+        for (int dy = -r; dy <= r && next < made.size(); ++dy) {
+            for (int dx = -r; dx <= r && next < made.size(); ++dx) {
+                if (std::max(std::abs(dx), std::abs(dy)) != r) {
+                    continue;
+                }
+                const CellPos c{centre.x + dx, centre.y + dy, centre.level};
+                if (!map_.walkable(c) || !things_->itemsAt(c).empty()) {
+                    continue;
+                }
+                const Entity there = map_.buildingAt(c);
+                if (there != kNoEntity && defs_->get(reg.get<Thing>(there).def).text("passability") != "Standable") {
+                    continue;
+                }
+                if (things_->spawnAt(made[next], c)) {
+                    ++next;
+                }
+            }
+        }
+    }
+    for (; next < made.size(); ++next) {
+        things_->destroy(made[next]);  // no room: what didn't fit is not made
+    }
+    Event event;
+    event.type = EventType::RecipeDone;
+    event.def = recipe->def;
+    event.target = building;
+    event.cell = centre;
+    event.amount = static_cast<float>(recipe->productCount());
+    event.message = "made instantly";
+    events_.push_back(std::move(event));
+    return true;
+}
+
+void Sim::stepGodMode() {
+    if (!godMode_.on) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    std::vector<Entity> sites;
+    for (const auto [site, plan] : reg.view<const ConstructionSite>().each()) {
+        (void)plan;
+        sites.push_back(site);
+    }
+    std::sort(sites.begin(), sites.end());
+    for (const Entity site : sites) {
+        if (!reg.valid(site) || !reg.all_of<ConstructionSite, Thing>(site)) {
+            continue;
+        }
+        ConstructionSite& plan = reg.get<ConstructionSite>(site);
+        const DefId def = reg.get<Thing>(site).def;
+        // Plans that still wait for something under them wait as they would for builders.
+        if (construction_->waitingForSupport(site) || construction_->waitingForFloorRemoval(site)) {
+            continue;
+        }
+        if (plan.origin.level > 0 && construction_->stackedWall(def, plan.origin) &&
+            !construction_->finishedWallAt(CellPos{plan.origin.x, plan.origin.y, plan.origin.level - 1})) {
+            continue;
+        }
+        // A wall under a door's plan comes down at once.
+        if (const Entity old = construction_->replacing(site); old != kNoEntity) {
+            construction_->deconstruct(old);
+            continue;
+        }
+        // Everything it needs is there from the first step: the frame goes up by itself.
+        if (plan.stage == ConstructionStage::Blueprint) {
+            plan.stage = ConstructionStage::Frame;
+            Event event;
+            event.type = EventType::FrameStarted;
+            event.thing = site;
+            event.def = def;
+            event.cell = plan.origin;
+            events_.push_back(std::move(event));
+        }
+        for (MaterialCount& m : plan.materials) {
+            m.have = m.needed;
+        }
+        // The ground under it is dug flat first, as a builder would.
+        if (const CellRect rect = plan.rect(); rect.level == 0 && map_.earthUnits(rect) > 0) {
+            for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+                for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                    const CellPos c{x, y, 0};
+                    if (plants_->has(c)) {
+                        plants_->remove(c);
+                    }
+                    for (int guard = 0; guard < 64 && map_.earthUnits(c) > 0 && map_.digEarth(c) >= 0; ++guard) {
+                    }
+                }
+            }
+        }
+        plan.workDone += std::max(plan.workTotal, 1.0f) / static_cast<float>(GodModeState::kBuildSteps);
+        if (plan.workDone + 1e-4f < plan.workTotal) {
+            continue;
+        }
+        // Done: nothing was really delivered, so a plan that can't stand any more gives nothing back.
+        for (MaterialCount& m : plan.materials) {
+            m.have = 0;
+        }
+        jobs_->forget(site);
+        construction_->complete(site);
+    }
+}
+
+}  // namespace colony

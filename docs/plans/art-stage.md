@@ -32,7 +32,7 @@ names, adults only, nudity yes and sex no (`game-design.md` "Content rules")._
 
 ## Rules for every art task
 
-1. Read `STATUS.md`, your row, and the design doc it names (`looks.md`, `clothes-draw.md`,
+1. Read the newest `docs/status/` notes, your row, and the design doc it names (`looks.md`, `clothes-draw.md`,
    `fights.md`, `fire-draw.md`, `smoke-tests.md`).
 2. Free assets only. Download by script (`tools/*.py`, like `placeholder_art.py`) where the
    licence allows, otherwise the thread gives sneed click-by-click steps. Log every pack in
@@ -45,7 +45,7 @@ names, adults only, nudity yes and sex no (`game-design.md` "Content rules")._
 5. Cost: every task states its CPU/GPU budget. The target stays 60 fps with 100 pawns; G3's
    performance check covers the finished result. Far pawns skip the new detail.
 6. Each Unreal task ends with before and after screenshots that sneed can judge, then the
-   usual tick, STATUS.md, PR and merge. **PC Unreal** tasks need the PC free (one at a time,
+   usual tick, status note in `docs/status/`, PR and merge. **PC Unreal** tasks need the PC free (one at a time,
    low priority); **Cloud** tasks do not.
 
 ## Look pass (planned 2026-10-27): make the world look real first
