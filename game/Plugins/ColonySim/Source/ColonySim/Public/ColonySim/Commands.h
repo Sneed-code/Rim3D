@@ -1261,6 +1261,9 @@ struct PilotCommand {
     bool steer = false;
     float steerYaw = 0.0f;
     float steerPitch = 0.0f;
+    // A tank (docs/design/tank.md): `fire` is the main gun, `fireAlt` the coax machine gun, `smoke` a salvo of smoke.
+    bool fireAlt = false;
+    bool smoke = false;
 };
 
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it

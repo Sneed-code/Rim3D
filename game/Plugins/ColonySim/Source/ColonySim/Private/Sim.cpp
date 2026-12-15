@@ -4627,6 +4627,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spread = spec != nullptr ? AircraftSystem::riderSpread(*spec, a.heat) : 0.0f;
         view.spinUp = spec != nullptr && spec->spinUpSteps > 0 ? static_cast<float>(a.spinUp) / static_cast<float>(spec->spinUpSteps) : 1.0f;
         view.health = spec != nullptr && spec->maxHp > 0.0f ? std::clamp(a.hp / spec->maxHp, 0.0f, 1.0f) : 1.0f;
+        view.trackL = a.trackL;
+        view.trackR = a.trackR;
+        view.ammo = a.ammo;
+        view.ammoMax = spec != nullptr ? spec->cannonAmmo : 0;
+        view.loaded = spec != nullptr && a.reload > 0 ? 1.0f - static_cast<float>(a.reload) / static_cast<float>(spec->cannonReloadSteps) : 1.0f;
+        view.smokeLeft = a.smokeLeft;
+        view.cannonFired = a.cannonFired;
+        view.smokeFired = a.smokeFired;
+        view.cookedOff = a.phase == AircraftPhase::Wreck && a.blastAt < 0;
+        view.phaseSeconds = static_cast<float>(time_.steps - a.phaseStep) / static_cast<float>(kStepsPerRealSecondAt1x);
         view.ground = map_.heightAt(a.x, a.y);
         view.rider = a.rider;
         view.faction = a.faction;

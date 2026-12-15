@@ -1182,6 +1182,10 @@ void saveFlightCommand(Ar& ar, Type& c) {
             ar.value("steerYaw", c.steerYaw);
             ar.value("steerPitch", c.steerPitch);
         }
+        if (ar.sectionVersion() >= 15) {  // a tank's coax and smoke dischargers (docs/design/tank.md)
+            ar.value("fireAlt", c.fireAlt);
+            ar.value("smoke", c.smoke);
+        }
     }
 }
 
@@ -3940,7 +3944,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4654,7 +4658,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 4, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -4715,6 +4719,21 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("inFire", a.input.fire);
                 ar.value("inBoost", a.input.boost);
                 ar.value("inStep", a.input.step);
+            }
+            if (ar.sectionVersion() >= 4) {  // tanks (docs/design/tank.md)
+                ar.value("trackL", a.trackL);
+                ar.value("trackR", a.trackR);
+                ar.value("ammo", a.ammo);
+                ar.value("reload", a.reload);
+                ar.value("smokeLeft", a.smokeLeft);
+                ar.value("smokeCooldown", a.smokeCooldown);
+                ar.value("blastAt", a.blastAt);
+                ar.value("cannonShots", a.cannonShots);
+                ar.value("inSteer", a.input.steer);
+                ar.value("inSteerYaw", a.input.steerYaw);
+                ar.value("inSteerPitch", a.input.steerPitch);
+                ar.value("inFireAlt", a.input.fireAlt);
+                ar.value("inSmoke", a.input.smoke);
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");

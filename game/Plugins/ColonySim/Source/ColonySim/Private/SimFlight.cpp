@@ -213,6 +213,8 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
         in.steer = pilot->steer;
         in.steerYaw = pilot->steerYaw;
         in.steerPitch = pilot->steerPitch;
+        in.fireAlt = pilot->fireAlt;
+        in.smoke = pilot->smoke;
         if (!aircraft_->pilot(pilot->pawn, in, error)) {
             commandFailed(id, error);
         }

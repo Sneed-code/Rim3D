@@ -140,6 +140,36 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.crashBlastDamage = static_cast<float>(def.number("aircraft.crashBlast.damage", s.crashBlastDamage));
     s.crashBlastType = defs.idOf("DamageTypes", def.text("aircraft.crashBlast.damageDef", "Bomb"));
     s.wreckSeconds = static_cast<int>(def.integer("aircraft.wreckSeconds", s.wreckSeconds));
+    // Tanks (docs/design/tank.md).
+    s.tracked = s.ground && def.flag("aircraft.tracked", false);
+    s.turnAtSpeed = std::clamp(static_cast<float>(def.number("aircraft.turnAtSpeed", s.turnAtSpeed)), 0.05f, 1.0f);
+    s.cannon = defs.idOf("Things", def.text("aircraft.cannon.weapon"));
+    s.cannonReloadSteps = std::max(1, static_cast<int>(def.number("aircraft.cannon.reloadSeconds", 6.0) / kAirDt + 0.5));
+    s.cannonAmmo = std::max(0, static_cast<int>(def.integer("aircraft.cannon.ammo", 0)));
+    s.cannonSpread = std::max(0.0f, static_cast<float>(def.number("aircraft.cannon.spread", s.cannonSpread)));
+    s.cannonRange = std::max(10.0f, static_cast<float>(def.number("aircraft.cannon.range", s.cannonRange)));
+    s.turretRate = std::max(1.0f, static_cast<float>(def.number("aircraft.cannon.turretRate", s.turretRate)));
+    if (def.count("aircraft.cannon.turretAt") == 3) {
+        for (size_t i = 0; i < 3; ++i) {
+            s.turretAt[i] = static_cast<float>(def.numberAt("aircraft.cannon.turretAt", i, s.turretAt[i]));
+        }
+    }
+    s.trunnionForward = static_cast<float>(def.number("aircraft.cannon.trunnionForward", s.trunnionForward));
+    s.barrelLength = std::max(0.0f, static_cast<float>(def.number("aircraft.cannon.barrelLength", s.barrelLength)));
+    s.smokeLauncher = defs.idOf("Things", def.text("aircraft.smoke.weapon"));
+    s.smokeSalvos = s.smokeLauncher.valid() ? std::max(0, static_cast<int>(def.integer("aircraft.smoke.salvos", 0))) : 0;
+    s.smokeGrenades = std::max(1, static_cast<int>(def.integer("aircraft.smoke.grenades", s.smokeGrenades)));
+    s.smokeRange = std::max(3.0f, static_cast<float>(def.number("aircraft.smoke.range", s.smokeRange)));
+    s.smokeReloadSteps = std::max(1, static_cast<int>(def.number("aircraft.smoke.reloadSeconds", 30.0) / kAirDt + 0.5));
+    s.armorThreshold = std::max(0.0f, static_cast<float>(def.number("aircraft.armorThreshold", 0.0)));
+    s.scratch = std::clamp(static_cast<float>(def.number("aircraft.scratch", 1.0)), 0.0f, 1.0f);
+    s.crippledAt = std::clamp(static_cast<float>(def.number("aircraft.crippledAt", 0.0)), 0.0f, 1.0f);
+    s.crippledSpeed = std::clamp(static_cast<float>(def.number("aircraft.crippledSpeed", 1.0)), 0.05f, 1.0f);
+    s.cookOffSeconds = std::max(0.0f, static_cast<float>(def.number("aircraft.cookOffSeconds", 0.0)));
+    s.mass = std::max(0.0f, static_cast<float>(def.number("stats.mass", 0.0)));
+    s.crushes = s.ground && def.flag("aircraft.crushes", false);
+    s.halfWidth = std::max(0.2f, static_cast<float>(def.number("aircraft.width", 1.6)) * 0.5f);
+    s.halfLength = std::max(0.3f, static_cast<float>(def.number("aircraft.length", 3.0)) * 0.5f);
     if (s.muzzles.size() % 3 != 0) {
         s.muzzles.clear();
     }
@@ -265,6 +295,8 @@ bool AircraftSystem::spawn(DefId def, float x, float y, float yaw, uint32_t fact
     a.z = groundAt(x, y);
     a.yaw = yaw;
     a.hp = s->maxHp;
+    a.ammo = s->cannonAmmo;
+    a.smokeLeft = s->smokeSalvos;
     a.padX = x;
     a.padY = y;
     a.padYaw = yaw;
@@ -865,6 +897,130 @@ void AircraftSystem::riderGun(Aircraft& a, const AircraftSpec& s, bool trigger) 
     a.heat = std::min(1.0f, a.heat + s.heatPerShot);
 }
 
+void AircraftSystem::cookOff(Aircraft& a, const AircraftSpec& s) {
+    a.blastAt = -1;
+    if (s.crashBlastRadius <= 0.0f || !s.crashBlastType.valid()) {
+        return;
+    }
+    Explosion ex;
+    ex.x = a.x;
+    ex.y = a.y;
+    ex.z = a.z + 0.5f;
+    ex.level = 0;
+    ex.radius = s.crashBlastRadius;
+    ex.damage = s.crashBlastDamage;
+    ex.damageType = s.crashBlastType;
+    ex.penetration = 0.1f;
+    ex.seed = splitMix64(static_cast<uint64_t>(now_) * 0x9E3779B97F4A7C15ULL ^ a.id);
+    combat_.explode(ex);
+}
+
+void AircraftSystem::cannonMuzzle(const Aircraft& a, const AircraftSpec& s, float& x, float& y, float& z, float& dx, float& dy,
+                                  float& dz) const {
+    // The trunnions turn with the turret round its ring; the barrel leaves them at the gun's pitch (tank.md).
+    const float ct = std::cos(a.turretYaw);
+    const float st = std::sin(a.turretYaw);
+    const float tf = s.turretAt[0] + ct * s.trunnionForward;
+    const float tl = s.turretAt[1] + st * s.trunnionForward;
+    const float tu = s.turretAt[2];
+    const float cp = std::cos(a.gunPitch);
+    const float sp = std::sin(a.gunPitch);
+    float bx = 0.0f;
+    float by = 0.0f;
+    float bz = 0.0f;
+    bodyPoint(a, tf, tl, tu, bx, by, bz);
+    bodyPoint(a, tf + ct * cp * s.barrelLength, tl + st * cp * s.barrelLength, tu + sp * s.barrelLength, x, y, z);
+    dx = x - bx;
+    dy = y - by;
+    dz = z - bz;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len > 1.0e-4f) {
+        dx /= len;
+        dy /= len;
+        dz /= len;
+    } else {
+        dx = std::cos(a.yaw + a.turretYaw);
+        dy = std::sin(a.yaw + a.turretYaw);
+        dz = 0.0f;
+    }
+}
+
+void AircraftSystem::fireCannon(Aircraft& a, const AircraftSpec& s) {
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oz = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float dz = 0.0f;
+    cannonMuzzle(a, s, ox, oy, oz, dx, dy, dz);
+    const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
+    const float range = s.cannonRange;
+    --a.ammo;
+    a.reload = a.ammo > 0 ? s.cannonReloadSteps : 0;
+    a.cannonFired = true;
+    ++a.cannonShots;
+    if (combat_.fireFrom(a.rider, s.cannon, ox, oy, oz, 0, cell, ox + dx * range, oy + dy * range, oz + dz * range, s.cannonSpread, rng_) !=
+        kNoEntity) {
+        ++a.shotsFired;
+        ++shots_;
+    }
+}
+
+void AircraftSystem::fireSmoke(Aircraft& a, const AircraftSpec& s) {
+    // A salvo fanned across the turret's front, 90 degrees wide, landing `smokeRange` out: a wall of smoke between it
+    // and what it faces.
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oz = 0.0f;
+    bodyPoint(a, s.turretAt[0], s.turretAt[1], s.turretAt[2] + 0.3f, ox, oy, oz);
+    const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
+    const int n = s.smokeGrenades;
+    for (int i = 0; i < n; ++i) {
+        const float off = n > 1 ? airRad(-45.0f + 90.0f * static_cast<float>(i) / static_cast<float>(n - 1)) : 0.0f;
+        const float yaw = a.yaw + a.turretYaw + off;
+        const float tx = a.x + std::cos(yaw) * s.smokeRange;
+        const float ty = a.y + std::sin(yaw) * s.smokeRange;
+        combat_.fireFrom(a.rider, s.smokeLauncher, ox, oy, oz, 0, cell, tx, ty, groundAt(tx, ty), 0.0f, rng_);
+    }
+    --a.smokeLeft;
+    a.smokeCooldown = s.smokeReloadSteps;
+    a.smokeFired = true;
+}
+
+void AircraftSystem::tankGuns(Aircraft& a, const AircraftSpec& s, bool fresh) {
+    // The turret turns to the rider's look at its traverse rate (all the way round), the gun rises and dips at its
+    // elevation drive's pace; the main gun fires one round and loads the next; the coax is the rider's gun (tank.md).
+    if (fresh) {
+        const float want = airAngleTo(a.yaw, a.input.steerYaw);
+        const float turn = std::clamp(airAngleTo(a.turretYaw, want), -airRad(s.turretRate) * kAirDt, airRad(s.turretRate) * kAirDt);
+        a.turretYaw += turn;
+        if (a.turretYaw > kAirPi) {
+            a.turretYaw -= 2.0f * kAirPi;
+        } else if (a.turretYaw < -kAirPi) {
+            a.turretYaw += 2.0f * kAirPi;
+        }
+        a.aimPitch = airApproach(a.aimPitch, std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax), 25.0f * kAirDt);
+    }
+    a.gunPitch = airRad(std::clamp(a.aimPitch - a.pitch, s.gunPitchMin, s.gunPitchMax));
+    a.reload = std::max(0, a.reload - 1);
+    a.smokeCooldown = std::max(0, a.smokeCooldown - 1);
+    if (fresh && a.input.fire && a.reload == 0 && a.ammo > 0) {
+        fireCannon(a, s);
+    }
+    if (fresh && a.input.smoke && a.smokeLeft > 0 && a.smokeCooldown == 0) {
+        fireSmoke(a, s);
+    }
+    riderGun(a, s, fresh && a.input.fireAlt);
+    // Beside one of its side's vehicle bays, stopped, it takes on a round every second and fresh smoke grenades.
+    if (resupply_ && now_ % kStepsPerRealSecondAt1x == 0 && (a.ammo < s.cannonAmmo || a.smokeLeft < s.smokeSalvos) &&
+        a.vx * a.vx + a.vy * a.vy < 0.25f && resupply_(a.faction, a.x, a.y)) {
+        if (a.ammo < s.cannonAmmo) {
+            ++a.ammo;
+        }
+        a.smokeLeft = s.smokeSalvos;
+    }
+}
+
 void AircraftSystem::crash(Aircraft& a) {
     if (a.phase == AircraftPhase::Crashing || a.phase == AircraftPhase::Wreck) {
         return;
@@ -878,20 +1034,14 @@ void AircraftSystem::crash(Aircraft& a) {
         a.vx = a.vy = a.vz = 0.0f;
         a.spin = 0.0f;
         a.firing = false;
-        if (gs->crashBlastRadius > 0.0f && gs->crashBlastType.valid()) {
-            Explosion ex;
-            ex.x = a.x;
-            ex.y = a.y;
-            ex.z = a.z + 0.5f;
-            ex.level = 0;
-            ex.radius = gs->crashBlastRadius;
-            ex.damage = gs->crashBlastDamage;
-            ex.damageType = gs->crashBlastType;
-            ex.penetration = 0.1f;
-            ex.seed = splitMix64(static_cast<uint64_t>(now_) * 0x9E3779B97F4A7C15ULL ^ a.id);
-            combat_.explode(ex);
-        }
+        a.reload = 0;
         setPhase(a, AircraftPhase::Wreck);
+        if (gs->cookOffSeconds > 0.0f) {
+            // A tank's crew bails out; its ammunition cooks off a moment later (tank.md "Destruction").
+            a.blastAt = now_ + std::max<int64_t>(1, static_cast<int64_t>(gs->cookOffSeconds / kAirDt + 0.5f));
+        } else {
+            cookOff(a, *gs);
+        }
         return;
     }
     if (a.rider != kNoEntity) {
@@ -916,6 +1066,11 @@ void AircraftSystem::step(int64_t now) {
         a.gunCooldown = std::max(0, a.gunCooldown - 1);
         a.rocketCooldown = std::max(0, a.rocketCooldown - 1);
         a.firing = false;
+        a.cannonFired = false;
+        a.smokeFired = false;
+        if (a.blastAt >= 0 && now >= a.blastAt) {
+            cookOff(a, s);
+        }
         // A rider who is knocked out, killed or gone falls off.
         if (a.rider != kNoEntity && (!things_.registry().valid(a.rider) || (canRide_ && !canRide_(a.rider)))) {
             letRiderOff(a);
@@ -1169,6 +1324,48 @@ void AircraftSystem::overturn(Aircraft& a, float side) {
     setPhase(a, AircraftPhase::Overturned);
 }
 
+void AircraftSystem::driveTracks(Aircraft& a, const AircraftSpec& s, float fx, float fy, float throttle, float& speed, float& yawRate) {
+    // Tracks (tank.md "Driving"): it turns toward the way wanted on the spot or while rolling (slower the faster it
+    // goes), only drives on once that way is near its nose, and backs straight up when the way is behind it (S).
+    const bool crippled = s.crippledAt > 0.0f && s.maxHp > 0.0f && a.hp < s.maxHp * s.crippledAt;
+    const float top = (a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed) * (crippled ? s.crippledSpeed : 1.0f);
+    float wantSpeed = 0.0f;
+    float wantTurn = 0.0f;
+    if (throttle > 0.1f) {
+        const float wantYaw = std::atan2(fy, fx);
+        const float off = airAngleTo(a.yaw, wantYaw);
+        if (std::fabs(off) > airRad(150.0f)) {
+            const float tail = airAngleTo(a.yaw, wantYaw + kAirPi);
+            wantSpeed = -throttle * s.reverseSpeed * (crippled ? s.crippledSpeed : 1.0f);
+            wantTurn = std::clamp(tail * 2.0f, -1.0f, 1.0f);
+        } else {
+            wantTurn = std::clamp(off * 2.0f, -1.0f, 1.0f);
+            const float ahead = std::clamp(1.0f - (std::fabs(off) - airRad(20.0f)) / airRad(70.0f), 0.0f, 1.0f);
+            wantSpeed = throttle * top * ahead;
+        }
+    }
+    const bool speeding = (wantSpeed > 0.0f && speed >= 0.0f && wantSpeed > speed) || (wantSpeed < 0.0f && speed <= 0.0f && wantSpeed < speed);
+    speed = airApproach(speed, wantSpeed, (speeding ? s.accel : s.brake) * kAirDt);
+    const float fast = std::min(1.0f, std::fabs(speed) / std::max(1.0f, s.maxSpeed));
+    const float rate = airRad(s.turnRate) * (1.0f - (1.0f - s.turnAtSpeed) * fast);
+    // `steer` holds a tracked machine's turn rate (radians a second); it takes half a second to reach full.
+    a.steer = airApproach(a.steer, wantTurn * rate, rate * 2.0f * kAirDt);
+    yawRate = a.steer;
+    a.yaw += yawRate * kAirDt;
+}
+
+bool AircraftSystem::blockedByCrush(Aircraft& a, const AircraftSpec& s, float speed) {
+    // The strip just ahead of its front (or behind its back, reversing) is driven into this step: the Sim hurts what is
+    // there by the machine's weight and speed; what still holds it stops it this step (tank.md "Weight").
+    const float dir = speed >= 0.0f ? 1.0f : -1.0f;
+    const float fx = std::cos(a.yaw) * dir;
+    const float fy = std::sin(a.yaw) * dir;
+    const float x = a.x + fx * (s.halfLength + 0.3f);
+    const float y = a.y + fy * (s.halfLength + 0.3f);
+    const float held = crush_(a.id, x, y, fx, fy, s.halfWidth, s.mass, std::fabs(speed));
+    return held >= 1.0f;
+}
+
 void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float cy = std::cos(a.yaw);
     const float sy = std::sin(a.yaw);
@@ -1199,46 +1396,51 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
-    const float maxSteer = airRad(s.maxSteer);
-    float wantSpeed = 0.0f;
-    float wantSteer = 0.0f;
-    if (throttle > 0.1f) {
-        const float wantYaw = std::atan2(fy, fx);
-        const float off = airAngleTo(a.yaw, wantYaw);
-        if (std::fabs(off) > airRad(120.0f) && speed < 2.0f) {
-            // The way wanted is behind: back up on full lock, swinging the nose round toward it (a three-point turn),
-            // until it is within 120 degrees and it can drive off forward. Dead behind, it swings left.
-            wantSpeed = -throttle * s.reverseSpeed;
-            const float backCap = std::min(maxSteer, std::atan(0.7f * s.rollG * kAirG * s.wheelBase / std::max(1.0f, speed * speed)));
-            wantSteer = off >= 0.0f ? -backCap : backCap;
-        } else {
-            const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
-            wantSpeed = throttle * top;
-            // A rider eases the bars at speed: a gentle line stays well inside what tips it, but yanking it round
-            // (the way wanted more than 60 degrees off) at speed asks for more than the wheels can take: it rolls.
-            // Only already going fast does that tip it; turning hard from slow, it keeps slow (a car's U-turn) until the
-            // way wanted is ahead again.
-            const bool sharp = std::fabs(off) > airRad(60.0f);
-            const bool yank = sharp && speed > top * 0.5f;
-            const float capG = (yank ? 1.15f : 0.7f) * s.rollG;
-            const float v2 = std::max(1.0f, speed * speed);
-            const float steerCap = std::min(maxSteer, std::atan(capG * kAirG * s.wheelBase / v2));
-            wantSteer = std::clamp(off * 1.5f, -steerCap, steerCap);
-            if (yank) {
-                wantSpeed = std::min(wantSpeed, top * 0.6f);
-            } else if (sharp) {
-                // The fastest it takes full lock without leaning past 0.7 of what tips it.
-                const float safe = std::sqrt(0.7f * s.rollG * kAirG * s.wheelBase / std::max(0.05f, std::tan(maxSteer)));
-                wantSpeed = std::min(wantSpeed, safe);
+    float yawRate = 0.0f;
+    if (s.tracked) {
+        driveTracks(a, s, fx, fy, throttle, speed, yawRate);
+    } else {
+        const float maxSteer = airRad(s.maxSteer);
+        float wantSpeed = 0.0f;
+        float wantSteer = 0.0f;
+        if (throttle > 0.1f) {
+            const float wantYaw = std::atan2(fy, fx);
+            const float off = airAngleTo(a.yaw, wantYaw);
+            if (std::fabs(off) > airRad(120.0f) && speed < 2.0f) {
+                // The way wanted is behind: back up on full lock, swinging the nose round toward it (a three-point turn),
+                // until it is within 120 degrees and it can drive off forward. Dead behind, it swings left.
+                wantSpeed = -throttle * s.reverseSpeed;
+                const float backCap = std::min(maxSteer, std::atan(0.7f * s.rollG * kAirG * s.wheelBase / std::max(1.0f, speed * speed)));
+                wantSteer = off >= 0.0f ? -backCap : backCap;
+            } else {
+                const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+                wantSpeed = throttle * top;
+                // A rider eases the bars at speed: a gentle line stays well inside what tips it, but yanking it round
+                // (the way wanted more than 60 degrees off) at speed asks for more than the wheels can take: it rolls.
+                // Only already going fast does that tip it; turning hard from slow, it keeps slow (a car's U-turn) until the
+                // way wanted is ahead again.
+                const bool sharp = std::fabs(off) > airRad(60.0f);
+                const bool yank = sharp && speed > top * 0.5f;
+                const float capG = (yank ? 1.15f : 0.7f) * s.rollG;
+                const float v2 = std::max(1.0f, speed * speed);
+                const float steerCap = std::min(maxSteer, std::atan(capG * kAirG * s.wheelBase / v2));
+                wantSteer = std::clamp(off * 1.5f, -steerCap, steerCap);
+                if (yank) {
+                    wantSpeed = std::min(wantSpeed, top * 0.6f);
+                } else if (sharp) {
+                    // The fastest it takes full lock without leaning past 0.7 of what tips it.
+                    const float safe = std::sqrt(0.7f * s.rollG * kAirG * s.wheelBase / std::max(0.05f, std::tan(maxSteer)));
+                    wantSpeed = std::min(wantSpeed, safe);
+                }
             }
         }
+        a.steer = airApproach(a.steer, wantSteer, airRad(140.0f) * kAirDt);
+        const bool speeding = (wantSpeed > 0.0f && speed >= 0.0f && wantSpeed > speed) || (wantSpeed < 0.0f && speed <= 0.0f && wantSpeed < speed);
+        speed = airApproach(speed, wantSpeed, (speeding ? s.accel : s.brake) * kAirDt);
+        // A car's turn: how fast the nose swings is the speed over the wheelbase times tan of the steer.
+        yawRate = speed / s.wheelBase * std::tan(a.steer);
+        a.yaw += yawRate * kAirDt;
     }
-    a.steer = airApproach(a.steer, wantSteer, airRad(140.0f) * kAirDt);
-    const bool speeding = (wantSpeed > 0.0f && speed >= 0.0f && wantSpeed > speed) || (wantSpeed < 0.0f && speed <= 0.0f && wantSpeed < speed);
-    speed = airApproach(speed, wantSpeed, (speeding ? s.accel : s.brake) * kAirDt);
-    // A car's turn: how fast the nose swings is the speed over the wheelbase times tan of the steer.
-    const float yawRate = speed / s.wheelBase * std::tan(a.steer);
-    a.yaw += yawRate * kAirDt;
     if (a.yaw > kAirPi) {
         a.yaw -= 2.0f * kAirPi;
     } else if (a.yaw < -kAirPi) {
@@ -1284,6 +1486,8 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f);
     if (offMap) {
         speed = 0.0f;  // the map's edge stops it, gently
+    } else if (s.crushes && crush_ && std::fabs(speed) > 0.05f && blockedByCrush(a, s, speed)) {
+        speed = 0.0f;
     } else if (gAhead - g0 > s.stepUp) {
         const float hit = std::fabs(speed);
         if (hit > s.crashSpeed) {
@@ -1303,9 +1507,17 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.vy = nyy * speed;
     a.vz = 0.0f;
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
+    if (s.tracked) {
+        // Each track runs at the speed plus or minus the turn's share at its side.
+        const float side = s.halfWidth * 0.78f;
+        a.trackL = std::fmod(a.trackL + (speed - yawRate * side) * kAirDt, 1000.0f);
+        a.trackR = std::fmod(a.trackR + (speed + yawRate * side) * kAirDt, 1000.0f);
+    }
     // The engine: idling with a rider on, revving with the throttle, off without one.
     a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
-    if (s.groundGun) {
+    if (s.cannon.valid()) {
+        tankGuns(a, s, fresh);
+    } else if (s.groundGun) {
         // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
         const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
         const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
@@ -1399,7 +1611,11 @@ void AircraftSystem::damage(uint32_t id, float amount, Entity by) {
     }
     const AircraftSpec* s = spec(a->def);
     const float armor = s != nullptr ? s->armor : 0.0f;
-    a->hp -= amount * (1.0f - armor);
+    if (s != nullptr && s->armorThreshold > 0.0f && amount < s->armorThreshold) {
+        a->hp -= amount * s->scratch;  // a bullet off heavy armour (tank.md)
+    } else {
+        a->hp -= amount * (1.0f - armor);
+    }
     if (a->hp <= 0.0f) {
         a->hp = 0.0f;
         crash(*a);
@@ -1464,6 +1680,13 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(a.shotsFired);
         h.add(a.steer);
         h.add(a.roll);
+        h.add(a.trackL);
+        h.add(a.trackR);
+        h.add(a.ammo);
+        h.add(static_cast<int32_t>(a.reload));
+        h.add(static_cast<int32_t>(a.smokeLeft));
+        h.add(a.blastAt);
+        h.add(a.cannonShots);
     }
 }
 

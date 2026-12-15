@@ -206,6 +206,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["steer"] = pilot->steer;
         j["steerYaw"] = pilot->steerYaw;
         j["steerPitch"] = pilot->steerPitch;
+        if (pilot->fireAlt) {
+            j["fireAlt"] = true;
+        }
+        if (pilot->smoke) {
+            j["smoke"] = true;
+        }
         return j;
     }
     if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
@@ -2179,7 +2185,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "up", c.up, where) || !r.number(j, "aimX", c.aimX, where) || !r.number(j, "aimY", c.aimY, where) ||
                 !r.number(j, "aimZ", c.aimZ, where) || !r.flag(j, "hasAim", c.hasAim, where) || !r.flag(j, "fire", c.fire, where) ||
                 !r.flag(j, "boost", c.boost, where) || !r.flag(j, "steer", c.steer, where) || !r.number(j, "steerYaw", c.steerYaw, where) ||
-                !r.number(j, "steerPitch", c.steerPitch, where)) {
+                !r.number(j, "steerPitch", c.steerPitch, where) || (j.contains("fireAlt") && !r.flag(j, "fireAlt", c.fireAlt, where)) ||
+                (j.contains("smoke") && !r.flag(j, "smoke", c.smoke, where))) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
