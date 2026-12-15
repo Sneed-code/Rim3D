@@ -45,8 +45,8 @@ After the first full build, run this loop. Each pass must have a named purpose a
   or dusk), **close-ups at full resolution** of the most detailed and the most exposed areas (open the PNGs at 100 %),
   and a **game-distance** view (the player's camera at 3-8 m, plus 30 m for big things). Look as a picky AAA art
   director. Write the defects you see into `critique.md` (pass number, defect, fix), fix them, render again.
-- Repeat a pass only while you can name a visible improvement. **Stop when**: no visible defects; it matches the
-  reference/concept quality; it looks convincing at its viewing distances; further changes would be negligible.
+- Repeat a pass only while you can name a visible improvement. **Stop when**: no visible defects; it matches the reference
+  images in shape, look and quality; it looks convincing at its viewing distances; further changes would be negligible.
 - Never regenerate parts that already pass; change only what the critique names.
 
 ## 4. Final validation
