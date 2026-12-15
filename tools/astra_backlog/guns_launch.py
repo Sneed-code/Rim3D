@@ -3,8 +3,9 @@
 
     python guns_launch.py            (run detached from the _backlog folder; logs to guns_launch.log)
 
-Up to three jobs at once, each through run_astra.py (gpt-6.3-astra medium, ledger, DONE.txt). A job starts only with
-8 GB of RAM free, and none after 22:50 local (bedtime); jobs still waiting then are handed to the PC queue's side lane
+Up to three jobs at once, each through run_astra.py (gpt-6.3-astra medium, ledger, DONE.txt). The first job starts with
+4 GB of RAM free (sneed 2026-12-15), the 2nd and 3rd only with 8 GB. If free RAM stays under 1.5 GB for 10 minutes the
+newest job is stopped and put back to wait (once; a second starve hands it to the queue), and none after 22:50 local (bedtime); jobs still waiting then are handed to the PC queue's side lane
 (tag v2ruqw), which runs them after its quiet hours. A job whose DONE.txt exists is skipped. Python standard library.
 """
 import ctypes
@@ -20,6 +21,9 @@ ROOT = Path(__file__).resolve().parent
 QUEUE = Path(r"C:\Dev\Rim3D\game\Saved\PcQueue")
 WORKERS = 3
 MIN_FREE_GB = 8
+FIRST_FREE_GB = 4
+STARVE_GB = 1.5
+STARVE_MIN = 10
 LAST_START = (22, 50)
 MODEL_WANT = ["manifest.json", "contact_sheet.jpg", "anim_sheet.jpg", "REPORT.md"]
 SOUND_WANT = ["cues.json", "sources.json", "REPORT.md"]
@@ -77,6 +81,9 @@ def toQueue(name, guns, n):
 def main():
     waiting = [j for j in JOBS if not (ROOT / j[0] / "DONE.txt").exists()]
     running = {}
+    started = []
+    retried = set()
+    starveSince = None
     say(f"start: {len(waiting)} jobs, {WORKERS} at a time")
     while waiting or running:
         for name, p in list(running.items()):
@@ -89,11 +96,30 @@ def main():
             for n, (name, guns) in enumerate(waiting):
                 toQueue(name, guns, n)
             waiting = []
-        while waiting and len(running) < WORKERS and freeGb() >= MIN_FREE_GB:
+        if running and freeGb() < STARVE_GB:
+            starveSince = starveSince or time.time()
+            if time.time() - starveSince >= STARVE_MIN * 60:
+                name = [n for n in started if n in running][-1]
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(running[name].pid)], capture_output=True)
+                running[name].wait()
+                del running[name]
+                guns = dict(JOBS)[name]
+                if name in retried:
+                    toQueue(name, guns, 99)
+                    say(f"{name}: starved of RAM twice, handed to the queue")
+                else:
+                    retried.add(name)
+                    waiting.insert(0, (name, guns))
+                    say(f"{name}: stopped, RAM under {STARVE_GB} GB for {STARVE_MIN} min; will retry")
+                starveSince = None
+        else:
+            starveSince = None
+        while waiting and len(running) < WORKERS and freeGb() >= (MIN_FREE_GB if running else FIRST_FREE_GB):
             name, guns = waiting.pop(0)
             log = open(ROOT / name / "launch.log", "a", encoding="utf-8")
             running[name] = subprocess.Popen(cmd(name, guns), cwd=str(ROOT), stdout=log, stderr=subprocess.STDOUT,
                                              creationflags=0x00004000 | 0x08000000)
+            started.append(name)
             say(f"{name}: started (pid {running[name].pid}, {freeGb():.1f} GB free)")
             time.sleep(60)
         if waiting or running:
