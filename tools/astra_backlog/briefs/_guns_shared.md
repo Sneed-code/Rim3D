@@ -1,4 +1,4 @@
-# Rules for every gun remake job  [Codex Astra 6.3, medium]
+# Rules for every gun remake job  [Codex Astra 6.3, HIGH]
 
 These add to the general Astra rules above and **win where the two differ**. This is a **video game art asset**:
 a hero weapon model seen in first person at 30-60 cm in a photoreal Unreal 5 game. Model the outside of the weapon
@@ -9,9 +9,8 @@ the grip points you mark, and each gun plays its own part animations at the mome
 frames and points in this contract are read by scripts: get them exactly right.**
 
 ## FINAL QUALITY ONLY (sneed's rule; a first attempt was rejected)
-- **No drafts, no placeholders, no "simplified" or "approximate" anything, no shortcuts.** The general rule "a
-  complete job at slightly lower detail beats a perfect half" does **not** apply here: this job makes ONE gun and
-  must make it to the standard of a current AAA first-person shooter's hero weapon. Take the time that needs (hours
+- **No drafts, no placeholders, no "simplified" or "approximate" anything, no shortcuts.** This job makes ONE gun
+  and must make it to the standard of a current AAA first-person shooter's hero weapon. Take the time that needs (hours
   are fine); do not stop early to save time or tokens.
 - A previous attempt (in `v1/` if present) was rejected for lacking detail: 20-50k triangles, flat panels, simplified
   motion, decorative shells, missing sockets and clips. Do not reuse its geometry; you may read its scripts.

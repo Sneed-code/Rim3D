@@ -1,6 +1,6 @@
-# FT_Assembly: build all 18 preset buildings from the kit and compare to the concepts  [Codex Astra 6.3 medium, ONE run]
+# FT_Assembly: build all 18 preset buildings from the kit and compare to the concepts  [Codex Astra 6.3 HIGH, final quality]
 
-You work alone; finish in this one run; final message at most 12 lines. Read the shared kit rules (`_ft_shared.md`)
+You work alone; final message at most 12 lines; iterate the renders and fixes until every building reads as its concept. Read the shared kit rules (`_ft_shared.md`)
 first: the frames, origins and materials are as there.
 
 ## Inputs

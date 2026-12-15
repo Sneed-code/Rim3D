@@ -1,7 +1,8 @@
-# Rules for every Astra backlog job  [Codex Astra 6.3, medium]
+# Rules for every Astra backlog job  [Codex Astra 6.3, HIGH]
 
-You work alone and nobody will answer questions: make every decision yourself and finish the WHOLE job in this ONE
-run. A complete job at slightly lower detail beats a perfect half. Keep your final report terse.
+You work alone and nobody will answer questions: make every decision yourself. Finish the whole job to final quality
+(the "FINAL QUALITY" rules appended to this brief win over everything else): take the time it needs, iterate until it
+is finished, never hand in a draft. Keep your final report terse.
 
 ## The game
 Rim3D is a 3D colony game (RimWorld-like, Unreal 5 with Nanite) on a hot, wet tropical frontier world in the far
@@ -36,8 +37,9 @@ visible tiling at 3 m or 30 m.
 ## Deliver (in this folder; the game's import scripts read these names)
 - the GLB(s), `textures/` (or the PNGs beside the GLB if the job says so), `manifest.json` (every model: file, size in
   metres, objects/parts with pivots and what they do, animations with frame ranges, sockets, materials, solid, chunks),
-  `contact_sheet.jpg` (Cycles renders: front, back, side, 3/4, close-up of the best detail, and a person-height 1.8 m
-  scale figure beside it; one sheet for the whole job), `REPORT.md` (max 40 lines: what you made, triangle counts,
+  `contact_sheet.jpg` (Cycles renders of the re-imported export: front, back, side, 3/4, full-resolution close-ups of
+  the most detailed areas, a game-distance view, the three inspection lights, and a person-height 1.8 m scale figure
+  beside it; one sheet for the whole job), `critique.md` (the refinement passes), `REPORT.md` (max 40 lines: what you made, triangle counts,
   anything you could not do). Put your scripts in `scripts/` so the job can be rerun.
 - Triangle budgets: small item up to 60k, weapon up to 150k, building piece up to 120k, large machine up to 300k.
 - Keep the run's working files tidy; delete temporary renders bigger than 50 MB.

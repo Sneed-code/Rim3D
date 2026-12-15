@@ -1,4 +1,4 @@
-# FT_Props_Care: Frontier Tropical kit, 25 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Props_Care (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 25 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes food, medicine and chemistry: mess tables, kitchen, cold racks, hospital, refinery, brewery, drug lab.
 

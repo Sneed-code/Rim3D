@@ -1,7 +1,8 @@
 # Frontier Tropical kit: rules for every model batch  [Codex Astra 6.3, medium]
 
-You work alone and nobody will answer questions: make every decision yourself and finish the whole batch in this ONE
-run. A complete batch at slightly lower detail beats a perfect half. Keep your final report terse.
+You work alone and nobody will answer questions: make every decision yourself. Each job makes only a few pieces (its
+part of a batch) so there is time to make every one of them to final quality: the "FINAL QUALITY" rules appended to
+this brief win over everything else. Keep your final report terse.
 
 ## What this is
 Rim3D is a 3D colony game (RimWorld-like) on a hot, wet tropical frontier world. sneed approved 18 concept pictures of
@@ -126,7 +127,16 @@ use it). Render previews with Cycles, **GPU (OptiX/CUDA) if available, else CPU*
 - no material outside the library + this batch's new ones; every texture 4096 and present;
 - previews show no gaps at wall joins, no stretched UVs, no tiling, no floating parts.
 
-## Quality loop (do it once)
-After the first full set of previews, put the set previews next to the concepts and look as a picky art director: does
-it read as the same style and the same buildings? Fix what reads fake or low-res (flat areas, stretched UVs, tiling,
-plastic metal, missing bevels, gaps at joins, chunks or frames not matching their piece), then render again.
+## Quality loop (repeat until final; see FINAL QUALITY)
+After the first build, put your previews next to the concepts and look as a picky AAA art director: does it read as
+the same style and the same buildings, and as a real photographed object? Fix what reads fake or low-res (flat
+areas, stretched UVs, tiling, plastic metal, missing bevels, gaps at joins, angular or pinched cushions, repetitive
+grain, chunks or frames not matching their piece), write the defects and fixes into `critique.md`, render again, and
+repeat while you can still name a visible improvement (2-5 passes for most pieces). Chunks and frames get the same
+care as the intact piece where they show.
+
+## A rejected draft exists (if `v1/` is in this folder)
+A first, medium-effort version of this batch was rejected by sneed as a rushed draft (angular cushions, unnatural
+pinching, repetitive wood grain, too little fabric and surface detail). It is in `v1/` for reference only: you may read
+its scripts and reuse its measurements, sockets and pivots, but rebuild every piece of your part to final quality and
+never copy its look.

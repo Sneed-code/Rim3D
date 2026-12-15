@@ -1,4 +1,4 @@
-# FT_Props_Living: Frontier Tropical kit, 34 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Props_Living (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 34 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes living furniture and fittings: beds, lockers, wardrobes, desks, chairs, kitchens, bathrooms, sofas, tables, shelves, lights, fans, plants.
 

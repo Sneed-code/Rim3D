@@ -3,7 +3,7 @@
 
     python guns_launch.py            (run detached from the _backlog folder; logs to guns_launch.log)
 
-Up to three jobs at once, each through run_astra.py (gpt-6.3-astra medium, ledger, DONE.txt). The first job starts with
+Up to three jobs at once, each through run_astra.py (gpt-6.3-astra HIGH, ledger, DONE.txt). The first job starts with
 4 GB of RAM free (sneed 2026-12-15), the 2nd and 3rd only with 8 GB. If free RAM stays under 1.5 GB for 10 minutes the
 newest job is stopped and put back to wait (once; a second starve hands it to the queue), and none between 22:50 and 10:00 local (bedtime to PC hours): it waits and carries on in the
 morning. A job whose DONE.txt exists is skipped. Python standard library.

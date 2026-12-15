@@ -1,12 +1,22 @@
-# Astra backlog (standing art jobs for Codex Astra 6.3 medium)
+# Astra backlog (standing art jobs for Codex Astra 6.3 HIGH)
+
+**Final quality (sneed, 2026-12-15, standing):** every Astra/Neon art job runs at **HIGH** effort and iterates until
+it is finished: references, build, 2-5 purposeful refinement passes (form, surface, inspection in three lights,
+full-resolution close-ups and game distance), re-import check. The rules are `tools/astra_final_quality.md`;
+`run_astra.py` and `tools/presets/run_ft.ps1` append them to every brief (and strip the old "lower detail beats a
+perfect half" / "do it once" lines from older briefs). Efficiency comes from small jobs (a few models each), no probe
+runs and never redoing parts that already pass, never from less detail. `polish_jobs.py` queues the High redos of the
+medium-era outputs into `Rim3D_Codex\_polish\<Name>\` (originals untouched until a wiring PR swaps them).
 
 sneed has more Astra quota than threads use (it resets every few days), so a standing backlog of art jobs runs in the
 PC queue's side lane, up to three at once beside builds (runner v4, `docs/setup/pcqueue.md`).
 
-- `briefs/<Job>.md` + `briefs/_shared.md`: one complete brief per job (sneed's token rule: one run, no follow-ups).
+- `briefs/<Job>.md` + `briefs/_shared.md` (+ `../astra_final_quality.md`, appended at run time): one complete brief
+  per job (no probe or follow-up runs; the job itself iterates to final quality).
   On the PC each job folder is `Rim3D_Codex\_backlog\<Job>\` with `BRIEF.md` = job brief + shared rules, and its
   inputs (references, the old model being remade).
-- `run_astra.py <Job> --want <files>`: the queue job. gpt-6.3-astra medium only (wrong model killed), below-normal
+- `run_astra.py <Job> --want <files>`: the queue job. gpt-6.3-astra HIGH only (wrong model killed); `--part k` runs
+  `BRIEF_P<k>.md` of a split job; needs `astra_final_quality.md` beside it on the PC, below-normal
   priority, a line every 5 min for the watchdog, `DONE.txt` when finished (so a retry never reruns a finished job),
   and one line per run in `_backlog\ledger.csv` (minutes, tokens, outputs). `python run_astra.py --report` prints it:
   that is how sneed sees Astra getting faster.

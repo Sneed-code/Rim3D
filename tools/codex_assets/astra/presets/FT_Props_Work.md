@@ -1,4 +1,4 @@
-# FT_Props_Work: Frontier Tropical kit, 33 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Props_Work (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 33 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes work and power: racking, forklift, workshop machines, research benches, generator, batteries, solar, wind, tanks, hydroponics.
 

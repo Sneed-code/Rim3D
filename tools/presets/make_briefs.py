@@ -51,11 +51,11 @@ def prop_budget(e):
     return "15k" if cells <= 1 else "40k" if cells <= 3 else "80k" if cells <= 8 else "120k"
 
 
-def table(batch, users):
+def table(batch, users, only=None):
     rows = ["| Piece | Cells x,y | Material | Separate parts | Storage slots | Tris | Used in | What to model |",
             "|---|---|---|---|---|---|---|---|"]
     for n, e in KIT.items():
-        if e["batch"] != batch:
+        if e["batch"] != batch or (only is not None and n not in only):
             continue
         parts = ", ".join(f"`{n}_{p}`" for p in e.get("parts", [])) or "-"
         st = e.get("storage") or {}
@@ -81,8 +81,9 @@ def table(batch, users):
 
 SHARED = r"""# Frontier Tropical kit: rules for every model batch  [Codex Astra 6.3, medium]
 
-You work alone and nobody will answer questions: make every decision yourself and finish the whole batch in this ONE
-run. A complete batch at slightly lower detail beats a perfect half. Keep your final report terse.
+You work alone and nobody will answer questions: make every decision yourself. Each job makes only a few pieces (its
+part of a batch) so there is time to make every one of them to final quality: the "FINAL QUALITY" rules appended to
+this brief win over everything else. Keep your final report terse.
 
 ## What this is
 Rim3D is a 3D colony game (RimWorld-like) on a hot, wet tropical frontier world. sneed approved 18 concept pictures of
@@ -207,10 +208,19 @@ use it). Render previews with Cycles, **GPU (OptiX/CUDA) if available, else CPU*
 - no material outside the library + this batch's new ones; every texture 4096 and present;
 - previews show no gaps at wall joins, no stretched UVs, no tiling, no floating parts.
 
-## Quality loop (do it once)
-After the first full set of previews, put the set previews next to the concepts and look as a picky art director: does
-it read as the same style and the same buildings? Fix what reads fake or low-res (flat areas, stretched UVs, tiling,
-plastic metal, missing bevels, gaps at joins, chunks or frames not matching their piece), then render again.
+## Quality loop (repeat until final; see FINAL QUALITY)
+After the first build, put your previews next to the concepts and look as a picky AAA art director: does it read as
+the same style and the same buildings, and as a real photographed object? Fix what reads fake or low-res (flat
+areas, stretched UVs, tiling, plastic metal, missing bevels, gaps at joins, angular or pinched cushions, repetitive
+grain, chunks or frames not matching their piece), write the defects and fixes into `critique.md`, render again, and
+repeat while you can still name a visible improvement (2-5 passes for most pieces). Chunks and frames get the same
+care as the intact piece where they show.
+
+## A rejected draft exists (if `v1/` is in this folder)
+A first, medium-effort version of this batch was rejected by sneed as a rushed draft (angular cushions, unnatural
+pinching, repetitive wood grain, too little fabric and surface detail). It is in `v1/` for reference only: you may read
+its scripts and reuse its measurements, sockets and pivots, but rebuild every piece of your part to final quality and
+never copy its look.
 """
 
 SETS = {
@@ -235,6 +245,29 @@ PROPS_SET = ("- Set previews: `set_rooms.png`, a grid of small room vignettes (3
              "- Look hardest at the concepts in the table's 'Used in' column (interior cutaways show the furniture).")
 
 
+PART_SIZE = 5  # pieces per Astra job: small enough that nothing is rushed (sneed 2026-12-15)
+
+
+def parts(batch):
+    """The batch's pieces in kit order, cut into jobs of PART_SIZE (similar pieces sit together in kit.py)."""
+    names = [n for n, e in KIT.items() if e["batch"] == batch]
+    return [names[i:i + PART_SIZE] for i in range(0, len(names), PART_SIZE)]
+
+
+def part_note(b, k, chunks):
+    last = k == len(chunks)
+    lib = ("This first part also makes the shared material library (`textures/`) every later job reuses: get every "
+           "material to final quality here, with the material sheet preview.\n" if b == "FT_Shell" and k == 1 else "")
+    return (f"## This job: part {k} of {len(chunks)} of {b}\n"
+            f"Make ONLY the {len(chunks[k - 1])} pieces in the table below. The other parts of {b} are separate jobs that "
+            f"run one after another in this same folder: never delete or change their files; in `pieces.json` add or "
+            f"replace only your own pieces' entries (keep the rest). Your previews go in `previews/` as usual and your "
+            f"contact sheet is `contact_sheet_P{k}.jpg`; your notes go in `README.md` under a heading `Part {k}`.\n{lib}"
+            + ("This is the batch's LAST part: after your pieces, also make the batch's set previews (below) from all "
+               "parts' pieces and then the batch's `contact_sheet.jpg`.\n" if last else
+               "The set previews are made by the batch's last part; you only preview your own pieces.\n"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     users = used_in()
@@ -242,22 +275,32 @@ def main():
         f.write(SHARED)
     for b in BATCHES:
         n = sum(1 for e in KIT.values() if e["batch"] == b)
-        txt = (f"# {b}: Frontier Tropical kit, {n} pieces  [Codex Astra 6.3 medium, ONE run]\n\n"
+        txt = (f"# {b} (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, {n} pieces  [Codex Astra 6.3 HIGH, final quality]\n\n"
                f"This batch makes {INTRO[b]}\n\nThe rules every batch follows are in the second half of this file "
                f"(\"Frontier Tropical kit: rules for every model batch\"): read them first. Where this part says more, it wins.\n\n"
                f"## Pieces\n'Used in' = the building numbers (concepts/NN_*.jpg, layouts/NN_*.json) that use the piece.\n\n"
                f"{table(b, users)}\n\n## Set previews and focus\n{SETS.get(b, PROPS_SET)}\n")
         with open(os.path.join(OUT, f"{b}.md"), "w") as f:
             f.write(txt)
+        chunks = parts(b)
+        for k, only in enumerate(chunks, 1):
+            ptxt = (f"# {b} part {k}/{len(chunks)}: Frontier Tropical kit, {len(only)} pieces  [Codex Astra 6.3 HIGH, "
+                    f"final quality]\n\nThis batch makes {INTRO[b]}\n\nThe rules every batch follows are in the second "
+                    f"half of this file (\"Frontier Tropical kit: rules for every model batch\", then \"FINAL QUALITY\"): "
+                    f"read them first. Where this part says more, it wins.\n\n{part_note(b, k, chunks)}\n"
+                    f"## Pieces\n'Used in' = the building numbers (concepts/NN_*.jpg, layouts/NN_*.json) that use the piece."
+                    f"\n\n{table(b, users, set(only))}\n\n## Set previews and focus\n{SETS.get(b, PROPS_SET)}\n")
+            with open(os.path.join(OUT, f"{b}_P{k}.md"), "w") as f:
+                f.write(ptxt)
 
     cues = sounds.cues()
     rows = ["| Cue | Sounds like | Loop | Variants | Length s |", "|---|---|---|---|---|"]
     for c, d in sorted(cues.items()):
         rows.append(f"| `{c}` | {d['label']} | {'yes' if d['loop'] else 'no'} | {d['variants']} | {d['tone']['seconds']} |")
     with open(os.path.join(OUT, "FT_Sounds.md"), "w") as f:
-        f.write(f"""# FT_Sounds: Frontier Tropical building sounds, {len(cues)} cues  [Codex Astra 6.3 medium, ONE run]
+        f.write(f"""# FT_Sounds: Frontier Tropical building sounds, {len(cues)} cues  [Codex Astra 6.3 HIGH, final quality]
 
-You work alone and nobody will answer questions; finish all cues in this one run; final message at most 10 lines.
+You work alone and nobody will answer questions. Make every cue to final quality (real, weighty, physical; listen-\ncheck each by analysis: spectrum, attack, tail, loudness, variations really different) and iterate until none sounds\nsynthetic or thin; final message at most 10 lines.
 
 Rim3D is a 3D colony game on a hot, wet tropical frontier world. Its preset buildings (rendered block, sage-green
 steel frames, corrugated iron roofs, teak louvres, insect screens, roller doors; see concepts/) need sounds for being
@@ -289,9 +332,9 @@ far louder than a fridge hum).
 """)
 
     with open(os.path.join(OUT, "FT_Assembly.md"), "w") as f:
-        f.write("""# FT_Assembly: build all 18 preset buildings from the kit and compare to the concepts  [Codex Astra 6.3 medium, ONE run]
+        f.write("""# FT_Assembly: build all 18 preset buildings from the kit and compare to the concepts  [Codex Astra 6.3 HIGH, final quality]
 
-You work alone; finish in this one run; final message at most 12 lines. Read the shared kit rules (`_ft_shared.md`)
+You work alone; final message at most 12 lines; iterate the renders and fixes until every building reads as its concept. Read the shared kit rules (`_ft_shared.md`)
 first: the frames, origins and materials are as there.
 
 ## Inputs

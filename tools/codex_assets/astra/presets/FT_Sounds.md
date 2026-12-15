@@ -1,6 +1,8 @@
-# FT_Sounds: Frontier Tropical building sounds, 97 cues  [Codex Astra 6.3 medium, ONE run]
+# FT_Sounds: Frontier Tropical building sounds, 97 cues  [Codex Astra 6.3 HIGH, final quality]
 
-You work alone and nobody will answer questions; finish all cues in this one run; final message at most 10 lines.
+You work alone and nobody will answer questions. Make every cue to final quality (real, weighty, physical; listen-
+check each by analysis: spectrum, attack, tail, loudness, variations really different) and iterate until none sounds
+synthetic or thin; final message at most 10 lines.
 
 Rim3D is a 3D colony game on a hot, wet tropical frontier world. Its preset buildings (rendered block, sage-green
 steel frames, corrugated iron roofs, teak louvres, insect screens, roller doors; see concepts/) need sounds for being

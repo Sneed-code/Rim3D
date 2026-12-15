@@ -17,7 +17,7 @@ three at a time beside the PC queue, the rest handed to the queue's side lane at
    sounds fire on the events. Same body clip, any rifle; the hands still meet the right handle.
 3. **Game side (later):** ammo, magazines you carry, reload logic, AI reloading in cover, the ammo UI.
 
-## Astra jobs (Codex Astra 6.3 medium, one run each, PC queue side lane)
+## Astra jobs (Codex Astra 6.3 HIGH, final quality, one gun per job, PC queue side lane)
 
 Briefs: `tools/astra_backlog/briefs/`. Each job's `BRIEF.md` = `_shared.md` + `_guns_shared.md` (models) or
 `_guns_sounds.md` (sounds) + the job file. Model jobs get `old/<Def>/` (old model and contact sheet); sound jobs get
