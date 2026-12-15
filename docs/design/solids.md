@@ -60,6 +60,23 @@ step above that floor and 1.9 m above it. Those squares become boxes (`"source":
 people walk up the ramp and inside between the pod's real walls, at the height of its real floor (`walkLiftAt`).
 `walkOn.cells` still opens the pod's cells; `walkOn.floor` is only used until the model is measured.
 
+### Machines
+
+Vehicles and aircraft (Things defs with an `aircraft` block) are measured too: the commandlet puts the model together as
+`AircraftSubsystem` draws it (`assets/aircraft.json`: the body and every part at rest, or every mesh in its art folder,
+turned by `noseYaw` and lifted by `groundLiftCm`) and stores it in the machine's own frame (metres forward, left, up). A
+machine with no measured model uses its `aircraft.hitSpheres` as round pieces. Each step (`Sim::machineSolidsStep`) a
+machine standing on the ground (parked, spooling, settling, a wreck, on its roof, or a vehicle stopped) has plates turned
+as it stands (`AircraftSystem::bodyPoint`; one on its roof lies on the ground), under a key no thing can have
+(`solidMachineKey`); they are made again only when it moves (3 cm, half a degree). On the move or in the air it has none:
+walkers can't plan round a moving thing. Low ones (quad bike, motorcycle, the drone) are vaulted like furniture.
+
+### Big bodies
+
+Walkers keep each other's own body radius apart (`BodyMotionSystem::bodyRadius`: `race.bodyRadiusM`, or from weight;
+never less than a man's), so a person walks a bastion's whole width round it. Against furniture a body counts its own
+width up to 0.45 m (`kMoveSolidRadiusCap`), the widest that still fits every one-cell way between shapes the paths use.
+
 ### Kept current, by itself
 
 - **Content, not names**: each Solids entry records the hash of the model it was measured from (FNV-1a 64 over the mesh's
@@ -111,5 +128,7 @@ All the numbers are in `data/defs/Rules/ToppleRules.json` (ours: RimWorld has no
 
 ## Not yet
 
+- Paths for bodies wider than a cell: a machine over 0.45 m across (borer, breacher, juggernaut, bastion) is kept off
+  furniture by 0.45 m only, so its outer part can still reach over a table edge it squeezes past.
 - Knock-overs from flung bodies and heavy melee blows (the hooks are `ToppleSystem::push` and `bump`).
 - Sliding: a push too low to tip something leaves it where it is.

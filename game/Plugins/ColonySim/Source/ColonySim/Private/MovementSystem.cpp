@@ -59,6 +59,9 @@ constexpr float kMoveReachGoal = 0.25f;           // the same for the last one
 constexpr int kMoveArrivedBlockedSteps = 10;      // held up this long inside the goal cell: arrived
 constexpr float kMoveHorizon = 30.0f;             // steps ahead a meeting is looked for
 constexpr float kMoveMargin = 0.1f;               // metres of room kept between pawns
+// The widest body kept off furniture by its own width (docs/design/solids.md "Big bodies"): a walker this wide still fits
+// every one-cell way between shapes the paths use; a wider machine is kept off by this much.
+constexpr float kMoveSolidRadiusCap = 0.45f;
 constexpr float kMoveCollisionWeight = 3.0f;
 constexpr float kMoveSpace = 0.35f;               // metres beyond touching that pawns like to keep
 constexpr float kMoveSpaceWeight = 2.0f;
@@ -147,6 +150,7 @@ struct MoveNeighbour {
     float py = 0.0f;
     float vx = 0.0f;
     float vy = 0.0f;
+    float reach = 0.0f;  // the two bodies' radii and the room kept between them, metres
 };
 
 bool moveCloser(const MoveNeighbour& a, const MoveNeighbour& b) {
@@ -286,6 +290,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         agent.level = pos.level;
         agent.vx = mover.vx;
         agent.vy = mover.vy;
+        agent.radius = std::max(kPawnRadius, bodyRadius_ ? bodyRadius_(entity) : 0.0f);
         agents_.push_back(agent);
     }
     if (agents_.empty()) {
@@ -310,7 +315,6 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         bucketHead_[static_cast<size_t>(a.bucket)] = i;
     }
 
-    const float reach = 2.0f * kPawnRadius + kMoveMargin;
     MoveNeighbour closest[kMoveMaxNeighbours];
 
     for (size_t index = 0; index < agents_.size(); ++index) {
@@ -465,7 +469,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                             const Agent& o = agents_[static_cast<size_t>(j)];
                             const float ox = o.x - a.x;
                             const float oy = o.y - a.y;
-                            if (static_cast<size_t>(j) != index && o.level == a.level && ox * ox + oy * oy < reach * reach) {
+                            if (static_cast<size_t>(j) != index && o.level == a.level &&
+                                ox * ox + oy * oy < (a.radius + o.radius + kMoveMargin) * (a.radius + o.radius + kMoveMargin)) {
                                 crowded = true;
                                 break;
                             }
@@ -608,7 +613,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     }
                     if (o.vx == 0.0f && o.vy == 0.0f && reg.all_of<Health>(o.entity) && reg.get<Health>(o.entity).movingFactor <= 0.0f) {
                         if (const float solid = solidBody_ ? solidBody_(o.entity) : 0.0f; solid > 0.0f && wreckCount < kMoveMaxWrecks) {
-                            const float wreckReach = kTrunkBodyRadius + solid;
+                            const float wreckReach = std::max(kTrunkBodyRadius, std::min(a.radius, kMoveSolidRadiusCap)) + solid;
                             if (n.dist2 >= wreckReach * wreckReach) {
                                 wrecks[wreckCount++] = MoveTrunk{n.px, n.py, solid};
                             }
@@ -627,6 +632,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     n.entity = o.entity;
                     n.vx = o.vx;
                     n.vy = o.vy;
+                    n.reach = a.radius + o.radius + kMoveMargin;
                     // Insert in order, dropping the farthest when full.
                     if (count == kMoveMaxNeighbours && !moveCloser(n, closest[count - 1])) {
                         continue;
@@ -651,7 +657,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         // (Only a body that is in one: a cell counted full can still have room at its edge, and one walking past through
         // that room must not lose its shapes there.)
         if (solidsHere && (map.solids().cellState(here) == SolidCell::Full || map.solids().cellState(here) == SolidCell::High) &&
-            map.solids().hits(a.x, a.y, kPawnRadius * kSolidBodyShare, a.level)) {
+            map.solids().hits(a.x, a.y, std::min(a.radius, kMoveSolidRadiusCap) * kSolidBodyShare, a.level)) {
             solidsHere = false;
         }
         Entity passA = kNoEntity;
@@ -716,7 +722,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         const auto slideOffWrecks = [&](float& vx, float& vy) {
             for (int k = 0; k < wreckCount; ++k) {
                 const MoveTrunk& post = wrecks[k];
-                const float wreckReach = kTrunkBodyRadius + post.radius;
+                const float wreckReach = std::max(kTrunkBodyRadius, std::min(a.radius, kMoveSolidRadiusCap)) + post.radius;
                 const float nx = vx - post.px;
                 const float ny = vy - post.py;
                 const float d2 = nx * nx + ny * ny;
@@ -740,7 +746,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             float pushY = 0.0f;
             for (int k = 0; k < count; ++k) {
                 const MoveNeighbour& n = closest[k];
-                if (n.dist2 >= reach * reach) {
+                if (n.dist2 >= n.reach * n.reach) {
                     continue;
                 }
                 const float dist = std::sqrt(n.dist2);
@@ -760,7 +766,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     awayX = sign * kMoveDirs[h & 15u][0];
                     awayY = sign * kMoveDirs[h & 15u][1];
                 }
-                const float overlap = (reach - dist) / reach;
+                const float overlap = (n.reach - dist) / n.reach;
                 pushX += awayX * overlap;
                 pushY += awayY * overlap;
             }
@@ -789,12 +795,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 }
             }
         }
-        if (roomy && solidsHere && map.solids().hits(a.x, a.y, kMoveRoomyReach + kPawnRadius * kSolidBodyShare, a.level)) {
+        if (roomy && solidsHere && map.solids().hits(a.x, a.y, kMoveRoomyReach + std::min(a.radius, kMoveSolidRadiusCap) * kSolidBodyShare, a.level)) {
             roomy = false;
         }
         const auto fitsAhead = [&](float tx, float ty) {
             return pawnFitsCells(map, tx, ty, kPawnRadius, a.level) &&
-                   (!solidsHere || solidsClearFrom(map, a.x, a.y, tx, ty, kPawnRadius, a.level, passA, passB));
+                   (!solidsHere || solidsClearFrom(map, a.x, a.y, tx, ty, std::min(a.radius, kMoveSolidRadiusCap), a.level, passA, passB));
         };
 
         // The cost of a candidate is its distance from the wanted velocity plus penalties that are never
@@ -861,7 +867,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             if (!ghost) {
                 for (int k = 0; k < count; ++k) {
                     const MoveNeighbour& n = closest[k];
-                    const float meet = moveTimeToMeet(n.px, n.py, nvx - n.vx, nvy - n.vy, reach);
+                    const float meet = moveTimeToMeet(n.px, n.py, nvx - n.vx, nvy - n.vy, n.reach);
                     if (meet < kMoveHorizon) {
                         cost += kMoveCollisionWeight * (kMoveHorizon - meet) / kMoveHorizon;
                     }
@@ -869,8 +875,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     const float rx = n.px + n.vx - nvx;
                     const float ry = n.py + n.vy - nvy;
                     const float after = std::sqrt(rx * rx + ry * ry);
-                    if (after < reach + kMoveSpace) {
-                        cost += kMoveSpaceWeight * (reach + kMoveSpace - after) / kMoveSpace;
+                    if (after < n.reach + kMoveSpace) {
+                        cost += kMoveSpaceWeight * (n.reach + kMoveSpace - after) / kMoveSpace;
                     }
                 }
             }
@@ -941,7 +947,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         if (solidsHere && (bestVx != 0.0f || bestVy != 0.0f)) {
             float toX = a.x + bestVx;
             float toY = a.y + bestVy;
-            if (map.solids().pushOut(a.x, a.y, toX, toY, kPawnRadius * kSolidBodyShare, a.level, passA, passB)) {
+            if (map.solids().pushOut(a.x, a.y, toX, toY, std::min(a.radius, kMoveSolidRadiusCap) * kSolidBodyShare, a.level, passA, passB)) {
                 bestVx = toX - a.x;
                 bestVy = toY - a.y;
             } else {
@@ -1007,7 +1013,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                     float tx = 0.0f;
                     float ty = 0.0f;
                     cellWalkPoint(map, wp, tx, ty);
-                    const float body = kPawnRadius * kSolidBodyShare;
+                    const float body = std::min(a.radius, kMoveSolidRadiusCap) * kSolidBodyShare;
                     for (int k = 1; k <= 10 && !walledOff; ++k) {
                         const float t = static_cast<float>(k) / 10.0f;
                         const Entity hit = map.solids().firstHitFrom(a.x, a.y, a.x + (tx - a.x) * t, a.y + (ty - a.y) * t, body, a.level, passA, passB);

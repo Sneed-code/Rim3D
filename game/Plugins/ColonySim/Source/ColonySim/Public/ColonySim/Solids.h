@@ -120,6 +120,11 @@ inline void solidToppleTurn(const Toppled& t, float cx, float cy, float& x, floa
 // that fills it is low enough to vault (kSolidVaultMaxTopM); High: no walker fits and something there is taller.
 enum class SolidCell : uint8_t { Clear, Partial, Full, High };
 
+// The key a machine's plates go under in the SolidLayer (docs/design/solids.md "Machines"): an entity id far past any the
+// registry hands out, so it is never a live thing (registry valid() is false for it).
+COLONY_API Entity solidMachineKey(uint32_t machineId);
+COLONY_API bool solidIsMachineKey(Entity key);
+
 // The map's solids: the plates of every building, by cell. Map owns one; Things keeps it up to date (Things::attachSolid)
 // as buildings spawn, despawn, topple and are set upright. Not saved: made again from the buildings when a game loads.
 class COLONY_API SolidLayer {

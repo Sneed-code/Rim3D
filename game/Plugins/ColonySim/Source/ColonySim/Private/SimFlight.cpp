@@ -9,6 +9,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
 
@@ -70,6 +71,82 @@ void Sim::putRiderDown(Entity pawn, float x, float y) {
     reg.remove<Perch>(pawn);
     std::string why;
     unstuckPawn(pawn, why);  // onto the nearest clear spot (the cell itself if it is clear)
+}
+
+void Sim::machineSolidsStep() {
+    // docs/design/solids.md "Machines": a machine standing on the ground (parked, settling, a wreck, on its roof, a vehicle
+    // stopped) is solid in its measured shape, turned as it stands; one on the move or in the air has none (walkers can't
+    // path round a moving thing; it is a hazard, not furniture).
+    std::vector<uint32_t> standing;
+    for (const Aircraft& a : aircraft_->all()) {
+        const bool groundPhase = a.phase == AircraftPhase::Parked || a.phase == AircraftPhase::Spooling ||
+                                 a.phase == AircraftPhase::Settling || a.phase == AircraftPhase::Wreck ||
+                                 a.phase == AircraftPhase::Overturned;
+        if (!groundPhase || a.vx * a.vx + a.vy * a.vy > 0.3f * 0.3f || std::fabs(a.vz) > 0.3f) {
+            continue;
+        }
+        int level = 0;
+        float ground = 0.0f;
+        bool floor = true;
+        if (!parkour_->surfaceBelow(a.x, a.y, a.z + 0.5f, level, ground, floor) || a.z - ground > 0.6f) {
+            continue;
+        }
+        const SolidShape& shape = things_->solidShape(a.def);
+        if (shape.hulls.empty()) {
+            continue;
+        }
+        standing.push_back(a.id);
+        const auto was = machineSolids_.find(a.id);
+        if (was != machineSolids_.end()) {
+            const MachineSolidPose& p = was->second;
+            const float turn = std::fabs(std::remainder(a.yaw - p.yaw, 6.2831853f));
+            if (p.level == level && std::fabs(a.x - p.x) < 0.03f && std::fabs(a.y - p.y) < 0.03f && std::fabs(a.z - p.z) < 0.05f &&
+                turn < 0.01f && std::fabs(a.pitch - p.pitch) < 0.5f && std::fabs(a.roll - p.roll) < 0.5f) {
+                continue;  // where its plates already are
+            }
+        }
+        // Each hull's corners through the machine's turn (AircraftSystem::bodyPoint), above the floor it stands on. One on its
+        // roof or side lies on the ground: lifted so its lowest corner touches it (as Unreal draws it).
+        std::vector<std::vector<float>> hulls;
+        float lowest = 1.0e9f;
+        for (const SolidHull& hull : shape.hulls) {
+            std::vector<float> placed(hull.xyz.size());
+            for (size_t i = 0; i + 2 < hull.xyz.size(); i += 3) {
+                aircraft_->bodyPoint(a, hull.xyz[i], hull.xyz[i + 1], hull.xyz[i + 2], placed[i], placed[i + 1], placed[i + 2]);
+                placed[i + 2] -= ground;
+                lowest = std::min(lowest, placed[i + 2]);
+            }
+            hulls.push_back(std::move(placed));
+        }
+        const float lift = lowest < 0.0f && std::fabs(a.roll) > 35.0f ? -lowest : 0.0f;
+        std::vector<SolidPlate> plates;
+        for (std::vector<float>& hull : hulls) {
+            for (size_t i = 2; i < hull.size(); i += 3) {
+                hull[i] += lift;
+            }
+            SolidPlate plate;
+            if (solidPlateFromPoints(hull.data(), hull.size() / 3, plate)) {
+                plate.level = static_cast<int8_t>(level);
+                plate.piece = static_cast<uint16_t>(plates.size());
+                plates.push_back(plate);
+            }
+        }
+        const Entity key = solidMachineKey(a.id);
+        for (SolidPlate& plate : plates) {
+            plate.building = key;
+        }
+        map_.solids().set(key, std::move(plates), map_);
+        machineSolids_[a.id] = MachineSolidPose{a.x, a.y, a.z, a.yaw, a.pitch, a.roll, level};
+    }
+    // Gone, moving or in the air: no plates.
+    for (auto it = machineSolids_.begin(); it != machineSolids_.end();) {
+        if (std::find(standing.begin(), standing.end(), it->first) == standing.end()) {
+            map_.solids().clear(solidMachineKey(it->first), map_);
+            it = machineSolids_.erase(it);
+        } else {
+            ++it;
+        }
+    }
 }
 
 bool Sim::magFieldUp(Entity pawn) const {

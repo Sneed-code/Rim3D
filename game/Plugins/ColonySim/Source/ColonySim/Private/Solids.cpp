@@ -134,8 +134,57 @@ void solidFenceRails(const Def& def, SolidShape& shape) {
     solidAddBox(shape, -half, -0.5f, half, 0.5f, 0.0f, height);
 }
 
+// The hulls a Solids def measured, into `shape` (none if it has none).
+void solidReadMeasured(const Def& measured, SolidShape& shape) {
+    for (size_t h = 0, n = measured.count("hulls"); h < n; ++h) {
+        const std::string path = "hulls." + std::to_string(h);
+        const size_t values = measured.count(path.c_str());
+        SolidHull hull;
+        hull.xyz.reserve(values);
+        for (size_t v = 0; v + 2 < values; v += 3) {
+            for (size_t k = 0; k < 3; ++k) {
+                hull.xyz.push_back(static_cast<float>(measured.numberAt(path.c_str(), v + k, 0.0)));
+            }
+        }
+        if (hull.xyz.size() >= 9) {
+            shape.hulls.push_back(std::move(hull));
+        }
+    }
+}
+
+// A machine (a Things def with an `aircraft` block: vehicles, aircraft; docs/design/solids.md "Machines"): its measured
+// model in its own frame (metres forward, left, up of its middle, as AircraftSystem::bodyPoint), or else its hit spheres as
+// round pieces.
+SolidShape solidMachineShape(const DefDatabase& defs, const Def& def) {
+    SolidShape shape;
+    if (const Def* measured = defs.find("Solids", def.defName()); measured != nullptr) {
+        solidReadMeasured(*measured, shape);
+        if (!shape.hulls.empty()) {
+            shape.source = SolidSource::Mesh;
+            return shape;
+        }
+    }
+    const size_t n = def.count("aircraft.hitSpheres");
+    for (size_t i = 0; i + 3 < n; i += 4) {
+        const float f = static_cast<float>(def.numberAt("aircraft.hitSpheres", i, 0.0));
+        const float l = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 1, 0.0));
+        const float u = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 2, 0.0));
+        const float r = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 3, 0.0));
+        if (r > 0.0f) {
+            solidAddRound(shape, f, l, r, r, std::max(0.0f, u - r), u + r, false);
+        }
+    }
+    if (!shape.hulls.empty()) {
+        shape.source = SolidSource::Parts;
+    }
+    return shape;
+}
+
 SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
     SolidShape shape;
+    if (def.kind() == "Things" && def.has("aircraft")) {
+        return solidMachineShape(defs, def);
+    }
     if (def.kind() != "Things" || def.text("category") != "Building") {
         return shape;
     }
@@ -151,20 +200,7 @@ SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
     const Def* measured = defs.find("Solids", def.defName());
     const std::string source = measured != nullptr ? measured->text("source", "mesh") : std::string();
     if (measured != nullptr && (source == "mesh" || source == "walk")) {
-        for (size_t h = 0, n = measured->count("hulls"); h < n; ++h) {
-            const std::string path = "hulls." + std::to_string(h);
-            const size_t values = measured->count(path.c_str());
-            SolidHull hull;
-            hull.xyz.reserve(values);
-            for (size_t v = 0; v + 2 < values; v += 3) {
-                for (size_t k = 0; k < 3; ++k) {
-                    hull.xyz.push_back(static_cast<float>(measured->numberAt(path.c_str(), v + k, 0.0)));
-                }
-            }
-            if (hull.xyz.size() >= 9) {
-                shape.hulls.push_back(std::move(hull));
-            }
-        }
+        solidReadMeasured(*measured, shape);
         const size_t cells = measured->count("floor.cm");
         const int nx = static_cast<int>(measured->numberAt("floor.size", 0, 0.0));
         const int ny = static_cast<int>(measured->numberAt("floor.size", 1, 0.0));
@@ -220,6 +256,16 @@ bool solidCircleOverlapsRect(const SolidPlate& p, float x0, float y0, float x1, 
     return p.maxX > x0 && p.minX < x1 && p.maxY > y0 && p.minY < y1;
 }
 }  // namespace
+
+Entity solidMachineKey(uint32_t machineId) {
+    // Indexes 0xF0000 up (of entt's 20 bits): a registry would need nearly a million things alive to reach them.
+    return static_cast<Entity>(0xF0000u + machineId % 0xFFFEu);
+}
+
+bool solidIsMachineKey(Entity key) {
+    const uint32_t raw = static_cast<uint32_t>(key);
+    return key != kNoEntity && raw >= 0xF0000u && raw < 0xFFFFFu;
+}
 
 SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
     // Low things are solid too: a walker whose path crosses one vaults it (ParkourSystem::vaultable); none is walked through.

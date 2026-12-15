@@ -400,7 +400,10 @@ def solids_resolved(kind_defs, name, field_path):
 def solids_wanted(things, name):
     """Whether a Things def needs a measured shape (docs/design/solids.md): a building with its own model, except doors and
     gates (they open), a vac barrier over a wall gap, bridges, stairs and ladders, traps, floor plans and things drawn by
-    another system. The same list as colony::solidShapeOf and the SolidShapes commandlet. Nothing else can opt out."""
+    another system. The same list as colony::solidShapeOf and the SolidShapes commandlet. Nothing else can opt out.
+    Machines (an `aircraft` block: vehicles and aircraft) with a model are measured too ("Machines")."""
+    if solids_resolved(things, name, "aircraft") is not None:
+        return bool(solids_resolved(things, name, "visual.mesh"))
     if solids_resolved(things, name, "category") != "Building" or not solids_resolved(things, name, "visual.mesh"):
         return False
     if solids_resolved(things, name, "thingClass") == "Building_Door" or solids_resolved(things, name, "visual.drawnBy"):

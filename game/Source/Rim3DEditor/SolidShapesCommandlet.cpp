@@ -1,6 +1,8 @@
 #include "SolidShapesCommandlet.h"
 
 #include "ColonySim/Defs.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "ColonySim/Solids.h"
 #include "CompGeom/ConvexDecomposition3.h"
 #include "DynamicMesh/DynamicMesh3.h"
@@ -289,9 +291,90 @@ namespace
 		return FFileHelper::SaveStringToFile(Text, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	}
 
+	/**
+	 * A machine as AircraftSubsystem draws it (assets/aircraft.json): its meshes, all in the model's frame (the body and every
+	 * part at rest, or every mesh in its art folder), and the model's turn (noseYaw) and lift (groundLiftCm) under the actor,
+	 * whose +X is the nose. False when the file has no entry for it.
+	 */
+	bool SolidShapesMachine(const FString& Name, TArray<UStaticMesh*>& OutMeshes, double& OutYaw, double& OutLiftCm)
+	{
+		static TSharedPtr<FJsonObject> Machines;
+		static bool bRead = false;
+		if (!bRead)
+		{
+			bRead = true;
+			FString Text;
+			TSharedPtr<FJsonObject> Root;
+			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), TEXT("assets/aircraft.json")));
+			if (FFileHelper::LoadFileToString(Text, *File) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) && Root.IsValid())
+			{
+				const TSharedPtr<FJsonObject>* Found = nullptr;
+				if (Root->TryGetObjectField(TEXT("aircraft"), Found))
+				{
+					Machines = *Found;
+				}
+			}
+		}
+		const TSharedPtr<FJsonObject>* Entry = nullptr;
+		if (!Machines.IsValid() || !Machines->TryGetObjectField(Name, Entry))
+		{
+			return false;
+		}
+		const TSharedPtr<FJsonObject>& J = *Entry;
+		OutYaw = J->HasField(TEXT("noseYaw")) ? J->GetNumberField(TEXT("noseYaw")) : 0.0;
+		OutLiftCm = J->HasField(TEXT("groundLiftCm")) ? J->GetNumberField(TEXT("groundLiftCm")) : 0.0;
+		const TCHAR* const ArtRoot = TEXT("/Game/Rim3D/Generated/Buildings");
+		FString Folder;
+		FString Art;
+		if (J->TryGetStringField(TEXT("artFolder"), Folder) && !Folder.IsEmpty())
+		{
+			TArray<FAssetData> Assets;
+			IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+			Registry.SearchAllAssets(true);
+			Registry.GetAssetsByPath(FName(*Folder), Assets, true);
+			Assets.Sort([](const FAssetData& A, const FAssetData& B) { return A.GetObjectPathString() < B.GetObjectPathString(); });
+			for (const FAssetData& Asset : Assets)
+			{
+				if (Asset.AssetClassPath == UStaticMesh::StaticClass()->GetClassPathName())
+				{
+					if (UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset()))
+					{
+						OutMeshes.Add(Mesh);
+					}
+				}
+			}
+		}
+		else if (J->TryGetStringField(TEXT("art"), Art) && !Art.IsEmpty())
+		{
+			OutMeshes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), ArtRoot, *Art, *Art, *Art), nullptr, LOAD_NoWarn | LOAD_Quiet));
+			const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
+			if (J->TryGetArrayField(TEXT("parts"), Parts))
+			{
+				for (const TSharedPtr<FJsonValue>& V : *Parts)
+				{
+					const TSharedPtr<FJsonObject> P = V.IsValid() ? V->AsObject() : nullptr;
+					FString PartName;
+					if (P.IsValid() && P->TryGetStringField(TEXT("name"), PartName))
+					{
+						const FString Full = Art + TEXT("_") + PartName;
+						if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), ArtRoot, *Full, *Full, *Full), nullptr, LOAD_NoWarn | LOAD_Quiet))
+						{
+							OutMeshes.Add(Mesh);
+						}
+					}
+				}
+			}
+		}
+		return true;
+	}
+
 	/** Whether a Things def has a shape for walkers to measure (the same list as colony::solidShapeOf and tools/check_defs.py). */
 	bool SolidShapesWanted(const colony::Def& Def)
 	{
+		if (Def.has("aircraft"))
+		{
+			return !Def.text("visual.mesh").empty();  // a machine with a model (docs/design/solids.md "Machines")
+		}
 		if (Def.text("category") != "Building" || Def.text("visual.mesh").empty())
 		{
 			return false;
@@ -523,15 +606,29 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		}
 		const std::string MeshPath = Def.text("visual.mesh");
 		const FString MeshKey = UTF8_TO_TCHAR(MeshPath.c_str());
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *MeshKey);
+		// A machine (docs/design/solids.md "Machines"): measured whole as AircraftSubsystem draws it, in its actor's frame
+		// (metres forward, left, up), which the sim turns as the machine stands.
+		const bool bMachine = Def.has("aircraft");
+		TArray<UStaticMesh*> MachineMeshes;
+		double MachineYaw = 0.0;
+		double MachineLiftCm = 0.0;
+		if (bMachine && !SolidShapesMachine(Name, MachineMeshes, MachineYaw, MachineLiftCm))
+		{
+			UE_LOG(LogSolidShapes, Warning, TEXT("%s: no entry in assets/aircraft.json (the sim uses its hit spheres)"), *Name);
+			Report.Add(FString::Printf(TEXT("%s\tno machine entry"), *Name));
+			++Failed;
+			continue;
+		}
+		UStaticMesh* Mesh = bMachine ? nullptr : LoadObject<UStaticMesh>(nullptr, *MeshKey);
 
 		// The whole model as the game shows it standing: its mesh, and its moving parts where their held clips leave them.
 		FSolidHash Hash;
 		Hash.Text(SolidShapesVersion);
-		const double Scale = FMath::Clamp(Def.number("visual.scale", 1.0), 0.1, 10.0);
-		const FVector3d At(Def.numberAt("visual.meshAt", 0, 0.0) * 100.0, Def.numberAt("visual.meshAt", 1, 0.0) * 100.0, Def.numberAt("visual.meshAt", 2, 0.0) * 100.0);
-		const double Yaw = Def.number("visual.meshYaw", 0.0);
-		const bool bWalk = Def.has("walkOn");
+		const double Scale = bMachine ? 1.0 : FMath::Clamp(Def.number("visual.scale", 1.0), 0.1, 10.0);
+		const FVector3d At = bMachine ? FVector3d(0.0, 0.0, MachineLiftCm)
+			: FVector3d(Def.numberAt("visual.meshAt", 0, 0.0) * 100.0, Def.numberAt("visual.meshAt", 1, 0.0) * 100.0, Def.numberAt("visual.meshAt", 2, 0.0) * 100.0);
+		const double Yaw = bMachine ? MachineYaw : Def.number("visual.meshYaw", 0.0);
+		const bool bWalk = !bMachine && Def.has("walkOn");
 		const double FootX = FMath::Max(1.0, Def.numberAt("size", 0, 1.0));
 		const double FootY = FMath::Max(1.0, Def.numberAt("size", 1, 1.0));
 		Hash.Number(Scale);
@@ -542,7 +639,19 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		Hash.Number(bWalk ? FootX : 0.0);
 		Hash.Number(bWalk ? FootY : 0.0);
 		UE::Geometry::FDynamicMesh3 Source;
-		if (!SolidShapesAddMesh(Mesh, FTransform::Identity, Source, Hash))
+		bool bAdded = false;
+		if (bMachine)
+		{
+			for (UStaticMesh* Piece : MachineMeshes)
+			{
+				bAdded = SolidShapesAddMesh(Piece, FTransform::Identity, Source, Hash) || bAdded;
+			}
+		}
+		else
+		{
+			bAdded = SolidShapesAddMesh(Mesh, FTransform::Identity, Source, Hash);
+		}
+		if (!bAdded)
 		{
 			UE_LOG(LogSolidShapes, Warning, TEXT("%s: no mesh at %s (the sim uses its visual parts or footprint box)"), *Name, *MeshKey);
 			Report.Add(FString::Printf(TEXT("%s\tno model\t%s"), *Name, *MeshKey));
@@ -596,7 +705,7 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		const bool bLocalCurrent = InLocal && InLocal->Hash == HashNow;
 		const FSolidEntry* InOut = Out.Find(Name);
 		const bool bNeedShape = bForce || (!OutFile.IsEmpty() ? !(InOut && InOut->Hash == HashNow) : (bCollision && !bRepoCurrent && !bLocalCurrent));
-		const bool bNeedCollision = bCollision && (bForce || Measured.FindRef(MeshKey) != HashNow);
+		const bool bNeedCollision = !bMachine && bCollision && (bForce || Measured.FindRef(MeshKey) != HashNow);
 		if (!bRepoCurrent)
 		{
 			Stale.Add(Name);

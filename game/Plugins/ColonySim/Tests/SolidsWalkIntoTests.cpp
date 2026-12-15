@@ -1,5 +1,7 @@
 // "I never ever want to see clipping issues again" (sneed 2026-12-15, docs/design/solids.md): people sent across every model
 // in the game, from all four sides, are never inside its shape. They walk round it, vault it or clamber over it.
+#include "ColonySim/Aircraft.h"
+#include "ColonySim/BodyMotion.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -13,6 +15,8 @@
 
 #include <doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <string>
@@ -47,14 +51,41 @@ struct WalkIntoResult {
 WalkIntoResult walkInto(const std::shared_ptr<const DefDatabase>& defs, const std::string& name) {
     WalkIntoResult out;
     Sim sim(SimSettings{5, 40, 0, 0, true}, defs);
-    const Entity thing = sim.things().spawn(name, CellPos{20, 20, 0});
-    if (thing == kNoEntity) {
-        return out;
+    entt::registry& reg = sim.things().registry();
+    CellRect rect{20, 20, 1, 1, 0};
+    if (const Def* def = defs->find("Things", name); def != nullptr && def->has("aircraft")) {
+        // A machine (solids.md "Machines"): parked at a slant, its plates where it stands.
+        sim.submit(AircraftCommand{AircraftAction::Spawn, name, 0, kNoEntity, 20.5f, 20.5f, 0.5f});
+        sim.step();
+        if (sim.aircraft().all().empty()) {
+            return out;
+        }
+        const std::vector<SolidPlate> plates = sim.map().solids().platesOf(solidMachineKey(sim.aircraft().all().back().id));
+        if (plates.empty()) {
+            return out;
+        }
+        float minX = 1.0e9f;
+        float minY = 1.0e9f;
+        float maxX = -1.0e9f;
+        float maxY = -1.0e9f;
+        for (const SolidPlate& p : plates) {
+            minX = std::min(minX, p.minX);
+            minY = std::min(minY, p.minY);
+            maxX = std::max(maxX, p.maxX);
+            maxY = std::max(maxY, p.maxY);
+        }
+        rect = CellRect{static_cast<int>(std::floor(minX)), static_cast<int>(std::floor(minY)),
+                        static_cast<int>(std::floor(maxX)) - static_cast<int>(std::floor(minX)) + 1,
+                        static_cast<int>(std::floor(maxY)) - static_cast<int>(std::floor(minY)) + 1, 0};
+    } else {
+        const Entity thing = sim.things().spawn(name, CellPos{20, 20, 0});
+        if (thing == kNoEntity) {
+            return out;
+        }
+        const Footprint* footprint = reg.try_get<Footprint>(thing);
+        rect = footprint != nullptr ? footprint->rect() : CellRect{20, 20, 1, 1, 0};
     }
     out.placed = true;
-    entt::registry& reg = sim.things().registry();
-    const Footprint* footprint = reg.try_get<Footprint>(thing);
-    const CellRect rect = footprint != nullptr ? footprint->rect() : CellRect{20, 20, 1, 1, 0};
     const int midX = rect.minX + rect.sizeX / 2;
     const int midY = rect.minY + rect.sizeY / 2;
     const int west = rect.minX - 5;
@@ -133,7 +164,9 @@ TEST_CASE("Solids: people sent across every model in the game are never inside i
     for (const DefId id : defs->idsOfKind("Things")) {
         const Def& def = defs->get(id);
         const SolidShape shape = solidShapeOf(*defs, def);
-        if (shape.hulls.empty() || def.numberAt("size", 0, 1.0) > 6.0 || def.numberAt("size", 1, 1.0) > 6.0) {
+        if (shape.hulls.empty() || def.numberAt("size", 0, 1.0) > 6.0 || def.numberAt("size", 1, 1.0) > 6.0 ||
+            (def.has("aircraft") && !def.flag("aircraft.ground") && def.defName() != "Drone_Skyrider")) {
+            // (Of the flyers, the riding drone stands where people walk; the gunship and shuttle take a whole pad.)
             continue;
         }
         if (const char* only = std::getenv("WALKINTO_DEBUG"); only != nullptr && def.defName() != only) {
@@ -165,4 +198,65 @@ TEST_CASE("Solids: people sent across every model in the game are never inside i
     CHECK_MESSAGE(inside.empty(), "inside: " << inside);
     CHECK_MESSAGE(phased.empty(), "went through everything after being stuck: " << phased);
     CHECK_MESSAGE(stuck.empty(), "didn't get across: " << stuck);
+}
+
+TEST_CASE("Solids: a person walking past a big machine keeps its whole width away, not a man's") {
+    // docs/design/solids.md "Big bodies" (sneed 2026-12-15): walkers keep each other's own body radius apart.
+    const std::shared_ptr<const DefDatabase> defs = walkIntoDefs();
+    Sim sim(SimSettings{5, 40, 0, 0, true}, defs);
+    entt::registry& reg = sim.things().registry();
+    const Entity mech = sim.things().spawn("Mech_Centurion", CellPos{20, 20, 0});
+    const Entity walker = sim.things().spawn("Human", CellPos{12, 20, 0});
+    CHECK(mech != kNoEntity);
+    CHECK(walker != kNoEntity);
+    if (mech == kNoEntity || walker == kNoEntity) {
+        return;
+    }
+    reg.emplace<Colonist>(walker);
+    sim.jobs().addWorker(walker);
+    sim.submit(DraftCommand{walker, true});
+    sim.step();
+    sim.submit(MoveOrderCommand{walker, CellPos{28, 20, 0}});
+    const float apart = sim.combat().motion().bodyRadius(mech) + kPawnRadius;
+    CHECK(apart > 1.4f);
+    float closest = 1.0e9f;
+    for (int step = 0; step < 400; ++step) {
+        sim.step();
+        const Position& a = reg.get<Position>(walker);
+        const Position& b = reg.get<Position>(mech);
+        closest = std::min(closest, std::hypot(a.x - b.x, a.y - b.y));
+    }
+    MESSAGE("closest " << closest << " m, bodies " << apart << " m");
+    CHECK(closest > apart * 0.9f);
+    const Position& end = reg.get<Position>(walker);
+    CHECK(std::hypot(end.x - 28.5f, end.y - 20.5f) < 2.0f);
+}
+
+TEST_CASE("Solids: a parked machine stands in its shape where it is parked, and has none in the air") {
+    // docs/design/solids.md "Machines".
+    const std::shared_ptr<const DefDatabase> defs = walkIntoDefs();
+    Sim sim(SimSettings{5, 60, 0, 0, true}, defs);
+    sim.submit(AircraftCommand{AircraftAction::Spawn, "Drone_Skyrider", 0, kNoEntity, 30.5f, 30.5f, 1.2f});
+    sim.step();
+    CHECK_FALSE(sim.aircraft().all().empty());
+    if (sim.aircraft().all().empty()) {
+        return;
+    }
+    const uint32_t id = sim.aircraft().all().back().id;
+    const Entity key = solidMachineKey(id);
+    CHECK(solidIsMachineKey(key));
+    CHECK_FALSE(sim.things().registry().valid(key));
+    const std::vector<SolidPlate> parked = sim.map().solids().platesOf(key);
+    CHECK_FALSE(parked.empty());
+    CHECK(sim.map().solids().hits(30.5f, 30.5f, 0.2f, 0));
+    CHECK(sim.map().solids().cellState(CellPos{30, 30, 0}) != SolidCell::Clear);
+    sim.submit(AircraftCommand{AircraftAction::Patrol, "", id, kNoEntity, 45.0f, 45.0f, 0.0f});
+    bool flew = false;
+    for (int step = 0; step < 600 && !flew; ++step) {
+        sim.step();
+        flew = sim.aircraft().find(id) != nullptr && sim.aircraft().find(id)->phase == AircraftPhase::Flying;
+    }
+    CHECK(flew);
+    CHECK(sim.map().solids().platesOf(key).empty());
+    CHECK_FALSE(sim.map().solids().hits(30.5f, 30.5f, 0.2f, 0));
 }
