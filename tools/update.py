@@ -39,6 +39,34 @@ STAMPS_FILE = STATE_DIR / "stamps.json"
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
 DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+
+
+def find_blender():
+    """BLENDER if set, else Blender 5.2 (what the MakeHuman steps were made with), else the newest Blender installed
+    (sneed's PC moved to 5.3 and every Blender step was skipped as "needs blender"). The pick goes to the steps' own
+    Python too (mh_creator.py, scan_skin.py read BLENDER)."""
+    if os.environ.get("BLENDER"):
+        return os.environ["BLENDER"]
+    if Path(DEFAULT_BLENDER).exists():
+        return DEFAULT_BLENDER
+    found = sorted(Path(DEFAULT_BLENDER).parent.parent.glob("Blender*/blender.exe"), reverse=True)
+    if not found:
+        return DEFAULT_BLENDER
+    carry_mpfb(found[0])
+    return str(found[0])
+
+
+def carry_mpfb(blender):
+    """The MakeHuman add-on (MPFB) was installed for Blender 5.2; a newer Blender has its own add-on folder. Copy it
+    across once so the MakeHuman steps can enable it there (its data stays where 5.2 keeps it, mh_export.py)."""
+    roaming = Path(os.environ.get("APPDATA", "")) / "Blender Foundation" / "Blender"
+    version = re.sub(r"^Blender\s*", "", Path(blender).parent.name)
+    source = roaming / "5.2" / "extensions" / "user_default" / "mpfb"
+    target = roaming / version / "extensions" / "user_default" / "mpfb"
+    if version and version != "5.2" and source.is_dir() and not target.exists():
+        import shutil
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+        say(f"copied the MakeHuman add-on (MPFB) from Blender 5.2 to Blender {version}")
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -497,7 +525,9 @@ def build(engine, threads=None):
 def update(args):
     steps = load_steps()
     stamps = load_stamps()
-    blender = os.environ.get("BLENDER", DEFAULT_BLENDER)
+    blender = find_blender()
+    if Path(blender).exists():
+        os.environ["BLENDER"] = blender
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
