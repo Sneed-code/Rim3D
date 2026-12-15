@@ -10,7 +10,7 @@
 #     update imports them; the WAVs are in the repo) and the game update queued. If only the star port merge is
 #     missing, a merge-only retry is queued behind it (at most 4 tries). Anything else leaves the PR open.
 # Logged in C:\Dev\Rim3D\game\Saved\yrxrmz\<Tag>\progress.txt. Run as a pcqueue job.
-param([string]$Branch = "claude/project-thread-yrxrmz", [int]$Pr = 0, [string]$Tag = "t1", [int]$Needs = 646,
+param([string]$Branch = "claude/project-thread-yrxrmz", [int]$Pr = 648, [string]$Tag = "t1", [int]$Needs = 646,
       [switch]$MergeOnly, [string]$Tested = "", [int]$Try = 1)
 $ErrorActionPreference = "Continue"
 (Get-Process -Id $PID).PriorityClass = "BelowNormal"
