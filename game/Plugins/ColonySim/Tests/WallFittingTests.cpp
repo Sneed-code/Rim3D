@@ -9,6 +9,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Power.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -42,6 +43,8 @@ std::shared_ptr<const DefDatabase> fitDefs() {
 }
 
 bool fitFailed(const Sim& sim) {
+    for (const Event& e : sim.events())
+        if (e.type == EventType::CommandFailed) MESSAGE(e.message);
     return std::any_of(sim.events().begin(), sim.events().end(), [](const Event& e) { return e.type == EventType::CommandFailed; });
 }
 
@@ -52,6 +55,8 @@ DefId fitDefOf(const Sim& sim, Entity e) { return sim.things().registry().get<Th
 TEST_CASE("A cooler's plan brings its outdoor unit on the tile behind the wall, and cancelling takes both") {
     const auto defs = fitDefs();
     Sim sim(SimSettings{11, 48, 0, 0, true}, defs);
+    std::string researchError;
+    FIT_REQUIRE(sim.research().unlock("AirConditioning", researchError));
     const DefId compressor = defs->idOf("Things", "CoolerCompressor");
     FIT_REQUIRE(compressor.valid());
     // Facing north: cold side (the room) at y + 1, the outdoor unit at y - 1.
