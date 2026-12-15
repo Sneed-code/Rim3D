@@ -896,8 +896,13 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const bool bAlt = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
 				if (bAlt && !bShift && !bCtrl)
 				{
-					// Alt+P: the Goliath piloted mech (sneed 2026-12-13), 7 m ahead and to the left: F beside it climbs in.
-					Spawn.def = "Mech_Goliath";
+					// Alt+P: the Goliath piloted mech (sneed 2026-12-13), 7 m ahead and to the left: F beside it climbs in. Pressed
+					// again, the Vanguard warsuits in turn, one for each weapon (sneed 2026-12-15).
+					static const char* const PilotedMachines[] = {"Mech_Goliath", "Mech_Vanguard_Sword", "Mech_Vanguard_Hammer", "Mech_Vanguard_Axe",
+						"Mech_Vanguard_Rifle", "Mech_Vanguard_Plasma"};
+					static int32 PilotedNext = 0;
+					Spawn.def = PilotedMachines[PilotedNext % UE_ARRAY_COUNT(PilotedMachines)];
+					++PilotedNext;
 					Spawn.x = Me->x + static_cast<float>(Ahead.X) * 7.0f - static_cast<float>(Ahead.Y) * 3.0f;
 					Spawn.y = Me->y + static_cast<float>(Ahead.Y) * 7.0f + static_cast<float>(Ahead.X) * 3.0f;
 					Spawn.yaw = Rad;

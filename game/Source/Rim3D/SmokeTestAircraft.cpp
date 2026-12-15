@@ -4,6 +4,7 @@
 // the hive insects. Pictures of each, from the overseer camera at noon.
 #include "SmokeTest.h"
 
+#include "Animation/AnimSequence.h"
 #include "HAL/IConsoleManager.h"
 
 #include "AircraftSubsystem.h"
@@ -20,6 +21,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -59,6 +61,14 @@ namespace
 		float GoliathY = 0.0f;
 		float GoliathMoved = 0.0f;
 		FString GoliathClips;
+		// The Vanguard warsuit (sneed 2026-12-15).
+		uint32 Suit = 0;
+		bool bSuitBoarded = false;
+		bool bSuitPilotClip = false;
+		FString SuitClips;
+		colony::Entity SuitFoe = colony::kNoEntity;
+		int32 SuitStep = 0;
+		uint64 SuitBlows = 0;
 	};
 }
 
@@ -763,6 +773,183 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		Notes.Add(FString::Printf(TEXT("aircraft_goliath_wreck: %d pieces"), Pieces));
 	};
 	Phases.Add(MoveTemp(GoliathWreck));
+
+	// The Vanguard warsuit (sneed 2026-12-15): the colonist climbs in through its back (its own clip), it draws its hammer,
+	// swings a light string and a heavy ground slam at a raider, then it is broken and throws the colonist out of its back.
+	const auto SuitClip = [=, this]()
+	{
+		const FString Clip = Air()->GetClip(State->Suit);
+		if (!Clip.IsEmpty() && !State->SuitClips.Contains(Clip))
+		{
+			State->SuitClips += (State->SuitClips.IsEmpty() ? TEXT("") : TEXT(" ")) + Clip;
+		}
+	};
+	FPhase SuitIn;
+	SuitIn.Name = TEXT("aircraft_vanguard");
+	SuitIn.WarmupSeconds = 11.0f;
+	SuitIn.MeasureSeconds = 1.0f;
+	SuitIn.ScreenshotAt = 0.5f;
+	SuitIn.Setup = [=, this]()
+	{
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!Me)
+		{
+			Fail(TEXT("aircraft_vanguard: no colonist"));
+			return;
+		}
+		colony::AircraftCommand Spawn;
+		Spawn.action = colony::AircraftAction::Spawn;
+		Spawn.def = "Mech_Vanguard_Hammer";
+		Spawn.x = Me->x + 2.0f;
+		Spawn.y = Me->y;
+		Spawn.yaw = 0.0f;
+		Bridge()->Submit(Spawn);
+		Bridge()->StepOnce();
+		Bridge()->StepOnce();
+		State->Suit = Bridge()->GetCurrentSnapshot().aircraft.back().id;
+		colony::AircraftCommand Mount;
+		Mount.action = colony::AircraftAction::Mount;
+		Mount.id = State->Suit;
+		Mount.pawn = State->Rider;
+		Bridge()->Submit(Mount);
+	};
+	SuitIn.OnFrame = [=, this]()
+	{
+		if (const colony::AircraftView* V = Find(State->Suit))
+		{
+			State->bSuitBoarded = State->bSuitBoarded || V->board == static_cast<uint8>(colony::SuitBoard::Enter);
+			UAnimSequence* PilotClip = nullptr;
+			float At = 0.0f;
+			FTransform Frame;
+			State->bSuitPilotClip = State->bSuitPilotClip || Air()->GetRiderClip(State->Rider, PilotClip, At, Frame);
+			SuitClip();
+			Aim(V->x, V->y, 2.0f, 2.0f);
+		}
+	};
+	SuitIn.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Suit);
+		if (!V || V->rider != State->Rider || !State->bSuitBoarded)
+		{
+			Fail(TEXT("aircraft_vanguard: the colonist did not climb into the warsuit"));
+		}
+		if (V && V->board != 0)
+		{
+			Fail(TEXT("aircraft_vanguard: still climbing in after 11 s"));
+		}
+		if (Air()->HasArt(State->Suit) && !Air()->IsSuitWeaponDrawn(State->Suit))
+		{
+			Fail(TEXT("aircraft_vanguard: the hammer is still on its back"));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_vanguard: boarded %d, pilot clip %d, model %s, weapon in hand %d, clips %s"), State->bSuitBoarded ? 1 : 0,
+			State->bSuitPilotClip ? 1 : 0, Air()->HasArt(State->Suit) ? TEXT("yes") : TEXT("no (box)"), Air()->IsSuitWeaponDrawn(State->Suit) ? 1 : 0,
+			*State->SuitClips));
+	};
+	Phases.Add(MoveTemp(SuitIn));
+
+	FPhase SuitFight;
+	SuitFight.Name = TEXT("aircraft_vanguard_fight");
+	SuitFight.WarmupSeconds = 7.0f;
+	SuitFight.MeasureSeconds = 1.0f;
+	SuitFight.ScreenshotAt = 0.5f;
+	SuitFight.Setup = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Suit);
+		colony::Sim* FightSim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		if (!V || !FightSim)
+		{
+			return;
+		}
+		const colony::CellPos At{static_cast<int32>(V->x + FMath::Cos(V->yaw) * 2.2f), static_cast<int32>(V->y + FMath::Sin(V->yaw) * 2.2f), 0};
+		State->SuitFoe = FightSim->things().spawn("Human", At);
+		std::string Error;
+		FightSim->fighters().setFaction(State->SuitFoe, 2, Error);
+		State->SuitStep = 0;
+		State->SuitBlows = V->blowsLanded;
+	};
+	SuitFight.OnFrame = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Suit);
+		if (!V)
+		{
+			return;
+		}
+		// Taps for the light string (a press every 1.4 s), then one held press for the heavy slam.
+		const int32 Step = State->SuitStep++;
+		colony::PilotCommand Pilot;
+		Pilot.pawn = State->Rider;
+		Pilot.steer = true;
+		Pilot.steerYaw = V->yaw;
+		const int32 Cycle = Step % 45;
+		Pilot.fire = Step < 135 && Cycle < 2;
+		Pilot.heavy = Step >= 150 && Step < 152;
+		Bridge()->Submit(Pilot);
+		SuitClip();
+		Aim(V->x, V->y, 2.0f, 2.0f);
+	};
+	SuitFight.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Suit);
+		const uint64 Blows = V ? V->blowsLanded - State->SuitBlows : 0;
+		if (Blows == 0)
+		{
+			Fail(TEXT("aircraft_vanguard_fight: no blow landed on the raider"));
+		}
+		if (Air()->HasArt(State->Suit) && !State->SuitClips.Contains(TEXT("Hammer_Attack")))
+		{
+			Fail(FString::Printf(TEXT("aircraft_vanguard_fight: no hammer attack clip played (%s)"), *State->SuitClips));
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_vanguard_fight: %llu blows landed, clips %s"), static_cast<unsigned long long>(Blows), *State->SuitClips));
+	};
+	Phases.Add(MoveTemp(SuitFight));
+
+	FPhase SuitWreck;
+	SuitWreck.Name = TEXT("aircraft_vanguard_eject");
+	SuitWreck.WarmupSeconds = 4.0f;
+	SuitWreck.MeasureSeconds = 1.0f;
+	SuitWreck.ScreenshotAt = 0.5f;
+	SuitWreck.Setup = [=, this]()
+	{
+		if (colony::Sim* WreckSim = const_cast<colony::Sim*>(Bridge()->GetSim()))
+		{
+			// Two thirds, then a third: plates come off, it burns; then broken.
+			WreckSim->aircraft().damage(State->Suit, 900.0f, colony::kNoEntity);
+			Bridge()->StepOnce();
+			WreckSim->aircraft().damage(State->Suit, 1.0e6f, colony::kNoEntity);
+		}
+	};
+	SuitWreck.OnFrame = [=, this]()
+	{
+		if (const colony::AircraftView* V = Find(State->Suit))
+		{
+			Aim(V->x, V->y, 1.0f, 3.0f);
+		}
+	};
+	SuitWreck.Verify = [=, this]()
+	{
+		const colony::AircraftView* V = Find(State->Suit);
+		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!V || V->phase < static_cast<uint8>(colony::AircraftPhase::Crashing))
+		{
+			Fail(TEXT("aircraft_vanguard_eject: not wrecked"));
+		}
+		if (Me && Me->riding != 0)
+		{
+			Fail(TEXT("aircraft_vanguard_eject: the colonist is still inside"));
+		}
+		float Behind = 0.0f;
+		if (V && Me)
+		{
+			Behind = -((Me->x - V->x) * FMath::Cos(V->yaw) + (Me->y - V->y) * FMath::Sin(V->yaw));
+			if (Behind < 1.0f)
+			{
+				Fail(FString::Printf(TEXT("aircraft_vanguard_eject: the colonist landed %.1f m behind it, not thrown out of its back"), Behind));
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("aircraft_vanguard_eject: %d pieces, colonist %.1f m behind, ejections %llu"), Air()->GetWreckPieces(State->Suit), Behind,
+			static_cast<unsigned long long>(Bridge()->GetSim() ? Bridge()->GetSim()->aircraft().ejections() : 0)));
+	};
+	Phases.Add(MoveTemp(SuitWreck));
 
 	// 10. The seraph and the two hive insects (pictures; the insects take a hive colour).
 	FPhase Hive;

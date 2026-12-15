@@ -694,6 +694,18 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    // A warsuit (SuitSpec): the pilot climbing in (1) or out (2) and how far along (0 to 1); the weapon's act (SuitAct:
+    // 1 light blow, 2 heavy blow, 3 reload, 4 charge, 5 shot recoil) and how far along, the light blow in its string (0
+    // to 2), and the magazine.
+    uint8_t board = 0;
+    float boardShare = 0.0f;
+    uint8_t act = 0;
+    float actShare = 0.0f;
+    float actSeconds = 0.0f;
+    int combo = 0;
+    int ammo = 0;
+    int magazine = 0;
+    uint64_t blowsLanded = 0;
 };
 
 struct ShuttleView {

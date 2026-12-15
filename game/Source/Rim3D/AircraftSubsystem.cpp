@@ -23,6 +23,7 @@
 #include "Serialization/JsonSerializer.h"
 
 #include "KeyBindings.h"
+#include "LiveFireSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -173,6 +174,55 @@ void UAircraftSubsystem::ReadConfig()
 			C.MuzzleBones.Add(FName(*B));
 		}
 		Names(TEXT("wreck"), C.Wreck);
+		const TSharedPtr<FJsonObject>* MassPtr = nullptr;
+		if (J->TryGetObjectField(TEXT("wreckMassKg"), MassPtr) && MassPtr && MassPtr->IsValid())
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Piece : (*MassPtr)->Values)
+			{
+				C.WreckMassKg.Add(Piece.Key, static_cast<float>(Piece.Value->AsNumber()));
+			}
+		}
+		const TSharedPtr<FJsonObject>* SuitPtr = nullptr;
+		if (J->TryGetObjectField(TEXT("suit"), SuitPtr) && SuitPtr && SuitPtr->IsValid())
+		{
+			const TSharedPtr<FJsonObject>& S = *SuitPtr;
+			C.bSuit = true;
+			S->TryGetStringField(TEXT("weapon"), C.SuitWeapon);
+			S->TryGetStringField(TEXT("weaponMesh"), C.WeaponMesh);
+			S->TryGetStringField(TEXT("magMesh"), C.MagMesh);
+			S->TryGetStringField(TEXT("pawnEnter"), C.PawnEnter);
+			S->TryGetStringField(TEXT("pawnExit"), C.PawnExit);
+			FString Bone;
+			if (S->TryGetStringField(TEXT("gripBone"), Bone))
+			{
+				C.GripBone = FName(*Bone);
+			}
+			if (S->TryGetStringField(TEXT("holsterBone"), Bone))
+			{
+				C.HolsterBone = FName(*Bone);
+			}
+			if (S->TryGetStringField(TEXT("magBone"), Bone))
+			{
+				C.MagBone = FName(*Bone);
+			}
+			C.DrawShare = FMath::Clamp(static_cast<float>(AircraftNum(S, TEXT("drawShare"), C.DrawShare)), 0.0f, 1.0f);
+			C.WeaponKg = FMath::Max(1.0f, static_cast<float>(AircraftNum(S, TEXT("weaponKg"), C.WeaponKg)));
+			const auto SuitBones = [&S](const TCHAR* Key, TArray<FName>& Out)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if (S->TryGetArrayField(Key, A) && A)
+				{
+					for (const TSharedPtr<FJsonValue>& V : *A)
+					{
+						Out.Add(FName(*V->AsString()));
+					}
+				}
+			};
+			SuitBones(TEXT("platesStage1"), C.PlatesStage1);
+			SuitBones(TEXT("platesStage2"), C.PlatesStage2);
+			SuitBones(TEXT("sparkBones"), C.SparkBones);
+			SuitBones(TEXT("fireBones"), C.FireBones);
+		}
 		C.NoseYaw = static_cast<float>(AircraftNum(J, TEXT("noseYaw"), C.NoseYaw));
 		C.GroundLift = static_cast<float>(AircraftNum(J, TEXT("groundLiftCm"), C.GroundLift));
 		AircraftVec(J, TEXT("boxSizeM"), C.BoxSizeM);
@@ -974,6 +1024,10 @@ void UAircraftSubsystem::MakeSkeletal(FMachine& M)
 			UE_LOG(LogAircraftDraw, Warning, TEXT("%s: no clip %s"), *C.Skeletal, *Path);
 		}
 	}
+	if (C.bSuit)
+	{
+		MakeSuit(M);
+	}
 	M.ClipNow.Reset();
 	PlayClip(M, TEXT("IdleOff"), true, 1.0f);
 }
@@ -1031,12 +1085,37 @@ void UAircraftSubsystem::PoseSkeletal(FMachine& M, const colony::AircraftView& V
 	{
 		if (!M.bWrecked)
 		{
+			if (C.bSuit)
+			{
+				// A warsuit's back blows open (the sim has thrown its pilot out) and it falls apart, burning.
+				Play("eject", Body);
+				Play("death", M.Actor->GetActorLocation());
+			}
 			BreakApart(M, View);
+		}
+		M.WreckAge += Delta;
+		if (C.bSuit && M.WreckAge < 120.0f)
+		{
+			if (ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>())
+			{
+				Live->AddBodyFire(M.Actor, nullptr, NAME_None, M.Actor->GetActorLocation(), true);
+			}
+			M.SparkIn -= Delta;
+			if (M.SparkIn <= 0.0f)
+			{
+				M.SparkIn = 2.0f;
+				Play("fire", M.Actor->GetActorLocation());
+			}
 		}
 		return;
 	}
 	if (!M.Skel)
 	{
+		return;
+	}
+	if (C.bSuit)
+	{
+		PoseSuit(M, View, Along, Delta);
 		return;
 	}
 	// Bullets pinging off its armour: each time its hit points drop.
@@ -1135,6 +1214,410 @@ void UAircraftSubsystem::PoseSkeletal(FMachine& M, const colony::AircraftView& V
 	}
 }
 
+// ---- Warsuits (the Vanguard, sneed 2026-12-15) -----------------------------------------------------------------------
+
+void UAircraftSubsystem::MakeSuit(FMachine& M)
+{
+	const FMachineConfig& C = *M.Config;
+	const FString W = C.SuitWeapon;
+	// The suit's own clips beyond a walker's, and the chosen weapon's.
+	TArray<FString> Roles = {TEXT("HatchOpen"), TEXT("HatchClose"), TEXT("Eject"), TEXT("PowerUp"), TEXT("WalkBack"), TEXT("HitBack"), TEXT("HitSide"),
+		TEXT("HitFront"), TEXT("Death")};
+	for (const TCHAR* Part : {TEXT("_Draw"), TEXT("_Holster"), TEXT("_Idle"), TEXT("_Walk"), TEXT("_Run"), TEXT("_Attack1"), TEXT("_Attack2"),
+			 TEXT("_Attack3"), TEXT("_Heavy"), TEXT("_Aim"), TEXT("_Fire"), TEXT("_Reload"), TEXT("_Charge")})
+	{
+		Roles.Add(W + Part);
+	}
+	for (const FString& Role : Roles)
+	{
+		const FString Name = FPaths::GetBaseFilename(C.ClipPrefix) + Role;
+		const FString Path = FPaths::GetPath(C.ClipPrefix) / Name + TEXT(".") + Name;
+		if (UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			M.Clips.Add(Role, Clip);
+		}
+	}
+	M.PawnEnter = C.PawnEnter.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *C.PawnEnter, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	M.PawnExit = C.PawnExit.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *C.PawnExit, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (UStaticMesh* Mesh = C.WeaponMesh.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *C.WeaponMesh, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		M.Weapon = AircraftMeshComponent(M.Actor, M.Skel, Mesh);
+	}
+	if (UStaticMesh* Mesh = C.MagMesh.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *C.MagMesh, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		M.Mag = AircraftMeshComponent(M.Actor, M.Skel, Mesh);
+		M.Mag->AttachToComponent(M.Skel, FAttachmentTransformRules::SnapToTargetNotIncludingScale, C.MagBone);
+	}
+	HoldSuitWeapon(M, false);
+	UE_LOG(LogAircraftDraw, Display, TEXT("Warsuit %s: %d clips, weapon %s, pilot clips %d/%d"), *C.Art, M.Clips.Num(), M.Weapon ? *W : TEXT("missing"),
+		M.PawnEnter ? 1 : 0, M.PawnExit ? 1 : 0);
+}
+
+void UAircraftSubsystem::SuitBoardClip(const FMachine& M, uint8 Board, float BoardShare, FString& OutRole, float& OutShare, float* OutPawnShare)
+{
+	const bool bIn = Board == static_cast<uint8>(colony::SuitBoard::Enter);
+	const auto Length = [&M](const TCHAR* Role)
+	{
+		const TObjectPtr<UAnimSequence>* Clip = M.Clips.Find(Role);
+		return Clip && *Clip ? (*Clip)->GetPlayLength() : 0.0f;
+	};
+	// In: HatchOpen then Enter (the pilot climbs during Enter). Out: Exit (the pilot climbs down) then HatchClose.
+	const FString First = bIn ? TEXT("HatchOpen") : TEXT("Exit");
+	const FString Second = bIn ? TEXT("Enter") : TEXT("HatchClose");
+	const float A = Length(*First);
+	const float B = Length(*Second);
+	const float Total = A + B;
+	const float T = FMath::Clamp(BoardShare, 0.0f, 1.0f) * Total;
+	const bool bFirst = Total <= 0.0f || T < A || B <= 0.0f;
+	OutRole = bFirst ? First : Second;
+	OutShare = bFirst ? (A > 0.0f ? T / A : BoardShare) : (T - A) / B;
+	if (OutPawnShare)
+	{
+		const bool bPawnClipFirst = !bIn;  // the pilot's clip runs with Enter (second) or Exit (first)
+		*OutPawnShare = bPawnClipFirst ? (bFirst ? OutShare : 1.0f) : (bFirst ? 0.0f : OutShare);
+	}
+}
+
+void UAircraftSubsystem::HoldSuitWeapon(FMachine& M, bool bInHand)
+{
+	M.bWeaponInHand = bInHand;
+	if (M.Weapon && M.Skel)
+	{
+		M.Weapon->AttachToComponent(M.Skel, FAttachmentTransformRules::SnapToTargetNotIncludingScale, bInHand ? M.Config->GripBone : M.Config->HolsterBone);
+	}
+}
+
+void UAircraftSubsystem::PoseSuit(FMachine& M, const colony::AircraftView& View, float Along, float Delta)
+{
+	const FMachineConfig& C = *M.Config;
+	USoundSubsystem* Sound = GetWorld()->GetSubsystem<USoundSubsystem>();
+	const auto Play = [this, &View, Sound](const char* Slot, const FVector& At)
+	{
+		const FString Cue = MachineSound(View, Slot);
+		if (Sound && !Cue.IsEmpty())
+		{
+			Sound->PlayCue(Cue, At);
+		}
+	};
+	const FVector Chest = M.Actor->GetActorLocation() + FVector(0.0, 0.0, 240.0);
+	const FVector Foot = M.Actor->GetActorLocation();
+	const FString W = C.SuitWeapon;
+	// A clip held at a share of its length (the sim times climbs, blows, reloads and charges; the clip follows).
+	const auto Hold = [this, &M](const FString& Role, float Share)
+	{
+		const TObjectPtr<UAnimSequence>* Clip = M.Clips.Find(Role);
+		if (!Clip || !*Clip)
+		{
+			return false;
+		}
+		PlayClip(M, Role, false, 0.0f);
+		M.Skel->SetPosition(FMath::Clamp(Share, 0.0f, 1.0f) * (*Clip)->GetPlayLength(), false);
+		return true;
+	};
+	const auto Crossed = [](float Before, float Now, float Mark) { return Before < Mark && Now >= Mark; };
+
+	// Hits: bullets crack off the plates; a big drop is a heavy blow. Past two thirds and one third of its health plates
+	// come off (their bones hidden, the damaged frame under them shows), with a tearing sound and sparks.
+	if (M.LastHp >= 0.0f && View.health < M.LastHp - 0.0001f)
+	{
+		Play(M.LastHp - View.health > 0.03f ? "hitHeavy" : "hit", Chest);
+	}
+	M.LastHp = View.health;
+	const int32 Stage = View.health < 0.33f ? 2 : (View.health < 0.66f ? 1 : 0);
+	if (Stage > M.SuitStage)
+	{
+		for (int32 S = M.SuitStage + 1; S <= Stage; ++S)
+		{
+			for (const FName& Bone : S == 1 ? C.PlatesStage1 : C.PlatesStage2)
+			{
+				if (M.Skel->GetBoneIndex(Bone) != INDEX_NONE)
+				{
+					M.Skel->HideBoneByName(Bone, EPhysBodyOp::PBO_None);
+				}
+			}
+		}
+		Play("plateBreak", Chest);
+		M.SuitStage = Stage;
+	}
+	if (M.SuitStage >= 1 && C.SparkBones.Num() > 0)
+	{
+		M.SparkIn -= Delta;
+		if (M.SparkIn <= 0.0f)
+		{
+			M.SparkIn = M.SuitStage >= 2 ? 1.2f : 2.5f;
+			const FName Bone = C.SparkBones[FMath::RandRange(0, C.SparkBones.Num() - 1)];
+			Play("sparks", M.Skel->GetBoneIndex(Bone) != INDEX_NONE ? M.Skel->GetSocketLocation(Bone) : Chest);
+		}
+	}
+	if (M.SuitStage >= 2)
+	{
+		if (ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>())
+		{
+			const FName Bone = C.FireBones.Num() > 0 ? C.FireBones[0] : NAME_None;
+			const bool bBone = Bone != NAME_None && M.Skel->GetBoneIndex(Bone) != INDEX_NONE;
+			Live->AddBodyFire(M.Actor, bBone ? M.Skel.Get() : nullptr, bBone ? Bone : NAME_None, bBone ? M.Skel->GetSocketLocation(Bone) : Chest, false);
+		}
+	}
+
+	const bool bRidden = View.rider != colony::kNoEntity;
+	M.bRidden = bRidden;
+	// The pilot breathing in the cockpit, every few seconds while sealed in.
+	if (bRidden && View.board == static_cast<uint8>(colony::SuitBoard::None))
+	{
+		M.BreatheIn -= Delta;
+		if (M.BreatheIn <= 0.0f)
+		{
+			M.BreatheIn = 4.0f;
+			Play("breathing", Chest);
+		}
+	}
+	// The pilot climbing in or out: the hatch clip at the sim's share of the climb, the back's sounds at its ends.
+	if (View.board != M.LastBoard)
+	{
+		if (View.board == static_cast<uint8>(colony::SuitBoard::Enter))
+		{
+			Play("hatch", Chest);
+			Play("hatchOpen", Chest);
+		}
+		else if (View.board == static_cast<uint8>(colony::SuitBoard::Exit))
+		{
+			HoldSuitWeapon(M, false);
+			Play("powerDown", Chest);
+			Play("hatchOpen", Chest);
+		}
+		else if (M.LastBoard == static_cast<uint8>(colony::SuitBoard::Enter))
+		{
+			Play("hatchClose", Chest);
+			Play("powerUp", Chest);
+			M.bDrawing = M.Clips.Contains(W + TEXT("_Draw"));
+			M.OneShotLeft = 0.0f;
+			if (M.bDrawing)
+			{
+				M.ClipNow.Reset();
+				PlayClip(M, W + TEXT("_Draw"), false, 1.0f);
+				M.OneShotLeft = M.Clips[W + TEXT("_Draw")]->GetPlayLength();
+				Play("draw", Chest);
+			}
+			else
+			{
+				HoldSuitWeapon(M, true);
+			}
+		}
+		else
+		{
+			Play("hatchClose", Chest);
+		}
+		M.LastBoard = View.board;
+	}
+	if (View.board != 0)
+	{
+		// Climbing in: the back opens (HatchOpen), then the pilot climbs in and it shuts (Enter). Climbing out: it opens
+		// and lets the pilot down (Exit), then shuts (HatchClose). The sim's climb time is both clips end to end.
+		FString Role;
+		float Share = 0.0f;
+		SuitBoardClip(M, View.board, View.boardShare, Role, Share, nullptr);
+		Hold(Role, Share);
+		return;
+	}
+	// Drawing the weapon over the shoulder after climbing in: it leaves the back part way through.
+	if (M.bDrawing)
+	{
+		M.OneShotLeft -= Delta;
+		const TObjectPtr<UAnimSequence>* Draw = M.Clips.Find(W + TEXT("_Draw"));
+		const float Length = Draw && *Draw ? (*Draw)->GetPlayLength() : 1.0f;
+		if (!M.bWeaponInHand && M.OneShotLeft <= Length * (1.0f - C.DrawShare))
+		{
+			HoldSuitWeapon(M, true);
+		}
+		if (M.OneShotLeft > 0.0f && FMath::Abs(Along) < 0.3f && View.act == 0)
+		{
+			return;
+		}
+		M.bDrawing = false;
+		HoldSuitWeapon(M, bRidden);
+	}
+	if (!bRidden && M.bWeaponInHand)
+	{
+		HoldSuitWeapon(M, false);
+	}
+
+	// The weapon's act: each clip held at the sim's share of it, with its sounds.
+	const uint8 Act = View.act;
+	const float Share = View.actShare;
+	const float Was = Act == M.LastAct ? M.LastActShare : 0.0f;
+	if (View.blowsLanded > M.LastBlows && M.LastBlows > 0)
+	{
+		Play("blowHit", Chest + M.Actor->GetActorForwardVector() * 250.0);
+	}
+	M.LastBlows = View.blowsLanded;
+	M.LastAct = Act;
+	M.LastActShare = Share;
+	if (Act == static_cast<uint8>(colony::SuitAct::Light) || Act == static_cast<uint8>(colony::SuitAct::Heavy))
+	{
+		const bool bHeavy = Act == static_cast<uint8>(colony::SuitAct::Heavy);
+		const FString Role = bHeavy ? W + TEXT("_Heavy") : FString::Printf(TEXT("%s_Attack%d"), *W, FMath::Clamp(View.combo, 0, 2) + 1);
+		if (Crossed(Was, Share, bHeavy ? 0.4f : 0.25f) || (Was == 0.0f && Share > 0.0f && !bHeavy && Share >= 0.25f))
+		{
+			Play("swing", Chest);
+		}
+		if (Hold(Role, Share))
+		{
+			return;
+		}
+	}
+	else if (Act == static_cast<uint8>(colony::SuitAct::Reload))
+	{
+		if (W == TEXT("Plasma"))
+		{
+			if (Was == 0.0f)
+			{
+				Play("vent", Chest);
+			}
+		}
+		else
+		{
+			if (Crossed(Was, Share, 0.2f))
+			{
+				Play("magOut", Chest);
+			}
+			if (Crossed(Was, Share, 0.6f))
+			{
+				Play("magIn", Chest);
+			}
+			if (Crossed(Was, Share, 0.82f))
+			{
+				Play("bolt", Chest);
+			}
+		}
+		if (Hold(W + TEXT("_Reload"), Share))
+		{
+			return;
+		}
+	}
+	else if (Act == static_cast<uint8>(colony::SuitAct::Charge))
+	{
+		if (Was == 0.0f)
+		{
+			Play("charge", Chest);
+		}
+		if (Hold(W + TEXT("_Charge"), Share))
+		{
+			return;
+		}
+	}
+	else if (Act == static_cast<uint8>(colony::SuitAct::Shot) || (View.firing && FMath::Abs(Along) < 0.15f))
+	{
+		if (M.Clips.Contains(W + TEXT("_Fire")))
+		{
+			PlayClip(M, W + TEXT("_Fire"), false, 1.0f);
+			return;
+		}
+	}
+	else if (M.ClipNow == W + TEXT("_Fire") && M.Skel->GetSingleNodeInstance() && M.Skel->GetSingleNodeInstance()->IsPlaying())
+	{
+		return;  // the recoil plays out
+	}
+
+	// Moving or standing, the weapon's own walk, run and idle when it is in hand.
+	const float Speed = FMath::Abs(Along);
+	const float TurnDps = FMath::RadiansToDegrees(View.steer);
+	const bool bArmed = M.bWeaponInHand;
+	const auto Pick = [&M, &W, bArmed](const TCHAR* Own, const TCHAR* Plain)
+	{
+		const FString Armed = W + Own;
+		return bArmed && M.Clips.Contains(Armed) ? Armed : FString(Plain);
+	};
+	FString Role = bRidden ? Pick(TEXT("_Idle"), TEXT("Idle")) : TEXT("IdleOff");
+	float Rate = 1.0f;
+	bool bSprint = false;
+	if (Speed > 0.15f)
+	{
+		if (Along < -0.15f && M.Clips.Contains(TEXT("WalkBack")))
+		{
+			Role = TEXT("WalkBack");
+			Rate = FMath::Max(0.35f, Speed / (C.WalkMps * 0.65f));
+		}
+		else if (Speed > (C.RunMps + C.SprintMps) * 0.5f && M.Clips.Contains(TEXT("Sprint")))
+		{
+			Role = TEXT("Sprint");
+			Rate = Speed / C.SprintMps;
+			bSprint = true;
+		}
+		else if (Speed > C.WalkMps * 1.6f)
+		{
+			Role = Pick(TEXT("_Run"), TEXT("Gallop"));
+			Rate = Speed / C.RunMps;
+		}
+		else
+		{
+			Role = Pick(TEXT("_Walk"), TEXT("Walk"));
+			Rate = FMath::Max(0.35f, Speed / C.WalkMps);
+		}
+	}
+	else if (FMath::Abs(TurnDps) > 6.0f)
+	{
+		Role = TurnDps > 0.0f ? TEXT("TurnL") : TEXT("TurnR");
+		Rate = FMath::Clamp(FMath::Abs(TurnDps) / C.TurnDps, 0.35f, 2.0f);
+	}
+	const bool bTurning = Role.StartsWith(TEXT("Turn"));
+	if (bTurning && !M.bTurning)
+	{
+		Play("turn", Chest);
+	}
+	M.bTurning = bTurning;
+	if (!M.Clips.Contains(Role))
+	{
+		Role = bRidden ? TEXT("Idle") : TEXT("IdleOff");
+	}
+	PlayClip(M, Role, true, Rate);
+	// Footfalls: each half of a stride clip, a third of a turn.
+	if (UAnimSingleNodeInstance* Single = M.Skel->GetSingleNodeInstance(); Single && Single->GetLength() > 0.0f && (Speed > 0.15f || bTurning))
+	{
+		const float ClipShare = Single->GetCurrentTime() / Single->GetLength();
+		const int32 Beats = bTurning ? 3 : 2;
+		const int32 Before = FMath::FloorToInt(M.LastClipShare * Beats);
+		const int32 Now = FMath::FloorToInt(ClipShare * Beats);
+		if (Now != Before || ClipShare < M.LastClipShare)
+		{
+			Play(bSprint ? "sprint" : "step", Foot);
+			if (!bTurning && Speed > 0.15f)
+			{
+				Play("servo", Chest);
+			}
+		}
+		M.LastClipShare = ClipShare;
+	}
+}
+
+bool UAircraftSubsystem::GetRiderClip(colony::Entity Rider, UAnimSequence*& OutClip, float& OutSeconds, FTransform& OutFrame) const
+{
+	const colony::AircraftView* View = RiddenBy(Rider, nullptr);
+	if (!View || View->board == 0)
+	{
+		return false;
+	}
+	const FMachine* M = Machines.Find(View->id);
+	if (!M || !M->Actor)
+	{
+		return false;
+	}
+	UAnimSequence* Clip = View->board == static_cast<uint8>(colony::SuitBoard::Enter) ? M->PawnEnter.Get() : M->PawnExit.Get();
+	if (!Clip || Clip->GetPlayLength() <= 0.0f)
+	{
+		return false;
+	}
+	// The pilot's clip runs alongside the suit's Enter (or Exit) clip: it waits at its start while the back opens and
+	// rests at its end while the back shuts.
+	FString Role;
+	float Share = 0.0f;
+	float PawnShare = 0.0f;
+	SuitBoardClip(*M, View->board, View->boardShare, Role, Share, &PawnShare);
+	OutClip = Clip;
+	OutSeconds = FMath::Clamp(PawnShare, 0.0f, 1.0f) * Clip->GetPlayLength();
+	OutFrame = M->Actor->GetActorTransform();
+	return true;
+}
+
 void UAircraftSubsystem::BreakApart(FMachine& M, const colony::AircraftView& View)
 {
 	M.bWrecked = true;
@@ -1194,7 +1677,8 @@ void UAircraftSubsystem::BreakApart(FMachine& M, const colony::AircraftView& Vie
 		Box->SetEnableGravity(true);
 		Box->SetLinearDamping(0.2f);
 		Box->SetAngularDamping(0.5f);
-		Box->SetMassOverrideInKg(NAME_None, Piece == TEXT("Hull") ? 6000.0f : 1200.0f, true);
+		const float* PieceKg = M.Config->WreckMassKg.Find(Piece);
+		Box->SetMassOverrideInKg(NAME_None, PieceKg ? *PieceKg : (Piece == TEXT("Hull") ? 6000.0f : 1200.0f), true);
 		FVector Out = (Box->GetComponentLocation() - Centre).GetSafeNormal2D();
 		if (Out.IsNearlyZero())
 		{
@@ -1209,6 +1693,34 @@ void UAircraftSubsystem::BreakApart(FMachine& M, const colony::AircraftView& Vie
 	{
 		M.Skel->SetVisibility(false);
 		M.Skel->SetComponentTickEnabled(false);
+	}
+	// A warsuit's weapon falls with the pieces: in a box its size, at the mass its def gives, from where it was held.
+	if (M.Weapon && M.Weapon->GetStaticMesh())
+	{
+		const FBox Bounds = M.Weapon->GetStaticMesh()->GetBoundingBox();
+		const FTransform At = M.Weapon->GetComponentTransform();
+		UBoxComponent* Box = NewObject<UBoxComponent>(M.Actor);
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->SetBoxExtent(FVector::Max(Bounds.GetExtent() * At.GetScale3D() * 0.9f, FVector(5.0)));
+		Box->SetCollisionProfileName(TEXT("PhysicsActor"));
+		Box->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);
+		Box->SetCanEverAffectNavigation(false);
+		Box->SetHiddenInGame(true);
+		Box->SetWorldTransform(FTransform(At.GetRotation(), At.TransformPosition(Bounds.GetCenter())));
+		Box->RegisterComponent();
+		M.Weapon->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		M.Weapon->AttachToComponent(Box, FAttachmentTransformRules::KeepWorldTransform);
+		M.Weapon->SetVisibility(true);
+		Box->SetSimulatePhysics(true);
+		Box->SetEnableGravity(true);
+		Box->SetMassOverrideInKg(NAME_None, M.Config->WeaponKg, true);
+		Box->SetPhysicsLinearVelocity(FVector(Random.FRandRange(-150.0f, 150.0f), Random.FRandRange(-150.0f, 150.0f), Random.FRandRange(50.0f, 200.0f)));
+		M.WreckBodies.Add(Box);
+		if (M.Mag)
+		{
+			M.Mag->SetVisibility(false);
+		}
 	}
 	UE_LOG(LogAircraftDraw, Display, TEXT("Aircraft %u broke apart into %d wreck pieces"), View.id, Made);
 }

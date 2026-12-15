@@ -206,6 +206,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["steer"] = pilot->steer;
         j["steerYaw"] = pilot->steerYaw;
         j["steerPitch"] = pilot->steerPitch;
+        if (pilot->heavy || pilot->reload) {
+            j["heavy"] = pilot->heavy;
+            j["reload"] = pilot->reload;
+        }
         return j;
     }
     if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
@@ -2179,7 +2183,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "up", c.up, where) || !r.number(j, "aimX", c.aimX, where) || !r.number(j, "aimY", c.aimY, where) ||
                 !r.number(j, "aimZ", c.aimZ, where) || !r.flag(j, "hasAim", c.hasAim, where) || !r.flag(j, "fire", c.fire, where) ||
                 !r.flag(j, "boost", c.boost, where) || !r.flag(j, "steer", c.steer, where) || !r.number(j, "steerYaw", c.steerYaw, where) ||
-                !r.number(j, "steerPitch", c.steerPitch, where)) {
+                !r.number(j, "steerPitch", c.steerPitch, where) || (j.contains("heavy") && !r.flag(j, "heavy", c.heavy, where)) ||
+                (j.contains("reload") && !r.flag(j, "reload", c.reload, where))) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);

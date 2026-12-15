@@ -3463,7 +3463,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); suitSmokeStep(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
@@ -4631,6 +4631,17 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;
+        if (spec != nullptr && spec->suit.valid) {
+            view.board = static_cast<uint8_t>(a.boardKind);
+            view.boardShare = a.boardSteps > 0 ? std::clamp(1.0f - static_cast<float>(a.boardLeft) / static_cast<float>(a.boardSteps), 0.0f, 1.0f) : 0.0f;
+            view.act = static_cast<uint8_t>(a.act);
+            view.actShare = a.actSteps > 0 ? std::clamp(1.0f - static_cast<float>(a.actLeft) / static_cast<float>(a.actSteps), 0.0f, 1.0f) : 0.0f;
+            view.actSeconds = static_cast<float>(a.actSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+            view.combo = a.combo;
+            view.ammo = a.ammo;
+            view.magazine = spec->suit.weapon.magazine;
+            view.blowsLanded = a.blowsLanded;
+        }
         out.aircraft.push_back(view);
         // The rider sits on its seat.
         if (a.rider != kNoEntity) {
