@@ -326,6 +326,11 @@ std::string soundImpactCue(const DefDatabase& db, const Event& e, const SoundSte
         }
         case ProjectileHitKind::Rock: surface = "Stone"; old = "Impact_Rock"; break;
         case ProjectileHitKind::Building: {
+            // A building with its own struck sound (`visual.sound.hit`: the street props' poles, sign plates, cast iron).
+            if (const Def* struck = soundDef(db, e.struckDef); struck != nullptr && set == "Impact") {
+                const std::string own = soundSlot(*struck, "hit");
+                if (!own.empty() && db.find("SoundCues", own) != nullptr) return own;
+            }
             std::string m = soundMaterialOf(db, e.struckStuff);
             if (m.empty()) m = soundMaterialOf(db, e.struckDef);
             surface = m == "Wood" ? "Wood" : m == "Steel" ? "Steel" : m == "Flesh" ? "Dirt" : "Stone";  // sandbags thud like earth
@@ -676,6 +681,14 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         case EventType::PowerChanged: out.push_back(soundOn(e.message == "on" ? "Power_On" : "Power_Off", e.thing)); break;
         case EventType::ShortCircuit: out.push_back(soundAtCell("Short_Circuit", e.cell)); break;
         case EventType::RoofCollapsed: out.push_back(soundAtCell("Roof_Collapse", e.cell)); break;
+        case EventType::BuildingWrecked: {
+            // A building with its own breaking sound (`visual.sound.wrecked`: a lamp head bursting, a shelter's glass, a
+            // hydrant), played at its middle; others stay with what the blast or blow already made.
+            const Def* wrecked = soundDef(db, e.def);
+            const std::string own = wrecked != nullptr ? soundSlot(*wrecked, "wrecked") : std::string();
+            if (!own.empty() && db.find("SoundCues", own) != nullptr) out.push_back(soundAt(own.c_str(), e.x, e.y, e.z));
+            break;
+        }
         case EventType::ResearchDone: {
             SoundPlay p;
             p.cue = "Research_Done";

@@ -540,6 +540,18 @@ void URoadSubsystem::Rebuild()
 		PropComponent(Mesh)->AddInstance(FTransform(FRotationMatrix::MakeFromXZ(FVector(Forward.X, Forward.Y, 0.0), FVector::UpVector).Rotator(), Location), false);
 		++PropsPlaced;
 	};
+	// A kerb-side kit piece: its origin on the kerb face, its +Y pointing at the road centre.
+	const auto PlaceSideProp = [&](UStaticMesh* Mesh, const FVector2D& At, const FVector2D& Roadward, double Lift)
+	{
+		if (!Mesh || Holes.At(At.X, At.Y))
+		{
+			return;
+		}
+		const FVector Location(At.X * 100.0, At.Y * 100.0, (RdGround(Map, At.X, At.Y) + Lift) * 100.0);
+		const FRotator Turn = FRotationMatrix::MakeFromYZ(FVector(Roadward.X, Roadward.Y, 0.0), FVector::UpVector).Rotator();
+		PropComponent(Mesh)->AddInstance(FTransform(Turn, Location), false);
+		++PropsPlaced;
+	};
 
 	// ---- Segments ----
 	for (const colony::RoadSegment& Seg : Roads.segments())
@@ -842,9 +854,9 @@ void URoadSubsystem::Rebuild()
 				{
 					continue;
 				}
-				// The grate in the gutter, its long side along the kerb (the kit's +X runs along the road).
-				PlaceProp(DrainMesh, P + Left * (HalfWidth - RdGutter * 0.5), Dir, RdRoadLift - 0.01);
-				PlaceProp(DrainMesh, P - Left * (HalfWidth - RdGutter * 0.5), -Dir, RdRoadLift - 0.01);
+				// The grate in the gutter: the kit's origin sits on the kerb face and its +Y reaches out into the road.
+				PlaceSideProp(DrainMesh, P + Left * HalfWidth, -Left, RdRoadLift - 0.03);
+				PlaceSideProp(DrainMesh, P - Left * HalfWidth, Left, RdRoadLift - 0.03);
 			}
 			for (double At = Start + 18.0; At < End - 6.0; At += 45.0)
 			{
