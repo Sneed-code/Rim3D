@@ -6,8 +6,11 @@
 - Briefs and runner: tools/astra_mechs/ (_mech_common.md + briefs/ from mechs.py + make_mech_briefs.py; SA3 sound
   takes prompts_mechs.py/gen_mechs.py; mechs_job.ps1 -> run_mechs.sh, 3 at a time). PC outputs
   Rim3D_Codex\_mechs\<Model>\.
-- Next: import the 11 results, wire new clips (aggro, staggers, stunned, stomp/crush downed, specials), shields that
-  block projectiles, disruptor EMP/hack, damage FX sockets, wet mask, sounds; PC test; merge; update.
+- Done in this PR: sim domes/EMP/hack + Mech_Disruptor (docs/design/mech-warfare.md, tests MechWarfareTests.cpp);
+  all Astra clips wired by role (wire_mechs.py -> animal_art.json, mech_sounds.json, SoundCues/MechsAstra.json);
+  actor plays alert/aggro/directional hits/staggers/stun/stomp-downed/dome/EMP/hack clips, Fx-bone damage effects,
+  frame-keyed sounds; art step astra-mechs installs models + WAVs.
+- Next: PC test (build, art steps, mech smoke), merge, update.
 
 ## Log
 

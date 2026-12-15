@@ -351,6 +351,7 @@ void Sim::mechWarfareView(Entity entity, ThingView& view) const {
     }
     if (const MechAbilityWait* w = reg.try_get<MechAbilityWait>(entity)) {
         view.hackTarget = w->hackTarget;
+        view.pulseWait = w->pulseLeft;
     }
 }
 

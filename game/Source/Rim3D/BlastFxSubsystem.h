@@ -283,6 +283,8 @@ private:
 	};
 
 	void OnSimEvent(const colony::Event& Event);
+	/** A dome stopping a shot or collapsing, an EMP burst, a hack locking on (MechWarfare.h events). */
+	void MechWarfareFx(const colony::Event& Event);
 	/** A smoke or tox shell bursting: a sharp pop, gas jetting out and billowing up, canister bits (no fireball). */
 	void SpawnGasBurst(const FVector& Ground, float RadiusM, bool bTox);
 	/** The sim's gas cells (Snapshot::gas) drawn as low drifting clouds: grey-white smoke, sickly yellow-green tox gas. */
