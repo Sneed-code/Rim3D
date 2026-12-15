@@ -1,13 +1,13 @@
 # Job: remake the pistols (autopistol, machine pistol, revolver)
 
 Remake the game's three one-handed guns to the gun contract. Inputs: `old/<Def>/` (the old model and its contact
-sheet: keep the size and use it only as a starting idea; the new design should be clearly better). Make all three.
+sheet: keep the size and use it only as a starting idea; the new design should be clearly better). 
 
 | Def | Muzzle from grip origin | What it is |
 | --- | --- | --- |
-| `Gun_Autopistol` | 14 cm forward, 4.5 cm up | Full-size 10 mm-class semi-auto, 15-round double-stack mag, tilting-barrel short recoil, polymer frame, steel slide with front and rear serrations, external hammer, ambidextrous safety, accessory rail, three-dot sights. |
-| `Gun_MachinePistol` | 21 cm forward, 8 cm up | Compact select-fire 9 mm-class, 20-round stick mag that sticks out below the grip, folding front grip under the frame, fixed side charging knob, ported short barrel, small folding wire stock (folded in rest pose). |
-| `Gun_Revolver` | 25.6 cm forward, 7.5 cm up | Heavy double-action .44-class six-shot, swing-out cylinder on a crane opening to the left, ejector rod with star, full-lug barrel, rubber grip, adjustable rear sight. |
+| `Gun_Autopistol` | 14 cm forward, 4.5 cm up | Full-size semi-automatic pistol, 15-round double-stack mag, polymer frame, steel slide with front and rear serrations, external hammer, ambidextrous safety, accessory rail, three-dot sights. |
+| `Gun_MachinePistol` | 21 cm forward, 8 cm up | Compact machine pistol, 20-round stick mag that sticks out below the grip, folding front grip under the frame, fixed side charging knob, ported short barrel, small folding wire stock (folded in rest pose). |
+| `Gun_Revolver` | 25.6 cm forward, 7.5 cm up | Heavy six-shot revolver, swing-out cylinder on a crane opening to the left, ejector rod with star, full-lug barrel, rubber grip, adjustable rear sight. |
 
 Extra clips beyond the core set:
 - Autopistol and machine pistol: `Fire` slide cycle (barrel tilts), `FireLast` slide locks back, `Dry` from slide

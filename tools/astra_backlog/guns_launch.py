@@ -5,8 +5,8 @@
 
 Up to three jobs at once, each through run_astra.py (gpt-6.3-astra medium, ledger, DONE.txt). The first job starts with
 4 GB of RAM free (sneed 2026-12-15), the 2nd and 3rd only with 8 GB. If free RAM stays under 1.5 GB for 10 minutes the
-newest job is stopped and put back to wait (once; a second starve hands it to the queue), and none after 22:50 local (bedtime); jobs still waiting then are handed to the PC queue's side lane
-(tag v2ruqw), which runs them after its quiet hours. A job whose DONE.txt exists is skipped. Python standard library.
+newest job is stopped and put back to wait (once; a second starve hands it to the queue), and none between 22:50 and 10:00 local (bedtime to PC hours): it waits and carries on in the
+morning. A job whose DONE.txt exists is skipped. Python standard library.
 """
 import ctypes
 import json
@@ -27,16 +27,36 @@ STARVE_MIN = 10
 LAST_START = (22, 50)
 MODEL_WANT = ["manifest.json", "contact_sheet.jpg", "anim_sheet.jpg", "REPORT.md"]
 SOUND_WANT = ["cues.json", "sources.json", "REPORT.md"]
+# Round 2 (sneed 2026-12-15: round 1 lacked detail): one gun per job, final quality only; then the sound reruns.
 JOBS = [
-    ("Guns_Pistols", ["Gun_Autopistol", "Gun_MachinePistol", "Gun_Revolver"]),
-    ("Guns_Rifles", ["Gun_AssaultRifle", "Gun_HeavySMG", "Gun_HellcatRifle", "Gun_BoltActionRifle", "Gun_SniperRifle"]),
+    ("Gun_Autopistol", ["Gun_Autopistol"]),
+    ("Gun_AssaultRifle", ["Gun_AssaultRifle"]),
+    ("Gun_PumpShotgun", ["Gun_PumpShotgun"]),
+    ("Gun_LMG", ["Gun_LMG"]),
+    ("Gun_ChargeRifle", ["Gun_ChargeRifle"]),
+    ("Gun_GrenadeLauncher", ["Gun_GrenadeLauncher"]),
+    ("Gun_MachinePistol", ["Gun_MachinePistol"]),
+    ("Gun_HeavySMG", ["Gun_HeavySMG"]),
+    ("Gun_ChainShotgun", ["Gun_ChainShotgun"]),
+    ("Gun_Minigun", ["Gun_Minigun"]),
+    ("Gun_ChargeLance", ["Gun_ChargeLance"]),
+    ("Gun_IncendiaryLauncher", ["Gun_IncendiaryLauncher"]),
+    ("Gun_Revolver", ["Gun_Revolver"]),
+    ("Gun_HellcatRifle", ["Gun_HellcatRifle"]),
+    ("Gun_TechShotgun", ["Gun_TechShotgun"]),
+    ("Gun_Incinerator", ["Gun_Incinerator"]),
+    ("Gun_PulseLaser", ["Gun_PulseLaser"]),
+    ("Gun_SmokeLauncher", ["Gun_SmokeLauncher"]),
+    ("Gun_BoltActionRifle", ["Gun_BoltActionRifle"]),
+    ("Gun_NeedleGun", ["Gun_NeedleGun"]),
+    ("Gun_EMPLauncher", ["Gun_EMPLauncher"]),
+    ("Gun_SniperRifle", ["Gun_SniperRifle"]),
+    ("Gun_HeavyChargeBlaster", ["Gun_HeavyChargeBlaster"]),
+    ("Gun_ToxbombLauncher", ["Gun_ToxbombLauncher"]),
+    ("Gun_TripleRocketLauncher", ["Gun_TripleRocketLauncher"]),
+    ("Gun_DoomsdayLauncher", ["Gun_DoomsdayLauncher"]),
     ("Guns_Sounds_Shared", None),
-    ("Guns_Shotguns", ["Gun_PumpShotgun", "Gun_ChainShotgun", "Gun_TechShotgun"]),
     ("Guns_Sounds_A", None),
-    ("Guns_Heavies", ["Gun_LMG", "Gun_Minigun", "Gun_Incinerator"]),
-    ("Guns_Energy", ["Gun_ChargeRifle", "Gun_ChargeLance", "Gun_PulseLaser", "Gun_NeedleGun", "Gun_HeavyChargeBlaster"]),
-    ("Guns_Launchers", ["Gun_GrenadeLauncher", "Gun_IncendiaryLauncher", "Gun_SmokeLauncher", "Gun_EMPLauncher",
-                        "Gun_ToxbombLauncher", "Gun_TripleRocketLauncher", "Gun_DoomsdayLauncher"]),
     ("Guns_Sounds_B", None),
 ]
 
@@ -91,11 +111,11 @@ def main():
                 say(f"{name}: ended (exit {p.returncode})")
                 del running[name]
         now = datetime.now()
-        late = (now.hour, now.minute) >= LAST_START or now.hour < 9
-        if late and waiting:
-            for n, (name, guns) in enumerate(waiting):
-                toQueue(name, guns, n)
-            waiting = []
+        late = (now.hour, now.minute) >= LAST_START or now.hour < 10
+        if late:  # bedtime to PC hours: start nothing, running jobs finish
+            say(f"quiet hours: {len(waiting)} waiting, {sorted(running)} running")
+            time.sleep(600)
+            continue
         if running and freeGb() < STARVE_GB:
             starveSince = starveSince or time.time()
             if time.time() - starveSince >= STARVE_MIN * 60:
@@ -105,8 +125,7 @@ def main():
                 del running[name]
                 guns = dict(JOBS)[name]
                 if name in retried:
-                    toQueue(name, guns, 99)
-                    say(f"{name}: starved of RAM twice, handed to the queue")
+                    say(f"{name}: starved of RAM twice, dropped")
                 else:
                     retried.add(name)
                     waiting.insert(0, (name, guns))

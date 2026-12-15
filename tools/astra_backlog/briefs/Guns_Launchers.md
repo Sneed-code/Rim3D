@@ -6,7 +6,7 @@ only). Five are break-open or single-shot launchers and must still look like **d
 
 | Def | Muzzle from grip origin | What it is |
 | --- | --- | --- |
-| `Gun_GrenadeLauncher` | 42 cm fwd, 5 cm up | Single-shot 40 mm break-open launcher, wood or polymer stock, flip-up ladder sight, olive-drab steel. Round: frag grenade with a gold ogive. |
+| `Gun_GrenadeLauncher` | 42 cm fwd, 5 cm up | Single-shot break-open grenade launcher, wood or polymer stock, flip-up ladder sight, olive-drab steel. Round: frag grenade with a gold ogive. |
 | `Gun_IncendiaryLauncher` | 42 cm fwd, 5 cm up | Same family, heavier barrel with a heat jacket, red-banded rounds, a stencilled flame warning. |
 | `Gun_SmokeLauncher` | 42 cm fwd, 5 cm up | Same family, short barrel, folding stock, pale green or grey rounds. |
 | `Gun_EMPLauncher` | 58 cm fwd, 12.3 cm up | Spacer single-shot launcher with a side-opening breech, coil rings round the barrel, blue-white status light; round: EMP canister. |

@@ -5,8 +5,8 @@ only; the tech shotgun's old model followed a picture sneed liked, keep its over
 
 | Def | Muzzle from grip origin | What it is |
 | --- | --- | --- |
-| `Gun_PumpShotgun` | 86 cm fwd, 7.8 cm up | 12-gauge pump-action, 6-round tube under the barrel, steel receiver, wood or polymer pump and stock, bead sight, side ejection port right, loading gate underneath, shell carrier on the receiver's left side with 4 spare shells. |
-| `Gun_ChainShotgun` | 54.7 cm fwd, 13.2 cm up | Automatic 12-gauge combat shotgun, 10-round drum magazine under the gun, gas-operated, top carry handle with sight, left charging handle, heavy shroud. |
+| `Gun_PumpShotgun` | 86 cm fwd, 7.8 cm up | Pump-action shotgun, 6-round tube under the barrel, steel receiver, wood or polymer pump and stock, bead sight, side ejection port right, loading gate underneath, shell carrier on the receiver's left side with 4 spare shells. |
+| `Gun_ChainShotgun` | 54.7 cm fwd, 13.2 cm up | Automatic combat shotgun, 10-round drum magazine under the gun, top carry handle with sight, left charging handle, heavy shroud. |
 | `Gun_TechShotgun` | 86 cm fwd, 6.4 cm up | Spacer charge shotgun: fires one charged blast, then a power cell recharges (glow builds); swappable `Cell` behind the grip with a latch. |
 
 Extra clips beyond the core set:

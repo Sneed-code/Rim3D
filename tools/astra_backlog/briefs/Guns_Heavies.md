@@ -6,7 +6,7 @@ outputs are in `old/` use them as the starting point. No rainbow heat tint and n
 
 | Def | Muzzle from grip origin | What it is |
 | --- | --- | --- |
-| `Gun_LMG` | 78 cm fwd, 11.8 cm up | Belt-fed 7.62 mm-class light machine gun, 60-round soft or hard box on the left feeding a disintegrating-link belt, top feed cover with feed tray, quick-change barrel with carry handle, bipod, open bolt. |
+| `Gun_LMG` | 78 cm fwd, 11.8 cm up | Belt-fed light machine gun, 60-round soft or hard box on the left feeding a disintegrating-link belt, top feed cover with feed tray, quick-change barrel with carry handle, bipod. |
 | `Gun_Minigun` | 88 cm fwd, 16.5 cm up (support hand sits 14 cm to the left on a side handle) | Man-portable six-barrel rotary gun, electric drive, 250-round ammo box hanging under the left side feeding by a flexible chute, two handles (rear trigger grip, side grip), heat glow only as a separate `T_Gun_Minigun_HeatMask.png` near the muzzles. |
 | `Gun_Incinerator` | 64 cm fwd, 10.8 cm up | Pressurised napalm flamethrower: wand with a pilot light at the nozzle (`S_Pilot` socket), a swappable fuel canister (`Cell` bone plays the canister) under the barrel with a quick-connect and pressure gauge. |
 
