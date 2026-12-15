@@ -1,0 +1,15 @@
+﻿19:13:51 start
+19:13:51 agy /c/Users/thill/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Local/agy/bin/agy.exe
+20:46:18 neon exit 0
+20:46:18 CoolerSplit sheet=True glb=True
+20:46:18 copied CoolerSplit -> CoolerSplit
+20:46:18 CoolerCompressor sheet=True glb=True
+20:46:19 copied CoolerCompressor -> CoolerCompressor
+20:46:19 VentGrille sheet=True glb=True
+20:46:19 copied VentGrille -> VentGrille
+20:46:19 PowerConduit sheet=True glb=True
+20:46:19 copied PowerConduit -> PowerConduit
+20:46:19 PianoNeon sheet=True glb=True
+20:46:19 copied PianoNeon -> Piano
+20:46:19 PokerTableNeon sheet=True glb=True
+20:46:19 copied PokerTableNeon -> PokerTable
