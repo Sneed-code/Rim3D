@@ -78,7 +78,7 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
   write "merged on local test pass, CI out of minutes" in the PR.
 - After merging, update sneed's game headlessly: `python tools\update.py` in `C:\Dev\Rim3D` (no game launch, no
   pop-ups). PC jobs (updates, PC builds, smokes) go through the PC job queue (`tools/pcqueue`,
-  `docs/setup/pcqueue.md`); wait with its `wait` command, never with timed check-ins. Never leave `C:\Dev\Rim3D` off `main`; test PRs in separate clones (`docs/setup/update.md`).
+  `docs/setup/pcqueue.md`); wait with its `wait` command, never with timed check-ins. Never leave `C:\Dev\Rim3D` off `main`; test PRs with `pcqueue.py test` in the shared warm copy (batched, `docs/setup/pcqueue.md`).
 - Write your status note in `docs/status/<branch-suffix>.md` in the same PR (never `STATUS.md`). New ideas from sneed go in `BACKLOG.md`.
 - One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (test scenes under Debug on the
   title). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
