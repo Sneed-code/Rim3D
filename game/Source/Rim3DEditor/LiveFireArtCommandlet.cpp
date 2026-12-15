@@ -245,9 +245,11 @@ namespace
 			}
 		}
 		// The default is the template's own look; the game scales it with Fire.Live.Gain and the exposure.
-		const float Value = TemplateGain > 0.0f ? TemplateGain : Default;
+		// live_fire.json's value wins: the template's own (the material's 1.0, or Temperature Color Gain through an
+		// emitter binding) is only logged (PC test 2026-12-14: the material default 1.0 replaced the 0.3 we set).
+		const float Value = Default > 0.0f ? Default : FMath::Max(TemplateGain, 0.01f);
 		Store.SetParameterValue(Value, Gain, true);
-		Lines.Add(FString::Printf(TEXT("    User.%s default %.4f (%s)"), *UserParam, Value, TemplateGain > 0.0f ? TEXT("the template's") : TEXT("live_fire.json's")));
+		Lines.Add(FString::Printf(TEXT("    User.%s default %.4f (template's %.4f)"), *UserParam, Value, TemplateGain));
 		return Bound;
 	}
 
@@ -315,11 +317,11 @@ namespace
 			return C;
 		};
 		UMaterialExpressionCustom* Opacity = Custom(TEXT("TreeCharOpacity"), CMOT_Float1,
-			TEXT("float ember = saturate((K - 0.62) * 6.0) * saturate(Glow);\n")
+			TEXT("float ember = saturate((K - 0.78) * 8.0) * saturate(Glow);\n")
 			TEXT("float soot = saturate(Char * (0.55 + 0.9 * P));\n")
 			TEXT("return saturate(max(soot, ember));"), -100);
 		UMaterialExpressionCustom* Embers = Custom(TEXT("TreeCharGlow"), CMOT_Float3,
-			TEXT("float ember = saturate((K - 0.62) * 6.0);\n")
+			TEXT("float ember = saturate((K - 0.78) * 8.0);\n")
 			TEXT("return Glow * ember * ember * float3(1.0, 0.3, 0.05);"), 150);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Opacity, TEXT(""), MP_Opacity);
 		auto* Unexposed = Cast<UMaterialExpressionEyeAdaptationInverse>(Node(UMaterialExpressionEyeAdaptationInverse::StaticClass(), -200, 150));

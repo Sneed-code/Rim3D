@@ -54,9 +54,9 @@ namespace
 		TEXT("Fire.Smoke"), 1, TEXT("1 draws smoke over fires, 0 draws none."), ECVF_Default);
 
 	TAutoConsoleVariable<float> GFireTreeCharSeconds(
-		TEXT("Fire.TreeCharSeconds"), 25.0f, TEXT("Seconds of burning that char a tree black (docs/design/live-fire.md \"Burning trees\")."), ECVF_Default);
+		TEXT("Fire.TreeCharSeconds"), 12.0f, TEXT("Seconds of burning that char a tree black (docs/design/live-fire.md \"Burning trees\")."), ECVF_Default);
 	TAutoConsoleVariable<float> GFireTreeGlow(
-		TEXT("Fire.TreeGlow"), 1.6f, TEXT("How bright the embers in a burning tree's bark glow (1: bright, whatever the exposure)."), ECVF_Default);
+		TEXT("Fire.TreeGlow"), 0.6f, TEXT("How bright the embers in a burning tree's bark glow (1: bright, whatever the exposure)."), ECVF_Default);
 
 	const TCHAR* const FireTreeCharPath = TEXT("/Game/Rim3D/Generated/LiveFire/M_TreeChar.M_TreeChar");
 

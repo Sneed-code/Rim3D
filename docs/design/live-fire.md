@@ -36,7 +36,7 @@ solve, drawn by ray marching through the grid, the flames lighting their own smo
   like the tree, box from the tree's size, `Fire.Live.TreeResScale` 1.25 times the cells), so the flames climb the trunk
   and crown. The tree is swapped for a copy (the terrain hides its instance, `UTerrainSubsystem::SetPlantSuppressed`) that
   carries a char overlay (`M_TreeChar`, made by the art step): soot patches that blacken over `Fire.TreeCharSeconds`
-  (25 s) up to 95%, and glowing ember cracks while it burns (`Fire.TreeGlow`, fading 20 s after). `Fire.Live.Trees 0`
+  (12 s) up to 95%, and dim glowing ember cracks while it burns (`Fire.TreeGlow` 0.6, fading 20 s after). `Fire.Live.Trees 0`
   turns tree sims off.
 - **No flat cards**: with live fire on, nothing falls back to the old flipbook flames (`Fire.Live.Fallback` 0): a fire the
   budget can't take a sim for yet shows no flame until it gets one. Trails of falling burning drops are sparks.
@@ -66,10 +66,11 @@ whole; 0: its `WorldSpaceSize` set to the fire's box, `Fire.Live.HeightRatio`), 
 The game's light is physical (sun 110,000 lux, the camera's exposure follows the sky, EV 15 at noon). The templates'
 flame emission was made for a plain test scene: in the game it showed nothing at noon and burned out to white at night.
 The art step adds a user parameter `User.LiveFireGain` to each system, binds the volume material's `FireGain` to it and
-gives it the template's own value as its default; the game sets it every frame to that value times `Fire.Live.Gain` (1)
+gives it `assets/live_fire.json`'s `gain.default` (0.3 to 0.45: the emission at EV 9); the game sets it every frame to that value times `Fire.Live.Gain` (1)
 times `2^(Fire.Live.GainFollow (0.85) * (EV - Fire.Live.GainRefEV (9)))` (PC test 2026-12-14: the template's own value
 showed nothing at noon and white at night), so flames keep their orange-red core and dark sooty smoke at noon and don't glare at night. Smoke colours are set per
-system in `assets/live_fire.json` (`Smoke Color`), dark grey-brown for ground fire, near black for bursts.
+system in `assets/live_fire.json` (`Smoke Color`, and `Density Albedo` 0.3 for fire, 0.12 to 0.15 for blasts: the
+templates' 1.0 lit the smoke into white walls), with `Fire Color` tinting the flames toward a wood fire's orange.
 
 ## The art step
 
