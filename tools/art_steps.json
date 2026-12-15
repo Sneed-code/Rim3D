@@ -451,6 +451,34 @@
       ]
     },
     {
+      "name": "vanguard-copy",
+      "what": "Copy the Vanguard warsuit Astra made (Rim3D_Codex\\_suit\\Vanguard) into the game's source files, and list the pilot's four clips",
+      "after": ["mixamo-motions"],
+      "inputs": ["tools/vanguard_copy.py"],
+      "makes": ["assets/raw/codex/Mech_Vanguard/Mech_Vanguard.glb", "game/Saved/Mocap/Pilot/Pawn_Enter.fbx"],
+      "run": [{"python": ["tools/vanguard_copy.py"]}]
+    },
+    {
+      "name": "vanguard-art",
+      "what": "The Vanguard warsuit: its body and 64 clips, its five weapons, magazine and heatsink, its ten wreck pieces",
+      "after": ["vanguard-copy"],
+      "inputs": ["assets/vanguard_art.json"],
+      "raw": ["assets/raw/codex/Mech_Vanguard"],
+      "makes": ["game/Content/Rim3D/Generated/Animals/Mech_Vanguard"],
+      "run": [
+        {"commandlet": "AnimalArt", "args": ["-List=assets/vanguard_art.json", "-nullrhi"]},
+        {"commandlet": "GunArt", "args": ["-List=assets/vanguard_art.json", "-nullrhi"]}
+      ]
+    },
+    {
+      "name": "vanguard-pilot-clips",
+      "what": "The Vanguard pilot's own clips: climbing in through the back, climbing out, thrown out, sitting in",
+      "after": ["vanguard-copy", "makehuman-clips"],
+      "inputs": ["tools/vanguard_copy.py"],
+      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Pilot/A_Pawn_Enter.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Pilot/A_Pawn_Exit.uasset"],
+      "run": [{"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=Pawn_Enter,Pawn_Exit,Pawn_Eject,Pawn_Pilot", "-nullrhi"]}]
+    },
+    {
       "name": "codex-art",
       "what": "Codex buildings, items and weapons",
       "inputs": ["assets/codex_art.json"],

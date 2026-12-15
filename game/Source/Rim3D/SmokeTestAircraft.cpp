@@ -786,7 +786,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	};
 	FPhase SuitIn;
 	SuitIn.Name = TEXT("aircraft_vanguard");
-	SuitIn.WarmupSeconds = 11.0f;
+	SuitIn.WarmupSeconds = 12.0f;
 	SuitIn.MeasureSeconds = 1.0f;
 	SuitIn.ScreenshotAt = 0.5f;
 	SuitIn.Setup = [=, this]()
@@ -835,7 +835,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		}
 		if (V && V->board != 0)
 		{
-			Fail(TEXT("aircraft_vanguard: still climbing in after 11 s"));
+			Fail(TEXT("aircraft_vanguard: still climbing in after 12 s"));
 		}
 		if (Air()->HasArt(State->Suit) && !Air()->IsSuitWeaponDrawn(State->Suit))
 		{
