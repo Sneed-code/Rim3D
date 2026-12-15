@@ -48,6 +48,8 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // Whether a walker vaults low furniture its path crosses (walkerVaults: people); others give a blocked walk up and path again.
+    void setVaults(std::function<bool(Entity)> vaults) { vaults_ = std::move(vaults); }
     void step(entt::registry& registry, Map& map);
 
     // Pawns whose walk was held up by other pawns this step, for the stats simrun prints.
@@ -85,6 +87,7 @@ private:
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> speedFactor_;
+    std::function<bool(Entity)> vaults_;
     const Weather* weather_ = nullptr;
     std::function<int(Entity)> doorSpeed_;
     std::function<bool(Entity, Entity)> doorOpensAhead_;

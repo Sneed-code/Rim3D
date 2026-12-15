@@ -397,9 +397,22 @@ def solids_resolved(kind_defs, name, field_path):
     return None
 
 
+def solids_wanted(things, name):
+    """Whether a Things def needs a measured shape (docs/design/solids.md): a building with its own model, except doors and
+    gates (they open), a vac barrier over a wall gap, bridges, stairs and ladders, traps, floor plans and things drawn by
+    another system. The same list as colony::solidShapeOf and the SolidShapes commandlet. Nothing else can opt out."""
+    if solids_resolved(things, name, "category") != "Building" or not solids_resolved(things, name, "visual.mesh"):
+        return False
+    if solids_resolved(things, name, "thingClass") == "Building_Door" or solids_resolved(things, name, "visual.drawnBy"):
+        return False
+    return not any(solids_resolved(things, name, f) for f in (
+        "building.gate", "building.canPlaceOverWall", "building.bridge", "building.climb", "trap", "building.floorPlan"))
+
+
 def check_solid_shapes(defs_by_kind):
-    """docs/design/solids.md: every Solids def names a Things def and has sound hulls; every building with a model of its own
-    has a Solids def (its measured shape), so a new model is never left with only a rough box for walkers."""
+    """docs/design/solids.md: every Solids def names a Things def, has sound hulls and the hash of the model it was measured
+    from; every building with a model of its own has one (its measured shape), so no model is ever left without its real
+    shape for walkers. `building.solid` is gone: nothing standing in the world can opt out (sneed 2026-12-15)."""
     things = defs_by_kind.get("Things", {})
     solids = defs_by_kind.get("Solids", {})
     problems = []
@@ -408,29 +421,38 @@ def check_solid_shapes(defs_by_kind):
             problems.append(f"{file}: Solids '{name}' names no Things def")
             continue
         source = entry.get("source", "mesh")
-        if source not in ("mesh", "parts", "box", "none"):
-            problems.append(f"{file}: Solids '{name}' source must be mesh, parts, box or none")
+        if source not in ("mesh", "walk"):
+            problems.append(f"{file}: Solids '{name}' source must be mesh or walk (measured by the SolidShapes commandlet)")
+        hash_ = entry.get("hash")
+        if not isinstance(hash_, str) or len(hash_) != 16 or any(c not in "0123456789abcdef" for c in hash_):
+            problems.append(f"{file}: Solids '{name}' needs the hash of the model it was measured from: measure it on the PC "
+                            f"with -run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json")
         hulls = entry.get("hulls", [])
-        if source == "mesh" and (not isinstance(hulls, list) or not hulls):
+        if not isinstance(hulls, list) or (not hulls and source == "mesh"):
             problems.append(f"{file}: Solids '{name}' from a mesh needs hulls")
             continue
-        for i, hull in enumerate(hulls if isinstance(hulls, list) else []):
+        for i, hull in enumerate(hulls):
             if not isinstance(hull, list) or len(hull) < 12 or len(hull) % 3 or not all(isinstance(v, (int, float)) for v in hull):
                 problems.append(f"{file}: Solids '{name}' hull {i} must be x, y, z corners (at least 4)")
+        if source == "walk":
+            floor = entry.get("floor")
+            size = floor.get("size") if isinstance(floor, dict) else None
+            cm = floor.get("cm") if isinstance(floor, dict) else None
+            if not (isinstance(size, list) and len(size) == 2 and isinstance(cm, list) and len(cm) == size[0] * size[1]):
+                problems.append(f"{file}: Solids '{name}' (walk) needs floor.size [nx, ny] and floor.cm with nx * ny heights")
+        if not solids_wanted(things, name):
+            problems.append(f"{file}: Solids '{name}' is for a def that has no shape (no model, a door, a gate, stairs...)")
     for name, (file, entry) in things.items():
-        if entry.get("abstract") is True or name in solids:
+        if entry.get("abstract") is True:
             continue
-        if solids_resolved(things, name, "category") != "Building" or not solids_resolved(things, name, "visual.mesh"):
-            continue
-        if solids_resolved(things, name, "thingClass") == "Building_Door" or solids_resolved(things, name, "visual.drawnBy"):
-            continue
-        if solids_resolved(things, name, "building.solid") is False or solids_resolved(things, name, "passability") == "Impassable":
-            continue  # no shape for walkers (an Impassable thing blocks its whole cells already)
-        if any(solids_resolved(things, name, f) for f in ("building.bridge", "building.climb", "building.fence", "trap", "building.floorPlan")):
+        if solids_resolved(things, name, "building.solid") is not None:
+            problems.append(f"{file}: Things '{name}': building.solid is gone (docs/design/solids.md): every standing thing is "
+                            f"solid in its real shape; low ones are vaulted, flat ones walked on, hung ones walked under")
+        if name in solids or not solids_wanted(things, name):
             continue
         problems.append(f"{file}: Things '{name}' has a model but no Solids def: measure it on the PC with "
-                        f"-run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json (docs/design/solids.md), "
-                        f"or give it building.solid: false")
+                        f"-run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json (docs/design/solids.md; "
+                        f"sneed's game measures it by itself on update meanwhile)")
     return problems
 
 

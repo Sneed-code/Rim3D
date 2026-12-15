@@ -410,7 +410,8 @@ TEST_CASE("Bills: a better Cooking skill cooks faster, and a bill nobody is skil
     BILLS_REQUIRE(unskilled > 0);
     // 432 s of work at speed 1.6 against 0.6, walking aside.
     CHECK(skilled < 400);
-    CHECK(unskilled > 2 * skilled);
+    // Nearly twice as long: the same walk (round the stove's real shape since 2026-12-15) is in both.
+    CHECK(unskilled * 10 > skilled * 19);
 
     // Fine meals need Cooking 6, and the second ingredient (meat) isn't in the data yet, so use a
     // test item with the category: a cook of skill 3 must not take the bill even with everything there.

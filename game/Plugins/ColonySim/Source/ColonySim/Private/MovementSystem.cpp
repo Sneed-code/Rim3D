@@ -24,7 +24,9 @@
 namespace colony {
 
 namespace {
-// Whose solid shape stands in a cell: the building on it, else the first whose plates reach into it (one fallen over it).
+// Whose solid shape a walk ending in the cell may touch: the building on it (the bed it lies down in, the chair it sits on).
+// Another's shape reaching over the cell is kept off like any other (the walker stops at the free spot nearest the cell's
+// middle, SolidLayer::walkPoint) unless it leaves no room in the cell at all.
 Entity moveSolidOwner(const Map& map, CellPos c) {
     const std::vector<int>& plates = map.solids().platesInCell(c);
     if (plates.empty()) {
@@ -36,7 +38,8 @@ Entity moveSolidOwner(const Map& map, CellPos c) {
             return on;
         }
     }
-    return map.solids().plate(plates.front()).building;
+    const SolidCell state = map.solids().cellState(c);
+    return state == SolidCell::Full || state == SolidCell::High ? map.solids().plate(plates.front()).building : kNoEntity;
 }
 }  // namespace
 
@@ -641,15 +644,14 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         const bool ghost = mover.ghostSteps > 0;
 
         // Solid shapes (docs/design/solids.md): kept off like walls, except the building its walk ends in (the bed it lies
-        // down in, the hopper it fills) and furniture its route has to cross (a cell nobody can stand in on the only way,
-        // climbed over as RimWorld's pawns walk over tables). A body already inside one (got up from a bed, a table fell on
-        // it) walks out. While the body is in a cell nobody can stand in, or its next waypoint is one, it is climbing over
-        // furniture (a row of beds wall to wall, the only way through) and shapes don't hold it at all: with only the
-        // next cell's owner let through it stuck between two beds, phased through the wall beside them and was shut in
-        // there for good (house scenario seed 42).
+        // down in, the hopper it fills). Furniture its route crosses is vaulted (ParkourSystem: people) or walked round
+        // (the pathfinder), never walked through (sneed 2026-12-15). A body already inside one (got up from a bed, a table
+        // fell on it) walks out; one standing in a cell nobody fits in walks out of it unheld.
         bool solidsHere = map.solids().any(a.level);
-        if (solidsHere && (map.solids().cellState(here) == SolidCell::Full ||
-                           (walking && map.solids().cellState(mover.path[mover.next]) == SolidCell::Full))) {
+        // (Only a body that is in one: a cell counted full can still have room at its edge, and one walking past through
+        // that room must not lose its shapes there.)
+        if (solidsHere && (map.solids().cellState(here) == SolidCell::Full || map.solids().cellState(here) == SolidCell::High) &&
+            map.solids().hits(a.x, a.y, kPawnRadius * kSolidBodyShare, a.level)) {
             solidsHere = false;
         }
         Entity passA = kNoEntity;
@@ -850,7 +852,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             // it braked from there, so it never builds up speed it can't lose before a wall.
             const float speed = std::sqrt(nvx * nvx + nvy * nvy);
             const float rest = 1.0f + 0.5f * speed / accel;
-            if (!roomy && (!fitsAhead(a.x + nvx, a.y + nvy) || !fitsAhead(a.x + nvx * rest, a.y + nvy * rest))) {
+            // (Where it would come to rest is checked against walls only: furniture it slides along by its outline (pushOut
+            // below), and with shapes counted there too every way on in a crowded room cost the penalty and it stood still
+            // for good: colony scenario seed 7, a cook between a stove, a table and the beds.)
+            if (!roomy && (!fitsAhead(a.x + nvx, a.y + nvy) || !pawnFitsCells(map, a.x + nvx * rest, a.y + nvy * rest, kPawnRadius, a.level))) {
                 cost += kMoveWallPenalty;
             }
             if (!ghost) {
@@ -995,6 +1000,78 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 walledOff = !map.walkable(wp) || !straightWalkIsClear(map, a.x, a.y, static_cast<float>(wp.x) + 0.5f,
                                                                       static_cast<float>(wp.y) + 0.5f, kMoveWallCheckRadius, a.level,
                                                                       /*solids=*/false);
+                // Furniture between it and its next waypoint (pushed off its line by the others, or the line ran past a shape's
+                // corner): a new path from here round it, rather than standing at it until the watchdog lets it through.
+                // Something low enough to vault is left to the vault for a walker that vaults (ParkourSystem::startClamber).
+                if (!walledOff && solidsHere) {
+                    float tx = 0.0f;
+                    float ty = 0.0f;
+                    cellWalkPoint(map, wp, tx, ty);
+                    const float body = kPawnRadius * kSolidBodyShare;
+                    for (int k = 1; k <= 10 && !walledOff; ++k) {
+                        const float t = static_cast<float>(k) / 10.0f;
+                        const Entity hit = map.solids().firstHitFrom(a.x, a.y, a.x + (tx - a.x) * t, a.y + (ty - a.y) * t, body, a.level, passA, passB);
+                        if (hit != kNoEntity) {
+                            const bool vaultable = vaults_ && vaults_(a.entity) && map.solids().blockingTop(hit) <= kSolidVaultMaxTopM;
+                            // Only the first time: a walker still held there after that (grazing a corner, where no clamber
+                            // starts) walks round it on a new path instead.
+                            walledOff = !vaultable || mover.heldSteps > kMoveWallCheckAfter;
+                            break;
+                        }
+                    }
+                    // Pushed off its own cell's free spot by the others (or standing at the edge of a cell a shape fills, where
+                    // the path was made from as if it stood clear): first to the free spot of this cell or one beside it that it
+                    // can walk to straight, the one the way on goes best from. A new path from here would be the same one and
+                    // it stood there for good (walk-into test, HiveResinArch).
+                    const auto moveLineClear = [&](float x0, float y0, float x1, float y1) {
+                        for (int k = 1; k <= 10; ++k) {
+                            const float t = static_cast<float>(k) / 10.0f;
+                            if (map.solids().firstHitFrom(x0, y0, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, body, a.level, passA, passB) != kNoEntity) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    };
+                    float ownX = 0.0f;
+                    float ownY = 0.0f;
+                    cellWalkPoint(map, here, ownX, ownY);
+                    const bool atOwnSpot = (ownX - a.x) * (ownX - a.x) + (ownY - a.y) * (ownY - a.y) < 0.05f * 0.05f &&
+                                           !map.solids().hits(ownX, ownY, body, a.level);
+                    if (walledOff && !atOwnSpot) {
+                        float bestScore = 1.0e30f;
+                        CellPos bestCell = here;
+                        for (int oy = -1; oy <= 1; ++oy) {
+                            for (int ox = -1; ox <= 1; ++ox) {
+                                const CellPos c{here.x + ox, here.y + oy, a.level};
+                                if (c == wp || !map.inBounds(c) || !map.walkable(c)) {
+                                    continue;
+                                }
+                                float cx = 0.0f;
+                                float cy = 0.0f;
+                                cellWalkPoint(map, c, cx, cy);
+                                const float d2 = (cx - a.x) * (cx - a.x) + (cy - a.y) * (cy - a.y);
+                                if (d2 < 0.05f * 0.05f || map.solids().hits(cx, cy, body, a.level) || !pawnFitsCells(map, cx, cy, kPawnRadius, a.level) ||
+                                    !moveLineClear(a.x, a.y, cx, cy)) {
+                                    continue;
+                                }
+                                // Best: one the next waypoint is in clear sight from; else the nearest clear cell (a new path
+                                // from there goes round the shape properly).
+                                const float on = std::sqrt((tx - cx) * (tx - cx) + (ty - cy) * (ty - cy));
+                                const float score = std::sqrt(d2) + on + (moveLineClear(cx, cy, tx, ty) ? 0.0f : 100.0f) + (c == here ? 0.0f : 0.5f);
+                                if (score < bestScore) {
+                                    bestScore = score;
+                                    bestCell = c;
+                                }
+                            }
+                        }
+                        if (bestScore < 1.0e29f) {
+                            mover.path.insert(mover.path.begin() + static_cast<std::ptrdiff_t>(mover.next), bestCell);
+                            mover.fromX = a.x;
+                            mover.fromY = a.y;
+                            walledOff = false;
+                        }
+                    }
+                }
             }
             if (mover.heldSteps >= kMoveGiveUpAfter || walledOff) {
                 mover.path.clear();

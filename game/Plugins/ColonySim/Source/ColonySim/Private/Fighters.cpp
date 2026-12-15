@@ -1875,7 +1875,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
                 return;
             }
             ++f.repaths;
-            f.path = pathfinder_.request(here, f.spot);
+            f.path = pathfinder_.request(here, f.spot, walkerVaults(things_, pawn));
             f.walk = 1;
             return;
         }
@@ -2063,7 +2063,7 @@ void FighterSystem::planCharge(Entity pawn, Fighter& f, CellPos goal) {
         if (f.walk == 1) {
             pathfinder_.cancel(f.path);
         }
-        f.path = pathfinder_.request(cellOf(things_.registry().get<Position>(pawn)), goal);
+        f.path = pathfinder_.request(cellOf(things_.registry().get<Position>(pawn)), goal, walkerVaults(things_, pawn));
         f.walk = 1;
         f.repaths = 0;
         return;
@@ -2731,7 +2731,7 @@ void FighterSystem::walkToSpot(Entity pawn, Fighter& f) {
         f.walk = 0;
         return;
     }
-    f.path = pathfinder_.request(here, f.spot);
+    f.path = pathfinder_.request(here, f.spot, walkerVaults(things_, pawn));
     f.walk = 1;
     f.repaths = 0;
 }
