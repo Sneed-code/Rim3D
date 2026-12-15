@@ -5,7 +5,8 @@ expansions. The owner, sneed, does not program: Claude does all the work, sneed 
 
 ## Read first
 
-- `STATUS.md`: where we are and what's next. Read it at the start of every task.
+- `docs/status/`: where we are, one note per branch (`docs/status/README.md` says how to read the newest).
+  Never edit `STATUS.md`; it is only a pointer.
 - `docs/game-design.md`: what the game is. `docs/architecture.md`: how it is built.
 - `docs/plans/stage-<N>.md`: the current stage's task list. Read your task's row and its rules.
 - `docs/design/<system>.md`: read only the one your task needs.
@@ -78,7 +79,7 @@ Unreal-side code compiles only on sneed's PC, through a Remote Control session.
 - After merging, update sneed's game headlessly: `python tools\update.py` in `C:\Dev\Rim3D` (no game launch, no
   pop-ups). PC jobs (updates, PC builds, smokes) go through the PC job queue (`tools/pcqueue`,
   `docs/setup/pcqueue.md`); wait with its `wait` command, never with timed check-ins. Never leave `C:\Dev\Rim3D` off `main`; test PRs in separate clones (`docs/setup/update.md`).
-- Update `STATUS.md` in the same PR. New ideas from sneed go in `BACKLOG.md`.
+- Write your status note in `docs/status/<branch-suffix>.md` in the same PR (never `STATUS.md`). New ideas from sneed go in `BACKLOG.md`.
 - One game: sneed plays only `C:\Dev\Rim3D` via `tools\update-and-play.bat` (test scenes under Debug on the
   title). Any new one-off art step (commandlet, Blender or download script) goes in `tools/art_steps.json` in the same
   PR (`docs/setup/update.md`); never ask sneed to run one by hand.
