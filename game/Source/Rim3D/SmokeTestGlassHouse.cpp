@@ -230,15 +230,15 @@ void USmokeTestSubsystem::BuildGlassHousePhases()
 	Inside.Name = TEXT("glasshouse_inside");
 	Inside.WarmupSeconds = 2.0f;
 	Inside.MeasureSeconds = 1.5f;
-	Inside.Setup = [=]() { LookAt(MidX() + 1.5, MidY(), 3.0, 180.0, -12.0, 1.7); };
+	Inside.Setup = [=]() { LookAt(MidX() - 1.0, MidY(), 2.5, 180.0, -15.0, 1.7); };
 	Phases.Add(MoveTemp(Inside));
 
 	// 6. Back to the gable, and a small blast just outside the west wall breaks panes: shards fly.
 	FPhase Break;
 	Break.Name = TEXT("glasshouse_break");
 	Break.WarmupSeconds = 1.0f;
-	Break.MeasureSeconds = 3.0f;
-	Break.ScreenshotAt = 0.25f;
+	Break.MeasureSeconds = 4.0f;
+	Break.ScreenshotAt = 3.0f;
 	Break.Setup = [=, this]()
 	{
 		Shape(colony::ThingMark::GlassRoofGable, colony::GlassRoofStyle::Gable, TEXT("glasshouse_break"));
