@@ -414,7 +414,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     // A heater or cooler that draws power pushes heat only while it has it (E5), and one that burns fuel (a campfire, a
     // passive cooler) only while it has some: before, a campfire with no wood left still warmed its room.
-    temperature_->setSourceRunning([this](Entity building) { return power_->running(building) && (jobs_ == nullptr || jobs_->fuel().lit(building)); });
+    temperature_->setSourceRunning([this](Entity building) { return !things_->holed(building) && power_->running(building) && (jobs_ == nullptr || jobs_->fuel().lit(building)); });
     // A heater or cooler at its target (or a cooler that can do nothing) draws a tenth of its power, as RimWorld's
     // CompTempControl.lowPowerConsumptionFactor.
     temperature_->setDrawFactor([this](Entity building, double factor) {
@@ -3985,6 +3985,20 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.powerWatts = static_cast<float>(part->watts);
                 const double capacity = power_->capacityOf(entity);
                 view.batteryFill = capacity > 0.0 ? static_cast<float>(part->stored / capacity) : -1.0f;
+            }
+            // A wall fitting beaten to a hole shows as not running; a split cooler's outdoor unit runs with its cooler in front
+            // (its fan, sneed 2026-12-15).
+            if (things_->holed(entity)) {
+                view.power = PowerState::Unpowered;
+            } else if (!defs_->get(view.def).text("building.companionOf").empty()) {
+                const Footprint* unit = reg.try_get<Footprint>(entity);
+                const CellPos behind = unit != nullptr ? CellPos{unit->rect().minX, unit->rect().minY, unit->rect().level} : CellPos{};
+                const CellPos back = companionCellOf(behind, unit != nullptr ? unit->rotation : Rot4::North);
+                const CellPos front{2 * behind.x - back.x, 2 * behind.y - back.y, behind.level};
+                const Entity cooler = unit != nullptr && map_.inBounds(front) ? map_.buildingAt(front) : kNoEntity;
+                view.power = cooler != kNoEntity && power_->running(cooler) && construction_->companionOf(cooler) == entity
+                                 ? PowerState::Powered
+                                 : PowerState::Unpowered;
             }
         }
         if (const ConstructionSite* site = reg.try_get<ConstructionSite>(entity)) {

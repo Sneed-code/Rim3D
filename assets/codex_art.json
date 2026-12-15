@@ -4134,19 +4134,6 @@
     2.15
    ]
   },
-  "Cooler": {
-   "kind": "building",
-   "def": "Cooler",
-   "size": [
-    1.0,
-    0.87,
-    3.0
-   ],
-   "parts": [
-    "FanCold",
-    "FanHot"
-   ]
-  },
   "PottedPalm": {
    "kind": "building",
    "def": "PottedPalm",
@@ -4217,6 +4204,39 @@
     0.55,
     0.45,
     1.1
+   ]
+  },
+  "CoolerSplit": {
+   "kind": "building",
+   "def": "Cooler",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Louvre"
+   ]
+  },
+  "CoolerCompressor": {
+   "kind": "building",
+   "def": "CoolerCompressor",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Fan"
+   ]
+  },
+  "VentGrille": {
+   "kind": "building",
+   "def": "Vent",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "PowerConduit": {
+   "kind": "building",
+   "def": "PowerConduit",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Arm"
    ]
   }
  },
@@ -4678,7 +4698,7 @@
   },
   {
    "def": "PokerTable",
-   "credit": "Codex (our own model)",
+   "credit": "Neon (our own model, Gemini 4 Neon; Codex before 2026-12-15)",
    "art": {
     "name": "PokerTable",
     "fbx": "assets/raw/codex/PokerTable/PokerTable_Game.fbx",
@@ -7106,7 +7126,7 @@
   },
   {
    "def": "Piano",
-   "credit": "Codex (our own model)",
+   "credit": "Neon (our own model, Gemini 4 Neon; Codex before 2026-12-15)",
    "art": {
     "name": "Piano",
     "fbx": "assets/raw/codex/Piano/Piano_Game.fbx",
@@ -11097,39 +11117,6 @@
    }
   },
   {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler",
-    "fbx": "assets/raw/codex/Cooler/Cooler_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler_FanCold",
-    "fbx": "assets/raw/codex/Cooler/Cooler_FanCold_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler_FanHot",
-    "fbx": "assets/raw/codex/Cooler/Cooler_FanHot_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "PottedPalm",
    "credit": "Neon (our own model, Gemini 4 Neon)",
    "art": {
@@ -11214,6 +11201,83 @@
     "fbx": "assets/raw/codex/SideTableRadio/SideTableRadio_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/SideTableRadio",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerSplit",
+    "fbx": "assets/raw/codex/CoolerSplit/CoolerSplit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerSplit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerSplit_Louvre",
+    "fbx": "assets/raw/codex/CoolerSplit/CoolerSplit_Louvre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerSplit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CoolerCompressor",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerCompressor",
+    "fbx": "assets/raw/codex/CoolerCompressor/CoolerCompressor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerCompressor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CoolerCompressor",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerCompressor_Fan",
+    "fbx": "assets/raw/codex/CoolerCompressor/CoolerCompressor_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerCompressor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vent",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "VentGrille",
+    "fbx": "assets/raw/codex/VentGrille/VentGrille_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VentGrille",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerConduit",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerConduit",
+    "fbx": "assets/raw/codex/PowerConduit/PowerConduit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerConduit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerConduit",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerConduit_Arm",
+    "fbx": "assets/raw/codex/PowerConduit/PowerConduit_Arm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerConduit",
     "normalOpenGL": true
    }
   }

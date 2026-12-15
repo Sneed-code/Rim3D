@@ -1,6 +1,17 @@
 # Status
 
-Updated 2026-12-14.
+Updated 2026-12-15.
+
+Coolers and vents like windows, split cooler, ribbed conduit, piano and poker table (sneed, 2026-12-15; sim, Unreal,
+Neon high models; `wall-fittings.md`): **coolers and vents sit in the top third of their wall**: the wall beside them runs
+through the cell (in its own material) with an opening from 2.0 to 2.85 m that the machine fills. Beaten to 0 hit points
+they are **not destroyed but leave a hole** (the cell still blocks walking and holds the roof, air passes like an open
+vent) until a builder repairs it. **The cooler is a split system**: a wall-mounted indoor unit whose air flap swings while
+it runs, a line set down the outside face, and an **outdoor compressor on the tile behind the wall** (planned, built and
+taken down with it; the cooler only cools while it stands whole). **Blue and red arrows** show the cooled side and the
+exhaust while placing a cooler and on a selected one. The **power conduit** is drawn as ribbed flexible metal conduit with
+die-cast junction boxes, and the **piano** and **poker table** have new, much more detailed models. **Repair is now Y**
+(only when the selection can be repaired), so R and E turn a thing you move. **God mode ripens sown crops in 5 seconds**.
 
 God mode for testing (sneed, 2026-12-14; sim, Unreal; `god-mode.md`): **F10 > God mode** (also in Developer options)
 unlocks every tech (your own research comes back when it goes off), puts one of every weapon that fits into the main
@@ -801,7 +812,7 @@ Colony menus and orders (sneed, 2026-12-03; sim, data, Unreal; `ui-layout.md`, `
 `construction.md` "Repair"): **F10 opens a game menu in the middle of the screen** (it pauses and puts the speed back:
 Save, Load, Settings, Keys, Developer options, Main menu goes back to the title); the bottom right Menu button is gone.
 **Build tiles: right click lists every material, wood always**, and the pick is remembered; wood floor and stone tiles
-are one Floor tile. **A selected building has Cancel (C) for plans, Deconstruct (X) and Repair (R) toggles** and a
+are one Floor tile. **A selected building has Cancel (C) for plans, Deconstruct (X) and Repair (R; Y since 2026-12-15) toggles** and a
 small icon after its name; builders now repair damaged buildings at RimWorld's pace unless R switched it off, and
 **M moves furniture, benches and machines**: pick the new place and a builder takes it up and puts it down there.
 **Right click on work with undrafted colonists selected: they keep at that work there** (12 m round the click, or the

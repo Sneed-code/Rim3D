@@ -186,6 +186,9 @@ private:
 		float LinkThicknessCm = 50.0f;
 		/** Walls join it as they join a door (visual.joinsWalls: the cooler and the vent, which stand in a wall line). */
 		bool bJoinsWalls = false;
+		/** Sits in the top third of a wall like a window (visual.wallFitting: the cooler and the vent, sneed 2026-12-15): the wall
+		 *  beside it is drawn through its cell with an opening (GetLook window 3) and its own model fills the opening. */
+		bool bWallFitting = false;
 		/** Has a power part (def `power`): power cables run up to it. */
 		bool bPowered = false;
 		/** A power cable (visual.cable: conduits, switches): a low run with an arm to each powered building beside it. */
@@ -193,6 +196,10 @@ private:
 		float CableThicknessCm = 7.0f;
 		float CableHeightCm = 5.0f;
 		FLinearColor CableColor = FLinearColor(0.12f, 0.12f, 0.13f);
+		/** A cable drawn with models (visual.cableArt, the ribbed power conduit, sneed 2026-12-15): `CableArmMesh` runs from the
+		 *  cell's middle to its edge along +x, once per side it joins; `CableHubMesh` is the coupling in the middle. */
+		UStaticMesh* CableArmMesh = nullptr;
+		UStaticMesh* CableHubMesh = nullptr;
 		FVector2f FootprintCm = FVector2f(100.0f, 100.0f);
 		TArray<VisualMesh::FPart> Parts;
 		bool bHasSliding = false;

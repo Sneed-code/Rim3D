@@ -1519,7 +1519,7 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 
 bool UOrdersSubsystem::HandleRotateOrDraftKey()
 {
-	// A selected colonist (Draft R) or building (Repair R) takes R before the ghost does (sneed 2026-12-05); the Turn (R)
+	// A selected colonist (Draft R) takes R before the ghost does (repair is Y since 2026-12-15) (sneed 2026-12-05); the Turn (R)
 	// button on the Build strip still turns it.
 	if (Tool == EOrderTool::Build && !SelectionClaimsKey(EKeys::R))
 	{
@@ -2145,7 +2145,13 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	}
 	if (Key == EKeys::R)
 	{
-		return Counts.Repairable > 0 || Counts.bColonist;
+		return Counts.bColonist;
+	}
+	if (Key == EKeys::Y)
+	{
+		// Repair is Y (sneed 2026-12-15): R and E turn a thing being moved, and Y only belongs to the selection when it
+		// can be repaired (otherwise Y is the overseer's blueprint outlines).
+		return Counts.Repairable > 0;
 	}
 	if (Key == EKeys::M)
 	{
@@ -2184,7 +2190,7 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		{
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
-			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::Y);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
@@ -2243,8 +2249,8 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		Gizmo.bOn = bAllOn;
 		Gizmo.Badge = bAllOn ? BuildIntoBar::EBadge::Tick : BuildIntoBar::EBadge::Cross;
 		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
-		Tip(bAllOn ? FString(TEXT("Repair on (R): a builder mends it whenever it is damaged. R turns it off"))
-			: FString(TEXT("Repair off (R): left damaged. R has builders mend it again")));
+		Tip(bAllOn ? FString(TEXT("Repair on (Y): a builder mends it whenever it is damaged. Y turns it off"))
+			: FString(TEXT("Repair off (Y): left damaged. Y has builders mend it again")));
 		if (bClicked || bRepairKey)
 		{
 			ToggleRepair(Bridge, Things);
@@ -2324,7 +2330,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		{
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
-			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::Y);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
@@ -2359,7 +2365,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		ImGui::SameLine();
 		const bool bAllOn = RepairOn == Repairable;
 		// "Auto repair" with its icon, lit while on (sneed 2026-12-07); on by itself for everything the colony builds.
-		if (HudIcons::Button(HudIcons::Get(TEXT("order_auto_repair"), ImGui::GetFrameHeight()), TEXT("Auto repair (R)##SelRepair"), bAllOn, Size) || bRepairKey)
+		if (HudIcons::Button(HudIcons::Get(TEXT("order_auto_repair"), ImGui::GetFrameHeight()), TEXT("Auto repair (Y)##SelRepair"), bAllOn, Size) || bRepairKey)
 		{
 			ToggleRepair(Bridge, Things);
 		}
@@ -3952,6 +3958,72 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	DrawZonePanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
 	DrawWallCounts(Bridge);
+	DrawCoolerArrows(Bridge);
+}
+
+void UOrdersSubsystem::DrawCoolerArrowsAt(const USimSubsystem& Bridge, const colony::CellPos& Cell, colony::Rot4 Rot) const
+{
+	const colony::CellPos Hot = colony::companionCellOf(Cell, Rot);
+	const colony::CellPos Cold{2 * Cell.x - Hot.x, 2 * Cell.y - Hot.y, Cell.level};
+	const FVector Dir(static_cast<double>(Cold.x - Cell.x), static_cast<double>(Cold.y - Cell.y), 0.0);
+	const FVector Side(-Dir.Y, Dir.X, 0.0);
+	// A flat arrow lying 25 cm over the ground in the middle of `At`, pointing along Dir: shaft and head, drawn three times
+	// a little apart so it reads as a thick band from the overseer's height.
+	const auto Arrow = [&](const colony::CellPos& At, const FColor& Color)
+	{
+		const FVector Mid = (OrdCorner(Bridge, At.x, At.y, At.level) + OrdCorner(Bridge, At.x + 1, At.y + 1, At.level)) * 0.5 + FVector(0.0, 0.0, 25.0);
+		const FVector Tail = Mid - Dir * 35.0;
+		const FVector Tip = Mid + Dir * 35.0;
+		for (int32 Offset = -1; Offset <= 1; ++Offset)
+		{
+			const FVector Shift = Side * (2.0 * Offset);
+			DrawDebugLine(GetWorld(), Tail + Shift, Tip + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+			DrawDebugLine(GetWorld(), Tip + Shift, Tip - Dir * 18.0 + Side * 16.0 + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+			DrawDebugLine(GetWorld(), Tip + Shift, Tip - Dir * 18.0 - Side * 16.0 + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+		}
+	};
+	if (Bridge.GetSim()->map().inBounds(Cold))
+	{
+		Arrow(Cold, FColor(60, 150, 255));  // cooled air into the room
+	}
+	if (Bridge.GetSim()->map().inBounds(Hot))
+	{
+		Arrow(Hot, FColor(240, 60, 40));  // the heat out of the outdoor unit
+	}
+}
+
+void UOrdersSubsystem::DrawCoolerArrows(const USimSubsystem& Bridge) const
+{
+	if (!Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::DefDatabase& Defs = Bridge.GetSim()->defs();
+	if (Tool == EOrderTool::Build && bHasHover && BuildDef.valid() && Defs.get(BuildDef).flag("heatPusher.inWall"))
+	{
+		TArray<colony::CellPos> Origins;
+		GetBuildOrigins(Origins);
+		for (const colony::CellPos& Origin : Origins)
+		{
+			DrawCoolerArrowsAt(Bridge, Origin, BuildRot);
+		}
+	}
+	const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+	if (!Overseer)
+	{
+		return;
+	}
+	TArray<colony::Entity> Things;
+	Overseer->GetSelectedThings(Things);
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && Defs.get(View->def).flag("heatPusher.inWall"))
+		{
+			DrawCoolerArrowsAt(Bridge, colony::CellPos{FMath::FloorToInt32(View->x), FMath::FloorToInt32(View->y), View->level}, View->rotation);
+		}
+	}
 }
 
 void UOrdersSubsystem::SetBuildMenuOpen(bool bOpen)

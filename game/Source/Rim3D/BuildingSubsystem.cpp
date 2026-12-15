@@ -26,6 +26,7 @@
 #include "WetnessShared.h"
 
 #include <string>
+#include <utility>
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimBuildings, Log, All);
 
@@ -47,6 +48,8 @@ namespace
 	constexpr int32 BldGhost = 3;
 	constexpr int32 BldGlass = 4;  // a window's pane (docs/design/windows.md)
 	constexpr int32 BldRotor = 5;  // a turning part (visual.rotor: wind turbine blades)
+	constexpr int32 BldCableArm = 6;  // a modelled cable's run to a side (visual.cableArt)
+	constexpr int32 BldCableHub = 7;  // and its coupling in the middle
 	constexpr int32 BldVariants = 8;  // batch and component keys are Look * BldVariants + variant
 	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
 	constexpr int32 BldMovingKeyBase = 1 << 29;
@@ -260,6 +263,10 @@ namespace
 	constexpr float BldWindowFrameDepthCm = 7.0f;
 	constexpr float BldWindowPaneCm = 1.5f;     // the glass's thickness
 	const FLinearColor BldWindowFrameColor(0.16f, 0.15f, 0.14f);
+	// A wall fitting's opening (cooler, vent; sneed 2026-12-15): from two thirds of the wall's height to this far under its top.
+	// The Neon models (tools/neon_assets/Cooler.md, Vent.md) are made to fill it: 2.00 to 2.85 m on a 3 m wall.
+	constexpr float BldFittingSillShare = 2.0f / 3.0f;
+	constexpr float BldFittingTopCm = 15.0f;
 
 	/**
 	 * A linked wall with a window in it (docs/design/windows.md): the wall below the sill and above the lintel as BldLinkParts
@@ -699,6 +706,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bNoOutline = Def.flag("mapFeature");
 		Look.bFloorPlan = Def.flag("building.floorPlan");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
+		Look.bWallFitting = Def.flag("visual.wallFitting");
 		Look.bPowered = Category == "Building" && Def.has("power");
 		if (Def.has("visual.cable"))
 		{
@@ -706,6 +714,21 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			Look.CableThicknessCm = FMath::Clamp(static_cast<float>(Def.number("visual.cable.thickness", 0.07)) * 100.0f, 1.0f, 30.0f);
 			Look.CableHeightCm = FMath::Clamp(static_cast<float>(Def.number("visual.cable.height", 0.05)) * 100.0f, 1.0f, 30.0f);
 			Look.CableColor = VisualMesh::ReadColor(Def, "visual.cable.color", Look.CableColor);
+			for (const auto& [Field, Mesh] : {std::pair<const char*, UStaticMesh**>{"visual.cableArt.arm", &Look.CableArmMesh},
+					 std::pair<const char*, UStaticMesh**>{"visual.cableArt.hub", &Look.CableHubMesh}})
+			{
+				const std::string Path = Def.text(Field);
+				*Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
+				if (*Mesh)
+				{
+					KeepMeshes.Add(*Mesh);
+				}
+			}
+			if (!Look.CableArmMesh || !Look.CableHubMesh)
+			{
+				Look.CableArmMesh = nullptr;  // both or neither: without the models the plain runs are drawn
+				Look.CableHubMesh = nullptr;
+			}
 		}
 		if (Def.has("visual.link"))
 		{
@@ -876,7 +899,7 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 		return -1;
 	}
 	Link = DefLook->bLink || DefLook->bCable ? Link : -1;
-	Window = Link >= 0 && DefLook->bLink ? FMath::Clamp(Window, 0, 2) : 0;
+	Window = Link >= 0 && DefLook->bLink ? FMath::Clamp(Window, 0, 3) : 0;
 	// Def, window, neighbour set (up to 255 with the corners) and stuff each in their own bits.
 	const uint64 Key = (static_cast<uint64>(Def.value) << 40) | (static_cast<uint64>(Window) << 38) | (static_cast<uint64>(Link + 1) << 28) |
 		(Stuff.valid() ? (static_cast<uint64>(Stuff.value) + 1) & 0x0FFFFFFFULL : 0);
@@ -895,6 +918,12 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	if (Link >= 0 && DefLook->bCable)
 	{
 		BldCableParts(Link, DefLook->CableThicknessCm, DefLook->CableHeightCm, DefLook->CableColor, LinkParts);
+	}
+	else if (Link >= 0 && Window == 3)
+	{
+		// A wall fitting's opening (a cooler or a vent, sneed 2026-12-15): the wall's top third, open, framed, no glass.
+		BldWindowParts(Link, DefLook->LinkThicknessCm, DefLook->HeightCm, DefLook->HeightCm * BldFittingSillShare,
+			DefLook->HeightCm - BldFittingTopCm, LinkParts, nullptr);
 	}
 	else if (Link >= 0 && Window > 0)
 	{
@@ -1130,7 +1159,7 @@ void UBuildingSubsystem::Refresh()
 	{
 		const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
 		const FDefLook* Look = View.category == colony::ThingCategory::Building ? LookOfDef(View.def) : nullptr;
-		if (Look && Look->bLink)
+		if (Look && (Look->bLink || Look->bWallFitting))
 		{
 			const int32 X = FMath::FloorToInt32(View.x);
 			const int32 Y = FMath::FloorToInt32(View.y);
@@ -1226,6 +1255,10 @@ void UBuildingSubsystem::Refresh()
 			if (View.window != colony::WindowState::None)
 			{
 				H = BldCombine(H, 0x3D1AULL + static_cast<uint64>(View.window));
+			}
+			if (Look->bWallFitting && View.hitPoints <= 0 && View.maxHitPoints > 0)
+			{
+				H = BldCombine(H, 0x401EULL);  // beaten to a hole
 			}
 		}
 		const int32 Chunk = ChunkIndex(View.level, CX, CY);
@@ -1393,7 +1426,9 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		}
 		const bool bDoorBuilt = DefLook->bDoor && View.stage == colony::ConstructionStage::Built;
 		const bool bOverBuilding = BldOverBuilding(Map, View);
-		const int32 Link = ScanLinks.IsValidIndex(ThingIndex) ? ScanLinks[ThingIndex] : -1;
+		const int32 ScanLink = ScanLinks.IsValidIndex(ThingIndex) ? ScanLinks[ThingIndex] : -1;
+		// A wall fitting keeps its own facing; its neighbour bits are for the wall drawn through its cell.
+		const int32 Link = DefLook->bWallFitting ? -1 : ScanLink;
 		// A linked building's arms point at its neighbours on the map, so it is never turned. A door's plan over a wall
 		// lines up with the wall as the finished door will.
 		const float Yaw = bDoorBuilt || (DefLook->bDoor && bOverBuilding) ? (BldDoorAlongY(Map, View) ? 90.0f : 0.0f)
@@ -1408,6 +1443,63 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		}
 		const FLook Look = Looks[LookId];
 		FTransform Placed(FRotator(0.0, Yaw, 0.0), Location);
+		if (DefLook->bCable && DefLook->CableArmMesh && !DefLook->ArtMesh && View.stage == colony::ConstructionStage::Built)
+		{
+			// The ribbed conduit (sneed 2026-12-15): a modelled run to each side it joins (both ways along x when it joins
+			// nothing), and the coupling in the middle. One look for every pattern, so a chunk keeps two batches.
+			const int32 ArtLook = GetLook(View.def, View.stuff, -1, 0);
+			const int32 Bits = Link > 0 ? (Link & 15) : (2 | 8);
+			const float Yaws[4] = {90.0f, 0.0f, -90.0f, 180.0f};  // bits 1 north (+y), 2 east (+x), 4 south, 8 west
+			for (int32 B = 0; B < 4 && ArtLook >= 0; ++B)
+			{
+				if (Bits & (1 << B))
+				{
+					Add(ArtLook, BldCableArm, DefLook->CableArmMesh, false, false, false, FTransform(FRotator(0.0, Yaws[B], 0.0), Location), BldDamageOf(View));
+				}
+			}
+			if (ArtLook >= 0)
+			{
+				Add(ArtLook, BldCableHub, DefLook->CableHubMesh, false, false, false, FTransform(FRotator(0.0, Yaw, 0.0), Location), BldDamageOf(View));
+			}
+			continue;
+		}
+		if (DefLook->bWallFitting && View.stage != colony::ConstructionStage::Blueprint)
+		{
+			// The wall through a cooler's or vent's cell, with the opening it fills (sneed 2026-12-15: "it should work like a
+			// window"), in the material of the wall beside it. Beaten to a hole, only the wall with its opening is left until a
+			// builder repairs it.
+			colony::DefId WallDef;
+			colony::DefId WallStuff;
+			const int32 CellX = FMath::FloorToInt32(View.x);
+			const int32 CellY = FMath::FloorToInt32(View.y);
+			const bool bFacesY = View.rotation == colony::Rot4::North || View.rotation == colony::Rot4::South;
+			const int32 Steps[4][2] = {{bFacesY ? 1 : 0, bFacesY ? 0 : 1}, {bFacesY ? -1 : 0, bFacesY ? 0 : -1}, {0, 1}, {1, 0}};
+			for (int32 S = 0; S < 4 && !WallDef.valid(); ++S)
+			{
+				const colony::CellPos Beside{CellX + Steps[S][0], CellY + Steps[S][1], Level};
+				const colony::ThingView* Wall = Map.inBounds(Beside) ? Snapshot.find(Map.buildingAt(Beside)) : nullptr;
+				const FDefLook* WallLook = Wall ? LookOfDef(Wall->def) : nullptr;
+				if (WallLook && WallLook->bLink && Wall->stage == colony::ConstructionStage::Built)
+				{
+					WallDef = Wall->def;
+					WallStuff = Wall->stuff;
+				}
+			}
+			if (!WallDef.valid())
+			{
+				WallDef = BuiltSim->defs().idOf("Things", "Wall");
+				WallStuff = BuiltSim->defs().idOf("Things", "BlocksGranite");
+			}
+			const int32 WallLookId = GetLook(WallDef, WallStuff, FMath::Max(ScanLink, 0), 3);
+			if (WallLookId >= 0 && Looks[WallLookId].Fixed)
+			{
+				Add(WallLookId, BldFixed, Looks[WallLookId].Fixed, false, false, true, FTransform(Location), BldDamageOf(View));
+			}
+			if (View.stage == colony::ConstructionStage::Built && View.hitPoints <= 0 && View.maxHitPoints > 0)
+			{
+				continue;
+			}
+		}
 		if (DefLook->bConform && Level == 0)
 		{
 			// Sandbags and the like lean with the slope (docs/design/earthworks.md): the plane through the footprint's four

@@ -139,7 +139,7 @@ void RoofCollapse::crush(CellPos c, Kind kind, Rng& rng) {
             return;
         }
         hp->current -= thingDamage;
-        if (hp->current <= 0) {
+        if (hp->current <= 0 && !things_.holeInstead(thing)) {
             things_.destroy(thing);
         }
     };
