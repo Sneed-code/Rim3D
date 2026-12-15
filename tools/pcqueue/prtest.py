@@ -564,9 +564,34 @@ def mergeWhenGreen(queue, job_id):
         if time.time() > end:
             say(f"GitHub's checks still running after {cfg['ciWaitMin']} min: the PR stays open")
             return 1
-        time.sleep(120)
+        say(f"GitHub's checks still running on {sha[:8]}; next look in 2 min")  # a line now and then: the runner's
+        time.sleep(120)  # stall watchdog sees a silent job with no CPU or disk work as stuck
     say("game update queued as " + queueUpdate(queue, cfg, j.get("thread")))
     return 0
+
+
+def updateAfterMerge(queue, pr, max_min=240):
+    """Waits (printing a line every 2 min) until PR `pr` is merged on GitHub, then queues one game update. For a PR
+    that merges by GitHub auto-merge instead of a PC test: queue it with --lane side --light."""
+    cfg = warmCfg(queue)
+    end = time.time() + max_min * 60
+    while True:
+        try:
+            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
+        except Exception as e:  # noqa: BLE001
+            p = {}
+            say(f"GitHub not reachable ({e}); trying again in 2 min")
+        if p.get("merged"):
+            say(f"PR {pr} is merged; game update queued as " + queueUpdate(queue, cfg, f"after PR {pr}"))
+            return 0
+        if p.get("state") == "closed":
+            say(f"PR {pr} was closed without merging: no update")
+            return 0
+        if time.time() > end:
+            say(f"PR {pr} not merged after {max_min} min: no update (it stays for sneed or a later fix)")
+            return 1
+        say(f"PR {pr} not merged yet; next look in 2 min")
+        time.sleep(120)
 
 
 def warmMain(queue, job_id):
@@ -596,9 +621,12 @@ def main(argv=None):
     ap.add_argument("--batch")
     ap.add_argument("--warm-main")
     ap.add_argument("--merge-when-green")
+    ap.add_argument("--update-after-merge", type=int, help="PR number: wait for it to merge, then queue a game update")
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args(argv)
     try:
+        if a.update_after_merge:
+            return updateAfterMerge(a.queue, a.update_after_merge)
         if a.merge_when_green:
             return mergeWhenGreen(a.queue, a.merge_when_green)
         if a.warm_main:
