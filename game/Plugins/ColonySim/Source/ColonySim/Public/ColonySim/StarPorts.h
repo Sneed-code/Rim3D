@@ -54,6 +54,9 @@ public:
     // A bill done at the bench: the machine made or mended. False (with `error`) when it couldn't be.
     bool finish(Entity bench, const Recipe& recipe, std::string& error);
 
+    // Whether (x, y) is on the pad or yard of any bench: a machine standing there is serviced (a tank's rounds topped up).
+    bool serviced(float x, float y) const;
+
     // Machines made and mended so far (tests, smoke).
     uint64_t made() const { return made_; }
     uint64_t mended() const { return mended_; }

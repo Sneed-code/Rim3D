@@ -1340,7 +1340,8 @@ void AircraftSystem::driveTracks(Aircraft& a, const AircraftSpec& s, float fx, f
             wantTurn = std::clamp(tail * 2.0f, -1.0f, 1.0f);
         } else {
             wantTurn = std::clamp(off * 2.0f, -1.0f, 1.0f);
-            const float ahead = std::clamp(1.0f - (std::fabs(off) - airRad(20.0f)) / airRad(70.0f), 0.0f, 1.0f);
+            // Pulls away only once the way is within 60 degrees of its nose, at full only within 15.
+            const float ahead = std::clamp(1.0f - (std::fabs(off) - airRad(15.0f)) / airRad(45.0f), 0.0f, 1.0f);
             wantSpeed = throttle * top * ahead;
         }
     }

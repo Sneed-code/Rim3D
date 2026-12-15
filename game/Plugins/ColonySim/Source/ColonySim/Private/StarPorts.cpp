@@ -100,6 +100,26 @@ bool StarPortSystem::padOf(Entity bench, StarPad& pad) const {
         return false;
     }
     const Def& def = defs_.get(reg.get<Thing>(bench).def);
+    if (def.count("starPort.yard") == 2 && reg.all_of<Footprint>(bench)) {
+        // A vehicle yard (sneed 2026-12-15, docs/design/tank.md): the bench works for open ground under it, `yard` cells
+        // across by deep (deep along the way it faces), centred on it: the gantry crane up over the vehicle workshop's bay,
+        // the machine built on the bay floor below. No pad slabs needed.
+        const Footprint& fp = reg.get<Footprint>(bench);
+        const CellRect r = fp.rect();
+        const int across = std::max(1, static_cast<int>(def.numberAt("starPort.yard", 0, 8.0)));
+        const int deep = std::max(1, static_cast<int>(def.numberAt("starPort.yard", 1, 12.0)));
+        const bool northSouth = fp.rotation == Rot4::North || fp.rotation == Rot4::South;
+        const int sizeX = northSouth ? across : deep;
+        const int sizeY = northSouth ? deep : across;
+        pad.minX = r.minX + r.sizeX / 2 - sizeX / 2;
+        pad.minY = r.minY + r.sizeY / 2 - sizeY / 2;
+        pad.maxX = pad.minX + sizeX - 1;
+        pad.maxY = pad.minY + sizeY - 1;
+        pad.x = 0.5f * static_cast<float>(pad.minX + pad.maxX + 1);
+        pad.y = 0.5f * static_cast<float>(pad.minY + pad.maxY + 1);
+        pad.cells = across * deep;
+        return map_.inBounds(CellPos{pad.minX, pad.minY, 0}) && map_.inBounds(CellPos{pad.maxX, pad.maxY, 0});
+    }
     const float reach = static_cast<float>(def.number("starPort.reach", kStarPortDefaultReachM));
     const Position& at = reg.get<Position>(bench);
     float best = reach * reach;
@@ -116,6 +136,20 @@ bool StarPortSystem::padOf(Entity bench, StarPad& pad) const {
         }
     }
     return found;
+}
+
+bool StarPortSystem::serviced(float x, float y) const {
+    const entt::registry& reg = things_.registry();
+    for (const Entity e : reg.view<Thing, Footprint>()) {
+        if (!defs_.get(reg.get<Thing>(e).def).flag("starPort.bench")) {
+            continue;
+        }
+        StarPad pad;
+        if (padOf(e, pad) && pad.contains(x, y)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 const Aircraft* StarPortSystem::onPad(const StarPad& pad) const {

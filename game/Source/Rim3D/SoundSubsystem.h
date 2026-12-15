@@ -18,7 +18,7 @@ class UAudioComponent;
 class USimSubsystem;
 class USoundAttenuation;
 class UReverbEffect;
-namespace colony { class Sim; struct Event; struct Snapshot; }
+namespace colony { class Sim; class Def; struct Event; struct Snapshot; struct AircraftView; }
 
 /** A sound in memory: 16-bit samples, interleaved when it has two channels. */
 struct FSoundClip
@@ -329,6 +329,10 @@ private:
 	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0);
 	void UpdateWorkBeats(const colony::Snapshot& Snap);
 	void UpdateFlybys(const colony::Snapshot& Snap, const USimSubsystem& Source);
+	/** Tanks (docs/design/tank.md "Sounds"): the one-shots each frame (cannon, reload, hits, hatches, cook-off) ... */
+	void UpdateTanks(const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta);
+	/** ... and the loops in the loop scan (engine idle/drive/high by speed, tracks, turret, gun, damaged engine, burning). */
+	void TankLoops(const colony::AircraftView& Air, const colony::Def& Def, const USimSubsystem& Source);
 	/** The pawn the player walks as in direct mode (its own steps are not heard), else none. */
 	colony::Entity ControlledPawn() const;
 	void StopSound(int32 Index);
@@ -444,6 +448,31 @@ private:
 	TMap<int32, FString> GroundStep;
 	TMap<uint32, FWorkBeat> WorkBeats;
 	TMap<uint32, FFlyWatch> FlyWatch;
+	struct FTankEar
+	{
+		bool bInit = false;
+		int32 Ammo = 0;
+		int32 Smoke = 0;
+		float Health = 1.0f;
+		bool bRider = false;
+		bool bCookedOff = false;
+		float TrackL = 0.0f;
+		float TrackR = 0.0f;
+		float Turret = 0.0f;
+		float Gun = 0.0f;
+		float TrackRate = 0.0f;   // m/s, the faster track's, smoothed
+		float TurretRate = 0.0f;  // rad/s, smoothed
+		float GunRate = 0.0f;
+		float Speed = 0.0f;
+		float PeakSpeed = 0.0f;   // since it last stood still (a brake squeal, a creak once it settles)
+		float SinceShot = 99.0f;
+		float SinceRider = 99.0f;
+		float SinceCookOff = 99.0f;
+		float SinceHit = 99.0f;
+		int32 Gear = 0;
+		bool bWasStill = true;
+	};
+	TMap<uint32, FTankEar> TankEars;
 	uint32 FlyFrame = 0;
 	float LoopScanAge = 99.0f;
 	bool bAlarmOn = false;

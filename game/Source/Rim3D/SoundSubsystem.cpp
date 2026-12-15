@@ -30,6 +30,7 @@
 #include "SkySubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
@@ -1661,6 +1662,7 @@ void USoundSubsystem::ReadSnapshot(const USimSubsystem& Source, float Delta)
 	UpdateSteps(Sim, Snap, Source, Delta);
 	UpdateWorkBeats(Snap);
 	UpdateFlybys(Snap, Source);
+	UpdateTanks(Snap, Source, Delta);
 	LoopScanAge += Delta;
 	if (LoopScanAge >= 0.1f)
 	{
@@ -1928,6 +1930,11 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 	// Flying machines (docs/design/aircraft.md): their fans (`visual.sound.loop`) while they turn, pitched with the spin.
 	for (const colony::AircraftView& Air : Snap.aircraft)
 	{
+		if (Air.def.valid() && LoopDefs.get(Air.def).flag("aircraft.tracked"))
+		{
+			TankLoops(Air, LoopDefs.get(Air.def), Source);
+			continue;
+		}
 		if (!Air.def.valid() || Air.spin < 0.03f)
 		{
 			continue;
@@ -2609,5 +2616,273 @@ void USoundSubsystem::DrawMixerBody(float Scale)
 	if (bChanged)
 	{
 		SaveMixer();
+	}
+}
+
+// --- Tanks (docs/design/tank.md "Sounds") ---
+
+void USoundSubsystem::TankLoops(const colony::AircraftView& Air, const colony::Def& Def, const USimSubsystem& Source)
+{
+	const FVector Location = Source.SimToWorld(Air.x, Air.y, 0) + FVector(0.0, 0.0, (Air.z - Air.ground) * 100.0 + 120.0);
+	if (FVector::DistSquared(Location, Ears) > FMath::Square(60000.0f))
+	{
+		return;
+	}
+	const FTankEar* Ear = TankEars.Find(Air.id);
+	if (!Ear)
+	{
+		return;
+	}
+	const bool bWreck = Air.phase == static_cast<uint8_t>(colony::AircraftPhase::Wreck);
+	const bool bEngine = !bWreck && Air.rider != colony::kNoEntity;
+	const float MaxSpeed = FMath::Max(1.0f, static_cast<float>(Def.number("aircraft.maxSpeed", 16.0)));
+	const float Share = FMath::Clamp(Ear->TrackRate / MaxSpeed, 0.0f, 1.25f);
+	auto TankLoop = [&](const char* Slot, float Gain, float Pitch)
+	{
+		if (Gain < 0.02f)
+		{
+			return;
+		}
+		const FString Cue = UTF8_TO_TCHAR(colony::soundSlot(Def, Slot).c_str());
+		if (Cue.IsEmpty())
+		{
+			return;
+		}
+		const uint64 Key = SoundKey(ESoundKey::WeaponLoop, 0xA1000000ull + Air.id) ^ (SoundNameId(Cue) << 32);
+		KeepLoop(Cue, Key, Location, colony::kNoEntity, false, Gain);
+		if (const int32* Found = LoopsByKey.Find(Key))
+		{
+			FSound& Sound = Sounds[*Found];
+			Sound.Location = Location;
+			Sound.Gain = Gain;
+			Sound.Pitch = Pitch;
+			Sound.bLivePitch = true;
+		}
+	};
+	if (bEngine)
+	{
+		// The diesel: idle on its own, the drive layer coming in as it moves, the high layer near full speed (crossfaded by
+		// track speed, each pitched up a little with it), and a rough, missing note under it once the engine is hit.
+		const float Drive = FMath::SmoothStep(0.03f, 0.45f, Share);
+		const float High = FMath::Clamp((Share - 0.55f) / 0.4f, 0.0f, 1.0f);
+		TankLoop("loop", 0.85f * (1.0f - 0.75f * Drive), 0.92f + 0.2f * Share);
+		TankLoop("drive", Drive * (1.0f - 0.5f * High), 0.85f + 0.3f * Share);
+		TankLoop("high", High, 0.9f + 0.22f * Share);
+		if (Air.health < static_cast<float>(Def.number("aircraft.crippledAt", 0.3)))
+		{
+			TankLoop("damagedLoop", 0.75f, 0.9f + 0.15f * Share);
+		}
+	}
+	// The tracks: squeal and clank at a walk (a pivot turn), the full rattle above it.
+	TankLoop("tracksSlow", FMath::Clamp(Ear->TrackRate / 1.5f, 0.0f, 1.0f) * (1.0f - FMath::SmoothStep(2.0f, 5.0f, Ear->TrackRate)), 0.9f + 0.1f * Ear->TrackRate);
+	TankLoop("tracks", FMath::SmoothStep(1.5f, 5.0f, Ear->TrackRate), 0.7f + 0.55f * FMath::Min(Share, 1.1f));
+	if (!bWreck)
+	{
+		TankLoop("turret", FMath::Clamp(Ear->TurretRate / 0.35f, 0.0f, 1.0f), 0.9f + 0.25f * FMath::Clamp(Ear->TurretRate / 0.7f, 0.0f, 1.0f));
+		TankLoop("elevate", FMath::Clamp(Ear->GunRate / 0.2f, 0.0f, 1.0f), 1.0f);
+	}
+	else
+	{
+		TankLoop("burning", FMath::Clamp(1.0f - (Air.phaseSeconds - 240.0f) / 120.0f, 0.15f, 1.0f), 1.0f);
+	}
+}
+
+void USoundSubsystem::UpdateTanks(const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta)
+{
+	const std::shared_ptr<const colony::DefDatabase> Defs = Source.GetDefs();
+	if (!Defs || Delta <= 0.0f)
+	{
+		return;
+	}
+	TSet<uint32> Seen;
+	for (const colony::AircraftView& Air : Snap.aircraft)
+	{
+		if (!Air.def.valid())
+		{
+			continue;
+		}
+		const colony::Def& Def = Defs->get(Air.def);
+		if (!Def.flag("aircraft.tracked"))
+		{
+			continue;
+		}
+		Seen.Add(Air.id);
+		FTankEar& Ear = TankEars.FindOrAdd(Air.id);
+		const bool bWreck = Air.phase == static_cast<uint8_t>(colony::AircraftPhase::Wreck);
+		if (!Ear.bInit)
+		{
+			Ear.bInit = true;
+			Ear.Ammo = Air.ammo;
+			Ear.Smoke = Air.smokeLeft;
+			Ear.Health = Air.health;
+			Ear.bRider = Air.rider != colony::kNoEntity;
+			Ear.bCookedOff = Air.cookedOff;
+			Ear.TrackL = Air.trackL;
+			Ear.TrackR = Air.trackR;
+			Ear.Turret = Air.turretYaw;
+			Ear.Gun = Air.gunPitch;
+			continue;
+		}
+		const FVector Ground = Source.SimToWorld(Air.x, Air.y, 0) + FVector(0.0, 0.0, (Air.z - Air.ground) * 100.0);
+		const FVector Hull = Ground + FVector(0.0, 0.0, 150.0);
+		auto TankPlay = [&](const char* Slot, const FVector& At)
+		{
+			const FString Cue = UTF8_TO_TCHAR(colony::soundSlot(Def, Slot).c_str());
+			if (!Cue.IsEmpty())
+			{
+				PlayCue(Cue, At);
+			}
+		};
+		// Rates from how far things moved since last frame (smoothed: the snapshot moves in steps).
+		const float Blend = FMath::Clamp(Delta * 6.0f, 0.0f, 1.0f);
+		const float TrackNow = FMath::Max(FMath::Abs(Air.trackL - Ear.TrackL), FMath::Abs(Air.trackR - Ear.TrackR)) / Delta;
+		const float TurretNow = FMath::Abs(FMath::FindDeltaAngleRadians(Ear.Turret, Air.turretYaw)) / Delta;
+		const float GunNow = FMath::Abs(Air.gunPitch - Ear.Gun) / Delta;  // radians
+		Ear.TrackRate = FMath::Lerp(Ear.TrackRate, FMath::Min(TrackNow, 40.0f), Blend);
+		Ear.TurretRate = FMath::Lerp(Ear.TurretRate, FMath::Min(TurretNow, 4.0f), Blend);
+		Ear.GunRate = FMath::Lerp(Ear.GunRate, FMath::Min(GunNow, 2.0f), Blend);
+		Ear.TrackL = Air.trackL;
+		Ear.TrackR = Air.trackR;
+		Ear.Turret = Air.turretYaw;
+		Ear.Gun = Air.gunPitch;
+		const float Speed = FMath::Sqrt(Air.vx * Air.vx + Air.vy * Air.vy);
+
+		// The main gun: the report at the muzzle, then the loader's 6 s (the breech, the round rammed home) and the stub
+		// case dropping into the turret basket.
+		Ear.SinceShot += Delta;
+		if (Air.ammo < Ear.Ammo)
+		{
+			const float Yaw = Air.yaw + Air.turretYaw;
+			const float Pitch = Air.gunPitch;  // radians
+			const float Reach = static_cast<float>(Def.number("aircraft.cannon.trunnionForward", 1.0) + Def.number("aircraft.cannon.barrelLength", 5.0));
+			const FVector Muzzle = Hull + FVector(FMath::Cos(Yaw) * FMath::Cos(Pitch), FMath::Sin(Yaw) * FMath::Cos(Pitch), FMath::Sin(Pitch)) * Reach * 100.0 + FVector(0.0, 0.0, 60.0);
+			TankPlay("shot", Muzzle);
+			Ear.SinceShot = 0.0f;
+		}
+		else if (Ear.SinceShot < 0.4f && Ear.SinceShot + Delta >= 0.4f)
+		{
+			TankPlay("reload", Hull + FVector(0.0, 0.0, 60.0));
+		}
+		else if (Ear.SinceShot < 1.3f && Ear.SinceShot + Delta >= 1.3f)
+		{
+			TankPlay("stub", Hull);
+		}
+		Ear.Ammo = Air.ammo;
+		if (Air.smokeLeft < Ear.Smoke)
+		{
+			TankPlay("smoke", Hull + FVector(0.0, 0.0, 80.0));
+		}
+		Ear.Smoke = Air.smokeLeft;
+
+		// Hits by how much they took off: bullets ping off the plate, heavy rounds bang into it, and one that goes through
+		// sounds like it (sneed: realism). The plates and a track coming off as it gets worse (the same marks the drawing uses).
+		Ear.SinceHit += Delta;
+		const float MaxHp = static_cast<float>(Def.number("aircraft.maxHp", 1000.0));
+		const float Lost = (Ear.Health - Air.health) * MaxHp;
+		if (Lost > 0.05f && !bWreck)
+		{
+			if (Lost < static_cast<float>(Def.number("aircraft.armorThreshold", 30.0)) * 0.5f)
+			{
+				if (Ear.SinceHit > 0.07f)
+				{
+					TankPlay((Air.id + static_cast<uint32>(Air.health * 9973.0f)) % 4 == 0 ? "ricochet" : "hitSmall", Hull);
+					Ear.SinceHit = 0.0f;
+				}
+			}
+			else
+			{
+				TankPlay(Lost < 160.0f ? "hitHeavy" : "penetrate", Hull);
+				Ear.SinceHit = 0.0f;
+			}
+			for (const float Mark : {0.85f, 0.7f, 0.55f, 0.4f})
+			{
+				if (Ear.Health >= Mark && Air.health < Mark)
+				{
+					TankPlay("plateOff", Hull);
+				}
+			}
+			const float Crippled = static_cast<float>(Def.number("aircraft.crippledAt", 0.3));
+			if (Ear.Health >= Crippled && Air.health < Crippled)
+			{
+				TankPlay("trackBreak", Ground + FVector(0.0, 0.0, 50.0));
+			}
+		}
+		Ear.Health = Air.health;
+
+		// The crew: climbing up, the hatch shut and the engine starting; on the way out the engine stops and the hatch opens.
+		const bool bRider = Air.rider != colony::kNoEntity && !bWreck;
+		Ear.SinceRider += Delta;
+		if (bRider != Ear.bRider)
+		{
+			Ear.bRider = bRider;
+			Ear.SinceRider = 0.0f;
+			if (bRider)
+			{
+				TankPlay("climb", Hull);
+			}
+			else
+			{
+				TankPlay(bWreck ? "hatchOpen" : "stop", Hull);
+				TankPlay("hatchOpen", Hull + FVector(0.0, 0.0, 120.0));
+			}
+		}
+		if (bRider && Ear.SinceRider < 0.5f && Ear.SinceRider + Delta >= 0.5f)
+		{
+			TankPlay("hatchClose", Hull + FVector(0.0, 0.0, 120.0));
+		}
+		if (bRider && Ear.SinceRider < 1.1f && Ear.SinceRider + Delta >= 1.1f)
+		{
+			TankPlay("start", Hull);
+		}
+
+		// Gear changes on the way up, the brakes when it pulls up hard, a creak as the hull settles on its suspension.
+		if (bRider)
+		{
+			const int32 Gear = Speed < 4.0f ? 0 : (Speed < 9.0f ? 1 : 2);
+			if (Gear > Ear.Gear)
+			{
+				TankPlay("gearshift", Hull);
+			}
+			Ear.Gear = Gear;
+			if (Ear.Speed - Speed > 3.0f * Delta && Ear.Speed > 5.0f && Speed < 3.0f && Ear.PeakSpeed > 6.0f)
+			{
+				TankPlay("brake", Ground + FVector(0.0, 0.0, 60.0));
+				Ear.PeakSpeed = 0.0f;
+			}
+			// Into something that held it (a wall it could not break this time) or through it: the crunch.
+			if (Ear.Speed > 2.5f && Speed < Ear.Speed - 12.0f * Delta && Speed < 1.0f)
+			{
+				TankPlay("crush", Hull + FVector(0.0, 0.0, -40.0));
+			}
+		}
+		Ear.PeakSpeed = FMath::Max(Ear.PeakSpeed, Speed);
+		const bool bStill = Speed < 0.2f && Ear.TurretRate < 0.05f;
+		if (bStill && !Ear.bWasStill && Ear.PeakSpeed > 2.0f)
+		{
+			TankPlay("creak", Hull);
+			Ear.PeakSpeed = 0.0f;
+		}
+		Ear.bWasStill = bStill;
+		Ear.Speed = Speed;
+
+		// Knocked out: the ammunition going up, then the turret coming back down.
+		Ear.SinceCookOff += Delta;
+		if (Air.cookedOff && !Ear.bCookedOff)
+		{
+			TankPlay("cookOff", Hull + FVector(0.0, 0.0, 100.0));
+			Ear.SinceCookOff = 0.0f;
+		}
+		Ear.bCookedOff = Air.cookedOff;
+		if (Ear.SinceCookOff < 2.4f && Ear.SinceCookOff + Delta >= 2.4f)
+		{
+			TankPlay("turretLand", Ground);
+		}
+	}
+	for (auto It = TankEars.CreateIterator(); It; ++It)
+	{
+		if (!Seen.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
 	}
 }

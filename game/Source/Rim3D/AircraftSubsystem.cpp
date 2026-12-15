@@ -204,6 +204,7 @@ void UAircraftSubsystem::ReadConfig()
 				Part.Full = static_cast<float>(AircraftNum(P, TEXT("full"), 0.0));
 				Part.Rpm = static_cast<float>(AircraftNum(P, TEXT("rpm"), 0.0));
 				Part.Lean = static_cast<float>(AircraftNum(P, TEXT("lean"), 0.0));
+				Part.RadiusCm = static_cast<float>(AircraftNum(P, TEXT("radiusCm"), 0.0));
 				Part.bHasPivot = AircraftVec(P, TEXT("pivotCm"), Part.PivotCm);
 				const TSharedPtr<FJsonObject>* InfoParts = nullptr;
 				const TSharedPtr<FJsonObject>* InfoPart = nullptr;
@@ -214,6 +215,7 @@ void UAircraftSubsystem::ReadConfig()
 				}
 			}
 		}
+		ReadTankConfig(J, C, Repo);
 	}
 }
 
@@ -350,6 +352,7 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 			Part.Full = PC.Full;
 			Part.Rpm = PC.Rpm;
 			Part.Lean = PC.Lean;
+			Part.RadiusCm = PC.RadiusCm;
 			Part.PivotCm = PC.PivotCm - ParentPivot;
 			Part.Pivot = NewObject<USceneComponent>(M.Actor);
 			Part.Pivot->SetMobility(EComponentMobility::Movable);
@@ -366,6 +369,10 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 		}
 	}
 	M.bArt = Found > 0;
+	if (M.bArt && M.Config && M.Config->Tank.bOn)
+	{
+		MakeTank(M, View);
+	}
 	if (!M.bArt)
 	{
 		// No model yet: a box body and two rings, so the flight still reads.
@@ -480,6 +487,7 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 		HandL = Seat + FVector(70.0, -32.0, 12.0);
 		HandR = Seat + FVector(70.0, 32.0, 12.0);
 	}
+	Out.bInside = C && C->Tank.bOn;
 	Out.Hip = Out.Frame.TransformPosition(Hip);
 	Out.FootL = Out.Frame.TransformPosition(FootL);
 	Out.FootR = Out.Frame.TransformPosition(FootR);
@@ -524,7 +532,7 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 	const float Tilt = FMath::Lerp(A.tilt, View.tilt, Alpha);
 	const float Gear = FMath::Lerp(A.gear, View.gear, Alpha);
 	const float Turret = FMath::RadiansToDegrees(AircraftLerpAngle(A.turretYaw, View.turretYaw, Alpha));
-	const float GunPitch = FMath::Lerp(A.gunPitch, View.gunPitch, Alpha);
+	const float GunPitch = FMath::RadiansToDegrees(FMath::Lerp(A.gunPitch, View.gunPitch, Alpha));  // the sim's is radians
 	const float Steer = FMath::RadiansToDegrees(FMath::Lerp(A.steer, View.steer, Alpha));
 	const float Wheel = FMath::RadiansToDegrees(AircraftLerpAngle(A.wheel, View.wheel, Alpha));
 	FVector Location = Source.GetWorldOrigin() + FVector(X * 100.0, Y * 100.0, Z * 100.0);
@@ -817,6 +825,10 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 			MakeMachine(M, View, *Source);
 		}
 		PoseMachine(M, View, Before, Alpha, *Source, Delta);
+		if (M.Config && M.Config->Tank.bOn && M.bArt)
+		{
+			PoseTank(M, View, *Source, Delta);
+		}
 		EmitDust(M, View, *Source, Delta);
 		if (GAircraftDebug.GetValueOnGameThread() != 0 && DebugClock <= 0.0f)
 		{

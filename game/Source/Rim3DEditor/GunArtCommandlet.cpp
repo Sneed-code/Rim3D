@@ -567,6 +567,20 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				Mesh->SetMaterial(Slot, Instance);
 			}
 		};
+		// "extraTextures": maps the game swaps in at run time (a tank's colour schemes and burnt look, docs/design/tank.md),
+		// imported beside the model's own as T_<file name>, colour (sRGB).
+		const TArray<TSharedPtr<FJsonValue>>* Extra = nullptr;
+		if (Art->TryGetArrayField(TEXT("extraTextures"), Extra))
+		{
+			for (const TSharedPtr<FJsonValue>& Entry : *Extra)
+			{
+				FString Path;
+				if (Entry.IsValid() && Entry->TryGetString(Path) && !GunArtTexture(Tools, GunArtResolve(Path), Dest, false, false))
+				{
+					++Failed;
+				}
+			}
+		}
 		const TSharedPtr<FJsonObject>* TexPtr = nullptr;
 		if (Master && Art->TryGetObjectField(TEXT("textures"), TexPtr))
 		{

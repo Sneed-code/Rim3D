@@ -587,9 +587,19 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp);
 		}
+		if (Seat.bInside != bInVehicle)
+		{
+			bInVehicle = Seat.bInside;
+			SetBodyHidden(bBodyHidden);
+		}
 	}
 	else
 	{
+		if (bInVehicle)
+		{
+			bInVehicle = false;
+			SetBodyHidden(bBodyHidden);
+		}
 		if (SeatAnim && SeatAnim->IsSeated())
 		{
 			SeatAnim->SetSeat(false);
@@ -6167,7 +6177,7 @@ bool ASimPawnActor::GetDrawnHeadCentre(FVector& Out) const
 void ASimPawnActor::SetBodyHidden(bool bHide)
 {
 	bBodyHidden = bHide;
-	const bool bAnyHidden = bBodyHidden || bCutAway || bGibHidden;
+	const bool bAnyHidden = bBodyHidden || bCutAway || bGibHidden || bInVehicle;
 	SetActorHiddenInGame(bAnyHidden);
 	if (MetaHuman)
 	{

@@ -663,6 +663,7 @@ private:
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);
+    float crushAhead(uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed);
     // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;

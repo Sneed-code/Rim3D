@@ -610,6 +610,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    // Tanks (docs/design/tank.md): rounds topped up on a yard or pad, and a heavy machine drives through what is in its way.
+    aircraft_->setResupply([this](uint32_t faction, float x, float y) { return faction == kPlayerFaction && starPorts_->serviced(x, y); });
+    aircraft_->setCrush([this](uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed) {
+        return crushAhead(id, x, y, dirX, dirY, halfWidth, mass, speed);
+    });
     jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
         std::string why;
