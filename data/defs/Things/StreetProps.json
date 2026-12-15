@@ -1931,7 +1931,9 @@
    1,
    1
   ],
-  "costs": {},
+  "costs": {
+   "Cloth": 4
+  },
   "passability": "Standable",
   "fillPercent": 0.2,
   "designationCategory": "Street",
@@ -1969,7 +1971,9 @@
    2,
    2
   ],
-  "costs": {},
+  "costs": {
+   "Cloth": 2
+  },
   "passability": "Standable",
   "fillPercent": 0.0,
   "designationCategory": "Street",
