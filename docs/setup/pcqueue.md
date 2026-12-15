@@ -19,7 +19,10 @@ result waits in a file.
 ## What the runner does
 
 - **Two lanes** (2026-12-15): the **build lane** runs one job at a time (builds, smokes, art steps, updates, Blender);
-  the **side lane** runs one job beside it: jobs that only wait on the cloud (Neon via `agy`, Codex/Astra). A job is
+  the **side lane** runs up to `sideSlots` (default 3, runner v4) jobs beside it: jobs that mostly wait on the cloud
+  (Neon via `agy`, Codex/Astra). The first side job always may start; each extra one only while the PC has
+  `sideExtraRamGb` (default 6) GB of RAM free. Side jobs of one thread run one after another unless the later one
+  says `"parallel": true` (`add --parallel`); the Astra backlog (`tools/astra_backlog/`) uses that. A job is
   side if it says `"lane": "side"` (`add --lane side`), or if its command and the script it runs name agy/codex/astra
   and nothing that builds or runs Unreal or Blender. A job never starts while an earlier job of the same thread (same
   tag in the id, like `7gbsjl`, or listed in `"after"`) is queued or running in the other lane, so a thread's Neon job
@@ -153,7 +156,7 @@ Read the result in `done/<id>.json` and the log in `logs/<id>.log`.
 
 ## Rules
 
-- One job at a time; never start Unreal or Blender work outside the queue while queued work waits.
+- One build job at a time; never start Unreal or Blender work outside the queue while queued work waits.
 - The after-merge game update (`python tools\update.py` in `C:\Dev\Rim3D`) goes through the queue like any other job.
 - Never delete `runner.lock` or `update.lock` by hand; the runner and `update.py` clear stale ones themselves.
-- `settings.json` in the queue folder can change `quietStart`, `quietEnd`, `lockFiles`, `busyProcesses`, `keepDays`.
+- `settings.json` in the queue folder can change `quietStart`, `quietEnd`, `sideSlots`, `sideExtraRamGb`, `lockFiles`, `busyProcesses`, `keepDays`.

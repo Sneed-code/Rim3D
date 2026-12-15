@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PC job queue: Claude threads put jobs in a folder, one background runner on sneed's PC runs them: one build-lane
-job at a time, plus one side-lane job (Neon/Codex/Astra, only waiting on the cloud) beside it; PR tests are batched.
+job at a time, plus up to sideSlots side-lane jobs (Neon/Codex/Astra, mostly waiting on the cloud) beside it; PR
+tests are batched.
 
 The runner is started by a hidden Windows logon task (install.ps1), not by a Claude session, so a Remote Control
 session that drops never stops a job, and the next job starts by itself. Waiting (for update.lock, for another
@@ -85,7 +86,11 @@ DEFAULTS.update({
     "installDir": r"C:\Tools\PcQueue",
     "selfUpdateRepo": r"C:\Dev\Rim3D",
 })
-RUNNER_VERSION = 3
+# Side lane slots (2026-12-15, sneed wants Astra busy): up to sideSlots side jobs run at once. The first always may
+# start; each extra one only while the PC has sideExtraRamGb of RAM free (Astra/Neon jobs run Blender locally). Two
+# side jobs of the same thread (same tag) still run one after the other unless the later one says "parallel": true.
+DEFAULTS.update({"sideSlots": 3, "sideExtraRamGb": 6})
+RUNNER_VERSION = 4
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -417,7 +422,7 @@ def cmdAdd(a):
         cmd = " ".join(cmd)
     job = pcqMakeJob(a.dir, a.name, cmd, a.cwd, timeoutMin=a.timeout, anytime=a.anytime or None,
                      heavy=False if a.light else None, thread=a.thread, lane=a.lane,
-                     after=a.after or None)
+                     after=a.after or None, parallel=a.parallel or None)
     alive, _, _ = pcqRunnerInfo(a.dir)
     if not alive:
         pcqKickRunner()
@@ -565,6 +570,11 @@ def pcqLane(job):
     return "side" if SIDE_WORDS.search(text) and not BUILD_WORDS.search(text) else "build"
 
 
+def pcqSlotLane(key):
+    """Slot names: "build", "side", "side2", "side3"...; the lane is the name without its number."""
+    return "side" if key.startswith("side") else "build"
+
+
 def pcqTag(job):
     """The thread tag of a job: "tag", else the 6-letter word after the time in its id (20261215-100600-7gbsjl-neon)."""
     if job.get("tag"):
@@ -629,6 +639,7 @@ class Runner:
         self.cfg = pcqSettings(self.root)
         self.note = ""
         self.slots = {"build": None, "side": None}
+        self.syncSlots()
         self.last_beat = 0.0
         self.lanes = {}  # job id -> lane (reading the job's script once)
         self.born = time.time()
@@ -636,6 +647,18 @@ class Runner:
         self.last_selfcheck = time.time() - 25 * 60  # first look about 5 minutes after starting
         self.selftest_failed = None
         self.restart_after = False
+
+    def syncSlots(self):
+        """One build slot plus sideSlots side slots (a lowered setting never drops a slot whose job still runs)."""
+        n = max(1, int(self.cfg.get("sideSlots", 1) or 1))
+        want = ["build", "side"] + [f"side{i}" for i in range(2, n + 1)]
+        for k in want:
+            self.slots.setdefault(k, None)
+        for k in [k for k in self.slots if k not in want and self.slots[k] is None]:
+            del self.slots[k]
+
+    def freeSlot(self, lane):
+        return next((k for k, s in self.slots.items() if s is None and pcqSlotLane(k) == lane), None)
 
     @property
     def current(self):
@@ -752,11 +775,12 @@ class Runner:
                 if snap is not None and (pid not in snap or snap[pid][1] != job["pidStart"]):
                     pid = 0  # that process ended; the number now belongs to another one
             alive = bool(pid) and pcqProcessAlive(pid)
-            held = self.slots.get(lane)
-            if alive and job.get("batch") and held and held.adopt_pid == pid:
-                held.members.append((job, p))  # another PR test of the same batch process
+            same = next((s for k, s in self.slots.items() if s and pcqSlotLane(k) == lane and s.adopt_pid == pid), None)
+            if alive and job.get("batch") and same:
+                same.members.append((job, p))  # another PR test of the same batch process
                 continue
-            if alive and held is None:
+            key = self.freeSlot(lane)
+            if alive and key is not None:
                 # Still running from a runner that was replaced (switch, hang): watch its process until it ends.
                 if job.get("batch"):
                     batch = {"id": job["batch"], "cmd": "prtest batch", "started": job.get("started"),
@@ -773,8 +797,8 @@ class Runner:
                 except (KeyError, ValueError):
                     slot.begun = time.time()
                 job["_log"] = str(self.root / "logs" / f"{job['id']}.log")
-                self.slots[lane] = slot
-                self.log(f"{job['id']}: still running as process {pid}; watched until it ends ({lane} lane)")
+                self.slots[key] = slot
+                self.log(f"{job['id']}: still running as process {pid}; watched until it ends ({key} slot)")
                 continue
             if job.get("attempts", 1) < 2:
                 self.requeue(job, p, requeued=pcqNow())
@@ -865,7 +889,9 @@ class Runner:
                 continue
             if other["id"] in after:
                 return other["id"]
-            if tag and pcqTag(other) == tag and other["id"] < job["id"] and self.laneOf(other) != self.laneOf(job):
+            if tag and pcqTag(other) == tag and other["id"] < job["id"] and (
+                    self.laneOf(other) != self.laneOf(job)
+                    or (self.laneOf(job) == "side" and not job.get("parallel"))):
                 return other["id"]
         return None
 
@@ -929,7 +955,8 @@ class Runner:
         own = job.get("timeoutMin") or (self.cfg.get("defaultTimeoutMin") or {}).get(lane, 150)
         return min(float(own), cap)
 
-    def start(self, lane, job, path, members):
+    def start(self, key, job, path, members):
+        lane = pcqSlotLane(key)
         if job.get("kind") == "warm-main":
             job["cmd"] = [sys.executable, str(Path(__file__).resolve().parent / "prtest.py"), "--queue", str(self.root),
                           "--warm-main", job["id"]]
@@ -966,7 +993,7 @@ class Runner:
         slot.timeout_min = self.timeoutFor(j, lane)
         if j.get("timeoutMin") and float(j["timeoutMin"]) > slot.timeout_min:
             self.log(f"{j['id']}: asked for {j['timeoutMin']} min, capped at {slot.timeout_min:.0f} ({lane} lane)")
-        self.log(f"{j['id']}: start ({lane} lane): {j['cmd']} in {j.get('cwd')}")
+        self.log(f"{j['id']}: start ({key} slot): {j['cmd']} in {j.get('cwd')}")
         log_path = self.root / "logs" / f"{j['id']}.log"
         j["_log"] = str(log_path)
         env = dict(os.environ, PCQUEUE_JOB=j["id"], PCQUEUE_DIR=str(self.root), PYTHONUNBUFFERED="1")
@@ -995,7 +1022,7 @@ class Runner:
             for m, rp in slot.members:
                 m.update(pid=slot.proc.pid, pidStart=start)
                 pcqWrite(rp, m)
-        self.slots[lane] = slot
+        self.slots[key] = slot
 
     def killTree(self, pid):
         if IS_WIN:
@@ -1116,11 +1143,12 @@ class Runner:
             self.problem(job["id"], f"{status}: {reason}" + (" (no more retries)" if status in RETRY_STATUSES else ""))
         self.finish(job, path, status, log=log, **extra)
 
-    def poll(self, lane):
-        """Checks a lane's running job: finished, cancelled, over time or stuck. True when the lane is free again."""
-        slot = self.slots[lane]
+    def poll(self, key):
+        """Checks a slot's running job: finished, cancelled, over time or stuck. True when the slot is free again."""
+        slot = self.slots[key]
         if slot is None:
             return True
+        lane = slot.lane
         status, code, reason = None, None, None
         ids = [slot.job["id"]] + [j["id"] for j, _ in slot.members]
         if slot.adopt_pid:
@@ -1159,7 +1187,7 @@ class Runner:
                         "check its own result files and the log")
         else:
             self.retryOrFinish(slot.job, slot.run_path, status, reason, exitCode=code)
-        self.slots[lane] = None
+        self.slots[key] = None
         return True
 
     def finishBatch(self, slot, status, code, reason=None):
@@ -1187,13 +1215,14 @@ class Runner:
             print("another runner is already running")
             return 0
         try:
-            self.log(f"runner started (pid {os.getpid()}, lanes build + side)")
+            self.log(f"runner started (pid {os.getpid()}, version {RUNNER_VERSION}, slots {', '.join(self.slots)})")
             self.recover()
             self.tidy()
             while True:
                 self.cfg = pcqSettings(self.root)
-                for lane in self.slots:
-                    self.poll(lane)
+                self.syncSlots()
+                for key in list(self.slots):
+                    self.poll(key)
                 if not self.once:
                     self.addDaily()
                 busy = any(self.slots.values())
@@ -1212,17 +1241,25 @@ class Runner:
                         break
                 pending = self.pendingJobs()
                 notes = []
-                for lane in self.slots:
-                    if self.slots[lane] is not None:
-                        notes.append(f"{lane}: running {self.slots[lane].job['id']}")
+                for key in list(self.slots):
+                    lane = pcqSlotLane(key)
+                    if self.slots[key] is not None:
+                        notes.append(f"{key}: running {self.slots[key].job['id']}")
                         continue
+                    if key != lane:  # an extra side slot: only with RAM to spare, and quietly when there's none
+                        if not any(self.laneOf(j) == lane for j, _ in pending):
+                            continue
+                        free = pcqAvailRamGb()
+                        if free is not None and free < float(self.cfg.get("sideExtraRamGb", 6)):
+                            notes.append(f"{key}: waiting: {free:.1f} GB RAM free")
+                            continue
                     picked, why, members = self.pick(lane, pending)
                     if picked:
                         self.blocked.pop(lane, None)
-                        self.start(lane, picked[0], picked[1], members)
-                        notes.append(f"{lane}: running {self.slots[lane].job['id']}")
+                        self.start(key, picked[0], picked[1], members)
+                        notes.append(f"{key}: running {self.slots[key].job['id']}")
                         pending = self.pendingJobs()
-                    elif why:
+                    elif why and key == lane:
                         notes.append(f"{lane}: waiting: {why}")
                         self.noteBlocked(lane, why)
                         if self.once:
@@ -1327,7 +1364,7 @@ def pcqSelftest(say=print):
         (root / "settings.json").write_text(json.dumps({
             "lockFiles": [], "busyProcesses": [], "quietStart": "00:00", "quietEnd": "00:00", "pollSeconds": 0.2,
             "watchSeconds": 0.5, "stallMin": {"build": 0.08, "side": 0.08}, "retryDelayMin": 0, "daily": [],
-            "leftoverKill": ["*"], "selfUpdate": False}), encoding="utf-8")
+            "leftoverKill": ["*"], "selfUpdate": False, "sideSlots": 3, "sideExtraRamGb": 0}), encoding="utf-8")
         py = sys.executable
         pidf = Path(tmp) / "child.pid"
         leftf = Path(tmp) / "left.pid"
@@ -1340,6 +1377,12 @@ def pcqSelftest(say=print):
             "left": pcqMakeJob(root, "left", [py, "-u", "-c", spawn % leftf +
                                               "[print(i, flush=True) or time.sleep(0.4) for i in range(8)]"], tmp),
         }
+        # Three side jobs of one thread marked parallel run at once; a fourth without "parallel" waits for them.
+        tick = "import time; [print(i, flush=True) or time.sleep(0.3) for i in range(10)]"
+        for i in range(3):
+            jobs[f"side{i}"] = pcqMakeJob(root, f"side{i}", [py, "-u", "-c", tick], tmp, lane="side", tag="sidetest",
+                                          parallel=True)
+        jobs["sideserial"] = pcqMakeJob(root, "sideserial", [py, "-u", "-c", tick], tmp, lane="side", tag="sidetest")
         for j in jobs.values():
             os.utime(root / "pending" / f"{j['id']}.json", (0, 0))
         t0 = time.time()
@@ -1354,6 +1397,13 @@ def pcqSelftest(say=print):
             bad.append(f"stuck job with a child: {res['tree'].get('status')}")
         if res["left"].get("status") != "ok":
             bad.append(f"job leaving a process: {res['left'].get('status')}")
+        side = [res[f"side{i}"] for i in range(3)]
+        if any(r.get("status") != "ok" for r in side + [res["sideserial"]]):
+            bad.append("side jobs: " + ", ".join(str(r.get("status")) for r in side + [res["sideserial"]]))
+        elif max(r["started"] for r in side) >= min(r["finished"] for r in side):
+            bad.append("side jobs marked parallel did not run at the same time")
+        elif res["sideserial"]["started"] < max(r["finished"] for r in side):
+            bad.append("a side job of the same thread without parallel started before the others ended")
         time.sleep(1)
         for name, f in (("child of a stuck job", pidf), ("process left behind", leftf)):
             try:
@@ -1393,6 +1443,8 @@ def main(argv=None):
     p.add_argument("--lane", choices=["build", "side"], default=None,
                    help="side: only waits on the cloud (Neon, Codex/Astra), runs beside builds (default: guessed)")
     p.add_argument("--after", nargs="*", default=None, help="job ids that must end first")
+    p.add_argument("--parallel", action="store_true",
+                   help="side lane: may run beside the same thread's other side jobs (they wait for each other otherwise)")
     p.add_argument("cmd", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmdAdd)
     p = sub.add_parser("test", help="queue a PR test in the shared warm copy (batched, prints its id)")
