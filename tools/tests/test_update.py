@@ -303,9 +303,12 @@ class SideBySide(unittest.TestCase):
         for before, after in zip(unreal, unreal[1:]):
             self.assertIn(before, deps[after])
 
-    def test_build_has_no_job_cap_unless_asked(self):
-        self.assertFalse(any("MaxParallelActions" in str(a) for a in update.build_command("E")))
+    def test_build_jobs_capped_by_free_ram(self):
         self.assertIn("-MaxParallelActions=6", update.build_command("E", 6))
+        self.assertEqual(update.ram_actions(28), 4)  # (28 - 4 kept) / 6 GB a job
+        self.assertEqual(update.ram_actions(5), 1)
+        self.assertEqual(update.ram_actions(300), 12)
+        self.assertIsNone(update.ram_actions(None))  # RAM unreadable: no cap, the build governor paces it
 
 
 if __name__ == "__main__":

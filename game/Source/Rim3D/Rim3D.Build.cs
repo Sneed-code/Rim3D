@@ -7,6 +7,10 @@ public class Rim3D : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		CppStandard = CppStandardVersion.Cpp20;
 
+		// Smaller unity files (default 384 KB of source each): one compiler process took 8-9 GB on the big ones and three
+		// at once ran sneed's PC out of RAM (2026-12-15). Smaller blobs also mean less recompiling after a small change.
+		NumIncludedBytesPerUnityCPP = 192 * 1024;
+
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ColonySim" });
 
 		// The bridge's speed keys (SimSubsystem.cpp).
