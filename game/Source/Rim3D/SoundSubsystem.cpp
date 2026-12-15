@@ -2717,6 +2717,7 @@ void USoundSubsystem::UpdateTanks(const colony::Snapshot& Snap, const USimSubsys
 			Ear.Health = Air.health;
 			Ear.bRider = Air.rider != colony::kNoEntity;
 			Ear.bCookedOff = Air.cookedOff;
+			Ear.bWasWreck = bWreck;
 			Ear.TrackL = Air.trackL;
 			Ear.TrackR = Air.trackR;
 			Ear.Turret = Air.turretYaw;
@@ -2865,11 +2866,16 @@ void USoundSubsystem::UpdateTanks(const colony::Snapshot& Snap, const USimSubsys
 		Ear.bWasStill = bStill;
 		Ear.Speed = Speed;
 
-		// Knocked out: the ammunition going up, then the turret coming back down.
+		// Knocked out: the cook-off sound starts as the tank dies (its main bang lands at 5.8 s, when the sim
+		// blows the ammunition: cookOffSeconds), then the turret comes back down 2.4 s after the blast.
+		if (bWreck && !Ear.bWasWreck && !Air.cookedOff)
+		{
+			TankPlay("cookOff", Hull + FVector(0.0, 0.0, 100.0));
+		}
+		Ear.bWasWreck = bWreck;
 		Ear.SinceCookOff += Delta;
 		if (Air.cookedOff && !Ear.bCookedOff)
 		{
-			TankPlay("cookOff", Hull + FVector(0.0, 0.0, 100.0));
 			Ear.SinceCookOff = 0.0f;
 		}
 		Ear.bCookedOff = Air.cookedOff;

@@ -219,7 +219,7 @@ TEST_CASE("tank: bullets scratch its armour, big hits hurt, and knocked out the 
     CHECK(a->phase == AircraftPhase::Wreck);
     CHECK(a->rider == kNoEntity);
     CHECK(a->blastAt > 0);
-    for (int i = 0; i < 80; ++i) {
+    for (int i = 0; i < 200; ++i) {
         r.sim->step();
     }
     CHECK(r.sim->aircraft().find(r.id)->blastAt == -1);  // cooked off

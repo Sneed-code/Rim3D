@@ -497,6 +497,20 @@ def prep(src_root, name, entry):
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB")
         print(f"CODEXPREP {name}: creature, {len(gone)} stray object(s) dropped, GLB written -> {out}")
         return True
+    # "copyFiles": files beside the GLB copied as they are (a tank's colour scheme maps, GunArt "extraTextures").
+    if entry.get("copyFiles"):
+        import glob
+        import shutil
+        out = os.path.join(OUT, name)
+        os.makedirs(out, exist_ok=True)
+        copied = 0
+        for pattern in entry["copyFiles"]:
+            for f in glob.glob(os.path.join(src_root, src_name, pattern)):
+                dst = os.path.join(out, os.path.basename(f))
+                if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(f):
+                    shutil.copyfile(f, dst)
+                copied += 1
+        print(f"CODEXPREP {name}: {copied} extra file(s) copied")
     bpy.ops.import_scene.gltf(filepath=glb)
     bpy.context.view_layer.update()  # matrix_world is stale until then
     FRAME[0] = mathutils.Matrix.Identity(4)

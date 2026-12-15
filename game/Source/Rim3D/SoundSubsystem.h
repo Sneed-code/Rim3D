@@ -456,6 +456,7 @@ private:
 		float Health = 1.0f;
 		bool bRider = false;
 		bool bCookedOff = false;
+		bool bWasWreck = false;
 		float TrackL = 0.0f;
 		float TrackR = 0.0f;
 		float Turret = 0.0f;

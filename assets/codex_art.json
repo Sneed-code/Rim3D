@@ -3705,6 +3705,115 @@
     "Fan"
    ]
   },
+  "Vehicle_TankBulwark": {
+   "kind": "building",
+   "def": "Vehicle_TankBulwark",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Turret",
+    "Gun",
+    "Barrel",
+    "CupolaSight",
+    "RWS",
+    "RWSGun",
+    "HatchCommander",
+    "HatchLoader",
+    "HatchDriver",
+    "Antenna1",
+    "Antenna2",
+    "RoadWheelL1",
+    "RoadWheelL2",
+    "RoadWheelL3",
+    "RoadWheelL4",
+    "RoadWheelL5",
+    "RoadWheelL6",
+    "RoadWheelL7",
+    "SprocketL",
+    "IdlerL",
+    "RollerL1",
+    "RollerL2",
+    "RollerL3",
+    "TrackL",
+    "RoadWheelR1",
+    "RoadWheelR2",
+    "RoadWheelR3",
+    "RoadWheelR4",
+    "RoadWheelR5",
+    "RoadWheelR6",
+    "RoadWheelR7",
+    "SprocketR",
+    "IdlerR",
+    "RollerR1",
+    "RollerR2",
+    "RollerR3",
+    "TrackR",
+    "TrackLink",
+    "Plate_SkirtL1_A",
+    "Plate_SkirtL1_B",
+    "Plate_SkirtL1_C",
+    "Plate_SkirtL2_A",
+    "Plate_SkirtL2_B",
+    "Plate_SkirtL2_C",
+    "Plate_SkirtL3_A",
+    "Plate_SkirtL3_B",
+    "Plate_SkirtL3_C",
+    "Plate_SkirtL4_A",
+    "Plate_SkirtL4_B",
+    "Plate_SkirtL4_C",
+    "Plate_SkirtL5_A",
+    "Plate_SkirtL5_B",
+    "Plate_SkirtL5_C",
+    "Plate_SkirtL6_A",
+    "Plate_SkirtL6_B",
+    "Plate_SkirtL6_C",
+    "Plate_SkirtR1_A",
+    "Plate_SkirtR1_B",
+    "Plate_SkirtR1_C",
+    "Plate_SkirtR2_A",
+    "Plate_SkirtR2_B",
+    "Plate_SkirtR2_C",
+    "Plate_SkirtR3_A",
+    "Plate_SkirtR3_B",
+    "Plate_SkirtR3_C",
+    "Plate_SkirtR4_A",
+    "Plate_SkirtR4_B",
+    "Plate_SkirtR4_C",
+    "Plate_SkirtR5_A",
+    "Plate_SkirtR5_B",
+    "Plate_SkirtR5_C",
+    "Plate_SkirtR6_A",
+    "Plate_SkirtR6_B",
+    "Plate_SkirtR6_C",
+    "Plate_CheekL_A",
+    "Plate_CheekL_B",
+    "Plate_CheekL_C",
+    "Plate_CheekR_A",
+    "Plate_CheekR_B",
+    "Plate_CheekR_C",
+    "Plate_TurretSideL_A",
+    "Plate_TurretSideL_B",
+    "Plate_TurretSideL_C",
+    "Plate_TurretSideR_A",
+    "Plate_TurretSideR_B",
+    "Plate_TurretSideR_C",
+    "Plate_Glacis_A",
+    "Plate_Glacis_B",
+    "Plate_Glacis_C",
+    "Plate_Bustle_A",
+    "Plate_Bustle_B",
+    "Plate_Bustle_C",
+    "Plate_HullSideL_A",
+    "Plate_HullSideL_B",
+    "Plate_HullSideL_C",
+    "Plate_HullSideR_A",
+    "Plate_HullSideR_B",
+    "Plate_HullSideR_C"
+   ],
+   "copyFiles": [
+    "T_Tank_Bulwark_*_BaseColor_*.png"
+   ]
+  },
   "Vehicle_Technical": {
    "kind": "building",
    "def": "Vehicle_Technical",
@@ -14002,6 +14111,1110 @@
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
     "nanite": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true,
+    "extraTextures": [
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Olive.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Desert.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Grey.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Jungle.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Arctic.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Hull_BaseColor_Burnt.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Olive.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Desert.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Grey.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Jungle.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Arctic.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Kit_BaseColor_Burnt.png",
+     "assets/raw/codex/Vehicle_TankBulwark/T_Tank_Bulwark_Running_BaseColor_Burnt.png"
+    ]
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Turret",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Turret_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Gun",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Gun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Barrel",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Barrel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_CupolaSight",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_CupolaSight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RWS",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RWS_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RWSGun",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RWSGun_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_HatchCommander",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_HatchCommander_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_HatchLoader",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_HatchLoader_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_HatchDriver",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_HatchDriver_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Antenna1",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Antenna1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Antenna2",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Antenna2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL1",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL2",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL3",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL4",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL5",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL6",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelL7",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelL7_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_SprocketL",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_SprocketL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_IdlerL",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_IdlerL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerL1",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerL1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerL2",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerL2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerL3",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerL3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_TrackL",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_TrackL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR1",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR2",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR3",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR4",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR5",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR5_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR6",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR6_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RoadWheelR7",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RoadWheelR7_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_SprocketR",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_SprocketR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_IdlerR",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_IdlerR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerR1",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerR1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerR2",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerR2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_RollerR3",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_RollerR3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_TrackR",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_TrackR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_TrackLink",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_TrackLink_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL1_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL1_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL1_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL1_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL1_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL1_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL2_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL2_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL2_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL2_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL2_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL2_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL3_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL3_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL3_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL3_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL3_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL3_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL4_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL4_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL4_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL4_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL4_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL4_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL5_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL5_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL5_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL5_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL5_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL5_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL6_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL6_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL6_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL6_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtL6_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtL6_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR1_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR1_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR1_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR1_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR1_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR1_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR2_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR2_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR2_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR2_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR2_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR2_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR3_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR3_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR3_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR3_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR3_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR3_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR4_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR4_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR4_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR4_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR4_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR4_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR5_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR5_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR5_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR5_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR5_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR5_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR6_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR6_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR6_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR6_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_SkirtR6_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_SkirtR6_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekL_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekL_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekL_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekL_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekL_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekL_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekR_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekR_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekR_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekR_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_CheekR_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_CheekR_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideL_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideL_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideL_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideL_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideL_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideL_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideR_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideR_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideR_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideR_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_TurretSideR_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_TurretSideR_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Glacis_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Glacis_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Glacis_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Glacis_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Glacis_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Glacis_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Bustle_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Bustle_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Bustle_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Bustle_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_Bustle_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_Bustle_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideL_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideL_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideL_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideL_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideL_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideL_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideR_A",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideR_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideR_B",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideR_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vehicle_TankBulwark",
+   "credit": "Codex Astra 6.3 (our own model)",
+   "art": {
+    "name": "Vehicle_TankBulwark_Plate_HullSideR_C",
+    "fbx": "assets/raw/codex/Vehicle_TankBulwark/Vehicle_TankBulwark_Plate_HullSideR_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Vehicle_TankBulwark",
+    "normalOpenGL": true
    }
   }
  ]

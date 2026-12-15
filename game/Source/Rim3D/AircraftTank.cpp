@@ -143,6 +143,22 @@ void UAircraftSubsystem::ReadTankConfig(const TSharedPtr<FJsonObject>& J, FMachi
 	T->TryGetStringArrayField(TEXT("toss"), K.Toss);
 	K.RecoilCm = static_cast<float>(TankNum(T, TEXT("recoilCm"), K.RecoilCm));
 	K.PlatesOffShare = static_cast<float>(TankNum(T, TEXT("platesOffShare"), K.PlatesOffShare));
+	// The prep's slot names: which material each slot came from (assets/raw/codex/<art>/<art>_info.json "slots").
+	FString InfoText;
+	TSharedPtr<FJsonObject> Info;
+	const TSharedPtr<FJsonObject>* InfoSlots = nullptr;
+	if (FFileHelper::LoadFileToString(InfoText, *FPaths::Combine(Repo, TEXT("assets/raw/codex"), C.Art, C.Art + TEXT("_info.json"))) &&
+		FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(InfoText), Info) && Info.IsValid() && Info->TryGetObjectField(TEXT("slots"), InfoSlots))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Slot : (*InfoSlots)->Values)
+		{
+			FString From;
+			if (Slot.Value.IsValid() && Slot.Value->AsObject().IsValid() && Slot.Value->AsObject()->TryGetStringField(TEXT("from"), From))
+			{
+				K.SlotFrom.Add(Slot.Key, From);
+			}
+		}
+	}
 	// The rig (tools/tank/tank_rig.py makes it from the model's rig.json): the track loops and the model's marks, in the
 	// model's frame (cm).
 	FString RigFile;
@@ -320,8 +336,12 @@ void UAircraftSubsystem::PoseTank(FMachine& M, const colony::AircraftView& View,
 		const FString Scheme = Want < 0 ? K.Burnt : (K.Schemes.IsValidIndex(Want) ? K.Schemes[Want] : FString());
 		for (UMaterialInstanceDynamic* Mid : S.Mids)
 		{
-			// Each material by its name in the model (M_Hull, M_Running, M_Kit: Hull, Running, Kit).
-			const FString Parent = Mid && Mid->Parent ? Mid->Parent->GetName() : FString();
+			// Each material by the model material its slot came from (M_Hull, M_Running, M_Kit: Hull, Running, Kit).
+			FString Parent = Mid && Mid->Parent ? Mid->Parent->GetName() : FString();
+			if (const FString* From = K.SlotFrom.Find(Parent.RightChop(3)))  // MI_<slot>
+			{
+				Parent = *From;
+			}
 			for (const FString& Mat : K.Materials)
 			{
 				if (Scheme.IsEmpty() || !Parent.Contains(Mat))
@@ -335,7 +355,7 @@ void UAircraftSubsystem::PoseTank(FMachine& M, const colony::AircraftView& View,
 				}
 				else
 				{
-					UE_LOG(LogTankDraw, Warning, TEXT("No scheme texture %s"), *Path);
+					UE_LOG(LogTankDraw, Verbose, TEXT("No scheme texture %s (that material keeps its own)"), *Path);
 				}
 			}
 		}

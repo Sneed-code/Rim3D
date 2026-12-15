@@ -105,6 +105,8 @@ private:
 		FString Burnt;
 		FString TextureFormat;
 		TArray<FString> Materials;
+		/** The model's material slots (codex_prep names them <art>_<n>) to the material each came from (M_Hull...). */
+		TMap<FString, FString> SlotFrom;
 		/** The track: one link mesh (SM_<art>_<link>) laid round each side's loop (cm, the model's frame), `count` links
 		 *  `pitchCm` apart, moved along by the sim's track distance. */
 		FString LinkPart;

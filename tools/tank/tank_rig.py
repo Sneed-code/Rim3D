@@ -97,6 +97,11 @@ def main():
         print(f"track {side}: {len(pts)} points, loop {total:.3f} m")
         if count and pitch and abs(count * pitch - total) > 0.01:
             print(f"  WARNING: linkCount x linkPitch = {count * pitch:.3f} m, loop {total:.3f} m")
+    # The game's L is the tank's own left: +X in the model's frame (the nose is +Y there). The model may name its sides
+    # the other way round (Astra's L track is at Blender -X, the tank's right), so the loops go by where they are.
+    if sum(p[0] for p in out["pathL"]) < sum(p[0] for p in out["pathR"]):
+        out["pathL"], out["pathR"] = out["pathR"], out["pathL"]
+        print("the model's L track is on the tank's right: swapped (its L wheels turn with the game's right track)")
     out["linkCount"] = count
     out["linkPitchCm"] = round(pitch * 100.0, 3)
     empties = find(rig, "empties", "sockets", "markers") or {}

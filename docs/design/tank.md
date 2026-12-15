@@ -18,7 +18,7 @@ yard, with weight. RimWorld has no tanks: every number here is ours (`ours` in d
 | Coax | the LMG's bullets (`gun`), on the wheel click |
 | Smoke | 3 salvos of 4 smoke shells fanned across the turret's front 30 m out, 20 s apart (G) |
 | Armour | 3200 hp; a hit under 30 damage (every bullet) does 4 % of itself, bigger ones lose 40 % |
-| Damage | below 30 % the engine is hit: half speed. Knocked out, the crew bails out, the ammunition cooks off 2.5 s later (6.5 m, 90 Bomb) and it burns as a wreck for 20 minutes |
+| Damage | below 30 % the engine is hit: half speed. Knocked out, the crew bails out, the ammunition burns for 5.8 s and then blows up (6.5 m, 90 Bomb) and it burns as a wreck for 20 minutes |
 | Weight | it drives through what is in its way: walls, doors, trees and plants take damage by tonnes × speed each step; whatever still stands stops it. People in the way at over 0.8 m/s are knocked aside and hurt |
 | Supply | standing on a vehicle yard or star port pad, rounds and smoke are topped up (once a second) |
 
