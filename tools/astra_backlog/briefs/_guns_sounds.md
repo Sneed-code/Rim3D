@@ -5,8 +5,10 @@ impactful and real**, like a current AAA shooter: a hard close crack with body, 
 that tells you where you are. Thin synthesised pops are a fail.
 
 ## Sources (differs from the general rules: real recordings are required)
-- `sounds_in/` holds the game's current gun recordings (CC0 firearm library takes and Freesound CC0/CC-BY picks,
-  with `sources.json` naming each file's author and licence). Use them as raw layers.
+- `sounds_in/LIBRARIES.txt` lists the folders on this PC that hold the game's sound libraries (read them in place,
+  copy only what you use): the game's current cues, the CC0 firearm library (`oga-firearms`, hundreds of real
+  takes per gun type), `oga-gunshots`, Freesound picks, and `sources.json` naming each file's author and licence.
+  Use them as raw layers.
 - You **may download more** if this machine has internet: only CC0 or CC-BY recordings (Freesound HQ previews,
   OpenGameArt, Sonniss GDC bundles; not BBC Sound Effects, whose licence forbids games). Record every file you use in
   `sources.json` (url, author, licence). Never use anything ripped from a game or film.

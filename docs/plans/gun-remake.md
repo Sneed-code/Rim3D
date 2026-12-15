@@ -3,7 +3,8 @@
 sneed, 2026-12-15: remake all guns with Astra at extreme photorealism, with moving parts, gun animations, swappable
 magazines, visible rounds, ejected casings and strong layered sounds; then real reloads (ammo, magazines, tactical
 and empty reloads) instead of the hidden cooldown (`docs/design/aiming.md` "Cooldown bursts"). This file is the plan
-and the numbers. **Nothing has run yet: the briefs wait for sneed's OK.**
+and the numbers. **sneed approved it 2026-12-15; the nine jobs started that evening** (`tools/astra_backlog/guns_launch.py`:
+three at a time beside the PC queue, the rest handed to the queue's side lane at bedtime).
 
 ## How it fits together
 
@@ -102,7 +103,8 @@ gun's reload time. Standing, crouched and in-cover variants come from the same c
 
 - Turn `reloads` back on and retire the shot store; mag sizes and times from the table.
 - Ammo types per calibre as items, stockpiles, crafting; pawns carry a number of mags (by gear: bandolier, vest).
-- Tactical vs empty reload chosen by rounds left; the player reloads on R (rebinding the rescue key, to be agreed);
+- Tactical vs empty reload chosen by rounds left; the player reloads on **R** (sneed 2026-12-15: rescue moves to the
+  capture key Y: Y on a hostile captures, Y on a downed friendly rescues);
   partial mags kept and topped up later.
 - AI reloads in cover, covers each other, and counts a target's empty gun as a chance to push.
 - UI: rounds in the mag, mags carried, a reload bar; casings and dropped mags left on the ground for a while.
