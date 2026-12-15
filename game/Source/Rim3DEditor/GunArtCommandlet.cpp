@@ -726,7 +726,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Body->RemoveSimpleCollision();
 						const FBox Box = Chunk->GetBoundingBox();
-						FKBoxElem Elem(FMath::Max(1.0, Box.GetSize().X), FMath::Max(1.0, Box.GetSize().Y), FMath::Max(1.0, Box.GetSize().Z));
+						FKBoxElem Elem(static_cast<float>(FMath::Max(1.0, Box.GetSize().X)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Y)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Z)));
 						Elem.Center = Box.GetCenter();
 						Body->AggGeom.BoxElems.Add(Elem);
 						Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;

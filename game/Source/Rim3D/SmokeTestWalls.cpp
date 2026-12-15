@@ -46,7 +46,7 @@ namespace
 		{TEXT("logs"), TEXT("LogWall"), TEXT("WoodLog"), true},
 		{TEXT("steel"), TEXT("Wall"), TEXT("Steel"), true},
 	};
-	constexpr int32 WallSmokeCount = UE_ARRAY_COUNT(WallSmokeKits);
+	constexpr int32 WallSmokeCount = static_cast<int32>(UE_ARRAY_COUNT(WallSmokeKits));
 
 	/** The west end of kit I's long run. */
 	int32 WallSmokeX(int32 I)
