@@ -3,7 +3,7 @@
 # sneed: gpt-6.3-astra ONLY, never fall back (stop instead); one complete brief, no follow-ups.
 #
 # Queue it (side lane: it only waits on the cloud and Blender at low priority):
-#   python tools\pcqueue\pcqueue.py add --name ft-shell --lane side --timeout 600 --thread <thread> -- ^
+#   python tools\pcqueue\pcqueue.py add --name ft-shell --lane side --timeout 360 --thread <thread> -- ^
 #     powershell -NoProfile -ExecutionPolicy Bypass -File C:\Dev\Rim3D\tools\presets\run_ft.ps1 -Batch FT_Shell -NoteBranch <branch>
 # Batches in order: FT_Shell (first: makes the material library), FT_Base, FT_Props_Living, FT_Props_Care,
 # FT_Props_Work, FT_Props_Social, FT_Sounds (any time), FT_Assembly (last, needs all six model batches).
@@ -19,7 +19,7 @@ $Root = "C:\Users\thill\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex\_presets"
 $W = "$Root\$Batch"
 New-Item -ItemType Directory -Force -Path $W | Out-Null
 $Log = "$W\run.log"
-function Say($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Out-File -FilePath "$W\progress.txt" -Append -Encoding utf8 }
+function Say($m) { $l = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m"; Write-Output $l; $l | Out-File -FilePath "$W\progress.txt" -Append -Encoding utf8 }
 
 # Inputs from the game folder (main): the brief (+ shared rules for model batches), concepts, layouts, plans.
 $B = "$Repo\tools\codex_assets\astra\presets"
@@ -69,7 +69,10 @@ for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
 }
 if (-not $ok -and -not $p.HasExited) { Say "no model header in 2 min; killed"; taskkill /T /F /PID $p.Id | Out-Null; exit 5 }
 Say "model ok ($Required)"
+# pcqueue v3 watchdog: a job must print at least every ~10 min or it is killed as stalled.
+$beat = 0
 while (-not $p.HasExited) {
+  if (($beat++ % 10) -eq 0) { Write-Output "$(Get-Date -Format 'HH:mm:ss') $Batch running ($([int]((Get-Date) - $p.StartTime).TotalMinutes) min)" }
   foreach ($b in (Get-Process blender -ErrorAction SilentlyContinue)) { try { if ($b.PriorityClass -ne 'BelowNormal' -and $b.PriorityClass -ne 'Idle') { $b.PriorityClass = 'BelowNormal' } } catch {} }
   Start-Sleep 30
 }
