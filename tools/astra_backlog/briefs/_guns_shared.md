@@ -1,9 +1,21 @@
 # Rules for every gun remake job  [Codex Astra 6.3, medium]
 
-These add to the general Astra rules above and win where the two differ. Every gun in the game is being remade to
-one contract so a later step can play shared mocap body reloads on all of them: the hands are pinned by IK to the
-grip points you mark, and each gun plays its own part animations at the moments the body clip says. **Names, frames
-and points in this contract are read by scripts: get them exactly right.**
+These add to the general Astra rules above and **win where the two differ**. This is a **video game art asset**:
+a hero weapon model seen in first person at 30-60 cm in a photoreal Unreal 5 game. Model the outside of the weapon
+and the parts a player sees move (slide, bolt handle, hammer, trigger, magazine, cylinder, pump, cover, barrels); no
+hidden internal mechanism is wanted, and no real-world specifications. Every gun in the game is being remade to one
+contract so a later step can play shared motion-capture body reloads on all of them: the hands are pinned by IK to
+the grip points you mark, and each gun plays its own part animations at the moments the body clip says. **Names,
+frames and points in this contract are read by scripts: get them exactly right.**
+
+## FINAL QUALITY ONLY (sneed's rule; a first attempt was rejected)
+- **No drafts, no placeholders, no "simplified" or "approximate" anything, no shortcuts.** The general rule "a
+  complete job at slightly lower detail beats a perfect half" does **not** apply here: this job makes ONE gun and
+  must make it to the standard of a current AAA first-person shooter's hero weapon. Take the time that needs (hours
+  are fine); do not stop early to save time or tokens.
+- A previous attempt (in `v1/` if present) was rejected for lacking detail: 20-50k triangles, flat panels, simplified
+  motion, decorative shells, missing sockets and clips. Do not reuse its geometry; you may read its scripts.
+- Do not write limitations into the report as an excuse: if an acceptance check fails, keep working until it passes.
 
 ## Look
 - Extreme photorealism, as in a current AAA shooter seen in first person at 30-60 cm: machined steel with tool marks,
@@ -11,16 +23,43 @@ and points in this contract are read by scripts: get them exactly right.**
   Wear where hands and holsters rub (bright steel on edges, polished slide serrations, shiny trigger face), carbon
   fouling round the muzzle and ejection port, a faint oil sheen in the action. Tropical frontier use: light dust in
   recesses, a little surface rust on exposed steel screws. No mud, no heavy damage on the clean asset.
-- Real, working mechanisms you could believe in (gas piston, roller delay, rotating bolt, swing-out crane, break
-  action, belt feed, rotary barrels) in an original design: no copied real product, no brand marks or real
-  trademarks. Small stencils allowed: calibre, serial, safe/fire marks (S F A), arrows.
+- A believable, original exterior design (no copied real product, no brand marks or real trademarks), with every
+  part a player sees move modelled as its own clean piece that moves the way such a part visibly moves. Small stencils allowed: calibre, serial, safe/fire marks (S F A), arrows.
 - Industrial guns look like 21st-century firearms aged by use; spacer guns (energy family) look like believable
   far-future military hardware: same real-world finishes, panel lines, fasteners, cooling fins, power cells, small
   status lights; no glowing toy colours.
 - Everything you can see from 30 cm is geometry: rails, screws, pins, springs where visible, the rifling at the
   muzzle, extractor claw, ejection port edges, sight posts and apertures, the rounds in the magazine.
-- Triangle budget per gun (all parts together, not counting loose rounds and casings): pistol 60k, rifle/shotgun
-  120k, heavy/launcher 150k. Textures 4096 px for the body, 2048 px for magazines, rounds and small parts.
+- Detail you must model (where the gun has it), each checked in a close-up render: bevelled and chamfered edges on
+  every part (no hard 90-degree CG edges), machining and tool marks, slide/handle serrations, knurling and stippling
+  as real geometry or a 4K normal map baked from high-poly, every screw/pin/rivet head with its slot, springs and
+  extractor where visible, sight posts and apertures with inserts, rail slots, sling points, magazine lips and the
+  rounds in them, the crown and bore at the muzzle, the ejection port's inner edges, small stamped/stencilled
+  markings, rubber and polymer grip texture.
+- Triangles per gun (all parts, not counting loose rounds and casings): **pistol 90-150k, rifle/shotgun/energy
+  140-250k, heavy/launcher 160-300k** of real shape (no padding by plain subdivision). Textures 4096 px for the body
+  (over 2048 px per metre), 2048 px for magazines, rounds and small parts. Bake normals and AO from a high-poly
+  version; base colour has no baked light.
+
+## Wet look
+The game makes everything wet in rain by lowering roughness toward a water film and darkening porous materials (it
+does this itself from your maps), so the maps must be physically right: true metallic 0 or 1, roughness per material
+(oiled steel 0.25-0.4, parkerised 0.5-0.65, polymer 0.55-0.75, rubber 0.8-0.9, wood 0.6-0.8 with grain), and a
+separate **`T_<Def>_WetMask.png`** (2048 px greyscale: white where water beads and runs and stays glossy longest:
+upper faces, recesses, grooves, porous wood and rubber; black where it sheds fast). On the contact sheet add a
+**wet render** (your own wet material: roughness pulled toward 0.1 by the mask, porous areas darkened, small water
+beads) beside the dry one, so sneed can see it shine.
+
+## Acceptance checks (run them; write the results as a table in REPORT.md; fix and rerun until all pass)
+1. Triangle count inside the range above; textures at the sizes above; every material has BaseColor, Normal, ORM.
+2. Every bone, socket and hand point in this contract that applies to the gun exists with the right parent and axes
+   (script check, listed by name).
+3. Every core clip and every family clip for this gun exists under its exact name, with its events, and moves the
+   right bones (script check); `anim_sheet.jpg` shows each one.
+4. Close-up renders at 25-40 cm (muzzle, action and ejection port, grip and trigger, magazine and well, sights) in
+   `closeups/` show the detail list above; name each close-up in the report against the items it shows.
+5. Old model, previous attempt and new model side by side in `compare.jpg`: the new one is clearly more detailed.
+6. The GLB re-imports into Blender cleanly with all actions and rigid weights.
 
 ## Frame and units (differs from the general rules)
 - Blender metres. **Muzzle points along Blender +X, up is +Z, the gun's right side (the ejection side for a
@@ -109,5 +148,6 @@ scratches, rust and grime build up first) so the game can make a worn or damaged
   part and pivot, every point with position and axes, every clip with frames and events, round counts per visible
   bone list, triangles), `contact_sheet.jpg` (each gun: right side, left side, 3/4 front, top, a 30 cm first-person
   view over the sights, an exploded parts view, and a 1.8 m figure for scale), `anim_sheet.jpg` (each gun: 4 key
-  frames from each clip with the frame number under it), `REPORT.md`, `scripts/`.
+  frames from each clip with the frame number under it), `compare.jpg`, `closeups/`, `T_<Def>_WetMask.png`, `REPORT.md`
+  with the acceptance table, `scripts/`.
 - Do not make sounds in a model job: the sound jobs make them against the event names above.
