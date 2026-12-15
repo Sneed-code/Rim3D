@@ -4,7 +4,7 @@
 # fights, motion, jump) must pass; duel recorder, gun range spray/holds and holsters are recorded for review. If the core
 # passes and every GitHub check on the PR is green, merges the PR into main and queues the game update.
 #   powershell -File pc_test.ps1 -Pr <n> [-Tag t1] [-NoMerge]
-param([string]$Branch = "claude/project-thread-tob2st", [int]$Pr = 0, [string]$Tag = "t1", [switch]$NoMerge)
+param([string]$Branch = "claude/project-thread-tob2st", [int]$Pr = 0, [string]$Tag = "t1", [switch]$NoMerge, [switch]$Report)
 $ErrorActionPreference = "Continue"
 (Get-Process -Id $PID).PriorityClass = "BelowNormal"
 $Clone = "C:\Dev\Rim3D-rz7trz"
@@ -15,6 +15,21 @@ $Engine = "C:\Program Files\Epic Games\UE_5.8"
 New-Item -ItemType Directory -Force $Out | Out-Null
 function Say($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Tee-Object -FilePath "$Out\progress.txt" -Append }
 Say "start $Branch PR $Pr"
+# -Report: the outcome is written into the branch's status note and pushed to the PR branch (only that branch), so the
+# PR's CI run tells the thread the test is done; the thread then merges from the cloud. Nothing here touches main.
+function Report($outcome) {
+  if (-not $Report) { return }
+  $note = "docs\status\tob2st.md"
+  if (-not (Test-Path $note)) { return }
+  $lines = @("", "**PC test $Tag ($(Get-Date -Format 'yyyy-MM-dd HH:mm') at $($Head.Substring(0, 8))): $outcome**")
+  if ($results.Count -gt 0) { $lines += ("Smokes: " + (($results.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ", ") + " (0 = pass).") }
+  Add-Content -Path $note -Value $lines -Encoding UTF8
+  git add $note
+  git -c user.name="Rim3D PC" -c user.email="noreply@example.com" commit --quiet -m "PC test $Tag: $outcome"
+  git push --quiet origin "HEAD:$Branch"
+  Say "reported to $Branch (push exit $LASTEXITCODE)"
+}
+$results = [ordered]@{}
 $now = Get-Date
 if ($now.Hour -ge 23 -or ($now.Hour -eq 22 -and $now.Minute -ge 30) -or $now.Hour -lt 10) { Say "outside PC hours; rerun from 10am"; exit 4 }
 if (-not (Test-Path "$Clone\.git")) { Say "no clone $Clone"; exit 2 }
@@ -35,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\smoke.ps1 -Test colony
 $b = $LASTEXITCODE
 Get-Content "$Out\build.log" -Tail 150 | Out-File "$Out\build_tail.txt"
 Say "compile exit $b"
-if ($b -ne 0) { Say "compile failed; see build_tail.txt"; exit 1 }
+if ($b -ne 0) { Say "compile failed; see build_tail.txt"; Report "compile FAILED"; exit 1 }
 
 Say "melee clips (Blender)"
 $blender = Get-ChildItem "C:\Program Files\Blender Foundation\Blender*\blender.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
@@ -50,9 +65,8 @@ Say "importing clips: $($only -join ' ')"
 $im = $LASTEXITCODE
 Say "import exit $im"
 $missing = @($step.makes | Where-Object { -not (Test-Path (Join-Path $Clone $_)) })
-if ($bl -ne 0 -or $im -ne 0 -or $missing.Count -gt 0) { Say "clip art failed ($($missing.Count) missing: $($missing -join ', '))"; exit 1 }
+if ($bl -ne 0 -or $im -ne 0 -or $missing.Count -gt 0) { Say "clip art failed ($($missing.Count) missing: $($missing -join ', '))"; Report "melee clip art FAILED"; exit 1 }
 
-$results = [ordered]@{}
 function Smoke($name, $test, [string[]]$extra, [int]$timeout = 600) {
   Say "smoke $name"
   $sargs = @("-NoProfile","-ExecutionPolicy","Bypass","-File","tools\smoke.ps1","-Test",$test,"-NoBuild","-Force","-TimeoutSeconds",$timeout) + $extra
@@ -76,8 +90,9 @@ Smoke "holds" "gunrange" @("-ExtraArgs","-GunRangeScript","-GunRangeOnly=holds")
 Smoke "holsters" "holsters" @()
 $results | ConvertTo-Json | Out-File "$Out\results.json"
 $core = @("melee","hurt","fights","motion","jump") | Where-Object { $results[$_] -ne 0 }
-if ($core.Count -gt 0) { Say "core smokes failed: $($core -join ', '); not merging"; exit 1 }
+if ($core.Count -gt 0) { Say "core smokes failed: $($core -join ', '); not merging"; Report "core smokes FAILED ($($core -join ', '))"; exit 1 }
 Say "core smokes passed"
+Report "core smokes PASSED"
 if ($NoMerge -or $Pr -le 0) { Say "not merging (NoMerge or no PR)"; exit 0 }
 try {
   $h = @{ "User-Agent" = "rim3d-pcqueue" }
