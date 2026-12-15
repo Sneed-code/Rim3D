@@ -1,12 +1,11 @@
-# Rules for the gun sound jobs  [Codex Astra 6.3, medium]
+# Rules for the gun sound jobs  [Codex Astra 6.3, HIGH]
 
 These add to the general Astra rules above and win where they differ. sneed wants guns that sound **strong,
 impactful and real**, like a current AAA shooter: a hard close crack with body, the gun's own mechanics, and a tail
 that tells you where you are. Thin synthesised pops are a fail.
 
 ## FINAL QUALITY ONLY (sneed's rule; a first attempt was rejected)
-A first attempt in `v1/` took 5 minutes and is not good enough. The general rule "a complete job at slightly lower
-detail beats a perfect half" does **not** apply: take the hours this needs. For every cue, listen-check by analysis:
+A first attempt in `v1/` took 5 minutes and is not good enough. Take the hours this needs. For every cue, listen-check by analysis:
 spectrum (a shot needs real low-end body under 150 Hz and a crack above 2 kHz), envelope (sharp attack under 2 ms),
 loudness spread across variations under 2 dB, and no two variations near-identical. Build mechanical event cues from
 real recorded Foley in the libraries (mag drops, metal clicks, slides), layered and edited, not synthesised. You may

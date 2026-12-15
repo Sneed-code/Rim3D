@@ -1,4 +1,4 @@
-# FT_Base: Frontier Tropical kit, 31 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Base (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 31 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes the ground and structure: floor materials, the plinth skirt, steps, ramp, stair, ladder, upper floors, gallery, ceilings, the corrugated roof kit and the roof fittings.
 

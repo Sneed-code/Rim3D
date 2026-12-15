@@ -2,7 +2,7 @@
 
 sneed approved 18 concept pictures (`/mnt/project-files/building-concepts/`, review page
 https://claude.ai/artifact/3FnCJiervFFUxrDyPe2j1Q) and asked for them as **Pre-made blueprints** he can place and
-test. All the parts, beds and tables included, come from Codex **Astra 6.3 (medium)**. Every part can be destroyed and
+test. All the parts, beds and tables included, come from Codex **Astra 6.3 (HIGH, final quality: `tools/astra_final_quality.md`)**. Every part can be destroyed and
 has its own hit points. Destruction looks physical, repairs fill the gaps, and every part has sounds.
 This doc is the spec. The Astra build thread follows it.
 
@@ -214,7 +214,8 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
 ## Pipeline (the Astra build thread)
 1. **Run the batches** through pcqueue, one at a time:
    - `tools/presets/run_ft.ps1 -Batch FT_Shell`, then FT_Base, the four prop batches, FT_Sounds and FT_Assembly.
-   - Each run is gpt-6.3-astra on medium, with one complete brief and no follow-ups.
+   - Each run is gpt-6.3-astra on HIGH, one batch part of about 5 pieces (`FT_<Batch>_P<k>.md`, `run_ft.ps1 -Part k`),
+     iterating to final quality (sneed 2026-12-15: the medium one-pass batches were rejected as drafts).
    - The job folder is `Rim3D_Codex\_presets\<Batch>\` with the brief, `_ft_shared.md`, concepts and layouts.
 2. **After each model batch:**
    - copy its `pieces.json` to `tools/presets/pieces/<Batch>.json`;

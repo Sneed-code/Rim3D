@@ -1,4 +1,4 @@
-# FT_Shell: Frontier Tropical kit, 36 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Shell (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 36 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes the building shell: walls, piers, fences, doors and gates. **This batch goes first and makes the shared material library** (`textures/`) every later batch reuses, so get the materials right here.
 

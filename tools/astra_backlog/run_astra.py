@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""One Astra backlog job on sneed's PC (a side-lane PC queue job): runs Codex Astra 6.3 MEDIUM once on the job
-folder's BRIEF.md, keeps it and its Blender at below-normal priority, prints a line every few minutes (the queue's
+"""One Astra backlog job on sneed's PC (a side-lane PC queue job): runs Codex Astra 6.3 HIGH on the job
+folder's BRIEF.md (with the final-quality rules appended), keeps it and its Blender at below-normal priority, prints a line every few minutes (the queue's
 watchdog wants signs of life), then appends one line to the ledger (time, tokens, outputs) so sneed can see speed-ups.
 
     python run_astra.py <Job> [--want a.glb b.json ...]     job folder = <root>\\<Job> (BRIEF.md and inputs in it)
     python run_astra.py --report                              print the ledger
 
-sneed's rules: model gpt-6.3-astra ONLY at medium effort, never fall back (a wrong model is killed at once); one
-complete brief, no follow-up runs. Plain Python 3 standard library.
+sneed's rules: model gpt-6.3-astra ONLY, never fall back (a wrong model is killed at once); HIGH effort for art
+(sneed 2026-12-15: "do high. i want perfection"); one complete brief, no probe or follow-up runs, but the job itself
+iterates until final quality (astra_final_quality.md, kept beside this script). Plain Python 3 standard library.
 """
 import argparse
 import csv
@@ -22,11 +23,14 @@ from pathlib import Path
 
 ROOT = Path(r"C:\Users\thill\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex\_backlog")
 MODEL = "gpt-6.3-astra"
-EFFORT = "medium"
-MIN_CLI = (0, 177, 1)
-BELOW_NORMAL = 0x00004000
-NO_WINDOW = 0x08000000
-LEDGER_COLS = ["job", "model", "effort", "started", "ended", "minutes", "tokens", "exit", "outputs", "missing"]
+EFFORT = "high"
+QUALITY_NAME = "astra_final_quality.md"
+QUALITY_MARK = "# FINAL QUALITY: how every Astra/Neon art job works"
+# Sentences older briefs carried that made Astra rush (sneed rejected the results); removed from any BRIEF.md.
+RUSH = [(r" ?A complete (job|batch|kit) at slightly lower detail beats a perfect half\.", ""),
+        (r"## Quality loop \(do it once\)", "## Quality loop (see FINAL QUALITY: repeat while flaws remain)"),
+        (r",? in one pass, then stop", ""), (r"\s+in this (ONE|one)\s+run", ""),
+        (r"\[Codex Astra 6\.3,? medium", "[Codex Astra 6.3 HIGH")]
 
 
 def say(work, text):
@@ -34,6 +38,30 @@ def say(work, text):
     print(line, flush=True)
     with open(work / "progress.txt", "a", encoding="utf-8") as f:
         f.write(line + "\n")
+
+
+def qualityRules():
+    for d in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent, ROOT):
+        if (d / QUALITY_NAME).exists():
+            return (d / QUALITY_NAME).read_text(encoding="utf-8")
+    return None
+
+
+def prepareBrief(work):
+    """Drops the old rush sentences from BRIEF.md and appends the final-quality rules once (idempotent)."""
+    path = work / "BRIEF.md"
+    text = path.read_text(encoding="utf-8", errors="replace")
+    new = text
+    for pat, rep in RUSH:
+        new = re.sub(pat, rep, new)
+    if QUALITY_MARK not in new:
+        rules = qualityRules()
+        if not rules:
+            return False
+        new = new.rstrip() + "\n\n" + rules
+    if new != text:
+        path.write_text(new, encoding="utf-8")
+    return True
 
 
 def findCodex():
@@ -108,6 +136,8 @@ def main(argv=None):
     ap.add_argument("--want", nargs="*", default=["contact_sheet.jpg", "REPORT.md"])
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--root", default=None)
+    ap.add_argument("--part", type=int, default=0,
+                    help="run part k of a split job: BRIEF_P<k>.md becomes BRIEF.md, DONE_P<k>.txt marks it done")
     a = ap.parse_args(argv)
     if a.root:
         ROOT = Path(a.root)
@@ -116,12 +146,24 @@ def main(argv=None):
     if not a.job:
         sys.exit("give the job name")
     work = ROOT / a.job
+    done = work / (f"DONE_P{a.part}.txt" if a.part else "DONE.txt")
+    name = f"{a.job}_P{a.part}" if a.part else a.job
+    if a.part:
+        src = work / f"BRIEF_P{a.part}.md"
+        if not src.exists():
+            print(f"no brief at {src}; stopping", flush=True)
+            return 4
+        if not done.exists():
+            (work / "BRIEF.md").write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     if not (work / "BRIEF.md").exists():
         print(f"no brief at {work / 'BRIEF.md'}; stopping", flush=True)
         return 4
-    if (work / "DONE.txt").exists():
-        print(f"{a.job} already ran (DONE.txt); delete it to run again", flush=True)
+    if done.exists():
+        print(f"{name} already ran ({done.name}); delete it to run again", flush=True)
         return 0
+    if not prepareBrief(work):
+        say(work, f"no {QUALITY_NAME} beside run_astra.py; stopping")
+        return 4
     exe = findCodex()
     if not exe:
         say(work, "no Codex app CLI found; stopping")
@@ -132,10 +174,11 @@ def main(argv=None):
         return 4
     (work / "empty.txt").write_text("", encoding="ascii")
     log, err = work / "run.log", work / "run.err"
-    prompt = "Read BRIEF.md in this folder and do everything it says, in one pass, then stop."
+    prompt = ("Read BRIEF.md in this folder and do everything it says. Work to final quality: build, then refine "
+              "with the critique passes in its FINAL QUALITY section until there are no visible flaws, then stop.")
     t0 = time.time()
     started = datetime.now()
-    say(work, f"start {a.job}: {exe} {'.'.join(map(str, ver))}, model {MODEL} {EFFORT}")
+    say(work, f"start {name}: {exe} {'.'.join(map(str, ver))}, model {MODEL} {EFFORT}")
     with open(log, "w", encoding="utf-8") as out, open(err, "w", encoding="utf-8") as er, \
             open(work / "empty.txt", "rb") as nul:
         p = subprocess.Popen([exe, "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", MODEL,
@@ -183,10 +226,10 @@ def main(argv=None):
     miss = [w for w in a.want if w not in have]
     tok = tokensUsed(log, err)
     say(work, f"astra done exit {p.returncode} in {mins} min, tokens {tok}; have {have}; missing {miss}")
-    ledgerAdd({"job": a.job, "model": MODEL, "effort": EFFORT, "started": f"{started:%Y-%m-%d %H:%M}",
+    ledgerAdd({"job": name, "model": MODEL, "effort": EFFORT, "started": f"{started:%Y-%m-%d %H:%M}",
                "ended": f"{datetime.now():%Y-%m-%d %H:%M}", "minutes": mins, "tokens": tok or "",
                "exit": p.returncode, "outputs": " ".join(have), "missing": " ".join(miss)})
-    (work / "DONE.txt").write_text(f"exit {p.returncode}, {mins} min, tokens {tok}\n", encoding="utf-8")
+    done.write_text(f"exit {p.returncode}, {mins} min, tokens {tok}\n", encoding="utf-8")
     return 0 if p.returncode == 0 and not miss else 1
 
 

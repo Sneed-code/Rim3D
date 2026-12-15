@@ -1,4 +1,4 @@
-# FT_Props_Social: Frontier Tropical kit, 39 pieces  [Codex Astra 6.3 medium, ONE run]
+# FT_Props_Social (whole batch; the queue runs it as the _P1.. parts below): Frontier Tropical kit, 39 pieces  [Codex Astra 6.3 HIGH, final quality]
 
 This batch makes prison, defence, trade, recreation, barn and HQ props.
 
