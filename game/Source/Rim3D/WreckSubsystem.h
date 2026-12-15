@@ -37,7 +37,7 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	/** Breaks a building of this def and stuff apart at a map point (metres, the ground's height), as a BuildingWrecked does. */
-	void Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, float MapY, float GroundM, int32 SizeX, int32 SizeY, int32 Level);
+	void Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, float MapY, float GroundM, int32 SizeX, int32 SizeY, int32 Level, float Yaw = 0.0f);
 
 	// For the smoke test.
 	int32 GetWrecks() const { return Wrecks.Num(); }
@@ -67,6 +67,11 @@ private:
 	/** A 10 cm cube of the stuff's surface (its plain colour without one), with a box to collide with; made once a stuff. */
 	UStaticMesh* PieceMesh(colony::DefId Stuff);
 	void ClearWreck(FWreck& Wreck);
+	/** A building whose model comes broken already (visual.chunkMeshes, the vehicle workshop's: the model's own pieces
+	 *  in its frame, at visual.chunkAt, visual.chunkMass kg): those pieces fall, not cubes. False if it has none. */
+	bool WreckChunks(const colony::Def& Def, const FVector& Centre, float Yaw, FWreck& Ruin);
+	/** The chunk meshes of a def, loaded once (nulls where one is missing). */
+	const TArray<UStaticMesh*>& ChunksOf(const colony::Def& Def);
 	void ClearCleanedRubble();
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
@@ -78,6 +83,7 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
 	TMap<int32, TObjectPtr<UStaticMesh>> MeshByStuff;
+	TMap<uint32, TArray<UStaticMesh*>> ChunkMeshes;
 	TArray<FWreck> Wrecks;
 	FRandomStream Random{0x5752454Bu};
 	int32 BuiltGeneration = -1;

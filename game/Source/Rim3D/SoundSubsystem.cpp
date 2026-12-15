@@ -1609,6 +1609,17 @@ FString USoundSubsystem::StepCueAt(const colony::Sim& Sim, const colony::CellPos
 	}
 	else
 	{
+		// A walked-over building that names its own step (the star port's pad slabs and kerbs; visual.sound.step).
+		const colony::Entity Over = Sim.map().buildingAt(Cell);
+		const entt::registry& Reg = Sim.things().registry();
+		if (Over != colony::kNoEntity && Reg.valid(Over) && Reg.all_of<colony::Thing>(Over))
+		{
+			const std::string Own = colony::soundSlot(Sim.defs().get(Reg.get<colony::Thing>(Over).def), "step");
+			if (!Own.empty())
+			{
+				return UTF8_TO_TCHAR(Own.c_str());
+			}
+		}
 		const colony::DefId Floor = Sim.floors().at(Cell);
 		if (Floor.valid())
 		{

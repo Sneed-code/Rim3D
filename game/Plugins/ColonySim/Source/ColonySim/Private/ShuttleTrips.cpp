@@ -11,6 +11,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/World.h"
@@ -236,12 +237,19 @@ void Sim::stepShuttleTrips() {
                     const float ex = cxm - t.wayX * reach;
                     const float ey = cym - t.wayY * reach;
                     uint32_t id = 0;
-                    if (to->aircraft_->arrive(defs_->idOf("Things", t.def), ex, ey, cxm + 0.5f, cym + 0.5f, t.hp, kPlayerFaction, id, error)) {
+                    // Home to a free star port pad if the colony has one (star-port.md), else the map's middle.
+                    float padX = cxm + 0.5f;
+                    float padY = cym + 0.5f;
+                    if (StarPad pad; to->starPorts_->freePadNear(cxm, cym, 0.0f, pad)) {
+                        padX = pad.x;
+                        padY = pad.y;
+                    }
+                    if (to->aircraft_->arrive(defs_->idOf("Things", t.def), ex, ey, padX, padY, t.hp, kPlayerFaction, id, error)) {
                         t.pawns = inside;
                         t.aircraft = id;
                         t.atMap = toMap;
-                        t.padX = cxm + 0.5f;
-                        t.padY = cym + 0.5f;
+                        t.padX = padX;
+                        t.padY = padY;
                         t.stage = 2;
                     } else {
                         const CellPos at = to->pods_->landHere(inside, {}, CellPos{-1, -1, 0});
