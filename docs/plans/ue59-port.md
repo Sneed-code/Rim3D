@@ -24,7 +24,7 @@ Assets saved by 5.9 can't be opened by 5.8, so the 5.9 copy (`C:\Dev\Rim3D-ue59`
 4. **The switch**, one PR once the copy passes: EngineAssociation "5.9"; every tool that names `UE_5.8` (update.py,
    pcqueue/prtest.py, smoke.ps1, package.ps1, play*.bat, batch22_test.ps1, assets/manifest.json) reads the engine from
    the uproject instead, so later moves are a one-line change; DLSS plugin entry in the manifest. update.py then
-   rebuilds the game folder with 5.9. **Keep 5.8 installed** and keep a dated zip-free backup of the game folder's
+   rebuilds the game folder with 5.9. **Keep 5.8 installed** and keep a plain backup copy of the game folder's
    Content (`C:\Dev\Rim3D-content-58`, a robocopy) for one week, so a rollback is a revert plus a copy back.
 5. **New features, one thread each** (list below).
 
