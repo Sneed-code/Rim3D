@@ -796,6 +796,9 @@ void DefenseSystem::step(Rng& rng) {
         for (const Entity building : order_) {
             if (reg.valid(building) && reg.all_of<Position>(building)) {
                 stepFuse(building, reg.get<Turret>(building), rng);
+                if (reg.all_of<Stunned>(building)) {
+                    continue;  // shut down by an EMP or a disruptor's hack (MechWarfare.h): it holds fire
+                }
                 stepTurret(building, reg.get<Turret>(building), rng);
             }
         }

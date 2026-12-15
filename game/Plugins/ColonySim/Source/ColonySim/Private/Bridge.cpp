@@ -415,6 +415,11 @@ const char* eventTypeName(EventType type) {
         case EventType::MagnetImpact: return "MagnetImpact";
         case EventType::PodOpened: return "PodOpened";
         case EventType::PodExited: return "PodExited";
+        case EventType::DomeBlocked: return "DomeBlocked";
+        case EventType::DomeBroken: return "DomeBroken";
+        case EventType::DomeRestored: return "DomeRestored";
+        case EventType::EmpBlast: return "EmpBlast";
+        case EventType::MechHacked: return "MechHacked";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";

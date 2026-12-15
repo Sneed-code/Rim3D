@@ -1,5 +1,6 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechWarfare.h"
 
 #include "ColonySim/Genes.h"
 
@@ -554,6 +555,8 @@ struct SaveEntity {
     std::optional<SaveMark> magnetAdapted;       // section "magnet": a machine the gauntlets can't stun again
     std::optional<InPod> inPod;                  // section "magnet": a colonist still in its landing pod (crash-landing.md)
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
+    std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
+    std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
 };
 
 // Another map (W5): its tile, when it was made and its whole sim as a save of its own.
@@ -4869,6 +4872,16 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         saveParts(ar, "podOpen", e, &SaveEntity::podOpen, [&](SaveMark&) {});
     });
+    ar.section("mechWarfare", 1, [&] {  // machines' domes, EMP and hacking (mech-warfare.md)
+        saveParts(ar, "energyShield", e, &SaveEntity::energyShield, [&](EnergyShield& dome) {
+            ar.value("hp", dome.hp);
+            ar.value("downLeft", dome.downLeft);
+        });
+        saveParts(ar, "mechAbilities", e, &SaveEntity::mechAbilities, [&](MechAbilityWait& w) {
+            ar.value("pulseLeft", w.pulseLeft);
+            ar.value("hackLeft", w.hackLeft);
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -5148,6 +5161,14 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const InPod* pod = reg.try_get<InPod>(e)) {
         out.inPod = *pod;
+    }
+    if (const EnergyShield* dome = reg.try_get<EnergyShield>(e)) {
+        out.energyShield = *dome;
+    }
+    if (const MechAbilityWait* wait = reg.try_get<MechAbilityWait>(e)) {
+        out.mechAbilities = *wait;
+        out.mechAbilities->hackTarget = kNoEntity;  // the beam is only drawn: it isn't saved
+        out.mechAbilities->hackBeamLeft = 0;
     }
     if (reg.all_of<PodOpen>(e)) {
         out.podOpen = SaveMark{};
@@ -5667,6 +5688,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.podOpen) {
         reg.emplace<PodOpen>(entity);
+    }
+    if (e.energyShield) {
+        reg.emplace<EnergyShield>(entity, *e.energyShield);
+    }
+    if (e.mechAbilities) {
+        reg.emplace<MechAbilityWait>(entity, *e.mechAbilities);
     }
     if (e.movePlan) {
         reg.emplace<MovePlan>(entity, *e.movePlan);
