@@ -826,8 +826,8 @@ private:
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
-    std::unique_ptr<AircraftSystem> aircraft_;
-    std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench   // the gunship and the riding drone, after combat_
+    std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system

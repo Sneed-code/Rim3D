@@ -77,7 +77,7 @@ TEST_CASE("Research: the projects load and a project can only be picked when its
     Sim sim = resSim();
     const ResearchSystem& research = sim.research();
     RES_REQUIRE(research.rules().present);
-    CHECK(research.projects().size() == 87);  // 81 with the magnet gauntlets (2026-12-09)
+    CHECK(research.projects().size() == 87);  // 86 with flying machines, 87 with armoured vehicles (2026-12-15)
     CHECK(research.rules().pointsPerSecond() == doctest::Approx(0.00825 / 1.44));
 
     sim.submit(SetResearchCommand{"NoSuchProject"});
