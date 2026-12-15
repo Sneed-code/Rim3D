@@ -789,6 +789,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roofCollapse_ = std::make_unique<RoofCollapse>(map_, *rooms_, *things_, *health_, *defs_);
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
+    roofCollapse_->setBeforeDestroy([this](Entity building) { noteWreck(building); });
     construction_->setUpperFloors(upperFloors_.get());
     jobs_->setUpperFloors(upperFloors_.get());
     pitchedRoofs_ = std::make_unique<PitchedRoofs>(map_, *things_, *construction_, *defs_, events_);
@@ -3509,6 +3510,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
+    construction_->stepDeferred();  // plans upstairs waiting for their floor (pre-made blueprints)
     dropLostDecks();
     if (calendar) {
         SimLap lap(profile_, "power");

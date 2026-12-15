@@ -29,6 +29,7 @@ struct BlueprintPart {
     int sizeX = 1;  // footprint as placed (rotation applied), for the ghost and turning
     int sizeY = 1;
     bool floor = false;
+    int level = 0;  // levels above the paste's own (format 2; the pre-made blueprints, multi-storey)
 };
 
 struct SavedBlueprint {

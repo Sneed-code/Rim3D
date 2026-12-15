@@ -708,6 +708,18 @@ struct SaveData {
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
     std::vector<CellPos> upperFloors;  // section "levels" (M1), by level then row
+    struct SavedFloorStyle {
+        CellPos cell;
+        std::string def;
+    };
+    std::vector<SavedFloorStyle> floorStyles;  // section "levels" 2: the looks of upper floors (the vehicle workshop)
+    struct SavedDeferredPlan {
+        std::string def;
+        std::string stuff;
+        CellPos cell;
+        int rot = 0;
+    };
+    std::vector<SavedDeferredPlan> deferredPlans;  // section "levels" 2: plans upstairs waiting for their floor
     RoofCollapseSaved roofs;           // section "roofs" (M3)
     std::vector<std::pair<uint64_t, RoofMark>> roofMarks;  // section "roofs" 2: the roof areas
     std::vector<PitchedRoofSaved> pitchedRoofs;           // section "roofs" 3: slanted roofs (sneed 2026-12-07)
@@ -4410,11 +4422,23 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "arrest", e, &SaveEntity::arrest, [&](ArrestOrder& a) { ar.value("by", a.by); });
         }
     });
-    ar.section("levels", 1, [&] {
+    ar.section("levels", 2, [&] {
         ar.list("upperFloors", d.upperFloors, [&](CellPos& c) {
             saveCell(ar, c);
             ar.require(c.level >= 1, "the save file has an upper floor on the ground");
         });
+        if (ar.sectionVersion() >= 2) {  // floor looks and deferred plans (docs/design/structure-support.md)
+            ar.list("floorStyles", d.floorStyles, [&](SaveData::SavedFloorStyle& f) {
+                saveCell(ar, f.cell);
+                ar.text("def", f.def);
+            });
+            ar.list("deferredPlans", d.deferredPlans, [&](SaveData::SavedDeferredPlan& p) {
+                ar.text("def", p.def);
+                ar.text("stuff", p.stuff);
+                saveCell(ar, p.cell);
+                ar.value("rot", p.rot);
+            });
+        }
     });
     ar.section("fuel", 1, [&] {
         saveParts(ar, "fuel", e, &SaveEntity::fuel, [&](Fuel& f) { saveFuelPart(ar, f); });
@@ -6567,6 +6591,16 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         std::erase_if(d.godMode.gifts, [&](Entity gift) { return !godReg.valid(gift) || !godReg.all_of<GodGift>(gift); });
     }
     d.upperFloors = sim.map_.upperFloorCells();
+    for (const CellPos& c : d.upperFloors) {
+        if (const DefId style = sim.map_.upperFloorStyle(c); style.valid()) {
+            d.floorStyles.push_back(SaveData::SavedFloorStyle{c, sim.defs_->get(style).defName()});
+        }
+    }
+    for (const Construction::DeferredPlan& p : sim.construction_->deferredPlans()) {
+        d.deferredPlans.push_back(SaveData::SavedDeferredPlan{sim.defs_->get(p.def).defName(),
+                                                             p.stuff.valid() ? sim.defs_->get(p.stuff).defName() : std::string(), p.cell,
+                                                             static_cast<int>(p.rot)});
+    }
     d.roofs = sim.roofCollapse_->state();
     d.roofMarks = sim.rooms_->roofMarks();
     d.pitchedRoofs = sim.pitchedRoofs_->state();
@@ -6718,6 +6752,20 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             error = "the save has an upper floor outside the map";
             return false;
         }
+    }
+    for (const SaveData::SavedFloorStyle& f : d.floorStyles) {
+        sim.map_.setUpperFloorStyle(f.cell, sim.defs_->idOf("Things", f.def));  // a def gone since: a plain ceiling
+    }
+    {
+        std::vector<Construction::DeferredPlan> plans;
+        for (const SaveData::SavedDeferredPlan& p : d.deferredPlans) {
+            const DefId def = sim.defs_->idOf("Things", p.def);
+            if (def.valid() && sim.map_.inBounds(p.cell) && p.rot >= 0 && p.rot <= 3) {
+                plans.push_back(Construction::DeferredPlan{def, p.stuff.empty() ? DefId{} : sim.defs_->idOf("Things", p.stuff), p.cell,
+                                                           static_cast<Rot4>(p.rot)});
+            }
+        }
+        sim.construction_->restoreDeferredPlans(std::move(plans));
     }
     for (const SaveEntity& e : d.entities) {
         if (e.position && !things.relink(static_cast<Entity>(e.id))) {
