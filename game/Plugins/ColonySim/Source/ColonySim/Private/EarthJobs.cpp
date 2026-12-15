@@ -151,15 +151,15 @@ bool JobSystem::failCheckEarth(Entity pawn, Job& job, std::string& why) {
     return true;
 }
 
-// One unit of earthworks for every earthWorkPerUnit of work, at construction speed, until the cell's
+// One unit of earthworks for every earthWorkPerUnit of work, at digging speed (the Mining skill, sneed 2026-12-15), until the cell's
 // corners are where they were planned (those under a tree or a building plan wait).
 JobSystem::StepResult JobSystem::earthWork(Entity pawn, Job& job, std::string&) {
     if (job.walk == 0) {
         job.walk = 2;  // work steps don't walk: this marks that the animation event went out
         gatherEvent(pawn, PawnAction::Build, job.cell, DefId{}, "earth");
     }
-    job.progress += constructionSpeed(pawn) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
-    learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
+    job.progress += constructionSpeed(pawn, "Mining") * static_cast<float>(construction_.numbers().buildWorkPerSecond);
+    learnSkill(pawn, "Mining", gather_.miningXpPerSecond * gather_.miningSpeed);
     const float perUnit = static_cast<float>(std::max(construction_.numbers().earthWorkPerUnit, 1.0));
     const auto allowed = [this](int corner) { return earthCornerFree(corner); };
     while (job.progress >= perUnit) {

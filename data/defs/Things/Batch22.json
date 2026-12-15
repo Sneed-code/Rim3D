@@ -265,7 +265,7 @@
   ]
  },
  {
-  "defName": "Couch",
+  "defName": "Couch", "constructionSkillPrerequisite": 5,
   "parent": "BuildingBase",
   "label": "couch",
   "description": "A deep upholstered couch for two. Comfortable to sit on.",
@@ -693,7 +693,7 @@
   ]
  },
  {
-  "defName": "PilotConsole",
+  "defName": "PilotConsole", "constructionSkillPrerequisite": 4,
   "parent": "BuildingBase",
   "label": "pilot console",
   "description": "Where a colonist flies the skyhull. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
@@ -792,7 +792,7 @@
   "note": "Wiki-checked 2026-12-11: 3x3, 200 steel, 3,000 ticks, 300 HP, beauty -10, holds 750."
  },
  {
-  "defName": "ThrusterSmall",
+  "defName": "ThrusterSmall", "constructionSkillPrerequisite": 4,
   "parent": "BuildingBase",
   "label": "small thruster",
   "description": "Pushes the skyhull across the world: +10 tiles of range each (up to four). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
@@ -821,7 +821,7 @@
   "note": "Wiki-checked 2026-12-11: 1x2, 180 steel + 4 components, 10,000 ticks, 250 HP, beauty -10, Construction 4."
  },
  {
-  "defName": "ThrusterLarge",
+  "defName": "ThrusterLarge", "constructionSkillPrerequisite": 5,
   "parent": "BuildingBase",
   "label": "large thruster",
   "description": "Pushes the skyhull across the world: +16 tiles of range each (up to six). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
@@ -955,7 +955,7 @@
   "note": "Wiki-checked 2026-12-11: 2x2, 220 steel + 50 vacstone blocks + 6 components, 13,200 ticks, 500 HP, beauty -10, Construction 5."
  },
  {
-  "defName": "VacBarrier",
+  "defName": "VacBarrier", "constructionSkillPrerequisite": 6,
   "parent": "BuildingBase",
   "label": "vac barrier",
   "description": "A powered air-tight film in a doorway: people walk through, air stays in. Goes in a wall like a door.",
@@ -995,7 +995,7 @@
   "note": "Wiki-checked 2026-12-11: 1x1, 40 steel + 2 components + 2 gravlite panels, 2,040 ticks, 100 HP, 50 W, orbital tech. Air and vacuum are not simulated yet."
  },
  {
-  "defName": "OxygenPump",
+  "defName": "OxygenPump", "constructionSkillPrerequisite": 6,
   "parent": "BuildingBase",
   "label": "oxygen pump",
   "description": "Fixed on a wall of a sealed room: fills it with air (orbital platform, skyhull).",
@@ -1066,7 +1066,7 @@
   "note": "Wiki-checked 2026-12-11 (grav field extender): 1 gravcore + 35 gravlite panels + 2 components + 80 steel, 1,500 ticks, 200 HP, beauty -10."
  },
  {
-  "defName": "SignalJammer",
+  "defName": "SignalJammer", "constructionSkillPrerequisite": 8,
   "parent": "BuildingBase",
   "label": "signal jammer",
   "description": "Hides the skyhull's signature so it can come down at guarded stations. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
@@ -1127,7 +1127,7 @@
   "note": "Wiki-checked 2026-12-11 (grav anchor): 4x4, 300 plasteel + 80 gravlite panels + 5 advanced components, 38,000 ticks, 500 HP, beauty -10."
  },
  {
-  "defName": "OrbitalScanner",
+  "defName": "OrbitalScanner", "constructionSkillPrerequisite": 8,
   "parent": "BuildingBase",
   "label": "orbital scanner",
   "description": "An outdoor dish that looks for orbital sites the colony can fly to. Doesn't work under a roof.",

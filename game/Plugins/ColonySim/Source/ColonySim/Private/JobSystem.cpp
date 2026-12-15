@@ -864,6 +864,12 @@ void JobSystem::loadCarryRules() {
     for (const std::string& trait : rules->keys("traitKg")) {
         carry_.traitKg.emplace_back(trait, rules->number(("traitKg." + trait).c_str(), 0.0));
     }
+    for (const std::string& skill : rules->keys("skillKgPerLevel")) {
+        carry_.skillKg.emplace_back(skill, rules->number(("skillKgPerLevel." + skill).c_str(), 0.0));
+    }
+    for (const std::string& skill : rules->keys("skillSlowdownCutPerLevel")) {
+        carry_.skillSlowdownCut.emplace_back(skill, std::clamp(rules->number(("skillSlowdownCutPerLevel." + skill).c_str(), 0.0), 0.0, 0.05));
+    }
     std::vector<uint8_t> mined(defs_.size(), 0);
     std::vector<uint8_t> grown(defs_.size(), 0);
     for (uint32_t i = 0; i < defs_.size(); ++i) {
@@ -956,6 +962,11 @@ double JobSystem::carryCapacity(Entity pawn) const {
                 capacity += traits_->has(pawn, trait.c_str()) ? kg : 0.0;
             }
         }
+        if (colonist != nullptr) {
+            for (const auto& [skill, kg] : carry_.skillKg) {
+                capacity += kg * std::max(0, skillLevel(pawn, skill.c_str()));
+            }
+        }
     }
     return talents_ != nullptr ? capacity * talents_->statFactor(pawn, "carryCapacity") : capacity;
 }
@@ -1045,15 +1056,23 @@ float JobSystem::loadSpeedFactor(Entity pawn) const {
     if (fraction <= carry_.freeFraction) {
         return 1.0f;
     }
+    // A strong back (Mining, sneed 2026-12-15) takes a share off the slowdown.
+    double cut = 1.0;
+    if (things_.registry().all_of<Colonist>(pawn)) {
+        for (const auto& [skill, perLevel] : carry_.skillSlowdownCut) {
+            cut *= std::max(0.0, 1.0 - perLevel * std::max(0, skillLevel(pawn, skill.c_str())));
+        }
+    }
+    const double slowdown = carrySlowdown_ * cut;
     if (fraction <= 1.0) {
-        return static_cast<float>(1.0 - carrySlowdown_ * (fraction - carry_.freeFraction) / (1.0 - carry_.freeFraction));
+        return static_cast<float>(1.0 - slowdown * (fraction - carry_.freeFraction) / (1.0 - carry_.freeFraction));
     }
     if (!carry_.present) {
-        return static_cast<float>(1.0 - carrySlowdown_);  // RimWorld's hauling never goes past a full load
+        return static_cast<float>(1.0 - slowdown);  // RimWorld's hauling never goes past a full load
     }
     // Overloaded (a wound, a lost trait): slower still, but never stuck.
     return static_cast<float>(
-        std::max(carry_.overloadMinFactor, 1.0 - carrySlowdown_ - carry_.overloadSlowdown * (fraction - 1.0)));
+        std::max(carry_.overloadMinFactor, 1.0 - slowdown - carry_.overloadSlowdown * cut * (fraction - 1.0)));
 }
 
 // Stacks of the same def lying right beside the pawn that would be hauled to the same zone anyway

@@ -282,6 +282,12 @@ public:
     // Construction speed from the pawn's Construction skill (`skillSpeedBase` + `skillSpeedPerLevel`
     // x level); `defaultSkillLevel` if it has no skills.
     float skillSpeed(Entity pawn, const char* skillName = "Construction") const;
+    // The pawn's level in a skill (genes included); `defaultSkillLevel` if it has no skills.
+    int skillLevelOf(Entity pawn, const char* skillName = "Construction") const;
+    // The Construction level a building needs to be built (its def's `constructionSkillPrerequisite`, RimWorld's; 0 for
+    // the basic ones), and whether the pawn has it (sneed 2026-12-15).
+    int skillNeeded(DefId def) const;
+    bool skilledEnough(Entity pawn, DefId def) const { return skillLevelOf(pawn) >= skillNeeded(def); }
 
     // After loading a save: rebuilds the cell index from the sites. False, with `error`, if two
     // sites overlap or one stands where a building is.

@@ -305,6 +305,7 @@ struct SaveBill {
     int unpauseAt = 0;
     bool satisfied = false;
     std::vector<std::string> disallowed;  // Things defNames
+    int ordered = 0;  // version 4: a Count bill's times last ordered
 };
 
 struct SaveBillList {
@@ -2432,6 +2433,10 @@ void saveBillsPart(Ar& ar, SaveBillList& list) {
                            bill.unpauseAt >= 0,
                        "the save file has an impossible bill setting");
         }
+        if (ar.sectionVersion() >= 4) {
+            ar.value("ordered", bill.ordered);
+            ar.require(bill.ordered >= 0 && bill.ordered <= 1000000, "the save file has an impossible bill count");
+        }
         ar.require(bill.id != 0 && bill.id < list.nextId, "the save file has a bill with a bad id");
     });
 
@@ -2964,6 +2969,9 @@ void saveFighterPart(Ar& ar, Fighter& f) {
     if (ar.sectionVersion() >= 9) {  // drafted orders (sneed 2026-12-05): a building to attack, a job of the player's
         ar.value("forcedBuilding", f.forcedBuilding);
         ar.value("onJob", f.onJob);
+    }
+    if (ar.sectionVersion() >= 10) {  // running from an animal after a failed taming (sneed 2026-12-15)
+        ar.value("panicUntil", f.panicUntil);
     }
     if (ar.sectionVersion() >= 6) {  // team play (docs/design/team-play.md)
         ar.value("role", f.role);
@@ -3980,7 +3988,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "schedule", e, &SaveEntity::schedule, [&](Schedule& s) { saveSchedulePart(ar, s); });
         saveParts(ar, "bed", e, &SaveEntity::bed, [&](Bed& b) { saveBedPart(ar, b); });
     });
-    ar.section("bills", 3, [&] {
+    ar.section("bills", 4, [&] {
         saveParts(ar, "bills", e, &SaveEntity::bills, [&](SaveBillList& list) { saveBillsPart(ar, list); });
     });
     ar.section("construction", 2, [&] {
@@ -4008,7 +4016,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
-    ar.section("fighters", 9, [&] {
+    ar.section("fighters", 10, [&] {
         saveParts(ar, "faction", e, &SaveEntity::faction, [&](Faction& f) { saveFactionPart(ar, f); });
         saveParts(ar, "fighter", e, &SaveEntity::fighter, [&](Fighter& f) { saveFighterPart(ar, f); });
         if (ar.sectionVersion() >= 7) {  // the remnant reaper's pounce
@@ -5203,6 +5211,7 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
             b.countZone = bill.countZone;
             b.unpauseAt = bill.unpauseAt;
             b.satisfied = bill.satisfied;
+            b.ordered = bill.ordered;
             for (const DefId def : bill.disallowed) {
                 b.disallowed.push_back(sim.defs_->get(def).defName());
             }
@@ -5741,6 +5750,7 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             bill.countZone = saved.countZone;
             bill.unpauseAt = saved.unpauseAt;
             bill.satisfied = saved.satisfied;
+            bill.ordered = saved.mode == BillMode::Count ? std::max(saved.ordered, saved.count) : 0;
             for (const std::string& name : saved.disallowed) {
                 const Def* item = sim.defs_->find("Things", name);
                 if (item == nullptr) {
