@@ -436,7 +436,7 @@ def runBatch(queue, batch, ids):
     job_smokes = {}
     for i in merged:
         specs = list(jobs[i].get("smokes") or [])
-        for t in ptSmokesFor(own[i], smoke_map):
+        for t in ptSmokesFor(own[i], smoke_map) if jobs[i].get("mapSmokes", True) else []:
             if ptSmokeName(t) not in [ptSmokeName(s) for s in specs]:
                 specs.append(t)
         job_smokes[i] = specs

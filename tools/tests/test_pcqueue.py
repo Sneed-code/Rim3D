@@ -200,6 +200,23 @@ class PcQueueTest(unittest.TestCase):
         os.utime(self.root / "restart", (0, 0))
         self.run_once()
         self.assertEqual(self.result(job)["status"], "ok")
+    def test_adopts_a_job_still_running_from_the_old_runner(self):
+        import subprocess as sp
+        import threading
+        proc = sp.Popen([PY, "-c", "import time; time.sleep(1.5)"])
+        threading.Thread(target=proc.wait, daemon=True).start()  # reaped when it ends, as on Windows
+        job = self.add("hair", "print('never run again')")
+        src = self.root / "pending" / f"{job['id']}.json"
+        data = json.loads(src.read_text())
+        data.update(attempts=1, adoptPid=proc.pid)
+        (self.root / "running" / src.name).write_text(json.dumps(data))
+        src.unlink()
+        other = self.add("next", "print('after')")
+        self.run_once()
+        r = self.result(job)
+        self.assertEqual(r["status"], "ended")
+        self.assertNotIn("never run again", r["logTail"])
+        self.assertGreaterEqual(self.result(other)["started"], r["finished"])
 
 
 if __name__ == "__main__":

@@ -359,6 +359,7 @@ class Slot:
         self.proc = None
         self.begun = time.time()
         self.log = None
+        self.adopt_pid = 0  # a job left running by the runner before this one (no handle, no exit code)
 
 
 class Runner:
@@ -460,6 +461,16 @@ class Runner:
         for p in sorted((self.root / "running").glob("*.json")):
             job = pcqRead(p) or {"id": p.stem}
             job.setdefault("id", p.stem)
+            pid = int(job.get("adoptPid") or 0)
+            lane = self.laneOf(job)
+            if pid and pcqProcessAlive(pid) and self.slots.get(lane) is None:
+                # Still running from a runner that was replaced (install switch): watch its process until it ends.
+                slot = Slot(job, p)
+                slot.adopt_pid = pid
+                slot.begun = time.time()
+                self.slots[lane] = slot
+                self.log(f"{job['id']}: still running as process {pid}; watched until it ends ({lane} lane)")
+                continue
             if job.get("attempts", 1) < 2:
                 self.requeue(job, p, requeued=pcqNow())
                 self.log(f"{job['id']}: runner stopped mid-job, queued again")
@@ -660,6 +671,18 @@ class Runner:
         if slot is None:
             return True
         status, code = None, None
+        if slot.adopt_pid:
+            if self.cancelled(slot.job["id"]):
+                self.killTree(type("P", (), {"pid": slot.adopt_pid})())
+                status = "cancelled"
+            elif not pcqProcessAlive(slot.adopt_pid):
+                status = "ended"
+            if status is None:
+                return False
+            self.finish(slot.job, slot.run_path, status, note="ran across a runner switch: exit code unknown, "
+                        "check its own result files and the log")
+            self.slots[lane] = None
+            return True
         if slot.proc is None:
             status = "failed"
         else:

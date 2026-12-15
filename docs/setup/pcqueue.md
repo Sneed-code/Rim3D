@@ -50,7 +50,9 @@ python C:\Tools\PcQueue\pcqueue.py test --branch claude/project-thread-abc123 --
 ```
 
 (`--smokes` with arguments: separate with `;`, e.g. `"gunrange -GunRangeOnly=bows;melee"`; `--require <file>...`: files
-that must exist on the PC before it merges, e.g. Neon models; `--solo`: never batch; `--no-art`.) With folder access
+that must exist on the PC before it merges, e.g. Neon models; `--solo`: never batch; `--no-art`; job field
+`"mapSmokes": false` runs only the smokes listed. A job still running when the runner is replaced is watched to its
+end if its running JSON has `"adoptPid"`.) With folder access
 only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
 "branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
 
