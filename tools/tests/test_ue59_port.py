@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -14,6 +15,8 @@ class EngineCandidates(unittest.TestCase):
         c = port.portEngineCandidates("5.9", {"UE59_ROOT": r"E:\X"}, launcher, r"D:\Epic\UE_5.9\\")
         self.assertEqual(c[:2], [r"E:\X", r"D:\Epic\UE_5.9"])
         self.assertIn(r"C:\Program Files\Epic Games\UE_5.9", c)
+        u = port.portEngineCandidates("5.9", {"USERPROFILE": r"C:\Users\me"})
+        self.assertEqual(u[0], os.path.join(r"C:\Users\me", "Epic Games", "UE_5.9"))
         self.assertNotIn(r"C:\Program Files\Epic Games\UE_5.8", c)
         self.assertEqual(len(c), len({x.rstrip("\\").lower() for x in c}))
 

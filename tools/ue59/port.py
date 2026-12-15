@@ -57,8 +57,8 @@ def say(msg):
 # ---------------------------------------------------------------- pure helpers (tested in tools/tests/test_ue59_port.py)
 
 def portEngineCandidates(version, env, launcher_json=None, registry_dir=None):
-    """Where UE <version> may be installed, best first: UE59_ROOT, the Epic launcher's list, the registry, the usual
-    folders on drives C to F."""
+    """Where UE <version> may be installed, best first: UE59_ROOT, the Epic launcher's list, the registry, the user's
+    own Epic Games folder, the usual folders on drives C to F."""
     out = []
     if env.get("UE59_ROOT"):
         out.append(env["UE59_ROOT"])
@@ -68,6 +68,8 @@ def portEngineCandidates(version, env, launcher_json=None, registry_dir=None):
                 out.append(inst["InstallLocation"])
     if registry_dir:
         out.append(registry_dir)
+    if env.get("USERPROFILE"):  # sneed's 5.9 is in C:\Users\<him>\Epic Games\UE_5.9 (2026-12-15)
+        out.append(os.path.join(env["USERPROFILE"], "Epic Games", f"UE_{version}"))
     for drive in "CDEF":
         out += [rf"{drive}:\Program Files\Epic Games\UE_{version}", rf"{drive}:\Epic Games\UE_{version}",
                 rf"{drive}:\UE_{version}"]
