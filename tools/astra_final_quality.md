@@ -11,6 +11,15 @@ Before modelling, study how the real thing is built: proportions, parts, materia
 Use reference pictures in this folder; if this machine has internet, look at real photographs too (do not copy any
 game or product, no logos). Write a short `refs.md`: real sizes, how it is made, what wears where.
 
+## Reference images are the target (sneed's standing rule)
+When this job gives reference or concept images (ref.png, concept.png, concepts/, reference pictures, an approved
+picture of any name), **the result must look like them**: same shapes, proportions, parts, colours, materials and
+mood, at photoreal quality. Every refinement pass starts with a **side-by-side render** of your asset next to each
+reference, from the same angle and similar light (save them as `compare_<pass>.png`), then a list in `critique.md` of
+every visible difference, then the fixes. Keep iterating until a viewer would say it is the thing in the picture.
+Change something from the reference only where the brief or the game's rules require it (size, footprint, sockets),
+and say so in `critique.md`. A job with references is not finished while a visible difference remains.
+
 ## 2. Build
 - **Geometry**: accurate real proportions; every real part its own piece (frames, panels, cushions, legs, hinges,
   bolts, welds, seams, stitching lines); real bevels on every edge (no razor edges, no blocky boxes); real thickness on
