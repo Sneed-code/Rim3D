@@ -9,7 +9,7 @@ result waits in a file.
 ## Where things are
 
 - Runner: `C:\Tools\PcQueue\pcqueue.py` (a copy, so pulls and branch switches in `C:\Dev\Rim3D` never touch it), started
-  hidden by the **Rim3D-PcQueue** scheduled task at logon and every 30 minutes (a second copy sees the first and exits).
+  hidden by the **Rim3D-PcQueue** scheduled task at logon and every 15 minutes (a second copy sees the first and exits).
   Install or update: `powershell -ExecutionPolicy Bypass -File C:\Dev\Rim3D\tools\pcqueue\install.ps1`; remove:
   `uninstall.ps1`. No admin.
 - Queue folder: `C:\Dev\Rim3D\game\Saved\PcQueue` (not in Git; inside a folder every thread already has access to):
@@ -18,16 +18,74 @@ result waits in a file.
 
 ## What the runner does
 
-- Takes the oldest pending job. A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
+- **Two lanes** (2026-12-15): the **build lane** runs one job at a time (builds, smokes, art steps, updates, Blender);
+  the **side lane** runs one job beside it: jobs that only wait on the cloud (Neon via `agy`, Codex/Astra). A job is
+  side if it says `"lane": "side"` (`add --lane side`), or if its command and the script it runs name agy/codex/astra
+  and nothing that builds or runs Unreal or Blender. A job never starts while an earlier job of the same thread (same
+  tag in the id, like `7gbsjl`, or listed in `"after"`) is queued or running in the other lane, so a thread's Neon job
+  still ends before its test.
+- Takes the oldest pending job of each lane. A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
-- **Quiet hours** 23:30 to 10:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
+- **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
   `--anytime` ignores this.
 - Runs the command below normal priority with no window (the build governor still limits cores), output to
   `logs\<id>.log`, stops it after `timeoutMin` (default 240).
 - Writes `done\<id>.json`: `status` (`ok`, `failed`, `timeout`, `cancelled`, `interrupted`), `exitCode`, `started`,
   `finished`, `logTail` (last 60 lines), `log`.
 - If the PC restarts mid-job, the job is queued again once, then marked `interrupted`.
+
+- `"expires": "YYYY-MM-DD HH:MM:SS"`: a job not started by then is finished as `expired`.
+- **Daily** (settings `daily`): at 21:30 it adds `warm-main` (dropped if not started by 22:30, stopped after 110 min, so it ends before bedtime): the warm copy is set to
+  the game folder, built, and the full smoke set (`smoke_map.json` `full`) runs, so the next morning's PR tests start
+  from a warm build and main's broken smokes show up in `done/`.
+- `restart` (written by `install.ps1`): the runner stops once nothing runs, and the task starts the new copy.
+
+## PR tests: the shared warm copy (use this for every PR test)
+
+One copy, **`C:\Dev\Rim3D-warm`**, stays built. Don't make your own clone for a PR test any more:
+
+```
+python C:\Tools\PcQueue\pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --smokes melee,gunrange --merge --thread "<title>"
+```
+
+(`--smokes` with arguments: separate with `;`, e.g. `"gunrange -GunRangeOnly=bows;melee"`; `--require <file>...`: files
+that must exist on the PC before it merges, e.g. Neon models; `--solo`: never batch; `--no-art`; job field
+`"mapSmokes": false` runs only the smokes listed. A job still running when the runner is replaced is watched to its
+end if its running JSON has `"adoptPid"`.) With folder access
+only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
+"branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
+
+What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting PR tests in one batch):
+
+1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`.
+2. **Exact copy, no leftovers**: `merge --abort`, `reset --hard`, `clean -ffd` (every untracked non-ignored file);
+   `game\Content`, `assets\raw` and the third-party plugins are mirrored from the game folder with `robocopy /MIR /XJ`
+   (never through a junction; the warm copy refuses to run if any of those is a junction, and it is never deleted);
+   the art-step stamps are copied; then it checks out **the game folder's own commit** (so code and Content match) and
+   merges each PR. A conflicting PR goes back to run alone. The merges are then un-committed (`reset --soft`) so
+   Unreal's adaptive unity build compiles only the changed files on their own.
+3. **Build only when code differs** from what the warm copy was last built from (`game\Saved\Warm\state.json`
+   keys the code trees): art and data-only PRs don't compile. Changed build rules (`*.Build.cs`, `*.Target.cs`,
+   `.uproject`, `.uplugin`) clean the project's build folders first; a failed incremental build is retried once from
+   clean before the PR is blamed. Compile jobs = free RAM / 6 GB (4 GB kept).
+4. **Art steps** of the branch (`update.py --no-pull --no-build`; with main's stamps only what the branch changed runs).
+5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files (add a rule when
+   you add a smoke test). In a batch, a failure goes back to run alone for the PRs it may belong to; the others pass.
+6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
+   `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
+
+Results: `done\<id>.json` (`status` ok / failed / ci-red / expired, `note`, `smokes`, `errors` for a failed compile,
+`buildLog`, `smokeLogs`); logs and smoke JSON in `results\`. A thread with special checks still can queue its own
+script with `add`, but should test in the warm copy (`--cwd C:\Dev\Rim3D-warm`) only through `test`.
+
+## Build speed settings (all copies)
+
+- **Shared DDC and shaders**: Unreal 5.8 keeps its derived data in the per-user Zen store
+  (`%LOCALAPPDATA%\UnrealEngine\Common\Zen\Data`), shared by every copy already; nothing to set.
+- **RAM cap**: `update.py`, `smoke.ps1` and `prtest.py` give the compiler one job per 6 GB of free RAM (cl.exe hit 8-9 GB
+  each and three at once crashed the PC, 2026-12-15). `Rim3D.Build.cs` uses 192 KB unity files (was 384 KB).
+- **Live Coding off** (`game/Config/DefaultEditorPerProjectUserSettings.ini`): it blocks headless builds.
 
 ## Using it from a thread
 
@@ -44,8 +102,8 @@ python C:\Tools\PcQueue\pcqueue.py cancel <id>
 ```
 
 Tell the RC session: "queue it, then keep calling `wait` until it ends, then report the result". If the RC session drops,
-the job carries on; reopen RC (or use folder access) and read `done\<id>.json`. A test in a clone is just another job:
-`--cwd C:\Dev\Rim3D-<thread>` with the smoke or build command; chain steps with `--shell` and `&&`.
+the job carries on; reopen RC (or use folder access) and read `done\<id>.json`. PR tests use `test` (above), not a clone of
+your own; other jobs chain steps with `--shell` and `&&`.
 
 With folder access only (no RC; the `device_bash` shell, where the queue folder is under `$HOME/mnt/Rim3D/game/Saved/PcQueue`):
 write the job as JSON, `<id>.tmp` first, then rename it to `<id>.json` in `pending/`:
@@ -56,7 +114,7 @@ write the job as JSON, `<id>.tmp` first, then rename it to `<id>.json` in `pendi
 ```
 
 `cmd` is a list (run directly) or one string (run by `cmd.exe`). Paths are Windows paths: the runner runs on Windows.
-The task's 30-minute trigger starts the runner if it ever isn't running; `add` from the PC starts it at once.
+The task's 15-minute trigger starts the runner if it ever isn't running; `add` from the PC starts it at once.
 Read the result in `done/<id>.json` and the log in `logs/<id>.log`.
 
 ## Rules

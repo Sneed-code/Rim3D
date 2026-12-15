@@ -1,0 +1,616 @@
+#!/usr/bin/env python3
+"""PR tests in one shared warm test copy (run by the PC job queue, tools/pcqueue/pcqueue.py; not by hand).
+
+    pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --smokes colony,melee --merge
+
+The queue batches the PR tests waiting together and starts this script once for the batch:
+
+1. Skips a PR whose GitHub checks on its newest commit already failed (broken code never takes a PC slot).
+2. Makes the warm copy (C:\\Dev\\Rim3D-warm) exactly the game folder's commit plus the PRs: aborts any merge, hard
+   resets, removes every untracked non-ignored file, mirrors game\\Content, assets\\raw and the third-party plugins
+   from the game folder (robocopy /MIR /XJ: never through a junction), copies the art-step stamps, then merges each
+   PR's branch. A PR that conflicts is sent back to run alone. The merges are then un-committed onto the base
+   (reset --soft), so Unreal's adaptive unity build compiles only the changed files on their own.
+3. Builds only when the code differs from what the warm copy was last built from (art and data-only PRs skip the
+   compile). Changed build rules (*.Build.cs, *.Target.cs, .uproject, .uplugin) clean the project's build folders
+   first; a failed incremental build is retried once from clean before the PR is blamed. Compile jobs are capped by
+   free RAM (gbPerAction).
+4. Runs the branch's own art steps (update.py --no-pull --no-build; the stamps make it run only what changed), then
+   the smoke tests each PR asked for plus those tools/pcqueue/smoke_map.json ties to its changed files.
+5. In a batch of several PRs, a failure is not blamed on everyone: the PRs it may belong to go back to run alone.
+6. A PR that passed with --merge gets a side-lane job that waits for GitHub's checks, merges it into main and queues
+   one game update (an update already waiting is reused).
+
+Writes <queue>/results/<job id>.json for each PR; the runner turns those into done/<job id>.json.
+Also: --warm-main <id> (nightly: warm copy = game folder, build, full smoke set) and --merge-when-green <id>.
+"""
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pcqueue  # noqa: E402
+
+IS_WIN = os.name == "nt"
+WARM_DEFAULTS = {
+    "dir": r"C:\Dev\Rim3D-warm",
+    "game": r"C:\Dev\Rim3D",
+    "merge": r"C:\Dev\Rim3D-merge",  # plain git clone for merging (never built, no Content)
+    "engine": r"C:\Program Files\Epic Games\UE_5.8",
+    "remote": "https://github.com/Sneed-code/Rim3D.git",
+    "repo": "Sneed-code/Rim3D",
+    "gbPerAction": 6.0,  # RAM one compile job may take (cl.exe reached 8-9 GB on the old big unity files)
+    "reserveGb": 4.0,  # kept free for Windows and whatever sneed runs
+    "maxActions": 12,
+    "mirror": ["game/Content", "assets/raw"],
+    "ciWaitMin": 120,
+}
+SOURCE_TREES = ["game/Source", "game/Plugins/ColonySim/Source"]
+SOURCE_FILES = ["game/Rim3D.uproject", "game/Plugins/ColonySim/ColonySim.uplugin"]
+RULE_PATTERNS = ["*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin"]
+LIVE_BUILD_LOG = "build.log"
+
+
+def say(msg):
+    print(time.strftime("%H:%M:%S") + " " + msg, flush=True)
+
+
+# ---------------------------------------------------------------- pure helpers (tested in tools/tests)
+
+def ptActions(free_gb, gb_per_action=6.0, reserve_gb=4.0, max_actions=12):
+    """Compile jobs that fit in the free RAM: (free - reserve) / per job, at least 1."""
+    return max(1, min(int(max_actions), int((free_gb - reserve_gb) // max(0.5, gb_per_action))))
+
+
+def ptSmokeMap(path):
+    """The tested tree's smoke_map.json (so a PR can add rules), else the one next to this script."""
+    for p in (Path(path), Path(__file__).resolve().parent / "smoke_map.json"):
+        try:
+            return json.loads(p.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+def ptSmokesFor(changed, smoke_map):
+    """Smoke tests tied to changed files by smoke_map.json rules (fnmatch globs on repo paths), in rule order."""
+    out = []
+    for rule in smoke_map.get("rules", []):
+        if any(fnmatch.fnmatch(f, g) for f in changed for g in rule.get("paths", [])):
+            for t in rule.get("smokes", []):
+                if t not in out:
+                    out.append(t)
+    return out
+
+
+def ptSmokeName(spec):
+    return spec.split()[0] if spec.split() else spec
+
+
+def ptTouchesCode(changed):
+    return any(f.startswith(t + "/") for f in changed for t in SOURCE_TREES) or any(f in SOURCE_FILES for f in changed) \
+        or any(fnmatch.fnmatch(f, p) for f in changed for p in RULE_PATTERNS)
+
+
+def ptCiState(check_runs):
+    """'red' if a finished check failed, 'green' if all finished fine, 'pending' otherwise (or none yet).
+    A check cancelled by a newer push doesn't count: that push is a newer commit."""
+    runs = check_runs or []
+    bad = [r for r in runs if r.get("status") == "completed"
+           and r.get("conclusion") in ("failure", "timed_out", "action_required", "startup_failure")]
+    if bad:
+        return "red"
+    if runs and all(r.get("status") == "completed" for r in runs):
+        return "green"
+    return "pending"
+
+
+def ptBlame(jobs, failed_smokes, job_smokes):
+    """Which PRs a failed smoke may belong to: those that asked for it or whose files map to it; nobody -> all."""
+    hit = [j for j in jobs if set(failed_smokes) & set(job_smokes.get(j, []))]
+    return hit or list(jobs)
+
+
+# ---------------------------------------------------------------- PC side
+
+def run(cmd, cwd=None, check=False, quiet=False, **kw):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace", **kw)
+    if not quiet and (r.returncode != 0 or r.stdout.strip()):
+        out = (r.stdout + r.stderr).strip()
+        if out:
+            print("\n".join(out.splitlines()[-30:]), flush=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"{' '.join(map(str, cmd))} failed ({r.returncode})")
+    return r
+
+
+def git(w, *args, check=True, quiet=True):
+    return run(["git", "-C", str(w)] + list(args), check=check, quiet=quiet)
+
+
+def gitOut(w, *args):
+    return git(w, *args).stdout.strip()
+
+
+def freeRamGb():
+    if IS_WIN:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        m = MS()
+        m.dwLength = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.ullAvailPhys / 2 ** 30
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 2 ** 20
+    except OSError:
+        pass
+    return 16.0
+
+
+def isLink(path):
+    """True for a symlink or a Windows junction (a reparse point): never delete or mirror through one."""
+    p = Path(path)
+    try:
+        if p.is_symlink():
+            return True
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return bool(getattr(st, "st_file_attributes", 0) & 0x400)
+
+
+def removeTree(path, inside):
+    """Deletes a build folder inside the warm copy, refusing junctions anywhere on the way or inside."""
+    path, inside = Path(path).resolve(), Path(inside).resolve()
+    if inside not in path.parents or not path.exists():
+        return
+    for parent in [path] + list(path.parents):
+        if parent == inside.parent:
+            break
+        if isLink(parent):
+            raise RuntimeError(f"refusing to delete {path}: {parent} is a junction")
+    for root, dirs, files in os.walk(path):
+        for d in dirs:
+            if isLink(Path(root) / d):
+                raise RuntimeError(f"refusing to delete {path}: {Path(root) / d} is a junction")
+    shutil.rmtree(path)
+
+
+def mirror(src, dst):
+    """robocopy /MIR into the warm copy; /XJ never follows junctions. Exit codes under 8 are success."""
+    src, dst = Path(src), Path(dst)
+    if not src.exists():
+        return True
+    if isLink(dst):
+        raise RuntimeError(f"{dst} is a junction; the warm copy must hold real folders (refusing to mirror)")
+    if not IS_WIN:
+        return True
+    r = subprocess.run(["robocopy", str(src), str(dst), "/MIR", "/XJ", "/MT:8", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH",
+                        "/NP", "/XD", "Intermediate"], capture_output=True, text=True, errors="replace")
+    if r.returncode >= 8:
+        print(r.stdout[-2000:], flush=True)
+        return False
+    return True
+
+
+def ghJson(url, cfg):
+    req = urllib.request.Request(url, headers={"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def ciState(sha, cfg):
+    try:
+        data = ghJson(f"https://api.github.com/repos/{cfg['repo']}/commits/{sha}/check-runs?per_page=100", cfg)
+    except Exception as e:  # noqa: BLE001 - offline GitHub never blocks a test
+        say(f"GitHub checks not readable ({e}); testing anyway")
+        return "unknown"
+    return ptCiState(data.get("check_runs"))
+
+
+class Warm:
+    def __init__(self, queue, cfg):
+        self.queue = Path(queue)
+        self.cfg = cfg
+        self.w = Path(cfg["dir"])
+        self.game = Path(cfg["game"])
+        self.state_path = self.w / "game" / "Saved" / "Warm" / "state.json"
+        self.out = self.queue / "results"
+
+    # -- the copy itself
+
+    def ensure(self):
+        if not (self.w / ".git").exists():
+            say(f"making the warm copy {self.w} (once)")
+            run(["git", "clone", "--quiet", str(self.game), str(self.w)], check=True)
+            git(self.w, "remote", "set-url", "origin", self.cfg["remote"])
+        for rel in self.cfg["mirror"] + ["game/Plugins"]:
+            if isLink(self.w / rel):
+                raise RuntimeError(f"{self.w / rel} is a junction; refusing to use the warm copy")
+
+    def state(self):
+        return pcqueue.pcqRead(self.state_path) or {}
+
+    def saveState(self, st):
+        self.state_path.parent.mkdir(parents=True, exist_ok=True)
+        pcqueue.pcqWrite(self.state_path, st)
+
+    def clean(self):
+        """No leftovers: abort merges, tracked files back to HEAD, untracked (non-ignored) files removed."""
+        git(self.w, "merge", "--abort", check=False)
+        git(self.w, "reset", "--quiet", "--hard")
+        git(self.w, "clean", "-ffdq")
+
+    def reset(self, base):
+        self.clean()
+        say("mirroring Content, raw assets and plugins from the game folder")
+        for rel in self.cfg["mirror"]:
+            if not mirror(self.game / rel, self.w / rel):
+                raise RuntimeError(f"mirroring {rel} failed")
+        plugins = self.game / "game" / "Plugins"
+        tracked = {p.split("/")[2] for p in gitOut(self.w, "ls-files", "game/Plugins").splitlines() if p.count("/") > 2}
+        for d in sorted(plugins.iterdir()) if plugins.exists() else []:
+            if d.is_dir() and d.name not in tracked and not isLink(d):
+                mirror(d, self.w / "game" / "Plugins" / d.name)
+        stamps = self.game / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        if stamps.exists():
+            dst = self.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(stamps, dst)
+        git(self.w, "fetch", "--quiet", str(self.game), base)
+        git(self.w, "checkout", "--quiet", "--force", "-B", "warm", base)
+        self.clean()
+
+    def fetchBranch(self, branch):
+        git(self.w, "fetch", "--quiet", "origin", branch)
+        return gitOut(self.w, "rev-parse", "FETCH_HEAD")
+
+    def changed(self, base, sha=None):
+        """Files a branch changed since it left base (base...sha), or the index against base (sha None)."""
+        args = ["diff", "--name-only", f"{base}...{sha}"] if sha else ["diff", "--name-only", "--cached", base]
+        return [l for l in gitOut(self.w, *args).splitlines() if l]
+
+    def keys(self):
+        """What the binaries depend on: the code trees (srcKey) and the build rules (rulesKey), from the index."""
+        tree = gitOut(self.w, "write-tree")
+        parts = []
+        for t in SOURCE_TREES + SOURCE_FILES:
+            r = git(self.w, "rev-parse", f"{tree}:{t}", check=False)
+            parts.append(r.stdout.strip())
+        rules = gitOut(self.w, "ls-files", "-s", "--", *RULE_PATTERNS)
+        return hashlib.sha1("|".join(parts).encode()).hexdigest(), hashlib.sha1(rules.encode()).hexdigest()
+
+    # -- building
+
+    def cleanProject(self):
+        say("cleaning the project's build folders (build rules changed, or an incremental build failed)")
+        for rel in ["game/Intermediate/Build", "game/Binaries", "game/Plugins/ColonySim/Intermediate",
+                    "game/Plugins/ColonySim/Binaries"]:
+            removeTree(self.w / rel, self.w)
+
+    def compile(self, log):
+        engine = Path(os.environ.get("UE_ROOT", self.cfg["engine"]))
+        n = ptActions(freeRamGb(), float(self.cfg["gbPerAction"]), float(self.cfg["reserveGb"]), self.cfg["maxActions"])
+        say(f"compiling ({n} jobs for {freeRamGb():.0f} GB free RAM); log {log}")
+        cmd = [str(engine / "Engine" / "Build" / "BatchFiles" / "Build.bat"), "Rim3DEditor", "Win64", "Development",
+               f"-Project={self.w / 'game' / 'Rim3D.uproject'}", "-WaitMutex", f"-MaxParallelActions={n}"]
+        with open(log, "w", encoding="utf-8", errors="replace") as f:
+            code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+        return code == 0
+
+    def build(self, tag):
+        """True when the binaries match the index (built now, or already). Retries once from clean."""
+        src, rules = self.keys()
+        st = self.state()
+        if st.get("srcKey") == src and (self.w / "game" / "Binaries").exists():
+            say("no code differs from the last warm build: not compiling")
+            return True, None
+        log = self.out / f"{tag}-build.log"
+        cleaned = False
+        if st.get("rulesKey") != rules:
+            self.cleanProject()
+            cleaned = True
+        st["srcKey"] = None
+        self.saveState(st)
+        ok = self.compile(log)
+        if not ok and not cleaned:
+            self.cleanProject()
+            ok = self.compile(log)
+        if ok:
+            st.update(srcKey=src, rulesKey=rules, built=pcqueue.pcqNow())
+            self.saveState(st)
+        return ok, log
+
+    # -- art and smokes
+
+    def art(self, tag):
+        log = self.out / f"{tag}-art.log"
+        say("art steps changed by the branch (update.py --no-pull --no-build)")
+        for _ in range(16):  # update.py won't run while the game or an editor is open: wait up to 30 min
+            with open(log, "w", encoding="utf-8", errors="replace") as f:
+                code = subprocess.run([sys.executable, "tools/update.py", "--no-pull", "--no-build"],
+                                      cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+            if code == 0 or "close it first" not in log.read_text(encoding="utf-8", errors="replace"):
+                break
+            say("Unreal or the game is open; art steps wait 2 min")
+            time.sleep(120)
+        return code == 0, log
+
+    def smoke(self, spec, tag):
+        words = spec.split()
+        name = words[0]
+        log = self.out / f"{tag}-smoke-{name}.log"
+        cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.w / "tools" / "smoke.ps1"),
+               "-Test", name, "-NoBuild", "-Force"] + words[1:]
+        say(f"smoke {spec}")
+        with open(log, "w", encoding="utf-8", errors="replace") as f:
+            code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+        res = self.w / "game" / "Saved" / "Smoke" / f"{name}.json"
+        if res.exists():
+            shutil.copy2(res, self.out / f"{tag}-smoke-{name}.json")
+        say(f"smoke {name}: {'pass' if code == 0 else 'FAIL (exit %d)' % code}")
+        return code == 0, log
+
+
+def result(queue, job_id, status, **extra):
+    pcqueue.pcqWrite(Path(queue) / "results" / f"{job_id}.json", dict(status=status, **extra))
+
+
+def warmCfg(queue):
+    cfg = dict(WARM_DEFAULTS)
+    cfg.update(pcqueue.pcqSettings(queue).get("warm") or {})
+    return cfg
+
+
+def runBatch(queue, batch, ids):
+    cfg = warmCfg(queue)
+    jobs = {}
+    for i in ids:
+        j = pcqueue.pcqRead(Path(queue) / "running" / f"{i}.json")
+        if j:
+            jobs[i] = j
+    solo = len(jobs) == 1
+    warm = Warm(queue, cfg)
+    warm.out.mkdir(parents=True, exist_ok=True)
+
+    def fail(i, note, **extra):
+        result(queue, i, "failed" if solo else "requeue", note=note, **extra)
+
+    warm.ensure()
+    base = gitOut(cfg["game"], "rev-parse", "HEAD")
+    say(f"batch {batch}: {len(jobs)} PR test(s) on the game folder's {base[:8]}")
+    active = []
+    for i, j in jobs.items():
+        try:
+            sha = warm.fetchBranch(j["branch"])
+        except RuntimeError:
+            result(queue, i, "failed", note=f"branch {j['branch']} not found on GitHub")
+            continue
+        j["sha"] = sha
+        ci = ciState(sha, cfg)
+        if ci == "red":
+            result(queue, i, "ci-red", sha=sha, note="GitHub's checks already failed on this commit: fix CI first, "
+                                                     "then queue the test again (no PC time used)")
+            say(f"{j['branch']}: CI is red, skipped")
+            continue
+        active.append(i)
+    if not active:
+        return 0
+    warm.reset(base)
+    merged = []
+    for i in active:
+        j = jobs[i]
+        r = git(warm.w, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff",
+                "--no-edit", "--quiet", j["sha"], check=False)
+        if r.returncode != 0:
+            git(warm.w, "merge", "--abort", check=False)
+            note = "merge conflict with main (or with another PR in the batch)"
+            if solo:
+                note = "the branch conflicts with main: merge main into it, then queue the test again"
+            fail(i, note, sha=j["sha"])
+            continue
+        merged.append(i)
+    if not merged:
+        return 0
+    own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
+    git(warm.w, "reset", "--quiet", "--soft", base)  # the PRs' changes become "modified" for adaptive unity
+    combined = warm.changed(base)
+    smoke_map = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json")
+    job_smokes = {}
+    for i in merged:
+        specs = list(jobs[i].get("smokes") or [])
+        for t in ptSmokesFor(own[i], smoke_map) if jobs[i].get("mapSmokes", True) else []:
+            if ptSmokeName(t) not in [ptSmokeName(s) for s in specs]:
+                specs.append(t)
+        job_smokes[i] = specs
+    code_changed = ptTouchesCode(combined)
+    say(f"{len(combined)} files changed; code {'changed' if code_changed else 'unchanged (no compile needed)'}")
+
+    ok, blog = warm.build(batch)
+    if not ok:
+        for i in merged:
+            fail(i, "compile failed" + ("" if solo else " in the batch: runs alone to find whose"),
+                 sha=jobs[i]["sha"], buildLog=str(blog), errors=errorLines(blog))
+        return 1
+    if any(jobs[i].get("art", True) is not False for i in merged):
+        aok, alog = warm.art(batch)
+        if not aok:
+            for i in merged:
+                fail(i, "an art step failed" + ("" if solo else " in the batch: runs alone to find whose"),
+                     sha=jobs[i]["sha"], artLog=str(alog))
+            return 1
+    specs = []
+    for i in merged:
+        for s in job_smokes[i]:
+            if s not in specs:
+                specs.append(s)
+    outcome = {}
+    for spec in specs:
+        outcome[ptSmokeName(spec)] = warm.smoke(spec, batch)
+    failed = [n for n, (good, _) in outcome.items() if not good]
+    names = {i: [ptSmokeName(s) for s in job_smokes[i]] for i in merged}
+    blamed = set(ptBlame(merged, failed, names)) if failed else set()
+    for i in merged:
+        mine = {n: ("pass" if outcome[n][0] else "fail") for n in names[i]}
+        logs = {n: str(outcome[n][1]) for n in names[i]}
+        if i in blamed:
+            if solo:
+                note = "smoke failed: " + ", ".join(failed)
+            else:
+                note = "smoke failed in the batch (" + ", ".join(failed) + "): runs alone to check"
+            fail(i, note, sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs)
+            continue
+        extra = {}
+        if jobs[i].get("merge"):
+            extra["mergeJob"] = queueMerge(queue, jobs[i])
+        result(queue, i, "ok", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs,
+               note=("passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
+                     + ("; merges when GitHub's checks are green" if jobs[i].get("merge") else "")), **extra)
+    return 0
+
+
+def errorLines(log, n=25):
+    try:
+        lines = Path(log).read_text(encoding="utf-8", errors="replace").splitlines()
+    except (OSError, TypeError):
+        return []
+    hits = [l for l in lines if re.search(r"\berror\b|: fatal|LNK\d{4}", l, re.I)]
+    return (hits or lines)[-n:]
+
+
+def queueMerge(queue, job):
+    """A side-lane job that waits for GitHub's checks, merges and queues the game update."""
+    here = Path(__file__).resolve()
+    m = pcqueue.pcqMakeJob(queue, f"{job.get('tag') or 'pr'}-merge", [sys.executable, str(here), "--queue", str(queue),
+                           "--merge-when-green", job["id"]], None, lane="side", heavy=False, timeoutMin=180,
+                           tag=job.get("tag"), thread=job.get("thread"), branch=job["branch"], pr=job.get("pr"),
+                           sha=job["sha"], require=job.get("require"))
+    return m["id"]
+
+
+def queueUpdate(queue, cfg, thread=None):
+    """One game update from main; a pending one is reused (several merges, one update)."""
+    for p in sorted((Path(queue) / "pending").glob("*.json")):
+        j = pcqueue.pcqRead(p) or {}
+        if j.get("kind") == "game-update":
+            return j["id"]
+    j = pcqueue.pcqMakeJob(queue, "update-main", ["python", r"tools\update.py"], cfg["game"], kind="game-update",
+                           lane="build", timeoutMin=240, thread=thread)
+    return j["id"]
+
+
+def mergeWhenGreen(queue, job_id):
+    cfg = warmCfg(queue)
+    j = pcqueue.pcqRead(Path(queue) / "running" / f"{job_id}.json") or {}
+    pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
+    if not pr or not sha:
+        say("no PR number or commit: nothing to merge")
+        return 1
+    missing = [p for p in j.get("require") or [] if not Path(p).exists()]
+    if missing:
+        say("not merging: missing " + ", ".join(missing))
+        return 5
+    end = time.time() + float(cfg["ciWaitMin"]) * 60
+    while True:
+        try:
+            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
+        except Exception as e:  # noqa: BLE001
+            say(f"GitHub not reachable: {e}")
+            return 1
+        if p.get("merged"):
+            say(f"PR {pr} is already merged")
+            break
+        if p.get("state") != "open" or p["head"]["sha"] != sha:
+            say(f"PR {pr} is {p.get('state')} at {p['head']['sha'][:8]}; tested {sha[:8]}: not merging")
+            return 0
+        ci = ciState(sha, cfg)
+        if ci == "red":
+            say("GitHub's checks failed: the PR stays open")
+            return 1
+        if ci == "green":
+            m = Path(cfg["merge"])
+            if not (m / ".git").exists():
+                run(["git", "clone", "--quiet", "--no-checkout", cfg["remote"], str(m)], check=True)
+            git(m, "fetch", "--quiet", "origin", "main", branch)
+            git(m, "checkout", "--quiet", "--force", "-B", "merge-pr", "origin/main")
+            r = git(m, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--quiet",
+                    sha, "-m", f"Merge pull request #{pr} from Sneed-code/{branch}", check=False)
+            if r.returncode != 0:
+                git(m, "merge", "--abort", check=False)
+                say("merge conflict with main: the PR stays open")
+                return 1
+            if git(m, "push", "--quiet", "origin", "merge-pr:main", check=False).returncode != 0:
+                say("push to main refused: the PR stays open")
+                return 1
+            say(f"merged PR {pr} into main")
+            break
+        if time.time() > end:
+            say(f"GitHub's checks still running after {cfg['ciWaitMin']} min: the PR stays open")
+            return 1
+        time.sleep(120)
+    say("game update queued as " + queueUpdate(queue, cfg, j.get("thread")))
+    return 0
+
+
+def warmMain(queue, job_id):
+    """Nightly: the warm copy = the game folder, built, with the full smoke set (smoke_map.json "full")."""
+    cfg = warmCfg(queue)
+    warm = Warm(queue, cfg)
+    warm.out.mkdir(parents=True, exist_ok=True)
+    warm.ensure()
+    base = gitOut(cfg["game"], "rev-parse", "HEAD")
+    warm.reset(base)
+    ok, log = warm.build(job_id)
+    if not ok:
+        result(queue, job_id, "failed", note=f"main does not compile in the warm copy (see {log})",
+               errors=errorLines(log))
+        return 1
+    full = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json").get("full", [])
+    outcome = {ptSmokeName(s): ("pass" if warm.smoke(s, job_id)[0] else "fail") for s in full}
+    bad = [n for n, v in outcome.items() if v != "pass"]
+    result(queue, job_id, "failed" if bad else "ok", smokes=outcome,
+           note=("main: " + (", ".join(bad) + " failed" if bad else f"all {len(outcome)} smokes pass")))
+    return 1 if bad else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--queue", required=True)
+    ap.add_argument("--batch")
+    ap.add_argument("--warm-main")
+    ap.add_argument("--merge-when-green")
+    ap.add_argument("ids", nargs="*")
+    a = ap.parse_args(argv)
+    try:
+        if a.merge_when_green:
+            return mergeWhenGreen(a.queue, a.merge_when_green)
+        if a.warm_main:
+            return warmMain(a.queue, a.warm_main)
+        return runBatch(a.queue, a.batch, a.ids)
+    except RuntimeError as e:
+        say(f"STOPPED: {e}")
+        for i in a.ids:
+            if not (Path(a.queue) / "results" / f"{i}.json").exists():
+                result(a.queue, i, "failed", note=f"warm copy problem: {e}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
