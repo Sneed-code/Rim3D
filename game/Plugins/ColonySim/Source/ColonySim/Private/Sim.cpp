@@ -31,6 +31,7 @@
 #include "ColonySim/Gas.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Health.h"
@@ -371,6 +372,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
+    roads_ = std::make_unique<Roads>(map_, *defs_);
+    pathfinder_.setGroundCosts(&roads_->walkCostLayer());
     filth_ = std::make_unique<Filth>(map_, *things_, *floors_, *defs_, settings.seed);
     grime_ = std::make_unique<Grime>(map_, *things_, *floors_, *filth_, *defs_);
     grime_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
@@ -1808,6 +1811,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else {
             fighters_->beginJob(draftOrder->pawn);
         }
+        return;
+    }
+    if (const auto* road = std::get_if<RoadCommand>(&command)) {
+        applyRoadCommand(*road, id);
         return;
     }
     if (const auto* god = std::get_if<GodModeCommand>(&command)) {
@@ -3336,6 +3343,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!keepEvents) {
         events_.clear();
     }
+    const size_t eventsFrom = events_.size();
     bool calendar = true;
     if (tick >= 0) {
         calendar = tick != 0;
@@ -3510,6 +3518,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
     dropLostDecks();
+    { SimLap lap(profile_, "roads"); stepRoads(eventsFrom); }  // blasts crater roads, relaid cells, scorch fades
     if (calendar) {
         SimLap lap(profile_, "power");
         power_->step(time_);
@@ -4936,6 +4945,7 @@ uint64_t Sim::stateHash() const {
     pathfinder_.hashState(h);
     zones_->hashState(h);
     floors_->hashState(h);
+    roads_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     roomStats_->hashState(h);

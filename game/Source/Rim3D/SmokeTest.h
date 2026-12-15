@@ -152,6 +152,7 @@ private:
 	void BuildLookPhases();         // SmokeTestLook.cpp
 	void BuildWaterPhases();        // SmokeTestWater.cpp
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildRoadsPhases();        // SmokeTestRoads.cpp (city roads and pavements, docs/design/roads.md)
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
