@@ -4706,6 +4706,182 @@
    "originAt": "Sheet_3_B",
    "keepOrigin": true,
    "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_A": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_A",
+   "originAt": "Block_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_B": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_B",
+   "originAt": "Block_B",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_C": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_C",
+   "originAt": "Block_C",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_D": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_D",
+   "originAt": "Block_D",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_E": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_E",
+   "originAt": "Block_E",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Block_F": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Block_F",
+   "originAt": "Block_F",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Fill": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Fill",
+   "originAt": "Fill",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Half_A": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Half_A",
+   "originAt": "Half_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Half_B": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Half_B",
+   "originAt": "Half_B",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Half_C": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Half_C",
+   "originAt": "Half_C",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Marble_Lintel_A": {
+   "kind": "building",
+   "from": "WallKit_Marble",
+   "only": "Lintel_A",
+   "originAt": "Lintel_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_A": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_A",
+   "originAt": "Block_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_B": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_B",
+   "originAt": "Block_B",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_C": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_C",
+   "originAt": "Block_C",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_D": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_D",
+   "originAt": "Block_D",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_E": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_E",
+   "originAt": "Block_E",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Block_F": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Block_F",
+   "originAt": "Block_F",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Fill": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Fill",
+   "originAt": "Fill",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Half_A": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Half_A",
+   "originAt": "Half_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Half_B": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Half_B",
+   "originAt": "Half_B",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Half_C": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Half_C",
+   "originAt": "Half_C",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
+  },
+  "WallKit_Slate_Lintel_A": {
+   "kind": "building",
+   "from": "WallKit_Slate",
+   "only": "Lintel_A",
+   "originAt": "Lintel_A",
+   "keepOrigin": true,
+   "sharedSlots": "WallKit_Textures"
   }
  },
  "buildings": [
@@ -12490,6 +12666,292 @@
    "art": {
     "name": "WallKit_Steel_Sheet_3_B",
     "fbx": "assets/raw/codex/WallKit_Steel_Sheet_3_B/WallKit_Steel_Sheet_3_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_A",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_A/WallKit_Marble_Block_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_B",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_B/WallKit_Marble_Block_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_C",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_C/WallKit_Marble_Block_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_D",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_D/WallKit_Marble_Block_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_E",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_E/WallKit_Marble_Block_E_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Block_F",
+    "fbx": "assets/raw/codex/WallKit_Marble_Block_F/WallKit_Marble_Block_F_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Fill",
+    "fbx": "assets/raw/codex/WallKit_Marble_Fill/WallKit_Marble_Fill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Half_A",
+    "fbx": "assets/raw/codex/WallKit_Marble_Half_A/WallKit_Marble_Half_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Half_B",
+    "fbx": "assets/raw/codex/WallKit_Marble_Half_B/WallKit_Marble_Half_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Half_C",
+    "fbx": "assets/raw/codex/WallKit_Marble_Half_C/WallKit_Marble_Half_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Marble_Lintel_A",
+    "fbx": "assets/raw/codex/WallKit_Marble_Lintel_A/WallKit_Marble_Lintel_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_A",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_A/WallKit_Slate_Block_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_B",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_B/WallKit_Slate_Block_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_C",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_C/WallKit_Slate_Block_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_D",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_D/WallKit_Slate_Block_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_E",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_E/WallKit_Slate_Block_E_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Block_F",
+    "fbx": "assets/raw/codex/WallKit_Slate_Block_F/WallKit_Slate_Block_F_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Fill",
+    "fbx": "assets/raw/codex/WallKit_Slate_Fill/WallKit_Slate_Fill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Half_A",
+    "fbx": "assets/raw/codex/WallKit_Slate_Half_A/WallKit_Slate_Half_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Half_B",
+    "fbx": "assets/raw/codex/WallKit_Slate_Half_B/WallKit_Slate_Half_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Half_C",
+    "fbx": "assets/raw/codex/WallKit_Slate_Half_C/WallKit_Slate_Half_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WallKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "boxCollision": true
+   }
+  },
+  {
+   "credit": "Gemini Neon (our own model)",
+   "art": {
+    "name": "WallKit_Slate_Lintel_A",
+    "fbx": "assets/raw/codex/WallKit_Slate_Lintel_A/WallKit_Slate_Lintel_A_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WallKit_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/WallKits/Materials",
