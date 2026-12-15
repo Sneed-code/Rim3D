@@ -4954,19 +4954,48 @@
   "SP_A_Drain": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_A_Drain__C01",
+    "SP_A_Drain__C02",
+    "SP_A_Drain__C03",
+    "SP_A_Drain__C04",
+    "SP_A_Drain__C05",
+    "SP_A_Drain__Frame"
+   ]
   },
   "SP_A_Mat": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_A_Mat__C01",
+    "SP_A_Mat__C02",
+    "SP_A_Mat__C03",
+    "SP_A_Mat__C04",
+    "SP_A_Mat__C05",
+    "SP_A_Mat__C06",
+    "SP_A_Mat__Frame"
+   ]
   },
   "SP_D_Inner": {
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "SP_Textures",
    "parts": [
-    "SP_D_Inner_Leaf"
+    "SP_D_Inner_Leaf",
+    "SP_D_Inner__C01",
+    "SP_D_Inner__C02",
+    "SP_D_Inner__C03",
+    "SP_D_Inner__C04",
+    "SP_D_Inner__C05",
+    "SP_D_Inner_Leaf__C01",
+    "SP_D_Inner_Leaf__C02",
+    "SP_D_Inner_Leaf__C03",
+    "SP_D_Inner_Leaf__C04",
+    "SP_D_Inner_Leaf__C05",
+    "SP_D_Inner_Leaf__C06",
+    "SP_D_Inner__Frame"
    ]
   },
   "SP_D_Main": {
@@ -4974,7 +5003,20 @@
    "keepOrigin": true,
    "sharedSlots": "SP_Textures",
    "parts": [
-    "SP_D_Main_Leaf"
+    "SP_D_Main_Leaf",
+    "SP_D_Main__C01",
+    "SP_D_Main__C02",
+    "SP_D_Main__C03",
+    "SP_D_Main__C04",
+    "SP_D_Main__C05",
+    "SP_D_Main__C06",
+    "SP_D_Main_Leaf__C01",
+    "SP_D_Main_Leaf__C02",
+    "SP_D_Main_Leaf__C03",
+    "SP_D_Main_Leaf__C04",
+    "SP_D_Main_Leaf__C05",
+    "SP_D_Main_Leaf__C06",
+    "SP_D_Main__Frame"
    ]
   },
   "SP_D_Roller": {
@@ -4982,238 +5024,735 @@
    "keepOrigin": true,
    "sharedSlots": "SP_Textures",
    "parts": [
-    "SP_D_Roller_Leaf"
+    "SP_D_Roller_Leaf",
+    "SP_D_Roller__C01",
+    "SP_D_Roller__C02",
+    "SP_D_Roller__C03",
+    "SP_D_Roller__C04",
+    "SP_D_Roller__C05",
+    "SP_D_Roller_Leaf__C01",
+    "SP_D_Roller_Leaf__C02",
+    "SP_D_Roller_Leaf__C03",
+    "SP_D_Roller_Leaf__C04",
+    "SP_D_Roller_Leaf__C05",
+    "SP_D_Roller_Leaf__C06",
+    "SP_D_Roller_Leaf__C07",
+    "SP_D_Roller__Frame"
    ]
   },
   "SP_F_Roof": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_F_Roof__C01",
+    "SP_F_Roof__C02",
+    "SP_F_Roof__C03",
+    "SP_F_Roof__C04",
+    "SP_F_Roof__Frame"
+   ]
   },
   "SP_F_RoofCorner": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_F_RoofCorner__C01",
+    "SP_F_RoofCorner__C02",
+    "SP_F_RoofCorner__C03",
+    "SP_F_RoofCorner__C04",
+    "SP_F_RoofCorner__Frame"
+   ]
   },
   "SP_F_RoofEdge": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_F_RoofEdge__C01",
+    "SP_F_RoofEdge__C02",
+    "SP_F_RoofEdge__C03",
+    "SP_F_RoofEdge__C04",
+    "SP_F_RoofEdge__Frame"
+   ]
   },
   "SP_K_Corner": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_K_Corner__C01",
+    "SP_K_Corner__C02",
+    "SP_K_Corner__C03",
+    "SP_K_Corner__C04",
+    "SP_K_Corner__C05",
+    "SP_K_Corner__C06",
+    "SP_K_Corner__Frame"
+   ]
   },
   "SP_K_Drain": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_K_Drain__C01",
+    "SP_K_Drain__C02",
+    "SP_K_Drain__C03",
+    "SP_K_Drain__C04",
+    "SP_K_Drain__C05",
+    "SP_K_Drain__C06",
+    "SP_K_Drain__Frame"
+   ]
   },
   "SP_K_Edge": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_K_Edge__C01",
+    "SP_K_Edge__C02",
+    "SP_K_Edge__C03",
+    "SP_K_Edge__C04",
+    "SP_K_Edge__C05",
+    "SP_K_Edge__C06",
+    "SP_K_Edge__Frame"
+   ]
   },
   "SP_K_Light": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_K_Light__C01",
+    "SP_K_Light__C02",
+    "SP_K_Light__C03",
+    "SP_K_Light__C04",
+    "SP_K_Light__C05",
+    "SP_K_Light__C06",
+    "SP_K_Light__Frame"
+   ]
   },
   "SP_P_ACUnit": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_ACUnit__C01",
+    "SP_P_ACUnit__C02",
+    "SP_P_ACUnit__C03",
+    "SP_P_ACUnit__C04",
+    "SP_P_ACUnit__C05",
+    "SP_P_ACUnit__C06",
+    "SP_P_ACUnit__C07",
+    "SP_P_ACUnit__C08",
+    "SP_P_ACUnit_Fan1",
+    "SP_P_ACUnit_Fan2",
+    "SP_P_ACUnit__Frame"
+   ]
   },
   "SP_P_Antennas": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Antennas__C01",
+    "SP_P_Antennas__C02",
+    "SP_P_Antennas__C03",
+    "SP_P_Antennas__C04",
+    "SP_P_Antennas__C05",
+    "SP_P_Antennas__C06",
+    "SP_P_Antennas__C07",
+    "SP_P_Antennas__C08",
+    "SP_P_Antennas__Frame"
+   ]
   },
   "SP_P_Beacon": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Beacon__C01",
+    "SP_P_Beacon__C02",
+    "SP_P_Beacon__C03",
+    "SP_P_Beacon__C04",
+    "SP_P_Beacon__C05",
+    "SP_P_Beacon__C06",
+    "SP_P_Beacon__Frame"
+   ]
   },
   "SP_P_Chair": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Chair__C01",
+    "SP_P_Chair__C02",
+    "SP_P_Chair__C03",
+    "SP_P_Chair__C04",
+    "SP_P_Chair__C05",
+    "SP_P_Chair__C06",
+    "SP_P_Chair__Frame"
+   ]
   },
   "SP_P_Console": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Console__C01",
+    "SP_P_Console__C02",
+    "SP_P_Console__C03",
+    "SP_P_Console__C04",
+    "SP_P_Console__C05",
+    "SP_P_Console__C06",
+    "SP_P_Console__C07",
+    "SP_P_Console__C08",
+    "SP_P_Console__Frame"
+   ]
   },
   "SP_P_CrateLarge": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_CrateLarge__C01",
+    "SP_P_CrateLarge__C02",
+    "SP_P_CrateLarge__C03",
+    "SP_P_CrateLarge__C04",
+    "SP_P_CrateLarge__C05",
+    "SP_P_CrateLarge__C06",
+    "SP_P_CrateLarge__C07",
+    "SP_P_CrateLarge__C08",
+    "SP_P_CrateLarge__Frame"
+   ]
   },
   "SP_P_CrateSmall": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_CrateSmall__C01",
+    "SP_P_CrateSmall__C02",
+    "SP_P_CrateSmall__C03",
+    "SP_P_CrateSmall__C04",
+    "SP_P_CrateSmall__C05",
+    "SP_P_CrateSmall__C06",
+    "SP_P_CrateSmall__C07",
+    "SP_P_CrateSmall__C08",
+    "SP_P_CrateSmall__Frame"
+   ]
   },
   "SP_P_Dish": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Dish__C01",
+    "SP_P_Dish__C02",
+    "SP_P_Dish__C03",
+    "SP_P_Dish__C04",
+    "SP_P_Dish__C05",
+    "SP_P_Dish__C06",
+    "SP_P_Dish__C07",
+    "SP_P_Dish__C08",
+    "SP_P_Dish__Frame"
+   ]
   },
   "SP_P_Dome": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Dome__C01",
+    "SP_P_Dome__C02",
+    "SP_P_Dome__C03",
+    "SP_P_Dome__C04",
+    "SP_P_Dome__C05",
+    "SP_P_Dome__C06",
+    "SP_P_Dome__C07",
+    "SP_P_Dome__C08",
+    "SP_P_Dome__Frame"
+   ]
   },
   "SP_P_FabBench": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_FabBench__C01",
+    "SP_P_FabBench__C02",
+    "SP_P_FabBench__C03",
+    "SP_P_FabBench__C04",
+    "SP_P_FabBench__C05",
+    "SP_P_FabBench__C06",
+    "SP_P_FabBench__C07",
+    "SP_P_FabBench__C08",
+    "SP_P_FabBench__Frame"
+   ]
   },
   "SP_P_GasBottles": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_GasBottles__C01",
+    "SP_P_GasBottles__C02",
+    "SP_P_GasBottles__C03",
+    "SP_P_GasBottles__C04",
+    "SP_P_GasBottles__C05",
+    "SP_P_GasBottles__C06",
+    "SP_P_GasBottles__C07",
+    "SP_P_GasBottles__C08",
+    "SP_P_GasBottles__Frame"
+   ]
   },
   "SP_P_PartsRack": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_PartsRack__C01",
+    "SP_P_PartsRack__C02",
+    "SP_P_PartsRack__C03",
+    "SP_P_PartsRack__C04",
+    "SP_P_PartsRack__C05",
+    "SP_P_PartsRack__C06",
+    "SP_P_PartsRack__C07",
+    "SP_P_PartsRack__C08",
+    "SP_P_PartsRack__Frame"
+   ]
   },
   "SP_P_Radar": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_Radar__C01",
+    "SP_P_Radar__C02",
+    "SP_P_Radar__C03",
+    "SP_P_Radar__C04",
+    "SP_P_Radar__C05",
+    "SP_P_Radar__C06",
+    "SP_P_Radar__C07",
+    "SP_P_Radar__C08",
+    "SP_P_Radar_Rotor",
+    "SP_P_Radar__Frame"
+   ]
   },
   "SP_P_ServerRack": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_P_ServerRack__C01",
+    "SP_P_ServerRack__C02",
+    "SP_P_ServerRack__C03",
+    "SP_P_ServerRack__C04",
+    "SP_P_ServerRack__C05",
+    "SP_P_ServerRack__C06",
+    "SP_P_ServerRack__C07",
+    "SP_P_ServerRack__C08",
+    "SP_P_ServerRack__Frame"
+   ]
   },
   "SP_Pad_00": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_00__C01",
+    "SP_Pad_00__C02",
+    "SP_Pad_00__C03",
+    "SP_Pad_00__C04",
+    "SP_Pad_00__C05",
+    "SP_Pad_00__C06",
+    "SP_Pad_00__C07",
+    "SP_Pad_00__C08",
+    "SP_Pad_00__C09",
+    "SP_Pad_00__Frame"
+   ]
   },
   "SP_Pad_01": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_01__C01",
+    "SP_Pad_01__C02",
+    "SP_Pad_01__C03",
+    "SP_Pad_01__C04",
+    "SP_Pad_01__C05",
+    "SP_Pad_01__C06",
+    "SP_Pad_01__C07",
+    "SP_Pad_01__C08",
+    "SP_Pad_01__C09",
+    "SP_Pad_01__Frame"
+   ]
   },
   "SP_Pad_02": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_02__C01",
+    "SP_Pad_02__C02",
+    "SP_Pad_02__C03",
+    "SP_Pad_02__C04",
+    "SP_Pad_02__C05",
+    "SP_Pad_02__C06",
+    "SP_Pad_02__C07",
+    "SP_Pad_02__C08",
+    "SP_Pad_02__C09",
+    "SP_Pad_02__Frame"
+   ]
   },
   "SP_Pad_03": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_03__C01",
+    "SP_Pad_03__C02",
+    "SP_Pad_03__C03",
+    "SP_Pad_03__C04",
+    "SP_Pad_03__C05",
+    "SP_Pad_03__C06",
+    "SP_Pad_03__C07",
+    "SP_Pad_03__C08",
+    "SP_Pad_03__C09",
+    "SP_Pad_03__Frame"
+   ]
   },
   "SP_Pad_10": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_10__C01",
+    "SP_Pad_10__C02",
+    "SP_Pad_10__C03",
+    "SP_Pad_10__C04",
+    "SP_Pad_10__C05",
+    "SP_Pad_10__C06",
+    "SP_Pad_10__C07",
+    "SP_Pad_10__C08",
+    "SP_Pad_10__C09",
+    "SP_Pad_10__Frame"
+   ]
   },
   "SP_Pad_12": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_12__C01",
+    "SP_Pad_12__C02",
+    "SP_Pad_12__C03",
+    "SP_Pad_12__C04",
+    "SP_Pad_12__C05",
+    "SP_Pad_12__C06",
+    "SP_Pad_12__C07",
+    "SP_Pad_12__C08",
+    "SP_Pad_12__C09",
+    "SP_Pad_12__Frame"
+   ]
   },
   "SP_Pad_13": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_13__C01",
+    "SP_Pad_13__C02",
+    "SP_Pad_13__C03",
+    "SP_Pad_13__C04",
+    "SP_Pad_13__C05",
+    "SP_Pad_13__C06",
+    "SP_Pad_13__C07",
+    "SP_Pad_13__C08",
+    "SP_Pad_13__C09",
+    "SP_Pad_13__Frame"
+   ]
   },
   "SP_Pad_20": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_20__C01",
+    "SP_Pad_20__C02",
+    "SP_Pad_20__C03",
+    "SP_Pad_20__C04",
+    "SP_Pad_20__C05",
+    "SP_Pad_20__C06",
+    "SP_Pad_20__C07",
+    "SP_Pad_20__C08",
+    "SP_Pad_20__C09",
+    "SP_Pad_20__Frame"
+   ]
   },
   "SP_Pad_21": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_21__C01",
+    "SP_Pad_21__C02",
+    "SP_Pad_21__C03",
+    "SP_Pad_21__C04",
+    "SP_Pad_21__C05",
+    "SP_Pad_21__C06",
+    "SP_Pad_21__C07",
+    "SP_Pad_21__C08",
+    "SP_Pad_21__C09",
+    "SP_Pad_21__Frame"
+   ]
   },
   "SP_Pad_22": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_22__C01",
+    "SP_Pad_22__C02",
+    "SP_Pad_22__C03",
+    "SP_Pad_22__C04",
+    "SP_Pad_22__C05",
+    "SP_Pad_22__C06",
+    "SP_Pad_22__C07",
+    "SP_Pad_22__C08",
+    "SP_Pad_22__C09",
+    "SP_Pad_22__Frame"
+   ]
   },
   "SP_Pad_23": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_23__C01",
+    "SP_Pad_23__C02",
+    "SP_Pad_23__C03",
+    "SP_Pad_23__C04",
+    "SP_Pad_23__C05",
+    "SP_Pad_23__C06",
+    "SP_Pad_23__C07",
+    "SP_Pad_23__C08",
+    "SP_Pad_23__C09",
+    "SP_Pad_23__Frame"
+   ]
   },
   "SP_Pad_30": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_30__C01",
+    "SP_Pad_30__C02",
+    "SP_Pad_30__C03",
+    "SP_Pad_30__C04",
+    "SP_Pad_30__C05",
+    "SP_Pad_30__C06",
+    "SP_Pad_30__C07",
+    "SP_Pad_30__C08",
+    "SP_Pad_30__C09",
+    "SP_Pad_30__Frame"
+   ]
   },
   "SP_Pad_31": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_31__C01",
+    "SP_Pad_31__C02",
+    "SP_Pad_31__C03",
+    "SP_Pad_31__C04",
+    "SP_Pad_31__C05",
+    "SP_Pad_31__C06",
+    "SP_Pad_31__C07",
+    "SP_Pad_31__C08",
+    "SP_Pad_31__C09",
+    "SP_Pad_31__Frame"
+   ]
   },
   "SP_Pad_32": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_32__C01",
+    "SP_Pad_32__C02",
+    "SP_Pad_32__C03",
+    "SP_Pad_32__C04",
+    "SP_Pad_32__C05",
+    "SP_Pad_32__C06",
+    "SP_Pad_32__C07",
+    "SP_Pad_32__C08",
+    "SP_Pad_32__C09",
+    "SP_Pad_32__Frame"
+   ]
   },
   "SP_Pad_33": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_33__C01",
+    "SP_Pad_33__C02",
+    "SP_Pad_33__C03",
+    "SP_Pad_33__C04",
+    "SP_Pad_33__C05",
+    "SP_Pad_33__C06",
+    "SP_Pad_33__C07",
+    "SP_Pad_33__C08",
+    "SP_Pad_33__C09",
+    "SP_Pad_33__Frame"
+   ]
   },
   "SP_Pad_Plain_A": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_Pad_Plain_A__C01",
+    "SP_Pad_Plain_A__C02",
+    "SP_Pad_Plain_A__C03",
+    "SP_Pad_Plain_A__C04",
+    "SP_Pad_Plain_A__C05",
+    "SP_Pad_Plain_A__C06",
+    "SP_Pad_Plain_A__C07",
+    "SP_Pad_Plain_A__C08",
+    "SP_Pad_Plain_A__C09",
+    "SP_Pad_Plain_A__Frame"
+   ]
   },
   "SP_W_Corner": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Corner__C01",
+    "SP_W_Corner__C02",
+    "SP_W_Corner__C03",
+    "SP_W_Corner__C04",
+    "SP_W_Corner__C05",
+    "SP_W_Corner__C06",
+    "SP_W_Corner__Frame"
+   ]
   },
   "SP_W_Inner": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Inner__C01",
+    "SP_W_Inner__C02",
+    "SP_W_Inner__C03",
+    "SP_W_Inner__C04",
+    "SP_W_Inner__C05",
+    "SP_W_Inner__C06",
+    "SP_W_Inner__Frame"
+   ]
   },
   "SP_W_Jamb": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Jamb__C01",
+    "SP_W_Jamb__C02",
+    "SP_W_Jamb__C03",
+    "SP_W_Jamb__C04",
+    "SP_W_Jamb__C05",
+    "SP_W_Jamb__C06",
+    "SP_W_Jamb__Frame"
+   ]
   },
   "SP_W_Louvre": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Louvre__C01",
+    "SP_W_Louvre__C02",
+    "SP_W_Louvre__C03",
+    "SP_W_Louvre__C04",
+    "SP_W_Louvre__C05",
+    "SP_W_Louvre__C06",
+    "SP_W_Louvre__Frame"
+   ]
   },
   "SP_W_Pipes": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Pipes__C01",
+    "SP_W_Pipes__C02",
+    "SP_W_Pipes__C03",
+    "SP_W_Pipes__C04",
+    "SP_W_Pipes__C05",
+    "SP_W_Pipes__C06",
+    "SP_W_Pipes__Frame"
+   ]
   },
   "SP_W_Plain_A": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Plain_A__C01",
+    "SP_W_Plain_A__C02",
+    "SP_W_Plain_A__C03",
+    "SP_W_Plain_A__C04",
+    "SP_W_Plain_A__C05",
+    "SP_W_Plain_A__C06",
+    "SP_W_Plain_A__Frame"
+   ]
   },
   "SP_W_Plain_B": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Plain_B__C01",
+    "SP_W_Plain_B__C02",
+    "SP_W_Plain_B__C03",
+    "SP_W_Plain_B__C04",
+    "SP_W_Plain_B__C05",
+    "SP_W_Plain_B__C06",
+    "SP_W_Plain_B__Frame"
+   ]
   },
   "SP_W_Tee": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Tee__C01",
+    "SP_W_Tee__C02",
+    "SP_W_Tee__C03",
+    "SP_W_Tee__C04",
+    "SP_W_Tee__C05",
+    "SP_W_Tee__C06",
+    "SP_W_Tee__Frame"
+   ]
   },
   "SP_W_Window": {
    "kind": "building",
    "keepOrigin": true,
-   "sharedSlots": "SP_Textures"
+   "sharedSlots": "SP_Textures",
+   "parts": [
+    "SP_W_Window__C01",
+    "SP_W_Window__C02",
+    "SP_W_Window__C03",
+    "SP_W_Window__C04",
+    "SP_W_Window__C05",
+    "SP_W_Window__C06",
+    "SP_W_Window_Glass",
+    "SP_W_Window__Frame"
+   ]
   }
  },
  "buildings": [
@@ -13339,7 +13878,16 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__C01_Game.fbx",
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__C02_Game.fbx",
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__C03_Game.fbx",
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__C04_Game.fbx",
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__C05_Game.fbx",
+     "assets/raw/codex/SP_A_Drain/SP_A_Drain__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13352,7 +13900,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C01_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C02_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C03_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C04_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C05_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__C06_Game.fbx",
+     "assets/raw/codex/SP_A_Mat/SP_A_Mat__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13367,7 +13925,19 @@
     "normalOpenGL": true,
     "nanite": true,
     "partFbx": [
-     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf_Game.fbx"
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner_Leaf__C06_Game.fbx",
+     "assets/raw/codex/SP_D_Inner/SP_D_Inner__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -13384,7 +13954,20 @@
     "normalOpenGL": true,
     "nanite": true,
     "partFbx": [
-     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf_Game.fbx"
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__C06_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main_Leaf__C06_Game.fbx",
+     "assets/raw/codex/SP_D_Main/SP_D_Main__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -13401,7 +13984,20 @@
     "normalOpenGL": true,
     "nanite": true,
     "partFbx": [
-     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf_Game.fbx"
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C01_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C02_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C03_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C04_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C05_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C06_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller_Leaf__C07_Game.fbx",
+     "assets/raw/codex/SP_D_Roller/SP_D_Roller__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }
@@ -13416,7 +14012,15 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_F_Roof/SP_F_Roof__C01_Game.fbx",
+     "assets/raw/codex/SP_F_Roof/SP_F_Roof__C02_Game.fbx",
+     "assets/raw/codex/SP_F_Roof/SP_F_Roof__C03_Game.fbx",
+     "assets/raw/codex/SP_F_Roof/SP_F_Roof__C04_Game.fbx",
+     "assets/raw/codex/SP_F_Roof/SP_F_Roof__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13429,7 +14033,15 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_F_RoofCorner/SP_F_RoofCorner__C01_Game.fbx",
+     "assets/raw/codex/SP_F_RoofCorner/SP_F_RoofCorner__C02_Game.fbx",
+     "assets/raw/codex/SP_F_RoofCorner/SP_F_RoofCorner__C03_Game.fbx",
+     "assets/raw/codex/SP_F_RoofCorner/SP_F_RoofCorner__C04_Game.fbx",
+     "assets/raw/codex/SP_F_RoofCorner/SP_F_RoofCorner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13442,7 +14054,15 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_F_RoofEdge/SP_F_RoofEdge__C01_Game.fbx",
+     "assets/raw/codex/SP_F_RoofEdge/SP_F_RoofEdge__C02_Game.fbx",
+     "assets/raw/codex/SP_F_RoofEdge/SP_F_RoofEdge__C03_Game.fbx",
+     "assets/raw/codex/SP_F_RoofEdge/SP_F_RoofEdge__C04_Game.fbx",
+     "assets/raw/codex/SP_F_RoofEdge/SP_F_RoofEdge__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13455,7 +14075,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C01_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C02_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C03_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C04_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C05_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__C06_Game.fbx",
+     "assets/raw/codex/SP_K_Corner/SP_K_Corner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13468,7 +14098,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C01_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C02_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C03_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C04_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C05_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__C06_Game.fbx",
+     "assets/raw/codex/SP_K_Drain/SP_K_Drain__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13481,7 +14121,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C01_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C02_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C03_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C04_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C05_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__C06_Game.fbx",
+     "assets/raw/codex/SP_K_Edge/SP_K_Edge__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13494,7 +14144,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C01_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C02_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C03_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C04_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C05_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__C06_Game.fbx",
+     "assets/raw/codex/SP_K_Light/SP_K_Light__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13507,7 +14167,21 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C01_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C02_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C03_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C04_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C05_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C06_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C07_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__C08_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit_Fan1_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit_Fan2_Game.fbx",
+     "assets/raw/codex/SP_P_ACUnit/SP_P_ACUnit__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13520,7 +14194,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C07_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__C08_Game.fbx",
+     "assets/raw/codex/SP_P_Antennas/SP_P_Antennas__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13533,7 +14219,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Beacon/SP_P_Beacon__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13546,7 +14242,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Chair/SP_P_Chair__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13559,7 +14265,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C07_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__C08_Game.fbx",
+     "assets/raw/codex/SP_P_Console/SP_P_Console__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13572,7 +14290,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C01_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C02_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C03_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C04_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C05_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C06_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C07_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__C08_Game.fbx",
+     "assets/raw/codex/SP_P_CrateLarge/SP_P_CrateLarge__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13585,7 +14315,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C01_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C02_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C03_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C04_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C05_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C06_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C07_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__C08_Game.fbx",
+     "assets/raw/codex/SP_P_CrateSmall/SP_P_CrateSmall__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13598,7 +14340,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C07_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__C08_Game.fbx",
+     "assets/raw/codex/SP_P_Dish/SP_P_Dish__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13611,7 +14365,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C07_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__C08_Game.fbx",
+     "assets/raw/codex/SP_P_Dome/SP_P_Dome__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13624,7 +14390,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C01_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C02_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C03_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C04_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C05_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C06_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C07_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__C08_Game.fbx",
+     "assets/raw/codex/SP_P_FabBench/SP_P_FabBench__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13637,7 +14415,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C01_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C02_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C03_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C04_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C05_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C06_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C07_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__C08_Game.fbx",
+     "assets/raw/codex/SP_P_GasBottles/SP_P_GasBottles__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13650,7 +14440,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C01_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C02_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C03_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C04_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C05_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C06_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C07_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__C08_Game.fbx",
+     "assets/raw/codex/SP_P_PartsRack/SP_P_PartsRack__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13663,7 +14465,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C01_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C02_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C03_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C04_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C05_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C06_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C07_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__C08_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar_Rotor_Game.fbx",
+     "assets/raw/codex/SP_P_Radar/SP_P_Radar__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13676,7 +14491,19 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C01_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C02_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C03_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C04_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C05_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C06_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C07_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__C08_Game.fbx",
+     "assets/raw/codex/SP_P_ServerRack/SP_P_ServerRack__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13689,7 +14516,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_00/SP_Pad_00__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13702,7 +14542,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_01/SP_Pad_01__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13715,7 +14568,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_02/SP_Pad_02__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13728,7 +14594,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_03/SP_Pad_03__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13741,7 +14620,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_10/SP_Pad_10__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13754,7 +14646,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_12/SP_Pad_12__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13767,7 +14672,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_13/SP_Pad_13__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13780,7 +14698,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_20/SP_Pad_20__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13793,7 +14724,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_21/SP_Pad_21__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13806,7 +14750,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_22/SP_Pad_22__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13819,7 +14776,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_23/SP_Pad_23__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13832,7 +14802,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_30/SP_Pad_30__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13845,7 +14828,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_31/SP_Pad_31__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13858,7 +14854,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_32/SP_Pad_32__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13871,7 +14880,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_33/SP_Pad_33__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13884,7 +14906,20 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C01_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C02_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C03_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C04_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C05_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C06_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C07_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C08_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__C09_Game.fbx",
+     "assets/raw/codex/SP_Pad_Plain_A/SP_Pad_Plain_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13897,7 +14932,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Corner/SP_W_Corner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13910,7 +14955,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Inner/SP_W_Inner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13923,7 +14978,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Jamb/SP_W_Jamb__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13936,7 +15001,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Louvre/SP_W_Louvre__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13949,7 +15024,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Pipes/SP_W_Pipes__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13962,7 +15047,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_A/SP_W_Plain_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13975,7 +15070,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Plain_B/SP_W_Plain_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -13988,7 +15093,17 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Tee/SP_W_Tee__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   },
   {
@@ -14001,7 +15116,18 @@
     "slotTextureDir": "assets/raw/codex/SP_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/StarPort/Materials",
     "normalOpenGL": true,
-    "nanite": true
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C01_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C02_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C03_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C04_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C05_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__C06_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window_Glass_Game.fbx",
+     "assets/raw/codex/SP_W_Window/SP_W_Window__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   }
  ]

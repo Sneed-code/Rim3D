@@ -9,7 +9,7 @@
 #     merged into main (merge commit), the GLBs copied to Rim3D_Codex\<P>\<P>.glb (so sneed's update imports them),
 #     the SP_ sound WAVs are already in the repo, and the game update queued. Anything else leaves the PR open.
 # Logged in C:\Dev\Rim3D\game\Saved\pijurp\<Tag>\progress.txt. Run as a pcqueue job.
-param([string]$Branch = "claude/project-thread-pijurp", [int]$Pr = 0, [string]$Tag = "t1")
+param([string]$Branch = "claude/project-thread-pijurp", [int]$Pr = 646, [string]$Tag = "t1")
 $ErrorActionPreference = "Continue"
 (Get-Process -Id $PID).PriorityClass = "BelowNormal"
 $Clone = "C:\Dev\Rim3D-rz7trz"

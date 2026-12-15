@@ -27,6 +27,13 @@ one storey with a flat roof) on the east, a concrete apron with drains between.
   breaking (`breakage.md`, `wall-holes.md`). The control room window's pane is its own part drawn with the shared
   see-through glass (`visual.glassMesh`).
 
+## Astra run
+
+SP_Kit: 208 minutes, 160,462 tokens (medium); SP_Sounds: 5 minutes, 31,850 tokens. 51 pieces, 388 break chunks,
+281 placements; 14 shared 4K materials. Astra's own notes: simplified fracture interiors, approximate masses, some
+frames over the triangle budget. The building is less glassy than the picture because the layout keeps it to one
+window bank facing the pad.
+
 ## Rules
 
 - **Pads.** Finished buildings whose def says `building.landingPad` that touch side by side make one pad

@@ -177,6 +177,10 @@ def main():
     pieces = {}
     for path in files:
         pieces.update({k: v for k, v in ws.load_pieces([path]).items() if k.startswith("SP_") and k not in pieces})
+    for entry in pieces.values():
+        # The kit's pieces.json names a door's leaf motion "motion"; the workshop's reader looks for "door".
+        if isinstance(entry, dict) and isinstance(entry.get("motion"), dict) and "door" not in entry:
+            entry["door"] = entry["motion"]
     kinds, sizes = {}, {}
     for inst in layout["instances"]:
         kinds[inst["piece"]] = inst["kind"]
