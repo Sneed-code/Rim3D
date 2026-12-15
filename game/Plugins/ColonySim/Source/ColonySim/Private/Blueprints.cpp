@@ -242,6 +242,9 @@ std::string blueprintToJson(const SavedBlueprint& blueprint) {
         parts.push_back(std::move(entry));
     }
     root["parts"] = std::move(parts);
+    if (!blueprint.research.empty()) {
+        root["research"] = blueprint.research;
+    }
     return root.dump(1) + "\n";
 }
 
@@ -265,6 +268,10 @@ bool blueprintFromJson(const std::string& text, SavedBlueprint& out, std::string
     if (!blueprintReadText(root, "name", read.name) || !blueprintReadInt(root, "sizeX", 1, 10000, read.sizeX) ||
         !blueprintReadInt(root, "sizeY", 1, 10000, read.sizeY)) {
         error = "its name or size is missing";
+        return false;
+    }
+    if (!blueprintReadText(root, "research", read.research)) {
+        error = "its research is broken";
         return false;
     }
     const auto parts = root.find("parts");

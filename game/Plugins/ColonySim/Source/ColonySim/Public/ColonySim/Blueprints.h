@@ -37,6 +37,8 @@ struct SavedBlueprint {
     int sizeX = 0;  // the box round every part, cells
     int sizeY = 0;
     std::vector<BlueprintPart> parts;  // buildings first, then floors, then windows (the paste order)
+    // A pre-made blueprint that comes with a research project (the star port: flying machines): offered once it is done.
+    std::string research;
     // Where the box's lowest corner was on the map it was captured from (not written to the file).
     int capturedX = 0;
     int capturedY = 0;

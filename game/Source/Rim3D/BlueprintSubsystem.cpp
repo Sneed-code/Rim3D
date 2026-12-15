@@ -18,6 +18,7 @@
 
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -31,6 +32,23 @@ namespace
 	constexpr double BpMessageSeconds = 5.0;
 
 	FString BpUtf8(const std::string& Text) { return FString(UTF8_TO_TCHAR(Text.c_str())); }
+
+	/** The research a pre-made blueprint still waits for (the star port: flying machines), by its label; empty once done. */
+	FString BpLockedBy(const USimSubsystem* Bridge, const colony::SavedBlueprint& Blueprint)
+	{
+		if (Blueprint.research.empty() || !Bridge || !Bridge->GetSim())
+		{
+			return FString();
+		}
+		const colony::Sim& Sim = *Bridge->GetSim();
+		if (Sim.research().isDone(Blueprint.research))
+		{
+			return FString();
+		}
+		const colony::ResearchProject* Project = Sim.research().find(Blueprint.research);
+		const std::string Label = Project && Project->def.valid() ? Sim.defs().get(Project->def).text("label") : Blueprint.research;
+		return BpUtf8(Label.empty() ? Blueprint.research : Label);
+	}
 }
 
 bool UBlueprintSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -210,6 +228,11 @@ bool UBlueprintSubsystem::StartPaste(int32 Index)
 {
 	if (!Library.IsValidIndex(Index))
 	{
+		return false;
+	}
+	if (const FString Needs = BpLockedBy(GetBridge(), Library[Index].Blueprint); !Needs.IsEmpty())
+	{
+		Say(FString::Printf(TEXT("%s needs the research \"%s\" first"), *Library[Index].Name, *Needs));
 		return false;
 	}
 	const bool bSame = PasteIndex == Index;
@@ -553,7 +576,8 @@ void UBlueprintSubsystem::DrawPanel()
 void UBlueprintSubsystem::DrawLibraryButton(int32 Index, float TileWidth, float ButtonHeight, float Scale)
 {
 	const FSavedBlueprintFile& Entry = Library[Index];
-	FString Label = Entry.Name;
+	const bool bLocked = !BpLockedBy(GetBridge(), Entry.Blueprint).IsEmpty();
+	FString Label = bLocked ? Entry.Name + TEXT(" (locked)") : Entry.Name;
 	while (Label.Len() > 1 && ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x > TileWidth - 12.0f * Scale)
 	{
 		Label.LeftChopInline(1);
@@ -578,6 +602,11 @@ void UBlueprintSubsystem::DrawLibraryButton(int32 Index, float TileWidth, float 
 	}
 	const FString Size = FString::Printf(TEXT("%d things, %d x %d%s"), static_cast<int32>(Entry.Blueprint.parts.size()), Entry.Blueprint.sizeX,
 		Entry.Blueprint.sizeY, Levels > 1 ? *FString::Printf(TEXT(", %d levels"), Levels) : TEXT(""));
+	if (const FString Needs = BpLockedBy(GetBridge(), Entry.Blueprint); !Needs.IsEmpty())
+	{
+		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Needs the research \"%s\""), *Entry.Name, *Size, *Needs));
+		return;
+	}
 	if (Entry.bPreset)
 	{
 		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Click to place it; builders put up the upper floors once the walls below stand"), *Entry.Name, *Size));

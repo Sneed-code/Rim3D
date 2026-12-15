@@ -42,6 +42,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
@@ -607,6 +608,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
+    // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
+    starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe); });
+    jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
+        std::string why;
+        starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
+    });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {

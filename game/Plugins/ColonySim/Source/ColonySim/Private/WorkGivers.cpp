@@ -590,7 +590,7 @@ public:
         const BillSystem& bills = jobs.bills();
         for (const Bill& bill : list->bills) {
             const Recipe* recipe = bills.recipe(bill.recipe);
-            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill)) {
+            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill) || !bills.gateOpen(building, *recipe)) {
                 continue;
             }
             const int skill = bills.skillLevel(pawn, recipe->skill);

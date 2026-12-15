@@ -47,6 +47,7 @@ namespace
 	constexpr int32 BldGhost = 3;
 	constexpr int32 BldGlass = 4;  // a window's pane (docs/design/windows.md)
 	constexpr int32 BldRotor = 5;  // a turning part (visual.rotor: wind turbine blades)
+	constexpr int32 BldFrameArt = 6;  // a kit piece's bare frame while it is built (visual.frameMesh)
 	constexpr int32 BldVariants = 8;  // batch and component keys are Look * BldVariants + variant
 	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
 	constexpr int32 BldMovingKeyBase = 1 << 29;
@@ -786,6 +787,28 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 			}
 		}
 		Look.bTurnEastWest = Def.flag("visual.turnEastWest");
+		// A kit piece's half-built frame and its glass (docs/design/star-port.md).
+		if (Look.ArtMesh)
+		{
+			const std::string FramePath = Def.text("visual.frameMesh");
+			if (!FramePath.empty())
+			{
+				Look.FrameMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(FramePath.c_str()));
+				if (Look.FrameMesh)
+				{
+					KeepMeshes.Add(Look.FrameMesh);
+				}
+			}
+			const std::string GlassPath = Def.text("visual.glassMesh");
+			if (!GlassPath.empty())
+			{
+				Look.GlassPartMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(GlassPath.c_str()));
+				if (Look.GlassPartMesh)
+				{
+					KeepMeshes.Add(Look.GlassPartMesh);
+				}
+			}
+		}
 		// A door model in two: the frame (visual.mesh) and its leaf (visual.doorLeaf, docs/design/vehicle-workshop.md).
 		const std::string LeafPath = Def.text("visual.doorLeaf.mesh");
 		if (Look.bDoor && Look.ArtMesh && !LeafPath.empty())
@@ -1535,6 +1558,12 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					// No shadow, so the sun comes in through it.
 					Add(LookId, BldGlass, Look.Glass, false, false, false, Placed);
 				}
+				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && GlassMaterial)
+				{
+					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass.
+					Add(LookId, BldGlass, DefLook->GlassPartMesh, false, false, false, ArtPlaced);
+					Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+				}
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
 				{
 					// The model's moving parts, each its own instance so it can move (AnimateMoving); drawn at rest until then.
@@ -1575,7 +1604,20 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				// same faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
 				FTransform Part = Placed;
 				Part.SetScale3D(FVector(1.0, 1.0, BldFrameScale(View)));
-				if (Look.All)
+				if (DefLook->FrameMesh && Look.Fixed && Look.Fixed == DefLook->ArtMesh)
+				{
+					// A kit piece (visual.frameMesh): its bare frame stands whole, and the finished model rises round it with
+					// the materials and work, its ghost showing the whole.
+					FTransform Ghost = Placed;
+					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
+					Add(LookId, BldFrameArt, DefLook->FrameMesh, false, false, true, Placed);
+					if (BldFrameScale(View) > BldFrameMinScale + 0.01f)
+					{
+						Add(LookId, BldFixed, Look.Fixed, false, false, true, Part);
+					}
+					Add(LookId, BldGhost, Look.Fixed, true, false, false, Ghost);
+				}
+				else if (Look.All)
 				{
 					FTransform Ghost = Placed;
 					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
