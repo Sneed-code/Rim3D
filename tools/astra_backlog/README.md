@@ -30,6 +30,9 @@ PC queue's side lane, up to three at once beside builds (runner v4, `docs/setup/
 | NeonRemake_GunsCore | minigun (no rainbow heat), LMG (no toy colours), computer core (real crystal) | replace `Rim3D_Codex\<Name>`, rerun codex-models / gun-art |
 | AncientRuinWalls | ruin wall kit (straight/corner/tee/cross/end/broken/window/doorway/rubble) | AncientWall visual pieces like the wall kits (#635) |
 | FencesBridges | fence kit x3 materials, light and heavy bridge kits | Fence/Bridge/HeavyBridge visuals |
+| MountainCliffKit (12-16, 0k35e8) | cliff face pieces 1/4/8 m, corners | lay along every rock face (docs/design/mountains.md "Art") |
+| MountainCliffEdges (12-16, 0k35e8) | cliff foot, lip, boulders | foot/lip along faces, boulders on range tops |
+| WaterfallRocks (12-16, 0k35e8) | lip notch, wet face, pool rim and bed | at each `Map::waterfalls()` entry |
 
 Gun remake jobs (waiting for sneed's OK, `docs/plans/gun-remake.md`): `Guns_Pistols`, `Guns_Rifles`, `Guns_Shotguns`,
 `Guns_Heavies`, `Guns_Launchers`, `Guns_Energy` (models: BRIEF.md = `_shared.md` + `_guns_shared.md` + job, inputs
