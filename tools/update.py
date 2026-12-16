@@ -46,6 +46,18 @@ if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", Fal
     subprocess.Popen.__init__ = _popenNoWindow
     subprocess.Popen._rim3d_nowin = True
 
+
+
+def consolePython(exe=None):
+    """The python.exe beside pythonw.exe. Art steps (mh_creator.py...) start blender.exe, a console program: under
+    pythonw they have no console to share, so every Blender run opened a window that stole sneed's typing (2026-12-17).
+    python.exe started with CREATE_NO_WINDOW gets a hidden console that Blender then shares."""
+    exe = Path(exe or sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").exists():
+        return str(exe.parent / "python.exe")
+    return str(exe)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
@@ -282,7 +294,7 @@ def stop_running():
 
 def command_line(command, engine, blender):
     if "python" in command:
-        return [sys.executable] + [expand(a) for a in command["python"]]
+        return [consolePython()] + [expand(a) for a in command["python"]]
     if "blender" in command:
         return [blender] + [expand(a) for a in command["blender"]]
     editor_cmd = Path(engine) / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
