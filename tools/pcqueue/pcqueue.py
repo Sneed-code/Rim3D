@@ -95,7 +95,13 @@ DEFAULTS.update({"sideSlots": 3, "sideExtraRamGb": 6})
 # jobs in queue order; a plain job queued more than staleHours ago goes behind the fresh ones. A PR test still waits
 # for a fresh earlier job of its own thread (same tag).
 DEFAULTS.update({"staleHours": 18})
-RUNNER_VERSION = 6
+# Merge watch (2026-12-16): PR tests waiting with none running for mergeStallMin minutes of PC hours (quiet hours not
+# counted) -> problems.log and the status line say so. It never stops or touches a running job.
+DEFAULTS.update({"mergeStallMin": 180})
+# One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
+ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
+ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
+RUNNER_VERSION = 7
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -419,10 +425,21 @@ def pcqKickRunner():
         subprocess.run(["schtasks", "/Run", "/TN", "Rim3D-PcQueue"], capture_output=True, creationflags=0x08000000)
 
 
+def pcqOneOffTest(name, cmd, lane=None):
+    """A thread's own PR test job (by its name or script), which must go through `test` instead."""
+    if lane == "side":
+        return False
+    return bool(ONEOFF_TEST_NAME.search(name) or ONEOFF_TEST_CMD.search(cmd if isinstance(cmd, str) else " ".join(cmd)))
+
+
 def cmdAdd(a):
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
     if not cmd:
         sys.exit("pcqueue add: give the command after --")
+    if not a.allow_oneoff and pcqOneOffTest(a.name, cmd, a.lane):
+        sys.exit("pcqueue add: this looks like a PR test of your own (a clone and a full build, 1-2.5 h). Use\n"
+                 "  pcqueue.py test --branch <branch> --pr <n> --merge [--smokes ...]\n"
+                 "(batched in the warm copy). For a test that is not a PR test, add --allow-oneoff.")
     if a.shell:
         cmd = " ".join(cmd)
     job = pcqMakeJob(a.dir, a.name, cmd, a.cwd, timeoutMin=a.timeout, anytime=a.anytime or None,
@@ -593,13 +610,26 @@ HEAVY_PR_FILES = ("tools/art_steps.json",)  # a PR that adds art steps runs Blen
 HEAVY_PR_PATTERNS = ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")  # build rules: a clean rebuild
 
 
-def pcqPrWeight(changed):
-    """'heavy' for a PR test that runs art steps or a clean rebuild, else 'light' (a small compile at most)."""
+def pcqPrWeight(changed, heavy_inputs=()):
+    """'heavy' for a PR test that runs art steps or a clean rebuild (or changes an input of a Blender art step),
+    else 'light' (a small compile at most)."""
     import fnmatch
     for f in changed:
-        if f in HEAVY_PR_FILES or any(fnmatch.fnmatch(f, pat) for pat in HEAVY_PR_PATTERNS):
+        if f in HEAVY_PR_FILES or any(fnmatch.fnmatch(f, pat) for pat in HEAVY_PR_PATTERNS + tuple(heavy_inputs)):
             return "heavy"
     return "light"
+
+
+def pcqHeavyInputs(repo):
+    """Input globs of main's Blender art steps (tools/art_steps.json on origin/main), which take minutes to hours."""
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "show", "origin/main:tools/art_steps.json"], capture_output=True,
+                           timeout=60)
+        steps = json.loads(r.stdout.decode("utf-8")).get("steps", []) if r.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return ()
+    return tuple(g for st in steps if "blender" in st.get("needs", []) or any("blender" in c for c in st.get("run", []))
+                 for g in st.get("inputs", []))
 
 
 def pcqPrChanged(repo, branch):
@@ -969,8 +999,9 @@ class Runner:
         if lane == "build":  # stable: queue order within a rank
             for j, p in mine:  # weigh each PR test once, so light ones batch and run before heavy ones
                 if j.get("kind") == "prtest" and not j.get("weight") and j.get("branch"):
-                    changed = pcqPrChanged(self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D", j["branch"])
-                    j["weight"] = pcqPrWeight(changed) if changed is not None else "light"
+                    repo = self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
+                    changed = pcqPrChanged(repo, j["branch"])
+                    j["weight"] = pcqPrWeight(changed, pcqHeavyInputs(repo)) if changed is not None else "light"
                     pcqWrite(p, j)
             now = time.time()
             mine.sort(key=lambda jp: pcqBuildRank(jp[0], self.cfg.get("staleHours"), now))
@@ -1337,6 +1368,9 @@ class Runner:
                         if self.once:
                             first = [j for j, _ in pending if self.laneOf(j) == lane][0]
                             print(f"{first['id']}: {why}")
+                alarm = self.mergeWatch(pending)
+                if alarm:
+                    notes.append(alarm)
                 busy = any(self.slots.values())
                 if self.once and not busy:
                     break
@@ -1351,6 +1385,29 @@ class Runner:
         if self.restart_after:
             pcqKickRunner()  # the task starts the new copy now (it would anyway within 15 min)
         return 0
+
+    def mergeWatch(self, pending):
+        """Counts PC-hours time in which PR tests wait and none runs; past mergeStallMin it is reported once (problems.log)
+        and shown in the status line. Running jobs are never touched: a long batch that is running resets the count."""
+        now = time.time()
+        dt = min(now - getattr(self, "mw_last", now), 600)
+        self.mw_last = now
+        waiting = [j for j, _ in pending if j.get("kind") == "prtest"]
+        testing = any(s and (s.members or s.job.get("kind") == "prtest") for s in self.slots.values())
+        if not waiting or testing:
+            self.mw_stall, self.mw_told = 0.0, False
+            return ""
+        if pcqInQuietHours(self.cfg):
+            return ""
+        self.mw_stall = getattr(self, "mw_stall", 0.0) + dt
+        if self.mw_stall < float(self.cfg.get("mergeStallMin", 180)) * 60:
+            return ""
+        msg = (f"merge watch: {len(waiting)} PR test(s) waiting and none has run for {int(self.mw_stall // 60)} min of "
+               f"PC hours (build lane busy with other work or blocked)")
+        if not getattr(self, "mw_told", False):
+            self.problem("merge watch", msg)
+            self.mw_told = True
+        return msg
 
     def noteBlocked(self, lane, why):
         """A lane blocked by something outside the queue (update.lock, an editor, Blender) for an hour goes in problems.log."""
@@ -1489,6 +1546,11 @@ def pcqSelftest(say=print):
         if pcqPrWeight(["game/Source/Rim3D/X.cpp", "BACKLOG.md"]) != "light" or pcqPrWeight(
                 ["tools/art_steps.json"]) != "heavy":
             bad.append("PR weight")
+        if pcqPrWeight(["tools/makehuman/grow_hair.py"], ("tools/makehuman/*.py",)) != "heavy":
+            bad.append("PR weight from art step inputs")
+        if not pcqOneOffTest("abc123-test2", ["powershell", "-File", "x.ps1"]) or pcqOneOffTest(
+                "abc123-neon", ["powershell", "-File", "neon.ps1"]) or pcqOneOffTest("x-test", ["a"], "side"):
+            bad.append("one-off test detection")
         # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
         now = time.time()
         old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
@@ -1520,6 +1582,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="what", required=True)
     p = sub.add_parser("add", help="queue a job; prints its id")
     p.add_argument("--name", required=True)
+    p.add_argument("--allow-oneoff", action="store_true", help="a test job that is not a PR test (see `test`)")
     p.add_argument("--cwd", default=None, help="working folder (default: the runner's)")
     p.add_argument("--timeout", type=float, default=None, help="minutes before it is stopped (default 240)")
     p.add_argument("--anytime", action="store_true", help="may start in the quiet hours (23:30 to 09:00)")
