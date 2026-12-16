@@ -27,7 +27,11 @@ result waits in a file.
   and nothing that builds or runs Unreal or Blender. A job never starts while an earlier job of the same thread (same
   tag in the id, like `7gbsjl`, or listed in `"after"`) is queued or running in the other lane, so a thread's Neon job
   still ends before its test.
-- Takes the oldest pending job of each lane. A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
+- **Build lane order** (runner v5, 2026-12-16): PR tests (`test`, batched) first, then game updates and the nightly
+  warm build, then other jobs oldest first; a plain job queued more than `staleHours` (18) ago goes behind the fresh
+  ones. (On 2026-12-16 the day before's one-off clone tests, 1-2.5 h each, held the lane from 9 am and no PR merged.)
+  A PR test still waits for a fresh earlier job of its own thread. Don't queue your own clone test: use `test`.
+- Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
 - **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.

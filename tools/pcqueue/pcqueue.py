@@ -90,7 +90,12 @@ DEFAULTS.update({
 # start; each extra one only while the PC has sideExtraRamGb of RAM free (Astra/Neon jobs run Blender locally). Two
 # side jobs of the same thread (same tag) still run one after the other unless the later one says "parallel": true.
 DEFAULTS.update({"sideSlots": 3, "sideExtraRamGb": 6})
-RUNNER_VERSION = 4
+# Build lane order (2026-12-16: a backlog of the day before's one-off clone tests, 1-2.5 h each, held the lane all day
+# and no PR merged): PR tests first (batched, they merge PRs), then game updates and the nightly warm build, then other
+# jobs in queue order; a plain job queued more than staleHours ago goes behind the fresh ones. A PR test still waits
+# for a fresh earlier job of its own thread (same tag).
+DEFAULTS.update({"staleHours": 18})
+RUNNER_VERSION = 5
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -570,6 +575,31 @@ def pcqLane(job):
     return "side" if SIDE_WORDS.search(text) and not BUILD_WORDS.search(text) else "build"
 
 
+def pcqQueuedAt(job, path=None):
+    """When a job was queued (epoch seconds): from its id (20261215-100600-...), else its file's time."""
+    m = re.match(r"^(\d{8})-(\d{4})(\d{2})?-", job.get("id", ""))
+    if m:
+        try:
+            return datetime.strptime(m.group(1) + m.group(2) + (m.group(3) or "00"), "%Y%m%d%H%M%S").timestamp()
+        except ValueError:
+            pass
+    try:
+        return path.stat().st_mtime if path else time.time()
+    except OSError:
+        return time.time()
+
+
+def pcqBuildRank(job, stale_hours, now=None):
+    """Build-lane order: 0 PR tests, 1 game updates and the warm build, 2 other jobs, 3 stale other jobs."""
+    kind = job.get("kind")
+    if kind == "prtest":
+        return 0
+    if kind in ("game-update", "warm-main"):
+        return 1
+    age_h = ((now or time.time()) - pcqQueuedAt(job)) / 3600.0
+    return 3 if stale_hours and age_h > float(stale_hours) else 2
+
+
 def pcqSlotLane(key):
     """Slot names: "build", "side", "side2", "side3"...; the lane is the name without its number."""
     return "side" if key.startswith("side") else "build"
@@ -891,7 +921,9 @@ class Runner:
                 return other["id"]
             if tag and pcqTag(other) == tag and other["id"] < job["id"] and (
                     self.laneOf(other) != self.laneOf(job)
-                    or (self.laneOf(job) == "side" and not job.get("parallel"))):
+                    or (self.laneOf(job) == "side" and not job.get("parallel"))
+                    or (job.get("kind") == "prtest" and other.get("kind") != "prtest"
+                        and pcqBuildRank(other, self.cfg.get("staleHours")) < 3)):
                 return other["id"]
         return None
 
@@ -905,6 +937,9 @@ class Runner:
         """The next job for a lane (first in order; a blocked first job holds its lane, so order is kept).
         A PR test pulls the PR tests queued after it into the same batch (one build, one smoke run)."""
         mine = [(j, p) for j, p in pending if self.laneOf(j) == lane]
+        if lane == "build":  # stable: queue order within a rank
+            now = time.time()
+            mine.sort(key=lambda jp: pcqBuildRank(jp[0], self.cfg.get("staleHours"), now))
         if not mine:
             return None, None, []
         job = path = None
@@ -929,7 +964,9 @@ class Runner:
         if job.get("kind") == "prtest":
             members = [(job, path)]
             if not job.get("solo"):
-                for j, p in mine[1:]:
+                for j, p in mine:
+                    if j is job:
+                        continue
                     if len(members) >= int(self.cfg.get("batchMax", 4)):
                         break
                     if (j.get("kind") == "prtest" and not j.get("solo") and not self.blocker(j, lane)
@@ -1414,6 +1451,15 @@ def pcqSelftest(say=print):
             if pcqProcessAlive(pid):
                 bad.append(f"{name} (pid {pid}) still running")
                 pcqKillPids({pid: (pcqSnapshot() or {}).get(pid, (0, None))[1]})
+        # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
+        now = time.time()
+        old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
+        new = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
+        order = sorted([{"id": f"{old}-aaaaaa-test"}, {"id": f"{new}-bbbbbb-art"}, {"id": f"{old}-cccccc-update",
+                         "kind": "game-update"}, {"id": f"{new}-dddddd-test", "kind": "prtest"}],
+                       key=lambda j: pcqBuildRank(j, 18, now))
+        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "cccccc-update", "bbbbbb-art", "aaaaaa-test"]:
+            bad.append("build lane order: " + ", ".join(j["id"] for j in order))
         probs = pcqTail(root / "problems.log", 50)
         if probs.count("stalled") < 3 or "left processes running" not in probs:
             bad.append("problems.log is missing lines: " + probs.replace("\n", " | ")[-400:])
