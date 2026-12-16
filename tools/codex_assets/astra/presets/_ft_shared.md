@@ -132,7 +132,7 @@ After the first build, put your previews next to the concepts and look as a pick
 the same style and the same buildings, and as a real photographed object? Fix what reads fake or low-res (flat
 areas, stretched UVs, tiling, plastic metal, missing bevels, gaps at joins, angular or pinched cushions, repetitive
 grain, chunks or frames not matching their piece), write the defects and fixes into `critique.md`, render again, and
-repeat while you can still name a visible improvement (2-5 passes for most pieces). Chunks and frames get the same
+repeat while a visible or functional fault remains (passes A, B, C; D and E only for those; cap 5, see FINAL QUALITY). Chunks and frames get the same
 care as the intact piece where they show.
 
 ## A rejected draft exists (if `v1/` is in this folder)
