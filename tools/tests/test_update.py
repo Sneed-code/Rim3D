@@ -492,3 +492,52 @@ class ArtCache(unittest.TestCase):
         k1 = update.cache_key(steps[1], steps)
         update.fingerprint = lambda step, *a, **k: step["name"] + ("-v2" if step["name"] == "bodies" else "-v1")
         self.assertNotEqual(k1, update.cache_key(steps[1], steps))
+
+
+class QueueAware(unittest.TestCase):
+    """update.py run by the PC queue: side-lane jobs wait for the build lane; a main known to fail is refused."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.q = Path(self.tmp.name)
+        (self.q / "running").mkdir()
+        (self.q / "logs").mkdir()
+        self.env = dict(os.environ)
+        os.environ["PCQUEUE_DIR"] = str(self.q)
+        os.environ["PCQUEUE_JOB"] = "me"
+        self.lock = update.LOCK_FILE
+        update.LOCK_FILE = self.q / "update.lock"
+
+    def tearDown(self):
+        os.environ.clear()
+        os.environ.update(self.env)
+        update.LOCK_FILE = self.lock
+        self.tmp.cleanup()
+
+    def test_side_update_waits_for_build_lane(self):
+        import json
+        (self.q / "running" / "me.json").write_text(json.dumps({"id": "me", "lane": "side"}))
+        (self.q / "running" / "b.json").write_text(json.dumps({"id": "b", "batch": "b-batch"}))
+        self.assertEqual(update.build_lane_job(), "b")
+        looks = []
+
+        def fake_sleep(s):
+            looks.append(s)
+            if len(looks) == 3:
+                (self.q / "running" / "b.json").unlink()
+        old_dir = update.STATE_DIR
+        update.STATE_DIR = self.q
+        try:
+            waited = update.take_lock_after_build_lane(sleep=fake_sleep)
+        finally:
+            update.STATE_DIR = old_dir
+        self.assertEqual(waited, 90)
+        self.assertTrue(update.LOCK_FILE.exists())
+        update.release_lock()
+        self.assertIn("waiting for the PC queue's build lane", (self.q / "logs" / "me.log").read_text())
+
+    def test_main_known_bad(self):
+        import json
+        self.assertIsNone(update.main_known_bad())
+        (self.q / "main-health.json").write_text(json.dumps({"last": {"sha": "a" * 40, "ok": True}}))
+        self.assertIsNone(update.main_known_bad())

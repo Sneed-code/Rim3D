@@ -98,10 +98,25 @@ DEFAULTS.update({"staleHours": 18})
 # Merge watch (2026-12-16): PR tests waiting with none running for mergeStallMin minutes of PC hours (quiet hours not
 # counted) -> problems.log and the status line say so. It never stops or touches a running job.
 DEFAULTS.update({"mergeStallMin": 180})
+# Speed-ups (sneed 2026-12-16, runner v8):
+# - artSideLane: art jobs (Neon/agy, Codex, Astra, Blender-only) always run in the side lane, never the build lane, so PR
+#   tests don't wait behind them. An art job that ends with update.py still runs there: update.py waits for the build
+#   lane to be free and then holds update.lock, which keeps the build lane waiting until the update ends.
+# - lightPrSkipTest: a PR test whose PR changes only docs, briefs, status notes and queue scripts (lightSkipGlobs) gets no
+#   PC test: it passes at once and (with --merge) merges on green GitHub checks, then the normal game update. Set it to
+#   false in settings.json to test every PR on the PC again.
+# - idleMainBuild: when the build lane is idle and main has moved since its last check, main is built and smoke-tested in
+#   the warm copy (kind warm-main with a sha). A failure goes in problems.log and main-health.json, is bisected over the
+#   merges since the last good main, and update.py refuses to pull a main known to fail.
+# - batchMaxBusy: with batchBusyAt or more PR tests waiting, a batch takes up to batchMaxBusy of them (else batchMax).
+DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": True, "mainCheckEveryMin": 10,
+                 "mainCheckTimeoutMin": 150, "batchMaxBusy": 8, "batchBusyAt": 8,
+                 "lightSkipGlobs": ["*.md", "docs/*", "tools/pcqueue/*", "tools/tests/test_pcqueue.py",
+                                    "tools/tests/test_prtest.py"]})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 7
+RUNNER_VERSION = 8
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -563,6 +578,10 @@ def cmdCancel(a):
 # agy/codex/astra and nothing that builds, runs Unreal or Blender. Everything else is the build lane.
 SIDE_WORDS = re.compile(r"\bagy\b|agy\.exe|\bcodex\b|\bastra\b", re.I)
 BUILD_WORDS = re.compile(r"unrealeditor|build\.bat|smoke\.ps1|update\.py|blender|-run=|prtest|msbuild|cmake", re.I)
+# An art job may end with update.py (it waits for the build lane itself), but one that runs Unreal or a build directly
+# stays in the build lane.
+UNREAL_WORDS = re.compile(r"unrealeditor|build\.bat|smoke\.ps1|-run=|prtest|msbuild|cmake", re.I)
+BLENDER_WORDS = re.compile(r"blender", re.I)
 
 
 def pcqJobText(job):
@@ -582,13 +601,22 @@ def pcqJobText(job):
     return text
 
 
-def pcqLane(job):
+def pcqIsArt(text):
+    """An art job: Neon/Codex/Astra, or Blender, and no direct Unreal run or build (update.py at the end is fine)."""
+    return bool((SIDE_WORDS.search(text) or BLENDER_WORDS.search(text)) and not UNREAL_WORDS.search(text))
+
+
+def pcqLane(job, art_side=True):
     lane = job.get("lane")
-    if lane in ("build", "side"):
-        return lane
-    if job.get("kind") in ("prtest", "warm-main"):
+    if job.get("kind") in ("prtest", "warm-main", "game-update"):
         return "build"
+    if lane == "side":
+        return lane
     text = pcqJobText(job)
+    if art_side and pcqIsArt(text):
+        return "side"  # even if it says "build": art never holds up PR tests (2026-12-16)
+    if lane == "build":
+        return lane
     return "side" if SIDE_WORDS.search(text) and not BUILD_WORDS.search(text) else "build"
 
 
@@ -607,7 +635,10 @@ def pcqQueuedAt(job, path=None):
 
 
 HEAVY_PR_FILES = ("tools/art_steps.json",)  # a PR that adds art steps runs Blender/commandlets in its test
-HEAVY_PR_PATTERNS = ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")  # build rules: a clean rebuild
+HEAVY_PR_PATTERNS = ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin",  # build rules: a clean rebuild
+                     # hair, bodies, MetaHuman and editor commandlets: long art steps in the test
+                     "tools/makehuman/*", "assets/mh_faceshapes/*", "assets/face_mocap/*", "game/Source/Rim3DEditor/*",
+                     "*[Mm]eta[Hh]uman*", "*[Hh]air*")
 
 
 def pcqPrWeight(changed, heavy_inputs=()):
@@ -620,6 +651,42 @@ def pcqPrWeight(changed, heavy_inputs=()):
     return "light"
 
 
+def pcqPrSkippable(changed, globs, heavy_inputs=()):
+    """True for a PR that changes only light files (docs, briefs, status notes, queue scripts): no PC test needed."""
+    import fnmatch
+    if not changed:
+        return False
+    return all(any(fnmatch.fnmatch(f, g) for g in globs) and pcqPrWeight([f], heavy_inputs) == "light"
+               for f in changed)
+
+
+def pcqBisectNext(commits):
+    """The commit to test next between a good and a bad main (commits oldest first, the bad one last), or None when
+    only the bad one is left (it is the culprit)."""
+    if len(commits) <= 1:
+        return None
+    return commits[(len(commits) - 1) // 2]
+
+
+def pcqMainHealth(root):
+    return pcqRead(Path(root) / "main-health.json") or {}
+
+
+def pcqProblem(root, job_id, text):
+    """One line in problems.log (what `status` shows)."""
+    with open(Path(root) / "problems.log", "a", encoding="utf-8") as f:
+        f.write(f"{pcqNow()} {job_id}: {text}\n")
+
+
+def pcqGit(repo, *args, timeout=180):
+    kw = {"creationflags": 0x08000000} if IS_WIN else {}
+    try:
+        r = subprocess.run(["git", "-C", str(repo)] + list(args), capture_output=True, text=True, timeout=timeout, **kw)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
 def pcqHeavyInputs(repo):
     """Input globs of main's Blender art steps (tools/art_steps.json on origin/main), which take minutes to hours."""
     try:
@@ -628,7 +695,8 @@ def pcqHeavyInputs(repo):
         steps = json.loads(r.stdout.decode("utf-8")).get("steps", []) if r.returncode == 0 else []
     except (OSError, subprocess.SubprocessError, ValueError):
         return ()
-    return tuple(g for st in steps if "blender" in st.get("needs", []) or any("blender" in c for c in st.get("run", []))
+    return tuple(g for st in steps if "blender" in st.get("needs", [])
+                 or any("blender" in c for c in st.get("run", []))
                  for g in st.get("inputs", []))
 
 
@@ -645,6 +713,11 @@ def pcqPrChanged(repo, branch):
     except (OSError, subprocess.SubprocessError):
         return None
     return r.stdout.split() if r.returncode == 0 else None
+
+
+def pcqPrHead(repo):
+    """The commit pcqPrChanged last fetched for a branch."""
+    return pcqGit(repo, "rev-parse", "refs/pcq/weigh", timeout=60)
 
 
 def pcqBuildRank(job, stale_hours, now=None):
@@ -794,8 +867,7 @@ class Runner:
 
     def problem(self, job_id, text):
         """One line in problems.log (what `status` shows): every watchdog kill, retry and long block."""
-        with open(self.root / "problems.log", "a", encoding="utf-8") as f:
-            f.write(f"{pcqNow()} {job_id}: {text}\n")
+        pcqProblem(self.root, job_id, text)
 
     def releaseLock(self):
         lock = self.root / "runner.lock"
@@ -947,7 +1019,7 @@ class Runner:
 
     def laneOf(self, job):
         if job["id"] not in self.lanes:
-            self.lanes[job["id"]] = pcqLane(job)
+            self.lanes[job["id"]] = pcqLane(job, self.cfg.get("artSideLane", True))
         return self.lanes[job["id"]]
 
     def blocker(self, job, lane="build"):
@@ -962,10 +1034,22 @@ class Runner:
                     continue
                 if pcqProcessAlive(pid):
                     return f"{Path(lf).name} held by process {pid}"
-            busy = {b.lower() for b in self.cfg["busyProcesses"]} & pcqRunningImages()
+            busy = {b.lower() for b in self.cfg["busyProcesses"]} & self.outsideImages()
             if busy:
                 return "busy: " + ", ".join(sorted(busy))
         return ""
+
+    def outsideImages(self):
+        """Running process names, leaving out the side lane's own jobs (an Astra job's Blender must not hold up the
+        build lane: 2026-12-16)."""
+        side = [s for s in self.slots.values() if s and s.lane == "side" and s.pid]
+        snap = pcqSnapshot() if side else None
+        if not snap:
+            return pcqRunningImages()
+        mine = set()
+        for s in side:
+            mine |= set(pcqTreeOf(snap, s.pid, s.tree))
+        return {v[4].lower() for p, v in snap.items() if p not in mine}
 
     def dependsOn(self, job, pending):
         """An earlier job this one must wait for: one named in its "after" list, or an earlier job of the same thread
@@ -997,12 +1081,7 @@ class Runner:
         A PR test pulls the PR tests queued after it into the same batch (one build, one smoke run)."""
         mine = [(j, p) for j, p in pending if self.laneOf(j) == lane]
         if lane == "build":  # stable: queue order within a rank
-            for j, p in mine:  # weigh each PR test once, so light ones batch and run before heavy ones
-                if j.get("kind") == "prtest" and not j.get("weight") and j.get("branch"):
-                    repo = self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
-                    changed = pcqPrChanged(repo, j["branch"])
-                    j["weight"] = pcqPrWeight(changed, pcqHeavyInputs(repo)) if changed is not None else "light"
-                    pcqWrite(p, j)
+            self.weigh(mine)
             now = time.time()
             mine.sort(key=lambda jp: pcqBuildRank(jp[0], self.cfg.get("staleHours"), now))
         if not mine:
@@ -1028,17 +1107,88 @@ class Runner:
         members = []
         if job.get("kind") == "prtest":
             members = [(job, path)]
+            waiting = sum(1 for j, _ in mine if j.get("kind") == "prtest")
+            most = int(self.cfg.get("batchMax", 4))
+            if waiting >= int(self.cfg.get("batchBusyAt", 8)):
+                most = max(most, int(self.cfg.get("batchMaxBusy", 8)))
             if not job.get("solo"):
                 for j, p in mine:
                     if j is job:
                         continue
-                    if len(members) >= int(self.cfg.get("batchMax", 4)):
+                    if len(members) >= most:
                         break
                     if (j.get("kind") == "prtest" and not j.get("solo") and not self.blocker(j, lane)
                             and (j.get("weight") or "light") == (job.get("weight") or "light")
                             and not self.retryHold(j) and not self.dependsOn(j, pending)):
                         members.append((j, p))
         return (job, path), None, members
+
+    def weigh(self, jobs):
+        """Weighs each PR test once (light ones batch and run before heavy ones) and marks the ones that need no PC test
+        (lightPrSkipTest). Reads the branch from GitHub into the game folder's git (nothing checked out)."""
+        repo = self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
+        for j, p in jobs:
+            if j.get("kind") != "prtest" or j.get("weight") or not j.get("branch"):
+                continue
+            changed = pcqPrChanged(repo, j["branch"])
+            heavy = pcqHeavyInputs(repo) if changed is not None else ()
+            j["weight"] = pcqPrWeight(changed, heavy) if changed is not None else "light"
+            if changed is not None and pcqPrSkippable(changed, self.cfg.get("lightSkipGlobs") or [], heavy):
+                j["skippable"] = True
+                j["sha"] = pcqPrHead(repo)
+            pcqWrite(p, j)
+
+    def skipLight(self, pending):
+        """PR tests of light PRs (docs, briefs, queue scripts) pass without a PC test; with --merge they get the usual
+        side-lane merge job (green GitHub checks, merge, one game update). Off with "lightPrSkipTest": false."""
+        if not self.cfg.get("lightPrSkipTest", True):
+            return False
+        tests = [(j, p) for j, p in pending if j.get("kind") == "prtest"]
+        self.weigh(tests)
+        done = False
+        for j, p in tests:
+            if not j.get("skippable") or not j.get("sha") or j.get("solo") or self.dependsOn(j, pending):
+                continue
+            extra = {}
+            if j.get("merge"):
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                import prtest  # noqa: E402 - prtest imports this module; only needed here
+                extra["mergeJob"] = prtest.queueMerge(self.root, j, light=True)
+            self.finish(j, p, "ok", note="light PR (docs, briefs, status notes or queue scripts only): no PC test"
+                        + ("; merges when GitHub's checks are green, then the game updates" if j.get("merge") else ""),
+                        skipped="light", **extra)
+            done = True
+        return done
+
+    def mainCheck(self, pending):
+        """Build lane idle and main moved since its last check: queue a main build + smoke run (warm-main at that sha)."""
+        if self.once or not self.cfg.get("idleMainBuild", True) or self.slots.get("build") is not None:
+            return
+        if any(self.laneOf(j) == "build" for j, _ in pending) or pcqInQuietHours(self.cfg):
+            return
+        now = time.time()
+        if now - getattr(self, "last_maincheck", 0.0) < float(self.cfg.get("mainCheckEveryMin", 10)) * 60:
+            return
+        self.last_maincheck = now
+        repo = self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
+        if pcqGit(repo, "fetch", "--quiet", "origin", "main:refs/remotes/origin/main") is None:
+            return
+        sha = pcqGit(repo, "rev-parse", "refs/remotes/origin/main", timeout=60)
+        if not sha or (pcqMainHealth(self.root).get("last") or {}).get("sha") == sha:
+            return
+        if any(j.get("kind") == "warm-main" for j in self.activeJobs()):
+            return
+        job = pcqMakeJob(self.root, "main-check", ["warm-main"], None, kind="warm-main", sha=sha,
+                         timeoutMin=self.cfg.get("mainCheckTimeoutMin", 150),
+                         thread="main build + smokes (build lane idle, main moved)")
+        self.log(f"{job['id']}: main moved to {sha[:8]}; build + smokes queued")
+
+    def activeJobs(self):
+        out = []
+        for state in ("running", "pending"):
+            for p in (self.root / state).glob("*.json"):
+                out.append(pcqRead(p) or {})
+        return out
 
     def retryHold(self, job):
         """Why a job the watchdog stopped can't start again yet ('' when it can)."""
@@ -1099,7 +1249,7 @@ class Runner:
         self.log(f"{j['id']}: start ({key} slot): {j['cmd']} in {j.get('cwd')}")
         log_path = self.root / "logs" / f"{j['id']}.log"
         j["_log"] = str(log_path)
-        env = dict(os.environ, PCQUEUE_JOB=j["id"], PCQUEUE_DIR=str(self.root), PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PCQUEUE_JOB=j["id"], PCQUEUE_DIR=str(self.root), PCQUEUE_LANE=lane, PYTHONUNBUFFERED="1")
         kw = {}
         if IS_WIN:
             # Below normal priority, no console window, its own process group.
@@ -1329,7 +1479,9 @@ class Runner:
                 if not self.once:
                     self.addDaily()
                 busy = any(self.slots.values())
-                if not busy and not self.once and self.selfUpdate():
+                # Side jobs keep running across a self-update (the new runner adopts them), so only the build lane
+                # needs to be idle: with Astra jobs always in the side slots the runner was never fully idle.
+                if self.slots.get("build") is None and not self.once and self.selfUpdate():
                     self.restart_after = True
                     break
                 flag = self.root / "restart"
@@ -1342,6 +1494,10 @@ class Runner:
                     if not asked_before_start:  # a flag older than this runner was meant for the one before it
                         self.log("restart asked: runner stops so the newly installed copy takes over")
                         break
+                pending = self.pendingJobs()
+                if self.skipLight(pending):
+                    pending = self.pendingJobs()
+                self.mainCheck(pending)
                 pending = self.pendingJobs()
                 notes = []
                 for key in list(self.slots):
