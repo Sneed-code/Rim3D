@@ -158,3 +158,67 @@ class WarmFlow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MainHealth(unittest.TestCase):
+    """main-health.json: last/lastGood, a failure bisected over the merges since the last good main."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.origin = t / "origin"
+        sh(t, "init", "--quiet", "-b", "main", str(self.origin))
+        self.commits = []
+        for i in range(6):
+            (self.origin / "f.txt").write_text(str(i))
+            sh(self.origin, "add", "-A")
+            sh(self.origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-m", f"Merge #{i}")
+            self.commits.append(sh(self.origin, "rev-parse", "HEAD"))
+        self.w = t / "warm"
+        sh(t, "clone", "--quiet", str(self.origin), str(self.w))
+        self.queue = pcqueue.pcqDirs(t / "q")
+        (self.queue / "settings.json").write_text(json.dumps({"warm": {"game": str(self.w)}}))
+
+        class W:
+            pass
+        self.warm = W()
+        self.warm.w = self.w
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def health(self):
+        return pcqueue.pcqRead(self.queue / "main-health.json") or {}
+
+    def pending(self):
+        return [pcqueue.pcqRead(p) for p in sorted((self.queue / "pending").glob("*.json"))]
+
+    def test_bisect_finds_the_breaking_merge(self):
+        c = self.commits
+        prtest.mainResult(self.queue, self.warm, {"id": "n1"}, c[0], True, "ok")
+        self.assertEqual(self.health()["lastGood"], c[0])
+        prtest.mainResult(self.queue, self.warm, {"id": "n2"}, c[5], False, "smoke failed")
+        self.assertFalse(self.health()["last"]["ok"])
+        broken = 3  # merges 1..2 good, 3..5 bad
+        for _ in range(5):
+            jobs = [j for j in self.pending() if j.get("bisect")]
+            if not jobs:
+                break
+            j = jobs[-1]
+            (self.queue / "pending" / f"{j['id']}.json").unlink()
+            prtest.mainResult(self.queue, self.warm, j, j["sha"], c.index(j["sha"]) < broken, "x")
+        h = self.health()
+        self.assertEqual(h["culprit"]["sha"], c[broken])
+        self.assertIn("Merge #3", h["culprit"]["subject"])
+        self.assertIn("main broke at", (self.queue / "problems.log").read_text())
+        self.assertFalse(h["last"]["ok"])  # bisect steps never change "last"
+        # An older main checked later (the nightly on the game folder) doesn't hide the failure.
+        prtest.mainResult(self.queue, self.warm, {"id": "n3"}, c[1], True, "ok")
+        self.assertEqual(self.health()["last"]["sha"], c[5])
+        # A newer good main clears it and queues the game update the failure held back.
+        (self.origin / "f.txt").write_text("fixed")
+        sh(self.origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--quiet", "-am", "fix")
+        fixed = sh(self.origin, "rev-parse", "HEAD")
+        prtest.mainResult(self.queue, self.warm, {"id": "n4"}, fixed, True, "ok")
+        self.assertTrue(self.health()["last"]["ok"])
+        self.assertTrue(any(j.get("kind") == "game-update" for j in self.pending()))

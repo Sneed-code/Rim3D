@@ -14,7 +14,10 @@ tools/update-and-play.bat runs this and then starts the game on the title screen
   python tools/update.py --jobs 1      one art step at a time (default: up to 4 Blender/Python steps beside one Unreal)
 
 Exit code: 0 all done, 1 an art step failed (the game still runs, without that step's update), 2 the pull or the build
-failed or the game is open.
+failed or the game is open, 3 the newest main failed its build + smoke check on the PC (the game stays as it is).
+
+Run from a PC queue side-lane job (an art job that ends with an update), it first waits for the queue's build lane to be
+free, then holds update.lock, which keeps the build lane waiting until the update is done.
 """
 
 import argparse
@@ -360,6 +363,74 @@ def take_lock():
         return
 
 
+def queue_dir():
+    return Path(os.environ.get("PCQUEUE_DIR") or os.environ.get("RIM3D_PCQUEUE")
+                or Path(PLAY_FOLDER) / "game" / "Saved" / "PcQueue")
+
+
+def build_lane_job(qdir=None):
+    """The PC queue's running build-lane job (a PR test batch, an update, a main check), or None."""
+    me = os.environ.get("PCQUEUE_JOB")
+    for p in sorted((qdir or queue_dir()).joinpath("running").glob("*.json")):
+        try:
+            j = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if j.get("id") != me and (j.get("batch") or j.get("lane") == "build"):
+            return j.get("id") or p.stem
+    return None
+
+
+def queue_note(text):
+    """A line in this queue job's own log too (its watchdog sees a job that prints nothing for long as stuck)."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if job and qdir:
+        try:
+            with open(Path(qdir) / "logs" / f"{job}.log", "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%H:%M:%S')} update.py: {text}\n")
+        except OSError:
+            pass
+
+
+def take_lock_after_build_lane(sleep=time.sleep):
+    """Side-lane queue jobs (art that ends with an update): wait until the build lane is free, then hold update.lock
+    (the build lane waits for it). If a build job slipped in meanwhile, let go and wait again."""
+    waited = 0
+    while True:
+        busy = build_lane_job()
+        if not busy:
+            take_lock()
+            busy = build_lane_job()
+            if not busy:
+                return waited
+            release_lock()
+        if waited % 300 == 0:
+            msg = f"waiting for the PC queue's build lane ({busy}) before updating ({waited // 60} min so far)"
+            say(msg)
+            queue_note(msg)
+        sleep(30)
+        waited += 30
+
+
+def main_known_bad():
+    """The failed main check (PC queue main-health.json) that the newest main still contains, or None."""
+    try:
+        h = json.loads((queue_dir() / "main-health.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    last = h.get("last") or {}
+    if last.get("ok") is not False or not last.get("sha") or os.environ.get("RIM3D_ALLOW_BAD_MAIN"):
+        return None
+    if subprocess.run(["git", "fetch", "--quiet", "origin", "main"], cwd=ROOT).returncode != 0:
+        return None
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", last["sha"], "FETCH_HEAD"], cwd=ROOT,
+                       capture_output=True)
+    return last if r.returncode == 0 else None
+
+
+REFUSED = "refused"
+
+
 def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
     try:
         if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
@@ -423,6 +494,11 @@ def pull(force_main=False):
     if branch != "main":
         say(f"on branch {branch}, not main: not pulling (this is a test copy)")
         return True
+    bad = main_known_bad()
+    if bad:
+        say(f"NOT UPDATING: main {bad['sha'][:8]} failed its build + smoke check on the PC ({bad.get('note', '')}); "
+            "the game stays as it is until a newer main passes (the PC queue checks it and updates then)")
+        return REFUSED
     # The editor writes a phone file-server token into DefaultEngine.ini when it runs; it is never wanted in Git.
     subprocess.run(["git", "checkout", "--", "game/Config/DefaultEngine.ini"], cwd=ROOT, check=False)
     before = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -940,7 +1016,10 @@ def main(argv=None):
 
     if args.list or args.adopt or args.seed_art_cache:
         return update(args)
-    take_lock()
+    if os.environ.get("PCQUEUE_LANE") == "side" and not args.no_pull:
+        take_lock_after_build_lane()
+    else:
+        take_lock()
     atexit.register(release_lock)
     try:
         if game_running():
@@ -953,7 +1032,10 @@ def main(argv=None):
 
 def run_update(args):
     if not args.no_pull:
-        if not pull(args.main) and current_branch() != "main":
+        got = pull(args.main)
+        if got == REFUSED:
+            return 3
+        if not got and current_branch() != "main":
             return 2
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")

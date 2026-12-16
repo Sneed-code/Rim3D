@@ -90,6 +90,32 @@ Runner version 3 makes that impossible:
   from a warm build and main's broken smokes show up in `done/`.
 - `restart` (written by `install.ps1`): the runner stops once nothing runs, and the task starts the new copy.
 
+## Speed-ups (runner v8, sneed 2026-12-16)
+
+- **Art never holds the build lane** (`artSideLane`): a job whose script names agy/codex/astra or Blender, and doesn't
+  run Unreal or a build directly, always runs in the side lane, even with `"lane": "build"`. An art job that ends
+  with `python tools\update.py` is fine there: run from a side job, update.py waits (printing a line every 5 min into
+  the job's log) until no build-lane job runs, then holds `update.lock`, which keeps the build lane waiting until the
+  update ends. An art job that must run Unreal itself should hand that part to update.py (an art step) instead.
+  The side lane's own processes (an Astra job's Blender) no longer count as "busy" for the build lane.
+- **Light PRs skip the PC test** (`lightPrSkipTest`, default on; **set `"lightPrSkipTest": false` in
+  `PcQueue\settings.json` to switch it off**): a PR test whose PR changes only `lightSkipGlobs` (any `*.md`,
+  `docs/**`, `tools/pcqueue/**`, the queue's tests) passes at once (`"skipped": "light"`); with `--merge` the usual
+  merge job merges it on green GitHub checks (docs-only PRs run no checks: merged after 10 min with none), then the
+  normal game update. Threads keep queuing `pcqueue.py test ... --merge` as before.
+- **Main checked when the build lane is idle** (`idleMainBuild`): every 10 min with nothing queued for the build lane,
+  if GitHub's main moved since its last check, a `warm-main` job builds that commit in the warm copy, runs its art steps
+  and the full smoke set (as well as the 21:30 nightly). Results go in `PcQueue\main-health.json` (`last`,
+  `lastGood`). A failure is written to `problems.log` ("MAIN FAILS") and **bisected** over the merges since the last
+  good main (one `main-bisect` job at a time, halfway each time) until `problems.log` says "main broke at <commit>:
+  <PR>". **update.py refuses** (exit 3, game left as it is) while the newest main contains the failing commit; when a
+  newer main passes, a game update is queued by itself. `RIM3D_ALLOW_BAD_MAIN=1` overrides the refusal.
+- **Bigger batches when busy**: with `batchBusyAt` (8) or more PR tests waiting, a batch takes up to `batchMaxBusy` (8),
+  else `batchMax` (4). Batches are one weight: light first, then heavy (art steps, build rules, and now hair, bodies,
+  MetaHuman, `tools/makehuman`, editor commandlets).
+- **Self-update** no longer waits for the side lane to be empty (with Astra jobs it never was): only the build lane
+  must be idle; side jobs keep running and the new runner adopts them.
+
 ## PR tests: the shared warm copy (use this for every PR test)
 
 One copy, **`C:\Dev\Rim3D-warm`**, stays built. Don't make your own clone for a PR test any more:
