@@ -1,0 +1,4 @@
+start SideTableRadio 10:30:06
+end SideTableRadio 10:30:06 exit 0 sheet=NO
+start SideTableRadio 18:05:11
+end SideTableRadio 18:32:31 exit 0 sheet=yes

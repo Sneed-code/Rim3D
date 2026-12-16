@@ -1,0 +1,11 @@
+﻿17:17:01 start
+17:17:01 agy /c/Users/thill/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Local/agy/bin/agy.exe
+18:32:31 neon exit 0
+18:32:31 PottedPalm sheet=True glb=True
+18:32:31 PottedMonstera sheet=True glb=True
+18:32:31 DeskComputer sheet=True glb=True
+18:32:31 ServerRack sheet=True glb=True
+18:32:31 PlanterLong sheet=True glb=True
+18:32:31 FloorVase sheet=True glb=True
+18:32:31 CoffeeTable sheet=True glb=True
+18:32:31 SideTableRadio sheet=True glb=True
