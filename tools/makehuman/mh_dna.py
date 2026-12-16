@@ -1,4 +1,4 @@
-"""Reads a MetaHuman DNA file (format 2.1, Epic's MetaHuman-DNA-Calibration repo, data/dna_files/*.dna) and evaluates its
+"""Reads a MetaHuman DNA file (format 2.1, or 2.5 as the engine ships them; Epic's MetaHuman-DNA-Calibration repo, data/dna_files/*.dna) and evaluates its
 face rig (RigLogic) for a set of raw controls, without Maya or Unreal. Used by mh_faceshapes.py.
 
 The file is Epic's "terse" binary archive: big endian, every array prefixed by a uint32 count. Only the parts the face
@@ -76,9 +76,24 @@ class Dna:
         assert r.d[:3] == b"DNA", "not a DNA file"
         r.p = 3
         gen, ver = r.u16(), r.u16()
-        assert (gen, ver) == (2, 1), f"DNA format {gen}.{ver}, expected 2.1"
-        for _ in range(8):
-            r.u32()
+        if (gen, ver) == (2, 5):
+            # The engine's own files (e.g. the MetaHuman Creator's body types): a table of tagged sections (tag, version,
+            # offset, size) with the same descriptor, definition, behavior and geometry as 2.1 among them, and newer
+            # rig parts (RBF, twist and swing, ...) this reader leaves out.
+            sections = {}
+            for _ in range(r.u32()):
+                tag = bytes(r.d[r.p:r.p + 4])
+                r.p += 4
+                r.u32()
+                off, size = r.u32(), r.u32()
+                sections[tag] = (off, size)
+            parts = [r.d[sections[t][0]:sections[t][0] + sections[t][1]] for t in (b"desc", b"defn", b"bhvr", b"geom")]
+            r = _R(b"".join(parts) + b"AND")
+            r.p = 0
+        else:
+            assert (gen, ver) == (2, 1), f"DNA format {gen}.{ver}, expected 2.1 or 2.5"
+            for _ in range(8):
+                r.u32()
         # descriptor
         self.name = r.s()
         r.u16(), r.u16(), r.u16()
@@ -162,8 +177,12 @@ class Dna:
                         tris.append((pv[0], pv[k], pv[k + 1]))
                         tris_uv.append((tv[0], tv[k], tv[k + 1]))
                 # uv: every texture coordinate; tris_uv: each triangle's corners in it (a point can have several).
+                # polys: the faces as they are (quads mostly), each a run of polys_index starting at polys_start.
+                polys_start = np.cumsum([0] + [len(fc) for fc in faces])[:-1]
+                polys_index = np.concatenate([lay_pos[fc] for fc in faces]) if faces else np.zeros(0, np.int64)
                 self.meshes[name] = dict(pos=pos, tris=np.array(tris, dtype=np.int64), skin=skin, bst=bst,
-                                         uv=np.stack([us, vs], axis=1), tris_uv=np.array(tris_uv, dtype=np.int64))
+                                         uv=np.stack([us, vs], axis=1), tris_uv=np.array(tris_uv, dtype=np.int64),
+                                         polys_start=np.asarray(polys_start, np.int64), polys_index=np.asarray(polys_index, np.int64))
         assert r.d[r.p:r.p + 3] == b"AND", "DNA parse lost its place"
 
     # --- rig evaluation ---------------------------------------------------------------------------------------------
@@ -231,6 +250,36 @@ class Dna:
             p = self.parent[j]
             W[j] = L if p == j else W[p] @ L
         return W
+
+    def pose_mesh_fast(self, name, raw):
+        """pose_mesh, vectorised over the vertices (the same result, many times quicker on a 24k-point head)."""
+        m = self.meshes[name]
+        if "_skin_flat" not in m:
+            vs, js, ws = [], [], []
+            for v, (w, j) in enumerate(m["skin"]):
+                vs.append(np.full(len(j), v))
+                js.append(np.asarray(j, np.int64))
+                ws.append(np.asarray(w, np.float64))
+            m["_skin_flat"] = (np.concatenate(vs), np.concatenate(js), np.concatenate(ws))
+        x = self.inputs(raw)
+        pos = m["pos"].astype(np.float64).copy()
+        bw = self.blend_weights(x)
+        for ch, vi, dl in m["bst"]:
+            w = bw[ch]
+            if w != 0.0:
+                pos[vi] += w * dl
+        W0 = self.world()
+        W1 = self.world(self.joint_deltas(x))
+        S = np.einsum("jab,jbc->jac", W1, np.linalg.inv(W0))
+        v, j, w = m["_skin_flat"]
+        moved = np.einsum("nab,nb->na", S[j][:, :3, :3], pos[v]) + S[j][:, :3, 3]
+        out = np.zeros_like(pos)
+        np.add.at(out, v, moved * w[:, None])
+        total = np.zeros(len(pos))
+        np.add.at(total, v, w)
+        unskinned = total < 1e-9
+        out[unskinned] = pos[unskinned]
+        return out
 
     def pose_mesh(self, name, raw):
         """Positions of a mesh posed by raw controls (array over raw_names)."""

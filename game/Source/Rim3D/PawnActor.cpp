@@ -1241,7 +1241,7 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 
 	// Height: the whole pawn, MetaHuman and horns included, scales with the mannequin.
 	Body->SetRelativeScale3D(FVector(Looks.Height));
-	if (Looks.MakeHuman != AppliedMakeHuman)
+	if (Looks.MakeHuman != AppliedMakeHuman || bMetaHumanHeadMesh != bAppliedHeadMesh)
 	{
 		ApplyMakeHuman(Pawns);
 	}
@@ -1370,9 +1370,25 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 {
 	AppliedMakeHuman = Looks.MakeHuman;
+	bAppliedHeadMesh = bMetaHumanHeadMesh;
 	AppliedCreatorLook.Reset();
 	UIKRetargeter* Retargeter = nullptr;
-	USkeletalMesh* Mesh = Looks.MakeHuman.IsEmpty() ? nullptr : Pawns.GetMakeHumanMesh(Looks.MakeHuman, Retargeter);
+	USkeletalMesh* Mesh = nullptr;
+	if (bMetaHumanHeadMesh && !Looks.MakeHuman.IsEmpty())
+	{
+		// The base with a MetaHuman head mesh (MakeHumanArt "variantOf": the base's skeleton and materials); the base's
+		// own retargeter drives it.
+		UIKRetargeter* Unused = nullptr;
+		Mesh = Pawns.GetMakeHumanMesh(Looks.MakeHuman + TEXT("MH"), Unused);
+		if (Mesh)
+		{
+			Pawns.GetMakeHumanMesh(Looks.MakeHuman, Retargeter);
+		}
+	}
+	if (!Mesh)
+	{
+		Mesh = Looks.MakeHuman.IsEmpty() ? nullptr : Pawns.GetMakeHumanMesh(Looks.MakeHuman, Retargeter);
+	}
 	if (!Mesh || !Retargeter)
 	{
 		if (!Looks.MakeHuman.IsEmpty())
@@ -2888,6 +2904,22 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	// The same from the curves (a body with ARKit shapes has no units moving); whichever is more.
 	const FVector4f FromCurves = Library.Wrinkles(Curves);
 	Mesh->SetCustomPrimitiveDataVector4(8, FVector4(FMath::Max(Forehead, FromCurves.X), FMath::Max(Furrow, FromCurves.Y), FMath::Max(Smile, FromCurves.Z), FMath::Max(Nose, FromCurves.W)));
+}
+
+void ASimPawnActor::SetMetaHumanHeadMesh(bool bOn)
+{
+	if (bMetaHumanHeadMesh == bOn)
+	{
+		return;
+	}
+	bMetaHumanHeadMesh = bOn;
+	if (UWorld* World = GetWorld(); World && bHasLooks)
+	{
+		if (USimPawnSubsystem* Pawns = World->GetSubsystem<USimPawnSubsystem>())
+		{
+			ApplyMakeHuman(*Pawns);
+		}
+	}
 }
 
 void ASimPawnActor::SetMetaHumanShapes(bool bOn)

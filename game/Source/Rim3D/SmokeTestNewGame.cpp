@@ -712,6 +712,25 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
+				// With the box ticked the pawn wears the MetaHuman-layout mesh (SK_MH_<base>MH, mh_headtopo.py) and the
+				// MetaHuman body form (mh_bodyform.py) is on.
+				const bool bLayout = Asset && Asset->GetName().EndsWith(TEXT("MH"));
+				const bool bBodyForm = Asset && Asset->FindMorphTarget(TEXT("MetaHumanBody")) != nullptr;
+				const float BodyWeight = Mesh ? Mesh->GetMorphTarget(TEXT("MetaHumanBody")) : 0.0f;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: mesh %s, MetaHuman layout %d, body form %d weight %.2f"), *PhaseName,
+					Asset ? *Asset->GetName() : TEXT("none"), bLayout ? 1 : 0, bBodyForm ? 1 : 0, BodyWeight);
+				if (Mh && !bLayout)
+				{
+					Fail(FString::Printf(TEXT("%s: the pawn should wear the MetaHuman-layout head mesh (creator-bodies + makehuman-bodies steps)"), *PhaseName));
+				}
+				if (!bBodyForm)
+				{
+					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanBody shape (creator-bodies step)"), *PhaseName));
+				}
+				else if (Mh ? BodyWeight < 0.99f : BodyWeight > 0.01f)
+				{
+					Fail(FString::Printf(TEXT("%s: the MetaHuman body form should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
+				}
 				Hud()->SetPeopleOrbitForTest(0.0f);
 			};
 			Phases.Add(MoveTemp(Phase));

@@ -3,6 +3,7 @@
   "bases": [
     {
       "name": "CreatorFemale",
+      "mhHeadTopology": "Ada",
       "config": {
         "macro": {
           "gender": 0.0,
@@ -1269,6 +1270,11 @@
             "{mhmesh}/ada": 1.0
           }
         },
+        "MetaHumanBody": {
+          "targets": {
+            "{mhbody}/f_med_nrw": 1.0
+          }
+        },
         "Face_MH_eyeBlinkLeft": {
           "targets": {
             "{mhfaces}/eyeBlinkLeft": 1.0
@@ -1528,6 +1534,7 @@
     },
     {
       "name": "CreatorMale",
+      "mhHeadTopology": "Taro",
       "config": {
         "macro": {
           "gender": 1.0,
@@ -2775,6 +2782,11 @@
         "MetaHumanHead": {
           "targets": {
             "{mhmesh}/taro": 1.0
+          }
+        },
+        "MetaHumanBody": {
+          "targets": {
+            "{mhbody}/m_med_nrw": 1.0
           }
         },
         "Face_MH_eyeBlinkLeft": {
