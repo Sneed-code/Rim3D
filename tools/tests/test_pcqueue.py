@@ -410,5 +410,19 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0)
 
 
+    def test_art_consoles_are_matched_by_program(self):
+        names = pcqueue.DEFAULTS["hideConsoles"]
+        self.assertIn("blender.exe", names)
+        m = pcqueue.pcqHideMatch
+        bl = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+        self.assertTrue(m("anything", bl, names))
+        self.assertTrue(m(bl, "", names))  # owner unreadable: the console's default title names the program
+        self.assertTrue(m(bl, r"C:\Windows\System32\conhost.exe", names))
+        self.assertTrue(m('"' + bl.upper() + '"', "", names))
+        self.assertFalse(m(r"C:\Windows\System32\cmd.exe", r"C:\Windows\System32\cmd.exe", names))
+        self.assertFalse(m("blender.exe notes - Notepad", "", names))
+        self.assertFalse(m(bl, bl, []))
+        self.assertEqual(pcqueue.pcqHideConsolesNow([]), 0)
+
 if __name__ == "__main__":
     unittest.main()
