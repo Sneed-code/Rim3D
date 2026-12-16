@@ -5,7 +5,8 @@ sneed 2026-12-16 (plan agreed earlier, then "just do it"): mountain ranges over 
 
 ## Ranges on the map (sim, `Map.cpp`)
 
-- `MapSettings::mountains`: the share of a map of 192 m or more under ranges. The Sim sets it from the world tile's
+- `MapSettings::mountains`: the share of a map of 400 m or more under ranges (smaller maps, such as the 256 m one,
+  have no room for a range and a colony; they still see the distant ranges). The Sim sets it from the world tile's
   hilliness with `mapMountainShare`: flat 5%, small hills 8%, large hills 11%, mountainous and impassable 15%.
   0 in plain `MapSettings` (tests), so maps made without it are unchanged.
 - The field (`mapGenMountainField`): ridged value noise stretched along a seeded angle (long ranges), a broad cluster

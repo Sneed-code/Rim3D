@@ -98,6 +98,7 @@ float mapGenClamp01(float v) { return std::min(1.0f, std::max(0.0f, v)); }
 // Mountain ranges (docs/design/mountains.md). Ours, by eye: long ranges near the map's edges that go on past them,
 // never near the middle where colonies land; the rock climbs about as steep as it is far in, to 100 m and more, and in
 // a few stretches stands straight up from the plain as a cliff.
+constexpr int kMountainMapMin = 400;        // maps smaller than this get no ranges
 constexpr float kMtnClearM = 180.0f;       // no range this close to the middle
 constexpr float kMtnClearFadeM = 90.0f;    // and fewer for this far beyond
 constexpr float kMtnEdgeM = 220.0f;        // ranges lean towards the map's edges, from this far in
@@ -116,7 +117,10 @@ constexpr int kFallStreamCells = 14;       // the stream over the rock above the
 
 // The mountain field at a point: over the map's threshold a range stands. `edgeIn` is metres in from the nearest map
 // edge (0 or less past it), `fromMiddle` metres from the map's middle.
-float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float edgeIn, float fromMiddle) {
+// The clear middle's radius on a map (smaller maps keep a smaller middle clear, so they still have room for a range).
+float mapGenMountainClear(int width, int height) { return std::min(kMtnClearM, 0.35f * static_cast<float>(std::min(width, height))); }
+
+float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float edgeIn, float fromMiddle, float clearM) {
     const float c = std::cos(angle);
     const float s = std::sin(angle);
     const float u = fx * c + fy * s;
@@ -127,7 +131,8 @@ float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float 
     const float edge = mapGenSmooth(mapGenClamp01(1.0f - edgeIn / kMtnEdgeM));
     // The clear middle's edge wanders, so no range ends on a circle.
     const float wander = 70.0f * (mapGenValueNoise(seed, fx, fy, 120.0f, 89) - 0.5f);
-    const float middle = mapGenSmooth(mapGenClamp01((kMtnClearM + kMtnClearFadeM - fromMiddle - wander) / kMtnClearFadeM));
+    const float fade = kMtnClearFadeM * clearM / kMtnClearM;
+    const float middle = mapGenSmooth(mapGenClamp01((clearM + fade - fromMiddle - wander * clearM / kMtnClearM) / fade));
     return 0.6f * ridge + 0.22f * ridge2 + 0.2f * cluster + 0.15f * edge - 0.9f * middle;
 }
 
@@ -182,7 +187,8 @@ Map::Map(const MapSettings& settings)
       river_(settings.river),
       marsh_(settings.marsh),
       hills_(settings.hills),
-      mountains_(settings.mountains) {
+      // Maps under 400 m have no room for a range and a colony (they still see the distant ranges past the edge).
+      mountains_(std::min(settings.width, settings.height) >= kMountainMapMin ? settings.mountains : 0.0f) {
     solids_->resize(width_, height_);
     if (!settings.flat) {
         generate();
@@ -1186,7 +1192,7 @@ void Map::generateFlatLand() {
                 const float fy = static_cast<float>(y);
                 const float edgeIn = static_cast<float>(std::min(std::min(x, width_ - 1 - x), std::min(y, height_ - 1 - y)));
                 mtn[static_cast<size_t>(y * width_ + x)] =
-                    mapGenMountainField(seed_, angle, fx, fy, edgeIn, std::hypot(fx - midX, fy - midY));
+                    mapGenMountainField(seed_, angle, fx, fy, edgeIn, std::hypot(fx - midX, fy - midY), mapGenMountainClear(width_, height_));
             }
         }
         mtnAt = mapGenThreshold(mtn, width_, height_, mountains_);
@@ -1643,7 +1649,7 @@ MapGenField Map::genField() const {
                 const float fy = static_cast<float>(y);
                 const float edgeIn = static_cast<float>(std::min(std::min(x, width_ - 1 - x), std::min(y, height_ - 1 - y)));
                 mtn[static_cast<size_t>(y * width_ + x)] =
-                    mapGenMountainField(seed_, f.mtnAngle_, fx, fy, edgeIn, std::hypot(fx - f.midX_, fy - f.midY_));
+                    mapGenMountainField(seed_, f.mtnAngle_, fx, fy, edgeIn, std::hypot(fx - f.midX_, fy - f.midY_), mapGenMountainClear(width_, height_));
             }
         }
         f.mtnAtMap_ = mapGenThreshold(mtn, width_, height_, mountains_);
@@ -1651,7 +1657,7 @@ MapGenField Map::genField() const {
         for (int j = 0; j < kSide; ++j) {
             for (int k = 0; k < kSide; ++k) {
                 farMtn[static_cast<size_t>(j * kSide + k)] =
-                    mapGenMountainField(seed_, f.mtnAngle_, origin + k * kStep, originY + j * kStep, -1.0f, 1.0e6f);
+                    mapGenMountainField(seed_, f.mtnAngle_, origin + k * kStep, originY + j * kStep, -1.0f, 1.0e6f, kMtnClearM);
             }
         }
         f.farMtnAt_ = mapGenThreshold(farMtn, kSide, kSide, mountains_);
@@ -1708,7 +1714,8 @@ MapGenLand MapGenField::at(double x, double y) const {
         // threshold the field stands (about 350 m of ground for each unit of field).
         const float edgeIn = std::min(std::min(fx, width_ - 1.0f - fx), std::min(fy, height_ - 1.0f - fy));
         const float gMtnAt = mtnAtMap_ + (farMtnAt_ - mtnAtMap_) * away;
-        const float m = mapGenMountainField(seed_, mtnAngle_, fx, fy, edgeIn, std::sqrt(dx * dx + dy * dy));
+        const float m = mapGenMountainField(seed_, mtnAngle_, fx, fy, edgeIn, std::sqrt(dx * dx + dy * dy),
+                                            mapGenMountainClear(static_cast<int>(width_), static_cast<int>(height_)));
         const float over = m - gMtnAt;
         if (over > -0.01f) {
             const float share = mapGenSmooth(mapGenClamp01((over + 0.01f) / 0.02f));

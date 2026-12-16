@@ -199,7 +199,9 @@ void USmokeTestSubsystem::BuildMountainPhases()
 		const FVector2D Lip(W.x, W.y);
 		const FVector2D Out(W.nx, W.ny);
 		const FVector2D From = Lip + Out * 28.0 + FVector2D(-Out.Y, Out.X) * 8.0;
-		const FVector Eye = MountainSmokeOrigin + FVector(From.X * 100.0, From.Y * 100.0, (FMath::Max(M.groundHeight(FMath::FloorToInt32(From.X), FMath::FloorToInt32(From.Y)), W.bottomM) + 2.5) * 100.0);
+		const int32 EX = FMath::Clamp(FMath::FloorToInt32(From.X), 0, M.width() - 1);
+		const int32 EY = FMath::Clamp(FMath::FloorToInt32(From.Y), 0, M.height() - 1);
+		const FVector Eye = MountainSmokeOrigin + FVector(From.X * 100.0, From.Y * 100.0, (FMath::Max(M.groundHeight(EX, EY), W.bottomM) + 2.5) * 100.0);
 		const FVector Mid = MountainSmokeOrigin + FVector(Lip.X * 100.0, Lip.Y * 100.0, (W.bottomM + (W.topM - W.bottomM) * 0.45) * 100.0);
 		ViewFrom(Eye, Look(Eye, Mid));
 	};

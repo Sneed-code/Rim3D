@@ -77,7 +77,7 @@ struct MapSettings {
     // Share of a map of 192 m or more that lies in its hill areas; the rest is flat open ground
     // (sneed: about 15% on a flat tile, in a few big patches; docs/design/mapgen.md "Flat ground").
     float hills = 0.15f;
-    // Share of a map of 192 m or more under mountain ranges: tall rock that rises from the plain, sometimes as a sheer
+    // Share of a map of 400 m or more under mountain ranges: tall rock that rises from the plain, sometimes as a sheer
     // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
