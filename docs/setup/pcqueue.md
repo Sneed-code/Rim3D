@@ -27,7 +27,19 @@ result waits in a file.
   and nothing that builds or runs Unreal or Blender. A job never starts while an earlier job of the same thread (same
   tag in the id, like `7gbsjl`, or listed in `"after"`) is queued or running in the other lane, so a thread's Neon job
   still ends before its test.
-- Takes the oldest pending job of each lane. A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
+- **Build lane order** (runner v5, 2026-12-16): PR tests (`test`, batched) first, then game updates and the nightly
+  warm build, then other jobs oldest first; a plain job queued more than `staleHours` (18) ago goes behind the fresh
+  ones. (On 2026-12-16 the day before's one-off clone tests, 1-2.5 h each, held the lane from 9 am and no PR merged.)
+  Runner v6: PR tests are weighed once (a branch changing `tools/art_steps.json` or build rules is **heavy**);
+  light ones batch together and run before heavy ones, so a small PR never waits behind hair or body art steps.
+  A PR test still waits for a fresh earlier job of its own thread. Don't queue your own clone test: use `test`.
+- **Merge watch** (runner v7): PR tests waiting with none running for 3 h of PC hours (quiet hours don't count) goes in
+  `problems.log` and the status line. It never stops or touches a running job; a long batch that runs resets it.
+- **No one-off PR tests** (v7): `add` refuses a job named like `<tag>-test2` or running `pc_test`/`*_test.ps1`/`test.ps1`
+  (a thread's own clone and full build); use `test`. `--allow-oneoff` for a test that is not a PR test.
+- **Heavy** PR tests (v7) also include branches changing an input of a Blender art step; with the art cache
+  (`docs/setup/update.md`) a heavy step the game already ran is copied, not rerun.
+- Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
 - **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
@@ -77,6 +89,42 @@ Runner version 3 makes that impossible:
   the game folder, built, and the full smoke set (`smoke_map.json` `full`) runs, so the next morning's PR tests start
   from a warm build and main's broken smokes show up in `done/`.
 - `restart` (written by `install.ps1`): the runner stops once nothing runs, and the task starts the new copy.
+
+## Speed-ups (runner v8, sneed 2026-12-16)
+
+- **Art never holds the build lane** (`artSideLane`): a job whose script names agy/codex/astra or Blender, and doesn't
+  run Unreal or a build directly, always runs in the side lane, even with `"lane": "build"`. An art job that ends
+  with `python tools\update.py` is fine there: run from a side job, update.py waits (printing a line every 5 min into
+  the job's log) until no build-lane job runs, then holds `update.lock`, which keeps the build lane waiting until the
+  update ends. An art job that must run Unreal itself should hand that part to update.py (an art step) instead.
+  The side lane's own processes (an Astra job's Blender) no longer count as "busy" for the build lane.
+- **Light PRs skip the PC test** (`lightPrSkipTest`, default on; **set `"lightPrSkipTest": false` in
+  `PcQueue\settings.json` to switch it off**): a PR test whose PR changes only `lightSkipGlobs` (any `*.md`,
+  `docs/**`, `tools/pcqueue/**`, the queue's tests) passes at once (`"skipped": "light"`); with `--merge` the usual
+  merge job merges it on green GitHub checks (docs-only PRs run no checks: merged after 10 min with none), then the
+  normal game update. Threads keep queuing `pcqueue.py test ... --merge` as before.
+- **Light PR sweep** (`autoSweepLight`, runner v10, sneed 2026-12-17): every `sweepEveryMin` (30) outside quiet hours
+  the runner lists the open PRs on GitHub; a non-draft PR of this repo that changes only `lightSkipGlobs` and has no
+  job yet gets the same side-lane merge job (green checks -> merge -> one game update), with no thread needed. Each
+  head commit is looked at once (`PcQueue\sweep.json`); a red PR stays open. Off: `"autoSweepLight": false`.
+- **Merge jobs read their own record** (fixed 2026-12-17): before v10 every `--merge` job looked for the PR test's
+  record in `running\` and, for a light PR (finished at once), failed with "no PR number or commit"; that is how #673
+  sat unmerged. Now it reads `PCQUEUE_JOB` first.
+- **Blender outputs in the warm copy** (fixed 2026-12-17): the warm copy also mirrors the `makes`/`cacheDirs` of every
+  Blender art step (e.g. `game\Saved\Grooms`) from the game folder, so `hair-grooms` no longer fails PR tests with
+  "no Hair_S_*.abc" when the copied stamps call hair-grow done.
+- **Main checked when the build lane is idle** (`idleMainBuild`): every 10 min with nothing queued for the build lane,
+  if GitHub's main moved since its last check, a `warm-main` job builds that commit in the warm copy, runs its art steps
+  and the full smoke set (as well as the 21:30 nightly). Results go in `PcQueue\main-health.json` (`last`,
+  `lastGood`). A failure is written to `problems.log` ("MAIN FAILS") and **bisected** over the merges since the last
+  good main (one `main-bisect` job at a time, halfway each time) until `problems.log` says "main broke at <commit>:
+  <PR>". **update.py refuses** (exit 3, game left as it is) while the newest main contains the failing commit; when a
+  newer main passes, a game update is queued by itself. `RIM3D_ALLOW_BAD_MAIN=1` overrides the refusal.
+- **Bigger batches when busy**: with `batchBusyAt` (8) or more PR tests waiting, a batch takes up to `batchMaxBusy` (8),
+  else `batchMax` (4). Batches are one weight: light first, then heavy (art steps, build rules, and now hair, bodies,
+  MetaHuman, `tools/makehuman`, editor commandlets).
+- **Self-update** no longer waits for the side lane to be empty (with Astra jobs it never was): only the build lane
+  must be idle; side jobs keep running and the new runner adopts them.
 
 ## PR tests: the shared warm copy (use this for every PR test)
 

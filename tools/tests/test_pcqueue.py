@@ -138,9 +138,97 @@ class PcQueueTest(unittest.TestCase):
         script = self.root / "neon.ps1"
         script.write_text("& $env:LOCALAPPDATA\\agy\\bin\\agy.exe run")
         self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "b"}), "side")
+        # Art that ends with update.py is still side (update.py waits for the build lane itself, 2026-12-16) ...
         script.write_text("agy.exe run; python tools\\update.py")
-        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "c"}), "build")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "c"}), "side")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "c2"}, art_side=False),
+                         "build")
+        # ... even when the job says "build"; Blender-only art too; art that runs Unreal directly stays build.
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "c3", "lane": "build"}),
+                         "side")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["blender", "-b", "-P", "make.py"], "id": "e"}), "side")
+        script.write_text("agy.exe run; UnrealEditor-Cmd.exe Rim3D.uproject -run=ImportThings")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "f"}), "build")
         self.assertEqual(pcqueue.pcqLane({"kind": "prtest", "id": "d"}), "build")
+        self.assertEqual(pcqueue.pcqLane({"kind": "game-update", "id": "g", "cmd": ["astra"]}), "build")
+
+    def test_light_pr_skip_and_heavy_weight(self):
+        globs = pcqueue.DEFAULTS["lightSkipGlobs"]
+        self.assertTrue(pcqueue.pcqPrSkippable(["docs/status/abc.md", "BACKLOG.md", "tools/pcqueue/pcqueue.py",
+                                                "0k35e8/astra/Brief.BRIEF.md"], globs))
+        self.assertFalse(pcqueue.pcqPrSkippable([], globs))
+        self.assertFalse(pcqueue.pcqPrSkippable(["docs/a.md", "game/Source/Rim3D/X.cpp"], globs))
+        self.assertFalse(pcqueue.pcqPrSkippable(["tools/update.py"], globs))
+        self.assertFalse(pcqueue.pcqPrSkippable(["data/defs/Things/Gun.json"], globs))
+        self.assertFalse(pcqueue.pcqPrSkippable(["docs/x.md", "tools/makehuman/hair.md"], globs))  # heavy input
+        for f in ("tools/makehuman/grow.py", "assets/mh_faceshapes/a.json", "game/Source/Rim3DEditor/HairX.cpp",
+                  "game/Source/Rim3D/MetaHumanBody.cpp"):
+            self.assertEqual(pcqueue.pcqPrWeight([f]), "heavy", f)
+
+    def test_bisect_next(self):
+        self.assertIsNone(pcqueue.pcqBisectNext(["bad"]))
+        self.assertEqual(pcqueue.pcqBisectNext(["a", "bad"]), "a")
+        self.assertEqual(pcqueue.pcqBisectNext(["a", "b", "c", "d", "bad"]), "c")
+
+    def test_light_pr_test_passes_without_running(self):
+        job = pcqueue.pcqMakeJob(self.root, "abc123-test", ["prtest"], None, kind="prtest", branch="claude/x-abc123",
+                                 weight="light", skippable=True, sha="f" * 40)
+        os.utime(self.root / "pending" / f"{job['id']}.json", (0, 0))
+        self.run_once()
+        r = self.result(job)
+        self.assertEqual((r["status"], r.get("skipped")), ("ok", "light"))
+        # Switched off: the same job is tested on the PC (here: the batch script, which can't run, fails it).
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg.update(lightPrSkipTest=False, prtestScript=str(self.root / "fake_prtest.py"))
+        (self.root / "settings.json").write_text(json.dumps(cfg))
+        (self.root / "fake_prtest.py").write_text("print('tested')")
+        job2 = pcqueue.pcqMakeJob(self.root, "abc124-test", ["prtest"], None, kind="prtest", branch="claude/x-abc124",
+                                  weight="light", skippable=True, sha="f" * 40)
+        os.utime(self.root / "pending" / f"{job2['id']}.json", (0, 0))
+        self.run_once()
+        self.assertNotEqual(self.result(job2).get("skipped"), "light")
+
+    def test_light_pr_sweep_queues_merge_jobs_once(self):
+        prs = [
+            {"number": 1, "title": "docs", "head": {"sha": "a" * 40, "ref": "claude/a", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 2, "title": "code", "head": {"sha": "b" * 40, "ref": "claude/b", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 3, "title": "draft", "draft": True,
+             "head": {"sha": "c" * 40, "ref": "claude/c", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 4, "title": "fork", "head": {"sha": "d" * 40, "ref": "x", "repo": {"full_name": "other/Rim3D"}}}]
+        files = {"claude/a": ["docs/x.md", "tools/pcqueue/pcqueue.py"], "claude/b": ["game/Source/Rim3D/A.cpp"]}
+        last = {}
+        saved = (pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs)
+        pcqueue.pcqOpenPrs = lambda cfg: prs
+        pcqueue.pcqPrChanged = lambda repo, ref: (last.__setitem__("ref", ref), files.get(ref))[1]
+        pcqueue.pcqPrHead = lambda repo: {"claude/a": "a" * 40, "claude/b": "b" * 40}[last["ref"]]
+        pcqueue.pcqHeavyInputs = lambda repo: ()
+        try:
+            r = pcqueue.Runner(self.root, once=True)
+            r.cfg = pcqueue.pcqSettings(self.root)
+            queued = r.lightSweep(force=True)
+            self.assertEqual(len(queued), 1)
+            job = pcqueue.pcqRead(self.root / "pending" / f"{queued[0]}.json")
+            self.assertEqual((job["pr"], job["sha"], job["lane"], job.get("light")), (1, "a" * 40, "side", True))
+            self.assertIn("--merge-when-green", job["cmd"])
+            # Same heads again: nothing new (PR 1 has its job, PR 2 was looked at and is code).
+            self.assertEqual(r.lightSweep(force=True), [])
+            # Off switch.
+            r.cfg["autoSweepLight"] = False
+            prs[1]["head"]["sha"] = "e" * 40
+            self.assertEqual(r.lightSweep(force=True), [])
+        finally:
+            pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
+
+    def test_big_batches_when_many_wait(self):
+        runner = pcqueue.Runner(self.root, once=True)
+        for n in (5, 9):
+            for p in (self.root / "pending").glob("*.json"):
+                p.unlink()
+            for i in range(n):
+                pcqueue.pcqMakeJob(self.root, f"t{n}-{i}", ["prtest"], None, kind="prtest", weight="light")
+            pending = runner.pendingJobs()
+            _, _, members = runner.pick("build", pending)
+            self.assertEqual(len(members), 4 if n == 5 else 8, n)
 
     def test_same_thread_side_job_finishes_before_its_test(self):
         neon = self.add("neon", "import time; time.sleep(1)", lane="side", tag="abc123")
@@ -288,6 +376,38 @@ class PcQueueTest(unittest.TestCase):
         finally:
             hung.kill()
             hung.wait()
+
+    def test_quick_failures_pause_the_build_lane(self):
+        r = pcqueue.Runner(self.root, once=True)
+        with redirect_stdout(io.StringIO()):
+            r.noteQuickFail("failed", 5)
+            r.noteQuickFail("failed", 5)
+            self.assertEqual(r.build_hold_until, 0.0)
+            r.noteQuickFail("failed", 5)
+            first = r.build_hold_until - pcqueue.time.time()
+            self.assertTrue(100 < first <= 120, first)
+            r.noteQuickFail("failed", 5)
+            self.assertTrue(r.build_hold_until - pcqueue.time.time() > 200)
+            for _ in range(10):
+                r.noteQuickFail("failed", 5)
+            self.assertLessEqual(r.build_hold_until - pcqueue.time.time(), 30 * 60)
+            r.noteQuickFail("failed", 900)  # a real (long) failure resets the backoff
+            self.assertEqual((r.quick_fails, r.build_hold_until), (0, 0.0))
+            r.noteQuickFail("failed", 5)
+            r.noteQuickFail("ok", 5)
+            self.assertEqual(r.quick_fails, 0)
+
+    @unittest.skipUnless(os.name == "nt", "console windows are a Windows thing")
+    def test_children_start_without_a_console_window(self):
+        import subprocess
+        self.assertTrue(getattr(subprocess.Popen, "pcqHidden", False))
+        p = subprocess.Popen([PY, "-c", "pass"])
+        p.wait()
+        self.assertEqual(p.returncode, 0)
+        # A child that asks for its own console (or none) keeps that choice.
+        p = subprocess.Popen([PY, "-c", "pass"], creationflags=0x00000008)
+        p.wait()
+        self.assertEqual(p.returncode, 0)
 
 
 if __name__ == "__main__":

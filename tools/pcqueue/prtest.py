@@ -33,12 +33,25 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pcqueue  # noqa: E402
+
+
+# Windows: never pop a console window for any child process (UnrealEditor-Cmd, UBT, Blender, git, powershell...).
+if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", False):
+    _popenInit = subprocess.Popen.__init__
+
+    def _popenNoWindow(self, *a, **kw):
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000  # CREATE_NO_WINDOW
+        _popenInit(self, *a, **kw)
+
+    subprocess.Popen.__init__ = _popenNoWindow
+    subprocess.Popen._rim3d_nowin = True
 
 IS_WIN = os.name == "nt"
 WARM_DEFAULTS = {
@@ -202,12 +215,24 @@ def mirror(src, dst):
         raise RuntimeError(f"{dst} is a junction; the warm copy must hold real folders (refusing to mirror)")
     if not IS_WIN:
         return True
-    r = subprocess.run(["robocopy", str(src), str(dst), "/MIR", "/XJ", "/MT:8", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH",
-                        "/NP", "/XD", "Intermediate"], capture_output=True, text=True, errors="replace")
-    if r.returncode >= 8:
-        print(r.stdout[-2000:], flush=True)
-        return False
-    return True
+    # Tried 3 times: a file another program is writing at that moment fails one pass (2026-12-16: the first batch ever
+    # stopped on it; the same mirror by hand a minute later passed). Errors are printed from robocopy's own log.
+    log = Path(tempfile.gettempdir()) / "prtest_mirror.log"
+    for attempt in range(3):
+        r = subprocess.run(["robocopy", str(src), str(dst), "/MIR", "/XJ", "/MT:8", "/R:2", "/W:5", "/NFL", "/NDL",
+                            "/NJH", "/NP", "/XD", "Intermediate", f"/LOG:{log}"], capture_output=True, text=True,
+                           errors="replace")
+        if r.returncode < 8:
+            return True
+        try:
+            errors = [ln.strip() for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                      if "ERROR" in ln][-10:]
+        except OSError:
+            errors = []
+        say(f"mirroring {src.name} failed (robocopy {r.returncode}, try {attempt + 1} of 3): "
+            + (" | ".join(errors) or "no error lines"))
+        time.sleep(30)
+    return False
 
 
 def ghJson(url, cfg):
@@ -258,7 +283,9 @@ class Warm:
         git(self.w, "reset", "--quiet", "--hard")
         git(self.w, "clean", "-ffdq")
 
-    def reset(self, base):
+    def reset(self, base, from_origin=False):
+        """The warm copy = base (a commit of the game folder, or with from_origin one of GitHub's main) on the game
+        folder's Content, raw assets and plugins."""
         self.clean()
         say("mirroring Content, raw assets and plugins from the game folder")
         for rel in self.cfg["mirror"]:
@@ -269,14 +296,43 @@ class Warm:
         for d in sorted(plugins.iterdir()) if plugins.exists() else []:
             if d.is_dir() and d.name not in tracked and not isLink(d):
                 mirror(d, self.w / "game" / "Plugins" / d.name)
+        self.mirrorBlenderOutputs()
         stamps = self.game / "game" / "Saved" / "ArtSteps" / "stamps.json"
         if stamps.exists():
             dst = self.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(stamps, dst)
-        git(self.w, "fetch", "--quiet", str(self.game), base)
+        if from_origin:
+            git(self.w, "fetch", "--quiet", "origin", "main")
+        else:
+            git(self.w, "fetch", "--quiet", str(self.game), base)
         git(self.w, "checkout", "--quiet", "--force", "-B", "warm", base)
         self.clean()
+
+    def mirrorBlenderOutputs(self):
+        """Blender steps' outputs (game/Saved/Grooms, MakeHuman bodies...) from the game folder: the copied stamps call
+        those steps done, so a later step that reads them (hair-grooms) must find them here too (12-17: three PR tests
+        failed on 'no Hair_S_*.abc')."""
+        try:
+            steps = json.loads((self.game / "tools" / "art_steps.json").read_text(encoding="utf-8")).get("steps", [])
+        except (OSError, ValueError):
+            return
+        done = set()
+        for st in steps:
+            if "blender" not in st.get("needs", []) and not any("blender" in c for c in st.get("run", [])):
+                continue
+            for rel in st.get("makes", []) + st.get("cacheDirs", []):
+                rel = rel.replace("\\", "/").rstrip("/")
+                if rel in done or rel.startswith("game/Content") or any(rel.startswith(m) for m in self.cfg["mirror"]):
+                    continue
+                done.add(rel)
+                src, dst = self.game / rel, self.w / rel
+                if src.is_dir() and not isLink(src):
+                    if not mirror(src, dst):
+                        say(f"mirroring {rel} failed: steps that read it may fail")
+                elif src.is_file():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
 
     def fetchBranch(self, branch):
         git(self.w, "fetch", "--quiet", "origin", branch)
@@ -495,13 +551,14 @@ def errorLines(log, n=25):
     return (hits or lines)[-n:]
 
 
-def queueMerge(queue, job):
-    """A side-lane job that waits for GitHub's checks, merges and queues the game update."""
+def queueMerge(queue, job, light=False):
+    """A side-lane job that waits for GitHub's checks, merges and queues the game update. light: a PR the queue let
+    through without a PC test (docs and scripts only; GitHub may run no checks at all for it)."""
     here = Path(__file__).resolve()
     m = pcqueue.pcqMakeJob(queue, f"{job.get('tag') or 'pr'}-merge", [sys.executable, str(here), "--queue", str(queue),
                            "--merge-when-green", job["id"]], None, lane="side", heavy=False, timeoutMin=180,
                            tag=job.get("tag"), thread=job.get("thread"), branch=job["branch"], pr=job.get("pr"),
-                           sha=job["sha"], require=job.get("require"))
+                           sha=job["sha"], require=job.get("require"), light=light or None)
     return m["id"]
 
 
@@ -518,7 +575,19 @@ def queueUpdate(queue, cfg, thread=None):
 
 def mergeWhenGreen(queue, job_id):
     cfg = warmCfg(queue)
-    j = pcqueue.pcqRead(Path(queue) / "running" / f"{job_id}.json") or {}
+    # The job's own record: queueMerge names the PR test's id on the command line (the merge job's own id isn't known
+    # yet then), so read this job's record by PCQUEUE_JOB first; the named id's record (running or done) is the
+    # fallback. Before 12-17 only running/<test id> was read, which never exists: every merge job failed at once.
+    j = {}
+    for jid in (os.environ.get("PCQUEUE_JOB"), job_id):
+        if not jid:
+            continue
+        for state in ("running", "done", "pending"):
+            j = pcqueue.pcqRead(Path(queue) / state / f"{jid}.json") or {}
+            if j.get("pr") and j.get("sha"):
+                break
+        if j.get("pr") and j.get("sha"):
+            break
     pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
     if not pr or not sha:
         say("no PR number or commit: nothing to merge")
@@ -527,7 +596,8 @@ def mergeWhenGreen(queue, job_id):
     if missing:
         say("not merging: missing " + ", ".join(missing))
         return 5
-    end = time.time() + float(cfg["ciWaitMin"]) * 60
+    began = time.time()
+    end = began + float(cfg["ciWaitMin"]) * 60
     while True:
         try:
             p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
@@ -541,6 +611,9 @@ def mergeWhenGreen(queue, job_id):
             say(f"PR {pr} is {p.get('state')} at {p['head']['sha'][:8]}; tested {sha[:8]}: not merging")
             return 0
         ci = ciState(sha, cfg)
+        if ci == "pending" and j.get("light") and time.time() - began > 10 * 60 and noChecks(sha, cfg):
+            say("no GitHub checks ran in 10 min (docs-only changes skip CI): merging")
+            ci = "green"
         if ci == "red":
             say("GitHub's checks failed: the PR stays open")
             return 1
@@ -570,6 +643,14 @@ def mergeWhenGreen(queue, job_id):
     return 0
 
 
+def noChecks(sha, cfg):
+    try:
+        return not ghJson(f"https://api.github.com/repos/{cfg['repo']}/commits/{sha}/check-runs?per_page=1",
+                          cfg).get("check_runs")
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def updateAfterMerge(queue, pr, max_min=240):
     """Waits (printing a line every 2 min) until PR `pr` is merged on GitHub, then queues one game update. For a PR
     that merges by GitHub auto-merge instead of a PC test: queue it with --lane side --light."""
@@ -595,24 +676,91 @@ def updateAfterMerge(queue, pr, max_min=240):
 
 
 def warmMain(queue, job_id):
-    """Nightly: the warm copy = the game folder, built, with the full smoke set (smoke_map.json "full")."""
+    """Main built in the warm copy with the full smoke set (smoke_map.json "full"). Nightly: the game folder's commit.
+    With a "sha" in the job (the queue's idle main check, or a bisect step): that commit of GitHub's main, with its art
+    steps. The outcome goes in main-health.json; a failing main is bisected over the merges since the last good one."""
     cfg = warmCfg(queue)
+    job = pcqueue.pcqRead(Path(queue) / "running" / f"{job_id}.json") or {}
+    sha = job.get("sha")
     warm = Warm(queue, cfg)
     warm.out.mkdir(parents=True, exist_ok=True)
     warm.ensure()
-    base = gitOut(cfg["game"], "rev-parse", "HEAD")
-    warm.reset(base)
+    base = sha or gitOut(cfg["game"], "rev-parse", "HEAD")
+    say(f"main check of {base[:8]}" + (" (bisect step)" if job.get("bisect") else ""))
+    warm.reset(base, from_origin=bool(sha))
     ok, log = warm.build(job_id)
     if not ok:
-        result(queue, job_id, "failed", note=f"main does not compile in the warm copy (see {log})",
-               errors=errorLines(log))
+        note = f"main {base[:8]} does not compile in the warm copy (see {log})"
+        result(queue, job_id, "failed", note=note, errors=errorLines(log))
+        mainResult(queue, warm, job, base, False, note)
         return 1
+    if sha:
+        aok, alog = warm.art(job_id)
+        if not aok:
+            note = f"an art step failed on main {base[:8]} (see {alog})"
+            result(queue, job_id, "failed", note=note)
+            mainResult(queue, warm, job, base, False, note)
+            return 1
     full = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json").get("full", [])
     outcome = {ptSmokeName(s): ("pass" if warm.smoke(s, job_id)[0] else "fail") for s in full}
     bad = [n for n, v in outcome.items() if v != "pass"]
-    result(queue, job_id, "failed" if bad else "ok", smokes=outcome,
-           note=("main: " + (", ".join(bad) + " failed" if bad else f"all {len(outcome)} smokes pass")))
+    note = f"main {base[:8]}: " + (", ".join(bad) + " failed" if bad else f"all {len(outcome)} smokes pass")
+    result(queue, job_id, "failed" if bad else "ok", smokes=outcome, note=note)
+    mainResult(queue, warm, job, base, not bad, note)
     return 1 if bad else 0
+
+
+def isAncestor(w, a, b):
+    return git(w, "merge-base", "--is-ancestor", a, b, check=False).returncode == 0
+
+
+def mainResult(queue, warm, job, sha, ok, note):
+    """Records a main check in main-health.json ("last": the newest main checked, "lastGood"), and bisects a failure:
+    the merges between the last good main and the failing one are tested halfway each time until one is left."""
+    path = Path(queue) / "main-health.json"
+    h = pcqueue.pcqRead(path) or {}
+    w = warm.w
+    git(w, "fetch", "--quiet", "origin", "main", check=False)  # the commits named in the file, for the checks below
+    jid = job.get("id", "main-check")
+    if job.get("bisect"):
+        b = h.get("bisect") or {}
+        if not b:
+            return
+        b["good" if ok else "bad"] = sha
+    else:
+        last = (h.get("last") or {}).get("sha")
+        if last and last != sha and isAncestor(w, sha, last):
+            say(f"{sha[:8]} is older than the last main checked ({last[:8]}): main-health.json not changed")
+            return
+        was_bad = (h.get("last") or {}).get("ok") is False
+        h["last"] = {"sha": sha, "ok": ok, "at": pcqueue.pcqNow(), "note": note, "job": jid}
+        if ok:
+            h["lastGood"] = sha
+            h.pop("bisect", None)
+            pcqueue.pcqWrite(path, h)
+            if was_bad:  # the update refused the broken main: bring the game up to this good one
+                say(f"main passes again; game update queued as {queueUpdate(queue, warmCfg(queue), 'main fixed')}")
+            return
+        pcqueue.pcqProblem(queue, jid, "MAIN FAILS: " + note + "; the game update refuses this main until it is fixed")
+        good = h.get("lastGood")
+        if not good or not isAncestor(w, good, sha):
+            pcqueue.pcqWrite(path, h)
+            return
+        b = h["bisect"] = {"good": good, "bad": sha, "started": pcqueue.pcqNow()}
+    commits = gitOut(w, "rev-list", "--first-parent", "--reverse", f"{b['good']}..{b['bad']}").split()
+    nxt = pcqueue.pcqBisectNext(commits)
+    if nxt is None:
+        culprit = b["bad"]
+        subject = gitOut(w, "log", "-1", "--format=%s", culprit)
+        h["culprit"] = {"sha": culprit, "subject": subject, "at": pcqueue.pcqNow()}
+        h.pop("bisect", None)
+        pcqueue.pcqProblem(queue, jid, f"main broke at {culprit[:8]}: {subject}")
+    else:
+        j = pcqueue.pcqMakeJob(queue, "main-bisect", ["warm-main"], None, kind="warm-main", sha=nxt, bisect=True,
+                               timeoutMin=job.get("timeoutMin") or 150, thread="bisect a failing main")
+        say(f"bisect: {len(commits)} merges between good {b['good'][:8]} and bad {b['bad'][:8]}; next {nxt[:8]} "
+            f"({j['id']})")
+    pcqueue.pcqWrite(path, h)
 
 
 def main(argv=None):
