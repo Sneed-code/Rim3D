@@ -346,6 +346,38 @@ class PcQueueTest(unittest.TestCase):
             hung.kill()
             hung.wait()
 
+    def test_quick_failures_pause_the_build_lane(self):
+        r = pcqueue.Runner(self.root, once=True)
+        with redirect_stdout(io.StringIO()):
+            r.noteQuickFail("failed", 5)
+            r.noteQuickFail("failed", 5)
+            self.assertEqual(r.build_hold_until, 0.0)
+            r.noteQuickFail("failed", 5)
+            first = r.build_hold_until - pcqueue.time.time()
+            self.assertTrue(100 < first <= 120, first)
+            r.noteQuickFail("failed", 5)
+            self.assertTrue(r.build_hold_until - pcqueue.time.time() > 200)
+            for _ in range(10):
+                r.noteQuickFail("failed", 5)
+            self.assertLessEqual(r.build_hold_until - pcqueue.time.time(), 30 * 60)
+            r.noteQuickFail("failed", 900)  # a real (long) failure resets the backoff
+            self.assertEqual((r.quick_fails, r.build_hold_until), (0, 0.0))
+            r.noteQuickFail("failed", 5)
+            r.noteQuickFail("ok", 5)
+            self.assertEqual(r.quick_fails, 0)
+
+    @unittest.skipUnless(os.name == "nt", "console windows are a Windows thing")
+    def test_children_start_without_a_console_window(self):
+        import subprocess
+        self.assertTrue(getattr(subprocess.Popen, "pcqHidden", False))
+        p = subprocess.Popen([PY, "-c", "pass"])
+        p.wait()
+        self.assertEqual(p.returncode, 0)
+        # A child that asks for its own console (or none) keeps that choice.
+        p = subprocess.Popen([PY, "-c", "pass"], creationflags=0x00000008)
+        p.wait()
+        self.assertEqual(p.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

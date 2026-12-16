@@ -40,6 +40,29 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 IS_WIN = os.name == "nt"
+
+
+def pcqHideConsoles():
+    """The runner and prtest.py run under pythonw, which has no console, so every console program they start (git,
+    cmd, robocopy, Build.bat...) opened a window of its own: dozens of flashing git windows a minute on 2026-12-16.
+    Every child now starts with CREATE_NO_WINDOW unless it asked for a console or none at all."""
+    if not IS_WIN or getattr(subprocess.Popen, "pcqHidden", False):
+        return
+    base = subprocess.Popen
+
+    class PcqHiddenPopen(base):
+        pcqHidden = True
+
+        def __init__(self, *args, **kw):
+            flags = kw.get("creationflags") or 0
+            if not flags & (0x00000010 | 0x00000008):  # CREATE_NEW_CONSOLE, DETACHED_PROCESS
+                kw["creationflags"] = flags | 0x08000000  # CREATE_NO_WINDOW
+            super().__init__(*args, **kw)
+
+    subprocess.Popen = PcqHiddenPopen
+
+
+pcqHideConsoles()
 DEFAULT_DIR = r"C:\Dev\Rim3D\game\Saved\PcQueue" if IS_WIN else str(Path.home() / "pcqueue")
 DEFAULTS = {
     "quietStart": "23:30",  # no new job starts from bedtime ...
@@ -116,7 +139,7 @@ DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": 
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 8
+RUNNER_VERSION = 9
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -806,6 +829,8 @@ class Runner:
         self.lanes = {}  # job id -> lane (reading the job's script once)
         self.born = time.time()
         self.blocked = {}  # lane -> [since, reported, what]
+        self.quick_fails = 0  # build-lane jobs in a row that failed within quickFailSeconds
+        self.build_hold_until = 0.0  # after several quick failures the build lane pauses (backoff)
         self.last_selfcheck = time.time() - 25 * 60  # first look about 5 minutes after starting
         self.selftest_failed = None
         self.restart_after = False
@@ -1433,6 +1458,8 @@ class Runner:
                     + f"== {status} (exit {code}) at {pcqNow()}\n")
         if slot.log and not slot.log.closed:
             slot.log.close()
+        if key == "build":
+            self.noteQuickFail(status, time.time() - slot.begun)
         if slot.members:
             self.finishBatch(slot, status, code, reason)
         elif slot.adopt_pid and status == "ended":
@@ -1442,6 +1469,23 @@ class Runner:
             self.retryOrFinish(slot.job, slot.run_path, status, reason, exitCode=code)
         self.slots[key] = None
         return True
+
+    def noteQuickFail(self, status, seconds):
+        """Backoff: when build-lane jobs keep failing within seconds (main itself does not compile, the engine is
+        missing...), the runner raced through every queued PR test, one failure every 10 s. After quickFailsBeforeHold
+        such failures in a row the build lane pauses, 2 min doubling up to 30; any job that passes or runs longer
+        resets it."""
+        if status == "failed" and seconds < float(self.cfg.get("quickFailSeconds", 120)):
+            self.quick_fails += 1
+        else:
+            self.quick_fails = 0
+            self.build_hold_until = 0.0
+            return
+        over = self.quick_fails - int(self.cfg.get("quickFailsBeforeHold", 3))
+        if over >= 0:
+            mins = min(30.0, 2.0 * 2 ** over)
+            self.build_hold_until = time.time() + mins * 60
+            self.log(f"build lane: {self.quick_fails} jobs in a row failed within seconds; pausing it {mins:.0f} min")
 
     def finishBatch(self, slot, status, code, reason=None):
         """Each PR test in a batch gets the result prtest.py wrote for it; 'requeue' sends it back to run alone."""
@@ -1512,6 +1556,10 @@ class Runner:
                         if free is not None and free < float(self.cfg.get("sideExtraRamGb", 6)):
                             notes.append(f"{key}: waiting: {free:.1f} GB RAM free")
                             continue
+                    if lane == "build" and time.time() < self.build_hold_until:
+                        notes.append(f"build: paused until {datetime.fromtimestamp(self.build_hold_until):%H:%M} "
+                                     f"after {self.quick_fails} quick failures in a row")
+                        continue
                     picked, why, members = self.pick(lane, pending)
                     if picked:
                         self.blocked.pop(lane, None)
