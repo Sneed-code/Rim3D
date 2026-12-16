@@ -2,6 +2,7 @@
 #include "ColonySim/Solids.h"
 
 #include "ColonySim/Cover.h"
+#include "ColonySim/Flood.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -251,9 +252,25 @@ std::vector<uint32_t> Map::takeLostDecks() {
 }
 
 float Map::waterDepthAt(float x, float y, int level) const {
-    if (level != 0) {
-        return 0.0f;
+    if (level != 0 || flood_ != nullptr) {
+        // Moving water (docs/design/flood.md) stands over the fixed water or on its own, on any storey.
+        float flood = 0.0f;
+        if (flood_ != nullptr && x >= 0.0f && y >= 0.0f && x < static_cast<float>(width_) && y < static_cast<float>(height_)) {
+            const CellPos c{static_cast<int>(x), static_cast<int>(y), level};
+            const float s = inBounds(c) && !flood_->hidden(c) ? flood_->surface(c) : std::nanf("");
+            if (!std::isnan(s)) {
+                flood = std::max(0.0f, s - heightAt(x, y, level));
+            }
+        }
+        if (level != 0) {
+            return flood;
+        }
+        return std::max(flood, fixedWaterDepthAt(x, y));
     }
+    return fixedWaterDepthAt(x, y);
+}
+
+float Map::fixedWaterDepthAt(float x, float y) const {
     if (inOuterReach(x, y)) {
         const OuterLandPoint p = outer_->at(x, y);
         return std::isnan(p.waterLevel) ? 0.0f : std::max(0.0f, static_cast<float>(p.waterLevel - p.ground));
@@ -305,8 +322,15 @@ void Map::setLevelCorner(int corner, float metres) {
             const CellPos n{c.x + dx, c.y + dy, 0};
             if (inBounds(n)) {
                 cover_->markDirty(n);
+                noteFlood(n);
             }
         }
+    }
+}
+
+void Map::noteFlood(CellPos c) {
+    if (flood_ != nullptr) {
+        flood_->noteCell(c);
     }
 }
 
@@ -707,6 +731,7 @@ uint64_t Map::levelHash() const {
 
 void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obstacleDm) {
     ++buildingChanges_;
+    noteFlood(c);
     if (c.level != 0) {
         UpperChunk& chunk = upperChunkFor(c);
         const size_t i = upperSlot(c);
@@ -734,6 +759,7 @@ void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obsta
 }
 
 void Map::setObstacle(CellPos c, uint8_t obstacleDm) {
+    noteFlood(c);  // a door opening or closing
     if (c.level != 0) {
         upperChunkFor(c).obstacle[upperSlot(c)] = obstacleDm;
         return;
@@ -956,6 +982,11 @@ void Map::setGroundHeight(CellPos c, float metres) {
     }
     groundHeight_[static_cast<size_t>(index(c))] = metres;
     cover_->markDirty(c);
+    // A height is a corner shared by the four cells round it.
+    noteFlood(c);
+    noteFlood(CellPos{c.x - 1, c.y, 0});
+    noteFlood(CellPos{c.x, c.y - 1, 0});
+    noteFlood(CellPos{c.x - 1, c.y - 1, 0});
 }
 
 void Map::setTerrain(CellPos c, Terrain terrain) {
@@ -970,6 +1001,7 @@ void Map::setTerrain(CellPos c, Terrain terrain) {
     const uint8_t obstacleBefore = obstacleDm(c);
     const bool wasRock = terrain_[i] == Terrain::Rock;
     terrain_[i] = terrain;
+    noteFlood(c);
     if (wasRock && terrain != Terrain::Rock && roof_[i] == Roof::Thick) {
         hollow_.push_back(static_cast<int>(i));  // mined out under the mountain's roof
         ++rockChanges_;
@@ -1013,6 +1045,7 @@ bool Map::setUpperFloor(CellPos c, bool floor) {
     }
     upperChunkFor(c).floor[upperSlot(c)] = floor ? 1 : 0;
     ++upperFloorChanges_;
+    noteFlood(c);
     regions_->markDirty(c);
     refreshWallClimbs(CellPos{c.x, c.y, c.level - 1}, true);  // the wall under it, and the walls it roofs the front of
     refreshWallClimbs(c, true);                                // a wall standing on this floor, and its neighbours'

@@ -338,6 +338,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildWaterPhases();
 	}
+	else if (TestName == TEXT("flood"))
+	{
+		BuildFloodPhases();
+	}
 	else
 	{
 		Fail(FString::Printf(TEXT("Unknown smoke test '%s'"), *TestName));

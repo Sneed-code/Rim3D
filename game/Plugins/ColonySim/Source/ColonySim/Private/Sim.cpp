@@ -29,6 +29,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Gas.h"
+#include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
@@ -527,6 +528,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setFire(fire_.get());
     gas_ = std::make_unique<Gas>(map_, *things_, *health_, *defs_, settings.seed);
     gas_->setRoofed([this](CellPos c) { return map_.roof(c) != Roof::None; });
+    flood_ = std::make_unique<Flood>(map_, *things_, *defs_);
+    flood_->setRoofed([this](CellPos c) { return (c.level == 0 && map_.roof(c) != Roof::None) || map_.floorAbove(c); });
+    flood_->setPowered([this](Entity e) { return power_->powered(e); });
+    map_.setFlood(flood_.get());
     map_.cover().setGas(gas_.get());
     jobs_->fuel().setLights(lights_.get());
     // A wood-fired generator makes power only with fuel, and burns it only while it makes power.
@@ -1140,7 +1145,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     map_.regions().update();  // build every region now, not in the first step
 }
 
-Sim::~Sim() = default;
+Sim::~Sim() {
+    map_.setFlood(nullptr);  // the things go after the flood, and clear their cells as they go
+}
 
 ThreatMap& Sim::threatMap(FactionId faction) {
     std::unique_ptr<ThreatMap>& slot = threatMaps_[faction];
@@ -3493,6 +3500,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
         { SimLap lap(profile_, "gas"); gas_->step(time_.steps, events_, 0); }  // gas blasts, spreads, thins, poisons
+        { SimLap lap(profile_, "flood"); flood_->step(time_.steps, events_, 0); }  // water flows, fills, soaks, floats things
         for (size_t i = 0; i < events_.size(); ++i) {
             if (events_[i].type == EventType::PawnCaughtFire) {
                 jobs_->interrupt(events_[i].thing, "it caught fire");
@@ -4944,6 +4952,7 @@ uint64_t Sim::stateHash() const {
     breeding_->hashState(h);
     fire_->hashState(h);
     gas_->hashState(h);
+    flood_->hashState(h);
     temperature_->hashState(h);
     h.add(map_.upperFloorHash());
     if (map_.anyLevelled()) {
