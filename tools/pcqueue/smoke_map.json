@@ -13,6 +13,7 @@
     {"paths": ["*Levels*", "*Stairs*", "*Storey*"], "smokes": ["levels"]},
     {"paths": ["*Fire*", "*Blast*", "*Gas*", "*Explosion*"], "smokes": ["fire"]},
     {"paths": ["*Creator*", "*PawnLooks*", "*PawnFaces*", "*StrandHair*", "*Hair*", "*MetaHuman*", "*Garment*", "*Clothes*"], "smokes": ["creator", "clothes"]},
+    {"paths": ["*StrandHair*", "*Hair*", "*hair*", "tools/makehuman/grow_hair.py", "tools/makehuman/check_hair.py"], "smokes": ["hair", "feel"]},
     {"paths": ["*Gore*", "*Blood*", "*Wound*", "*Health*"], "smokes": ["gore"]},
     {"paths": ["*Mech*", "*Machine*", "*Wreck*"], "smokes": ["mechs"]},
     {"paths": ["*Aircraft*", "*Shuttle*", "*Skyrider*", "*Vehicle*"], "smokes": ["aircraft"]},
