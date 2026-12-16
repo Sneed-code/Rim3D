@@ -296,6 +296,7 @@ class Warm:
         for d in sorted(plugins.iterdir()) if plugins.exists() else []:
             if d.is_dir() and d.name not in tracked and not isLink(d):
                 mirror(d, self.w / "game" / "Plugins" / d.name)
+        self.mirrorBlenderOutputs()
         stamps = self.game / "game" / "Saved" / "ArtSteps" / "stamps.json"
         if stamps.exists():
             dst = self.w / "game" / "Saved" / "ArtSteps" / "stamps.json"
@@ -307,6 +308,31 @@ class Warm:
             git(self.w, "fetch", "--quiet", str(self.game), base)
         git(self.w, "checkout", "--quiet", "--force", "-B", "warm", base)
         self.clean()
+
+    def mirrorBlenderOutputs(self):
+        """Blender steps' outputs (game/Saved/Grooms, MakeHuman bodies...) from the game folder: the copied stamps call
+        those steps done, so a later step that reads them (hair-grooms) must find them here too (12-17: three PR tests
+        failed on 'no Hair_S_*.abc')."""
+        try:
+            steps = json.loads((self.game / "tools" / "art_steps.json").read_text(encoding="utf-8")).get("steps", [])
+        except (OSError, ValueError):
+            return
+        done = set()
+        for st in steps:
+            if "blender" not in st.get("needs", []) and not any("blender" in c for c in st.get("run", [])):
+                continue
+            for rel in st.get("makes", []) + st.get("cacheDirs", []):
+                rel = rel.replace("\\", "/").rstrip("/")
+                if rel in done or rel.startswith("game/Content") or any(rel.startswith(m) for m in self.cfg["mirror"]):
+                    continue
+                done.add(rel)
+                src, dst = self.game / rel, self.w / rel
+                if src.is_dir() and not isLink(src):
+                    if not mirror(src, dst):
+                        say(f"mirroring {rel} failed: steps that read it may fail")
+                elif src.is_file():
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(src, dst)
 
     def fetchBranch(self, branch):
         git(self.w, "fetch", "--quiet", "origin", branch)
@@ -549,7 +575,19 @@ def queueUpdate(queue, cfg, thread=None):
 
 def mergeWhenGreen(queue, job_id):
     cfg = warmCfg(queue)
-    j = pcqueue.pcqRead(Path(queue) / "running" / f"{job_id}.json") or {}
+    # The job's own record: queueMerge names the PR test's id on the command line (the merge job's own id isn't known
+    # yet then), so read this job's record by PCQUEUE_JOB first; the named id's record (running or done) is the
+    # fallback. Before 12-17 only running/<test id> was read, which never exists: every merge job failed at once.
+    j = {}
+    for jid in (os.environ.get("PCQUEUE_JOB"), job_id):
+        if not jid:
+            continue
+        for state in ("running", "done", "pending"):
+            j = pcqueue.pcqRead(Path(queue) / state / f"{jid}.json") or {}
+            if j.get("pr") and j.get("sha"):
+                break
+        if j.get("pr") and j.get("sha"):
+            break
     pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
     if not pr or not sha:
         say("no PR number or commit: nothing to merge")

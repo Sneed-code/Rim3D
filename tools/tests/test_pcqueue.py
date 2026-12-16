@@ -188,6 +188,37 @@ class PcQueueTest(unittest.TestCase):
         self.run_once()
         self.assertNotEqual(self.result(job2).get("skipped"), "light")
 
+    def test_light_pr_sweep_queues_merge_jobs_once(self):
+        prs = [
+            {"number": 1, "title": "docs", "head": {"sha": "a" * 40, "ref": "claude/a", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 2, "title": "code", "head": {"sha": "b" * 40, "ref": "claude/b", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 3, "title": "draft", "draft": True,
+             "head": {"sha": "c" * 40, "ref": "claude/c", "repo": {"full_name": "Sneed-code/Rim3D"}}},
+            {"number": 4, "title": "fork", "head": {"sha": "d" * 40, "ref": "x", "repo": {"full_name": "other/Rim3D"}}}]
+        files = {"claude/a": ["docs/x.md", "tools/pcqueue/pcqueue.py"], "claude/b": ["game/Source/Rim3D/A.cpp"]}
+        last = {}
+        saved = (pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs)
+        pcqueue.pcqOpenPrs = lambda cfg: prs
+        pcqueue.pcqPrChanged = lambda repo, ref: (last.__setitem__("ref", ref), files.get(ref))[1]
+        pcqueue.pcqPrHead = lambda repo: {"claude/a": "a" * 40, "claude/b": "b" * 40}[last["ref"]]
+        pcqueue.pcqHeavyInputs = lambda repo: ()
+        try:
+            r = pcqueue.Runner(self.root, once=True)
+            r.cfg = pcqueue.pcqSettings(self.root)
+            queued = r.lightSweep(force=True)
+            self.assertEqual(len(queued), 1)
+            job = pcqueue.pcqRead(self.root / "pending" / f"{queued[0]}.json")
+            self.assertEqual((job["pr"], job["sha"], job["lane"], job.get("light")), (1, "a" * 40, "side", True))
+            self.assertIn("--merge-when-green", job["cmd"])
+            # Same heads again: nothing new (PR 1 has its job, PR 2 was looked at and is code).
+            self.assertEqual(r.lightSweep(force=True), [])
+            # Off switch.
+            r.cfg["autoSweepLight"] = False
+            prs[1]["head"]["sha"] = "e" * 40
+            self.assertEqual(r.lightSweep(force=True), [])
+        finally:
+            pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
+
     def test_big_batches_when_many_wait(self):
         runner = pcqueue.Runner(self.root, once=True)
         for n in (5, 9):

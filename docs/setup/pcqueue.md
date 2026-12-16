@@ -103,6 +103,16 @@ Runner version 3 makes that impossible:
   `docs/**`, `tools/pcqueue/**`, the queue's tests) passes at once (`"skipped": "light"`); with `--merge` the usual
   merge job merges it on green GitHub checks (docs-only PRs run no checks: merged after 10 min with none), then the
   normal game update. Threads keep queuing `pcqueue.py test ... --merge` as before.
+- **Light PR sweep** (`autoSweepLight`, runner v10, sneed 2026-12-17): every `sweepEveryMin` (30) outside quiet hours
+  the runner lists the open PRs on GitHub; a non-draft PR of this repo that changes only `lightSkipGlobs` and has no
+  job yet gets the same side-lane merge job (green checks -> merge -> one game update), with no thread needed. Each
+  head commit is looked at once (`PcQueue\sweep.json`); a red PR stays open. Off: `"autoSweepLight": false`.
+- **Merge jobs read their own record** (fixed 2026-12-17): before v10 every `--merge` job looked for the PR test's
+  record in `running\` and, for a light PR (finished at once), failed with "no PR number or commit"; that is how #673
+  sat unmerged. Now it reads `PCQUEUE_JOB` first.
+- **Blender outputs in the warm copy** (fixed 2026-12-17): the warm copy also mirrors the `makes`/`cacheDirs` of every
+  Blender art step (e.g. `game\Saved\Grooms`) from the game folder, so `hair-grooms` no longer fails PR tests with
+  "no Hair_S_*.abc" when the copied stamps call hair-grow done.
 - **Main checked when the build lane is idle** (`idleMainBuild`): every 10 min with nothing queued for the build lane,
   if GitHub's main moved since its last check, a `warm-main` job builds that commit in the warm copy, runs its art steps
   and the full smoke set (as well as the 21:30 nightly). Results go in `PcQueue\main-health.json` (`last`,
