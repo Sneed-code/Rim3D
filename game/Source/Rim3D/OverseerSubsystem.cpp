@@ -1162,7 +1162,6 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 		{
 			TabsHud->ToggleTab(EHudTab::Build);
 		}
-		const UOrdersSubsystem* KeyOrders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 		if (KeyPC->WasInputKeyJustPressed(EKeys::Y) && !(KeyOrders && KeyOrders->SelectionClaimsKey(EKeys::Y)))
 		{
 			if (UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>())
