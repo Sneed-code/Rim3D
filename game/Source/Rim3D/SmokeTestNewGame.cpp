@@ -645,6 +645,78 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phases.Add(MoveTemp(Phase));
 		}
 	}
+	// 3z. MetaHuman mesh tick box (sneed 2026-12-16: "a new one metahuman mesh body so i can tick and compare"): a woman
+	// (Ada's head) and a man (Taro's) close up from the front, three-quarter and side, so the viewer's light falls three
+	// ways, each first with our own head and then ticked. newgame_mhmesh_<woman|man>_<angle>_<ours|mh> side by side.
+	struct FMhMeshShot
+	{
+		const TCHAR* Name;
+		bool bFemale;
+		float Orbit;
+	};
+	static const FMhMeshShot MhMeshShots[] = {
+		{TEXT("woman_front"), true, 0.0f},
+		{TEXT("woman_three"), true, 40.0f},
+		{TEXT("woman_side"), true, 80.0f},
+		{TEXT("man_front"), false, 0.0f},
+		{TEXT("man_three"), false, 40.0f},
+		{TEXT("man_side"), false, 80.0f},
+	};
+	for (const FMhMeshShot& Shot : MhMeshShots)
+	{
+		for (int32 Mh = 0; Mh < 2; ++Mh)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_mhmesh_%s_%s"), Shot.Name, Mh ? TEXT("mh") : TEXT("ours"));
+			Phase.WarmupSeconds = 4.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			Phase.Setup = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				CreatorPeople::FLook Look;
+				if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				if (State->YourLook.empty())
+				{
+					State->YourLook = Looks->creator;
+				}
+				Look.bFemale = Shot.bFemale;
+				Look.Values.Add(TEXT("mhEyes"), 1.0f);
+				Look.Values.Add(TEXT("mhMesh"), Mh ? 1.0f : 0.0f);
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				Hud()->SetPeopleDistanceForTest(60.0f);
+				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+				Hud()->SetPeopleExpressionForTest(0, false);
+			};
+			Phase.Verify = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+				const bool bHas = Asset && Asset->FindMorphTarget(TEXT("MetaHumanHead")) != nullptr;
+				const float Weight = Mesh ? Mesh->GetMorphTarget(TEXT("MetaHumanHead")) : 0.0f;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has the MetaHuman head %d, weight %.2f"), *PhaseName, bHas ? 1 : 0, Weight);
+				if (!bHas)
+				{
+					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanHead shape (creator-bodies step)"), *PhaseName));
+				}
+				else if (Mh ? Weight < 0.99f : Weight > 0.01f)
+				{
+					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
+				}
+				Hud()->SetPeopleOrbitForTest(0.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
 	{
 		// Back to your own look and the usual distance for the pages after.
 		FPhase Back;

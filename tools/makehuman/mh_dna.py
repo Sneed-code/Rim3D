@@ -134,10 +134,11 @@ class Dna:
             name = self.mesh_names[mi]
             keep = meshes is None or any(name.startswith(k) for k in meshes)
             pos = r.vec3()
-            r.f32s(), r.f32s()  # uvs
+            us, vs = r.f32s(), r.f32s()  # texture coordinates
             r.vec3()  # normals
             lay_pos = r.u32s()
-            r.u32s(), r.u32s()
+            lay_uv = r.u32s()
+            r.u32s()
             faces = [r.u32s() for _ in range(r.u32())]
             r.u16()  # max influences
             n = r.u32()
@@ -154,12 +155,15 @@ class Dna:
                 if keep:
                     bst.append((ch, vi, dl))
             if keep:
-                tris = []
+                tris, tris_uv = [], []
                 for fc in faces:
-                    pv = lay_pos[fc]
+                    pv, tv = lay_pos[fc], lay_uv[fc]
                     for k in range(1, len(pv) - 1):
                         tris.append((pv[0], pv[k], pv[k + 1]))
-                self.meshes[name] = dict(pos=pos, tris=np.array(tris, dtype=np.int64), skin=skin, bst=bst)
+                        tris_uv.append((tv[0], tv[k], tv[k + 1]))
+                # uv: every texture coordinate; tris_uv: each triangle's corners in it (a point can have several).
+                self.meshes[name] = dict(pos=pos, tris=np.array(tris, dtype=np.int64), skin=skin, bst=bst,
+                                         uv=np.stack([us, vs], axis=1), tris_uv=np.array(tris_uv, dtype=np.int64))
         assert r.d[r.p:r.p + 3] == b"AND", "DNA parse lost its place"
 
     # --- rig evaluation ---------------------------------------------------------------------------------------------
