@@ -41,6 +41,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pcqueue  # noqa: E402
 
+
+# Windows: never pop a console window for any child process (UnrealEditor-Cmd, UBT, Blender, git, powershell...).
+if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", False):
+    _popenInit = subprocess.Popen.__init__
+
+    def _popenNoWindow(self, *a, **kw):
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000  # CREATE_NO_WINDOW
+        _popenInit(self, *a, **kw)
+
+    subprocess.Popen.__init__ = _popenNoWindow
+    subprocess.Popen._rim3d_nowin = True
+
 IS_WIN = os.name == "nt"
 WARM_DEFAULTS = {
     "dir": r"C:\Dev\Rim3D-warm",

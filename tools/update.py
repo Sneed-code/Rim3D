@@ -34,6 +34,18 @@ import threading
 import time
 from pathlib import Path
 
+
+# Windows: never pop a console window for any child process (UnrealEditor-Cmd, UBT, Blender, git, powershell...).
+if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", False):
+    _popenInit = subprocess.Popen.__init__
+
+    def _popenNoWindow(self, *a, **kw):
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000  # CREATE_NO_WINDOW
+        _popenInit(self, *a, **kw)
+
+    subprocess.Popen.__init__ = _popenNoWindow
+    subprocess.Popen._rim3d_nowin = True
+
 ROOT = Path(__file__).resolve().parent.parent
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
