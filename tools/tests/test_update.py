@@ -441,3 +441,54 @@ class PlayFolderOnMain(unittest.TestCase):
         update.PLAY_FOLDER = str(Path(self.dir.name) / "elsewhere")
         update.pull(force_main=True)
         self.assertEqual(update.current_branch(), "main")
+
+
+class ArtCache(unittest.TestCase):
+    """A step with cacheDirs keeps what it wrote; the same key later copies it back instead of running."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "repo"
+        self.cache = Path(self.tmp.name) / "cache"
+        self.root.mkdir()
+        self.calls = []
+        for name, fake in (("STATE_DIR", Path(self.tmp.name) / "state"), ("save_stamps", lambda stamps: None),
+                           ("ROOT", self.root), ("ART_CACHE", self.cache),
+                           ("fingerprint", lambda step, *a, **k: step["name"] + "-v1"),
+                           ("run_logged", self.fake_run)):
+            old = getattr(update, name)
+            setattr(update, name, fake)
+            self.addCleanup(setattr, update, name, old)
+
+    def fake_run(self, cmd, log, cwd=None):
+        self.calls.append(cmd)
+        out = self.root / "out" / "hair"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "groom.abc").write_text("strands", encoding="utf-8")
+        return 0
+
+    def run_once(self):
+        steps = [{"name": "hair", "cacheDirs": ["out/hair"], "makes": ["out/hair/groom.abc"],
+                  "run": [{"python": ["grow.py"]}]}]
+        stamps = {}
+        code = update.run_steps(steps, stamps, {"hair": "hair-v1"}, [(steps[0], "run", "first run here")], "", "",
+                                [], set())
+        return code, stamps
+
+    def test_second_run_is_copied_from_the_cache(self):
+        self.assertEqual(self.run_once()[0], 0)
+        self.assertEqual(len(self.calls), 1)
+        (self.root / "out" / "hair" / "groom.abc").unlink()  # a fresh copy (the warm test copy) has no output
+        code, stamps = self.run_once()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls), 1)  # not run again
+        self.assertEqual((self.root / "out" / "hair" / "groom.abc").read_text(encoding="utf-8"), "strands")
+        self.assertEqual(stamps["hair"]["done"], "hair-v1")
+
+    def test_key_follows_the_steps_before(self):
+        steps = [{"name": "bodies", "run": [{"python": ["b.py"]}]},
+                 {"name": "hair", "after": ["bodies"], "raw": ["out/bodies"], "run": [{"python": ["h.py"]}]}]
+        k1 = update.cache_key(steps[1], steps)
+        update.fingerprint = lambda step, *a, **k: step["name"] + ("-v2" if step["name"] == "bodies" else "-v1")
+        self.assertNotEqual(k1, update.cache_key(steps[1], steps))

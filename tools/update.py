@@ -49,6 +49,12 @@ PLACES = {
 DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 4) // 4))
 RAM_RESERVE_GB = 4.0
 STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
+# Art cache (2026-12-16): a step with "cacheDirs" keeps the files it wrote there, keyed by its inputs and the keys of the
+# steps it builds on, in ART_CACHE (shared by the game folder and the PC queue's warm test copy). When the same key
+# comes up again (the warm copy testing a PR, then the game update after the merge), the files are copied back instead
+# of running Blender again. RIM3D_ARTCACHE=off turns it off. The newest ART_CACHE_KEEP keys of each step are kept.
+ART_CACHE = Path(os.environ.get("RIM3D_ARTCACHE") or (ROOT.parent / "Rim3D-artcache"))
+ART_CACHE_KEEP = 2
 
 
 def say(*parts):
@@ -517,6 +523,10 @@ def update(args):
     if unknown:
         raise SystemExit("no such step: " + ", ".join(unknown) + " (python tools/update.py --list)")
 
+    if getattr(args, "seed_art_cache", False):
+        say(f"art cache {ART_CACHE}: {cache_seed(steps, stamps, prints)} steps seeded")
+        return 0
+
     if args.adopt:
         for s in steps:
             stamps[s["name"]] = {"done": prints[s["name"]], "when": time.strftime("%Y-%m-%d %H:%M")}
@@ -533,13 +543,19 @@ def update(args):
     failed = []
     ran = set()
     try:
-        return run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        code = run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
         save_stamps(stamps)
         say("stopped part way through; the unfinished art step runs again next time (run update-and-play again)")
         return 2
+    if art_cache_on():  # up-to-date output that the cache doesn't have yet (made before the cache existed)
+        try:
+            cache_seed(steps, stamps, {s["name"]: fingerprint(s) for s in steps}, only_missing=True)
+        except OSError as e:
+            say(f"art cache not seeded ({e})")
+    return code
 
 
 INTERRUPTED_CODES = {130, -2, 0xC000013A, -1073741510}  # Ctrl+C / console closed (POSIX, Windows STATUS_CONTROL_C_EXIT)
@@ -583,7 +599,8 @@ def step_deps(steps):
     for i, step in enumerate(steps):
         need = set(step.get("after", [])) | set(step.get("coveredBy", [])) | set(step.get("waitsFor", []))
         for earlier in steps[:i]:
-            if _paths_overlap(step.get("raw", []) + step.get("makes", []), earlier.get("makes", [])):
+            if _paths_overlap(step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", []),
+                              earlier.get("makes", []) + earlier.get("cacheDirs", [])):
                 need.add(earlier["name"])
         if uses_unreal(step):
             if last_unreal:
@@ -631,6 +648,116 @@ def _run_step_commands(step, engine, blender, results):
         results.put((name, "failed", f"could not run: {e}"))
 
 
+def art_cache_on():
+    return os.environ.get("RIM3D_ARTCACHE", "").lower() != "off"
+
+
+def cache_key(step, steps, memo=None, root=None):
+    """The art cache key: the step's own inputs (raw folders other steps write left out) plus the keys of the steps it
+    comes after or whose output it reads. Same key = same output, in any copy of the repo."""
+    root = Path(root or ROOT)
+    memo = {} if memo is None else memo
+    name = step["name"]
+    if name in memo:
+        return memo[name]
+    i = next(k for k, s in enumerate(steps) if s["name"] == name)
+    earlier = steps[:i]
+    made = lambda s: s.get("makes", []) + s.get("cacheDirs", [])  # noqa: E731
+    own_raw = [r for r in step.get("raw", []) if not any(_paths_overlap([r], made(e)) for e in earlier)]
+    upstream = [e for e in earlier if e["name"] in step.get("after", []) or _paths_overlap(step.get("raw", []), made(e))]
+    h = hashlib.sha256(fingerprint(dict(step, raw=own_raw), root).encode())
+    for e in upstream:
+        h.update(f"{e['name']} {cache_key(e, steps, memo, root)}\n".encode())
+    memo[name] = h.hexdigest()[:32]
+    return memo[name]
+
+
+def cache_listing(step, root=None):
+    """{relative path: (size, mtime_ns)} of every file under the step's cacheDirs."""
+    root = Path(root or ROOT)
+    out = {}
+    for rel in step.get("cacheDirs", []):
+        base = root / expand(rel)
+        if base.is_file():
+            st = base.stat()
+            out[base.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+            continue
+        for dirpath, _, files in os.walk(base):
+            for f in files:
+                fp = Path(dirpath) / f
+                try:
+                    st = fp.stat()
+                except OSError:
+                    continue
+                out[fp.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def cache_store(step, key, before, root=None, cache=None):
+    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many."""
+    root = Path(root or ROOT)
+    import shutil
+    cache = Path(cache or ART_CACHE)
+    after = cache_listing(step, root)
+    wrote = sorted(f for f, v in after.items() if before.get(f) != v)
+    home = cache / step["name"]
+    tmp = home / f".{key}.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    for rel in wrote:
+        dst = tmp / "files" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / rel, dst)
+    tmp.mkdir(parents=True, exist_ok=True)
+    (tmp / "manifest.json").write_text(json.dumps({"files": wrote, "when": time.strftime("%Y-%m-%d %H:%M")}),
+                                       encoding="utf-8")
+    shutil.rmtree(home / key, ignore_errors=True)
+    os.replace(tmp, home / key)
+    entries = sorted((d for d in home.iterdir() if d.is_dir() and not d.name.startswith(".")),
+                     key=lambda d: d.stat().st_mtime, reverse=True)
+    for old in entries[ART_CACHE_KEEP:]:
+        shutil.rmtree(old, ignore_errors=True)
+    return len(wrote)
+
+
+def cache_restore(step, key, root=None, cache=None):
+    """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
+    root = Path(root or ROOT)
+    import shutil
+    entry = Path(cache or ART_CACHE) / step["name"] / key
+    try:
+        files = json.loads((entry / "manifest.json").read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError):
+        return False
+    try:
+        for rel in files:
+            dst = root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(entry / "files" / rel, dst)
+        os.utime(entry, None)  # recently used: kept longer
+    except OSError:
+        return False
+    return all((root / expand(m)).exists() for m in step.get("makes", []))
+
+
+def cache_seed(steps, stamps, prints, root=None, cache=None, only_missing=False):
+    """Stores the current output of each cached step that is up to date here (all its cacheDirs files)."""
+    root = Path(root or ROOT)
+    memo = {}
+    n = 0
+    for step in steps:
+        if not step.get("cacheDirs") or stamps.get(step["name"], {}).get("done") != prints[step["name"]]:
+            continue
+        if not all((root / expand(m)).exists() for m in step.get("makes", [])):
+            continue
+        key = cache_key(step, steps, memo, root)
+        if only_missing and (Path(cache or ART_CACHE) / step["name"] / key / "manifest.json").exists():
+            continue
+        count = cache_store(step, key, {}, root, cache)
+        say(f"art cache: {step['name']} seeded ({count} files)")
+        n += 1
+    return n
+
+
 def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jobs=None):
     """Runs the 'run' decisions, several at once: a step starts once every step it waits for (step_deps) is finished,
     an Unreal step only when no other is running, a Blender/Python step only while fewer than `jobs` are running, and
@@ -638,6 +765,8 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     as each step finishes, with its fingerprint taken then."""
     jobs = max(1, jobs or DEFAULT_JOBS)
     deps = step_deps(steps)
+    keys = {}  # art cache keys, worked out when first needed
+    before = {}  # name -> cacheDirs listing taken just before the step started
     pending = list(decisions)
     finished = set()
     running = {}  # name -> (step, started, thread)
@@ -687,6 +816,16 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     finished.add(name)
                     continue
                 decision, why = "run", why.replace("done by", "instead of")
+            if step.get("cacheDirs") and art_cache_on() and why != "asked for":
+                key = cache_key(step, steps, keys)
+                if cache_restore(step, key):
+                    pending.remove(entry)
+                    finished.add(name)
+                    ran.add(name)
+                    stamp_done(stamps, step)
+                    save_stamps(stamps)
+                    say(f"+ {name}: copied from the art cache ({why}; same inputs ran before)")
+                    continue
             room = room_for(step)
             if room == "ram":
                 break  # nothing later starts ahead of it, or small steps could keep a big one waiting
@@ -694,6 +833,8 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                 continue
             pending.remove(entry)
             say(f"+ {name}: {step.get('what', '')} ({why})")
+            if step.get("cacheDirs") and art_cache_on():
+                before[name] = cache_listing(step)
             thread = threading.Thread(target=_run_step_commands, args=(step, engine, blender, results), daemon=True)
             running[name] = (step, time.time(), thread)
             thread.start()
@@ -707,6 +848,12 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
         if outcome == "ok":
             ran.add(name)
             stamp_done(stamps, step)
+            if name in before:
+                try:
+                    count = cache_store(step, cache_key(step, steps, keys), before.pop(name))
+                    say(f"  {name}: {count} files kept in the art cache")
+                except OSError as e:
+                    say(f"  {name}: art cache not written ({e})")
             for s in steps:  # steps this one covers count as done too
                 if name in s.get("coveredBy", []) and any(d[0] is s and d[1] == "covered" for d in decisions):
                     stamp_done(stamps, s)
@@ -780,6 +927,8 @@ def main(argv=None):
     p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
     p.add_argument("--no-art", action="store_true")
+    p.add_argument("--seed-art-cache", action="store_true",
+                   help="store the current output of up-to-date cached art steps in the art cache, change nothing else")
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
     p.add_argument("--engine", default=DEFAULT_ENGINE)
     p.add_argument("--threads", type=int, default=None,
@@ -789,7 +938,7 @@ def main(argv=None):
     args = p.parse_args(argv)
     disable_quick_edit()
 
-    if args.list or args.adopt:
+    if args.list or args.adopt or args.seed_art_cache:
         return update(args)
     take_lock()
     atexit.register(release_lock)

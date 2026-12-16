@@ -33,6 +33,12 @@ result waits in a file.
   Runner v6: PR tests are weighed once (a branch changing `tools/art_steps.json` or build rules is **heavy**);
   light ones batch together and run before heavy ones, so a small PR never waits behind hair or body art steps.
   A PR test still waits for a fresh earlier job of its own thread. Don't queue your own clone test: use `test`.
+- **Merge watch** (runner v7): PR tests waiting with none running for 3 h of PC hours (quiet hours don't count) goes in
+  `problems.log` and the status line. It never stops or touches a running job; a long batch that runs resets it.
+- **No one-off PR tests** (v7): `add` refuses a job named like `<tag>-test2` or running `pc_test`/`*_test.ps1`/`test.ps1`
+  (a thread's own clone and full build); use `test`. `--allow-oneoff` for a test that is not a PR test.
+- **Heavy** PR tests (v7) also include branches changing an input of a Blender art step; with the art cache
+  (`docs/setup/update.md`) a heavy step the game already ran is copied, not rerun.
 - Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
