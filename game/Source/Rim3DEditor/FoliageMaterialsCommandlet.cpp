@@ -125,6 +125,16 @@ namespace
 		return Node;
 	}
 
+	UMaterialExpressionCustom* FolCustom(UMaterial* Material, const TCHAR* Description, ECustomMaterialOutputType Output, const FString& Code, int32 Y)
+	{
+		auto* Custom = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -300, Y));
+		Custom->Description = Description;
+		Custom->OutputType = Output;
+		Custom->Code = Code;
+		Custom->Inputs.Reset();
+		return Custom;
+	}
+
 	void FolInput(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From, int32 Output = 0)
 	{
 		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
@@ -212,16 +222,6 @@ namespace
 		FolInput(Wind, TEXT("Leaf"), FolScalar(Material, TEXT("Leaf"), 1.0f, Y + 540));
 		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
 		return Wind;
-	}
-
-	UMaterialExpressionCustom* FolCustom(UMaterial* Material, const TCHAR* Description, ECustomMaterialOutputType Output, const FString& Code, int32 Y)
-	{
-		auto* Custom = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -300, Y));
-		Custom->Description = Description;
-		Custom->OutputType = Output;
-		Custom->Code = Code;
-		Custom->Inputs.Reset();
-		return Custom;
 	}
 
 	/** The master. Its texture parameters start with one plant's virtual textures (every Megascans texture is one). */
