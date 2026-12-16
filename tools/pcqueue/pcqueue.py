@@ -95,7 +95,7 @@ DEFAULTS.update({"sideSlots": 3, "sideExtraRamGb": 6})
 # jobs in queue order; a plain job queued more than staleHours ago goes behind the fresh ones. A PR test still waits
 # for a fresh earlier job of its own thread (same tag).
 DEFAULTS.update({"staleHours": 18})
-RUNNER_VERSION = 5
+RUNNER_VERSION = 6
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -589,15 +589,44 @@ def pcqQueuedAt(job, path=None):
         return time.time()
 
 
+HEAVY_PR_FILES = ("tools/art_steps.json",)  # a PR that adds art steps runs Blender/commandlets in its test
+HEAVY_PR_PATTERNS = ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")  # build rules: a clean rebuild
+
+
+def pcqPrWeight(changed):
+    """'heavy' for a PR test that runs art steps or a clean rebuild, else 'light' (a small compile at most)."""
+    import fnmatch
+    for f in changed:
+        if f in HEAVY_PR_FILES or any(fnmatch.fnmatch(f, pat) for pat in HEAVY_PR_PATTERNS):
+            return "heavy"
+    return "light"
+
+
+def pcqPrChanged(repo, branch):
+    """Files a PR branch changes against origin/main (fetched into repo; nothing checked out). None if unreadable."""
+    ref = "refs/pcq/weigh"
+    git = ["git", "-C", str(repo)]
+    try:
+        if subprocess.run(git + ["fetch", "--quiet", "origin", f"+{branch}:{ref}", "main:refs/remotes/origin/main"],
+                          capture_output=True, timeout=120).returncode != 0:
+            return None
+        r = subprocess.run(git + ["diff", "--name-only", f"origin/main...{ref}"], capture_output=True, text=True,
+                           timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.split() if r.returncode == 0 else None
+
+
 def pcqBuildRank(job, stale_hours, now=None):
-    """Build-lane order: 0 PR tests, 1 game updates and the warm build, 2 other jobs, 3 stale other jobs."""
+    """Build-lane order: 0 light PR tests, 1 heavy PR tests (art steps, clean rebuild), 2 game updates and the warm
+    build, 3 other jobs, 4 stale other jobs."""
     kind = job.get("kind")
     if kind == "prtest":
-        return 0
+        return 1 if job.get("weight") == "heavy" else 0
     if kind in ("game-update", "warm-main"):
-        return 1
+        return 2
     age_h = ((now or time.time()) - pcqQueuedAt(job)) / 3600.0
-    return 3 if stale_hours and age_h > float(stale_hours) else 2
+    return 4 if stale_hours and age_h > float(stale_hours) else 3
 
 
 def pcqSlotLane(key):
@@ -938,6 +967,11 @@ class Runner:
         A PR test pulls the PR tests queued after it into the same batch (one build, one smoke run)."""
         mine = [(j, p) for j, p in pending if self.laneOf(j) == lane]
         if lane == "build":  # stable: queue order within a rank
+            for j, p in mine:  # weigh each PR test once, so light ones batch and run before heavy ones
+                if j.get("kind") == "prtest" and not j.get("weight") and j.get("branch"):
+                    changed = pcqPrChanged(self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D", j["branch"])
+                    j["weight"] = pcqPrWeight(changed) if changed is not None else "light"
+                    pcqWrite(p, j)
             now = time.time()
             mine.sort(key=lambda jp: pcqBuildRank(jp[0], self.cfg.get("staleHours"), now))
         if not mine:
@@ -970,6 +1004,7 @@ class Runner:
                     if len(members) >= int(self.cfg.get("batchMax", 4)):
                         break
                     if (j.get("kind") == "prtest" and not j.get("solo") and not self.blocker(j, lane)
+                            and (j.get("weight") or "light") == (job.get("weight") or "light")
                             and not self.retryHold(j) and not self.dependsOn(j, pending)):
                         members.append((j, p))
         return (job, path), None, members
@@ -1451,14 +1486,19 @@ def pcqSelftest(say=print):
             if pcqProcessAlive(pid):
                 bad.append(f"{name} (pid {pid}) still running")
                 pcqKillPids({pid: (pcqSnapshot() or {}).get(pid, (0, None))[1]})
+        if pcqPrWeight(["game/Source/Rim3D/X.cpp", "BACKLOG.md"]) != "light" or pcqPrWeight(
+                ["tools/art_steps.json"]) != "heavy":
+            bad.append("PR weight")
         # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
         now = time.time()
         old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
         new = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
         order = sorted([{"id": f"{old}-aaaaaa-test"}, {"id": f"{new}-bbbbbb-art"}, {"id": f"{old}-cccccc-update",
-                         "kind": "game-update"}, {"id": f"{new}-dddddd-test", "kind": "prtest"}],
+                         "kind": "game-update"}, {"id": f"{old}-eeeeee-test", "kind": "prtest", "weight": "heavy"},
+                        {"id": f"{new}-dddddd-test", "kind": "prtest", "weight": "light"}],
                        key=lambda j: pcqBuildRank(j, 18, now))
-        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "cccccc-update", "bbbbbb-art", "aaaaaa-test"]:
+        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "eeeeee-test", "cccccc-update", "bbbbbb-art",
+                                                          "aaaaaa-test"]:
             bad.append("build lane order: " + ", ".join(j["id"] for j in order))
         probs = pcqTail(root / "problems.log", 50)
         if probs.count("stalled") < 3 or "left processes running" not in probs:

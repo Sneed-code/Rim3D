@@ -30,6 +30,8 @@ result waits in a file.
 - **Build lane order** (runner v5, 2026-12-16): PR tests (`test`, batched) first, then game updates and the nightly
   warm build, then other jobs oldest first; a plain job queued more than `staleHours` (18) ago goes behind the fresh
   ones. (On 2026-12-16 the day before's one-off clone tests, 1-2.5 h each, held the lane from 9 am and no PR merged.)
+  Runner v6: PR tests are weighed once (a branch changing `tools/art_steps.json` or build rules is **heavy**);
+  light ones batch together and run before heavy ones, so a small PR never waits behind hair or body art steps.
   A PR test still waits for a fresh earlier job of its own thread. Don't queue your own clone test: use `test`.
 - Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
