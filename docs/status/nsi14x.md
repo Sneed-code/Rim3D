@@ -8,3 +8,17 @@
   settings.json turns it off.
 - Goes live by itself: the installed runner self-updates from main when the build lane is idle.
 - Blender 5.3.1 installs into the `Blender 5.3` folder, so no path changes are needed.
+
+## Round 2 (runner v12): stop the windows being created at all
+
+sneed: hiding after they appear still flashes and steals his typing. Diagnosis on the PC (2026-12-17 09:42 QLD):
+- Main source: PR-test/update art steps. pythonw `update.py` -> pythonw `tools/makehuman/mh_creator.py` -> `blender.exe`
+  (a console program). pythonw has no console, so each Blender run made a new visible console. #674 hid update.py's own
+  children, but not the grandchildren its Python scripts start.
+- Codex 0.178.0-alpha.5 (installed 12-16) sandboxed scripts: python run.py -> blender.exe also got new consoles.
+- Fix: the runner writes `usercustomize.py` (text in `PCQ_USERCUSTOMIZE`) into its Python's user site-packages. Every new
+  Python process of that user imports it; inside queue jobs (`PCQUEUE_JOB` set) or with `RIM3D_HIDE_CONSOLES=1`
+  (run_astra.py sets it for Codex) every child starts with CREATE_NO_WINDOW, so Blender gets a hidden console. A
+  foreign usercustomize.py is left alone and reported in problems.log.
+- Briefs (`astra_backlog/briefs/_shared.md`, `codex_assets/_common.md`) tell Codex/Astra never to open windows.
+- The v11 watcher stays as a safety net for anything else.

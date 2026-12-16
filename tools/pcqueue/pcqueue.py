@@ -149,7 +149,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 11
+RUNNER_VERSION = 12
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -330,6 +330,33 @@ def pcqHideConsolesNow(names):
             u32.ShowWindow(hwnd, 0)  # SW_HIDE: the program keeps running, only the window goes
             hid += 1
     return hid
+
+
+# Written by the runner into its Python's user site-packages (runner v12): every new Python process of this user imports
+# it, and inside queue jobs it starts every child with a hidden console (kept here, not in a file of its own, so an
+# older runner's self-update brings it along).
+PCQ_USERCUSTOMIZE = '# Rim3D PC queue (runner v12): no console windows from queue jobs. Installed by pcqueue.py into this Python\'s user\n# site-packages, so every new Python process of this user imports it; it acts only inside queue jobs (PCQUEUE_JOB set,\n# inherited by everything a job starts, Codex/Astra included) or where RIM3D_HIDE_CONSOLES=1.\n# Why: a job\'s pythonw scripts (update.py -> mh_creator.py) and Codex\'s sandboxed scripts start blender.exe, a console\n# program; with no console to share it opened a new black window that stole focus (sneed 2026-12-17). Every child they\n# start now gets CREATE_NO_WINDOW (a hidden console its own children share); a request for a new console is turned\n# into a hidden one. DETACHED_PROCESS (no console at all) is left alone. rim3d-usercustomize-marker\nimport os\n\nif os.name == "nt" and (os.environ.get("PCQUEUE_JOB") or os.environ.get("RIM3D_HIDE_CONSOLES") == "1"):\n    try:\n        import subprocess as _rim3dSp\n\n        if not getattr(_rim3dSp.Popen, "rim3dHidden", False):\n            _rim3dBase = _rim3dSp.Popen\n\n            class _Rim3dHiddenPopen(_rim3dBase):\n                rim3dHidden = True\n                pcqHidden = True\n\n                def __init__(self, *args, **kw):\n                    flags = kw.get("creationflags") or 0\n                    if not flags & 0x00000008:  # DETACHED_PROCESS\n                        kw["creationflags"] = (flags & ~0x00000010) | 0x08000000  # -CREATE_NEW_CONSOLE +CREATE_NO_WINDOW\n                    super().__init__(*args, **kw)\n\n            _rim3dSp.Popen = _Rim3dHiddenPopen\n    except Exception:  # noqa: BLE001 - never break a Python start\n        pass\n'
+
+
+def pcqInstallUserCustomize(site_dir=None):
+    """Puts PCQ_USERCUSTOMIZE into this Python's user site-packages as usercustomize.py. Leaves a usercustomize.py
+    that isn't ours alone. Returns "installed", "same" or "foreign"."""
+    if site_dir is None:
+        import site
+        site_dir = site.getusersitepackages()
+    dest = Path(site_dir) / "usercustomize.py"
+    data = PCQ_USERCUSTOMIZE.encode("utf-8")
+    if dest.exists():
+        old = dest.read_bytes().replace(b"\r\n", b"\n")
+        if old == data:
+            return "same"
+        if b"rim3d-usercustomize-marker" not in old:
+            return "foreign"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, dest)
+    return "installed"
 
 
 def pcqStartConsoleHider(get_cfg):
@@ -1670,6 +1697,14 @@ class Runner:
             self.tidy()
             if not self.once:
                 pcqStartConsoleHider(lambda: self.cfg)
+                if IS_WIN:
+                    try:
+                        how = pcqInstallUserCustomize()
+                    except OSError as e:
+                        how = f"failed ({e})"
+                    self.log(f"usercustomize.py (hidden job consoles): {how}")
+                    if how.startswith(("foreign", "failed")):
+                        self.problem("-", f"usercustomize.py not installed: {how}; job consoles may pop up")
             while True:
                 self.cfg = pcqSettings(self.root)
                 self.syncSlots()
