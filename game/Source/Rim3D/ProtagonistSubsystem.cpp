@@ -35,6 +35,7 @@
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
