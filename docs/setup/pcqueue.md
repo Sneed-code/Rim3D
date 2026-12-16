@@ -19,7 +19,10 @@ result waits in a file.
 ## What the runner does
 
 - **Two lanes** (2026-12-15): the **build lane** runs one job at a time (builds, smokes, art steps, updates, Blender);
-  the **side lane** runs one job beside it: jobs that only wait on the cloud (Neon via `agy`, Codex/Astra). A job is
+  the **side lane** runs up to `sideSlots` (default 3, runner v4) jobs beside it: jobs that mostly wait on the cloud
+  (Neon via `agy`, Codex/Astra). The first side job always may start; each extra one only while the PC has
+  `sideExtraRamGb` (default 6) GB of RAM free. Side jobs of one thread run one after another unless the later one
+  says `"parallel": true` (`add --parallel`); the Astra backlog (`tools/astra_backlog/`) uses that. A job is
   side if it says `"lane": "side"` (`add --lane side`), or if its command and the script it runs name agy/codex/astra
   and nothing that builds or runs Unreal or Blender. A job never starts while an earlier job of the same thread (same
   tag in the id, like `7gbsjl`, or listed in `"after"`) is queued or running in the other lane, so a thread's Neon job
@@ -30,10 +33,44 @@ result waits in a file.
 - **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
   `--anytime` ignores this.
 - Runs the command below normal priority with no window (the build governor still limits cores), output to
-  `logs\<id>.log`, stops it after `timeoutMin` (default 240).
+  `logs\<id>.log`, stops it after `timeoutMin` (default 150 build lane, 240 side lane; **capped** at 240 build / 360
+  side whatever the job asks; `prtestTimeoutMin` 240 per batch).
 - Writes `done\<id>.json`: `status` (`ok`, `failed`, `timeout`, `cancelled`, `interrupted`), `exitCode`, `started`,
   `finished`, `logTail` (last 60 lines), `log`.
 - If the PC restarts mid-job, the job is queued again once, then marked `interrupted`.
+
+## Self-healing: no job can hold the queue (2026-12-15)
+
+One job (an Astra hair run whose compile was starved of RAM) held the build lane for 9.5 hours with 21 jobs waiting.
+Runner version 3 makes that impossible:
+
+- **Stall watchdog**: every minute it measures the job's whole process tree (CPU time and disk/network I/O of every
+  process, through Windows APIs) and its log. A job is making progress when its log grows or its processes use about
+  1 s of CPU or 256 KB of I/O a minute (side lane: 0.2 s / 16 KB). **No progress for 25 min (side lane 60 min) ->
+  killed as `stalled`.** Long waits inside a job are fine as long as it prints a line now and then (every 10 min is
+  plenty): a waiting job that prints nothing for 25 minutes looks stuck. A job may set `"stallMin"` (at most 120).
+- **RAM starvation**: under 1.5 GB of RAM available on the PC for 15 minutes while a build-lane job runs -> killed
+  as `ram-starved` (a compile paging to disk crawls for hours).
+- **One retry**: a `stalled` or `ram-starved` job goes back in the queue under its id, 15 minutes later, without
+  holding up the jobs behind it (a RAM-starved one also waits for 8 GB free, at most an hour). If it gets stuck again
+  it is finished for good. `"noRetry": true` turns the retry off.
+- **Why it failed**: `done\<id>.json` gets `reason` in plain words (and `problems` for earlier attempts); `wait`/`show`
+  print it as `WHY:`; the job log ends with `== watchdog: ...`; `problems.log` has one line per kill, retry, leftover and
+  hour-long block, and `pcqueue.py status` lists the last 24 hours. **Threads: read `reason` and fix the job, don't
+  just queue it again.**
+- **Leftovers**: editors, compilers, Blender and the game that a finished job left running are killed (they would
+  block the next job as "busy").
+- **Hung runner**: a runner whose heartbeat is 15 minutes old is replaced by the next task start; its jobs are watched
+  to their end (their pid is in `running\<id>.json`), never started twice.
+- **Self-update**: the installed runner (`C:\Tools\PcQueue`) checks `origin/main` every 30 minutes while idle; when
+  main's runner files differ (and are not an older `RUNNER_VERSION`) it runs main's **selftest** first, installs them
+  (old ones kept as `*.prev`) and restarts. So a merged runner change goes live by itself; no install paste.
+- `python C:\Tools\PcQueue\pcqueue.py selftest` checks all of this on the PC in a temp queue (about 30 s).
+  `tools/pcqueue/switch.py [--ref origin/<branch>]` switches the runner now, even mid-job (selftest first; running jobs
+  are adopted, not restarted).
+- A PR that merges by GitHub auto-merge (no PC test) gets its game update from a side-lane job:
+  `pcqueue.py add --name <tag>-after-merge --lane side --light -- python C:\Tools\PcQueue\prtest.py --queue
+  C:\Dev\Rim3D\game\Saved\PcQueue --update-after-merge <PR>` (waits up to 4 h, then queues one game update).
 
 - `"expires": "YYYY-MM-DD HH:MM:SS"`: a job not started by then is finished as `expired`.
 - **Daily** (settings `daily`): at 21:30 it adds `warm-main` (dropped if not started by 22:30, stopped after 110 min, so it ends before bedtime): the warm copy is set to
@@ -119,7 +156,7 @@ Read the result in `done/<id>.json` and the log in `logs/<id>.log`.
 
 ## Rules
 
-- One job at a time; never start Unreal or Blender work outside the queue while queued work waits.
+- One build job at a time; never start Unreal or Blender work outside the queue while queued work waits.
 - The after-merge game update (`python tools\update.py` in `C:\Dev\Rim3D`) goes through the queue like any other job.
 - Never delete `runner.lock` or `update.lock` by hand; the runner and `update.py` clear stale ones themselves.
-- `settings.json` in the queue folder can change `quietStart`, `quietEnd`, `lockFiles`, `busyProcesses`, `keepDays`.
+- `settings.json` in the queue folder can change `quietStart`, `quietEnd`, `sideSlots`, `sideExtraRamGb`, `lockFiles`, `busyProcesses`, `keepDays`.

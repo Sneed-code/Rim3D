@@ -17,11 +17,11 @@ run_one() {
   local name="$1" dir="$OUT/$1"
   mkdir -p "$dir"
   if [ -f "$dir/contact_sheet.jpg" ]; then echo "skip $name (done)"; return; fi
-  cp "$HERE/$name.md" "$dir/BRIEF.md"
+  { cat "$HERE/$name.md"; echo; cat "$HERE/../astra_final_quality.md"; } > "$dir/BRIEF.md"  # sneed 2026-12-15: final quality, iterate
   [ -f "$HERE/${name}_reference.png" ] && cp "$HERE/${name}_reference.png" "$dir/reference.png"
   echo "start $name $(date +%H:%M:%S)" | tee -a "$dir/neon_times.txt"
   ( cd "$dir" && "$AGY" --model "$MODEL" --sandbox --dangerously-skip-permissions --output-format json -p \
-    "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Work only inside this folder. Run Blender only in background mode: blender -b --factory-startup -P script.py (Blender is under C:\\Program Files\\Blender Foundation\\). Deliver every file the brief lists, including the previews, preview_anim.gif, contact_sheet.jpg and README.md, and do the self-critique improvement pass." \
+    "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Work only inside this folder. Run Blender only in background mode: blender -b --factory-startup -P script.py (Blender is under C:\\Program Files\\Blender Foundation\\). Deliver every file the brief lists, including the previews, preview_anim.gif, contact_sheet.jpg and README.md, and refine with the critique passes in its FINAL QUALITY section until there are no visible flaws." \
     </dev/null > neon.log 2> neon.err.log )
   echo "end $name $(date +%H:%M:%S) exit $? sheet=$([ -f "$dir/contact_sheet.jpg" ] && echo yes || echo NO)" | tee -a "$dir/neon_times.txt"
 }

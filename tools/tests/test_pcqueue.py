@@ -219,5 +219,76 @@ class PcQueueTest(unittest.TestCase):
         self.assertGreaterEqual(self.result(other)["started"], r["finished"])
 
 
+    # ---- watchdog (2026-12-15: one job held the queue for 9.5 hours)
+
+    def fast(self, **extra):
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg.update({"watchSeconds": 0.3, "stallMin": {"build": 0.05, "side": 0.05}, "retryDelayMin": 0}, **extra)
+        (self.root / "settings.json").write_text(json.dumps(cfg))
+
+    def test_selftest_passes_here(self):
+        self.assertEqual(pcqueue.pcqSelftest(say=lambda m: None), [])
+
+    def test_stuck_job_is_stopped_retried_once_and_explained(self):
+        self.fast()
+        job = self.add("silent", "import time; time.sleep(60)")
+        after = self.add("next", "print('runs after')")
+        self.run_once()
+        r = self.result(job)
+        self.assertEqual(r["status"], "stalled")
+        self.assertEqual(r["attempts"], 2)
+        self.assertIn("no new log output", r["reason"])
+        self.assertEqual(len(r["problems"]), 1)
+        self.assertEqual(self.result(after)["status"], "ok")
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "status"])
+        self.assertIn("watchdog, last 24 h", out.getvalue())
+        self.assertIn("WHY:", out.getvalue())
+
+    def test_busy_job_with_output_is_not_stalled(self):
+        self.fast()
+        job = self.add("chatty", "import time\nfor i in range(12):\n print(i, flush=True); time.sleep(0.4)")
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "ok")
+
+    def test_busy_cpu_without_output_is_not_stalled(self):
+        self.fast()
+        job = self.add("crunch", "import time\nt = time.time()\nwhile time.time() - t < 5: pass")
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "ok")
+
+    def test_ram_starved_job_waits_for_ram_before_its_retry(self):
+        self.fast(ramLowGb=10 ** 6, ramStarveMin=0.02, ramStartGb=10 ** 6, ramWaitMaxMin=30, maxAttempts=2)
+        job = self.add("compile", "import time\nfor i in range(100):\n print(i, flush=True); time.sleep(0.2)")
+        self.run_once()
+        pending = json.loads((self.root / "pending" / f"{job['id']}.json").read_text())
+        self.assertTrue(pending["ramWait"])
+        self.assertIn("ram-starved", pending["lastProblem"])
+        self.assertIn("waiting for free RAM", pending["waiting"])
+
+    def test_timeout_is_capped_per_lane(self):
+        r = pcqueue.Runner(self.root, once=True)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 900}, "build"), 240)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 60}, "build"), 60)
+        self.assertEqual(r.timeoutFor({}, "side"), 240)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 900}, "side"), 360)
+
+    def test_hung_runner_is_replaced(self):
+        import subprocess as sp
+        hung = sp.Popen([PY, "-c", "import time; time.sleep(60)"])
+        try:
+            (self.root / "runner.lock").write_text(f"{hung.pid} x\n")
+            (self.root / "runner.json").write_text(json.dumps({"pid": hung.pid}))
+            runner = pcqueue.Runner(self.root, once=True)
+            self.assertFalse(runner.takeLock())  # heartbeat fresh: a live runner, stand down
+            os.utime(self.root / "runner.json", (0, 0))
+            self.assertTrue(runner.takeLock())  # heartbeat 15+ min old: hung, replaced
+            hung.wait(timeout=10)
+            runner.releaseLock()
+        finally:
+            hung.kill()
+            hung.wait()
+
+
 if __name__ == "__main__":
     unittest.main()
