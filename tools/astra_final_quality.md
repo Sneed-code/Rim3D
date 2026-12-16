@@ -37,17 +37,33 @@ and say so in `critique.md`. A job with references is not finished while a visib
 - **Wet**: a `T_<Name>_WetMask.png` (white where rain wets and darkens the surface, black under cover and on
   glass/inside), or the job's own wet rule if it gives one; the game makes surfaces glossy and dark in rain.
 
-## 3. Refine: 2-5 purposeful passes (more only for complex assets)
+## 3. Refine: passes A, B, C, then stop unless something visible is left
 After the first full build, run this loop. Each pass must have a named purpose and a list of specific defects to fix.
 - **Pass A, form**: geometry, proportions, construction, silhouette, bevels, joints, soft-body shapes.
 - **Pass B, surface**: materials, texture scale and resolution, normal/roughness detail, tiling, weathering, wet mask.
 - **Pass C, inspection**: render each asset (Cycles) in **three lights** (hard noon sun, overcast/soft, warm interior
   or dusk), **close-ups at full resolution** of the most detailed and the most exposed areas (open the PNGs at 100 %),
   and a **game-distance** view (the player's camera at 3-8 m, plus 30 m for big things). Look as a picky AAA art
-  director. Write the defects you see into `critique.md` (pass number, defect, fix), fix them, render again.
-- Repeat a pass only while you can name a visible improvement. **Stop when**: no visible defects; it matches the reference
-  images in shape, look and quality; it looks convincing at its viewing distances; further changes would be negligible.
-- Never regenerate parts that already pass; change only what the critique names.
+  director. Write **every** defect you see into `critique.md` (pass number, defect, fix) and fix them **all in this
+  pass**, including the small ones only visible at 100 %: batch them, do not save them for later passes.
+- **After pass C, decide in one line in `critique.md`** ("Pass D needed: ..." or "Stop: ..."). A pass D (and E) is
+  for a defect that **is still there after the C fixes** and is one of:
+  1. visible in the three-light renders or at game distance (shape, proportion, material, colour, tiling, weathering);
+  2. a visible difference from the reference images;
+  3. a functional fault: floating or disconnected parts, clipping or gaps, out of bounds, broken sockets, pivots,
+     break groups, export or re-import fault, a failed acceptance check.
+  A defect that only shows in a 100 % crop and is cosmetic (a scratch direction, one stray strand, a tiny seam) is
+  fixed in the pass where you found it, with **no new full review round** for it.
+- **Later passes re-render only what changed**: re-render the pieces you touched (same angles and lights) and reuse
+  the accepted renders of the rest; do not rebuild or re-render the whole set for one piece.
+- **Cap: 5 passes (A-E) per job or part.** More only for a failed acceptance check or a functional fault (item 3),
+  and say which in `critique.md`. Polishing past the cap does not happen: if something visible still needs work at
+  the cap, write it in `critique.md` under "Left for a follow-up" so Claude can queue a small focused job.
+- **Stop when**: no visible defects; it matches the reference images in shape, look and quality; it looks
+  convincing at its viewing distances. Never regenerate parts that already pass; change only what the critique names.
+- This is not a lower bar: every flaw you can see still gets fixed. It only stops repeat review rounds that change
+  nothing visible (sneed's 2026-12-16 audit: passes after the third changed under 0.3 % of the compare sheets in most
+  parts while costing about a fifth of the Astra quota).
 
 ## 4. Final validation
 Export as the job says, **re-import the exported files into a fresh Blender scene** and render them again (the
