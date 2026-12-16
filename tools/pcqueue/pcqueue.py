@@ -136,10 +136,15 @@ DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": 
                  "mainCheckTimeoutMin": 150, "batchMaxBusy": 8, "batchBusyAt": 8,
                  "lightSkipGlobs": ["*.md", "docs/*", "tools/pcqueue/*", "tools/tests/test_pcqueue.py",
                                     "tools/tests/test_prtest.py"]})
+# Light PR sweep (sneed 2026-12-17): every sweepEveryMin, open non-draft PRs of this repo that change only lightSkipGlobs
+# get the usual side-lane merge job (green GitHub checks -> merge -> one game update) even if no thread queued a test, so
+# a docs/scripts/briefs PR never sits unmerged. Each PR head is looked at once (sweep.json); at most sweepMaxPerPass
+# branches are fetched per pass. Off with "autoSweepLight": false (also off when lightPrSkipTest is false).
+DEFAULTS.update({"autoSweepLight": True, "sweepEveryMin": 30, "sweepMaxPerPass": 10})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 9
+RUNNER_VERSION = 10
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -738,6 +743,18 @@ def pcqPrChanged(repo, branch):
     return r.stdout.split() if r.returncode == 0 else None
 
 
+def pcqOpenPrs(cfg):
+    """Open pull requests on GitHub (the REST list; one unauthenticated call). None if GitHub can't be read."""
+    import urllib.request
+    url = f"https://api.github.com/repos/{cfg['repo']}/pulls?state=open&per_page=100"
+    req = urllib.request.Request(url, headers={"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001 - an offline GitHub only skips this sweep
+        return None
+
+
 def pcqPrHead(repo):
     """The commit pcqPrChanged last fetched for a branch."""
     return pcqGit(repo, "rev-parse", "refs/pcq/weigh", timeout=60)
@@ -1208,6 +1225,54 @@ class Runner:
                          thread="main build + smokes (build lane idle, main moved)")
         self.log(f"{job['id']}: main moved to {sha[:8]}; build + smokes queued")
 
+    def lightSweep(self, force=False):
+        """Open light PRs (docs, briefs, status notes, queue scripts only) that no thread queued get a side-lane merge
+        job: it merges on green GitHub checks (red: stays open) and queues one game update. Each head commit once."""
+        cfg = self.cfg
+        if not cfg.get("autoSweepLight", True) or not cfg.get("lightPrSkipTest", True):
+            return []
+        now = time.time()
+        if not force and (pcqInQuietHours(cfg)
+                          or now - getattr(self, "last_sweep", 0.0) < float(cfg.get("sweepEveryMin", 30)) * 60):
+            return []
+        self.last_sweep = now
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import prtest  # noqa: E402 - prtest imports this module; only needed here
+        wcfg = prtest.warmCfg(self.root)
+        prs = pcqOpenPrs(wcfg)
+        if prs is None:
+            return []
+        seen_path = self.root / "sweep.json"
+        seen = pcqRead(seen_path) or {}
+        busy = {str(j.get("pr")) for j in self.activeJobs() if j.get("pr")}
+        repo = cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
+        heavy, fetched, queued = None, 0, []
+        for p in prs:
+            n, head = str(p.get("number")), p.get("head") or {}
+            sha, ref = head.get("sha"), head.get("ref")
+            same_repo = ((head.get("repo") or {}).get("full_name") or "").lower() == wcfg["repo"].lower()
+            if p.get("draft") or not sha or not ref or not same_repo or seen.get(n) == sha or n in busy:
+                continue
+            if fetched >= int(cfg.get("sweepMaxPerPass", 10)):
+                break
+            fetched += 1
+            changed = pcqPrChanged(repo, ref)
+            if changed is None or pcqPrHead(repo) != sha:
+                continue  # unreadable or moved meanwhile: next pass looks again
+            seen[n] = sha
+            if heavy is None:
+                heavy = pcqHeavyInputs(repo)
+            if not pcqPrSkippable(changed, cfg.get("lightSkipGlobs") or [], heavy):
+                continue
+            sweep_job = {"id": f"sweep-{n}", "tag": f"sweep{n}", "branch": ref, "pr": int(n), "sha": sha,
+                         "thread": f"light PR sweep: #{n} {p.get('title', '')}"[:120]}
+            mid = prtest.queueMerge(self.root, sweep_job, light=True)
+            self.log(f"{mid}: light PR #{n} ({len(changed)} docs/script files) had no merge job; merges on green checks")
+            queued.append(mid)
+        open_now = {str(p.get("number")) for p in prs}
+        pcqWrite(seen_path, {k: v for k, v in seen.items() if k in open_now})
+        return queued
+
     def activeJobs(self):
         out = []
         for state in ("running", "pending"):
@@ -1542,6 +1607,8 @@ class Runner:
                 if self.skipLight(pending):
                     pending = self.pendingJobs()
                 self.mainCheck(pending)
+                if not self.once:
+                    self.lightSweep()
                 pending = self.pendingJobs()
                 notes = []
                 for key in list(self.slots):
