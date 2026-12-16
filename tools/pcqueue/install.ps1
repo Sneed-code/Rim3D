@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 $dest = 'C:\Tools\PcQueue'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
-Copy-Item -Force (Join-Path $PSScriptRoot 'pcqueue.py') $dest
+foreach ($f in 'pcqueue.py', 'prtest.py', 'smoke_map.json') { Copy-Item -Force (Join-Path $PSScriptRoot $f) $dest }
 
 $py = (Get-Command python -ErrorAction Stop).Source
 $pyw = Join-Path (Split-Path $py) 'pythonw.exe'
@@ -27,8 +27,9 @@ $princ    = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -
 Register-ScheduledTask -TaskName 'Rim3D-PcQueue' -Action $action -Trigger @($logon, $repeat) -Settings $settings `
     -Principal $princ -Description 'Runs queued Rim3D PC jobs one at a time at low priority (C:\Tools\PcQueue, docs/setup/pcqueue.md).' `
     -Force | Out-Null
-# An idle runner from an older install is stopped so the new copy takes over; a busy one finishes its job first and
-# keeps running the old copy until the PC restarts (the queue folder format doesn't change between versions).
+# An idle runner from an older install is stopped so the new copy takes over. A busy one (version 2 and later) gets a
+# "restart" flag: it stops once no job is running and the task starts the new copy within 15 minutes. An older busy
+# runner finishes its jobs on the old copy until it is idle or the PC restarts (the queue folder format is the same).
 $q = 'C:\Dev\Rim3D\game\Saved\PcQueue'
 if (Test-Path "$q\runner.json") {
     $beat = Get-Content "$q\runner.json" -Raw | ConvertFrom-Json
@@ -36,5 +37,6 @@ if (Test-Path "$q\runner.json") {
     if ($fresh -and $beat.note -eq 'idle' -and $beat.pid) { Stop-Process -Id $beat.pid -ErrorAction SilentlyContinue; Start-Sleep 1
         Remove-Item "$q\runner.lock" -ErrorAction SilentlyContinue }
 }
+Set-Content -Path "$q\restart" -Value (Get-Date -Format s) -Encoding ASCII
 Start-ScheduledTask -TaskName 'Rim3D-PcQueue'
 Write-Host "PC job queue installed and started. Queue folder: C:\Dev\Rim3D\game\Saved\PcQueue"

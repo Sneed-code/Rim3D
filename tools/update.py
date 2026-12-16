@@ -431,10 +431,22 @@ def pull(force_main=False):
     return True
 
 
+BUILD_GB_PER_ACTION = 6.0  # one compile job's RAM (cl.exe reached 8-9 GB on the old big unity files, 2026-12-15)
+BUILD_RESERVE_GB = 4.0
+
+
+def ram_actions(free_gb, per_action=BUILD_GB_PER_ACTION, reserve=BUILD_RESERVE_GB, most=12):
+    """Compile jobs that fit in free RAM, so parallel cl.exe can't run the PC out of memory (it did 2026-12-15)."""
+    if free_gb is None:
+        return None
+    return max(1, min(most, int((free_gb - reserve) // per_action)))
+
+
 def build_command(engine, threads=None):
-    """No -MaxParallelActions unless asked (--threads): the build governor keeps the CPU at about 85%."""
+    """Compile jobs: --threads if given, else as many as fit in free RAM (the build governor still paces the CPU)."""
     build_bat = Path(engine) / "Engine" / "Build" / "BatchFiles" / "Build.bat"
     cmd = [build_bat, "Rim3DEditor", "Win64", "Development", f"-Project={PROJECT}", "-WaitMutex"]
+    threads = threads or ram_actions(free_ram_gb())
     if threads:
         cmd.append(f"-MaxParallelActions={threads}")
     return cmd
@@ -771,7 +783,7 @@ def main(argv=None):
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
     p.add_argument("--engine", default=DEFAULT_ENGINE)
     p.add_argument("--threads", type=int, default=None,
-                   help="cap the compile jobs (default: none, the build governor keeps the CPU at about 85%%)")
+                   help="cap the compile jobs (default: as many as fit in free RAM, 6 GB each)")
     p.add_argument("--jobs", type=int, default=int(os.environ.get("RIM3D_ART_JOBS", DEFAULT_JOBS)),
                    help=f"Blender/Python art steps at once beside one Unreal step (default {DEFAULT_JOBS})")
     args = p.parse_args(argv)
