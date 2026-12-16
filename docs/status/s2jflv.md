@@ -8,3 +8,5 @@ adds when controls act together, in-betweens and cross shapes for the jaw's, lid
 of MetaHuman's own expressions plays, every control MetaHuman moved in it. Mixed faces land 2 to 6 times closer to
 MetaHuman's own rig than with the face shapes. The ~600 new face morphs are laid on the bodies in seconds, learnt from
 the Blender builds already made, instead of an hour of extra Blender builds.
+
+**PC test 2026-12-16 15:54**: the face rig build failed (update.py exit 1) (logs in game\Saved\s2jflv on sneed's PC).
