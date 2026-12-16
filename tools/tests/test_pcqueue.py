@@ -123,6 +123,172 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual(ex.exception.code, 0)
         self.assertIn("42", out.getvalue())
 
+    def test_side_lane_runs_beside_the_build_lane(self):
+        # A Neon/Astra job (only waits on the cloud) runs at the same time as a build job.
+        stamp = "import time, pathlib; pathlib.Path(r'%s').write_text(str(time.time())); time.sleep(1.5)"
+        a = self.add("build-thing", stamp % (self.root / "a.txt"))
+        b = self.add("neon-thing", stamp % (self.root / "b.txt"), lane="side")
+        self.run_once()
+        ra, rb = self.result(a), self.result(b)
+        self.assertEqual((ra["status"], rb["status"]), ("ok", "ok"))
+        self.assertLess(abs(float((self.root / "a.txt").read_text()) - float((self.root / "b.txt").read_text())), 1.0)
+
+    def test_lane_guess(self):
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", "x.ps1"], "id": "a"}), "build")
+        script = self.root / "neon.ps1"
+        script.write_text("& $env:LOCALAPPDATA\\agy\\bin\\agy.exe run")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "b"}), "side")
+        script.write_text("agy.exe run; python tools\\update.py")
+        self.assertEqual(pcqueue.pcqLane({"cmd": ["powershell", "-File", str(script)], "id": "c"}), "build")
+        self.assertEqual(pcqueue.pcqLane({"kind": "prtest", "id": "d"}), "build")
+
+    def test_same_thread_side_job_finishes_before_its_test(self):
+        neon = self.add("neon", "import time; time.sleep(1)", lane="side", tag="abc123")
+        test = self.add("test", "print('t')", tag="abc123")
+        self.run_once()
+        self.assertGreaterEqual(self.result(test)["started"], self.result(neon)["finished"])
+
+    def test_pr_tests_are_batched_and_requeued_alone(self):
+        # A fake prtest.py: the first PR passes, the second is sent back to run alone, then fails alone.
+        fake = self.root / "fake_prtest.py"
+        fake.write_text(
+            "import json, sys, pathlib\n"
+            "a = sys.argv; q = pathlib.Path(a[a.index('--queue') + 1]); ids = a[a.index('--batch') + 2:]\n"
+            "for i in ids:\n"
+            "    st = 'ok' if i.endswith('one') else ('failed' if len(ids) == 1 else 'requeue')\n"
+            "    (q / 'results' / (i + '.json')).write_text(json.dumps({'status': st, 'note': str(len(ids))}))\n")
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg["prtestScript"] = str(fake)
+        (self.root / "settings.json").write_text(json.dumps(cfg))
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-aaaaa1", "--name", "one"])
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-bbbbb2", "--name", "two",
+                          "--smokes", "melee,load"])
+        one, two = out.getvalue().split()
+        for i in (one, two):
+            os.utime(self.root / "pending" / f"{i}.json", (0, 0))
+        self.run_once()
+        r1, r2 = (json.loads((self.root / "done" / f"{i}.json").read_text()) for i in (one, two))
+        self.assertEqual((r1["status"], r1["note"]), ("ok", "2"))  # tested in a batch of two
+        self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # then alone
+        self.assertTrue(r2["solo"])
+        self.assertEqual(r2["smokes"], ["melee", "load"])
+
+    def test_expired_and_daily(self):
+        job = self.add("late", "print('x')", expires="2000-01-01 00:00:00")
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "expired")
+        cfg = {"daily": [{"name": "warm-main", "at": "22:20", "windowMin": 60, "job": {"kind": "warm-main"}}]}
+        due = pcqueue.pcqDailyDue(cfg, {}, datetime(2026, 12, 15, 22, 30))
+        self.assertEqual(len(due), 1)
+        self.assertEqual(due[0][1], "2026-12-15 23:20:00")
+        self.assertEqual(pcqueue.pcqDailyDue(cfg, {"warm-main": "2026-12-15"}, datetime(2026, 12, 15, 22, 30)), [])
+        self.assertEqual(pcqueue.pcqDailyDue(cfg, {}, datetime(2026, 12, 15, 23, 25)), [])
+        self.assertEqual(pcqueue.pcqDailyDue(cfg, {}, datetime(2026, 12, 15, 9, 0)), [])
+
+    def test_restart_flag_stops_an_idle_runner(self):
+        job = self.add("after-restart", "print('x')")
+        runner = pcqueue.Runner(self.root, once=True)
+        with redirect_stdout(io.StringIO()):
+            pcqueue.main(["--dir", str(self.root), "restart"])
+        os.utime(self.root / "restart", (runner.born + 1, runner.born + 1))
+        runner.loop()
+        self.assertFalse((self.root / "restart").exists())
+        self.assertTrue((self.root / "pending" / f"{job['id']}.json").exists())  # stopped before starting it
+        # A flag from before a runner started is stale: removed, and the job runs.
+        (self.root / "restart").write_text("old")
+        os.utime(self.root / "restart", (0, 0))
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "ok")
+    def test_adopts_a_job_still_running_from_the_old_runner(self):
+        import subprocess as sp
+        import threading
+        proc = sp.Popen([PY, "-c", "import time; time.sleep(1.5)"])
+        threading.Thread(target=proc.wait, daemon=True).start()  # reaped when it ends, as on Windows
+        job = self.add("hair", "print('never run again')")
+        src = self.root / "pending" / f"{job['id']}.json"
+        data = json.loads(src.read_text())
+        data.update(attempts=1, adoptPid=proc.pid)
+        (self.root / "running" / src.name).write_text(json.dumps(data))
+        src.unlink()
+        other = self.add("next", "print('after')")
+        self.run_once()
+        r = self.result(job)
+        self.assertEqual(r["status"], "ended")
+        self.assertNotIn("never run again", r["logTail"])
+        self.assertGreaterEqual(self.result(other)["started"], r["finished"])
+
+
+    # ---- watchdog (2026-12-15: one job held the queue for 9.5 hours)
+
+    def fast(self, **extra):
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg.update({"watchSeconds": 0.3, "stallMin": {"build": 0.05, "side": 0.05}, "retryDelayMin": 0}, **extra)
+        (self.root / "settings.json").write_text(json.dumps(cfg))
+
+    def test_selftest_passes_here(self):
+        self.assertEqual(pcqueue.pcqSelftest(say=lambda m: None), [])
+
+    def test_stuck_job_is_stopped_retried_once_and_explained(self):
+        self.fast()
+        job = self.add("silent", "import time; time.sleep(60)")
+        after = self.add("next", "print('runs after')")
+        self.run_once()
+        r = self.result(job)
+        self.assertEqual(r["status"], "stalled")
+        self.assertEqual(r["attempts"], 2)
+        self.assertIn("no new log output", r["reason"])
+        self.assertEqual(len(r["problems"]), 1)
+        self.assertEqual(self.result(after)["status"], "ok")
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "status"])
+        self.assertIn("watchdog, last 24 h", out.getvalue())
+        self.assertIn("WHY:", out.getvalue())
+
+    def test_busy_job_with_output_is_not_stalled(self):
+        self.fast()
+        job = self.add("chatty", "import time\nfor i in range(12):\n print(i, flush=True); time.sleep(0.4)")
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "ok")
+
+    def test_busy_cpu_without_output_is_not_stalled(self):
+        self.fast()
+        job = self.add("crunch", "import time\nt = time.time()\nwhile time.time() - t < 5: pass")
+        self.run_once()
+        self.assertEqual(self.result(job)["status"], "ok")
+
+    def test_ram_starved_job_waits_for_ram_before_its_retry(self):
+        self.fast(ramLowGb=10 ** 6, ramStarveMin=0.02, ramStartGb=10 ** 6, ramWaitMaxMin=30, maxAttempts=2)
+        job = self.add("compile", "import time\nfor i in range(100):\n print(i, flush=True); time.sleep(0.2)")
+        self.run_once()
+        pending = json.loads((self.root / "pending" / f"{job['id']}.json").read_text())
+        self.assertTrue(pending["ramWait"])
+        self.assertIn("ram-starved", pending["lastProblem"])
+        self.assertIn("waiting for free RAM", pending["waiting"])
+
+    def test_timeout_is_capped_per_lane(self):
+        r = pcqueue.Runner(self.root, once=True)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 900}, "build"), 240)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 60}, "build"), 60)
+        self.assertEqual(r.timeoutFor({}, "side"), 240)
+        self.assertEqual(r.timeoutFor({"timeoutMin": 900}, "side"), 360)
+
+    def test_hung_runner_is_replaced(self):
+        import subprocess as sp
+        hung = sp.Popen([PY, "-c", "import time; time.sleep(60)"])
+        try:
+            (self.root / "runner.lock").write_text(f"{hung.pid} x\n")
+            (self.root / "runner.json").write_text(json.dumps({"pid": hung.pid}))
+            runner = pcqueue.Runner(self.root, once=True)
+            self.assertFalse(runner.takeLock())  # heartbeat fresh: a live runner, stand down
+            os.utime(self.root / "runner.json", (0, 0))
+            self.assertTrue(runner.takeLock())  # heartbeat 15+ min old: hung, replaced
+            hung.wait(timeout=10)
+            runner.releaseLock()
+        finally:
+            hung.kill()
+            hung.wait()
+
 
 if __name__ == "__main__":
     unittest.main()
