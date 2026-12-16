@@ -2,6 +2,7 @@
   "about": "Which smoke tests a PR test runs (tools/pcqueue/prtest.py): those the job asks for, plus every rule whose paths (globs on repo paths) match a file the PR changed. 'full' is the nightly set on main (warm-main job). Add a rule when you add a smoke test.",
   "rules": [
     {"paths": ["game/Source/*", "game/Plugins/ColonySim/Source/*", "game/Config/*", "game/*.uproject"], "smokes": ["load"]},
+    {"paths": ["*Road*", "data/defs/Things/StreetProps.json"], "smokes": ["roads"]},
     {"paths": ["*Melee*", "*Fight*", "*Duel*", "*Finisher*", "*Lunge*", "*melee*"], "smokes": ["melee"]},
     {"paths": ["*GunRange*", "*Shooter*", "*Weapon*", "*Gun*", "*Bow*", "*Pila*", "*Holster*"], "smokes": ["gunrange"]},
     {"paths": ["*Battle*", "*Combat*", "*Hit*", "*Armour*", "*Armor*"], "smokes": ["battle"]},
