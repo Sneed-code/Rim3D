@@ -1,6 +1,6 @@
 # pcqueue job: re-rig mechs with the Codex CLI (tools/codex_assets/rerig). Lives in Rim3D_Codex\_rerig\tools on the PC.
 #   powershell -File rerig_job.ps1 -Names "Mech_Juggernaut Mech_Legionary Mech_Centurion" [-Model gpt-6.3-astra] [-Effort medium]
-param([string]$Names = "", [string]$Model = "", [string]$Effort = "medium", [int]$Jobs = 3)
+param([string]$Names = "", [string]$Model = "", [string]$Effort = "high", [int]$Jobs = 3)
 $ErrorActionPreference = "Continue"
 (Get-Process -Id $PID).PriorityClass = "BelowNormal"
 $RR = "C:\Users\thill\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex\_rerig"

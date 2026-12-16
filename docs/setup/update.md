@@ -26,8 +26,8 @@ the desktop.
 
 ## The game folder stays on main (all threads)
 
-`C:\Dev\Rim3D` is always on `main`. Never check out a PR branch there: build and test PRs in a separate clone
-(`C:\Dev\Rim3D-<thread>`, plugins copied, not junctioned). On 2026-12-05 a thread left it on its test branch and every
+`C:\Dev\Rim3D` is always on `main`. Never check out a PR branch there: test PRs in the shared warm copy
+`C:\Dev\Rim3D-warm` with `pcqueue.py test` (`docs/setup/pcqueue.md` "PR tests"; no per-thread clones since 2026-12-15). On 2026-12-05 a thread left it on its test branch and every
 update printed "not main: not pulling", so sneed played without the day's merges. `update.py` now guards this: in the
 game folder (`C:\Dev\Rim3D`, `RIM3D_PLAY_FOLDER` overrides) it stashes tracked changes, switches to `main` and pulls; if
 it can't switch it stops with exit code 2 and a loud message. Test clones on other branches are still left alone
@@ -47,7 +47,7 @@ Queue it through the PC job queue (`docs/setup/pcqueue.md`) so a dropped Remote 
 
 That pulls `main`, builds and runs the changed art steps. **No game launch and no pop-up windows**: never
 run `update-and-play.bat` or `play.bat` for this. It waits by itself if another update holds `update.lock`; never delete
-the lock or start a second one alongside. Respect PC hours (from 10am Queensland time), bedtime (wrapped by 11:30pm) and
+the lock or start a second one alongside. Respect PC hours (from 9am Queensland time), bedtime (wrapped by 11:30pm) and
 one Unreal job at a time (wait for another thread's build or test to finish). Say in your reply that the game is updated
 (or what failed). If the update fails, fix it in a follow-up PR rather than leaving the game broken.
 
@@ -98,6 +98,16 @@ for RAM no later step starts ahead of it. Each finished step is stamped right aw
 another non-Unreal step writes, give it `after` (or `waitsFor`, or list the file in the other's `makes`)**, or they may
 run at the same time.
 
+### Art cache (2026-12-16)
+
+A step with `"cacheDirs"` (creator-bodies, scan-skin-bake, hair-grow, cobra-bake: the slow Blender ones) keeps the
+files it wrote there in `C:\Dev\Rim3D-artcache\<step>\<key>` (`RIM3D_ARTCACHE` moves it; `off` turns it off). The
+key is the step's own inputs plus the keys of the steps it comes after or reads from. When a step would run and its key
+is in the cache, the files are copied back instead (`copied from the art cache` in the log): the PC queue's warm test
+copy and the game update after a merge reuse each other's Blender work. Each update also stores up-to-date output the
+cache doesn't have yet; `--seed-art-cache` does only that. The newest 2 keys of each step are kept. Give a new slow
+Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept).
+
 ## Stopping an update part way
 
 Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for
@@ -111,7 +121,7 @@ changed on every update and ran again for nothing.
 
 ## Test copies (Claude only)
 
-PR test builds on the PC still use separate clones (`pc-standing-ok`), but nobody plays from them, and
+PR test builds on the PC use the warm copy `C:\Dev\Rim3D-warm` (`pcqueue.py test`), but nobody plays from them, and
 `update.py` never pulls a test copy that is not on `main` (the game folder itself is switched back to `main`, above).
 
 ## Letting Claude update without a typed OK
