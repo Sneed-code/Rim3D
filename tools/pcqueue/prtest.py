@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -202,12 +203,24 @@ def mirror(src, dst):
         raise RuntimeError(f"{dst} is a junction; the warm copy must hold real folders (refusing to mirror)")
     if not IS_WIN:
         return True
-    r = subprocess.run(["robocopy", str(src), str(dst), "/MIR", "/XJ", "/MT:8", "/R:1", "/W:1", "/NFL", "/NDL", "/NJH",
-                        "/NP", "/XD", "Intermediate"], capture_output=True, text=True, errors="replace")
-    if r.returncode >= 8:
-        print(r.stdout[-2000:], flush=True)
-        return False
-    return True
+    # Tried 3 times: a file another program is writing at that moment fails one pass (2026-12-16: the first batch ever
+    # stopped on it; the same mirror by hand a minute later passed). Errors are printed from robocopy's own log.
+    log = Path(tempfile.gettempdir()) / "prtest_mirror.log"
+    for attempt in range(3):
+        r = subprocess.run(["robocopy", str(src), str(dst), "/MIR", "/XJ", "/MT:8", "/R:2", "/W:5", "/NFL", "/NDL",
+                            "/NJH", "/NP", "/XD", "Intermediate", f"/LOG:{log}"], capture_output=True, text=True,
+                           errors="replace")
+        if r.returncode < 8:
+            return True
+        try:
+            errors = [ln.strip() for ln in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                      if "ERROR" in ln][-10:]
+        except OSError:
+            errors = []
+        say(f"mirroring {src.name} failed (robocopy {r.returncode}, try {attempt + 1} of 3): "
+            + (" | ".join(errors) or "no error lines"))
+        time.sleep(30)
+    return False
 
 
 def ghJson(url, cfg):
