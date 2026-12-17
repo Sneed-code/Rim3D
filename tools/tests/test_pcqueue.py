@@ -223,6 +223,10 @@ class PcQueueTest(unittest.TestCase):
         finally:
             pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
 
+    def test_game_update_runs_before_the_next_pr_test(self):
+        # test, merge, update, next: a merged PR's game update goes ahead of the PR tests waiting behind it.
+        self.assertLess(pcqueue.pcqBuildRank({"kind": "game-update"}, None), pcqueue.pcqBuildRank({"kind": "prtest"}, None))
+
     def test_pr_tests_run_one_at_a_time(self):
         # sneed 2026-12-17 (runner v16): no batches; with 9 PR tests waiting, one runs.
         runner = pcqueue.Runner(self.root, once=True)

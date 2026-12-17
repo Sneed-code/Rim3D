@@ -158,7 +158,8 @@ reruns: each PR test is one PR, start to finish, and its result is that PR's own
 5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files.
 6. **Merge, in the same job** (`--merge`): wait for GitHub's checks (up to 45 min, `"warm": {"mergeWaitMin": 45}`),
    merge into main from `C:\Dev\Rim3D-merge`, then **check that GitHub shows the PR merged**, then queue one game
-   update. The test is `ok` only once the PR is merged. Anything else (red checks, conflict, push refused, checks too
+   update, which runs before the next PR test (runner v17), so that test starts from main's finished art. The test is
+   `ok` only once the PR is merged. Anything else (red checks, conflict, push refused, checks too
    slow, GitHub not showing it merged) finishes the test as `failed` with `PASSED BUT NOT MERGED: ...` in its note and
    in `problems.log`, and a comment on the PR. Nothing is retried by itself.
 
