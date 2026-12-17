@@ -167,9 +167,19 @@ void Map::setFlowing(CellPos c, bool present) {
     flowing_[static_cast<size_t>(index(c))] = present ? 1 : 0;
 }
 
+void Map::flowAt(CellPos c, float& vx, float& vy) const {
+    if (flood_ != nullptr && flood_->riverCurrent(c, vx, vy)) {
+        return;
+    }
+    baseFlowAt(c, vx, vy);
+}
+
 void Map::setFlow(CellPos c, float vx, float vy) {
     if (!onGround(c)) {
         return;
+    }
+    if (flood_ != nullptr) {
+        flood_->noteRiver();
     }
     if (flow_.empty()) {
         flow_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_) * 2, 0);

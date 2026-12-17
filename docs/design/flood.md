@@ -70,6 +70,36 @@ over 13,000 cells (52 awake chunks) costs 0.6 ms a step, 18 ms a real second at 
 **Save and replay.** Section `flood`: every chunk (awake, quiet count), every cell with water or outflow, the cells
 changed since the last step, the sources. Saved and loaded mid-surge, the game carries on identically (test).
 
+## River currents (RiverKit, sneed 2026-12-17)
+
+The rivers' current used to be painted on by the map generator alone (along the course, fastest mid-channel) and ignored
+anything built in the water. Now the Flood keeps a **river model** (`RiverModel`, `Flood::river()`), made with
+**RiverKit** (`Source/ColonySim/Public/RiverKit/`, a self-contained library with its own README and MIT licence so it can
+go into other games; ideas and numbers from Rehan's MIT "Sierra Water" river solver):
+
+- **Currents.** Over the box round every cell with a generator current (plus 2 cells), the rivers' and lakes' fixed water
+  cells are wet, walls, rock, solid buildings, tanks and sandbags are solid. The generator's current is corrected by the
+  least conveyance-weighted change (Chezy h^1.5) that carries no water through banks or obstacles: water squeezes
+  through a gap between piers faster, stands slack in front of and behind them, turns round islands, and none is lost.
+  `Map::flowAt` returns this current (`Map::baseFlowAt` the generator's), so swimmers and waders are carried by it.
+- **Deterministic and not saved.** Fixed 200 SOR sweeps, sqrt only, kept to the centimetre a second: a pure function of
+  the map. It is remade (on the next question) when a water cell of the box, or a cell it blocked, changes; building on
+  dry land leaves it alone. A loaded game makes the same one. Cost: about 200 sweeps over the river's water cells, only
+  when the river changes.
+- **Standing waves and churn** (`RiverModel::relief`, for drawing only): the bow pile-up in front of anything in the
+  current (its stagnation head U^2/2g, at most 32 cm), the dip behind it (at most 21 cm), standing waves over fast
+  shallow water (Sierra's min(.245, .18 Fr^2, .35 h)) and a churn value from the Froude number and wakes.
+
+Unreal: the river surface's vertices rise and fall by the relief (`Water.Relief`, 1) and carry the churn in UV 2.y,
+which `M_Water` turns into white water (`ChurnFoam`, 1.2). The ripple simulation's mask now holds the current (green and
+blue), and the wave step carries the ripples downstream with it (`Water.RippleDrift`, 1). Piers, walls and rocks in a
+current shed a vortex street (RiverKit `Shedding`, Strouhal 0.21): swirls leave alternate sides and press small moving
+dips into the ripples (`Water.Swirls`, 1). Up to 24 pushes a frame (bodies and falls first). Smoke test `flood`, phase
+`river_piers`: sandbags set in the river's shallows must remake the model; the shot shows the bow wave and swirls.
+
+Not yet from RiverKit: floating things riding the surface with `HullRide` (items float in place in the sim; boats do not
+exist yet), wind chop on probes, the CPU `Ripples` field (the GPU one does the drawing).
+
 ## Unreal
 
 The flood's water is drawn by `USimWaterSubsystem` with the same `M_Water` material as rivers and lakes (Single Layer

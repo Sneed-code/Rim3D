@@ -5,6 +5,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "RiverKit/RiverKit.h"
 
 #include <array>
 #include <cstdint>
@@ -96,6 +97,22 @@ struct FloodSaved {
     uint64_t floatsLost = 0;
 };
 
+// The river model (docs/design/flood.md, River currents; RiverKit): the rivers' and lakes' fixed water over the box round
+// every cell the map generator gave a current, with the current routed round whatever stands in it and the standing
+// waves and churn that come of it. Derived from the map alone (not saved, not hashed): remade whenever a cell of the
+// river changes, so a loaded game has the same one.
+struct RiverModel {
+    int x0 = 0;  // the box's corner cell on the map; field cell (i, j) is map cell (x0 + i, y0 + j)
+    int y0 = 0;
+    riverkit::Field field;      // depth, solid, the current (m per real second at 1x, to the centimetre)
+    riverkit::Relief relief;    // standing waves (m above still water) and churn (0..1), for drawing
+    uint64_t version = 0;       // goes up each time it is remade
+    bool contains(CellPos c) const {
+        return c.level == 0 && c.x >= x0 && c.y >= y0 && c.x < x0 + field.nx && c.y < y0 + field.ny;
+    }
+    size_t index(CellPos c) const { return field.at(c.x - x0, c.y - y0); }
+};
+
 // One chunk of water, as Unreal reads it to draw.
 struct FloodChunkView {
     int level = 0;
@@ -136,6 +153,17 @@ public:
 
     // The map tells the flood when a cell's ground, terrain, building or door changed (Map::setFlood).
     void noteCell(CellPos cell);
+    // The map generator's river currents changed (Map::setFlow): the river model is made again.
+    void noteRiver() { riverDirty_ = true; }
+
+    // The river's current at a ground cell inside the river model (m per real second at 1x): its own current routed
+    // round piers, walls and sandbags standing in it, 0 in a blocked cell. False outside the model (Map::flowAt then
+    // gives the generator's current). Remakes the model first if the river changed.
+    bool riverCurrent(CellPos cell, float& vx, float& vy) const;
+    // The river model, remade first if the river changed; null on a map with no river current.
+    const RiverModel* river() const;
+    // Whether a thing of this def floats (water.floats, or light and burnable).
+    bool floats(DefId def) const { return info(def).floats; }
 
     // Questions. Depth of moving water in a cell (metres; 0 for a river's or lake's own water, whose depth the map
     // knows), its surface height (NaN when dry) and its current (m per real second).
@@ -221,6 +249,10 @@ private:
     std::vector<DefInfo> defInfo_;  // by Things DefId value
     std::function<bool(Entity)> powered_;
     std::function<bool(CellPos)> roofed_;
+    void solveRiver() const;
+    mutable std::unique_ptr<RiverModel> river_;
+    mutable bool riverDirty_ = true;
+    mutable uint64_t riverVersion_ = 0;
     std::map<int, std::unique_ptr<Chunk>> chunks_;  // by key: level, then row, then column of chunks
     std::vector<CellPos> woken_;
     std::vector<Entity> pumps_;

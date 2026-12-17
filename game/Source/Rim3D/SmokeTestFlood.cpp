@@ -102,6 +102,8 @@ namespace
 		FFloodSmokePlace Place;
 		colony::CellPos Tank;
 		colony::CellPos Pool;
+		colony::CellPos Pier{-1, -1, 0};
+		uint64 RiverVersion = 0;
 		double WorstMs = 0.0;
 	};
 }
@@ -324,6 +326,71 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		}
 	};
 	Phases.Add(Bank);
+
+	// River currents (RiverKit, docs/design/flood.md): sandbags set in the river's shallows bend its current, raise a bow
+	// wave and shed swirls behind them.
+	FPhase Piers;
+	Piers.Name = TEXT("river_piers");
+	Piers.WarmupSeconds = 6.0f;
+	Piers.MeasureSeconds = 3.0f;
+	Piers.Setup = [=, this]()
+	{
+		colony::Sim* Sim = MutableSim();
+		if (!Sim || !State->Place.bFound)
+		{
+			return;
+		}
+		const colony::RiverModel* Before = Sim->flood().river();
+		State->RiverVersion = Before ? Before->version : 0;
+		const colony::Map& Map = Sim->map();
+		const FFloodSmokePlace& P = State->Place;
+		int32 Placed = 0;
+		for (int32 DY = -14; DY <= 14 && Placed < 3; DY += 1)
+		{
+			for (int32 S = 0; S <= 12; ++S)
+			{
+				const colony::CellPos C{P.River.X - P.Dir * S, P.River.Y + DY, 0};
+				float Vx = 0.0f, Vy = 0.0f;
+				Map.flowAt(C, Vx, Vy);
+				if (Map.inBounds(C) && Map.terrain(C) == colony::Terrain::ShallowWater && Vx * Vx + Vy * Vy > 0.09f && Map.buildingAt(C) == colony::kNoEntity)
+				{
+					Bridge()->Submit(colony::SpawnThingCommand{"Sandbags", C});
+					++Placed;
+					State->Pier = C;
+					DY += 4;
+					break;
+				}
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("river piers: %d sandbags set in the current"), Placed));
+		if (Placed == 0)
+		{
+			State->Pier = colony::CellPos{-1, -1, 0};
+		}
+		if (Placed > 0)
+		{
+			const FVector Look = Bridge()->SimToWorld(State->Pier.x + 0.5f, State->Pier.y + 0.5f, 0);
+			const FVector Eye = Look + FVector(-P.Dir * 600.0, -900.0, 700.0);
+			ViewFrom(Eye, (Look - Eye).Rotation());
+		}
+	};
+	Piers.Verify = [=, this]()
+	{
+		colony::Sim* Sim = MutableSim();
+		USimWaterSubsystem* W = Water();
+		if (!Sim || !W || !State->Place.bFound)
+		{
+			return;
+		}
+		const colony::RiverModel* After = Sim->flood().river();
+		Notes.Add(FString::Printf(TEXT("river model version %llu -> %llu, %d swirls shedding"), static_cast<unsigned long long>(State->RiverVersion),
+			static_cast<unsigned long long>(After ? After->version : 0), W->GetRiverSwirls()));
+		if (State->Pier.x >= 0 && (!After || After->version == State->RiverVersion))
+		{
+			Fail(TEXT("flood: sandbags in the river did not remake its currents"));
+		}
+	};
+	Phases.Add(Piers);
 
 	FPhase Off;
 	Off.Name = TEXT("flood_off");

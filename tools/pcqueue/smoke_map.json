@@ -18,7 +18,7 @@
     {"paths": ["*Aircraft*", "*Shuttle*", "*Skyrider*", "*Vehicle*"], "smokes": ["aircraft"]},
     {"paths": ["*Orders*", "*Overseer*", "*Panels*", "*ColonyHud*", "*Hud*", "*Zone*"], "smokes": ["orders", "hud"]},
     {"paths": ["*NewGame*", "*Title*", "*CrashIntro*", "*Landing*"], "smokes": ["newgame"]},
-    {"paths": ["*Water*", "*Flood*"], "smokes": ["water"]},
+    {"paths": ["*Water*", "*Flood*", "*River*"], "smokes": ["water", "flood"]},
     {"paths": ["*Power*", "*Cooler*"], "smokes": ["power"]},
     {"paths": ["*Horizon*", "*OuterLand*", "*Outland*"], "smokes": ["horizon"]},
     {"paths": ["*Save*", "*Snapshot*"], "smokes": ["saves"]}

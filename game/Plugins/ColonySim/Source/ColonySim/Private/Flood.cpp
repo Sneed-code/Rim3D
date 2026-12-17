@@ -252,6 +252,14 @@ void Flood::noteCell(CellPos cell) {
     if (!map_.inBounds(cell)) {
         return;
     }
+    // The river model reads only its water cells (and those it blocked): a change on dry land leaves it as it is.
+    if (!riverDirty_ && river_ && river_->contains(cell)) {
+        const Terrain t = map_.terrain(cell);
+        const size_t i = river_->index(cell);
+        if (t == Terrain::Water || t == Terrain::ShallowWater || river_->field.depth[i] > 0.0f || river_->field.solid[i] != 0) {
+            riverDirty_ = true;
+        }
+    }
     if (Chunk* ch = find(cell)) {
         ch->dirty = true;
     }
@@ -1014,7 +1022,104 @@ bool Flood::restore(const FloodSaved& saved, std::string& error) {
     lostM3_ = saved.lostM3;
     floatsLost_ = saved.floatsLost;
     pumpsAt_ = ~0ULL;
+    riverDirty_ = true;
     ++changes_;
+    return true;
+}
+
+// River currents (docs/design/flood.md): RiverKit's conveyance-weighted solve over the box round the river, from the
+// generator's current and the cells as they stand now. A pure function of the map (fixed iterations, sqrt only, kept to
+// the centimetre a second), so a game and its reload, Windows and Linux, get the same current.
+void Flood::solveRiver() const {
+    riverDirty_ = false;
+    river_.reset();
+    if (!map_.hasFlow()) {
+        return;
+    }
+    int x0 = map_.width();
+    int y0 = map_.height();
+    int x1 = -1;
+    int y1 = -1;
+    for (int y = 0; y < map_.height(); ++y) {
+        for (int x = 0; x < map_.width(); ++x) {
+            float vx = 0.0f;
+            float vy = 0.0f;
+            map_.baseFlowAt(CellPos{x, y, 0}, vx, vy);
+            if (vx != 0.0f || vy != 0.0f) {
+                x0 = std::min(x0, x);
+                y0 = std::min(y0, y);
+                x1 = std::max(x1, x);
+                y1 = std::max(y1, y);
+            }
+        }
+    }
+    if (x1 < 0) {
+        return;
+    }
+    constexpr int kRiverMargin = 2;
+    x0 = std::max(0, x0 - kRiverMargin);
+    y0 = std::max(0, y0 - kRiverMargin);
+    x1 = std::min(map_.width() - 1, x1 + kRiverMargin);
+    y1 = std::min(map_.height() - 1, y1 + kRiverMargin);
+    auto model = std::make_unique<RiverModel>();
+    model->x0 = x0;
+    model->y0 = y0;
+    riverkit::Field& f = model->field;
+    f.resize(x1 - x0 + 1, y1 - y0 + 1, 1.0f);
+    f.solid.assign(f.size(), 0);
+    std::vector<float> baseX(f.size(), 0.0f);
+    std::vector<float> baseY(f.size(), 0.0f);
+    for (int j = 0; j < f.ny; ++j) {
+        for (int i = 0; i < f.nx; ++i) {
+            const CellPos c{x0 + i, y0 + j, 0};
+            const size_t k = f.at(i, j);
+            const CellInfo ci = cellInfo(c);
+            bool blocked = ci.kind == kFloodWall || ci.holder != kNoEntity;
+            if (!blocked) {
+                const Entity b = map_.buildingAt(c);
+                blocked = b != kNoEntity && info(defOf(b)).barrierM > 0.0f;  // sandbags stand in the current
+            }
+            f.solid[k] = blocked ? 1 : 0;
+            // Water under a wall or pier still counts as river for the solve without it (solveCurrentsAround).
+            const Terrain t = map_.terrain(c);
+            const float table = map_.waterSurface(c);
+            if (ci.kind == kFloodReservoir || (blocked && (t == Terrain::Water || t == Terrain::ShallowWater) && !std::isnan(table))) {
+                const float surface = ci.kind == kFloodReservoir ? ci.reservoir : table;
+                f.depth[k] = std::max(surface - map_.groundHeight(c), 0.05f);
+                map_.baseFlowAt(c, baseX[k], baseY[k]);
+            }
+        }
+    }
+    // The generator's current stays exactly as it was wherever nothing stands in the river; piers, walls and sandbags
+    // bend it (RiverKit: the base plus what a solve with them changes from a solve without).
+    riverkit::solveCurrentsAround(f, baseX, baseY);
+    for (size_t k = 0; k < f.size(); ++k) {
+        f.vx[k] = static_cast<float>(std::lround(f.vx[k] * 100.0f)) * 0.01f;
+        f.vy[k] = static_cast<float>(std::lround(f.vy[k] * 100.0f)) * 0.01f;
+    }
+    riverkit::surfaceRelief(f, model->relief);
+    model->version = ++riverVersion_;
+    river_ = std::move(model);
+}
+
+const RiverModel* Flood::river() const {
+    if (riverDirty_) {
+        solveRiver();
+    }
+    return river_.get();
+}
+
+bool Flood::riverCurrent(CellPos cell, float& vx, float& vy) const {
+    if (cell.level != 0) {
+        return false;
+    }
+    const RiverModel* m = river();
+    if (m == nullptr || !m->contains(cell)) {
+        return false;
+    }
+    const size_t i = m->index(cell);
+    vx = m->field.vx[i];
+    vy = m->field.vy[i];
     return true;
 }
 

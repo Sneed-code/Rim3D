@@ -3,6 +3,10 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "RiverKit/RiverKit.h"
+
+#include <vector>
+
 #include "SimWaterSubsystem.generated.h"
 
 class AActor;
@@ -68,6 +72,8 @@ public:
 	int64 GetWaveSteps() const { return WaveSteps; }
 	int32 GetWavePushes() const { return WavePushes; }
 	int64 GetWaveEntries() const { return WaveEntries; }
+	/** Swirls shed behind obstacles in the river's current this frame (RiverKit). */
+	int32 GetRiverSwirls() const { return static_cast<int32>(RiverSwirls.size()); }
 
 	/** Flood water (docs/design/flood.md): flood chunks drawn, triangles in them, and how many times one was remade. */
 	int32 GetFloodChunks() const { return FloodChunks.Num(); }
@@ -127,6 +133,11 @@ private:
 	int32 WaveTurn = 0;
 	FIntPoint WaveCorner = FIntPoint(MAX_int32, MAX_int32);
 	bool bWaveMaskDirty = true;
+	/** The river model's version the mask's currents and the swirls were made from (docs/design/flood.md, River currents). */
+	uint64 WaveRiverVersion = 0;
+	/** RiverKit's vortex shedding behind obstacles in the river: swirls that press the ripples. */
+	riverkit::Shedding RiverShedding;
+	std::vector<riverkit::Swirl> RiverSwirls;
 	/** The wave step material was looked for and is not there: not looked for again (a missing asset is a disk search and
 	 *  a FlushAsyncLoading each time; every frame it cost the whole game its frame rate). */
 	bool bWaveStepMissing = false;

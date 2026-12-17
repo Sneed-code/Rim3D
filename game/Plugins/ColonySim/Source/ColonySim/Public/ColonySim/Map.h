@@ -388,8 +388,11 @@ public:
     float fixedWaterDepthAt(float x, float y) const;
     // How fast the water in a ground cell moves, metres per real second at 1x (30 steps), as a vector; zero in lakes,
     // marsh and dry cells. A river flows along its course, fastest in the middle of the channel.
-    // Made from the seed with the map, not saved.
-    void flowAt(CellPos c, float& vx, float& vy) const {
+    // Made from the seed with the map, not saved. With a Flood attached, the river's current is routed round whatever
+    // stands in it (docs/design/flood.md, River currents): faster through gaps, slack behind piers and walls.
+    void flowAt(CellPos c, float& vx, float& vy) const;
+    // The river's own current, as the map generator made it (nothing in the way).
+    void baseFlowAt(CellPos c, float& vx, float& vy) const {
         if (flow_.empty() || !onGround(c)) {
             vx = 0.0f;
             vy = 0.0f;

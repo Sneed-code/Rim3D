@@ -70,13 +70,23 @@ namespace
 	TAutoConsoleVariable<float> GWaterRipplePush(
 		TEXT("Water.RipplePush"), 1.0f, TEXT("How hard bodies push the wave simulation (1 normal)."), ECVF_Default);
 
+	TAutoConsoleVariable<float> GWaterRelief(
+		TEXT("Water.Relief"), 1.0f, TEXT("How much of the river's standing waves (bow waves at obstacles, dips behind them, waves over fast shallows) lift the surface (1 real, 0 flat)."), ECVF_Default);
+	TAutoConsoleVariable<float> GWaterSwirls(
+		TEXT("Water.Swirls"), 1.0f, TEXT("How hard the swirls shed behind piers and rocks in a current press the ripples (1 normal, 0 none)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GWaterRippleDrift(
+		TEXT("Water.RippleDrift"), 1, TEXT("1 carries the ripples downstream with the river's current, 0 leaves them in place."), ECVF_Default);
+
 	// The wave area: 256 x 256 texels over 64 m (25 cm a texel) round the camera, moved in whole texels so it never swims.
 	constexpr int32 WaterWaveRes = 256;
 	constexpr float WaterWaveTexelM = 0.25f;
 	// Speed of the simulated ripples (m/s) and how long they take to fade to a third (s). Ours: small ripples on a river.
 	constexpr float WaterWaveSpeed = 0.8f;
 	constexpr float WaterWaveFade = 1.2f;
-	constexpr int32 WaterWavePushes = 16;
+	// Pushes the wave step takes a frame (bodies and falls first, then the swirls behind obstacles); WaterArtPushes too.
+	constexpr int32 WaterWavePushes = 24;
+	// The mask texture keeps the river's current in green and blue: 128 + 40 a metre a second (to 3.2 m/s either way).
+	constexpr float WaterMaskFlowScale = 40.0f;
 	// Bodies in water shallower than this push nothing (a film of marsh water).
 	constexpr float WaterWaveMinDepthM = 0.05f;
 
@@ -235,6 +245,18 @@ uint64 USimWaterSubsystem::HashChunk(const colony::Map& Map, int32 ChunkX, int32
 		}
 		H = WaterDrawMix(H, Row ^ (static_cast<uint64>(Y) << 40));
 	}
+	// The river model's currents and standing waves (docs/design/flood.md, River currents): remade when the river changes.
+	if (const colony::Flood* Flood = Map.flood())
+	{
+		if (const colony::RiverModel* River = Flood->river())
+		{
+			const bool bOverlaps = X1 > River->x0 && Y1 > River->y0 && X0 < River->x0 + River->field.nx && Y0 < River->y0 + River->field.ny;
+			if (bOverlaps)
+			{
+				H = WaterDrawMix(H, River->version);
+			}
+		}
+	}
 	return H;
 }
 
@@ -272,6 +294,9 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 	TArray<int32> Triangles;
 	TArray<int32> VertexOf;
 	VertexOf.Init(-1, Side * (Ny + 1));
+	// The river model (RiverKit): standing waves lift or lower the surface, churn makes foam (UV 2.y).
+	const colony::RiverModel* River = Map.flood() ? Map.flood()->river() : nullptr;
+	const float ReliefScale = GWaterRelief.GetValueOnGameThread();
 
 	const auto Vertex = [&](int32 VX, int32 VY) -> int32
 	{
@@ -285,10 +310,23 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		bool bOuter = false;
 		float Fx = 0.0f, Fy = 0.0f;
 		int32 Flows = 0;
+		float Relief = 0.0f, Churn = 0.0f;
+		int32 Reliefs = 0;
 		for (int32 DY = -1; DY <= 0; ++DY)
 		{
 			for (int32 DX = -1; DX <= 0; ++DX)
 			{
+				if (River)
+				{
+					const colony::CellPos RC{X0 + VX + DX, Y0 + VY + DY, 0};
+					if (River->contains(RC) && River->field.wet(RC.x - River->x0, RC.y - River->y0))
+					{
+						const size_t RI = River->index(RC);
+						Relief += River->relief.height[RI];
+						Churn += River->relief.churn[RI];
+						++Reliefs;
+					}
+				}
 				const float S = SurfaceOf(VX + DX, VY + DY);
 				if (!std::isnan(S))
 				{
@@ -317,6 +355,13 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		// The water's true depth here (negative under the bank), before the skirt: it runs smoothly through the real
 		// shoreline, so the shore foam and fade follow the bank's line and not the cells' edges.
 		const float TrueDepth = Height - Ground;
+		if (Reliefs > 0)
+		{
+			Relief /= static_cast<float>(Reliefs);
+			Churn /= static_cast<float>(Reliefs);
+			// Standing waves, faded in over the first 30 cm of depth so the bank's line stays where it is.
+			Height += Relief * ReliefScale * FMath::Clamp(TrueDepth / 0.3f, 0.0f, 1.0f);
+		}
 		// On the edge of the drawn water the surface dives under the ground (a skirt), so it is always cut by the bank.
 		if (bOuter)
 		{
@@ -331,7 +376,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		Normals.Add(FVector::UpVector);
 		UV0.Add(FVector2D(MX, MY));
 		UV1.Add(FVector2D(Fx, Fy));
-		UV2.Add(FVector2D(TrueDepth, 0.0f));
+		UV2.Add(FVector2D(TrueDepth, Churn));
 		Colors.Add(FColor::White);
 		return Slot;
 	};
@@ -782,9 +827,9 @@ void USimWaterSubsystem::BuildWaveMask(const colony::Map& Map)
 {
 	const int32 W = Map.width();
 	const int32 H = Map.height();
-	if (!WaveMask || WaveMask->GetSizeX() != W || WaveMask->GetSizeY() != H)
+	if (!WaveMask || WaveMask->GetSizeX() != W || WaveMask->GetSizeY() != H || WaveMask->GetPixelFormat() != PF_B8G8R8A8)
 	{
-		WaveMask = UTexture2D::CreateTransient(W, H, PF_G8);
+		WaveMask = UTexture2D::CreateTransient(W, H, PF_B8G8R8A8);
 		if (!WaveMask)
 		{
 			return;
@@ -795,15 +840,33 @@ void USimWaterSubsystem::BuildWaveMask(const colony::Map& Map)
 		WaveMask->AddressY = TA_Clamp;
 	}
 	FTexture2DMipMap& Mip = WaveMask->GetPlatformData()->Mips[0];
-	uint8* Bytes = static_cast<uint8*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
+	FColor* Texels = static_cast<FColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE));
 	const colony::Flood* Flood = Map.flood();
+	const colony::RiverModel* River = Flood ? Flood->river() : nullptr;
+	WaveRiverVersion = River ? River->version : 0;
+	const auto Encode = [](float V) { return static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(128.0f + V * WaterMaskFlowScale), 0, 255)); };
 	for (int32 Y = 0; Y < H; ++Y)
 	{
 		for (int32 X = 0; X < W; ++X)
 		{
+			const colony::CellPos C{X, Y, 0};
 			// Open water, and moving water on the ground deep enough to carry ripples (docs/design/flood.md).
-			const bool bFlood = Flood && Flood->depth(colony::CellPos{X, Y, 0}) >= 0.03f && !Flood->hidden(colony::CellPos{X, Y, 0});
-			Bytes[Y * W + X] = WaterDrawIsOpen(Map, X, Y) || bFlood ? 255 : 0;
+			const bool bFlood = Flood && Flood->depth(C) >= 0.03f && !Flood->hidden(C);
+			const bool bOpen = WaterDrawIsOpen(Map, X, Y) || bFlood;
+			// Green and blue: the current that carries the ripples (the river's routed current, or the flood's own).
+			float Vx = 0.0f, Vy = 0.0f;
+			if (bOpen)
+			{
+				if (bFlood)
+				{
+					Flood->velocity(C, Vx, Vy);
+				}
+				else
+				{
+					Map.flowAt(C, Vx, Vy);
+				}
+			}
+			Texels[Y * W + X] = FColor(bOpen ? 255 : 0, Encode(Vx), Encode(Vy), 255);
 		}
 	}
 	Mip.BulkData.Unlock();
@@ -855,6 +918,11 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 		}
 		WaveTurn = 0;
 		bWaveMaskDirty = true;
+	}
+	if (const colony::RiverModel* River = Map.flood() ? Map.flood()->river() : nullptr; River && River->version != WaveRiverVersion)
+	{
+		bWaveMaskDirty = true;  // the river's currents changed
+		RiverShedding.build(River->field);
 	}
 	if (bWaveMaskDirty || !WaveMask)
 	{
@@ -972,6 +1040,24 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 			Pushes.Add({FLinearColor(Pos.X, Pos.Y, 0.35f, Push), FVector2D::DistSquared(Pos, CamM)});
 		}
 	}
+	// Swirls shed behind piers, walls and rocks standing in a current (RiverKit, Strouhal 0.21): each presses a small moving
+	// dip, alternately from either side, so a vortex street trails downstream. After the bodies and falls.
+	RiverShedding.advance(Dt);
+	const float SwirlScale = GWaterSwirls.GetValueOnGameThread();
+	if (const colony::RiverModel* River = Map.flood() ? Map.flood()->river() : nullptr; River && SwirlScale > 0.0f && !RiverShedding.obstacles().empty())
+	{
+		RiverShedding.swirls(RiverSwirls);
+		for (const riverkit::Swirl& S : RiverSwirls)
+		{
+			const FVector2D Pos(River->x0 + S.x, River->y0 + S.y);
+			if (Pos.X < CornerM.X || Pos.Y < CornerM.Y || Pos.X > CornerM.X + SizeM || Pos.Y > CornerM.Y + SizeM)
+			{
+				continue;
+			}
+			const float Push = -0.015f * S.strength * SwirlScale * PushScale * (Dt * 60.0f);
+			Pushes.Add({FLinearColor(Pos.X, Pos.Y, FMath::Clamp(S.radius, 0.2f, 1.5f), Push), 1.0e9 + FVector2D::DistSquared(Pos, CamM)});
+		}
+	}
 	Pushes.Sort([](const FPush& A, const FPush& B) { return A.DistSq < B.DistSq; });
 	for (auto It = WaveBodies.CreateIterator(); It; ++It)
 	{
@@ -988,6 +1074,9 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 	Step->SetVectorParameterValue(TEXT("Shift"), FLinearColor(static_cast<float>(Shift.X) / WaterWaveRes, static_cast<float>(Shift.Y) / WaterWaveRes, 0.0f, 0.0f));
 	Step->SetVectorParameterValue(TEXT("Origin"), FLinearColor(CornerM.X, CornerM.Y, SizeM, 0.0f));
 	Step->SetVectorParameterValue(TEXT("MaskSize"), FLinearColor(Map.width(), Map.height(), 0.0f, 0.0f));
+	// Ripples ride the current (RiverKit / Sierra Water's semi-Lagrangian drift): the step reads the current from the mask.
+	Step->SetScalarParameterValue(TEXT("DriftDt"), GWaterRippleDrift.GetValueOnGameThread() != 0 ? Dt : 0.0f);
+	Step->SetScalarParameterValue(TEXT("FlowScale"), WaterMaskFlowScale);
 	UTexture* MaskTex = WaveMask;
 	if (GWaterRippleMask.GetValueOnGameThread() == 0)
 	{
