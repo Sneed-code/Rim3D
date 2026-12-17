@@ -172,8 +172,12 @@ What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting 
 6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
    `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
 
-Run alone instead of batched (runner v14): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
-`.uplugin`), and a branch whose PR test failed a smoke in the last 48 hours (`soloWhy` in its job JSON).
+Run alone instead of batched (runner v15): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
+`.uplugin`), and a branch whose PR test failed (compile or smoke) in the last 48 hours (`soloWhy` in its job JSON).
+Batches are capped at 4 (`"batchCap"`, sneed 2026-12-17) until the failure rate with the gate is measured.
+
+**Before you queue a PR test or open a game PR: `python3 tools/uecheck.py` must report 0 problems** (sneed
+2026-12-17). CI runs it too and a red CI never reaches the PC (`ci-red`).
 
 Results: `done\<id>.json` (`status` ok / failed / ci-red / expired, `note`, `smokes`, `errors` for a failed compile,
 `buildLog`, `smokeLogs`); logs and smoke JSON in `results\`. A thread with special checks still can queue its own

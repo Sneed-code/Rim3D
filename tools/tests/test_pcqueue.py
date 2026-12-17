@@ -219,7 +219,11 @@ class PcQueueTest(unittest.TestCase):
         finally:
             pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
 
-    def test_big_batches_when_many_wait(self):
+    def test_batches_capped_at_four(self):
+        # sneed 2026-12-17: batches of 4 at most, even with 9 waiting and an old settings.json asking for 8.
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg["batchMaxBusy"] = 8
+        (self.root / "settings.json").write_text(json.dumps(cfg))
         runner = pcqueue.Runner(self.root, once=True)
         for n in (5, 9):
             for p in (self.root / "pending").glob("*.json"):
@@ -228,7 +232,7 @@ class PcQueueTest(unittest.TestCase):
                 pcqueue.pcqMakeJob(self.root, f"t{n}-{i}", ["prtest"], None, kind="prtest", weight="light")
             pending = runner.pendingJobs()
             _, _, members = runner.pick("build", pending)
-            self.assertEqual(len(members), 4 if n == 5 else 8, n)
+            self.assertEqual(len(members), 4, n)
 
     def test_same_thread_side_job_finishes_before_its_test(self):
         neon = self.add("neon", "import time; time.sleep(1)", lane="side", tag="abc123")
@@ -288,9 +292,9 @@ class PcQueueTest(unittest.TestCase):
 
     def test_alone_reasons(self):
         self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/Rim3D.Build.cs"], []), "changes build rules")
-        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["smoke failed: melee"]),
-                         "its smoke test failed recently")
-        self.assertIsNone(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["compile failed"]))
+        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["compile failed"]),
+                         "its PR test failed in the last 48 hours")
+        self.assertIsNone(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], []))
 
     def test_expired_and_daily(self):
         job = self.add("late", "print('x')", expires="2000-01-01 00:00:00")
