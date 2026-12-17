@@ -1997,7 +1997,7 @@ def pcqSelftest(say=print):
         if not pcqOneOffTest("abc123-test2", ["powershell", "-File", "x.ps1"]) or pcqOneOffTest(
                 "abc123-neon", ["powershell", "-File", "neon.ps1"]) or pcqOneOffTest("x-test", ["a"], "side"):
             bad.append("one-off test detection")
-        # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
+        # Build-lane order: game updates (runner v17), PR tests, then fresh jobs, then stale ones.
         now = time.time()
         old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
         new = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
@@ -2005,7 +2005,7 @@ def pcqSelftest(say=print):
                          "kind": "game-update"}, {"id": f"{old}-eeeeee-test", "kind": "prtest", "weight": "heavy"},
                         {"id": f"{new}-dddddd-test", "kind": "prtest", "weight": "light"}],
                        key=lambda j: pcqBuildRank(j, 18, now))
-        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "eeeeee-test", "cccccc-update", "bbbbbb-art",
+        if [j["id"].split("-", 2)[2] for j in order] != ["cccccc-update", "dddddd-test", "eeeeee-test", "bbbbbb-art",
                                                           "aaaaaa-test"]:
             bad.append("build lane order: " + ", ".join(j["id"] for j in order))
         probs = pcqTail(root / "problems.log", 50)
