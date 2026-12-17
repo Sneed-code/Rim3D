@@ -20,12 +20,16 @@ class PcQueueTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = pcqueue.pcqDirs(self.tmp.name)
+        self.notified = []  # PR comments a failed PR test would post
+        self._notify = pcqueue.pcqNotifyFailure
+        pcqueue.pcqNotifyFailure = lambda root, job: self.notified.append(job)
         # No real lock files or quiet hours in tests.
         (self.root / "settings.json").write_text(json.dumps(
             {"lockFiles": [str(self.root / "update.lock")], "quietStart": "00:00", "quietEnd": "00:00",
-             "pollSeconds": 0.2}))
+             "pollSeconds": 0.2, "busyProcesses": []}))
 
     def tearDown(self):
+        pcqueue.pcqNotifyFailure = self._notify
         self.tmp.cleanup()
 
     def add(self, name, code, **opts):
@@ -219,20 +223,13 @@ class PcQueueTest(unittest.TestCase):
         finally:
             pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
 
-    def test_batches_capped_at_four(self):
-        # sneed 2026-12-17: batches of 4 at most, even with 9 waiting and an old settings.json asking for 8.
-        cfg = json.loads((self.root / "settings.json").read_text())
-        cfg["batchMaxBusy"] = 8
-        (self.root / "settings.json").write_text(json.dumps(cfg))
+    def test_pr_tests_run_one_at_a_time(self):
+        # sneed 2026-12-17 (runner v16): no batches; with 9 PR tests waiting, one runs.
         runner = pcqueue.Runner(self.root, once=True)
-        for n in (5, 9):
-            for p in (self.root / "pending").glob("*.json"):
-                p.unlink()
-            for i in range(n):
-                pcqueue.pcqMakeJob(self.root, f"t{n}-{i}", ["prtest"], None, kind="prtest", weight="light")
-            pending = runner.pendingJobs()
-            _, _, members = runner.pick("build", pending)
-            self.assertEqual(len(members), 4, n)
+        for i in range(9):
+            pcqueue.pcqMakeJob(self.root, f"t-{i}", ["prtest"], None, kind="prtest", weight="light")
+        _, _, members = runner.pick("build", runner.pendingJobs())
+        self.assertEqual(len(members), 1)
 
     def test_same_thread_side_job_finishes_before_its_test(self):
         neon = self.add("neon", "import time; time.sleep(1)", lane="side", tag="abc123")
@@ -240,14 +237,14 @@ class PcQueueTest(unittest.TestCase):
         self.run_once()
         self.assertGreaterEqual(self.result(test)["started"], self.result(neon)["finished"])
 
-    def test_pr_tests_are_batched_and_requeued_alone(self):
-        # A fake prtest.py: the first PR passes, the second is sent back to run alone, then fails alone.
+    def test_pr_tests_run_alone_and_a_failure_is_never_rerun(self):
+        # A fake prtest.py: each run gets one PR; the second PR's "requeue" (old batch wording) is its own failure.
         fake = self.root / "fake_prtest.py"
         fake.write_text(
             "import json, sys, pathlib\n"
             "a = sys.argv; q = pathlib.Path(a[a.index('--queue') + 1]); ids = a[a.index('--batch') + 2:]\n"
             "for i in ids:\n"
-            "    st = 'ok' if i.endswith('one') else ('failed' if len(ids) == 1 else 'requeue')\n"
+            "    st = 'ok' if i.endswith('one') else 'requeue'\n"
             "    (q / 'results' / (i + '.json')).write_text(json.dumps({'status': st, 'note': str(len(ids))}))\n")
         cfg = json.loads((self.root / "settings.json").read_text())
         cfg["prtestScript"] = str(fake)
@@ -261,34 +258,14 @@ class PcQueueTest(unittest.TestCase):
             os.utime(self.root / "pending" / f"{i}.json", (0, 0))
         self.run_once()
         r1, r2 = (json.loads((self.root / "done" / f"{i}.json").read_text()) for i in (one, two))
-        self.assertEqual((r1["status"], r1["note"]), ("ok", "2"))  # tested in a batch of two
-        self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # then alone
-        self.assertTrue(r2["solo"])
+        self.assertEqual((r1["status"], r1["note"]), ("ok", "1"))  # alone
+        self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # alone, and not run again
         self.assertEqual(r2["smokes"], ["melee", "load"])
-
-    def test_rebatch_goes_back_batchable(self):
-        # A batch fails in one PR's files: that one runs alone, the other is batched again (not alone).
-        fake = self.root / "fake_prtest.py"
-        fake.write_text(
-            "import json, sys, pathlib\n"
-            "a = sys.argv; q = pathlib.Path(a[a.index('--queue') + 1]); ids = a[a.index('--batch') + 2:]\n"
-            "for i in ids:\n"
-            "    st = ('rebatch' if i.endswith('one') else 'requeue') if len(ids) > 1 else 'ok'\n"
-            "    (q / 'results' / (i + '.json')).write_text(json.dumps({'status': st, 'note': str(len(ids))}))\n")
-        cfg = json.loads((self.root / "settings.json").read_text())
-        cfg["prtestScript"] = str(fake)
-        (self.root / "settings.json").write_text(json.dumps(cfg))
-        with redirect_stdout(io.StringIO()) as out:
-            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-aaaaa1", "--name", "one"])
-            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-bbbbb2", "--name", "two"])
-        one, two = out.getvalue().split()
-        for i in (one, two):
-            os.utime(self.root / "pending" / f"{i}.json", (0, 0))
-        self.run_once()
-        r1, r2 = (json.loads((self.root / "done" / f"{i}.json").read_text()) for i in (one, two))
-        self.assertEqual(r1["status"], "ok")
-        self.assertFalse(r1.get("solo"))
-        self.assertTrue(r2["solo"])
+        self.assertEqual(r2.get("attempts", 1), 1)
+        self.assertEqual([j["id"] for j in self.notified], [two])  # the failed one's PR hears about it, once
+        text = pcqueue.pcqFailureText(dict(r2, errors=["C.cpp(3): error C2065"]))
+        self.assertIn("PC test failed", text)
+        self.assertIn("C2065", text)
 
     def test_alone_reasons(self):
         self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/Rim3D.Build.cs"], []), "changes build rules")
