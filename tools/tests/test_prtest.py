@@ -44,6 +44,23 @@ class Helpers(unittest.TestCase):
         self.assertEqual(prtest.ptCiState([ok, {"status": "in_progress"}]), "pending")
         self.assertEqual(prtest.ptCiState([]), "pending")
 
+    def test_gate_files_error_files_and_build_blame(self):
+        changed = ["game/Source/Rim3D/A.cpp", "game/Source/Rim3D/A.h", "docs/x.md", "data/defs/x.json"]
+        inc = {"game/Source/Rim3D/A.h": ["game/Source/Rim3D/B.cpp", "game/Source/Rim3D/A.cpp"]}
+        self.assertEqual(prtest.ptGateFiles(changed, inc),
+                         ["game/Source/Rim3D/A.cpp", "game/Source/Rim3D/A.h", "game/Source/Rim3D/B.cpp"])
+        self.assertEqual(len(prtest.ptGateFiles(["game/Source/Rim3D/X%d.cpp" % n for n in range(60)], {})), 40)
+        log = [r"  C:\Dev\Rim3D-warm\game\Source\Rim3D\B.cpp(863,44): error C2027: use of undefined type 'X'",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\B.cpp(9): error C2065: 'Y': undeclared identifier",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\Rim3D.Build.cs(12,3): error CS0103: no such name",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\C.cpp(5): warning C4996: old",
+               r"[3/9] Compile [x64] Module.Rim3D.1.cpp"]
+        self.assertEqual(prtest.ptErrorFiles(log, r"C:\Dev\Rim3D-warm"),
+                         ["game/Source/Rim3D/B.cpp", "game/Source/Rim3D/Rim3D.Build.cs"])
+        own = {"a": ["game/Source/Rim3D/A.cpp"], "b": ["game/Source/Rim3D/B.cpp"]}
+        self.assertEqual(prtest.ptBuildBlame(["a", "b"], own, ["game/Source/Rim3D/B.cpp"]), ["b"])
+        self.assertEqual(prtest.ptBuildBlame(["a", "b"], own, ["game/Source/Rim3D/Z.cpp"]), [])
+
     def test_blame(self):
         self.assertEqual(prtest.ptBlame(["a", "b"], ["melee"], {"a": ["load"], "b": ["melee"]}), ["b"])
         self.assertEqual(prtest.ptBlame(["a", "b"], ["fire"], {"a": ["load"], "b": ["melee"]}), ["a", "b"])
@@ -83,6 +100,16 @@ class WarmFlow(unittest.TestCase):
             (warm.w / "game" / "Binaries").mkdir(parents=True, exist_ok=True)
             return True
         prtest.Warm.compile = fake_compile
+        self.gated = []
+        self.gate_fail = set()  # files whose single-file compile fails
+
+        def fake_compile_files(warm, files, log):
+            test.gated.append(list(files))
+            bad = [f for f in files if f in test.gate_fail and (warm.w / f).exists()
+                   and "bad" in (warm.w / f).read_text()]
+            Path(log).write_text("".join(f"{warm.w / f}(1): error C2065: 'X': undeclared identifier\n" for f in bad))
+            return not bad
+        prtest.Warm.compileFiles = fake_compile_files
         prtest.Warm.art = lambda warm, tag: (True, None)
         prtest.Warm.smoke = lambda warm, spec, tag: (test.smokes.append(spec) or True, Path("x"))
 
@@ -122,6 +149,7 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual(self.res(b)["status"], "ok")
         self.assertEqual(self.res(c)["status"], "requeue")  # conflicts with a: runs alone later
         self.assertEqual(len(self.compiles), 1)
+        self.assertEqual(self.gated, [["game/Source/Rim3D/A.cpp"], ["game/Source/Rim3D/A.cpp"]])  # code01, clash3
         self.assertIn("melee", self.smokes)
         self.assertIn("load", self.smokes)  # from smoke_map: a changed game/Source (map read from the warm copy)
         # HEAD stays on the game folder's commit; the PRs are uncommitted changes (adaptive unity sees them).
@@ -138,6 +166,55 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual((self.warm / "data/defs/x.json").read_text(), "{}\n")
         self.assertEqual((self.warm / "game/Source/Rim3D/A.cpp").read_text(), "a3\n")
         self.assertEqual(len(self.compiles), 1)
+
+    def test_gate_keeps_a_broken_pr_out_of_the_batch(self):
+        self.branch("claude/project-thread-broke4", "game/Source/Rim3D/B.cpp", "bad\n")
+        self.gate_fail = {"game/Source/Rim3D/B.cpp"}
+        a = self.job("claude/project-thread-code01")
+        b = self.job("claude/project-thread-broke4")
+        d = self.job("claude/project-thread-data02")
+        self.assertEqual(prtest.runBatch(self.queue, "g1", [a, b, d]), 0)
+        self.assertEqual(self.res(b)["status"], "failed")  # for good: it doesn't compile on main by itself
+        self.assertIn("checked alone on main", self.res(b)["note"])
+        self.assertTrue(any("B.cpp" in e for e in self.res(b)["errors"]))
+        self.assertEqual(self.res(a)["status"], "ok")
+        self.assertEqual(self.res(d)["status"], "ok")
+        self.assertEqual(len(self.compiles), 1)  # one batch build, without the broken PR
+        self.assertFalse((self.warm / "game/Source/Rim3D/B.cpp").exists())
+        # A passed gate is remembered per commit: the same commit batched again isn't gated again.
+        self.gated.clear()
+        a2 = self.job("claude/project-thread-code01")
+        d2 = self.job("claude/project-thread-data02")
+        self.assertEqual(prtest.runBatch(self.queue, "g2", [a2, d2]), 0)
+        self.assertEqual(self.gated, [])
+
+    def test_gate_lets_a_pr_through_when_main_itself_is_broken(self):
+        # main's B.cpp only compiles inside its unity blob; a PR changing the header B.cpp includes gets B.cpp checked,
+        # which fails on main as well: not the PR's fault.
+        self.write("game/Source/Rim3D/B.cpp", '#include "A.h"\nbad\n')
+        self.write("game/Source/Rim3D/A.h", "h1\n")
+        self.commit("main with a hidden include")
+        sh(self.game, "push", "-q", "origin", "main")
+        self.branch("claude/project-thread-hdr05", "game/Source/Rim3D/A.h", "h2\n")
+        self.gate_fail = {"game/Source/Rim3D/B.cpp"}
+        h = self.job("claude/project-thread-hdr05")
+        d = self.job("claude/project-thread-data02")
+        self.assertEqual(prtest.runBatch(self.queue, "m1", [h, d]), 0)
+        self.assertEqual(self.res(h)["status"], "ok")
+        self.assertIn("main's own files", (self.queue / "problems.log").read_text())
+
+    def test_batch_compile_failure_blames_the_pr_whose_file_broke(self):
+        self.branch("claude/project-thread-other6", "game/Source/Rim3D/C.cpp", "c\n")
+        a = self.job("claude/project-thread-code01")
+        c = self.job("claude/project-thread-other6")
+
+        def failing(warm, log):
+            Path(log).write_text(f"{warm.w / 'game/Source/Rim3D/C.cpp'}(3): error C2065: 'Z': undeclared identifier\n")
+            return False
+        prtest.Warm.compile = failing
+        self.assertEqual(prtest.runBatch(self.queue, "f1", [a, c]), 1)
+        self.assertEqual(self.res(c)["status"], "requeue")  # runs alone
+        self.assertEqual(self.res(a)["status"], "rebatch")  # innocent: batched again
 
     def test_data_only_pr_skips_the_compile(self):
         b = self.job("claude/project-thread-data02")

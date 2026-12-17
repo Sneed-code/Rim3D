@@ -262,6 +262,36 @@ class PcQueueTest(unittest.TestCase):
         self.assertTrue(r2["solo"])
         self.assertEqual(r2["smokes"], ["melee", "load"])
 
+    def test_rebatch_goes_back_batchable(self):
+        # A batch fails in one PR's files: that one runs alone, the other is batched again (not alone).
+        fake = self.root / "fake_prtest.py"
+        fake.write_text(
+            "import json, sys, pathlib\n"
+            "a = sys.argv; q = pathlib.Path(a[a.index('--queue') + 1]); ids = a[a.index('--batch') + 2:]\n"
+            "for i in ids:\n"
+            "    st = ('rebatch' if i.endswith('one') else 'requeue') if len(ids) > 1 else 'ok'\n"
+            "    (q / 'results' / (i + '.json')).write_text(json.dumps({'status': st, 'note': str(len(ids))}))\n")
+        cfg = json.loads((self.root / "settings.json").read_text())
+        cfg["prtestScript"] = str(fake)
+        (self.root / "settings.json").write_text(json.dumps(cfg))
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-aaaaa1", "--name", "one"])
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-bbbbb2", "--name", "two"])
+        one, two = out.getvalue().split()
+        for i in (one, two):
+            os.utime(self.root / "pending" / f"{i}.json", (0, 0))
+        self.run_once()
+        r1, r2 = (json.loads((self.root / "done" / f"{i}.json").read_text()) for i in (one, two))
+        self.assertEqual(r1["status"], "ok")
+        self.assertFalse(r1.get("solo"))
+        self.assertTrue(r2["solo"])
+
+    def test_alone_reasons(self):
+        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/Rim3D.Build.cs"], []), "changes build rules")
+        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["smoke failed: melee"]),
+                         "its smoke test failed recently")
+        self.assertIsNone(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["compile failed"]))
+
     def test_expired_and_daily(self):
         job = self.add("late", "print('x')", expires="2000-01-01 00:00:00")
         self.run_once()

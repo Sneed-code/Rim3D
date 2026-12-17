@@ -143,7 +143,16 @@ only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind":
 
 What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting PR tests in one batch):
 
-1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`.
+1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`
+   (CI runs `tools/uecheck.py`, so a shadowed name or missing sim include is caught there, before any PC time).
+1a. **Compile gate (runner v14, 2026-12-17)**: before a PR joins a batch of two or more, it is merged *alone* on main
+   and the C++ files it changed (plus the `.cpp` files that directly include a header it changed, 40 at most) are each
+   compiled on their own with UBT `-SingleFile` (compile only, no link; the warm binaries are untouched). A PR that
+   fails is finished as `failed` for good ("checked alone on main") and never enters the batch, so one broken PR can
+   no longer sink three good ones. Files compiled alone also can't be broken later by a different unity blob layout.
+   Errors only in files the PR didn't change are compiled on main too: if main fails as well, the PR passes and
+   `problems.log` says main needs a fix. A commit that passed is remembered (`results\gates.json`), so a re-batched PR
+   isn't gated twice. A PR running alone skips the gate (its build is the test). `"warm": {"gate": false}` turns it off.
 2. **Exact copy, no leftovers**: `merge --abort`, `reset --hard`, `clean -ffd` (every untracked non-ignored file);
    `game\Content`, `assets\raw` and the third-party plugins are mirrored from the game folder with `robocopy /MIR /XJ`
    (never through a junction; the warm copy refuses to run if any of those is a junction, and it is never deleted);
@@ -155,10 +164,16 @@ What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting 
    `.uproject`, `.uplugin`) clean the project's build folders first; a failed incremental build is retried once from
    clean before the PR is blamed. Compile jobs = free RAM / 6 GB (4 GB kept).
 4. **Art steps** of the branch (`update.py --no-pull --no-build`; with main's stamps only what the branch changed runs).
+4a. **A batch that still fails to compile** reads the build log: PRs that changed a file with an error run alone;
+   the others go back to the queue still batchable (`rebatch`). Only when the log blames nobody (or everybody) do all
+   run alone, as before.
 5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files (add a rule when
    you add a smoke test). In a batch, a failure goes back to run alone for the PRs it may belong to; the others pass.
 6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
    `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
+
+Run alone instead of batched (runner v14): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
+`.uplugin`), and a branch whose PR test failed a smoke in the last 48 hours (`soloWhy` in its job JSON).
 
 Results: `done\<id>.json` (`status` ok / failed / ci-red / expired, `note`, `smokes`, `errors` for a failed compile,
 `buildLog`, `smokeLogs`); logs and smoke JSON in `results\`. A thread with special checks still can queue its own

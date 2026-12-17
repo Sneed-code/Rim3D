@@ -149,7 +149,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 13
+RUNNER_VERSION = 14
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -794,6 +794,18 @@ def pcqPrWeight(changed, heavy_inputs=()):
     return "light"
 
 
+def pcqAloneReason(changed, failed_notes):
+    """Why a PR test should run alone instead of in a batch, or None. Build rule changes force a clean rebuild of
+    everyone's code; a branch whose smoke test failed in the last two days is likely to fail one again (a compile
+    failure needn't: the gate checks the compile before batching)."""
+    import fnmatch
+    if any(fnmatch.fnmatch(f, p) for f in changed for p in ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")):
+        return "changes build rules"
+    if any("smoke" in n for n in failed_notes):
+        return "its smoke test failed recently"
+    return None
+
+
 def pcqPrSkippable(changed, globs, heavy_inputs=()):
     """True for a PR that changes only light files (docs, briefs, status notes, queue scripts): no PC test needed."""
     import fnmatch
@@ -1290,10 +1302,25 @@ class Runner:
             changed = pcqPrChanged(repo, j["branch"])
             heavy = pcqHeavyInputs(repo) if changed is not None else ()
             j["weight"] = pcqPrWeight(changed, heavy) if changed is not None else "light"
+            why = pcqAloneReason(changed or [], self.recentFailures(j))
+            if why and not j.get("solo"):
+                j["solo"], j["soloWhy"] = True, why
             if changed is not None and pcqPrSkippable(changed, self.cfg.get("lightSkipGlobs") or [], heavy):
                 j["skippable"] = True
                 j["sha"] = pcqPrHead(repo)
             pcqWrite(p, j)
+
+    def recentFailures(self, job, hours=48):
+        """Notes of this thread's PR tests (same tag and branch) that failed in the last `hours`."""
+        cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - hours * 3600))
+        out = []
+        for p in (self.root / "done").glob(f"*-{job.get('tag') or '#'}-*.json"):
+            if p.name[:15] < cutoff:
+                continue
+            d = pcqRead(p) or {}
+            if d.get("kind") == "prtest" and d.get("branch") == job.get("branch") and d.get("status") == "failed":
+                out.append(str(d.get("note") or ""))
+        return out
 
     def skipLight(self, pending):
         """PR tests of light PRs (docs, briefs, queue scripts) pass without a PC test; with --merge they get the usual
@@ -1668,7 +1695,8 @@ class Runner:
             self.log(f"build lane: {self.quick_fails} jobs in a row failed within seconds; pausing it {mins:.0f} min")
 
     def finishBatch(self, slot, status, code, reason=None):
-        """Each PR test in a batch gets the result prtest.py wrote for it; 'requeue' sends it back to run alone."""
+        """Each PR test in a batch gets the result prtest.py wrote for it; 'requeue' sends it back to run alone,
+        'rebatch' back to the queue as it was (its batch failed in another PR's files)."""
         log = self.root / "logs" / f"{slot.job['id']}.log"
         for job, rp in slot.members:
             res = pcqRead(self.root / "results" / f"{job['id']}.json") or {}
@@ -1678,6 +1706,11 @@ class Runner:
                 self.retryOrFinish(job, rp, status, reason, log=log, exitCode=code, batch=slot.job["id"])
                 continue
             st = res.pop("status", None) or ("failed" if status == "ok" else status)
+            if st == "rebatch":  # its batch failed in another PR's files: back in line, still batchable
+                job["attempts"] = max(0, job.get("attempts", 1) - 1)
+                self.requeue(job, rp, note=res.get("note", ""))
+                self.log(f"{job['id']}: back in the queue to batch again ({res.get('note', '')})")
+                continue
             if st == "requeue" and not job.get("solo"):
                 job["attempts"] = max(0, job.get("attempts", 1) - 1)
                 self.requeue(job, rp, solo=True, note=res.get("note", ""))
