@@ -149,7 +149,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 16
+RUNNER_VERSION = 17
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -923,12 +923,15 @@ def pcqPrHead(repo):
 
 
 def pcqBuildRank(job, stale_hours, now=None):
-    """Build-lane order: 0 light PR tests, 1 heavy PR tests (art steps, clean rebuild), 2 game updates and the warm
-    build, 3 other jobs, 4 stale other jobs."""
+    """Build-lane order: -1 game updates (test, merge, update, then the next test: the next PR test then starts from
+    main's finished art instead of redoing it, runner v17), 0 light PR tests, 1 heavy PR tests, 2 the warm build,
+    3 other jobs, 4 stale other jobs."""
     kind = job.get("kind")
+    if kind == "game-update":
+        return -1
     if kind == "prtest":
         return 1 if job.get("weight") == "heavy" else 0
-    if kind in ("game-update", "warm-main"):
+    if kind == "warm-main":
         return 2
     age_h = ((now or time.time()) - pcqQueuedAt(job)) / 3600.0
     return 4 if stale_hours and age_h > float(stale_hours) else 3
@@ -1724,7 +1727,7 @@ class Runner:
         for job, rp in slot.members:
             res = pcqRead(self.root / "results" / f"{job['id']}.json") or {}
             if status == "cancelled" and not res:
-                res = {"status": "requeue", "note": "another job in its batch was cancelled"}
+                res = {"status": "cancelled", "note": "cancelled while it ran"}  # quiet: no PR comment
             if status in RETRY_STATUSES + ("timeout",) and not res:
                 self.retryOrFinish(job, rp, status, reason, log=log, exitCode=code, batch=slot.job["id"])
                 continue
@@ -1994,7 +1997,7 @@ def pcqSelftest(say=print):
         if not pcqOneOffTest("abc123-test2", ["powershell", "-File", "x.ps1"]) or pcqOneOffTest(
                 "abc123-neon", ["powershell", "-File", "neon.ps1"]) or pcqOneOffTest("x-test", ["a"], "side"):
             bad.append("one-off test detection")
-        # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
+        # Build-lane order: game updates (runner v17), PR tests, then fresh jobs, then stale ones.
         now = time.time()
         old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
         new = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
@@ -2002,7 +2005,7 @@ def pcqSelftest(say=print):
                          "kind": "game-update"}, {"id": f"{old}-eeeeee-test", "kind": "prtest", "weight": "heavy"},
                         {"id": f"{new}-dddddd-test", "kind": "prtest", "weight": "light"}],
                        key=lambda j: pcqBuildRank(j, 18, now))
-        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "eeeeee-test", "cccccc-update", "bbbbbb-art",
+        if [j["id"].split("-", 2)[2] for j in order] != ["cccccc-update", "dddddd-test", "eeeeee-test", "bbbbbb-art",
                                                           "aaaaaa-test"]:
             bad.append("build lane order: " + ", ".join(j["id"] for j in order))
         probs = pcqTail(root / "problems.log", 50)
