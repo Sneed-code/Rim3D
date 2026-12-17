@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PC job queue: Claude threads put jobs in a folder, one background runner on sneed's PC runs them: one build-lane
 job at a time, plus up to sideSlots side-lane jobs (Neon/Codex/Astra, mostly waiting on the cloud) beside it; PR
-tests are batched.
+tests run one PR at a time (test, merge, update, next).
 
 The runner is started by a hidden Windows logon task (install.ps1), not by a Claude session, so a Remote Control
 session that drops never stops a job, and the next job starts by itself. Waiting (for update.lock, for another
@@ -71,7 +71,6 @@ DEFAULTS = {
     "busyProcesses": ["UnrealEditor-Cmd.exe", "blender.exe", "UnrealBuildTool.exe"],  # ... or one of these runs
     "pollSeconds": 10,
     "keepDays": 14,
-    "batchMax": 4,  # PR tests (kind "prtest") queued together share one warm-copy build and smoke run
     "prtestTimeoutMin": 300,
     # Daily jobs the runner adds itself; one that hasn't started within windowMin is dropped ("expired").
     "daily": [{"name": "warm-main", "at": "21:30", "windowMin": 60,
@@ -131,18 +130,16 @@ DEFAULTS.update({"mergeStallMin": 180})
 # - idleMainBuild: when the build lane is idle and main has moved since its last check, main is built and smoke-tested in
 #   the warm copy (kind warm-main with a sha). A failure goes in problems.log and main-health.json, is bisected over the
 #   merges since the last good main, and update.py refuses to pull a main known to fail.
-# - batchMaxBusy: with batchBusyAt or more PR tests waiting, a batch takes up to batchMaxBusy of them (else batchMax).
-DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": True, "mainCheckEveryMin": 10,
-                 "mainCheckTimeoutMin": 150, "batchMaxBusy": 4, "batchBusyAt": 8,
+DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": False, "mainCheckEveryMin": 10,
+                 "mainCheckTimeoutMin": 150,
                  "lightSkipGlobs": ["*.md", "docs/*", "tools/pcqueue/*", "tools/tests/test_pcqueue.py",
                                     "tools/tests/test_prtest.py"]})
 # Light PR sweep (sneed 2026-12-17): every sweepEveryMin, open non-draft PRs of this repo that change only lightSkipGlobs
 # get the usual side-lane merge job (green GitHub checks -> merge -> one game update) even if no thread queued a test, so
 # a docs/scripts/briefs PR never sits unmerged. Each PR head is looked at once (sweep.json); at most sweepMaxPerPass
 # branches are fetched per pass. Off with "autoSweepLight": false (also off when lightPrSkipTest is false).
-# Batch cap (sneed 2026-12-17, runner v15): no batch is bigger than batchCap, whatever batchMax/batchMaxBusy say (also
-# in an older settings.json), until the real failure rate with the compile gate is known. Raise it in settings.json.
-DEFAULTS.update({"batchCap": 4})
+# idleMainBuild is off since runner v16 (sneed 2026-12-17): an idle-time main build could hold the build lane for
+# hours ahead of a PR test that arrived meanwhile. PR tests run one PR at a time; there are no batches.
 DEFAULTS.update({"autoSweepLight": True, "sweepEveryMin": 30, "sweepMaxPerPass": 10})
 # Hidden art consoles (sneed 2026-12-17, runner v11): Codex/Astra and Neon start blender.exe themselves, through their own
 # sandboxes, so CREATE_NO_WINDOW on our side never reaches it and every Blender run popped a black console window. While
@@ -152,7 +149,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 15
+RUNNER_VERSION = 16
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -1276,24 +1273,9 @@ class Runner:
         if why:
             self.markWaiting(job, path, why)
             return None, why, []
-        members = []
-        if job.get("kind") == "prtest":
-            members = [(job, path)]
-            waiting = sum(1 for j, _ in mine if j.get("kind") == "prtest")
-            most = int(self.cfg.get("batchMax", 4))
-            if waiting >= int(self.cfg.get("batchBusyAt", 8)):
-                most = max(most, int(self.cfg.get("batchMaxBusy", 4)))
-            most = min(most, int(self.cfg.get("batchCap", 4)))
-            if not job.get("solo"):
-                for j, p in mine:
-                    if j is job:
-                        continue
-                    if len(members) >= most:
-                        break
-                    if (j.get("kind") == "prtest" and not j.get("solo") and not self.blocker(j, lane)
-                            and (j.get("weight") or "light") == (job.get("weight") or "light")
-                            and not self.retryHold(j) and not self.dependsOn(j, pending)):
-                        members.append((j, p))
+        # One PR at a time (sneed 2026-12-17, runner v16): a PR test runs alone, then merges, then the next one starts.
+        # No batches, so a failure only ever touches its own PR and nothing is rerun to find out whose it was.
+        members = [(job, path)] if job.get("kind") == "prtest" else []
         return (job, path), None, members
 
     def weigh(self, jobs):
@@ -1710,17 +1692,7 @@ class Runner:
                 self.retryOrFinish(job, rp, status, reason, log=log, exitCode=code, batch=slot.job["id"])
                 continue
             st = res.pop("status", None) or ("failed" if status == "ok" else status)
-            if st == "rebatch":  # its batch failed in another PR's files: back in line, still batchable
-                job["attempts"] = max(0, job.get("attempts", 1) - 1)
-                self.requeue(job, rp, note=res.get("note", ""))
-                self.log(f"{job['id']}: back in the queue to batch again ({res.get('note', '')})")
-                continue
-            if st == "requeue" and not job.get("solo"):
-                job["attempts"] = max(0, job.get("attempts", 1) - 1)
-                self.requeue(job, rp, solo=True, note=res.get("note", ""))
-                self.log(f"{job['id']}: back in the queue to run alone ({res.get('note', '')})")
-                continue
-            if st == "requeue":
+            if st in ("requeue", "rebatch"):  # one PR per run: never rerun, it is that PR's own result
                 st = "failed"
             self.finish(job, rp, st, log=log, exitCode=code, batch=slot.job["id"], **res)
 
@@ -2030,14 +2002,14 @@ def main(argv=None):
                    help="side lane: may run beside the same thread's other side jobs (they wait for each other otherwise)")
     p.add_argument("cmd", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmdAdd)
-    p = sub.add_parser("test", help="queue a PR test in the shared warm copy (batched, prints its id)")
+    p = sub.add_parser("test", help="queue a PR test in the shared warm copy (one PR at a time, prints its id)")
     p.add_argument("--branch", required=True)
     p.add_argument("--pr", type=int, default=None)
     p.add_argument("--smokes", default="", help="smoke tests, comma separated; use ; to separate when a test has "
                    "arguments, e.g. 'gunrange -GunRangeOnly=bows;melee'")
     p.add_argument("--merge", action="store_true", help="on a pass: merge once GitHub's checks are green, then update the game")
     p.add_argument("--require", nargs="*", default=None, help="files that must exist on the PC before it merges")
-    p.add_argument("--solo", action="store_true", help="never batch it with other PR tests")
+    p.add_argument("--solo", action="store_true", help="(kept for old callers: every PR test runs alone now)")
     p.add_argument("--no-art", action="store_true", help="don't run the branch's art steps in the warm copy")
     p.add_argument("--name", default=None)
     p.add_argument("--tag", default=None, help="thread tag (default: the branch's last word)")

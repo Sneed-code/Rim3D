@@ -275,10 +275,43 @@ def mirror(src, dst):
     return False
 
 
+_GH_TOKEN = []
+
+
+def ghToken(cfg=None):
+    """The GitHub token git already stores (git credential fill, never interactive, no window); None if there is none.
+    Authenticated calls get 5000 an hour instead of 60, and may comment on a PR."""
+    if not _GH_TOKEN:
+        tok = os.environ.get("GITHUB_TOKEN")
+        if not tok:
+            env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+            try:
+                out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
+                                     capture_output=True, text=True, timeout=30, env=env,
+                                     creationflags=0x08000000 if os.name == "nt" else 0).stdout
+                tok = dict(ln.split("=", 1) for ln in out.splitlines() if "=" in ln).get("password")
+            except (OSError, subprocess.SubprocessError):
+                tok = None
+        _GH_TOKEN.append(tok)
+    return _GH_TOKEN[0]
+
+
+def ghHeaders():
+    tok = ghToken()
+    return {"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json",
+            **({"Authorization": "token " + tok} if tok else {})}
+
+
 def ghJson(url, cfg):
-    req = urllib.request.Request(url, headers={"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers=ghHeaders())
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def ghPost(url, cfg, body):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers=ghHeaders())
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"null")
 
 
 def ciState(sha, cfg):
@@ -549,7 +582,7 @@ def runBatch(queue, batch, ids):
         j = pcqueue.pcqRead(Path(queue) / "running" / f"{i}.json")
         if j:
             jobs[i] = j
-    solo = len(jobs) == 1
+    solo = True  # one PR per run (runner v16): every failure is that PR's own
     warm = Warm(queue, cfg)
     warm.out.mkdir(parents=True, exist_ok=True)
 
@@ -577,11 +610,6 @@ def runBatch(queue, batch, ids):
     if not active:
         return 0
     warm.reset(base)
-    if len(active) > 1 and cfg.get("gate", True):
-        active = gateAll(queue, warm, base, jobs, active, batch)
-        solo = len(active) == 1
-        if not active:
-            return 0
     merged = []
     for i in active:
         j = jobs[i]
@@ -654,12 +682,17 @@ def runBatch(queue, batch, ids):
                 note = "smoke failed in the batch (" + ", ".join(failed) + "): runs alone to check"
             fail(i, note, sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs)
             continue
-        extra = {}
+        passed = "passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
         if jobs[i].get("merge"):
-            extra["mergeJob"] = queueMerge(queue, jobs[i])
-        result(queue, i, "ok", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs,
-               note=("passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
-                     + ("; merges when GitHub's checks are green" if jobs[i].get("merge") else "")), **extra)
+            # Same job, straight away (sneed 2026-12-17): merge, check GitHub shows it merged, queue the game update.
+            # The test only counts as ok once the PR is merged; otherwise it fails loudly here, now.
+            ok, why = mergePr(queue, cfg, dict(jobs[i], id=i), wait_min=cfg.get("mergeWaitMin", 45))
+            if not ok:
+                result(queue, i, "failed", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs, note=f"{passed}; {why}")
+                continue
+            passed += f"; {why}; game update queued as {queueUpdate(queue, cfg, jobs[i].get('thread'))}"
+        result(queue, i, "ok", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs, merged=bool(jobs[i].get("merge")),
+               note=passed)
     return 0
 
 
@@ -732,7 +765,82 @@ def queueUpdate(queue, cfg, thread=None):
     return j["id"]
 
 
+def mergePr(queue, cfg, j, wait_min=None):
+    """Merges a tested PR: waits for GitHub's checks, merges into main, and checks that GitHub shows the PR merged.
+    Returns (True, note) only when GitHub says merged; otherwise (False, why) and a loud line in problems.log plus a
+    comment on the PR, so a passed PR never sits unmerged without anyone being told (sneed 2026-12-17)."""
+    pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
+    if not pr or not sha:
+        return False, "no PR number or commit: nothing to merge"
+
+    def notMerged(why):
+        text = f"PASSED BUT NOT MERGED: PR {pr} ({branch}): {why}"
+        say(text)
+        pcqueue.pcqProblem(queue, j.get("id", "merge"), text)
+        try:
+            ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg,
+                   {"body": f"PC test passed on {sha[:8]}, but the PC queue could NOT merge it: {why}. "
+                            "Fix that, then queue the PC test again."})
+        except Exception as e:  # noqa: BLE001
+            say(f"(could not comment on the PR: {e})")
+        return False, "passed, but NOT MERGED: " + why
+
+    missing = [p for p in j.get("require") or [] if not Path(p).exists()]
+    if missing:
+        return notMerged("missing " + ", ".join(missing))
+    began = time.time()
+    end = began + float(wait_min if wait_min is not None else cfg["ciWaitMin"]) * 60
+    while True:
+        try:
+            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
+        except Exception as e:  # noqa: BLE001
+            if time.time() > end:
+                return notMerged(f"GitHub not reachable: {e}")
+            say(f"GitHub not reachable ({e}); trying again in 2 min")
+            time.sleep(120)
+            continue
+        if p.get("merged"):
+            return True, f"PR {pr} merged"
+        if p.get("state") != "open":
+            return notMerged(f"the PR is {p.get('state')}")
+        if p["head"]["sha"] != sha:
+            return notMerged(f"the branch moved to {p['head']['sha'][:8]} after the test ({sha[:8]})")
+        ci = ciState(sha, cfg)
+        if ci == "pending" and j.get("light") and time.time() - began > 10 * 60 and noChecks(sha, cfg):
+            say("no GitHub checks ran in 10 min (docs-only changes skip CI): merging")
+            ci = "green"
+        if ci == "red":
+            return notMerged("GitHub's checks failed")
+        if ci == "green":
+            m = Path(cfg["merge"])
+            if not (m / ".git").exists():
+                run(["git", "clone", "--quiet", "--no-checkout", cfg["remote"], str(m)], check=True)
+            git(m, "fetch", "--quiet", "origin", "main", branch)
+            git(m, "checkout", "--quiet", "--force", "-B", "merge-pr", "origin/main")
+            r = git(m, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--quiet",
+                    sha, "-m", f"Merge pull request #{pr} from Sneed-code/{branch}", check=False)
+            if r.returncode != 0:
+                git(m, "merge", "--abort", check=False)
+                return notMerged("merge conflict with main: merge main into the branch")
+            if git(m, "push", "--quiet", "origin", "merge-pr:main", check=False).returncode != 0:
+                return notMerged("push to main refused")
+            for _ in range(12):  # GitHub marks the PR merged a few seconds after the push
+                time.sleep(10)
+                try:
+                    if ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg).get("merged"):
+                        say(f"merged PR {pr} into main (GitHub shows it merged)")
+                        return True, f"PR {pr} merged"
+                except Exception:  # noqa: BLE001
+                    pass
+            return notMerged("pushed to main, but GitHub does not show the PR merged after 2 min")
+        if time.time() > end:
+            return notMerged(f"GitHub's checks still running after {(time.time() - began) / 60:.0f} min")
+        say(f"GitHub's checks still running on {sha[:8]}; next look in 2 min")  # a line now and then: the runner's
+        time.sleep(120)  # stall watchdog sees a silent job with no CPU or disk work as stuck
+
+
 def mergeWhenGreen(queue, job_id):
+    """Side-lane merge job for a light PR (docs/scripts only, no PC test): same merge as after a PC test."""
     cfg = warmCfg(queue)
     # The job's own record: queueMerge names the PR test's id on the command line (the merge job's own id isn't known
     # yet then), so read this job's record by PCQUEUE_JOB first; the named id's record (running or done) is the
@@ -747,57 +855,10 @@ def mergeWhenGreen(queue, job_id):
                 break
         if j.get("pr") and j.get("sha"):
             break
-    pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
-    if not pr or not sha:
-        say("no PR number or commit: nothing to merge")
+    ok, note = mergePr(queue, cfg, j)
+    say(note)
+    if not ok:
         return 1
-    missing = [p for p in j.get("require") or [] if not Path(p).exists()]
-    if missing:
-        say("not merging: missing " + ", ".join(missing))
-        return 5
-    began = time.time()
-    end = began + float(cfg["ciWaitMin"]) * 60
-    while True:
-        try:
-            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
-        except Exception as e:  # noqa: BLE001
-            say(f"GitHub not reachable: {e}")
-            return 1
-        if p.get("merged"):
-            say(f"PR {pr} is already merged")
-            break
-        if p.get("state") != "open" or p["head"]["sha"] != sha:
-            say(f"PR {pr} is {p.get('state')} at {p['head']['sha'][:8]}; tested {sha[:8]}: not merging")
-            return 0
-        ci = ciState(sha, cfg)
-        if ci == "pending" and j.get("light") and time.time() - began > 10 * 60 and noChecks(sha, cfg):
-            say("no GitHub checks ran in 10 min (docs-only changes skip CI): merging")
-            ci = "green"
-        if ci == "red":
-            say("GitHub's checks failed: the PR stays open")
-            return 1
-        if ci == "green":
-            m = Path(cfg["merge"])
-            if not (m / ".git").exists():
-                run(["git", "clone", "--quiet", "--no-checkout", cfg["remote"], str(m)], check=True)
-            git(m, "fetch", "--quiet", "origin", "main", branch)
-            git(m, "checkout", "--quiet", "--force", "-B", "merge-pr", "origin/main")
-            r = git(m, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--quiet",
-                    sha, "-m", f"Merge pull request #{pr} from Sneed-code/{branch}", check=False)
-            if r.returncode != 0:
-                git(m, "merge", "--abort", check=False)
-                say("merge conflict with main: the PR stays open")
-                return 1
-            if git(m, "push", "--quiet", "origin", "merge-pr:main", check=False).returncode != 0:
-                say("push to main refused: the PR stays open")
-                return 1
-            say(f"merged PR {pr} into main")
-            break
-        if time.time() > end:
-            say(f"GitHub's checks still running after {cfg['ciWaitMin']} min: the PR stays open")
-            return 1
-        say(f"GitHub's checks still running on {sha[:8]}; next look in 2 min")  # a line now and then: the runner's
-        time.sleep(120)  # stall watchdog sees a silent job with no CPU or disk work as stuck
     say("game update queued as " + queueUpdate(queue, cfg, j.get("thread")))
     return 0
 

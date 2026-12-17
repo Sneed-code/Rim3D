@@ -140,81 +140,37 @@ class WarmFlow(unittest.TestCase):
     def res(self, i):
         return json.loads((self.queue / "results" / f"{i}.json").read_text())
 
-    def test_batch_compile_once_conflict_back_alone_and_no_leftovers(self):
+    def test_one_pr_per_run_and_no_leftovers(self):
         a = self.job("claude/project-thread-code01", smokes=["melee"])
-        b = self.job("claude/project-thread-data02")
-        c = self.job("claude/project-thread-clash3")
-        self.assertEqual(prtest.runBatch(self.queue, "b1", [a, b, c]), 0)
+        self.assertEqual(prtest.runBatch(self.queue, "b1", [a]), 0)
         self.assertEqual(self.res(a)["status"], "ok")
-        self.assertEqual(self.res(b)["status"], "ok")
-        self.assertEqual(self.res(c)["status"], "requeue")  # conflicts with a: runs alone later
         self.assertEqual(len(self.compiles), 1)
-        self.assertEqual(self.gated, [["game/Source/Rim3D/A.cpp"], ["game/Source/Rim3D/A.cpp"]])  # code01, clash3
+        self.assertEqual(self.gated, [])  # no compile gate any more
         self.assertIn("melee", self.smokes)
         self.assertIn("load", self.smokes)  # from smoke_map: a changed game/Source (map read from the warm copy)
-        # HEAD stays on the game folder's commit; the PRs are uncommitted changes (adaptive unity sees them).
         self.assertEqual(sh(self.warm, "rev-parse", "HEAD"), sh(self.game, "rev-parse", "HEAD"))
         self.assertEqual((self.warm / "game/Source/Rim3D/A.cpp").read_text(), "a2\n")
-        # A leftover file and a stray edit vanish before the next run; c alone conflicts with nothing now.
+        # A leftover file and a stray edit vanish before the next run.
         (self.warm / "stray.txt").write_text("x")
         (self.warm / "data/defs/x.json").write_text("garbage")
-        self.compiles.clear()
-        c2 = self.job("claude/project-thread-clash3")
-        self.assertEqual(prtest.runBatch(self.queue, "b2", [c2]), 0)
-        self.assertEqual(self.res(c2)["status"], "ok")
+        c = self.job("claude/project-thread-clash3")
+        self.assertEqual(prtest.runBatch(self.queue, "b2", [c]), 0)
+        self.assertEqual(self.res(c)["status"], "ok")
         self.assertFalse((self.warm / "stray.txt").exists())
         self.assertEqual((self.warm / "data/defs/x.json").read_text(), "{}\n")
         self.assertEqual((self.warm / "game/Source/Rim3D/A.cpp").read_text(), "a3\n")
-        self.assertEqual(len(self.compiles), 1)
 
-    def test_gate_keeps_a_broken_pr_out_of_the_batch(self):
-        self.branch("claude/project-thread-broke4", "game/Source/Rim3D/B.cpp", "bad\n")
-        self.gate_fail = {"game/Source/Rim3D/B.cpp"}
-        a = self.job("claude/project-thread-code01")
-        b = self.job("claude/project-thread-broke4")
-        d = self.job("claude/project-thread-data02")
-        self.assertEqual(prtest.runBatch(self.queue, "g1", [a, b, d]), 0)
-        self.assertEqual(self.res(b)["status"], "failed")  # for good: it doesn't compile on main by itself
-        self.assertIn("checked alone on main", self.res(b)["note"])
-        self.assertTrue(any("B.cpp" in e for e in self.res(b)["errors"]))
-        self.assertEqual(self.res(a)["status"], "ok")
-        self.assertEqual(self.res(d)["status"], "ok")
-        self.assertEqual(len(self.compiles), 1)  # one batch build, without the broken PR
-        self.assertFalse((self.warm / "game/Source/Rim3D/B.cpp").exists())
-        # A passed gate is remembered per commit: the same commit batched again isn't gated again.
-        self.gated.clear()
-        a2 = self.job("claude/project-thread-code01")
-        d2 = self.job("claude/project-thread-data02")
-        self.assertEqual(prtest.runBatch(self.queue, "g2", [a2, d2]), 0)
-        self.assertEqual(self.gated, [])
-
-    def test_gate_lets_a_pr_through_when_main_itself_is_broken(self):
-        # main's B.cpp only compiles inside its unity blob; a PR changing the header B.cpp includes gets B.cpp checked,
-        # which fails on main as well: not the PR's fault.
-        self.write("game/Source/Rim3D/B.cpp", '#include "A.h"\nbad\n')
-        self.write("game/Source/Rim3D/A.h", "h1\n")
-        self.commit("main with a hidden include")
-        sh(self.game, "push", "-q", "origin", "main")
-        self.branch("claude/project-thread-hdr05", "game/Source/Rim3D/A.h", "h2\n")
-        self.gate_fail = {"game/Source/Rim3D/B.cpp"}
-        h = self.job("claude/project-thread-hdr05")
-        d = self.job("claude/project-thread-data02")
-        self.assertEqual(prtest.runBatch(self.queue, "m1", [h, d]), 0)
-        self.assertEqual(self.res(h)["status"], "ok")
-        self.assertIn("main's own files", (self.queue / "problems.log").read_text())
-
-    def test_batch_compile_failure_blames_the_pr_whose_file_broke(self):
+    def test_compile_failure_is_that_prs_own(self):
         self.branch("claude/project-thread-other6", "game/Source/Rim3D/C.cpp", "c\n")
-        a = self.job("claude/project-thread-code01")
         c = self.job("claude/project-thread-other6")
 
         def failing(warm, log):
             Path(log).write_text(f"{warm.w / 'game/Source/Rim3D/C.cpp'}(3): error C2065: 'Z': undeclared identifier\n")
             return False
         prtest.Warm.compile = failing
-        self.assertEqual(prtest.runBatch(self.queue, "f1", [a, c]), 1)
-        self.assertEqual(self.res(c)["status"], "requeue")  # runs alone
-        self.assertEqual(self.res(a)["status"], "rebatch")  # innocent: batched again
+        self.assertEqual(prtest.runBatch(self.queue, "f1", [c]), 1)
+        self.assertEqual(self.res(c)["status"], "failed")
+        self.assertEqual(self.res(c)["note"], "compile failed")
 
     def test_data_only_pr_skips_the_compile(self):
         b = self.job("claude/project-thread-data02")
@@ -232,11 +188,6 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual(self.res(a)["status"], "ci-red")
         self.assertEqual(self.compiles, [])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_merge_job_reads_its_own_record(self):
         # A light PR's test job is finished at once; its merge job must still find the PR and commit (12-17: every
         # merge job failed with "no PR number or commit" because it read running/<test id>).
@@ -248,19 +199,43 @@ if __name__ == "__main__":
         cfg = json.loads((self.queue / "settings.json").read_text())
         cfg["warm"]["merge"] = str(Path(self.tmp.name) / "merge")
         (self.queue / "settings.json").write_text(json.dumps(cfg))
-        old_gh, old_ci = prtest.ghJson, prtest.ciState
-        prtest.ghJson = lambda url, c: {"state": "open", "merged": False, "head": {"sha": sha}}
+        old_gh, old_ci, old_sleep = prtest.ghJson, prtest.ciState, prtest.time.sleep
+
+        def merged():  # GitHub shows the PR merged once its commit is on main
+            return subprocess.run(["git", "-C", str(self.origin), "merge-base", "--is-ancestor", sha, "main"]
+                                  ).returncode == 0
+        prtest.ghJson = lambda url, c: {"state": "open", "merged": merged(), "head": {"sha": sha}}
         prtest.ciState = lambda s, c: "green"
+        prtest.time.sleep = lambda s: None
         os.environ["PCQUEUE_JOB"] = mid
         try:
             self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
         finally:
-            prtest.ghJson, prtest.ciState = old_gh, old_ci
+            prtest.ghJson, prtest.ciState, prtest.time.sleep = old_gh, old_ci, old_sleep
             del os.environ["PCQUEUE_JOB"]
         self.assertTrue(subprocess.run(["git", "-C", str(self.origin), "merge-base", "--is-ancestor", sha, "main"]
                                        ).returncode == 0)
         self.assertTrue(any((pcqueue.pcqRead(p) or {}).get("kind") == "game-update"
                             for p in (self.queue / "pending").glob("*.json")))
+
+    def test_passed_pr_that_cannot_merge_fails_loudly(self):
+        sha = sh(self.game, "rev-parse", "claude/project-thread-data02")
+        a = self.job("claude/project-thread-data02", pr=9, merge=True)
+        old = prtest.ghJson, prtest.ciState, prtest.ghPost
+        posted = []
+        prtest.ghJson = lambda url, c: {"state": "open", "merged": False, "head": {"sha": sha}}
+        calls = []
+        prtest.ciState = lambda s, c: calls.append(s) or ("unknown" if len(calls) == 1 else "red")  # red after the test
+        prtest.ghPost = lambda url, c, body: posted.append(body)
+        try:
+            prtest.runBatch(self.queue, "x1", [a])
+        finally:
+            prtest.ghJson, prtest.ciState, prtest.ghPost = old
+        r = self.res(a)
+        self.assertEqual(r["status"], "failed")
+        self.assertIn("NOT MERGED", r["note"])
+        self.assertIn("PASSED BUT NOT MERGED: PR 9", (self.queue / "problems.log").read_text())
+        self.assertEqual(len(posted), 1)
 
     def test_blender_outputs_mirrored_into_warm_copy(self):
         steps = {"steps": [
@@ -344,3 +319,7 @@ class MainHealth(unittest.TestCase):
         prtest.mainResult(self.queue, self.warm, {"id": "n4"}, fixed, True, "ok")
         self.assertTrue(self.health()["last"]["ok"])
         self.assertTrue(any(j.get("kind") == "game-update" for j in self.pending()))
+
+
+if __name__ == "__main__":
+    unittest.main()

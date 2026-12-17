@@ -141,40 +141,28 @@ end if its running JSON has `"adoptPid"`.) With folder access
 only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
 "branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
 
-What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting PR tests in one batch):
+**One PR at a time (runner v16, sneed 2026-12-17).** No batches, no compile gate, no "runs alone to find whose"
+reruns: each PR test is one PR, start to finish, and its result is that PR's own. What `tools/pcqueue/prtest.py` does:
 
 1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`
    (CI runs `tools/uecheck.py`, so a shadowed name or missing sim include is caught there, before any PC time).
-1a. **Compile gate (runner v14, 2026-12-17)**: before a PR joins a batch of two or more, it is merged *alone* on main
-   and the C++ files it changed (plus the `.cpp` files that directly include a header it changed, 40 at most) are each
-   compiled on their own with UBT `-SingleFile` (compile only, no link; the warm binaries are untouched). A PR that
-   fails is finished as `failed` for good ("checked alone on main") and never enters the batch, so one broken PR can
-   no longer sink three good ones. Files compiled alone also can't be broken later by a different unity blob layout.
-   Errors only in files the PR didn't change are compiled on main too: if main fails as well, the PR passes and
-   `problems.log` says main needs a fix. A commit that passed is remembered (`results\gates.json`), so a re-batched PR
-   isn't gated twice. A PR running alone skips the gate (its build is the test). `"warm": {"gate": false}` turns it off.
 2. **Exact copy, no leftovers**: `merge --abort`, `reset --hard`, `clean -ffd` (every untracked non-ignored file);
    `game\Content`, `assets\raw` and the third-party plugins are mirrored from the game folder with `robocopy /MIR /XJ`
    (never through a junction; the warm copy refuses to run if any of those is a junction, and it is never deleted);
-   the art-step stamps are copied; then it checks out **the game folder's own commit** (so code and Content match) and
-   merges each PR. A conflicting PR goes back to run alone. The merges are then un-committed (`reset --soft`) so
-   Unreal's adaptive unity build compiles only the changed files on their own.
-3. **Build only when code differs** from what the warm copy was last built from (`game\Saved\Warm\state.json`
-   keys the code trees): art and data-only PRs don't compile. Changed build rules (`*.Build.cs`, `*.Target.cs`,
-   `.uproject`, `.uplugin`) clean the project's build folders first; a failed incremental build is retried once from
-   clean before the PR is blamed. Compile jobs = free RAM / 6 GB (4 GB kept).
+   the art-step stamps are copied (so main's art is never redone); then it checks out **the game folder's own commit**
+   and merges the PR. A conflict fails the test ("merge main into it").
+3. **Build only when code differs** from what the warm copy was last built from (`game\Saved\Warm\state.json`).
+   Changed build rules clean the project's build folders first; a failed incremental build is retried once from clean.
 4. **Art steps** of the branch (`update.py --no-pull --no-build`; with main's stamps only what the branch changed runs).
-4a. **A batch that still fails to compile** reads the build log: PRs that changed a file with an error run alone;
-   the others go back to the queue still batchable (`rebatch`). Only when the log blames nobody (or everybody) do all
-   run alone, as before.
-5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files (add a rule when
-   you add a smoke test). In a batch, a failure goes back to run alone for the PRs it may belong to; the others pass.
-6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
-   `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
+   A step that can't run because a tool is missing (Blender not found) is a failed art step, never a silent skip.
+5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files.
+6. **Merge, in the same job** (`--merge`): wait for GitHub's checks (up to 45 min, `"warm": {"mergeWaitMin": 45}`),
+   merge into main from `C:\Dev\Rim3D-merge`, then **check that GitHub shows the PR merged**, then queue one game
+   update. The test is `ok` only once the PR is merged. Anything else (red checks, conflict, push refused, checks too
+   slow, GitHub not showing it merged) finishes the test as `failed` with `PASSED BUT NOT MERGED: ...` in its note and
+   in `problems.log`, and a comment on the PR. Nothing is retried by itself.
 
-Run alone instead of batched (runner v15): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
-`.uplugin`), and a branch whose PR test failed (compile or smoke) in the last 48 hours (`soloWhy` in its job JSON).
-Batches are capped at 4 (`"batchCap"`, sneed 2026-12-17) until the failure rate with the gate is measured.
+The idle-time main build (`idleMainBuild`) is off: it could hold the build lane for hours ahead of a PR test.
 
 **Before you queue a PR test or open a game PR: `python3 tools/uecheck.py` must report 0 problems** (sneed
 2026-12-17). CI runs it too and a red CI never reaches the PC (`ci-red`).
