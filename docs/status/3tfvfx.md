@@ -23,3 +23,8 @@ What changed (scripts and one include, no sim or game behaviour):
 
 **Not caught in the cloud yet**: Unreal types used without their Unreal include, and plain undeclared names; the PC
 gate catches those before a batch.
+
+**Follow-up (runner v15, same day, sneed):** batches capped at 4 (`batchCap`, also over an older settings.json asking
+for 8); any PR test failure of a branch in the last 48 h (not only smokes) makes its next test run alone; passing
+`tools/uecheck.py` is a must before a game PR (CLAUDE.md, docs/setup/pcqueue.md); CI's `data` job runs it and red CI
+never reaches the PC.

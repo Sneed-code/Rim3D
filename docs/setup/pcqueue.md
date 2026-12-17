@@ -120,7 +120,7 @@ Runner version 3 makes that impossible:
   good main (one `main-bisect` job at a time, halfway each time) until `problems.log` says "main broke at <commit>:
   <PR>". **update.py refuses** (exit 3, game left as it is) while the newest main contains the failing commit; when a
   newer main passes, a game update is queued by itself. `RIM3D_ALLOW_BAD_MAIN=1` overrides the refusal.
-- **Bigger batches when busy**: with `batchBusyAt` (8) or more PR tests waiting, a batch takes up to `batchMaxBusy` (8),
+- **Bigger batches when busy**: off since 2026-12-17 (sneed): `batchCap` (4) caps every batch; `batchMaxBusy` and `batchBusyAt` only matter once the cap is raised;
   else `batchMax` (4). Batches are one weight: light first, then heavy (art steps, build rules, and now hair, bodies,
   MetaHuman, `tools/makehuman`, editor commandlets).
 - **Self-update** no longer waits for the side lane to be empty (with Astra jobs it never was): only the build lane
