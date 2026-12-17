@@ -133,13 +133,16 @@ DEFAULTS.update({"mergeStallMin": 180})
 #   merges since the last good main, and update.py refuses to pull a main known to fail.
 # - batchMaxBusy: with batchBusyAt or more PR tests waiting, a batch takes up to batchMaxBusy of them (else batchMax).
 DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": True, "mainCheckEveryMin": 10,
-                 "mainCheckTimeoutMin": 150, "batchMaxBusy": 8, "batchBusyAt": 8,
+                 "mainCheckTimeoutMin": 150, "batchMaxBusy": 4, "batchBusyAt": 8,
                  "lightSkipGlobs": ["*.md", "docs/*", "tools/pcqueue/*", "tools/tests/test_pcqueue.py",
                                     "tools/tests/test_prtest.py"]})
 # Light PR sweep (sneed 2026-12-17): every sweepEveryMin, open non-draft PRs of this repo that change only lightSkipGlobs
 # get the usual side-lane merge job (green GitHub checks -> merge -> one game update) even if no thread queued a test, so
 # a docs/scripts/briefs PR never sits unmerged. Each PR head is looked at once (sweep.json); at most sweepMaxPerPass
 # branches are fetched per pass. Off with "autoSweepLight": false (also off when lightPrSkipTest is false).
+# Batch cap (sneed 2026-12-17, runner v15): no batch is bigger than batchCap, whatever batchMax/batchMaxBusy say (also
+# in an older settings.json), until the real failure rate with the compile gate is known. Raise it in settings.json.
+DEFAULTS.update({"batchCap": 4})
 DEFAULTS.update({"autoSweepLight": True, "sweepEveryMin": 30, "sweepMaxPerPass": 10})
 # Hidden art consoles (sneed 2026-12-17, runner v11): Codex/Astra and Neon start blender.exe themselves, through their own
 # sandboxes, so CREATE_NO_WINDOW on our side never reaches it and every Blender run popped a black console window. While
@@ -149,7 +152,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 14
+RUNNER_VERSION = 15
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -796,13 +799,13 @@ def pcqPrWeight(changed, heavy_inputs=()):
 
 def pcqAloneReason(changed, failed_notes):
     """Why a PR test should run alone instead of in a batch, or None. Build rule changes force a clean rebuild of
-    everyone's code; a branch whose smoke test failed in the last two days is likely to fail one again (a compile
-    failure needn't: the gate checks the compile before batching)."""
+    everyone's code; a branch whose PR test failed (compile or smoke) in the last two days is likelier to fail again
+    (sneed 2026-12-17: risky PRs run alone)."""
     import fnmatch
     if any(fnmatch.fnmatch(f, p) for f in changed for p in ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")):
         return "changes build rules"
-    if any("smoke" in n for n in failed_notes):
-        return "its smoke test failed recently"
+    if failed_notes:
+        return "its PR test failed in the last 48 hours"
     return None
 
 
@@ -1279,7 +1282,8 @@ class Runner:
             waiting = sum(1 for j, _ in mine if j.get("kind") == "prtest")
             most = int(self.cfg.get("batchMax", 4))
             if waiting >= int(self.cfg.get("batchBusyAt", 8)):
-                most = max(most, int(self.cfg.get("batchMaxBusy", 8)))
+                most = max(most, int(self.cfg.get("batchMaxBusy", 4)))
+            most = min(most, int(self.cfg.get("batchCap", 4)))
             if not job.get("solo"):
                 for j, p in mine:
                     if j is job:

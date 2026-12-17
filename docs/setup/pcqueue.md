@@ -120,7 +120,7 @@ Runner version 3 makes that impossible:
   good main (one `main-bisect` job at a time, halfway each time) until `problems.log` says "main broke at <commit>:
   <PR>". **update.py refuses** (exit 3, game left as it is) while the newest main contains the failing commit; when a
   newer main passes, a game update is queued by itself. `RIM3D_ALLOW_BAD_MAIN=1` overrides the refusal.
-- **Bigger batches when busy**: with `batchBusyAt` (8) or more PR tests waiting, a batch takes up to `batchMaxBusy` (8),
+- **Bigger batches when busy**: off since 2026-12-17 (sneed): `batchCap` (4) caps every batch; `batchMaxBusy` and `batchBusyAt` only matter once the cap is raised;
   else `batchMax` (4). Batches are one weight: light first, then heavy (art steps, build rules, and now hair, bodies,
   MetaHuman, `tools/makehuman`, editor commandlets).
 - **Self-update** no longer waits for the side lane to be empty (with Astra jobs it never was): only the build lane
@@ -172,8 +172,12 @@ What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting 
 6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
    `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
 
-Run alone instead of batched (runner v14): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
-`.uplugin`), and a branch whose PR test failed a smoke in the last 48 hours (`soloWhy` in its job JSON).
+Run alone instead of batched (runner v15): a PR that changes build rules (`*.Build.cs`, `*.Target.cs`, `.uproject`,
+`.uplugin`), and a branch whose PR test failed (compile or smoke) in the last 48 hours (`soloWhy` in its job JSON).
+Batches are capped at 4 (`"batchCap"`, sneed 2026-12-17) until the failure rate with the gate is measured.
+
+**Before you queue a PR test or open a game PR: `python3 tools/uecheck.py` must report 0 problems** (sneed
+2026-12-17). CI runs it too and a red CI never reaches the PC (`ci-red`).
 
 Results: `done\<id>.json` (`status` ok / failed / ci-red / expired, `note`, `smokes`, `errors` for a failed compile,
 `buildLog`, `smokeLogs`); logs and smoke JSON in `results\`. A thread with special checks still can queue its own

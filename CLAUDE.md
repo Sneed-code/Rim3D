@@ -52,7 +52,7 @@ python3 tools/check_defs.py
 python3 tools/uecheck.py     # Unreal-side C++: the usual PC build breakers (pip install tree-sitter==0.25.2 tree-sitter-cpp==0.23.4)
 ```
 
-**Before pushing any change to `game/Source`, run `python3 tools/uecheck.py` and fix what it reports** (shadowed
+**Before pushing any change to `game/Source` or opening a game PR, `python3 tools/uecheck.py` must pass (sneed's rule)** (shadowed
 names, sim headers not included, unity name clashes). Include every header you use; never rely on a unity blob.
 
 GitHub Actions (`.github/workflows/sim.yml`) runs all of this on Linux and Windows (MSVC), plus the
