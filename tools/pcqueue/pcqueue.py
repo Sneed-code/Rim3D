@@ -104,8 +104,8 @@ DEFAULTS.update({
     "leftoverKill": ["UnrealEditor-Cmd.exe", "UnrealEditor.exe", "UnrealBuildTool.exe", "ShaderCompileWorker.exe",
                      "blender.exe", "cl.exe", "link.exe", "dotnet.exe", "Rim3D.exe", "Rim3D-Win64-Shipping.exe"],
     "staleRunnerMin": 15,  # a runner whose heartbeat is older than this is hung: the next task start replaces it
-    "selfUpdate": True,  # the copy in installDir follows origin/main of selfUpdateRepo (only when idle, selftest first)
-    "selfUpdateEveryMin": 30,
+    "selfUpdate": True,  # the copy in installDir follows origin/main of selfUpdateRepo (selftest first; jobs adopted)
+    "selfUpdateEveryMin": 10,
     "installDir": r"C:\Tools\PcQueue",
     "selfUpdateRepo": r"C:\Dev\Rim3D",
 })
@@ -149,7 +149,7 @@ DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 12
+RUNNER_VERSION = 13
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel")
@@ -963,7 +963,7 @@ class Runner:
         self.blocked = {}  # lane -> [since, reported, what]
         self.quick_fails = 0  # build-lane jobs in a row that failed within quickFailSeconds
         self.build_hold_until = 0.0  # after several quick failures the build lane pauses (backoff)
-        self.last_selfcheck = time.time() - 25 * 60  # first look about 5 minutes after starting
+        self.last_selfcheck = time.time() - 5 * 60  # first look about 5 minutes after starting
         self.selftest_failed = None
         self.restart_after = False
 
@@ -1713,9 +1713,10 @@ class Runner:
                 if not self.once:
                     self.addDaily()
                 busy = any(self.slots.values())
-                # Side jobs keep running across a self-update (the new runner adopts them), so only the build lane
-                # needs to be idle: with Astra jobs always in the side slots the runner was never fully idle.
-                if self.slots.get("build") is None and not self.once and self.selfUpdate():
+                # Running jobs, build lane included, keep running across a self-update: the new runner adopts them by
+                # pid (recover). Waiting for an idle build lane kept the v12 pop-up fix off the PC for hours behind
+                # back-to-back PR tests (sneed 2026-12-17), so a new runner goes in whatever is running.
+                if not self.once and self.selfUpdate():
                     self.restart_after = True
                     break
                 flag = self.root / "restart"
@@ -1820,8 +1821,8 @@ class Runner:
         self.blocked[lane] = cur
 
     def selfUpdate(self):
-        """The installed runner follows origin/main: when idle (every selfUpdateEveryMin) it fetches main in the game
-        folder, and if main's runner files differ and are not an older version, it runs main's selftest, installs them
+        """The installed runner follows origin/main: every selfUpdateEveryMin, whatever runs (running jobs are
+        adopted by pid), it fetches main in the game folder, and if main's runner files differ and are not an older version, it runs main's selftest, installs them
         and stops, so the task starts the new copy. True when it did. Never from a repository checkout."""
         here = Path(__file__).resolve().parent
         if not self.cfg.get("selfUpdate") or not IS_WIN or here != Path(self.cfg["installDir"]).resolve():
