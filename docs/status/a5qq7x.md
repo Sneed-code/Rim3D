@@ -15,3 +15,16 @@ GitHub calls use the stored git token (no 60-an-hour limit). `docs/setup/pcqueue
 
 **Next.** After merge: update `C:\Dev\Rim3D` (runs codex-models, codex-art, makehuman-bodies), then retest the queued
 game PRs.
+
+## Part 2: the buildings smoke failed on main by itself (2026-12-17 evening)
+
+With the art rebuilt, `buildings` still failed on main for two reasons that no PR could fix:
+- The Biosculpter pod def listed an `Arms` moving part, but the Codex model has no Arms object (codex-models said
+  "no object for part Arms"), so `SM_BiosculpterPod_Arms` never existed. Removed the part from the def and
+  `assets/codex_art.json`.
+- `Shuttle_Flyer`'s `visual.mesh` names the shuttle's art folder (aircraft are built from parts), so the item-mesh
+  check always reported it missing. The check now skips aircraft (the aircraft smoke covers them).
+
+Also in the game folder (not in Git): three old MakeHuman bodies (Woman, PetitePale, Imp) had `materials.json` paths
+into a deleted copy `C:\Dev\Rim3D-bodies`, which made `makehuman-bodies` fail on the PC since November, so every PR
+test redid it. Repointed to `C:\Dev\Rim3D` (backups `materials.json.bak-a5qq7x`).
