@@ -133,6 +133,46 @@ def ptBlame(jobs, failed_smokes, job_smokes):
     return hit or list(jobs)
 
 
+GATE_MAX_FILES = 40  # files the gate compiles alone per PR (changed ones first, then direct includers of changed headers)
+ERROR_FILE = re.compile(r"^\s*(?:\d+>)?([A-Za-z]:[\\/][^()]+|/[^()]+|[^:()\s][^():]*)\((\d+)(?:,\d+)?\)\s*:\s*(?:fatal )?error\b",
+                        re.I)
+
+
+def ptGateFiles(changed, includers, cap=GATE_MAX_FILES):
+    """What the gate compiles alone for one PR: its changed .cpp/.h files under the source trees, then the .cpp files
+    that directly include a header it changed (includers: header path -> [cpp paths]), at most cap in all."""
+    mine = [f for f in changed if f.endswith((".cpp", ".h")) and any(f.startswith(t + "/") for t in SOURCE_TREES)]
+    out = [f for f in mine if f.endswith(".cpp")] + [f for f in mine if f.endswith(".h")]
+    for h in [f for f in mine if f.endswith(".h")]:
+        for c in sorted(includers.get(h, [])):
+            if c not in out:
+                out.append(c)
+    return out[:cap]
+
+
+def ptErrorFiles(lines, root=None):
+    """Repo paths (forward slashes) of the files a build log reports errors in."""
+    got = []
+    base = str(root).replace("\\", "/").rstrip("/") + "/" if root else None
+    for line in lines:
+        m = ERROR_FILE.match(line)
+        if not m:
+            continue
+        f = m.group(1).strip().replace("\\", "/")
+        if base and f.lower().startswith(base.lower()):
+            f = f[len(base):]
+        if f not in got:
+            got.append(f)
+    return got
+
+
+def ptBuildBlame(ids, own, bad_files):
+    """PRs whose changed files are among those the build log reports errors in; [] when nobody's are (or no
+    error file was found)."""
+    bad = set(bad_files)
+    return [i for i in ids if bad & set(own.get(i, []))]
+
+
 # ---------------------------------------------------------------- PC side
 
 def run(cmd, cwd=None, check=False, quiet=False, **kw):
@@ -371,6 +411,73 @@ class Warm:
             code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
         return code == 0
 
+    def compileFiles(self, files, log):
+        """Compiles the given repo files one by one, outside unity blobs (UBT -SingleFile, compile only: no link, the
+        warm binaries and makefile stay as they were). Proves each file compiles on its own, whatever unity blob a later
+        build puts it in."""
+        engine = Path(os.environ.get("UE_ROOT", self.cfg["engine"]))
+        n = ptActions(freeRamGb(), float(self.cfg["gbPerAction"]), float(self.cfg["reserveGb"]), self.cfg["maxActions"])
+        say(f"compiling {len(files)} file(s) alone ({n} jobs); log {log}")
+        cmd = [str(engine / "Engine" / "Build" / "BatchFiles" / "Build.bat"), "Rim3DEditor", "Win64", "Development",
+               f"-Project={self.w / 'game' / 'Rim3D.uproject'}", "-WaitMutex", f"-MaxParallelActions={n}"]
+        cmd += [f"-SingleFile={self.w / f}" for f in files]
+        with open(log, "w", encoding="utf-8", errors="replace") as f:
+            code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+        return code == 0
+
+    def includers(self):
+        """Header (repo path) -> .cpp files of the source trees that include it directly (by file name)."""
+        by_name = {}
+        for t in SOURCE_TREES:
+            for h in (self.w / t).rglob("*.h"):
+                by_name.setdefault(h.name, []).append(h.relative_to(self.w).as_posix())
+        out = {}
+        for t in SOURCE_TREES:
+            for c in (self.w / t).rglob("*.cpp"):
+                try:
+                    text = c.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for inc in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.M):
+                    for h in by_name.get(inc.split("/")[-1], []):
+                        out.setdefault(h, []).append(c.relative_to(self.w).as_posix())
+        return out
+
+    def gate(self, base, sha, tag):
+        """Before a PR joins a batch: on base, merge it alone and compile the files it changed (and direct includers
+        of its changed headers) each on its own. Returns (verdict, log, note): verdict "ok", "fail" or "conflict".
+        Errors only in files the PR didn't touch are checked on base too: if they fail there as well, they are
+        main's problem, not the PR's (the gate passes and says so)."""
+        self.clean()
+        r = git(self.w, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff",
+                "--no-edit", "--quiet", sha, check=False)
+        if r.returncode != 0:
+            git(self.w, "merge", "--abort", check=False)
+            self.clean()
+            return "conflict", None, "the branch conflicts with main"
+        changed = self.changed(base, sha)
+        git(self.w, "reset", "--quiet", "--soft", base)
+        files = ptGateFiles(changed, self.includers())
+        if not files:
+            self.clean()
+            return "ok", None, "no C++ files to check"
+        log = self.out / f"{tag}-gate.log"
+        ok = self.compileFiles(files, log)
+        note = ""
+        if not ok:
+            bad = ptErrorFiles(Path(log).read_text(encoding="utf-8", errors="replace").splitlines(), self.w)
+            theirs = [f for f in bad if f in changed]
+            foreign = [f for f in bad if f not in changed and f.endswith(".cpp")]
+            if bad and not theirs and foreign:
+                self.clean()
+                blog = self.out / f"{tag}-gate-base.log"
+                say(f"errors only in files the PR didn't change ({', '.join(foreign)}): checking them on main")
+                if not self.compileFiles(foreign, blog):
+                    ok = True
+                    note = "main's own files fail to compile alone: " + ", ".join(foreign)
+        self.clean()
+        return ("ok" if ok else "fail"), log, note
+
     def build(self, tag):
         """True when the binaries match the index (built now, or already). Retries once from clean."""
         src, rules = self.keys()
@@ -470,6 +577,11 @@ def runBatch(queue, batch, ids):
     if not active:
         return 0
     warm.reset(base)
+    if len(active) > 1 and cfg.get("gate", True):
+        active = gateAll(queue, warm, base, jobs, active, batch)
+        solo = len(active) == 1
+        if not active:
+            return 0
     merged = []
     for i in active:
         j = jobs[i]
@@ -501,9 +613,18 @@ def runBatch(queue, batch, ids):
 
     ok, blog = warm.build(batch)
     if not ok:
+        errs = errorLines(blog)
+        guilty = [] if solo else ptBuildBlame(merged, own, ptErrorFiles(errorLines(blog, 200), warm.w))
         for i in merged:
-            fail(i, "compile failed" + ("" if solo else " in the batch: runs alone to find whose"),
-                 sha=jobs[i]["sha"], buildLog=str(blog), errors=errorLines(blog))
+            if solo or not guilty or len(guilty) == len(merged):
+                fail(i, "compile failed" + ("" if solo else " in the batch: runs alone to find whose"),
+                     sha=jobs[i]["sha"], buildLog=str(blog), errors=errs)
+            elif i in guilty:
+                fail(i, "compile failed in the batch in a file this PR changed: runs alone to check",
+                     sha=jobs[i]["sha"], buildLog=str(blog), errors=errs)
+            else:
+                result(queue, i, "rebatch", sha=jobs[i]["sha"],
+                       note="its batch failed to compile in another PR's files: back in the queue to batch again")
         return 1
     if any(jobs[i].get("art", True) is not False for i in merged):
         aok, alog = warm.art(batch)
@@ -540,6 +661,44 @@ def runBatch(queue, batch, ids):
                note=("passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
                      + ("; merges when GitHub's checks are green" if jobs[i].get("merge") else "")), **extra)
     return 0
+
+
+def gateCache(queue):
+    return Path(queue) / "results" / "gates.json"
+
+
+def gateAll(queue, warm, base, jobs, active, batch):
+    """Runs the gate for each PR of a batch (skipping a commit that already passed it) and returns those that passed.
+    A PR that fails it fails for good (it doesn't compile on main by itself) and never enters the batch."""
+    path = gateCache(queue)
+    cache = pcqueue.pcqRead(path) or {}
+    passed = []
+    for i in active:
+        j = jobs[i]
+        if (cache.get(j["sha"]) or {}).get("ok"):
+            say(f"{j['branch']}: gate passed before for {j['sha'][:8]}")
+            passed.append(i)
+            continue
+        say(f"gate {j['branch']} ({j['sha'][:8]}): its own changes compiled alone on main")
+        verdict, log, note = warm.gate(base, j["sha"], f"{batch}-{i}")
+        if verdict == "conflict":
+            result(queue, i, "failed", sha=j["sha"], note="the branch conflicts with main: merge main into it, then "
+                                                          "queue the test again")
+            continue
+        if verdict == "fail":
+            result(queue, i, "failed", sha=j["sha"], gateLog=str(log), errors=errorLines(log),
+                   note="compile failed (checked alone on main before batching; fix it, run tools/uecheck.py, "
+                        "queue the test again)")
+            say(f"{j['branch']}: gate FAILED")
+            continue
+        if note:
+            say(f"{j['branch']}: gate passed ({note})")
+            pcqueue.pcqProblem(queue, i, f"gate: {note} (main needs a fix; the PR was let through)")
+        cache[j["sha"]] = {"ok": True, "base": base, "at": pcqueue.pcqNow(), "note": note}
+        passed.append(i)
+    keep = dict(sorted(cache.items(), key=lambda kv: kv[1].get("at", ""))[-300:])
+    pcqueue.pcqWrite(path, keep)
+    return passed
 
 
 def errorLines(log, n=25):

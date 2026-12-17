@@ -49,7 +49,11 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ./build/simrun --seed 42 --size 512 --days 1 --png map.png   # then look at map.png
 python3 tools/check_defs.py
+python3 tools/uecheck.py     # Unreal-side C++: the usual PC build breakers (pip install tree-sitter==0.25.2 tree-sitter-cpp==0.23.4)
 ```
+
+**Before pushing any change to `game/Source`, run `python3 tools/uecheck.py` and fix what it reports** (shadowed
+names, sim headers not included, unity name clashes). Include every header you use; never rely on a unity blob.
 
 GitHub Actions (`.github/workflows/sim.yml`) runs all of this on Linux and Windows (MSVC), plus the
 Linux/Windows replay compare, for every PR. The repo is public, so minutes are free.
