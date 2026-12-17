@@ -15,7 +15,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.environ.get("RIM3D_ROOT") or os.path.abspath(os.path.join(HERE, "..", ".."))
 SCAN = os.environ.get("SCAN_SKIN_DIR") or os.path.join(REPO, "game", "Saved", "ScanSkin")
-BLENDER = os.environ.get("BLENDER") or sorted(__import__("glob").glob(r"C:\Program Files\Blender Foundation\Blender 5.*\blender.exe"))[-1]
+BLENDER = os.environ.get("BLENDER") or (sorted(__import__("glob").glob(r"C:\Program Files\Blender Foundation\Blender 5.*\blender.exe")) or [r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"])[-1]
 LBF_URL = "https://raw.githubusercontent.com/kurnianggoro/GSOC2017/master/data/lbfmodel.yaml"
 CASCADE_URL = "https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_alt2.xml"
 
