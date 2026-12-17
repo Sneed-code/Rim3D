@@ -833,6 +833,41 @@ def pcqProblem(root, job_id, text):
         f.write(f"{pcqNow()} {job_id}: {text}\n")
 
 
+QUIET_END_STATES = ("ok", "cancelled", "expired")
+
+
+def pcqFailureText(job):
+    """What a failed PR test tells its PR (and so its thread, through the PR subscription)."""
+    lines = [f"**PC test {job.get('status')}** on `{(job.get('sha') or '')[:8]}` (job `{job.get('id')}`): "
+             f"{job.get('note') or job.get('reason') or 'see the log'}"]
+    bad = [n for n, r in (job.get("smokes") or {}).items() if r == "fail"] if isinstance(job.get("smokes"), dict) else []
+    if bad:
+        lines.append("Failed smoke tests: " + ", ".join(bad) + ". Logs on the PC: " + ", ".join(
+            str((job.get("smokeLogs") or {}).get(n, "")) for n in bad))
+    errs = job.get("errors") or []
+    if errs:
+        lines.append("```\n" + "\n".join(str(e) for e in errs[:15]) + "\n```")
+    lines.append(f"Log on the PC: `{job.get('log', '')}`. Fix it, push, and queue the PC test again "
+                 "(`pcqueue.py test --branch ... --pr ... --merge`).")
+    return "\n\n".join(lines)
+
+
+def pcqNotifyFailure(root, job):
+    """A PR test that ended any way but ok comments on its PR, so the thread that owns it is woken with the error
+    (sneed 2026-12-17: no failed PR sits silent). Best effort: a GitHub hiccup only goes in problems.log."""
+    if not job.get("pr"):
+        pcqProblem(root, job.get("id", "?"), f"PR test {job.get('status')} on {job.get('branch')} but it has no PR "
+                                             "number, so no PR comment: queue tests with --pr")
+        return
+    try:
+        import prtest  # noqa: E402 - prtest imports this module; only needed here
+        cfg = prtest.warmCfg(root)
+        prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{job['pr']}/comments", cfg,
+                      {"body": pcqFailureText(job)})
+    except Exception as e:  # noqa: BLE001
+        pcqProblem(root, job.get("id", "?"), f"could not comment on PR {job.get('pr')} about its failed test: {e}")
+
+
 def pcqGit(repo, *args, timeout=180):
     kw = {"creationflags": 0x08000000} if IS_WIN else {}
     try:
@@ -1080,6 +1115,8 @@ class Runner:
             Path(src).unlink()
         except OSError:
             pass
+        if job.get("kind") == "prtest" and status not in QUIET_END_STATES:
+            pcqNotifyFailure(self.root, job)
         self.log(f"{job['id']}: {status}" + (f" (exit {job.get('exitCode')})" if job.get("exitCode") is not None else ""))
 
     def requeue(self, job, src, **extra):

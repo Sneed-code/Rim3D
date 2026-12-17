@@ -20,12 +20,16 @@ class PcQueueTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = pcqueue.pcqDirs(self.tmp.name)
+        self.notified = []  # PR comments a failed PR test would post
+        self._notify = pcqueue.pcqNotifyFailure
+        pcqueue.pcqNotifyFailure = lambda root, job: self.notified.append(job)
         # No real lock files or quiet hours in tests.
         (self.root / "settings.json").write_text(json.dumps(
             {"lockFiles": [str(self.root / "update.lock")], "quietStart": "00:00", "quietEnd": "00:00",
-             "pollSeconds": 0.2}))
+             "pollSeconds": 0.2, "busyProcesses": []}))
 
     def tearDown(self):
+        pcqueue.pcqNotifyFailure = self._notify
         self.tmp.cleanup()
 
     def add(self, name, code, **opts):
@@ -258,6 +262,10 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # alone, and not run again
         self.assertEqual(r2["smokes"], ["melee", "load"])
         self.assertEqual(r2.get("attempts", 1), 1)
+        self.assertEqual([j["id"] for j in self.notified], [two])  # the failed one's PR hears about it, once
+        text = pcqueue.pcqFailureText(dict(r2, errors=["C.cpp(3): error C2065"]))
+        self.assertIn("PC test failed", text)
+        self.assertIn("C2065", text)
 
     def test_alone_reasons(self):
         self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/Rim3D.Build.cs"], []), "changes build rules")

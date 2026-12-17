@@ -222,11 +222,10 @@ class WarmFlow(unittest.TestCase):
         sha = sh(self.game, "rev-parse", "claude/project-thread-data02")
         a = self.job("claude/project-thread-data02", pr=9, merge=True)
         old = prtest.ghJson, prtest.ciState, prtest.ghPost
-        posted = []
         prtest.ghJson = lambda url, c: {"state": "open", "merged": False, "head": {"sha": sha}}
         calls = []
         prtest.ciState = lambda s, c: calls.append(s) or ("unknown" if len(calls) == 1 else "red")  # red after the test
-        prtest.ghPost = lambda url, c, body: posted.append(body)
+        prtest.ghPost = lambda url, c, body: self.fail("a PC test result comments through the runner, not here")
         try:
             prtest.runBatch(self.queue, "x1", [a])
         finally:
@@ -235,7 +234,6 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual(r["status"], "failed")
         self.assertIn("NOT MERGED", r["note"])
         self.assertIn("PASSED BUT NOT MERGED: PR 9", (self.queue / "problems.log").read_text())
-        self.assertEqual(len(posted), 1)
 
     def test_blender_outputs_mirrored_into_warm_copy(self):
         steps = {"steps": [

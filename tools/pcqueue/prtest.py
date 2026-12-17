@@ -777,12 +777,8 @@ def mergePr(queue, cfg, j, wait_min=None):
         text = f"PASSED BUT NOT MERGED: PR {pr} ({branch}): {why}"
         say(text)
         pcqueue.pcqProblem(queue, j.get("id", "merge"), text)
-        try:
-            ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg,
-                   {"body": f"PC test passed on {sha[:8]}, but the PC queue could NOT merge it: {why}. "
-                            "Fix that, then queue the PC test again."})
-        except Exception as e:  # noqa: BLE001
-            say(f"(could not comment on the PR: {e})")
+        if j.get("light"):  # a side-lane merge job: no PR test result comments for it, so say it here
+            pcqueue.pcqNotifyFailure(queue, dict(j, status="failed", note=text))
         return False, "passed, but NOT MERGED: " + why
 
     missing = [p for p in j.get("require") or [] if not Path(p).exists()]
