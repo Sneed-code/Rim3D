@@ -1727,7 +1727,7 @@ class Runner:
         for job, rp in slot.members:
             res = pcqRead(self.root / "results" / f"{job['id']}.json") or {}
             if status == "cancelled" and not res:
-                res = {"status": "requeue", "note": "another job in its batch was cancelled"}
+                res = {"status": "cancelled", "note": "cancelled while it ran"}  # quiet: no PR comment
             if status in RETRY_STATUSES + ("timeout",) and not res:
                 self.retryOrFinish(job, rp, status, reason, log=log, exitCode=code, batch=slot.job["id"])
                 continue
