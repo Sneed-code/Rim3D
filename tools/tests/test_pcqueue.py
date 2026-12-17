@@ -410,5 +410,32 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0)
 
 
+    def test_art_consoles_are_matched_by_program(self):
+        names = pcqueue.DEFAULTS["hideConsoles"]
+        self.assertIn("blender.exe", names)
+        m = pcqueue.pcqHideMatch
+        bl = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+        self.assertTrue(m("anything", bl, names))
+        self.assertTrue(m(bl, "", names))  # owner unreadable: the console's default title names the program
+        self.assertTrue(m(bl, r"C:\Windows\System32\conhost.exe", names))
+        self.assertTrue(m('"' + bl.upper() + '"', "", names))
+        self.assertFalse(m(r"C:\Windows\System32\cmd.exe", r"C:\Windows\System32\cmd.exe", names))
+        self.assertFalse(m("blender.exe notes - Notepad", "", names))
+        self.assertFalse(m(bl, bl, []))
+        self.assertEqual(pcqueue.pcqHideConsolesNow([]), 0)
+
+    def test_usercustomize_installs_once_and_spares_foreign_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "installed")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "same")
+            dest = Path(tmp) / "usercustomize.py"
+            dest.write_text("# rim3d-usercustomize-marker older copy\n", encoding="utf-8")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "installed")
+            dest.write_text("print('someone else')\n", encoding="utf-8")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "foreign")
+            self.assertEqual(dest.read_text(encoding="utf-8"), "print('someone else')\n")
+        compile(pcqueue.PCQ_USERCUSTOMIZE, "usercustomize.py", "exec")
+        self.assertIn("0x08000000", pcqueue.PCQ_USERCUSTOMIZE)
+
 if __name__ == "__main__":
     unittest.main()

@@ -311,6 +311,16 @@ class SideBySide(unittest.TestCase):
         self.assertIsNone(update.ram_actions(None))  # RAM unreadable: no cap, the build governor paces it
 
 
+class ConsolePythonTest(unittest.TestCase):
+    def test_pythonw_becomes_python_with_a_hidden_console(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for n in ("python.exe", "pythonw.exe"):
+                (Path(tmp) / n).write_text("")
+            self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "python.exe"))
+            self.assertEqual(update.consolePython(Path(tmp) / "python.exe"), str(Path(tmp) / "python.exe"))
+            os.remove(Path(tmp) / "python.exe")
+            self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
+
 if __name__ == "__main__":
     unittest.main()
 

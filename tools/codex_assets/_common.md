@@ -11,6 +11,9 @@ Work only inside the current folder. Use Blender 5.x from the command line (`ble
 -P <script>.py`; find blender.exe under C:\Program Files\Blender Foundation\ if it is not on PATH) and Python
 (numpy/Pillow) to model, UV, texture and export. Keep your build script in the folder so the asset can be
 remade.
+Never let Blender or any other program open a window on this PC (it steals the owner's typing): start it from
+Python with `creationflags=0x08000000` (CREATE_NO_WINDOW) or inline in PowerShell (`& $blender ...`), never with
+`Start-Process` (unless `-WindowStyle Hidden`) or `start`.
 
 ## Must deliver (in this folder)
 1. `<Name>.glb`: one glTF binary exported with Blender's glTF exporter at its default settings (it writes the file Y-up, as glTF requires; do NOT turn off +Y up), metres, +Z up in Blender, real-world scale (check it with a 1.8 m reference human
