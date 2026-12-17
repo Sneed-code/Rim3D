@@ -65,7 +65,25 @@ STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
 STAMPS_FILE = STATE_DIR / "stamps.json"
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
-DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+BLENDER_DIR = r"C:\Program Files\Blender Foundation"
+
+
+def find_blender():
+    """The BLENDER environment variable if it names a real file, else the newest installed Blender (so a Blender
+    upgrade, e.g. 5.2 to 5.3, never silently stops the Blender art steps again, as it did 2026-12-14 to 12-17)."""
+    env = os.environ.get("BLENDER")
+    if env and Path(env).exists():
+        return env
+    found = []
+    for exe in Path(BLENDER_DIR).glob("Blender */blender.exe"):
+        try:
+            found.append((tuple(int(x) for x in exe.parent.name.split()[1].split(".")), str(exe)))
+        except (IndexError, ValueError):
+            continue
+    return max(found)[1] if found else (env or str(Path(BLENDER_DIR) / "Blender" / "blender.exe"))
+
+
+DEFAULT_BLENDER = find_blender()
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -615,7 +633,7 @@ def build(engine, threads=None):
 def update(args):
     steps = load_steps()
     stamps = load_stamps()
-    blender = os.environ.get("BLENDER", DEFAULT_BLENDER)
+    blender = find_blender()
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
@@ -899,6 +917,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if decision not in ("run", "covered"):
                 if decision in ("wait", "failed"):
                     say(f"- {name}: {why}")
+                if decision == "wait":
+                    # A missing tool must not leave art silently stale (the game then lacks meshes and every PR's
+                    # smoke test fails for a reason no one sees): count it as a failed step, so the update says so.
+                    say(f"ERROR: {name} cannot run, it {why}: install it or set the environment variable")
+                    failed.append(name)
                 pending.remove(entry)
                 finished.add(name)
                 continue
