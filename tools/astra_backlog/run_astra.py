@@ -190,6 +190,9 @@ def main(argv=None):
         p = subprocess.Popen([exe, "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", MODEL,
                               "-c", f'model_reasoning_effort="{EFFORT}"', "-C", str(work), prompt],
                              stdin=nul, stdout=out, stderr=er, cwd=str(work),
+                             # RIM3D_HIDE_CONSOLES: the queue's usercustomize.py hides the windows of Blender that
+                             # Codex's Python scripts start, also when this runs outside the queue.
+                             env=dict(os.environ, RIM3D_HIDE_CONSOLES="1"),
                              creationflags=(BELOW_NORMAL | NO_WINDOW) if os.name == "nt" else 0)
     # Header check: the log must name gpt-6.3-astra; anything else is killed at once (never fall back).
     ok = False

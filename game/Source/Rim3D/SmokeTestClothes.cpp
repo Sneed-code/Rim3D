@@ -82,6 +82,21 @@ namespace
 		}
 	}
 
+	/** Since 2026-12-04 every sim-made person is drawn as the creator's random MakeHuman person (Pawns.RandomPeople), which
+	 *  wears MakeHuman garments, not the MetaHuman clothes or mannequins this test checks: off for the whole test, back after. */
+	void ClothesSmokeRandomPeopleOff(bool bOff)
+	{
+		static int32 ClothesSmokeRandomPeopleWas = 1;
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(TEXT("Pawns.RandomPeople")))
+		{
+			if (bOff)
+			{
+				ClothesSmokeRandomPeopleWas = Var->GetInt();
+			}
+			Var->Set(bOff ? 0 : ClothesSmokeRandomPeopleWas, ECVF_SetByCode);
+		}
+	}
+
 	/** A bright clear noon in summer (the sim's own clock starts at midnight); false puts the sim's clock back. */
 	void ClothesSmokeNoon(bool bOn)
 	{
@@ -305,6 +320,7 @@ void USmokeTestSubsystem::BuildClothesPhases()
 			return;
 		}
 		ClothesSmokeMetaHumans(true);
+		ClothesSmokeRandomPeopleOff(true);
 		ClothesSmokeNoon(true);
 		FSimStartOptions Options;
 		Options.Seed = 42;
@@ -601,6 +617,7 @@ void USmokeTestSubsystem::BuildClothesPhases()
 		{
 			Fail(FString::Printf(TEXT("clothes_mannequins: %d actors with %d worn meshes"), Actors, Worn));
 		}
+		ClothesSmokeRandomPeopleOff(false);
 	};
 	Phases.Add(MoveTemp(Mannequins));
 }
