@@ -32,7 +32,7 @@ GAME = Path(r"C:\Dev\Rim3D")
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 3  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 4  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -436,14 +436,22 @@ def one(pr):
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
     setup = marker.with_name("setup.txt")  # the PR commit merged here: an interrupted test goes on with its art steps
-    if setup.exists() and setup.read_text().strip() == sha and not onNewestMain(warm, sha):
-        marker.unlink(missing_ok=True)
-        setup.unlink(missing_ok=True)
+    if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
+        before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
+        if onNewestMain(warm, sha):
+            setup.write_text(sha)
+            if prtest.gitOut(warm.w, "rev-parse", "HEAD") != before:
+                marker.unlink(missing_ok=True)  # main brought something new: compile and art steps look again
+        else:
+            marker.unlink(missing_ok=True)
+            setup.unlink(missing_ok=True)
     resume = False
     if marker.exists() and marker.read_text().strip() == sha:
         resume = prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0
     if resume:
         log("art already done for this commit: build what changed, then smokes")
+        waitDay("compile")
+        waitQueue("compile")
         ok, blog = warm.build(tag)
         if not ok:
             return fail("compile failed", sha=sha, log=str(blog), errors=prtest.errorLines(blog))
