@@ -32,7 +32,7 @@ GAME = Path(r"C:\Dev\Rim3D")
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 2  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 3  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -524,9 +524,9 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
 
 
 def mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note):
-    ok, why = prtest.mergePr(QUEUE, cfg, dict(id=f"backlog-{tag}", pr=pr, sha=sha, branch=branch,
-                                              require=e.get("require")),
-                             wait_min=12 if prtest.noChecks(sha, cfg) else 1)
+    none = prtest.noChecks(sha, cfg)  # docs only: GitHub runs no checks; "light" lets it merge after 10 min without any
+    ok, why = prtest.mergePr(QUEUE, cfg, dict(id=f"backlog-{tag}", pr=pr, sha=sha, branch=branch, light=none,
+                                              require=e.get("require")), wait_min=13 if none else 1)
     if not ok:
         tries = next(x for x in readTodo() if x["pr"] == pr).get("mergeTries", 0)
         if tries < 60 and ("still running" in why or "push to main refused" in why):
