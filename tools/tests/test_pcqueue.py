@@ -127,6 +127,26 @@ class PcQueueTest(unittest.TestCase):
         self.assertEqual(ex.exception.code, 0)
         self.assertIn("42", out.getvalue())
 
+    def test_first_retry_keeps_its_place_in_line(self):
+        self.assertEqual(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test"), "20261216-210506")
+        self.assertIsNone(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test-retry"))  # a second retry: back of the line
+        self.assertIsNone(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test-retry-2"))
+        self.assertIsNone(pcqueue.pcqRetryStamp("vd8uyh-test"))
+        old = "20261216-210506-vd8uyh-test"
+        pcqueue.pcqWrite(self.root / "done" / f"{old}.json", {"id": old, "status": "failed"})
+        pcqueue.pcqMakeJob(self.root, "later-test", ["prtest"], None)
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-vd8uyh", "--retry-of", old])
+        retry = out.getvalue().strip()
+        self.assertEqual(retry, old + "-retry")
+        order = [p.stem for p in sorted((self.root / "pending").glob("*.json"))]
+        self.assertEqual(order[0], retry)  # ahead of the job queued after the failed one
+        self.assertEqual(pcqueue.pcqRead(self.root / "pending" / f"{retry}.json")["retryOf"], old)
+        self.assertEqual(pcqueue.pcqFind(self.root, old)[0], "done")  # the old id still finds the old job
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-vd8uyh", "--retry-of", retry])
+        self.assertFalse(out.getvalue().strip().startswith("20261216-"))
+
     def test_side_lane_runs_beside_the_build_lane(self):
         # A Neon/Astra job (only waits on the cloud) runs at the same time as a build job.
         stamp = "import time, pathlib; pathlib.Path(r'%s').write_text(str(time.time())); time.sleep(1.5)"

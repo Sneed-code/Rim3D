@@ -172,6 +172,28 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual(self.res(c)["status"], "failed")
         self.assertEqual(self.res(c)["note"], "compile failed")
 
+    def test_uecheck_on_the_merged_copy_fails_before_the_compile(self):
+        # #649: green CI from before uecheck existed; the merged copy's uecheck must stop it before a compile.
+        sh(self.game, "checkout", "-q", "-b", "claude/project-thread-shad07", "main")
+        self.write("game/Source/Rim3D/A.cpp", "const TCHAR* Role;\n")
+        self.write("tools/uecheck.py", "print('game/Source/Rim3D/A.cpp(1): error C4458: declaration of Role "
+                                       "hides class member')\nraise SystemExit(1)\n")
+        self.commit("shadow")
+        sh(self.game, "push", "-q", "origin", "claude/project-thread-shad07")
+        sh(self.game, "checkout", "-q", "main")
+        real_run = prtest.run
+        prtest.run = lambda cmd, **kw: (subprocess.CompletedProcess(cmd, 0, "", "") if cmd[:2] == [sys.executable, "-c"]
+                                       else real_run(cmd, **kw))  # the parser counts as installed
+        try:
+            s = self.job("claude/project-thread-shad07")
+            self.assertEqual(prtest.runBatch(self.queue, "u1", [s]), 1)
+        finally:
+            prtest.run = real_run
+        self.assertEqual(self.res(s)["status"], "failed")
+        self.assertIn("uecheck found 1", self.res(s)["note"])
+        self.assertIn("C4458", self.res(s)["errors"][0])
+        self.assertEqual(self.compiles, [])
+
     def test_data_only_pr_skips_the_compile(self):
         b = self.job("claude/project-thread-data02")
         prtest.runBatch(self.queue, "w1", [b])  # first run builds the warm copy (no state yet)

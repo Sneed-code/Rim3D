@@ -153,11 +153,27 @@ end if its running JSON has `"adoptPid"`.) With folder access
 only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
 "branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
 
+**Retrying a fixed PR keeps its place in line (sneed 2026-12-18, runner v19).** Jobs run in id order, and an id starts
+with the time it was queued, so a retry under a new time waits behind everything queued since. After you fix a failed
+PR test, queue the **first** retry with the failed job's id:
+
+```
+python C:\Tools\PcQueue\pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --merge --retry-of 20261216-210506-abc123-test
+```
+
+It is queued as `20261216-210506-abc123-test-retry`, under the old time, so it runs next in its lane. A retry of a
+retry (an id ending `-retry`) gets the time now and goes to the back, so a PR that keeps failing can't hold the
+front. Writing the JSON yourself: use the same id (old stamp + `-retry`) and add `"retryOf": "<old id>"`.
+
 **One PR at a time (runner v16, sneed 2026-12-17).** No batches, no compile gate, no "runs alone to find whose"
 reruns: each PR test is one PR, start to finish, and its result is that PR's own. What `tools/pcqueue/prtest.py` does:
 
 1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`
    (CI runs `tools/uecheck.py`, so a shadowed name or missing sim include is caught there, before any PC time).
+   A green CI can be stale (it ran before main's newest code or checks: #649's did, then failed C4458 on the PC), so
+   **`tools/uecheck.py` runs again on the merged copy right before the compile** (runner v19, seconds): any finding
+   fails the test with the lines in `errors` and no compile. If its parser can't be installed it is skipped, never
+   blocking.
 2. **Exact copy, no leftovers**: `merge --abort`, `reset --hard`, `clean -ffd` (every untracked non-ignored file);
    `game\Content`, `assets\raw` and the third-party plugins are mirrored from the game folder with `robocopy /MIR /XJ`
    (never through a junction; the warm copy refuses to run if any of those is a junction, and it is never deleted);

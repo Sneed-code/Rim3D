@@ -15,6 +15,7 @@ Usage:
     python3 tools/uecheck.py                 # every file under game/Source; exit 1 on any finding
     python3 tools/uecheck.py --base origin/main   # only report findings in files changed since origin/main
     python3 tools/uecheck.py --make-ue-members <dir with engine headers>   # rebuild tools/uecheck_ue_members.json
+    python3 tools/uecheck.py --add-ue-members <engine header or dir>...    # add the classes a new Unreal base brings
 
 Needs `pip install tree-sitter==0.25.2 tree-sitter-cpp==0.23.4` (CI installs it). It can't see everything the compiler
 sees (no Unreal headers), so the PC still compiles every PR; this catches the common one-liners before a push.
@@ -603,12 +604,76 @@ def ucRun(files=None, only=None):
     return sorted(set(findings))
 
 
-def ucMakeUeMembers(header_dir):
+UC_CLASS_HEAD = re.compile(rb"\b(?:class|struct)\s+(?:alignas\s*\([^)]*\)\s*)?(\w+)\s*(?:final\s*)?(?::\s*([^{;()]+))?\{")
+UC_NOT_MEMBER = re.compile(r"^(typedef|using|friend|static_assert|enum|template|operator)\b|\boperator\b")
+
+
+def ucRegexMembers(src, out):
+    """A second, plainer reading of engine headers for ucMakeUeMembers: tree-sitter gives up on a whole class when its
+    body has #if branches it can't parse (UAnimInstance), so this scans each class body for `Type Name;` statements.
+    src: a header already passed through ucPrep."""
+    text = re.sub(rb"//[^\n]*|/\*.*?\*/", lambda m: ucBlank(m.group(0)), src, flags=re.S)
+    text = re.sub(rb"(?m)^[ \t]*#[^\n]*(?:\\\r?\n[^\n]*)*", lambda m: ucBlank(m.group(0)), text)
+    for m in UC_CLASS_HEAD.finditer(text):
+        name = m.group(1).decode()
+        bases = [b.split("<")[0].split("::")[-1] for b in
+                 re.findall(r"(?:public|protected|private)?\s*([\w:]+(?:<[^>]*>)?)", (m.group(2) or b"").decode())
+                 if b and b not in ("public", "protected", "private", "virtual")]
+        members, depth, paren, stmt, i = [], 0, 0, [], m.end()
+        while i < len(text) and depth >= 0:
+            c = text[i:i + 1]
+            if c == b"{":
+                depth += 1
+                stmt = [] if depth == 1 else stmt
+            elif c == b"}":
+                depth -= 1
+                if depth == 0:
+                    stmt = []
+            elif depth == 0 and c == b"(":
+                paren += 1
+                stmt.append(c)
+            elif depth == 0 and c == b")":
+                paren -= 1
+                stmt.append(c)
+            elif depth == 0 and c == b";" and paren == 0:
+                st = re.sub(r"\b(public|protected|private)\s*:(?!:)", " ", b"".join(stmt).decode("utf-8", "replace"))
+                st = " ".join(st.split())
+                stmt = []
+                head = st.split("=")[0]
+                if st and "(" not in head and not UC_NOT_MEMBER.search(head):
+                    level, part, parts = 0, "", []
+                    for ch in head:
+                        level += (ch == "<") - (ch == ">")
+                        if ch == "," and level == 0:
+                            parts.append(part)
+                            part = ""
+                        else:
+                            part += ch
+                    parts.append(part)
+                    for k, part in enumerate(parts):
+                        part = part.split(":")[0] if re.search(r"[^:]:\s*\d+\s*$", part) else part
+                        part = re.sub(r"\[[^\]]*\]", "", part).strip()
+                        ids = re.findall(r"[A-Za-z_]\w*", part)
+                        if ids and (k > 0 or len(ids) > 1) and ids[-1] not in members:
+                            members.append(ids[-1])
+            elif depth == 0:
+                stmt.append(c)
+            i += 1
+        rec = {"file": None, "bases": bases, "members": members}
+        out.setdefault(name, []).append(rec)
+
+
+def ucMakeUeMembers(header_dir, add=False):
+    """Rebuilds tools/uecheck_ue_members.json from a folder of engine headers (or one header file); add=True keeps the
+    classes already in it and only adds or replaces those the given headers define."""
     parser = ucParser()
     classes = {}
-    for h in sorted(Path(header_dir).rglob("*.h")):
-        ucClassMembers(parser.parse(ucPrep(h.read_bytes())), classes)
-    keep = {}
+    hp = Path(header_dir)
+    for h in [hp] if hp.is_file() else sorted(hp.rglob("*.h")):
+        src = ucPrep(h.read_bytes())
+        ucClassMembers(parser.parse(src), classes)
+        ucRegexMembers(src, classes)
+    keep = json.loads(UE_MEMBERS.read_text(encoding="utf-8")) if add and UE_MEMBERS.exists() else {}
     for k, defs in classes.items():
         if not re.match(r"^[AUFI][A-Z]", k):
             continue
@@ -627,9 +692,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base", help="report only files changed since this commit (e.g. origin/main)")
     ap.add_argument("--make-ue-members", metavar="DIR", help="rebuild tools/uecheck_ue_members.json from engine headers")
+    ap.add_argument("--add-ue-members", metavar="PATH", nargs="+",
+                    help="add the classes of these engine headers (files or folders) to tools/uecheck_ue_members.json")
     a = ap.parse_args(argv)
     if a.make_ue_members:
         ucMakeUeMembers(a.make_ue_members)
+        return 0
+    if a.add_ue_members:
+        for path in a.add_ue_members:
+            ucMakeUeMembers(path, add=True)
         return 0
     only = ucChangedFiles(a.base) if a.base else None
     found = ucRun(only=only)

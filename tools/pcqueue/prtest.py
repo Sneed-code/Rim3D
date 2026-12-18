@@ -708,6 +708,29 @@ def runParts(queue, batch, cfg, warm, pieces, jobs, active, base, fail, solo):
     return runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo)
 
 
+def ueCheck(w):
+    """tools/uecheck.py on the merged copy, before the compile: (ok, error lines). A PR's green CI can be older than
+    main's newest checks or code (#649 went green on 12-15, before uecheck existed, and then failed C4458 on the PC),
+    so the seconds-long check runs again here instead of finding it in a 30-minute compile. Never blocks a test when
+    the checker can't run (no tree-sitter and pip can't install it)."""
+    tool = Path(w) / "tools" / "uecheck.py"
+    if not tool.exists():
+        return True, []
+    probe = [sys.executable, "-c", "import tree_sitter, tree_sitter_cpp"]
+    if run(probe, quiet=True).returncode != 0:
+        run([sys.executable, "-m", "pip", "install", "--user", "--quiet", "--disable-pip-version-check",
+             "tree-sitter==0.25.2", "tree-sitter-cpp==0.23.4"], quiet=True)
+        if run(probe, quiet=True).returncode != 0:
+            say("uecheck skipped: its C++ parser (tree-sitter) could not be installed")
+            return True, []
+    r = run([sys.executable, str(tool)], cwd=str(w), quiet=True)
+    lines = [ln for ln in r.stdout.splitlines() if ": error " in ln]
+    if r.returncode != 0 and not lines:
+        say("uecheck could not run: " + " ".join((r.stdout + r.stderr).split())[-200:])
+        return True, []
+    return r.returncode == 0, lines
+
+
 def runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo):
     own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
     combined = warm.changed(base)
@@ -724,6 +747,13 @@ def runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, sol
 
     ok, blog = True, None
     if not checkpoint(pieces, "compile"):
+        uok, ulines = ueCheck(warm.w) if code_changed else (True, [])
+        if not uok:
+            for i in merged:
+                fail(i, f"uecheck found {len(ulines)} Windows build breaker(s) on the PR merged with main (no compile "
+                        "run): fix them, run python3 tools/uecheck.py, push, then queue the test again",
+                     sha=jobs[i]["sha"], errors=ulines[:25])
+            return 1
         ok, blog = warm.build(batch)
         if ok:
             pieces.done("compile")
