@@ -486,6 +486,13 @@ class ArtCache(unittest.TestCase):
                                 [], set())
         return code, stamps
 
+    def test_cached_materials_point_at_this_folder(self):
+        f = Path(self.tmp.name) / "materials.json"
+        f.write_text('{"a": "C:\\\\Dev\\\\Rim3D-pr631\\\\game/Saved/MakeHuman/x.png", "b": "fur.png"}', encoding="utf-8")
+        update.cache_relocate(f, "D:\\Games\\Rim3D")
+        self.assertEqual(f.read_text(encoding="utf-8"),
+                         '{"a": "D:\\\\Games\\\\Rim3D\\\\game/Saved/MakeHuman/x.png", "b": "fur.png"}')
+
     def test_second_run_is_copied_from_the_cache(self):
         self.assertEqual(self.run_once()[0], 0)
         self.assertEqual(len(self.calls), 1)
