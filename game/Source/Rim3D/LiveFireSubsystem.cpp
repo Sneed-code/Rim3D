@@ -694,7 +694,22 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 		Sim.bWantedThisTick = false;
 	}
 	const float Hold = FMath::Max(0.0f, GLiveTierHold.GetValueOnGameThread());
-	for (const FCandidate& One : Candidates)
+	// What really runs, burning-out simulations included. The plan above can be under the budget while the simulations it
+	// wants coarser still hold their old tier (Fire.Live.TierHold), so a spreading blaze ran 13.2 M cells against 10 M
+	// (PC test 2026-12-18). Over the budget those drop at once, and nothing new starts past it.
+	const double CellBudget = FMath::Max(0.1f, GLiveBudgetCells.GetValueOnGameThread()) * 1.0e6;
+	const float TreeResScale = FMath::Clamp(GLiveTreeRes.GetValueOnGameThread(), 0.5f, 3.0f);
+	const auto BoxCells = [](double Res, const FVector& Size)
+	{
+		const double Longest = FMath::Max(1.0, Size.GetMax());
+		return Res * Res * Res * (Size.X / Longest) * (Size.Y / Longest) * (Size.Z / Longest);
+	};
+	double Running = 0.0;
+	for (const FSim& Sim : Sims)
+	{
+		Running += Sim.Component.IsValid() ? BoxCells(Sim.Resolution, Sim.Domain.GetSize()) : 0.0;
+	}
+	for (FCandidate& One : Candidates)
 	{
 		if (One.Tier == ELiveFireTier::None)
 		{
@@ -711,7 +726,11 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 			// had half its simulations burning out in a spreading blaze.)
 			const bool bOutgrown = !One.bBody && !One.bTree && (One.Size.X > Had.X * 1.6 || One.Size.X < Had.X * 0.35);
 			Live->TierChangeFor = One.Tier != Live->Tier ? Live->TierChangeFor + DeltaTime : 0.0f;
-			if (bOutgrown || Live->TierChangeFor > Hold)
+			const double NewCells = BoxCells(ResolutionFor(One.Tier) * (One.bTree ? TreeResScale : 1.0f), One.Size);
+			const bool bCheaper = NewCells < BoxCells(Live->Resolution, Had);
+			const bool bMustDrop = bCheaper && One.Tier != Live->Tier && Running > CellBudget;
+			const bool bFits = bCheaper || Running + NewCells <= CellBudget;
+			if (bMustDrop || (bFits && (bOutgrown || Live->TierChangeFor > Hold)))
 			{
 				Live->bDying = true;
 				if (UNiagaraComponent* Component = Live->Component.Get())
@@ -724,6 +743,18 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 		if (!bStart)
 		{
 			continue;
+		}
+		if (!Live)
+		{
+			// A new fire starts as fine as the budget has room for; with no room at all it waits for one burning out.
+			while (One.Tier != ELiveFireTier::None && Running + BoxCells(ResolutionFor(One.Tier) * (One.bTree ? TreeResScale : 1.0f), One.Size) > CellBudget)
+			{
+				One.Tier = Coarser(One.Tier);
+			}
+			if (One.Tier == ELiveFireTier::None)
+			{
+				continue;
+			}
 		}
 		AActor* Body = One.Body.Get();
 		UNiagaraSystem* System = One.bBody ? BodySystem.Get() : GroundSystem.Get();
@@ -742,6 +773,7 @@ void ULiveFireSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
+		Running += BoxCells(Resolution, One.Size);
 		FSim& Made = Sims.AddDefaulted_GetRef();
 		Made.Component = Component;
 		Made.Key = One.Key;

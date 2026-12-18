@@ -56,6 +56,8 @@ simulations and `Fire.Live.BudgetCells` (10 million) cells; over it, the farthes
 fits. A fire must want another tier for `Fire.Live.TierHold` (1.5 s) before it is swapped: the new simulation starts, and
 the old one is switched off and burns out over `Fire.Live.DieSeconds` (4 s), so there is no pop. The old flames under a
 new simulation stop only after `Fire.Live.ClaimSeconds` (0.8 s), once it has caught.
+The budget also counts what is burning out: over it, a fire that should be coarser drops at once (no 1.5 s wait), a new
+fire starts no finer than the room left, and with no room it waits for another to go (PC test 2026-12-18).
 
 Other knobs: `Fire.Live` (0 turns it all off), `Fire.Live.Scale`, `Fire.Live.ScaleMode` (1: the template scaled as a
 whole; 0: its `WorldSpaceSize` set to the fire's box, `Fire.Live.HeightRatio`), `Fire.Live.Lift`, `Fire.Live.BodySizeM`,
