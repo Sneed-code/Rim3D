@@ -316,6 +316,9 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
             def.id_.value = static_cast<uint32_t>(out.defs_.size());
             def.kind_ = kind;
             def.defName_ = defName;
+            for (size_t c = 1; c < chain.size(); ++c) {
+                def.parents_.push_back(chain[c]->json["defName"].get<std::string>());
+            }
             const auto label = merged.find("label");
             def.label_ = (label != merged.end() && label->is_string()) ? label->get<std::string>() : defName;
             def.data_.reset(new Def::Data{std::move(merged)});
