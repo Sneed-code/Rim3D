@@ -25,7 +25,7 @@ don't put code in a tweak PR. A number that lives in C++ is not a tweak: move it
    (no C++ changed, so it is cache hits and a link), then only the doctest files that name a changed def or rules file
    (`fastlane.py --tests`, always plus `DefsTests.cpp`), then one day of `simrun`. `ci-ok` goes green on that, in a few
    minutes. The full CI runs on main after the merge, as the safety net.
-2. **PC PR test line** (`C:\Dev\Rim3D-backlog\backlog.py add N`): before it makes a copy, it runs
+2. **PC PR test line** (`tools/prline/backlog.py`, run as `C:\Dev\Rim3D-backlog\backlog.py add N`): before its test, it runs
    `python C:\Dev\Rim3D\tools\fastlane.py --pr N`. Exit 0: no copy, no compile, no smokes; it waits for GitHub's
    checks (`ci-ok`), merges, and queues the game update, as for any passed PR. Any other exit: the normal test.
    Still one PR at a time in the one line; the fast lane only makes a fast PR's turn short.
