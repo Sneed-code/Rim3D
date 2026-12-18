@@ -155,6 +155,9 @@ smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn
    place in line. A smoke that only ran out of time is tried again without a comment.
 4. No part starts between 22:45 and 09:00, or while this queue runs a build-lane job.
 
+A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
+green checks and queues the update (`docs/setup/fastlane.md`).
+
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 **Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
 
