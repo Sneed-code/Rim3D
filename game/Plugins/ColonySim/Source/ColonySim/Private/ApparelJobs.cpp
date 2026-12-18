@@ -75,7 +75,7 @@ bool JobSystem::thinkApparel(Entity pawn, Job& out) {
     const Entity best = apparel_->bestToWear(pawn, [&](Entity item) {
         const JobTarget target{item, CellPos{}};
         const CellPos cell = cellOf(reg.get<Position>(item));
-        if ((fromStockpiles && zones_.stockpileAt(cell) == nullptr) || reservedByOther(target, pawn) || avoiding(pawn, target) ||
+        if ((fromStockpiles && !inStorage(cell)) || reservedByOther(target, pawn) || avoiding(pawn, target) ||
             !canReach(at, cell)) {
             return false;
         }
@@ -154,8 +154,8 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
             continue;
         }
         const CellPos cell = cellOf(position);
-        if (zones_.stockpileAt(cell) == nullptr) {
-            continue;  // only what lies in a stockpile (sneed 2026-12-07)
+        if (!inStorage(cell)) {
+            continue;  // only what lies in a stockpile or on a rack (sneed 2026-12-07)
         }
         const WeaponKind kind = weaponKindOf(defs_.get(thing.def));
         if (!choice.allows(kind)) {

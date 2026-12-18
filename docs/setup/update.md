@@ -98,6 +98,16 @@ for RAM no later step starts ahead of it. Each finished step is stamped right aw
 another non-Unreal step writes, give it `after` (or `waitsFor`, or list the file in the other's `makes`)**, or they may
 run at the same time.
 
+### Art cache (2026-12-16)
+
+A step with `"cacheDirs"` (creator-bodies, scan-skin-bake, hair-grow, cobra-bake: the slow Blender ones) keeps the
+files it wrote there in `C:\Dev\Rim3D-artcache\<step>\<key>` (`RIM3D_ARTCACHE` moves it; `off` turns it off). The
+key is the step's own inputs plus the keys of the steps it comes after or reads from. When a step would run and its key
+is in the cache, the files are copied back instead (`copied from the art cache` in the log): the PC queue's warm test
+copy and the game update after a merge reuse each other's Blender work. Each update also stores up-to-date output the
+cache doesn't have yet; `--seed-art-cache` does only that. The newest 2 keys of each step are kept. Give a new slow
+Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept).
+
 ## Stopping an update part way
 
 Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for
