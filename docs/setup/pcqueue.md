@@ -157,6 +157,8 @@ smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn
 
 A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffling), so fix it at once. The line's code is
 `tools/prline/`: change it there and raise `VERSION`; the PC installs it by itself between two PRs after the game update.
+A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
+green checks and queues the update (`docs/setup/fastlane.md`).
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 **Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
