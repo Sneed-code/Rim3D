@@ -780,6 +780,8 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["flags"] = c.flags;
                     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
                         j["minutes"] = c.minutes;
+                    } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
+                        j["recoveryTurnLock"] = c.recoveryTurnLock;
                     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
                         j["pawn"] = entt::to_integral(c.pawn);
                         j["bed"] = entt::to_integral(c.bed);
@@ -2595,6 +2597,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SetCombatOptions") {
+            SetCombatOptionsCommand c;
+            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where)) {
+                return false;
+            }
             out.command = std::move(c);
             return true;
         }
