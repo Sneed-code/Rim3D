@@ -15,6 +15,7 @@
 #include "WreckSubsystem.h"
 
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Plants.h"

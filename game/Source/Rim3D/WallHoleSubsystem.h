@@ -4,6 +4,7 @@
 #include "Containers/Queue.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Defs.h"
 #include "ColonySim/WallFracture.h"
 
 #include "WallHoleSubsystem.generated.h"
