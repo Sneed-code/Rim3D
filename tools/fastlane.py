@@ -27,7 +27,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPO = "sneed-code/rim3d"
+REPO = "Sneed-code/Rim3D"
 TESTS_DIR = ROOT / "game" / "Plugins" / "ColonySim" / "Tests"
 
 # Data files a fast PR may modify (isFastData): data/defs/<Kind>/<file>.json and data/tuning.json. The sim reads them
