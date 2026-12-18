@@ -922,6 +922,18 @@ def cache_store(step, key, before, root=None, cache=None):
     return len(wrote)
 
 
+def cache_relocate(path, root):
+    """A cached materials.json names its textures by full path, in the copy that made them: point it at this folder.
+    (2026-12-19: the game's bodies failed because that copy was deleted.)"""
+    text = path.read_text(encoding="utf-8")
+    here = json.dumps(str(root))[1:-1].replace("\\", "\\\\")  # JSON text, and escaped again for re.sub
+    new = re.sub(r'(?<=")[A-Za-z]:[^"]*?(?=(?:\\\\|/)game(?:\\\\|/)Saved(?:\\\\|/))', here, text)
+    if new != text:
+        st = path.stat()
+        path.write_text(new, encoding="utf-8", newline="")
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
 def cache_restore(step, key, root=None, cache=None):
     """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
     root = Path(root or ROOT)
@@ -936,6 +948,8 @@ def cache_restore(step, key, root=None, cache=None):
             dst = root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(entry / "files" / rel, dst)
+            if dst.name == "materials.json":
+                cache_relocate(dst, root)
         os.utime(entry, None)  # recently used: kept longer
     except OSError:
         return False

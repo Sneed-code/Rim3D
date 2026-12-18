@@ -116,6 +116,16 @@ class PrLineTest(unittest.TestCase):
             backlog.setArtSource(None)
         self.assertEqual((backlog.artSource(), gone), (backlog.GAME, copies))
 
+    def test_materials_point_at_the_new_copy(self):
+        f = self.home / "Rim3D-pr700" / "game" / "Saved" / "MakeHuman" / "A" / "materials.json"
+        f.parent.mkdir(parents=True)
+        f.write_bytes(b'{"c": "C:\\\\Dev\\\\Rim3D-pr634\\\\game/Saved/x.png", "d": "C:\\\\Dev\\\\Rim3D\\\\game/Saved/x.png"}')
+        os.utime(f, (1000, 1000))
+        backlog.relocate(self.home / "Rim3D-pr700")
+        self.assertEqual(f.read_bytes(),
+                         b'{"c": "C:\\\\Dev\\\\Rim3D-pr700\\\\game/Saved/x.png", "d": "C:\\\\Dev\\\\Rim3D\\\\game/Saved/x.png"}')
+        self.assertEqual(f.stat().st_mtime, 1000)
+
     def test_fast_lane_only_on_exit_0(self):
         self.assertFalse(backlog.fastLane(7))  # no fastlane.py there
         script = self.home / "game" / "tools" / "fastlane.py"

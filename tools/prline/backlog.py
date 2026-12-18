@@ -33,7 +33,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 5  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 6  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -104,6 +104,8 @@ def waitQueue(what):
     def busy():
         run = [pcqueue.pcqRead(p) or {} for p in (Path(QUEUE) / "running").glob("*.json")]
         wait = [pcqueue.pcqRead(p) or {} for p in (Path(QUEUE) / "pending").glob("*.json")]
+        skip = setting("ignoreQueueJobs", []) or []  # ids of queue jobs the line need not wait for
+        run = [j for j in run if j.get("id") not in skip]
         return any(j.get("lane") != "side" for j in run) or any(j.get("kind") == "game-update" for j in wait)
 
     def free():  # between two queue jobs it looks free for a few seconds: look twice
@@ -377,6 +379,17 @@ def mirrorExports(root, src):
                 log(f"mirroring {rel} failed: steps that read it may rerun")
 
 
+def relocate(copy):
+    """Materials files name their textures by full path, some in the copy their art came from (deleted later): this copy's."""
+    for f in (copy / "game" / "Saved" / "MakeHuman").rglob("materials.json"):
+        old = f.read_bytes()
+        new = re.sub(rb"Rim3D-pr\d+(?=\\\\|/)", copy.name.encode(), old)
+        if new != old:
+            st = f.stat()
+            f.write_bytes(new)
+            os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))  # same time: not a changed input of the art steps
+
+
 def gameUpdate(tag):
     """The game update goes through the PC queue: it pauses itself at 22:45 and goes on at 9 am. Waits for its end."""
     jid = prtest.queueUpdate(QUEUE, prtest.warmCfg(QUEUE), "PR backlog")
@@ -521,6 +534,7 @@ def one(pr):
         warm.ensure()
         warm.reset("FETCH_HEAD", from_origin=True)
         mirrorExports(copy, Path(cfg["game"]))
+        relocate(copy)
         base = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         prtest.git(warm.w, "fetch", "--quiet", "origin", branch)
         r = prtest.git(warm.w, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff",
