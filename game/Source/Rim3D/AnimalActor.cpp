@@ -110,7 +110,7 @@ void ASimAnimalActor::Setup(const FSimAnimalModel& InModel, float InArtScale, co
 	RoleOfClip.Reset();
 	if (!Model.Sounds.IsEmpty())
 	{
-		const auto Add = [this](const UAnimSequence* Clip, const TCHAR* Role) { if (Clip && !RoleOfClip.Contains(Clip)) { RoleOfClip.Add(Clip, FName(Role)); } };
+		const auto Add = [this](const UAnimSequence* Clip, const TCHAR* ClipRole) { if (Clip && !RoleOfClip.Contains(Clip)) { RoleOfClip.Add(Clip, FName(ClipRole)); } };
 		Add(Model.Idle, TEXT("Idle"));
 		Add(Model.Walk, TEXT("Walk"));
 		Add(Model.Gallop, TEXT("Gallop"));
@@ -593,9 +593,9 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				const bool bFront = FMath::Abs(Rel) <= 60.0f;
 				const bool bBack = FMath::Abs(Rel) >= 120.0f;
 				const bool bHeavy = Before->wholeHealth - Now.wholeHealth >= 0.06f;
-				const TCHAR* Role = bHeavy ? (bBack ? TEXT("Stagger_Back") : TEXT("Stagger_Front"))
+				const TCHAR* FlinchRole = bHeavy ? (bBack ? TEXT("Stagger_Back") : TEXT("Stagger_Front"))
 					: bFront ? TEXT("Hit_Front") : bBack ? TEXT("Hit_Back") : Rel < 0.0f ? TEXT("Hit_Right") : TEXT("Hit_Left");
-				if (UAnimSequence* Picked = ExtraClip(Role))
+				if (UAnimSequence* Picked = ExtraClip(FlinchRole))
 				{
 					Flinch = Picked;
 					if (bHeavy)
@@ -1621,15 +1621,15 @@ void ASimAnimalActor::StopCarcassRagdoll()
 	}
 }
 
-UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* Role) const
+UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 {
-	const TObjectPtr<UAnimSequence>* Found = Model.Extra.Find(FName(Role));
+	const TObjectPtr<UAnimSequence>* Found = Model.Extra.Find(FName(ClipRole));
 	return Found ? Found->Get() : nullptr;
 }
 
-bool ASimAnimalActor::PlayRole(const TCHAR* Role, ESimAnimalPose As)
+bool ASimAnimalActor::PlayRole(const TCHAR* ClipRole, ESimAnimalPose As)
 {
-	UAnimSequence* Clip = ExtraClip(Role);
+	UAnimSequence* Clip = ExtraClip(ClipRole);
 	if (!Clip)
 	{
 		return false;
@@ -1678,8 +1678,8 @@ void ASimAnimalActor::UpdateClipSounds()
 		SoundClip = Clip;
 		SoundClipTime = At > 0.05f ? At : -0.001f;
 	}
-	const FName* Role = RoleOfClip.Find(Clip);
-	const TArray<FSimMechClipSound>* Events = Role ? Model.Sounds.ByRole.Find(*Role) : nullptr;
+	const FName* PlayingRole = RoleOfClip.Find(Clip);
+	const TArray<FSimMechClipSound>* Events = PlayingRole ? Model.Sounds.ByRole.Find(*PlayingRole) : nullptr;
 	if (Events)
 	{
 		const float Length = Clip->GetPlayLength();

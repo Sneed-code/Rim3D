@@ -137,8 +137,8 @@ private:
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
-	UAnimSequence* ExtraClip(const TCHAR* Role) const;
-	bool PlayRole(const TCHAR* Role, ESimAnimalPose As);
+	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
 	void PlayCueAt(const FString& Cue, FName Bone);
 	/** Sounds keyed to the frames of whatever clip plays now (assets/mech_sounds.json `events`): footsteps, servos,
