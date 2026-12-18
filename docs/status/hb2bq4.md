@@ -11,4 +11,4 @@ build retries from clean), runs the branch's art steps and the smokes from `tool
 batch failures by re-running alone, and merges on green CI from `C:\Dev\Rim3D-merge` with one coalesced game update.
 Compile jobs are capped by free RAM (update.py, smoke.ps1, prtest.py: 6 GB a job), `Rim3D.Build.cs` unity files
 192 KB, Live Coding off. DDC/shaders were already shared (Zen in %LOCALAPPDATA%). Detail: `docs/setup/pcqueue.md`.
-**All threads: queue PR tests with `pcqueue.py test`, not your own clone. Add a smoke_map rule with each new smoke.**
+**All threads: queue PR tests with `backlog.py add <PR number>` (`docs/setup/pcqueue.md`), not your own clone. Add a smoke_map rule with each new smoke.**
