@@ -155,14 +155,14 @@ smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn
    place in line. A smoke that only ran out of time is tried again without a comment.
 4. No part starts between 22:45 and 09:00, or while this queue runs a build-lane job.
 
-A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffling), so fix it at once. The line's code is
-`tools/prline/`: change it there and raise `VERSION`; the PC installs it by itself between two PRs after the game update.
-
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 **Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
 
 `pcqueue.py test` now only passes the PR on to this line. Don't write `prtest` job files by hand: they would run in the old
 shared copy beside the line. The nightly check of main (`daily`) is switched off in the PC's `settings.json`.
+
+A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffling), so fix it at once. The line's code is
+`tools/prline/`: change it there and raise `VERSION`; the PC installs it by itself between two PRs after the game update.
 
 ## Build speed settings (all copies)
 
