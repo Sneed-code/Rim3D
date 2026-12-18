@@ -153,17 +153,17 @@ end if its running JSON has `"adoptPid"`.) With folder access
 only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
 "branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
 
-**Retrying a fixed PR keeps its place in line (sneed 2026-12-18, runner v19).** Jobs run in id order, and an id starts
-with the time it was queued, so a retry under a new time waits behind everything queued since. After you fix a failed
-PR test, queue the **first** retry with the failed job's id:
+**Retrying a fixed PR keeps its place in line (sneed 2026-12-18, runner v20).** Jobs run in id order, and an id
+starts with the time it was queued, so a retry under a new time waits behind everything queued since. After you fix a
+failed PR test, queue **every** retry with the failed job's id:
 
 ```
 python C:\Tools\PcQueue\pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --merge --retry-of 20261216-210506-abc123-test
 ```
 
-It is queued as `20261216-210506-abc123-test-retry`, under the old time, so it runs next in its lane. A retry of a
-retry (an id ending `-retry`) gets the time now and goes to the back, so a PR that keeps failing can't hold the
-front. Writing the JSON yourself: use the same id (old stamp + `-retry`) and add `"retryOf": "<old id>"`.
+It is queued as `20261216-210506-abc123-test-retry` (then `-retry-2`, ...), always under the original time, so it
+runs next in its lane. Writing the JSON yourself: use the original stamp + `-<tag>-test-retry` as the id and add
+`"retryOf": "<failed id>"`.
 
 **One PR at a time (runner v16, sneed 2026-12-17).** No batches, no compile gate, no "runs alone to find whose"
 reruns: each PR test is one PR, start to finish, and its result is that PR's own. What `tools/pcqueue/prtest.py` does:
