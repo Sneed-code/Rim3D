@@ -14,7 +14,10 @@ tools/update-and-play.bat runs this and then starts the game on the title screen
   python tools/update.py --jobs 1      one art step at a time (default: up to 4 Blender/Python steps beside one Unreal)
 
 Exit code: 0 all done, 1 an art step failed (the game still runs, without that step's update), 2 the pull or the build
-failed or the game is open.
+failed or the game is open, 3 the newest main failed its build + smoke check on the PC (the game stays as it is).
+
+Run from a PC queue side-lane job (an art job that ends with an update), it first waits for the queue's build lane to be
+free, then holds update.lock, which keeps the build lane waiting until the update is done.
 """
 
 import argparse
@@ -31,6 +34,30 @@ import threading
 import time
 from pathlib import Path
 
+
+# Windows: never pop a console window for any child process (UnrealEditor-Cmd, UBT, Blender, git, powershell...).
+if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", False):
+    _popenInit = subprocess.Popen.__init__
+
+    def _popenNoWindow(self, *a, **kw):
+        kw["creationflags"] = kw.get("creationflags", 0) | 0x08000000  # CREATE_NO_WINDOW
+        _popenInit(self, *a, **kw)
+
+    subprocess.Popen.__init__ = _popenNoWindow
+    subprocess.Popen._rim3d_nowin = True
+
+
+
+def consolePython(exe=None):
+    """The python.exe beside pythonw.exe. Art steps (mh_creator.py...) start blender.exe, a console program: under
+    pythonw they have no console to share, so every Blender run opened a window that stole sneed's typing (2026-12-17).
+    python.exe started with CREATE_NO_WINDOW gets a hidden console that Blender then shares."""
+    exe = Path(exe or sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").exists():
+        return str(exe.parent / "python.exe")
+    return str(exe)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
@@ -38,7 +65,25 @@ STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
 STAMPS_FILE = STATE_DIR / "stamps.json"
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
-DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+BLENDER_DIR = r"C:\Program Files\Blender Foundation"
+
+
+def find_blender():
+    """The BLENDER environment variable if it names a real file, else the newest installed Blender (so a Blender
+    upgrade, e.g. 5.2 to 5.3, never silently stops the Blender art steps again, as it did 2026-12-14 to 12-17)."""
+    env = os.environ.get("BLENDER")
+    if env and Path(env).exists():
+        return env
+    found = []
+    for exe in Path(BLENDER_DIR).glob("Blender */blender.exe"):
+        try:
+            found.append((tuple(int(x) for x in exe.parent.name.split()[1].split(".")), str(exe)))
+        except (IndexError, ValueError):
+            continue
+    return max(found)[1] if found else (env or str(Path(BLENDER_DIR) / "Blender" / "blender.exe"))
+
+
+DEFAULT_BLENDER = find_blender()
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -49,6 +94,12 @@ PLACES = {
 DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 4) // 4))
 RAM_RESERVE_GB = 4.0
 STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
+# Art cache (2026-12-16): a step with "cacheDirs" keeps the files it wrote there, keyed by its inputs and the keys of the
+# steps it builds on, in ART_CACHE (shared by the game folder and the PC queue's warm test copy). When the same key
+# comes up again (the warm copy testing a PR, then the game update after the merge), the files are copied back instead
+# of running Blender again. RIM3D_ARTCACHE=off turns it off. The newest ART_CACHE_KEEP keys of each step are kept.
+ART_CACHE = Path(os.environ.get("RIM3D_ARTCACHE") or (ROOT.parent / "Rim3D-artcache"))
+ART_CACHE_KEEP = 2
 
 
 def say(*parts):
@@ -261,7 +312,7 @@ def stop_running():
 
 def command_line(command, engine, blender):
     if "python" in command:
-        return [sys.executable] + [expand(a) for a in command["python"]]
+        return [consolePython()] + [expand(a) for a in command["python"]]
     if "blender" in command:
         return [blender] + [expand(a) for a in command["blender"]]
     editor_cmd = Path(engine) / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
@@ -354,6 +405,116 @@ def take_lock():
         return
 
 
+def queue_dir():
+    return Path(os.environ.get("PCQUEUE_DIR") or os.environ.get("RIM3D_PCQUEUE")
+                or Path(PLAY_FOLDER) / "game" / "Saved" / "PcQueue")
+
+
+def build_lane_job(qdir=None):
+    """The PC queue's running build-lane job (a PR test batch, an update, a main check), or None."""
+    me = os.environ.get("PCQUEUE_JOB")
+    for p in sorted((qdir or queue_dir()).joinpath("running").glob("*.json")):
+        try:
+            j = json.loads(p.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if j.get("id") != me and (j.get("batch") or j.get("lane") == "build"):
+            return j.get("id") or p.stem
+    return None
+
+
+def queue_note(text):
+    """A line in this queue job's own log too (its watchdog sees a job that prints nothing for long as stuck)."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if job and qdir:
+        try:
+            with open(Path(qdir) / "logs" / f"{job}.log", "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%H:%M:%S')} update.py: {text}\n")
+        except OSError:
+            pass
+
+
+def take_lock_after_build_lane(sleep=time.sleep):
+    """Side-lane queue jobs (art that ends with an update): wait until the build lane is free, then hold update.lock
+    (the build lane waits for it). If a build job slipped in meanwhile, let go and wait again."""
+    waited = 0
+    while True:
+        busy = build_lane_job()
+        if not busy:
+            take_lock()
+            busy = build_lane_job()
+            if not busy:
+                return waited
+            release_lock()
+        if waited % 300 == 0:
+            msg = f"waiting for the PC queue's build lane ({busy}) before updating ({waited // 60} min so far)"
+            say(msg)
+            queue_note(msg)
+        sleep(30)
+        waited += 30
+
+
+def main_known_bad():
+    """The failed main check (PC queue main-health.json) that the newest main still contains, or None."""
+    try:
+        h = json.loads((queue_dir() / "main-health.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    last = h.get("last") or {}
+    if last.get("ok") is not False or not last.get("sha") or os.environ.get("RIM3D_ALLOW_BAD_MAIN"):
+        return None
+    if subprocess.run(["git", "fetch", "--quiet", "origin", "main"], cwd=ROOT).returncode != 0:
+        return None
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", last["sha"], "FETCH_HEAD"], cwd=ROOT,
+                       capture_output=True)
+    return last if r.returncode == 0 else None
+
+
+REFUSED = "refused"
+PAUSE_EXIT = 75  # the PC queue's night pause (tools/pcqueue/pcqueue.py PAUSE_EXIT)
+
+
+def pause_due(now=None):
+    """The PC queue's night pause (sneed 2026-12-18): a queue job past PCQUEUE_PAUSE_AT (22:45) finishes the compile or
+    art steps it is on and starts no new one; the queue runs it again at PCQUEUE_RESUME_AT (09:00) and the stamps make
+    it go on from the next step. Outside the queue (update-and-play) these are not set: never pauses."""
+    a, b = os.environ.get("PCQUEUE_PAUSE_AT"), os.environ.get("PCQUEUE_RESUME_AT")
+    if not a or not b:
+        return False
+    try:
+        a = [int(x) for x in a.split(":")]
+        b = [int(x) for x in b.split(":")]
+    except ValueError:
+        return False
+    now = now or time.localtime()
+    t, start, end = now.tm_hour * 60 + now.tm_min, a[0] * 60 + a[1], b[0] * 60 + b[1]
+    if start == end:
+        return False
+    return start <= t < end if start < end else (t >= start or t < end)
+
+
+def piece_done(name):
+    """One more finished part in the queue's pieces file (the queue then says "paused after part N")."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if not job or not qdir or os.environ.get("PCQUEUE_PIECES") == "0":
+        return
+    path = Path(qdir) / "pieces" / f"{job}.json"
+    try:
+        st = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        st = {}
+    st.setdefault("done", []).append(name)
+    st.setdefault("data", {})
+    st["part"] = len(st["done"])
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.part")
+        tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
 def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
     try:
         if int(LOCK_FILE.read_text(encoding="utf-8").split()[0]) == os.getpid():
@@ -417,6 +578,11 @@ def pull(force_main=False):
     if branch != "main":
         say(f"on branch {branch}, not main: not pulling (this is a test copy)")
         return True
+    bad = main_known_bad()
+    if bad:
+        say(f"NOT UPDATING: main {bad['sha'][:8]} failed its build + smoke check on the PC ({bad.get('note', '')}); "
+            "the game stays as it is until a newer main passes (the PC queue checks it and updates then)")
+        return REFUSED
     # The editor writes a phone file-server token into DefaultEngine.ini when it runs; it is never wanted in Git.
     subprocess.run(["git", "checkout", "--", "game/Config/DefaultEngine.ini"], cwd=ROOT, check=False)
     before = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -431,10 +597,22 @@ def pull(force_main=False):
     return True
 
 
+BUILD_GB_PER_ACTION = 6.0  # one compile job's RAM (cl.exe reached 8-9 GB on the old big unity files, 2026-12-15)
+BUILD_RESERVE_GB = 4.0
+
+
+def ram_actions(free_gb, per_action=BUILD_GB_PER_ACTION, reserve=BUILD_RESERVE_GB, most=12):
+    """Compile jobs that fit in free RAM, so parallel cl.exe can't run the PC out of memory (it did 2026-12-15)."""
+    if free_gb is None:
+        return None
+    return max(1, min(most, int((free_gb - reserve) // per_action)))
+
+
 def build_command(engine, threads=None):
-    """No -MaxParallelActions unless asked (--threads): the build governor keeps the CPU at about 85%."""
+    """Compile jobs: --threads if given, else as many as fit in free RAM (the build governor still paces the CPU)."""
     build_bat = Path(engine) / "Engine" / "Build" / "BatchFiles" / "Build.bat"
     cmd = [build_bat, "Rim3DEditor", "Win64", "Development", f"-Project={PROJECT}", "-WaitMutex"]
+    threads = threads or ram_actions(free_ram_gb())
     if threads:
         cmd.append(f"-MaxParallelActions={threads}")
     return cmd
@@ -497,13 +675,17 @@ def build(engine, threads=None):
 def update(args):
     steps = load_steps()
     stamps = load_stamps()
-    blender = os.environ.get("BLENDER", DEFAULT_BLENDER)
+    blender = find_blender()
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
     unknown = [f for f in args.force if f not in prints]
     if unknown:
         raise SystemExit("no such step: " + ", ".join(unknown) + " (python tools/update.py --list)")
+
+    if getattr(args, "seed_art_cache", False):
+        say(f"art cache {ART_CACHE}: {cache_seed(steps, stamps, prints)} steps seeded")
+        return 0
 
     if args.adopt:
         for s in steps:
@@ -521,13 +703,21 @@ def update(args):
     failed = []
     ran = set()
     try:
-        return run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        code = run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        if code == PAUSE_EXIT:
+            return code
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
         save_stamps(stamps)
         say("stopped part way through; the unfinished art step runs again next time (run update-and-play again)")
         return 2
+    if art_cache_on():  # up-to-date output that the cache doesn't have yet (made before the cache existed)
+        try:
+            cache_seed(steps, stamps, {s["name"]: fingerprint(s) for s in steps}, only_missing=True)
+        except OSError as e:
+            say(f"art cache not seeded ({e})")
+    return code
 
 
 INTERRUPTED_CODES = {130, -2, 0xC000013A, -1073741510}  # Ctrl+C / console closed (POSIX, Windows STATUS_CONTROL_C_EXIT)
@@ -571,7 +761,8 @@ def step_deps(steps):
     for i, step in enumerate(steps):
         need = set(step.get("after", [])) | set(step.get("coveredBy", [])) | set(step.get("waitsFor", []))
         for earlier in steps[:i]:
-            if _paths_overlap(step.get("raw", []) + step.get("makes", []), earlier.get("makes", [])):
+            if _paths_overlap(step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", []),
+                              earlier.get("makes", []) + earlier.get("cacheDirs", [])):
                 need.add(earlier["name"])
         if uses_unreal(step):
             if last_unreal:
@@ -619,6 +810,116 @@ def _run_step_commands(step, engine, blender, results):
         results.put((name, "failed", f"could not run: {e}"))
 
 
+def art_cache_on():
+    return os.environ.get("RIM3D_ARTCACHE", "").lower() != "off"
+
+
+def cache_key(step, steps, memo=None, root=None):
+    """The art cache key: the step's own inputs (raw folders other steps write left out) plus the keys of the steps it
+    comes after or whose output it reads. Same key = same output, in any copy of the repo."""
+    root = Path(root or ROOT)
+    memo = {} if memo is None else memo
+    name = step["name"]
+    if name in memo:
+        return memo[name]
+    i = next(k for k, s in enumerate(steps) if s["name"] == name)
+    earlier = steps[:i]
+    made = lambda s: s.get("makes", []) + s.get("cacheDirs", [])  # noqa: E731
+    own_raw = [r for r in step.get("raw", []) if not any(_paths_overlap([r], made(e)) for e in earlier)]
+    upstream = [e for e in earlier if e["name"] in step.get("after", []) or _paths_overlap(step.get("raw", []), made(e))]
+    h = hashlib.sha256(fingerprint(dict(step, raw=own_raw), root).encode())
+    for e in upstream:
+        h.update(f"{e['name']} {cache_key(e, steps, memo, root)}\n".encode())
+    memo[name] = h.hexdigest()[:32]
+    return memo[name]
+
+
+def cache_listing(step, root=None):
+    """{relative path: (size, mtime_ns)} of every file under the step's cacheDirs."""
+    root = Path(root or ROOT)
+    out = {}
+    for rel in step.get("cacheDirs", []):
+        base = root / expand(rel)
+        if base.is_file():
+            st = base.stat()
+            out[base.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+            continue
+        for dirpath, _, files in os.walk(base):
+            for f in files:
+                fp = Path(dirpath) / f
+                try:
+                    st = fp.stat()
+                except OSError:
+                    continue
+                out[fp.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def cache_store(step, key, before, root=None, cache=None):
+    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many."""
+    root = Path(root or ROOT)
+    import shutil
+    cache = Path(cache or ART_CACHE)
+    after = cache_listing(step, root)
+    wrote = sorted(f for f, v in after.items() if before.get(f) != v)
+    home = cache / step["name"]
+    tmp = home / f".{key}.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    for rel in wrote:
+        dst = tmp / "files" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / rel, dst)
+    tmp.mkdir(parents=True, exist_ok=True)
+    (tmp / "manifest.json").write_text(json.dumps({"files": wrote, "when": time.strftime("%Y-%m-%d %H:%M")}),
+                                       encoding="utf-8")
+    shutil.rmtree(home / key, ignore_errors=True)
+    os.replace(tmp, home / key)
+    entries = sorted((d for d in home.iterdir() if d.is_dir() and not d.name.startswith(".")),
+                     key=lambda d: d.stat().st_mtime, reverse=True)
+    for old in entries[ART_CACHE_KEEP:]:
+        shutil.rmtree(old, ignore_errors=True)
+    return len(wrote)
+
+
+def cache_restore(step, key, root=None, cache=None):
+    """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
+    root = Path(root or ROOT)
+    import shutil
+    entry = Path(cache or ART_CACHE) / step["name"] / key
+    try:
+        files = json.loads((entry / "manifest.json").read_text(encoding="utf-8"))["files"]
+    except (OSError, ValueError, KeyError):
+        return False
+    try:
+        for rel in files:
+            dst = root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(entry / "files" / rel, dst)
+        os.utime(entry, None)  # recently used: kept longer
+    except OSError:
+        return False
+    return all((root / expand(m)).exists() for m in step.get("makes", []))
+
+
+def cache_seed(steps, stamps, prints, root=None, cache=None, only_missing=False):
+    """Stores the current output of each cached step that is up to date here (all its cacheDirs files)."""
+    root = Path(root or ROOT)
+    memo = {}
+    n = 0
+    for step in steps:
+        if not step.get("cacheDirs") or stamps.get(step["name"], {}).get("done") != prints[step["name"]]:
+            continue
+        if not all((root / expand(m)).exists() for m in step.get("makes", [])):
+            continue
+        key = cache_key(step, steps, memo, root)
+        if only_missing and (Path(cache or ART_CACHE) / step["name"] / key / "manifest.json").exists():
+            continue
+        count = cache_store(step, key, {}, root, cache)
+        say(f"art cache: {step['name']} seeded ({count} files)")
+        n += 1
+    return n
+
+
 def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jobs=None):
     """Runs the 'run' decisions, several at once: a step starts once every step it waits for (step_deps) is finished,
     an Unreal step only when no other is running, a Blender/Python step only while fewer than `jobs` are running, and
@@ -626,6 +927,8 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     as each step finishes, with its fingerprint taken then."""
     jobs = max(1, jobs or DEFAULT_JOBS)
     deps = step_deps(steps)
+    keys = {}  # art cache keys, worked out when first needed
+    before = {}  # name -> cacheDirs listing taken just before the step started
     pending = list(decisions)
     finished = set()
     running = {}  # name -> (step, started, thread)
@@ -658,6 +961,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if decision not in ("run", "covered"):
                 if decision in ("wait", "failed"):
                     say(f"- {name}: {why}")
+                if decision == "wait":
+                    # A missing tool must not leave art silently stale (the game then lacks meshes and every PR's
+                    # smoke test fails for a reason no one sees): count it as a failed step, so the update says so.
+                    say(f"ERROR: {name} cannot run, it {why}: install it or set the environment variable")
+                    failed.append(name)
                 pending.remove(entry)
                 finished.add(name)
                 continue
@@ -675,6 +983,16 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                     finished.add(name)
                     continue
                 decision, why = "run", why.replace("done by", "instead of")
+            if step.get("cacheDirs") and art_cache_on() and why != "asked for":
+                key = cache_key(step, steps, keys)
+                if cache_restore(step, key):
+                    pending.remove(entry)
+                    finished.add(name)
+                    ran.add(name)
+                    stamp_done(stamps, step)
+                    save_stamps(stamps)
+                    say(f"+ {name}: copied from the art cache ({why}; same inputs ran before)")
+                    continue
             room = room_for(step)
             if room == "ram":
                 break  # nothing later starts ahead of it, or small steps could keep a big one waiting
@@ -682,6 +1000,8 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
                 continue
             pending.remove(entry)
             say(f"+ {name}: {step.get('what', '')} ({why})")
+            if step.get("cacheDirs") and art_cache_on():
+                before[name] = cache_listing(step)
             thread = threading.Thread(target=_run_step_commands, args=(step, engine, blender, results), daemon=True)
             running[name] = (step, time.time(), thread)
             thread.start()
@@ -693,8 +1013,15 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")
         if outcome == "ok":
+            piece_done(name)
             ran.add(name)
             stamp_done(stamps, step)
+            if name in before:
+                try:
+                    count = cache_store(step, cache_key(step, steps, keys), before.pop(name))
+                    say(f"  {name}: {count} files kept in the art cache")
+                except OSError as e:
+                    say(f"  {name}: art cache not written ({e})")
             for s in steps:  # steps this one covers count as done too
                 if name in s.get("coveredBy", []) and any(d[0] is s and d[1] == "covered" for d in decisions):
                     stamp_done(stamps, s)
@@ -706,10 +1033,21 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
     began = time.time()
     last_tick = [began]
+    paused = False
     try:
         while True:
-            start_ready()
+            if not paused and pending and pause_due():
+                paused = True
+                msg = "night pause: finishing the art steps running now, starting no new one"
+                say(msg)
+                queue_note(msg)
+            if not paused:
+                start_ready()
             if not running:
+                if paused:
+                    save_stamps(stamps)
+                    say("paused for the night; the PC queue resumes from the next art step at 9 am")
+                    return PAUSE_EXIT
                 if pending:  # can't happen (steps only wait for earlier ones); run the rest one by one
                     for step, _, _ in pending:
                         deps[step["name"]] = set()
@@ -768,18 +1106,23 @@ def main(argv=None):
     p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
     p.add_argument("--no-art", action="store_true")
+    p.add_argument("--seed-art-cache", action="store_true",
+                   help="store the current output of up-to-date cached art steps in the art cache, change nothing else")
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
     p.add_argument("--engine", default=DEFAULT_ENGINE)
     p.add_argument("--threads", type=int, default=None,
-                   help="cap the compile jobs (default: none, the build governor keeps the CPU at about 85%%)")
+                   help="cap the compile jobs (default: as many as fit in free RAM, 6 GB each)")
     p.add_argument("--jobs", type=int, default=int(os.environ.get("RIM3D_ART_JOBS", DEFAULT_JOBS)),
                    help=f"Blender/Python art steps at once beside one Unreal step (default {DEFAULT_JOBS})")
     args = p.parse_args(argv)
     disable_quick_edit()
 
-    if args.list or args.adopt:
+    if args.list or args.adopt or args.seed_art_cache:
         return update(args)
-    take_lock()
+    if os.environ.get("PCQUEUE_LANE") == "side" and not args.no_pull:
+        take_lock_after_build_lane()
+    else:
+        take_lock()
     atexit.register(release_lock)
     try:
         if game_running():
@@ -792,8 +1135,14 @@ def main(argv=None):
 
 def run_update(args):
     if not args.no_pull:
-        if not pull(args.main) and current_branch() != "main":
+        got = pull(args.main)
+        if got == REFUSED:
+            return 3
+        if not got and current_branch() != "main":
             return 2
+    if not args.no_build and pause_due():
+        say("night pause: not starting the compile; the PC queue resumes this update at 9 am")
+        return PAUSE_EXIT
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
         lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()

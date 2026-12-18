@@ -17,3 +17,6 @@
 
 # Our own short sound files, read straight from disk by the game, stay plain Git (small; the cloud cannot push LFS)
 game/Content/Rim3D/Sounds/**/*.wav -filter -diff -merge binary
+
+# Ideas lists: threads only add lines, so a merge keeps both sides (the PC queue merges PRs locally)
+BACKLOG.md merge=union

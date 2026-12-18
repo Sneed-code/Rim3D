@@ -1,0 +1,1211 @@
+{
+ "AActor": {
+  "bases": [
+   "UObject"
+  ],
+  "members": [
+   "ActorCategory",
+   "ActorHasBegunPlay",
+   "AttachmentReplication",
+   "AutoReceiveInput",
+   "BeginPlayCallDepth",
+   "BlueprintCreatedComponents",
+   "Children",
+   "CreationTime",
+   "CustomTimeDilation",
+   "DefaultUpdateOverlapsMethodDuringLevelStreaming",
+   "HLODLayer",
+   "InitialLifeSpan",
+   "InputComponent",
+   "InputPriority",
+   "InstanceComponents",
+   "Instigator",
+   "LastRenderTime",
+   "Layers",
+   "MakeNoiseDelegate",
+   "MinNetUpdateFrequency",
+   "NetCullDistanceSquared",
+   "NetDormancy",
+   "NetDriverName",
+   "NetPriority",
+   "NetTag",
+   "NetUpdateFrequency",
+   "OnActorBeginOverlap",
+   "OnActorEndOverlap",
+   "OnActorHit",
+   "OnBeginCursorOver",
+   "OnClicked",
+   "OnDestroyed",
+   "OnEndCursorOver",
+   "OnEndPlay",
+   "OnInputTouchBegin",
+   "OnInputTouchEnd",
+   "OnInputTouchEnter",
+   "OnInputTouchLeave",
+   "OnReleased",
+   "OnTakeAnyDamage",
+   "OnTakePointDamage",
+   "OnTakeRadialDamage",
+   "OwnedComponents",
+   "Owner",
+   "ParentComponent",
+   "PhysicsReplicationMode",
+   "PrimaryActorTick",
+   "RayTracingGroupId",
+   "RemoteRole",
+   "ReplicatedComponents",
+   "ReplicatedComponentsInfo",
+   "ReplicatedMovement",
+   "ReplicatedSubObjects",
+   "Role",
+   "RootComponent",
+   "SpawnCollisionHandlingMethod",
+   "Tags",
+   "TimerHandle_LifeSpanExpired",
+   "UpdateOverlapsMethodDuringLevelStreaming",
+   "bActorBeginningPlayFromLevelStreaming",
+   "bActorEnableCollision",
+   "bActorInitialized",
+   "bActorIsBeingConstructed",
+   "bActorIsBeingDestroyed",
+   "bActorIsPendingPostNetInit",
+   "bActorSeamlessTraveled",
+   "bActorWantsDestroyDuringBeginPlay",
+   "bAllowReceiveTickEventOnDedicatedServer",
+   "bAllowTickBeforeBeginPlay",
+   "bAlwaysRelevant",
+   "bAsyncPhysicsTickEnabled",
+   "bAutoDestroyWhenFinished",
+   "bBlockInput",
+   "bCallPreReplication",
+   "bCallPreReplicationForReplay",
+   "bCanBeDamaged",
+   "bCanBeInCluster",
+   "bCollideWhenPlacing",
+   "bEnableAutoLODGeneration",
+   "bExchangedRoles",
+   "bFindCameraComponentWhenViewTarget",
+   "bForceNetAddressable",
+   "bGenerateOverlapEventsDuringLevelStreaming",
+   "bHasDeferredComponentRegistration",
+   "bHasFinishedSpawning",
+   "bHasPreRegisteredAllComponents",
+   "bHasRegisteredAllComponents",
+   "bHidden",
+   "bIgnoresOriginShifting",
+   "bIsEditorOnlyActor",
+   "bNetCheckedInitialPhysicsState",
+   "bNetLoadOnClient",
+   "bNetStartup",
+   "bNetTemporary",
+   "bNetUseOwnerRelevancy",
+   "bOnlyRelevantToOwner",
+   "bRelevantForLevelBounds",
+   "bRelevantForNetworkReplays",
+   "bReplayRewindable",
+   "bReplicateMovement",
+   "bReplicateUsingRegisteredSubObjectList",
+   "bReplicates",
+   "bRunningUserConstructionScript",
+   "bTearOff",
+   "bTickFunctionsRegistered"
+  ]
+ },
+ "APawn": {
+  "bases": [
+   "AActor",
+   "INavAgentInterface"
+  ],
+  "members": [
+   "AIControllerClass",
+   "AllowedYawError",
+   "AutoPossessAI",
+   "AutoPossessPlayer",
+   "BaseEyeHeight",
+   "ControlInputVector",
+   "Controller",
+   "LastControlInputVector",
+   "LastHitBy",
+   "OnPawnBeginPlay",
+   "OverrideInputComponentClass",
+   "PlayerState",
+   "PreviousController",
+   "ReceiveControllerChangedDelegate",
+   "ReceiveRestartedDelegate",
+   "RemoteViewPitch",
+   "RemoteViewPitch16",
+   "bCanAffectNavigationGeneration",
+   "bInputEnabled",
+   "bIsLocalViewTarget",
+   "bProcessingOutsideWorldBounds",
+   "bUseControllerRotationPitch",
+   "bUseControllerRotationRoll",
+   "bUseControllerRotationYaw"
+  ]
+ },
+ "FA2CSPose": {
+  "bases": [
+   "FA2Pose"
+  ],
+  "members": [
+   "BoneContainer",
+   "ComponentSpaceFlags"
+  ]
+ },
+ "FA2Pose": {
+  "bases": [],
+  "members": [
+   "Bones"
+  ]
+ },
+ "FActorComponentTickFunction": {
+  "bases": [
+   "FTickFunction"
+  ],
+  "members": []
+ },
+ "FActorLastRenderTime": {
+  "bases": [],
+  "members": [
+   "LastRenderTime",
+   "NumAlwaysVisibleComponents"
+  ]
+ },
+ "FActorTickFunction": {
+  "bases": [
+   "FTickFunction"
+  ],
+  "members": []
+ },
+ "FAnimInstanceProxy": {
+  "bases": [],
+  "members": [
+   "ActiveAnimNotifiesSinceLastTick",
+   "ActorTransform",
+   "AnimClassInterface",
+   "AnimInstanceObject",
+   "AnimationCurves",
+   "BufferWriteIndex",
+   "CacheBonesRecursionCounter",
+   "CachedBonesCounter",
+   "ComponentRelativeTransform",
+   "ComponentTransform",
+   "CurrentDeltaSeconds",
+   "CurrentTimeDilation",
+   "DefaultLinkedInstanceInputNode",
+   "DynamicResetNodes",
+   "EvaluationCounter",
+   "ExtractedRootMotion",
+   "FrameCounterForNodeUpdate",
+   "FrameCounterForUpdate",
+   "GameThreadPreUpdateNodes",
+   "InitializationCounter",
+   "InterpolationOverride",
+   "LODDisabledGameThreadPreUpdateNodes",
+   "LODLevel",
+   "MachineWeightArrays",
+   "MainInstanceProxy",
+   "MaterialParametersToClear",
+   "MontageEvaluationData",
+   "NativeStateEntryBindings",
+   "NativeStateExitBindings",
+   "NativeTransitionBindings",
+   "NotifyQueue",
+   "NumUroSkippedFrames_Eval",
+   "NumUroSkippedFrames_Update",
+   "PoseSnapshots",
+   "RequiredBones",
+   "RootMotionMode",
+   "RootNode",
+   "SavedPoseQueueMap",
+   "SkeletalMeshComponent",
+   "Skeleton",
+   "SlotGroupInertializationRequestDataMap",
+   "SlotNameToTrackerIndex",
+   "SlotNodeInitializationCounter",
+   "SlotWeightTracker",
+   "StateMachineClassIndexToWeightOffset",
+   "StateWeightArrays",
+   "Sync",
+   "UpdateCounter",
+   "bBoneCachesInvalidated",
+   "bDeferRootNodeInitialization",
+   "bInitializeSubsystems",
+   "bShouldExtractRootMotion",
+   "bUpdatingRoot",
+   "bUseMainInstanceMontageEvaluationData"
+  ]
+ },
+ "FAnimNode_Base": {
+  "bases": [],
+  "members": [
+   "NodeData"
+  ]
+ },
+ "FAnimNode_SkeletalControlBase": {
+  "bases": [
+   "FAnimNode_Base"
+  ],
+  "members": [
+   "ActualAlpha",
+   "Alpha",
+   "AlphaBoolBlend",
+   "AlphaCurveName",
+   "AlphaInputType",
+   "AlphaScaleBias",
+   "AlphaScaleBiasClamp",
+   "BoneTransforms",
+   "ComponentPose",
+   "LODThreshold",
+   "bAlphaBoolEnabled"
+  ]
+ },
+ "FAnimationBaseContext": {
+  "bases": [],
+  "members": [
+   "AnimInstanceProxy",
+   "CurrentNodeId",
+   "PreviousNodeId",
+   "SharedContext",
+   "bIsActive",
+   "public"
+  ]
+ },
+ "FAnimationCacheBonesContext": {
+  "bases": [
+   "FAnimationBaseContext"
+  ],
+  "members": []
+ },
+ "FAnimationInitializeContext": {
+  "bases": [
+   "FAnimationBaseContext"
+  ],
+  "members": []
+ },
+ "FAnimationUpdateContext": {
+  "bases": [
+   "FAnimationBaseContext"
+  ],
+  "members": [
+   "CurrentWeight",
+   "DeltaTime",
+   "RootMotionWeightModifier"
+  ]
+ },
+ "FAnimationUpdateSharedContext": {
+  "bases": [],
+  "members": [
+   "MessageStack"
+  ]
+ },
+ "FAppendToClassSchemaContext": {
+  "bases": [],
+  "members": [
+   "Hasher"
+  ]
+ },
+ "FAssetRegistryTag": {
+  "bases": [],
+  "members": [
+   "DisplayFlags",
+   "Name",
+   "Type",
+   "Value"
+  ]
+ },
+ "FAssetRegistryTagMetadata": {
+  "bases": [],
+  "members": [
+   "DisplayName",
+   "ImportantValue",
+   "Suffix",
+   "TooltipText"
+  ]
+ },
+ "FClassRegisterCompiledInInfo": {
+  "bases": [],
+  "members": [
+   "Info",
+   "Name",
+   "VersionInfo"
+  ]
+ },
+ "FComponentSpacePoseContext": {
+  "bases": [
+   "FAnimationBaseContext"
+  ],
+  "members": [
+   "Curve",
+   "CustomAttributes",
+   "Pose"
+  ]
+ },
+ "FComponentSpacePoseLink": {
+  "bases": [
+   "FPoseLinkBase"
+  ],
+  "members": []
+ },
+ "FDefaultGameModuleImpl": {
+  "bases": [
+   "FDefaultModuleImpl"
+  ],
+  "members": []
+ },
+ "FDefaultModuleImpl": {
+  "bases": [
+   "IModuleInterface"
+  ],
+  "members": []
+ },
+ "FEditorAudioBulkData": {
+  "bases": [],
+  "members": [
+   "RawData",
+   "SoundWave"
+  ]
+ },
+ "FEnumRegisterCompiledInInfo": {
+  "bases": [],
+  "members": [
+   "Info",
+   "Name",
+   "VersionInfo"
+  ]
+ },
+ "FExposureSettings": {
+  "bases": [],
+  "members": [
+   "FixedEV100",
+   "bFixed"
+  ]
+ },
+ "FFlattenedDebugData": {
+  "bases": [],
+  "members": [
+   "AbsoluteWeight",
+   "ChainID",
+   "DebugLine",
+   "Indent",
+   "bPoseSource"
+  ]
+ },
+ "FHMDSceneViewExtension": {
+  "bases": [
+   "FSceneViewExtensionBase"
+  ],
+  "members": []
+ },
+ "FInternalData": {
+  "bases": [],
+  "members": [
+   "ActualEndTickGroup",
+   "ActualStartTickGroup",
+   "LastIntervalTickSeconds",
+   "Next",
+   "RelativeTickCooldown",
+   "TaskPointer",
+   "TaskState",
+   "TickQueuedGFrameCounter",
+   "TickTaskLevel",
+   "TickVisitedGFrameCounter",
+   "bRegistered",
+   "bWasInterval"
+  ]
+ },
+ "FLoadConfigParams": {
+  "bases": [],
+  "members": [
+   "AccessedValues",
+   "ConfigClass",
+   "ConfigSystem",
+   "Filename",
+   "OverrideFile",
+   "PropagationFlags",
+   "PropertyToLoad"
+  ]
+ },
+ "FModuleDiskInfo": {
+  "bases": [],
+  "members": [
+   "FilePath",
+   "Name"
+  ]
+ },
+ "FModuleInfo": {
+  "bases": [],
+  "members": [
+   "CurrentLoadOrder",
+   "Filename",
+   "Handle",
+   "LoadOrder",
+   "Module",
+   "OriginalFilename",
+   "bIsReady",
+   "bWasUnloadedAtShutdown"
+  ]
+ },
+ "FModuleInitializerEntry": {
+  "bases": [],
+  "members": [
+   "Function",
+   "Name",
+   "Name2",
+   "Next",
+   "Prev"
+  ]
+ },
+ "FModuleManager": {
+  "bases": [
+   "FSelfRegisteringExec"
+  ],
+  "members": [
+   "BuildId",
+   "CheckLiveObjectsInModulesCallback",
+   "EngineBinariesDirectories",
+   "GameBinariesDirectories",
+   "IsPackageLoaded",
+   "ModulePathsCache",
+   "Modules",
+   "ModulesChangedEvent",
+   "ModulesCriticalSection",
+   "OnLibraryUnmountCallback",
+   "OnModulesUnloadCallback",
+   "PendingEngineBinariesDirectories",
+   "PendingGameBinariesDirectories",
+   "PendingStaticallyLinkedModuleInitializers",
+   "ProcessLoadedObjectsCallback",
+   "StaticallyLinkedModuleInitializers",
+   "bCanProcessNewlyLoadedObjects",
+   "bExtraBinarySearchPathsAdded",
+   "bIsLoadingDynamicLibrary"
+  ]
+ },
+ "FModuleStatus": {
+  "bases": [],
+  "members": [
+   "FilePath",
+   "Name",
+   "bIsGameModule",
+   "bIsLoaded"
+  ]
+ },
+ "FMontageActiveSlotTracker": {
+  "bases": [],
+  "members": [
+   "MontageLocalWeight",
+   "NodeGlobalWeight",
+   "bIsRelevantThisTick",
+   "bWasRelevantOnPreviousTick"
+  ]
+ },
+ "FNameAndObjectHashIndex": {
+  "bases": [],
+  "members": [
+   "Name"
+  ]
+ },
+ "FNativeStateBinding": {
+  "bases": [],
+  "members": [
+   "BindingName",
+   "MachineName",
+   "NativeStateDelegate",
+   "StateName"
+  ]
+ },
+ "FNativeTransitionBinding": {
+  "bases": [],
+  "members": [
+   "MachineName",
+   "NativeTransitionDelegate",
+   "NextStateName",
+   "PreviousStateName",
+   "TransitionName"
+  ]
+ },
+ "FNodeDebugData": {
+  "bases": [],
+  "members": [
+   "AbsoluteWeight",
+   "AnimInstance",
+   "NodeChain",
+   "NodeDescription",
+   "RootNodePtr",
+   "SaveCachePoseNodes"
+  ]
+ },
+ "FOnStopReplicationParams": {
+  "bases": [],
+  "members": [
+   "StopReplicatingParams"
+  ]
+ },
+ "FParallelEvaluationData": {
+  "bases": [],
+  "members": [
+   "OutAttributes",
+   "OutCurve",
+   "OutPose"
+  ]
+ },
+ "FPartialRegisterCompiledInInfo": {
+  "bases": [],
+  "members": [
+   "Info",
+   "Name",
+   "VersionInfo"
+  ]
+ },
+ "FPoseContext": {
+  "bases": [
+   "FAnimationBaseContext"
+  ],
+  "members": [
+   "Curve",
+   "CustomAttributes",
+   "Pose",
+   "bExpectsAdditivePose"
+  ]
+ },
+ "FPoseLink": {
+  "bases": [
+   "FPoseLinkBase"
+  ],
+  "members": []
+ },
+ "FPoseLinkBase": {
+  "bases": [],
+  "members": [
+   "LinkID",
+   "LinkedNode"
+  ]
+ },
+ "FPostLoadAssetRegistryTagsContext": {
+  "bases": [],
+  "members": [
+   "AssetData",
+   "TagsAndValuesToUpdate",
+   "bCanCreateObjects",
+   "bPostLoadCouldComplete"
+  ]
+ },
+ "FProxyDataInitParams": {
+  "bases": [],
+  "members": [
+   "NameOfFeatureRequestingProxy"
+  ]
+ },
+ "FQueuedDrawDebugItem": {
+  "bases": [],
+  "members": [
+   "Center",
+   "Color",
+   "DepthPriority",
+   "ItemType",
+   "LifeTime",
+   "Message",
+   "Radius",
+   "Rotation",
+   "Segments",
+   "Size",
+   "TextScale",
+   "Thickness",
+   "bPersistentLines"
+  ]
+ },
+ "FQueuedMontageBlendedInEvent": {
+  "bases": [],
+  "members": [
+   "Delegate",
+   "Montage"
+  ]
+ },
+ "FQueuedMontageBlendingOutEvent": {
+  "bases": [],
+  "members": [
+   "Delegate",
+   "Montage",
+   "bInterrupted"
+  ]
+ },
+ "FQueuedMontageEndedEvent": {
+  "bases": [],
+  "members": [
+   "Delegate",
+   "Montage",
+   "MontageInstanceID",
+   "bInterrupted"
+  ]
+ },
+ "FQueuedMontageSectionChangedEvent": {
+  "bases": [],
+  "members": [
+   "Delegate",
+   "Montage",
+   "MontageInstanceID",
+   "SectionName",
+   "bLooped"
+  ]
+ },
+ "FQueuedRootMotionBlend": {
+  "bases": [],
+  "members": [
+   "SlotName",
+   "Transform",
+   "Weight"
+  ]
+ },
+ "FSaveConfigContext": {
+  "bases": [],
+  "members": [
+   "ConfigSystem",
+   "Filename",
+   "OverrideConfigSectionName",
+   "PropertyNames",
+   "RequiredPropertyFlags",
+   "bAllowCopyToDefaultObject",
+   "bSaveToLayer"
+  ]
+ },
+ "FSceneViewExtensionBase": {
+  "bases": [
+   "ISceneViewExtension",
+   "TSharedFromThis"
+  ],
+  "members": [
+   "IsActiveThisFrameFunctions"
+  ]
+ },
+ "FSceneViewExtensions": {
+  "bases": [],
+  "members": [
+   "KnownExtensions"
+  ]
+ },
+ "FScopeCycleCounterUObject": {
+  "bases": [
+   "FCycleCounter"
+  ],
+  "members": [
+   "ScopeCycleCounter",
+   "StatObject"
+  ]
+ },
+ "FScopedExpectsAdditiveOverride": {
+  "bases": [],
+  "members": [
+   "Context",
+   "bPreviousValue"
+  ]
+ },
+ "FSoundBaseEditorData": {
+  "bases": [],
+  "members": [
+   "OverrideUseSubmixesOnPreview"
+  ]
+ },
+ "FSoundWaveData": {
+  "bases": [
+   "TSharedFromThis"
+  ],
+  "members": [
+   "CompressedFormatData",
+   "CuePoints",
+   "Duration",
+   "FirstChunk",
+   "LoadingBehavior",
+   "LoopRegions",
+   "NameCached",
+   "NumChannels",
+   "NumFrames",
+   "PackageNameCached",
+   "ResourceData",
+   "ResourceSize",
+   "RunningPlatformData",
+   "RuntimeFormat",
+   "SampleRate",
+   "SoundAssetCompressionType",
+   "SoundWaveKeyCached",
+   "WaveGuid",
+   "ZerothChunkData",
+   "bHasError",
+   "bHasSubtitleAssetUserData",
+   "bIsLooping",
+   "bIsSeekable",
+   "bIsStreaming",
+   "bIsTemplate",
+   "bLoadingBehaviorOverridden",
+   "bShouldUseStreamCaching"
+  ]
+ },
+ "FSoundWaveEnvelopeDataPerSound": {
+  "bases": [],
+  "members": [
+   "Envelope",
+   "PlaybackTime",
+   "SoundWave"
+  ]
+ },
+ "FSoundWaveEnvelopeTimeData": {
+  "bases": [],
+  "members": [
+   "Amplitude",
+   "TimeSec"
+  ]
+ },
+ "FSoundWaveProxy": {
+  "bases": [
+   "TProxyData",
+   "TSharedFromThis"
+  ],
+  "members": [
+   "PublishedSoundWaveData",
+   "TypeHash"
+  ]
+ },
+ "FSoundWaveSpectralData": {
+  "bases": [],
+  "members": [
+   "FrequencyHz",
+   "Magnitude",
+   "NormalizedMagnitude"
+  ]
+ },
+ "FSoundWaveSpectralDataEntry": {
+  "bases": [],
+  "members": [
+   "Magnitude",
+   "NormalizedMagnitude"
+  ]
+ },
+ "FSoundWaveSpectralDataPerSound": {
+  "bases": [],
+  "members": [
+   "PlaybackTime",
+   "SoundWave",
+   "SpectralData"
+  ]
+ },
+ "FSoundWaveSpectralTimeData": {
+  "bases": [],
+  "members": [
+   "Data",
+   "TimeSec"
+  ]
+ },
+ "FStreamedAudioChunk": {
+  "bases": [],
+  "members": [
+   "AudioDataSize",
+   "BulkData",
+   "CachedDataPtr",
+   "DataSize",
+   "SeekOffsetInAudioFrames"
+  ]
+ },
+ "FStreamedAudioPlatformData": {
+  "bases": [],
+  "members": [
+   "AudioFormat",
+   "Chunks"
+  ]
+ },
+ "FStructRegisterCompiledInInfo": {
+  "bases": [],
+  "members": [
+   "Info",
+   "Name",
+   "VersionInfo"
+  ]
+ },
+ "FTickFunction": {
+  "bases": [],
+  "members": [
+   "EndTickGroup",
+   "InternalData",
+   "Prerequisites",
+   "TickGroup",
+   "TickInterval",
+   "TickState",
+   "bAllowTickBatching",
+   "bAllowTickOnDedicatedServer",
+   "bCanEverTick",
+   "bDispatchManually",
+   "bHighPriority",
+   "bRunOnAnyThread",
+   "bRunTransactionally",
+   "bStartWithTickEnabled",
+   "bTickEvenWhenPaused",
+   "bWasDispatchedManually"
+  ]
+ },
+ "FTickPrerequisite": {
+  "bases": [],
+  "members": [
+   "PrerequisiteObject",
+   "PrerequisiteTickFunction"
+  ]
+ },
+ "FTickableGameObject": {
+  "bases": [
+   "FTickableObjectBase"
+  ],
+  "members": []
+ },
+ "FTickableObjectEntry": {
+  "bases": [],
+  "members": [
+   "TickType",
+   "TickableObject"
+  ]
+ },
+ "FTickableStatics": {
+  "bases": [],
+  "members": [
+   "NewTickableObjects",
+   "NewTickableObjectsCritical",
+   "TickableObjects",
+   "TickableObjectsCritical",
+   "bIsTickingObjects",
+   "bNeedsCleanup"
+  ]
+ },
+ "FURL": {
+  "bases": [],
+  "members": [
+   "Host",
+   "Map",
+   "Op",
+   "Port",
+   "Portal",
+   "Protocol",
+   "RedirectURL",
+   "UrlConfig",
+   "Valid",
+   "bDefaultsInitialized"
+  ]
+ },
+ "FVectorEntry": {
+  "bases": [],
+  "members": [
+   "Value"
+  ]
+ },
+ "FWorldSceneViewExtension": {
+  "bases": [
+   "FSceneViewExtensionBase"
+  ],
+  "members": [
+   "World"
+  ]
+ },
+ "IProxyData": {
+  "bases": [
+   "IUnknown"
+  ],
+  "members": [
+   "ProxyTypeName"
+  ]
+ },
+ "UAnimInstance": {
+  "bases": [
+   "UObject"
+  ],
+  "members": [
+   "ActiveAnimNotifyEventReference",
+   "ActiveAnimNotifyState",
+   "ActiveMontagesMap",
+   "AnimInstanceID",
+   "AnimInstanceProxy",
+   "CurrentLifeTimerScrubPosition",
+   "CurrentSkeleton",
+   "DebugDataCounter",
+   "ExternalNotifyHandlers",
+   "ExtractedRootMotion",
+   "LastMontageFlushFrame",
+   "LifeTimer",
+   "MontageInstances",
+   "NotifyQueue",
+   "OnAllMontageInstancesEnded",
+   "OnMontageBlendedIn",
+   "OnMontageBlendingOut",
+   "OnMontageEnded",
+   "OnMontageSectionChanged",
+   "OnMontageStarted",
+   "OnPlayMontageNotifyBegin",
+   "OnPlayMontageNotifyEnd",
+   "PendingDynamicResetTeleportType",
+   "PostCompileValidationClassName",
+   "QueuedMontageBlendedInEvents",
+   "QueuedMontageBlendingOutEvents",
+   "QueuedMontageEndedEvents",
+   "QueuedMontageSectionChangedEvents",
+   "RootMotionBlendQueue",
+   "RootMotionMode",
+   "RootMotionMontageInstance",
+   "SlotGroupInertializationRequestDataMap",
+   "SlotWeightTracker",
+   "bCreatedByLinkedAnimGraph",
+   "bHasDispatchedAnimGraphNotifiesThisTick",
+   "bHasDispatchedMontageNotifiesThisTick",
+   "bInitializing",
+   "bNeedsUpdate",
+   "bPostUpdatingAnimation",
+   "bPropagateNotifiesToLinkedInstances",
+   "bQueueMontageEvents",
+   "bReceiveNotifiesFromLinkedInstances",
+   "bUninitialized",
+   "bUpdateAnimationEnabled",
+   "bUpdatingAnimation",
+   "bUseMainInstanceMontageEvaluationData",
+   "bUseMultiThreadedAnimationUpdate",
+   "bUsingCopyPoseFromMesh"
+  ]
+ },
+ "UAssetUserData": {
+  "bases": [
+   "UObject"
+  ],
+  "members": []
+ },
+ "UAudioPropertiesSheetAssetBase": {
+  "bases": [
+   "UObject"
+  ],
+  "members": []
+ },
+ "UAudioPropertiesSheetAssetUserInterface": {
+  "bases": [
+   "UInterface"
+  ],
+  "members": []
+ },
+ "UCommandlet": {
+  "bases": [
+   "UObject"
+  ],
+  "members": [
+   "FastExit",
+   "HelpDescription",
+   "HelpParamDescriptions",
+   "HelpParamNames",
+   "HelpUsage",
+   "HelpWebLink",
+   "IsClient",
+   "IsEditor",
+   "IsServer",
+   "LogToConsole",
+   "ShowErrorCount",
+   "ShowProgress",
+   "UseCommandletResultAsExitCode"
+  ]
+ },
+ "UDynamicSubsystem": {
+  "bases": [
+   "USubsystem"
+  ],
+  "members": []
+ },
+ "UEngineBaseTypes": {
+  "bases": [
+   "UObject"
+  ],
+  "members": []
+ },
+ "UEngineSubsystem": {
+  "bases": [
+   "UDynamicSubsystem"
+  ],
+  "members": []
+ },
+ "UInterface_AssetUserData": {
+  "bases": [
+   "UInterface"
+  ],
+  "members": []
+ },
+ "UInterface_AsyncCompilation": {
+  "bases": [
+   "UInterface"
+  ],
+  "members": []
+ },
+ "UNavAgentInterface": {
+  "bases": [
+   "UInterface"
+  ],
+  "members": []
+ },
+ "UObject": {
+  "bases": [
+   "UObjectBaseUtility"
+  ],
+  "members": []
+ },
+ "UObjectBase": {
+  "bases": [],
+  "members": [
+   "ClassPrivate",
+   "InternalIndex",
+   "ObjectFlags",
+   "OuterPrivate"
+  ]
+ },
+ "UObjectBaseUtility": {
+  "bases": [
+   "UObjectBase"
+  ],
+  "members": [
+   "EInternalObjectFlags",
+   "EObjectFlags",
+   "EObjectMark",
+   "UE",
+   "bGarbageEliminationEnabled"
+  ]
+ },
+ "USoundBase": {
+  "bases": [
+   "UObject",
+   "IAudioPropertiesSheetAssetUserInterface",
+   "IInterface_AssetUserData"
+  ],
+  "members": [
+   "AssetUserData",
+   "AttenuationSettings",
+   "BusSends",
+   "ConcurrencyOverrides",
+   "ConcurrencySet",
+   "CurrentPlayCount",
+   "Duration",
+   "MaxDistance",
+   "PostAttenuationBusSends",
+   "PreEffectBusSends",
+   "Priority",
+   "SoundClassObject",
+   "SoundSubmixObject",
+   "SoundSubmixSends",
+   "SourceEffectChain",
+   "TimecodeOffset",
+   "TotalSamples",
+   "VirtualizationMode",
+   "bBypassVolumeScaleForPriority",
+   "bDebug",
+   "bEnableBaseSubmix",
+   "bEnableBusSends",
+   "bEnableSubmixSends",
+   "bHasConcatenatorNode",
+   "bHasDelayNode",
+   "bOverrideConcurrency"
+  ]
+ },
+ "USoundWave": {
+  "bases": [
+   "USoundBase",
+   "IAudioProxyDataFactory",
+   "IInterface_AsyncCompilation"
+  ],
+  "members": [
+   "AudioDecompressor",
+   "CachedRealtimeFirstBuffer",
+   "CachedSampleRateOverride",
+   "CompressedDataGuid",
+   "CompressionQuality",
+   "CookedEnvelopeTimeData",
+   "CookedPlatformData",
+   "CookedSpectralTimeData",
+   "Curves",
+   "DecompressionType",
+   "FrequenciesToAnalyze",
+   "InternalCurves",
+   "LoadingBehavior",
+   "ModulationSettings",
+   "NumChannels",
+   "NumPrecacheFrames",
+   "NumSourcesPlaying",
+   "Pitch",
+   "PrecacheState",
+   "Proxy",
+   "RawPCMData",
+   "RawPCMDataSize",
+   "ResourceID",
+   "ResourceState",
+   "SampleRate",
+   "SampleRateQuality",
+   "SoundAssetCompressionType",
+   "SoundGroup",
+   "SourcesPlaying",
+   "SourcesPlayingCs",
+   "SpokenText_DEPRECATED",
+   "StreamingPriority",
+   "SubtitlePriority",
+   "Subtitles",
+   "TrackedMemoryUsage",
+   "Volume",
+   "bCachedSampleRateFromPlatformSettings",
+   "bCanProcessAsync",
+   "bDecompressedFromOgg",
+   "bDynamicResource",
+   "bIsAmbisonics",
+   "bIsSourceBus",
+   "bLooping",
+   "bManualWordWrap",
+   "bMature",
+   "bProcedural",
+   "bRequiresStopFade",
+   "bSampleRateManuallyReset",
+   "bSeekableStreaming",
+   "bSingleLine",
+   "bStreaming",
+   "bUseBinkAudio"
+  ]
+ },
+ "USoundWaveProcedural": {
+  "bases": [
+   "USoundWave"
+  ],
+  "members": [
+   "AudioBuffer",
+   "AvailableByteCount",
+   "NumBufferUnderrunSamples",
+   "NumSamplesToGeneratePerCallback",
+   "OnSoundWaveProceduralUnderflow",
+   "QueuedAudio",
+   "SampleByteSize",
+   "bReset"
+  ]
+ },
+ "USubsystem": {
+  "bases": [
+   "UObject"
+  ],
+  "members": [
+   "InternalOwningSubsystem"
+  ]
+ },
+ "UTickableWorldSubsystem": {
+  "bases": [
+   "UWorldSubsystem",
+   "FTickableGameObject"
+  ],
+  "members": [
+   "bInitialized"
+  ]
+ },
+ "UViewModeUtils": {
+  "bases": [
+   "UObject"
+  ],
+  "members": []
+ },
+ "UWorldSubsystem": {
+  "bases": [
+   "USubsystem"
+  ],
+  "members": [
+   "bHasCalledBeginPlay",
+   "bHasCalledPostInitialize"
+  ]
+ }
+}
