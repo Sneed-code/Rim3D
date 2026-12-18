@@ -30,7 +30,7 @@ class PrLineTest(unittest.TestCase):
             def poll(self):
                 return self.returncode
 
-        fakes = dict(HOME=self.home, GAME=self.home / "game", TODO=self.home / "todo.json",
+        fakes = dict(HOME=self.home, GAME=self.home / "game", MERGE=self.home / "none", TODO=self.home / "todo.json",
                      EVENTS=self.home / "events.log", night=lambda: False, requeueChanged=lambda: None,
                      subprocess=types.SimpleNamespace(Popen=Proc, STDOUT=None))
         for k, v in fakes.items():
@@ -66,6 +66,55 @@ class PrLineTest(unittest.TestCase):
         self.assertEqual(self.started, [1, 1, 1, 2])
         self.end(2, "merged")
         self.assertTrue(self.step())
+
+    def updates(self):
+        done = []
+        self.addCleanup(setattr, backlog, "gameUpdate", backlog.gameUpdate)
+        backlog.gameUpdate = lambda _tag: (done.append(len(self.started)), (True, ""))[1]
+        return done
+
+    def test_one_game_update_when_the_line_is_empty(self):
+        done = self.updates()
+        backlog.writeTodo([dict(pr=1, status="todo"), dict(pr=2, status="todo")])
+        for pr in (1, 2):
+            self.step()
+            self.end(pr, "merged")
+            (self.home / "update.due").write_text("x")
+        self.assertFalse(self.step())
+        self.assertEqual(done, [2])  # once, after the second PR
+        self.assertTrue(self.step())
+        self.assertEqual(done, [2])
+
+    def test_setting_updates_after_each_merge(self):
+        done = self.updates()
+        backlog.writeTodo([dict(pr=1, status="todo"), dict(pr=2, status="todo")])
+        self.step()
+        self.end(1, "merged")
+        (self.home / "update.due").write_text("1")
+        (self.home / "settings.json").write_text('{"updateAfterEachMerge": true}')  # flipped while the line runs
+        self.step()
+        self.assertEqual((done, self.started), ([1], [1]))  # the update first, then the next PR
+        self.step()
+        self.assertEqual(self.started, [1, 2])
+
+    def test_art_comes_from_the_last_merged_copy(self):
+        copies = [self.home / f"pr{n}" for n in (1, 2)]
+        for c in copies:
+            (c / ".git").mkdir(parents=True)
+            (c / "game" / "Content").mkdir(parents=True)
+        gone = []
+        self.addCleanup(setattr, backlog, "safeDelete", backlog.safeDelete)
+        self.addCleanup(setattr, backlog, "shutil", backlog.shutil)
+        backlog.safeDelete = gone.append
+        backlog.shutil = types.SimpleNamespace(disk_usage=lambda _p: types.SimpleNamespace(free=0))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(backlog.artSource(), backlog.GAME)
+            backlog.setArtSource(copies[0])
+            self.assertEqual((backlog.artSource(), gone), (copies[0], []))
+            backlog.setArtSource(copies[1])
+            self.assertEqual((backlog.artSource(), gone), (copies[1], [copies[0]]))
+            backlog.setArtSource(None)
+        self.assertEqual((backlog.artSource(), gone), (backlog.GAME, copies))
 
     def test_fast_lane_only_on_exit_0(self):
         self.assertFalse(backlog.fastLane(7))  # no fastlane.py there

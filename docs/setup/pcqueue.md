@@ -150,7 +150,8 @@ The smoke names are optional: those `tools/pcqueue/smoke_map.json` ties to the P
 smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it. Then do nothing more:
 
 1. The line fetches main, merges the PR into it, compiles, runs the branch's art steps, then the smokes.
-2. On a pass it waits for GitHub's checks, merges, queues the game update here and deletes the copy.
+2. On a pass it waits for GitHub's checks, merges and goes on with the next PR. The newest merged copy stays as the art source
+   for the next copy, then it is deleted.
 3. On a fail it comments on the PR with the errors. Fix it and push: the new commit is retested by itself, in the PR's old
    place in line. A smoke that only ran out of time is tried again without a comment.
 4. No part starts between 22:45 and 09:00, or while this queue runs a build-lane job.
@@ -159,6 +160,9 @@ A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffli
 `tools/prline/`: change it there and raise `VERSION`; the PC installs it by itself between two PRs after the game update.
 A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
 green checks and queues the update (`docs/setup/fastlane.md`).
+
+**Game updates are batched** (sneed 2026-12-19): one when the line is empty. To update after every merge instead, set
+`"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 **Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
