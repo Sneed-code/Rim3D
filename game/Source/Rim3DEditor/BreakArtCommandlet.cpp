@@ -627,6 +627,8 @@ namespace
 		TVertexInstanceAttributesRef<FVector3f> Normals = Attributes.GetVertexInstanceNormals();
 		TVertexInstanceAttributesRef<FVector2f> UVs = Attributes.GetVertexInstanceUVs();
 		TVertexInstanceAttributesRef<FVector4f> Colors = Attributes.GetVertexInstanceColors();
+		TVertexInstanceAttributesRef<FVector3f> Tangents = Attributes.GetVertexInstanceTangents();
+		TVertexInstanceAttributesRef<float> Signs = Attributes.GetVertexInstanceBinormalSigns();
 		UVs.SetNumChannels(1);
 		TArray<FPolygonGroupID> Groups;
 		for (int32 S = 0; S < SlotCount; ++S)
@@ -655,6 +657,19 @@ namespace
 			{
 				continue;  // a sliver with no area (or two corners on one spot)
 			}
+			// Tangent from the UVs, made here per triangle (the engine's normal/tangent step asserted on some fracture
+			// pieces, PC test 4 at 1faf1fe, so it isn't used): u direction of the triangle, kept square to each normal.
+			const FVector2f UA = Piece.UVs[T * 3], UB = Piece.UVs[T * 3 + 1], UC = Piece.UVs[T * 3 + 2];
+			const FVector2f D1 = UB - UA, D2 = UC - UA;
+			const float Det = D1.X * D2.Y - D2.X * D1.Y;
+			FVector3f TriTangent = (B - A).GetSafeNormal();
+			FVector3f TriBinormal = FVector3f::CrossProduct(FVector3f::CrossProduct(B - A, C3 - A), TriTangent).GetSafeNormal();
+			if (FMath::Abs(Det) > 1.0e-10f)
+			{
+				const float R = 1.0f / Det;
+				TriTangent = ((B - A) * D2.Y - (C3 - A) * D1.Y) * R;
+				TriBinormal = ((C3 - A) * D1.X - (B - A) * D2.X) * R;
+			}
 			FVertexInstanceID Corners[3];
 			const uint32 Index[3] = {I0, I1, I2};
 			for (int32 C = 0; C < 3; ++C)
@@ -667,20 +682,24 @@ namespace
 				}
 				Corners[C] = Desc.CreateVertexInstance(Vertex);
 				Normals[Corners[C]] = Piece.Normals[T * 3 + C];
+				{
+					const FVector3f N = Piece.Normals[T * 3 + C].GetSafeNormal(1.0e-8f, FVector3f::UpVector);
+					FVector3f Tan = (TriTangent - N * FVector3f::DotProduct(N, TriTangent)).GetSafeNormal();
+					if (Tan.IsNearlyZero())
+					{
+						Tan = FVector3f::CrossProduct(N, FMath::Abs(N.Z) < 0.9f ? FVector3f::UpVector : FVector3f::ForwardVector).GetSafeNormal();
+					}
+					Tangents[Corners[C]] = Tan;
+					Signs[Corners[C]] = FVector3f::DotProduct(FVector3f::CrossProduct(N, Tan), TriBinormal) < 0.0f ? -1.0f : 1.0f;
+				}
 				UVs.Set(Corners[C], 0, Piece.UVs[T * 3 + C]);
 				Colors[Corners[C]] = FVector4f(FLinearColor(Piece.Colors[T * 3 + C]));
 			}
 			const int32 Slot = FMath::Clamp(static_cast<int32>(Piece.Slot[T]), 0, SlotCount - 1);
 			Desc.CreateTriangle(Groups[Slot], MakeArrayView(Corners, 3));
 		}
-		// Tangents for the normal maps, from the UVs (the normals are kept). A piece left with no triangle can't have them
-		// (the engine asserts): the caller leaves it out.
-		if (Desc.Triangles().Num() == 0)
-		{
-			return false;
-		}
-		FStaticMeshOperations::ComputeTangentsAndNormals(Desc, EComputeNTBsFlags::Tangents | EComputeNTBsFlags::UseMikkTSpace);
-		return true;
+		// A piece left with no triangle is left out by the caller.
+		return Desc.Triangles().Num() > 0;
 	}
 
 	/** Every master material the collection draws with must be allowed on geometry collections; returns those changed. */
@@ -965,6 +984,7 @@ int32 UBreakArtCommandlet::Main(const FString& Params)
 				}
 				continue;
 			}
+			UE_LOG(LogBreakArt, Display, TEXT("building %s"), *Name);
 			if (BrkArtBuildOne(Name, Info, OutDir, Changed))
 			{
 				Stamps->SetStringField(Name, Stamp);

@@ -228,12 +228,12 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	};
 	Phases.Add(MoveTemp(Shots));
 
-	FPhase Blast;
-	Blast.Name = TEXT("holes_blast");
-	Blast.WarmupSeconds = 0.0f;
-	Blast.MeasureSeconds = 6.0f;
-	Blast.ScreenshotAt = 5.8f;
-	Blast.Setup = [=, this]()
+	FPhase HolesBlast;
+	HolesBlast.Name = TEXT("holes_blast");
+	HolesBlast.WarmupSeconds = 0.0f;
+	HolesBlast.MeasureSeconds = 6.0f;
+	HolesBlast.ScreenshotAt = 5.8f;
+	HolesBlast.Setup = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
 		State->Frame = 0;
@@ -263,7 +263,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 			Sim->combat().explode(Ex);
 		}
 	};
-	Blast.OnFrame = [=, this]()
+	HolesBlast.OnFrame = [=, this]()
 	{
 		State->Age += GetWorld()->GetDeltaSeconds();
 		static const float FrameAt[] = {0.15f, 0.5f, 1.2f, 2.5f};
@@ -273,7 +273,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 			++State->Frame;
 		}
 	};
-	Blast.Verify = [=, this]()
+	HolesBlast.Verify = [=, this]()
 	{
 		const UWallHoleSubsystem* H = Holes();
 		if (!H)
@@ -289,7 +289,7 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		}
 		State->GoneAfterHits = S.PiecesGone;
 	};
-	Phases.Add(MoveTemp(Blast));
+	Phases.Add(MoveTemp(HolesBlast));
 
 	// Close up on each wall, and from behind (where the shots and the blast came out).
 	const float Xs[] = {11.5f, 18.5f, 25.5f, 32.5f};
