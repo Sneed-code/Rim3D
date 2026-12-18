@@ -149,6 +149,10 @@ struct ThingView {
     int sizeX = 1;                // buildings: footprint as placed (rotation already applied)
     int sizeY = 1;
     int stackCount = 0;  // items
+    // Items on a storage building with Slot sockets (docs/design/storage-buildings.md): the building, and which of its
+    // `visual.storeSlots` the stack is shown at (Unreal places and scales it there). kNoEntity: lying loose.
+    Entity storeOn = kNoEntity;
+    uint8_t storeSlot = 0;
     float rot = 0.0f;       // items that rot: 0 fresh to 1 rotted away (docs/design/spoilage.md)
     int hitPoints = 0;   // 0 and 0 when the thing has no hit points
     int maxHitPoints = 0;
@@ -559,6 +563,9 @@ struct ThingView {
     // (a Dir8 number); and while walking over a low obstacle in its cell (sandbags, a fence), how tall it is (metres).
     PawnPosture posture = PawnPosture::Stand;
     Entity seat = kNoEntity;
+    // In a bunk bed (`building.bunk`): which bunk, 0 the bottom; the sleeper is drawn over the bunk's middle at the
+    // def's `visual.sleepHeights[bunkTier]` (docs/design/storage-buildings.md, Bunks).
+    uint8_t bunkTier = 0;
     float pain = 0.0f;
     DefId talkDef;
     Entity talkWith = kNoEntity;
