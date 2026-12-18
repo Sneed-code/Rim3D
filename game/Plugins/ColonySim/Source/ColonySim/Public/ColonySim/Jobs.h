@@ -634,6 +634,20 @@ public:
     // left on a stack of the same def, 0 for anything else (another def, a building that isn't
     // standable, a cell that can't be walked).
     int roomFor(DefId def, CellPos cell) const;
+    // Storage buildings (docs/design/storage-buildings.md): shelves, racks, fridges, pallets. The storage building
+    // covering `cell` (spawned, standing), or kNoEntity. Its cells hold up to its stacks of the items it takes.
+    Entity storageBuildingAt(CellPos cell) const;
+    // Whether a storage building takes items of `item` (its def's `stores` groups, StorageRules).
+    bool storageTakes(Entity building, DefId item) const;
+    // Whether `cell` is storage for `def`: a stockpile that allows it or a storage building that takes it.
+    bool storageCellTakes(CellPos cell, DefId def) const;
+    // Whether `cell` is in a stockpile or on a storage building (what colonists take gear from).
+    bool inStorage(CellPos cell) const { return zones_.stockpileAt(cell) != nullptr || storageBuildingAt(cell) != kNoEntity; }
+    // The stacks a storage building can hold in all (0: not a storage building).
+    int storageStacks(Entity building) const;
+    // Every storage building on the map (spawned, standing), in entity order; and the priority they store at.
+    const std::vector<Entity>& storageBuildings() const;
+    StoragePriority storageBuildingPriority() const { return storeBuildingPriority_; }
     // The best cell to store `def` brought from `from` by `pawn`: the highest priority above
     // `better`, then the nearest, that takes the def, has room, isn't held by another pawn and
     // can be reached from `from`. False if there is none.
@@ -1021,6 +1035,20 @@ private:
     std::vector<std::unique_ptr<WorkGiver>> givers_;
     std::vector<WorkType> workTypes_;
     std::vector<uint8_t> standable_;  // per def id: a building pawns can stand on (storage allowed)
+    // Storage buildings (docs/design/storage-buildings.md), per def id: stacks it holds in all (`storeShows.slots`),
+    // stacks a cell (RimWorld's `storageStacksPerCell`), and which item defs it takes (empty: every item).
+    std::vector<int> storeSlots_;
+    std::vector<int> storePerCell_;
+    std::vector<std::vector<uint8_t>> storeTakes_;
+    StoragePriority storeBuildingPriority_ = StoragePriority::Preferred;
+    // The storage buildings on the map, gathered once a step when a pawn first looks for storage.
+    mutable std::vector<Entity> storeBuildings_;
+    mutable bool storeBuildingsFresh_ = false;
+    // The stacks on a storage building's cells (all of them, or one cell for a per-cell store).
+    int storedStackCount(Entity building, CellPos cell) const;
+    // The stack of `def` on `cell` with room left, or kNoEntity.
+    Entity stackWithRoom(DefId def, CellPos cell) const;
+    void loadStorageBuildings();
     std::vector<int> stackLimits_;    // per def id
     std::vector<double> masses_;      // per def id, `stats.mass` (1 if it has none)
     double carrySlowdown_ = 0.25;

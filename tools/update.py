@@ -46,6 +46,18 @@ if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", Fal
     subprocess.Popen.__init__ = _popenNoWindow
     subprocess.Popen._rim3d_nowin = True
 
+
+
+def consolePython(exe=None):
+    """The python.exe beside pythonw.exe. Art steps (mh_creator.py...) start blender.exe, a console program: under
+    pythonw they have no console to share, so every Blender run opened a window that stole sneed's typing (2026-12-17).
+    python.exe started with CREATE_NO_WINDOW gets a hidden console that Blender then shares."""
+    exe = Path(exe or sys.executable)
+    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").exists():
+        return str(exe.parent / "python.exe")
+    return str(exe)
+
+
 ROOT = Path(__file__).resolve().parent.parent
 STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
@@ -53,7 +65,25 @@ STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
 STAMPS_FILE = STATE_DIR / "stamps.json"
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
-DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+BLENDER_DIR = r"C:\Program Files\Blender Foundation"
+
+
+def find_blender():
+    """The BLENDER environment variable if it names a real file, else the newest installed Blender (so a Blender
+    upgrade, e.g. 5.2 to 5.3, never silently stops the Blender art steps again, as it did 2026-12-14 to 12-17)."""
+    env = os.environ.get("BLENDER")
+    if env and Path(env).exists():
+        return env
+    found = []
+    for exe in Path(BLENDER_DIR).glob("Blender */blender.exe"):
+        try:
+            found.append((tuple(int(x) for x in exe.parent.name.split()[1].split(".")), str(exe)))
+        except (IndexError, ValueError):
+            continue
+    return max(found)[1] if found else (env or str(Path(BLENDER_DIR) / "Blender" / "blender.exe"))
+
+
+DEFAULT_BLENDER = find_blender()
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -282,7 +312,7 @@ def stop_running():
 
 def command_line(command, engine, blender):
     if "python" in command:
-        return [sys.executable] + [expand(a) for a in command["python"]]
+        return [consolePython()] + [expand(a) for a in command["python"]]
     if "blender" in command:
         return [blender] + [expand(a) for a in command["blender"]]
     editor_cmd = Path(engine) / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
@@ -441,6 +471,48 @@ def main_known_bad():
 
 
 REFUSED = "refused"
+PAUSE_EXIT = 75  # the PC queue's night pause (tools/pcqueue/pcqueue.py PAUSE_EXIT)
+
+
+def pause_due(now=None):
+    """The PC queue's night pause (sneed 2026-12-18): a queue job past PCQUEUE_PAUSE_AT (22:45) finishes the compile or
+    art steps it is on and starts no new one; the queue runs it again at PCQUEUE_RESUME_AT (09:00) and the stamps make
+    it go on from the next step. Outside the queue (update-and-play) these are not set: never pauses."""
+    a, b = os.environ.get("PCQUEUE_PAUSE_AT"), os.environ.get("PCQUEUE_RESUME_AT")
+    if not a or not b:
+        return False
+    try:
+        a = [int(x) for x in a.split(":")]
+        b = [int(x) for x in b.split(":")]
+    except ValueError:
+        return False
+    now = now or time.localtime()
+    t, start, end = now.tm_hour * 60 + now.tm_min, a[0] * 60 + a[1], b[0] * 60 + b[1]
+    if start == end:
+        return False
+    return start <= t < end if start < end else (t >= start or t < end)
+
+
+def piece_done(name):
+    """One more finished part in the queue's pieces file (the queue then says "paused after part N")."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if not job or not qdir or os.environ.get("PCQUEUE_PIECES") == "0":
+        return
+    path = Path(qdir) / "pieces" / f"{job}.json"
+    try:
+        st = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        st = {}
+    st.setdefault("done", []).append(name)
+    st.setdefault("data", {})
+    st["part"] = len(st["done"])
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.part")
+        tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
@@ -603,7 +675,7 @@ def build(engine, threads=None):
 def update(args):
     steps = load_steps()
     stamps = load_stamps()
-    blender = os.environ.get("BLENDER", DEFAULT_BLENDER)
+    blender = find_blender()
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
@@ -632,6 +704,8 @@ def update(args):
     ran = set()
     try:
         code = run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        if code == PAUSE_EXIT:
+            return code
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
@@ -887,6 +961,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if decision not in ("run", "covered"):
                 if decision in ("wait", "failed"):
                     say(f"- {name}: {why}")
+                if decision == "wait":
+                    # A missing tool must not leave art silently stale (the game then lacks meshes and every PR's
+                    # smoke test fails for a reason no one sees): count it as a failed step, so the update says so.
+                    say(f"ERROR: {name} cannot run, it {why}: install it or set the environment variable")
+                    failed.append(name)
                 pending.remove(entry)
                 finished.add(name)
                 continue
@@ -934,6 +1013,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")
         if outcome == "ok":
+            piece_done(name)
             ran.add(name)
             stamp_done(stamps, step)
             if name in before:
@@ -953,10 +1033,21 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
     began = time.time()
     last_tick = [began]
+    paused = False
     try:
         while True:
-            start_ready()
+            if not paused and pending and pause_due():
+                paused = True
+                msg = "night pause: finishing the art steps running now, starting no new one"
+                say(msg)
+                queue_note(msg)
+            if not paused:
+                start_ready()
             if not running:
+                if paused:
+                    save_stamps(stamps)
+                    say("paused for the night; the PC queue resumes from the next art step at 9 am")
+                    return PAUSE_EXIT
                 if pending:  # can't happen (steps only wait for earlier ones); run the rest one by one
                     for step, _, _ in pending:
                         deps[step["name"]] = set()
@@ -1049,6 +1140,9 @@ def run_update(args):
             return 3
         if not got and current_branch() != "main":
             return 2
+    if not args.no_build and pause_due():
+        say("night pause: not starting the compile; the PC queue resumes this update at 9 am")
+        return PAUSE_EXIT
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
         lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()

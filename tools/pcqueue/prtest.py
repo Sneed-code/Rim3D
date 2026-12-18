@@ -23,6 +23,10 @@ The queue batches the PR tests waiting together and starts this script once for 
 
 Writes <queue>/results/<job id>.json for each PR; the runner turns those into done/<job id>.json.
 Also: --warm-main <id> (nightly: warm copy = game folder, build, full smoke set) and --merge-when-green <id>.
+
+Night pause (runner v18): the parts are setup (reset + merge), compile, art steps (update.py pauses between steps) and
+each smoke test. From 22:45 no new part starts: the test exits pcqueue.PAUSE_EXIT and the queue resumes it at 09:00 from
+the next part, on the same warm copy (its imports kept: the reset is skipped while the copy is still held by it).
 """
 import argparse
 import fnmatch
@@ -133,6 +137,46 @@ def ptBlame(jobs, failed_smokes, job_smokes):
     return hit or list(jobs)
 
 
+GATE_MAX_FILES = 40  # files the gate compiles alone per PR (changed ones first, then direct includers of changed headers)
+ERROR_FILE = re.compile(r"^\s*(?:\d+>)?([A-Za-z]:[\\/][^()]+|/[^()]+|[^:()\s][^():]*)\((\d+)(?:,\d+)?\)\s*:\s*(?:fatal )?error\b",
+                        re.I)
+
+
+def ptGateFiles(changed, includers, cap=GATE_MAX_FILES):
+    """What the gate compiles alone for one PR: its changed .cpp/.h files under the source trees, then the .cpp files
+    that directly include a header it changed (includers: header path -> [cpp paths]), at most cap in all."""
+    mine = [f for f in changed if f.endswith((".cpp", ".h")) and any(f.startswith(t + "/") for t in SOURCE_TREES)]
+    out = [f for f in mine if f.endswith(".cpp")] + [f for f in mine if f.endswith(".h")]
+    for h in [f for f in mine if f.endswith(".h")]:
+        for c in sorted(includers.get(h, [])):
+            if c not in out:
+                out.append(c)
+    return out[:cap]
+
+
+def ptErrorFiles(lines, root=None):
+    """Repo paths (forward slashes) of the files a build log reports errors in."""
+    got = []
+    base = str(root).replace("\\", "/").rstrip("/") + "/" if root else None
+    for line in lines:
+        m = ERROR_FILE.match(line)
+        if not m:
+            continue
+        f = m.group(1).strip().replace("\\", "/")
+        if base and f.lower().startswith(base.lower()):
+            f = f[len(base):]
+        if f not in got:
+            got.append(f)
+    return got
+
+
+def ptBuildBlame(ids, own, bad_files):
+    """PRs whose changed files are among those the build log reports errors in; [] when nobody's are (or no
+    error file was found)."""
+    bad = set(bad_files)
+    return [i for i in ids if bad & set(own.get(i, []))]
+
+
 # ---------------------------------------------------------------- PC side
 
 def run(cmd, cwd=None, check=False, quiet=False, **kw):
@@ -235,10 +279,43 @@ def mirror(src, dst):
     return False
 
 
+_GH_TOKEN = []
+
+
+def ghToken(cfg=None):
+    """The GitHub token git already stores (git credential fill, never interactive, no window); None if there is none.
+    Authenticated calls get 5000 an hour instead of 60, and may comment on a PR."""
+    if not _GH_TOKEN:
+        tok = os.environ.get("GITHUB_TOKEN")
+        if not tok:
+            env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
+            try:
+                out = subprocess.run(["git", "credential", "fill"], input="protocol=https\nhost=github.com\n\n",
+                                     capture_output=True, text=True, timeout=30, env=env,
+                                     creationflags=0x08000000 if os.name == "nt" else 0).stdout
+                tok = dict(ln.split("=", 1) for ln in out.splitlines() if "=" in ln).get("password")
+            except (OSError, subprocess.SubprocessError):
+                tok = None
+        _GH_TOKEN.append(tok)
+    return _GH_TOKEN[0]
+
+
+def ghHeaders():
+    tok = ghToken()
+    return {"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json",
+            **({"Authorization": "token " + tok} if tok else {})}
+
+
 def ghJson(url, cfg):
-    req = urllib.request.Request(url, headers={"User-Agent": "rim3d-pcqueue", "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers=ghHeaders())
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
+
+
+def ghPost(url, cfg, body):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers=ghHeaders())
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"null")
 
 
 def ciState(sha, cfg):
@@ -286,6 +363,10 @@ class Warm:
     def reset(self, base, from_origin=False):
         """The warm copy = base (a commit of the game folder, or with from_origin one of GitHub's main) on the game
         folder's Content, raw assets and plugins."""
+        st = self.state()
+        if st.get("heldBy"):
+            st["heldBy"] = None
+            self.saveState(st)
         self.clean()
         say("mirroring Content, raw assets and plugins from the game folder")
         for rel in self.cfg["mirror"]:
@@ -308,6 +389,16 @@ class Warm:
             git(self.w, "fetch", "--quiet", str(self.game), base)
         git(self.w, "checkout", "--quiet", "--force", "-B", "warm", base)
         self.clean()
+
+    def hold(self, job_key, base):
+        """The warm copy is set up for this job (a paused job finds it as it left it, imports and all)."""
+        st = self.state()
+        st.update(heldBy=job_key, heldBase=base)
+        self.saveState(st)
+
+    def heldBy(self, job_key, base):
+        st = self.state()
+        return st.get("heldBy") == job_key and st.get("heldBase") == base and gitOut(self.w, "rev-parse", "HEAD") == base
 
     def mirrorBlenderOutputs(self):
         """Blender steps' outputs (game/Saved/Grooms, MakeHuman bodies...) from the game folder: the copied stamps call
@@ -371,6 +462,73 @@ class Warm:
             code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
         return code == 0
 
+    def compileFiles(self, files, log):
+        """Compiles the given repo files one by one, outside unity blobs (UBT -SingleFile, compile only: no link, the
+        warm binaries and makefile stay as they were). Proves each file compiles on its own, whatever unity blob a later
+        build puts it in."""
+        engine = Path(os.environ.get("UE_ROOT", self.cfg["engine"]))
+        n = ptActions(freeRamGb(), float(self.cfg["gbPerAction"]), float(self.cfg["reserveGb"]), self.cfg["maxActions"])
+        say(f"compiling {len(files)} file(s) alone ({n} jobs); log {log}")
+        cmd = [str(engine / "Engine" / "Build" / "BatchFiles" / "Build.bat"), "Rim3DEditor", "Win64", "Development",
+               f"-Project={self.w / 'game' / 'Rim3D.uproject'}", "-WaitMutex", f"-MaxParallelActions={n}"]
+        cmd += [f"-SingleFile={self.w / f}" for f in files]
+        with open(log, "w", encoding="utf-8", errors="replace") as f:
+            code = subprocess.run(cmd, cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+        return code == 0
+
+    def includers(self):
+        """Header (repo path) -> .cpp files of the source trees that include it directly (by file name)."""
+        by_name = {}
+        for t in SOURCE_TREES:
+            for h in (self.w / t).rglob("*.h"):
+                by_name.setdefault(h.name, []).append(h.relative_to(self.w).as_posix())
+        out = {}
+        for t in SOURCE_TREES:
+            for c in (self.w / t).rglob("*.cpp"):
+                try:
+                    text = c.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                for inc in re.findall(r'^\s*#\s*include\s*"([^"]+)"', text, re.M):
+                    for h in by_name.get(inc.split("/")[-1], []):
+                        out.setdefault(h, []).append(c.relative_to(self.w).as_posix())
+        return out
+
+    def gate(self, base, sha, tag):
+        """Before a PR joins a batch: on base, merge it alone and compile the files it changed (and direct includers
+        of its changed headers) each on its own. Returns (verdict, log, note): verdict "ok", "fail" or "conflict".
+        Errors only in files the PR didn't touch are checked on base too: if they fail there as well, they are
+        main's problem, not the PR's (the gate passes and says so)."""
+        self.clean()
+        r = git(self.w, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff",
+                "--no-edit", "--quiet", sha, check=False)
+        if r.returncode != 0:
+            git(self.w, "merge", "--abort", check=False)
+            self.clean()
+            return "conflict", None, "the branch conflicts with main"
+        changed = self.changed(base, sha)
+        git(self.w, "reset", "--quiet", "--soft", base)
+        files = ptGateFiles(changed, self.includers())
+        if not files:
+            self.clean()
+            return "ok", None, "no C++ files to check"
+        log = self.out / f"{tag}-gate.log"
+        ok = self.compileFiles(files, log)
+        note = ""
+        if not ok:
+            bad = ptErrorFiles(Path(log).read_text(encoding="utf-8", errors="replace").splitlines(), self.w)
+            theirs = [f for f in bad if f in changed]
+            foreign = [f for f in bad if f not in changed and f.endswith(".cpp")]
+            if bad and not theirs and foreign:
+                self.clean()
+                blog = self.out / f"{tag}-gate-base.log"
+                say(f"errors only in files the PR didn't change ({', '.join(foreign)}): checking them on main")
+                if not self.compileFiles(foreign, blog):
+                    ok = True
+                    note = "main's own files fail to compile alone: " + ", ".join(foreign)
+        self.clean()
+        return ("ok" if ok else "fail"), log, note
+
     def build(self, tag):
         """True when the binaries match the index (built now, or already). Retries once from clean."""
         src, rules = self.keys()
@@ -402,7 +560,11 @@ class Warm:
         for _ in range(16):  # update.py won't run while the game or an editor is open: wait up to 30 min
             with open(log, "w", encoding="utf-8", errors="replace") as f:
                 code = subprocess.run([sys.executable, "tools/update.py", "--no-pull", "--no-build"],
-                                      cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+                                      cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT,
+                                      env=dict(os.environ, PCQUEUE_PIECES="0")).returncode
+            if code == pcqueue.PAUSE_EXIT:
+                say("art steps paused for the night after the step they were on")
+                raise Paused()
             if code == 0 or "close it first" not in log.read_text(encoding="utf-8", errors="replace"):
                 break
             say("Unreal or the game is open; art steps wait 2 min")
@@ -425,6 +587,35 @@ class Warm:
         return code == 0, log
 
 
+class Paused(Exception):
+    """Night pause between two parts (pcqueue.pcqPauseDue)."""
+
+
+def checkpoint(pieces, name):
+    """True when this part was done before a pause or a shutdown (skip it). A new part never starts in the night pause."""
+    if pieces.has(name):
+        say(f"part {name}: done before, skipped")
+        return True
+    if pcqueue.pcqPauseDue():
+        raise Paused()
+    return False
+
+
+def resumeState(pieces, warm, job_key, shas):
+    """The setup a paused test can go on from, or None (it starts over): same commits, warm copy still held by it."""
+    st = pieces.get("setup")
+    if not st:
+        if pieces.part():
+            pieces.reset()
+        return None
+    if st.get("shas") != shas or not warm.heldBy(job_key, st.get("base")):
+        say("the paused test's commits or warm copy changed meanwhile: starting it over")
+        pieces.reset()
+        return None
+    say(f"resuming after part {pieces.part()} on the warm copy as it was left")
+    return st
+
+
 def result(queue, job_id, status, **extra):
     pcqueue.pcqWrite(Path(queue) / "results" / f"{job_id}.json", dict(status=status, **extra))
 
@@ -442,7 +633,7 @@ def runBatch(queue, batch, ids):
         j = pcqueue.pcqRead(Path(queue) / "running" / f"{i}.json")
         if j:
             jobs[i] = j
-    solo = len(jobs) == 1
+    solo = True  # one PR per run (runner v16): every failure is that PR's own
     warm = Warm(queue, cfg)
     warm.out.mkdir(parents=True, exist_ok=True)
 
@@ -450,7 +641,11 @@ def runBatch(queue, batch, ids):
         result(queue, i, "failed" if solo else "requeue", note=note, **extra)
 
     warm.ensure()
-    base = gitOut(cfg["game"], "rev-parse", "HEAD")
+    pieces = pcqueue.PcqPieces(queue, batch)
+    for i in ids:  # a paused attempt's result is not this attempt's
+        if (pcqueue.pcqRead(Path(queue) / "results" / f"{i}.json") or {}).get("status") == "paused":
+            (Path(queue) / "results" / f"{i}.json").unlink()
+    base = (pieces.get("setup") or {}).get("base") or gitOut(cfg["game"], "rev-parse", "HEAD")
     say(f"batch {batch}: {len(jobs)} PR test(s) on the game folder's {base[:8]}")
     active = []
     for i, j in jobs.items():
@@ -469,6 +664,28 @@ def runBatch(queue, batch, ids):
         active.append(i)
     if not active:
         return 0
+    try:
+        return runParts(queue, batch, cfg, warm, pieces, jobs, active, base, fail, solo)
+    except Paused:
+        part = pieces.part()
+        say(f"night pause: paused after part {part}; resumes at {pcqueue.pcqNextResume(pcqueue.pcqSettings(queue))[11:16]}"
+            f" from part {part + 1}")
+        for i in ids:
+            if not (Path(queue) / "results" / f"{i}.json").exists():
+                result(queue, i, "paused", pausedAfter=part)
+        return pcqueue.PAUSE_EXIT
+
+
+def runParts(queue, batch, cfg, warm, pieces, jobs, active, base, fail, solo):
+    shas = {i: jobs[i]["sha"] for i in active}
+    st = resumeState(pieces, warm, batch, shas)
+    if st:
+        merged = [i for i in st.get("merged", []) if i in jobs]
+        if not merged:
+            return 0
+        return runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo)
+    if pcqueue.pcqPauseDue():
+        raise Paused()
     warm.reset(base)
     merged = []
     for i in active:
@@ -485,8 +702,37 @@ def runBatch(queue, batch, ids):
         merged.append(i)
     if not merged:
         return 0
-    own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
     git(warm.w, "reset", "--quiet", "--soft", base)  # the PRs' changes become "modified" for adaptive unity
+    warm.hold(batch, base)
+    pieces.done("setup", {"base": base, "shas": shas, "merged": merged})
+    return runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo)
+
+
+def ueCheck(w):
+    """tools/uecheck.py on the merged copy, before the compile: (ok, error lines). A PR's green CI can be older than
+    main's newest checks or code (#649 went green on 12-15, before uecheck existed, and then failed C4458 on the PC),
+    so the seconds-long check runs again here instead of finding it in a 30-minute compile. Never blocks a test when
+    the checker can't run (no tree-sitter and pip can't install it)."""
+    tool = Path(w) / "tools" / "uecheck.py"
+    if not tool.exists():
+        return True, []
+    probe = [sys.executable, "-c", "import tree_sitter, tree_sitter_cpp"]
+    if run(probe, quiet=True).returncode != 0:
+        run([sys.executable, "-m", "pip", "install", "--user", "--quiet", "--disable-pip-version-check",
+             "tree-sitter==0.25.2", "tree-sitter-cpp==0.23.4"], quiet=True)
+        if run(probe, quiet=True).returncode != 0:
+            say("uecheck skipped: its C++ parser (tree-sitter) could not be installed")
+            return True, []
+    r = run([sys.executable, str(tool)], cwd=str(w), quiet=True)
+    lines = [ln for ln in r.stdout.splitlines() if ": error " in ln]
+    if r.returncode != 0 and not lines:
+        say("uecheck could not run: " + " ".join((r.stdout + r.stderr).split())[-200:])
+        return True, []
+    return r.returncode == 0, lines
+
+
+def runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo):
+    own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
     combined = warm.changed(base)
     smoke_map = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json")
     job_smokes = {}
@@ -499,14 +745,36 @@ def runBatch(queue, batch, ids):
     code_changed = ptTouchesCode(combined)
     say(f"{len(combined)} files changed; code {'changed' if code_changed else 'unchanged (no compile needed)'}")
 
-    ok, blog = warm.build(batch)
+    ok, blog = True, None
+    if not checkpoint(pieces, "compile"):
+        uok, ulines = ueCheck(warm.w) if code_changed else (True, [])
+        if not uok:
+            for i in merged:
+                fail(i, f"uecheck found {len(ulines)} Windows build breaker(s) on the PR merged with main (no compile "
+                        "run): fix them, run python3 tools/uecheck.py, push, then queue the test again",
+                     sha=jobs[i]["sha"], errors=ulines[:25])
+            return 1
+        ok, blog = warm.build(batch)
+        if ok:
+            pieces.done("compile")
     if not ok:
+        errs = errorLines(blog)
+        guilty = [] if solo else ptBuildBlame(merged, own, ptErrorFiles(errorLines(blog, 200), warm.w))
         for i in merged:
-            fail(i, "compile failed" + ("" if solo else " in the batch: runs alone to find whose"),
-                 sha=jobs[i]["sha"], buildLog=str(blog), errors=errorLines(blog))
+            if solo or not guilty or len(guilty) == len(merged):
+                fail(i, "compile failed" + ("" if solo else " in the batch: runs alone to find whose"),
+                     sha=jobs[i]["sha"], buildLog=str(blog), errors=errs)
+            elif i in guilty:
+                fail(i, "compile failed in the batch in a file this PR changed: runs alone to check",
+                     sha=jobs[i]["sha"], buildLog=str(blog), errors=errs)
+            else:
+                result(queue, i, "rebatch", sha=jobs[i]["sha"],
+                       note="its batch failed to compile in another PR's files: back in the queue to batch again")
         return 1
-    if any(jobs[i].get("art", True) is not False for i in merged):
+    if any(jobs[i].get("art", True) is not False for i in merged) and not checkpoint(pieces, "art"):
         aok, alog = warm.art(batch)
+        if aok:
+            pieces.done("art")
         if not aok:
             for i in merged:
                 fail(i, "an art step failed" + ("" if solo else " in the batch: runs alone to find whose"),
@@ -519,7 +787,13 @@ def runBatch(queue, batch, ids):
                 specs.append(s)
     outcome = {}
     for spec in specs:
-        outcome[ptSmokeName(spec)] = warm.smoke(spec, batch)
+        part = "smoke:" + ptSmokeName(spec)
+        if checkpoint(pieces, part):
+            outcome[ptSmokeName(spec)] = tuple(pieces.get(part) or (False, ""))
+            continue
+        good, slog = warm.smoke(spec, batch)
+        outcome[ptSmokeName(spec)] = (good, slog)
+        pieces.done(part, [good, str(slog)])
     failed = [n for n, (good, _) in outcome.items() if not good]
     names = {i: [ptSmokeName(s) for s in job_smokes[i]] for i in merged}
     blamed = set(ptBlame(merged, failed, names)) if failed else set()
@@ -533,13 +807,56 @@ def runBatch(queue, batch, ids):
                 note = "smoke failed in the batch (" + ", ".join(failed) + "): runs alone to check"
             fail(i, note, sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs)
             continue
-        extra = {}
+        passed = "passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
         if jobs[i].get("merge"):
-            extra["mergeJob"] = queueMerge(queue, jobs[i])
-        result(queue, i, "ok", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs,
-               note=("passed" + (" with " + ", ".join(names[i]) if names[i] else " (compile only)")
-                     + ("; merges when GitHub's checks are green" if jobs[i].get("merge") else "")), **extra)
+            # Same job, straight away (sneed 2026-12-17): merge, check GitHub shows it merged, queue the game update.
+            # The test only counts as ok once the PR is merged; otherwise it fails loudly here, now.
+            ok, why = mergePr(queue, cfg, dict(jobs[i], id=i), wait_min=cfg.get("mergeWaitMin", 45))
+            if not ok:
+                result(queue, i, "failed", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs, note=f"{passed}; {why}")
+                continue
+            passed += f"; {why}; game update queued as {queueUpdate(queue, cfg, jobs[i].get('thread'))}"
+        result(queue, i, "ok", sha=jobs[i]["sha"], smokes=mine, smokeLogs=logs, merged=bool(jobs[i].get("merge")),
+               note=passed)
     return 0
+
+
+def gateCache(queue):
+    return Path(queue) / "results" / "gates.json"
+
+
+def gateAll(queue, warm, base, jobs, active, batch):
+    """Runs the gate for each PR of a batch (skipping a commit that already passed it) and returns those that passed.
+    A PR that fails it fails for good (it doesn't compile on main by itself) and never enters the batch."""
+    path = gateCache(queue)
+    cache = pcqueue.pcqRead(path) or {}
+    passed = []
+    for i in active:
+        j = jobs[i]
+        if (cache.get(j["sha"]) or {}).get("ok"):
+            say(f"{j['branch']}: gate passed before for {j['sha'][:8]}")
+            passed.append(i)
+            continue
+        say(f"gate {j['branch']} ({j['sha'][:8]}): its own changes compiled alone on main")
+        verdict, log, note = warm.gate(base, j["sha"], f"{batch}-{i}")
+        if verdict == "conflict":
+            result(queue, i, "failed", sha=j["sha"], note="the branch conflicts with main: merge main into it, then "
+                                                          "queue the test again")
+            continue
+        if verdict == "fail":
+            result(queue, i, "failed", sha=j["sha"], gateLog=str(log), errors=errorLines(log),
+                   note="compile failed (checked alone on main before batching; fix it, run tools/uecheck.py, "
+                        "queue the test again)")
+            say(f"{j['branch']}: gate FAILED")
+            continue
+        if note:
+            say(f"{j['branch']}: gate passed ({note})")
+            pcqueue.pcqProblem(queue, i, f"gate: {note} (main needs a fix; the PR was let through)")
+        cache[j["sha"]] = {"ok": True, "base": base, "at": pcqueue.pcqNow(), "note": note}
+        passed.append(i)
+    keep = dict(sorted(cache.items(), key=lambda kv: kv[1].get("at", ""))[-300:])
+    pcqueue.pcqWrite(path, keep)
+    return passed
 
 
 def errorLines(log, n=25):
@@ -573,7 +890,78 @@ def queueUpdate(queue, cfg, thread=None):
     return j["id"]
 
 
+def mergePr(queue, cfg, j, wait_min=None):
+    """Merges a tested PR: waits for GitHub's checks, merges into main, and checks that GitHub shows the PR merged.
+    Returns (True, note) only when GitHub says merged; otherwise (False, why) and a loud line in problems.log plus a
+    comment on the PR, so a passed PR never sits unmerged without anyone being told (sneed 2026-12-17)."""
+    pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
+    if not pr or not sha:
+        return False, "no PR number or commit: nothing to merge"
+
+    def notMerged(why):
+        text = f"PASSED BUT NOT MERGED: PR {pr} ({branch}): {why}"
+        say(text)
+        pcqueue.pcqProblem(queue, j.get("id", "merge"), text)
+        if j.get("light"):  # a side-lane merge job: no PR test result comments for it, so say it here
+            pcqueue.pcqNotifyFailure(queue, dict(j, status="failed", note=text))
+        return False, "passed, but NOT MERGED: " + why
+
+    missing = [p for p in j.get("require") or [] if not Path(p).exists()]
+    if missing:
+        return notMerged("missing " + ", ".join(missing))
+    began = time.time()
+    end = began + float(wait_min if wait_min is not None else cfg["ciWaitMin"]) * 60
+    while True:
+        try:
+            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
+        except Exception as e:  # noqa: BLE001
+            if time.time() > end:
+                return notMerged(f"GitHub not reachable: {e}")
+            say(f"GitHub not reachable ({e}); trying again in 2 min")
+            time.sleep(120)
+            continue
+        if p.get("merged"):
+            return True, f"PR {pr} merged"
+        if p.get("state") != "open":
+            return notMerged(f"the PR is {p.get('state')}")
+        if p["head"]["sha"] != sha:
+            return notMerged(f"the branch moved to {p['head']['sha'][:8]} after the test ({sha[:8]})")
+        ci = ciState(sha, cfg)
+        if ci == "pending" and j.get("light") and time.time() - began > 10 * 60 and noChecks(sha, cfg):
+            say("no GitHub checks ran in 10 min (docs-only changes skip CI): merging")
+            ci = "green"
+        if ci == "red":
+            return notMerged("GitHub's checks failed")
+        if ci == "green":
+            m = Path(cfg["merge"])
+            if not (m / ".git").exists():
+                run(["git", "clone", "--quiet", "--no-checkout", cfg["remote"], str(m)], check=True)
+            git(m, "fetch", "--quiet", "origin", "main", branch)
+            git(m, "checkout", "--quiet", "--force", "-B", "merge-pr", "origin/main")
+            r = git(m, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--quiet",
+                    sha, "-m", f"Merge pull request #{pr} from Sneed-code/{branch}", check=False)
+            if r.returncode != 0:
+                git(m, "merge", "--abort", check=False)
+                return notMerged("merge conflict with main: merge main into the branch")
+            if git(m, "push", "--quiet", "origin", "merge-pr:main", check=False).returncode != 0:
+                return notMerged("push to main refused")
+            for _ in range(12):  # GitHub marks the PR merged a few seconds after the push
+                time.sleep(10)
+                try:
+                    if ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg).get("merged"):
+                        say(f"merged PR {pr} into main (GitHub shows it merged)")
+                        return True, f"PR {pr} merged"
+                except Exception:  # noqa: BLE001
+                    pass
+            return notMerged("pushed to main, but GitHub does not show the PR merged after 2 min")
+        if time.time() > end:
+            return notMerged(f"GitHub's checks still running after {(time.time() - began) / 60:.0f} min")
+        say(f"GitHub's checks still running on {sha[:8]}; next look in 2 min")  # a line now and then: the runner's
+        time.sleep(120)  # stall watchdog sees a silent job with no CPU or disk work as stuck
+
+
 def mergeWhenGreen(queue, job_id):
+    """Side-lane merge job for a light PR (docs/scripts only, no PC test): same merge as after a PC test."""
     cfg = warmCfg(queue)
     # The job's own record: queueMerge names the PR test's id on the command line (the merge job's own id isn't known
     # yet then), so read this job's record by PCQUEUE_JOB first; the named id's record (running or done) is the
@@ -588,57 +976,10 @@ def mergeWhenGreen(queue, job_id):
                 break
         if j.get("pr") and j.get("sha"):
             break
-    pr, sha, branch = j.get("pr"), j.get("sha"), j.get("branch")
-    if not pr or not sha:
-        say("no PR number or commit: nothing to merge")
+    ok, note = mergePr(queue, cfg, j)
+    say(note)
+    if not ok:
         return 1
-    missing = [p for p in j.get("require") or [] if not Path(p).exists()]
-    if missing:
-        say("not merging: missing " + ", ".join(missing))
-        return 5
-    began = time.time()
-    end = began + float(cfg["ciWaitMin"]) * 60
-    while True:
-        try:
-            p = ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)
-        except Exception as e:  # noqa: BLE001
-            say(f"GitHub not reachable: {e}")
-            return 1
-        if p.get("merged"):
-            say(f"PR {pr} is already merged")
-            break
-        if p.get("state") != "open" or p["head"]["sha"] != sha:
-            say(f"PR {pr} is {p.get('state')} at {p['head']['sha'][:8]}; tested {sha[:8]}: not merging")
-            return 0
-        ci = ciState(sha, cfg)
-        if ci == "pending" and j.get("light") and time.time() - began > 10 * 60 and noChecks(sha, cfg):
-            say("no GitHub checks ran in 10 min (docs-only changes skip CI): merging")
-            ci = "green"
-        if ci == "red":
-            say("GitHub's checks failed: the PR stays open")
-            return 1
-        if ci == "green":
-            m = Path(cfg["merge"])
-            if not (m / ".git").exists():
-                run(["git", "clone", "--quiet", "--no-checkout", cfg["remote"], str(m)], check=True)
-            git(m, "fetch", "--quiet", "origin", "main", branch)
-            git(m, "checkout", "--quiet", "--force", "-B", "merge-pr", "origin/main")
-            r = git(m, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--quiet",
-                    sha, "-m", f"Merge pull request #{pr} from Sneed-code/{branch}", check=False)
-            if r.returncode != 0:
-                git(m, "merge", "--abort", check=False)
-                say("merge conflict with main: the PR stays open")
-                return 1
-            if git(m, "push", "--quiet", "origin", "merge-pr:main", check=False).returncode != 0:
-                say("push to main refused: the PR stays open")
-                return 1
-            say(f"merged PR {pr} into main")
-            break
-        if time.time() > end:
-            say(f"GitHub's checks still running after {cfg['ciWaitMin']} min: the PR stays open")
-            return 1
-        say(f"GitHub's checks still running on {sha[:8]}; next look in 2 min")  # a line now and then: the runner's
-        time.sleep(120)  # stall watchdog sees a silent job with no CPU or disk work as stuck
     say("game update queued as " + queueUpdate(queue, cfg, j.get("thread")))
     return 0
 
@@ -685,24 +1026,49 @@ def warmMain(queue, job_id):
     warm = Warm(queue, cfg)
     warm.out.mkdir(parents=True, exist_ok=True)
     warm.ensure()
-    base = sha or gitOut(cfg["game"], "rev-parse", "HEAD")
+    pieces = pcqueue.PcqPieces(queue, job_id)
+    base = sha or (pieces.get("setup") or {}).get("base") or gitOut(cfg["game"], "rev-parse", "HEAD")
     say(f"main check of {base[:8]}" + (" (bisect step)" if job.get("bisect") else ""))
-    warm.reset(base, from_origin=bool(sha))
-    ok, log = warm.build(job_id)
+    try:
+        return warmMainParts(queue, job_id, job, sha, warm, pieces, base)
+    except Paused:
+        say(f"night pause: paused after part {pieces.part()}; resumes at 09:00 from part {pieces.part() + 1}")
+        return pcqueue.PAUSE_EXIT
+
+
+def warmMainParts(queue, job_id, job, sha, warm, pieces, base):
+    if not resumeState(pieces, warm, job_id, {"main": base}):
+        if pcqueue.pcqPauseDue():
+            raise Paused()
+        warm.reset(base, from_origin=bool(sha))
+        warm.hold(job_id, base)
+        pieces.done("setup", {"base": base, "shas": {"main": base}})
+    ok, log = True, None
+    if not checkpoint(pieces, "compile"):
+        ok, log = warm.build(job_id)
+        if ok:
+            pieces.done("compile")
     if not ok:
         note = f"main {base[:8]} does not compile in the warm copy (see {log})"
         result(queue, job_id, "failed", note=note, errors=errorLines(log))
         mainResult(queue, warm, job, base, False, note)
         return 1
-    if sha:
+    if sha and not checkpoint(pieces, "art"):
         aok, alog = warm.art(job_id)
+        if aok:
+            pieces.done("art")
         if not aok:
             note = f"an art step failed on main {base[:8]} (see {alog})"
             result(queue, job_id, "failed", note=note)
             mainResult(queue, warm, job, base, False, note)
             return 1
     full = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json").get("full", [])
-    outcome = {ptSmokeName(s): ("pass" if warm.smoke(s, job_id)[0] else "fail") for s in full}
+    outcome = {}
+    for s in full:
+        part = "smoke:" + ptSmokeName(s)
+        if not checkpoint(pieces, part):
+            pieces.done(part, "pass" if warm.smoke(s, job_id)[0] else "fail")
+        outcome[ptSmokeName(s)] = pieces.get(part)
     bad = [n for n, v in outcome.items() if v != "pass"]
     note = f"main {base[:8]}: " + (", ".join(bad) + " failed" if bad else f"all {len(outcome)} smokes pass")
     result(queue, job_id, "failed" if bad else "ok", smokes=outcome, note=note)
