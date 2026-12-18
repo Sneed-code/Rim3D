@@ -21,6 +21,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
