@@ -668,7 +668,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		{
 			FPhase Phase;
 			Phase.Name = FString::Printf(TEXT("newgame_mhmesh_%s_%s"), Shot.Name, Mh ? TEXT("mh") : TEXT("ours"));
-			Phase.WarmupSeconds = 4.0f;
+			Phase.WarmupSeconds = 3.0f;
 			Phase.MeasureSeconds = 0.3f;
 			const FString PhaseName = Phase.Name;
 			Phase.Setup = [=, this]()

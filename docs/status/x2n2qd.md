@@ -11,3 +11,7 @@ Parts: Python art (`mh_headmesh.py`, `mh_export.py`, `scan_skin*.py`, `assets/mh
 creator-bodies and scan-skin-bake rerun. Detail: `docs/design/makehuman.md` and `scanned-skin.md` "MetaHuman mesh".
 **Not done:** MetaHuman body form (judged risky for anatomy/clothes for little gain) and a MetaHuman-topology head
 for sharper eyelids (backlog).
+**PC test fix (2026-12-18):** `smoke_map.json` sent PRs touching creator files to the `creator` smoke, which is the
+4-hour Debug creator scene and always timed out at 300 s; those rules now run `newgame` (it has the creator close-ups)
+with a 480 s limit (the 12 MetaHuman mesh close-ups pushed it past 300 s). `orders` (wall line 8 commands, wanted 6)
+and `clothes` (Kellan's layers on the retired MetaHuman pawns) fail on main too, not from this PR.
