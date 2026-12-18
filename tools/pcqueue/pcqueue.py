@@ -159,7 +159,7 @@ DEFAULTS.update({"nightPause": True,
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 18
+RUNNER_VERSION = 19
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel", "pieces")
@@ -620,7 +620,11 @@ def pcqTail(path, lines=60):
 
 
 def pcqFind(root, job_id):
-    """(state, path) of a job by id or unique id prefix, newest state first."""
+    """(state, path) of a job by id or unique id prefix, newest state first. An exact id wins (a retry queued under
+    its old job's time stamp shares that job's id as a prefix)."""
+    for state in ("running", "pending", "done"):
+        if (Path(root) / state / f"{job_id}.json").exists():
+            return state, Path(root) / state / f"{job_id}.json"
     for state in ("running", "pending", "done"):
         hits = sorted((Path(root) / state).glob(f"{job_id}*.json"))
         if hits:
@@ -630,10 +634,23 @@ def pcqFind(root, job_id):
 
 # ---------------------------------------------------------------- enqueue / inspect (threads)
 
-def pcqMakeJob(root, name, cmd, cwd, **opts):
+PCQ_STAMP = re.compile(r"^(\d{8}-\d{6})-")
+
+
+def pcqRetryStamp(old_id):
+    """The time stamp a retry of old_id is queued under (sneed 2026-12-18): the first retry of a fixed PR keeps the
+    old job's stamp, so it keeps its place in line (jobs run in id order); a retry of a retry gets a new one, so a PR
+    that keeps failing can't hold the front. None: use the time now."""
+    m = PCQ_STAMP.match(old_id or "")
+    if not m or re.search(r"-retry(-\d+)?$", old_id):
+        return None
+    return m.group(1)
+
+
+def pcqMakeJob(root, name, cmd, cwd, stamp=None, **opts):
     root = pcqDirs(root)
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:40] or "job"
-    base = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + slug
+    base = (stamp or datetime.now().strftime("%Y%m%d-%H%M%S")) + "-" + slug
     job_id, n = base, 1
     while any((root / s / f"{job_id}.json").exists() for s in ("pending", "running", "done")):
         n += 1
@@ -690,7 +707,13 @@ def cmdTest(a):
     """A PR test: built and smoke-tested in the shared warm copy, batched with other PR tests (prtest.py)."""
     smokes = [t.strip() for t in (a.smokes or "").split(";" if ";" in (a.smokes or "") else ",") if t.strip()]
     tag = a.tag or (a.branch.rsplit("-", 1)[-1] if a.branch.startswith("claude/") else None)
-    job = pcqMakeJob(a.dir, a.name or f"{tag or 'pr'}-test", ["prtest"], None, kind="prtest", branch=a.branch,
+    stamp = pcqRetryStamp(a.retry_of) if a.retry_of else None
+    name = a.name or f"{tag or 'pr'}-test"
+    if a.retry_of:
+        name += "-retry"
+        if not stamp:
+            print(f"(a retry of a retry, or no time stamp in {a.retry_of}: queued at the back of the line)", file=sys.stderr)
+    job = pcqMakeJob(a.dir, name, ["prtest"], None, stamp=stamp, retryOf=a.retry_of, kind="prtest", branch=a.branch,
                      pr=a.pr, smokes=smokes, merge=a.merge or None, require=a.require or None, solo=a.solo or None,
                      tag=tag, thread=a.thread, timeoutMin=a.timeout, art=False if a.no_art else None)
     alive, _, _ = pcqRunnerInfo(a.dir)
@@ -2247,6 +2270,8 @@ def main(argv=None):
     p.add_argument("--require", nargs="*", default=None, help="files that must exist on the PC before it merges")
     p.add_argument("--solo", action="store_true", help="(kept for old callers: every PR test runs alone now)")
     p.add_argument("--no-art", action="store_true", help="don't run the branch's art steps in the warm copy")
+    p.add_argument("--retry-of", default=None, metavar="OLD_ID",
+                   help="the failed test's job id: the first retry of a fixed PR keeps that job's place in line")
     p.add_argument("--name", default=None)
     p.add_argument("--tag", default=None, help="thread tag (default: the branch's last word)")
     p.add_argument("--thread", default=None)
