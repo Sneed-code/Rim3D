@@ -471,6 +471,48 @@ def main_known_bad():
 
 
 REFUSED = "refused"
+PAUSE_EXIT = 75  # the PC queue's night pause (tools/pcqueue/pcqueue.py PAUSE_EXIT)
+
+
+def pause_due(now=None):
+    """The PC queue's night pause (sneed 2026-12-18): a queue job past PCQUEUE_PAUSE_AT (22:45) finishes the compile or
+    art steps it is on and starts no new one; the queue runs it again at PCQUEUE_RESUME_AT (09:00) and the stamps make
+    it go on from the next step. Outside the queue (update-and-play) these are not set: never pauses."""
+    a, b = os.environ.get("PCQUEUE_PAUSE_AT"), os.environ.get("PCQUEUE_RESUME_AT")
+    if not a or not b:
+        return False
+    try:
+        a = [int(x) for x in a.split(":")]
+        b = [int(x) for x in b.split(":")]
+    except ValueError:
+        return False
+    now = now or time.localtime()
+    t, start, end = now.tm_hour * 60 + now.tm_min, a[0] * 60 + a[1], b[0] * 60 + b[1]
+    if start == end:
+        return False
+    return start <= t < end if start < end else (t >= start or t < end)
+
+
+def piece_done(name):
+    """One more finished part in the queue's pieces file (the queue then says "paused after part N")."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if not job or not qdir or os.environ.get("PCQUEUE_PIECES") == "0":
+        return
+    path = Path(qdir) / "pieces" / f"{job}.json"
+    try:
+        st = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        st = {}
+    st.setdefault("done", []).append(name)
+    st.setdefault("data", {})
+    st["part"] = len(st["done"])
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.part")
+        tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
@@ -662,6 +704,8 @@ def update(args):
     ran = set()
     try:
         code = run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        if code == PAUSE_EXIT:
+            return code
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
@@ -969,6 +1013,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")
         if outcome == "ok":
+            piece_done(name)
             ran.add(name)
             stamp_done(stamps, step)
             if name in before:
@@ -988,10 +1033,21 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
     began = time.time()
     last_tick = [began]
+    paused = False
     try:
         while True:
-            start_ready()
+            if not paused and pending and pause_due():
+                paused = True
+                msg = "night pause: finishing the art steps running now, starting no new one"
+                say(msg)
+                queue_note(msg)
+            if not paused:
+                start_ready()
             if not running:
+                if paused:
+                    save_stamps(stamps)
+                    say("paused for the night; the PC queue resumes from the next art step at 9 am")
+                    return PAUSE_EXIT
                 if pending:  # can't happen (steps only wait for earlier ones); run the rest one by one
                     for step, _, _ in pending:
                         deps[step["name"]] = set()
@@ -1084,6 +1140,9 @@ def run_update(args):
             return 3
         if not got and current_branch() != "main":
             return 2
+    if not args.no_build and pause_due():
+        say("night pause: not starting the compile; the PC queue resumes this update at 9 am")
+        return PAUSE_EXIT
     if not args.no_build and not build(args.engine, args.threads):
         say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
         lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()
