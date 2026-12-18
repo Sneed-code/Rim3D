@@ -4219,7 +4219,7 @@ namespace
 
 	/** A Mixamo clip the art steps imported (mixamo-motions and earlier): Generated/Animations/Mixamo/<Category>/A_<Name>. */
 	/** How far a sleeper lies above the floor (cm): on a bed's mattress, a bedroll's pad, or the bare ground (0). A bed def may
-	 *  say with visual.sleepHeight (m). */
+	 *  say with visual.sleepHeight (m), a bunk bed with visual.sleepHeights (m, one per bunk). */
 	float PawnSleepLiftCm(const USimSubsystem& Bridge, const colony::ThingView& Now)
 	{
 		const colony::ThingView* Bed = Now.seat != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Now.seat) : nullptr;
@@ -4228,6 +4228,11 @@ namespace
 			return 0.0f;
 		}
 		const colony::Def& Def = Bridge.GetDefs()->get(Bed->def);
+		// A bunk bed: each bunk's own mattress height (the sim puts the sleeper over the bunk's middle).
+		if (Def.count("visual.sleepHeights") > Now.bunkTier)
+		{
+			return static_cast<float>(Def.numberAt("visual.sleepHeights", Now.bunkTier, 0.0)) * 100.0f;
+		}
 		if (Def.has("visual.sleepHeight"))
 		{
 			return static_cast<float>(Def.number("visual.sleepHeight", 0.0)) * 100.0f;
