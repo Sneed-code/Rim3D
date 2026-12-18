@@ -235,6 +235,43 @@ class WarmFlow(unittest.TestCase):
         self.assertIn("NOT MERGED", r["note"])
         self.assertIn("PASSED BUT NOT MERGED: PR 9", (self.queue / "problems.log").read_text())
 
+    def test_night_pause_resumes_from_the_next_part(self):
+        """22:45: the test stops after the smoke it is on; at 09:00 it goes on from the next part on the same warm copy
+        (the art it imported is kept, the compile and art steps are not redone)."""
+        art = []
+        pause = [False]
+
+        def fake_art(warm, tag):
+            art.append(tag)
+            (warm.w / "game" / "Content").mkdir(parents=True, exist_ok=True)
+            (warm.w / "game" / "Content" / "Imported.uasset").write_text("import")
+            return True, None
+
+        def fake_smoke(warm, spec, tag):
+            self.smokes.append(spec)
+            pause[0] = True  # the night pause begins while this smoke runs
+            return True, Path("x")
+        prtest.Warm.art = fake_art
+        prtest.Warm.smoke = fake_smoke
+        old = pcqueue.pcqPauseDue
+        pcqueue.pcqPauseDue = lambda *a, **k: pause[0]
+        try:
+            a = self.job("claude/project-thread-code01", smokes=["melee"])
+            self.assertEqual(prtest.runBatch(self.queue, "n1", [a]), pcqueue.PAUSE_EXIT)
+            self.assertEqual(self.res(a)["status"], "paused")
+            self.assertEqual(self.res(a)["pausedAfter"], 4)  # setup, compile, art, the first smoke
+            self.assertEqual(self.smokes, ["melee"])
+            pause[0] = False
+            prtest.Warm.smoke = lambda warm, spec, tag: (self.smokes.append(spec) or True, Path("x"))
+            self.assertEqual(prtest.runBatch(self.queue, "n1", [a]), 0)
+        finally:
+            pcqueue.pcqPauseDue = old
+        self.assertEqual(self.res(a)["status"], "ok")
+        self.assertEqual(self.smokes, ["melee", "load"])
+        self.assertEqual(len(self.compiles), 1)
+        self.assertEqual(art, ["n1"])
+        self.assertTrue((self.warm / "game" / "Content" / "Imported.uasset").exists())
+
     def test_blender_outputs_mirrored_into_warm_copy(self):
         steps = {"steps": [
             {"name": "hair-grow", "needs": ["blender"], "makes": ["game/Saved/Grooms/A"],

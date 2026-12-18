@@ -23,6 +23,10 @@ The queue batches the PR tests waiting together and starts this script once for 
 
 Writes <queue>/results/<job id>.json for each PR; the runner turns those into done/<job id>.json.
 Also: --warm-main <id> (nightly: warm copy = game folder, build, full smoke set) and --merge-when-green <id>.
+
+Night pause (runner v18): the parts are setup (reset + merge), compile, art steps (update.py pauses between steps) and
+each smoke test. From 22:45 no new part starts: the test exits pcqueue.PAUSE_EXIT and the queue resumes it at 09:00 from
+the next part, on the same warm copy (its imports kept: the reset is skipped while the copy is still held by it).
 """
 import argparse
 import fnmatch
@@ -359,6 +363,10 @@ class Warm:
     def reset(self, base, from_origin=False):
         """The warm copy = base (a commit of the game folder, or with from_origin one of GitHub's main) on the game
         folder's Content, raw assets and plugins."""
+        st = self.state()
+        if st.get("heldBy"):
+            st["heldBy"] = None
+            self.saveState(st)
         self.clean()
         say("mirroring Content, raw assets and plugins from the game folder")
         for rel in self.cfg["mirror"]:
@@ -381,6 +389,16 @@ class Warm:
             git(self.w, "fetch", "--quiet", str(self.game), base)
         git(self.w, "checkout", "--quiet", "--force", "-B", "warm", base)
         self.clean()
+
+    def hold(self, job_key, base):
+        """The warm copy is set up for this job (a paused job finds it as it left it, imports and all)."""
+        st = self.state()
+        st.update(heldBy=job_key, heldBase=base)
+        self.saveState(st)
+
+    def heldBy(self, job_key, base):
+        st = self.state()
+        return st.get("heldBy") == job_key and st.get("heldBase") == base and gitOut(self.w, "rev-parse", "HEAD") == base
 
     def mirrorBlenderOutputs(self):
         """Blender steps' outputs (game/Saved/Grooms, MakeHuman bodies...) from the game folder: the copied stamps call
@@ -542,7 +560,11 @@ class Warm:
         for _ in range(16):  # update.py won't run while the game or an editor is open: wait up to 30 min
             with open(log, "w", encoding="utf-8", errors="replace") as f:
                 code = subprocess.run([sys.executable, "tools/update.py", "--no-pull", "--no-build"],
-                                      cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT).returncode
+                                      cwd=str(self.w), stdout=f, stderr=subprocess.STDOUT,
+                                      env=dict(os.environ, PCQUEUE_PIECES="0")).returncode
+            if code == pcqueue.PAUSE_EXIT:
+                say("art steps paused for the night after the step they were on")
+                raise Paused()
             if code == 0 or "close it first" not in log.read_text(encoding="utf-8", errors="replace"):
                 break
             say("Unreal or the game is open; art steps wait 2 min")
@@ -563,6 +585,35 @@ class Warm:
             shutil.copy2(res, self.out / f"{tag}-smoke-{name}.json")
         say(f"smoke {name}: {'pass' if code == 0 else 'FAIL (exit %d)' % code}")
         return code == 0, log
+
+
+class Paused(Exception):
+    """Night pause between two parts (pcqueue.pcqPauseDue)."""
+
+
+def checkpoint(pieces, name):
+    """True when this part was done before a pause or a shutdown (skip it). A new part never starts in the night pause."""
+    if pieces.has(name):
+        say(f"part {name}: done before, skipped")
+        return True
+    if pcqueue.pcqPauseDue():
+        raise Paused()
+    return False
+
+
+def resumeState(pieces, warm, job_key, shas):
+    """The setup a paused test can go on from, or None (it starts over): same commits, warm copy still held by it."""
+    st = pieces.get("setup")
+    if not st:
+        if pieces.part():
+            pieces.reset()
+        return None
+    if st.get("shas") != shas or not warm.heldBy(job_key, st.get("base")):
+        say("the paused test's commits or warm copy changed meanwhile: starting it over")
+        pieces.reset()
+        return None
+    say(f"resuming after part {pieces.part()} on the warm copy as it was left")
+    return st
 
 
 def result(queue, job_id, status, **extra):
@@ -590,7 +641,11 @@ def runBatch(queue, batch, ids):
         result(queue, i, "failed" if solo else "requeue", note=note, **extra)
 
     warm.ensure()
-    base = gitOut(cfg["game"], "rev-parse", "HEAD")
+    pieces = pcqueue.PcqPieces(queue, batch)
+    for i in ids:  # a paused attempt's result is not this attempt's
+        if (pcqueue.pcqRead(Path(queue) / "results" / f"{i}.json") or {}).get("status") == "paused":
+            (Path(queue) / "results" / f"{i}.json").unlink()
+    base = (pieces.get("setup") or {}).get("base") or gitOut(cfg["game"], "rev-parse", "HEAD")
     say(f"batch {batch}: {len(jobs)} PR test(s) on the game folder's {base[:8]}")
     active = []
     for i, j in jobs.items():
@@ -609,6 +664,28 @@ def runBatch(queue, batch, ids):
         active.append(i)
     if not active:
         return 0
+    try:
+        return runParts(queue, batch, cfg, warm, pieces, jobs, active, base, fail, solo)
+    except Paused:
+        part = pieces.part()
+        say(f"night pause: paused after part {part}; resumes at {pcqueue.pcqNextResume(pcqueue.pcqSettings(queue))[11:16]}"
+            f" from part {part + 1}")
+        for i in ids:
+            if not (Path(queue) / "results" / f"{i}.json").exists():
+                result(queue, i, "paused", pausedAfter=part)
+        return pcqueue.PAUSE_EXIT
+
+
+def runParts(queue, batch, cfg, warm, pieces, jobs, active, base, fail, solo):
+    shas = {i: jobs[i]["sha"] for i in active}
+    st = resumeState(pieces, warm, batch, shas)
+    if st:
+        merged = [i for i in st.get("merged", []) if i in jobs]
+        if not merged:
+            return 0
+        return runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo)
+    if pcqueue.pcqPauseDue():
+        raise Paused()
     warm.reset(base)
     merged = []
     for i in active:
@@ -625,8 +702,14 @@ def runBatch(queue, batch, ids):
         merged.append(i)
     if not merged:
         return 0
-    own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
     git(warm.w, "reset", "--quiet", "--soft", base)  # the PRs' changes become "modified" for adaptive unity
+    warm.hold(batch, base)
+    pieces.done("setup", {"base": base, "shas": shas, "merged": merged})
+    return runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo)
+
+
+def runAfterSetup(queue, batch, cfg, warm, pieces, jobs, merged, base, fail, solo):
+    own = {i: warm.changed(base, jobs[i]["sha"]) for i in merged}
     combined = warm.changed(base)
     smoke_map = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json")
     job_smokes = {}
@@ -639,7 +722,11 @@ def runBatch(queue, batch, ids):
     code_changed = ptTouchesCode(combined)
     say(f"{len(combined)} files changed; code {'changed' if code_changed else 'unchanged (no compile needed)'}")
 
-    ok, blog = warm.build(batch)
+    ok, blog = True, None
+    if not checkpoint(pieces, "compile"):
+        ok, blog = warm.build(batch)
+        if ok:
+            pieces.done("compile")
     if not ok:
         errs = errorLines(blog)
         guilty = [] if solo else ptBuildBlame(merged, own, ptErrorFiles(errorLines(blog, 200), warm.w))
@@ -654,8 +741,10 @@ def runBatch(queue, batch, ids):
                 result(queue, i, "rebatch", sha=jobs[i]["sha"],
                        note="its batch failed to compile in another PR's files: back in the queue to batch again")
         return 1
-    if any(jobs[i].get("art", True) is not False for i in merged):
+    if any(jobs[i].get("art", True) is not False for i in merged) and not checkpoint(pieces, "art"):
         aok, alog = warm.art(batch)
+        if aok:
+            pieces.done("art")
         if not aok:
             for i in merged:
                 fail(i, "an art step failed" + ("" if solo else " in the batch: runs alone to find whose"),
@@ -668,7 +757,13 @@ def runBatch(queue, batch, ids):
                 specs.append(s)
     outcome = {}
     for spec in specs:
-        outcome[ptSmokeName(spec)] = warm.smoke(spec, batch)
+        part = "smoke:" + ptSmokeName(spec)
+        if checkpoint(pieces, part):
+            outcome[ptSmokeName(spec)] = tuple(pieces.get(part) or (False, ""))
+            continue
+        good, slog = warm.smoke(spec, batch)
+        outcome[ptSmokeName(spec)] = (good, slog)
+        pieces.done(part, [good, str(slog)])
     failed = [n for n, (good, _) in outcome.items() if not good]
     names = {i: [ptSmokeName(s) for s in job_smokes[i]] for i in merged}
     blamed = set(ptBlame(merged, failed, names)) if failed else set()
@@ -901,24 +996,49 @@ def warmMain(queue, job_id):
     warm = Warm(queue, cfg)
     warm.out.mkdir(parents=True, exist_ok=True)
     warm.ensure()
-    base = sha or gitOut(cfg["game"], "rev-parse", "HEAD")
+    pieces = pcqueue.PcqPieces(queue, job_id)
+    base = sha or (pieces.get("setup") or {}).get("base") or gitOut(cfg["game"], "rev-parse", "HEAD")
     say(f"main check of {base[:8]}" + (" (bisect step)" if job.get("bisect") else ""))
-    warm.reset(base, from_origin=bool(sha))
-    ok, log = warm.build(job_id)
+    try:
+        return warmMainParts(queue, job_id, job, sha, warm, pieces, base)
+    except Paused:
+        say(f"night pause: paused after part {pieces.part()}; resumes at 09:00 from part {pieces.part() + 1}")
+        return pcqueue.PAUSE_EXIT
+
+
+def warmMainParts(queue, job_id, job, sha, warm, pieces, base):
+    if not resumeState(pieces, warm, job_id, {"main": base}):
+        if pcqueue.pcqPauseDue():
+            raise Paused()
+        warm.reset(base, from_origin=bool(sha))
+        warm.hold(job_id, base)
+        pieces.done("setup", {"base": base, "shas": {"main": base}})
+    ok, log = True, None
+    if not checkpoint(pieces, "compile"):
+        ok, log = warm.build(job_id)
+        if ok:
+            pieces.done("compile")
     if not ok:
         note = f"main {base[:8]} does not compile in the warm copy (see {log})"
         result(queue, job_id, "failed", note=note, errors=errorLines(log))
         mainResult(queue, warm, job, base, False, note)
         return 1
-    if sha:
+    if sha and not checkpoint(pieces, "art"):
         aok, alog = warm.art(job_id)
+        if aok:
+            pieces.done("art")
         if not aok:
             note = f"an art step failed on main {base[:8]} (see {alog})"
             result(queue, job_id, "failed", note=note)
             mainResult(queue, warm, job, base, False, note)
             return 1
     full = ptSmokeMap(warm.w / "tools" / "pcqueue" / "smoke_map.json").get("full", [])
-    outcome = {ptSmokeName(s): ("pass" if warm.smoke(s, job_id)[0] else "fail") for s in full}
+    outcome = {}
+    for s in full:
+        part = "smoke:" + ptSmokeName(s)
+        if not checkpoint(pieces, part):
+            pieces.done(part, "pass" if warm.smoke(s, job_id)[0] else "fail")
+        outcome[ptSmokeName(s)] = pieces.get(part)
     bad = [n for n, v in outcome.items() if v != "pass"]
     note = f"main {base[:8]}: " + (", ".join(bad) + " failed" if bad else f"all {len(outcome)} smokes pass")
     result(queue, job_id, "failed" if bad else "ok", smokes=outcome, note=note)

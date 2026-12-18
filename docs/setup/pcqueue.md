@@ -42,8 +42,20 @@ result waits in a file.
 - Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
-- **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
-  `--anytime` ignores this.
+- **Quiet hours** 22:45 to 09:00 (PC local time; runner v18, was 23:30): no new job starts. `--anytime` ignores this.
+- **Night pause** (runner v18, sneed 2026-12-18): from 22:45 a running job finishes the piece it is on and starts no
+  new one. A piece is one compile, one art step (one model import), one smoke test; an Astra pass is a job of its own.
+  The job exits 75, is marked `paused after part N` (status line, `waiting`) and goes back in the queue first in line;
+  at 09:00 it resumes from part N+1 (`PcQueue\pieces\<id>.json` lists the parts done). A PR test resumes on the warm
+  copy exactly as it left it (no reset, so the PR's imported art is kept) unless the branch got new commits or another
+  job reset the copy meanwhile; then it starts over. update.py pauses between art steps and before the compile; its
+  stamps make the rerun go on from the next step. Pauses never comment on PRs, wake threads or write `problems.log`;
+  only real failures comment. **Off switch:** `"nightPause": false` in `PcQueue\settings.json` (jobs then run to their
+  end; quiet hours still start at `quietStart`).
+- **Startup repair** (runner v18): when the runner starts, a job killed mid-piece (PC shut down) is queued again and
+  redoes only its unfinished piece; git `index.lock` files in the game folder, warm and merge copies are removed when
+  no git process runs; `update.lock` files whose process is gone are removed, and if the game folder's was one (an
+  update cut off), a game update is queued to rerun update.py from main.
 - Runs the command below normal priority with no window (the build governor still limits cores), output to
   `logs\<id>.log`, stops it after `timeoutMin` (default 150 build lane, 240 side lane; **capped** at 240 build / 360
   side whatever the job asks; `prtestTimeoutMin` 240 per batch).
