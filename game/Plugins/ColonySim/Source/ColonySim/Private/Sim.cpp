@@ -115,8 +115,9 @@ namespace colony {
 
 namespace {
 // A wall climb drawn (docs/design/climbing.md): the body against the face this far from the middle of the
-// cell in front, and its feet this far under the top when its hands reach the edge.
-constexpr float kSimWallFace = 0.28f;
+// cell in front, and its feet this far under the top when its hands reach the edge. Walls are 0.25 m thick since
+// 2026-12-14 (wall-kits.md), so the face is 0.125 m further from the cell in front than with the old 0.5 m walls (0.28).
+constexpr float kSimWallFace = 0.405f;
 constexpr float kSimWallHang = 1.1f;
 
 // Metal to weld (the snapshot's `welding`): stuff whose stuffProps.categories hold Metallic.

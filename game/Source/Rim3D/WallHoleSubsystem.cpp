@@ -13,13 +13,16 @@
 #include "BuildingSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
+#include "SoundSubsystem.h"
 #include "VisualMesh.h"
+#include "WallKitSubsystem.h"
 #include "WreckSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WallKit.h"
 
 #include <algorithm>
 
@@ -286,6 +289,7 @@ void UWallHoleSubsystem::UpdateWalls()
 	const FTransform ActorWorld = Buildings->GetDrawActor()->GetActorTransform();
 	UWreckSubsystem* Wrecks = World->GetSubsystem<UWreckSubsystem>();
 	UBlastFxSubsystem* Fx = World->GetSubsystem<UBlastFxSubsystem>();
+	UWallKitSubsystem* KitLayer = World->GetSubsystem<UWallKitSubsystem>();
 	FVector Camera = FVector::ZeroVector;
 	if (const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(World, 0))
 	{
@@ -324,11 +328,44 @@ void UWallHoleSubsystem::UpdateWalls()
 		}
 		uint8 Dust = 3;
 		bool bMetal = false;
-		const wfx::Pattern Pattern = HolePatternOf(Game, Info.Def, Info.Stuff, Dust, bMetal);
+		wfx::Pattern Pattern = HolePatternOf(Game, Info.Def, Info.Stuff, Dust, bMetal);
 		std::vector<wfx::Box> Boxes;
-		uint64 KitKey = HoleMix(0x6B17ULL, static_cast<uint64>(Pattern));
+		// A kit wall breaks along its own laid pieces (docs/design/wall-kits.md): every block, plank, log or sheet is cut by itself.
+		const TArray<colony::wallkit::Piece>* KitPieces = KitLayer ? KitLayer->GetPieces(Pair.Key) : nullptr;
+		const colony::wallkit::Spec* KitSpec = KitPieces ? KitLayer->GetSpec(KitLayer->GetKitOf(Pair.Key)) : nullptr;
+		std::vector<wfx::Laid> KitLaid;
+		std::vector<int> KitPieceOf;
+		if (KitPieces && KitSpec)
+		{
+			Pattern = colony::wallkit::holePattern(KitSpec->style);
+			const std::vector<colony::wallkit::Piece> All(KitPieces->GetData(), KitPieces->GetData() + KitPieces->Num());
+			KitLaid = colony::wallkit::holeBoxes(*KitSpec, All, KitPieceOf);
+			const FString KitDust = KitLayer->GetHoleDust(KitLayer->GetKitOf(Pair.Key));
+			if (KitDust == TEXT("Metal"))
+			{
+				Dust = static_cast<uint8>(EImpactDust::Metal);
+				bMetal = true;
+			}
+			else if (KitDust == TEXT("Wood"))
+			{
+				Dust = static_cast<uint8>(EImpactDust::Wood);
+			}
+			else if (KitDust == TEXT("Stone"))
+			{
+				Dust = static_cast<uint8>(EImpactDust::Stone);
+			}
+		}
+		uint64 KitKey = HoleMix(KitLaid.empty() ? 0x6B17ULL : 0x6B18ULL, static_cast<uint64>(Pattern));
+		for (const wfx::Laid& One : KitLaid)
+		{
+			Boxes.push_back(One.box);
+		}
 		for (const VisualMesh::FPart& Part : Parts)
 		{
+			if (!KitLaid.empty())
+			{
+				break;
+			}
 			wfx::Box Box;
 			Box.half = wfx::V3{Part.Size.X * 0.005f, Part.Size.Y * 0.005f, Part.Size.Z * 0.005f};
 			Box.centre = wfx::V3{Part.At.X * 0.01f, Part.At.Y * 0.01f, Part.At.Z * 0.01f + Box.half.z};
@@ -342,6 +379,15 @@ void UWallHoleSubsystem::UpdateWalls()
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.half.z));
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.yaw));
 		}
+		for (const wfx::Laid& One : KitLaid)
+		{
+			const wfx::Box& Box = One.box;
+			KitKey = HoleMix(KitKey, HoleFloatBits(Box.centre.x));
+			KitKey = HoleMix(KitKey, HoleFloatBits(Box.centre.y));
+			KitKey = HoleMix(KitKey, HoleFloatBits(Box.centre.z));
+			KitKey = HoleMix(KitKey, HoleFloatBits(Box.half.x) * 3ULL + HoleFloatBits(Box.half.y) * 5ULL + HoleFloatBits(Box.half.z) * 7ULL);
+			KitKey = HoleMix(KitKey, HoleFloatBits(Box.yaw) + One.role);
+		}
 		const TSharedPtr<const wfx::Kit>* KitFound = Kits.Find(KitKey);
 		if (!KitFound)
 		{
@@ -351,8 +397,8 @@ void UWallHoleSubsystem::UpdateWalls()
 				KitsBuilding.Add(KitKey);
 				TSharedPtr<FKitQueue, ESPMode::ThreadSafe> Queue = KitsDone;
 				const uint32 Seed = static_cast<uint32>(KitKey ^ (KitKey >> 32));
-				Async(EAsyncExecution::ThreadPool, [Queue, Boxes, Pattern, Seed, KitKey]() {
-					TSharedPtr<const wfx::Kit> Made = MakeShared<const wfx::Kit>(wfx::makeKit(Boxes, Pattern, Seed));
+				Async(EAsyncExecution::ThreadPool, [Queue, Boxes, KitLaid, Pattern, Seed, KitKey]() {
+					TSharedPtr<const wfx::Kit> Made = MakeShared<const wfx::Kit>(KitLaid.empty() ? wfx::makeKit(Boxes, Pattern, Seed) : wfx::makeKitLaid(KitLaid, Pattern, Seed));
 					Queue->Enqueue(TPair<uint64, TSharedPtr<const wfx::Kit>>(KitKey, Made));
 				});
 			}
@@ -370,6 +416,17 @@ void UWallHoleSubsystem::UpdateWalls()
 		Wall.Dust = Dust;
 		Wall.bMetal = bMetal;
 		Wall.World = Info.Placed * ActorWorld;
+		Wall.bKitWall = !KitLaid.empty();
+		Wall.KitPieceOf.Reset();
+		for (const int Of : KitPieceOf)
+		{
+			Wall.KitPieceOf.Add(Of);
+		}
+		if (Wall.bKitWall)
+		{
+			// The kit layer drops pieces it was told to hide whenever it lays the walls again: tell it every pass.
+			KitLayer->SetHidden(Pair.Key, Wall.KitHidden);
+		}
 		// The hits, in the wall's frame.
 		std::vector<wfx::Hit> Hits;
 		uint64 Signature = HoleMix(KitKey, static_cast<uint64>(View.maxHitPoints));
@@ -431,6 +488,28 @@ void UWallHoleSubsystem::UpdateWalls()
 			}
 			Wall.State[P] = Now;
 		}
+		if (Wall.bKitWall)
+		{
+			// Laid pieces with any gap are drawn here, cut; the rest stay the kit's modelled pieces.
+			Wall.KitAffected.Init(false, Wall.KitPieceOf.Num());
+			for (size_t P = 0; P < Kit.pieces.size(); ++P)
+			{
+				const int32 Source = P < Kit.source.size() ? Kit.source[P] : -1;
+				if (Carved.state[P] != wfx::PieceState::There && Wall.KitAffected.IsValidIndex(Source))
+				{
+					Wall.KitAffected[Source] = true;
+				}
+			}
+			Wall.KitHidden.Reset();
+			for (int32 L = 0; L < Wall.KitAffected.Num(); ++L)
+			{
+				if (Wall.KitAffected[L])
+				{
+					Wall.KitHidden.Add(Wall.KitPieceOf[L]);
+				}
+			}
+			KitLayer->SetHidden(Pair.Key, Wall.KitHidden);
+		}
 		FLinearColor Color = Buildings->GetStuffColor(Info.Stuff);
 		UMaterialInterface* Surface = Buildings->GetStuffSurface(Info.Stuff);
 		UMaterialInterface* Outer = Surface ? Surface : Buildings->GetSolidMaterial();
@@ -490,6 +569,14 @@ void UWallHoleSubsystem::UpdateWalls()
 				}
 				Mid = Wall.World.TransformPosition(Mid / static_cast<float>(Fell.Num()));
 				Fx->AddDebrisTrail(Mid, FMath::Clamp(Vol * 600.0f, 60.0f, 260.0f));
+				if (Wall.bMetal && Wall.bKitWall)
+				{
+					// A steel wall losing a whole section groans as the frame takes the weight.
+					if (USoundSubsystem* Sounds = World->GetSubsystem<USoundSubsystem>())
+					{
+						Sounds->PlayCue(TEXT("SteelWall_Creak"), Mid);
+					}
+				}
 			}
 		}
 	}
@@ -505,6 +592,10 @@ void UWallHoleSubsystem::UpdateWalls()
 	for (const uint32 Id : Gone)
 	{
 		FHoled& Wall = Walls[Id];
+		if (Wall.bKitWall && KitLayer)
+		{
+			KitLayer->SetHidden(Id, TArray<int32>());
+		}
 		if (Wall.Mesh)
 		{
 			Wall.Mesh->DestroyComponent();
@@ -576,6 +667,14 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 		if (Carved.state[P] != wfx::PieceState::There)
 		{
 			continue;
+		}
+		if (Wall.bKitWall)
+		{
+			const int32 Source = P < Kit.source.size() ? Kit.source[P] : -1;
+			if (!Wall.KitAffected.IsValidIndex(Source) || !Wall.KitAffected[Source])
+			{
+				continue;  // whole: the kit's own modelled piece shows
+			}
 		}
 		for (const wfx::Face& Face : Kit.pieces[P].faces)
 		{
@@ -856,6 +955,8 @@ void UWallHoleSubsystem::StepChunks(float DeltaTime)
 {
 	const float Dt = FMath::Min(DeltaTime, 1.0f / 30.0f);
 	UBlastFxSubsystem* Fx = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
+	USoundSubsystem* Sounds = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr;
+	int32 Clatters = 0;  // landing sounds this frame (a burst of chunks doesn't play fifty at once)
 	int32 Flying = 0;
 	for (int32 I = Chunks.Num() - 1; I >= 0; --I)
 	{
@@ -893,6 +994,18 @@ void UWallHoleSubsystem::StepChunks(float DeltaTime)
 				// A heavy lump coming down throws up its own dust.
 				Fx->AddSurfaceImpact(At - FVector(0.0, 0.0, Chunk.Radius), FVector::UpVector, FVector::UpVector, FMath::Clamp(Chunk.Volume * 80.0f, 0.6f, 4.0f),
 					static_cast<EImpactDust>(Chunk.Dust));
+			}
+			if (!Chunk.bLanded && Sounds && Chunk.Dust == static_cast<uint8>(EImpactDust::Metal) && Impact > 150.0f && Clatters < 3)
+			{
+				// Steel wall pieces (Codex Astra 6.3's sounds, sneed 2026-12-14): a scrap of sheet tinkles, a bigger piece
+				// clangs on what it lands on (earth, stone, wood, or other steel).
+				FString Under = Sounds->SurfaceAt(At, Chunk.Level);
+				Under = Under == TEXT("Steel") ? FString(TEXT("Metal")) : Under == TEXT("Stone") || Under == TEXT("Wood") ? Under : FString(TEXT("Dirt"));
+				const FString Cue = Chunk.Volume < 0.0006f ? FString(TEXT("SteelDebris_Small")) : TEXT("SteelDebris_") + Under;
+				if (Sounds->PlayCue(Cue, At))
+				{
+					++Clatters;
+				}
 			}
 			Chunk.bLanded = true;
 			Chunk.Velocity.Z = Impact * 0.25f;

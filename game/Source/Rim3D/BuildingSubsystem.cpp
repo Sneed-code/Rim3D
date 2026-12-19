@@ -1,4 +1,5 @@
 #include "BuildingSubsystem.h"
+#include "WallKitSubsystem.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "DrawDebugHelpers.h"
@@ -874,7 +875,7 @@ UMaterialInterface* UBuildingSubsystem::SurfaceOf(colony::DefId Stuff)
 	return Material;
 }
 
-int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link, int32 Window)
+int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link, int32 Window, bool bKit)
 {
 	const FDefLook* DefLook = LookOfDef(Def);
 	if (!DefLook || !BuiltSim)
@@ -884,8 +885,9 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	Link = DefLook->bLink || DefLook->bCable ? Link : -1;
 	Window = Link >= 0 && DefLook->bLink ? FMath::Clamp(Window, 0, 2) : 0;
 	// Def, window, neighbour set (up to 255 with the corners) and stuff each in their own bits.
-	const uint64 Key = (static_cast<uint64>(Def.value) << 40) | (static_cast<uint64>(Window) << 38) | (static_cast<uint64>(Link + 1) << 28) |
-		(Stuff.valid() ? (static_cast<uint64>(Stuff.value) + 1) & 0x0FFFFFFFULL : 0);
+	bKit = bKit && Link >= 0 && DefLook->bLink;
+	const uint64 Key = (static_cast<uint64>(Def.value) << 40) | (static_cast<uint64>(Window) << 38) | (bKit ? (1ULL << 37) : 0ULL) |
+		(static_cast<uint64>(Link + 1) << 28) | (Stuff.valid() ? (static_cast<uint64>(Stuff.value) + 1) & 0x0FFFFFFFULL : 0);
 	if (const int32* Found = LookIndex.Find(Key))
 	{
 		return *Found;
@@ -911,6 +913,11 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	else if (Link >= 0)
 	{
 		BldLinkParts(Link, DefLook->LinkThicknessCm, DefLook->HeightCm, LinkParts);
+	}
+	if (bKit)
+	{
+		// A kit wall (docs/design/wall-kits.md): its stuff is laid piece by piece by UWallKitSubsystem.
+		LinkParts.RemoveAll([](const VisualMesh::FPart& Part) { return Part.bStuff; });
 	}
 	const TArray<VisualMesh::FPart>& Parts = Link >= 0 ? LinkParts : DefLook->Parts;
 	FLook Look;
@@ -1166,6 +1173,90 @@ void UBuildingSubsystem::Refresh()
 			ScanLinks[I] = static_cast<int16>((Wired(X, Y + 1) ? 1 : 0) | (Wired(X + 1, Y) ? 2 : 0) | (Wired(X, Y - 1) ? 4 : 0) | (Wired(X - 1, Y) ? 8 : 0));
 		}
 	}
+	// Finished walls drawn from a photoreal kit (docs/design/wall-kits.md): which cells they stand in, then what is beside
+	// each (another kit wall it runs on into, or something else it stops against).
+	{
+		UWallKitSubsystem* KitSub = GetWorld() ? GetWorld()->GetSubsystem<UWallKitSubsystem>() : nullptr;
+		TMap<uint32, FKitWall> Kits;
+		TMap<uint64, uint32> KitCells;
+		for (int32 I = 0; KitSub && I < ThingCount; ++I)
+		{
+			const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
+			const FDefLook* Look = View.category == colony::ThingCategory::Building ? LookOfDef(View.def) : nullptr;
+			if (!Look || !Look->bLink || View.stage != colony::ConstructionStage::Built || ScanLinks[I] < 0 || (ScanLinks[I] & BldLinkDiagonal) != 0 ||
+				View.toppled)
+			{
+				continue;
+			}
+			const int32 Kit = KitSub->KitFor(View.def, View.stuff);
+			if (Kit < 0)
+			{
+				continue;
+			}
+			FKitWall Wall;
+			Wall.Thing = View.id;
+			Wall.Kit = Kit;
+			Wall.X = FMath::FloorToInt32(View.x);
+			Wall.Y = FMath::FloorToInt32(View.y);
+			Wall.Level = View.level;
+			Wall.Def = View.def;
+			Wall.Stuff = View.stuff;
+			if (View.window != colony::WindowState::None)
+			{
+				const colony::WindowNumbers& Numbers = BuiltSim->windows().numbers();
+				Wall.Sides.window.on = true;
+				Wall.Sides.window.sill = static_cast<float>(Numbers.sillDm) * 0.1f;
+				Wall.Sides.window.lintel = static_cast<float>(Numbers.lintelDm) * 0.1f;
+				Wall.Sides.window.halfWidth = 0.5f - BldWindowJambCm * 0.01f;
+			}
+			float Base = View.z;
+			for (int32 Y = Wall.Y; Y <= Wall.Y + 1; ++Y)
+			{
+				for (int32 X = Wall.X; X <= Wall.X + 1; ++X)
+				{
+					Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), View.level}));
+				}
+			}
+			Wall.Placed = FTransform(FVector(View.x * 100.0f, View.y * 100.0f, Base * 100.0f));
+			KitCells.Add(BldCellKey(Wall.X, Wall.Y, Wall.Level), static_cast<uint32>(entt::to_integral(View.id)));
+			Kits.Add(static_cast<uint32>(entt::to_integral(View.id)), Wall);
+		}
+		uint64 Signature = 0x6B175ULL;
+		static const int32 SideDX[4] = {0, 1, 0, -1};
+		static const int32 SideDY[4] = {1, 0, -1, 0};
+		const auto Roofed = [&Map](int32 X, int32 Y, int32 Level) {
+			const colony::CellPos Cell{X, Y, Level};
+			return Map.inBounds(Cell) && Map.roof(Cell) != colony::Roof::None;
+		};
+		for (TPair<uint32, FKitWall>& Pair : Kits)
+		{
+			FKitWall& Wall = Pair.Value;
+			Wall.Sides.kit = true;
+			for (int32 D = 0; D < 4; ++D)
+			{
+				const int32 NX = Wall.X + SideDX[D];
+				const int32 NY = Wall.Y + SideDY[D];
+				Wall.Sides.side[D] = KitCells.Contains(BldCellKey(NX, NY, Wall.Level)) ? colony::wallkit::Side::Kit
+					: (Joins(NX, NY, Wall.Level) ? colony::wallkit::Side::Other : colony::wallkit::Side::Open);
+			}
+			// A steel wall's sheet faces outdoors: away from the roofed side; with a roof on neither side or both, south
+			// and west (towards where the overseer camera usually looks from).
+			Wall.OutsideX = Roofed(Wall.X, Wall.Y - 1, Wall.Level) && !Roofed(Wall.X, Wall.Y + 1, Wall.Level) ? 1 : -1;
+			Wall.OutsideY = Roofed(Wall.X - 1, Wall.Y, Wall.Level) && !Roofed(Wall.X + 1, Wall.Y, Wall.Level) ? 1 : -1;
+			uint64 H = BldCombine(static_cast<uint64>(Pair.Key), static_cast<uint64>(Wall.Kit) * 977ULL + static_cast<uint64>(Wall.Level));
+			H = BldCombine(H, static_cast<uint64>(Wall.X) * 100003ULL + static_cast<uint64>(Wall.Y));
+			for (int32 D = 0; D < 4; ++D)
+			{
+				H = BldCombine(H, static_cast<uint64>(Wall.Sides.side[D]) + 7ULL * static_cast<uint64>(D));
+			}
+			H = BldCombine(H, (Wall.Sides.window.on ? 1ULL : 0ULL) + (Wall.OutsideX > 0 ? 2ULL : 0ULL) + (Wall.OutsideY > 0 ? 4ULL : 0ULL));
+			H = BldCombine(H, static_cast<uint64>(FMath::RoundToInt32(static_cast<float>(Wall.Placed.GetLocation().Z))));
+			Signature += H;
+		}
+		KitWalls = MoveTemp(Kits);
+		KitWallsSignature = Signature;
+	}
+
 	int32 Built = 0, Frames = 0, Blueprints = 0, Items = 0, Doors = 0;
 	HoledWalls.Reset();
 	for (int32 I = 0; I < static_cast<int32>(Snapshot.things.size()); ++I)
@@ -1367,6 +1458,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FTransform Base;
 	};
 	TArray<FPendingMoving> PendingMoving;
+	int32 KitLaidHere = 0;  // finished walls this chunk leaves to the photoreal kit layer
 
 	const auto Add = [&Batches](int32 Look, int32 Variant, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bShadow, const FTransform& Transform, float Damage = 0.0f) -> int32
 	{
@@ -1465,7 +1557,13 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FVector Location(View.x * 100.0f, View.y * 100.0f, Base * 100.0f);
 		// A finished wall's window (docs/design/windows.md); plans and frames are drawn whole.
 		const int32 Window = View.stage == colony::ConstructionStage::Built ? static_cast<int32>(View.window) : 0;
-		const int32 LookId = GetLook(View.def, View.stuff, Link, Window);
+		const bool bKitWall = View.stage == colony::ConstructionStage::Built && Link >= 0 && KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
+		if (bKitWall && Window == 0)
+		{
+			++KitLaidHere;  // all of it is laid by UWallKitSubsystem (counted as drawn: one instance in the stats)
+			continue;
+		}
+		const int32 LookId = GetLook(View.def, View.stuff, Link, Window, bKitWall);
 		if (LookId < 0)
 		{
 			continue;
@@ -1660,7 +1758,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	}
 	Chunk.Moving.Reset();
 	Stats.Instances -= Chunk.Instances;
-	int32 Total = 0;
+	int32 Total = KitLaidHere;
 	for (TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunk.Components)
 	{
 		if (Pair.Value && Pair.Value->GetInstanceCount() > 0)
