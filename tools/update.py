@@ -87,6 +87,30 @@ def find_blender():
 
 
 DEFAULT_BLENDER = find_blender()
+
+
+def carry_mpfb(blender):
+    """The MakeHuman add-on (MPFB) was installed for Blender 5.2; a newer Blender has its own add-on folder. Copy it
+    across once so the MakeHuman steps can enable it there (its data stays where 5.2 keeps it, mh_export.py)."""
+    roaming = Path(os.environ.get("APPDATA", "")) / "Blender Foundation" / "Blender"
+    version = re.sub(r"^Blender\s*", "", Path(blender).parent.name)
+    source = roaming / "5.2" / "extensions" / "user_default" / "mpfb"
+    target = roaming / version / "extensions" / "user_default" / "mpfb"
+    if not version or version == "5.2":
+        return
+    import shutil
+    if source.is_dir() and not target.exists():
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+        say(f"copied the MakeHuman add-on (MPFB) from Blender 5.2 to Blender {version}")
+    # Its user data too (the skins, eyebrows, eyes, clothes it loads, and its settings): a fresh add-on starts empty
+    # and fails on the first asset ("Cannot load empty file name").
+    user = Path("extensions") / ".user" / "user_default" / "mpfb"
+    for part in ("data", "config"):
+        old_dir = roaming / "5.2" / user / part
+        new_dir = roaming / version / user / part
+        if old_dir.is_dir() and not (new_dir.is_dir() and any(new_dir.iterdir())):
+            shutil.copytree(old_dir, new_dir, dirs_exist_ok=True)
+            say(f"copied MPFB's {part} from Blender 5.2 to Blender {version}")
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -717,6 +741,9 @@ def update(args):
     steps = load_steps()
     stamps = load_stamps()
     blender = find_blender()
+    if Path(blender).exists():
+        os.environ["BLENDER"] = blender
+        carry_mpfb(blender)
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
