@@ -55,6 +55,8 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, RoadCommand>) {
+        return "Road";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
         return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {

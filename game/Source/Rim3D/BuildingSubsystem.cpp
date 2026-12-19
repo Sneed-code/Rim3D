@@ -16,6 +16,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/Roads.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -1547,6 +1548,11 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Level}));
 			}
 		}
+		if (Level == 0 && !DefLook->bDeck)
+		{
+			// On a finished pavement (docs/design/roads.md): stands on its top, a kerb over the ground.
+			Base += BuiltSim->roads().raiseAt(colony::CellPos{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), 0});
+		}
 		const bool bDoorBuilt = DefLook->bDoor && View.stage == colony::ConstructionStage::Built;
 		const bool bOverBuilding = BldOverBuilding(Map, View);
 		const int32 Link = ScanLinks.IsValidIndex(ThingIndex) ? ScanLinks[ThingIndex] : -1;
@@ -2194,8 +2200,15 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 	}
 	const colony::Map& Map = BuiltSim->map();
 	TMap<int64, TArray<FTransform>> Batches;
+	// Finished roads are drawn whole by URoadSubsystem (kerbs, pavements, lines): their laid floors are not drawn again.
+	static IConsoleVariable* const RoadsEnable = IConsoleManager::Get().FindConsoleVariable(TEXT("Roads.Enable"));
+	const bool bRoadsDrawn = RoadsEnable && RoadsEnable->GetInt() != 0 && BuiltSim->roads().any();
 	for (const colony::FloorView& Floor : Snapshot.floors)
 	{
+		if (bRoadsDrawn && Floor.cell.level == 0 && BuiltSim->roads().drawnAsRoad(Floor.cell))
+		{
+			continue;
+		}
 		UStaticMesh* Mesh = FloorMeshOf(Floor.def, Floor.stuff);
 		if (!Mesh || !Map.inBounds(Floor.cell))
 		{

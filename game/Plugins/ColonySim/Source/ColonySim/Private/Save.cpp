@@ -55,6 +55,7 @@
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
 #include "ColonySim/Repair.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Travel.h"
@@ -718,6 +719,7 @@ struct SaveData {
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
+    Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
     std::vector<OutfitPolicy> outfits;  // section "apparel"; empty: the outfits the defs make
@@ -1461,6 +1463,17 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("rot", c.rot);
             ar.value("cancel", c.cancel);
             ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        } else if constexpr (std::is_same_v<Type, RoadCommand>) {
+            ar.value("action", c.action);
+            ar.text("kind", c.kind);
+            ar.text("surface", c.surface);
+            ar.text("pavement", c.pavement);
+            ar.list("points", c.points, [&](float& v) { ar.value(nullptr, v); });
+            ar.value("segment", c.segment);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("on", c.on);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(RoadAction::AutoRepair), "the save file has a bad road command");
         } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
             ar.value("action", c.action);
             ar.value("pawn", c.pawn);
@@ -4653,6 +4666,39 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         ar.list("gifts", d.godMode.gifts, [&](Entity& gift) { ar.value(nullptr, gift); });
     });
+    ar.section("roads", 1, [&] {  // built roads and their damage (docs/design/roads.md)
+        const auto point = [&](RoadVec& p) {
+            ar.value("x", p.x);
+            ar.value("y", p.y);
+            ar.require(std::isfinite(p.x) && std::isfinite(p.y), "the save file has a bad road point");
+        };
+        ar.list("nodes", d.roads.nodes, point);
+        ar.list("segments", d.roads.segments, [&](Roads::SavedSegment& g) {
+            ar.text("kind", g.kind);
+            ar.text("surface", g.surface);
+            ar.text("pavement", g.pavement);
+            ar.value("from", g.from);
+            ar.value("to", g.to);
+            ar.list("control", g.control, point);
+            ar.list("crossings", g.crossings, [&](float& v) { ar.value(nullptr, v); });
+            ar.value("autoRepair", g.autoRepair);
+        });
+        const auto cellByte = [&](std::pair<int, uint8_t>& c) {
+            ar.value("cell", c.first);
+            ar.value("v", c.second);
+        };
+        ar.list("wear", d.roads.wear, cellByte);
+        ar.list("scorch", d.roads.scorch, cellByte);
+        ar.list("broken", d.roads.broken, cellByte);
+        ar.list("patched", d.roads.patched, [&](int& c) { ar.value(nullptr, c); });
+        ar.list("craters", d.roads.craters, [&](RoadCrater& k) {
+            ar.value("x", k.cell.x);
+            ar.value("y", k.cell.y);
+            ar.value("size", k.size);
+            ar.value("seed", k.seed);
+            ar.require(k.size == 1 || k.size == 3 || k.size == 5, "the save file has a bad road crater");
+        });
+    });
     ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
         saveParts(ar, "fuel", e, &SaveEntity::jumpPackFuel, [&](JumpPackFuel& f) {
             ar.value("fuel", f.fuel);
@@ -6587,6 +6633,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
+    d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
         const entt::registry& godReg = sim.things_->registry();
@@ -7120,6 +7167,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     if (!sim.aircraft_->restore(d.aircraft, error)) {
+        return false;
+    }
+    if (!sim.roads_->restore(d.roads, error)) {
         return false;
     }
     sim.health_->restoreSevered(d.severed);

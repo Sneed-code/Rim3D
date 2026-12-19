@@ -4881,6 +4881,587 @@
    "originAt": "Lintel_A",
    "keepOrigin": true,
    "sharedSlots": "WallKit_Textures"
+  },
+  "RD_K_Kerb_A": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_B": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_C": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_Drop": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_Ramp": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_Inlet": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Kerb_Paint": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Gutter": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Edge_Crumble": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Median_Kerb": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Guard_Rail": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Manhole_Round": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Manhole_Square": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Manhole_Sunk": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Cover_Small": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Drain_Grate": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Drain_Slot": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Tactile_Pad": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Bridge_Joint": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Tree_Grate": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Pothole_A": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Pothole_B": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Crater_S": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Crater_M": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Crater_L": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Patch_A": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Patch_B": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_01": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_02": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_03": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_04": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_05": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_06": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_07": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Asphalt_Chunk_08": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_01": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_02": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_03": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_04": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_05": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_K_Concrete_Chunk_06": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_S_StreetLight_Single": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetStreetLightSingle"
+  },
+  "RD_S_StreetLight_Double": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetStreetLightDouble"
+  },
+  "RD_S_StreetLight_Old": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetStreetLightOld"
+  },
+  "RD_S_PedestrianLamp": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetPedestrianLamp"
+  },
+  "RD_S_TrafficSignal_Mast": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetTrafficSignalMast"
+  },
+  "RD_S_TrafficSignal_Post": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetTrafficSignalPost"
+  },
+  "RD_S_Sign_Stop": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignStop"
+  },
+  "RD_S_Sign_GiveWay": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignGiveWay"
+  },
+  "RD_S_Sign_Speed": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignSpeed"
+  },
+  "RD_S_Sign_NoEntry": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignNoEntry"
+  },
+  "RD_S_Sign_Crossing": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignCrossing"
+  },
+  "RD_S_Sign_StreetName": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignStreetName"
+  },
+  "RD_S_Sign_Overhead": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetSignOverhead"
+  },
+  "RD_S_Bollard_Steel": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBollardSteel"
+  },
+  "RD_S_Bollard_Concrete": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBollardConcrete"
+  },
+  "RD_S_Bollard_Light": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBollardLight"
+  },
+  "RD_S_Barrier_Jersey": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBarrierJersey"
+  },
+  "RD_S_Barrier_Water": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBarrierWater"
+  },
+  "RD_S_Barrier_Works": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBarrierWorks"
+  },
+  "RD_S_Barrier_Arm": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBarrierArm"
+  },
+  "RD_S_Cone": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetCone"
+  },
+  "RD_S_Fence_Temp": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetFenceTemp"
+  },
+  "RD_S_Pole_Utility": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetPoleUtility"
+  },
+  "RD_S_CCTV_Pole": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetCCTVPole"
+  },
+  "RD_F_AC_Unit_Wall": {
+   "kind": "building",
+   "def": "StreetACUnitWall",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 2.2
+   },
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_F_Bench_Concrete": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBenchConcrete"
+  },
+  "RD_F_Bench_Steel": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBenchSteel"
+  },
+  "RD_F_BikeRack": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBikeRack"
+  },
+  "RD_F_Bin_Recycle": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBinRecycle"
+  },
+  "RD_F_Bin_Street": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBinStreet"
+  },
+  "RD_F_BusShelter": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetBusShelter"
+  },
+  "RD_F_Cabinet_Utility": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetCabinetUtility"
+  },
+  "RD_F_Crates_Market": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetCratesMarket"
+  },
+  "RD_F_Dumpster": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetDumpster"
+  },
+  "RD_F_Hydrant": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetHydrant"
+  },
+  "RD_F_Kiosk_Info": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetKioskInfo"
+  },
+  "RD_F_Litter_Scatter": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetLitterScatter"
+  },
+  "RD_F_Mailbox": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetMailbox"
+  },
+  "RD_F_Pallet_Stack": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetPalletStack"
+  },
+  "RD_F_ParkingMeter": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetParkingMeter"
+  },
+  "RD_F_Payphone_Wall": {
+   "kind": "building",
+   "def": "StreetPayphoneWall",
+   "turn": "none",
+   "mount": {
+    "backY": 0.75,
+    "bottomZ": 1.0
+   },
+   "sharedSlots": "RoadKit_Textures"
+  },
+  "RD_F_Pipe_Steam": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetPipeSteam"
+  },
+  "RD_F_Planter_Concrete": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetPlanterConcrete"
+  },
+  "RD_F_Transformer_Box": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetTransformerBox"
+  },
+  "RD_F_Trash_Bags": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetTrashBags"
+  },
+  "RD_F_Tree_Guard": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetTreeGuard"
+  },
+  "RD_F_Vending_Box": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "RoadKit_Textures",
+   "def": "StreetVendingBox"
   }
  },
  "buildings": [
@@ -12946,6 +13527,1062 @@
     "normalOpenGL": true,
     "nanite": true,
     "boxCollision": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_A",
+    "fbx": "assets/raw/codex/RD_K_Kerb_A/RD_K_Kerb_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_B",
+    "fbx": "assets/raw/codex/RD_K_Kerb_B/RD_K_Kerb_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_C",
+    "fbx": "assets/raw/codex/RD_K_Kerb_C/RD_K_Kerb_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_Drop",
+    "fbx": "assets/raw/codex/RD_K_Kerb_Drop/RD_K_Kerb_Drop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_Ramp",
+    "fbx": "assets/raw/codex/RD_K_Kerb_Ramp/RD_K_Kerb_Ramp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_Inlet",
+    "fbx": "assets/raw/codex/RD_K_Kerb_Inlet/RD_K_Kerb_Inlet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Kerb_Paint",
+    "fbx": "assets/raw/codex/RD_K_Kerb_Paint/RD_K_Kerb_Paint_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Gutter",
+    "fbx": "assets/raw/codex/RD_K_Gutter/RD_K_Gutter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Edge_Crumble",
+    "fbx": "assets/raw/codex/RD_K_Edge_Crumble/RD_K_Edge_Crumble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Median_Kerb",
+    "fbx": "assets/raw/codex/RD_K_Median_Kerb/RD_K_Median_Kerb_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Guard_Rail",
+    "fbx": "assets/raw/codex/RD_K_Guard_Rail/RD_K_Guard_Rail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Manhole_Round",
+    "fbx": "assets/raw/codex/RD_K_Manhole_Round/RD_K_Manhole_Round_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Manhole_Square",
+    "fbx": "assets/raw/codex/RD_K_Manhole_Square/RD_K_Manhole_Square_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Manhole_Sunk",
+    "fbx": "assets/raw/codex/RD_K_Manhole_Sunk/RD_K_Manhole_Sunk_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Cover_Small",
+    "fbx": "assets/raw/codex/RD_K_Cover_Small/RD_K_Cover_Small_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Drain_Grate",
+    "fbx": "assets/raw/codex/RD_K_Drain_Grate/RD_K_Drain_Grate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Drain_Slot",
+    "fbx": "assets/raw/codex/RD_K_Drain_Slot/RD_K_Drain_Slot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Tactile_Pad",
+    "fbx": "assets/raw/codex/RD_K_Tactile_Pad/RD_K_Tactile_Pad_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Bridge_Joint",
+    "fbx": "assets/raw/codex/RD_K_Bridge_Joint/RD_K_Bridge_Joint_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Tree_Grate",
+    "fbx": "assets/raw/codex/RD_K_Tree_Grate/RD_K_Tree_Grate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Pothole_A",
+    "fbx": "assets/raw/codex/RD_K_Pothole_A/RD_K_Pothole_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Pothole_B",
+    "fbx": "assets/raw/codex/RD_K_Pothole_B/RD_K_Pothole_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Crater_S",
+    "fbx": "assets/raw/codex/RD_K_Crater_S/RD_K_Crater_S_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Crater_M",
+    "fbx": "assets/raw/codex/RD_K_Crater_M/RD_K_Crater_M_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Crater_L",
+    "fbx": "assets/raw/codex/RD_K_Crater_L/RD_K_Crater_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Patch_A",
+    "fbx": "assets/raw/codex/RD_K_Patch_A/RD_K_Patch_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Patch_B",
+    "fbx": "assets/raw/codex/RD_K_Patch_B/RD_K_Patch_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_01",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_01/RD_K_Asphalt_Chunk_01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_02",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_02/RD_K_Asphalt_Chunk_02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_03",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_03/RD_K_Asphalt_Chunk_03_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_04",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_04/RD_K_Asphalt_Chunk_04_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_05",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_05/RD_K_Asphalt_Chunk_05_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_06",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_06/RD_K_Asphalt_Chunk_06_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_07",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_07/RD_K_Asphalt_Chunk_07_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Asphalt_Chunk_08",
+    "fbx": "assets/raw/codex/RD_K_Asphalt_Chunk_08/RD_K_Asphalt_Chunk_08_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_01",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_01/RD_K_Concrete_Chunk_01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_02",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_02/RD_K_Concrete_Chunk_02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_03",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_03/RD_K_Concrete_Chunk_03_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_04",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_04/RD_K_Concrete_Chunk_04_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_05",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_05/RD_K_Concrete_Chunk_05_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "kit": "roads",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_K_Concrete_Chunk_06",
+    "fbx": "assets/raw/codex/RD_K_Concrete_Chunk_06/RD_K_Concrete_Chunk_06_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetStreetLightSingle",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_StreetLight_Single",
+    "fbx": "assets/raw/codex/RD_S_StreetLight_Single/RD_S_StreetLight_Single_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetStreetLightDouble",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_StreetLight_Double",
+    "fbx": "assets/raw/codex/RD_S_StreetLight_Double/RD_S_StreetLight_Double_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetStreetLightOld",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_StreetLight_Old",
+    "fbx": "assets/raw/codex/RD_S_StreetLight_Old/RD_S_StreetLight_Old_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPedestrianLamp",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_PedestrianLamp",
+    "fbx": "assets/raw/codex/RD_S_PedestrianLamp/RD_S_PedestrianLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetTrafficSignalMast",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_TrafficSignal_Mast",
+    "fbx": "assets/raw/codex/RD_S_TrafficSignal_Mast/RD_S_TrafficSignal_Mast_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetTrafficSignalPost",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_TrafficSignal_Post",
+    "fbx": "assets/raw/codex/RD_S_TrafficSignal_Post/RD_S_TrafficSignal_Post_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignStop",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_Stop",
+    "fbx": "assets/raw/codex/RD_S_Sign_Stop/RD_S_Sign_Stop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignGiveWay",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_GiveWay",
+    "fbx": "assets/raw/codex/RD_S_Sign_GiveWay/RD_S_Sign_GiveWay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignSpeed",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_Speed",
+    "fbx": "assets/raw/codex/RD_S_Sign_Speed/RD_S_Sign_Speed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignNoEntry",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_NoEntry",
+    "fbx": "assets/raw/codex/RD_S_Sign_NoEntry/RD_S_Sign_NoEntry_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignCrossing",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_Crossing",
+    "fbx": "assets/raw/codex/RD_S_Sign_Crossing/RD_S_Sign_Crossing_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignStreetName",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_StreetName",
+    "fbx": "assets/raw/codex/RD_S_Sign_StreetName/RD_S_Sign_StreetName_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetSignOverhead",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Sign_Overhead",
+    "fbx": "assets/raw/codex/RD_S_Sign_Overhead/RD_S_Sign_Overhead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBollardSteel",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Bollard_Steel",
+    "fbx": "assets/raw/codex/RD_S_Bollard_Steel/RD_S_Bollard_Steel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBollardConcrete",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Bollard_Concrete",
+    "fbx": "assets/raw/codex/RD_S_Bollard_Concrete/RD_S_Bollard_Concrete_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBollardLight",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Bollard_Light",
+    "fbx": "assets/raw/codex/RD_S_Bollard_Light/RD_S_Bollard_Light_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBarrierJersey",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Barrier_Jersey",
+    "fbx": "assets/raw/codex/RD_S_Barrier_Jersey/RD_S_Barrier_Jersey_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBarrierWater",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Barrier_Water",
+    "fbx": "assets/raw/codex/RD_S_Barrier_Water/RD_S_Barrier_Water_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBarrierWorks",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Barrier_Works",
+    "fbx": "assets/raw/codex/RD_S_Barrier_Works/RD_S_Barrier_Works_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBarrierArm",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Barrier_Arm",
+    "fbx": "assets/raw/codex/RD_S_Barrier_Arm/RD_S_Barrier_Arm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetCone",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Cone",
+    "fbx": "assets/raw/codex/RD_S_Cone/RD_S_Cone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetFenceTemp",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Fence_Temp",
+    "fbx": "assets/raw/codex/RD_S_Fence_Temp/RD_S_Fence_Temp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPoleUtility",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_Pole_Utility",
+    "fbx": "assets/raw/codex/RD_S_Pole_Utility/RD_S_Pole_Utility_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetCCTVPole",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_S_CCTV_Pole",
+    "fbx": "assets/raw/codex/RD_S_CCTV_Pole/RD_S_CCTV_Pole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetACUnitWall",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_AC_Unit_Wall",
+    "fbx": "assets/raw/codex/RD_F_AC_Unit_Wall/RD_F_AC_Unit_Wall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBenchConcrete",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Bench_Concrete",
+    "fbx": "assets/raw/codex/RD_F_Bench_Concrete/RD_F_Bench_Concrete_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBenchSteel",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Bench_Steel",
+    "fbx": "assets/raw/codex/RD_F_Bench_Steel/RD_F_Bench_Steel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBikeRack",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_BikeRack",
+    "fbx": "assets/raw/codex/RD_F_BikeRack/RD_F_BikeRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBinRecycle",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Bin_Recycle",
+    "fbx": "assets/raw/codex/RD_F_Bin_Recycle/RD_F_Bin_Recycle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBinStreet",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Bin_Street",
+    "fbx": "assets/raw/codex/RD_F_Bin_Street/RD_F_Bin_Street_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetBusShelter",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_BusShelter",
+    "fbx": "assets/raw/codex/RD_F_BusShelter/RD_F_BusShelter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetCabinetUtility",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Cabinet_Utility",
+    "fbx": "assets/raw/codex/RD_F_Cabinet_Utility/RD_F_Cabinet_Utility_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetCratesMarket",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Crates_Market",
+    "fbx": "assets/raw/codex/RD_F_Crates_Market/RD_F_Crates_Market_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetDumpster",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Dumpster",
+    "fbx": "assets/raw/codex/RD_F_Dumpster/RD_F_Dumpster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetHydrant",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Hydrant",
+    "fbx": "assets/raw/codex/RD_F_Hydrant/RD_F_Hydrant_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetKioskInfo",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Kiosk_Info",
+    "fbx": "assets/raw/codex/RD_F_Kiosk_Info/RD_F_Kiosk_Info_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetLitterScatter",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Litter_Scatter",
+    "fbx": "assets/raw/codex/RD_F_Litter_Scatter/RD_F_Litter_Scatter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetMailbox",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Mailbox",
+    "fbx": "assets/raw/codex/RD_F_Mailbox/RD_F_Mailbox_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPalletStack",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Pallet_Stack",
+    "fbx": "assets/raw/codex/RD_F_Pallet_Stack/RD_F_Pallet_Stack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetParkingMeter",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_ParkingMeter",
+    "fbx": "assets/raw/codex/RD_F_ParkingMeter/RD_F_ParkingMeter_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPayphoneWall",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Payphone_Wall",
+    "fbx": "assets/raw/codex/RD_F_Payphone_Wall/RD_F_Payphone_Wall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPipeSteam",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Pipe_Steam",
+    "fbx": "assets/raw/codex/RD_F_Pipe_Steam/RD_F_Pipe_Steam_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetPlanterConcrete",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Planter_Concrete",
+    "fbx": "assets/raw/codex/RD_F_Planter_Concrete/RD_F_Planter_Concrete_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetTransformerBox",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Transformer_Box",
+    "fbx": "assets/raw/codex/RD_F_Transformer_Box/RD_F_Transformer_Box_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetTrashBags",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Trash_Bags",
+    "fbx": "assets/raw/codex/RD_F_Trash_Bags/RD_F_Trash_Bags_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetTreeGuard",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Tree_Guard",
+    "fbx": "assets/raw/codex/RD_F_Tree_Guard/RD_F_Tree_Guard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "StreetVendingBox",
+   "credit": "Codex Astra 6.3 (our own model, city roads kit 2026-12-15)",
+   "art": {
+    "name": "RD_F_Vending_Box",
+    "fbx": "assets/raw/codex/RD_F_Vending_Box/RD_F_Vending_Box_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
+    "normalOpenGL": true
    }
   }
  ]

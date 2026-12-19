@@ -344,6 +344,11 @@ std::string soundImpactCue(const DefDatabase& db, const Event& e, const SoundSte
         }
         case ProjectileHitKind::Rock: surface = "Stone"; old = "Impact_Rock"; break;
         case ProjectileHitKind::Building: {
+            // A building with its own struck sound (`visual.sound.hit`: the street props' poles, sign plates, cast iron).
+            if (const Def* struck = soundDef(db, e.struckDef); struck != nullptr && set == "Impact") {
+                const std::string own = soundSlot(*struck, "hit");
+                if (!own.empty() && db.find("SoundCues", own) != nullptr) return own;
+            }
             // A steel wall (Codex Astra 6.3's sounds): an arrow or pila glances, a bullet clangs, now and then whines off,
             // a heavy round punches through the 2 cm sheet.
             const char* steelHit = set == "Impact" ? (e.amount >= 25.0f ? "Pierce" : soundEventRoll(e, 0x57574c4cull) < 0.2 ? "Ricochet" : "Bullet") : "Blade";
@@ -586,6 +591,11 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 p.delay = 0.15f;
                 out.push_back(p);
             }
+            // A building with its own breaking sound (`visual.sound.wrecked`: a lamp head bursting, a shelter's glass, a
+            // hydrant), played at its middle; others stay with what the blast or blow already made.
+            const Def* wrecked = soundDef(db, e.def);
+            const std::string own = wrecked != nullptr ? soundSlot(*wrecked, "wrecked") : std::string();
+            if (!own.empty() && db.find("SoundCues", own) != nullptr) out.push_back(soundAt(own.c_str(), e.x, e.y, e.z));
             break;
         }
         case EventType::ShieldBlocked:
