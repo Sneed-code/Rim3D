@@ -225,7 +225,7 @@ These are not in this PR. Each is a separate thread after the art lands; the bui
    - run the art steps codex-models and codex-art, then solid-shapes;
    - measure Solids (`-run=SolidShapes -Only=FT_...`, `docs/design/solids.md`) and commit `Solids.json`.
 3. **Sounds:** copy the WAVs to `game/Content/Rim3D/Sounds/cues/FT_*/` and commit them.
-4. **Test:** `pcqueue.py test` with smokes `buildings`, `walls`, `holes`, and a new smoke `presets`. The `presets`
+4. **Test:** the PR test line (`docs/setup/pcqueue.md`) with smokes `buildings`, `walls`, `holes`, and a new smoke `presets`. The `presets`
    smoke places all 18 blueprints, builds them instantly, takes pictures, then shoots and blasts one wall, one door,
    one prop and a roof edge in each.
 5. **Merge and update:** auto-merge and the update job, per the standing rules.

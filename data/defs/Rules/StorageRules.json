@@ -1,0 +1,29 @@
+[
+  {
+    "defName": "StorageRules", "source": "Rim3D",
+    "buildingPriority": "Preferred",
+    "groups": {
+      "Items": {"any": true},
+      "Food": {"categories": ["Foods", "FoodRaw", "PreparedFood"], "parents": ["MealBase", "MeatBase"]},
+      "Meat": {"categories": ["MeatRaw"], "parents": ["MeatBase"]},
+      "Corpses": {"categories": ["MeatRaw"], "parents": ["MeatBase"]},
+      "Medicine": {"categories": ["Medicine"]},
+      "Drugs": {"categories": ["Drugs"]},
+      "Drinks": {"defs": ["Beer"]},
+      "Apparel": {"categories": ["Apparel"]},
+      "Weapons": {"parents": ["GunBase", "MeleeWeaponBase", "MineaxeBase", "WeaponPartBase"], "categories": ["WeaponParts"]},
+      "Books": {"defs": ["Book"]},
+      "Resources": {"categories": ["Metals", "Textiles", "Leathers", "Manufactured"],
+                    "stuffCategories": ["Metallic", "Woody", "Stony", "Fabric", "Leathery"],
+                    "parents": ["LeatherBase", "TextileBase", "WoolBase"]},
+      "Plants": {"categories": ["PlantMatter", "PlantFoodRaw"]},
+      "Fuel": {"defs": ["Chemfuel", "WoodLog"]},
+      "Silver": {"defs": ["Silver"]},
+      "Valuables": {"defs": ["Silver", "Gold", "Jade", "Plasteel", "Uranium"]},
+      "Feed": {"categories": ["AnimalFeed"], "defs": ["Hay", "Kibble"]},
+      "Wool": {"parents": ["WoolBase"]},
+      "Eggs": {"categories": ["EggsFertilized", "EggsUnfertilized"]}
+    },
+    "note": "Storage buildings (docs/design/storage-buildings.md): a building with building.storeShows {slots, stores} or RimWorld's building.storageStacksPerCell stores items on its own cells, up to `slots` stacks in all (or storageStacksPerCell a cell). `stores` names groups here; an item is in a group by its thingCategories (Apparel: any item with an apparel block), its stuff categories, a parent def anywhere up its chain, or its defName. No `stores`: every item. Buildings store at buildingPriority (RimWorld's shelf default is Preferred). Corpses are not items here and are never shelved; the group keeps raw meat on the carcass rail."
+  }
+]
