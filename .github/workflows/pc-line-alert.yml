@@ -1,0 +1,34 @@
+name: PC line alert
+
+# The PC's PR test line (tools/prline/backlog.py `watch`, every 15 min) sends a repository_dispatch when it is dead,
+# silent, held by a failed PR for 30+ min, or its game update failed, and once more when it recovers. This run turns
+# that into a comment on the "PC line alerts" issue that @-mentions sneed. The PC posts as sneed's own account and
+# GitHub never notifies anyone of their own @-mention, so the bot says it. No Claude is involved; a run takes seconds.
+on:
+  repository_dispatch:
+    types: [pc-line-alert]
+
+permissions:
+  issues: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comment on the alerts issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TEXT: ${{ github.event.client_payload.text }}
+        run: |
+          n=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+                --jq '[.[] | select(.title == "PC line alerts" and (.pull_request | not))][0].number // empty')
+          if [ -z "$n" ]; then
+            out=$(gh api "repos/$REPO/issues" -f title="PC line alerts" \
+                    -f body="Alerts from the PC's PR test line (tools/prline/backlog.py watch). Each problem gets one comment, and one more when it is fixed. Keep this issue open.")
+            n=$(echo "$out" | jq -r .number)
+            node=$(echo "$out" | jq -r .node_id)
+            gh api graphql -f query="mutation { pinIssue(input: {issueId: \"$node\"}) { issue { number } } }" || true
+          fi
+          gh api "repos/$REPO/issues/$n/comments" -f body="@Sneed-code $TEXT"

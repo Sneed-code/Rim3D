@@ -295,6 +295,16 @@ void UWallHoleSubsystem::UpdateWalls()
 	{
 		Camera = Cam->GetCameraLocation();
 	}
+	// The walls holed when this game was first seen count as loaded.
+	if (PrimedFor != static_cast<const void*>(&Game))
+	{
+		PrimedFor = static_cast<const void*>(&Game);
+		LoadedHoles.Reset();
+		for (const TPair<uint32, UBuildingSubsystem::FHoleWall>& Pair : Buildings->GetHoledWalls())
+		{
+			LoadedHoles.Add(Pair.Key);
+		}
+	}
 	bSettled = true;
 	TSet<uint32> Seen;
 	static const TMap<uint32, UBuildingSubsystem::FHoleWall> NoWalls;
@@ -395,7 +405,10 @@ void UWallHoleSubsystem::UpdateWalls()
 			continue;
 		}
 		Seen.Add(Pair.Key);
-		const bool bNew = !Walls.Contains(Pair.Key);
+		// A wall holed when the game was loaded shows its holes without chunks (rubble only); a wall first holed later is
+		// live damage and throws its pieces, even when every hit of a burst landed before its kit was ready (PC test at
+		// 5ef81c2: 24 shots in 6 frames, no chunks).
+		const bool bNew = !Walls.Contains(Pair.Key) && LoadedHoles.Contains(Pair.Key);
 		FHoled& Wall = Walls.FindOrAdd(Pair.Key);
 		Wall.SeenFrame = Frame;
 		Wall.Level = Info.Level;
@@ -646,6 +659,9 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 	TArray<FVector2D> UVs[3];
 	TArray<FLinearColor> Colors[3];
 	const FLinearColor OuterColor = bTinted ? Color : FLinearColor::White;
+	// The cut faces' photo inside is tinted toward the stuff colour, never darkened by it: dark stuffs (granite, steel)
+	// multiplied the insides and chunks nearly black (PC pictures at 461ff03).
+	const FLinearColor InsideColor = FMath::Lerp(Color, FLinearColor::White, 0.65f);
 	for (size_t P = 0; P < Kit.pieces.size(); ++P)
 	{
 		if (Carved.state[P] != wfx::PieceState::There)
@@ -672,7 +688,7 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 				continue;
 			}
 			const int32 S = Face.outer ? 0 : 1;
-			HoleAppendFace(Face, FVector::ZeroVector, Face.outer ? OuterColor : Color, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
+			HoleAppendFace(Face, FVector::ZeroVector, Face.outer ? OuterColor : InsideColor, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
 		}
 	}
 	int32 Runs = 0;
@@ -830,6 +846,9 @@ void UWallHoleSubsystem::SpawnChunk(uint32 Id, FHoled& Wall, const TArray<int32>
 	TArray<FVector2D> UVs[2];
 	TArray<FLinearColor> Colors[2];
 	const FLinearColor OuterColor = bTinted ? Color : FLinearColor::White;
+	// The cut faces' photo inside is tinted toward the stuff colour, never darkened by it: dark stuffs (granite, steel)
+	// multiplied the insides and chunks nearly black (PC pictures at 461ff03).
+	const FLinearColor InsideColor = FMath::Lerp(Color, FLinearColor::White, 0.65f);
 	for (const int32 P : Pieces)
 	{
 		for (const wfx::Face& Face : Kit.pieces[static_cast<size_t>(P)].faces)
@@ -845,7 +864,7 @@ void UWallHoleSubsystem::SpawnChunk(uint32 Id, FHoled& Wall, const TArray<int32>
 				continue;
 			}
 			const int32 S = Face.outer ? 0 : 1;
-			HoleAppendFace(Face, Centre, Face.outer ? OuterColor : Color, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
+			HoleAppendFace(Face, Centre, Face.outer ? OuterColor : InsideColor, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
 		}
 	}
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder);
