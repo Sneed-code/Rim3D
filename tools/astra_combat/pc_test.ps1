@@ -25,7 +25,7 @@ function Report($outcome) {
   if ($results.Count -gt 0) { $lines += ("Smokes: " + (($results.GetEnumerator() | ForEach-Object { "$($_.Key) $($_.Value)" }) -join ", ") + " (0 = pass).") }
   Add-Content -Path $note -Value $lines -Encoding UTF8
   git add $note
-  git -c user.name="Rim3D PC" -c user.email="noreply@example.com" commit --quiet -m "PC test $Tag: $outcome"
+  git -c user.name="Rim3D PC" -c user.email="noreply@example.com" commit --quiet -m "PC test ${Tag}: $outcome"
   git push --quiet origin "HEAD:$Branch"
   Say "reported to $Branch (push exit $LASTEXITCODE)"
 }

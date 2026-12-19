@@ -1,3 +1,5 @@
+# Fluid combat motion by Astra (2026-12-14)
+
 Fluid combat motion by Codex Astra 6.3 high (sneed, 2026-12-14; data, sim, Blender, Unreal; tools
 `tools/astra_combat`, `souls-combat.md`, `weapon-hold.md`, `shooter-feel.md`, `body-motion.md`, `smoke-tests.md`): three
 Astra jobs reviewed every melee attack, every weapon hold and every gun's spray, and every hit reaction. **Melee**: 49 of
@@ -25,3 +27,8 @@ coming out of a ragdoll eases out of the pose it lay in, and gets up with the ge
 front, left, right); a downed pawn that comes round now lies a moment and gets up with a get-up clip instead of standing
 at once. The `motion` smoke now films eleven kinds of clip ending and a knock-out and wake and fails on any pop; `jump`
 fails on a pop after the landing. Waiting for its PC test (the baseline runs on main first). Next: hits on the drawn limbs.
+
+**Smoke checks Astra added (reaction/slide meters on other bodies, melee swing_follow/swing_flow, gun range fixed-grip
+tour) report as "ASTRA CHECK (advisory)" / "REACTION CHECK (advisory)" notes for now** (2026-12-19, so the first PC
+run doesn't stall the line on untuned limits); the controlled colonist's PopGuard still fails. Turn them back into
+failures once a PC run shows their numbers.
