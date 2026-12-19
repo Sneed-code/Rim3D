@@ -1,5 +1,5 @@
 """The PC's PR test line (docs/setup/pcqueue.md "PR tests", sneed 2026-12-18): one PR at a time, each in its own test
-copy C:\\Dev\\Rim3D-pr<N>. Pass -> merge (CI green) -> delete the copy -> game update. A failed PR holds the line until its
+copy C:\\Dev\\Rim3D-pr<N>. Pass -> merge (CI green) -> next one; one game update when the line is empty. A failed PR holds the line until its
 fix is pushed. Number tweaks (tools/fastlane.py says which) skip the copy and the test.
 
 Runs from C:\\Dev\\Rim3D-backlog; the repo's tools/prline is the source. A higher VERSION there installs itself.
@@ -29,15 +29,17 @@ import pcqueue  # noqa: E402
 HOME = Path(r"C:\Dev\Rim3D-backlog")
 QUEUE = r"C:\Dev\Rim3D\game\Saved\PcQueue"
 GAME = Path(r"C:\Dev\Rim3D")
+MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest main without touching the game folder
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 3  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 7  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
 RESUME = datetime.time(9, 0)
 NOWIN = 0x08000000
+CHECKS_FAILED = "GitHub's checks failed"
 
 
 def now():
@@ -103,6 +105,8 @@ def waitQueue(what):
     def busy():
         run = [pcqueue.pcqRead(p) or {} for p in (Path(QUEUE) / "running").glob("*.json")]
         wait = [pcqueue.pcqRead(p) or {} for p in (Path(QUEUE) / "pending").glob("*.json")]
+        skip = setting("ignoreQueueJobs", []) or []  # ids of queue jobs the line need not wait for
+        run = [j for j in run if j.get("id") not in skip]
         return any(j.get("lane") != "side" for j in run) or any(j.get("kind") == "game-update" for j in wait)
 
     def free():  # between two queue jobs it looks free for a few seconds: look twice
@@ -191,6 +195,14 @@ def workerAlive(pr):
         return pcqueue.pcqProcessAlive(int((HOME / f"pr{pr}.pid").read_text().strip()))
     except (OSError, ValueError):
         return False
+
+
+def setting(key, default=None):
+    """settings.json beside this script, read again every time, so a change counts from the next look (no restart)."""
+    try:
+        return json.loads((HOME / "settings.json").read_text(encoding="utf-8-sig")).get(key, default)
+    except (OSError, ValueError, AttributeError):
+        return default
 
 
 def readTodo():
@@ -316,17 +328,67 @@ def runUpd(root, args, logf):
                               stderr=subprocess.STDOUT, creationflags=NOWIN).returncode
 
 
-def mirrorExports(root):
+def repoFile(rel):
+    """A file of the newest main. Not from the game folder: that one is only updated when the line is empty."""
+    if (MERGE / ".git").exists():
+        prtest.git(MERGE, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", check=False)
+        r = prtest.git(MERGE, "show", f"origin/main:{rel}", check=False)
+        if r.returncode == 0:
+            return r.stdout
+    try:
+        return (GAME / rel).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def artSource():
+    """Where a new copy gets its art: the last merged PR's copy (the game folder is behind until the line is empty, and
+    every copy would make the art of all PRs merged since again), else the game folder."""
+    try:
+        p = Path((HOME / "artsource.txt").read_text(encoding="utf-8").strip())
+        if (p / ".git").exists() and (p / "game" / "Content").is_dir():
+            return p
+    except OSError:
+        pass
+    return GAME
+
+
+def setArtSource(copy):
+    """The merged PR's copy is the next art source; the one before it is deleted (copy None: both are done with)."""
+    f = HOME / "artsource.txt"
+    old = artSource()
+    if copy is None:
+        f.unlink(missing_ok=True)
+    else:
+        f.write_text(str(copy), encoding="utf-8")
+    if old != GAME and old != copy:
+        safeDelete(old)
+        log(f"deleted {old}; game Content there: {(GAME / 'game' / 'Content').is_dir()}; "
+            f"{shutil.disk_usage('C:/').free / 2 ** 30:.0f} GB free")
+
+
+def mirrorExports(root, src):
     """The Unreal export steps' outputs in game/Saved (MetaHumanHair, ScanSkin...): prtest only mirrors Blender steps'
     outputs, so every fresh copy redid the exports and then 2 h of hair and skin behind them."""
-    steps = json.loads((GAME / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+    steps = json.loads((src / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
     dirs = {"/".join(m.replace("\\", "/").split("/")[:3]) for st in steps for m in st.get("makes", [])
             if m.replace("\\", "/").startswith("game/Saved/") and m.replace("\\", "/").count("/") >= 3}
     for rel in sorted(dirs):
-        if (GAME / rel).is_dir() and not prtest.isLink(GAME / rel):
+        if (src / rel).is_dir() and not prtest.isLink(src / rel):
             log(f"mirroring {rel}")
-            if not prtest.mirror(GAME / rel, root / rel):
+            if not prtest.mirror(src / rel, root / rel):
                 log(f"mirroring {rel} failed: steps that read it may rerun")
+
+
+def relocate(copy):
+    """Materials files name their textures by full path, some in the copy their art came from (deleted later): this copy's."""
+    for f in (copy / "game" / "Saved" / "MakeHuman").rglob("materials.json"):
+        old = f.read_bytes()
+        new = re.sub(rb"Rim3D-pr\d+(?=\\\\|/)", copy.name.encode(), old)
+        if new != old:
+            st = f.stat()
+            f.write_bytes(new)
+            os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))  # same time: not a changed input of the art steps
 
 
 def gameUpdate(tag):
@@ -365,11 +427,13 @@ def onNewestMain(warm, sha):
 
 def fastLane(pr):
     """Only numbers in existing data files changed (docs/setup/fastlane.md)? Anything but exit 0 means the normal test."""
-    script = GAME / "tools" / "fastlane.py"
-    if not script.exists():
+    text = repoFile("tools/fastlane.py")
+    if not text:
         return False
+    script = HOME / "fastlane.py"
+    script.write_text(text, encoding="utf-8")
     try:
-        r = subprocess.run([sys.executable, str(script), "--pr", str(pr)], cwd=str(GAME), capture_output=True, text=True,
+        r = subprocess.run([sys.executable, str(script), "--pr", str(pr)], cwd=str(HOME), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=120, creationflags=NOWIN)
     except (OSError, subprocess.SubprocessError) as ex:
         log(f"fastlane.py did not answer ({ex}): normal test")
@@ -423,30 +487,41 @@ def one(pr):
     waitDay("setup")
     if e.get("passedSha") == sha:  # passed earlier, only the merge was held up
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, e.get("passedNote", ""))
-    # GitHub's checks first: red costs no PC time, still running is looked at every minute.
+    # The PC compiles and tests while GitHub's checks run (sneed 2026-12-19); mergePr still merges only on green. A red
+    # check fails the PR like a PC fail, looked at here, after the compile and before each smoke.
     ci = prtest.ciState(sha, cfg)
     if ci == "red":
-        return fail("GitHub's checks failed", sha=sha)
-    if ci == "pending" and not prtest.noChecks(sha, cfg):
-        editTodo(pr, status="todo", note="GitHub's checks still running", notBefore=time.time() + 60)
-        log("GitHub's checks still running: looking again in a minute")
-        return 0
+        return fail(CHECKS_FAILED, sha=sha)
     if fastLane(pr):
+        if ci == "pending" and not prtest.noChecks(sha, cfg):  # nothing to do on the PC meanwhile
+            editTodo(pr, status="todo", note="GitHub's checks still running", notBefore=time.time() + 60)
+            log("GitHub's checks still running: looking again in a minute")
+            return 0
         event(f"PR {pr}: fast lane (only numbers changed: no PC test)")
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
     setup = marker.with_name("setup.txt")  # the PR commit merged here: an interrupted test goes on with its art steps
-    if setup.exists() and setup.read_text().strip() == sha and not onNewestMain(warm, sha):
-        marker.unlink(missing_ok=True)
-        setup.unlink(missing_ok=True)
+    if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
+        before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
+        if onNewestMain(warm, sha):
+            setup.write_text(sha)
+            if prtest.gitOut(warm.w, "rev-parse", "HEAD") != before:
+                marker.unlink(missing_ok=True)  # main brought something new: compile and art steps look again
+        else:
+            marker.unlink(missing_ok=True)
+            setup.unlink(missing_ok=True)
     resume = False
     if marker.exists() and marker.read_text().strip() == sha:
         resume = prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0
     if resume:
         log("art already done for this commit: build what changed, then smokes")
+        waitDay("compile")
+        waitQueue("compile")
         ok, blog = warm.build(tag)
         if not ok:
             return fail("compile failed", sha=sha, log=str(blog), errors=prtest.errorLines(blog))
+        if prtest.ciState(sha, cfg) == "red":
+            return fail(CHECKS_FAILED, sha=sha)
         base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
         return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail)
     if (setup.exists() and setup.read_text().strip() == sha
@@ -456,9 +531,14 @@ def one(pr):
     else:
         marker.unlink(missing_ok=True)
         setup.unlink(missing_ok=True)
+        src = artSource()
+        if src != copy:
+            cfg["game"], warm.game = str(src), src
+        log(f"new copy with the art of {warm.game}")
         warm.ensure()
         warm.reset("FETCH_HEAD", from_origin=True)
-        mirrorExports(copy)
+        mirrorExports(copy, Path(cfg["game"]))
+        relocate(copy)
         base = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         prtest.git(warm.w, "fetch", "--quiet", "origin", branch)
         r = prtest.git(warm.w, "-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff",
@@ -474,6 +554,8 @@ def one(pr):
     ok, blog = warm.build(tag)
     if not ok:
         return fail("compile failed", sha=sha, log=str(blog), errors=prtest.errorLines(blog))
+    if prtest.ciState(sha, cfg) == "red":
+        return fail(CHECKS_FAILED, sha=sha)
 
     with ArtSlot():
         waitDay("art steps")
@@ -501,6 +583,8 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
     outcome = {}
     for spec in specs:
         waitDay("smoke " + spec)
+        if prtest.ciState(sha, cfg) == "red":
+            return fail(CHECKS_FAILED, sha=sha)
         with Lock("smoke"):
             waitQueue("smoke")
             waitRam(6, "smoke")
@@ -537,14 +621,12 @@ def mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note):
         return fail(f"passed with {note}; {why}", sha=sha)
     setStatus(pr, "merged", "passed with " + note)
     event(f"PR {pr} MERGED (passed with {note})")
-    try:  # right away, so the copies never pile up on C; a failed PR keeps its copy until it passes
-        safeDelete(copy)
-        log(f"deleted {copy}; game Content there: {(GAME / 'game' / 'Content').is_dir()}; "
-            f"{shutil.disk_usage('C:/').free / 2 ** 30:.0f} GB free")
+    (HOME / "update.due").write_text(str(pr))  # schedStep: once the line is empty, or now (setting)
+    try:  # this copy's art goes into the next one; only the newest merged copy is kept, and none once the line is empty
+        if note != "fast lane" and (copy / "game" / "Content").is_dir():
+            setArtSource(copy)
     except Exception as ex:  # noqa: BLE001
-        log(f"deleting {copy} failed: {ex}")
-    uok, ulog = gameUpdate(tag)
-    event(f"game update after PR {pr}: {'ok' if uok else 'FAILED, log ' + str(ulog)}")
+        log(f"deleting an old copy failed: {ex}")
     return 0
 
 
@@ -587,21 +669,22 @@ def sched():
 
 
 def installNewer():
-    """A higher VERSION in the game folder's tools/prline replaces the files here, between two PRs; a fresh scheduler
+    """A higher VERSION in main's tools/prline replaces the files here, between two PRs; a fresh scheduler
     takes over."""
-    src = GAME / "tools" / "prline"
     try:
-        text = (src / "backlog.py").read_text(encoding="utf-8")
+        text = repoFile("tools/prline/backlog.py")
         new = int(re.search(r"^VERSION = (\d+)", text, re.M).group(1))
         if new <= VERSION:
             return False
         compile(text, "backlog.py", "exec")
-    except (OSError, AttributeError, SyntaxError, ValueError):
+    except (OSError, AttributeError, SyntaxError, TypeError, ValueError):
         return False
-    for f in ("upd.py", "backlog.py"):
-        tmp = HOME / (f + ".new")
-        shutil.copyfile(src / f, tmp)
-        os.replace(tmp, HOME / f)
+    upd = repoFile("tools/prline/upd.py")
+    for f, text in (("upd.py", upd), ("backlog.py", text)):
+        if not text:
+            continue
+        (HOME / (f + ".new")).write_text(text, encoding="utf-8")
+        os.replace(HOME / (f + ".new"), HOME / f)
     log(f"installed version {new} from the repo")
     (HOME / "sched.pid").unlink(missing_ok=True)
     startSched()
@@ -632,13 +715,22 @@ def schedStep(procs, hang, state):
                     log(f"PR {x['pr']}: no work for 40 min, stopping its worker")
                     pcqueue.pcqKillPids(tree)
         requeueChanged()
-    if not procs and not adopted and installNewer():
-        return True
+    if not procs and not adopted and time.time() - state.get("version", 0) > 600:
+        state["version"] = time.time()
+        if installNewer():
+            return True
     left = [x for x in readTodo() if x["status"] in ("todo", "failed", "running")]
     # No shuffling (sneed 2026-12-18 23:04): the first PR that isn't merged is worked on until it is. A failed one holds
     # the line until its fix is pushed (requeueChanged), then it is tested again at once.
     todo = [x for x in left[:1] if x["status"] == "todo" and x.get("notBefore", 0) < time.time()]
+    each = setting("updateAfterEachMerge", False) is True
+    if (each or not left) and not procs and not adopted and (HOME / "update.due").exists():
+        (HOME / "update.due").unlink()
+        ok, ulog = gameUpdate("line")  # the line waits for it: one job at a time on the PC
+        event(f"game update: {'ok' if ok else 'FAILED, log ' + str(ulog)}")
+        return False
     if not left and not procs and not adopted:
+        setArtSource(None)
         event("backlog: nothing left to run")
         return True
     if (todo and len(procs) + adopted < MAX_PAR and not night() and time.time() - state["start"] > 300
