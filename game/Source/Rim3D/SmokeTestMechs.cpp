@@ -405,9 +405,10 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// centroid and the low walkers are already near the ground).
 			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
 			// (The tilt of its heaviest part and the times its legs were made to give way are reported to tell why.)
+			// A chassis tipped past 45 degrees is down even when a leg or arm still reaches high (the centurion on its side).
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
 			const float Tilt = Actor->GetWreckChassisTilt();
-			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f)
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f)
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, %d collapse steps)"), *Def, Top, Stand, Tilt,
 					Actor->GetWreckCollapseSteps()));
