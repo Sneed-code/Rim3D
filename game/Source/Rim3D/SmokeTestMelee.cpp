@@ -37,6 +37,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -258,6 +259,32 @@ namespace
 		}
 	}
 
+	// The Crashlanded start gives the protagonist the bolt-action rifle (Scenarios.json giveTo "protagonist"); the melee
+	// smoke starts from empty hands and lays out its own weapons, so that rifle goes.
+	void MeleeSmokeEmptyHands(colony::Sim& Sim, colony::Entity Pawn)
+	{
+		entt::registry& Registry = Sim.things().registry();
+		colony::Gear* Gear = Registry.try_get<colony::Gear>(Pawn);
+		if (!Gear)
+		{
+			return;
+		}
+		std::vector<colony::Entity> Gone = Gear->stowed;
+		Gone.push_back(Gear->weapon);
+		Gone.push_back(Gear->offhand);
+		Gear->weapon = colony::kNoEntity;
+		Gear->offhand = colony::kNoEntity;
+		Gear->stowed.clear();
+		for (const colony::Entity Item : Gone)
+		{
+			if (Item != colony::kNoEntity && Registry.valid(Item))
+			{
+				Gear->inventory.erase(std::remove(Gear->inventory.begin(), Gear->inventory.end(), Item), Gear->inventory.end());
+				Sim.things().destroy(Item);
+			}
+		}
+	}
+
 	void MeleeSmokeSkill(colony::Sim& Sim, colony::Entity Pawn, int Level)
 	{
 		colony::Colonist& Record = Sim.things().registry().get_or_emplace<colony::Colonist>(Pawn);
@@ -418,6 +445,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			Fail(TEXT("setup: no protagonist"));
 			return;
 		}
+		MeleeSmokeEmptyHands(*const_cast<colony::Sim*>(B->GetSim()), State->Me);
 		State->Start = FVector2D(Me->x, Me->y);
 		State->Cell = colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
 		B->Submit(colony::SpawnThingCommand{"Gun_BoltActionRifle", colony::CellPos{State->Cell.x - 2, State->Cell.y + 4, 0}, 1});
@@ -1107,7 +1135,6 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 	}, 0.5f, 3.5f, [=, this]()
 	{
-		USimSubsystem* B = Bridge();
 		const colony::ThingView* Me = Snapshot(State->Me);
 		ASimPawnActor* Actor = ActorOf(State->Me);
 		if (!Me || !Actor)
@@ -1115,42 +1142,31 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			return;
 		}
 		BodyView(State->Me, 150.0, 170.0, 130.0);
-		if (State->bPaused)
+		// The right mouse with the gladius (sneed 2026-12-02/06, MeleeRules weaponGuard false, melee.md): no melee weapon
+		// is held up to block any more, so the button asks for nothing and the blade stays where it is.
+		if (Me->meleePhase == colony::MeleePhase::Ready)
 		{
-			return;
+			State->bSent = Weapons()->Block() || State->bSent;
 		}
-		if (!State->bSent && Me->meleePhase == colony::MeleePhase::Ready)
-		{
-			State->bSent = Weapons()->Block();
-		}
+		State->bPaused = State->bPaused || Me->blocking;
 		State->MaxBlock = FMath::Max(State->MaxBlock, Actor->GetBlockBlend());
-		if (State->bSent && Me->blocking && Actor->GetBlockBlend() >= 0.99f)
-		{
-			State->bPaused = true;
-			B->SetSpeed(0);
-		}
 	}, [=, this]()
 	{
 		UWeaponDrawSubsystem* W = Weapons();
-		ASimPawnActor* Actor = ActorOf(State->Me);
-		if (!State->bPaused || !Actor)
+		const bool bGuards = Bridge()->GetSim() && Bridge()->GetSim()->melee().weaponGuards(State->Me);
+		if (bGuards)
 		{
-			Fail(FString::Printf(TEXT("block: the blade never came all the way up (most %.2f)"), State->MaxBlock));
-			Bridge()->SetSpeed(1);
-			return;
+			Notes.Add(TEXT("block: MeleeRules let the gladius guard again; this phase checks the 2026-12-02 rule (no weapon guard)"));
 		}
-		FVector Location;
-		FRotator Rotation;
-		Actor->GetMeleeWeaponPose(Location, Rotation);
-		if (W->GetBlockActions() - State->BlocksAtStart < 1)
+		else if (State->bSent || State->bPaused || W->GetBlockActions() - State->BlocksAtStart > 0 || State->MaxBlock > 0.1f)
 		{
-			Fail(TEXT("block: the sim reported no raised weapon (PawnAction Block)"));
+			Fail(FString::Printf(TEXT("block: the gladius was held up to block (asked %d, sim blocking %d, blade up %.2f), but no melee weapon guards since sneed 2026-12-02"),
+				State->bSent ? 1 : 0, State->bPaused ? 1 : 0, State->MaxBlock));
 		}
-		if (FMath::Abs(Location.Y) > 6.0 || Location.Z < 108.0 || FMath::Abs(FRotator::NormalizeAxis(static_cast<float>(Rotation.Yaw)) - 90.0f) > 12.0f)
+		else
 		{
-			Fail(FString::Printf(TEXT("block: the blade is held at %s turned %s, expected across the chest (y near 0, z above 108, turned 90 degrees)"), *Location.ToString(), *Rotation.ToString()));
+			Notes.Add(TEXT("block: the right mouse with the gladius raised nothing (no weapon guard, sneed 2026-12-02)"));
 		}
-		Notes.Add(FString::Printf(TEXT("block: the blade is across the chest at %s"), *Location.ToString()));
 		Bridge()->SetSpeed(1);
 	});
 
@@ -1265,9 +1281,10 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		{
 			Fail(FString::Printf(TEXT("duel: %d sidesteps reported by the sim and %d played on screen"), Dodges, DodgesPlayed));
 		}
-		if (Blocks < 1 || State->MaxBlock < 0.9f)
+		// No melee weapon guards since sneed 2026-12-02 (MeleeRules weaponGuard false): the club and the gladius never go up.
+		if (!Bridge()->GetSim()->melee().weaponGuards(State->Defender) && (Blocks > 0 || State->MaxBlock > 0.1f))
 		{
-			Fail(FString::Printf(TEXT("duel: %d raised weapons reported by the sim, the blade came up %.2f of the way"), Blocks, State->MaxBlock));
+			Fail(FString::Printf(TEXT("duel: %d raised weapons reported by the sim, the blade came up %.2f of the way, but no melee weapon guards since 2026-12-02"), Blocks, State->MaxBlock));
 		}
 		if (W->GetHitsSeen() - State->HitsAtStart + Blocked < 1)
 		{
