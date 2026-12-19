@@ -87,6 +87,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class LandingSystem;
+class StarPortSystem;
 class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
@@ -547,6 +548,8 @@ public:
     const TradeSystem& trade() const { return *trade_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
+    StarPortSystem& starPorts() { return *starPorts_; }
+    const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
@@ -660,6 +663,7 @@ private:
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);
+    float crushAhead(uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed);
     // True when this AI pawn would sprint by what it does (pawnSprinting before stamina is looked at).
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;
@@ -823,6 +827,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system

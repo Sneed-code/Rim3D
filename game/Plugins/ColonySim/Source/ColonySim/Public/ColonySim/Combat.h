@@ -645,6 +645,9 @@ public:
     // before-destroy hook and is destroyed. True if it was destroyed; false for a thing without hit points or one
     // that still stands.
     bool damageBuilding(Entity building, int damage);
+    // A heavy machine driving over a plant (docs/design/tank.md "Weight"): hurtPlant from outside, so a tree it fells
+    // falls away from it.
+    bool crushPlant(CellPos c, int damage, float fromX, float fromY) { return hurtPlant(c, damage, fromX, fromY); }
     // A melee blow (`melee`) or a shot that met a building or a tree (`hit` from trace, kind Building or Plant) takes
     // `amount` times StructureDamageRules' factor off it (sneed 2026-11-20: melee whole, shots half; docs/design/
     // structure-damage.md). Destroys what reaches 0. Returns the hit points taken (0 for something that can't be hurt).

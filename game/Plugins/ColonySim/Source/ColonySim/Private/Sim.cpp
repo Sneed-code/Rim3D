@@ -43,6 +43,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
@@ -609,6 +610,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
+    // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
+    starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    // Tanks (docs/design/tank.md): rounds topped up on a yard or pad, and a heavy machine drives through what is in its way.
+    aircraft_->setResupply([this](uint32_t faction, float x, float y) { return faction == kPlayerFaction && starPorts_->serviced(x, y); });
+    aircraft_->setCrush([this](uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed) {
+        return crushAhead(id, x, y, dirX, dirY, halfWidth, mass, speed);
+    });
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe); });
+    jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
+        std::string why;
+        starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
+    });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
@@ -791,6 +804,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roofCollapse_ = std::make_unique<RoofCollapse>(map_, *rooms_, *things_, *health_, *defs_);
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
+    roofCollapse_->setBeforeDestroy([this](Entity building) { noteWreck(building); });
     construction_->setUpperFloors(upperFloors_.get());
     jobs_->setUpperFloors(upperFloors_.get());
     pitchedRoofs_ = std::make_unique<PitchedRoofs>(map_, *things_, *construction_, *defs_, events_);
@@ -3515,6 +3529,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
+    construction_->stepDeferred();  // plans upstairs waiting for their floor (pre-made blueprints)
     dropLostDecks();
     if (calendar) {
         SimLap lap(profile_, "power");
@@ -4676,6 +4691,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spread = spec != nullptr ? AircraftSystem::riderSpread(*spec, a.heat) : 0.0f;
         view.spinUp = spec != nullptr && spec->spinUpSteps > 0 ? static_cast<float>(a.spinUp) / static_cast<float>(spec->spinUpSteps) : 1.0f;
         view.health = spec != nullptr && spec->maxHp > 0.0f ? std::clamp(a.hp / spec->maxHp, 0.0f, 1.0f) : 1.0f;
+        view.trackL = a.trackL;
+        view.trackR = a.trackR;
+        view.ammo = a.ammo;
+        view.ammoMax = spec != nullptr ? spec->cannonAmmo : 0;
+        view.loaded = spec != nullptr && a.reload > 0 ? 1.0f - static_cast<float>(a.reload) / static_cast<float>(spec->cannonReloadSteps) : 1.0f;
+        view.smokeLeft = a.smokeLeft;
+        view.cannonFired = a.cannonFired;
+        view.smokeFired = a.smokeFired;
+        view.cookedOff = a.phase == AircraftPhase::Wreck && a.blastAt < 0;
+        view.phaseSeconds = static_cast<float>(time_.steps - a.phaseStep) / static_cast<float>(kStepsPerRealSecondAt1x);
         view.ground = map_.heightAt(a.x, a.y);
         view.rider = a.rider;
         view.faction = a.faction;

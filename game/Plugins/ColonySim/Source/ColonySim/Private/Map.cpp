@@ -1021,6 +1021,39 @@ bool Map::setUpperFloor(CellPos c, bool floor) {
     return true;
 }
 
+DefId Map::upperFloorStyle(CellPos c) const {
+    if (c.level < 1 || !inBounds(c)) {
+        return DefId{};
+    }
+    const UpperChunk* chunk = upperChunk(c);
+    const int value = chunk != nullptr ? chunk->floor[upperSlot(c)] : 0;
+    return value >= 2 && static_cast<size_t>(value - 2) < floorStyles_.size() ? floorStyles_[static_cast<size_t>(value - 2)] : DefId{};
+}
+
+bool Map::setUpperFloorStyle(CellPos c, DefId style) {
+    if (!upperFloor(c)) {
+        return false;
+    }
+    uint8_t value = 1;
+    if (style.valid()) {
+        auto it = std::find(floorStyles_.begin(), floorStyles_.end(), style);
+        if (it == floorStyles_.end()) {
+            if (floorStyles_.size() >= 254) {
+                return false;
+            }
+            floorStyles_.push_back(style);
+            it = floorStyles_.end() - 1;
+        }
+        value = static_cast<uint8_t>(2 + (it - floorStyles_.begin()));
+    }
+    uint8_t& slot = upperChunkFor(c).floor[upperSlot(c)];
+    if (slot != value) {
+        slot = value;
+        ++upperFloorChanges_;
+    }
+    return true;
+}
+
 std::vector<CellPos> Map::upperFloorCells() const {
     std::vector<CellPos> out;
     for (size_t k = 0; k < upper_.size(); ++k) {
@@ -1055,6 +1088,11 @@ uint64_t Map::upperFloorHash() const {
             if (chunk->floor[static_cast<size_t>(i)] != 0) {
                 hash ^= static_cast<uint64_t>(k) * static_cast<uint64_t>(UpperChunk::kCells) + static_cast<uint64_t>(i);
                 hash *= 0x100000001B3ULL;
+                if (const uint8_t value = chunk->floor[static_cast<size_t>(i)]; value >= 2) {
+                    // A floor's look (the def that laid it), by def id, not the order the map met them in.
+                    hash ^= static_cast<uint64_t>(floorStyles_[static_cast<size_t>(value - 2)].value) + 0x51ULL;
+                    hash *= 0x100000001B3ULL;
+                }
             }
         }
     }

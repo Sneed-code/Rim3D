@@ -507,6 +507,9 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Pilot.up = (IsDown(PC, ERim3DAction::FlyUp) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::FlyDown) ? 1.0f : 0.0f);
 			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
 			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
+			// A tank's coax machine gun on the wheel click and its smoke dischargers on the grenade key (tank.md "Controls").
+			Pilot.fireAlt = IsDown(PC, ERim3DAction::Thrust);
+			Pilot.smoke = IsDown(PC, ERim3DAction::Grenade);
 			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock);
 			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
 			Pilot.steerPitch = Body->GetPitch();

@@ -133,6 +133,9 @@ private:
 	void BuildGorePhases();         // SmokeTestGore.cpp
 	void BuildClothesPhases();      // SmokeTestClothes.cpp
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp
+	void BuildWorkshopPhases();     // SmokeTestWorkshop.cpp
+	void BuildStarPortPhases();     // SmokeTestStarPort.cpp
+	void BuildTankPhases();         // SmokeTestTank.cpp
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)

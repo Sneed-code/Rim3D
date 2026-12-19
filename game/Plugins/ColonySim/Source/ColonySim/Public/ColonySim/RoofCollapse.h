@@ -29,6 +29,9 @@ class Things;
 //   reach any more, which is when a cave is dug wider than about 14 m;
 // - an upper floor (M1): it falls, with what stands on it, when nothing holds up the cell under it.
 //   Pawns and items drop to the level below and are hurt by the fall; buildings on it are lost.
+// - a wall, column or door upstairs that no longer stands on one below and hangs further than
+//   RoomRules.structureSpanCells off its level's held ones (sneed 2026-12-13): it breaks and falls on the
+//   cell below (docs/design/structure-support.md).
 //
 // A fall can take away the holder of another roof or floor, so it goes on until nothing moves.
 
@@ -70,6 +73,9 @@ public:
         interrupt_ = std::move(handler);
     }
 
+    // Called with each building it is about to destroy (the sim leaves a wreck: Unreal breaks it apart).
+    void setBeforeDestroy(std::function<void(Entity)> hook) { beforeDestroy_ = std::move(hook); }
+
     // After Rooms::update, once a step. Cheap when no wall, rock or floor changed.
     void step(Rng& rng);
 
@@ -84,11 +90,13 @@ public:
     void hashState(StateHasher& hasher) const;
 
 private:
-    enum class Kind { Thin, Thick, Floor };
+    enum class Kind { Thin, Thick, Floor, Structure };
 
     bool dropThinRoofs(Rng& rng);
     bool dropThickRoofs(Rng& rng);
     bool dropFloors(Rng& rng);
+    // Walls, columns and doors upstairs that nothing holds up any more fall and break (structure-support.md).
+    bool dropStructures(Rng& rng);
     // Hurts everything standing, or lying, in the cell by the roof that fell on it.
     void crush(CellPos c, Kind kind, Rng& rng);
     // The floor of the cell goes, with all that stands on it.
@@ -106,6 +114,7 @@ private:
     std::vector<std::pair<int, int>> landingOffsets_;  // nearest first, within fallSearchRadius
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, const std::string&)> interrupt_;
+    std::function<void(Entity)> beforeDestroy_;
 
     uint64_t collapses_ = 0;
     std::vector<int> fallenThick_;
@@ -114,6 +123,8 @@ private:
     uint64_t thickRock_ = ~uint64_t{0};
     uint64_t floorBuildings_ = ~uint64_t{0};
     uint64_t floorChanges_ = ~uint64_t{0};
+    uint64_t structureBuildings_ = ~uint64_t{0};
+    uint64_t structureFloors_ = ~uint64_t{0};
 };
 
 }  // namespace colony

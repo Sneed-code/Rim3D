@@ -7,6 +7,7 @@
 #include "AircraftSubsystem.generated.h"
 
 class AActor;
+class FJsonObject;
 class UInstancedStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
@@ -56,6 +57,9 @@ public:
 	/** A drawn part's angle (degrees) by name, e.g. "NacelleL"; false if there is none. */
 	bool GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const;
 	int32 GetMounts() const { return MountsSent; }
+	/** A tank's look (docs/design/tank.md "Looks"): its colour scheme (index into the config's, -1 none), plates drawn,
+	 *  plates knocked off, track links drawn, and the barrel's recoil now (cm back). False if it is not a drawn tank. */
+	bool GetTankLook(uint32 Id, int32& OutScheme, int32& OutPlates, int32& OutPlatesOff, int32& OutLinks, float& OutRecoilCm) const;
 
 	/**
 	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
@@ -71,6 +75,7 @@ public:
 		FVector FootR = FVector::ZeroVector;
 		FVector HandL = FVector::ZeroVector;
 		FVector HandR = FVector::ZeroVector;
+		bool bInside = false;  // inside a tank's hull (docs/design/tank.md): the body is not drawn
 	};
 	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
 	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
@@ -89,6 +94,36 @@ private:
 		float Full = 0.0f;       // degrees at full (cruise tilt, gear up)
 		float Rpm = 0.0f;        // spin: turns a minute at full spin
 		float Lean = 0.0f;       // tilt: extra degrees per m/s of forward speed (the drone's ducts lean into the way)
+		float RadiusCm = 0.0f;   // trackL/trackR: the wheel's radius (it turns as far as its track runs)
+	};
+	/** A tank's extras (assets/aircraft.json `tank`, docs/design/tank.md "How it is drawn"). */
+	struct FTankConfig
+	{
+		bool bOn = false;
+		/** Colour schemes: each one's base colour maps, by `textures` with {mat} and {scheme} filled in. */
+		TArray<FString> Schemes;
+		FString Burnt;
+		FString TextureFormat;
+		TArray<FString> Materials;
+		/** The model's material slots (codex_prep names them <art>_<n>) to the material each came from (M_Hull...). */
+		TMap<FString, FString> SlotFrom;
+		/** The track: one link mesh (SM_<art>_<link>) laid round each side's loop (cm, the model's frame), `count` links
+		 *  `pitchCm` apart, moved along by the sim's track distance. */
+		FString LinkPart;
+		float LinkPitchCm = 0.0f;
+		int32 LinkCount = 0;
+		TArray<FVector> PathL;
+		TArray<FVector> PathR;
+		TArray<FVector> Exhausts;  // cm, model frame
+		FVector Engine = FVector::ZeroVector;
+		FVector Ammo = FVector::ZeroVector;
+		FVector MuzzleCm = FVector::ZeroVector;
+		FString TextureParam = TEXT("BaseColorMap");
+		float RecoilCm = 45.0f;
+		/** Parts thrown off when the ammunition cooks off (the turret, with its gun on it). */
+		TArray<FString> Toss;
+		/** Share of plates that are shot off as it is hurt (the rest stay on to the end). */
+		float PlatesOffShare = 0.5f;
 	};
 	struct FMachineConfig
 	{
@@ -111,6 +146,7 @@ private:
 		FVector RiderFootR = FVector::ZeroVector;
 		FVector RiderHandL = FVector::ZeroVector;
 		FVector RiderHandR = FVector::ZeroVector;
+		FTankConfig Tank;
 	};
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
@@ -128,6 +164,45 @@ private:
 		float Rpm = 0.0f;
 		float Lean = 0.0f;
 		float Angle = 0.0f;  // degrees now
+		float RadiusCm = 0.0f;
+		FString Slot;        // a plate's slot (Plate_<Slot>_<Variant>)
+		float FallAt = -1.0f;  // a plate knocked off once health drops below this
+		bool bFallen = false;
+	};
+	struct FTankState
+	{
+		int32 Scheme = -1;
+		int32 Applied = -2;  // the scheme on it now (-1 burnt)
+		int32 LastAmmo = -1;
+		float SinceShot = 99.0f;
+		float RecoilCm = 0.0f;
+		float Rock = 0.0f;        // degrees the hull rocks back on a shot, settling
+		float RockSpeed = 0.0f;
+		float AntennaSway = 0.0f;
+		float AntennaSpeed = 0.0f;
+		float LastAlong = 0.0f;
+		float Scan = 0.0f;        // the cupola sight's slow sweep
+		float Hatch = 0.0f;       // 0 shut, 1 open
+		float ExhaustDebt = 0.0f;
+		float SmokeDebt = 0.0f;
+		bool bTossed = false;
+		float LastHealth = 1.0f;
+		int32 PlatesOff = 0;
+		TArray<TObjectPtr<class UMaterialInstanceDynamic>> Mids;
+		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Links;  // left, right
+		struct FThrown
+		{
+			TObjectPtr<USceneComponent> Piece;  // detached from the model, flying on its own
+			FVector Velocity = FVector::ZeroVector;  // cm/s
+			FVector Spin = FVector::ZeroVector;      // axis * degrees a second
+			float RestZ = 0.0f;
+			bool bResting = false;
+			bool bLanded = false;
+		};
+		TArray<FThrown> Thrown;  // the turret and plates flying off
+		FVector Muzzle = FVector::ZeroVector;  // cm, the barrel part's frame
+		int32 Barrel = -1;  // index into Parts
+		int32 Turret = -1;
 	};
 	struct FMachine
 	{
@@ -143,6 +218,7 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		FTankState Tank;
 	};
 	struct FDustPuff
 	{
@@ -154,6 +230,11 @@ private:
 	};
 
 	void ReadConfig();
+	// AircraftTank.cpp: the tank's extras (docs/design/tank.md).
+	static void ReadTankConfig(const TSharedPtr<FJsonObject>& J, FMachineConfig& C, const FString& Repo);
+	void MakeTank(FMachine& M, const colony::AircraftView& View);
+	void PoseTank(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Delta);
+	static void ThrowPart(FMachine& M, USceneComponent* Pivot, const FVector& Velocity, const FVector& Spin, float RestZ);
 	void EnsureScene();
 	void MakeMachine(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source);
 	void PoseMachine(FMachine& M, const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source, float Delta);

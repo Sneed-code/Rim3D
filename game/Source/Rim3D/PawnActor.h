@@ -954,6 +954,7 @@ private:
 	bool bDrawnLocal = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
+	bool bInVehicle = false;  // inside a tank (docs/design/tank.md): not drawn while it rides
 	bool bCutAway = false;
 	double ActionEndSeconds = 0.0;
 	/** The action playing is a short crouch (PlayAction), which stands up at once if the body starts to move. */

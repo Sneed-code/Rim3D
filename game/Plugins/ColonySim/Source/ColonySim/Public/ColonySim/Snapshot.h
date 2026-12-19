@@ -708,6 +708,19 @@ struct AircraftView {
     float aimPitch = 0.0f;  // a rider's gun pitch (degrees); its line is along yaw at this pitch (the crosshair)
     float spread = 0.0f;    // a rider's gun's spread now (fireFrom's share; grows as it heats)
     float spinUp = 0.0f;    // a rider's gun wound up, 0 to 1
+    // A tank (docs/design/tank.md): how far each track has run (m), rounds aboard and its full load, the next round
+    // loaded (0 just fired to 1 ready), smoke salvos left, what fired this step, and seconds in its phase (a wreck's
+    // cook-off and burning); `cookedOff` once its ammunition has gone up.
+    float trackL = 0.0f;
+    float trackR = 0.0f;
+    int ammo = 0;
+    int ammoMax = 0;
+    float loaded = 1.0f;
+    int smokeLeft = 0;
+    bool cannonFired = false;
+    bool smokeFired = false;
+    bool cookedOff = false;
+    float phaseSeconds = 0.0f;
     uint8_t phase = 0;
     float health = 1.0f;
     float ground = 0.0f;  // the ground (or roof) under it

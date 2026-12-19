@@ -1,0 +1,47 @@
+[
+ {
+  "defName": "MakeTankBulwark",
+  "parent": "SmithRecipeBase",
+  "label": "build Bulwark battle tank",
+  "description": "Builds a Bulwark main battle tank on the vehicle yard or the star port's landing pad.",
+  "recipeUsers": [
+   "WS_P_Crane",
+   "SP_P_FabBench"
+  ],
+  "researchPrerequisite": "ArmouredVehicles",
+  "workAmount": 120000.0,
+  "workSkillXp": 5000,
+  "minSkill": 10,
+  "ingredients": [
+   {
+    "items": [
+     "Steel"
+    ],
+    "count": 900
+   },
+   {
+    "items": [
+     "Plasteel"
+    ],
+    "count": 150
+   },
+   {
+    "items": [
+     "ComponentIndustrial"
+    ],
+    "count": 24
+   },
+   {
+    "items": [
+     "Chemfuel"
+    ],
+    "count": 200
+   }
+  ],
+  "aircraft": "Vehicle_TankBulwark",
+  "doneSound": "SP_Fab_Done",
+  "ours": [
+   "the whole recipe (sneed 2026-12-15, tank.md): RimWorld builds no vehicles; a third more work than the kestrel, steel by its weight"
+  ]
+ }
+]

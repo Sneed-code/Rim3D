@@ -69,6 +69,10 @@ struct AircraftInput {
     bool steer = false;
     float steerYaw = 0.0f;
     float steerPitch = 0.0f;
+    // A tank (sneed 2026-12-15): the second trigger fires the coax machine gun (the first fires the main gun), and
+    // `smoke` fires a salvo from the smoke dischargers.
+    bool fireAlt = false;
+    bool smoke = false;
     int64_t step = -1;  // the step it came in; older than a few steps counts as no input
 };
 
@@ -98,6 +102,46 @@ struct AircraftSpec {
     // A ground vehicle with a `gun` (the technical): the rider's look turns the turret (up to `turretYawMax` either side)
     // and raises the gun (`gunPitchMin` to `gunPitchMax`); the trigger fires it along that aim.
     bool groundGun = false;
+    // Tracks (the Bulwark tank, sneed 2026-12-15, docs/design/tank.md): it turns on the spot by running its tracks
+    // against each other (`turnRate` degrees a second standing, `turnAtSpeed` of that at top speed) instead of
+    // steering wheels, and reverses straight back when the way wanted is behind it.
+    bool tracked = false;
+    float turnAtSpeed = 0.5f;
+    // A main gun (`cannon`, a Things weapon def) on a turret: the turret turns at `turretRate` degrees a second to the
+    // rider's look; the gun leaves from the trunnions (`turretAt` forward, left, up of the middle; `trunnionForward`
+    // ahead of the ring) along a barrel `barrelLength` long. One round, then `cannonReloadSteps` to load the next; it
+    // carries `cannonAmmo` rounds, topped up beside a vehicle bay of its side. The rider's gun (`gun`) is then the coax.
+    DefId cannon;
+    int cannonReloadSteps = 180;
+    int cannonAmmo = 0;
+    float cannonSpread = 0.004f;
+    float cannonRange = 300.0f;
+    float turretRate = 40.0f;
+    float turretAt[3] = {0.0f, 0.0f, 2.0f};
+    float trunnionForward = 0.0f;
+    float barrelLength = 5.0f;
+    // Smoke dischargers: `smokeSalvos` salvos of `smokeGrenades` (a Things weapon def `smokeLauncher`), fanned across
+    // the turret's front, `smokeRange` out, `smokeReloadSteps` apart.
+    DefId smokeLauncher;
+    int smokeSalvos = 0;
+    int smokeGrenades = 4;
+    float smokeRange = 25.0f;
+    int smokeReloadSteps = 900;
+    // Heavy armour: a hit under `armorThreshold` damage (rifle and machine gun bullets) only scratches it (`scratch` of
+    // it gets through); bigger hits lose `armor` of themselves.
+    float armorThreshold = 0.0f;
+    float scratch = 1.0f;
+    // Below `crippledAt` of its hit points the engine is hit: it makes only `crippledSpeed` of its speed.
+    float crippledAt = 0.0f;
+    float crippledSpeed = 1.0f;
+    // Shot to pieces, its ammunition cooks off `cookOffSeconds` later (the crash blast then; 0: at once).
+    float cookOffSeconds = 0.0f;
+    // Weight (stats.mass, kg): a heavy machine drives through what is in its way (tank.md "Weight"): plants,
+    // things and buildings ahead lose hit points by its weight and speed, people in its way are knocked down and hurt.
+    float mass = 0.0f;
+    bool crushes = false;
+    float halfWidth = 0.8f;   // half its width (m), for what it drives over
+    float halfLength = 1.5f;  // half its length (m)
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -209,6 +253,18 @@ struct Aircraft {
     float spinRoll = 0.0f;   // Crashing: how fast it rolls over, degrees a second
     float steer = 0.0f;      // ground vehicles: the front wheels' turn (radians, left positive)
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
+    float trackL = 0.0f;     // tracked: how far each track has run (m, wrapped at 1000)
+    float trackR = 0.0f;
+    // A main gun (tank.md): rounds aboard, steps left loading the next, smoke salvos left and their reload, the step
+    // the ammunition cooks off (-1: none waiting), and what fired this step (Unreal: recoil, flash, sounds).
+    int ammo = 0;
+    int reload = 0;
+    int smokeLeft = 0;
+    int smokeCooldown = 0;
+    int64_t blastAt = -1;
+    bool cannonFired = false;
+    bool smokeFired = false;
+    uint32_t cannonShots = 0;
     AircraftInput input;
 };
 
@@ -241,6 +297,14 @@ public:
     }
     // Overturned ground vehicles so far, and riders thrown (tests, smoke).
     uint64_t rollovers() const { return rollovers_; }
+    // A heavy machine driving into what is in its way (tank.md): the cells its front sweeps this step (centre, its way
+    // and half width, metres), its weight (kg) and speed (m/s); the Sim hurts what is there and says how much it held it
+    // back (0 nothing, 1 it stopped it this step).
+    void setCrush(std::function<float(uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed)> crush) {
+        crush_ = std::move(crush);
+    }
+    // Whether a machine at (x, y) of a side is beside one of that side's vehicle bays (its rounds are topped up there).
+    void setResupply(std::function<bool(uint32_t faction, float x, float y)> resupply) { resupply_ = std::move(resupply); }
 
     // ---- Commands ----
     // A new machine of a def with an `aircraft` block, parked at (x, y) on the ground with its nose along `yaw`.
@@ -268,6 +332,8 @@ public:
     // never its own shooter's machine.
     bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id) const;
     void damage(uint32_t id, float amount, Entity by);
+    // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
+    void repair(uint32_t id, float amount);
 
     // ---- Reading ----
     const std::vector<Aircraft>& all() const { return aircraft_; }
@@ -309,6 +375,16 @@ private:
     void letRiderOff(Aircraft& a);
     void throwRiderOff(Aircraft& a, float speed);
     void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
+    void driveTracks(Aircraft& a, const AircraftSpec& s, float fx, float fy, float throttle, float& speed, float& yawRate);
+    bool blockedByCrush(Aircraft& a, const AircraftSpec& s, float speed);
+    void tankGuns(Aircraft& a, const AircraftSpec& s, bool fresh);
+    void fireCannon(Aircraft& a, const AircraftSpec& s);
+    void fireSmoke(Aircraft& a, const AircraftSpec& s);
+    void cookOff(Aircraft& a, const AircraftSpec& s);
+public:
+    // Where the main gun's muzzle is now and which way it points (unit), on the map.
+    void cannonMuzzle(const Aircraft& a, const AircraftSpec& s, float& x, float& y, float& z, float& dx, float& dy, float& dz) const;
+private:
     void overturn(Aircraft& a, float side);
 
     Things& things_;
@@ -322,6 +398,8 @@ private:
     std::function<bool(Entity)> canRide_;
     std::function<void(Entity, float, float)> dropRider_;
     std::function<void(Entity, float, float, float, float, float)> throwRider_;
+    std::function<float(uint32_t, float, float, float, float, float, float, float)> crush_;
+    std::function<bool(uint32_t, float, float)> resupply_;
     uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;
     mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows

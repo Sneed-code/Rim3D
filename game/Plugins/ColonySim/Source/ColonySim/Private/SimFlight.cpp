@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/TakeCover.h"
@@ -106,6 +107,86 @@ void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY
             health_->applyDamage(pawn, blunt, (speed - 4.0f) * 1.5f, -1, rng_);
         }
     }
+}
+
+// A heavy machine's front this step (docs/design/tank.md "Weight"): the cells in a strip 0.6 m deep across its width
+// lose hit points by its weight and speed (a 62 t tank at walking pace knocks a wall down in about a second); plants are
+// flattened and trees felled away from it; people in the way are knocked down, hurt and shoved aside. Returns 1 if a
+// building that blocks walking still stands there (it holds the machine this step), else 0.
+float Sim::crushAhead(uint32_t id, float x, float y, float dirX, float dirY, float halfWidth, float mass, float speed) {
+    (void)id;
+    entt::registry& reg = things_->registry();
+    const float tonnes = mass / 1000.0f;
+    if (tonnes <= 0.0f) {
+        return 0.0f;
+    }
+    const int damage = std::max(1, static_cast<int>(tonnes * std::max(0.5f, speed) * 0.25f));
+    const float sideX = -dirY;
+    const float sideY = dirX;
+    std::vector<CellPos> cells;
+    for (float d = 0.0f; d <= 0.61f; d += 0.3f) {
+        for (float a = -halfWidth; a <= halfWidth + 0.01f; a += 0.45f) {
+            const CellPos c{static_cast<int>(std::floor(x + dirX * d + sideX * a)), static_cast<int>(std::floor(y + dirY * d + sideY * a)), 0};
+            if (map_.inBounds(c) && std::find(cells.begin(), cells.end(), c) == cells.end()) {
+                cells.push_back(c);
+            }
+        }
+    }
+    float held = 0.0f;
+    const float backX = x - dirX * 3.0f;
+    const float backY = y - dirY * 3.0f;
+    for (const CellPos& c : cells) {
+        if (plants_->has(c)) {
+            combat_->crushPlant(c, damage * 4, backX, backY);
+        }
+        const Entity b = map_.buildingAt(c);
+        if (b == kNoEntity || !reg.valid(b)) {
+            continue;
+        }
+        const Footprint* fp = reg.try_get<Footprint>(b);
+        const bool blocks = fp != nullptr && fp->blocksMovement;
+        if (fp == nullptr || (!blocks && fp->obstacleDm == 0)) {
+            continue;  // flat things it rolls over (pad slabs, conduits, floors)
+        }
+        if (!combat_->damageBuilding(b, damage) && blocks && reg.valid(b)) {
+            held = 1.0f;
+        }
+    }
+    // People in the way: knocked down and shoved off to the nearer side, hurt by how fast it came.
+    if (speed > 0.8f) {
+        const DefId blunt = health_->damageTypeId("Blunt");
+        std::vector<Entity> hit;
+        for (const Entity pawn : reg.view<Position, Health>()) {
+            const Position& pos = reg.get<Position>(pawn);
+            if (pos.level != 0 || reg.get<Health>(pawn).dead || aircraft_->ridden(pawn) != nullptr) {
+                continue;
+            }
+            const float rx = pos.x - x;
+            const float ry = pos.y - y;
+            const float along = rx * dirX + ry * dirY;
+            const float across = rx * sideX + ry * sideY;
+            if (along > -0.4f && along < 0.9f && std::fabs(across) < halfWidth + 0.3f) {
+                hit.push_back(pawn);
+            }
+        }
+        std::sort(hit.begin(), hit.end());
+        for (const Entity pawn : hit) {
+            const Position pos = reg.get<Position>(pawn);
+            const float across = (pos.x - x) * sideX + (pos.y - y) * sideY;
+            const float out = (across >= 0.0f ? 1.0f : -1.0f) * (halfWidth + 0.7f) - across;
+            putRiderDown(pawn, pos.x + sideX * out + dirX * 0.4f, pos.y + sideY * out + dirY * 0.4f);
+            HitFrom from;
+            from.known = true;
+            from.x = x - dirX;
+            from.y = y - dirY;
+            from.blow = true;
+            combat_->knockDown(pawn, from, 6.0f + speed * 2.0f);
+            if (blunt.valid()) {
+                health_->applyDamage(pawn, blunt, 6.0f + speed * 6.0f, -1, rng_);
+            }
+        }
+    }
+    return held;
 }
 
 void Sim::applyFlightCommand(const Command& command, uint64_t id) {
@@ -213,6 +294,8 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
         in.steer = pilot->steer;
         in.steerYaw = pilot->steerYaw;
         in.steerPitch = pilot->steerPitch;
+        in.fireAlt = pilot->fireAlt;
+        in.smoke = pilot->smoke;
         if (!aircraft_->pilot(pilot->pawn, in, error)) {
             commandFailed(id, error);
         }
