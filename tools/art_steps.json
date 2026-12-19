@@ -69,7 +69,7 @@
       "run": [{"python": ["tools/title_planet.py"]}]
     },
     {
-      "name": "creator-bodies",
+      "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "what": "Build the character creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target"],
       "needs": ["blender", "internet"],
@@ -95,7 +95,7 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-Hair", "-nullrhi"]}]
     },
     {
-      "name": "hair-grow",
+      "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"],
       "what": "Grow the strand hair on the creator's bodies in Blender",
       "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
       "after": ["creator-bodies", "metahuman-hair-export"],
@@ -214,7 +214,7 @@
       "run": [{"python": ["tools/animals/glb_merge.py"]}]
     },
     {
-      "name": "cobra-bake",
+      "name": "cobra-bake", "cacheDirs": ["assets/raw/fab/snake-cobra/source"],
       "what": "Bake the Fab cobra's path-driven slither into one in-place clip (assets/raw/fab/snake-cobra)",
       "inputs": ["tools/animals/cobra_bake.py"],
       "needs": ["blender"],
@@ -272,7 +272,7 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-nullrhi"]}]
     },
     {
-      "name": "scan-skin-bake",
+      "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],

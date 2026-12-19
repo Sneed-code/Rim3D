@@ -22,12 +22,12 @@ run_one() {
   local name="$1" dir="$OUT/$1"
   mkdir -p "$dir"
   if [ -f "$dir/contact_sheet.jpg" ]; then echo "skip $name (done)"; return; fi
-  { cat "$HERE/_common.md"; echo; echo "---"; echo; sed "s/<Name>/$name/g" "$HERE/$name.md"; } > "$dir/BRIEF.md"
+  { cat "$HERE/_common.md"; echo; echo "---"; echo; sed "s/<Name>/$name/g" "$HERE/$name.md"; echo; cat "$HERE/../astra_final_quality.md"; } > "$dir/BRIEF.md"
   # An optional look reference picture (<Name>_reference.png) goes in as reference.png; the brief says how to use it.
   [ -f "$HERE/${name}_reference.png" ] && cp "$HERE/${name}_reference.png" "$dir/reference.png"
   echo "start $name $(date +%H:%M:%S)"
   codex exec --skip-git-repo-check --sandbox workspace-write "${MODEL_ARGS[@]}" -C "$dir" \
-    "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Deliver every file the brief lists, including the previews, contact_sheet.jpg and README.md, and do the self-critique improvement pass." \
+    "Read BRIEF.md in this folder and make the asset it describes, start to finish, fully autonomously (nobody will answer questions). The asset name is $name. Deliver every file the brief lists, including the previews, contact_sheet.jpg and README.md, and refine with the critique passes in its FINAL QUALITY section until there are no visible flaws." \
     </dev/null > "$dir/codex.log" 2>&1
   echo "end $name $(date +%H:%M:%S) exit $? sheet=$([ -f "$dir/contact_sheet.jpg" ] && echo yes || echo NO)"
 }

@@ -17,6 +17,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -49,11 +50,15 @@ namespace
 		int32 MaxClaims = 0;
 		int32 MaxBodies = 0;
 		int64 MaxCells = 0;
+		colony::CellPos TreeCell = colony::CellPos{62, 48, 0};
+		int32 MaxTrees = 0;
+		int32 MaxBurningTrees = 0;
+		int32 FluidBefore = 0;
 
 		void Reset()
 		{
 			MaxFlames = MaxSmoke = MaxEmbers = MaxLights = MaxParticles = MaxFireCells = 0;
-			MaxLive = MaxNear = MaxMid = MaxFar = MaxClaims = MaxBodies = 0;
+			MaxLive = MaxNear = MaxMid = MaxFar = MaxClaims = MaxBodies = MaxTrees = MaxBurningTrees = 0;
 			MaxCells = 0;
 		}
 	};
@@ -555,11 +560,161 @@ void USmokeTestSubsystem::BuildFirePhases()
 	BigFar.MeasureSeconds = 5.0f;
 	BigFar.Setup = [=, this]() { State->Reset(); Look(-1, -21, 9000.0f, 300.0f, -2.0f, 0.0f); };
 	BigFar.OnFrame = Watch;
-	BigFar.Verify = [=, this]()
+	BigFar.Verify = [=, this]() { LiveNote(TEXT("fire_big_far")); };
+	Phases.Add(MoveTemp(BigFar));
+
+	// 9. Daylight, as sneed plays (sneed 2026-12-14: the fire burned out to flat white at noon, small flames were flat
+	// cards, a burning tree was only a glow on its bark, the incendiary's burst a painted white blob). A grass fire, a
+	// burning oak and an incendiary shell's burst, pictured at about the distances of sneed's screenshots.
+	FPhase DayGrass;
+	DayGrass.Name = TEXT("fire_day_grass");
+	DayGrass.WarmupSeconds = 10.0f;
+	DayGrass.MeasureSeconds = 3.0f;
+	DayGrass.Setup = [=, this]()
 	{
-		LiveNote(TEXT("fire_big_far"));
+		USimSubsystem* B = Bridge();
+		State->Reset();
+		FSimStartOptions Options;
+		Options.Seed = 44;
+		Options.MapSize = 96;
+		Options.bFlatMap = true;
+		B->SetWorldOrigin(FireSmokeOrigin);
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("The game's data did not load"));
+			return;
+		}
+		B->SetSpeed(0);
+		FireSmokeSet(TEXT("Sky.Hour"), 13.0f);
+		colony::Sim* Sim = SimOf();
+		const colony::DefId Grass = Sim->defs().idOf("Things", "Plant_Grass");
+		const colony::DefId Oak = Sim->defs().idOf("Things", "Plant_TreeOak");
+		for (int32 DY = -5; DY <= 5; ++DY)
+		{
+			for (int32 DX = -5; DX <= 5; ++DX)
+			{
+				Sim->plants().place(At(DX, DY), Grass, 1.0f);
+			}
+		}
+		State->TreeCell = At(14, 0);
+		Sim->plants().place(State->TreeCell, Oak, 1.0f);
+		B->StepOnce();
+		for (const colony::CellPos& Cell : {At(0, 0), At(1, 0), At(0, 1), At(-1, -1)})
+		{
+			B->Submit(colony::IgniteCommand{Cell, 0.8f, colony::kNoEntity, true});
+		}
+		B->StepOnce();
+		B->SetSpeed(1);
+		Look(0, 0, 1400.0f, 120.0f, -6.0f, 0.0f);
+	};
+	DayGrass.OnFrame = Watch;
+	DayGrass.Verify = [=, this]()
+	{
+		const colony::Sim* Sim = SimOf();
+		Notes.Add(FString::Printf(TEXT("fire_day_grass: the sim has %d fires; look for orange and yellow flames (not white) under dark grey smoke, no flat cards"),
+			Sim ? static_cast<int32>(Sim->fire().count()) : -1));
+		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+		if (L)
+		{
+			PhaseNumbers.Add(TEXT("liveGain"), L->GetBrightness());
+		}
+		if (LiveNote(TEXT("fire_day_grass")) && State->MaxFlames > 0)
+		{
+			Fail(FString::Printf(TEXT("fire_day_grass: live fire is on but %d old flames (flipbook tongues or cones) were drawn"), State->MaxFlames));
+		}
+	};
+	Phases.Add(MoveTemp(DayGrass));
+
+	FPhase Tree;
+	Tree.Name = TEXT("fire_tree");
+	Tree.WarmupSeconds = 14.0f;
+	Tree.MeasureSeconds = 3.0f;
+	Tree.Setup = [=, this]()
+	{
+		State->Reset();
+		Bridge()->Submit(colony::IgniteCommand{State->TreeCell, 1.0f, colony::kNoEntity, true});
+		Look(14, 0, 1900.0f, 450.0f, -2.0f, 35.0f);
+	};
+	Tree.OnFrame = [=, this]()
+	{
+		Watch();
+		// Keep the tree alight for the picture (the sim may burn it out or the grass fire may pass).
+		if (colony::Sim* Sim = SimOf(); Sim && Sim->plants().has(State->TreeCell) && PhaseTime > 1.0f && Sim->fire().count() < 400)
+		{
+			Bridge()->Submit(colony::IgniteCommand{State->TreeCell, 1.0f, colony::kNoEntity, true});
+		}
+		if (const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>())
+		{
+			State->MaxTrees = FMath::Max(State->MaxTrees, L->GetTreeSims());
+		}
+		if (const UFireSubsystem* F = Fire())
+		{
+			State->MaxBurningTrees = FMath::Max(State->MaxBurningTrees, F->GetBurningTrees());
+		}
+	};
+	Tree.Verify = [=, this]()
+	{
+		const colony::Sim* Sim = SimOf();
+		const bool bStanding = Sim && Sim->plants().has(State->TreeCell) && Sim->plants().isTree(State->TreeCell);
+		Notes.Add(FString::Printf(TEXT("fire_tree: tree standing %d, %d burning tree(s) drawn, %d live tree simulation(s) at most; look for flames off the trunk and crown, smoke and black char"),
+			bStanding ? 1 : 0, State->MaxBurningTrees, State->MaxTrees));
+		PhaseNumbers.Add(TEXT("treeSims"), State->MaxTrees);
+		if (State->MaxBurningTrees < 1)
+		{
+			Fail(TEXT("fire_tree: the burning oak was never drawn as a burning tree"));
+		}
+		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+		if (L && L->IsOn() && !L->IsArtMissing() && State->MaxTrees < 1)
+		{
+			Fail(TEXT("fire_tree: live fire is on but the burning tree got no simulation of its own"));
+		}
+	};
+	Phases.Add(MoveTemp(Tree));
+
+	FPhase Burst;
+	Burst.Name = TEXT("fire_incendiary");
+	Burst.WarmupSeconds = 0.1f;
+	Burst.MeasureSeconds = 1.2f;
+	Burst.ScreenshotAt = 0.6f;
+	Burst.Setup = [=, this]()
+	{
+		State->Reset();
+		UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		State->FluidBefore = Fx ? Fx->GetFluidBlasts() : 0;
+		USimSubsystem* B = Bridge();
+		const colony::CellPos Cell = At(-14, 6);
+		Look(-14, 6, 1500.0f, 150.0f, -6.0f, 0.0f);
+		B->Submit(colony::ExplodeCommand{Cell.x + 0.5f, Cell.y + 0.5f, 2.3f, 10.0f, "Burn", 0.0f, "Shell_Incendiary"});
+	};
+	Burst.OnFrame = Watch;
+	Burst.Verify = [=, this]()
+	{
+		const UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+		const int32 Live = Fx ? Fx->GetFluidBlasts() - State->FluidBefore : 0;
+		Notes.Add(FString::Printf(TEXT("fire_incendiary: %d live fireball(s), %d burning pools; look for a rolling orange fireball with black smoke, not a white blob"), Live,
+			Fx ? Fx->GetFuelPools() : -1));
+		const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+		if (L && L->IsOn() && !L->IsArtMissing() && Live < 1)
+		{
+			Fail(TEXT("fire_incendiary: live fire is on but the incendiary's burst was not a live fireball"));
+		}
+	};
+	Phases.Add(MoveTemp(Burst));
+
+	FPhase BurstLate;
+	BurstLate.Name = TEXT("fire_incendiary_burning");
+	BurstLate.WarmupSeconds = 2.5f;
+	BurstLate.MeasureSeconds = 2.0f;
+	BurstLate.Setup = [=, this]() { State->Reset(); };
+	BurstLate.OnFrame = Watch;
+	BurstLate.Verify = [=, this]()
+	{
+		if (LiveNote(TEXT("fire_incendiary_burning")) && State->MaxFlames > 0)
+		{
+			Fail(FString::Printf(TEXT("fire_incendiary_burning: live fire is on but %d old flame cards were drawn"), State->MaxFlames));
+		}
 		FireSmokeSet(TEXT("Sky.Hour"), -1.0f);
 		FireSmokeSet(TEXT("Sky.DayOfYear"), -1.0f);
 	};
-	Phases.Add(MoveTemp(BigFar));
+	Phases.Add(MoveTemp(BurstLate));
 }
