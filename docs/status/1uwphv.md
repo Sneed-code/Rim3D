@@ -8,3 +8,6 @@ commented on the PR. Number-tweak PRs (fast lane) have no PC part and still wait
 **Smoke map (2026-12-19):** gun files (and the nightly set) now run `gunrange -GunRangeScript`. Plain `gunrange` is a 4-hour scene to
 play that checks nothing, so it always ran out of time in a PR test. The same goes for `creator`, `showcase` and `duel` without options:
 never ask for them in a PR test.
+
+**Light PR merges (2026-12-19):** the PC queue's light PR sweep no longer starts a game update while the PR test line has PRs. It leaves
+`update.due`, so the line runs one update when it is empty (PC queue runner version 22).
