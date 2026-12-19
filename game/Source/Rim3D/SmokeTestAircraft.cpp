@@ -67,7 +67,7 @@ namespace
 		bool bSuitPilotClip = false;
 		FString SuitClips;
 		colony::Entity SuitFoe = colony::kNoEntity;
-		int32 SuitStep = 0;
+		double SuitStart = 0.0;
 		uint64 SuitBlows = 0;
 	};
 }
@@ -864,7 +864,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		State->SuitFoe = FightSim->things().spawn("Human", At);
 		std::string Error;
 		FightSim->fighters().setFaction(State->SuitFoe, 2, Error);
-		State->SuitStep = 0;
+		State->SuitStart = GetWorld()->GetTimeSeconds();
 		State->SuitBlows = V->blowsLanded;
 	};
 	SuitFight.OnFrame = [=, this]()
@@ -874,15 +874,15 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		{
 			return;
 		}
-		// Taps for the light string (a press every 1.4 s), then one held press for the heavy slam.
-		const int32 Step = State->SuitStep++;
+		// Taps for the light string (a 0.2 s press every 1.4 s), then one 0.3 s press for the heavy slam: by game
+		// time, not frames, so it plays the same at any frame rate (each press spans several sim steps).
+		const double T = GetWorld()->GetTimeSeconds() - State->SuitStart;
 		colony::PilotCommand Pilot;
 		Pilot.pawn = State->Rider;
 		Pilot.steer = true;
 		Pilot.steerYaw = V->yaw;
-		const int32 Cycle = Step % 45;
-		Pilot.fire = Step < 135 && Cycle < 2;
-		Pilot.heavy = Step >= 150 && Step < 152;
+		Pilot.fire = T < 4.2 && FMath::Fmod(T, 1.4) < 0.2;
+		Pilot.heavy = T >= 4.6 && T < 4.9;
 		Bridge()->Submit(Pilot);
 		SuitClip();
 		Aim(V->x, V->y, 2.0f, 2.0f);
