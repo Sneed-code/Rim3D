@@ -3,7 +3,7 @@
   "rules": [
     {"paths": ["game/Source/*", "game/Plugins/ColonySim/Source/*", "game/Config/*", "game/*.uproject"], "smokes": ["load"]},
     {"paths": ["*Melee*", "*Fight*", "*Duel*", "*Finisher*", "*Lunge*", "*melee*"], "smokes": ["melee"]},
-    {"paths": ["*GunRange*", "*Shooter*", "*Weapon*", "*Gun*", "*Bow*", "*Pila*", "*Holster*"], "smokes": ["gunrange"]},
+    {"paths": ["*GunRange*", "*Shooter*", "*Weapon*", "*Gun*", "*Bow*", "*Pila*", "*Holster*"], "smokes": ["gunrange -GunRangeScript"]},
     {"paths": ["*Battle*", "*Combat*", "*Hit*", "*Armour*", "*Armor*"], "smokes": ["battle"]},
     {"paths": ["*Parkour*", "*Climb*", "*Jump*", "*Moves*", "*Protagonist*"], "smokes": ["parkour", "jump"]},
     {"paths": ["*Motion*", "*PawnAnim*", "*Gait*", "*MakeHumanAnim*", "data/motion/*", "tools/makehuman/*clips*"], "smokes": ["motion"]},
@@ -25,5 +25,5 @@
     {"paths": ["*Horizon*", "*OuterLand*", "*Outland*"], "smokes": ["horizon"]},
     {"paths": ["*Save*", "*Snapshot*"], "smokes": ["saves"]}
   ],
-  "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange", "battle", "carry", "animals", "fire"]
+  "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange -GunRangeScript", "battle", "carry", "animals", "fire"]
 }
