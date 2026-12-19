@@ -295,3 +295,16 @@ working legs. Homing rides on the swing motion they rebuild.
 - More generous lock: Tab picks targets within `focusRange` 40 m (was 20), the lock lets go beyond `focusBreakRange` 60 m
   (was 25) or after 240 steps (8 s at 1x, was 3 s) out of sight. Code: `AProtagonistPawn::FollowFocus`,
   `Rim3DKeys::IsRangedFocusCameraEnabled`.
+
+## Committing to an attack (sneed, 2026-12-18)
+
+Elden Ring style commitment, for the player and every AI fighter. Locked on with melee, a swing tracks its target through
+the wind-up as before, but from the hit (the strike, `MeleePhase::Recovery` begins) to the end of the recovery the body
+does not turn at all: the lock's facing (`MeleeSystem::faceFocus`) and the walk's facing (the combat step) both leave it
+as it struck. A sidestep or roll round an attacker leaves it open; the next blow of a combo tracks again in its wind-up.
+`followToBlow` still lets the blow itself land on a target that only shuffled (`strikeTrackDegrees`).
+
+It is a tick box in Settings > Controls, "Commit to attacks", on by default (saved in the game's user settings,
+`Rim3DKeys::IsRecoveryTurnLockEnabled`). Unreal sends it to the sim as `SetCombatOptionsCommand` whenever the sim's
+`CombatSystem::recoveryTurnLock` differs (so replays keep it, and a loaded save gets it again at once).
+Test: LockOnTests "from the hit to the end of the recovery the attacker doesn't turn" (on and off).
