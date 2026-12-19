@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landings.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
@@ -337,7 +338,10 @@ TEST_CASE("Crash landing: the pods scatter facing every way, people walk up and 
             // Seated inside, on the pod's floor; the hatch faces the ramp's foot.
             const Position& me = reg.get<Position>(pawn);
             CHECK(rect.contains(cellOf(me)));
-            CHECK(walkLiftAt(sim.map(), sim.things(), sim.defs(), me.x, me.y, 0) == doctest::Approx(kPodFloorLift));
+            // (Its real floor, measured from the model: solids.md "Walk-in models"; kPodFloorLift is only the unmeasured guess.)
+            const float floorLift = walkLiftAt(sim.map(), sim.things(), sim.defs(), me.x, me.y, 0);
+            CHECK(floorLift > 0.05f);
+            CHECK(floorLift <= kSolidStepOverM + 0.05f);
             CHECK(walkLiftAt(sim.map(), sim.things(), sim.defs(), in.exitX, in.exitY, 0) == 0.0f);
         }
         // Not a tidy row: the ramps' feet are not all on one line.
@@ -355,13 +359,15 @@ TEST_CASE("Crash landing: the pods scatter facing every way, people walk up and 
         // Down the ramp and off its foot: drawn on the floor, then partway down the slope, then on the ground.
         Snapshot snap;
         sim.writeSnapshot(snap);
-        CHECK(snap.find(podded[0].first)->podLift == doctest::Approx(kPodFloorLift));
+        const Position& seat0 = reg.get<Position>(podded[0].first);
+        const float floor0 = walkLiftAt(sim.map(), sim.things(), sim.defs(), seat0.x, seat0.y, 0);
+        CHECK(snap.find(podded[0].first)->podLift == doctest::Approx(floor0));
         float midway = -1.0f;
         for (int i = 0; i < 400 && reg.all_of<InPod>(podded[0].first); ++i) {
             sim.step();
             sim.writeSnapshot(snap);
             const float lift = snap.find(podded[0].first)->podLift;
-            if (lift > 0.0f && lift < kPodFloorLift * 0.9f) {
+            if (lift > 0.0f && lift < floor0 * 0.9f) {
                 midway = lift;
             }
         }

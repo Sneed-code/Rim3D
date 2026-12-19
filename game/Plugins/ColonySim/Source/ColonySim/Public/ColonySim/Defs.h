@@ -68,6 +68,10 @@ struct DefSource {
     std::string text;
 };
 
+// A defs file's stamp: FNV-1a 64 of its bytes, 16 lowercase hex digits (DefDatabase::loadDirectory's local files; the
+// SolidShapes commandlet writes the same).
+COLONY_API std::string defsFileStamp(const std::string& text);
+
 // Every def of the game, loaded once at sim start.
 //
 // Rules (the same as tools/check_defs.py): each file is a JSON array of objects; each has a

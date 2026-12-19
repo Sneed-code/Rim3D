@@ -26,13 +26,9 @@
    "beauty": 8,
    "mass": 25
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -62,13 +58,9 @@
    "beauty": 7,
    "mass": 15
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -98,13 +90,9 @@
    "beauty": 12,
    "mass": 60
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -134,13 +122,9 @@
    "beauty": 6,
    "mass": 8
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -172,13 +156,9 @@
    "beauty": 5,
    "mass": 55
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -241,13 +221,9 @@
    "beauty": 6,
    "mass": 25
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  },
  {
@@ -279,13 +255,9 @@
    "beauty": 7,
    "mass": 20
   },
-  "building": {
-   "solid": false
-  },
   "ours": [
    "costs",
-   "stats",
-   "building.solid false until the model is measured on the PC (SolidShapes)"
+   "stats"
   ]
  }
 ]

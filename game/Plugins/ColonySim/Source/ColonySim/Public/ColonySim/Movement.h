@@ -51,6 +51,11 @@ COLONY_API bool pawnFitsCells(const Map& map, float x, float y, float radius, in
 // The solids alone, for a walker moving from (fromX, fromY) to (x, y): true when the body there overlaps no solid it didn't
 // already overlap where it was (a body inside a bed or knocked into a table walks out), leaving out the solids of
 // `ignoreA` and `ignoreB` (what its walk is for: the bed it lies down in, the furniture it climbs over on its route).
+class Things;
+// Whether the pawn vaults low furniture its path crosses (docs/design/solids.md "Crossing furniture"): people do; animals and
+// mechs go round it. Pass it to Pathfinder::request.
+COLONY_API bool walkerVaults(const Things& things, Entity pawn);
+
 COLONY_API bool solidsClearFrom(const Map& map, float fromX, float fromY, float x, float y, float radius, int level = 0,
                                 Entity ignoreA = kNoEntity, Entity ignoreB = kNoEntity);
 // True when a pawn can walk the straight line from (x0, y0) to (x1, y1) without touching a cell

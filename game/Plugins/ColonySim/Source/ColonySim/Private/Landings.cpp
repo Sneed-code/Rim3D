@@ -1,4 +1,5 @@
 #include "ColonySim/Landings.h"
+#include "ColonySim/Solids.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -136,12 +137,18 @@ float walkLiftAt(const Map& map, const Things& things, const DefDatabase& defs, 
         return 0.0f;
     }
     const Def& def = defs.get(thing->def);
-    if (def.count("walkOn.floor") < 3) {
-        return 0.0f;
-    }
     float lx = 0.0f;
     float ly = 0.0f;
     footprintLocal(footprint->rect(), footprint->sizeX, footprint->sizeY, footprint->rotation, x, y, lx, ly);
+    // Measured from the model itself (a Solids "walk" entry: docs/design/solids.md "Walk-in models"): the floor and ramp as
+    // they are.
+    const SolidShape& shape = things.solidShape(thing->def);
+    if (!shape.floor.empty()) {
+        return shape.floor.at(lx - static_cast<float>(footprint->sizeX) * 0.5f, ly - static_cast<float>(footprint->sizeY) * 0.5f);
+    }
+    if (def.count("walkOn.floor") < 3) {
+        return 0.0f;
+    }
     const float height = static_cast<float>(def.numberAt("walkOn.floor", 0, 0.0));
     const float top = static_cast<float>(def.numberAt("walkOn.floor", 1, 0.0));
     const float foot = static_cast<float>(def.numberAt("walkOn.floor", 2, 0.0));

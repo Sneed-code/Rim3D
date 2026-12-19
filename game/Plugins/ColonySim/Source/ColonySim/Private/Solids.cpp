@@ -120,43 +120,114 @@ void solidFromParts(const Def& def, float footX, float footY, SolidShape& shape)
 }  // namespace
 
 namespace {
-SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
-    SolidShape shape;
-    if (def.kind() != "Things" || def.text("category") != "Building") {
-        return shape;
+// A fence (building.fence): the rails along its links, drawn `visual.link.thickness` thick, as a plus through the cell (its
+// links go any way; the bar along a link that isn't there pokes out no more than the post's own width would).
+void solidFenceRails(const Def& def, SolidShape& shape) {
+    const float half = 0.5f * std::max(0.04f, static_cast<float>(def.number("visual.link.thickness", 0.12)));
+    float height = 0.0f;
+    for (size_t i = 0, n = def.count("visual.parts"); i < n; ++i) {
+        const std::string size = "visual.parts." + std::to_string(i) + ".size";
+        height = std::max(height, static_cast<float>(def.numberAt(size.c_str(), 2, 0.0)));
     }
-    // Things that never stand in a walker's way as a shape: doors and whatever blocks its whole cells already (walls,
-    // rock-like works, big machines: RimWorld's Impassable), the ground's own works (bridges, floor plans), climbs, fences
-    // (people step over them; animals are kept out by the fence layer), traps (walked onto), and anything drawn by another
-    // system or that says so.
-    if (def.text("thingClass") == "Building_Door" || def.text("passability") == "Impassable" || def.has("building.bridge") ||
-        def.has("building.climb") || def.flag("building.fence") || def.has("trap") || def.flag("building.floorPlan") ||
-        !def.text("visual.drawnBy").empty() || !def.flag("building.solid", true)) {
-        return shape;
-    }
-    const Def* measured = defs.find("Solids", def.defName());
-    if (measured != nullptr && measured->text("source", "mesh") == "none") {
-        return shape;  // said to be no obstacle (decoration flat on the ground, a hanging thing)
-    }
-    if (measured != nullptr && measured->text("source", "mesh") == "mesh") {
-        for (size_t h = 0, n = measured->count("hulls"); h < n; ++h) {
-            const std::string path = "hulls." + std::to_string(h);
-            const size_t values = measured->count(path.c_str());
-            SolidHull hull;
-            hull.xyz.reserve(values);
-            for (size_t v = 0; v + 2 < values; v += 3) {
-                for (size_t k = 0; k < 3; ++k) {
-                    hull.xyz.push_back(static_cast<float>(measured->numberAt(path.c_str(), v + k, 0.0)));
-                }
-            }
-            if (hull.xyz.size() >= 9) {
-                shape.hulls.push_back(std::move(hull));
+    height = height > 0.0f ? height : 1.1f;
+    solidAddBox(shape, -0.5f, -half, 0.5f, half, 0.0f, height);
+    solidAddBox(shape, -half, -0.5f, half, 0.5f, 0.0f, height);
+}
+
+// The hulls a Solids def measured, into `shape` (none if it has none).
+void solidReadMeasured(const Def& measured, SolidShape& shape) {
+    for (size_t h = 0, n = measured.count("hulls"); h < n; ++h) {
+        const std::string path = "hulls." + std::to_string(h);
+        const size_t values = measured.count(path.c_str());
+        SolidHull hull;
+        hull.xyz.reserve(values);
+        for (size_t v = 0; v + 2 < values; v += 3) {
+            for (size_t k = 0; k < 3; ++k) {
+                hull.xyz.push_back(static_cast<float>(measured.numberAt(path.c_str(), v + k, 0.0)));
             }
         }
+        if (hull.xyz.size() >= 9) {
+            shape.hulls.push_back(std::move(hull));
+        }
+    }
+}
+
+// A machine (a Things def with an `aircraft` block: vehicles, aircraft; docs/design/solids.md "Machines"): its measured
+// model in its own frame (metres forward, left, up of its middle, as AircraftSystem::bodyPoint), or else its hit spheres as
+// round pieces.
+SolidShape solidMachineShape(const DefDatabase& defs, const Def& def) {
+    SolidShape shape;
+    if (const Def* measured = defs.find("Solids", def.defName()); measured != nullptr) {
+        solidReadMeasured(*measured, shape);
         if (!shape.hulls.empty()) {
             shape.source = SolidSource::Mesh;
             return shape;
         }
+    }
+    const size_t n = def.count("aircraft.hitSpheres");
+    for (size_t i = 0; i + 3 < n; i += 4) {
+        const float f = static_cast<float>(def.numberAt("aircraft.hitSpheres", i, 0.0));
+        const float l = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 1, 0.0));
+        const float u = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 2, 0.0));
+        const float r = static_cast<float>(def.numberAt("aircraft.hitSpheres", i + 3, 0.0));
+        if (r > 0.0f) {
+            solidAddRound(shape, f, l, r, r, std::max(0.0f, u - r), u + r, false);
+        }
+    }
+    if (!shape.hulls.empty()) {
+        shape.source = SolidSource::Parts;
+    }
+    return shape;
+}
+
+SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
+    SolidShape shape;
+    if (def.kind() == "Things" && def.has("aircraft")) {
+        return solidMachineShape(defs, def);
+    }
+    if (def.kind() != "Things" || def.text("category") != "Building") {
+        return shape;
+    }
+    // Things that never stand in a walker's way as a shape: doors and gates (they open for walkers), a vac barrier over a
+    // wall gap (a field, walked through like a door), the ground's own works (bridges, floor plans), stairs and ladders
+    // (their own climbing), traps (walked onto), and anything drawn by another system (walls and the like). Nothing else can
+    // opt out (sneed 2026-12-15: "i never ever want to see clipping issues again").
+    if (def.text("thingClass") == "Building_Door" || def.flag("building.gate") || def.flag("building.canPlaceOverWall") ||
+        def.has("building.bridge") || def.has("building.climb") || def.has("trap") || def.flag("building.floorPlan") ||
+        !def.text("visual.drawnBy").empty()) {
+        return shape;
+    }
+    const Def* measured = defs.find("Solids", def.defName());
+    const std::string source = measured != nullptr ? measured->text("source", "mesh") : std::string();
+    if (measured != nullptr && (source == "mesh" || source == "walk")) {
+        solidReadMeasured(*measured, shape);
+        const size_t cells = measured->count("floor.cm");
+        const int nx = static_cast<int>(measured->numberAt("floor.size", 0, 0.0));
+        const int ny = static_cast<int>(measured->numberAt("floor.size", 1, 0.0));
+        if (nx > 0 && ny > 0 && cells == static_cast<size_t>(nx) * static_cast<size_t>(ny)) {
+            shape.floor.x0 = static_cast<float>(measured->numberAt("floor.at", 0, 0.0));
+            shape.floor.y0 = static_cast<float>(measured->numberAt("floor.at", 1, 0.0));
+            shape.floor.step = std::max(0.01f, static_cast<float>(measured->number("floor.step", 0.05)));
+            shape.floor.nx = nx;
+            shape.floor.ny = ny;
+            shape.floor.cm.resize(cells);
+            for (size_t i = 0; i < cells; ++i) {
+                shape.floor.cm[i] = static_cast<int16_t>(std::clamp(measured->numberAt("floor.cm", i, 0.0), -32000.0, 32000.0));
+            }
+        }
+        if (!shape.hulls.empty() || !shape.floor.empty()) {
+            shape.source = SolidSource::Mesh;
+            return shape;
+        }
+    }
+    // An Impassable thing with no measured model blocks its whole cells already: a rough shape adds nothing.
+    if (def.text("passability") == "Impassable") {
+        return shape;
+    }
+    if (def.flag("building.fence")) {
+        solidFenceRails(def, shape);
+        shape.source = SolidSource::Parts;
+        return shape;
     }
     const float footX = std::max(1.0f, static_cast<float>(def.numberAt("size", 0, 1.0)));
     const float footY = std::max(1.0f, static_cast<float>(def.numberAt("size", 1, 1.0)));
@@ -179,27 +250,38 @@ SolidShape solidShapeRaw(const DefDatabase& defs, const Def& def) {
 
 }  // namespace
 
+namespace {
+// The plate's bounds reach into the rectangle (a cheap, generous test).
+bool solidCircleOverlapsRect(const SolidPlate& p, float x0, float y0, float x1, float y1) {
+    return p.maxX > x0 && p.minX < x1 && p.maxY > y0 && p.minY < y1;
+}
+}  // namespace
+
+Entity solidMachineKey(uint32_t machineId) {
+    // Indexes 0xF0000 up (of entt's 20 bits): a registry would need nearly a million things alive to reach them.
+    return static_cast<Entity>(0xF0000u + machineId % 0xFFFEu);
+}
+
+bool solidIsMachineKey(Entity key) {
+    const uint32_t raw = static_cast<uint32_t>(key);
+    return key != kNoEntity && raw >= 0xF0000u && raw < 0xFFFFFu;
+}
+
 SolidShape solidShapeOf(const DefDatabase& defs, const Def& def) {
-    SolidShape shape = solidShapeRaw(defs, def);
-    // Low cover the body vaults (sandbags, barricades, tables: docs/design/parkour.md): parkour carries a walker over it, so
-    // it isn't a wall to walkers here. Only while all of it is low enough to vault; anything taller (an ideogram's pillar) is
-    // solid, and parkour leaves it alone (ParkourSystem::vaultable).
-    if (!shape.hulls.empty() && def.text("passability") == "PassThroughOnly" && !def.has("building.climb")) {
-        const Def* parkour = defs.find("Rules", "ParkourRules");
-        const int minDm = parkour != nullptr ? static_cast<int>(parkour->number("vaultMinDm", 3.0)) : 3;
-        const int maxDm = parkour != nullptr ? static_cast<int>(parkour->number("vaultMaxDm", 14.0)) : 14;
-        const int dm = static_cast<int>(obstacleFromFill(def.number("fillPercent")));
-        float top = 0.0f;
-        for (const SolidHull& hull : shape.hulls) {
-            for (size_t i = 2; i < hull.xyz.size(); i += 3) {
-                top = std::max(top, hull.xyz[i]);
-            }
-        }
-        if (dm >= minDm && dm <= maxDm && top <= kSolidVaultMaxTopM) {
-            return SolidShape{};
-        }
+    // Low things are solid too: a walker whose path crosses one vaults it (ParkourSystem::vaultable); none is walked through.
+    return solidShapeRaw(defs, def);
+}
+
+float SolidFloor::at(float x, float y) const {
+    if (cm.empty()) {
+        return 0.0f;
     }
-    return shape;
+    const int ix = static_cast<int>(std::floor((x - x0) / step));
+    const int iy = static_cast<int>(std::floor((y - y0) / step));
+    if (ix < 0 || iy < 0 || ix >= nx || iy >= ny) {
+        return 0.0f;
+    }
+    return static_cast<float>(cm[static_cast<size_t>(iy) * static_cast<size_t>(nx) + static_cast<size_t>(ix)]) * 0.01f;
 }
 
 bool solidPlateFromPoints(const float* xyz, size_t count, SolidPlate& out) {
@@ -314,6 +396,44 @@ bool solidSeparates(const SolidPlate& a, const SolidPlate& b, float ax, float ay
     return aMax <= bMin || bMax <= aMin;
 }
 
+}  // namespace
+
+namespace {
+// How far the circle reaches into the plate's outline (metres; 0 or less when clear): its radius less the signed distance from
+// its centre to the outline (negative inside).
+float solidPenetration(const SolidPlate& p, float x, float y, float radius) {
+    bool inside = true;
+    float nearest = 1.0e30f;
+    for (int i = 0; i < p.corners; ++i) {
+        const int j = i + 1 == p.corners ? 0 : i + 1;
+        const float ex = p.x[j] - p.x[i];
+        const float ey = p.y[j] - p.y[i];
+        const float px = x - p.x[i];
+        const float py = y - p.y[i];
+        if (ex * py - ey * px < 0.0f) {
+            inside = false;
+        }
+        const float len2 = ex * ex + ey * ey;
+        const float t = len2 > 1.0e-12f ? std::clamp((px * ex + py * ey) / len2, 0.0f, 1.0f) : 0.0f;
+        const float dx = px - ex * t;
+        const float dy = py - ey * t;
+        nearest = std::min(nearest, dx * dx + dy * dy);
+    }
+    const float d = std::sqrt(nearest);
+    return radius - (inside ? -d : d);
+}
+
+// A move from (fromX, fromY) to (x, y) takes the circle into the plate, or deeper into it than it already was (a body
+// overlapping a shape may only walk out of it, never further in or along inside it).
+bool solidMoveEnters(const SolidPlate& p, float fromX, float fromY, float x, float y, float radius) {
+    if (!solidCircleOverlaps(p, x, y, radius)) {
+        return false;
+    }
+    if (!solidCircleOverlaps(p, fromX, fromY, radius)) {
+        return true;
+    }
+    return solidPenetration(p, x, y, radius) > solidPenetration(p, fromX, fromY, radius) + 1.0e-4f;
+}
 }  // namespace
 
 bool solidPlatesOverlap(const SolidPlate& a, const SolidPlate& b) {
@@ -556,7 +676,7 @@ Entity SolidLayer::firstHitFrom(float fromX, float fromY, float x, float y, floa
                 if (p.building == ignoreA || p.building == ignoreB || !p.blocksWalkers() || (best != kNoEntity && !(p.building < best))) {
                     continue;
                 }
-                if (solidCircleOverlaps(p, x, y, radius) && !solidCircleOverlaps(p, fromX, fromY, radius)) {
+                if (solidMoveEnters(p, fromX, fromY, x, y, radius)) {
                     best = p.building;
                 }
             }
@@ -577,8 +697,7 @@ bool SolidLayer::hitsFrom(float fromX, float fromY, float x, float y, float radi
         for (int cx = x0; cx <= x1; ++cx) {
             for (const int index : platesInCell(CellPos{cx, cy, level})) {
                 const SolidPlate& p = plates_[static_cast<size_t>(index)];
-                if (p.building != ignoreA && p.building != ignoreB && p.blocksWalkers() && solidCircleOverlaps(p, x, y, radius) &&
-                    !solidCircleOverlaps(p, fromX, fromY, radius)) {
+                if (p.building != ignoreA && p.building != ignoreB && p.blocksWalkers() && solidMoveEnters(p, fromX, fromY, x, y, radius)) {
                     return true;
                 }
             }
@@ -601,9 +720,20 @@ bool SolidLayer::pushOut(float fromX, float fromY, float& x, float& y, float rad
             for (int cx = x0; cx <= x1; ++cx) {
                 for (const int index : platesInCell(CellPos{cx, cy, level})) {
                     const SolidPlate& p = plates_[static_cast<size_t>(index)];
-                    if (p.building == ignoreA || p.building == ignoreB || !p.blocksWalkers() || !solidCircleOverlaps(p, x, y, radius) ||
-                        solidCircleOverlaps(p, fromX, fromY, radius)) {
+                    if (p.building == ignoreA || p.building == ignoreB || !p.blocksWalkers() || !solidCircleOverlaps(p, x, y, radius)) {
                         continue;
+                    }
+                    // How far off the outline it ends up: its radius, or for a body already grazing it (pushed onto a
+                    // corner) no nearer than it was, so it slides round the corner instead of standing there.
+                    float reach = radius * 1.001f;
+                    if (solidCircleOverlaps(p, fromX, fromY, radius)) {
+                        if (!solidMoveEnters(p, fromX, fromY, x, y, radius)) {
+                            continue;
+                        }
+                        reach = radius - solidPenetration(p, fromX, fromY, radius) + 1.0e-5f;
+                        if (reach < 0.02f) {
+                            continue;  // deep inside (centre in or by the outline): only walking out helps, checked below
+                        }
                     }
                     // The shortest way out: the nearest point of the outline, then the radius beyond it (outward from the
                     // edge when the centre is inside).
@@ -637,16 +767,16 @@ bool SolidLayer::pushOut(float fromX, float fromY, float& x, float& y, float rad
                         }
                     }
                     if (inside) {
-                        x = nx + ex * radius * 1.001f;
-                        y = ny + ey * radius * 1.001f;
+                        x = nx + ex * reach;
+                        y = ny + ey * reach;
                     } else {
                         const float d = std::sqrt(bestD2);
                         if (d < 1.0e-6f) {
-                            x = nx + ex * radius * 1.001f;
-                            y = ny + ey * radius * 1.001f;
+                            x = nx + ex * reach;
+                            y = ny + ey * reach;
                         } else {
-                            x = nx + (x - nx) / d * radius * 1.001f;
-                            y = ny + (y - ny) / d * radius * 1.001f;
+                            x = nx + (x - nx) / d * reach;
+                            y = ny + (y - ny) / d * reach;
                         }
                     }
                     moved = true;
@@ -658,6 +788,21 @@ bool SolidLayer::pushOut(float fromX, float fromY, float& x, float& y, float rad
         }
     }
     return !hitsFrom(fromX, fromY, x, y, radius, level, ignoreA, ignoreB);
+}
+
+float SolidLayer::blockingTop(Entity building) const {
+    float top = 0.0f;
+    const auto it = byBuilding_.find(building);
+    if (it == byBuilding_.end()) {
+        return top;
+    }
+    for (const int index : it->second) {
+        const SolidPlate& p = plates_[static_cast<size_t>(index)];
+        if (p.blocksWalkers()) {
+            top = std::max(top, p.zMax);
+        }
+    }
+    return top;
 }
 
 SolidCell SolidLayer::cellState(CellPos c) const {
@@ -755,7 +900,27 @@ void SolidLayer::refreshCells(int minX, int minY, int maxX, int maxY, int level,
                         state = SolidCell::Partial;
                         walkPoints_[k] = {bestX, bestY};
                     } else {
-                        state = SolidCell::Full;
+                        // Crossed only by vaulting what fills it: so it must have a shape of its own there, and nothing in
+                        // reach of a walker in it may be too tall to vault (else it is High: walked round).
+                        bool own = false;
+                        for (const int index : platesInCell(CellPos{cx, cy, level})) {
+                            own = own || plates_[static_cast<size_t>(index)].blocksWalkers();
+                        }
+                        bool tall = !own;
+                        for (int ny = cy - 1; ny <= cy + 1 && !tall; ++ny) {
+                            for (int nx = cx - 1; nx <= cx + 1 && !tall; ++nx) {
+                                for (const int index : platesInCell(CellPos{nx, ny, level})) {
+                                    const SolidPlate& p = plates_[static_cast<size_t>(index)];
+                                    if (p.blocksWalkers() && p.zMax > kSolidVaultMaxTopM &&
+                                        solidCircleOverlapsRect(p, static_cast<float>(cx) - body, static_cast<float>(cy) - body,
+                                                                static_cast<float>(cx + 1) + body, static_cast<float>(cy + 1) + body)) {
+                                        tall = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        state = tall ? SolidCell::High : SolidCell::Full;
                     }
                 }
             }

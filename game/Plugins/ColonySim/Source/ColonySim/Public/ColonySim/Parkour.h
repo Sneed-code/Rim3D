@@ -40,6 +40,8 @@ struct ParkourRules {
     int vaultMinDm = 3;
     int vaultMaxDm = 14;
     float vaultMaxDepthM = 2.6f;
+    float vaultForcedDepthM = 4.0f;   // a walker held at furniture its path crosses clambers over this much of it (ours)
+    float clamberBelowSpeed = 0.3f;   // m/s: slower than this against furniture on its path counts as held (ours)
     float vaultReachM = 0.55f;
     float vaultLandM = 0.45f;  // where it lands past the far side
     float vaultMinSpeed = 0.8f;
@@ -318,6 +320,8 @@ public:
 
     // Counters for tests and the smoke test.
     uint64_t vaults() const { return vaults_; }
+    // Of those, clambers over furniture a held walker's path crosses (startClamber).
+    uint64_t clambers() const { return clambers_; }
     uint64_t climbs() const { return climbs_; }
     uint64_t drops() const { return drops_; }
     uint64_t hardLandings() const { return hardLandings_; }
@@ -338,6 +342,7 @@ public:
 
 private:
     bool startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player);
+    bool startClamber(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now);
     bool startClimb(Entity pawn, const Position& pos, float fromZ, float ux, float uy, float speed, const ParkourColumn& top,
                     float edge, int64_t now, bool apply = true);
     bool startDrop(Entity pawn, float x, float y, float z, int level, float ux, float uy, float speed, int64_t now,
@@ -365,6 +370,7 @@ private:
     int64_t now_ = 0;
     std::vector<Entity> order_;
     uint64_t vaults_ = 0;
+    uint64_t clambers_ = 0;
     uint64_t climbs_ = 0;
     uint64_t drops_ = 0;
     uint64_t hardLandings_ = 0;

@@ -26,12 +26,12 @@ class Map;
 inline constexpr float kSolidStepOverM = 0.3f;
 // Parts that start higher than this off the floor are walked under (an arch, a hanging sign); ours: a tall man's head.
 inline constexpr float kSolidHeadroomM = 1.9f;
-// A walker's body against solids is this share of its radius between walls (kPawnRadius): a person turns the shoulders
-// to slip past furniture (ours, the same as kTrunkBodyRadius against trunks: 0.225 m).
-// Vault cover (low PassThroughOnly things parkour carries a body over) is left to parkour only while its real shape is no
-// taller than this: a body vaults a waist-high barricade, not a standing lamp.
+// Anything solid no taller than this is vaulted when a walker's path crosses it (a waist-high barricade, a table, a bed, a
+// piano); anything taller is walked round (docs/design/solids.md "Crossing furniture").
 inline constexpr float kSolidVaultMaxTopM = 1.2f;
-inline constexpr float kSolidBodyShare = 0.75f;
+// A walker's body against solids is this share of its radius between walls (kPawnRadius): 0.255 m, a person's shoulders
+// and hanging hands (sneed 2026-12-15 "i never ever want to see clipping": 0.75 let the hands into tables).
+inline constexpr float kSolidBodyShare = 0.85f;
 // Corners of one piece's outline seen from above.
 inline constexpr int kSolidMaxCorners = 24;
 
@@ -41,14 +41,28 @@ struct SolidHull {
     std::vector<float> xyz;
 };
 enum class SolidSource : uint8_t { None, Mesh, Parts, Box };
+// What a walker stands on inside a walk-in model (a pod's floor and ramp: Solids "walk" entries, measured from the model on
+// a grid): heights in centimetres, row by row from (x0, y0) in the def's frame, `step` metres apart.
+struct SolidFloor {
+    float x0 = 0.0f;
+    float y0 = 0.0f;
+    float step = 0.05f;
+    int nx = 0;
+    int ny = 0;
+    std::vector<int16_t> cm;
+    bool empty() const { return cm.empty(); }
+    // Height (metres) under (x, y) in the def's frame; 0 outside the grid.
+    float at(float x, float y) const;
+};
 struct SolidShape {
     SolidSource source = SolidSource::None;
     std::vector<SolidHull> hulls;
+    SolidFloor floor;
 };
 
-// The solid shape of a Things def (None for a def whose things never stand in the way: not a building, a door, a wall or
-// anything else that blocks its whole cells already, a bridge, stairs, a fence (stepped over), a trap (walked onto), a
-// floor plan, or `building.solid: false`).
+// The solid shape of a Things def (None for a def whose things never stand in the way as a shape: not a building, a door or
+// a gate (they open), a wall or anything else drawn by another system, a bridge, stairs, a trap (walked onto), a floor
+// plan, or an Impassable thing with no measured model (its cells block already)). Nothing else can opt out.
 COLONY_API SolidShape solidShapeOf(const DefDatabase& defs, const Def& def);
 
 // A piece as it stands on the map: its outline from above (convex, counter-clockwise, metres) and how high it reaches, in
@@ -102,8 +116,14 @@ inline void solidToppleTurn(const Toppled& t, float cx, float cy, float& x, floa
     y += t.ny * (turned - along);
 }
 
-// What a cell is like for walkers among the solids (SolidLayer::cellState).
-enum class SolidCell : uint8_t { Clear, Partial, Full };
+// What a cell is like for walkers among the solids (SolidLayer::cellState). Full: no walker fits anywhere in it, and all
+// that fills it is low enough to vault (kSolidVaultMaxTopM); High: no walker fits and something there is taller.
+enum class SolidCell : uint8_t { Clear, Partial, Full, High };
+
+// The key a machine's plates go under in the SolidLayer (docs/design/solids.md "Machines"): an entity id far past any the
+// registry hands out, so it is never a live thing (registry valid() is false for it).
+COLONY_API Entity solidMachineKey(uint32_t machineId);
+COLONY_API bool solidIsMachineKey(Entity key);
 
 // The map's solids: the plates of every building, by cell. Map owns one; Things keeps it up to date (Things::attachSolid)
 // as buildings spawn, despawn, topple and are set upright. Not saved: made again from the buildings when a game loads.
@@ -113,6 +133,8 @@ public:
     // Replaces the building's plates (an empty list takes them away), and works out the cells around them again for `map`.
     void set(Entity building, std::vector<SolidPlate> plates, const Map& map);
     void clear(Entity building, const Map& map) { set(building, {}, map); }
+    // The highest top (metres) of the building's plates that block walkers; 0 when none does.
+    float blockingTop(Entity building) const;
     // The building's plates, in piece order; empty when it has none.
     std::vector<SolidPlate> platesOf(Entity building) const;
     bool any(int level) const { return level >= 0 && level < kSolidLevels && perLevel_[static_cast<size_t>(level)] > 0; }
@@ -135,7 +157,7 @@ public:
     const SolidPlate& plate(int index) const { return plates_[static_cast<size_t>(index)]; }
 
     // For walkers (docs/design/solids.md "Paths"): Clear with no blocking plate in the cell; Partial when a walker can still
-    // stand somewhere in it (walkPoint gives the spot nearest its centre); Full when no walker fits anywhere in it.
+    // stand somewhere in it (walkPoint gives the spot nearest its centre); Full or High when no walker fits anywhere in it.
     SolidCell cellState(CellPos c) const;
     // The spot in a Partial cell a walker aims for; false for a Clear or Full cell (use the centre).
     bool walkPoint(CellPos c, float& x, float& y) const;
