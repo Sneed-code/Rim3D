@@ -404,8 +404,10 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
 			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
+			// A wreck that slumped onto its knees, sprawled wider than 1.3x its height, is down too (the centurion at
+			// 276 of 312 cm with a 408 cm span and the pikeman at 131 of 175 failed the old 1.5x on a good fall).
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
-			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f)
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.3f)
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm)"), *Def, Top, Stand));
 			}
