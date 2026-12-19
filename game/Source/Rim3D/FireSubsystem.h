@@ -10,6 +10,8 @@
 
 class AActor;
 class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
 class UMaterialInterface;
 class UPointLightComponent;
 class UProceduralMeshComponent;
@@ -93,6 +95,9 @@ public:
 	int32 GetFireCells() const { return FireCells.Num(); }
 	float GetFireSizeSum() const;
 	int32 GetBurningPawns() const { return BurningPawns; }
+	/** Trees burning now, and trees drawn charred (burning or burnt out). */
+	int32 GetBurningTrees() const;
+	int32 GetCharredTrees() const { return Trees.Num(); }
 	/** Lamps and torches with flames on them. */
 	int32 GetFlameLamps() const { return FlameLamps; }
 	int32 GetParticles(EFireParticle Kind) const { return KindCounts[static_cast<int32>(Kind)]; }
@@ -150,6 +155,24 @@ private:
 		bool bLying = false;
 		/** A live 3D simulation burns here (ULiveFireSubsystem): only embers are drawn here. */
 		bool bLive = false;
+		/** A burning cell's map index (-1: a lamp or a body). */
+		int32 CellIndex = -1;
+	};
+
+	/** A tree that is burning or burnt (docs/design/live-fire.md "Burning trees"): drawn by its own copy, which wears the
+	 *  char overlay, while the terrain leaves it out of its chunk. */
+	struct FTreeBurn
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Copy;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Char;
+		int32 CellX = 0;
+		int32 CellY = 0;
+		/** Seconds it has burned, and the char and ember glow shown. */
+		float Burned = 0.0f;
+		float CharShown = 0.0f;
+		float GlowShown = 0.0f;
+		float Seed = 0.0f;
+		bool bOnFire = false;
 	};
 
 	struct FParticle
@@ -187,6 +210,10 @@ private:
 	void StartGroundCheck(const USimSubsystem& Bridge);
 	bool BuildGroundChunk(const USimSubsystem& Bridge, int32 ChunkX, int32 ChunkY);
 	void ResetFire();
+	/** The burning tree in a fire cell, if there is one: its live fire, its copy and char. True: it is a tree. */
+	bool BurnTree(const USimSubsystem& Source, FEmitter& Emitter);
+	void UpdateTrees(const USimSubsystem& Source, float Delta);
+	void ClearTrees();
 
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
@@ -217,6 +244,10 @@ private:
 	TArray<TArray<int32>> BurntBuckets;
 	TArray<TArray<int32>> AshBuckets;
 	TMap<int32, FFireCell> FireCells;
+	TMap<int32, FTreeBurn> Trees;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> TreeCharMaterial;
+	bool bTreeCharTried = false;
 	TArray<FLamp> Lamps;
 	TArray<FParticle> Particles;
 	TArray<FFireLightSlot> LightSlots;

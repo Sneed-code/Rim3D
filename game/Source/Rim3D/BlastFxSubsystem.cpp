@@ -1096,8 +1096,11 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 		// under a column of black smoke (the sim lights the ground under it, drawn by AddFlames too).
 		const float S = FMath::Clamp(RadiusM / 1.1f, 0.6f, 3.0f);
 		const float FuelSeconds = FMath::Clamp(GBlastFuelSeconds.GetValueOnGameThread(), 1.0f, 60.0f);
+		// Near enough, the whoomp is a live gas fireball rolling up off the splash, its smoke the simulation's own (sneed
+		// 2026-12-14: the incendiary launcher's burst was a flat, painted white blob); then no flipbook flames or smoke here.
+		const bool bLiveBurst = SpawnFluidBlast(Ground + FVector(0.0, 0.0, 10.0), RadiusM, true);
 		// The whoomp: wide, low and quick, the flipbook's fiery first half.
-		for (int32 I = 0; I < 10; ++I)
+		for (int32 I = 0; !bLiveBurst && I < 10; ++I)
 		{
 			FSprite& Fire = Add(EKind::Fire);
 			const FVector Out = FVector(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), 0.0f).GetSafeNormal();
@@ -1138,7 +1141,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 			AddDrop(Ground + Out * Random.FRandRange(10.0f, 40.0f) + FVector(0.0, 0.0, 25.0), Velocity, Random.FRandRange(16.0f, 38.0f), FuelSeconds * Random.FRandRange(0.25f, 0.6f), false);
 		}
 		// The first billow of black smoke off the whoomp (the pools keep the column going).
-		for (int32 I = 0; I < 6; ++I)
+		for (int32 I = 0; !bLiveBurst && I < 6; ++I)
 		{
 			FSprite& Smoke = Add(EKind::Smoke);
 			Smoke.Age = -Random.FRandRange(0.2f, 0.8f);
@@ -1183,7 +1186,8 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 		SpawnMegaBlast(Centre, Ground, RadiusM);
 	}
 
-	// The flash: a white-hot ball for a tenth of a second.
+	// The flash: a white-hot ball for a tenth of a second (the live fireball's own first moment instead, near).
+	if (!bFluid)
 	{
 		FSprite& Flash = Add(EKind::Fire);
 		Flash.Position = Centre + FVector(0.0, 0.0, 50.0);
@@ -1199,7 +1203,7 @@ void UBlastFxSubsystem::SpawnBlast(const FVector& Centre, const FVector& Ground,
 	}
 	// The fireball: a few lumps thrown out and up, each a flipbook from white-hot to dark smoke (seven, so the ball reads
 	// as many billows rather than a few big squares).
-	for (int32 I = 0; I < (bFluid ? 2 : 7); ++I)
+	for (int32 I = 0; I < (bFluid ? 0 : 7); ++I)
 	{
 		FSprite& Fire = Add(EKind::Fire);
 		const FVector Out = Random.VRand();
@@ -1536,9 +1540,26 @@ void UBlastFxSubsystem::AddTrail(const FVector& At, const FVector& Back, const F
 	const float Rate = bRocket ? 90.0f : (bFlame ? 30.0f : 20.0f);
 	const int32 Count = FMath::Clamp(FMath::FloorToInt32(DeltaTime * Rate + Random.FRand()), 0, bRocket ? 10 : 6);
 	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
+	// A burning shell with live fire on trails glowing sparks of burning fuel, not flipbook flame cards (sneed 2026-12-14).
+	const ULiveFireSubsystem* LiveTrail = bFlame && GetWorld() ? GetWorld()->GetSubsystem<ULiveFireSubsystem>() : nullptr;
+	const bool bSparkTrail = LiveTrail && LiveTrail->IsOn();
 	for (int32 I = 0; I < Count; ++I)
 	{
 		const FVector Where = At + Back * Random.FRandRange(30.0f, 70.0f) * Big + Random.VRand() * (bRocket ? 1.5f : 4.0f) * Big;
+		if (bFlame && bSparkTrail)
+		{
+			FSprite& Glow = Add(EKind::Spark);
+			Glow.Position = At + Random.VRand() * 2.0f;
+			Glow.Velocity = Random.VRand() * 30.0f + FVector(0.0, 0.0, 40.0);
+			Glow.Gravity = 150.0f;
+			Glow.Drag = 2.0f;
+			Glow.Life = Random.FRandRange(0.15f, 0.3f);
+			Glow.StartCm = Random.FRandRange(3.0f, 5.0f);
+			Glow.EndCm = 0.8f;
+			Glow.FireGain = 2.6f;
+			Glow.FadeIn = 0.0f;
+			continue;
+		}
 		if (bFlame)
 		{
 			FSprite& Fire = Add(EKind::Fire);
@@ -2010,6 +2031,14 @@ UBlastFxSubsystem::FSprite& UBlastFxSubsystem::AddFireSmoke(const FVector& At, f
 
 bool UBlastFxSubsystem::AddFlames(const FVector& At, float SpreadCm, float HeightSpreadCm, float Size, float Scale, bool bSmoke, float DeltaTime)
 {
+	// With live fire on, every fire is a live simulation (a burning pod of the crash, too), never flipbook flames.
+	if (ULiveFireSubsystem* Live = GetWorld() ? GetWorld()->GetSubsystem<ULiveFireSubsystem>() : nullptr; Live && Live->IsOn())
+	{
+		if (Live->AddGroundFire(At, SpreadCm, FMath::Clamp(Size * Scale, 0.1f, 1.75f)))
+		{
+			return true;
+		}
+	}
 	if (GFireFlipbook.GetValueOnGameThread() == 0 || !EnsureScene())
 	{
 		return false;
@@ -2098,7 +2127,10 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 	const float FireGain = FMath::Max(0.0f, GBlastFireBrightness.GetValueOnGameThread());
 	const bool bRoom = Sprites.Num() < GBlastMaxSprites.GetValueOnGameThread() - 120;
 
-	// Drops in flight: falling in an arc, trailing flame (a burning bit of a blast trails more smoke than flame).
+	// Drops in flight: falling in an arc, trailing flame (a burning bit of a blast trails more smoke than flame). With live
+	// fire on, a drop is a glowing blob of burning fuel trailing sparks, no flipbook flame cards (sneed 2026-12-14).
+	const ULiveFireSubsystem* LiveDrops = GetWorld() ? GetWorld()->GetSubsystem<ULiveFireSubsystem>() : nullptr;
+	const bool bDropSparks = LiveDrops && LiveDrops->IsOn();
 	for (int32 Index = Drops.Num() - 1; Index >= 0; --Index)
 	{
 		FFuelDrop& Drop = Drops[Index];
@@ -2128,6 +2160,20 @@ void UBlastFxSubsystem::UpdateFuel(float DeltaTime)
 				Smoke.FrameTo = 63.0f;
 				Smoke.Glow = 0.5f;
 				Smoke.Tint = BlastSoot;
+				continue;
+			}
+			if (bDropSparks)
+			{
+				FSprite& Glow = Add(EKind::Spark);
+				Glow.Position = Back + Random.VRand() * 1.5f;
+				Glow.Velocity = Drop.Velocity * 0.2f + Random.VRand() * 25.0f + FVector(0.0, 0.0, 30.0);
+				Glow.Gravity = 200.0f;
+				Glow.Drag = 2.0f;
+				Glow.Life = Random.FRandRange(0.15f, 0.35f);
+				Glow.StartCm = Random.FRandRange(2.5f, 4.5f) * (Drop.bDebris ? 0.7f : 1.0f);
+				Glow.EndCm = 0.8f;
+				Glow.FireGain = 2.6f;
+				Glow.FadeIn = 0.0f;
 				continue;
 			}
 			FSprite& Fire = Add(EKind::Fire);

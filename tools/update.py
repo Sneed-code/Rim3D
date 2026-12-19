@@ -11,6 +11,8 @@ tools/update-and-play.bat runs this and then starts the game on the title screen
                                        (after the steps were run by hand)
   python tools/update.py --force hair-grow blood-art   run these steps even if nothing changed
   python tools/update.py --no-pull --no-build --offline   skip parts (offline: skip steps that need internet)
+  python tools/update.py --build       compile even when only data or docs changed since the last build (the fast lane
+                                       skips that compile: docs/setup/fastlane.md)
   python tools/update.py --jobs 1      one art step at a time (default: up to 4 Blender/Python steps beside one Unreal)
 
 Exit code: 0 all done, 1 an art step failed (the game still runs, without that step's update), 2 the pull or the build
@@ -63,6 +65,7 @@ STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
 STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
 STAMPS_FILE = STATE_DIR / "stamps.json"
+BUILD_STAMP = STATE_DIR / "build.json"  # the commit the last good compile here was made from (fast lane)
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
 BLENDER_DIR = r"C:\Program Files\Blender Foundation"
@@ -647,6 +650,44 @@ def progress_line(done, total, names, elapsed, compile_nm=None):
     return ", ".join(parts)
 
 
+def head_sha(root=ROOT):
+    r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def save_build_stamp(root=ROOT, stamp=None):
+    sha = head_sha(root)
+    if sha:
+        path = Path(stamp or BUILD_STAMP)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"sha": sha, "when": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
+
+
+def build_up_to_date(root=ROOT, stamp=None):
+    """The fast lane (docs/setup/fastlane.md): None when the last good compile here was made from a commit and every file
+    changed since then (committed or not) is one the Unreal build never reads (data, docs: tools/fastlane.py
+    NO_COMPILE), else the reason a compile is needed."""
+    try:
+        sha = json.loads(Path(stamp or BUILD_STAMP).read_text(encoding="utf-8")).get("sha")
+    except (OSError, ValueError, AttributeError):
+        return "no record of the last build"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import fastlane
+    except ImportError:
+        return "tools/fastlane.py missing"
+    out = []
+    for args in (["diff", "--name-only", sha, "HEAD"], ["status", "--porcelain", "--untracked-files=no"]):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            return "git could not compare with the last build"
+        out += [ln[3:] if args[0] == "status" else ln for ln in r.stdout.splitlines() if ln.strip()]
+    paths = [p.split(" -> ")[-1].strip().strip('"') for p in out]
+    if fastlane.compileNeeded(paths):
+        return "code or build files changed since the last build"
+    return None
+
+
 def build(engine, threads=None):
     jobs = f"{threads} jobs" if threads else "the build governor sets the pace"
     say(f"building the game ({jobs}); log in game/Saved/ArtSteps/logs/build.log")
@@ -881,6 +922,18 @@ def cache_store(step, key, before, root=None, cache=None):
     return len(wrote)
 
 
+def cache_relocate(path, root):
+    """A cached materials.json names its textures by full path, in the copy that made them: point it at this folder.
+    (2026-12-19: the game's bodies failed because that copy was deleted.)"""
+    text = path.read_text(encoding="utf-8")
+    here = json.dumps(str(root))[1:-1].replace("\\", "\\\\")  # JSON text, and escaped again for re.sub
+    new = re.sub(r'(?<=")[A-Za-z]:[^"]*?(?=(?:\\\\|/)game(?:\\\\|/)Saved(?:\\\\|/))', here, text)
+    if new != text:
+        st = path.stat()
+        path.write_text(new, encoding="utf-8", newline="")
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
 def cache_restore(step, key, root=None, cache=None):
     """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
     root = Path(root or ROOT)
@@ -895,6 +948,8 @@ def cache_restore(step, key, root=None, cache=None):
             dst = root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(entry / "files" / rel, dst)
+            if dst.name == "materials.json":
+                cache_relocate(dst, root)
         os.utime(entry, None)  # recently used: kept longer
     except OSError:
         return False
@@ -1105,6 +1160,7 @@ def main(argv=None):
     p.add_argument("--no-pull", action="store_true")
     p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
+    p.add_argument("--build", action="store_true", help="compile even if only data or docs changed since the last build")
     p.add_argument("--no-art", action="store_true")
     p.add_argument("--seed-art-cache", action="store_true",
                    help="store the current output of up-to-date cached art steps in the art cache, change nothing else")
@@ -1140,14 +1196,23 @@ def run_update(args):
             return 3
         if not got and current_branch() != "main":
             return 2
+    if not args.no_build and not args.build:
+        why = build_up_to_date()
+        if why is None:
+            say("only data or docs changed since the last build: no compile needed (fast lane, docs/setup/fastlane.md)")
+            args.no_build = True
+        else:
+            say(f"compiling: {why}")
     if not args.no_build and pause_due():
         say("night pause: not starting the compile; the PC queue resumes this update at 9 am")
         return PAUSE_EXIT
-    if not args.no_build and not build(args.engine, args.threads):
-        say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
-        lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()
-        print("\n".join(lines[-25:]))
-        return 2
+    if not args.no_build:
+        if not build(args.engine, args.threads):
+            say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
+            lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()
+            print("\n".join(lines[-25:]))
+            return 2
+        save_build_stamp()
     if args.no_art:
         return 0
     return update(args)

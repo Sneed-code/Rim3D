@@ -509,6 +509,7 @@
  "FNativeStateBinding": {
   "bases": [],
   "members": [
+   "BindingName",
    "MachineName",
    "NativeStateDelegate",
    "StateName"
@@ -520,7 +521,8 @@
    "MachineName",
    "NativeTransitionDelegate",
    "NextStateName",
-   "PreviousStateName"
+   "PreviousStateName",
+   "TransitionName"
   ]
  },
  "FNodeDebugData": {
@@ -905,6 +907,61 @@
   ],
   "members": [
    "ProxyTypeName"
+  ]
+ },
+ "UAnimInstance": {
+  "bases": [
+   "UObject"
+  ],
+  "members": [
+   "ActiveAnimNotifyEventReference",
+   "ActiveAnimNotifyState",
+   "ActiveMontagesMap",
+   "AnimInstanceID",
+   "AnimInstanceProxy",
+   "CurrentLifeTimerScrubPosition",
+   "CurrentSkeleton",
+   "DebugDataCounter",
+   "ExternalNotifyHandlers",
+   "ExtractedRootMotion",
+   "LastMontageFlushFrame",
+   "LifeTimer",
+   "MontageInstances",
+   "NotifyQueue",
+   "OnAllMontageInstancesEnded",
+   "OnMontageBlendedIn",
+   "OnMontageBlendingOut",
+   "OnMontageEnded",
+   "OnMontageSectionChanged",
+   "OnMontageStarted",
+   "OnPlayMontageNotifyBegin",
+   "OnPlayMontageNotifyEnd",
+   "PendingDynamicResetTeleportType",
+   "PostCompileValidationClassName",
+   "QueuedMontageBlendedInEvents",
+   "QueuedMontageBlendingOutEvents",
+   "QueuedMontageEndedEvents",
+   "QueuedMontageSectionChangedEvents",
+   "RootMotionBlendQueue",
+   "RootMotionMode",
+   "RootMotionMontageInstance",
+   "SlotGroupInertializationRequestDataMap",
+   "SlotWeightTracker",
+   "bCreatedByLinkedAnimGraph",
+   "bHasDispatchedAnimGraphNotifiesThisTick",
+   "bHasDispatchedMontageNotifiesThisTick",
+   "bInitializing",
+   "bNeedsUpdate",
+   "bPostUpdatingAnimation",
+   "bPropagateNotifiesToLinkedInstances",
+   "bQueueMontageEvents",
+   "bReceiveNotifiesFromLinkedInstances",
+   "bUninitialized",
+   "bUpdateAnimationEnabled",
+   "bUpdatingAnimation",
+   "bUseMainInstanceMontageEvaluationData",
+   "bUseMultiThreadedAnimationUpdate",
+   "bUsingCopyPoseFromMesh"
   ]
  },
  "UAssetUserData": {
