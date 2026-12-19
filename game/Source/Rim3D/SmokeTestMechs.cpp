@@ -45,6 +45,7 @@ namespace
 		float LastClipTime = -1.0f;
 		float LastStrikeAt = -1.0f;
 		TArray<float> HitErrors;
+		TArray<float> HitFrameSeconds;  // the frame length each of those was seen on
 		int32 Windups = 0;
 		int32 Frames = 0;
 		int32 Recorded = 0;
@@ -63,6 +64,7 @@ namespace
 			bWasWindup = false;
 			LastClipTime = LastStrikeAt = -1.0f;
 			HitErrors.Reset();
+			HitFrameSeconds.Reset();
 			Windups = Frames = Recorded = 0;
 			NextFrameAt = 0.0f;
 			bKilled = false;
@@ -213,6 +215,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			if (State->bWasWindup && !bWindup && View->meleePhase == colony::MeleePhase::Recovery && State->LastStrikeAt >= 0.0f)
 			{
 				State->HitErrors.Add(State->LastClipTime - State->LastStrikeAt);
+				State->HitFrameSeconds.Add(RecentFrameSeconds());
 			}
 			State->bWasWindup = bWindup;
 			if (bWindup)
@@ -245,19 +248,32 @@ void USmokeTestSubsystem::BuildMechsPhases()
 				Fail(FString::Printf(TEXT("%s: %d swings, but no strike clip was playing as one landed"), PhaseName, State->Windups));
 				return;
 			}
+			// A frame at 30 fps and the blend between sim steps: the blow within a tenth of a second of the hit. Switch
+			// mechsSlowFrames: a slower frame adds what it is longer than 30 fps by, since the clip time is read once a
+			// frame (busy PC at 8 to 15 fps, 12-19); at 30 fps or faster it stays 0.1 s.
+			const bool bSlowFrames = SmokeSwitch(TEXT("mechsSlowFrames"));
 			float Worst = 0.0f;
+			float WorstOver = 0.0f;  // the worst error against what its frame allowed (over 1: fail)
+			float WorstAllowed = 0.1f;
 			FString List;
-			for (const float E : State->HitErrors)
+			for (int32 I = 0; I < State->HitErrors.Num(); ++I)
 			{
+				const float E = State->HitErrors[I];
+				const float Frame = State->HitFrameSeconds.IsValidIndex(I) ? State->HitFrameSeconds[I] : 0.0f;
+				const float Allowed = bSlowFrames ? FMath::Max(0.1f, 0.1f - 1.0f / 30.0f + Frame) : 0.1f;
 				Worst = FMath::Max(Worst, FMath::Abs(E));
-				List += FString::Printf(TEXT(" %+.3f"), E);
+				if (FMath::Abs(E) / Allowed > WorstOver)
+				{
+					WorstOver = FMath::Abs(E) / Allowed;
+					WorstAllowed = Allowed;
+				}
+				List += FString::Printf(TEXT(" %+.3f (%.0f ms frame)"), E, Frame * 1000.0f);
 			}
 			PhaseNumbers.Add(TEXT("worst_hit_error_s"), Worst);
 			Notes.Add(FString::Printf(TEXT("%s: %d swings, %d strike clips, blow vs hit (s):%s; flinches %d"), PhaseName, State->Windups, Actor->GetStrikesPlayed(), *List, Actor->GetFlinches()));
-			// A frame at 30 fps and the blend between sim steps: the blow within a tenth of a second of the hit.
-			if (Worst > 0.1f)
+			if (WorstOver > 1.0f)
 			{
-				Fail(FString::Printf(TEXT("%s: a strike's blow came %.2f s off the sim's hit"), PhaseName, Worst));
+				Fail(FString::Printf(TEXT("%s: a strike's blow came %.2f s off the sim's hit (%.2f allowed on its frame)"), PhaseName, WorstOver * WorstAllowed, WorstAllowed));
 			}
 		};
 		Phases.Add(MoveTemp(Strike));
