@@ -126,16 +126,43 @@ public:
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
 	FTransform GetArtOffset(colony::DefId Def) const;
+	/** How much bigger than its file the def's own model is drawn (visual.scale; 1 without a model). */
+	float GetArtScale(colony::DefId Def) const;
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
 	void SetHiddenThings(const TArray<colony::Entity>& Things);
+
+	/** A finished wall with hits showing in it (docs/design/wall-holes.md): what UWallHoleSubsystem needs to draw it. */
+	struct FHoleWall
+	{
+		colony::Entity Thing = colony::kNoEntity;
+		int32 Index = -1;   // in the snapshot's things
+		int32 Link = 0;     // its neighbour bits (BldLinkParts)
+		int32 Window = 0;
+		colony::DefId Def;
+		colony::DefId Stuff;
+		int32 Level = 0;
+		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
+		FTransform Placed;
+	};
+	/** The walls with hits in them as of the last snapshot, by entt id. */
+	const TMap<uint32, FHoleWall>& GetHoledWalls() const { return HoledWalls; }
+	/** The wall's boxes as drawn (cm, its own frame), and its stuff's look: its surface (null: SolidMaterial with the colour). */
+	void GetWallParts(const FHoleWall& Wall, TArray<VisualMesh::FPart>& OutParts);
+	UMaterialInterface* GetStuffSurface(colony::DefId Stuff) { return SurfaceOf(Stuff); }
+	UMaterialInterface* GetSolidMaterial() const { return SolidMaterial; }
+	FLinearColor GetStuffColor(colony::DefId Stuff) const;
+	/** Walls UWallHoleSubsystem draws itself (their whole mesh is left out here); redraws the chunks that changed. */
+	void SetHoleDrawn(const TSet<uint32>& Ids);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
 	TSet<uint32> HiddenThings;  // entt ids
+	TMap<uint32, FHoleWall> HoledWalls;
+	TSet<uint32> HoleDrawn;
 	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
