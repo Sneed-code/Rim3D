@@ -15,11 +15,14 @@
 #include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -28,6 +31,8 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include <initializer_list>
+
 DEFINE_LOG_CATEGORY_STATIC(LogFoliageMaterials, Log, All);
 
 namespace
@@ -35,13 +40,46 @@ namespace
 	const TCHAR* const FolFolder = TEXT("/Game/Rim3D/Generated/Foliage");
 	const TCHAR* const FolPlants = TEXT("/Game/Megascans/3D_Plants");
 
-	// A light sway: the higher a point is above the plant's foot the further it moves; the phase follows the world
-	// position so neighbours do not move together. P is the pixel's world position, O the instance's, T the time.
+	// The wind (docs/design/weather.md "Wind"): UWindSubsystem writes MPC_Wind every frame, WindA = (direction x, y,
+	// strength, gust phase) and WindB = (gust wave number, gust share, -, -). Three layers, all worked out from where a
+	// point is on its plant, so every plant sways with no hand work and a tree's bark and leaves stay together:
+	// 1. the whole plant bends from its foot downwind, more the higher up (grass a lot, trunks a little: Flex), swaying
+	//    about that lean at its own pace (tall plants slower) and harder when a gust wave passes its foot;
+	// 2. branches bob: the further out from the trunk and the higher, the more (Branch), each part at its own phase;
+	// 3. leaves flutter: a small fast shiver on leaf materials (Leaf).
+	// P is the pixel's world position, O the plant's foot, T the time, Up the plant's local up in world space (its
+	// length is the instance's scale), H its height in cm unscaled. Returns the offset in world cm.
 	const TCHAR* const FolWindCode = TEXT(
-		"float h = max(P.z - O.z, 0.0) / 100.0;\n"
+		"float s = A.z * Amount;\n"
+		"if (s <= 0.0001) return float3(0, 0, 0);\n"
+		"float2 dir = A.xy;\n"
+		"float2 side = float2(-dir.y, dir.x);\n"
+		"float Hc = max(H * max(length(Up), 0.01), 10.0);\n"
+		"float h = max(P.z - O.z, 0.0);\n"
+		"float hn = saturate(h / Hc);\n"
+		"float g = saturate(0.5 + 0.5 * sin(dot(O.xy, dir) * B.x - A.w + 0.8 * sin(dot(O.xy, side) * B.x * 0.37)));\n"
+		"g = g * g * g;\n"
+		"float push = s * (1.0 + B.y * g);\n"
+		"float f = 2.2 / sqrt(max(Hc / 100.0, 0.2));\n"
 		"float ph = dot(O.xy, float2(0.0131, 0.0173));\n"
-		"float s = sin(T * Speed + ph) + 0.35 * sin(T * Speed * 2.3 + ph * 1.7 + P.x * 0.02);\n"
-		"return float3(0.8, 0.6, 0.0) * (s * Amount * h * min(h, 2.0));\n");
+		"float sway = 0.7 * sin(T * f + ph) + 0.3 * sin(T * f * 2.37 + ph * 1.9);\n"
+		"float bend = Flex * Hc * hn * hn * push;\n"
+		"float2 lean = dir * bend * (0.75 + 0.35 * sway) + side * bend * 0.18 * sin(T * f * 0.83 + ph * 2.1);\n"
+		"float d = length(lean);\n"
+		"float dmax = 0.8 * h;\n"
+		"if (d > dmax) { lean *= dmax / max(d, 0.001); d = dmax; }\n"
+		"float3 off = float3(lean, -d * d / max(2.0 * h, 1.0));\n"
+		"float rn = saturate(length(P.xy - O.xy) / (0.35 * Hc));\n"
+		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn);\n"
+		"float bp = dot(P, float3(0.021, 0.017, 0.013)) + ph;\n"
+		"float bob = 0.7 * sin(T * f * 2.6 + bp) + 0.3 * sin(T * f * 4.5 + bp * 1.3);\n"
+		"float ba = bw * min(push, 3.0) * (4.0 + 0.008 * Hc);\n"
+		"off += float3(dir * (0.5 * bob + 0.6), bob) * ba;\n"
+		"float lw = Leaf * max(hn * (1.0 - saturate(Branch)), rn);\n"
+		"float lp = dot(P, float3(0.37, 0.29, 0.41));\n"
+		"float la = lw * min(push, 3.0) * 1.1;\n"
+		"off += float3(sin(T * 11.0 + lp), cos(T * 9.0 + lp * 1.3) * 0.6, sin(T * 13.0 + lp * 0.7)) * la;\n"
+		"return off;\n");
 
 	// The shuttle's downwash (docs/design/shuttle-draw.md): each Wash is (x, y, radius, strength) in world cm, written by
 	// UShuttleSubsystem into MPC_Downwash; plants inside the radius lean away from the middle and flutter, the more the
@@ -87,41 +125,6 @@ namespace
 		return Node;
 	}
 
-	void FolInput(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From, int32 Output = 0)
-	{
-		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
-		Input.InputName = Name;
-		Input.Input.Connect(Output, From);
-	}
-
-	/** MPC_Downwash: two Wash vectors, made once (the game writes them every frame). */
-	UMaterialParameterCollection* FolDownwashCollection()
-	{
-		const FString Path = FString(FolFolder) / TEXT("MPC_Downwash");
-		UMaterialParameterCollection* Collection = LoadObject<UMaterialParameterCollection>(nullptr, *(Path + TEXT(".MPC_Downwash")), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		if (!Collection)
-		{
-			IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
-			Collection = Cast<UMaterialParameterCollection>(Tools.CreateAsset(TEXT("MPC_Downwash"), FolFolder, UMaterialParameterCollection::StaticClass(), NewObject<UMaterialParameterCollectionFactoryNew>()));
-		}
-		if (!Collection)
-		{
-			return nullptr;
-		}
-		for (const TCHAR* Name : {TEXT("Wash0"), TEXT("Wash1")})
-		{
-			if (!Collection->GetParameterId(FName(Name)).IsValid())
-			{
-				FCollectionVectorParameter& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
-				Parameter.ParameterName = FName(Name);
-				Parameter.DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
-			}
-		}
-		Collection->PostEditChange();
-		FolSave(Collection);
-		return Collection;
-	}
-
 	UMaterialExpressionCustom* FolCustom(UMaterial* Material, const TCHAR* Description, ECustomMaterialOutputType Output, const FString& Code, int32 Y)
 	{
 		auto* Custom = Cast<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCustom::StaticClass(), -300, Y));
@@ -130,6 +133,95 @@ namespace
 		Custom->Code = Code;
 		Custom->Inputs.Reset();
 		return Custom;
+	}
+
+	void FolInput(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From, int32 Output = 0)
+	{
+		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
+		Input.InputName = Name;
+		Input.Input.Connect(Output, From);
+	}
+
+	/** A collection of vectors, made once (the game writes them every frame). */
+	UMaterialParameterCollection* FolCollection(const TCHAR* AssetName, std::initializer_list<const TCHAR*> Names, const FLinearColor& Default)
+	{
+		const FString Path = FString(FolFolder) / AssetName;
+		UMaterialParameterCollection* Collection = LoadObject<UMaterialParameterCollection>(nullptr, *(Path + TEXT(".") + AssetName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Collection)
+		{
+			IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+			Collection = Cast<UMaterialParameterCollection>(Tools.CreateAsset(AssetName, FolFolder, UMaterialParameterCollection::StaticClass(), NewObject<UMaterialParameterCollectionFactoryNew>()));
+		}
+		if (!Collection)
+		{
+			return nullptr;
+		}
+		for (const TCHAR* Name : Names)
+		{
+			if (!Collection->GetParameterId(FName(Name)).IsValid())
+			{
+				FCollectionVectorParameter& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
+				Parameter.ParameterName = FName(Name);
+				Parameter.DefaultValue = Default;
+			}
+		}
+		Collection->PostEditChange();
+		FolSave(Collection);
+		return Collection;
+	}
+
+	/** MPC_Downwash: two Wash vectors (UShuttleSubsystem). */
+	UMaterialParameterCollection* FolDownwashCollection()
+	{
+		return FolCollection(TEXT("MPC_Downwash"), {TEXT("Wash0"), TEXT("Wash1")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+	}
+
+	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. */
+	UMaterialParameterCollection* FolWindCollection()
+	{
+		return FolCollection(TEXT("MPC_Wind"), {TEXT("WindA"), TEXT("WindB")}, FLinearColor(0.0f, 1.0f, 0.6f, 0.0f));
+	}
+
+	UMaterialExpressionCollectionParameter* FolCollectionParam(UMaterial* Material, UMaterialParameterCollection* Collection, const TCHAR* Name, int32 Y)
+	{
+		auto* Node = Cast<UMaterialExpressionCollectionParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCollectionParameter::StaticClass(), -800, Y));
+		Node->Collection = Collection;
+		Node->ParameterName = FName(Name);
+		Node->ParameterId = Collection->GetParameterId(FName(Name));
+		return Node;
+	}
+
+	/**
+	 * The wind's offset (FolWindCode) on a material, from MPC_Wind and its plant parameters: Plant Height (cm, the mesh's
+	 * own), Flex, Branch, Leaf and Wind Amount (0: holds still). Null without the collection.
+	 */
+	UMaterialExpression* FolWindOffset(UMaterial* Material, int32 Y)
+	{
+		UMaterialParameterCollection* Collection = FolWindCollection();
+		if (!Collection)
+		{
+			return nullptr;
+		}
+		auto* Wind = FolCustom(Material, TEXT("FoliageWind"), CMOT_Float3, FolWindCode, Y);
+		FolInput(Wind, TEXT("P"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionWorldPosition::StaticClass(), -800, Y));
+		FolInput(Wind, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -800, Y + 60));
+		FolInput(Wind, TEXT("T"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTime::StaticClass(), -800, Y + 120));
+		FolInput(Wind, TEXT("A"), FolCollectionParam(Material, Collection, TEXT("WindA"), Y + 180));
+		FolInput(Wind, TEXT("B"), FolCollectionParam(Material, Collection, TEXT("WindB"), Y + 240));
+		// The plant's up axis in the world: its length is the instance's scale (plants are scaled to their fit height).
+		auto* UpConst = Cast<UMaterialExpressionConstant3Vector>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionConstant3Vector::StaticClass(), -1000, Y + 300));
+		UpConst->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
+		auto* Up = Cast<UMaterialExpressionTransform>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTransform::StaticClass(), -800, Y + 300));
+		Up->TransformSourceType = TRANSFORMSOURCE_Local;
+		Up->TransformType = TRANSFORM_World;
+		Up->Input.Connect(0, UpConst);
+		FolInput(Wind, TEXT("Up"), Up);
+		FolInput(Wind, TEXT("H"), FolScalar(Material, TEXT("Plant Height"), 100.0f, Y + 360));
+		FolInput(Wind, TEXT("Flex"), FolScalar(Material, TEXT("Flex"), 0.15f, Y + 420));
+		FolInput(Wind, TEXT("Branch"), FolScalar(Material, TEXT("Branch"), 0.0f, Y + 480));
+		FolInput(Wind, TEXT("Leaf"), FolScalar(Material, TEXT("Leaf"), 1.0f, Y + 540));
+		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
+		return Wind;
 	}
 
 	/** The master. Its texture parameters start with one plant's virtual textures (every Megascans texture is one). */
@@ -187,12 +279,7 @@ namespace
 		auto* Ao = FolCustom(Material, TEXT("FoliageAO"), CMOT_Float1, TEXT("return ART.r;\n"), 750);
 		FolInput(Ao, TEXT("ART"), ArtNode, 0);
 
-		auto* Wind = FolCustom(Material, TEXT("FoliageWind"), CMOT_Float3, FolWindCode, 1200);
-		FolInput(Wind, TEXT("P"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionWorldPosition::StaticClass(), -800, 1200));
-		FolInput(Wind, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -800, 1260));
-		FolInput(Wind, TEXT("T"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTime::StaticClass(), -800, 1320));
-		FolInput(Wind, TEXT("Speed"), FolScalar(Material, TEXT("Wind Speed"), 1.6f, 1380));
-		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 2.5f, 1440));
+		UMaterialExpression* Wind = FolWindOffset(Material, 1200);
 
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rgb, TEXT(""), MP_BaseColor);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Alpha, TEXT(""), MP_OpacityMask);
@@ -202,27 +289,122 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Through, TEXT(""), MP_SubsurfaceColor);
 		// The shuttle's downwash on top of the wind (none without MPC_Downwash).
 		UMaterialExpression* Offset = Wind;
-		if (UMaterialParameterCollection* Collection = FolDownwashCollection())
+		UMaterialParameterCollection* Collection = Wind ? FolDownwashCollection() : nullptr;
+		if (Collection)
 		{
-			auto* Wash = FolCustom(Material, TEXT("FoliageDownwash"), CMOT_Float3, FolDownwashCode, 1600);
+			auto* Wash = FolCustom(Material, TEXT("FoliageDownwash"), CMOT_Float3, FolDownwashCode, 1900);
 			FolInput(Wash, TEXT("P"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionWorldPosition::StaticClass(), -800, 1600));
 			FolInput(Wash, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -800, 1660));
 			FolInput(Wash, TEXT("T"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTime::StaticClass(), -800, 1720));
-			for (const TCHAR* Name : {TEXT("Wash0"), TEXT("Wash1")})
-			{
-				auto* Node = Cast<UMaterialExpressionCollectionParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionCollectionParameter::StaticClass(), -800, Name[4] == '0' ? 1780 : 1840));
-				Node->Collection = Collection;
-				Node->ParameterName = FName(Name);
-				Node->ParameterId = Collection->GetParameterId(FName(Name));
-				FolInput(Wash, Name[4] == '0' ? TEXT("W0") : TEXT("W1"), Node);
-			}
+			FolInput(Wash, TEXT("W0"), FolCollectionParam(Material, Collection, TEXT("Wash0"), 1980));
+			FolInput(Wash, TEXT("W1"), FolCollectionParam(Material, Collection, TEXT("Wash1"), 2040));
 			FolInput(Wash, TEXT("Amount"), FolScalar(Material, TEXT("Downwash Amount"), 1.0f, 1900));
 			auto* Sum = Cast<UMaterialExpressionAdd>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionAdd::StaticClass(), -100, 1400));
 			Sum->A.Connect(0, Wind);
 			Sum->B.Connect(0, Wash);
 			Offset = Sum;
 		}
-		UMaterialEditingLibrary::ConnectMaterialProperty(Offset, TEXT(""), MP_WorldPositionOffset);
+		if (Offset)
+		{
+			UMaterialEditingLibrary::ConnectMaterialProperty(Offset, TEXT(""), MP_WorldPositionOffset);
+		}
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		return Material;
+	}
+
+	/**
+	 * How tall the plants are that use each material, so the wind knows where a point is on its plant: materials that share
+	 * a mesh are joined (a tree's bark and leaves get the same height, so they bend together), and each group takes its
+	 * tallest mesh's height in cm (unscaled; the instance's scale is applied in the material).
+	 */
+	struct FFolHeights
+	{
+		TMap<FString, FString> Parent;
+		TMap<FString, float> Tallest;
+
+		FString Root(const FString& Name)
+		{
+			FString At = Name;
+			while (const FString* Up = Parent.Find(At))
+			{
+				if (*Up == At)
+				{
+					break;
+				}
+				At = *Up;
+			}
+			return At;
+		}
+		void AddMesh(const UStaticMesh& Mesh)
+		{
+			const float Height = static_cast<float>(Mesh.GetBounds().GetBox().Max.Z);
+			FString First;
+			for (int32 Slot = 0; Slot < Mesh.GetStaticMaterials().Num(); ++Slot)
+			{
+				const UMaterialInterface* Material = Mesh.GetMaterial(Slot);
+				if (!Material)
+				{
+					continue;
+				}
+				const FString Name = Material->GetName();
+				if (!Parent.Contains(Name))
+				{
+					Parent.Add(Name, Name);
+				}
+				const FString R = Root(Name);
+				if (First.IsEmpty())
+				{
+					First = R;
+				}
+				else if (R != First)
+				{
+					Parent.Add(R, First);
+					Tallest.FindOrAdd(First) = FMath::Max(Tallest.FindRef(First), Tallest.FindRef(R));
+				}
+			}
+			if (!First.IsEmpty())
+			{
+				Tallest.FindOrAdd(First) = FMath::Max(Tallest.FindRef(First), Height);
+			}
+		}
+		/** The height in cm of the plants a material is on, 0 if none was seen. */
+		float Of(const FString& Material)
+		{
+			return Parent.Contains(Material) ? Tallest.FindRef(Root(Material)) : 0.0f;
+		}
+	};
+
+	/** Sets the wind's plant parameters on an instance: a plant this tall bends this much (grass a lot, trees a little). */
+	void FolSetWind(UMaterialInstanceConstant* Instance, float HeightCm, float Leaf, float Amount)
+	{
+		const float H = FMath::Max(HeightCm, 10.0f);
+		const float T = FMath::Clamp((FMath::Loge(H) - FMath::Loge(80.0f)) / (FMath::Loge(800.0f) - FMath::Loge(80.0f)), 0.0f, 1.0f);
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Plant Height"), H);
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Flex"), FMath::Lerp(0.3f, 0.025f, T));
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Branch"), FMath::Clamp((H - 100.0f) / 250.0f, 0.0f, 1.0f));
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Leaf"), Leaf);
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Wind Amount"), Amount);
+	}
+
+	/** M_PlantShapes: the plants made from shapes (pine, cactus, agave) in their vertex colours, swaying in the wind. */
+	UMaterial* FolMakeShapes()
+	{
+		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_PlantShapes"), FolFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->bUsedWithInstancedStaticMeshes = true;
+		Material->bUsedWithNanite = true;
+		auto* Colour = UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVertexColor::StaticClass(), -300, 0);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
+		auto* Rough = FolScalar(Material, TEXT("Roughness"), 0.85f, 100);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		if (UMaterialExpression* Wind = FolWindOffset(Material, 300))
+		{
+			UMaterialEditingLibrary::ConnectMaterialProperty(Wind, TEXT(""), MP_WorldPositionOffset);
+		}
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		return Material;
 	}
@@ -250,8 +432,17 @@ int32 UFoliageMaterialsCommandlet::Main(const FString& Params)
 	TArray<FAssetData> Found;
 	Registry.GetAssetsByPath(FName(FolPlants), Found, true);
 	TArray<UMaterialInstanceConstant*> Sources;
+	FFolHeights PlantHeights;
 	for (const FAssetData& Asset : Found)
 	{
+		if (Asset.AssetClassPath == UStaticMesh::StaticClass()->GetClassPathName())
+		{
+			if (const UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset()))
+			{
+				PlantHeights.AddMesh(*Mesh);
+			}
+			continue;
+		}
 		if (Asset.AssetClassPath == UMaterialInstanceConstant::StaticClass()->GetClassPathName())
 		{
 			if (UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(Asset.GetAsset()))
@@ -312,21 +503,23 @@ int32 UFoliageMaterialsCommandlet::Main(const FString& Params)
 			TreeTex.Add(Name, Texture);
 		}
 	}
+	UMaterial* Shapes = FolMakeShapes();
 	UMaterial* TreeMaster = AnyTree[0] && AnyTree[1] && AnyTree[2] ? FolMakeMaster(TEXT("M_FoliageTex"), false, AnyTree[0], AnyTree[1], AnyTree[2], AnyTree[0]) : nullptr;
 	if (GShaderCompilingManager)
 	{
 		GShaderCompilingManager->FinishAllCompilation();
 	}
 	bool bErrors = false;
-	if (const FMaterialResource* Resource = Master->GetMaterialResource(GMaxRHIShaderPlatform))
+	for (UMaterial* Made : {Master, Shapes, TreeMaster})
 	{
-		for (const FString& Error : Resource->GetCompileErrors())
+		const FMaterialResource* Resource = Made ? Made->GetMaterialResource(GMaxRHIShaderPlatform) : nullptr;
+		for (const FString& Error : Resource ? Resource->GetCompileErrors() : TArray<FString>())
 		{
-			UE_LOG(LogFoliageMaterials, Error, TEXT("Material: %s"), *Error);
+			UE_LOG(LogFoliageMaterials, Error, TEXT("Material %s: %s"), *Made->GetName(), *Error);
 			bErrors = true;
 		}
 	}
-	bool bSaved = FolSave(Master) && (!TreeMaster || FolSave(TreeMaster));
+	bool bSaved = FolSave(Master) && (!TreeMaster || FolSave(TreeMaster)) && Shapes && FolSave(Shapes);
 
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	int32 Made = 0;
@@ -359,11 +552,8 @@ int32 UFoliageMaterialsCommandlet::Main(const FString& Params)
 		{
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("UseOpacity"), 0.0f);
 		}
-		// Plants the sample drew without wind (ground cover, moss) stay still here too.
-		if (ParentName.Contains(TEXT("NoWPO")))
-		{
-			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Wind Amount"), 0.0f);
-		}
+		// The wind by the plant's height; plants the sample drew without wind (ground cover, moss) stay still here too.
+		FolSetWind(Instance, PlantHeights.Of(Source->GetName()), 1.0f, ParentName.Contains(TEXT("NoWPO")) ? 0.0f : 1.0f);
 		UMaterialEditingLibrary::UpdateMaterialInstance(Instance);
 		bSaved = FolSave(Instance) && bSaved;
 		++Made;
@@ -375,6 +565,17 @@ int32 UFoliageMaterialsCommandlet::Main(const FString& Params)
 	TSet<FString> TreeDone; // a rock set's pieces share one material: make its copy once
 	TArray<FAssetData> TreeMeshes;
 	Registry.GetAssetsByClass(UStaticMesh::StaticClass()->GetClassPathName(), TreeMeshes, true);
+	FFolHeights TreeHeights;
+	for (const FAssetData& Asset : TreeMeshes)
+	{
+		if (Asset.PackagePath.ToString().StartsWith(TEXT("/Game/Rim3D/Generated/Trees")))
+		{
+			if (const UStaticMesh* Mesh = Cast<UStaticMesh>(Asset.GetAsset()))
+			{
+				TreeHeights.AddMesh(*Mesh);
+			}
+		}
+	}
 	for (const FAssetData& Asset : TreeMeshes)
 	{
 		if (!TreeMaster || !Asset.PackagePath.ToString().StartsWith(TEXT("/Game/Rim3D/Generated/Trees")))
@@ -471,7 +672,8 @@ int32 UFoliageMaterialsCommandlet::Main(const FString& Params)
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("UseOpacity"), bLeaves ? 1.0f : 0.0f);
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Translucency Amount"), bLeaves ? 0.3f : 0.0f);
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Brightness"), 1.0f);
-			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, TEXT("Wind Amount"), bTree ? 0.35f : 0.0f);
+			// Trees bend, bob and flutter (only the leaves flutter); rocks hold still.
+			FolSetWind(Instance, TreeHeights.Of(MaterialName), bLeaves ? 1.0f : 0.0f, bTree ? 1.0f : 0.0f);
 			UMaterialEditingLibrary::UpdateMaterialInstance(Instance);
 			bSaved = FolSave(Instance) && bSaved;
 			++TreeMade;

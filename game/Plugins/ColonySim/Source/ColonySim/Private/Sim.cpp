@@ -89,6 +89,7 @@
 #include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
@@ -381,6 +382,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
+    // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
+    glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);
+    glassHouses_->setEventLog(&events_);
+    glassHouses_->setRunning([this](Entity unit) { return power_->running(unit); });
+    lights_->setSkyThrough([this](size_t cell) { return glassHouses_->skyShareAtIndex(cell); });
     // The sun for solar panels is the light grid's; a lamp that draws power glows only while it has it,
     // and the lamps are made again when that changes.
     power_->setWind([this](const GameTime&) { return weather_->wind(); });
@@ -438,7 +444,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     farming_->setForecast(
         [this](int64_t seconds) { return outdoorOverride_ ? *outdoorOverride_ : outdoorTemperatureAt(seconds); },
         [this]() { return time_.seconds; });
-    plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell); });
+    plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell) * glassHouses_->growthFactorAtIndex(cell); });
     farming_->setPlantSpots(things_.get(), [this](Entity building) { return power_->running(building); });
     plants_->setFertilityOverride([this](size_t cell) { return farming_->spotFertility(cell); });
     plants_->setGrowsAnytime([this](size_t cell) { return farming_->sunLampLit(cell); });
@@ -527,6 +533,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return combat_->hurtPawn(pawn, type, amount * (genes != nullptr ? genes->effects.thermalDamage : 1.0f), rng);
     });
     jobs_->setFire(fire_.get());
+    fire_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     gas_ = std::make_unique<Gas>(map_, *things_, *health_, *defs_, settings.seed);
     gas_->setRoofed([this](CellPos c) { return map_.roof(c) != Roof::None; });
     map_.cover().setGas(gas_.get());
@@ -876,6 +883,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
+    disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setWorker("QuestOffer", [this](IncidentFiring& f) {
         uint32_t id = 0;
         if (!quests_->offerRandom(id, f.error)) {
@@ -1819,6 +1827,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const Entity thing = mark->thing;
+        if (mark->mark == ThingMark::GlassRoofGable || mark->mark == ThingMark::GlassRoofArch || mark->mark == ThingMark::GlassRoofDome) {
+            const Footprint* footprint = things_->spawned(thing) ? reg.try_get<Footprint>(thing) : nullptr;
+            const GlassRoofStyle style = mark->mark == ThingMark::GlassRoofArch  ? GlassRoofStyle::Arch
+                                         : mark->mark == ThingMark::GlassRoofDome ? GlassRoofStyle::Dome
+                                                                                  : GlassRoofStyle::Gable;
+            if (footprint == nullptr || !glassHouses_->setStyle(footprint->origin, style)) {
+                commandFailed(id, "only a glass house's wall or door can choose its roof");
+            }
+            return;
+        }
         if (mark->mark == ThingMark::Upright) {
             if (!things_->spawned(thing) || !topple_->toppled(thing)) {
                 commandFailed(id, "only a knocked-over building can be stood up");
@@ -3342,6 +3360,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!keepEvents) {
         events_.clear();
     }
+    const size_t firstEvent = events_.size();
     bool calendar = true;
     if (tick >= 0) {
         calendar = tick != 0;
@@ -3515,6 +3534,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
+    { SimLap lap(profile_, "glassHouses"); glassHouses_->step(time_.steps); }  // glass houses: seals, roofs, irrigation (glass-houses.md)
     dropLostDecks();
     if (calendar) {
         SimLap lap(profile_, "power");
@@ -3562,6 +3582,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
@@ -5011,6 +5032,7 @@ uint64_t Sim::stateHash() const {
     }
     roofCollapse_->hashState(h);
     pitchedRoofs_->hashState(h);
+    glassHouses_->hashState(h);
     h.add(static_cast<uint64_t>(rooms_->roofMarks().size()));
     for (const auto& [key, mark] : rooms_->roofMarks()) {
         h.add(key);

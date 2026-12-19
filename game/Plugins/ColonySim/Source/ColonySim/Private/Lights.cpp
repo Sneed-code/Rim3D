@@ -271,7 +271,7 @@ float Lights::lightAt(CellPos c) const {
     if (map_.roof(c) == Roof::None) {
         return std::max(lamp, std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f));
     }
-    const float share = window_[i];
+    const float share = std::max(window_[i], skyThrough_ ? skyThrough_(i) : 0.0f);
     return share > 0.0f ? std::max(lamp, share * std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f)) : lamp;
 }
 

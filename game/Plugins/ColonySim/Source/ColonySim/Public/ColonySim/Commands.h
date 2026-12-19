@@ -1362,7 +1362,9 @@ struct PrioritizeWorkCommand {
 // sets or clears Forbidden on an item or corpse; Haul sets or clears HaulMarked on a thing whose def needs the mark
 // (thingNeedsHaulMark). Fails for anything else (a building, a living pawn, a chunk for Forbid). Upright (docs/design/solids.md)
 // sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright };
+// GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
+// fails for anything that isn't part of a glass house.
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;
