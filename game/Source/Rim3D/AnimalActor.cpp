@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/ConstraintInstance.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -62,6 +63,20 @@ namespace
 	constexpr float WreckRestSeconds = 0.6f;           // ... for this long (and the fall at least WreckRestAfter) sleeps
 	constexpr float WreckRestAfter = 1.5f;
 	constexpr float WreckRestAtLatest = 10.0f;
+	// A dead machine falls over (StartWreckRagdoll, CollapseWreck): its upper parts tip this fast (cm/s at the top, its
+	// feet kick back a quarter of that), whatever it weighs: gravity topples a heavy machine as fast as a light one.
+	constexpr float WreckTipTopMin = 90.0f;
+	constexpr float WreckTipTopMax = 150.0f;
+	constexpr float WreckTipFeetShare = 0.25f;
+	// Still standing: taller than this (cm), its top still over this share of its standing height, and not lying long.
+	constexpr float WreckTallOver = 150.0f;
+	constexpr float WreckStandingShare = 0.7f;
+	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
+	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
+	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f};
+	constexpr float WreckLimpSwingDeg = 75.0f;
+	constexpr float WreckLimpTwistDeg = 45.0f;
+	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
 	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
 }
@@ -1197,11 +1212,178 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	WreckRagdollSeconds = 0.0f;
 	WreckStillSeconds = 0.0f;
 	Body->WakeAllRigidBodies();
-	if (!Push.IsNearlyZero())
+	if (bCarcass)
 	{
-		Body->AddImpulse(Push * WreckShare, NAME_None, true);
+		if (!Push.IsNearlyZero())
+		{
+			Body->AddImpulse(Push * WreckShare, NAME_None, true);
+		}
+		return true;
 	}
+	// A machine: its power is gone, so nothing holds its joints, and it falls over. The push used to move every part the
+	// same way (sliding it, with no turn to topple it) and shrank with weight, so a heavy walker was barely nudged, went
+	// still while balanced and slept standing (the mechs smoke: "Mech_Centurion still stands"). Now its top is tipped.
+	PowerDownWreckJoints();
+	const FBox Standing = GetWreckBodyBox();
+	WreckStandHeight = Standing.IsValid ? static_cast<float>(Standing.Max.Z - WreckGroundZ()) : 0.0f;
+	WreckCollapseSteps = 0;
+	const FBodyInstance* Chassis = nullptr;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && (!Chassis || Instance->GetBodyMass() > Chassis->GetBodyMass()))
+		{
+			Chassis = Instance;
+		}
+	}
+	WreckChassisUp = Chassis ? Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z) : FVector::UpVector;
+	WreckFallWay = Push.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
+	TipWreck(WreckFallWay, FMath::FRandRange(WreckTipTopMin, WreckTipTopMax));
 	return true;
+}
+
+float ASimAnimalActor::WreckGroundZ() const
+{
+	if (WreckFloor)
+	{
+		return static_cast<float>(WreckFloor->Bounds.GetBox().Max.Z);
+	}
+	const FBox Box = GetWreckBodyBox();
+	return Box.IsValid ? static_cast<float>(Box.Min.Z) : static_cast<float>(GetActorLocation().Z);
+}
+
+bool ASimAnimalActor::IsWreckStillStanding() const
+{
+	const FBox Box = GetWreckBodyBox();
+	if (bCarcass || !Box.IsValid || WreckStandHeight < WreckTallOver)
+	{
+		return false;
+	}
+	const float Top = static_cast<float>(Box.Max.Z) - WreckGroundZ();
+	const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
+	// (A machine far longer than tall, the centipede, is about as tall lying as standing.)
+	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f;
+}
+
+float ASimAnimalActor::GetWreckChassisTilt() const
+{
+	if (!bWreckRagdoll || !Body)
+	{
+		return 0.0f;
+	}
+	const FBodyInstance* Chassis = nullptr;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && (!Chassis || Instance->GetBodyMass() > Chassis->GetBodyMass()))
+		{
+			Chassis = Instance;
+		}
+	}
+	if (!Chassis)
+	{
+		return 0.0f;
+	}
+	const double Dot = FVector::DotProduct(Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z), WreckChassisUp);
+	return static_cast<float>(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dot, -1.0, 1.0))));
+}
+
+void ASimAnimalActor::PowerDownWreckJoints()
+{
+	// No motor holds any joint of a dead machine: drives an imported physics asset may carry are switched off.
+	for (FConstraintInstance* Joint : Body->Constraints)
+	{
+		if (Joint)
+		{
+			Joint->SetOrientationDriveTwistAndSwing(false, false);
+			Joint->SetOrientationDriveSLERP(false);
+			Joint->SetAngularVelocityDriveTwistAndSwing(false, false);
+			Joint->SetAngularVelocityDriveSLERP(false);
+			Joint->SetLinearPositionDrive(false, false, false);
+			Joint->SetLinearVelocityDrive(false, false, false);
+		}
+	}
+}
+
+void ASimAnimalActor::TipWreck(const FVector& Way, float TopSpeed)
+{
+	const FBox Box = GetWreckBodyBox();
+	const double Height = Box.IsValid ? Box.GetSize().Z : 0.0;
+	if (Height < 1.0)
+	{
+		return;
+	}
+	Body->WakeAllRigidBodies();
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+		{
+			// Each part by its height: the top goes over, the feet kick back, so it turns about its middle and falls.
+			const float Up = static_cast<float>(FMath::Clamp((Instance->GetUnrealWorldTransform().GetLocation().Z - Box.Min.Z) / Height, 0.0, 1.0));
+			Instance->AddImpulse(Way * TopSpeed * (Up - WreckTipFeetShare * (1.0f - Up)), true);
+		}
+	}
+	bWreckAsleep = false;
+	WreckStillSeconds = 0.0f;
+}
+
+void ASimAnimalActor::CollapseWreck()
+{
+	const FBox Box = GetWreckBodyBox();
+	if (!Box.IsValid)
+	{
+		return;
+	}
+	++WreckCollapseSteps;
+	const double Height = FMath::Max(Box.GetSize().Z, 1.0);
+	// Its legs give way: the joints of its lower parts swing further than its physics asset let them (a locked knee
+	// bends too), so weight on them folds them instead of being held up by a stiff stance.
+	int32 Loosened = 0;
+	for (FConstraintInstance* Joint : Body->Constraints)
+	{
+		const FBodyInstance* Child = Joint ? Body->GetBodyInstance(Joint->ConstraintBone1) : nullptr;
+		if (!Child || !Child->IsValidBodyInstance() || (Child->GetUnrealWorldTransform().GetLocation().Z - Box.Min.Z) / Height > WreckLegShare)
+		{
+			continue;
+		}
+		if (Joint->GetAngularSwing1Motion() != EAngularConstraintMotion::ACM_Free)
+		{
+			Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, FMath::Max(Joint->GetAngularSwing1Motion() == EAngularConstraintMotion::ACM_Limited ? Joint->GetAngularSwing1Limit() : 0.0f, WreckLimpSwingDeg));
+		}
+		if (Joint->GetAngularSwing2Motion() != EAngularConstraintMotion::ACM_Free)
+		{
+			Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Limited, FMath::Max(Joint->GetAngularSwing2Motion() == EAngularConstraintMotion::ACM_Limited ? Joint->GetAngularSwing2Limit() : 0.0f, WreckLimpSwingDeg));
+		}
+		if (Joint->GetAngularTwistMotion() != EAngularConstraintMotion::ACM_Free)
+		{
+			Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Limited, FMath::Max(Joint->GetAngularTwistMotion() == EAngularConstraintMotion::ACM_Limited ? Joint->GetAngularTwistLimit() : 0.0f, WreckLimpTwistDeg));
+		}
+		++Loosened;
+	}
+	// Tipped again, the way it already leans (its upper parts' middle past its lower parts'), harder each time.
+	FVector Upper = FVector::ZeroVector;
+	FVector Lower = FVector::ZeroVector;
+	int32 UpperCount = 0;
+	int32 LowerCount = 0;
+	for (const FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+		{
+			const FVector At = Instance->GetUnrealWorldTransform().GetLocation();
+			const bool bUpper = (At.Z - Box.Min.Z) / Height > 0.5;
+			(bUpper ? Upper : Lower) += At;
+			++(bUpper ? UpperCount : LowerCount);
+		}
+	}
+	if (UpperCount > 0 && LowerCount > 0)
+	{
+		const FVector Lean = (Upper / UpperCount - Lower / LowerCount) * FVector(1.0, 1.0, 0.0);
+		if (Lean.Size() > 10.0)
+		{
+			WreckFallWay = Lean.GetSafeNormal();
+		}
+	}
+	TipWreck(WreckFallWay, WreckTipTopMax * (1.0f + 0.35f * WreckCollapseSteps));
+	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened; %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
+		WreckCollapseSteps, WreckRagdollSeconds, Loosened, *DescribeWreck());
 }
 
 void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over)
@@ -1242,6 +1424,12 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 		return;
 	}
 	WreckRagdollSeconds += GameDelta;
+	// Still on its feet a while after it died: its legs give way and it is tipped again (a few times at most).
+	const bool bStanding = WreckCollapseSteps < static_cast<int32>(UE_ARRAY_COUNT(WreckCollapseAt)) && IsWreckStillStanding();
+	if (bStanding && WreckRagdollSeconds >= WreckCollapseAt[WreckCollapseSteps])
+	{
+		CollapseWreck();
+	}
 	if (Body->RigidBodyIsAwake())
 	{
 		bWreckAsleep = false;
@@ -1260,7 +1448,8 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 			}
 		}
 		WreckStillSeconds = Fastest < WreckRestSpeed ? WreckStillSeconds + GameDelta : 0.0f;
-		if ((WreckStillSeconds > WreckRestSeconds && WreckRagdollSeconds > WreckRestAfter) || WreckRagdollSeconds > WreckRestAtLatest)
+		// (Never while it still stands and may yet be helped down: a slow topple from balance is still at first.)
+		if ((!bStanding && WreckStillSeconds > WreckRestSeconds && WreckRagdollSeconds > WreckRestAfter) || WreckRagdollSeconds > WreckRestAtLatest)
 		{
 			// Settled: it sleeps, so steel resting on steel doesn't twitch. A shot or a blast wakes it again.
 			Body->PutAllRigidBodiesToSleep();
