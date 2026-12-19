@@ -1458,6 +1458,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FTransform Base;
 	};
 	TArray<FPendingMoving> PendingMoving;
+	int32 KitLaidHere = 0;  // finished walls this chunk leaves to the photoreal kit layer
 
 	const auto Add = [&Batches](int32 Look, int32 Variant, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bShadow, const FTransform& Transform, float Damage = 0.0f) -> int32
 	{
@@ -1559,7 +1560,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		const bool bKitWall = View.stage == colony::ConstructionStage::Built && Link >= 0 && KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
 		if (bKitWall && Window == 0)
 		{
-			continue;  // all of it is laid by UWallKitSubsystem
+			++KitLaidHere;  // all of it is laid by UWallKitSubsystem (counted as drawn: one instance in the stats)
+			continue;
 		}
 		const int32 LookId = GetLook(View.def, View.stuff, Link, Window, bKitWall);
 		if (LookId < 0)
@@ -1756,7 +1758,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	}
 	Chunk.Moving.Reset();
 	Stats.Instances -= Chunk.Instances;
-	int32 Total = 0;
+	int32 Total = KitLaidHere;
 	for (TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunk.Components)
 	{
 		if (Pair.Value && Pair.Value->GetInstanceCount() > 0)

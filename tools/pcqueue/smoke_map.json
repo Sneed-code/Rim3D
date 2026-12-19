@@ -11,6 +11,7 @@
     {"paths": ["*Animal*", "data/defs/Animals/*", "data/defs/Races/*"], "smokes": ["animals"]},
     {"paths": ["*Building*", "*Wall*", "*Roof*", "*Ceiling*", "*Breakage*", "*Break*", "data/defs/Buildings/*"], "smokes": ["buildings"]},
     {"paths": ["*WallHole*", "*WallFracture*", "*Holes*"], "smokes": ["holes"]},
+    {"paths": ["*WallKit*", "assets/wall_kits.json", "tools/wallkits/*"], "smokes": ["walls"]},
     {"paths": ["*Breakage*", "*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
     {"paths": ["*Levels*", "*Stairs*", "*Storey*"], "smokes": ["levels"]},
     {"paths": ["*Fire*", "*Blast*", "*Gas*", "*Explosion*"], "smokes": ["fire"]},

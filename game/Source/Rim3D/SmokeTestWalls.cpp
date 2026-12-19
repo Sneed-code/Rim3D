@@ -89,7 +89,7 @@ void USmokeTestSubsystem::BuildWallsPhases()
 
 	FPhase Build;
 	Build.Name = TEXT("walls_all");
-	Build.WarmupSeconds = 4.0f;
+	Build.WarmupSeconds = 10.0f;  // every kit chunk laid even at a few frames a second
 	Build.MeasureSeconds = 0.5f;
 	Build.ScreenshotAt = 0.1f;
 	Build.Setup = [=, this]()
@@ -226,12 +226,14 @@ void USmokeTestSubsystem::BuildWallsPhases()
 		}
 	}
 
-	// Shots into the shot kits' long runs, one a frame, then a blast in front of each.
+	// Shots into the shot kits' long runs, four a frame, then a blast in front of each.
 	FPhase Shots;
 	Shots.Name = TEXT("walls_shots");
 	Shots.WarmupSeconds = 0.0f;
-	Shots.MeasureSeconds = 4.0f;
-	Shots.ScreenshotAt = 3.8f;
+	// Long enough at a few frames a second (a busy PC: 5 fps seen on 19 Dec) for every shot, the cut pieces built on
+	// worker threads and the walls drawn; the checks are on what got drawn, not on time.
+	Shots.MeasureSeconds = 14.0f;
+	Shots.ScreenshotAt = 13.8f;
 	Shots.Setup = [=, this]()
 	{
 		State->ShotsFired = 0;
@@ -244,25 +246,27 @@ void USmokeTestSubsystem::BuildWallsPhases()
 		{
 			return;
 		}
-		FRandomStream Rand(2000 + State->ShotsFired);
-		entt::registry& Reg = Sim->things().registry();
-		for (const colony::Entity Wall : State->Middles)
+		for (int32 Burst = 0; Burst < 4 && State->ShotsFired < WallSmokeShots; ++Burst, ++State->ShotsFired)
 		{
-			const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
-			const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
-			if (!Hp || !At)
+			FRandomStream Rand(2000 + State->ShotsFired);
+			entt::registry& Reg = Sim->things().registry();
+			for (const colony::Entity Wall : State->Middles)
 			{
-				continue;
+				const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
+				const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
+				if (!Hp || !At)
+				{
+					continue;
+				}
+				colony::TraceHit Hit;
+				Hit.kind = colony::ProjectileHitKind::Building;
+				Hit.thing = Wall;
+				Hit.x = At->x + Rand.FRandRange(-0.3f, 0.25f);
+				Hit.y = At->y - 0.125f;
+				Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.8f, 1.9f);
+				Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 			}
-			colony::TraceHit Hit;
-			Hit.kind = colony::ProjectileHitKind::Building;
-			Hit.thing = Wall;
-			Hit.x = At->x + Rand.FRandRange(-0.3f, 0.25f);
-			Hit.y = At->y - 0.125f;
-			Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.8f, 1.9f);
-			Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 		}
-		++State->ShotsFired;
 	};
 	Shots.Verify = [=, this]()
 	{
@@ -286,8 +290,8 @@ void USmokeTestSubsystem::BuildWallsPhases()
 	FPhase Blast;
 	Blast.Name = TEXT("walls_blast");
 	Blast.WarmupSeconds = 0.0f;
-	Blast.MeasureSeconds = 5.0f;
-	Blast.ScreenshotAt = 4.8f;
+	Blast.MeasureSeconds = 8.0f;
+	Blast.ScreenshotAt = 7.8f;
 	Blast.Setup = [=, this]()
 	{
 		colony::Sim* Sim = SimOf();
