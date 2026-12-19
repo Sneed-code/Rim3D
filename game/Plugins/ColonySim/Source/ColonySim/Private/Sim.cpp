@@ -575,6 +575,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
     husbandry_->setHaulerHook([this](Entity animal, bool on) { jobs_->setAnimalHauler(animal, on); });
+    // A failed taming turned the animal on its handler: the handler runs (sneed 2026-12-15).
+    // The job that tried is still running when this is called, so the run starts after the jobs' step.
+    husbandry_->setTameAttackHook([this](Entity handler, Entity) { tameRunners_.push_back(handler); });
     jobs_->setAnimalWorkGate([this](Entity animal) { return animals_->mayWork(animal); });
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
@@ -3394,6 +3397,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         jobs_->fuel().step();  // fuel burns by the day
     }
     { SimLap lap(profile_, "jobs"); jobs_->step(); }
+    for (const Entity handler : tameRunners_) {
+        fighters_->runAway(handler, fighters_->rules().fleeResponseSeconds);
+    }
+    tameRunners_.clear();
     stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
@@ -4012,7 +4019,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.firstBill = static_cast<uint32_t>(out.bills.size());
             for (const Bill& bill : list->bills) {
                 out.bills.push_back(BillView{bill.id, bill.recipe, bill.mode, bill.count, bill.suspended, bill.skillMin, bill.skillMax,
-                                             bill.radius, bill.storeZone, bill.countZone, bill.unpauseAt, bill.satisfied, bill.disallowed});
+                                             bill.radius, bill.storeZone, bill.countZone, bill.unpauseAt, bill.satisfied, bill.disallowed,
+                                             bill.ordered});
             }
             view.billCount = static_cast<uint32_t>(out.bills.size()) - view.firstBill;
         }
@@ -5209,6 +5217,7 @@ uint64_t Sim::stateHash() const {
                 h.add(bill.recipe.value);
                 h.add(static_cast<int>(bill.mode));
                 h.add(bill.count);
+                h.add(bill.ordered);
                 h.add(bill.suspended);
                 h.add(bill.skillMin);
                 h.add(bill.skillMax);

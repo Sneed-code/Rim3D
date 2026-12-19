@@ -221,11 +221,12 @@ TEST_CASE("Skills: cooking teaches Cooking in proportion to the recipe's experie
     const Sim recipeSim(SimSettings{5, 48, 0, 0, true}, skillsDefs());  // keeps the recipe alive
     const Recipe* recipe = recipeSim.jobs().bills().recipe(skillsDefs()->idOf("Recipes", "CookMealSimple"));
     SKILLS_REQUIRE(recipe != nullptr);
-    // Minor passion is 1.0x. At skill 8 the run is a steady 'skillXp' over 'work' seconds, so a whole run gives skillXp.
-    const float xp8 = xpAfterRun(8);
-    CHECK(xp8 == doctest::Approx(recipe->skillXp * learn / manip).epsilon(0.03));
-    // A slower cook takes longer at the same rate and learns more from the run.
-    CHECK(xpAfterRun(0) > xp8 * 1.5f);
+    // Minor passion is 1.0x. At skill 0 (speed 1, sneed 2026-12-15) the run is a steady 'skillXp' over 'work' seconds, so a
+    // whole run gives skillXp.
+    const float xp0 = xpAfterRun(0);
+    CHECK(xp0 == doctest::Approx(recipe->skillXp * learn / manip).epsilon(0.03));
+    // A faster cook (speed 2 at 20) takes half as long at the same rate and learns less from the run.
+    CHECK(xp0 > xpAfterRun(20) * 1.5f);
 }
 
 TEST_CASE("Skills: a passionate colonist is happier while the work goes on") {
@@ -245,7 +246,7 @@ TEST_CASE("Skills: a passionate colonist is happier while the work goes on") {
     CHECK(it->offset == doctest::Approx(14.0f));
     CHECK(it->situation);
     // And it goes when the cooking is done.
-    SKILLS_REQUIRE(skillsRunUntil(sim, 6000, [&] { return sim.jobs().bills().billsOf(stove)->bills.empty(); }) >= 0);
+    SKILLS_REQUIRE(skillsRunUntil(sim, 6000, [&] { return sim.jobs().bills().billsOf(stove)->bills[0].count == 0; }) >= 0);
     sim.stepMany(5);
     CHECK_FALSE(skillsHasThought(sim, cook, "PassionMajorWork"));
 }

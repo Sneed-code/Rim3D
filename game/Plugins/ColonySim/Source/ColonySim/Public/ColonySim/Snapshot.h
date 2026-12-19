@@ -824,6 +824,7 @@ struct BillView {
     int unpauseAt = 0;
     bool satisfied = false;  // an "until you have" bill waiting for the stock to fall to `unpauseAt`
     std::vector<DefId> disallowed;  // ingredient item defs it may not use
+    int ordered = 0;  // Count: the times last ordered; a Count bill at 0 is done (red) and can be ordered again
 };
 
 // One stockpile zone: `cellCount` cells from Snapshot::zoneCells[firstCell].

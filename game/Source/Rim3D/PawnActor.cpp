@@ -5777,7 +5777,10 @@ void ASimPawnActor::UpdateRagdollRest(float DeltaTime)
 	RagdollStillSeconds = Fastest < 6.0f ? RagdollStillSeconds + DeltaTime : 0.0f;
 	// A body that never quite stops (limbs jittering on each other or the floor at a lower frame rate, the gore smoke
 	// at 70 fps) is put to sleep anyway once it has only crept for half a second, 5 s after the fall.
-	RagdollCreepSeconds = Fastest < 20.0f ? RagdollCreepSeconds + DeltaTime : 0.0f;
+	// The jitter grows as the frame rate falls (bigger physics steps): 20 cm/s at 60 fps and up, more below it (the gore
+	// smoke on a busy PC ran at 26 fps and its corpse crept at 25 cm/s forever).
+	const float CreepLimit = 20.0f * FMath::Clamp(DeltaTime * 60.0f, 1.0f, 3.0f);
+	RagdollCreepSeconds = Fastest < CreepLimit ? RagdollCreepSeconds + DeltaTime : 0.0f;
 	RagdollFastest = Fastest;
 	if (((RagdollSeconds > 2.0f && RagdollStillSeconds > 0.5f) || (RagdollSeconds > 5.0f && RagdollCreepSeconds > 0.5f)) &&
 		Body->RigidBodyIsAwake())
