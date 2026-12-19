@@ -83,7 +83,11 @@ void USmokeTestSubsystem::BuildBattlePhases()
 	FPhase Play;
 	Play.Name = TEXT("battle");
 	Play.WarmupSeconds = 6.0f;
-	float Minutes = 240.0f;
+	// The Debug page plays it for hours (it passes a long -SmokeTimeout); as a test it runs 1 minute unless told otherwise,
+	// so PR tests (10 minute cap) can finish it.
+	float SmokeCap = 0.0f;
+	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), SmokeCap);
+	float Minutes = SmokeCap >= 3600.0f ? 240.0f : 1.0f;
 	FParse::Value(FCommandLine::Get(), TEXT("BattleMinutes="), Minutes);
 	Play.MeasureSeconds = Minutes * 60.0f;
 	Play.Setup = [=, this]()

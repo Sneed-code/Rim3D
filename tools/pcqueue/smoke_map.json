@@ -11,6 +11,8 @@
     {"paths": ["game/Source/Rim3D/*Carry*"], "smokes": ["carry"]},
     {"paths": ["game/Source/Rim3D/*Animal*"], "smokes": ["animals"]},
     {"paths": ["game/Source/Rim3D/*Building*", "game/Source/Rim3D/*PitchedRoof*", "game/Source/Rim3D/*PlantBreak*"], "smokes": ["buildings"]},
+    {"paths": ["game/Source/Rim3D/*WallHole*", "game/Plugins/ColonySim/Source/*WallFracture*", "game/Plugins/ColonySim/Source/*Holes*", "game/Source/Rim3D/SmokeTestHoles*"], "smokes": ["holes"]},
+    {"paths": ["game/Source/Rim3D/*Breakage*", "game/Source/Rim3DEditor/*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
     {"paths": ["game/Source/Rim3D/*Levels*"], "smokes": ["levels"]},
     {"paths": ["game/Source/Rim3D/*FireSubsystem*", "game/Source/Rim3D/*LiveFire*", "game/Source/Rim3D/*Blast*", "game/Source/Rim3D/*SmokeTestFire*"], "smokes": ["fire"]},
     {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 480"]},
