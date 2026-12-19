@@ -1,4 +1,5 @@
 #include "BlastFxSubsystem.h"
+#include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
 #include "SeveredPieceActor.h"
@@ -2680,6 +2681,8 @@ int32 UBlastFxSubsystem::GetSmokeAlive() const
 
 void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 {
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const FVector WindDir = WindSource ? WindSource->GetDirection() : FVector(0.0, 1.0, 0.0);
 	APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector CameraAt = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
 	const FVector CameraRight = Camera ? FRotationMatrix(Camera->GetCameraRotation()).GetUnitAxis(EAxis::Y) : FVector::RightVector;
@@ -2706,8 +2709,12 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 		}
 		Sprite.Velocity.Z -= Sprite.Gravity * DeltaTime;
 		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * DeltaTime);
-		// The wind carries it along +Y (as the fire's smoke), easing in.
-		Sprite.Velocity.Y += (Wind * 60.0f - Sprite.Velocity.Y) * FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+		// The wind carries it downwind (as the fire's smoke), easing in.
+		{
+			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+			Sprite.Velocity.X += (WindDir.X * Wind * 60.0f - Sprite.Velocity.X) * Ease;
+			Sprite.Velocity.Y += (WindDir.Y * Wind * 60.0f - Sprite.Velocity.Y) * Ease;
+		}
 		Sprite.Position += Sprite.Velocity * DeltaTime;
 		Sprite.Roll += Sprite.Spin * DeltaTime;
 	}
@@ -2951,7 +2958,8 @@ void UBlastFxSubsystem::Tick(float DeltaTime)
 	// Frozen while the game is paused, real time otherwise (as the fire).
 	const float Step = Source->GetSpeed() > 0 ? DeltaTime : 0.0f;
 	BurstClock += Step;
-	const float Wind = static_cast<float>(Source->GetSim()->weather().wind());
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const float Wind = WindSource ? WindSource->GetStrength() : static_cast<float>(Source->GetSim()->weather().wind());
 	UpdateFuel(Step);
 	UpdateSprites(Step, Wind);
 	UpdateLight(Step);

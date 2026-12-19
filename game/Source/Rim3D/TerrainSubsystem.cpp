@@ -752,6 +752,24 @@ void UTerrainSubsystem::LoadPlantVisuals(const colony::Sim& Sim)
 		{
 			continue;
 		}
+		// Plants made from shapes (pine, cactus, agave) sway too: M_PlantShapes draws the vertex colours and bends with the
+		// wind (docs/design/weather.md "Wind"), told how tall this one is. Without it, the plain vertex colour, still.
+		if (Visual.Materials.IsEmpty())
+		{
+			static const TCHAR* const ShapesPath = TEXT("/Game/Rim3D/Generated/Foliage/M_PlantShapes.M_PlantShapes");
+			if (UMaterialInterface* Shapes = LoadObject<UMaterialInterface>(nullptr, ShapesPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				UMaterialInstanceDynamic* Mine = UMaterialInstanceDynamic::Create(Shapes, this);
+				const float HeightCm = FMath::Max(static_cast<float>(Visual.Mesh->GetBounds().GetBox().Max.Z), 10.0f);
+				const bool bTree = HeightCm >= 300.0f;
+				Mine->SetScalarParameterValue(TEXT("Plant Height"), HeightCm);
+				Mine->SetScalarParameterValue(TEXT("Flex"), bTree ? 0.03f : 0.12f);
+				Mine->SetScalarParameterValue(TEXT("Branch"), bTree ? 1.0f : 0.3f);
+				Mine->SetScalarParameterValue(TEXT("Leaf"), 0.5f);
+				FoliageMaterials.Add(Mine);
+				Visual.Materials.Add(Mine);
+			}
+		}
 		PlantMeshes.Add(Visual.Mesh);
 		// Anything shorter than a metre and a half casts no shadow worth the cost.
 		Visual.bCastShadow = Visual.Mesh->GetBounds().BoxExtent.Z * 2.0f * Visual.Scale >= 150.0f;
