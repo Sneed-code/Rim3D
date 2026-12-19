@@ -19,6 +19,7 @@ visible tiling at 3 m or 30 m.
 - Blender (installed on this PC; call it from the command line, no GUI). Units metres, Blender +Z up, front faces
   -Y, origin at the centre of the footprint at the bottom (z 0) unless the job says otherwise. Export glTF binary
   (`.glb`) with Blender's exporter at default settings (Y-up in the file), transforms applied (scale 1).
+- Never let Blender or any other program open a window on this PC (it steals the owner's typing). Start Blender from Python with `subprocess.run([...], creationflags=0x08000000)` (CREATE_NO_WINDOW), or in PowerShell with `& $blender ...` inline; never `Start-Process` without `-WindowStyle Hidden`, never `start`.
 - Textures you make yourself (Blender nodes baked to images, numpy/Pillow); no downloads. PNG sets per material:
   `T_<Name>_BaseColor.png` (sRGB), `_Normal.png` (OpenGL +Y), `_ORM.png` (R AO, G roughness, B metallic),
   `_Emissive.png` only where something glows. 2048 px for small items, 4096 px for anything a metre or larger;

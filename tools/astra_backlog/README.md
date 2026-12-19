@@ -1,8 +1,8 @@
 # Astra backlog (standing art jobs for Codex Astra 6.3 HIGH)
 
 **Final quality (sneed, 2026-12-15, standing):** every Astra/Neon art job runs at **HIGH** effort and iterates until
-it is finished: references, build, 2-5 purposeful refinement passes (form, surface, inspection in three lights,
-full-resolution close-ups and game distance), re-import check. The rules are `tools/astra_final_quality.md`;
+it is finished: references, build, passes A form, B surface, C inspection (three lights,
+full-resolution close-ups, game distance), then D, E only for a visible or functional fault (cap 5), re-import check. The rules are `tools/astra_final_quality.md`;
 `run_astra.py` and `tools/presets/run_ft.ps1` append them to every brief (and strip the old "lower detail beats a
 perfect half" / "do it once" lines from older briefs). Efficiency comes from small jobs (a few models each), no probe
 runs and never redoing parts that already pass, never from less detail. `polish_jobs.py` queues the High redos of the
