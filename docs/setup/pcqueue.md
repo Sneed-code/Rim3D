@@ -147,7 +147,14 @@ python C:\Dev\Rim3D-backlog\backlog.py add 650 melee gunrange
 ```
 
 The smoke names are optional: those `tools/pcqueue/smoke_map.json` ties to the PR's changed files are always added. Quote a
-smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it. Then do nothing more:
+smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it.
+
+**Smoke map (trimmed 2026-12-19, sneed):** a rule only looks at the Unreal game code (`game/Source/Rim3D`), a few sim files with
+no other in-game check (parkour, solids), the defs the scripted smokes use and a few `assets/*.json`. Sim code, sim unit tests,
+docs, tools and sound or art files pick no smoke beyond `load`: CI's sim tests cover the sim. On the PC the globs ignore case
+(`*Hit*` once matched `white`), so keep each one tied to a folder and a real file name. Never map to a play mode: `gunrange` only
+with `-GunRangeScript`, `battle` only with `-BattleMinutes=3`, never `creator`, `showcase` or `duel`. A thread that wants an extra
+smoke names it in `backlog.py add`. Then do nothing more:
 
 1. The line fetches main, merges the PR into it, compiles, runs the branch's art steps, then the smokes.
    It doesn't wait for GitHub's checks to start; a check that fails ends the test like a failed smoke (sneed 2026-12-19).
@@ -162,7 +169,7 @@ A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffli
 A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
 green checks and queues the update (`docs/setup/fastlane.md`).
 
-**Game updates are batched** (sneed 2026-12-19): one when the line is empty. To update after every merge instead, set
+**Game updates are batched** (sneed 2026-12-19): one when the line is empty; a docs/tools PR merged by the queue's light PR sweep waits for that one too. To update after every merge instead, set
 `"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
