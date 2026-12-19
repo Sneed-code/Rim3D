@@ -781,6 +781,8 @@ private:
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
 	bool bMetaHumanShapes = false;    // SetMetaHumanShapes
+	bool bMetaHumanHeadMesh = false;  // SetMetaHumanHeadMesh
+	bool bAppliedHeadMesh = false;    // which body ApplyMakeHuman put on (the base's or its MetaHuman-head one)
 	bool bLiveFaceTalk = false;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
@@ -801,6 +803,11 @@ public:
 	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
 	void SetMetaHumanShapes(bool bOn);
 	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
+	/** The character screen's "MetaHuman mesh" tick box: the body with a real MetaHuman head mesh welded on at the neck
+	 *  (SK_MH_<base>MH, tools/makehuman/mh_headtopo.py) in place of the base's own, when it is imported; the same
+	 *  skeleton, morphs and materials, so everything else stays as it is. Changing it puts the body on afresh. */
+	void SetMetaHumanHeadMesh(bool bOn);
+	bool HasMetaHumanHeadMesh() const { return bMetaHumanHeadMesh; }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }

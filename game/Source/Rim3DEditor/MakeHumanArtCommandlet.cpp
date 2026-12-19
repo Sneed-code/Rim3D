@@ -265,7 +265,7 @@ namespace
 		return 0;
 	}
 
-	USkeletalMesh* MhImportFbx(IAssetTools& Tools, const FString& Fbx, const FString& Folder, const FString& Name)
+	USkeletalMesh* MhImportFbx(IAssetTools& Tools, const FString& Fbx, const FString& Folder, const FString& Name, USkeleton* OnSkeleton = nullptr)
 	{
 		UAssetImportTask* Task = NewObject<UAssetImportTask>();
 		Task->Filename = Fbx;
@@ -283,7 +283,7 @@ namespace
 		Factory->ImportUI->bImportMaterials = false;
 		Factory->ImportUI->bImportTextures = false;
 		Factory->ImportUI->bCreatePhysicsAsset = true;
-		Factory->ImportUI->Skeleton = nullptr;
+		Factory->ImportUI->Skeleton = OnSkeleton;
 		Factory->ImportUI->SkeletalMeshImportData->bImportMorphTargets = true;
 		Factory->ImportUI->SkeletalMeshImportData->bConvertScene = true;
 		// Blender writes metres; Unreal works in centimetres.
@@ -2181,6 +2181,47 @@ namespace
 		return Failures;
 	}
 
+	// A second body of a base ("variantOf": the creator base with a MetaHuman head mesh, tools/makehuman/mh_headtopo.py):
+	// imported onto the base's own skeleton, each material slot taking the base's material of the same slot name, so the
+	// game swaps one for the other with nothing else changing (the base's retargeter, garments, skin materials).
+	int32 MhMakeVariant(IAssetTools& Tools, const FMakeHumanCharacterFiles& Files, const FString& BaseName, const FString& Folder)
+	{
+		USkeletalMesh* Base = LoadObject<USkeletalMesh>(nullptr, *MakeHumanAssetPath(*Folder, MakeHumanMeshName(BaseName)));
+		if (!Base)
+		{
+			UE_LOG(LogMakeHumanArt, Error, TEXT("%s: its base %s is not imported"), *Files.Name, *BaseName);
+			return 1;
+		}
+		USkeletalMesh* Mesh = MhImportFbx(Tools, Files.Fbx, Folder, MakeHumanMeshName(Files.Name), Base->GetSkeleton());
+		if (!Mesh)
+		{
+			return 1;
+		}
+		int32 Matched = 0;
+		for (FSkeletalMaterial& Material : Mesh->GetMaterials())
+		{
+			for (const FSkeletalMaterial& Own : Base->GetMaterials())
+			{
+				if (Own.MaterialSlotName == Material.MaterialSlotName)
+				{
+					Material.MaterialInterface = Own.MaterialInterface;
+					++Matched;
+					break;
+				}
+			}
+		}
+		if (Base->GetPhysicsAsset())
+		{
+			Mesh->SetPhysicsAsset(Base->GetPhysicsAsset());
+		}
+		Mesh->PostEditChange();
+		UE_LOG(LogMakeHumanArt, Display, TEXT("%s (of %s): %d of %d material slots matched, %d morphs"), *Mesh->GetName(), *BaseName, Matched,
+			Mesh->GetMaterials().Num(), Mesh->GetMorphTargets().Num());
+		int32 Failures = Matched == Mesh->GetMaterials().Num() ? 0 : 1;
+		Failures += MhSave(Mesh) ? 0 : 1;
+		return Failures;
+	}
+
 	// One character: the mesh, its skin, its IK rig and the retargeter from the game's mannequin.
 	int32 MhMakeCharacter(IAssetTools& Tools, const FMakeHumanCharacterFiles& Files, const TSharedPtr<FJsonObject>& Config, const FString& Folder)
 	{
@@ -2317,18 +2358,21 @@ namespace
 						// onto this layout; docs/design/scanned-skin.md) takes the 4K skin's place when it is there.
 						const FString Dir = FPaths::GetPath(Files.Fbx);
 						const bool bScan = FPaths::FileExists(Dir / TEXT("skin_scan.png"));
-						const FString Color4KFile = Dir / (bScan ? TEXT("skin_scan.png") : TEXT("skin_4k.png"));
-						const FString Normal4KFile = Dir / (bScan ? TEXT("skin_scan_normal.png") : TEXT("skin_normal_4k.png"));
-						const FString Rough4KFile = Dir / (bScan ? TEXT("skin_scan_rough.png") : TEXT("skin_rough_4k.png"));
-						if (FPaths::FileExists(Color4KFile))
+						// One 4K instance from a set of maps; Suffix "" for MI_MH_<name>_Skin4K, "MH" for the skin baked onto the
+						// MetaHuman head (scan_skin.py's mh pass, skin_scan_mh*.png: the creator's "MetaHuman mesh" tick).
+						const auto Make4K = [&](const FString& Suffix, const FString& Color4KFile, const FString& Normal4KFile, const FString& Rough4KFile)
 						{
+							if (!FPaths::FileExists(Color4KFile))
+							{
+								return;
+							}
 							auto* Factory4K = NewObject<UMaterialInstanceConstantFactoryNew>();
 							Factory4K->InitialParent = SkinBase;
-							auto* Skin4K = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MakeHumanSkinName(Files.Name) + TEXT("4K"), Folder, UMaterialInstanceConstant::StaticClass(), Factory4K));
-							UTexture2D* Color4K = MhImportTexture(Color4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_Skin4K"), true);
-							UTexture2D* Normal4K = FPaths::FileExists(Normal4KFile) ? MhImportTexture(Normal4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinNormal4K"), false) : nullptr;
-							UTexture2D* Rough4K = FPaths::FileExists(Rough4KFile) ? MhImportTexture(Rough4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinRough4K"), true) : nullptr;
-							UE_LOG(LogMakeHumanArt, Display, TEXT("  4K skin from %s"), bScan ? TEXT("the scanned skin (skin_scan*.png)") : TEXT("skin_4k.png"));
+							auto* Skin4K = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MakeHumanSkinName(Files.Name) + TEXT("4K") + Suffix, Folder, UMaterialInstanceConstant::StaticClass(), Factory4K));
+							UTexture2D* Color4K = MhImportTexture(Color4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_Skin4K") + Suffix, true);
+							UTexture2D* Normal4K = FPaths::FileExists(Normal4KFile) ? MhImportTexture(Normal4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinNormal4K") + Suffix, false) : nullptr;
+							UTexture2D* Rough4K = FPaths::FileExists(Rough4KFile) ? MhImportTexture(Rough4KFile, Folder, TEXT("T_") + Files.Name + TEXT("_SkinRough4K") + Suffix, true) : nullptr;
+							UE_LOG(LogMakeHumanArt, Display, TEXT("  4K%s skin from %s"), *Suffix, *FPaths::GetCleanFilename(Color4KFile));
 							if (Skin4K && Color4K)
 							{
 								for (UTexture2D* T : {Color4K, Normal4K, Rough4K})
@@ -2365,7 +2409,11 @@ namespace
 								Failures += MhSave(Skin4K) ? 0 : 1;
 								UE_LOG(LogMakeHumanArt, Display, TEXT("  4K skin %s"), *Skin4K->GetName());
 							}
-						}
+						};
+						Make4K(TEXT(""), Dir / (bScan ? TEXT("skin_scan.png") : TEXT("skin_4k.png")),
+							Dir / (bScan ? TEXT("skin_scan_normal.png") : TEXT("skin_normal_4k.png")),
+							Dir / (bScan ? TEXT("skin_scan_rough.png") : TEXT("skin_rough_4k.png")));
+						Make4K(TEXT("MH"), Dir / TEXT("skin_scan_mh.png"), Dir / TEXT("skin_scan_mh_normal.png"), Dir / TEXT("skin_scan_mh_rough.png"));
 						UE_LOG(LogMakeHumanArt, Display, TEXT("  slot %d %s: skin %s"), Slot, *Key, *SkinInstance->GetName());
 						continue;
 					}
@@ -3350,6 +3398,15 @@ int32 UMakeHumanArtCommandlet::Main(const FString& Params)
 		{
 			UE_LOG(LogMakeHumanArt, Warning, TEXT("%s: no %s (export it with tools/makehuman first); skipped"), *Files.Name, *Files.Fbx);
 			continue;
+		}
+		FString VariantOf;
+		if (Character.Config->TryGetStringField(TEXT("variantOf"), VariantOf))
+		{
+			if (!bGarmentsOnly)
+			{
+				Failures += MhMakeVariant(Tools, Files, VariantOf, Folder);
+			}
+			continue;  // its garments are the base's
 		}
 		if (!bGarmentsOnly)
 		{
