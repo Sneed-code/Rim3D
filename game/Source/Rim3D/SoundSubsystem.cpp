@@ -1594,6 +1594,26 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 	return DefSounds.Add(Def.value, Slots);
 }
 
+FString USoundSubsystem::SurfaceAt(const FVector& Location, int32 Level)
+{
+	const UWorld* World = GetWorld();
+	const USimSubsystem* Source = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Source || !Source->GetSim())
+	{
+		return TEXT("Dirt");
+	}
+	const colony::Sim& Sim = *Source->GetSim();
+	const colony::Map& Map = Sim.map();
+	const FVector Local = (Location - Source->GetWorldOrigin()) * 0.01;
+	colony::CellPos Cell{FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.X)), 0, Map.width() - 1),
+		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, colony::Map::kLevels - 1)};
+	while (Cell.level > 0 && Map.terrain(Cell) == colony::Terrain::Air)
+	{
+		--Cell.level;
+	}
+	return UTF8_TO_TCHAR(colony::soundSurfaceOfStep(TCHAR_TO_UTF8(*StepCueAt(Sim, Cell))).c_str());
+}
+
 FString USoundSubsystem::StepCueAt(const colony::Sim& Sim, const colony::CellPos& Cell)
 {
 	colony::Terrain Ground = colony::Terrain::Soil;

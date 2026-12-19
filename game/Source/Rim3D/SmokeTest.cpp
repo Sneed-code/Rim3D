@@ -357,6 +357,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHolesPhases();
 	}
+	else if (TestName == TEXT("walls"))
+	{
+		BuildWallsPhases();
+	}
 	else if (TestName == TEXT("breakage"))
 	{
 		BuildBreakagePhases();
