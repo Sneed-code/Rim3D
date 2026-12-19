@@ -1,0 +1,27 @@
+{
+  "about": "Which smoke tests a PR test runs (tools/pcqueue/prtest.py): those the job asks for, plus every rule whose paths (globs on repo paths) match a file the PR changed. 'full' is the nightly set on main (warm-main job). Add a rule when you add a smoke test.",
+  "rules": [
+    {"paths": ["game/Source/*", "game/Plugins/ColonySim/Source/*", "game/Config/*", "game/*.uproject"], "smokes": ["load"]},
+    {"paths": ["*Melee*", "*Fight*", "*Duel*", "*Finisher*", "*Lunge*", "*melee*"], "smokes": ["melee"]},
+    {"paths": ["*GunRange*", "*Shooter*", "*Weapon*", "*Gun*", "*Bow*", "*Pila*", "*Holster*"], "smokes": ["gunrange"]},
+    {"paths": ["*Battle*", "*Combat*", "*Hit*", "*Armour*", "*Armor*"], "smokes": ["battle"]},
+    {"paths": ["*Parkour*", "*Climb*", "*Jump*", "*Moves*", "*Protagonist*"], "smokes": ["parkour", "jump"]},
+    {"paths": ["*Motion*", "*PawnAnim*", "*Gait*", "*MakeHumanAnim*", "data/motion/*", "tools/makehuman/*clips*"], "smokes": ["motion"]},
+    {"paths": ["*Carry*"], "smokes": ["carry"]},
+    {"paths": ["*Animal*", "data/defs/Animals/*", "data/defs/Races/*"], "smokes": ["animals"]},
+    {"paths": ["*Building*", "*Wall*", "*Roof*", "*Ceiling*", "*Breakage*", "*Break*", "data/defs/Buildings/*"], "smokes": ["buildings"]},
+    {"paths": ["*Levels*", "*Stairs*", "*Storey*"], "smokes": ["levels"]},
+    {"paths": ["*Fire*", "*Blast*", "*Gas*", "*Explosion*"], "smokes": ["fire"]},
+    {"paths": ["*Creator*", "*PawnLooks*", "*PawnFaces*", "*StrandHair*", "*Hair*", "*MetaHuman*", "*Garment*", "*Clothes*"], "smokes": ["newgame -TimeoutSeconds 480", "clothes"]},
+    {"paths": ["*Gore*", "*Blood*", "*Wound*", "*Health*"], "smokes": ["gore"]},
+    {"paths": ["*Mech*", "*Machine*", "*Wreck*"], "smokes": ["mechs"]},
+    {"paths": ["*Aircraft*", "*Shuttle*", "*Skyrider*", "*Vehicle*"], "smokes": ["aircraft"]},
+    {"paths": ["*Orders*", "*Overseer*", "*Panels*", "*ColonyHud*", "*Hud*", "*Zone*"], "smokes": ["orders", "hud"]},
+    {"paths": ["*NewGame*", "*Title*", "*CrashIntro*", "*Landing*"], "smokes": ["newgame -TimeoutSeconds 480"]},
+    {"paths": ["*Water*", "*Flood*"], "smokes": ["water"]},
+    {"paths": ["*Power*", "*Cooler*"], "smokes": ["power"]},
+    {"paths": ["*Horizon*", "*OuterLand*", "*Outland*"], "smokes": ["horizon"]},
+    {"paths": ["*Save*", "*Snapshot*"], "smokes": ["saves"]}
+  ],
+  "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange", "battle", "carry", "animals", "fire"]
+}

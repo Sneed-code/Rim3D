@@ -3271,7 +3271,11 @@ def bake_garment_cover(body, garments, out_png, size=1024, reach=0.03, inside_re
             facing_in = hit[0] is not None and hit[1].dot(nl) > 0.2
             ok = hit[0] is not None and ((hit[3] <= reach * k and (facing_in or not arm_skin[i])) or facing_in)
             if not ok:
-                hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, 0.012 * k)  # the garment sunk just under the skin
+                # The garment under the skin: sunk just under it, or (off the arms) up to 2.5 cm under it, where a nipple or
+                # a breast's front stands out through a tight top (sneed 2026-12-14: nipples poked through the tank top on
+                # the title screen; that skin was outside the cloth, so no ray out of it met the cloth and it was drawn).
+                depth = 0.012 if arm_skin[i] else 0.035
+                hit = tree.ray_cast(pl + nl * (0.01 * k), -nl, depth * k)
                 ok = hit[0] is not None
             covered[i] = ok
         covered = _erode_cover(verts, covered, wide=shoulder_skin)

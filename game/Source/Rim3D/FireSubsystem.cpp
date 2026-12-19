@@ -20,15 +20,19 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
+#include "TerrainSubsystem.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -48,6 +52,13 @@ namespace
 		TEXT("Fire.LampIntensity"), 1.0f, TEXT("Scales the brightness of every light fire and lamps give."), ECVF_Default);
 	TAutoConsoleVariable<int32> GFireSmoke(
 		TEXT("Fire.Smoke"), 1, TEXT("1 draws smoke over fires, 0 draws none."), ECVF_Default);
+
+	TAutoConsoleVariable<float> GFireTreeCharSeconds(
+		TEXT("Fire.TreeCharSeconds"), 12.0f, TEXT("Seconds of burning that char a tree black (docs/design/live-fire.md \"Burning trees\")."), ECVF_Default);
+	TAutoConsoleVariable<float> GFireTreeGlow(
+		TEXT("Fire.TreeGlow"), 0.6f, TEXT("How bright the embers in a burning tree's bark glow (1: bright, whatever the exposure)."), ECVF_Default);
+
+	const TCHAR* const FireTreeCharPath = TEXT("/Game/Rim3D/Generated/LiveFire/M_TreeChar.M_TreeChar");
 
 	const TCHAR* const FireLitMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 
@@ -148,8 +159,36 @@ void UFireSubsystem::Teardown()
 	BuiltGeneration = -1;
 }
 
+void UFireSubsystem::ClearTrees()
+{
+	UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
+	for (TPair<int32, FTreeBurn>& Pair : Trees)
+	{
+		if (UStaticMeshComponent* Copy = Pair.Value.Copy.Get())
+		{
+			Copy->DestroyComponent();
+		}
+		if (Terrain)
+		{
+			Terrain->SetPlantSuppressed(colony::CellPos{Pair.Value.CellX, Pair.Value.CellY, 0}, false);
+		}
+	}
+	Trees.Reset();
+}
+
+int32 UFireSubsystem::GetBurningTrees() const
+{
+	int32 Count = 0;
+	for (const TPair<int32, FTreeBurn>& Pair : Trees)
+	{
+		Count += Pair.Value.bOnFire ? 1 : 0;
+	}
+	return Count;
+}
+
 void UFireSubsystem::ResetFire()
 {
+	ClearTrees();
 	FireCells.Reset();
 	Lamps.Reset();
 	Particles.Reset();
@@ -383,6 +422,7 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.Position = Pair.Value.Position;
 		Emitter.Size = Pair.Value.Shown;
 		Emitter.SpreadCm = 42.0f;
+		Emitter.CellIndex = Pair.Key;
 		Out.Add(Emitter);
 	}
 	for (const FLamp& Lamp : Lamps)
@@ -441,6 +481,127 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 			Emitter.bLying = true;
 		}
 		Out.Add(Emitter);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Burning trees (docs/design/live-fire.md "Burning trees").
+
+bool UFireSubsystem::BurnTree(const USimSubsystem& Source, FEmitter& Emitter)
+{
+	const colony::Sim* Sim = Source.GetSim();
+	if (Emitter.CellIndex < 0 || !Sim)
+	{
+		return false;
+	}
+	const colony::CellPos Cell = Sim->map().cellAt(Emitter.CellIndex);
+	const colony::Plants& Plants = Sim->plants();
+	if (!Sim->map().inBounds(Cell) || !Plants.has(Cell) || !Plants.isTree(Cell))
+	{
+		return false;
+	}
+	const UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
+	FTerrainPlantLook Look;
+	if (!Terrain || !Terrain->GetPlantLook(Cell, Plants.defAt(Cell), Plants.growthPpm(Cell), Look) || !Look.Mesh)
+	{
+		return false;
+	}
+	FTreeBurn& Burn = Trees.FindOrAdd(Emitter.CellIndex);
+	Burn.CellX = Cell.x;
+	Burn.CellY = Cell.y;
+	Burn.bOnFire = true;
+	if (!Burn.Copy.IsValid() && Holder)
+	{
+		// The tree's own copy takes its place (the terrain leaves it out of its chunk), so it can wear the char.
+		UStaticMeshComponent* Copy = NewObject<UStaticMeshComponent>(Holder);
+		Copy->SetStaticMesh(Look.Mesh);
+		for (int32 I = 0; I < Look.Materials.Num(); ++I)
+		{
+			if (Look.Materials[I])
+			{
+				Copy->SetMaterial(I, Look.Materials[I]);
+			}
+		}
+		Copy->SetMobility(EComponentMobility::Movable);
+		Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Copy->SetGenerateOverlapEvents(false);
+		Copy->SetCastShadow(Look.bCastShadow);
+		Copy->SetWorldTransform(Look.Transform);
+		Copy->RegisterComponent();
+		if (!bTreeCharTried)
+		{
+			bTreeCharTried = true;
+			TreeCharMaterial = LoadObject<UMaterialInterface>(nullptr, FireTreeCharPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (!TreeCharMaterial)
+			{
+				UE_LOG(LogFire, Warning, TEXT("No %s (art step live-fire): burning trees do not char"), FireTreeCharPath);
+			}
+		}
+		if (TreeCharMaterial)
+		{
+			UMaterialInstanceDynamic* Char = UMaterialInstanceDynamic::Create(TreeCharMaterial, Copy);
+			Copy->SetOverlayMaterial(Char);
+			Burn.Char = Char;
+		}
+		Burn.Copy = Copy;
+		Burn.Seed = Random.FRand();
+		if (UTerrainSubsystem* Drawn = GetWorld()->GetSubsystem<UTerrainSubsystem>())
+		{
+			Drawn->SetPlantSuppressed(Cell, true);
+		}
+	}
+	// Embers off the whole tree, not just its foot.
+	const FBox Bounds = Look.Mesh->GetBoundingBox().TransformBy(Look.Transform);
+	const FVector Size = Bounds.GetSize();
+	Emitter.Position = FVector(Look.Transform.GetLocation().X, Look.Transform.GetLocation().Y, Bounds.Min.Z + 30.0);
+	Emitter.SpreadCm = static_cast<float>(FMath::Max(Size.X, Size.Y) * 0.35);
+	Emitter.HeightSpreadCm = static_cast<float>(Size.Z * 0.85);
+	Emitter.Size = FMath::Max(Emitter.Size, 0.8f);
+	Emitter.Scale = 1.5f;
+	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+	Emitter.bLive = Live && Live->AddTreeFire(static_cast<uint64>(Emitter.CellIndex), Look.Mesh, Look.Transform, FMath::Min(1.75f, Emitter.Size));
+	return true;
+}
+
+void UFireSubsystem::UpdateTrees(const USimSubsystem& Source, float Delta)
+{
+	const colony::Sim* Sim = Source.GetSim();
+	UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
+	const float CharSeconds = FMath::Max(1.0f, GFireTreeCharSeconds.GetValueOnGameThread());
+	const float GlowMax = FMath::Max(0.0f, GFireTreeGlow.GetValueOnGameThread());
+	const double Time = GetWorld()->GetTimeSeconds();
+	for (auto It = Trees.CreateIterator(); It; ++It)
+	{
+		FTreeBurn& Burn = It.Value();
+		const colony::CellPos Cell{Burn.CellX, Burn.CellY, 0};
+		UStaticMeshComponent* Copy = Burn.Copy.Get();
+		// Gone (burnt down, felled, cut): the copy goes with it (a falling tree is UTreeFallSubsystem's own copy).
+		if (!Sim || !Copy || !Sim->plants().has(Cell) || !Sim->plants().isTree(Cell))
+		{
+			if (Copy)
+			{
+				Copy->DestroyComponent();
+			}
+			if (Terrain)
+			{
+				Terrain->SetPlantSuppressed(Cell, false);
+			}
+			It.RemoveCurrent();
+			continue;
+		}
+		if (Burn.bOnFire)
+		{
+			Burn.Burned += Delta;
+		}
+		// Char creeps over the bark as it burns and stays; the embers glow while it burns and die down over about 20 s.
+		Burn.CharShown = FMath::Min(0.95f, Burn.Burned / CharSeconds);
+		const float GlowWant = Burn.bOnFire ? GlowMax * FMath::Min(1.0f, Burn.Burned / 4.0f) : 0.0f;
+		Burn.GlowShown = Burn.bOnFire ? GlowWant : FMath::Max(0.0f, Burn.GlowShown - Delta * GlowMax / 20.0f);
+		if (UMaterialInstanceDynamic* Char = Burn.Char.Get())
+		{
+			Char->SetScalarParameterValue(TEXT("Char"), Burn.CharShown);
+			Char->SetScalarParameterValue(TEXT("Glow"), Burn.GlowShown * FireNoise(static_cast<float>(Time) * 0.9f, Burn.Seed));
+		}
 	}
 }
 
@@ -1059,16 +1220,28 @@ void UFireSubsystem::Tick(float DeltaTime)
 	const FVector Camera = CameraManager ? CameraManager->GetCameraLocation() : FVector::ZeroVector;
 	TArray<FEmitter> Emitters;
 	GatherEmitters(*Source, Emitters);
-	// Every fire is offered to the live 3D fire first (docs/design/live-fire.md); it takes what is in range and budget.
-	if (ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>(); Live && Live->IsOn())
+	for (TPair<int32, FTreeBurn>& Pair : Trees)
 	{
-		for (FEmitter& Emitter : Emitters)
+		Pair.Value.bOnFire = false;
+	}
+	// Every fire is offered to the live 3D fire first (docs/design/live-fire.md); it takes what is in range and budget. A
+	// burning tree burns as a whole tree, its flames off its own trunk and crown (sneed 2026-12-14: a burning tree was only
+	// an orange glow on its bark).
+	ULiveFireSubsystem* Live = GetWorld()->GetSubsystem<ULiveFireSubsystem>();
+	for (FEmitter& Emitter : Emitters)
+	{
+		if (BurnTree(*Source, Emitter))
+		{
+			continue;
+		}
+		if (Live && Live->IsOn())
 		{
 			AActor* Body = Emitter.Body.Get();
 			Emitter.bLive = Body ? Live->AddBodyFire(Body, Emitter.AttachTo.Get(), Emitter.Socket, Emitter.Position, Emitter.bLying)
 				: Live->AddGroundFire(Emitter.Position, Emitter.SpreadCm, Emitter.Size * Emitter.Scale);
 		}
 	}
+	UpdateTrees(*Source, Delta);
 	Emit(Emitters, Delta, Camera);
 	MoveParticles(Delta);
 	DrawParticles();
