@@ -560,7 +560,7 @@ void Fire::burnThings(CellPos c, FireCell& fire, float damage, Rng& rng) {
     if (building != kNoEntity && thingFlammability(building) > 0.0f) {
         if (HitPoints* hp = reg.try_get<HitPoints>(building)) {
             hp->current -= fireRoundRandom(damage, rng);
-            if (hp->current <= 0) {
+            if (hp->current <= 0 && !things_.holeInstead(building)) {
                 burnUp(building);
             }
         }

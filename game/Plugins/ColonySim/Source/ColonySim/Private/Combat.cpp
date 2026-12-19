@@ -3744,7 +3744,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             hp->current = 0;
         }
         ++result.buildingsHit;
-        if (hp->current <= 0) {
+        if (hp->current <= 0 && !things_.holeInstead(target.building)) {
             ++result.buildingsDestroyed;
             if (beforeDestroy_) {
                 beforeDestroy_(target.building);
@@ -3863,7 +3863,7 @@ bool CombatSystem::damageBuilding(Entity building, int damage) {
         return false;
     }
     hp->current -= std::max(0, damage);
-    if (hp->current > 0) {
+    if (hp->current > 0 || things_.holeInstead(building)) {
         return false;
     }
     if (beforeDestroy_) {
