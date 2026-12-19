@@ -121,8 +121,9 @@ private:
 	TMap<int64, float> RubbleTop;  // world cm, the top of the rubble on each 10 cm square
 	TMap<uint64, TSharedPtr<const colony::wallfx::Kit>> Kits;
 	TSet<uint64> KitsBuilding;
-	/** Walls struck while their kit was still being made: their holes at that moment (to tell new damage from a load). */
-	TMap<uint32, uint64> WaitingHoles;
+	/** Walls already holed when this game was first seen (a load): drawn without chunks. Any other wall's holes are live. */
+	TSet<uint32> LoadedHoles;
+	const void* PrimedFor = nullptr;
 	using FKitQueue = TQueue<TPair<uint64, TSharedPtr<const colony::wallfx::Kit>>, EQueueMode::Mpsc>;
 	/** Kits made off the game thread land here (shared, so a kit finished after the world is gone has somewhere to go). */
 	TSharedPtr<FKitQueue, ESPMode::ThreadSafe> KitsDone;

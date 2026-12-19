@@ -291,6 +291,16 @@ void UWallHoleSubsystem::UpdateWalls()
 	{
 		Camera = Cam->GetCameraLocation();
 	}
+	// The walls holed when this game was first seen count as loaded.
+	if (PrimedFor != static_cast<const void*>(&Game))
+	{
+		PrimedFor = static_cast<const void*>(&Game);
+		LoadedHoles.Reset();
+		for (const TPair<uint32, UBuildingSubsystem::FHoleWall>& Pair : Buildings->GetHoledWalls())
+		{
+			LoadedHoles.Add(Pair.Key);
+		}
+	}
 	bSettled = true;
 	TSet<uint32> Seen;
 	static const TMap<uint32, UBuildingSubsystem::FHoleWall> NoWalls;
@@ -332,15 +342,9 @@ void UWallHoleSubsystem::UpdateWalls()
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.half.z));
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.yaw));
 		}
-		uint64 HolesNow = HoleMix(0x401EULL, View.holeCount);
-		for (uint32 H = 0; H < View.holeCount; ++H)
-		{
-			HolesNow = HoleMix(HolesNow, static_cast<uint64>(Snapshot.holes[View.firstHole + H].damage));
-		}
 		const TSharedPtr<const wfx::Kit>* KitFound = Kits.Find(KitKey);
 		if (!KitFound)
 		{
-			WaitingHoles.FindOrAdd(Pair.Key, HolesNow);
 			bSettled = false;
 			if (!KitsBuilding.Contains(KitKey))
 			{
@@ -355,11 +359,10 @@ void UWallHoleSubsystem::UpdateWalls()
 			continue;
 		}
 		Seen.Add(Pair.Key);
-		// New to us: a load or a wall coming into view shows its holes without chunks, but a wall struck again while its
-		// kit was being made (a burst of fire on a fresh wall) is live damage and throws its pieces.
-		uint64 HolesWhenWaiting = 0;
-		const bool bWasWaiting = WaitingHoles.RemoveAndCopyValue(Pair.Key, HolesWhenWaiting);
-		const bool bNew = !Walls.Contains(Pair.Key) && !(bWasWaiting && HolesWhenWaiting != HolesNow);
+		// A wall holed when the game was loaded shows its holes without chunks (rubble only); a wall first holed later is
+		// live damage and throws its pieces, even when every hit of a burst landed before its kit was ready (PC test at
+		// 5ef81c2: 24 shots in 6 frames, no chunks).
+		const bool bNew = !Walls.Contains(Pair.Key) && LoadedHoles.Contains(Pair.Key);
 		FHoled& Wall = Walls.FindOrAdd(Pair.Key);
 		Wall.SeenFrame = Frame;
 		Wall.Level = Info.Level;
