@@ -150,8 +150,8 @@ namespace
 	// A style's own bend stiffness (assets/hair_grooms.json "bend"): at the root, and the share of it left at the tips.
 	struct FGroomsBend
 	{
-		float Root = 0.05f;
-		float Tip = 0.15f;
+		float Root = 0.08f;
+		float Tip = 0.30f;
 	};
 
 	bool GroomsMake(const FString& File, const FString& Name, UMaterialInterface* HairMaterial, bool bSimulate, int32 FileGuides,
@@ -209,9 +209,6 @@ namespace
 			// swings from there; the same for every style, so a new style needs nothing of its own. (Unreal's Groom Springs
 			// solver, the default; set by text so a renamed field is a log line, not a broken build.)
 			GroomsPhysicsSet(Physics, TEXT("SolverSettings"), TEXT("(GravityPreloading=1.0)"));
-			// Stiff near the scalp, as real hair is where it leaves the skin, softer towards the tips (5 times Unreal's
-			// default bend stiffness at the root, 3/4 of it at the tips), so the roots keep their lie as the head turns
-			// and stops while the lengths still swing.
 			// Each guide is StrandHairGuideRadiusCm thick to the collision, the whole of its length: Unreal's default tapers from
 			// 1 mm at the root to 0.1 mm at the tip, so long hair's lower half lay on the shapes themselves. The game makes
 			// its shapes that much smaller than grow_hair.py's barrier (StrandHair.cpp), so guide plus shape meet the barrier.
@@ -233,13 +230,15 @@ namespace
 			// change, so the plait came apart into waves until the next reset put it back. Its guides are stiff root to
 			// tip ("bend" in hair_grooms.json), so it swings as one plaited rope.
 			Bend.BendStiffness = BendSetting.Root;
+			Bend.BendDamping = 0.055f;
+			Physics.MaterialConstraints.StretchConstraint.StretchDamping = 0.055f;
 			if (FRichCurve* Curve = Bend.BendScale.GetRichCurve())
 			{
 				const float Tip = FMath::Clamp(BendSetting.Tip, 0.0f, 1.0f);
 				Curve->Reset();
 				Curve->AddKey(0.0f, 1.0f);
-				Curve->AddKey(0.15f, FMath::Lerp(1.0f, Tip, 0.47f));
-				Curve->AddKey(0.4f, FMath::Lerp(1.0f, Tip, 0.88f));
+				Curve->AddKey(0.35f, 1.0f);
+				Curve->AddKey(0.7f, FMath::Lerp(1.0f, Tip, 0.55f));
 				Curve->AddKey(1.0f, Tip);
 			}
 			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to %.2f at the tips"), Bend.BendStiffness, BendSetting.Tip);
@@ -361,8 +360,9 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 						(*Entry)->TryGetNumberField(TEXT("guides"), FileGuides);
 					}
 				}
+				const FGroomsBend* StyleBend = Bends.Find(StyleValue->AsString());
 				const bool bOk = GroomsMake(File, StrandHairGrownName(Base->AsString(), Style), HairMaterial, !bUnder && !Still.Contains(StyleValue->AsString()), FileGuides,
-					Bends.FindRef(StyleValue->AsString()));
+					StyleBend ? *StyleBend : Bends.FindRef(TEXT("default")));
 				Made += bOk ? 1 : 0;
 				Failed += bOk ? 0 : 1;
 			}

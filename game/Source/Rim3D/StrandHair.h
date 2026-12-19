@@ -106,9 +106,9 @@ public:
 	 *  copied onto it). False if Body wears no strands. */
 	bool GetHiddenWig(const USkeletalMeshComponent* Body, TArray<int32>& OutSections) const;
 
-	/** Frames (summed over wearers) a fast turn eased someone's hair off the body's spin (Pawns.StrandHairSpinEase), for notes. */
+	/** Frames (summed over wearers) with head rotation over 240 degrees/s, for notes. */
 	int32 GetTurnHoldFrames() const { return TurnHoldFrames; }
-	/** Times the strand hair was put back to its resting shape in play, for notes: none since 2026-12-07 (a hitch carries it instead). */
+	/** Engine reset edges during continuous strand visibility, excluding initialization. */
 	int32 GetHairResets() const { return HairResets; }
 
 	virtual void Tick(float DeltaTime) override;
@@ -128,9 +128,9 @@ private:
 		bool bStrands = false;
 		uint32 ClothKey = 0;  // the outfit (garments and puff) the strands' collision was made for
 		uint32 HeadKey = 0;  // the head and face sliders the strands were fitted to
-		FQuat LastFrame = FQuat::Identity;  // the simulation frame's bone (spine_03) last tick, world, for Pawns.StrandHairSpinEase
+		FVector MotionAir = FVector::ZeroVector;
 		bool bHaveFrame = false;
-		float Spin = 1.0f;  // the share of the frame's turning the hair feels now (eased; 1 standing or walking)
+		bool bResetLastTick = true;
 		FVector LastHead = FVector::ZeroVector;  // the head bone last tick, world, for Pawns.StrandHairStillSpeed
 		FQuat LastHeadTurn = FQuat::Identity;
 		float StillFor = 0.0f;  // seconds the head has been still

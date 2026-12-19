@@ -17,7 +17,6 @@
 #include "PawnActor.h"
 #include "ColonySim/Health.h"
 #include "UObject/ObjectKey.h"
-#include "UObject/UnrealType.h"
 #include "UObject/Package.h"
 #include "AnimationRuntime.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -60,22 +59,9 @@ namespace
 	TAutoConsoleVariable<float> GStrandHairClothGap(TEXT("Pawns.StrandHairClothGap"), 0.3f,
 		TEXT("Strand hair: cm past the cloth's surface that its collision shapes reach (hair strands follow the guide strands ")
 		TEXT("that collide, give or take half a centimetre, so a little past the cloth keeps them all out of it)."));
-	TAutoConsoleVariable<float> GStrandHairInertia(TEXT("Pawns.StrandHairInertia"), 0.3f,
-		TEXT("0 to 1: the share of the body's starts and stops strand hair feels (Unreal's local simulation in the upper chest's frame, ")
-		TEXT("its linear velocity scale; turning is felt in full). Walking and running start and stop within a tenth of a second, ")
-		TEXT("a jolt of 6 to 7 g that flung long hair through the skull and back (sneed 2026-11-25); a head and neck soften a real ")
-		TEXT("start. 1: the whole jolt, as in the world."));
-	TAutoConsoleVariable<float> GStrandHairSpinEase(TEXT("Pawns.StrandHairSpinEase"), 240.0f,
-		TEXT("Degrees a second: while the hair's frame (the upper chest) spins faster than this (a turn round, a roll's tumble, a ")
-		TEXT("swing) the hair feels less of that spin, down to Pawns.StrandHairSpinFloor by twice this speed, and back to all of it ")
-		TEXT("over Pawns.StrandHairSpinBack once the spin slows. It keeps simulating all the while: it is never put back to its ")
-		TEXT("resting shape (sneed 2026-12-04: the old hold did that every frame, so hair snapped back on every roll, jump and ")
-		TEXT("attack). Felt in full, long hair swept through the back on fast turns (PC 2026-11-22, #450). 0: always felt in full."));
-	TAutoConsoleVariable<float> GStrandHairSpinFloor(TEXT("Pawns.StrandHairSpinFloor"), 0.2f,
-		TEXT("0 to 1: the least share of a fast spin the hair feels (Pawns.StrandHairSpinEase)."));
-	TAutoConsoleVariable<float> GStrandHairSpinBack(TEXT("Pawns.StrandHairSpinBack"), 0.35f,
-		TEXT("Seconds the hair takes to feel the body's whole spin again after a fast one (Pawns.StrandHairSpinEase)."));
-	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.5f,
+	TAutoConsoleVariable<float> GStrandHairInertia(TEXT("Pawns.StrandHairInertia"), 0.12f,
+		TEXT("Share of head travel felt as airflow, limited to 60 cm/s. Never differentiate animation jumps."));
+	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.10f,
 		TEXT("Seconds: in a frame longer than this (a load, a stall) strand hair is carried along with the body as it is, feeling ")
 		TEXT("none of that frame's movement, instead of being flung by one long step. It is never put back to its resting shape ")
 		TEXT("(sneed 2026-12-07: hair must never reset)."));
@@ -90,15 +76,13 @@ namespace
 	TAutoConsoleVariable<float> GStrandHairStillDelay(TEXT("Pawns.StrandHairStillDelay"), 0.6f,
 		TEXT("Seconds of stillness before strand hair settles (Pawns.StrandHairStillSpeed); it eases in over as long again."));
 	TAutoConsoleVariable<float> GStrandHairRestDamping(TEXT("Pawns.StrandHairRestDamping"), 0.08f,
-		TEXT("Strand hair's bend and stretch damping once settled (the grooms' own is 0.005). Damping slows motion only: the shape ")
+		TEXT("Strand hair's bend and stretch damping once settled (the moving default is 0.055). Damping slows motion only: the shape ")
 		TEXT("the hair rests in is the same. 0: no settling."));
 	TAutoConsoleVariable<float> GStrandHairRestFriction(TEXT("Pawns.StrandHairRestFriction"), 1.5f,
 		TEXT("Strand hair's static friction on the body once settled (the grooms' own is 0.1): strands on skin or cloth stay put ")
 		TEXT("instead of sliding and being pushed back every frame. Kinetic friction goes to half of it."));
-	TAutoConsoleVariable<float> GStrandHairMoveDamping(TEXT("Pawns.StrandHairMoveDamping"), 0.03f,
-		TEXT("Strand hair's bend and stretch damping while the head moves (the grooms' own is 0.005, so thin that strands lying ")
-		TEXT("against the body or clothes kept bouncing off the collision and back: sneed 2026-12-08, hair \"pulsing like it is ")
-		TEXT("repelled by a solid\", asked since 2026-11-20). Swings, falls and sways still play out; only the buzz dies. 0: the groom's own."));
+	TAutoConsoleVariable<float> GStrandHairMoveDamping(TEXT("Pawns.StrandHairMoveDamping"), 0.055f,
+		TEXT("Minimum bend and stretch damping during motion. Zero uses the groom's own damping."));
 	TAutoConsoleVariable<float> GStrandHairMoveFriction(TEXT("Pawns.StrandHairMoveFriction"), 0.6f,
 		TEXT("Strand hair's static friction on the body while the head moves (the grooms' own is 0.1): strands touching skin or ")
 		TEXT("cloth drag along it instead of skating and being pushed back out. Kinetic friction is half. 0: the groom's own."));
@@ -173,39 +157,23 @@ UGroomAsset* StrandHairFind(const FString& Name)
 
 namespace
 {
-	/** Pawns.StrandHairInertia: the groom is simulated in spine_03's frame, feeling that share of the chest's starts and
-	 *  stops and all of its turning. Only the component's SimulationSetup is set (Unreal reads it whether or not the
-	 *  component overrides the groom's settings): overriding them also replaces the groom's bend stiffness and collision
-	 *  thickness with the component's defaults (thin, soft), which is what made the 2026-11-22 trial of local simulation
-	 *  swing stiffly and sink. Set by text so it is checked in the log (a renamed engine field is a warning, not a broken build). */
+	// Niagara differentiates the scaled velocities. Even changing the scale during a
+	// turn creates an impulse. Use the moving frame only, then supply lag through drag.
 	void StrandHairSetInertia(UGroomComponent& Hair)
 	{
-		FStructProperty* Property = FindFProperty<FStructProperty>(UGroomComponent::StaticClass(), TEXT("SimulationSettings"));
-		FStructProperty* Setup = Property ? FindFProperty<FStructProperty>(Property->Struct, TEXT("SimulationSetup")) : nullptr;
-		if (!Setup)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("STRANDHAIR no SimulationSettings.SimulationSetup on the groom component: hair feels every start and stop"));
-			return;
-		}
-		const float Inertia = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
-		const FString Text = FString::Printf(TEXT("(bLocalSimulation=True,LinearVelocityScale=%.3f,AngularVelocityScale=1.000000,LocalBone=\"spine_03\",TeleportDistance=300.000000)"), Inertia);
-		void* Value = Setup->ContainerPtrToValuePtr<void>(Property->ContainerPtrToValuePtr<void>(&Hair));
-		const TCHAR* End = Setup->ImportText_Direct(*Text, Value, &Hair, PPF_None);
-		static bool bLogged = false;
-		if (!bLogged)
-		{
-			bLogged = true;
-			FString Applied;
-			Setup->ExportTextItem_Direct(Applied, Value, nullptr, &Hair, PPF_None);
-			UE_LOG(LogTemp, Display, TEXT("STRANDHAIR inertia %.2f: simulation setup now %s%s"), Inertia, *Applied, End ? TEXT("") : TEXT(" (NOT taken)"));
-		}
+		FHairSimulationSetup& Setup = Hair.SimulationSettings.SimulationSetup;
+		Setup.bLocalSimulation = true;
+		Setup.LocalBone = TEXT("head");
+		Setup.LinearVelocityScale = 0.0f;
+		Setup.AngularVelocityScale = 0.0f;
+		Setup.TeleportDistance = 0.0f;
 	}
 
 	/** Strand hair settling (Pawns.StrandHairStillSpeed): Rest 0 is the groom's own physics, 1 fully settled. Unreal lets a
 	 *  component change its hair's damping and friction only by overriding all of the groom's settings, which brings in the
 	 *  component's defaults for stiffness and collision thickness (thin and soft: the 2026-11-22 trial sank), so every value
 	 *  is copied from the groom first and only damping and friction change. A groom whose groups differ is left as it is. */
-	void StrandHairSettle(UGroomComponent& Hair, float Rest)
+	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& MotionAir)
 	{
 		FHairSimulationSettings& Settings = Hair.SimulationSettings;
 		// With the override on, Unreal simulates only if the component says so too (the groom still has to): always yes.
@@ -242,7 +210,7 @@ namespace
 		Settings.bOverrideSettings = true;
 		Settings.ExternalForces.GravityVector = Own.ExternalForces.GravityVector;
 		Settings.ExternalForces.AirDrag = Own.ExternalForces.AirDrag;
-		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity;
+		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity + MotionAir;  // add environmental wind here
 		FHairSimulationConstraints& Out = Settings.MaterialConstraints;
 		Out.BendStiffness = Mat.BendConstraint.BendStiffness;
 		Out.StretchStiffness = Mat.StretchConstraint.StretchStiffness;
@@ -252,9 +220,9 @@ namespace
 		// settled: up to the rest values.
 		const float MoveDamping = FMath::Max(0.0f, GStrandHairMoveDamping.GetValueOnGameThread());
 		const float MoveFriction = FMath::Max(0.0f, GStrandHairMoveFriction.GetValueOnGameThread());
-		const auto Toward = [R](float Own, float Moving, float Settled)
+		const auto Toward = [R](float Authored, float Moving, float Settled)
 		{
-			const float Floor = FMath::Max(Own, Moving);
+			const float Floor = FMath::Max(Authored, Moving);
 			return FMath::Lerp(Floor, FMath::Max(Floor, Settled), R);
 		};
 		Out.BendDamping = Toward(Mat.BendConstraint.BendDamping, MoveDamping, Damping);
@@ -404,7 +372,15 @@ namespace
 		{
 			StrandHairSetInertia(*Hair);
 			Hair->ResetCollisionComponents();
-			Hair->SetPhysicsAsset(Collision);
+			if (!bNewGroom && Collision && Hair->PhysicsAsset && Collision->GetName().StartsWith(TEXT("PA_StrandHair")))
+			{
+				// BuildAndCollect reads this property every tick. The setter releases all simulation resources.
+				Hair->PhysicsAsset = Collision;
+			}
+			else
+			{
+				Hair->SetPhysicsAsset(Collision);
+			}
 		}
 		StrandHairWearUndercoat(*Hair);
 		if (bNewGroom)
@@ -836,18 +812,15 @@ namespace
 		return false;
 	}
 
-	/** How big a collision shape (segment A to B, radius cm) under the skin with outward normal Out must be to reach just
-	 *  past the worn clothes over it: for each garment that covers it (at least 3 of its vertices within 6 cm of the
-	 *  shape and within 50 degrees of Out), the distance from the shape's line to that garment's nearest vertex there,
-	 *  plus its puff; never past that garment's nearest vertex anywhere round the shape (so it can't poke through a
-	 *  close-fitting part of it). The outermost covering garment wins (hair lies on the top layer). At most 6 cm more. */
+	/** Typical surface distance in the outward cone. The closest vertex around the entire
+	 *  shape can belong to a seam or the opposite side of a vest. Only computed at fit time. */
 	float StrandHairClothRadius(const FVector& A, const FVector& B, float Radius, const FVector& Out, const TArray<FStrandHairCloth>& Cloth, float GapCm)
 	{
 		constexpr float MaxGrowCm = 4.0f;  // was 6: a thick jumper's shoulders lifted long hair off them (2026-11-30)
 		// Armour stands much further off the body: a flak or tactical vest's back is up to 10 cm out, so long hair went
 		// straight through it (sneed 2026-12-08, c7). Those garments reach and grow further.
 		constexpr float ArmourGrowCm = 11.0f;
-		const float ConeCos = FMath::Cos(FMath::DegreesToRadians(50.0f));
+		const float ConeCos = FMath::Cos(FMath::DegreesToRadians(35.0f));
 		const FVector AB = B - A;
 		const double AB2 = FMath::Max(AB.SizeSquared(), UE_SMALL_NUMBER);
 		float Best = Radius;
@@ -857,9 +830,7 @@ namespace
 			const float ReachCm = PieceGrowCm + 2.0f;
 			const FBox Around = FBox(A.ComponentMin(B), A.ComponentMax(B)).ExpandBy(Radius + ReachCm);
 			const TArray<FVector3f>& Vertices = StrandHairClothVertices(*Piece.Mesh);
-			float NearestAll = TNumericLimits<float>::Max();
-			float NearestCone = TNumericLimits<float>::Max();
-			int32 InCone = 0;
+			TArray<float, TInlineAllocator<128>> Distances;
 			for (const FVector3f& Vertex3f : Vertices)
 			{
 				const FVector Vertex(Vertex3f);
@@ -874,16 +845,17 @@ namespace
 				{
 					continue;
 				}
-				NearestAll = FMath::Min(NearestAll, Distance);
 				if (FVector::DotProduct(Away / Distance, Out) > ConeCos)
 				{
-					NearestCone = FMath::Min(NearestCone, Distance);
-					++InCone;
+					Distances.Add(Distance);
 				}
 			}
-			if (InCone >= 3)
+			if (Distances.Num() >= 3)
 			{
-				Best = FMath::Max(Best, FMath::Min(FMath::Min(NearestCone, NearestAll) + Piece.PuffCm + GapCm, Radius + PieceGrowCm));
+				Distances.Sort();
+				const int32 Mid = Distances.Num() / 2;
+				const float Surface = (Distances[Mid] + Distances[(Distances.Num() - 1) / 2]) * 0.5f;
+				Best = FMath::Max(Best, FMath::Min(Surface + Piece.PuffCm + GapCm, Radius + PieceGrowCm));
 			}
 		}
 		return Best;
@@ -995,7 +967,7 @@ namespace
 	}
 
 	UPhysicsAsset* StrandHairFittedCollision(const USkeletalMesh& Mesh, const FStrandHairHeadFit& HeadFit, const TArray<FStrandHairCloth>& Cloth, float BreastScale,
-		const FStrandHairHeadShape& HeadShape, const TArray<FVector4f>& BodyMoves)
+		const FStrandHairHeadShape& HeadShape, const TArray<FVector4f>& BodyMoves, const UPhysicsAsset* Previous)
 	{
 		const float GapCm = FMath::Clamp(GStrandHairClothGap.GetValueOnGameThread(), -1.0f, 2.0f);
 		const bool bClothes = GStrandHairClothes.GetValueOnGameThread() != 0 && !Cloth.IsEmpty();
@@ -1007,13 +979,21 @@ namespace
 			bClothes ? HashCombineFast(StrandHairClothKey(Cloth), GetTypeHash(FMath::RoundToInt32(GapCm * 100.0f))) : 0u);
 		Key = HashCombineFast(Key, HashCombineFast(GetTypeHash(HeadScaleKey), GetTypeHash(HeadMoveKey)));
 		Key = HashCombineFast(Key, StrandHairBodyMovesKey(BodyMoves));
-		static TMap<uint32, TWeakObjectPtr<UPhysicsAsset>> Made;
-		if (const TWeakObjectPtr<UPhysicsAsset>* Known = Made.Find(Key))
+		// UE 5.8 NiagaraDataInterfacePhysicsAsset::UpdateInternalArrays updates transforms every
+		// tick but only reloads radii if primitive counts change. Alternate one scalp sphere
+		// with an equivalent 0.1 mm long capsule on refit. Same budget, no groom reinitialization.
+		static TMap<uint32, TWeakObjectPtr<UPhysicsAsset>> Fits[2];
+		UPhysicsAsset* Normal = Fits[0].FindRef(Key).Get();
+		UPhysicsAsset* Alternate = Fits[1].FindRef(Key).Get();
+		if (Previous && (Previous == Normal || Previous == Alternate))
 		{
-			if (Known->IsValid())
-			{
-				return Known->Get();
-			}
+			return Previous == Normal ? Normal : Alternate;
+		}
+		const bool bAlternate = Previous && Previous->GetName().StartsWith(TEXT("PA_StrandHairNormal"));
+		auto& Made = Fits[bAlternate ? 1 : 0];
+		if (UPhysicsAsset* Known = bAlternate ? Alternate : Normal)
+		{
+			return Known;
 		}
 		FTransform Head;
 		float NeckToHead = 0.0f;
@@ -1036,7 +1016,7 @@ namespace
 			ClothRead += bClothes && !StrandHairClothVertices(*Piece.Mesh).IsEmpty() ? 1 : 0;
 		}
 		UPackage* Outer = GetTransientPackage();
-		UPhysicsAsset* Asset = NewObject<UPhysicsAsset>(Outer, MakeUniqueObjectName(Outer, UPhysicsAsset::StaticClass(), TEXT("PA_StrandHair")));
+		UPhysicsAsset* Asset = NewObject<UPhysicsAsset>(Outer, MakeUniqueObjectName(Outer, UPhysicsAsset::StaticClass(), bAlternate ? TEXT("PA_StrandHairAlternate") : TEXT("PA_StrandHairNormal")));
 		TMap<int32, USkeletalBodySetup*> Bodies;
 		int32 Placed = 0;
 		int32 Grown = 0;
@@ -1118,7 +1098,14 @@ namespace
 				Asset->SkeletalBodySetups.Add(Setup);
 			}
 			const FTransform BoneRef = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
-			if (Shape.bCapsule && FVector::Dist(A, B) > 0.1)
+			if (bAlternate && ShapeIndex == 0 && bHeadShape && !Shape.bCapsule)
+			{
+				FKSphylElem Cap(Radius, 0.01f);
+				Cap.SetName(TEXT("Skin"));
+				Cap.Center = BoneRef.InverseTransformPosition(Centre);
+				Setup->AggGeom.SphylElems.Add(Cap);
+			}
+			else if (Shape.bCapsule && FVector::Dist(A, B) > 0.1)
 			{
 				// A capsule's length runs along its own Z.
 				const FVector LocalA = BoneRef.InverseTransformPosition(A);
@@ -1211,7 +1198,7 @@ UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset
 			// This person's bust against the base's: the breast sliders (BreastsLarge grows it, BreastsSmall shrinks it).
 			const float BreastScale = FMath::Clamp(1.0f + 0.45f * Body->GetMorphTarget(TEXT("BreastsLarge")) - 0.3f * Body->GetMorphTarget(TEXT("BreastsSmall")), 0.6f, 1.6f);
 			Collision = StrandHairFittedCollision(*Body->GetSkeletalMeshAsset(), HeadFit, StrandHairWornCloth(*Body), BreastScale, HeadShape,
-				StrandHairBodyMovesOf(*Body, HeadFit));
+				StrandHairBodyMovesOf(*Body, HeadFit), Existing ? Existing->PhysicsAsset.Get() : nullptr);
 		}
 		static int32 Logged = 0;
 		if ((HeadShape.LiftMm > 0.0f || !HeadShape.Scale.Equals(FVector::OneVector, 1.0e-3)) && Logged < 20)
@@ -1514,9 +1501,10 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 		else if (!Wearer.bStrands)
 		{
 			StrandHairSetColour(Strands, Wearer.Colour, Wearer.Tint);  // on coming into view; Want sets a changed colour
-			// From the shape it was grown in: a groom shown again (or a new style on the same component) kept whatever its
-			// simulation last had, from another style or from before the body moved or turned while it was hidden.
-			Strands->ResetSimulation();
+			// Engine activation already initializes new and newly visible grooms.
+			Wearer.bHaveFrame = false;
+			Wearer.bResetLastTick = true;
+			Wearer.MotionAir = FVector::ZeroVector;
 		}
 	}
 	else if (UGroomComponent* Strands = Wearer.Strands.Get())
@@ -1533,60 +1521,51 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 void UStrandHairSubsystem::Tick(float DeltaTime)
 {
 	Wearers.RemoveAll([](const FWearer& W) { return !W.Body.IsValid(); });
-	// Fast spins (a turn round, a roll's tumble, a swing): the hair feels less of its frame's spin while it lasts and all of
-	// it again soon after, simulating the whole time. It is never put back to its resting shape in play (sneed 2026-12-04:
-	// "the hair will adhere to physics and return on its own for any motion").
-	const float SpinEase = GStrandHairSpinEase.GetValueOnGameThread();
-	const float SpinFloor = FMath::Clamp(GStrandHairSpinFloor.GetValueOnGameThread(), 0.0f, 1.0f);
-	const float SpinBack = FMath::Max(0.01f, GStrandHairSpinBack.GetValueOnGameThread());
 	const bool bHitch = DeltaTime > FMath::Max(0.1f, GStrandHairHitch.GetValueOnGameThread());
 	for (FWearer& Wearer : Wearers)
 	{
 		USkeletalMeshComponent* Body = Wearer.Body.Get();
 		UGroomComponent* Strands = Wearer.Strands.Get();
-		const FName FrameBone = Body->GetBoneIndex(TEXT("spine_03")) != INDEX_NONE ? FName(TEXT("spine_03")) : NAME_None;
-		const FQuat Frame = FrameBone.IsNone() ? Body->GetComponentQuat() : Body->GetSocketQuaternion(FrameBone);
-		float Want = 1.0f;
-		if (Wearer.bHaveFrame && DeltaTime > 0.0f && SpinEase > 0.0f)
-		{
-			const float Degrees = FMath::RadiansToDegrees(Frame.AngularDistance(Wearer.LastFrame));
-			const float Rate = Degrees / DeltaTime;
-			Want = FMath::GetMappedRangeValueClamped(FVector2f(SpinEase, 2.0f * SpinEase), FVector2f(1.0f, SpinFloor), Rate);
-		}
-		// Stillness (Pawns.StrandHairStillSpeed): the head barely moving or turning, a breath or an idle's sway included.
-		const FName HeadBone = Body->GetBoneIndex(TEXT("head")) != INDEX_NONE ? FName(TEXT("head")) : FrameBone;
+		const FName HeadBone = Body->GetBoneIndex(TEXT("head")) != INDEX_NONE ? FName(TEXT("head")) : NAME_None;
 		const FVector HeadAt = HeadBone.IsNone() ? Body->GetComponentLocation() : Body->GetSocketLocation(HeadBone);
 		const FQuat HeadTurn = HeadBone.IsNone() ? Body->GetComponentQuat() : Body->GetSocketQuaternion(HeadBone);
+		FVector TargetAir = FVector::ZeroVector;
 		bool bStill = false;
 		if (Wearer.bHaveFrame && DeltaTime > 0.0f && !bHitch)
 		{
 			const float Speed = static_cast<float>(FVector::Dist(HeadAt, Wearer.LastHead)) / DeltaTime;
-			const float Turn = FMath::RadiansToDegrees(HeadTurn.AngularDistance(Wearer.LastHeadTurn)) / DeltaTime;
-			bStill = Speed < GStrandHairStillSpeed.GetValueOnGameThread() && Turn < GStrandHairStillTurn.GetValueOnGameThread() && Want >= 1.0f;
+			const float Turn = static_cast<float>(FMath::RadiansToDegrees(HeadTurn.AngularDistance(Wearer.LastHeadTurn))) / DeltaTime;
+			bStill = Speed < GStrandHairStillSpeed.GetValueOnGameThread() && Turn < GStrandHairStillTurn.GetValueOnGameThread();
+			if (Turn > 240.0f)
+			{
+				++TurnHoldFrames;
+			}
+			if (!bStill && Speed < 1200.0f && Turn < 720.0f)
+			{
+				const double Share = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
+				TargetAir = ((Wearer.LastHead - HeadAt) * (Share / DeltaTime)).GetClampedToMaxSize(60.0);
+			}
 		}
 		Wearer.LastHead = HeadAt;
 		Wearer.LastHeadTurn = HeadTurn;
 		const float StillDelay = FMath::Max(0.01f, GStrandHairStillDelay.GetValueOnGameThread());
 		Wearer.StillFor = bStill ? Wearer.StillFor + DeltaTime : 0.0f;
-		// Still: eased in after the delay. Moving: eased back out over Pawns.StrandHairUnsettle (at once, every idle sway
-		// flicked the settling off and on), at once for a fast spin or a hitch.
+		const float Step = FMath::Clamp(DeltaTime, 0.0f, 0.05f);
 		const float Unsettle = FMath::Max(0.01f, GStrandHairUnsettle.GetValueOnGameThread());
-		Wearer.Rest = Wearer.StillFor >= StillDelay ? FMath::Min(1.0f, Wearer.Rest + DeltaTime / StillDelay)
-			: (bHitch || Want < 1.0f) ? 0.0f : FMath::Max(0.0f, Wearer.Rest - DeltaTime / Unsettle);
-		Wearer.LastFrame = Frame;
+		Wearer.Rest = FMath::Clamp(Wearer.Rest + (Wearer.StillFor >= StillDelay ? Step / StillDelay : -Step / Unsettle), 0.0f, 1.0f);
 		Wearer.bHaveFrame = true;
-		// Down at once (the spin is felt from its first frame), back up smoothly.
-		Wearer.Spin = Want < Wearer.Spin ? Want : FMath::Min(Want, Wearer.Spin + DeltaTime / SpinBack);
-		TurnHoldFrames += Wearer.Spin < 0.999f ? 1 : 0;
+		const FVector Change = (TargetAir - Wearer.MotionAir) * (1.0 - FMath::Exp(-Step / 0.12f));
+		Wearer.MotionAir += Change.GetClampedToMaxSize(360.0 * Step);
 		if (Wearer.bStrands && Strands && Strands->IsVisible())
 		{
-			// A hitch (a load, a stall): the hair goes along with the body for that one frame, as it lies, instead of
-			// feeling a long step's jump. Never put back to its resting shape (sneed 2026-12-07).
-			FHairSimulationSetup& Setup = Strands->SimulationSettings.SimulationSetup;
-			Setup.AngularVelocityScale = bHitch ? 0.0f : Wearer.Spin;
-			Setup.LinearVelocityScale = bHitch ? 0.0f : FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
+			// Count rising edges during continuous visibility, excluding the initial activation.
+			if (Strands->bResetSimulation && !Wearer.bResetLastTick)
+			{
+				++HairResets;
+			}
+			Wearer.bResetLastTick = Strands->bResetSimulation || Strands->bInitSimulation;
 			HairHitchFrames += bHitch ? 1 : 0;
-			StrandHairSettle(*Strands, Wearer.Rest);
+			StrandHairSettle(*Strands, Wearer.Rest, Wearer.MotionAir);
 		}
 	}
 	if (GStrandHairDebug.GetValueOnGameThread() != 0)

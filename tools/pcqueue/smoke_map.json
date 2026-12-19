@@ -17,6 +17,7 @@
     {"paths": ["game/Source/Rim3D/*Levels*"], "smokes": ["levels"]},
     {"paths": ["game/Source/Rim3D/*FireSubsystem*", "game/Source/Rim3D/*LiveFire*", "game/Source/Rim3D/*Blast*", "game/Source/Rim3D/*SmokeTestFire*"], "smokes": ["fire"]},
     {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 480"]},
+    {"paths": ["game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*SmokeTestHair*", "tools/makehuman/grow_hair.py", "tools/makehuman/check_hair.py", "tools/makehuman/mh_hair_import.py", "assets/hair_grooms.json"], "smokes": ["hair -TimeoutSeconds 540", "feel"]},
     {"paths": ["game/Source/Rim3D/*Garment*", "game/Source/Rim3D/*Clothes*", "assets/makehuman_garments.json"], "smokes": ["clothes"]},
     {"paths": ["game/Source/Rim3D/*Gore*", "game/Source/Rim3D/*Blood*", "game/Source/Rim3D/*Severed*", "game/Source/Rim3D/*Wound*"], "smokes": ["gore"]},
     {"paths": ["game/Source/Rim3D/*Machine*", "game/Source/Rim3D/*Mech*", "game/Source/Rim3D/*Wreck*"], "smokes": ["mechs"]},
