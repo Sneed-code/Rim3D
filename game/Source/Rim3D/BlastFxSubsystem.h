@@ -317,17 +317,23 @@ private:
 	// shock ring tens of metres wide, burning debris and a smoke column that hangs for a minute.
 	void SpawnMegaBlast(const FVector& Centre, const FVector& Ground, float RadiusM);
 	/** A live NiagaraFluids gas-simulation fireball here, when one may run (BlastFluid.cpp); false: use the flipbooks. */
-	bool SpawnFluidBlast(const FVector& Centre, float RadiusM);
+	bool SpawnFluidBlast(const FVector& Centre, float RadiusM, bool bFireBurst = false);
 	void UpdateFluid(float DeltaTime);
 	struct FFluidSim
 	{
 		TWeakObjectPtr<UNiagaraComponent> Component;
 		float Age = 0.0f;
+		/** How long it runs (0: Blast.FluidSeconds). */
+		float Seconds = 0.0f;
 	};
 	TArray<FFluidSim> FluidSims;
 	UPROPERTY()
 	TObjectPtr<UNiagaraSystem> FluidSystem;
 	bool bFluidTried = false;
+	/** The incendiary's burst (a molotov, the incendiary launcher): NS_LiveFire_Burst, low and wide with black smoke. */
+	UPROPERTY()
+	TObjectPtr<UNiagaraSystem> BurstSystem;
+	bool bBurstTried = false;
 	void SpawnScorch(const FVector& Ground, const FVector& GroundNormal, float RadiusM, float Strength = 1.0f);
 	void AddPool(const FVector& Centre, float RadiusCm, float Life, float Strength, bool bSmoulder);
 	void AddDrop(const FVector& At, const FVector& Velocity, float PoolCm, float PoolLife, bool bDebris);

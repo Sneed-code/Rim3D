@@ -59,7 +59,7 @@ $ver = (& $codex --version 2>&1 | Out-String).Trim()
 if ($ver -match '(\d+)\.(\d+)\.(\d+)') { $v = [int]$Matches[1] * 10000 + [int]$Matches[2] * 100 + [int]$Matches[3] } else { $v = 0 }
 if ($v -lt 1771) { Say "Codex CLI $ver older than 0.177.1; stopping"; exit 4 }
 Say "start $BriefName with $codex $ver model $Required high"
-$prompt = "Read BRIEF.md in this folder and do everything it says. Work to final quality: build, then refine with the critique passes in its FINAL QUALITY section until there are no visible flaws, then stop."
+$prompt = "Read BRIEF.md in this folder and do everything it says. Work to final quality: build, then refine with the critique passes in its FINAL QUALITY section (A, B, C; D and E only for a fault still visible or functional; cap 5) until there are no visible flaws, then stop."
 $cwd = $W
 if ($Batch -eq "FT_Assembly") {
   # It reads and fixes the sibling batch folders, so it works from the _presets folder.
@@ -68,6 +68,7 @@ if ($Batch -eq "FT_Assembly") {
 }
 $cargs = @("exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", $Required, "-c", "model_reasoning_effort=`"high`"", "-C", "`"$cwd`"", "`"$prompt`"")
 $p = Start-Process -FilePath $codex -ArgumentList $cargs -RedirectStandardOutput $Log -RedirectStandardError "$W\run.err" -RedirectStandardInput "$W\empty.txt" -WindowStyle Hidden -PassThru
+$null = $p.Handle  # keeps the handle so ExitCode is filled in after the process ends
 $p.PriorityClass = "BelowNormal"
 # Header check: the log must name gpt-6.3-astra; anything else is killed at once.
 $ok = $false
@@ -87,7 +88,18 @@ while (-not $p.HasExited) {
 }
 $want = if ($Batch -eq "FT_Sounds") { @("cues", "README.md", "contact.txt") } elseif ($Batch -eq "FT_Assembly") { @("renders", "fit", "contact_sheet.jpg", "README.md") } elseif ($Part -gt 0) { @("pieces", "pieces.json", "contact_sheet_P$Part.jpg", "README.md", "critique.md") } else { @("pieces", "pieces.json", "textures", "contact_sheet.jpg", "README.md") }
 $have = $want | Where-Object { Test-Path "$W\$_" }
-$tok = (Select-String -Path $Log, "$W\run.err" -Pattern 'tokens used' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line
+# Codex prints "tokens used" and the number on the next line.
+$tm = Select-String -Path $Log, "$W\run.err" -Pattern 'tokens used' -Context 0,1 -ErrorAction SilentlyContinue | Select-Object -Last 1
+$tok = if ($tm) { ("$($tm.Line) $($tm.Context.PostContext -join ' ')").Trim() } else { "" }
+# One ledger row per run (same file as run_astra.py) so the cost of every Astra job can be compared.
+try {
+  $L = "$(Split-Path $Root -Parent)\_backlog\ledger.csv"
+  $n = if ($tok -match '([\d,]+)\s*$') { $Matches[1] -replace ',', '' } else { "" }
+  $mins = [math]::Round(((Get-Date) - $p.StartTime).TotalMinutes, 1)
+  if (-not (Test-Path $L)) { "job,model,effort,started,ended,minutes,tokens,exit,outputs,missing" | Out-File $L -Encoding utf8 }
+  $miss = $want | Where-Object { $have -notcontains $_ }
+  "$BriefName,$Required,high,$($p.StartTime.ToString('yyyy-MM-dd HH:mm')),$(Get-Date -Format 'yyyy-MM-dd HH:mm'),$mins,$n,$($p.ExitCode),$($have -join ' '),$($miss -join ' ')" | Out-File $L -Append -Encoding utf8
+} catch { Write-Output "ledger: $_" }
 Say "astra done exit $($p.ExitCode); have: $($have -join ', ') of $($want -join ', '). $tok"
 
 # Wake the build thread: a one-line note on its branch (text only).

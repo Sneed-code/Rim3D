@@ -24,6 +24,10 @@ from pathlib import Path
 ROOT = Path(r"C:\Users\thill\OneDrive\Documents\ChatGPT\Models\Rim3D_Codex\_backlog")
 MODEL = "gpt-6.3-astra"
 EFFORT = "high"
+MIN_CLI = (0, 177, 1)
+BELOW_NORMAL = 0x00004000
+NO_WINDOW = 0x08000000
+LEDGER_COLS = ["job", "model", "effort", "started", "ended", "minutes", "tokens", "exit", "outputs", "missing"]
 QUALITY_NAME = "astra_final_quality.md"
 QUALITY_MARK = "# FINAL QUALITY: how every Astra/Neon art job works"
 # Sentences older briefs carried that made Astra rush (sneed rejected the results); removed from any BRIEF.md.
@@ -48,17 +52,18 @@ def qualityRules():
 
 
 def prepareBrief(work):
-    """Drops the old rush sentences from BRIEF.md and appends the final-quality rules once (idempotent)."""
+    """Drops the old rush sentences from BRIEF.md and appends the current final-quality rules (replacing an older copy)."""
     path = work / "BRIEF.md"
     text = path.read_text(encoding="utf-8", errors="replace")
     new = text
     for pat, rep in RUSH:
         new = re.sub(pat, rep, new)
-    if QUALITY_MARK not in new:
-        rules = qualityRules()
-        if not rules:
-            return False
-        new = new.rstrip() + "\n\n" + rules
+    rules = qualityRules()
+    if not rules:
+        return False
+    if QUALITY_MARK in new:  # replace an older copy of the rules (they were appended last) with the current one
+        new = new[:new.index(QUALITY_MARK)]
+    new = new.rstrip() + "\n\n" + rules
     if new != text:
         path.write_text(new, encoding="utf-8")
     return True
@@ -175,7 +180,8 @@ def main(argv=None):
     (work / "empty.txt").write_text("", encoding="ascii")
     log, err = work / "run.log", work / "run.err"
     prompt = ("Read BRIEF.md in this folder and do everything it says. Work to final quality: build, then refine "
-              "with the critique passes in its FINAL QUALITY section until there are no visible flaws, then stop.")
+              "with the critique passes in its FINAL QUALITY section (A, B, C; D and E only for a fault still visible or "
+              "functional; cap 5) until there are no visible flaws, then stop.")
     t0 = time.time()
     started = datetime.now()
     say(work, f"start {name}: {exe} {'.'.join(map(str, ver))}, model {MODEL} {EFFORT}")
@@ -184,6 +190,9 @@ def main(argv=None):
         p = subprocess.Popen([exe, "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-m", MODEL,
                               "-c", f'model_reasoning_effort="{EFFORT}"', "-C", str(work), prompt],
                              stdin=nul, stdout=out, stderr=er, cwd=str(work),
+                             # RIM3D_HIDE_CONSOLES: the queue's usercustomize.py hides the windows of Blender that
+                             # Codex's Python scripts start, also when this runs outside the queue.
+                             env=dict(os.environ, RIM3D_HIDE_CONSOLES="1"),
                              creationflags=(BELOW_NORMAL | NO_WINDOW) if os.name == "nt" else 0)
     # Header check: the log must name gpt-6.3-astra; anything else is killed at once (never fall back).
     ok = False

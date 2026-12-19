@@ -20,6 +20,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Solids.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"
 
 #include <string>
@@ -262,7 +263,8 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 			for (const colony::DefId Id : Defs.idsOfKind("Things"))
 			{
 				const std::string MeshPath = Defs.get(Id).text("visual.mesh");
-				if (!MeshPath.empty())
+				// An aircraft's visual.mesh names its art folder of parts (the aircraft smoke checks those), not one mesh.
+				if (!MeshPath.empty() && !Defs.get(Id).has("aircraft"))
 				{
 					++Named;
 					if (!StaticLoadObject(UStaticMesh::StaticClass(), nullptr, UTF8_TO_TCHAR(MeshPath.c_str())))

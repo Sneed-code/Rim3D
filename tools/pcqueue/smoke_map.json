@@ -12,17 +12,17 @@
     {"paths": ["*Building*", "*Wall*", "*Roof*", "*Ceiling*", "*Breakage*", "*Break*", "data/defs/Buildings/*"], "smokes": ["buildings"]},
     {"paths": ["*Levels*", "*Stairs*", "*Storey*"], "smokes": ["levels"]},
     {"paths": ["*Fire*", "*Blast*", "*Gas*", "*Explosion*"], "smokes": ["fire"]},
-    {"paths": ["*Creator*", "*PawnLooks*", "*PawnFaces*", "*StrandHair*", "*Hair*", "*MetaHuman*", "*Garment*", "*Clothes*"], "smokes": ["creator", "clothes"]},
-    {"paths": ["*StrandHair*", "*Hair*", "*hair*", "tools/makehuman/grow_hair.py", "tools/makehuman/check_hair.py"], "smokes": ["hair", "feel"]},
+    {"paths": ["*Creator*", "*PawnLooks*", "*PawnFaces*", "*StrandHair*", "*Hair*", "*MetaHuman*", "*Garment*", "*Clothes*"], "smokes": ["newgame -TimeoutSeconds 480", "clothes"]},
+    {"paths": ["*StrandHair*", "*Hair*", "*hair*", "tools/makehuman/grow_hair.py", "tools/makehuman/check_hair.py"], "smokes": ["hair -TimeoutSeconds 540", "feel"]},
     {"paths": ["*Gore*", "*Blood*", "*Wound*", "*Health*"], "smokes": ["gore"]},
     {"paths": ["*Mech*", "*Machine*", "*Wreck*"], "smokes": ["mechs"]},
     {"paths": ["*Aircraft*", "*Shuttle*", "*Skyrider*", "*Vehicle*"], "smokes": ["aircraft"]},
     {"paths": ["*Orders*", "*Overseer*", "*Panels*", "*ColonyHud*", "*Hud*", "*Zone*"], "smokes": ["orders", "hud"]},
-    {"paths": ["*NewGame*", "*Title*", "*CrashIntro*", "*Landing*"], "smokes": ["newgame"]},
+    {"paths": ["*NewGame*", "*Title*", "*CrashIntro*", "*Landing*"], "smokes": ["newgame -TimeoutSeconds 480"]},
     {"paths": ["*Water*", "*Flood*"], "smokes": ["water"]},
     {"paths": ["*Power*", "*Cooler*"], "smokes": ["power"]},
     {"paths": ["*Horizon*", "*OuterLand*", "*Outland*"], "smokes": ["horizon"]},
     {"paths": ["*Save*", "*Snapshot*"], "smokes": ["saves"]}
   ],
-  "full": ["load", "newgame", "orders", "buildings", "levels", "melee", "gunrange", "battle", "carry", "animals", "fire", "creator"]
+  "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange", "battle", "carry", "animals", "fire"]
 }

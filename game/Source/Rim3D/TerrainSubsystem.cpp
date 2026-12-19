@@ -498,6 +498,7 @@ void UTerrainSubsystem::Teardown()
 	ThinRoofCells.Reset();
 	bBuilt = false;
 	BuiltSim = nullptr;
+	SuppressedPlants.Reset();
 	BuiltGeneration = -1;
 	Stats = FTerrainStats();
 }
@@ -589,6 +590,29 @@ void UTerrainSubsystem::MarkPlantDirty(colony::CellPos Cell)
 	{
 		Chunks[ChunkIndex(CX, CY)].bPlantsDirty = true;
 	}
+}
+
+void UTerrainSubsystem::SetPlantSuppressed(colony::CellPos Cell, bool bSuppressed)
+{
+	if (!BuiltSim)
+	{
+		return;
+	}
+	const int32 Index = BuiltSim->map().index(Cell);
+	const bool bChanged = bSuppressed ? !SuppressedPlants.Contains(Index) : SuppressedPlants.Contains(Index);
+	if (!bChanged)
+	{
+		return;
+	}
+	if (bSuppressed)
+	{
+		SuppressedPlants.Add(Index);
+	}
+	else
+	{
+		SuppressedPlants.Remove(Index);
+	}
+	MarkPlantDirty(Cell);
 }
 
 void UTerrainSubsystem::SetPlantClearings(const TArray<FVector4f>& InClearings)
@@ -1160,6 +1184,12 @@ uint64 UTerrainSubsystem::GatherChunkPlants(int32 ChunkX, int32 ChunkY, TArray<T
 			}
 			const int32 Stage = PlantStage(Plants.growthPpm(Cell));
 			const int32 Index = Map.index(Cell);
+			if (SuppressedPlants.Contains(Index))
+			{
+				// Drawn by someone else for now (a burning tree's own copy, UFireSubsystem).
+				Signature = (Signature ^ (static_cast<uint64>(Index) * 0x9E3779B97F4A7C15ULL)) * 1099511628211ULL;
+				continue;
+			}
 			Signature = (Signature ^ ((static_cast<uint64>(Index) << 12) | (static_cast<uint64>(Kind + 1) << 4) | static_cast<uint64>(Stage))) * 1099511628211ULL;
 			if (!Out)
 			{

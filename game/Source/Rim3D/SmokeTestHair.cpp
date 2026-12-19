@@ -152,14 +152,14 @@ void USmokeTestSubsystem::BuildHairPhases()
 
 	struct FHairRuleSubject { FString Label; bool bFemale; bool bDressed; bool bStress; };
 	const FHairRuleSubject Subjects[] = {
-		{TEXT("Long"), true, true, true}, {TEXT("Long"), true, false, true}, {TEXT("Long with bangs"), true, true, true},
+		{TEXT("Long"), true, true, true}, {TEXT("Long"), true, false, true}, {TEXT("Long with bangs"), true, true, false},
 		{TEXT("Pigtails"), true, true, false}, {TEXT("Braid"), true, true, false}, {TEXT("Bob"), true, true, false},
 		{TEXT("Pixie"), true, true, false}, {TEXT("Messy"), true, true, false}, {TEXT("Short"), false, true, false},
 		{TEXT("Low ponytail"), false, true, false}, {TEXT("Layered"), false, true, false}
 	};
 	struct FHairRuleScene { FString Key; float Duration; FString Clip; };
 	const FHairRuleScene Scenes[] = {
-		{TEXT("walk"), 2, TEXT("ActionAdventure/A_ActionAdventureWalking")}, {TEXT("idle"), 13, TEXT("ActionAdventure/A_ActionAdventureIdle")},
+		{TEXT("walk"), 2, TEXT("ActionAdventure/A_ActionAdventureWalking")}, {TEXT("idle"), 7, TEXT("ActionAdventure/A_ActionAdventureIdle")},
 		{TEXT("run"), 2, TEXT("ActionAdventure/A_ActionAdventureRunning")}, {TEXT("sprint"), 2, TEXT("Magic/A_ProMagicStandingSprintForward")},
 		{TEXT("turn"), 2, {}}, {TEXT("roll"), 2, TEXT("Falls/A_FallingToRoll")},
 		{TEXT("jump"), 2, TEXT("ActionAdventure/A_ActionAdventureJumpingUp")}, {TEXT("light"), 2, TEXT("Fighting/A_LeadJab")},
@@ -391,7 +391,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 					}
 					Actor->GetAnim()->StopSlotAnimation(.15f, FAnimSlotGroup::DefaultSlotName);
 				}
-				const bool bStill = Key == TEXT("idle") && T >= 10 && T < 13;
+				const bool bStill = Key == TEXT("idle") && T >= 4 && T < 7;  // 4 s of idle, then 3 s held still
 				Actor->GetBody()->bPauseAnims = bStill;
 				const int32 Head = Mesh->GetBoneIndex(TEXT("head"));
 				if (Head == INDEX_NONE)

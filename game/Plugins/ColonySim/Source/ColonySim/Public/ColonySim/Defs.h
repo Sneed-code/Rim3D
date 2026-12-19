@@ -34,6 +34,8 @@ public:
     const std::string& kind() const { return kind_; }
     const std::string& defName() const { return defName_; }
     const std::string& label() const { return label_; }  // defName if the def has no label
+    // The defNames of its parents, nearest first (abstract ones too), as the def file chained them.
+    const std::vector<std::string>& parents() const { return parents_; }
 
     bool has(const char* path) const;
     double number(const char* path, double fallback = 0.0) const;
@@ -55,6 +57,7 @@ private:
     std::string kind_;
     std::string defName_;
     std::string label_;
+    std::vector<std::string> parents_;
     std::unique_ptr<Data> data_;
 };
 
