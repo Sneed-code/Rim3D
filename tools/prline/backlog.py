@@ -33,12 +33,13 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 6  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 7  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
 RESUME = datetime.time(9, 0)
 NOWIN = 0x08000000
+CHECKS_FAILED = "GitHub's checks failed"
 
 
 def now():
@@ -486,15 +487,16 @@ def one(pr):
     waitDay("setup")
     if e.get("passedSha") == sha:  # passed earlier, only the merge was held up
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, e.get("passedNote", ""))
-    # GitHub's checks first: red costs no PC time, still running is looked at every minute.
+    # The PC compiles and tests while GitHub's checks run (sneed 2026-12-19); mergePr still merges only on green. A red
+    # check fails the PR like a PC fail, looked at here, after the compile and before each smoke.
     ci = prtest.ciState(sha, cfg)
     if ci == "red":
-        return fail("GitHub's checks failed", sha=sha)
-    if ci == "pending" and not prtest.noChecks(sha, cfg):
-        editTodo(pr, status="todo", note="GitHub's checks still running", notBefore=time.time() + 60)
-        log("GitHub's checks still running: looking again in a minute")
-        return 0
+        return fail(CHECKS_FAILED, sha=sha)
     if fastLane(pr):
+        if ci == "pending" and not prtest.noChecks(sha, cfg):  # nothing to do on the PC meanwhile
+            editTodo(pr, status="todo", note="GitHub's checks still running", notBefore=time.time() + 60)
+            log("GitHub's checks still running: looking again in a minute")
+            return 0
         event(f"PR {pr}: fast lane (only numbers changed: no PC test)")
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
@@ -518,6 +520,8 @@ def one(pr):
         ok, blog = warm.build(tag)
         if not ok:
             return fail("compile failed", sha=sha, log=str(blog), errors=prtest.errorLines(blog))
+        if prtest.ciState(sha, cfg) == "red":
+            return fail(CHECKS_FAILED, sha=sha)
         base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
         return finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail)
     if (setup.exists() and setup.read_text().strip() == sha
@@ -550,6 +554,8 @@ def one(pr):
     ok, blog = warm.build(tag)
     if not ok:
         return fail("compile failed", sha=sha, log=str(blog), errors=prtest.errorLines(blog))
+    if prtest.ciState(sha, cfg) == "red":
+        return fail(CHECKS_FAILED, sha=sha)
 
     with ArtSlot():
         waitDay("art steps")
@@ -577,6 +583,8 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
     outcome = {}
     for spec in specs:
         waitDay("smoke " + spec)
+        if prtest.ciState(sha, cfg) == "red":
+            return fail(CHECKS_FAILED, sha=sha)
         with Lock("smoke"):
             waitQueue("smoke")
             waitRam(6, "smoke")
