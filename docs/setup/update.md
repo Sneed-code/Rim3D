@@ -26,8 +26,8 @@ the desktop.
 
 ## The game folder stays on main (all threads)
 
-`C:\Dev\Rim3D` is always on `main`. Never check out a PR branch there: test PRs in the shared warm copy
-`C:\Dev\Rim3D-warm` with `pcqueue.py test` (`docs/setup/pcqueue.md` "PR tests"; no per-thread clones since 2026-12-15). On 2026-12-05 a thread left it on its test branch and every
+`C:\Dev\Rim3D` is always on `main`. Never check out a PR branch there: test PRs with the PR test line
+(`docs/setup/pcqueue.md` "PR tests"). On 2026-12-05 a thread left it on its test branch and every
 update printed "not main: not pulling", so sneed played without the day's merges. `update.py` now guards this: in the
 game folder (`C:\Dev\Rim3D`, `RIM3D_PLAY_FOLDER` overrides) it stashes tracked changes, switches to `main` and pulls; if
 it can't switch it stops with exit code 2 and a loud message. Test clones on other branches are still left alone
@@ -121,7 +121,7 @@ changed on every update and ran again for nothing.
 
 ## Test copies (Claude only)
 
-PR test builds on the PC use the warm copy `C:\Dev\Rim3D-warm` (`pcqueue.py test`), but nobody plays from them, and
+PR test builds on the PC use their own copies (`C:\Dev\Rim3D-pr<N>`), but nobody plays from them, and
 `update.py` never pulls a test copy that is not on `main` (the game folder itself is switched back to `main`, above).
 
 ## Letting Claude update without a typed OK
