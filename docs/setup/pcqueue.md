@@ -149,6 +149,9 @@ python C:\Dev\Rim3D-backlog\backlog.py add 650 melee gunrange
 The smoke names are optional: those `tools/pcqueue/smoke_map.json` ties to the PR's changed files are always added. Quote a
 smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it.
 
+**New smoke rules go in a file of their own** in `tools/pcqueue/smoke_map.d/` (e.g. `wall-holes.json`, same shape as
+`smoke_map.json`; see the README there), never in `smoke_map.json` itself: PRs that all edit that one file clash on merge.
+
 **Smoke map (trimmed 2026-12-19, sneed):** a rule only looks at the Unreal game code (`game/Source/Rim3D`), a few sim files with
 no other in-game check (parkour, solids), the defs the scripted smokes use and a few `assets/*.json`. Sim code, sim unit tests,
 docs, tools and sound or art files pick no smoke beyond `load`: CI's sim tests cover the sim. On the PC the globs ignore case

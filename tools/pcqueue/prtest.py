@@ -91,13 +91,39 @@ def ptActions(free_gb, gb_per_action=6.0, reserve_gb=4.0, max_actions=12):
 
 
 def ptSmokeMap(path):
-    """The tested tree's smoke_map.json (so a PR can add rules), else the one next to this script."""
+    """The tested tree's smoke_map.json (so a PR can add rules), else the one next to this script, plus every
+    smoke_map.d/*.json beside it (name order): their "rules" are added after the main file's and their "full" names
+    joined, so a PR adds its own small file instead of editing the shared one. A file that doesn't read is skipped."""
     for p in (Path(path), Path(__file__).resolve().parent / "smoke_map.json"):
         try:
-            return json.loads(p.read_text(encoding="utf-8-sig"))
+            m = json.loads(p.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
+        return ptSmokeMapExtras(m, p.parent / "smoke_map.d")
     return {}
+
+
+def ptSmokeMapExtras(m, folder):
+    """m with the rules and full names of folder/*.json added (see ptSmokeMap)."""
+    try:
+        files = sorted(Path(folder).glob("*.json"))
+    except OSError:
+        files = []
+    if not files:
+        return m
+    m = dict(m)
+    m["rules"] = list(m.get("rules", []))
+    m["full"] = list(m.get("full", []))
+    for f in files:
+        try:
+            x = json.loads(f.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(x, dict):
+            continue
+        m["rules"] += [r for r in x.get("rules", []) if isinstance(r, dict)]
+        m["full"] += [t for t in x.get("full", []) if t not in m["full"]]
+    return m
 
 
 def ptSmokesFor(changed, smoke_map):

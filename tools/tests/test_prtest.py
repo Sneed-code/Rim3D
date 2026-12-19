@@ -34,7 +34,7 @@ class Helpers(unittest.TestCase):
 
     def test_smoke_map_stays_narrow(self):
         """Only game code and a few data files pick smokes; never a play mode (sneed 2026-12-19)."""
-        m = json.loads((Path(__file__).parent.parent / "pcqueue" / "smoke_map.json").read_text())
+        m = prtest.ptSmokeMap(Path(__file__).parent.parent / "pcqueue" / "smoke_map.json")  # with smoke_map.d
         for f in ["game/Content/Rim3D/Sounds/cues/Tank_Climb/1.wav", "game/Content/Rim3D/Sounds/cues/SP_Hit_Concrete/a.wav",
                   "docs/design/aircraft.md", "tools/astra_combat/hits.md", "game/Plugins/ColonySim/Tests/LevelsTests.cpp",
                   "data/defs/Things/Buildings.json"]:
@@ -48,6 +48,39 @@ class Helpers(unittest.TestCase):
         for spec in [s for r in m["rules"] for s in r["smokes"]] + m["full"]:
             words = spec.split()
             self.assertFalse(words[0] in play and len(words) == 1, spec)
+
+    def test_smoke_map_folder_adds_rules(self):
+        """smoke_map.d/*.json add rules after the main file's, so PRs don't all edit one file (2026-12-19)."""
+        base = {"rules": [{"paths": ["game/Source/Rim3D/*Melee*"], "smokes": ["melee"]}], "full": ["load"]}
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "smoke_map.json").write_text(json.dumps(base))
+            self.assertEqual(prtest.ptSmokeMap(t / "smoke_map.json"), base)  # no folder: exactly the old map
+            d = t / "smoke_map.d"
+            d.mkdir()
+            self.assertEqual(prtest.ptSmokeMap(t / "smoke_map.json"), base)  # empty folder: the same
+            (d / "b-holes.json").write_text(json.dumps({"rules": [{"paths": ["game/Source/Rim3D/*WallHole*"], "smokes": ["holes"]}],
+                                                        "full": ["holes", "load"]}))
+            (d / "a-melee2.json").write_text(json.dumps({"rules": [{"paths": ["game/Source/Rim3D/*Melee*"], "smokes": ["melee", "jump"]}]}))
+            (d / "c-broken.json").write_text("{not json")
+            (d / "notes.md").write_text("ignored")
+            m = prtest.ptSmokeMap(t / "smoke_map.json")
+            self.assertEqual([r["smokes"] for r in m["rules"]], [["melee"], ["melee", "jump"], ["holes"]])
+            self.assertEqual(m["full"], ["load", "holes"])
+            self.assertEqual(base["rules"][0]["smokes"], ["melee"])  # the loaded map isn't changed in place
+            self.assertEqual(prtest.ptSmokesFor(["game/Source/Rim3D/MeleeX.cpp", "game/Source/Rim3D/WallHoleY.cpp"], m),
+                             ["melee", "jump", "holes"])
+
+    def test_smoke_map_folder_files_are_valid(self):
+        """Every file in tools/pcqueue/smoke_map.d reads and has the main file's shape (a bad one would be skipped on the PC)."""
+        for f in sorted((Path(__file__).parent.parent / "pcqueue" / "smoke_map.d").glob("*.json")):
+            x = json.loads(f.read_text(encoding="utf-8-sig"))
+            self.assertIsInstance(x, dict, f.name)
+            self.assertTrue(set(x) <= {"about", "rules", "full"}, f.name)
+            for r in x.get("rules", []):
+                self.assertTrue(r.get("paths") and r.get("smokes"), f.name)
+                self.assertTrue(all(isinstance(v, str) for v in r["paths"] + r["smokes"]), f.name)
+            self.assertTrue(all(isinstance(v, str) for v in x.get("full", [])), f.name)
 
     def test_code_touch(self):
         self.assertTrue(prtest.ptTouchesCode(["game/Source/Rim3D/A.cpp"]))
