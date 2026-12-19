@@ -9,6 +9,7 @@ class AActor;
 class USceneComponent;
 class UNiagaraComponent;
 class UNiagaraSystem;
+class UStaticMesh;
 
 /** Which detail a live fire runs at (docs/design/live-fire.md "Range rules"). */
 enum class ELiveFireTier : uint8
@@ -53,11 +54,28 @@ public:
 	/** A burning body (a pawn actor). Lying: a body on the ground. True: a live simulation burns on it now. */
 	bool AddBodyFire(AActor* Body, USceneComponent* AttachTo, FName Socket, const FVector& Base, bool bLying);
 
+	/** A burning tree (docs/design/live-fire.md "Burning trees"): flames rise off the tree's own mesh (its trunk, branches
+	 *  and crown), in a simulation as tall as the tree. Key: the tree's cell. Tree: the drawn tree's world transform.
+	 *  True: the tree burns live (draw no flames of your own). */
+	bool AddTreeFire(uint64 Key, UStaticMesh* Mesh, const FTransform& Tree, float Strength);
+
+	/** A simulation started elsewhere (BlastFluid.cpp's fireballs) whose brightness this keeps in step with the camera's
+	 *  exposure, as its own. */
+	void TrackBrightness(UNiagaraComponent& Component);
+
+	/** The fire's emission (the volume material's FireGain, user parameter LiveFireGain) for the camera's exposure now:
+	 *  a multiplier on each system's own FireGain: Fire.Live.Gain at EV Fire.Live.GainRefEV, times 2^(Fire.Live.GainFollow x (EV - ref)). */
+	float GetBrightness() const;
+
 	bool IsOn() const;
 
 	/** Sets a live simulation's user parameters as this would (resolution, no bounds box, the sun lighting its smoke):
 	 *  for the blast fireballs BlastFluid.cpp starts. */
-	void ConfigureSim(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution) { SetUserParams(Component, System, Resolution, FVector::ZeroVector, nullptr); }
+	void ConfigureSim(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution)
+	{
+		SetUserParams(Component, System, Resolution, FVector::ZeroVector, nullptr);
+		TrackBrightness(Component);
+	}
 
 	// --- For the smoke test (docs/design/smoke-tests.md "fire", "feel") ---
 	/** Simulations burning a fire now (not the ones burning out). */
@@ -66,6 +84,7 @@ public:
 	int64 GetCells() const { return CellsInUse; }
 	int32 GetClaims() const { return ClaimsLastFrame; }
 	int32 GetBodySims() const;
+	int32 GetTreeSims() const;
 	bool IsArtMissing() const { return bSystemsTried && !GroundSystem; }
 
 protected:
@@ -88,12 +107,20 @@ private:
 		bool bLying = false;
 	};
 
+	struct FTreeWant
+	{
+		TWeakObjectPtr<UStaticMesh> Mesh;
+		FTransform Tree;
+		float Strength = 0.0f;
+	};
+
 	struct FSim
 	{
 		TWeakObjectPtr<UNiagaraComponent> Component;
 		/** Ground blocks: the block's key; bodies: the actor's unique id. */
 		uint64 Key = 0;
 		bool bBody = false;
+		bool bTree = false;
 		ELiveFireTier Tier = ELiveFireTier::None;
 		int32 Resolution = 0;
 		FBox Domain = FBox(ForceInit);
@@ -108,8 +135,9 @@ private:
 
 	bool EnsureSystems();
 	UNiagaraSystem* LoadSystem(const TCHAR* Generated, const FString& Template) const;
-	UNiagaraComponent* StartSim(UNiagaraSystem* System, const FVector& Location, float Scale, int32 Resolution, AActor* Body, USceneComponent* AttachTo, FName Socket, const FVector& WorldSize);
-	void SetUserParams(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution, const FVector& WorldSize, AActor* Body);
+	UNiagaraComponent* StartSim(UNiagaraSystem* System, const FVector& Location, float Scale, int32 Resolution, AActor* Body, USceneComponent* AttachTo, FName Socket, const FVector& WorldSize,
+		const FTransform* Tree = nullptr, UStaticMesh* TreeMesh = nullptr);
+	void SetUserParams(UNiagaraComponent& Component, UNiagaraSystem& System, int32 Resolution, const FVector& WorldSize, AActor* Body, UStaticMesh* SourceMesh = nullptr);
 	ELiveFireTier TierFor(float DistanceCm) const;
 	int32 ResolutionFor(ELiveFireTier Tier) const;
 	static ELiveFireTier Coarser(ELiveFireTier Tier);
@@ -127,6 +155,12 @@ private:
 
 	TMap<uint64, FBlockWant> BlockWants;
 	TMap<uint64, FBodyWant> BodyWants;
+	TMap<uint64, FTreeWant> TreeWants;
+	TArray<TWeakObjectPtr<UNiagaraComponent>> Tracked;
+	/** Each system's own FireGain (User.LiveFireGain's default), read once. */
+	TMap<TWeakObjectPtr<const UNiagaraSystem>, float> BaseGains;
+	float BaseGainOf(const UNiagaraSystem* System);
+	void ApplyBrightness(UNiagaraComponent& Component, float Multiplier);
 	TArray<FSim> Sims;
 	int64 CellsInUse = 0;
 	int32 ClaimsThisFrame = 0;

@@ -20,12 +20,16 @@ class PcQueueTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = pcqueue.pcqDirs(self.tmp.name)
+        self.notified = []  # PR comments a failed PR test would post
+        self._notify = pcqueue.pcqNotifyFailure
+        pcqueue.pcqNotifyFailure = lambda root, job: self.notified.append(job)
         # No real lock files or quiet hours in tests.
         (self.root / "settings.json").write_text(json.dumps(
             {"lockFiles": [str(self.root / "update.lock")], "quietStart": "00:00", "quietEnd": "00:00",
-             "pollSeconds": 0.2}))
+             "pollSeconds": 0.2, "busyProcesses": []}))
 
     def tearDown(self):
+        pcqueue.pcqNotifyFailure = self._notify
         self.tmp.cleanup()
 
     def add(self, name, code, **opts):
@@ -40,6 +44,21 @@ class PcQueueTest(unittest.TestCase):
 
     def result(self, job):
         return json.loads((self.root / "done" / f"{job['id']}.json").read_text())
+
+    def test_pr_test_goes_to_the_pr_line(self):
+        fake = self.root / "line.py"
+        fake.write_text("import pathlib, sys\npathlib.Path(__file__).with_suffix('.txt').write_text('|'.join(sys.argv[1:]))\n")
+        old = pcqueue.PR_LINE, pcqueue.DEFAULT_DIR
+        pcqueue.PR_LINE, pcqueue.DEFAULT_DIR = str(fake), str(self.root)
+        try:
+            with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as e:
+                pcqueue.main(["--dir", str(self.root), "test", "--branch", "b", "--pr", "650", "--merge",
+                              "--smokes", "melee;newgame -TimeoutSeconds 480"])
+        finally:
+            pcqueue.PR_LINE, pcqueue.DEFAULT_DIR = old
+        self.assertEqual(e.exception.code, 0)
+        self.assertEqual((self.root / "line.txt").read_text(), "add|650|melee|newgame -TimeoutSeconds 480")
+        self.assertEqual(list((self.root / "pending").glob("*.json")), [])
 
     def test_runs_jobs_in_order_and_keeps_logs(self):
         a = self.add("first", "print('hello from a')")
@@ -122,6 +141,26 @@ class PcQueueTest(unittest.TestCase):
             pcqueue.main(["--dir", str(self.root), "wait", job_id[:15]])
         self.assertEqual(ex.exception.code, 0)
         self.assertIn("42", out.getvalue())
+
+    def test_every_retry_keeps_its_place_in_line(self):
+        self.assertEqual(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test"), "20261216-210506")
+        self.assertEqual(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test-retry"), "20261216-210506")
+        self.assertEqual(pcqueue.pcqRetryStamp("20261216-210506-vd8uyh-test-retry-2"), "20261216-210506")
+        self.assertIsNone(pcqueue.pcqRetryStamp("vd8uyh-test"))
+        old = "20261216-210506-vd8uyh-test"
+        pcqueue.pcqWrite(self.root / "done" / f"{old}.json", {"id": old, "status": "failed"})
+        pcqueue.pcqMakeJob(self.root, "later-test", ["prtest"], None)
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-vd8uyh", "--retry-of", old])
+        retry = out.getvalue().strip()
+        self.assertEqual(retry, old + "-retry")
+        order = [p.stem for p in sorted((self.root / "pending").glob("*.json"))]
+        self.assertEqual(order[0], retry)  # ahead of the job queued after the failed one
+        self.assertEqual(pcqueue.pcqRead(self.root / "pending" / f"{retry}.json")["retryOf"], old)
+        self.assertEqual(pcqueue.pcqFind(self.root, old)[0], "done")  # the old id still finds the old job
+        with redirect_stdout(io.StringIO()) as out:
+            pcqueue.main(["--dir", str(self.root), "test", "--branch", "claude/project-thread-vd8uyh", "--retry-of", retry])
+        self.assertEqual(out.getvalue().strip(), old + "-retry-2")  # a second retry keeps the original place too
 
     def test_side_lane_runs_beside_the_build_lane(self):
         # A Neon/Astra job (only waits on the cloud) runs at the same time as a build job.
@@ -219,16 +258,26 @@ class PcQueueTest(unittest.TestCase):
         finally:
             pcqueue.pcqOpenPrs, pcqueue.pcqPrChanged, pcqueue.pcqPrHead, pcqueue.pcqHeavyInputs = saved
 
-    def test_big_batches_when_many_wait(self):
+    def test_game_update_runs_before_the_next_pr_test(self):
+        # test, merge, update, next: a merged PR's game update goes ahead of the PR tests waiting behind it.
+        self.assertLess(pcqueue.pcqBuildRank({"kind": "game-update"}, None), pcqueue.pcqBuildRank({"kind": "prtest"}, None))
+
+    def test_cancelled_pr_test_posts_no_comment(self):
         runner = pcqueue.Runner(self.root, once=True)
-        for n in (5, 9):
-            for p in (self.root / "pending").glob("*.json"):
-                p.unlink()
-            for i in range(n):
-                pcqueue.pcqMakeJob(self.root, f"t{n}-{i}", ["prtest"], None, kind="prtest", weight="light")
-            pending = runner.pendingJobs()
-            _, _, members = runner.pick("build", pending)
-            self.assertEqual(len(members), 4 if n == 5 else 8, n)
+        job = pcqueue.pcqMakeJob(self.root, "t", ["prtest"], None, kind="prtest", pr=5)
+        src = self.root / "pending" / f"{job['id']}.json"
+        slot = pcqueue.Slot({"id": job["id"] + "-run"}, None, [(job, src)])
+        runner.finishBatch(slot, "cancelled", None)
+        self.assertEqual(json.loads((self.root / "done" / f"{job['id']}.json").read_text())["status"], "cancelled")
+        self.assertEqual(self.notified, [])
+
+    def test_pr_tests_run_one_at_a_time(self):
+        # sneed 2026-12-17 (runner v16): no batches; with 9 PR tests waiting, one runs.
+        runner = pcqueue.Runner(self.root, once=True)
+        for i in range(9):
+            pcqueue.pcqMakeJob(self.root, f"t-{i}", ["prtest"], None, kind="prtest", weight="light")
+        _, _, members = runner.pick("build", runner.pendingJobs())
+        self.assertEqual(len(members), 1)
 
     def test_same_thread_side_job_finishes_before_its_test(self):
         neon = self.add("neon", "import time; time.sleep(1)", lane="side", tag="abc123")
@@ -236,14 +285,14 @@ class PcQueueTest(unittest.TestCase):
         self.run_once()
         self.assertGreaterEqual(self.result(test)["started"], self.result(neon)["finished"])
 
-    def test_pr_tests_are_batched_and_requeued_alone(self):
-        # A fake prtest.py: the first PR passes, the second is sent back to run alone, then fails alone.
+    def test_pr_tests_run_alone_and_a_failure_is_never_rerun(self):
+        # A fake prtest.py: each run gets one PR; the second PR's "requeue" (old batch wording) is its own failure.
         fake = self.root / "fake_prtest.py"
         fake.write_text(
             "import json, sys, pathlib\n"
             "a = sys.argv; q = pathlib.Path(a[a.index('--queue') + 1]); ids = a[a.index('--batch') + 2:]\n"
             "for i in ids:\n"
-            "    st = 'ok' if i.endswith('one') else ('failed' if len(ids) == 1 else 'requeue')\n"
+            "    st = 'ok' if i.endswith('one') else 'requeue'\n"
             "    (q / 'results' / (i + '.json')).write_text(json.dumps({'status': st, 'note': str(len(ids))}))\n")
         cfg = json.loads((self.root / "settings.json").read_text())
         cfg["prtestScript"] = str(fake)
@@ -257,10 +306,20 @@ class PcQueueTest(unittest.TestCase):
             os.utime(self.root / "pending" / f"{i}.json", (0, 0))
         self.run_once()
         r1, r2 = (json.loads((self.root / "done" / f"{i}.json").read_text()) for i in (one, two))
-        self.assertEqual((r1["status"], r1["note"]), ("ok", "2"))  # tested in a batch of two
-        self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # then alone
-        self.assertTrue(r2["solo"])
+        self.assertEqual((r1["status"], r1["note"]), ("ok", "1"))  # alone
+        self.assertEqual((r2["status"], r2["note"]), ("failed", "1"))  # alone, and not run again
         self.assertEqual(r2["smokes"], ["melee", "load"])
+        self.assertEqual(r2.get("attempts", 1), 1)
+        self.assertEqual([j["id"] for j in self.notified], [two])  # the failed one's PR hears about it, once
+        text = pcqueue.pcqFailureText(dict(r2, errors=["C.cpp(3): error C2065"]))
+        self.assertIn("PC test failed", text)
+        self.assertIn("C2065", text)
+
+    def test_alone_reasons(self):
+        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/Rim3D.Build.cs"], []), "changes build rules")
+        self.assertEqual(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], ["compile failed"]),
+                         "its PR test failed in the last 48 hours")
+        self.assertIsNone(pcqueue.pcqAloneReason(["game/Source/Rim3D/A.cpp"], []))
 
     def test_expired_and_daily(self):
         job = self.add("late", "print('x')", expires="2000-01-01 00:00:00")
@@ -409,6 +468,33 @@ class PcQueueTest(unittest.TestCase):
         p.wait()
         self.assertEqual(p.returncode, 0)
 
+
+    def test_art_consoles_are_matched_by_program(self):
+        names = pcqueue.DEFAULTS["hideConsoles"]
+        self.assertIn("blender.exe", names)
+        m = pcqueue.pcqHideMatch
+        bl = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+        self.assertTrue(m("anything", bl, names))
+        self.assertTrue(m(bl, "", names))  # owner unreadable: the console's default title names the program
+        self.assertTrue(m(bl, r"C:\Windows\System32\conhost.exe", names))
+        self.assertTrue(m('"' + bl.upper() + '"', "", names))
+        self.assertFalse(m(r"C:\Windows\System32\cmd.exe", r"C:\Windows\System32\cmd.exe", names))
+        self.assertFalse(m("blender.exe notes - Notepad", "", names))
+        self.assertFalse(m(bl, bl, []))
+        self.assertEqual(pcqueue.pcqHideConsolesNow([]), 0)
+
+    def test_usercustomize_installs_once_and_spares_foreign_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "installed")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "same")
+            dest = Path(tmp) / "usercustomize.py"
+            dest.write_text("# rim3d-usercustomize-marker older copy\n", encoding="utf-8")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "installed")
+            dest.write_text("print('someone else')\n", encoding="utf-8")
+            self.assertEqual(pcqueue.pcqInstallUserCustomize(tmp), "foreign")
+            self.assertEqual(dest.read_text(encoding="utf-8"), "print('someone else')\n")
+        compile(pcqueue.PCQ_USERCUSTOMIZE, "usercustomize.py", "exec")
+        self.assertIn("0x08000000", pcqueue.PCQ_USERCUSTOMIZE)
 
 if __name__ == "__main__":
     unittest.main()

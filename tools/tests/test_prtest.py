@@ -44,6 +44,23 @@ class Helpers(unittest.TestCase):
         self.assertEqual(prtest.ptCiState([ok, {"status": "in_progress"}]), "pending")
         self.assertEqual(prtest.ptCiState([]), "pending")
 
+    def test_gate_files_error_files_and_build_blame(self):
+        changed = ["game/Source/Rim3D/A.cpp", "game/Source/Rim3D/A.h", "docs/x.md", "data/defs/x.json"]
+        inc = {"game/Source/Rim3D/A.h": ["game/Source/Rim3D/B.cpp", "game/Source/Rim3D/A.cpp"]}
+        self.assertEqual(prtest.ptGateFiles(changed, inc),
+                         ["game/Source/Rim3D/A.cpp", "game/Source/Rim3D/A.h", "game/Source/Rim3D/B.cpp"])
+        self.assertEqual(len(prtest.ptGateFiles(["game/Source/Rim3D/X%d.cpp" % n for n in range(60)], {})), 40)
+        log = [r"  C:\Dev\Rim3D-warm\game\Source\Rim3D\B.cpp(863,44): error C2027: use of undefined type 'X'",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\B.cpp(9): error C2065: 'Y': undeclared identifier",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\Rim3D.Build.cs(12,3): error CS0103: no such name",
+               r"C:\Dev\Rim3D-warm\game\Source\Rim3D\C.cpp(5): warning C4996: old",
+               r"[3/9] Compile [x64] Module.Rim3D.1.cpp"]
+        self.assertEqual(prtest.ptErrorFiles(log, r"C:\Dev\Rim3D-warm"),
+                         ["game/Source/Rim3D/B.cpp", "game/Source/Rim3D/Rim3D.Build.cs"])
+        own = {"a": ["game/Source/Rim3D/A.cpp"], "b": ["game/Source/Rim3D/B.cpp"]}
+        self.assertEqual(prtest.ptBuildBlame(["a", "b"], own, ["game/Source/Rim3D/B.cpp"]), ["b"])
+        self.assertEqual(prtest.ptBuildBlame(["a", "b"], own, ["game/Source/Rim3D/Z.cpp"]), [])
+
     def test_blame(self):
         self.assertEqual(prtest.ptBlame(["a", "b"], ["melee"], {"a": ["load"], "b": ["melee"]}), ["b"])
         self.assertEqual(prtest.ptBlame(["a", "b"], ["fire"], {"a": ["load"], "b": ["melee"]}), ["a", "b"])
@@ -83,6 +100,16 @@ class WarmFlow(unittest.TestCase):
             (warm.w / "game" / "Binaries").mkdir(parents=True, exist_ok=True)
             return True
         prtest.Warm.compile = fake_compile
+        self.gated = []
+        self.gate_fail = set()  # files whose single-file compile fails
+
+        def fake_compile_files(warm, files, log):
+            test.gated.append(list(files))
+            bad = [f for f in files if f in test.gate_fail and (warm.w / f).exists()
+                   and "bad" in (warm.w / f).read_text()]
+            Path(log).write_text("".join(f"{warm.w / f}(1): error C2065: 'X': undeclared identifier\n" for f in bad))
+            return not bad
+        prtest.Warm.compileFiles = fake_compile_files
         prtest.Warm.art = lambda warm, tag: (True, None)
         prtest.Warm.smoke = lambda warm, spec, tag: (test.smokes.append(spec) or True, Path("x"))
 
@@ -113,31 +140,59 @@ class WarmFlow(unittest.TestCase):
     def res(self, i):
         return json.loads((self.queue / "results" / f"{i}.json").read_text())
 
-    def test_batch_compile_once_conflict_back_alone_and_no_leftovers(self):
+    def test_one_pr_per_run_and_no_leftovers(self):
         a = self.job("claude/project-thread-code01", smokes=["melee"])
-        b = self.job("claude/project-thread-data02")
-        c = self.job("claude/project-thread-clash3")
-        self.assertEqual(prtest.runBatch(self.queue, "b1", [a, b, c]), 0)
+        self.assertEqual(prtest.runBatch(self.queue, "b1", [a]), 0)
         self.assertEqual(self.res(a)["status"], "ok")
-        self.assertEqual(self.res(b)["status"], "ok")
-        self.assertEqual(self.res(c)["status"], "requeue")  # conflicts with a: runs alone later
         self.assertEqual(len(self.compiles), 1)
+        self.assertEqual(self.gated, [])  # no compile gate any more
         self.assertIn("melee", self.smokes)
         self.assertIn("load", self.smokes)  # from smoke_map: a changed game/Source (map read from the warm copy)
-        # HEAD stays on the game folder's commit; the PRs are uncommitted changes (adaptive unity sees them).
         self.assertEqual(sh(self.warm, "rev-parse", "HEAD"), sh(self.game, "rev-parse", "HEAD"))
         self.assertEqual((self.warm / "game/Source/Rim3D/A.cpp").read_text(), "a2\n")
-        # A leftover file and a stray edit vanish before the next run; c alone conflicts with nothing now.
+        # A leftover file and a stray edit vanish before the next run.
         (self.warm / "stray.txt").write_text("x")
         (self.warm / "data/defs/x.json").write_text("garbage")
-        self.compiles.clear()
-        c2 = self.job("claude/project-thread-clash3")
-        self.assertEqual(prtest.runBatch(self.queue, "b2", [c2]), 0)
-        self.assertEqual(self.res(c2)["status"], "ok")
+        c = self.job("claude/project-thread-clash3")
+        self.assertEqual(prtest.runBatch(self.queue, "b2", [c]), 0)
+        self.assertEqual(self.res(c)["status"], "ok")
         self.assertFalse((self.warm / "stray.txt").exists())
         self.assertEqual((self.warm / "data/defs/x.json").read_text(), "{}\n")
         self.assertEqual((self.warm / "game/Source/Rim3D/A.cpp").read_text(), "a3\n")
-        self.assertEqual(len(self.compiles), 1)
+
+    def test_compile_failure_is_that_prs_own(self):
+        self.branch("claude/project-thread-other6", "game/Source/Rim3D/C.cpp", "c\n")
+        c = self.job("claude/project-thread-other6")
+
+        def failing(warm, log):
+            Path(log).write_text(f"{warm.w / 'game/Source/Rim3D/C.cpp'}(3): error C2065: 'Z': undeclared identifier\n")
+            return False
+        prtest.Warm.compile = failing
+        self.assertEqual(prtest.runBatch(self.queue, "f1", [c]), 1)
+        self.assertEqual(self.res(c)["status"], "failed")
+        self.assertEqual(self.res(c)["note"], "compile failed")
+
+    def test_uecheck_on_the_merged_copy_fails_before_the_compile(self):
+        # #649: green CI from before uecheck existed; the merged copy's uecheck must stop it before a compile.
+        sh(self.game, "checkout", "-q", "-b", "claude/project-thread-shad07", "main")
+        self.write("game/Source/Rim3D/A.cpp", "const TCHAR* Role;\n")
+        self.write("tools/uecheck.py", "print('game/Source/Rim3D/A.cpp(1): error C4458: declaration of Role "
+                                       "hides class member')\nraise SystemExit(1)\n")
+        self.commit("shadow")
+        sh(self.game, "push", "-q", "origin", "claude/project-thread-shad07")
+        sh(self.game, "checkout", "-q", "main")
+        real_run = prtest.run
+        prtest.run = lambda cmd, **kw: (subprocess.CompletedProcess(cmd, 0, "", "") if cmd[:2] == [sys.executable, "-c"]
+                                       else real_run(cmd, **kw))  # the parser counts as installed
+        try:
+            s = self.job("claude/project-thread-shad07")
+            self.assertEqual(prtest.runBatch(self.queue, "u1", [s]), 1)
+        finally:
+            prtest.run = real_run
+        self.assertEqual(self.res(s)["status"], "failed")
+        self.assertIn("uecheck found 1", self.res(s)["note"])
+        self.assertIn("C4458", self.res(s)["errors"][0])
+        self.assertEqual(self.compiles, [])
 
     def test_data_only_pr_skips_the_compile(self):
         b = self.job("claude/project-thread-data02")
@@ -155,11 +210,6 @@ class WarmFlow(unittest.TestCase):
         self.assertEqual(self.res(a)["status"], "ci-red")
         self.assertEqual(self.compiles, [])
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_merge_job_reads_its_own_record(self):
         # A light PR's test job is finished at once; its merge job must still find the PR and commit (12-17: every
         # merge job failed with "no PR number or commit" because it read running/<test id>).
@@ -171,19 +221,78 @@ if __name__ == "__main__":
         cfg = json.loads((self.queue / "settings.json").read_text())
         cfg["warm"]["merge"] = str(Path(self.tmp.name) / "merge")
         (self.queue / "settings.json").write_text(json.dumps(cfg))
-        old_gh, old_ci = prtest.ghJson, prtest.ciState
-        prtest.ghJson = lambda url, c: {"state": "open", "merged": False, "head": {"sha": sha}}
+        old_gh, old_ci, old_sleep = prtest.ghJson, prtest.ciState, prtest.time.sleep
+
+        def merged():  # GitHub shows the PR merged once its commit is on main
+            return subprocess.run(["git", "-C", str(self.origin), "merge-base", "--is-ancestor", sha, "main"]
+                                  ).returncode == 0
+        prtest.ghJson = lambda url, c: {"state": "open", "merged": merged(), "head": {"sha": sha}}
         prtest.ciState = lambda s, c: "green"
+        prtest.time.sleep = lambda s: None
         os.environ["PCQUEUE_JOB"] = mid
         try:
             self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
         finally:
-            prtest.ghJson, prtest.ciState = old_gh, old_ci
+            prtest.ghJson, prtest.ciState, prtest.time.sleep = old_gh, old_ci, old_sleep
             del os.environ["PCQUEUE_JOB"]
         self.assertTrue(subprocess.run(["git", "-C", str(self.origin), "merge-base", "--is-ancestor", sha, "main"]
                                        ).returncode == 0)
         self.assertTrue(any((pcqueue.pcqRead(p) or {}).get("kind") == "game-update"
                             for p in (self.queue / "pending").glob("*.json")))
+
+    def test_passed_pr_that_cannot_merge_fails_loudly(self):
+        sha = sh(self.game, "rev-parse", "claude/project-thread-data02")
+        a = self.job("claude/project-thread-data02", pr=9, merge=True)
+        old = prtest.ghJson, prtest.ciState, prtest.ghPost
+        prtest.ghJson = lambda url, c: {"state": "open", "merged": False, "head": {"sha": sha}}
+        calls = []
+        prtest.ciState = lambda s, c: calls.append(s) or ("unknown" if len(calls) == 1 else "red")  # red after the test
+        prtest.ghPost = lambda url, c, body: self.fail("a PC test result comments through the runner, not here")
+        try:
+            prtest.runBatch(self.queue, "x1", [a])
+        finally:
+            prtest.ghJson, prtest.ciState, prtest.ghPost = old
+        r = self.res(a)
+        self.assertEqual(r["status"], "failed")
+        self.assertIn("NOT MERGED", r["note"])
+        self.assertIn("PASSED BUT NOT MERGED: PR 9", (self.queue / "problems.log").read_text())
+
+    def test_night_pause_resumes_from_the_next_part(self):
+        """22:45: the test stops after the smoke it is on; at 09:00 it goes on from the next part on the same warm copy
+        (the art it imported is kept, the compile and art steps are not redone)."""
+        art = []
+        pause = [False]
+
+        def fake_art(warm, tag):
+            art.append(tag)
+            (warm.w / "game" / "Content").mkdir(parents=True, exist_ok=True)
+            (warm.w / "game" / "Content" / "Imported.uasset").write_text("import")
+            return True, None
+
+        def fake_smoke(warm, spec, tag):
+            self.smokes.append(spec)
+            pause[0] = True  # the night pause begins while this smoke runs
+            return True, Path("x")
+        prtest.Warm.art = fake_art
+        prtest.Warm.smoke = fake_smoke
+        old = pcqueue.pcqPauseDue
+        pcqueue.pcqPauseDue = lambda *a, **k: pause[0]
+        try:
+            a = self.job("claude/project-thread-code01", smokes=["melee"])
+            self.assertEqual(prtest.runBatch(self.queue, "n1", [a]), pcqueue.PAUSE_EXIT)
+            self.assertEqual(self.res(a)["status"], "paused")
+            self.assertEqual(self.res(a)["pausedAfter"], 4)  # setup, compile, art, the first smoke
+            self.assertEqual(self.smokes, ["melee"])
+            pause[0] = False
+            prtest.Warm.smoke = lambda warm, spec, tag: (self.smokes.append(spec) or True, Path("x"))
+            self.assertEqual(prtest.runBatch(self.queue, "n1", [a]), 0)
+        finally:
+            pcqueue.pcqPauseDue = old
+        self.assertEqual(self.res(a)["status"], "ok")
+        self.assertEqual(self.smokes, ["melee", "load"])
+        self.assertEqual(len(self.compiles), 1)
+        self.assertEqual(art, ["n1"])
+        self.assertTrue((self.warm / "game" / "Content" / "Imported.uasset").exists())
 
     def test_blender_outputs_mirrored_into_warm_copy(self):
         steps = {"steps": [
@@ -267,3 +376,7 @@ class MainHealth(unittest.TestCase):
         prtest.mainResult(self.queue, self.warm, {"id": "n4"}, fixed, True, "ok")
         self.assertTrue(self.health()["last"]["ok"])
         self.assertTrue(any(j.get("kind") == "game-update" for j in self.pending()))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -137,6 +137,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* options = std::get_if<SetCombatOptionsCommand>(&logged.command)) {
+        j["recoveryTurnLock"] = options->recoveryTurnLock;
+        return j;
+    }
     if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(road->action);
         j["kind"] = road->kind;
@@ -813,7 +817,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, RoadCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2632,6 +2636,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SetCombatOptions") {
+            SetCombatOptionsCommand c;
+            if (!r.flag(j, "recoveryTurnLock", c.recoveryTurnLock, where)) {
+                return false;
+            }
             out.command = std::move(c);
             return true;
         }

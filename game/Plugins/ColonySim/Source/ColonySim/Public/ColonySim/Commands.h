@@ -1424,6 +1424,12 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
+// stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
+struct SetCombatOptionsCommand {
+    bool recoveryTurnLock = true;
+};
+
 // Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,
 // Road, Avenue, Footpath) with `surface` and `pavement` (Roads surface defNames; empty: the kind's own; pavement "none":
 // no pavements) through `points` (map metres, x then y, at least two points; snapped to the grid); colonists lay its
@@ -1484,7 +1490,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
-                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand, RoadCommand>;
+                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
+                             SetCombatOptionsCommand, RoadCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

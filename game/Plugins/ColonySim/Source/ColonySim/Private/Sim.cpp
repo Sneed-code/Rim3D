@@ -2038,6 +2038,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
+        combat_->setRecoveryTurnLock(options->recoveryTurnLock);
+        return;
+    }
     if (const auto* day = std::get_if<SetDayLengthCommand>(&command)) {
         if (!dayMinutesValid(day->minutes)) {
             commandFailed(id, "a day lasts 48 to 120 minutes, not " + std::to_string(day->minutes));
@@ -3402,7 +3406,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         entt::registry& reg = things_->registry();
         std::vector<Entity> stored;
         for (const auto [item, pos] : reg.view<const HaulMarked, const Position>().each()) {
-            if (zones_->stockpileAt(cellOf(pos)) != nullptr) {
+            if (jobs_->inStorage(cellOf(pos))) {
                 stored.push_back(item);
             }
         }
@@ -4030,6 +4034,26 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const StackCount* stack = reg.try_get<StackCount>(entity)) {
             view.needsHaulMark = defs_->get(reg.get<Thing>(entity).def).flag("designateHaulable", false);
             view.stackCount = stack->count;
+            // On a shelf or rack with slots: the slot it is shown at, by its order among the stacks on the building.
+            if (thing.category == ThingCategory::Item) {
+                const Entity store = jobs_->storageBuildingAt(cellOf(pos));
+                const size_t slots = store != kNoEntity ? defs_->get(reg.get<Thing>(store).def).count("visual.storeSlots") : 0;
+                if (slots > 0) {
+                    const CellRect rect = reg.get<Footprint>(store).rect();
+                    size_t before = 0;
+                    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+                        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                            for (const Entity other : things_->itemsAt(CellPos{x, y, rect.level})) {
+                                before += other < entity ? 1 : 0;
+                            }
+                        }
+                    }
+                    if (before < slots) {
+                        view.storeOn = store;
+                        view.storeSlot = static_cast<uint8_t>(before);
+                    }
+                }
+            }
         }
         if (const Spoilage* spoilage = reg.try_get<Spoilage>(entity)) {
             view.rot = spoilage->rot;
@@ -4182,6 +4206,18 @@ void Sim::writeSnapshot(Snapshot& out) const {
             if (jobIsLyingDown(job)) {
                 view.posture = PawnPosture::Lie;
                 view.seat = job.thing;
+                // A bunk bed: both sleepers lie over its middle, one above the other (slot i is bunk i).
+                if (job.thing != kNoEntity && reg.valid(job.thing) && reg.all_of<Bed, Footprint, Thing>(job.thing) &&
+                    defs_->get(reg.get<Thing>(job.thing).def).flag("building.bunk")) {
+                    const std::vector<Entity>& owners = reg.get<Bed>(job.thing).owners;
+                    const auto slot = std::find(owners.begin(), owners.end(), entity);
+                    if (slot != owners.end()) {
+                        const CellRect rect = reg.get<Footprint>(job.thing).rect();
+                        view.bunkTier = static_cast<uint8_t>(std::min<std::ptrdiff_t>(slot - owners.begin(), 255));
+                        view.x = static_cast<float>(rect.minX) + static_cast<float>(rect.sizeX) * 0.5f;
+                        view.y = static_cast<float>(rect.minY) + static_cast<float>(rect.sizeY) * 0.5f;
+                    }
+                }
             } else if ((job.type == JobType::Ingest || job.type == JobType::Recreate) && job.chair != kNoEntity &&
                        job.step + 1 == jobStepCount(job.type)) {
                 view.posture = PawnPosture::Sit;

@@ -179,6 +179,9 @@ public:
 	/** What a drag of the building in hand plans: one, a line, a room's outline or a filled rectangle. */
 	colony::DragShape GetBuildShape() const { return BuildShape; }
 	void SetBuildShape(colony::DragShape Shape) { BuildShape = Shape; }
+	/** The wall tool's "Add ceiling" tick (C while a wall is in hand). */
+	bool GetAddCeiling() const { return bAddCeiling; }
+	void SetAddCeiling(bool bOn) { bAddCeiling = bOn; }
 
 	// ---- Orders on selected things (sneed 2026-12-03) ---------------------------------------
 	/** Under the selected thing's name: Cancel (C) for plans and frames, Deconstruct (X, again to take the mark off), and the

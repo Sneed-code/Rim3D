@@ -49,9 +49,10 @@ deepest 5% of the grid (flesh gives that much; a shoulder blade's tip may press 
 is as small as it gets. With a pack the gap that counts is over the pack's face where it stands proud of the back (not
 its straps). Three fits while it settles (0.3 s apart), then it **holds still**: later measures only measure (a refit
 every few seconds had turned it 3 to 5 degrees each time); a pack put on or off settles it again. The pose: arms back
-over the carrier's shoulders, elbows on the shoulder tops, wrists in the carrier's hands before each shoulder at its
-chest (with a pack deeper than 25 cm over the front of each shoulder, out of the head's way); the carrier's elbows hang
-out and down by gravity. Legs hang **by gravity, not by the torso**: thighs 46 degrees off straight down, out behind
+over the carrier's shoulders, elbows on the shoulder tops, then the forearms hang down the carrier's front by gravity
+(sneed 2026-12-14: the carrier's arms bent up holding the wrists at the chest looked like chicken wings). **The carrier's
+arms are not posed at all**: they swing and work normally, as when hauling anything on the back. `Pawns.CarryHoldWrists 1`
+brings back the old wrists-in-hands hold. Legs hang **by gravity, not by the torso**: thighs 46 degrees off straight down, out behind
 (level, away from the carrier and toward the feet, so it holds when a leaning carrier lays the body flat), shins
 hanging, knee folding toward the body's back (15 to 105 degrees); knees and feet are kept 11 and 9 cm off two walls,
 the carrier's back (a plane 13 cm behind its spine bone) and a level wall 16 cm behind its pelvis, so a forward lean

@@ -688,9 +688,8 @@ bool JobSystem::failCheckUnloadBag(Entity pawn, Job& job, std::string& why) {
         why = "it no longer has the stack";
         return false;
     }
-    const StockpileZone* zone = zones_.stockpileAt(job.cell);
     const DefId def = reg.get<Thing>(job.thing).def;
-    if ((zone == nullptr || !zone->allows(def) || roomFor(def, job.cell) <= 0) && !(carried && retargetStorage(pawn, job))) {
+    if ((!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) && !(carried && retargetStorage(pawn, job))) {
         why = "the stockpile can't take it any more";
         return false;
     }

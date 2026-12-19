@@ -24,6 +24,8 @@
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Roads.h"
@@ -581,6 +583,12 @@ void USimSubsystem::RunSteps(int64 Steps)
 	if (!Sim || Steps <= 0)
 	{
 		return;
+	}
+	// The player's combat setting (Settings > Controls) goes to the sim as a command, so replays keep it; a loaded save
+	// starts with the default and gets it again here.
+	if (const bool bTurnLock = Rim3DKeys::IsRecoveryTurnLockEnabled(); Sim->combat().recoveryTurnLock() != bTurnLock)
+	{
+		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
 	double StepMsTotal = 0.0;
