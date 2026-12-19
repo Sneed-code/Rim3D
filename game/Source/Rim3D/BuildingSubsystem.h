@@ -10,6 +10,8 @@
 
 #include "VisualMesh.h"
 
+#include "ColonySim/WallKit.h"
+
 #include "BuildingSubsystem.generated.h"
 
 class AActor;
@@ -156,6 +158,27 @@ public:
 	/** Walls UWallHoleSubsystem draws itself (their whole mesh is left out here); redraws the chunks that changed. */
 	void SetHoleDrawn(const TSet<uint32>& Ids);
 
+	/** A finished wall drawn from a photoreal kit by UWallKitSubsystem (docs/design/wall-kits.md); only its window frame
+	 *  and glass are drawn here. */
+	struct FKitWall
+	{
+		colony::Entity Thing = colony::kNoEntity;
+		int32 Kit = -1;
+		int32 X = 0;
+		int32 Y = 0;
+		int32 Level = 0;
+		colony::DefId Def;
+		colony::DefId Stuff;
+		colony::wallkit::CellSides Sides;
+		int32 OutsideX = 1;  // which face of an east-west wall is outdoors (+1 north): a steel wall's sheet faces it
+		int32 OutsideY = 1;  // +1 east
+		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
+		FTransform Placed;
+	};
+	/** The kit walls as of the last snapshot, by entt id, and a count that changes whenever any of them does. */
+	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
+	uint64 GetKitWallsSignature() const { return KitWallsSignature; }
+
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
@@ -163,6 +186,8 @@ private:
 	TSet<uint32> HiddenThings;  // entt ids
 	TMap<uint32, FHoleWall> HoledWalls;
 	TSet<uint32> HoleDrawn;
+	TMap<uint32, FKitWall> KitWalls;
+	uint64 KitWallsSignature = 0;
 	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
@@ -369,7 +394,8 @@ private:
 	 * `Link` is a linked def's neighbours (1 north, 2 east, 4 south, 8 west; corners 16 NE, 32 SE, 64 SW, 128 NW); -1 draws its plain parts (the placement ghost).
 	 * `Window` is a linked wall's window (docs/design/windows.md): 0 none, 1 with glass, 2 with the glass broken.
 	 */
-	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0);
+	/** `bKit`: a kit wall's look (UWallKitSubsystem draws what is made of its stuff; only a window's frame and glass stay). */
+	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0, bool bKit = false);
 	/** The surface material of a stuff (its visual.surface, made by the SurfaceMaterials commandlet); null for none. */
 	UMaterialInterface* SurfaceOf(colony::DefId Stuff);
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<int32>& ThingIndexes, const colony::Snapshot& Snapshot);

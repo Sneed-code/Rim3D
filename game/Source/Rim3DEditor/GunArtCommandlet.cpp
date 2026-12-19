@@ -567,20 +567,6 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				Mesh->SetMaterial(Slot, Instance);
 			}
 		};
-		// "extraTextures": maps the game swaps in at run time (a tank's colour schemes and burnt look, docs/design/tank.md),
-		// imported beside the model's own as T_<file name>, colour (sRGB).
-		const TArray<TSharedPtr<FJsonValue>>* Extra = nullptr;
-		if (Art->TryGetArrayField(TEXT("extraTextures"), Extra))
-		{
-			for (const TSharedPtr<FJsonValue>& Entry : *Extra)
-			{
-				FString Path;
-				if (Entry.IsValid() && Entry->TryGetString(Path) && !GunArtTexture(Tools, GunArtResolve(Path), Dest, false, false))
-				{
-					++Failed;
-				}
-			}
-		}
 		const TSharedPtr<FJsonObject>* TexPtr = nullptr;
 		if (Master && Art->TryGetObjectField(TEXT("textures"), TexPtr))
 		{
@@ -726,9 +712,13 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			// "partBoxCollision": each part file's mesh (not the body) gets one simple box round it, so it can fly as
 			// physics debris (the vehicle workshop kit's pre-broken chunks, <Piece>__Cnn).
 			bool bBox = false;
-			if (Art->TryGetBoolField(TEXT("partBoxCollision"), bBox) && bBox)
+			bool bBodyBox = false;
+			// "boxCollision" (the wall kits' pieces, docs/design/wall-kits.md): the mesh itself gets one simple box, so
+			// ragdolls, wrecks and thrown things stop against a wall laid from it.
+			const bool bAllBox = Art->TryGetBoolField(TEXT("boxCollision"), bBodyBox) && bBodyBox;
+			if ((Art->TryGetBoolField(TEXT("partBoxCollision"), bBox) && bBox) || bAllBox)
 			{
-				for (int32 Part = 1; Part < Meshes.Num(); ++Part)
+				for (int32 Part = bAllBox ? 0 : 1; Part < (bBox ? Meshes.Num() : 1); ++Part)
 				{
 					UStaticMesh* Chunk = Meshes[Part];
 					Chunk->CreateBodySetup();
@@ -736,7 +726,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Body->RemoveSimpleCollision();
 						const FBox Box = Chunk->GetBoundingBox();
-						FKBoxElem Elem(FMath::Max(1.0, Box.GetSize().X), FMath::Max(1.0, Box.GetSize().Y), FMath::Max(1.0, Box.GetSize().Z));
+						FKBoxElem Elem(static_cast<float>(FMath::Max(1.0, Box.GetSize().X)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Y)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Z)));
 						Elem.Center = Box.GetCenter();
 						Body->AggGeom.BoxElems.Add(Elem);
 						Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;

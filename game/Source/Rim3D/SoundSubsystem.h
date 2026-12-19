@@ -110,6 +110,8 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
+	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
 	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
 	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
