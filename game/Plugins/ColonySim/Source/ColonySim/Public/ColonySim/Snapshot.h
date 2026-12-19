@@ -36,6 +36,16 @@ struct PathPointView {
     float y = 0.0f;
 };
 
+// One hit on a building that still shows (Holes.h, docs/design/wall-holes.md): where it landed (metres, z absolute), the
+// damage it still shows after repair, and what struck it (a HoleKind). Unreal knocks pieces out of the building by them.
+struct HoleView {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    int damage = 0;
+    uint8_t kind = 0;
+};
+
 // One thing on the map. Things off the map (e.g. a carried item) are not in the snapshot.
 // How a pawn's body rests (AN1, docs/plans/animation.md "Sim hooks"): on its feet, sitting in a chair, or lying (in a
 // bed, on the ground to sleep, downed or knocked down).
@@ -145,6 +155,9 @@ struct ThingView {
     bool climbUp = false;
     uint32_t firstWaypoint = 0;
     uint32_t waypointCount = 0;
+    // Buildings: the hits that still show in it, `holeCount` from Snapshot::holes[firstHole], oldest first.
+    uint32_t firstHole = 0;
+    uint32_t holeCount = 0;
     Rot4 rotation = Rot4::North;  // buildings
     int sizeX = 1;                // buildings: footprint as placed (rotation already applied)
     int sizeY = 1;
@@ -1092,6 +1105,7 @@ struct Snapshot {
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
+    std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
     std::vector<BillView> bills;           // the work buildings' bills, see ThingView
     std::vector<ZoneView> zones;           // by id
     std::vector<CellPos> zoneCells;        // the zones' cells, see ZoneView

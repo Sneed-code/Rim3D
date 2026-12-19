@@ -634,6 +634,12 @@ FTransform UBuildingSubsystem::GetArtOffset(colony::DefId Def) const
 	return Look ? FTransform(FRotator(0.0, Look->ArtYaw, 0.0), Look->ArtAtCm) : FTransform::Identity;
 }
 
+float UBuildingSubsystem::GetArtScale(colony::DefId Def) const
+{
+	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
+	return Look && Look->ArtMesh ? Look->ArtScale : 1.0f;
+}
+
 bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;
@@ -1211,6 +1217,7 @@ void UBuildingSubsystem::Refresh()
 		}
 	}
 	int32 Built = 0, Frames = 0, Blueprints = 0, Items = 0, Doors = 0;
+	HoledWalls.Reset();
 	for (int32 I = 0; I < static_cast<int32>(Snapshot.things.size()); ++I)
 	{
 		const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
@@ -1272,6 +1279,34 @@ void UBuildingSubsystem::Refresh()
 			if (ScanLinks[I] >= 0)
 			{
 				H = BldCombine(H, 0x11C0ULL + static_cast<uint64>(ScanLinks[I]));
+				if (View.stage == colony::ConstructionStage::Built && Look->bLink && View.holeCount > 0 && View.window == colony::WindowState::None)
+				{
+					// Hits showing in it (docs/design/wall-holes.md): UWallHoleSubsystem draws it from its pieces.
+					FHoleWall Wall;
+					Wall.Thing = View.id;
+					Wall.Index = I;
+					Wall.Link = ScanLinks[I];
+					Wall.Window = static_cast<int32>(View.window);
+					Wall.Def = View.def;
+					Wall.Stuff = View.stuff;
+					Wall.Level = View.level;
+					const int32 CellX = FMath::FloorToInt32(View.x);
+					const int32 CellY = FMath::FloorToInt32(View.y);
+					float Base = View.z;
+					for (int32 Y = CellY; Y <= CellY + 1; ++Y)
+					{
+						for (int32 X = CellX; X <= CellX + 1; ++X)
+						{
+							Base = FMath::Min(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), View.level}));
+						}
+					}
+					Wall.Placed = FTransform(FVector(View.x * 100.0f, View.y * 100.0f, Base * 100.0f));
+					HoledWalls.Add(static_cast<uint32>(entt::to_integral(View.id)), Wall);
+				}
+				if (HoleDrawn.Contains(static_cast<uint32>(entt::to_integral(View.id))))
+				{
+					H = BldCombine(H, 0x401EULL);
+				}
 			}
 			if (View.window != colony::WindowState::None)
 			{
@@ -1557,7 +1592,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				{
 					ArtPlaced = FTransform(FRotator(0.0, DefLook->ArtYaw, 0.0), DefLook->ArtAtCm) * ArtPlaced;
 				}
-				if (Look.Fixed)
+				if (Look.Fixed && !(Link >= 0 && HoleDrawn.Contains(static_cast<uint32>(entt::to_integral(View.id)))))
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
 					const int32 FixedIndex = Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
@@ -2278,4 +2313,46 @@ void UBuildingSubsystem::Tick(float DeltaTime)
 	AnimateRotors(DeltaTime);
 	AnimateMoving();
 	AnimateFalls();
+}
+
+void UBuildingSubsystem::GetWallParts(const FHoleWall& Wall, TArray<VisualMesh::FPart>& OutParts)
+{
+	OutParts.Reset();
+	const FDefLook* DefLook = LookOfDef(Wall.Def);
+	if (!DefLook || !BuiltSim)
+	{
+		return;
+	}
+	if (Wall.Window > 0)
+	{
+		const colony::WindowNumbers& Numbers = BuiltSim->windows().numbers();
+		BldWindowParts(Wall.Link, DefLook->LinkThicknessCm, DefLook->HeightCm, static_cast<float>(Numbers.sillDm) * 10.0f,
+			static_cast<float>(Numbers.lintelDm) * 10.0f, OutParts, nullptr);
+	}
+	else
+	{
+		BldLinkParts(Wall.Link, DefLook->LinkThicknessCm, DefLook->HeightCm, OutParts);
+	}
+	// Only what is made of the stuff (a window's frame stays with the glass, drawn whole).
+	OutParts.RemoveAll([](const VisualMesh::FPart& Part) { return !Part.bStuff || Part.Shape != VisualMesh::EShape::Box; });
+}
+
+FLinearColor UBuildingSubsystem::GetStuffColor(colony::DefId Stuff) const
+{
+	FLinearColor Color(0.35f, 0.35f, 0.35f);
+	if (Stuff.valid() && BuiltSim)
+	{
+		Color = VisualMesh::ReadColor(BuiltSim->defs().get(Stuff), "visual.color", Color);
+	}
+	return Color;
+}
+
+void UBuildingSubsystem::SetHoleDrawn(const TSet<uint32>& Ids)
+{
+	if (Ids.Num() == HoleDrawn.Num() && Ids.Includes(HoleDrawn))
+	{
+		return;
+	}
+	HoleDrawn = Ids;
+	bHiddenChanged = true;
 }
