@@ -169,10 +169,24 @@ A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffli
 A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
 green checks and queues the update (`docs/setup/fastlane.md`).
 
-**Game updates are batched** (sneed 2026-12-19): one when the line is empty. To update after every merge instead, set
+**Game updates are batched** (sneed 2026-12-19): one when the line is empty; a docs/tools PR merged by the queue's light PR sweep waits for that one too. To update after every merge instead, set
 `"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
+
+**Self-healing and alerts (line version 8, 2026-12-19):**
+- A worker that crashes is retried twice, 10 min apart; the third crash comments on the PR (wakes its thread) and a new
+  commit, or `backlog.py add <N>` again, puts it back in line.
+- Only PRs still to test hold back the batched game update; a failed PR waiting on its fix does not.
+- The game update counts only an Unreal of `C:\Dev\Rim3D` itself as "open" (not a test copy's smoke). A failed update stays
+  due and is tried again every 30 min.
+- A PR that passed but waits on slow GitHub checks keeps its pass: it merges when they go green, with no retest.
+- The scheduler writes a heartbeat (`sched.beat`) every loop; git calls time out. Every 15 min the PC queue runner starts
+  `backlog.py watch` (hidden): it restarts a dead line or one silent for 15 min (only the scheduler; a running PR test
+  goes on), then, 09:00-22:45, sends ONE alert if the line is dead, silent 30+ min, held 30+ min by a failed PR, or its
+  game update failed, and one more when it recovers. The alert is a GitHub Actions run (`pc-line-alert.yml`) that comments on
+  the pinned issue "PC line alerts" with an @-mention of sneed (the PC posts as sneed, and GitHub never notifies anyone of
+  their own mention). No Claude is woken. State: `alert.json`, log: `watch.log`.
 **Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
 
 `pcqueue.py test` now only passes the PR on to this line. Don't write `prtest` job files by hand: they would run in the old

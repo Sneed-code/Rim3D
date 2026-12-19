@@ -247,9 +247,27 @@ class WarmFlow(unittest.TestCase):
         prtest.ciState = lambda s, c: "green"
         prtest.time.sleep = lambda s: None
         os.environ["PCQUEUE_JOB"] = mid
+        line, old_line = Path(self.tmp.name) / "line", prtest.PR_LINE_HOME
+        line.mkdir()
+        prtest.PR_LINE_HOME = line
+
+        def updates():
+            return [p for p in (self.queue / "pending").glob("*.json")
+                    if (pcqueue.pcqRead(p) or {}).get("kind") == "game-update"]
         try:
+            (line / "todo.json").write_text('[{"pr": 1, "status": "merged"}, {"pr": 2, "status": "todo"}]')
+            self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
+            self.assertEqual(updates(), [])  # the line has PRs: it runs one update when it is empty
+            self.assertTrue((line / "update.due").exists())
+            (line / "settings.json").write_text('{"updateAfterEachMerge": true}')
+            self.assertFalse(prtest.prLineBusy())
+            (line / "settings.json").unlink()
+            (line / "todo.json").write_text('[{"pr": 2, "status": "failed"}]')
+            self.assertFalse(prtest.prLineBusy())  # a failed PR waits on its fix: it doesn't hold back the update
+            (line / "todo.json").write_text('[{"pr": 1, "status": "merged"}]')
             self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
         finally:
+            prtest.PR_LINE_HOME = old_line
             prtest.ghJson, prtest.ciState, prtest.time.sleep = old_gh, old_ci, old_sleep
             del os.environ["PCQUEUE_JOB"]
         self.assertTrue(subprocess.run(["git", "-C", str(self.origin), "merge-base", "--is-ancestor", sha, "main"]
