@@ -159,7 +159,7 @@ DEFAULTS.update({"nightPause": True,
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 21
+RUNNER_VERSION = 23
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel", "pieces")
@@ -1137,6 +1137,7 @@ class Runner:
         self.quick_fails = 0  # build-lane jobs in a row that failed within quickFailSeconds
         self.build_hold_until = 0.0  # after several quick failures the build lane pauses (backoff)
         self.last_selfcheck = time.time() - 5 * 60  # first look about 5 minutes after starting
+        self.last_linewatch = 0.0
         self.selftest_failed = None
         self.restart_after = False
 
@@ -1379,6 +1380,23 @@ class Runner:
             done[name] = datetime.now().strftime("%Y-%m-%d")
             pcqWrite(state_path, done)
             self.log(f"daily job {name} added (drops itself if not started by {expires})")
+
+    def lineWatch(self):
+        """Every 15 min (2026-12-19, line fixes 3 and 7): `backlog.py ensure` restarts the PR test line if it is dead or
+        silent, then sends one GitHub alert per problem (and one when fixed). Started hidden and not waited for, so a
+        slow GitHub never holds this runner."""
+        if not IS_WIN or not Path(PR_LINE).exists() or time.time() - self.last_linewatch < 15 * 60:
+            return
+        self.last_linewatch = time.time()
+        exe = str(Path(sys.executable).with_name("pythonw.exe"))
+        if not Path(exe).exists():
+            exe = sys.executable
+        try:  # `watch` runs `ensure` first; a line still on version 7 knows only `ensure`
+            what = "watch" if "def watch(" in Path(PR_LINE).read_text(encoding="utf-8", errors="replace") else "ensure"
+            subprocess.Popen([exe, PR_LINE, what], cwd=str(Path(PR_LINE).parent), stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, creationflags=0x08000000)
+        except OSError as e:
+            self.log(f"PR line watch not started: {e}")
 
     def pendingJobs(self):
         """Valid pending jobs in queue order; cancelled and expired ones are finished on the way."""
@@ -1955,6 +1973,7 @@ class Runner:
                     self.poll(key)
                 if not self.once:
                     self.addDaily()
+                    self.lineWatch()
                 busy = any(self.slots.values())
                 # Running jobs, build lane included, keep running across a self-update: the new runner adopts them by
                 # pid (recover). Waiting for an idle build lane kept the v12 pop-up fix off the PC for hours behind
