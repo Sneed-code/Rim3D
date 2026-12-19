@@ -328,6 +328,7 @@ struct WfxSub {
     V3 grain{};          // the grain's way (wood), zero for none
     float stretch = 1.0f;
     float seg = 0.035f;  // the longest stretch of edge left straight
+    int source = -1;     // makeKitLaid: the laid box
 };
 
 // Sites on a jittered grid filling the box, about `spacing` apart.
@@ -599,6 +600,10 @@ bool wfxInsidePlanes(const std::vector<WfxPlane>& planes, const V3& p, float eps
 
 // ---- The kit -------------------------------------------------------------------------------------------------------
 
+namespace {
+void wfxBuild(Kit& kit, const std::vector<WfxSub>& subs, Pattern pattern, uint32_t seed);
+}  // namespace
+
 Kit makeKit(const std::vector<Box>& boxesIn, Pattern pattern, uint32_t seed) {
     Kit kit;
     kit.pattern = pattern;
@@ -607,6 +612,76 @@ Kit makeKit(const std::vector<Box>& boxesIn, Pattern pattern, uint32_t seed) {
     for (std::size_t b = 0; b < kit.boxes.size(); ++b) {
         wfxLayOut(kit.boxes[b], pattern, wfxMix(seed + static_cast<uint32_t>(b) * 7919U), subs);
     }
+    wfxBuild(kit, subs, pattern, seed);
+    return kit;
+}
+
+Kit makeKitLaid(const std::vector<Laid>& laid, Pattern pattern, uint32_t seed) {
+    Kit kit;
+    kit.pattern = pattern;
+    std::vector<WfxSub> subs;
+    for (std::size_t i = 0; i < laid.size(); ++i) {
+        const Laid& l = laid[i];
+        kit.boxes.push_back(l.box);
+        WfxRand rnd{wfxMix(seed ^ (0x1A1DU + static_cast<uint32_t>(i) * 2654435761U))};
+        WfxSub sub;
+        sub.box = l.box;
+        sub.role = l.role;
+        sub.source = static_cast<int>(i);
+        sub.grain = l.grain;
+        const float lenX = l.box.half.x * 2.0f;
+        const float lenZ = l.box.half.z * 2.0f;
+        const bool wood = wfxLen(l.grain) > 0.5f;
+        if (l.role == 0) {
+            // A block: a few jagged lumps by its size.
+            sub.amp = 0.02f;
+            sub.freq = 13.0f;
+            sub.seg = 0.035f;
+            const float vol = lenX * l.box.half.y * 2.0f * lenZ;
+            const int n = std::clamp(static_cast<int>(std::lround(vol / 0.0075f)), 1, 4);
+            for (int s = 0; s < n; ++s) {
+                sub.sites.push_back(wfxFromBox(sub.box, V3{rnd.range(-0.7f, 0.7f) * sub.box.half.x, rnd.range(-0.6f, 0.6f) * sub.box.half.y,
+                                                            rnd.range(-0.6f, 0.6f) * sub.box.half.z}));
+            }
+        } else if (wood) {
+            // A plank, log or stud: long splinters along the grain.
+            sub.amp = l.role == 2 ? 0.008f : 0.01f;
+            sub.freq = 18.0f;
+            sub.stretch = 6.0f;
+            sub.seg = 0.025f;
+            const bool alongZ = std::fabs(l.grain.z) > 0.5f;
+            const float len = alongZ ? lenZ : lenX;
+            const int n = std::max(1, static_cast<int>(std::lround(len / 0.3f)));
+            for (int s = 0; s < n; ++s) {
+                const float t = (-1.0f + (2.0f * static_cast<float>(s) + 1.0f) / static_cast<float>(n)) + rnd.range(-0.15f, 0.15f) / static_cast<float>(n);
+                const V3 at = alongZ ? V3{rnd.range(-0.3f, 0.3f) * sub.box.half.x, 0.0f, t * sub.box.half.z}
+                                     : V3{t * sub.box.half.x, rnd.range(-0.2f, 0.2f) * sub.box.half.y, rnd.range(-0.3f, 0.3f) * sub.box.half.z};
+                sub.sites.push_back(wfxFromBox(sub.box, at));
+            }
+        } else {
+            // A sheet or a frame member: ragged panels on a grid.
+            sub.amp = l.role == 2 ? 0.008f : 0.018f;
+            sub.freq = 9.0f;
+            sub.seg = 0.03f;
+            const int nu = std::max(1, static_cast<int>(std::lround(lenX / 0.32f)));
+            const int nz = std::max(1, static_cast<int>(std::lround(lenZ / 0.32f)));
+            for (int k = 0; k < nz; ++k) {
+                for (int j = 0; j < nu; ++j) {
+                    const float u = (-1.0f + (2.0f * static_cast<float>(j) + 1.0f) / static_cast<float>(nu)) * sub.box.half.x + rnd.range(-0.1f, 0.1f);
+                    const float z = (-1.0f + (2.0f * static_cast<float>(k) + 1.0f) / static_cast<float>(nz)) * sub.box.half.z + rnd.range(-0.1f, 0.1f);
+                    sub.sites.push_back(wfxFromBox(sub.box, V3{std::clamp(u, -sub.box.half.x * 0.98f, sub.box.half.x * 0.98f), 0.0f,
+                                                                std::clamp(z, -sub.box.half.z * 0.98f, sub.box.half.z * 0.98f)}));
+                }
+            }
+        }
+        subs.push_back(std::move(sub));
+    }
+    wfxBuild(kit, subs, pattern, seed);
+    return kit;
+}
+
+namespace {
+void wfxBuild(Kit& kit, const std::vector<WfxSub>& subs, Pattern pattern, uint32_t seed) {
     // Each sub-box's sites cut it into convex cells.
     std::vector<std::vector<WfxPlane>> piecePlanes;
     std::vector<std::vector<WfxPoly>> pieceCells;
@@ -643,6 +718,9 @@ Kit makeKit(const std::vector<Box>& boxesIn, Pattern pattern, uint32_t seed) {
     for (std::size_t p = 0; p < count; ++p) {
         Piece& piece = kit.pieces[p];
         piece.role = subs[static_cast<std::size_t>(pieceSub[p])].role;
+        if (subs[static_cast<std::size_t>(pieceSub[p])].source >= 0) {
+            kit.source.push_back(subs[static_cast<std::size_t>(pieceSub[p])].source);
+        }
         V3 lo{1.0e9f, 1.0e9f, 1.0e9f}, hi{-1.0e9f, -1.0e9f, -1.0e9f};
         V3 sum{};
         int n = 0;
@@ -779,8 +857,8 @@ Kit makeKit(const std::vector<Box>& boxesIn, Pattern pattern, uint32_t seed) {
             }
         }
     }
-    return kit;
 }
+}  // namespace
 
 // ---- Carving -------------------------------------------------------------------------------------------------------
 
