@@ -1,0 +1,376 @@
+[
+ {
+  "defName": "Mech_VanguardBase",
+  "abstract": true,
+  "label": "Vanguard warsuit",
+  "source": "Rim3D",
+  "description": "A 3.4-metre armoured warsuit worn by one pilot. Its back opens like a clam: the pilot climbs up the footholds, backs in and the plates lock shut around them. It strides over low walls, shrugs off rifle fire and carries one heavy weapon on its back, chosen when it is made. When it breaks, its back blows open and throws the pilot out.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Animals/Mech_Vanguard/Mech_Vanguard.Mech_Vanguard",
+   "sound": {
+    "step": "Vanguard_Step",
+    "sprint": "Vanguard_StepSprint",
+    "servo": "Vanguard_Servo",
+    "hatch": "Vanguard_Latch",
+    "hatchOpen": "Vanguard_HatchOpen",
+    "hatchClose": "Vanguard_HatchClose",
+    "powerUp": "Vanguard_PowerUp",
+    "powerDown": "Vanguard_PowerDown",
+    "eject": "Vanguard_Eject",
+    "hit": "Vanguard_HitArmor",
+    "hitHeavy": "Vanguard_HitHeavy",
+    "plateBreak": "Vanguard_PlateBreak",
+    "sparks": "Vanguard_SparksLoop",
+    "fire": "Vanguard_FireLoop",
+    "death": "Vanguard_DeathCrash",
+    "land": "Vanguard_Land",
+    "swing": "Vanguard_SwingHeavy",
+    "draw": "Vanguard_WeaponDraw",
+    "holster": "Vanguard_WeaponHolster",
+    "turn": "Vanguard_Turn",
+    "breathing": "Vanguard_Breathing"
+   }
+  },
+  "stats": {
+   "mass": 2400
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "walker": true,
+   "maxHp": 1100,
+   "armor": 0.45,
+   "maxSpeed": 3.4,
+   "boostSpeed": 5.0,
+   "accel": 2.5,
+   "brake": 4.0,
+   "turnRate": 60,
+   "wheelBase": 1.2,
+   "wheelRadius": 0.35,
+   "stepUp": 0.9,
+   "turretYawMax": 60,
+   "gunPitchMin": -35,
+   "gunPitchMax": 40,
+   "hitSpheres": [
+    0,
+    0,
+    2.5,
+    0.95,
+    0,
+    0.45,
+    1.0,
+    0.5,
+    0,
+    -0.45,
+    1.0,
+    0.5,
+    0.2,
+    1.05,
+    2.4,
+    0.45,
+    0.2,
+    -1.05,
+    2.4,
+    0.45
+   ],
+   "seat": [
+    -0.1,
+    0,
+    1.95
+   ],
+   "mountReach": 3.0,
+   "crashBlast": {
+    "radius": 0,
+    "damage": 0,
+    "damageDef": "Bomb"
+   },
+   "wreckSeconds": 900,
+   "suit": {
+    "enterSeconds": 7.5,
+    "exitSeconds": 7.0,
+    "ejectSpeed": 6.0,
+    "entryBehind": 1.2
+   }
+  },
+  "ours": [
+   "everything: RimWorld has no worn warsuits (sneed 2026-12-15, made by Codex Astra 6.3 medium from his pictures)",
+   "speeds from the model's clips: walk 1.4 m/s, run 3.4 m/s (maxSpeed), sprint 5.0 m/s (boostSpeed); turns 60 degrees a second (Turn_L_90 takes 1.5 s)",
+   "health and armour: about half a Goliath's health, a little less armour; 2.4 tonnes without its weapon",
+   "blows: a light string of three and a heavy blow, about twice a plasmasword's damage per blow for a weapon ten times the mass"
+  ],
+  "note": "Astra model in Rim3D_Codex\\_suit\\Vanguard (tools/astra_suit, tools/vanguard_prep.py). Pilot it: F beside it climbs in through the back, WASD walks, Shift sprints, hold right mouse to aim, LMB attacks or fires, hold LMB for a heavy blow, R reloads, F climbs out. Gun range: B spawn menu."
+ },
+ {
+  "defName": "Mech_Vanguard_Sword",
+  "parent": "Mech_VanguardBase",
+  "label": "Vanguard warsuit (greatsword)",
+  "stats": {
+   "mass": 2580
+  },
+  "aircraft": {
+   "suit": {
+    "weapon": {
+     "name": "Sword",
+     "damageDef": "Cut",
+     "lightDamage": [
+      35,
+      35,
+      42
+     ],
+     "lightSeconds": [
+      1.2,
+      1.2,
+      1.2
+     ],
+     "lightImpact": [
+      0.67,
+      0.67,
+      0.67
+     ],
+     "heavyDamage": 70,
+     "heavySeconds": 2.0,
+     "heavyImpact": 1.23,
+     "penetration": 0.45,
+     "reach": 3.4,
+     "arc": 120,
+     "comboSeconds": 0.8
+    }
+   }
+  },
+  "visual": {
+   "sound": {
+    "blowHit": "Vanguard_SwordHit"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Vanguard_Hammer",
+  "parent": "Mech_VanguardBase",
+  "label": "Vanguard warsuit (warhammer)",
+  "stats": {
+   "mass": 2660
+  },
+  "aircraft": {
+   "suit": {
+    "weapon": {
+     "name": "Hammer",
+     "damageDef": "Blunt",
+     "lightDamage": [
+      40,
+      40,
+      48
+     ],
+     "lightSeconds": [
+      1.2,
+      1.2,
+      1.2
+     ],
+     "lightImpact": [
+      0.67,
+      0.67,
+      0.67
+     ],
+     "heavyDamage": 80,
+     "heavySeconds": 2.0,
+     "heavyImpact": 1.23,
+     "penetration": 0.35,
+     "reach": 3.2,
+     "arc": 100,
+     "heavyRadius": 2.5,
+     "comboSeconds": 0.8
+    }
+   }
+  },
+  "visual": {
+   "sound": {
+    "blowHit": "Vanguard_HammerHit"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Vanguard_Axe",
+  "parent": "Mech_VanguardBase",
+  "label": "Vanguard warsuit (war axe)",
+  "stats": {
+   "mass": 2620
+  },
+  "aircraft": {
+   "suit": {
+    "weapon": {
+     "name": "Axe",
+     "damageDef": "Cut",
+     "lightDamage": [
+      38,
+      38,
+      46
+     ],
+     "lightSeconds": [
+      1.2,
+      1.2,
+      1.2
+     ],
+     "lightImpact": [
+      0.67,
+      0.67,
+      0.67
+     ],
+     "heavyDamage": 75,
+     "heavySeconds": 2.0,
+     "heavyImpact": 1.23,
+     "penetration": 0.5,
+     "reach": 3.2,
+     "arc": 150,
+     "comboSeconds": 0.8
+    }
+   }
+  },
+  "visual": {
+   "sound": {
+    "blowHit": "Vanguard_AxeHit"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Vanguard_Rifle",
+  "parent": "Mech_VanguardBase",
+  "label": "Vanguard warsuit (battle rifle)",
+  "stats": {
+   "mass": 2540
+  },
+  "aircraft": {
+   "suit": {
+    "weapon": {
+     "name": "Rifle",
+     "gun": "Gun_VanguardRifle",
+     "muzzle": [
+      1.6,
+      -0.55,
+      2.25
+     ],
+     "fireEvery": 5,
+     "magazine": 30,
+     "reloadSeconds": 2.5,
+     "spread": 0.012,
+     "range": 70
+    }
+   }
+  },
+  "visual": {
+   "sound": {
+    "magOut": "Vanguard_RifleMagOut",
+    "magIn": "Vanguard_RifleMagIn",
+    "bolt": "Vanguard_RifleBolt",
+    "casing": "Vanguard_RifleCasing"
+   }
+  }
+ },
+ {
+  "defName": "Mech_Vanguard_Plasma",
+  "parent": "Mech_VanguardBase",
+  "label": "Vanguard warsuit (plasma cannon)",
+  "stats": {
+   "mass": 2590
+  },
+  "aircraft": {
+   "suit": {
+    "weapon": {
+     "name": "Plasma",
+     "gun": "Gun_VanguardPlasma",
+     "muzzle": [
+      1.7,
+      -0.55,
+      2.25
+     ],
+     "fireEvery": 15,
+     "magazine": 5,
+     "reloadSeconds": 2.0,
+     "chargeSeconds": 1.0,
+     "spread": 0.008,
+     "range": 60
+    }
+   }
+  },
+  "visual": {
+   "sound": {
+    "charge": "Vanguard_PlasmaCharge",
+    "vent": "Vanguard_PlasmaVent"
+   }
+  }
+ },
+ {
+  "defName": "Gun_VanguardRifle",
+  "parent": "GunBase",
+  "label": "Vanguard battle rifle",
+  "source": "Rim3D",
+  "weaponSlot": "Primary",
+  "mechOnly": true,
+  "stats": {
+   "mass": 140,
+   "rangedWeaponCooldown": 10,
+   "accuracyTouch": 0.7,
+   "accuracyShort": 0.75,
+   "accuracyMedium": 0.7,
+   "accuracyLong": 0.6
+  },
+  "verbs": [
+   {
+    "range": 45,
+    "warmupTime": 0,
+    "burstShotCount": 1,
+    "defaultProjectile": "Bullet_Autocannon"
+   }
+  ],
+  "magazineSize": 30,
+  "reloadTime": 75,
+  "visual": {
+   "sound": {
+    "shot": "Vanguard_RifleShot",
+    "shell": "Vanguard_RifleCasing"
+   }
+  },
+  "ours": [
+   "the whole gun: a warsuit's rifle firing the autocannon turret's 27-damage shell (RimWorld's), 6 a second from a 30-round magazine"
+  ],
+  "hold": {
+   "style": "Hold_Rifle"
+  }
+ },
+ {
+  "defName": "Gun_VanguardPlasma",
+  "parent": "GunBase",
+  "label": "Vanguard plasma cannon",
+  "source": "Rim3D",
+  "weaponSlot": "Primary",
+  "mechOnly": true,
+  "stats": {
+   "mass": 190,
+   "rangedWeaponCooldown": 15,
+   "accuracyTouch": 0.8,
+   "accuracyShort": 0.85,
+   "accuracyMedium": 0.8,
+   "accuracyLong": 0.7
+  },
+  "verbs": [
+   {
+    "range": 40,
+    "warmupTime": 30,
+    "burstShotCount": 1,
+    "defaultProjectile": "Bullet_VanguardPlasma"
+   }
+  ],
+  "magazineSize": 5,
+  "reloadTime": 60,
+  "visual": {
+   "sound": {
+    "shot": "Vanguard_PlasmaShot",
+    "charge": "Vanguard_PlasmaCharge"
+   }
+  },
+  "ours": [
+   "the whole gun: a warsuit's plasma cannon, a 1 s charge then a burning blast; 5 shots, then it vents for 2 s"
+  ],
+  "hold": {
+   "style": "Hold_Rifle"
+  }
+ }
+]

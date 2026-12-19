@@ -409,7 +409,10 @@ UAnimalArtCommandlet::UAnimalArtCommandlet()
 int32 UAnimalArtCommandlet::Main(const FString& Params)
 {
 	FString Text;
-	const FString ListFile = FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/animal_art.json"));
+	// -List=assets/goliath_art.json reads another list (relative to the repo) with the same "imports" (the Goliath mech).
+	FString ListName = TEXT("assets/animal_art.json");
+	FParse::Value(*Params, TEXT("List="), ListName);
+	const FString ListFile = FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), ListName);
 	if (!FFileHelper::LoadFileToString(Text, *FPaths::ConvertRelativePathToFull(ListFile)))
 	{
 		UE_LOG(LogAnimalArt, Error, TEXT("Cannot read %s"), *ListFile);
@@ -443,7 +446,9 @@ int32 UAnimalArtCommandlet::Main(const FString& Params)
 			}
 		}
 	}
-	for (const TSharedPtr<FJsonValue>& Value : Root->GetArrayField(TEXT("models")))
+	const TArray<TSharedPtr<FJsonValue>>* ModelList = nullptr;
+	static const TArray<TSharedPtr<FJsonValue>> AnimalArtNoModels;
+	for (const TSharedPtr<FJsonValue>& Value : Root->TryGetArrayField(TEXT("models"), ModelList) ? *ModelList : AnimalArtNoModels)
 	{
 		const FString Model = Value->AsString();
 		if (!Wanted(Model))

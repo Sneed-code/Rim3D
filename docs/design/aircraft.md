@@ -113,7 +113,63 @@ out), its ring the sim's spread there, opening as the barrels heat, with an arc 
 field; Ctrl+P a hostile kestrel comes from beyond the targets. (New targets moved from K to Home; the battle scene's new
 battle moved from K to End.)
 
+## The Goliath (sneed 2026-12-13)
+
+sneed's piloted walker, made with Codex Astra 6.3 (source `D:\AI2\Models\PilotMech\Warden_Sprint`, its README is the
+model's spec): `data/defs/Things/Goliath.json`, a ground machine with `aircraft.walker`. The sim walks it like a tank on
+legs (`AircraftSystem::walk`): it turns on the spot toward the way wanted at `turnRate` and strides only once it roughly
+faces it (full stride facing, none 60 degrees or more off), never rolls over, steps up to `stepUp`; standing with the
+right mouse held, the body follows the look past the guns' `turretYawMax`. Its `steer` is the turn rate and `wheel` the
+stride, for the clips. The two miniguns are the rider's gun (`groundGun`).
+
+Unreal (`assets/aircraft.json` `skeletal`, `clips`, `riderBones`, `wreck`): the skinned mech plays its clips by role
+(`Mech_GoliathAnimalArmature_<role>`): IdleOff with nobody in it, Idle, Walk / WalkFire / Gallop (run) / Sprint at the
+sim's speed over the clip's own, TurnL/R while turning on the spot, Fire standing, and Enter / Exit (Pilot_Enter,
+Pilot_Exit: the hatch and seat) when a pilot gets in or out (cut short if it is driven off). The rider's anchors are the
+PilotSeat, PilotFoot_L/R and PilotHand_L/R bones, so the body moves with the seat. Sounds are the def's `visual.sound`:
+`step` / `sprint` on each footfall (half a stride clip), `servo` starting a turn, `hatch` at both ends of the hatch clip,
+`hit` when its health drops, `shot` from the gun. Shot down (Wreck), it breaks into the eight `wreck` pieces
+(SM_Mech_Goliath_Wreck_<piece>, charred maps), each in a box of its size under physics, thrown out and up.
+
+Art: `goliath-copy` copies the source into `assets/raw/goliath`; `goliath-prep` (Blender, `tools/goliath_prep.py`) cuts
+the 8K maps to 4K, strips the Root bone's travel and turn from every clip (the sim moves it), exports the GLB with all 44
+clips, and the wreck pieces with their charred maps; `goliath-art` imports them (AnimalArt and GunArt with
+`-List=assets/goliath_art.json`).
+
+## The Vanguard warsuit (sneed 2026-12-15)
+
+A 3.4 m, 2,400 kg pilot suit with an opening back, made by Codex Astra 6.3 medium in one run (`tools/astra_suit/BRIEF.md`,
+outputs in `Rim3D_Codex\_suit\Vanguard`). Five defs, one per weapon (`data/defs/Things/Vanguard.json`: greatsword,
+warhammer, war axe, battle rifle, plasma cannon), each a ground walker with an `aircraft.suit` block; the weapon adds its
+mass and rides on the back (`Holster_Back`) until the pilot is in, then is drawn to `Grip_R`.
+
+- **Sim** (`AircraftSystem::suitStep`, `Aircraft.h` `SuitSpec`/`SuitWeapon`): mounting starts `SuitBoard::Enter`
+  (`enterSeconds` 7.5 = Hatch_Open 2.5 + Pilot_Enter 5.0; the suit stands still); dismounting starts `Exit` (7.0 s) and
+  the pilot stands `entryBehind` m behind at the end. Melee: a press is one light blow (a three-blow string while presses
+  come within `comboSeconds` of the last blow's end), holding LMB is a heavy blow (`PilotCommand.heavy`); impacts at the
+  clip's contact frame strike enemy pawns in `reach`/`arc` (stagger; heavy knocks down, the hammer's in `heavyRadius`)
+  and other factions' machines. Guns fire `weapon.gun` from `muzzle` every `fireEvery` steps; magazine and reload (R),
+  the plasma charges `chargeSeconds` before each shot (let go and it is dropped). Below half health it smokes (`Gas`);
+  wrecked it throws its pilot out of the back at `ejectSpeed` (`ejections()`), and the wreck smokes and burns 120 s.
+  Saves: aircraft section v4, commands v15.
+- **Unreal** (`UAircraftSubsystem::MakeSuit`/`PoseSuit`, `assets/aircraft.json` `suit`): boarding clips held at the
+  sim's share (HatchOpen then Enter; Exit then HatchClose) and the pilot's own `Mixamo/Pilot/A_Pawn_Enter`/`Exit`
+  played in the suit's frame (`APawnActor::PlaySuitClip`); weapon clips `<Weapon>_<Part>` held at the act's share;
+  plates (`Plate_*` bones) hidden at 2/3 and 1/3 health with a break sound, sparks, then live fire on `Fx_Fire_Pack`;
+  pilot breathing every 4 s; the wreck falls into Astra's ten burnt pieces (masses from its manifest) and the weapon
+  drops as a physics body.
+- **Art steps**: `vanguard-copy` (tools/vanguard_copy.py, no Blender: copies the GLB, weapon/wreck FBXs with maps renamed
+  for `slotTextureDir`, and the pilot clips into `game/Saved/Mocap/Pilot` + mixamo.json), `vanguard-art` (AnimalArt +
+  GunArt `-List=assets/vanguard_art.json`), `vanguard-pilot-clips` (MakeHumanArt -Clips -Only=Pawn_*). Sounds are
+  committed in `game/Content/Rim3D/Sounds/cues/Vanguard_*`.
+- **Test**: `tools/vanguard_test.ps1` (pcqueue; smoke `aircraft` phases `aircraft_vanguard`, `_fight`, `_eject`).
+- Not yet: built at a bench (waits for the star port / vehicle bay "bill makes a vehicle" recipes), Pawn_Eject clip
+  (the sim throws the pilot; the clip is imported but unused), torso aim clips (Aim_Up/Down/Left/Right).
+
 ## Not yet
+
+- The Goliath: the pawn climbing the ladder by its Entry bone (it rides the seat in now), the torso turning to aim
+  (AimOffset poses), its shoulder rockets, LOD1/LOD2, headlights and wetness.
 
 Building or buying machines, AI pilots for raiders' drones, landing pads as buildings, damage to parts (a shot-off
 ring), passengers in the gunship, the gunship's pilot seats drawn with pawns.

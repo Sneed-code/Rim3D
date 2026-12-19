@@ -64,6 +64,9 @@ struct AircraftInput {
     bool hasAim = false;
     bool fire = false;
     bool boost = false;
+    // A warsuit's hands (the Vanguard, sneed 2026-12-15): the strong attack and the reload.
+    bool heavy = false;
+    bool reload = false;
     // Right mouse held (sneed 2026-12-03): the nose is steered to `steerYaw` (radians) and pitched to `steerPitch`
     // (degrees, nose up positive), the way the rider looks; let go, it levels out and keeps that heading.
     bool steer = false;
@@ -71,6 +74,53 @@ struct AircraftInput {
     float steerPitch = 0.0f;
     int64_t step = -1;  // the step it came in; older than a few steps counts as no input
 };
+
+// A warsuit (the Vanguard, sneed 2026-12-15, docs/design/aircraft.md "The Vanguard warsuit"): a walker the pilot wears.
+// The pilot climbs in through its opening back (`enterSeconds`), out again (`exitSeconds`), and is thrown out of the back
+// at `ejectSpeed` m/s when it breaks. It carries one weapon, picked when it is made: a melee weapon swung in a string of
+// light blows and a heavy blow, or a gun with a magazine (a charged gun winds up before each shot).
+struct SuitWeapon {
+    std::string name;               // Sword, Hammer, Axe, Rifle, Plasma (the clips' and the model's name)
+    bool melee = true;
+    // Melee: three light blows (a string; each must be started within `comboSeconds` of the last one's end to carry on)
+    // and a heavy blow. Seconds are the whole swing; `impact` when it lands, from its start.
+    DefId damageType;
+    float lightDamage[3] = {30.0f, 30.0f, 36.0f};
+    float lightSeconds[3] = {0.9f, 0.9f, 1.1f};
+    float lightImpact[3] = {0.45f, 0.45f, 0.55f};
+    float heavyDamage = 60.0f;
+    float heavySeconds = 1.8f;
+    float heavyImpact = 1.1f;
+    float penetration = 0.3f;
+    float reach = 3.0f;              // from the suit's middle, metres
+    float arc = 110.0f;              // degrees across, ahead of the suit
+    float heavyRadius = 0.0f;        // above 0: the heavy blow hits all round its landing point (a ground slam)
+    float comboSeconds = 0.5f;
+    // A gun: the Things def fired from `muzzle` (forward, left, up metres) along the pilot's aim, every `fireEvery` steps
+    // while the trigger is held, `magazine` shots then `reloadSeconds`; a charged gun holds `chargeSeconds` first.
+    DefId gun;
+    float muzzle[3] = {1.2f, -0.6f, 2.3f};
+    int fireEvery = 6;
+    int magazine = 20;
+    float reloadSeconds = 2.5f;
+    float chargeSeconds = 0.0f;
+    float spread = 0.015f;
+    float range = 60.0f;
+};
+
+struct SuitSpec {
+    bool valid = false;
+    float enterSeconds = 6.0f;
+    float exitSeconds = 4.0f;
+    float ejectSpeed = 7.0f;
+    float entryBehind = 1.2f;        // where the pilot stands to climb in and is put down climbing out (metres behind)
+    SuitWeapon weapon;
+};
+
+// What a warsuit is doing with its weapon (Aircraft::act).
+enum class SuitAct : uint8_t { None, Light, Heavy, Reload, Charge, Shot };
+// A warsuit's pilot getting in or out (Aircraft::boardKind).
+enum class SuitBoard : uint8_t { None, Enter, Exit };
 
 // The def's `aircraft` block.
 struct AircraftSpec {
@@ -98,6 +148,11 @@ struct AircraftSpec {
     // A ground vehicle with a `gun` (the technical): the rider's look turns the turret (up to `turretYawMax` either side)
     // and raises the gun (`gunPitchMin` to `gunPitchMax`); the trigger fires it along that aim.
     bool groundGun = false;
+    // A walker (the Goliath piloted mech, sneed 2026-12-13): a ground vehicle on two legs. It turns on the spot at up to
+    // `turnRate` degrees a second toward the way wanted and only walks once it roughly faces it, never rolls over, and
+    // steps up to `stepUp`. Its `steer` is how fast it is turning (radians a second, left positive) and its `wheel` the
+    // stride's turn (one turn every 2 pi `wheelRadius` metres walked), for the legs' clips.
+    bool walker = false;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -160,6 +215,7 @@ struct AircraftSpec {
     float crashBlastDamage = 60.0f;
     DefId crashBlastType;
     int wreckSeconds = 90;
+    SuitSpec suit;                   // `aircraft.suit`: a warsuit (valid with walker)
 
     static AircraftSpec read(const Def& def, const DefDatabase& defs);
 };
@@ -209,6 +265,21 @@ struct Aircraft {
     float spinRoll = 0.0f;   // Crashing: how fast it rolls over, degrees a second
     float steer = 0.0f;      // ground vehicles: the front wheels' turn (radians, left positive)
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
+    // A warsuit (SuitSpec): the pilot getting in or out (steps left of `boardSteps`), the weapon's act (steps left of
+    // `actSteps`), the light blow it is on in its string (0 to 2), whether this act's blow has landed, the magazine.
+    SuitBoard boardKind = SuitBoard::None;
+    int boardLeft = 0;
+    int boardSteps = 0;
+    SuitAct act = SuitAct::None;
+    int actLeft = 0;
+    int actSteps = 0;
+    int combo = 0;
+    int comboLeft = 0;       // steps left to carry the string on
+    bool struck = false;
+    int ammo = 0;
+    uint64_t blowsLanded = 0;
+    bool lastFire = false;   // the trigger last step (a press starts a blow; holding does not repeat it)
+    bool lastHeavy = false;
     AircraftInput input;
 };
 
@@ -280,6 +351,9 @@ public:
     void bodyPoint(const Aircraft& a, float f, float l, float u, float& x, float& y, float& z) const;
     // Shots fired by every machine so far (tests).
     uint64_t shotsFired() const { return shots_; }
+    // Warsuit blows that hit something, and pilots thrown out of broken suits (tests, smoke).
+    uint64_t suitBlows() const { return suitBlows_; }
+    uint64_t ejections() const { return ejections_; }
 
     AircraftSaved saved() const;
     bool restore(const AircraftSaved& saved, std::string& error);
@@ -310,6 +384,12 @@ private:
     void throwRiderOff(Aircraft& a, float speed);
     void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
     void overturn(Aircraft& a, float side);
+    void walk(Aircraft& a, const AircraftSpec& s, bool fresh, float speed);
+    void groundTurret(Aircraft& a, const AircraftSpec& s, bool fresh);
+    void suitStep(Aircraft& a, const AircraftSpec& s, bool fresh);
+    void suitBlow(Aircraft& a, const AircraftSpec& s, bool heavy);
+    void suitShot(Aircraft& a, const AircraftSpec& s);
+    void ejectPilot(Aircraft& a, const AircraftSpec& s);
 
     Things& things_;
     CombatSystem& combat_;
@@ -328,6 +408,8 @@ private:
     uint32_t nextId_ = 1;
     int64_t now_ = 0;
     uint64_t shots_ = 0;
+    uint64_t suitBlows_ = 0;
+    uint64_t ejections_ = 0;
 };
 
 }  // namespace colony

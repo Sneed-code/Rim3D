@@ -1,0 +1,265 @@
+{
+ "comment": "The Vanguard warsuit (sneed 2026-12-15, Codex Astra 6.3 medium, tools/astra_suit; data/defs/Things/Vanguard.json). tools/vanguard_copy.py (art step vanguard-copy) copies Astra's folder Rim3D_Codex\\_suit\\Vanguard into assets/raw/codex/Mech_Vanguard (not in Git). 'imports' is read by AnimalArt (-List=assets/vanguard_art.json): the skinned suit (124 bones, 15 Plate_* bones hidden as it is damaged) and its clips by role into /Game/Rim3D/Generated/Animals/Mech_Vanguard (Mech_VanguardAnimalArmature_<role>; <Weapon>_<Part> roles for the weapon held). 'buildings' is read by GunArt: the five weapons (grip at the origin, +X along the blade or barrel), the rifle magazine and plasma heatsink, and the ten burnt wreck pieces in the suit's frame. assets/aircraft.json says how it is drawn.",
+ "imports": [
+  {
+   "model": "Mech_Vanguard",
+   "file": "assets/raw/codex/Mech_Vanguard/Mech_Vanguard.glb",
+   "credit": "Codex Astra 6.3 (our own model, sneed's PC)",
+   "clips": {
+    "Idle": "Idle",
+    "IdleOff": "Idle_Empty",
+    "PowerUp": "Power_Up",
+    "PowerDown": "Power_Down",
+    "Walk": "Walk_Fwd",
+    "WalkBack": "Walk_Back",
+    "Gallop": "Run_Fwd",
+    "Sprint": "Sprint",
+    "TurnL": "Turn_L_90",
+    "TurnR": "Turn_R_90",
+    "HatchOpen": "Hatch_Open",
+    "HatchClose": "Hatch_Close",
+    "Enter": "Pilot_Enter",
+    "Exit": "Pilot_Exit",
+    "Eject": "Eject",
+    "Death": "Death_Fall",
+    "HitFront": "Stagger_Front",
+    "HitBack": "Stagger_Back",
+    "HitSide": "Stagger_Side",
+    "Attack": "Stomp",
+    "Sword_Draw": "Draw_Sword",
+    "Sword_Holster": "Holster_Sword",
+    "Sword_Idle": "Idle_Sword",
+    "Sword_Walk": "Walk_Sword",
+    "Sword_Run": "Run_Sword",
+    "Sword_Attack1": "Attack_Sword_1",
+    "Sword_Attack2": "Attack_Sword_2",
+    "Sword_Attack3": "Attack_Sword_3",
+    "Sword_Heavy": "Attack_Sword_Heavy",
+    "Hammer_Draw": "Draw_Hammer",
+    "Hammer_Holster": "Holster_Hammer",
+    "Hammer_Idle": "Idle_Hammer",
+    "Hammer_Walk": "Walk_Hammer",
+    "Hammer_Run": "Run_Hammer",
+    "Hammer_Attack1": "Attack_Hammer_1",
+    "Hammer_Attack2": "Attack_Hammer_2",
+    "Hammer_Attack3": "Attack_Hammer_3",
+    "Hammer_Heavy": "Attack_Hammer_Heavy",
+    "Axe_Draw": "Draw_Axe",
+    "Axe_Holster": "Holster_Axe",
+    "Axe_Idle": "Idle_Axe",
+    "Axe_Walk": "Walk_Axe",
+    "Axe_Run": "Run_Axe",
+    "Axe_Attack1": "Attack_Axe_1",
+    "Axe_Attack2": "Attack_Axe_2",
+    "Axe_Attack3": "Attack_Axe_3",
+    "Axe_Heavy": "Attack_Axe_Heavy",
+    "Rifle_Draw": "Draw_Rifle",
+    "Rifle_Holster": "Holster_Rifle",
+    "Rifle_Idle": "Idle_Rifle",
+    "Rifle_Walk": "Walk_Rifle",
+    "Rifle_Run": "Run_Rifle",
+    "Plasma_Draw": "Draw_Plasma",
+    "Plasma_Holster": "Holster_Plasma",
+    "Plasma_Idle": "Idle_Plasma",
+    "Plasma_Walk": "Walk_Plasma",
+    "Plasma_Run": "Run_Plasma",
+    "Rifle_Aim": "Aim_Rifle",
+    "Rifle_Fire": "Fire_Rifle",
+    "Rifle_Reload": "Reload_Rifle",
+    "Plasma_Aim": "Aim_Plasma",
+    "Plasma_Charge": "Plasma_Charge",
+    "Plasma_Fire": "Plasma_Fire",
+    "Plasma_Reload": "Plasma_Vent"
+   }
+  }
+ ],
+ "buildings": [
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Sword",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Sword.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Hammer",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Hammer",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Hammer.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Axe",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Axe",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Axe.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Rifle",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Rifle",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Rifle.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Rifle",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Rifle_Mag",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Rifle_Mag.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Plasma",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Plasma",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Plasma.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Plasma",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Weapon_Plasma_Heatsink",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Weapons/Plasma_Heatsink.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Weapons",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_Hull",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_Hull.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_Dome",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_Dome.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_Pack",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_Pack.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ThighL",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ThighL.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ShinL",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ShinL.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ArmL",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ArmL.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_Mantle",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_Mantle.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ThighR",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ThighR.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ShinR",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ShinR.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Mech_Vanguard_Sword",
+   "credit": "Codex Astra 6.3",
+   "art": {
+    "name": "Mech_Vanguard_Wreck_ArmR",
+    "fbx": "assets/raw/codex/Mech_Vanguard/Wreck/Wreck_ArmR.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Mech_Vanguard/Wreck",
+    "normalOpenGL": true
+   }
+  }
+ ]
+}

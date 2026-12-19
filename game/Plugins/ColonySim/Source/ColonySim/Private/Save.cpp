@@ -1184,6 +1184,10 @@ void saveFlightCommand(Ar& ar, Type& c) {
             ar.value("steerYaw", c.steerYaw);
             ar.value("steerPitch", c.steerPitch);
         }
+        if (ar.sectionVersion() >= 15) {  // a warsuit's strong attack and reload (sneed 2026-12-15)
+            ar.value("heavy", c.heavy);
+            ar.value("reload", c.reload);
+        }
     }
 }
 
@@ -3945,7 +3949,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4659,7 +4663,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 4, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -4720,6 +4724,28 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("inFire", a.input.fire);
                 ar.value("inBoost", a.input.boost);
                 ar.value("inStep", a.input.step);
+            }
+            if (ar.sectionVersion() >= 4) {  // warsuits (the Vanguard, sneed 2026-12-15)
+                ar.value("boardKind", a.boardKind);
+                ar.require(static_cast<int>(a.boardKind) <= static_cast<int>(SuitBoard::Exit), "the save file has a bad suit boarding");
+                ar.value("boardLeft", a.boardLeft);
+                ar.value("boardSteps", a.boardSteps);
+                ar.value("act", a.act);
+                ar.require(static_cast<int>(a.act) <= static_cast<int>(SuitAct::Shot), "the save file has a bad suit act");
+                ar.value("actLeft", a.actLeft);
+                ar.value("actSteps", a.actSteps);
+                ar.value("combo", a.combo);
+                ar.value("comboLeft", a.comboLeft);
+                ar.value("struck", a.struck);
+                ar.value("ammo", a.ammo);
+                ar.value("blowsLanded", a.blowsLanded);
+                ar.value("lastFire", a.lastFire);
+                ar.value("lastHeavy", a.lastHeavy);
+                ar.value("inHeavy", a.input.heavy);
+                ar.value("inReload", a.input.reload);
+                ar.value("inSteer", a.input.steer);
+                ar.value("inSteerYaw", a.input.steerYaw);
+                ar.value("inSteerPitch", a.input.steerPitch);
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");

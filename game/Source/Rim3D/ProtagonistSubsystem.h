@@ -182,6 +182,11 @@ private:
 	int32 HudFramesDrawn = 0;
 	int32 ReconcileCount = 0;
 	int64 MovesSent = 0;
+	/** Piloting a warsuit with a melee weapon (the Vanguard): steps the attack key has been held, and steps left to send
+	 *  a light blow's press or a heavy blow's press (a tap is a light blow, a hold of a third of a second the heavy one). */
+	int32 SuitAttackHeldSteps = 0;
+	int32 SuitLightPulse = 0;
+	int32 SuitHeavyPulse = 0;
 	int64 ClimbsSent = 0;
 	/** Walk, run or sprint (docs/design/gait.md): the last gait sent for which colonist, and steps the sim's has
 	 *  differed from the keys' (sent again after a few: a loaded game, a refused sprint). */

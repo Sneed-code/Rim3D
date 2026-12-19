@@ -14,6 +14,9 @@ class USceneComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
+class UAnimSequence;
+class UPrimitiveComponent;
 namespace colony { struct AircraftView; }
 
 /**
@@ -56,6 +59,17 @@ public:
 	/** A drawn part's angle (degrees) by name, e.g. "NacelleL"; false if there is none. */
 	bool GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const;
 	int32 GetMounts() const { return MountsSent; }
+	/** A skinned walker's clip playing now by role ("Walk", "Enter"; "" none), and its wreck pieces drawn. */
+	FString GetClip(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M ? M->ClipNow : FString();
+	}
+	int32 GetWreckPieces(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M ? FMath::Max(0, M->WreckBodies.Num() - 1) : 0;
+	}
 
 	/**
 	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
@@ -73,6 +87,20 @@ public:
 		FVector HandR = FVector::ZeroVector;
 	};
 	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
+	/** A warsuit's pilot climbing in or out (the Vanguard): the pilot's own clip, the time in it now, and the frame it
+	 *  plays in (the suit's: the clip's origin is the suit's, facing its nose). False when no such clip plays. */
+	bool GetRiderClip(colony::Entity Rider, class UAnimSequence*& OutClip, float& OutSeconds, FTransform& OutFrame) const;
+	/** A warsuit's damage stage now (0 whole, 1 plates gone, 2 burning), and whether its weapon is in its hand (smoke). */
+	int32 GetSuitStage(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M ? M->SuitStage : -1;
+	}
+	bool IsSuitWeaponDrawn(uint32 Id) const
+	{
+		const FMachine* M = Machines.Find(Id);
+		return M && M->bWeaponInHand;
+	}
 	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
 
@@ -111,7 +139,49 @@ private:
 		FVector RiderFootR = FVector::ZeroVector;
 		FVector RiderHandL = FVector::ZeroVector;
 		FVector RiderHandR = FVector::ZeroVector;
+		/**
+		 * A skinned walker (the Goliath piloted mech, sneed 2026-12-13): `skeletal` is the mesh, `clips` the prefix of its
+		 * clips by role (<prefix><Role>: Idle, IdleOff, Walk, WalkFire, Gallop, Sprint, TurnL, TurnR, Fire, Enter, Exit),
+		 * played by how the sim moves it; the rider's anchors are bones (`riderBones`), the gun glow at `muzzleBones`, and
+		 * shot down it breaks into its `wreck` pieces (SM_<art>_Wreck_<piece>) under physics.
+		 */
+		FString Skeletal;
+		FString ClipPrefix;
+		float MeshScale = 1.0f;
+		float WalkMps = 1.0f;
+		float RunMps = 2.5f;
+		float SprintMps = 3.8f;
+		float TurnDps = 45.0f;   // the turn clips' own turn, degrees a second
+		float HipAboveSeatCm = 8.0f;
+		TArray<FName> RiderBones;  // hip, foot L, foot R, hand L, hand R
+		TArray<FName> MuzzleBones;
+		TArray<FString> Wreck;
+		/**
+		 * A warsuit (the Vanguard, sneed 2026-12-15, `suit` in assets/aircraft.json): its one weapon (`weapon`: Sword,
+		 * Hammer, Axe, Rifle, Plasma) is a static mesh on its back (`holsterBone`) or in its right hand (`gripBone`), the
+		 * rifle's magazine on `magBone`; its clips by role add <Weapon>_Draw, _Idle, _Walk, _Run, _Attack1..3, _Heavy,
+		 * _Fire, _Reload, _Charge and HatchOpen, Eject, Death, HitBack; the `platesStage1` and `platesStage2` bones are
+		 * hidden as it breaks, with sparks at `sparkBones` and live fire at `fireBones`; the pilot's own climb in and out
+		 * clips (`pawnEnter`, `pawnExit`) play on the pilot in the suit's frame.
+		 */
+		bool bSuit = false;
+		FString SuitWeapon;
+		FString WeaponMesh;
+		FString MagMesh;
+		FName GripBone = TEXT("Grip_R");
+		FName HolsterBone = TEXT("Holster_Back");
+		FName MagBone = TEXT("Mag_Bone");
+		TArray<FName> PlatesStage1;
+		TArray<FName> PlatesStage2;
+		TArray<FName> SparkBones;
+		TArray<FName> FireBones;
+		FString PawnEnter;
+		FString PawnExit;
+		float DrawShare = 0.45f;  // where in the draw clip the weapon leaves the back for the hand
+		float WeaponKg = 200.0f;
+		TMap<FString, float> WreckMassKg;  // `wreckMassKg`: each wreck piece's mass
 	};
+	FString MachineSound(const colony::AircraftView& View, const char* Slot) const;
 	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
 	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
@@ -143,6 +213,33 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		// A skinned walker's state (FMachineConfig::Skeletal).
+		TObjectPtr<USkeletalMeshComponent> Skel;
+		TMap<FString, TObjectPtr<UAnimSequence>> Clips;
+		FString ClipNow;
+		float OneShotLeft = 0.0f;   // Enter or Exit still playing (seconds)
+		float LatchAt = -1.0f;      // the hatch's second latch (OneShotLeft when it sounds)
+		bool bRidden = false;
+		bool bWrecked = false;
+		float LastHp = -1.0f;
+		float LastClipShare = 0.0f; // where in its clip it was last frame (0 to 1), for footfalls
+		bool bTurning = false;
+		TArray<TObjectPtr<UPrimitiveComponent>> WreckBodies;
+		// A warsuit's (FMachineConfig::bSuit).
+		TObjectPtr<UStaticMeshComponent> Weapon;
+		TObjectPtr<UStaticMeshComponent> Mag;
+		TObjectPtr<UAnimSequence> PawnEnter;
+		TObjectPtr<UAnimSequence> PawnExit;
+		bool bWeaponInHand = false;
+		bool bDrawing = false;
+		uint8 LastBoard = 0;
+		uint8 LastAct = 0;
+		float LastActShare = 0.0f;
+		uint64 LastBlows = 0;
+		int32 SuitStage = 0;
+		float SparkIn = 0.0f;
+		float WreckAge = 0.0f;
+		float BreatheIn = 2.0f;
 	};
 	struct FDustPuff
 	{
@@ -153,6 +250,16 @@ private:
 		float SizeCm = 100.0f;
 	};
 
+	/** A skinned walker's clips, rider and wreck (PoseMachine for a FMachineConfig::Skeletal). */
+	void MakeSkeletal(FMachine& M);
+	void PoseSkeletal(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source, float Along, float Delta);
+	void PlayClip(FMachine& M, const FString& Role, bool bLoop, float Rate);
+	void BreakApart(FMachine& M, const colony::AircraftView& View);
+	void MakeSuit(FMachine& M);
+	void PoseSuit(FMachine& M, const colony::AircraftView& View, float Along, float Delta);
+	void HoldSuitWeapon(FMachine& M, bool bInHand);
+	/** Which suit clip plays at a share of a climb in or out, how far into it, and how far into the pilot's own clip. */
+	static void SuitBoardClip(const FMachine& M, uint8 Board, float BoardShare, FString& OutRole, float& OutShare, float* OutPawnShare);
 	void ReadConfig();
 	void EnsureScene();
 	void MakeMachine(FMachine& M, const colony::AircraftView& View, const USimSubsystem& Source);

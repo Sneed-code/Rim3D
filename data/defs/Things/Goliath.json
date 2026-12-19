@@ -1,0 +1,65 @@
+[
+ {
+  "defName": "Mech_Goliath",
+  "label": "Goliath mech",
+  "source": "Rim3D",
+  "description": "A 5.6-metre, single-seat walking war machine. The pilot climbs the ladder on its left leg into a glazed cockpit; two rotary guns on its arms and rocket pods on its shoulders. It turns on the spot and strides over low walls, and its armour shrugs off rifle fire.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Animals/Mech_Goliath/Mech_Goliath.Mech_Goliath",
+   "sound": {
+    "shot": "Goliath_Burst",
+    "step": "Goliath_Step",
+    "servo": "Goliath_Servo",
+    "hatch": "Goliath_Latch",
+    "hit": "Goliath_Tink",
+    "sprint": "Goliath_Sprint",
+    "launch": "Goliath_Launch"
+   }
+  },
+  "stats": {
+   "mass": 14000
+  },
+  "aircraft": {
+   "rideable": true,
+   "ground": true,
+   "walker": true,
+   "maxHp": 2400,
+   "armor": 0.5,
+   "maxSpeed": 2.6,
+   "boostSpeed": 3.8,
+   "accel": 2.0,
+   "brake": 3.0,
+   "turnRate": 45,
+   "wheelBase": 2.6,
+   "wheelRadius": 0.5,
+   "stepUp": 1.1,
+   "gun": "Gun_Minigun",
+   "gunEvery": 2,
+   "gunRange": 60,
+   "gunSpread": 0.01,
+   "gunSpreadMax": 0.035,
+   "spinUpSteps": 15,
+   "heatPerShot": 0.012,
+   "coolPerStep": 0.02,
+   "turretYawMax": 20,
+   "gunPitchMin": -30,
+   "gunPitchMax": 45,
+   "muzzles": [2.1, 1.9, 3.3, 2.1, -1.9, 3.3],
+   "hitSpheres": [0.2, 0, 4.3, 1.5, 0, 0.9, 1.6, 0.8, 0, -0.9, 1.6, 0.8, 0.9, 1.9, 3.5, 0.7, 0.9, -1.9, 3.5, 0.7],
+   "seat": [0.7, 0, 3.9],
+   "mountReach": 4.0,
+   "crashBlast": {
+    "radius": 4.0,
+    "damage": 40,
+    "damageDef": "Bomb"
+   },
+   "wreckSeconds": 900
+  },
+  "ours": [
+   "everything: RimWorld has no piloted mechs (sneed 2026-12-13: his Goliath, made with Codex Astra 6.3)",
+   "speeds from the model's own clips: walk 0.96 m/s, run 2.6 m/s (maxSpeed), sprint 3.8 m/s (boostSpeed); turns 45 degrees a second (Turn_L_90 takes 2 s)",
+   "the guns are RimWorld's minigun, two of them; their wind-up, heat and spread are ours; health and armour are ours (about a centurion's toughness)"
+  ],
+  "note": "Astra model at D:\\AI2\\Models\\PilotMech\\Warden_Sprint (tools/goliath_prep.py). Ride it: F beside it climbs in (the hatch opens), WASD walks, Shift sprints, hold right mouse to aim, LMB fires both guns, F climbs out. Gun range: B spawn menu."
+ }
+]

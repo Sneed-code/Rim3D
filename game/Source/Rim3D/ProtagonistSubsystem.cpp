@@ -35,6 +35,7 @@
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -484,11 +485,14 @@ void UProtagonistSubsystem::OnBeforeStep()
 		colony::PilotCommand Pilot;
 		Pilot.pawn = Controlled;
 		float NoseYaw = FMath::DegreesToRadians(Body->GetYaw());
+		bool bMeleeSuit = false;
 		for (const colony::AircraftView& Air : Bridge->GetCurrentSnapshot().aircraft)
 		{
 			if (Air.id == Rider->riding)
 			{
 				NoseYaw = Air.yaw;
+				const colony::AircraftSpec* Spec = Bridge->GetSim()->aircraft().spec(Air.def);
+				bMeleeSuit = Spec && Spec->suit.valid && Spec->suit.weapon.melee;
 			}
 		}
 		if (PC && !Rim3DKeys::AreGameKeysBlocked())
@@ -507,6 +511,32 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Pilot.up = (IsDown(PC, ERim3DAction::FlyUp) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::FlyDown) ? 1.0f : 0.0f);
 			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
 			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
+			if (bMeleeSuit)
+			{
+				// A warsuit's blade or hammer, as on foot (souls-combat.md): a tap swings a light blow, a hold of a third of
+				// a second the heavy one. The sim takes a press (the key going down), so each is sent for two steps.
+				constexpr int32 HeavyHoldSteps = 10;
+				if (Pilot.fire)
+				{
+					if (++SuitAttackHeldSteps == HeavyHoldSteps)
+					{
+						SuitHeavyPulse = 2;
+					}
+				}
+				else
+				{
+					if (SuitAttackHeldSteps > 0 && SuitAttackHeldSteps < HeavyHoldSteps)
+					{
+						SuitLightPulse = 2;
+					}
+					SuitAttackHeldSteps = 0;
+				}
+				Pilot.fire = SuitLightPulse > 0;
+				Pilot.heavy = SuitHeavyPulse > 0;
+				SuitLightPulse = FMath::Max(0, SuitLightPulse - 1);
+				SuitHeavyPulse = FMath::Max(0, SuitHeavyPulse - 1);
+			}
+			Pilot.reload = IsDown(PC, ERim3DAction::Reload);
 			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock);
 			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
 			Pilot.steerPitch = Body->GetPitch();
