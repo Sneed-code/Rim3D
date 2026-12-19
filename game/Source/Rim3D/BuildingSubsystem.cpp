@@ -1411,6 +1411,35 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				continue;
 			}
 			UStaticMesh* Mesh = Looks[ItemLook].Fixed;
+			// On a shelf, rack or fridge slot (docs/design/storage-buildings.md): one model of the stack at the building's
+			// Slot socket, scaled down to fit the slot's box, turned with the building.
+			if (View.storeOn != colony::kNoEntity)
+			{
+				const colony::ThingView* Store = Snapshot.find(View.storeOn);
+				const colony::Def* StoreDef = Store ? &BuiltSim->defs().get(Store->def) : nullptr;
+				if (StoreDef && StoreDef->count("visual.storeSlots") > View.storeSlot)
+				{
+					const std::string SlotPath = "visual.storeSlots." + std::to_string(View.storeSlot);
+					const FVector At(StoreDef->number((SlotPath + ".at.0").c_str(), 0.0) * 100.0, StoreDef->number((SlotPath + ".at.1").c_str(), 0.0) * 100.0,
+						StoreDef->number((SlotPath + ".at.2").c_str(), 0.0) * 100.0);
+					const FVector Box(StoreDef->number((SlotPath + ".size.0").c_str(), 0.4) * 100.0, StoreDef->number((SlotPath + ".size.1").c_str(), 0.4) * 100.0,
+						StoreDef->number((SlotPath + ".size.2").c_str(), 0.4) * 100.0);
+					const FVector MeshSize = Mesh->GetBoundingBox().GetSize();
+					float Fit = 1.0f;
+					for (int32 Axis = 0; Axis < 3; ++Axis)
+					{
+						if (MeshSize[Axis] > 1.0)
+						{
+							Fit = FMath::Min(Fit, static_cast<float>(Box[Axis] / MeshSize[Axis]));
+						}
+					}
+					const FTransform StoreAt(FRotator(0.0, BldYawOf(Store->rotation), 0.0), FVector(Store->x * 100.0f, Store->y * 100.0f, Store->z * 100.0f));
+					const FVector Location = StoreAt.TransformPosition(At);
+					Add(ItemLook, BldFixed, Mesh, false, true, false,
+						FTransform(FRotator(0.0, BldYawOf(Store->rotation), 0.0), Location, FVector(FMath::Max(Fit, 0.05f))));
+					continue;
+				}
+			}
 			const int32 Pieces = BldPieces(DefLook->MaxPieces, DefLook->StackLimit, View.stackCount);
 			const uint64 Seed = BldMix(static_cast<uint64>(static_cast<uint32>(View.id)) + 0x51ED27ULL);
 			for (int32 P = 0; P < Pieces; ++P)
