@@ -58,8 +58,11 @@ public:
         for (const StockpileZone& zone : jobs.zones().stockpiles()) {
             best = std::max(best, zone.priority);
         }
+        if (!jobs.storageBuildings().empty()) {
+            best = std::max(best, jobs.storageBuildingPriority());  // shelves (docs/design/storage-buildings.md)
+        }
         if (best == StoragePriority::Unstored) {
-            return;  // no stockpiles
+            return;  // no stockpiles or shelves
         }
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);

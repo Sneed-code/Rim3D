@@ -316,6 +316,10 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 		O->SelectBuilding(TEXT("Wall"), TEXT("Steel"));
 		// Walls drag a room's outline by default (building.dragShape); this checks the line.
 		O->SetBuildShape(colony::DragShape::Line);
+		// "Add ceiling" (on by default since 2026-12-10) sends two AutoCeilingTool commands after any wall drag; this checks
+		// the walls alone, so it is off for the line and back on after.
+		const bool bAddCeilingWas = O->GetAddCeiling();
+		O->SetAddCeiling(false);
 		O->BeginDrag(At(0, 0));
 		O->SetHoverCell(At(5, 1));  // the longer way wins: along x
 		TArray<colony::CellPos> Origins;
@@ -331,6 +335,7 @@ void USmokeTestSubsystem::BuildOrdersPhases()
 			Fail(FString::Printf(TEXT("orders_architect: the line of walls showed %d green and %d red ghosts, wanted 6 and 0"), O->GetStats().GhostValid, O->GetStats().GhostInvalid));
 		}
 		const int32 Sent = O->EndDrag(At(5, 1));
+		O->SetAddCeiling(bAddCeilingWas);
 		if (Sent != 6)
 		{
 			Fail(FString::Printf(TEXT("orders_architect: the wall line sent %d commands, wanted 6"), Sent));

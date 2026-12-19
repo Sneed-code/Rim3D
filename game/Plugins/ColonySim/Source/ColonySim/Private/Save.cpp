@@ -1523,6 +1523,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
+                                            std::is_same_v<Type, SetCombatOptionsCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1588,6 +1589,8 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
+    } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
+        ar.value("recoveryTurnLock", c.recoveryTurnLock);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);

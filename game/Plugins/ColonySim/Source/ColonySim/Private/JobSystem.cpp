@@ -16,6 +16,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Social.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Health.h"
@@ -469,6 +470,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
         return a.naturalPriority != b.naturalPriority ? a.naturalPriority > b.naturalPriority : a.defName < b.defName;
     });
 
+    loadStorageBuildings();
     standable_.assign(defs_.size(), 0);
     stackLimits_.assign(defs_.size(), 1);
     masses_.assign(defs_.size(), 1.0);
@@ -1115,14 +1117,192 @@ void JobSystem::gatherBeside(Entity pawn, Job& job, Entity carried) {
     }
 }
 
+// ---- Storage buildings (docs/design/storage-buildings.md) ------------------------------------
+
+namespace {
+
+// Whether item def `item` is in the StorageRules group `group` (`rules` the StorageRules def).
+bool jobsStoreGroupTakes(const Def& rules, const std::string& group, const Def& item) {
+    const std::string base = "groups." + group;
+    if (rules.flag((base + ".any").c_str())) {
+        return true;
+    }
+    const std::string cats = base + ".categories";
+    for (size_t i = 0; i < rules.count(cats.c_str()); ++i) {
+        const std::string category = rules.textAt(cats.c_str(), i);
+        if (category == "Apparel" && item.has("apparel")) {
+            return true;
+        }
+        for (size_t k = 0; k < item.count("thingCategories"); ++k) {
+            if (item.textAt("thingCategories", k) == category) {
+                return true;
+            }
+        }
+    }
+    const std::string stuffs = base + ".stuffCategories";
+    for (size_t i = 0; i < rules.count(stuffs.c_str()); ++i) {
+        for (size_t k = 0; k < item.count("stuffProps.categories"); ++k) {
+            if (item.textAt("stuffProps.categories", k) == rules.textAt(stuffs.c_str(), i)) {
+                return true;
+            }
+        }
+    }
+    const std::string parents = base + ".parents";
+    for (size_t i = 0; i < rules.count(parents.c_str()); ++i) {
+        const std::string parent = rules.textAt(parents.c_str(), i);
+        if (std::find(item.parents().begin(), item.parents().end(), parent) != item.parents().end()) {
+            return true;
+        }
+    }
+    const std::string names = base + ".defs";
+    for (size_t i = 0; i < rules.count(names.c_str()); ++i) {
+        if (rules.textAt(names.c_str(), i) == item.defName()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+void JobSystem::loadStorageBuildings() {
+    const size_t n = defs_.size();
+    storeSlots_.assign(n, 0);
+    storePerCell_.assign(n, 0);
+    storeTakes_.assign(n, std::vector<uint8_t>{});
+    const Def* rules = defs_.find("Rules", "StorageRules");
+    if (rules != nullptr) {
+        const std::string priority = rules->text("buildingPriority", "Preferred");
+        for (int p = static_cast<int>(StoragePriority::Low); p <= static_cast<int>(StoragePriority::Critical); ++p) {
+            if (priority == storagePriorityName(static_cast<StoragePriority>(p))) {
+                storeBuildingPriority_ = static_cast<StoragePriority>(p);
+            }
+        }
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        const Def& def = defs_.get(DefId{i});
+        if (def.kind() != "Things" || def.text("category") != "Building") {
+            continue;
+        }
+        storeSlots_[i] = std::max(0, static_cast<int>(def.integer("building.storeShows.slots", 0)));
+        storePerCell_[i] = storeSlots_[i] > 0 ? 0 : std::max(0, static_cast<int>(def.integer("building.storageStacksPerCell", 0)));
+        const size_t groups = def.count("building.storeShows.stores");
+        if (storeSlots_[i] + storePerCell_[i] == 0 || groups == 0 || rules == nullptr) {
+            continue;
+        }
+        std::vector<uint8_t> takes(n, 0);
+        for (uint32_t k = 0; k < n; ++k) {
+            const Def& item = defs_.get(DefId{k});
+            if (item.kind() != "Things" || item.text("category") != "Item") {
+                continue;
+            }
+            for (size_t g = 0; g < groups && takes[k] == 0; ++g) {
+                takes[k] = jobsStoreGroupTakes(*rules, def.textAt("building.storeShows.stores", g), item) ? 1 : 0;
+            }
+        }
+        storeTakes_[i] = std::move(takes);
+    }
+}
+
+const std::vector<Entity>& JobSystem::storageBuildings() const {
+    if (!storeBuildingsFresh_) {
+        storeBuildingsFresh_ = true;
+        storeBuildings_.clear();
+        const entt::registry& reg = things_.registry();
+        for (const Entity b : reg.view<Thing, Footprint, Position>()) {
+            const uint32_t d = reg.get<Thing>(b).def.value;
+            if (d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b)) {
+                storeBuildings_.push_back(b);
+            }
+        }
+        std::sort(storeBuildings_.begin(), storeBuildings_.end());
+    }
+    return storeBuildings_;
+}
+
+Entity JobSystem::storageBuildingAt(CellPos cell) const {
+    if (!map_.inBounds(cell)) {
+        return kNoEntity;
+    }
+    const Entity b = map_.buildingAt(cell);
+    if (b == kNoEntity) {
+        return kNoEntity;
+    }
+    const entt::registry& reg = things_.registry();
+    const uint32_t d = reg.get<Thing>(b).def.value;
+    return d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b) ? b : kNoEntity;
+}
+
+bool JobSystem::storageTakes(Entity building, DefId item) const {
+    const uint32_t d = things_.registry().get<Thing>(building).def.value;
+    if (d >= storeTakes_.size() || storeTakes_[d].empty()) {
+        return defs_.get(item).text("category") == "Item";
+    }
+    return item.value < storeTakes_[d].size() && storeTakes_[d][item.value] != 0;
+}
+
+bool JobSystem::storageCellTakes(CellPos cell, DefId def) const {
+    const StockpileZone* zone = zones_.stockpileAt(cell);
+    if (zone != nullptr && zone->allows(def)) {
+        return true;
+    }
+    const Entity store = storageBuildingAt(cell);
+    return store != kNoEntity && storageTakes(store, def);
+}
+
+int JobSystem::storageStacks(Entity building) const {
+    const entt::registry& reg = things_.registry();
+    const uint32_t d = reg.get<Thing>(building).def.value;
+    if (d >= storeSlots_.size()) {
+        return 0;
+    }
+    if (storeSlots_[d] > 0) {
+        return storeSlots_[d];
+    }
+    const CellRect rect = reg.get<Footprint>(building).rect();
+    return storePerCell_[d] * rect.sizeX * rect.sizeY;
+}
+
+int JobSystem::storedStackCount(Entity building, CellPos cell) const {
+    const entt::registry& reg = things_.registry();
+    if (storeSlots_[reg.get<Thing>(building).def.value] == 0) {
+        return static_cast<int>(things_.itemsAt(cell).size());
+    }
+    const CellRect rect = reg.get<Footprint>(building).rect();
+    int stacks = 0;
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            stacks += static_cast<int>(things_.itemsAt(CellPos{x, y, rect.level}).size());
+        }
+    }
+    return stacks;
+}
+
+Entity JobSystem::stackWithRoom(DefId def, CellPos cell) const {
+    const entt::registry& reg = things_.registry();
+    for (const Entity item : things_.itemsAt(cell)) {
+        if (reg.get<Thing>(item).def == def && reg.get<StackCount>(item).count < stackLimit(def)) {
+            return item;
+        }
+    }
+    return kNoEntity;
+}
+
 StoragePriority JobSystem::storedPriority(Entity item) const {
     const entt::registry& reg = things_.registry();
     const Position* pos = reg.try_get<Position>(item);
     if (pos == nullptr) {
         return StoragePriority::Unstored;
     }
-    const StockpileZone* zone = zones_.stockpileAt(cellOf(*pos));
-    return zone != nullptr && zone->allows(reg.get<Thing>(item).def) ? zone->priority : StoragePriority::Unstored;
+    const CellPos cell = cellOf(*pos);
+    const DefId def = reg.get<Thing>(item).def;
+    const StockpileZone* zone = zones_.stockpileAt(cell);
+    StoragePriority best = zone != nullptr && zone->allows(def) ? zone->priority : StoragePriority::Unstored;
+    const Entity store = storageBuildingAt(cell);
+    if (store != kNoEntity && storageTakes(store, def) && static_cast<int>(storeBuildingPriority_) > static_cast<int>(best)) {
+        best = storeBuildingPriority_;
+    }
+    return best;
 }
 
 int JobSystem::roomFor(DefId def, CellPos cell) const {
@@ -1130,6 +1310,17 @@ int JobSystem::roomFor(DefId def, CellPos cell) const {
         return 0;
     }
     const entt::registry& reg = things_.registry();
+    if (const Entity store = storageBuildingAt(cell); store != kNoEntity) {
+        // A shelf or rack: onto a stack of the same def with room, or a new stack while the building has a free slot.
+        if (!storageTakes(store, def)) {
+            return 0;
+        }
+        if (const Entity same = stackWithRoom(def, cell); same != kNoEntity) {
+            return stackLimit(def) - reg.get<StackCount>(same).count;
+        }
+        const int cap = storeSlots_[reg.get<Thing>(store).def.value] > 0 ? storageStacks(store) : storePerCell_[reg.get<Thing>(store).def.value];
+        return storedStackCount(store, cell) < cap ? stackLimit(def) : 0;
+    }
     const Entity building = map_.buildingAt(cell);
     if (building != kNoEntity && standable_[reg.get<Thing>(building).def.value] == 0) {
         return 0;
@@ -1163,6 +1354,29 @@ bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better,
                 found = true;
                 bestDist = dist;
                 out = c;
+            }
+        }
+        if (static_cast<int>(storeBuildingPriority_) == p) {
+            // Shelves, racks and fridges (docs/design/storage-buildings.md).
+            for (const Entity store : storageBuildings()) {
+                // The list is gathered once a step: a shelf destroyed since is skipped.
+                if (!things_.spawned(store) || !things_.registry().all_of<Footprint>(store) || !storageTakes(store, def)) {
+                    continue;
+                }
+                const CellRect rect = things_.registry().get<Footprint>(store).rect();
+                for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+                    for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                        const CellPos c{x, y, rect.level};
+                        const float dist = jobsDistSq(from, c);
+                        if ((found && dist >= bestDist) || roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
+                            !canReach(from, c)) {
+                            continue;
+                        }
+                        found = true;
+                        bestDist = dist;
+                        out = c;
+                    }
+                }
             }
         }
         if (found) {
@@ -1199,6 +1413,7 @@ bool JobSystem::findStorageCellIn(uint32_t zoneId, DefId def, CellPos from, Enti
 void JobSystem::step() {
     entt::registry& reg = things_.registry();
     order_.clear();
+    storeBuildingsFresh_ = false;
     for (const Entity pawn : reg.view<Worker, Position, Mover>()) {
         order_.push_back(pawn);
     }
@@ -1874,9 +2089,8 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
             why = "the item is gone";
             return false;
         }
-        const StockpileZone* zone = zones_.stockpileAt(job.cell);
         const DefId def = reg.get<Thing>(job.thing).def;
-        if (zone == nullptr || !zone->allows(def) || roomFor(def, job.cell) <= 0) {
+        if (!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) {
             why = "the stockpile can't take it any more";
             return false;
         }
@@ -1887,9 +2101,8 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
         why = "it lost what it carried";
         return false;
     }
-    const StockpileZone* zone = zones_.stockpileAt(job.cell);
     const DefId def = reg.get<Thing>(job.thing).def;
-    if ((zone == nullptr || !zone->allows(def) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
+    if ((!storageCellTakes(job.cell, def) || roomFor(def, job.cell) <= 0) && !retargetStorage(pawn, job)) {
         why = "no stockpile can take it any more";
         return false;
     }
@@ -2156,22 +2369,24 @@ JobSystem::StepResult JobSystem::place(Entity pawn, Job& job, std::string& why) 
     const DefId def = reg.get<Thing>(carried).def;
     const int count = reg.get<StackCount>(carried).count;
     const int room = roomFor(def, job.cell);
-    const std::vector<Entity>& there = things_.itemsAt(job.cell);
-    if (there.empty() && room >= count) {
+    // The stack to add to: the one of this def with room (a shelf cell may hold several stacks); none: a new stack.
+    const Entity onto = stackWithRoom(def, job.cell);
+    const bool fresh = onto == kNoEntity;
+    if (fresh && room >= count) {
         reg.remove<Carrying>(pawn);
         things_.spawnAt(carried, job.cell);
         pawnDid(pawn, PawnAction::PutDown, carried);
-    } else if (there.empty() && room > 0) {
+    } else if (fresh && room > 0) {
         // More than one cell takes (a load of several stacks): fill this cell, the rest goes on.
         const Entity part = things_.splitOff(carried, room);
         if (part != kNoEntity) {
             things_.spawnAt(part, job.cell);
             pawnDid(pawn, PawnAction::PutDown, part);
         }
-    } else if (!there.empty() && room > 0) {
+    } else if (!fresh && room > 0) {
         // Onto the stack already there; what doesn't fit stays in the pawn's hands.
         const int put = std::min(room, count);
-        const Entity stack = there.front();
+        const Entity stack = onto;
         things_.addToStack(stack, carried, put);
         pawnDid(pawn, PawnAction::PutDown, stack);
         if (put == count) {
@@ -2457,12 +2672,11 @@ bool JobSystem::placeCarriedAt(Entity pawn, CellPos c) {
         return false;
     }
     reg.remove<Carrying>(pawn);
-    const std::vector<Entity>& there = things_.itemsAt(c);
-    if (there.empty()) {
+    const Entity stack = stackWithRoom(def, c);
+    if (stack == kNoEntity) {
         things_.spawnAt(thing, c);
         pawnDid(pawn, PawnAction::PutDown, thing);
     } else {
-        const Entity stack = there.front();
         things_.addToStack(stack, thing, count);
         pawnDid(pawn, PawnAction::PutDown, stack);
         things_.destroy(thing);
