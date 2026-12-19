@@ -450,6 +450,26 @@ there: nothing is deleted and the set's IK rig and retargeter are reused. New Mi
 `mixamo_prep.py` on a folder holding only them (same target rig), copy the prepared FBX next to the others and add
 them to `mixamo.json`, then `-Clips -Only=...` (how the punches went in, 2026-11-17).
 
+## MetaHuman mesh (sneed 2026-12-16)
+
+"in the make a pawn thing you'll have a option to use our current body and then a new one metahuman mesh body so i
+can tick and compare." The creator's METAHUMAN MESH tick box (look key `mhMesh`, default off) turns on one creator
+morph, `MetaHumanHead`: our head moved onto a real MetaHuman's head (Ada on women, Taro on men, from Epic's public DNA
+files). The vertex layout stays MakeHuman's, so every face slider, the Face_MH_ shapes, the face rig, hair fitting and
+gore keep working on it; below the neck the body is unchanged (anatomy, clothes).
+
+- `tools/makehuman/mh_headmesh.py` wraps the MetaHuman head onto ours (nricp with eyelid-edge landmarks, then a
+  Laplacian settle that keeps the eye sockets, ears and lids tidy, fading out down the neck between 5.95 and 6.35 dm),
+  shrinks the eye helpers to MetaHuman's eyeball size and moves lashes and the hair helper with the head. It writes
+  `assets/mh_headmesh/<name>.place`: landmark means plus absolute target places in the base mesh's frame.
+- `mh_export.mhmesh_target` places that onto the base as it stands after the macros (a similarity on the landmarks,
+  so any height, weight or age works) and loads it as the `MetaHumanHead` target (`{mhmesh}/<name>` in
+  `creator.json`).
+- The face skin comes from a second scan bake on the MetaHuman's own head (`scanned-skin.md`).
+- **Limit:** our eyelids are only about 13 points round each eye, so close up the lid rim is a little faceted next to
+  a real MetaHuman. A MetaHuman-topology head would fix that (multi-day; backlog).
+- Smoke: `newgame_mhmesh_<woman|man>_<front|three|side>_<ours|mh>` close-ups, which also check the morph weight.
+
 ## Not done (next, as of 2026-11-14)
 
 - Scalp hair styles in the creator: put several MPFB hairs (long01, bob02, short02, ponytail01, braid01, afro01) in each

@@ -1264,6 +1264,11 @@
             "{faceunits}/tongueOut": 1.0
           }
         },
+        "MetaHumanHead": {
+          "targets": {
+            "{mhmesh}/ada": 1.0
+          }
+        },
         "Face_MH_eyeBlinkLeft": {
           "targets": {
             "{mhfaces}/eyeBlinkLeft": 1.0
@@ -2765,6 +2770,11 @@
         "Face_AK_tongueOut": {
           "targets": {
             "{faceunits}/tongueOut": 1.0
+          }
+        },
+        "MetaHumanHead": {
+          "targets": {
+            "{mhmesh}/taro": 1.0
           }
         },
         "Face_MH_eyeBlinkLeft": {
