@@ -20,7 +20,7 @@ param(
     [switch]$Packaged,                    # run the packaged game from tools\package.ps1 instead of the editor (no build)
     [string]$PackageDir = "",            # where tools\package.ps1 put it (default: Rim3D-packaged next to the repo)
     [string]$Resolution = "1920x1080",
-    [int]$Threads = 6,                    # cap for compiler jobs
+    [int]$Threads = 0,                    # cap for compiler jobs (0: as many as fit in free RAM, 6 GB each, 1 to 12)
     [int]$TimeoutSeconds = 300,           # the test fails itself after this long
     [string]$EngineDir = "C:\Program Files\Epic Games\UE_5.8",
     [string]$LookLabel = "",              # look test only: a word added to the Saved\Look folder's name (before, after)
@@ -70,6 +70,11 @@ if (-not $Force -and -not $BuildOnly) {
 
 # --- Build at low priority --------------------------------------------------
 if (-not $NoBuild) {
+    if ($Threads -le 0) {
+        # Parallel cl.exe took 8-9 GB each and ran the PC out of RAM (2026-12-15): one job per 6 GB free, 4 GB kept.
+        $freeGb = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+        $Threads = [math]::Max(1, [math]::Min(12, [math]::Floor(($freeGb - 4) / 6)))
+    }
     Write-Host "Building Rim3DEditor (below-normal priority, $Threads jobs)..."
     # One log per checkout, so two copies building at once don't fight over it; and a build that never ran
     # (the log couldn't be opened) keeps exit -1 instead of passing on a stale $LASTEXITCODE.

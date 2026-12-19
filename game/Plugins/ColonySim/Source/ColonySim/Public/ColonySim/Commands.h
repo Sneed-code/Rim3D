@@ -1426,6 +1426,12 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
+// stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
+struct SetCombatOptionsCommand {
+    bool recoveryTurnLock = true;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1467,7 +1473,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
-                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand>;
+                             SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
+                             SetCombatOptionsCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
