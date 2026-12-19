@@ -2783,6 +2783,12 @@ void MeleeSystem::faceFocus() {
             gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon) && combat_.isGun(reg.get<Thing>(gear->weapon).def)) {
             continue;
         }
+        // Elden Ring's commitment (sneed 2026-12-18, player and AI): from the hit to the end of the recovery the body
+        // doesn't turn, so a sidestep or roll round the attacker leaves it open. The next blow's wind-up tracks again.
+        // The Controls page turns it off (CombatSystem::recoveryTurnLock).
+        if (combat_.recoveryTurnLock() && m.phase == MeleePhase::Recovery) {
+            continue;
+        }
         face(pawn, t.x, t.y);
     }
 }

@@ -1,8 +1,15 @@
 name: Sim
 
 # The repo is public, so Actions minutes are free. To keep runs cheap anyway:
-#  - a newer push cancels the run before it;
-#  - docs-only and picture-only changes skip the run.
+#  - a newer push cancels the run before it (per branch);
+#  - docs-only and picture-only changes skip the run, and changes that touch neither the sim nor its data
+#    (Unreal-side code, PC scripts, tools) skip the C++ build and tests but still run the data checks;
+#  - compiler cache (ccache on Linux, sccache on Windows) so a typical change recompiles few files;
+#  - the long unit test is split into 4 shards that run in parallel, next to a "rest" shard with the simrun tests.
+#  - a number-tweak PR (only existing data/defs or data/tuning.json files changed, plus docs; tools/fastlane.py decides)
+#    runs only the short `fast-lane` job instead of the full build: check_defs and the sim tests that name what changed.
+#    The full run still happens on main after the merge (docs/setup/fastlane.md).
+# `ci-ok` is the one summary check: green when everything that had to run passed (skipped counts as fine).
 on:
   push:
     branches: [main]
@@ -24,26 +31,118 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    # Pinned: ubuntu-latest moved to GCC 15 on 2026-11-13, whose new false -Warray-bounds warnings (SurgeryJobs.cpp) stop the build; local and CI builds use GCC 13.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      cpp: ${{ steps.f.outputs.cpp }}
+      fast: ${{ steps.f.outputs.fast }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/fastlane.py
+          sparse-checkout-cone-mode: false
+      - id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Always run everything on main, by hand, or if the file list can't be read.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo cpp=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if ! gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[] | "\(.status)\t\(.filename)"' > changes.txt; then
+            echo cpp=true >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          cut -f2 changes.txt > files.txt
+          cat changes.txt
+          # Number tweaks only: the short fast-lane job instead of the full build (tools/fastlane.py).
+          if python3 tools/fastlane.py --files changes.txt; then
+            echo fast=true >> "$GITHUB_OUTPUT"; echo cpp=false >> "$GITHUB_OUTPUT"; exit 0
+          else
+            echo fast=false >> "$GITHUB_OUTPUT"
+          fi
+          # The sim, its data, the build files and the CI itself decide whether C++ must be built and tested.
+          if grep -qE '^(game/Plugins/|data/|\.github/|CMakeLists\.txt)' files.txt; then cpp=true; else cpp=false; fi
+          echo "cpp=$cpp" >> "$GITHUB_OUTPUT"
+
+  # Number-tweak PRs (docs/setup/fastlane.md): defs checked, then only the sim tests that name the changed defs or
+  # rules files, plus the def loading tests and a one-day simrun. The compiler cache from main makes the build a few
+  # cache hits and a link, since no C++ changed.
+  fast-lane:
+    needs: changes
+    if: needs.changes.outputs.fast == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Check data files
+        run: python3 tools/check_defs.py
+      - name: Pick the tests
+        id: t
+        run: |
+          f=$(python3 tools/fastlane.py --tests HEAD^1 HEAD)
+          echo "$f"
+          echo "filter=$f" >> "$GITHUB_OUTPUT"
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
+      - name: Build
+        run: |
+          ccache --max-size=1G
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build --config Release --parallel 4 --target colonysim_tests simrun
+          ccache -s
+      - name: Tests that name what changed
+        working-directory: build
+        run: ./colonysim_tests "${{ steps.t.outputs.filter }}"
+      - name: One day of the sim
+        run: ./build/simrun --seed 1 --size 64 --days 1 --png build/smoke.png
+
+  build-and-test:
+    # Pinned: ubuntu-latest moved to GCC 15 on 2026-11-13, whose new false -Warray-bounds warnings (SurgeryJobs.cpp) stop the build; local and CI builds use GCC 13.
+    name: build-and-test (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [unit-1, unit-2, unit-3, unit-4, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ccache
+        run: sudo apt-get install -y --no-install-recommends ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
       - name: Configure
-        run: cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release
+        run: |
+          ccache --max-size=1G
+          cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
       # Four jobs at a time: with a bare --parallel make starts one compiler per source file, the 16 GB runner
       # runs out of memory and GitHub kills it ("the runner has received a shutdown signal").
+      # The unit shards only need the unit test binary; "rest" needs simrun too.
       - name: Build
-        run: cmake --build build --config Release --parallel 4
+        run: |
+          if [ "${{ matrix.shard }}" = rest ]; then t=all; else t=colonysim_tests; fi
+          cmake --build build --config Release --parallel 4 --target $t
+          ccache -s
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: python3 tools/ci_shard.py build ${{ matrix.shard }}
       - name: Map picture
+        if: matrix.shard == 'rest'
         run: ./build/simrun --seed 42 --size 512 --days 1 --png map.png
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'rest'
         with:
           name: map-preview
           path: map.png
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'rest'
         with:
           name: replay-Linux
           path: |
@@ -52,22 +151,44 @@ jobs:
             build/colony-rooms.recorded.json
             build/colony-cook.recorded.json
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'rest'
         with:
           name: save-Linux
           path: build/straight.save
 
-  # Windows (MSVC), same tests as Linux.
+  # Windows (MSVC), same tests as Linux. Ninja (not the Visual Studio generator) so the compiler cache can wrap cl.
   build-and-test-windows:
+    name: build-and-test-windows (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.cpp == 'true'
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [unit-1, unit-2, unit-3, unit-4, rest]
     steps:
       - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - name: Configure
-        run: cmake -S game/Plugins/ColonySim -B build -DCMAKE_BUILD_TYPE=Release
+        shell: bash
+        run: |
+          cmake -S game/Plugins/ColonySim -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+        env:
+          SCCACHE_GHA_ENABLED: "true"
       - name: Build
-        run: cmake --build build --config Release --parallel
+        shell: bash
+        run: |
+          if [ "${{ matrix.shard }}" = rest ]; then t=all; else t=colonysim_tests; fi
+          cmake --build build --parallel 4 --target $t
+          sccache --show-stats
+        env:
+          SCCACHE_GHA_ENABLED: "true"
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        shell: bash
+        run: python tools/ci_shard.py build ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'rest'
         with:
           name: replay-Windows
           path: |
@@ -76,6 +197,7 @@ jobs:
             build/colony-rooms.recorded.json
             build/colony-cook.recorded.json
       - uses: actions/upload-artifact@v4
+        if: matrix.shard == 'rest'
         with:
           name: save-Windows
           path: build/straight.save
@@ -85,6 +207,7 @@ jobs:
   # byte, so a save made on the PC loads in the cloud.
   replay-cross-platform:
     needs: [build-and-test, build-and-test-windows]
+    if: needs.changes.outputs.cpp == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -111,9 +234,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check data files
         run: python3 tools/check_defs.py
+      # The Unreal-side C++ can only be compiled on sneed's PC; this catches the usual PC build breakers here first
+      # (shadowed names C4456/C4458/C4459, sim headers not included, unity name clashes, unbalanced braces).
+      - name: Check Unreal-side C++ (uecheck)
+        run: |
+          python3 -m pip install --quiet tree-sitter==0.25.2 tree-sitter-cpp==0.23.4
+          python3 tools/uecheck.py
       - name: Check save sections
         run: python3 tools/check_save_sections.py
       - name: Check sound sources
         run: python3 tools/sound_assets.py --check
       - name: Importer tests
         run: python3 -m unittest discover -s tools/tests -v
+
+  # The one summary check. Skipped jobs (no C++ change) count as fine; failed or cancelled ones do not.
+  ci-ok:
+    if: always()
+    needs: [changes, fast-lane, build-and-test, build-and-test-windows, replay-cross-platform, data]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Summarise
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" = true ]; then exit 1; fi
