@@ -25,6 +25,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
@@ -910,6 +911,9 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 	{
 		HideSignature = (HideSignature ^ static_cast<uint64>(Room)) * 1099511628211ULL;
 	}
+	// Glass houses (glass-houses.md) draw their own glass roofs: no thin roof over their floors or walls.
+	const colony::GlassHouses& Glass = Sim->GetSim()->glassHouses();
+	HideSignature = (HideSignature ^ (Glass.changes() + 0x9E37ULL)) * 1099511628211ULL;
 	if (bBuilt && Snapshot.roofChanges == LastRoofChanges && HideSignature == LastRoofHideSignature)
 	{
 		return;
@@ -941,7 +945,7 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 	for (const colony::CellPos& Cell : Snapshot.roofCells)
 	{
 		// The roofs of rooms upstairs are drawn with the upper floors (ULevelsSubsystem).
-		if (Map.onGround(Cell) && !Hidden.Contains(Map.index(Cell)))
+		if (Map.onGround(Cell) && !Hidden.Contains(Map.index(Cell)) && Glass.houseOfWallOrFloor(Cell) == nullptr)
 		{
 			const int32 Index = Map.index(Cell);
 			Flags[Index] = 1;

@@ -1,0 +1,33 @@
+{
+  "comment": "Photoreal wall kits (sneed 2026-12-14, docs/design/wall-kits.md). Each kit is a set of modelled pieces (Neon: wood and stone; Codex Astra 6.3: steel) laid piece by piece by ColonySim/WallKit.h. 'kits': the layout numbers (metres) and how many variants of each piece the kit has; its meshes are /Game/Rim3D/Generated/Buildings/<Kit>_<Piece>[_<Letter>]/SM_<same> (codex_art.json, art steps codex-models and codex-art). A kit whose meshes are not imported on this PC is not used (the wall is drawn as before). 'use': which wall def and stuff draws with which kit. Wall thickness is the def's visual.link.thickness.",
+  "kits": {
+    "WallKit_Sandstone": {"style": "Masonry", "course": 0.25, "blockLength": 0.5, "tooth": 0.25, "fillRecess": 0.015,
+      "variants": {"Block": 6, "Half": 3, "Lintel": 1, "Fill": 1}, "holeDust": "Stone"},
+    "WallKit_Granite": {"style": "Masonry", "course": 0.25, "blockLength": 0.5, "tooth": 0.25, "fillRecess": 0.015,
+      "variants": {"Block": 6, "Half": 3, "Lintel": 1, "Fill": 1}, "holeDust": "Stone"},
+    "WallKit_Limestone": {"style": "Masonry", "course": 0.25, "blockLength": 0.5, "tooth": 0.25, "fillRecess": 0.012,
+      "variants": {"Block": 6, "Half": 3, "Lintel": 1, "Fill": 1}, "holeDust": "Stone"},
+    "WallKit_Marble": {"style": "Masonry", "course": 0.25, "blockLength": 0.5, "tooth": 0.25, "fillRecess": 0.012,
+      "variants": {"Block": 6, "Half": 3, "Lintel": 1, "Fill": 1}, "holeDust": "Stone"},
+    "WallKit_Slate": {"style": "Masonry", "course": 0.1, "blockLength": 0.5, "tooth": 0.25, "fillRecess": 0.03,
+      "variants": {"Block": 6, "Half": 3, "Lintel": 1, "Fill": 1}, "holeDust": "Stone"},
+    "WallKit_WoodPlank": {"style": "Plank", "course": 0.2, "board": 0.025, "studSpacing": 0.5,
+      "variants": {"Plank": 6, "Stud": 1, "Plate": 1, "CornerBoard": 1, "EndBoard": 1}, "holeDust": "Wood"},
+    "WallKit_WoodLog": {"style": "Log", "course": 0.25, "overhang": 0.2, "fillRecess": 0.025,
+      "variants": {"Log": 6, "HalfLog": 2, "Fill": 1}, "holeDust": "Wood"},
+    "WallKit_Steel": {"style": "Steel", "sheet": 0.02, "frame": 0.05,
+      "variants": {"Sheet_1": 2, "Sheet_2": 2, "Sheet_3": 2, "Post": 1, "Rail": 1, "CornerAngle": 1}, "holeDust": "Metal",
+      "sounds": {"bullet": "SteelWall_Bullet", "ricochet": "SteelWall_Ricochet", "pierce": "SteelWall_Pierce", "blunt": "SteelWall_Blunt",
+        "blade": "SteelWall_Blade", "tear": "SteelWall_Tear", "collapse": "SteelWall_Collapse", "creak": "SteelWall_Creak"}}
+  },
+  "use": [
+    {"def": "Wall", "stuff": "BlocksSandstone", "kit": "WallKit_Sandstone"},
+    {"def": "Wall", "stuff": "BlocksGranite", "kit": "WallKit_Granite"},
+    {"def": "Wall", "stuff": "BlocksLimestone", "kit": "WallKit_Limestone"},
+    {"def": "Wall", "stuff": "BlocksMarble", "kit": "WallKit_Marble"},
+    {"def": "Wall", "stuff": "BlocksSlate", "kit": "WallKit_Slate"},
+    {"def": "Wall", "stuff": "WoodLog", "kit": "WallKit_WoodPlank"},
+    {"def": "LogWall", "stuff": "WoodLog", "kit": "WallKit_WoodLog"},
+    {"def": "Wall", "stuff": "Steel", "kit": "WallKit_Steel"}
+  ]
+}
