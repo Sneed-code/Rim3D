@@ -332,9 +332,15 @@ void UWallHoleSubsystem::UpdateWalls()
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.half.z));
 			KitKey = HoleMix(KitKey, HoleFloatBits(Box.yaw));
 		}
+		uint64 HolesNow = HoleMix(0x401EULL, View.holeCount);
+		for (uint32 H = 0; H < View.holeCount; ++H)
+		{
+			HolesNow = HoleMix(HolesNow, static_cast<uint64>(Snapshot.holes[View.firstHole + H].damage));
+		}
 		const TSharedPtr<const wfx::Kit>* KitFound = Kits.Find(KitKey);
 		if (!KitFound)
 		{
+			WaitingHoles.FindOrAdd(Pair.Key, HolesNow);
 			bSettled = false;
 			if (!KitsBuilding.Contains(KitKey))
 			{
@@ -349,7 +355,11 @@ void UWallHoleSubsystem::UpdateWalls()
 			continue;
 		}
 		Seen.Add(Pair.Key);
-		const bool bNew = !Walls.Contains(Pair.Key);
+		// New to us: a load or a wall coming into view shows its holes without chunks, but a wall struck again while its
+		// kit was being made (a burst of fire on a fresh wall) is live damage and throws its pieces.
+		uint64 HolesWhenWaiting = 0;
+		const bool bWasWaiting = WaitingHoles.RemoveAndCopyValue(Pair.Key, HolesWhenWaiting);
+		const bool bNew = !Walls.Contains(Pair.Key) && !(bWasWaiting && HolesWhenWaiting != HolesNow);
 		FHoled& Wall = Walls.FindOrAdd(Pair.Key);
 		Wall.SeenFrame = Frame;
 		Wall.Level = Info.Level;
