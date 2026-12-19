@@ -13,3 +13,6 @@ flexible metal conduit with die-cast junction boxes (`visual.cableArt`), and the
 much more detailed Neon models. **Repair is now Y** (only when the selection can be repaired), so R and E turn a thing
 being moved. **God mode ripens sown crops in 5 seconds.** **The fitting models assume 0.5 m walls** (opening 0.8 m wide,
 sleeve 0.5 m deep); thinner walls need new models.
+
+2026-12-19: merged main after #635 (25 cm walls, wall kits). Coolers and vents now join the wall kit with their opening,
+and their models are fitted to the thinner wall at import (`wallSqueeze`, `wall-fittings.md`).

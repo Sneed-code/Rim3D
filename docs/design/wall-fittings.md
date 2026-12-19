@@ -42,3 +42,11 @@ CoolerSplit (indoor unit + sleeve + line set down the hot face, part `Louvre`: c
 half-metre ribbed run), and new Piano and PokerTable models (PianoNeon, PokerTableNeon briefs, copied over the Codex
 GLBs; the old ones are in Rim3D_Codex\_replaced_7gbsjl). All keep the brief's origin (`keepOrigin`, `turn` none) except
 the piano and poker table.
+
+## Thin walls and wall kits (2026-12-19, after #635)
+
+Stone and wood walls are now 25 cm thick and drawn from photoreal kits (`wall-kits.md`). A cooler or vent beside a kit
+wall is laid by the kit as that wall with an opening (sill 2/3 up, lintel 15 cm under the top, half width 0.4 m), so the
+blocks run on through it; with no kit, the old box wall with the opening is drawn. The Neon models were made for a 50 cm
+wall: their prep entries carry `"wallSqueeze": {"from": 0.25, "to": 0.125}`, which fits what is inside the wall to the
+new thickness and moves what stands out on each face (indoor unit, line set, grille lips) in to the new faces.
