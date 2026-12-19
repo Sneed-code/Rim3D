@@ -104,6 +104,61 @@ Construction::Construction(Map& map, Things& things, Plants& plants, const DefDa
         numbers_.betweenWallsCells = static_cast<int>(rules->integer("betweenWallsCells", numbers_.betweenWallsCells));
         numbers_.earthMaxM = rules->number("earthMaxM", numbers_.earthMaxM);
     }
+    frameShare_.assign(defs_.size(), 1.0f);
+    glazing_.resize(defs_.size());
+    for (size_t i = 0; i < defs_.size(); ++i) {
+        const Def& d = defs_.get(DefId{static_cast<uint32_t>(i)});
+        if (d.kind() != "Things" || !d.has("building.phases")) {
+            continue;
+        }
+        frameShare_[i] = static_cast<float>(std::clamp(d.number("building.phases.frameShare", 0.5), 0.05, 0.95));
+        for (size_t k = 0; k < d.count("building.phases.glazing"); ++k) {
+            const DefId item = defs_.idOf("Things", d.textAt("building.phases.glazing", k));
+            if (item.valid()) {
+                glazing_[i].push_back(item);
+            }
+        }
+    }
+}
+
+float Construction::frameShare(DefId def) const {
+    return def.valid() && def.value < frameShare_.size() ? frameShare_[def.value] : 1.0f;
+}
+
+bool Construction::isGlazingMaterial(DefId def, DefId item) const {
+    if (!def.valid() || def.value >= glazing_.size()) {
+        return false;
+    }
+    const std::vector<DefId>& g = glazing_[def.value];
+    return std::find(g.begin(), g.end(), item) != g.end();
+}
+
+float Construction::workCap(const ConstructionSite& site, DefId def) const {
+    if (site.hasAllMaterials()) {
+        return site.workTotal;
+    }
+    const float share = frameShare(def);
+    if (share >= 1.0f) {
+        return 0.0f;
+    }
+    for (const MaterialCount& m : site.materials) {
+        if (m.have < m.needed && !isGlazingMaterial(def, m.item)) {
+            return 0.0f;
+        }
+    }
+    return site.workTotal * share;
+}
+
+bool Construction::canWork(const ConstructionSite& site, DefId def) const {
+    if (site.stage != ConstructionStage::Frame) {
+        return false;
+    }
+    return site.hasAllMaterials() || site.workDone < workCap(site, def);
+}
+
+bool Construction::framing(const ConstructionSite& site, DefId def) const {
+    const float share = frameShare(def);
+    return share < 1.0f && site.workDone < site.workTotal * share;
 }
 
 // ---- Costs ----------------------------------------------------------------------------------

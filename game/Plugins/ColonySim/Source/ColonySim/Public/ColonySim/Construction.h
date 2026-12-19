@@ -164,6 +164,19 @@ public:
     // work type), the work follows the stuff's `workToMake` factor, and the finished piece has a quality.
     bool isArt(DefId def) const;
 
+    // Built in stages (`building.phases`, docs/design/glass-houses.md "Building one"): a glass house wall's steel frame
+    // goes up first, then it is glazed. The frame stage is `frameShare` of the work and needs every material but the
+    // glazing ones (glass); the glazing needs them all. A def without phases is one stage.
+    float frameShare(DefId def) const;
+    bool isGlazingMaterial(DefId def, DefId item) const;
+    // How far a site's work may go with what has been delivered: all of it with every material in, the frame stage's
+    // share with every frame material in, else 0.
+    float workCap(const ConstructionSite& site, DefId def) const;
+    // A builder can work on the site now: it is a frame and its work is short of workCap.
+    bool canWork(const ConstructionSite& site, DefId def) const;
+    // The site is (still) in its frame stage: phased and its work short of the frame share.
+    bool framing(const ConstructionSite& site, DefId def) const;
+
     // ---- What a building costs --------------------------------------------------------------
     // True if the def is a Things def of category Building that can be built (it has
     // `stats.workToBuild`).
@@ -330,6 +343,8 @@ private:
     void clearFootprint(Entity building, const CellRect& rect, bool blocksMovement, bool standable);
     int stackLimit(DefId def) const;
 
+    std::vector<float> frameShare_;              // by def: the frame stage's share of the work, 1 for one stage
+    std::vector<std::vector<DefId>> glazing_;    // by def: the glazing materials
     Map& map_;
     Things& things_;
     Plants& plants_;
