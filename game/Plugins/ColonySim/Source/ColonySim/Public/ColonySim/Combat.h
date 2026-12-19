@@ -605,6 +605,10 @@ public:
     RollPhase rollPhase(Entity pawn) const;
     // True from the command to the end of the recovery: the pawn is not its player's to move.
     bool rollLocked(Entity pawn) const { return rollPhase(pawn) != RollPhase::Idle; }
+    // Elden Ring's commitment (sneed 2026-12-18, SetCombatOptionsCommand, the Controls page's tick box): a pawn locked on
+    // with melee stops turning at its swing's hit and stays as it struck through the recovery. On by default.
+    bool recoveryTurnLock() const { return recoveryTurnLock_; }
+    void setRecoveryTurnLock(bool on) { recoveryTurnLock_ = on; }
     int rollStepsLeft(Entity pawn) const;
     // Whether bullets pass through the pawn right now.
     bool hitProof(Entity pawn) const;
@@ -753,6 +757,7 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the
     // way it falls, away from (fromX, fromY), and its growth: docs/design/structure-damage.md "Falling trees"). True if it died.

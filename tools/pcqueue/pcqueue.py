@@ -8,7 +8,7 @@ session that drops never stops a job, and the next job starts by itself. Waiting
 Unreal or Blender job, for the quiet hours to end) happens here, never in a Claude session polling on a timer.
 
     python pcqueue.py add --name update --cwd C:\\Dev\\Rim3D -- python tools\\update.py
-    python pcqueue.py test --branch <branch> --pr N --smokes melee --merge   PR test in the shared warm copy (prtest.py)
+    python C:/Dev/Rim3D-backlog/backlog.py add N melee   PR test (its own line, docs/setup/pcqueue.md)
     python pcqueue.py status                 runner alive? pending, running and the last finished jobs
     python pcqueue.py wait <id> [--max 9]    block until the job ends (or --max minutes), then print its result
     python pcqueue.py show <id>              result and log tail of one job
@@ -159,7 +159,7 @@ DEFAULTS.update({"nightPause": True,
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 19
+RUNNER_VERSION = 21
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
 STATES = ("pending", "running", "done", "logs", "cancel", "pieces")
@@ -638,13 +638,10 @@ PCQ_STAMP = re.compile(r"^(\d{8}-\d{6})-")
 
 
 def pcqRetryStamp(old_id):
-    """The time stamp a retry of old_id is queued under (sneed 2026-12-18): the first retry of a fixed PR keeps the
-    old job's stamp, so it keeps its place in line (jobs run in id order); a retry of a retry gets a new one, so a PR
-    that keeps failing can't hold the front. None: use the time now."""
+    """The time stamp a retry of old_id is queued under (sneed 2026-12-18): every retry of a fixed PR keeps the
+    original job's stamp, so it keeps its place in line (jobs run in id order). None: no stamp in old_id, use now."""
     m = PCQ_STAMP.match(old_id or "")
-    if not m or re.search(r"-retry(-\d+)?$", old_id):
-        return None
-    return m.group(1)
+    return m.group(1) if m else None
 
 
 def pcqMakeJob(root, name, cmd, cwd, stamp=None, **opts):
@@ -690,8 +687,8 @@ def cmdAdd(a):
         sys.exit("pcqueue add: give the command after --")
     if not a.allow_oneoff and pcqOneOffTest(a.name, cmd, a.lane):
         sys.exit("pcqueue add: this looks like a PR test of your own (a clone and a full build, 1-2.5 h). Use\n"
-                 "  pcqueue.py test --branch <branch> --pr <n> --merge [--smokes ...]\n"
-                 "(batched in the warm copy). For a test that is not a PR test, add --allow-oneoff.")
+                 f"  python {PR_LINE} add <PR number> [smokes]\n"
+                 "(the PR test line). For a test that is not a PR test, add --allow-oneoff.")
     if a.shell:
         cmd = " ".join(cmd)
     job = pcqMakeJob(a.dir, a.name, cmd, a.cwd, timeoutMin=a.timeout, anytime=a.anytime or None,
@@ -703,16 +700,40 @@ def cmdAdd(a):
     print(job["id"])
 
 
+# The PC's PR test line (sneed 2026-12-18): one PR at a time, each in its own copy. `test` on the PC's own queue goes there.
+PR_LINE = r"C:\Dev\Rim3D-backlog\backlog.py"
+
+
+def pcqToPrLine(a, smokes):
+    """Puts the PR in the PR test line instead of the queue. None when this is not the PC's own queue (tests, other
+    folders) or the line's script is missing."""
+    if os.path.normcase(os.path.abspath(a.dir)) != os.path.normcase(os.path.abspath(DEFAULT_DIR)):
+        return None
+    if not Path(PR_LINE).exists():
+        return None
+    if not a.pr:
+        print("PR tests go through the PR test line now and need the PR number: "
+              f"python {PR_LINE} add <PR number> [smokes]", file=sys.stderr)
+        return 2
+    print(f"PR tests go through the PR test line now: python {PR_LINE} add {a.pr} (no job id, nothing to wait for)",
+          flush=True)
+    kw = {"creationflags": 0x08000000} if IS_WIN else {}
+    return subprocess.run([sys.executable, PR_LINE, "add", str(a.pr)] + smokes, **kw).returncode
+
+
 def cmdTest(a):
-    """A PR test: built and smoke-tested in the shared warm copy, batched with other PR tests (prtest.py)."""
+    """A PR test. On the PC it goes to the PR test line (pcqToPrLine); elsewhere it is a queue job (prtest.py)."""
     smokes = [t.strip() for t in (a.smokes or "").split(";" if ";" in (a.smokes or "") else ",") if t.strip()]
+    code = pcqToPrLine(a, smokes)
+    if code is not None:
+        return sys.exit(code)
     tag = a.tag or (a.branch.rsplit("-", 1)[-1] if a.branch.startswith("claude/") else None)
     stamp = pcqRetryStamp(a.retry_of) if a.retry_of else None
     name = a.name or f"{tag or 'pr'}-test"
     if a.retry_of:
         name += "-retry"
         if not stamp:
-            print(f"(a retry of a retry, or no time stamp in {a.retry_of}: queued at the back of the line)", file=sys.stderr)
+            print(f"(no time stamp in {a.retry_of}: queued at the back of the line)", file=sys.stderr)
     job = pcqMakeJob(a.dir, name, ["prtest"], None, stamp=stamp, retryOf=a.retry_of, kind="prtest", branch=a.branch,
                      pr=a.pr, smokes=smokes, merge=a.merge or None, require=a.require or None, solo=a.solo or None,
                      tag=tag, thread=a.thread, timeoutMin=a.timeout, art=False if a.no_art else None)
@@ -948,7 +969,7 @@ def pcqFailureText(job):
     if errs:
         lines.append("```\n" + "\n".join(str(e) for e in errs[:15]) + "\n```")
     lines.append(f"Log on the PC: `{job.get('log', '')}`. Fix it, push, and queue the PC test again "
-                 "(`pcqueue.py test --branch ... --pr ... --merge`).")
+                 f"(`python {PR_LINE} add <PR number> [smokes]`).")
     return "\n\n".join(lines)
 
 
@@ -2261,7 +2282,7 @@ def main(argv=None):
                    help="side lane: may run beside the same thread's other side jobs (they wait for each other otherwise)")
     p.add_argument("cmd", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmdAdd)
-    p = sub.add_parser("test", help="queue a PR test in the shared warm copy (one PR at a time, prints its id)")
+    p = sub.add_parser("test", help="put a PR in the PC's PR test line (same as backlog.py add)")
     p.add_argument("--branch", required=True)
     p.add_argument("--pr", type=int, default=None)
     p.add_argument("--smokes", default="", help="smoke tests, comma separated; use ; to separate when a test has "
@@ -2271,7 +2292,7 @@ def main(argv=None):
     p.add_argument("--solo", action="store_true", help="(kept for old callers: every PR test runs alone now)")
     p.add_argument("--no-art", action="store_true", help="don't run the branch's art steps in the warm copy")
     p.add_argument("--retry-of", default=None, metavar="OLD_ID",
-                   help="the failed test's job id: the first retry of a fixed PR keeps that job's place in line")
+                   help="the failed test's job id: a retry of a fixed PR keeps the original job's place in line")
     p.add_argument("--name", default=None)
     p.add_argument("--tag", default=None, help="thread tag (default: the branch's last word)")
     p.add_argument("--thread", default=None)

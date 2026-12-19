@@ -2032,6 +2032,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
+        combat_->setRecoveryTurnLock(options->recoveryTurnLock);
+        return;
+    }
     if (const auto* day = std::get_if<SetDayLengthCommand>(&command)) {
         if (!dayMinutesValid(day->minutes)) {
             commandFailed(id, "a day lasts 48 to 120 minutes, not " + std::to_string(day->minutes));

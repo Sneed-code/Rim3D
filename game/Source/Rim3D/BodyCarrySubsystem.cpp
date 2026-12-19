@@ -26,6 +26,9 @@
 
 static TAutoConsoleVariable<int32> GBodyCarry(TEXT("Pawns.CarryOnBack"), 1,
 	TEXT("1: a carried downed pawn or corpse rides on its carrier's back, back to back, glued there; 0: left where it lies."));
+static TAutoConsoleVariable<int32> GBodyCarryHoldWrists(TEXT("Pawns.CarryHoldWrists"), 0,
+	TEXT("1: the carrier's hands hold the carried body's wrists at its chest (its arms over the carrier's shoulders); 0 (sneed 2026-12-14): ")
+	TEXT("the carrier's arms move as they always do and the carried arms hang limp behind."));
 
 namespace
 {
@@ -77,6 +80,10 @@ namespace
 	constexpr float BodyCarryHipsBehind = 16.0f;
 	/** Balls round the carrier's shins, feet and forearms that the carried knees and feet keep out of (cm). */
 	constexpr float BodyCarryLimbBall = 16.0f;
+	// Limp hanging arms (Pawns.CarryHoldWrists 0): how far out behind the carrier's back the wrists hang, cm.
+	constexpr float BodyCarryArmHangBack = 10.0f;
+	// And out to the side, off the carrier's back (cm).
+	constexpr float BodyCarryArmHangOut = 12.0f;
 	/** The carried body sits this far to the carrier's right (cm). 0: off the middle the backs no longer match (tried 7). */
 	constexpr float BodyCarrySideOffset = 0.0f;
 	constexpr float BodyCarryKneeMax = 105.0f;
@@ -1080,7 +1087,8 @@ void UBodyCarrySubsystem::SetHands(FCarry& Carry, float Alpha)
 	ASimPawnActor* Carrier = Carry.Carrier.Get();
 	ASimPawnActor* Carried = Carry.Carried.Get();
 	USkeletalMeshComponent* SeatMesh = Carry.SeatMesh.Get();
-	const bool bOn = Alpha > 0.0f && SeatMesh && Carry.bGlued;
+	const bool bHold = GBodyCarryHoldWrists.GetValueOnGameThread() != 0;
+	const bool bOn = Alpha > 0.0f && SeatMesh && Carry.bGlued && bHold;
 	const FTransform SeatWorld = SeatMesh ? SeatMesh->GetSocketTransform(Carry.SeatBone) : FTransform::Identity;
 	// The carrier's hands close over the carried wrists at its chest.
 	if (USkeletalMeshComponent* Mesh = Carrier ? HoldDraw::VisibleMesh(*Carrier) : nullptr)
@@ -1257,6 +1265,23 @@ void UBodyCarrySubsystem::HoldGlued(FCarry& Carry, float DeltaTime, float RealDe
 	// The carrier's back as a plane in the carried body's space (normal out behind it), for the hanging legs.
 	const FVector BackOut = -Carry.Seat.Front;
 	const FVector ClearNormal = Carry.Rel.InverseTransformVectorNoScale(BackOut).GetSafeNormal();
+	if (GBodyCarryHoldWrists.GetValueOnGameThread() == 0)
+	{
+		// The arms hang limp (sneed 2026-12-14: the carrier's arms bent up "like chicken wings" holding the wrists at its
+		// chest; they should just work normally while it hauls someone): from the carried shoulders down by gravity, a
+		// little out behind the carrier's back so its own arms swing clear of them. ElbowAt is the top of the carrier's
+		// shoulder in the carried body's space (ArmTargets); the solve starts at the carried shoulder itself.
+		const float BodyUnit = FMath::Max(0.01f, static_cast<float>(CompWorld.GetScale3D().X));
+		for (int32 Hand = 0; Hand < 2; ++Hand)
+		{
+			const FVector Top = ElbowAt[Hand];
+			// Off the side of the carrier's back (leaning over, straight down would go into it), behind its own arms.
+			const FVector Outward = Carry.Rel.InverseTransformVectorNoScale(Side[Hand] == 0 ? -Carry.Seat.Right : Carry.Seat.Right).GetSafeNormal();
+			WristAt[Hand] = Top + Carry.SwayDown * (70.0f / BodyUnit) + ClearNormal * (BodyCarryArmHangBack / BodyUnit) + Outward * (BodyCarryArmHangOut / BodyUnit);
+			// The elbow's bend toward the carried body's own back (its elbows point that way when the arm hangs).
+			ElbowAt[Hand] = Top + Carry.SwayDown * (30.0f / BodyUnit) - ClearNormal * (8.0f / BodyUnit);
+		}
+	}
 	FCarryClear ClearAll;
 	TArray<FPlane>& ClearPlanes = ClearAll.Walls;
 	ClearPlanes.Emplace(Carry.Rel.InverseTransformPosition(BackOut * (BodyCarryBackSkin / Carry.Seat.UnitCm)), ClearNormal);

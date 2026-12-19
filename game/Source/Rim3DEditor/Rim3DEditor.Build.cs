@@ -27,7 +27,7 @@ public class Rim3DEditor : ModuleRules
 			"IKRig", "IKRigEditor", "Slate", "SlateCore",
 		});
 		// LiveFireArt: copies of the Niagara Fluids gas templates (docs/design/live-fire.md).
-		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "NiagaraCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Niagara", "NiagaraCore", "NiagaraEditor" });
 		// PawnLooks.h: names shared with the game module.
 		PrivateIncludePaths.Add(Path.Combine(ModuleDirectory, "..", "Rim3D"));
 	}

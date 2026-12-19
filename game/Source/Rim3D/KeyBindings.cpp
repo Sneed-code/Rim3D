@@ -375,6 +375,25 @@ namespace Rim3DKeys
 		}
 	}
 
+	bool IsRecoveryTurnLockEnabled()
+	{
+		bool bEnabled = true;
+		if (GConfig)
+		{
+			GConfig->GetBool(KeyBindSection, TEXT("RecoveryTurnLock"), bEnabled, GGameUserSettingsIni);
+		}
+		return bEnabled;
+	}
+
+	void SetRecoveryTurnLockEnabled(bool bEnabled)
+	{
+		if (GConfig)
+		{
+			GConfig->SetBool(KeyBindSection, TEXT("RecoveryTurnLock"), bEnabled, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+	}
+
 	// sneed 2026-11-29: with a gun in hand the lock-on keeps its target but leaves the camera free, unless this is on.
 	bool IsRangedFocusCameraEnabled()
 	{
@@ -485,6 +504,11 @@ namespace Rim3DKeys
 		if (ImGui::Checkbox("Auto focus: lock on to a melee enemy who locks on to you nearby (melee in hand), or swings at you", &bAutoFocus))
 		{
 			SetAutoFocusAttackerEnabled(bAutoFocus);
+		}
+		bool bTurnLock = IsRecoveryTurnLockEnabled();
+		if (ImGui::Checkbox("Commit to attacks: locked on, no turning from the hit until the attack's recovery ends (you and enemies)", &bTurnLock))
+		{
+			SetRecoveryTurnLockEnabled(bTurnLock);
 		}
 		bool bRangedCamera = IsRangedFocusCameraEnabled();
 		if (ImGui::Checkbox("Lock the camera on your focus with a gun in hand too (melee and fists always do)", &bRangedCamera))
