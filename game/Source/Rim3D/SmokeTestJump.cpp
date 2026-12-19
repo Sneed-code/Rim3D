@@ -20,6 +20,14 @@ namespace
 {
 	const FVector JumpSmokeOrigin(-1750000.0, 0.0, 0.0);
 
+	/** The most the hips may move up or down in one frame of Seconds after the landing (cm): 6 cm at 30 frames a second
+	 *  or faster, and the same speed (180 cm/s) over a longer frame. A busy PC runs the smoke at 8 to 15 frames a second,
+	 *  and an honest settle then covers more than 6 cm in one frame (the parkour smoke's pops had the same cause, 12-08). */
+	double JumpSmokeAllowedPelvisStep(double Seconds)
+	{
+		return FMath::Max(6.0, 180.0 * Seconds);
+	}
+
 	struct FJumpSmokeState
 	{
 		colony::Entity Me = colony::kNoEntity;
@@ -36,6 +44,8 @@ namespace
 		double MinFootInAir = 1.0e9;    // below nought: the feet went into the ground
 		double MaxPelvisSpeedAfter = 0.0;  // the hips' fastest up or down in the 0.6 s after the touchdown (cm/s)
 		double MaxPelvisStepAfter = 0.0;   // their biggest one-frame move up or down then (cm)
+		double WorstPelvisShareAfter = 0.0;  // the worst of those against what its frame's length allowed (over 1: a glitch)
+		double WorstPelvisSecondsAfter = 0.0;  // that frame's length (s)
 		double MaxHeight = 0.0;
 		double LastPelvisZ = 0.0;
 		bool bHavePelvis = false;
@@ -52,6 +62,7 @@ namespace
 			Age = 0.0f;
 			JumpAt = LandedAt = -1.0f;
 			FootAtTouchdown = MaxFootLastTenth = MaxPelvisSpeedAfter = MaxPelvisStepAfter = MaxHeight = 0.0;
+			WorstPelvisShareAfter = WorstPelvisSecondsAfter = 0.0;
 			MinFootInAir = 1.0e9;
 			bHavePelvis = false;
 			LowAfter = 1.0e9;
@@ -141,6 +152,12 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		{
 			const double Step = FMath::Abs(Pelvis - State->LastPelvisZ);
 			State->MaxPelvisStepAfter = FMath::Max(State->MaxPelvisStepAfter, Step);
+			const double Share = Step / JumpSmokeAllowedPelvisStep(Delta);
+			if (Share > State->WorstPelvisShareAfter)
+			{
+				State->WorstPelvisShareAfter = Share;
+				State->WorstPelvisSecondsAfter = Delta;
+			}
 			State->MaxPelvisSpeedAfter = FMath::Max(State->MaxPelvisSpeedAfter, Step / Delta);
 		}
 		if (State->bLanded && State->Age - State->LandedAt <= 1.6f)
@@ -196,8 +213,17 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		{
 			Fail(FString::Printf(TEXT("%s: a foot went %.1f cm into the ground in the jump"), Name, -State->MinFootInAir));
 		}
-		// No snap after it (the glitch): the hips settle, they don't jump.
-		if (State->MaxPelvisStepAfter > 6.0)
+		// No snap after it (the glitch): the hips settle, they don't jump. Switch jumpSlowFrames off: the old flat 6 cm.
+		if (SmokeSwitch(TEXT("jumpSlowFrames")))
+		{
+			if (State->WorstPelvisShareAfter > 1.0)
+			{
+				Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one %.0f ms frame after the landing (a glitch; %.1f cm allowed)"), Name,
+					State->WorstPelvisShareAfter * JumpSmokeAllowedPelvisStep(State->WorstPelvisSecondsAfter), State->WorstPelvisSecondsAfter * 1000.0,
+					JumpSmokeAllowedPelvisStep(State->WorstPelvisSecondsAfter)));
+			}
+		}
+		else if (State->MaxPelvisStepAfter > 6.0)
 		{
 			Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame after the landing (a glitch)"), Name, State->MaxPelvisStepAfter));
 		}
