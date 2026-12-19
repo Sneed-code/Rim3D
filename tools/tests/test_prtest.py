@@ -255,13 +255,15 @@ class WarmFlow(unittest.TestCase):
             return [p for p in (self.queue / "pending").glob("*.json")
                     if (pcqueue.pcqRead(p) or {}).get("kind") == "game-update"]
         try:
-            (line / "todo.json").write_text('[{"pr": 1, "status": "merged"}, {"pr": 2, "status": "failed"}]')
+            (line / "todo.json").write_text('[{"pr": 1, "status": "merged"}, {"pr": 2, "status": "todo"}]')
             self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
             self.assertEqual(updates(), [])  # the line has PRs: it runs one update when it is empty
             self.assertTrue((line / "update.due").exists())
             (line / "settings.json").write_text('{"updateAfterEachMerge": true}')
             self.assertFalse(prtest.prLineBusy())
             (line / "settings.json").unlink()
+            (line / "todo.json").write_text('[{"pr": 2, "status": "failed"}]')
+            self.assertFalse(prtest.prLineBusy())  # a failed PR waits on its fix: it doesn't hold back the update
             (line / "todo.json").write_text('[{"pr": 1, "status": "merged"}]')
             self.assertEqual(prtest.mergeWhenGreen(self.queue, test), 0)
         finally:

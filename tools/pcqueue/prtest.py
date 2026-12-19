@@ -901,7 +901,8 @@ def prLineBusy(home=None):
         todo = json.loads((home / "todo.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    return any(e.get("status") in ("todo", "running", "failed") for e in todo)
+    # A failed PR waits on its thread's fix and doesn't hold back the update (line fix 2, 2026-12-19).
+    return any(e.get("status") in ("todo", "running") for e in todo)
 
 
 def mergePr(queue, cfg, j, wait_min=None):
