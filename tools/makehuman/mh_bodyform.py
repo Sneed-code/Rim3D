@@ -53,11 +53,13 @@ def log_default(*a):
 def engine_dna(name):
     """Where the engine keeps the body type <name>.dna (UE_ROOT, or where tools/update.py looks for the engine)."""
     roots = [os.environ.get("UE_ROOT", "")]
-    try:
-        sys.path.insert(0, os.path.join(REPO, "tools"))
-        import update
-        roots.append(update.DEFAULT_ENGINE)
-    except Exception:
+    try:  # tools/update.py's DEFAULT_ENGINE, read as text (importing it inside Blender would run its setup)
+        import re
+        with open(os.path.join(REPO, "tools", "update.py"), encoding="utf-8") as f:
+            m = re.search(r'^DEFAULT_ENGINE = r"([^"]+)"', f.read(), re.M)
+        if m:
+            roots.append(m.group(1))
+    except OSError:
         pass
     roots += [r"C:\Program Files\Epic Games\UE_5.8", r"C:\Program Files\Epic Games\UE_5.9"]
     for root in [r for r in roots if r]:
