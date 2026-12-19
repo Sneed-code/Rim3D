@@ -598,6 +598,17 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 p.delay = 0.15f;
                 out.push_back(p);
             }
+            // A building that names how it breaks (`break`, then its pieces landing, `debris`): the star port's kit.
+            if (const Def* wrecked = soundDef(db, e.def); wrecked != nullptr) {
+                if (const std::string cue = soundSlot(*wrecked, "break"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
+                    out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z + 1.0f));
+                }
+                if (const std::string cue = soundSlot(*wrecked, "debris"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
+                    SoundPlay d = soundAt(cue.c_str(), e.x, e.y, e.z);
+                    d.delay = 0.7f;
+                    out.push_back(d);
+                }
+            }
             break;
         }
         case EventType::ShieldBlocked:
@@ -641,20 +652,6 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::PodOpened: out.push_back(soundAt("Pod_Hatch", e.x, e.y, e.z + 1.0f)); break;
-        case EventType::BuildingWrecked: {
-            // A building that names how it breaks (`break`, then its pieces landing, `debris`): the star port's kit.
-            const Def* wrecked = soundDef(db, e.def);
-            if (wrecked == nullptr) break;
-            if (const std::string cue = soundSlot(*wrecked, "break"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
-                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z + 1.0f));
-            }
-            if (const std::string cue = soundSlot(*wrecked, "debris"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
-                SoundPlay p = soundAt(cue.c_str(), e.x, e.y, e.z);
-                p.delay = 0.7f;
-                out.push_back(p);
-            }
-            break;
-        }
         case EventType::RecipeDone: {
             // A recipe that names its finish (`doneSound`: a flying machine powering up on the star port's pad).
             const Def* recipe = soundDef(db, e.def);
