@@ -259,6 +259,11 @@ void USmokeTestSubsystem::BuildFloodPhases()
 			return;
 		}
 		B->Submit(colony::DestroyThingCommand{Sim->map().buildingAt(State->Tank)});
+		// Four sim seconds of surge stepped here, so the check below holds at any frame rate; then 1x for the pictures.
+		for (int32 I = 0; I < 120; ++I)
+		{
+			B->StepOnce();
+		}
 		B->SetSpeed(1);
 		Frame(10.0f, 12.0f, 5.0f);
 	};
@@ -306,6 +311,11 @@ void USmokeTestSubsystem::BuildFloodPhases()
 					Map.setGroundHeight(C, Table - 0.6f);
 				}
 			}
+		}
+		// Eight sim seconds of inflow stepped here, so the check holds at any frame rate.
+		for (int32 I = 0; I < 240; ++I)
+		{
+			Bridge()->StepOnce();
 		}
 		Frame(8.0f, 10.0f, 7.0f);
 	};
@@ -362,6 +372,7 @@ void USmokeTestSubsystem::BuildFloodPhases()
 				}
 			}
 		}
+		Bridge()->StepOnce();  // the sandbags exist before the check, at any frame rate
 		Notes.Add(FString::Printf(TEXT("river piers: %d sandbags set in the current"), Placed));
 		if (Placed == 0)
 		{

@@ -2,6 +2,7 @@
 // model the Flood builds from it (docs/design/flood.md, River currents).
 #include "RiverKit/RiverKit.h"
 
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Map.h"
@@ -332,4 +333,21 @@ TEST_CASE("River currents: on a generated map the routed river keeps the generat
     CHECK(off / flowing < 0.15);
     CHECK(fastest > 0.8f);
     CHECK(fastest < 2.0f);
+}
+
+TEST_CASE("River currents: sandbags spawned by command in the shallows remake the currents (the flood smoke's river_piers)") {
+    RiverKitMap r;
+    const colony::RiverModel* model = r.sim->flood().river();
+    RIVERKIT_REQUIRE(model != nullptr);
+    const uint64_t before = model->version;
+    const colony::CellPos c{24, 23, 0};
+    r.sim->submit(colony::SpawnThingCommand{"Sandbags", c});
+    r.sim->step();
+    CHECK(r.sim->map().buildingAt(c) != colony::kNoEntity);
+    model = r.sim->flood().river();
+    RIVERKIT_REQUIRE(model != nullptr);
+    CHECK(model->version > before);
+    float vx = 0.0f, vy = 0.0f;
+    r.sim->map().flowAt(c, vx, vy);
+    CHECK(vx == 0.0f);  // sandbags block the current like a wall
 }
