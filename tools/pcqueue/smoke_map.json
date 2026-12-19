@@ -21,6 +21,7 @@
     {"paths": ["*Water*", "*Flood*"], "smokes": ["water"]},
     {"paths": ["*Power*", "*Cooler*"], "smokes": ["power"]},
     {"paths": ["*Horizon*", "*OuterLand*", "*Outland*"], "smokes": ["horizon"]},
+    {"paths": ["*Mountain*", "*Waterfall*", "*TerrainSubsystem*", "*/Map.cpp", "*WaterArt*"], "smokes": ["mountains", "water"]},
     {"paths": ["*Save*", "*Snapshot*"], "smokes": ["saves"]}
   ],
   "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange", "battle", "carry", "animals", "fire"]
