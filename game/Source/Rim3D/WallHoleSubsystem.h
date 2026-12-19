@@ -76,6 +76,11 @@ private:
 		uint8 Dust = 3;       // EImpactDust
 		bool bMetal = false;
 		uint32 SeenFrame = 0;
+		/** A kit wall (UWallKitSubsystem): its kit pieces are its laid pieces; only laid pieces with a gap are drawn here. */
+		bool bKitWall = false;
+		TArray<int32> KitPieceOf;   // laid box -> UWallKitSubsystem piece
+		TArray<bool> KitAffected;   // per laid box: drawn here (some of it is gone)
+		TArray<int32> KitHidden;    // UWallKitSubsystem pieces hidden there
 	};
 
 	/** A chunk in the air or lying as rubble. */
