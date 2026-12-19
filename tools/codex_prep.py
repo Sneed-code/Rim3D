@@ -601,7 +601,8 @@ def prep(src_root, name, entry):
         for part in parts:
             objs = [o for o in meshes if part_of(o.name, [part])]
             if objs:
-                kept.append(join(objs, f"{name}_{part}"))
+                # A part named with the model's own name in front (the workshop kit's "<Piece>__C01" chunks) keeps it.
+                kept.append(join(objs, part if part.startswith(name) else f"{name}_{part}"))
                 meshes = [o for o in meshes if o not in objs]
             else:
                 print(f"CODEXPREP {name}: no object for part {part}")
@@ -628,7 +629,19 @@ def prep(src_root, name, entry):
             if s.material and s.material not in mats:
                 mats.append(s.material)
     slots = {}
+    # "sharedSlots": <folder> (the vehicle workshop kit): every material keeps its own name as its slot and its maps are
+    # written once to assets/raw/codex/<folder>/, shared by all pieces that use it (GunArt "sharedMaterialDir").
+    shared = entry.get("sharedSlots")
     for i, m in enumerate(mats):
+        if shared:
+            slot = re.sub(r"\.\d+$", "", m.name)
+            shared_dir = os.path.join(OUT, shared)
+            os.makedirs(shared_dir, exist_ok=True)
+            done = os.path.exists(os.path.join(shared_dir, f"T_{slot}_BaseColor.png"))
+            files = [] if done else write_textures(m, slot, shared_dir)
+            slots[slot] = {"from": m.name, "maps": sorted(files), "shared": shared}
+            m.name = slot
+            continue
         slot = name if len(mats) == 1 else f"{name}_{i}"
         # A projectile's light (batch 17): a material named <Name>_Glow keeps that name, so GunArt gives it M_GunGlow.
         if len(mats) > 1 and re.sub(r"\.\d+$", "", m.name).lower().endswith("_glow") and f"{name}_Glow" not in slots:
