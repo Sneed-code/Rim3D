@@ -84,6 +84,18 @@ WalkIntoResult walkInto(const std::shared_ptr<const DefDatabase>& defs, const st
         }
         const Footprint* footprint = reg.try_get<Footprint>(thing);
         rect = footprint != nullptr ? footprint->rect() : CellRect{20, 20, 1, 1, 0};
+        // A model reaching past its cells (the missile launcher's erector lies 10 m out): the walkers start off its shape.
+        int minX = rect.minX;
+        int minY = rect.minY;
+        int maxX = rect.minX + rect.sizeX - 1;
+        int maxY = rect.minY + rect.sizeY - 1;
+        for (const SolidPlate& p : sim.map().solids().platesOf(thing)) {
+            minX = std::min(minX, static_cast<int>(std::floor(p.minX + 0.01f)));
+            minY = std::min(minY, static_cast<int>(std::floor(p.minY + 0.01f)));
+            maxX = std::max(maxX, static_cast<int>(std::floor(p.maxX - 0.01f)));  // a shape ending on a cell's edge stays out of it
+            maxY = std::max(maxY, static_cast<int>(std::floor(p.maxY - 0.01f)));
+        }
+        rect = CellRect{minX, minY, maxX - minX + 1, maxY - minY + 1, 0};
     }
     out.placed = true;
     const int midX = rect.minX + rect.sizeX / 2;
