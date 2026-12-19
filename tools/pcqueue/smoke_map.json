@@ -10,6 +10,8 @@
     {"paths": ["*Carry*"], "smokes": ["carry"]},
     {"paths": ["*Animal*", "data/defs/Animals/*", "data/defs/Races/*"], "smokes": ["animals"]},
     {"paths": ["*Building*", "*Wall*", "*Roof*", "*Ceiling*", "*Breakage*", "*Break*", "data/defs/Buildings/*"], "smokes": ["buildings"]},
+    {"paths": ["*WallHole*", "*WallFracture*", "*Holes*"], "smokes": ["holes"]},
+    {"paths": ["*Breakage*", "*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
     {"paths": ["*Levels*", "*Stairs*", "*Storey*"], "smokes": ["levels"]},
     {"paths": ["*Fire*", "*Blast*", "*Gas*", "*Explosion*"], "smokes": ["fire"]},
     {"paths": ["*Creator*", "*PawnLooks*", "*PawnFaces*", "*StrandHair*", "*Hair*", "*MetaHuman*", "*Garment*", "*Clothes*"], "smokes": ["newgame -TimeoutSeconds 480", "clothes"]},

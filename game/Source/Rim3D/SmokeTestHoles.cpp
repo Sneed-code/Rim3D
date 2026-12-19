@@ -160,8 +160,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	FPhase Shots;
 	Shots.Name = TEXT("holes_shots");
 	Shots.WarmupSeconds = 0.0f;
-	Shots.MeasureSeconds = 4.0f;
-	Shots.ScreenshotAt = 3.8f;
+	// Long enough at a few frames a second (the PC busy with a game: 5 fps on 19 Dec) for every shot, the kits built on
+	// worker threads and the walls drawn; the checks are on what got drawn, not on time.
+	Shots.MeasureSeconds = 14.0f;
+	Shots.ScreenshotAt = 13.8f;
 	Shots.Setup = [=, this]()
 	{
 		State->ShotsFired = 0;
@@ -177,27 +179,29 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		{
 			return;
 		}
-		FRandomStream Rand(1000 + State->ShotsFired);
-		entt::registry& Reg = Sim->things().registry();
-		for (const colony::Entity Wall : State->Middles)
+		for (int32 Burst = 0; Burst < 4 && State->ShotsFired < HoleSmokeShots; ++Burst, ++State->ShotsFired)
 		{
-			const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
-			const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
-			if (!Hp || !At)
+			FRandomStream Rand(1000 + State->ShotsFired);
+			entt::registry& Reg = Sim->things().registry();
+			for (const colony::Entity Wall : State->Middles)
 			{
-				continue;
+				const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
+				const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
+				if (!Hp || !At)
+				{
+					continue;
+				}
+				colony::TraceHit Hit;
+				Hit.kind = colony::ProjectileHitKind::Building;
+				Hit.thing = Wall;
+				// A tight group a little left of the middle of the south face, chest high.
+				Hit.x = At->x + Rand.FRandRange(-0.25f, 0.2f);
+				Hit.y = At->y - 0.25f;
+				Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.9f, 1.8f);
+				// Each takes about 2% of the wall's hit points (half of it, as a bullet does to buildings).
+				Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 			}
-			colony::TraceHit Hit;
-			Hit.kind = colony::ProjectileHitKind::Building;
-			Hit.thing = Wall;
-			// A tight group a little left of the middle of the south face, chest high.
-			Hit.x = At->x + Rand.FRandRange(-0.25f, 0.2f);
-			Hit.y = At->y - 0.25f;
-			Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.9f, 1.8f);
-			// Each takes about 2% of the wall's hit points (half of it, as a bullet does to buildings).
-			Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 		}
-		++State->ShotsFired;
 	};
 	Shots.Verify = [=, this]()
 	{
@@ -247,7 +251,8 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		for (const colony::Entity Wall : State->Middles)
 		{
 			const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
-			if (!At)
+			const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
+			if (!At || !Hp)
 			{
 				continue;
 			}
@@ -257,7 +262,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 			Ex.y = At->y - 1.3f;
 			Ex.z = Sim->map().heightAt(Ex.x, Ex.y) + 0.9f;
 			Ex.radius = 2.5f;
-			Ex.damage = 14.0f;
+			// Bombs hit walls 24x (building 2, impassable 2, wall 2, blast bonus 3): 14 would be 336 and wreck the wall
+			// outright (PC test at a4104efb), so this one takes about a third of what it has left, and the repair phase
+			// still has a holed wall to mend.
+			Ex.damage = FMath::Clamp(static_cast<float>(Hp->current) * 0.35f / 24.0f, 1.0f, 14.0f);
 			Ex.damageType = Sim->defs().idOf("DamageTypes", "Bomb");
 			Ex.seed = ++Seed;
 			Sim->combat().explode(Ex);
@@ -332,6 +340,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		if (!Sim)
 		{
 			return;
+		}
+		if (const UWallHoleSubsystem* H = Holes())
+		{
+			State->GoneAfterHits = H->GetStats().PiecesGone;
 		}
 		entt::registry& Reg = Sim->things().registry();
 		for (const colony::Entity Wall : State->Middles)
