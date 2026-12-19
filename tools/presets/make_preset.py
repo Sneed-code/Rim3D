@@ -224,10 +224,16 @@ def make_def(name, e, things, entry):
         ours.append("power")
     if e.get("storage"):
         d.setdefault("building", {})["storeShows"] = e["storage"]
-        ours.append("building.storeShows: stored things drawn at the model's Slot sockets (code task)")
+        ours.append("building.storeShows: stores `slots` stacks of its `stores` groups (StorageRules), drawn at the model's Slot sockets")
     if e.get("sleepingSlots"):
         d.setdefault("building", {})["sleepingSlots"] = e["sleepingSlots"]
-        ours.append("building.sleepingSlots: a bunk sleeps two (code task)")
+        d["building"]["bunk"] = True
+        # Mattress heights (m) per bunk: the model's Sleep0, Sleep1... sockets if it has them, else a standard bunk.
+        socks = sorted((s for s in (entry or {}).get("sockets", []) or []
+                        if isinstance(s, dict) and str(s.get("name", "")).startswith("Sleep")), key=lambda s: s["name"])
+        heights = [round(float(s["at"][2]), 3) for s in socks] if len(socks) >= e["sleepingSlots"] else [0.45, 1.55]
+        d["visual"]["sleepHeights"] = heights[:e["sleepingSlots"]]
+        ours.append("building.bunk, visual.sleepHeights: a bunk sleeps two, one above the other (storage-buildings.md)")
     if e["kind"] == "door":
         d["visual"]["doorLeaf"] = {"motion": e.get("motion", "hinge")}
         if e.get("distance"):

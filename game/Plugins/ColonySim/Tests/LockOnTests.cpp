@@ -267,3 +267,87 @@ TEST_CASE("Lock-on: a gunman backs off from a man rushing in with a knife, and s
     CHECK(furthest > 0.7f);
     CHECK(shots >= 1);
 }
+
+namespace {
+
+// Swings the locked-on hero at an enemy east of it, runs to the hit, then moves the enemy round to its north for the
+// recovery. Returns the steps of recovery it kept facing east, and the facing cosine to the enemy when it ended.
+struct LockTestRecovery {
+    int recoverySteps = 0;
+    int keptSteps = 0;
+    float cosAtEnd = 1.0f;
+    float cosAfter = 0.0f;
+};
+
+LockTestRecovery lockTestRecovery(bool turnLock) {
+    LockTestRecovery out;
+    auto sim = lockTestSim(97);
+    const Entity hero = lockTestHero(*sim, 30.5f, 30.5f, "Melee_Longsword");
+    const Entity enemy = lockTestPawn(*sim, 31.7f, 30.5f);  // to its east, in reach
+    if (!turnLock) {
+        sim->submit(SetCombatOptionsCommand{false});
+    }
+    sim->submit(FocusCommand{hero, enemy, FocusMode::Set});
+    sim->step();
+    if (sim->melee().focusOf(hero) != enemy) {
+        return out;
+    }
+    sim->submit(MeleeCommand{hero, enemy});
+    entt::registry& reg = sim->things().registry();
+    // Only the test moves the enemy (no dodge or walk).
+    auto park = [&](float x, float y) {
+        Position& p = reg.get<Position>(enemy);
+        p.x = x;
+        p.y = y;
+        if (Mover* mv = reg.try_get<Mover>(enemy)) {
+            mv->path.clear();
+            mv->vx = 0.0f;
+            mv->vy = 0.0f;
+        }
+    };
+    bool hit = false;
+    for (int s = 0; s < 120 && !hit; ++s) {
+        park(31.7f, 30.5f);
+        sim->step();
+        hit = reg.all_of<Melee>(hero) && reg.get<Melee>(hero).phase == MeleePhase::Recovery;
+    }
+    if (!hit) {
+        return out;
+    }
+    const Posture before = reg.get<Posture>(hero);
+    for (int s = 0; s < 300; ++s) {
+        park(30.5f, 31.7f);  // stepped round to its north
+        sim->step();
+        if (reg.get<Melee>(hero).phase != MeleePhase::Recovery) {
+            break;
+        }
+        ++out.recoverySteps;
+        const Posture& now = reg.get<Posture>(hero);
+        if (now.facingX * before.facingX + now.facingY * before.facingY > 0.99f) {
+            ++out.keptSteps;
+        }
+        out.cosAtEnd = lockTestFacingCos(*sim, hero, enemy);
+    }
+    for (int s = 0; s < 3; ++s) {
+        park(30.5f, 31.7f);
+        sim->step();
+    }
+    out.cosAfter = lockTestFacingCos(*sim, hero, enemy);
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("Lock-on: from the hit to the end of the recovery the attacker doesn't turn (sneed 2026-12-18)") {
+    const LockTestRecovery on = lockTestRecovery(true);
+    MESSAGE("recovery " << on.recoverySteps << " steps, kept its facing " << on.keptSteps);
+    CHECK(on.recoverySteps > 6);
+    CHECK(on.keptSteps == on.recoverySteps);  // open to the enemy at its side the whole recovery
+    CHECK(on.cosAtEnd < 0.3f);
+    CHECK(on.cosAfter > 0.95f);  // recovered: the lock turns it round again
+    // Settings > Controls turns it off: the lock keeps facing the enemy through the recovery, as before.
+    const LockTestRecovery off = lockTestRecovery(false);
+    CHECK(off.recoverySteps > 6);
+    CHECK(off.keptSteps < 2);
+    CHECK(off.cosAtEnd > 0.95f);
+}

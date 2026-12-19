@@ -105,6 +105,8 @@ public:
 	void MarkCellDirty(colony::CellPos Cell);
 	/** Says the plant in a cell changed (PlantRemoved, PlantHarvested). */
 	void MarkPlantDirty(colony::CellPos Cell);
+	/** Leaves the plant in a cell out of its chunk while something else draws it (a burning tree's own copy). */
+	void SetPlantSuppressed(colony::CellPos Cell, bool bSuppressed);
 	/**
 	 * Cosmetic clearings: sim plants whose stem stands within a clearing are not drawn (the character screen keeps trees off
 	 * the people on show, the title camera's circle is kept free of trunks). Each is X, Y (sim metres), a radius in metres,
@@ -209,6 +211,7 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> PlantMeshes;
 	TArray<FVector4f> PlantClearings;
+	TSet<int32> SuppressedPlants;
 
 	/** Rim3D's own materials for the Megascans plants (FoliageMaterials commandlet), by mesh slot; kept alive here. */
 	UPROPERTY()

@@ -11,6 +11,8 @@ tools/update-and-play.bat runs this and then starts the game on the title screen
                                        (after the steps were run by hand)
   python tools/update.py --force hair-grow blood-art   run these steps even if nothing changed
   python tools/update.py --no-pull --no-build --offline   skip parts (offline: skip steps that need internet)
+  python tools/update.py --build       compile even when only data or docs changed since the last build (the fast lane
+                                       skips that compile: docs/setup/fastlane.md)
   python tools/update.py --jobs 1      one art step at a time (default: up to 4 Blender/Python steps beside one Unreal)
 
 Exit code: 0 all done, 1 an art step failed (the game still runs, without that step's update), 2 the pull or the build
@@ -63,9 +65,28 @@ STEPS_FILE = ROOT / "tools" / "art_steps.json"
 PROJECT = ROOT / "game" / "Rim3D.uproject"
 STATE_DIR = ROOT / "game" / "Saved" / "ArtSteps"
 STAMPS_FILE = STATE_DIR / "stamps.json"
+BUILD_STAMP = STATE_DIR / "build.json"  # the commit the last good compile here was made from (fast lane)
 SOURCE_DIRS = [ROOT / "game" / "Source" / "Rim3DEditor", ROOT / "game" / "Source" / "Rim3D"]
 DEFAULT_ENGINE = r"C:\Program Files\Epic Games\UE_5.8"
-DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
+BLENDER_DIR = r"C:\Program Files\Blender Foundation"
+
+
+def find_blender():
+    """The BLENDER environment variable if it names a real file, else the newest installed Blender (so a Blender
+    upgrade, e.g. 5.2 to 5.3, never silently stops the Blender art steps again, as it did 2026-12-14 to 12-17)."""
+    env = os.environ.get("BLENDER")
+    if env and Path(env).exists():
+        return env
+    found = []
+    for exe in Path(BLENDER_DIR).glob("Blender */blender.exe"):
+        try:
+            found.append((tuple(int(x) for x in exe.parent.name.split()[1].split(".")), str(exe)))
+        except (IndexError, ValueError):
+            continue
+    return max(found)[1] if found else (env or str(Path(BLENDER_DIR) / "Blender" / "blender.exe"))
+
+
+DEFAULT_BLENDER = find_blender()
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -453,6 +474,48 @@ def main_known_bad():
 
 
 REFUSED = "refused"
+PAUSE_EXIT = 75  # the PC queue's night pause (tools/pcqueue/pcqueue.py PAUSE_EXIT)
+
+
+def pause_due(now=None):
+    """The PC queue's night pause (sneed 2026-12-18): a queue job past PCQUEUE_PAUSE_AT (22:45) finishes the compile or
+    art steps it is on and starts no new one; the queue runs it again at PCQUEUE_RESUME_AT (09:00) and the stamps make
+    it go on from the next step. Outside the queue (update-and-play) these are not set: never pauses."""
+    a, b = os.environ.get("PCQUEUE_PAUSE_AT"), os.environ.get("PCQUEUE_RESUME_AT")
+    if not a or not b:
+        return False
+    try:
+        a = [int(x) for x in a.split(":")]
+        b = [int(x) for x in b.split(":")]
+    except ValueError:
+        return False
+    now = now or time.localtime()
+    t, start, end = now.tm_hour * 60 + now.tm_min, a[0] * 60 + a[1], b[0] * 60 + b[1]
+    if start == end:
+        return False
+    return start <= t < end if start < end else (t >= start or t < end)
+
+
+def piece_done(name):
+    """One more finished part in the queue's pieces file (the queue then says "paused after part N")."""
+    job, qdir = os.environ.get("PCQUEUE_JOB"), os.environ.get("PCQUEUE_DIR")
+    if not job or not qdir or os.environ.get("PCQUEUE_PIECES") == "0":
+        return
+    path = Path(qdir) / "pieces" / f"{job}.json"
+    try:
+        st = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        st = {}
+    st.setdefault("done", []).append(name)
+    st.setdefault("data", {})
+    st["part"] = len(st["done"])
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.part")
+        tmp.write_text(json.dumps(st, indent=1), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def release_lock():  # also run at exit, so a failed or interrupted update never leaves the lock
@@ -587,6 +650,44 @@ def progress_line(done, total, names, elapsed, compile_nm=None):
     return ", ".join(parts)
 
 
+def head_sha(root=ROOT):
+    r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def save_build_stamp(root=ROOT, stamp=None):
+    sha = head_sha(root)
+    if sha:
+        path = Path(stamp or BUILD_STAMP)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"sha": sha, "when": time.strftime("%Y-%m-%d %H:%M")}), encoding="utf-8")
+
+
+def build_up_to_date(root=ROOT, stamp=None):
+    """The fast lane (docs/setup/fastlane.md): None when the last good compile here was made from a commit and every file
+    changed since then (committed or not) is one the Unreal build never reads (data, docs: tools/fastlane.py
+    NO_COMPILE), else the reason a compile is needed."""
+    try:
+        sha = json.loads(Path(stamp or BUILD_STAMP).read_text(encoding="utf-8")).get("sha")
+    except (OSError, ValueError, AttributeError):
+        return "no record of the last build"
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import fastlane
+    except ImportError:
+        return "tools/fastlane.py missing"
+    out = []
+    for args in (["diff", "--name-only", sha, "HEAD"], ["status", "--porcelain", "--untracked-files=no"]):
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            return "git could not compare with the last build"
+        out += [ln[3:] if args[0] == "status" else ln for ln in r.stdout.splitlines() if ln.strip()]
+    paths = [p.split(" -> ")[-1].strip().strip('"') for p in out]
+    if fastlane.compileNeeded(paths):
+        return "code or build files changed since the last build"
+    return None
+
+
 def build(engine, threads=None):
     jobs = f"{threads} jobs" if threads else "the build governor sets the pace"
     say(f"building the game ({jobs}); log in game/Saved/ArtSteps/logs/build.log")
@@ -615,7 +716,7 @@ def build(engine, threads=None):
 def update(args):
     steps = load_steps()
     stamps = load_stamps()
-    blender = os.environ.get("BLENDER", DEFAULT_BLENDER)
+    blender = find_blender()
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
@@ -644,6 +745,8 @@ def update(args):
     ran = set()
     try:
         code = run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, args.jobs)
+        if code == PAUSE_EXIT:
+            return code
     except KeyboardInterrupt:
         # Ctrl+C or a closed window: whatever was running is left half done, so it is not stamped (done or failed)
         # and runs again on the next update.
@@ -819,6 +922,18 @@ def cache_store(step, key, before, root=None, cache=None):
     return len(wrote)
 
 
+def cache_relocate(path, root):
+    """A cached materials.json names its textures by full path, in the copy that made them: point it at this folder.
+    (2026-12-19: the game's bodies failed because that copy was deleted.)"""
+    text = path.read_text(encoding="utf-8")
+    here = json.dumps(str(root))[1:-1].replace("\\", "\\\\")  # JSON text, and escaped again for re.sub
+    new = re.sub(r'(?<=")[A-Za-z]:[^"]*?(?=(?:\\\\|/)game(?:\\\\|/)Saved(?:\\\\|/))', here, text)
+    if new != text:
+        st = path.stat()
+        path.write_text(new, encoding="utf-8", newline="")
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+
+
 def cache_restore(step, key, root=None, cache=None):
     """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
     root = Path(root or ROOT)
@@ -833,6 +948,8 @@ def cache_restore(step, key, root=None, cache=None):
             dst = root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(entry / "files" / rel, dst)
+            if dst.name == "materials.json":
+                cache_relocate(dst, root)
         os.utime(entry, None)  # recently used: kept longer
     except OSError:
         return False
@@ -899,6 +1016,11 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             if decision not in ("run", "covered"):
                 if decision in ("wait", "failed"):
                     say(f"- {name}: {why}")
+                if decision == "wait":
+                    # A missing tool must not leave art silently stale (the game then lacks meshes and every PR's
+                    # smoke test fails for a reason no one sees): count it as a failed step, so the update says so.
+                    say(f"ERROR: {name} cannot run, it {why}: install it or set the environment variable")
+                    failed.append(name)
                 pending.remove(entry)
                 finished.add(name)
                 continue
@@ -946,6 +1068,7 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")
         if outcome == "ok":
+            piece_done(name)
             ran.add(name)
             stamp_done(stamps, step)
             if name in before:
@@ -965,10 +1088,21 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     total = sum(1 for d in decisions if d[1] in ("run", "covered"))
     began = time.time()
     last_tick = [began]
+    paused = False
     try:
         while True:
-            start_ready()
+            if not paused and pending and pause_due():
+                paused = True
+                msg = "night pause: finishing the art steps running now, starting no new one"
+                say(msg)
+                queue_note(msg)
+            if not paused:
+                start_ready()
             if not running:
+                if paused:
+                    save_stamps(stamps)
+                    say("paused for the night; the PC queue resumes from the next art step at 9 am")
+                    return PAUSE_EXIT
                 if pending:  # can't happen (steps only wait for earlier ones); run the rest one by one
                     for step, _, _ in pending:
                         deps[step["name"]] = set()
@@ -1026,6 +1160,7 @@ def main(argv=None):
     p.add_argument("--no-pull", action="store_true")
     p.add_argument("--main", action="store_true", help="switch to main first even if this is not the game folder")
     p.add_argument("--no-build", action="store_true")
+    p.add_argument("--build", action="store_true", help="compile even if only data or docs changed since the last build")
     p.add_argument("--no-art", action="store_true")
     p.add_argument("--seed-art-cache", action="store_true",
                    help="store the current output of up-to-date cached art steps in the art cache, change nothing else")
@@ -1061,11 +1196,23 @@ def run_update(args):
             return 3
         if not got and current_branch() != "main":
             return 2
-    if not args.no_build and not build(args.engine, args.threads):
-        say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
-        lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()
-        print("\n".join(lines[-25:]))
-        return 2
+    if not args.no_build and not args.build:
+        why = build_up_to_date()
+        if why is None:
+            say("only data or docs changed since the last build: no compile needed (fast lane, docs/setup/fastlane.md)")
+            args.no_build = True
+        else:
+            say(f"compiling: {why}")
+    if not args.no_build and pause_due():
+        say("night pause: not starting the compile; the PC queue resumes this update at 9 am")
+        return PAUSE_EXIT
+    if not args.no_build:
+        if not build(args.engine, args.threads):
+            say("the build failed; the last lines of game/Saved/ArtSteps/logs/build.log:")
+            lines = (STATE_DIR / "logs" / "build.log").read_text(encoding="utf-8", errors="replace").splitlines()
+            print("\n".join(lines[-25:]))
+            return 2
+        save_build_stamp()
     if args.no_art:
         return 0
     return update(args)

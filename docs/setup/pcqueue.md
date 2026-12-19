@@ -42,8 +42,20 @@ result waits in a file.
 - Takes the oldest pending job of each lane (build lane: in the order above). A **heavy** job (the default) first waits while `game\Saved\ArtSteps\update.lock` is held
   by a live process or `UnrealEditor-Cmd`, `UnrealBuildTool` or Blender is running (another thread's job outside the
   queue, or an update). `--light` skips that.
-- **Quiet hours** 23:30 to 09:00 (PC local time: bedtime and PC hours): no new job starts; a running one finishes.
-  `--anytime` ignores this.
+- **Quiet hours** 22:45 to 09:00 (PC local time; runner v18, was 23:30): no new job starts. `--anytime` ignores this.
+- **Night pause** (runner v18, sneed 2026-12-18): from 22:45 a running job finishes the piece it is on and starts no
+  new one. A piece is one compile, one art step (one model import), one smoke test; an Astra pass is a job of its own.
+  The job exits 75, is marked `paused after part N` (status line, `waiting`) and goes back in the queue first in line;
+  at 09:00 it resumes from part N+1 (`PcQueue\pieces\<id>.json` lists the parts done). A PR test resumes on the warm
+  copy exactly as it left it (no reset, so the PR's imported art is kept) unless the branch got new commits or another
+  job reset the copy meanwhile; then it starts over. update.py pauses between art steps and before the compile; its
+  stamps make the rerun go on from the next step. Pauses never comment on PRs, wake threads or write `problems.log`;
+  only real failures comment. **Off switch:** `"nightPause": false` in `PcQueue\settings.json` (jobs then run to their
+  end; quiet hours still start at `quietStart`).
+- **Startup repair** (runner v18): when the runner starts, a job killed mid-piece (PC shut down) is queued again and
+  redoes only its unfinished piece; git `index.lock` files in the game folder, warm and merge copies are removed when
+  no git process runs; `update.lock` files whose process is gone are removed, and if the game folder's was one (an
+  update cut off), a game update is queued to rerun update.py from main.
 - Runs the command below normal priority with no window (the build governor still limits cores), output to
   `logs\<id>.log`, stops it after `timeoutMin` (default 150 build lane, 240 side lane; **capped** at 240 build / 360
   side whatever the job asks; `prtestTimeoutMin` 240 per batch).
@@ -85,7 +97,7 @@ Runner version 3 makes that impossible:
   C:\Dev\Rim3D\game\Saved\PcQueue --update-after-merge <PR>` (waits up to 4 h, then queues one game update).
 
 - `"expires": "YYYY-MM-DD HH:MM:SS"`: a job not started by then is finished as `expired`.
-- **Daily** (settings `daily`): at 21:30 it adds `warm-main` (dropped if not started by 22:30, stopped after 110 min, so it ends before bedtime): the warm copy is set to
+- **Daily** (settings `daily`; switched off on the PC since 2026-12-18): at 21:30 it adds `warm-main` (dropped if not started by 22:30, stopped after 110 min, so it ends before bedtime): the warm copy is set to
   the game folder, built, and the full smoke set (`smoke_map.json` `full`) runs, so the next morning's PR tests start
   from a warm build and main's broken smokes show up in `done/`.
 - `restart` (written by `install.ps1`): the runner stops once nothing runs, and the task starts the new copy.
@@ -102,7 +114,7 @@ Runner version 3 makes that impossible:
   `PcQueue\settings.json` to switch it off**): a PR test whose PR changes only `lightSkipGlobs` (any `*.md`,
   `docs/**`, `tools/pcqueue/**`, the queue's tests) passes at once (`"skipped": "light"`); with `--merge` the usual
   merge job merges it on green GitHub checks (docs-only PRs run no checks: merged after 10 min with none), then the
-  normal game update. Threads keep queuing `pcqueue.py test ... --merge` as before.
+  normal game update.
 - **Light PR sweep** (`autoSweepLight`, runner v10, sneed 2026-12-17): every `sweepEveryMin` (30) outside quiet hours
   the runner lists the open PRs on GitHub; a non-draft PR of this repo that changes only `lightSkipGlobs` and has no
   job yet gets the same side-lane merge job (green checks -> merge -> one game update), with no thread needed. Each
@@ -120,49 +132,44 @@ Runner version 3 makes that impossible:
   good main (one `main-bisect` job at a time, halfway each time) until `problems.log` says "main broke at <commit>:
   <PR>". **update.py refuses** (exit 3, game left as it is) while the newest main contains the failing commit; when a
   newer main passes, a game update is queued by itself. `RIM3D_ALLOW_BAD_MAIN=1` overrides the refusal.
-- **Bigger batches when busy**: with `batchBusyAt` (8) or more PR tests waiting, a batch takes up to `batchMaxBusy` (8),
+- **Bigger batches when busy**: off since 2026-12-17 (sneed): `batchCap` (4) caps every batch; `batchMaxBusy` and `batchBusyAt` only matter once the cap is raised;
   else `batchMax` (4). Batches are one weight: light first, then heavy (art steps, build rules, and now hair, bodies,
   MetaHuman, `tools/makehuman`, editor commandlets).
 - **Self-update** no longer waits for the side lane to be empty (with Astra jobs it never was): only the build lane
   must be idle; side jobs keep running and the new runner adopts them.
 
-## PR tests: the shared warm copy (use this for every PR test)
+## PR tests: the PR test line (use this for every PR test)
 
-One copy, **`C:\Dev\Rim3D-warm`**, stays built. Don't make your own clone for a PR test any more:
+One PR at a time, each in its own copy `C:\Dev\Rim3D-pr<N>` (sneed 2026-12-18). From any PC session, in any folder:
 
 ```
-python C:\Tools\PcQueue\pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --smokes melee,gunrange --merge --thread "<title>"
+python C:\Dev\Rim3D-backlog\backlog.py add 650 melee gunrange
 ```
 
-(`--smokes` with arguments: separate with `;`, e.g. `"gunrange -GunRangeOnly=bows;melee"`; `--require <file>...`: files
-that must exist on the PC before it merges, e.g. Neon models; `--solo`: never batch; `--no-art`; job field
-`"mapSmokes": false` runs only the smokes listed. A job still running when the runner is replaced is watched to its
-end if its running JSON has `"adoptPid"`.) With folder access
-only, write the job JSON yourself: `{"id": "...", "name": "abc123-test", "kind": "prtest", "cmd": ["prtest"],
-"branch": "...", "pr": 650, "smokes": ["melee"], "merge": true, "tag": "abc123", "thread": "..."}`.
+The smoke names are optional: those `tools/pcqueue/smoke_map.json` ties to the PR's changed files are always added. Quote a
+smoke that has options: `"newgame -TimeoutSeconds 480"`. Adding a PR twice doesn't repeat it. Then do nothing more:
 
-What `tools/pcqueue/prtest.py` does, per batch (the runner puts up to 4 waiting PR tests in one batch):
+1. The line fetches main, merges the PR into it, compiles, runs the branch's art steps, then the smokes.
+   It doesn't wait for GitHub's checks to start; a check that fails ends the test like a failed smoke (sneed 2026-12-19).
+2. On a pass it merges once GitHub's checks are green too, and goes on with the next PR. The newest merged copy stays as the art source
+   for the next copy, then it is deleted.
+3. On a fail it comments on the PR with the errors. Fix it and push: the new commit is retested by itself, in the PR's old
+   place in line. A smoke that only ran out of time is tried again without a comment.
+4. No part starts between 22:45 and 09:00, or while this queue runs a build-lane job.
 
-1. **Red CI, no PC time**: a PR whose GitHub checks on its newest commit already failed is finished as `ci-red`.
-2. **Exact copy, no leftovers**: `merge --abort`, `reset --hard`, `clean -ffd` (every untracked non-ignored file);
-   `game\Content`, `assets\raw` and the third-party plugins are mirrored from the game folder with `robocopy /MIR /XJ`
-   (never through a junction; the warm copy refuses to run if any of those is a junction, and it is never deleted);
-   the art-step stamps are copied; then it checks out **the game folder's own commit** (so code and Content match) and
-   merges each PR. A conflicting PR goes back to run alone. The merges are then un-committed (`reset --soft`) so
-   Unreal's adaptive unity build compiles only the changed files on their own.
-3. **Build only when code differs** from what the warm copy was last built from (`game\Saved\Warm\state.json`
-   keys the code trees): art and data-only PRs don't compile. Changed build rules (`*.Build.cs`, `*.Target.cs`,
-   `.uproject`, `.uplugin`) clean the project's build folders first; a failed incremental build is retried once from
-   clean before the PR is blamed. Compile jobs = free RAM / 6 GB (4 GB kept).
-4. **Art steps** of the branch (`update.py --no-pull --no-build`; with main's stamps only what the branch changed runs).
-5. **Smokes**: those asked for plus those `tools/pcqueue/smoke_map.json` ties to the PR's changed files (add a rule when
-   you add a smoke test). In a batch, a failure goes back to run alone for the PRs it may belong to; the others pass.
-6. **Merge** (`--merge`): a side-lane job waits for GitHub's checks (up to 2 h), merges the PR into main from
-   `C:\Dev\Rim3D-merge` (a plain clone, never built) and queues **one** game update (a waiting update is reused).
+A failed PR holds the line until its fix is merged (sneed 2026-12-18: no shuffling), so fix it at once. The line's code is
+`tools/prline/`: change it there and raise `VERSION`; the PC installs it by itself between two PRs after the game update.
+A number-tweak PR (only existing data files and docs changed) skips the copy, compile and smokes: the line merges it on
+green checks and queues the update (`docs/setup/fastlane.md`).
 
-Results: `done\<id>.json` (`status` ok / failed / ci-red / expired, `note`, `smokes`, `errors` for a failed compile,
-`buildLog`, `smokeLogs`); logs and smoke JSON in `results\`. A thread with special checks still can queue its own
-script with `add`, but should test in the warm copy (`--cwd C:\Dev\Rim3D-warm`) only through `test`.
+**Game updates are batched** (sneed 2026-12-19): one when the line is empty. To update after every merge instead, set
+`"updateAfterEachMerge": true` in `C:\Dev\Rim3D-backlog\settings.json`; it counts from the next look, no restart, no PR.
+
+Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
+**Before you add a PR: `python3 tools/uecheck.py` must report 0 problems** (sneed 2026-12-17).
+
+`pcqueue.py test` now only passes the PR on to this line. Don't write `prtest` job files by hand: they would run in the old
+shared copy beside the line. The nightly check of main (`daily`) is switched off in the PC's `settings.json`.
 
 ## Build speed settings (all copies)
 
@@ -187,8 +194,8 @@ python C:\Tools\PcQueue\pcqueue.py cancel <id>
 ```
 
 Tell the RC session: "queue it, then keep calling `wait` until it ends, then report the result". If the RC session drops,
-the job carries on; reopen RC (or use folder access) and read `done\<id>.json`. PR tests use `test` (above), not a clone of
-your own; other jobs chain steps with `--shell` and `&&`.
+the job carries on; reopen RC (or use folder access) and read `done\<id>.json`. PR tests use the PR test line (above), not a
+clone of your own; other jobs chain steps with `--shell` and `&&`.
 
 With folder access only (no RC; the `device_bash` shell, where the queue folder is under `$HOME/mnt/Rim3D/game/Saved/PcQueue`):
 write the job as JSON, `<id>.tmp` first, then rename it to `<id>.json` in `pending/`:

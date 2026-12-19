@@ -22,3 +22,9 @@ sneed: hiding after they appear still flashes and steals his typing. Diagnosis o
   foreign usercustomize.py is left alone and reported in problems.log.
 - Briefs (`astra_backlog/briefs/_shared.md`, `codex_assets/_common.md`) tell Codex/Astra never to open windows.
 - The v11 watcher stays as a safety net for anything else.
+
+## Round 3 (runner v13): self-update no longer waits for an idle build lane
+
+v12 merged but stayed off the PC for an hour: self-update only ran with the build lane idle, and 18 PR tests ran back
+to back. Now the runner self-updates every 10 minutes whatever runs; the new runner adopts running jobs (build lane
+and PR-test batches included) by pid, as switch.py already did. v12 was force-installed with switch.py on 12-17.
