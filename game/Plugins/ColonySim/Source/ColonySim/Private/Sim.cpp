@@ -1,5 +1,6 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechWarfare.h"
 #include "ColonySim/Landings.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/OuterLand.h"
@@ -1089,6 +1090,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     patches_ = std::make_unique<PatchSystem>(*things_, map_, *health_, *fighters_, time_);
     patches_->setEventLog(&events_);
     jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
+    combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
+                                  float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+    combat_->setBurstHook([this](const Explosion& ex) { empFromBlast(ex); });
     combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
                                   float y, float z, bool player) {
         return magnetShot(pawn, weapon, ox, oy, oz, level, startCell, x, y, z, player);
@@ -3478,6 +3482,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
+    { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
@@ -4502,6 +4507,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suicideArmed = !suicide->fired;
         }
         view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
+        mechWarfareView(entity, view);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
             view.meleeStepsLeft = melee->stepsLeft;

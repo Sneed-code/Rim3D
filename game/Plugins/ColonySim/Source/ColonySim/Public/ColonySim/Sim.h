@@ -110,6 +110,7 @@ class Farming;
 class NarratorSystem;
 class DisasterSystem;
 struct Snapshot;
+struct ThingView;
 struct OtherMapView;
 class SimSaveAccess;
 class StateHasher;
@@ -652,6 +653,14 @@ private:
     bool magnetPutDown(Entity item, float x, float y, int level);
     void magnetStep();
     void podStep();
+    // War machines' domes, EMP and hacking (SimMechWarfare.cpp, docs/design/mech-warfare.md).
+    void mechWarfareStep();
+    bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
+                     float& t);
+    void empFromBlast(const Explosion& ex);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    void collapseShield(Entity pawn);
+    void mechWarfareView(Entity entity, ThingView& view) const;
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();

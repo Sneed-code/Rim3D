@@ -28,7 +28,9 @@ enum class ESimAnimalPose : uint8
 	Dead,
 	Attack,  // a melee strike (models with an Attack clip), played once
 	Shoot,   // a shot (models with a Shoot clip), played once
-	Hit      // a flinch as a blow or shot lands (models with a Hit clip), played once
+	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
+	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
+	Alert    // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
 };
 
 /**
@@ -71,6 +73,9 @@ public:
 
 	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
 	void Jolt(const FVector& Direction, float Strength);
+	/** The Astra machines' extra clips and the clips with sounds keyed to them (for the smokes). */
+	int32 GetExtraClipCount() const { return Model.Extra.Num(); }
+	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
 	/** Machine breakdowns drawn (for the smokes). */
 	int32 GetBreakdowns() const { return Breakdowns; }
 
@@ -130,6 +135,24 @@ private:
 	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
+	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
+	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
+	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
+	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
+	void PlayCueAt(const FString& Cue, FName Bone);
+	/** Sounds keyed to the frames of whatever clip plays now (assets/mech_sounds.json `events`): footsteps, servos,
+	 *  shots, impacts, each from its bone. */
+	void UpdateClipSounds();
+	/** The dome, the hack beam, the EMP pulse clip, stun and its recovery, alert, aggro (MechWarfare.h). */
+	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
+		const FVector& Location, float DeltaTime);
+	/** The clip's role by asset, for its sounds (Setup). */
+	TMap<const UAnimSequence*, FName> RoleOfClip;
+	const UAnimSequence* SoundClip = nullptr;
+	float SoundClipTime = 0.0f;
+	float DomeDebt = 0.0f;
+	float HackFxIn = 0.0f;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */

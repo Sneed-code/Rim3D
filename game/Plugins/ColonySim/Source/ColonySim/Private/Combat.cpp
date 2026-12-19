@@ -3205,6 +3205,23 @@ void CombatSystem::step(Rng& rng) {
                 continue;
             }
         }
+        // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
+        if (shieldTest_) {
+            const float maxT = hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t;
+            const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
+            float shieldT = 1.0f;
+            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, shieldT)) {
+                TraceHit dome;
+                dome.kind = ProjectileHitKind::Gone;
+                dome.t = shieldT;
+                dome.x = p.x + (nx - p.x) * shieldT;
+                dome.y = p.y + (ny - p.y) * shieldT;
+                dome.z = p.z + (nz - p.z) * shieldT;
+                impact(shot, p, dome);
+                reg.destroy(shot);
+                continue;
+            }
+        }
         if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
             breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, p.launcher);
         }
@@ -3404,6 +3421,9 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
 ExplosionResult CombatSystem::explode(const Explosion& ex) {
     ExplosionResult result;
     entt::registry& reg = things_.registry();
+    if (burstHook_ && ex.radius > 0.0f) {
+        burstHook_(ex);
+    }
     if (ex.radius <= 0.0f || ex.damage < 0.0f || (ex.damage == 0.0f && !ex.sourceDef.valid())) {
         return result;
     }

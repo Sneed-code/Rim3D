@@ -629,6 +629,27 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::PodOpened: out.push_back(soundAt("Pod_Hatch", e.x, e.y, e.z + 1.0f)); break;
+        // War machines' domes, EMP pulses and hacks (mech-warfare.md): the machine's own slots (wire_mechs.py).
+        case EventType::DomeBlocked:
+        case EventType::DomeBroken:
+        case EventType::DomeRestored:
+        case EventType::EmpBlast:
+        case EventType::MechHacked: {
+            if (e.thing == kNoEntity) break;  // a shell's or grenade's EMP: its explosion sound already plays
+            const char* slot = e.type == EventType::DomeBlocked    ? "domeHit"
+                               : e.type == EventType::DomeBroken   ? "domeDown"
+                               : e.type == EventType::DomeRestored ? "domeUp"
+                               : e.type == EventType::EmpBlast     ? "empPulse"
+                                                                   : "hack";
+            const std::string cue = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), slot, "");
+            if (cue.empty()) break;
+            if (e.type == EventType::DomeBlocked) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            } else {
+                out.push_back(soundOn(cue, e.thing));
+            }
+            break;
+        }
         case EventType::PawnAction: soundPawnAction(db, e, defOf, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded
         case EventType::PawnInjured:

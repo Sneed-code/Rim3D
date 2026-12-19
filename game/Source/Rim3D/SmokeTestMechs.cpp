@@ -31,7 +31,7 @@ namespace
 	// Every remnant drawn on its own model.
 	const TCHAR* const MechSmokeDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Tunneler"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Militor"),
 		TEXT("Mech_Centipede"), TEXT("Mech_Termite"), TEXT("Mech_Scorcher"), TEXT("Mech_HunterDrone"),
-		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion")};
+		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion"), TEXT("Mech_Disruptor")};
 	constexpr int32 MechSmokeSpacing = 7;
 	constexpr int32 MechSmokeMaxFrames = 80;
 
