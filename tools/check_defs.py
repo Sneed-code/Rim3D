@@ -178,6 +178,10 @@ EVENT_CUES = {
     "Work_PlantCut", "Work_Sow", "Work_Deconstruct", "Work_Repair", "Work_Drill", "Bed_Creak", "Work_Blowtorch",
     "Work_Build_Wood", "Work_Build_Steel", "Work_Build_Stone", "Work_Build_Electric", "Work_Build_Furniture",
     "Work_Earthworks", "Work_PlantCut_Small", "Work_PlantCut_Medium", "Work_PlantCut_Large",
+    # Steel walls (soundSteelWallCue, Codex Astra 6.3): hits, wrecks; debris landing and groans (Unreal WallHoleSubsystem)
+    "SteelWall_Bullet", "SteelWall_Ricochet", "SteelWall_Pierce", "SteelWall_Blunt", "SteelWall_Blade", "SteelWall_Tear",
+    "SteelWall_Collapse", "SteelWall_Creak", "SteelDebris_Dirt", "SteelDebris_Stone", "SteelDebris_Metal", "SteelDebris_Wood",
+    "SteelDebris_Small",
 }
 
 
