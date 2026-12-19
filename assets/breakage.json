@@ -81,12 +81,12 @@
   "categoryInside": {"Woody": "wood_end_light", "Stony": "granite_raw", "Metallic": "steel_torn", "Fabric": "cloth_weave", "Leathery": "leather_suede"},
   "kits_comment": "Pre-broken wall pieces (one cell of wall, 1 m long, 0.5 m thick, 3 m high) by stuff category, drawn in the stuff's surface: stone walls fall apart in their blocks, wooden ones in planks, metal ones in torn sheets.",
   "kits": {
-    "Kit_WallBlocks": {"category": "Stony",    "class": "stone", "size": [1.0, 0.5, 3.0], "pattern": "blocks"},
-    "Kit_WallPlanks": {"category": "Woody",    "class": "wood",  "size": [1.0, 0.5, 3.0], "pattern": "planks"},
-    "Kit_WallSheet":  {"category": "Metallic", "class": "metal", "size": [1.0, 0.5, 3.0], "pattern": "sheet"}
+    "Kit_WallBlocks": {"category": "Stony",    "class": "stone", "size": [1.0, 0.25, 3.0], "pattern": "blocks"},
+    "Kit_WallPlanks": {"category": "Woody",    "class": "wood",  "size": [1.0, 0.25, 3.0], "pattern": "planks"},
+    "Kit_WallSheet":  {"category": "Metallic", "class": "metal", "size": [1.0, 0.25, 3.0], "pattern": "sheet"}
   },
   "kitDefs_comment": "Buildings drawn from their parts that break as a kit, stretched to their size (x along the wall, y across, z up). category: the kit when it is made of no stuff (a cooler's steel housing).",
-  "kitDefs": {"Wall": {"size": [1.0, 0.5, 3.0], "category": "Stony"}, "AncientWall": {"size": [1.0, 0.5, 2.2], "category": "Stony"}, "Fence": {"size": [1.0, 0.12, 1.1], "category": "Woody"},
+  "kitDefs": {"Wall": {"size": [1.0, 0.25, 3.0], "category": "Stony"}, "LogWall": {"size": [1.0, 0.25, 3.0], "category": "Woody"}, "AncientWall": {"size": [1.0, 0.5, 2.2], "category": "Stony"}, "Fence": {"size": [1.0, 0.12, 1.1], "category": "Woody"},
               "Cooler": {"size": [1.0, 0.5, 3.0], "category": "Metallic"}, "Vent": {"size": [1.0, 0.5, 3.0], "category": "Metallic"}},
   "budget": {"maxPieces": 72, "maxTriangles": 24000, "smallPieceCm": 9.0}
 }
