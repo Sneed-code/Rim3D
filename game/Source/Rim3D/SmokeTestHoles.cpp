@@ -247,7 +247,8 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		for (const colony::Entity Wall : State->Middles)
 		{
 			const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
-			if (!At)
+			const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
+			if (!At || !Hp)
 			{
 				continue;
 			}
@@ -257,7 +258,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 			Ex.y = At->y - 1.3f;
 			Ex.z = Sim->map().heightAt(Ex.x, Ex.y) + 0.9f;
 			Ex.radius = 2.5f;
-			Ex.damage = 14.0f;
+			// Bombs hit walls 24x (building 2, impassable 2, wall 2, blast bonus 3): 14 would be 336 and wreck the wall
+			// outright (PC test at a4104efb), so this one takes about a third of what it has left, and the repair phase
+			// still has a holed wall to mend.
+			Ex.damage = FMath::Clamp(static_cast<float>(Hp->current) * 0.35f / 24.0f, 1.0f, 14.0f);
 			Ex.damageType = Sim->defs().idOf("DamageTypes", "Bomb");
 			Ex.seed = ++Seed;
 			Sim->combat().explode(Ex);
@@ -332,6 +336,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		if (!Sim)
 		{
 			return;
+		}
+		if (const UWallHoleSubsystem* H = Holes())
+		{
+			State->GoneAfterHits = H->GetStats().PiecesGone;
 		}
 		entt::registry& Reg = Sim->things().registry();
 		for (const colony::Entity Wall : State->Middles)
