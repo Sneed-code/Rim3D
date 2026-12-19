@@ -117,6 +117,12 @@ void USmokeTestSubsystem::BuildStarPortPhases()
 			Fail(FString::Printf(TEXT("morning: could not read %s (%s)"), *Path, UTF8_TO_TCHAR(Error.c_str())));
 			return;
 		}
+		// To the morning at once (no frame-rate dependence: a slow PC frame no longer leaves the pictures in the dark).
+		colony::Sim* MorningSim = const_cast<colony::Sim*>(B->GetSim());
+		for (int32 Chunk = 0; MorningSim->time().hourOfDay() < 10 && Chunk < 200; ++Chunk)
+		{
+			MorningSim->stepMany(600);
+		}
 		B->OnSimEvent.AddLambda([State](const colony::Event& Event)
 		{
 			if (Event.type == colony::EventType::RoofCollapsed)
