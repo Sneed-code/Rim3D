@@ -140,6 +140,60 @@ class PrLineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(backlog.fastLane(7), fast)
 
+    def runOne(self, ci, fast=False):
+        """one() up to the compile, with GitHub's checks in state `ci`; returns (what happened, the PR's entry)."""
+        seen = []
+        gh = dict(state="open", head=dict(ref="b", sha="abc"))
+
+        class Warm:
+            def __init__(self, _queue, cfg):
+                self.w, self.game = Path(cfg["dir"]), Path(cfg["game"])
+
+            def ensure(self):
+                pass
+
+            def reset(self, *_a, **_kw):
+                pass
+
+            def build(self, _tag):
+                seen.append("compile")
+                return False, "no.log"
+
+        fakes = dict(warmCfg=lambda _q: dict(repo="r", game=str(self.home / "game")), Warm=Warm,
+                     ghJson=lambda *_a: gh, ciState=lambda *_a: ci, noChecks=lambda *_a: False,
+                     git=lambda *_a, **_kw: types.SimpleNamespace(returncode=0), gitOut=lambda *_a: "base",
+                     errorLines=lambda _l: [], mergePr=lambda *_a, **_kw: seen.append("merge") or (False, "red"))
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace(**fakes)
+        for k, v in dict(comment=lambda *_a: seen.append("comment"), fastLane=lambda _p: fast, Path=self.path,
+                         RESULTS=self.home, mirrorExports=lambda *_a: None, relocate=lambda *_a: None,
+                         waitDay=lambda *_a: None, waitQueue=lambda *_a: None, waitRam=lambda *_a: None).items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        env = {k: os.environ.get(k) for k in ("TMP", "TEMP")}
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+                                 for k, v in env.items()])
+        backlog.writeTodo([dict(pr=1, status="running")])
+        with redirect_stdout(io.StringIO()):
+            backlog.one(1)
+        return seen, backlog.readTodo()[0]
+
+    def path(self, p):
+        """Copies (C:\\Dev\\Rim3D-prN) land in the test's own folder."""
+        return self.home / "copy" if str(p).startswith("C:\\Dev\\Rim3D-pr") else Path(p)
+
+    def test_compiles_while_github_checks_run(self):
+        self.assertEqual(self.runOne("pending")[0], ["compile", "comment"])
+
+    def test_a_red_github_check_fails_the_pr_without_a_compile(self):
+        seen, e = self.runOne("red")
+        self.assertEqual((seen, e["status"], e["failedSha"]), (["comment"], "failed", "abc"))
+
+    def test_fast_lane_still_waits_for_github(self):
+        seen, e = self.runOne("pending", fast=True)
+        self.assertEqual((seen, e["status"]), ([], "todo"))
+
 
 if __name__ == "__main__":
     unittest.main()
