@@ -32,6 +32,23 @@ class Helpers(unittest.TestCase):
         self.assertEqual(prtest.ptSmokesFor(["docs/x.md"], m), [])
         self.assertTrue(m["full"])
 
+    def test_smoke_map_stays_narrow(self):
+        """Only game code and a few data files pick smokes; never a play mode (sneed 2026-12-19)."""
+        m = json.loads((Path(__file__).parent.parent / "pcqueue" / "smoke_map.json").read_text())
+        for f in ["game/Content/Rim3D/Sounds/cues/Tank_Climb/1.wav", "game/Content/Rim3D/Sounds/cues/SP_Hit_Concrete/a.wav",
+                  "docs/design/aircraft.md", "tools/astra_combat/hits.md", "game/Plugins/ColonySim/Tests/LevelsTests.cpp",
+                  "data/defs/Things/Buildings.json"]:
+            self.assertEqual(prtest.ptSmokesFor([f], m), [], f)
+        for f in ["game/Plugins/ColonySim/Source/ColonySim/Private/Combat.cpp", "game/Plugins/ColonySim/Source/ColonySim/Private/Save.cpp"]:
+            self.assertEqual(prtest.ptSmokesFor([f], m), ["load"], f)
+        got = prtest.ptSmokesFor(["game/Source/Rim3D/SmokeTestGunRange.cpp", "game/Source/Rim3D/SmokeTestBattle.cpp"], m)
+        self.assertIn("gunrange -GunRangeScript", got)
+        self.assertIn("battle -BattleMinutes=3", got)
+        play = {"gunrange", "battle", "creator", "showcase", "duel"}
+        for spec in [s for r in m["rules"] for s in r["smokes"]] + m["full"]:
+            words = spec.split()
+            self.assertFalse(words[0] in play and len(words) == 1, spec)
+
     def test_code_touch(self):
         self.assertTrue(prtest.ptTouchesCode(["game/Source/Rim3D/A.cpp"]))
         self.assertTrue(prtest.ptTouchesCode(["game/Plugins/ColonySim/Source/ColonySim/Private/Sim.cpp"]))
