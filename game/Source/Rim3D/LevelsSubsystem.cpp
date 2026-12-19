@@ -1,6 +1,8 @@
 #include "LevelsSubsystem.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
@@ -12,6 +14,7 @@
 #include "TerrainSubsystem.h"
 #include "WetnessShared.h"
 
+#include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
@@ -200,6 +203,8 @@ void ULevelsSubsystem::Teardown()
 	}
 	DrawActor = nullptr;
 	Chunks.Reset();
+	Styles.Reset();
+	StyleMeshes.Reset();
 	bBuilt = false;
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -295,7 +300,8 @@ void ULevelsSubsystem::Refresh()
 					Cm += FMath::RoundToInt32(Map.groundHeight(FMath::Min(Cell.x + DX, Map.width() - 1), FMath::Min(Cell.y + DY, Map.height() - 1)) * 100.0f);
 				}
 			}
-			Sign(Cell, 1 + (static_cast<uint64>(Cm) << 3));
+			const colony::DefId Style = Map.upperFloorStyle(Cell);
+			Sign(Cell, 1 + (static_cast<uint64>(Cm) << 3) + (Style.valid() ? (static_cast<uint64>(Style.value) + 1) << 40 : 0));
 		}
 	}
 	TArray<uint8> Flags;
@@ -379,11 +385,55 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, con
 	int32 RoofCells = 0;
 	const FVector Up(0.0, 0.0, 1.0);
 	const FVector Down(0.0, 0.0, -1.0);
+	for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
+	{
+		Pair.Value->ClearInstances();
+	}
+	const auto AddStyled = [this, &Chunk](UStaticMesh* Mesh, const FTransform& Where)
+	{
+		UInstancedStaticMeshComponent*& Component = Chunk.Styled.FindOrAdd(Mesh);
+		if (!Component)
+		{
+			Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
+			Component->SetStaticMesh(Mesh);
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Component->SetCanEverAffectNavigation(false);
+			Component->SetMobility(EComponentMobility::Movable);
+			Component->SetupAttachment(DrawActor->GetRootComponent());
+			Component->RegisterComponent();
+		}
+		Component->AddInstance(Where, false);
+	};
 	for (int32 Y = Y0; Y < Y1; ++Y)
 	{
 		for (int32 X = X0; X < X1; ++X)
 		{
-			if (Floor(X, Y))
+			const colony::CellPos Here{X, Y, Level};
+			const FFloorStyle* Style = Floor(X, Y) ? StyleOf(Map.upperFloorStyle(Here).value) : nullptr;
+			if (Style && (Style->bHidden || Style->Tile))
+			{
+				++FloorCells;
+				const FVector At = Corner(X, Y, LvlFloorLiftCm) + FVector(50.0, 50.0, 0.0);
+				if (Style->Tile)
+				{
+					AddStyled(Style->Tile, FTransform(At));
+				}
+				if (Style->Rail)
+				{
+					// Along each open edge (no floor beside it, not the stairwell): the rail model runs along x, its middle at
+					// the edge's middle.
+					const auto Open = [&](int32 NX, int32 NY)
+					{
+						const colony::CellPos Next{NX, NY, Level};
+						return Map.inBounds(Next) && !Map.upperFloor(Next) && (Flags[Level * Cells + Map.index(Next)] & 2) == 0;
+					};
+					if (Open(X, Y - 1)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 0.0, 0.0), At + FVector(0.0, -50.0, 0.0))); }
+					if (Open(X, Y + 1)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 180.0, 0.0), At + FVector(0.0, 50.0, 0.0))); }
+					if (Open(X - 1, Y)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, 90.0, 0.0), At + FVector(-50.0, 0.0, 0.0))); }
+					if (Open(X + 1, Y)) { AddStyled(Style->Rail, FTransform(FRotator(0.0, -90.0, 0.0), At + FVector(50.0, 0.0, 0.0))); }
+				}
+			}
+			else if (Floor(X, Y))
 			{
 				++FloorCells;
 				const double T = LvlFloorLiftCm;
@@ -472,6 +522,10 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 		for (int32 I = Level * ChunksX * ChunksY; I < (Level + 1) * ChunksX * ChunksY; ++I)
 		{
 			const FChunk& Chunk = Chunks[I];
+			for (const TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Pair : Chunk.Styled)
+			{
+				Pair.Value->SetVisibility(Level <= Top);
+			}
 			if (!Chunk.Mesh)
 			{
 				continue;
@@ -486,6 +540,36 @@ void ULevelsSubsystem::ApplyVisibility(bool bForce)
 			}
 		}
 	}
+}
+
+const ULevelsSubsystem::FFloorStyle* ULevelsSubsystem::StyleOf(uint32 DefValue)
+{
+	if (DefValue == UINT32_MAX || !BuiltSim)
+	{
+		return nullptr;
+	}
+	if (const FFloorStyle* Found = Styles.Find(DefValue))
+	{
+		return Found;
+	}
+	FFloorStyle& Style = Styles.Add(DefValue);
+	const colony::Def& Def = BuiltSim->defs().get(colony::DefId{DefValue});
+	Style.bHidden = Def.flag("visual.hidden");
+	const auto Load = [this](const std::string& Path) -> UStaticMesh*
+	{
+		UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
+		if (Mesh)
+		{
+			StyleMeshes.Add(Mesh);
+		}
+		return Mesh;
+	};
+	if (!Style.bHidden)
+	{
+		Style.Tile = Load(Def.text("visual.mesh"));
+		Style.Rail = Load(Def.text("visual.rail"));
+	}
+	return &Style;
 }
 
 void ULevelsSubsystem::Tick(float DeltaTime)
