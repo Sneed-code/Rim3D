@@ -91,6 +91,22 @@ namespace
 				}
 			}
 		}
+		// A PR test has 10 minutes for the whole smoke: the walls plus an even spread of 36 models (about 10 rows),
+		// unless -BreakageAll asks for every model (the Debug page / a full art check).
+		if (!FParse::Param(FCommandLine::Get(), TEXT("BreakageAll")) && Out.Num() > 40)
+		{
+			TArray<FBreakSmokeEntry> Few;
+			for (int32 I = 0; I < 4; ++I)
+			{
+				Few.Add(Out[I]);
+			}
+			const int32 Models = Out.Num() - 4;
+			for (int32 K = 0; K < 36; ++K)
+			{
+				Few.Add(Out[4 + K * Models / 36]);
+			}
+			Out = MoveTemp(Few);
+		}
 		return Out;
 	}
 }

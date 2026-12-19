@@ -160,8 +160,10 @@ void USmokeTestSubsystem::BuildHolesPhases()
 	FPhase Shots;
 	Shots.Name = TEXT("holes_shots");
 	Shots.WarmupSeconds = 0.0f;
-	Shots.MeasureSeconds = 4.0f;
-	Shots.ScreenshotAt = 3.8f;
+	// Long enough at a few frames a second (the PC busy with a game: 5 fps on 19 Dec) for every shot, the kits built on
+	// worker threads and the walls drawn; the checks are on what got drawn, not on time.
+	Shots.MeasureSeconds = 14.0f;
+	Shots.ScreenshotAt = 13.8f;
 	Shots.Setup = [=, this]()
 	{
 		State->ShotsFired = 0;
@@ -177,27 +179,29 @@ void USmokeTestSubsystem::BuildHolesPhases()
 		{
 			return;
 		}
-		FRandomStream Rand(1000 + State->ShotsFired);
-		entt::registry& Reg = Sim->things().registry();
-		for (const colony::Entity Wall : State->Middles)
+		for (int32 Burst = 0; Burst < 4 && State->ShotsFired < HoleSmokeShots; ++Burst, ++State->ShotsFired)
 		{
-			const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
-			const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
-			if (!Hp || !At)
+			FRandomStream Rand(1000 + State->ShotsFired);
+			entt::registry& Reg = Sim->things().registry();
+			for (const colony::Entity Wall : State->Middles)
 			{
-				continue;
+				const colony::HitPoints* Hp = Reg.valid(Wall) ? Reg.try_get<colony::HitPoints>(Wall) : nullptr;
+				const colony::Position* At = Reg.valid(Wall) ? Reg.try_get<colony::Position>(Wall) : nullptr;
+				if (!Hp || !At)
+				{
+					continue;
+				}
+				colony::TraceHit Hit;
+				Hit.kind = colony::ProjectileHitKind::Building;
+				Hit.thing = Wall;
+				// A tight group a little left of the middle of the south face, chest high.
+				Hit.x = At->x + Rand.FRandRange(-0.25f, 0.2f);
+				Hit.y = At->y - 0.25f;
+				Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.9f, 1.8f);
+				// Each takes about 2% of the wall's hit points (half of it, as a bullet does to buildings).
+				Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 			}
-			colony::TraceHit Hit;
-			Hit.kind = colony::ProjectileHitKind::Building;
-			Hit.thing = Wall;
-			// A tight group a little left of the middle of the south face, chest high.
-			Hit.x = At->x + Rand.FRandRange(-0.25f, 0.2f);
-			Hit.y = At->y - 0.25f;
-			Hit.z = Sim->map().heightAt(At->x, At->y) + Rand.FRandRange(0.9f, 1.8f);
-			// Each takes about 2% of the wall's hit points (half of it, as a bullet does to buildings).
-			Sim->combat().damageStruck(Hit, static_cast<float>(Hp->max) * 0.04f, false);
 		}
-		++State->ShotsFired;
 	};
 	Shots.Verify = [=, this]()
 	{
