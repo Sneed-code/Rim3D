@@ -200,6 +200,17 @@ private:
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
 	bool bWreckAsleep = false;
+	// How it stood when it died (bodies box top over the slab, cm) and its heaviest part's up axis then: a wreck that
+	// still stands is helped down (CollapseWreck) a few times before it may sleep.
+	float WreckStandHeight = 0.0f;
+	FVector WreckChassisUp = FVector::UpVector;
+	FVector WreckFallWay = FVector::ForwardVector;
+	int32 WreckCollapseSteps = 0;
+	float WreckGroundZ() const;
+	bool IsWreckStillStanding() const;
+	void PowerDownWreckJoints();
+	void TipWreck(const FVector& Way, float TopSpeed);
+	void CollapseWreck();
 	FSimMachineWreck Wreck;
 	bool bWrecked = false;
 	bool bWreckCarried = false;
@@ -268,6 +279,10 @@ public:
 	bool IsWreckAsleep() const { return bWreckAsleep; }
 	/** A ragdoll wreck's physics bodies as they lie (world box; invalid when it is not a ragdoll), and a line about them for logs. */
 	FBox GetWreckBodyBox() const;
+	/** Degrees its heaviest physics body has turned away from how it stood when it died (0 = still upright). */
+	float GetWreckChassisTilt() const;
+	/** Times a still-standing wreck was helped down (its legs gave way). */
+	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }

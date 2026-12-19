@@ -271,7 +271,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 	FPhase Deaths;
 	Deaths.Name = TEXT("mech_deaths");
 	Deaths.WarmupSeconds = 1.5f;
-	Deaths.MeasureSeconds = 11.0f;
+	Deaths.MeasureSeconds = 12.0f;  // a wreck sleeps 10 s after it died at the latest; the rest is slack for a slow frame
 	Deaths.ScreenshotAt = 10.0f;
 	Deaths.Setup = [=, this]()
 	{
@@ -368,8 +368,8 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Top = static_cast<float>(Box.Max.Z - Ground);
 			const float Low = static_cast<float>(Box.Min.Z - Ground);
 			const FBox Bodies = Actor->GetWreckBodyBox();
-			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm (bodies %.0f..%.0f)%s, %d limbs off;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
-				Stand, Low, Top, Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown());
+			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm tilted %.0f deg (bodies %.0f..%.0f)%s, %d limbs off, %d collapse steps;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
+				Stand, Low, Top, Actor->GetWreckChassisTilt(), Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown(), Actor->GetWreckCollapseSteps());
 			UE_LOG(LogTemp, Display, TEXT("MechWreck %s ground %.0f stood %.0f: %s"), *Def, Ground, Stand, *Actor->DescribeWreck());
 			if (FVector::Dist2D(Actor->GetActorLocation(), B->SimToWorld(View->x, View->y, 0)) > 300.0)
 			{
@@ -404,10 +404,13 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
 			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
+			// (The tilt of its heaviest part and the times its legs were made to give way are reported to tell why.)
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
+			const float Tilt = Actor->GetWreckChassisTilt();
 			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f)
 			{
-				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm)"), *Def, Top, Stand));
+				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, %d collapse steps)"), *Def, Top, Stand, Tilt,
+					Actor->GetWreckCollapseSteps()));
 			}
 		}
 		Notes.Add(FString::Printf(TEXT("mech_deaths:%s"), *Report));
