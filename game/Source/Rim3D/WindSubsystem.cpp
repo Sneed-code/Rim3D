@@ -60,7 +60,7 @@ TStatId UWindSubsystem::GetStatId() const
 void UWindSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 0.25f);
+	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 1.0f);  // a slow frame still eases most of the way (no fps dependence)
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
 
