@@ -93,6 +93,10 @@ namespace Rim3DKeys
 	 *  2026-11-27; saved, on by default). */
 	RIM3D_API bool IsAutoFocusAttackerEnabled();
 	RIM3D_API void SetAutoFocusAttackerEnabled(bool bEnabled);
+	/** Elden Ring's commitment (sneed 2026-12-18; saved, on by default): locked on with melee, you and every enemy stop
+	 *  turning from a swing's hit until its recovery ends. USimSubsystem sends it to the sim (SetCombatOptionsCommand). */
+	RIM3D_API bool IsRecoveryTurnLockEnabled();
+	RIM3D_API void SetRecoveryTurnLockEnabled(bool bEnabled);
 	// Off by default: a gun keeps the camera free while locked on; on, the camera locks on the focus as with melee.
 	RIM3D_API bool IsRangedFocusCameraEnabled();
 	RIM3D_API void SetRangedFocusCameraEnabled(bool bEnabled);
