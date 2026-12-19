@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PR tests in one shared warm test copy (run by the PC job queue, tools/pcqueue/pcqueue.py; not by hand).
 
-    pcqueue.py test --branch claude/project-thread-abc123 --pr 650 --smokes colony,melee --merge
+PR tests on the PC now go through the PR test line (docs/setup/pcqueue.md), which uses this file's parts.
 
 The queue batches the PR tests waiting together and starts this script once for the batch:
 
