@@ -83,15 +83,13 @@ void USmokeTestSubsystem::BuildBattlePhases()
 	FPhase Play;
 	Play.Name = TEXT("battle");
 	Play.WarmupSeconds = 6.0f;
-	float Minutes = 240.0f;
-	const bool bMinutesGiven = FParse::Value(FCommandLine::Get(), TEXT("BattleMinutes="), Minutes);
+	// The Debug page plays it for hours (it passes a long -SmokeTimeout); as a test it runs 1 minute unless told otherwise,
+	// so PR tests (10 minute cap) can finish it.
+	float SmokeCap = 0.0f;
+	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), SmokeCap);
+	float Minutes = SmokeCap >= 3600.0f ? 240.0f : 1.0f;
+	FParse::Value(FCommandLine::Get(), TEXT("BattleMinutes="), Minutes);
 	Play.MeasureSeconds = Minutes * 60.0f;
-	// As a PR smoke (smoke.ps1's 300 s limit) a 4-hour play scene can only time out: fight for 40% of the limit
-	// and pass if nothing broke. The Debug scene passes a 14700 s limit, so it keeps its full 4 hours.
-	if (!bMinutesGiven && Play.MeasureSeconds > TimeoutSeconds - 60.0)
-	{
-		Play.MeasureSeconds = FMath::Max(30.0f, static_cast<float>(TimeoutSeconds * 0.4));
-	}
 	Play.Setup = [=, this]()
 	{
 		USimSubsystem* B = Bridge();

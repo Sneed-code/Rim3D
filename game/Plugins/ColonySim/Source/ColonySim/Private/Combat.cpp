@@ -18,6 +18,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Holes.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Weather.h"
@@ -3732,6 +3733,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             continue;  // a heavy bridge (RimWorld 1.6: immune to explosions)
         }
         const int damage = std::max(1, static_cast<int>(std::lround(ex.damage * falloff(target.distance) * factor)));
+        Holes::note(reg, target.building, ex.x, ex.y, ex.z, hp->current, damage, HoleKind::Blast);
         hp->current -= damage;
         // A wooden bridge goes at once under a big enough blast (RimWorld: destroyOnBombDamageThreshold, 35 for a bridge).
         const double bombThreshold = targetDef.number("building.bombThreshold", 0.0);
@@ -3845,6 +3847,8 @@ int CombatSystem::damageStruck(const TraceHit& hit, float amount, bool melee) {
         return 0;
     }
     const int damage = std::max(1, static_cast<int>(std::lround(amount * factor)));
+    // Where it landed, for the chips and holes drawn in it (docs/design/wall-holes.md).
+    Holes::note(reg, hit.thing, hit.x, hit.y, hit.z, reg.get<HitPoints>(hit.thing).current, damage, melee ? HoleKind::Blow : HoleKind::Shot);
     damageBuilding(hit.thing, damage);
     return damage;
 }

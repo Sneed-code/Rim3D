@@ -34,6 +34,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
@@ -3637,6 +3638,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     out.waypoints.clear();
+    out.holes.clear();
     out.bills.clear();
     out.zones.clear();
     out.zoneCells.clear();
@@ -4067,6 +4069,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.hitPoints = hp->current;
             view.maxHitPoints = hp->max;
             view.durability = ApparelStats::condition(reg, entity);
+            if (const BuildingHoles* holes = reg.try_get<BuildingHoles>(entity)) {
+                view.firstHole = static_cast<uint32_t>(out.holes.size());
+                for (const HoleHit& hit : holes->hits) {
+                    const int damage = Holes::shown(hit, hp->current);
+                    if (damage > 0) {
+                        out.holes.push_back(HoleView{hit.x, hit.y, hit.z, damage, static_cast<uint8_t>(hit.kind)});
+                    }
+                }
+                view.holeCount = static_cast<uint32_t>(out.holes.size()) - view.firstHole;
+            }
         }
         if (const Health* health = reg.try_get<Health>(entity)) {
             view.downed = health->downed;

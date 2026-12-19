@@ -39,6 +39,7 @@
 #include "ColonySim/Gas.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Holes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Weather.h"
@@ -546,6 +547,7 @@ struct SaveEntity {
     std::optional<Toppled> toppled;              // section "topple" (solids.md): knocked over, and how it lies
     std::optional<SaveMark> uprightMarked;       // section "topple": the Upright order
     std::optional<SaveMark> toppledWasOn;        // section "topple": switched on when it fell
+    std::optional<BuildingHoles> holes;          // section "holes" (wall-holes.md): where it was struck, for its holes
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
@@ -4850,6 +4852,21 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "uprightMarked", e, &SaveEntity::uprightMarked, [&](SaveMark&) {});
         saveParts(ar, "toppledWasOn", e, &SaveEntity::toppledWasOn, [&](SaveMark&) {});
     });
+    ar.section("holes", 1, [&] {  // where buildings were struck, for the holes drawn in them (docs/design/wall-holes.md)
+        saveParts(ar, "holes", e, &SaveEntity::holes, [&](BuildingHoles& h) {
+            ar.list("hits", h.hits, [&](HoleHit& hit) {
+                ar.value("x", hit.x);
+                ar.value("y", hit.y);
+                ar.value("z", hit.z);
+                ar.value("hpBefore", hit.hpBefore);
+                ar.value("damage", hit.damage);
+                int kind = static_cast<int>(hit.kind);
+                ar.value("kind", kind);
+                ar.require(kind >= 0 && kind <= static_cast<int>(HoleKind::Blast), "the save file has a bad kind of hit");
+                hit.kind = static_cast<HoleKind>(kind);
+            });
+        });
+    });
     ar.section("magnet", 1, [&] {  // magnet gauntlets and landing pods (magnet-gauntlets.md, crash-landing.md)
         saveParts(ar, "magnetHold", e, &SaveEntity::magnetHold, [&](MagnetHold& h) {
             ar.value("item", h.item);
@@ -5132,6 +5149,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<ToppledWasOn>(e)) {
         out.toppledWasOn = SaveMark{};
+    }
+    if (const BuildingHoles* holes = reg.try_get<BuildingHoles>(e)) {
+        out.holes = *holes;
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
@@ -5649,6 +5669,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.toppledWasOn) {
         reg.emplace<ToppledWasOn>(entity);
+    }
+    if (e.holes) {
+        reg.emplace<BuildingHoles>(entity, *e.holes);
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);
