@@ -568,6 +568,9 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 	TArray<FVector2D> UVs[3];
 	TArray<FLinearColor> Colors[3];
 	const FLinearColor OuterColor = bTinted ? Color : FLinearColor::White;
+	// The cut faces' photo inside is tinted toward the stuff colour, never darkened by it: dark stuffs (granite, steel)
+	// multiplied the insides and chunks nearly black (PC pictures at 461ff03).
+	const FLinearColor InsideColor = FMath::Lerp(Color, FLinearColor::White, 0.65f);
 	for (size_t P = 0; P < Kit.pieces.size(); ++P)
 	{
 		if (Carved.state[P] != wfx::PieceState::There)
@@ -586,7 +589,7 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 				continue;
 			}
 			const int32 S = Face.outer ? 0 : 1;
-			HoleAppendFace(Face, FVector::ZeroVector, Face.outer ? OuterColor : Color, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
+			HoleAppendFace(Face, FVector::ZeroVector, Face.outer ? OuterColor : InsideColor, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
 		}
 	}
 	int32 Runs = 0;
@@ -744,6 +747,9 @@ void UWallHoleSubsystem::SpawnChunk(uint32 Id, FHoled& Wall, const TArray<int32>
 	TArray<FVector2D> UVs[2];
 	TArray<FLinearColor> Colors[2];
 	const FLinearColor OuterColor = bTinted ? Color : FLinearColor::White;
+	// The cut faces' photo inside is tinted toward the stuff colour, never darkened by it: dark stuffs (granite, steel)
+	// multiplied the insides and chunks nearly black (PC pictures at 461ff03).
+	const FLinearColor InsideColor = FMath::Lerp(Color, FLinearColor::White, 0.65f);
 	for (const int32 P : Pieces)
 	{
 		for (const wfx::Face& Face : Kit.pieces[static_cast<size_t>(P)].faces)
@@ -759,7 +765,7 @@ void UWallHoleSubsystem::SpawnChunk(uint32 Id, FHoled& Wall, const TArray<int32>
 				continue;
 			}
 			const int32 S = Face.outer ? 0 : 1;
-			HoleAppendFace(Face, Centre, Face.outer ? OuterColor : Color, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
+			HoleAppendFace(Face, Centre, Face.outer ? OuterColor : InsideColor, !Face.outer, Pos[S], Tris[S], Normals[S], UVs[S], Colors[S]);
 		}
 	}
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder);
