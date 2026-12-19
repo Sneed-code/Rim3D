@@ -414,6 +414,23 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		State->Start = FVector2D(Me->x, Me->y);
 		State->Cell = colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
+		// Crash Landed hands the protagonist its rifle (scenario `giveTo`, batch 21): this test starts empty-handed, so
+		// take it (and anything stowed) away and remove it before the three test weapons are laid out.
+		if (colony::Gear* Gear = B->GetSim()->things().registry().try_get<colony::Gear>(State->Me))
+		{
+			std::vector<colony::Entity> Held = Gear->stowed;
+			if (Gear->weapon != colony::kNoEntity)
+			{
+				Held.push_back(Gear->weapon);
+			}
+			for (const colony::Entity Item : Held)
+			{
+				if (B->GetSim()->combat().unequip(State->Me, Item))
+				{
+					B->GetSim()->things().destroy(Item);
+				}
+			}
+		}
 		B->Submit(colony::SpawnThingCommand{"Gun_BoltActionRifle", colony::CellPos{State->Cell.x - 2, State->Cell.y + 4, 0}, 1});
 		B->Submit(colony::SpawnThingCommand{"Gun_Revolver", colony::CellPos{State->Cell.x, State->Cell.y + 4, 0}, 1});
 		B->Submit(colony::SpawnThingCommand{"Melee_Gladius", colony::CellPos{State->Cell.x + 2, State->Cell.y + 4, 0}, 1});
