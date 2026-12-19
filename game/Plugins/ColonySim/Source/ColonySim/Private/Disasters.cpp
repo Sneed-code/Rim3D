@@ -355,7 +355,7 @@ bool DisasterSystem::isBlighted(CellPos cell) const {
 }
 
 bool DisasterSystem::blightPlant(CellPos cell, DefId crop) {
-    if (!plants_.has(cell) || plants_.defAt(cell) != crop || isBlighted(cell)) {
+    if (!plants_.has(cell) || plants_.defAt(cell) != crop || isBlighted(cell) || (shelter_ && shelter_(cell))) {
         return false;
     }
     const double hours = rng_.range(static_cast<float>(numbers_->blightHours.lo), static_cast<float>(numbers_->blightHours.hi));
