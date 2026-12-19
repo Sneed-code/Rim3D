@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """PC job queue: Claude threads put jobs in a folder, one background runner on sneed's PC runs them: one build-lane
 job at a time, plus up to sideSlots side-lane jobs (Neon/Codex/Astra, mostly waiting on the cloud) beside it; PR
-tests are batched.
+tests run one PR at a time (test, merge, update, next).
 
 The runner is started by a hidden Windows logon task (install.ps1), not by a Claude session, so a Remote Control
 session that drops never stops a job, and the next job starts by itself. Waiting (for update.lock, for another
 Unreal or Blender job, for the quiet hours to end) happens here, never in a Claude session polling on a timer.
 
     python pcqueue.py add --name update --cwd C:\\Dev\\Rim3D -- python tools\\update.py
-    python pcqueue.py test --branch <branch> --pr N --smokes melee --merge   PR test in the shared warm copy (prtest.py)
+    python C:/Dev/Rim3D-backlog/backlog.py add N melee   PR test (its own line, docs/setup/pcqueue.md)
     python pcqueue.py status                 runner alive? pending, running and the last finished jobs
     python pcqueue.py wait <id> [--max 9]    block until the job ends (or --max minutes), then print its result
     python pcqueue.py show <id>              result and log tail of one job
@@ -65,13 +65,12 @@ def pcqHideConsoles():
 pcqHideConsoles()
 DEFAULT_DIR = r"C:\Dev\Rim3D\game\Saved\PcQueue" if IS_WIN else str(Path.home() / "pcqueue")
 DEFAULTS = {
-    "quietStart": "23:30",  # no new job starts from bedtime ...
+    "quietStart": "22:45",  # no new job (and no new piece of a running one) starts from 10:45 pm ...
     "quietEnd": "09:00",  # ... until PC hours begin (sneed's local time); a job with "anytime": true ignores this
     "lockFiles": [r"C:\Dev\Rim3D\game\Saved\ArtSteps\update.lock"],  # a heavy job waits while one is held
     "busyProcesses": ["UnrealEditor-Cmd.exe", "blender.exe", "UnrealBuildTool.exe"],  # ... or one of these runs
     "pollSeconds": 10,
     "keepDays": 14,
-    "batchMax": 4,  # PR tests (kind "prtest") queued together share one warm-copy build and smoke run
     "prtestTimeoutMin": 300,
     # Daily jobs the runner adds itself; one that hasn't started within windowMin is dropped ("expired").
     "daily": [{"name": "warm-main", "at": "21:30", "windowMin": 60,
@@ -104,8 +103,8 @@ DEFAULTS.update({
     "leftoverKill": ["UnrealEditor-Cmd.exe", "UnrealEditor.exe", "UnrealBuildTool.exe", "ShaderCompileWorker.exe",
                      "blender.exe", "cl.exe", "link.exe", "dotnet.exe", "Rim3D.exe", "Rim3D-Win64-Shipping.exe"],
     "staleRunnerMin": 15,  # a runner whose heartbeat is older than this is hung: the next task start replaces it
-    "selfUpdate": True,  # the copy in installDir follows origin/main of selfUpdateRepo (only when idle, selftest first)
-    "selfUpdateEveryMin": 30,
+    "selfUpdate": True,  # the copy in installDir follows origin/main of selfUpdateRepo (selftest first; jobs adopted)
+    "selfUpdateEveryMin": 10,
     "installDir": r"C:\Tools\PcQueue",
     "selfUpdateRepo": r"C:\Dev\Rim3D",
 })
@@ -131,23 +130,39 @@ DEFAULTS.update({"mergeStallMin": 180})
 # - idleMainBuild: when the build lane is idle and main has moved since its last check, main is built and smoke-tested in
 #   the warm copy (kind warm-main with a sha). A failure goes in problems.log and main-health.json, is bisected over the
 #   merges since the last good main, and update.py refuses to pull a main known to fail.
-# - batchMaxBusy: with batchBusyAt or more PR tests waiting, a batch takes up to batchMaxBusy of them (else batchMax).
-DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": True, "mainCheckEveryMin": 10,
-                 "mainCheckTimeoutMin": 150, "batchMaxBusy": 8, "batchBusyAt": 8,
+DEFAULTS.update({"artSideLane": True, "lightPrSkipTest": True, "idleMainBuild": False, "mainCheckEveryMin": 10,
+                 "mainCheckTimeoutMin": 150,
                  "lightSkipGlobs": ["*.md", "docs/*", "tools/pcqueue/*", "tools/tests/test_pcqueue.py",
                                     "tools/tests/test_prtest.py"]})
 # Light PR sweep (sneed 2026-12-17): every sweepEveryMin, open non-draft PRs of this repo that change only lightSkipGlobs
 # get the usual side-lane merge job (green GitHub checks -> merge -> one game update) even if no thread queued a test, so
 # a docs/scripts/briefs PR never sits unmerged. Each PR head is looked at once (sweep.json); at most sweepMaxPerPass
 # branches are fetched per pass. Off with "autoSweepLight": false (also off when lightPrSkipTest is false).
+# idleMainBuild is off since runner v16 (sneed 2026-12-17): an idle-time main build could hold the build lane for
+# hours ahead of a PR test that arrived meanwhile. PR tests run one PR at a time; there are no batches.
 DEFAULTS.update({"autoSweepLight": True, "sweepEveryMin": 30, "sweepMaxPerPass": 10})
+# Hidden art consoles (sneed 2026-12-17, runner v11): Codex/Astra and Neon start blender.exe themselves, through their own
+# sandboxes, so CREATE_NO_WINDOW on our side never reaches it and every Blender run popped a black console window. While
+# the runner is up, a watcher hides (never closes) any console window owned by a process named in hideConsoles, a few
+# times a second. Blender's own app window is not a console window and is never touched. [] turns it off.
+DEFAULTS.update({"hideConsoles": ["blender.exe"], "hideConsolesEverySec": 0.25})
+# Night pause (sneed 2026-12-18, runner v18): from quietStart (22:45) a running job finishes the piece it is on (one
+# compile, one art step or model import, one smoke test; an Astra pass is a job of its own) and starts no new one. It
+# exits PAUSE_EXIT, is marked "paused after part N" and goes back in the queue first in line; at quietEnd (09:00) it
+# resumes from part N+1 (pieces/<id>.json says which parts are done). Pauses never comment on PRs or wake threads.
+# Off switch: "nightPause": false (jobs then run to their end, as before; quietStart still stops new jobs).
+# Startup repair (runner v18): git index.lock files no git process holds and update.lock files whose process is gone
+# are removed; a game update that was cut off (its update.lock left behind) is queued again from main.
+DEFAULTS.update({"nightPause": True,
+                 "repairRepos": [r"C:\Dev\Rim3D", r"C:\Dev\Rim3D-warm", r"C:\Dev\Rim3D-merge"],
+                 "repairLocks": [r"C:\Dev\Rim3D-warm\game\Saved\ArtSteps\update.lock"]})
 # One-off test jobs (a thread's own clone + full build) are refused by `add`: PR tests go through `test`.
 ONEOFF_TEST_NAME = re.compile(r"(^|[-_])(test|pctest|smoketest)\d*([-_]|$)", re.I)
 ONEOFF_TEST_CMD = re.compile(r"pc_test|_test\.ps1|[\\/]test\.ps1", re.I)
-RUNNER_VERSION = 10
+RUNNER_VERSION = 21
 RUNNER_FILES = ("pcqueue.py", "prtest.py", "smoke_map.json")
 RETRY_STATUSES = ("stalled", "ram-starved")
-STATES = ("pending", "running", "done", "logs", "cancel")
+STATES = ("pending", "running", "done", "logs", "cancel", "pieces")
 
 
 # ---------------------------------------------------------------- small helpers
@@ -262,6 +277,116 @@ def pcqWinAlive(pid):
             _k32.CloseHandle(h)
     except Exception:  # noqa: BLE001
         return None
+
+
+def pcqHideMatch(title, exe, names):
+    """True when a console window should be hidden: its owning process (exe path) or, if that can't be read, the program
+    path that is a console's default title (conhost can own the window) ends in one of names (case-insensitive file names)."""
+    want = {n.lower() for n in names or ()}
+    if not want:
+        return False
+    if exe and exe.replace("\\", "/").rsplit("/", 1)[-1].lower() in want:
+        return True
+    t = (title or "").strip().strip('"').lower().replace("\\", "/")
+    return any(t == n or t.endswith("/" + n) for n in want)
+
+
+_pcqUser32 = None
+
+
+def pcqHideConsolesNow(names):
+    """Hides every visible console window owned by one of names. Returns how many it hid (Windows only, else 0)."""
+    global _pcqUser32
+    if not IS_WIN or not names:
+        return 0
+    if _pcqUser32 is None:
+        u = ctypes.WinDLL("user32", use_last_error=True)
+        u.WNDENUMPROC = ctypes.WINFUNCTYPE(_wt.BOOL, _wt.HWND, _wt.LPARAM)
+        u.EnumWindows.argtypes = [u.WNDENUMPROC, _wt.LPARAM]
+        u.GetClassNameW.argtypes = [_wt.HWND, _wt.LPWSTR, ctypes.c_int]
+        u.GetWindowTextW.argtypes = [_wt.HWND, _wt.LPWSTR, ctypes.c_int]
+        u.IsWindowVisible.argtypes = [_wt.HWND]
+        u.GetWindowThreadProcessId.argtypes = [_wt.HWND, ctypes.POINTER(_wt.DWORD)]
+        u.ShowWindow.argtypes = [_wt.HWND, ctypes.c_int]
+        _k32.QueryFullProcessImageNameW.argtypes = [_wt.HANDLE, _wt.DWORD, _wt.LPWSTR, ctypes.POINTER(_wt.DWORD)]
+        _pcqUser32 = u
+    u32 = _pcqUser32
+    found = []
+
+    def onWindow(hwnd, _lp):
+        cls = ctypes.create_unicode_buffer(64)
+        u32.GetClassNameW(hwnd, cls, 64)
+        if cls.value == "ConsoleWindowClass" and u32.IsWindowVisible(hwnd):
+            found.append(hwnd)
+        return True
+
+    u32.EnumWindows(u32.WNDENUMPROC(onWindow), 0)
+    hid = 0
+    for hwnd in found:
+        title = ctypes.create_unicode_buffer(512)
+        u32.GetWindowTextW(hwnd, title, 512)
+        pid = _wt.DWORD()
+        u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        exe = ""
+        h = _k32.OpenProcess(0x1000, False, pid.value) if pid.value else None
+        if h:
+            try:
+                buf, n = ctypes.create_unicode_buffer(1024), _wt.DWORD(1024)
+                if _k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
+                    exe = buf.value
+            finally:
+                _k32.CloseHandle(h)
+        if pcqHideMatch(title.value, exe, names):
+            u32.ShowWindow(hwnd, 0)  # SW_HIDE: the program keeps running, only the window goes
+            hid += 1
+    return hid
+
+
+# Written by the runner into its Python's user site-packages (runner v12): every new Python process of this user imports
+# it, and inside queue jobs it starts every child with a hidden console (kept here, not in a file of its own, so an
+# older runner's self-update brings it along).
+PCQ_USERCUSTOMIZE = '# Rim3D PC queue (runner v12): no console windows from queue jobs. Installed by pcqueue.py into this Python\'s user\n# site-packages, so every new Python process of this user imports it; it acts only inside queue jobs (PCQUEUE_JOB set,\n# inherited by everything a job starts, Codex/Astra included) or where RIM3D_HIDE_CONSOLES=1.\n# Why: a job\'s pythonw scripts (update.py -> mh_creator.py) and Codex\'s sandboxed scripts start blender.exe, a console\n# program; with no console to share it opened a new black window that stole focus (sneed 2026-12-17). Every child they\n# start now gets CREATE_NO_WINDOW (a hidden console its own children share); a request for a new console is turned\n# into a hidden one. DETACHED_PROCESS (no console at all) is left alone. rim3d-usercustomize-marker\nimport os\n\nif os.name == "nt" and (os.environ.get("PCQUEUE_JOB") or os.environ.get("RIM3D_HIDE_CONSOLES") == "1"):\n    try:\n        import subprocess as _rim3dSp\n\n        if not getattr(_rim3dSp.Popen, "rim3dHidden", False):\n            _rim3dBase = _rim3dSp.Popen\n\n            class _Rim3dHiddenPopen(_rim3dBase):\n                rim3dHidden = True\n                pcqHidden = True\n\n                def __init__(self, *args, **kw):\n                    flags = kw.get("creationflags") or 0\n                    if not flags & 0x00000008:  # DETACHED_PROCESS\n                        kw["creationflags"] = (flags & ~0x00000010) | 0x08000000  # -CREATE_NEW_CONSOLE +CREATE_NO_WINDOW\n                    super().__init__(*args, **kw)\n\n            _rim3dSp.Popen = _Rim3dHiddenPopen\n    except Exception:  # noqa: BLE001 - never break a Python start\n        pass\n'
+
+
+def pcqInstallUserCustomize(site_dir=None):
+    """Puts PCQ_USERCUSTOMIZE into this Python's user site-packages as usercustomize.py. Leaves a usercustomize.py
+    that isn't ours alone. Returns "installed", "same" or "foreign"."""
+    if site_dir is None:
+        import site
+        site_dir = site.getusersitepackages()
+    dest = Path(site_dir) / "usercustomize.py"
+    data = PCQ_USERCUSTOMIZE.encode("utf-8")
+    if dest.exists():
+        old = dest.read_bytes().replace(b"\r\n", b"\n")
+        if old == data:
+            return "same"
+        if b"rim3d-usercustomize-marker" not in old:
+            return "foreign"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, dest)
+    return "installed"
+
+
+def pcqStartConsoleHider(get_cfg):
+    """Background thread for the runner's lifetime: hides art-job consoles (hideConsoles) as they appear."""
+    if not IS_WIN:
+        return None
+    import threading
+
+    def run():
+        while True:
+            cfg = get_cfg() or {}
+            try:
+                pcqHideConsolesNow(cfg.get("hideConsoles") or [])
+            except Exception:  # noqa: BLE001 - the watcher never takes the runner down
+                time.sleep(5)
+            time.sleep(max(0.1, float(cfg.get("hideConsolesEverySec") or 0.25)))
+
+    t = threading.Thread(target=run, name="pcq-hide-consoles", daemon=True)
+    t.start()
+    return t
 
 
 def _pcqFt(ft):
@@ -415,6 +540,73 @@ def pcqInQuietHours(cfg, now=None):
     return a <= t < b if a < b else (t >= a or t < b)
 
 
+PAUSE_EXIT = 75  # a job that stopped between two pieces for the night: paused, resumes at quietEnd
+
+
+def pcqPauseEnv(cfg, job):
+    """Environment that tells a job when to pause between pieces ({} for a job that never pauses)."""
+    if cfg.get("nightPause", True) is False or job.get("anytime") or not cfg.get("quietStart") or not cfg.get("quietEnd"):
+        return {}
+    return {"PCQUEUE_PAUSE_AT": str(cfg["quietStart"]), "PCQUEUE_RESUME_AT": str(cfg["quietEnd"])}
+
+
+def pcqPauseDue(now=None, env=None):
+    """True when a queue job must not start its next piece (between PCQUEUE_PAUSE_AT and PCQUEUE_RESUME_AT)."""
+    env = os.environ if env is None else env
+    a, b = env.get("PCQUEUE_PAUSE_AT"), env.get("PCQUEUE_RESUME_AT")
+    if not a or not b:
+        return False
+    return pcqInQuietHours({"quietStart": a, "quietEnd": b}, now)
+
+
+def pcqNextResume(cfg, now=None):
+    """The next quietEnd (09:00) after now, as a queue time string."""
+    now = now or datetime.now()
+    try:
+        hh, mm = [int(x) for x in str(cfg.get("quietEnd") or "09:00").split(":")]
+    except ValueError:
+        hh, mm = 9, 0
+    at = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if at <= now:
+        at += timedelta(days=1)
+    return at.strftime("%Y-%m-%d %H:%M:%S")
+
+
+class PcqPieces:
+    """Which pieces of a job are done (pieces/<job id>.json), so a paused or killed job redoes only the unfinished one."""
+
+    def __init__(self, root, job_id):
+        self.path = Path(root) / "pieces" / f"{job_id}.json"
+        self.st = pcqRead(self.path) or {}
+        self.st.setdefault("done", [])
+        self.st.setdefault("data", {})
+
+    def has(self, name):
+        return name in self.st["done"]
+
+    def get(self, name, default=None):
+        return self.st["data"].get(name, default)
+
+    def done(self, name, data=None):
+        if name not in self.st["done"]:
+            self.st["done"].append(name)
+        if data is not None:
+            self.st["data"][name] = data
+        self.st["part"] = len(self.st["done"])
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        pcqWrite(self.path, self.st)
+
+    def part(self):
+        return int(self.st.get("part") or len(self.st["done"]))
+
+    def reset(self):
+        self.st = {"done": [], "data": {}}
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+
 def pcqTail(path, lines=60):
     try:
         with open(path, "rb") as f:
@@ -428,7 +620,11 @@ def pcqTail(path, lines=60):
 
 
 def pcqFind(root, job_id):
-    """(state, path) of a job by id or unique id prefix, newest state first."""
+    """(state, path) of a job by id or unique id prefix, newest state first. An exact id wins (a retry queued under
+    its old job's time stamp shares that job's id as a prefix)."""
+    for state in ("running", "pending", "done"):
+        if (Path(root) / state / f"{job_id}.json").exists():
+            return state, Path(root) / state / f"{job_id}.json"
     for state in ("running", "pending", "done"):
         hits = sorted((Path(root) / state).glob(f"{job_id}*.json"))
         if hits:
@@ -438,10 +634,20 @@ def pcqFind(root, job_id):
 
 # ---------------------------------------------------------------- enqueue / inspect (threads)
 
-def pcqMakeJob(root, name, cmd, cwd, **opts):
+PCQ_STAMP = re.compile(r"^(\d{8}-\d{6})-")
+
+
+def pcqRetryStamp(old_id):
+    """The time stamp a retry of old_id is queued under (sneed 2026-12-18): every retry of a fixed PR keeps the
+    original job's stamp, so it keeps its place in line (jobs run in id order). None: no stamp in old_id, use now."""
+    m = PCQ_STAMP.match(old_id or "")
+    return m.group(1) if m else None
+
+
+def pcqMakeJob(root, name, cmd, cwd, stamp=None, **opts):
     root = pcqDirs(root)
     slug = re.sub(r"[^A-Za-z0-9_-]+", "-", name).strip("-")[:40] or "job"
-    base = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + slug
+    base = (stamp or datetime.now().strftime("%Y%m%d-%H%M%S")) + "-" + slug
     job_id, n = base, 1
     while any((root / s / f"{job_id}.json").exists() for s in ("pending", "running", "done")):
         n += 1
@@ -481,8 +687,8 @@ def cmdAdd(a):
         sys.exit("pcqueue add: give the command after --")
     if not a.allow_oneoff and pcqOneOffTest(a.name, cmd, a.lane):
         sys.exit("pcqueue add: this looks like a PR test of your own (a clone and a full build, 1-2.5 h). Use\n"
-                 "  pcqueue.py test --branch <branch> --pr <n> --merge [--smokes ...]\n"
-                 "(batched in the warm copy). For a test that is not a PR test, add --allow-oneoff.")
+                 f"  python {PR_LINE} add <PR number> [smokes]\n"
+                 "(the PR test line). For a test that is not a PR test, add --allow-oneoff.")
     if a.shell:
         cmd = " ".join(cmd)
     job = pcqMakeJob(a.dir, a.name, cmd, a.cwd, timeoutMin=a.timeout, anytime=a.anytime or None,
@@ -494,11 +700,41 @@ def cmdAdd(a):
     print(job["id"])
 
 
+# The PC's PR test line (sneed 2026-12-18): one PR at a time, each in its own copy. `test` on the PC's own queue goes there.
+PR_LINE = r"C:\Dev\Rim3D-backlog\backlog.py"
+
+
+def pcqToPrLine(a, smokes):
+    """Puts the PR in the PR test line instead of the queue. None when this is not the PC's own queue (tests, other
+    folders) or the line's script is missing."""
+    if os.path.normcase(os.path.abspath(a.dir)) != os.path.normcase(os.path.abspath(DEFAULT_DIR)):
+        return None
+    if not Path(PR_LINE).exists():
+        return None
+    if not a.pr:
+        print("PR tests go through the PR test line now and need the PR number: "
+              f"python {PR_LINE} add <PR number> [smokes]", file=sys.stderr)
+        return 2
+    print(f"PR tests go through the PR test line now: python {PR_LINE} add {a.pr} (no job id, nothing to wait for)",
+          flush=True)
+    kw = {"creationflags": 0x08000000} if IS_WIN else {}
+    return subprocess.run([sys.executable, PR_LINE, "add", str(a.pr)] + smokes, **kw).returncode
+
+
 def cmdTest(a):
-    """A PR test: built and smoke-tested in the shared warm copy, batched with other PR tests (prtest.py)."""
+    """A PR test. On the PC it goes to the PR test line (pcqToPrLine); elsewhere it is a queue job (prtest.py)."""
     smokes = [t.strip() for t in (a.smokes or "").split(";" if ";" in (a.smokes or "") else ",") if t.strip()]
+    code = pcqToPrLine(a, smokes)
+    if code is not None:
+        return sys.exit(code)
     tag = a.tag or (a.branch.rsplit("-", 1)[-1] if a.branch.startswith("claude/") else None)
-    job = pcqMakeJob(a.dir, a.name or f"{tag or 'pr'}-test", ["prtest"], None, kind="prtest", branch=a.branch,
+    stamp = pcqRetryStamp(a.retry_of) if a.retry_of else None
+    name = a.name or f"{tag or 'pr'}-test"
+    if a.retry_of:
+        name += "-retry"
+        if not stamp:
+            print(f"(no time stamp in {a.retry_of}: queued at the back of the line)", file=sys.stderr)
+    job = pcqMakeJob(a.dir, name, ["prtest"], None, stamp=stamp, retryOf=a.retry_of, kind="prtest", branch=a.branch,
                      pr=a.pr, smokes=smokes, merge=a.merge or None, require=a.require or None, solo=a.solo or None,
                      tag=tag, thread=a.thread, timeoutMin=a.timeout, art=False if a.no_art else None)
     alive, _, _ = pcqRunnerInfo(a.dir)
@@ -679,6 +915,18 @@ def pcqPrWeight(changed, heavy_inputs=()):
     return "light"
 
 
+def pcqAloneReason(changed, failed_notes):
+    """Why a PR test should run alone instead of in a batch, or None. Build rule changes force a clean rebuild of
+    everyone's code; a branch whose PR test failed (compile or smoke) in the last two days is likelier to fail again
+    (sneed 2026-12-17: risky PRs run alone)."""
+    import fnmatch
+    if any(fnmatch.fnmatch(f, p) for f in changed for p in ("*.Build.cs", "*.Target.cs", "*.uproject", "*.uplugin")):
+        return "changes build rules"
+    if failed_notes:
+        return "its PR test failed in the last 48 hours"
+    return None
+
+
 def pcqPrSkippable(changed, globs, heavy_inputs=()):
     """True for a PR that changes only light files (docs, briefs, status notes, queue scripts): no PC test needed."""
     import fnmatch
@@ -704,6 +952,41 @@ def pcqProblem(root, job_id, text):
     """One line in problems.log (what `status` shows)."""
     with open(Path(root) / "problems.log", "a", encoding="utf-8") as f:
         f.write(f"{pcqNow()} {job_id}: {text}\n")
+
+
+QUIET_END_STATES = ("ok", "cancelled", "expired", "paused")
+
+
+def pcqFailureText(job):
+    """What a failed PR test tells its PR (and so its thread, through the PR subscription)."""
+    lines = [f"**PC test {job.get('status')}** on `{(job.get('sha') or '')[:8]}` (job `{job.get('id')}`): "
+             f"{job.get('note') or job.get('reason') or 'see the log'}"]
+    bad = [n for n, r in (job.get("smokes") or {}).items() if r == "fail"] if isinstance(job.get("smokes"), dict) else []
+    if bad:
+        lines.append("Failed smoke tests: " + ", ".join(bad) + ". Logs on the PC: " + ", ".join(
+            str((job.get("smokeLogs") or {}).get(n, "")) for n in bad))
+    errs = job.get("errors") or []
+    if errs:
+        lines.append("```\n" + "\n".join(str(e) for e in errs[:15]) + "\n```")
+    lines.append(f"Log on the PC: `{job.get('log', '')}`. Fix it, push, and queue the PC test again "
+                 f"(`python {PR_LINE} add <PR number> [smokes]`).")
+    return "\n\n".join(lines)
+
+
+def pcqNotifyFailure(root, job):
+    """A PR test that ended any way but ok comments on its PR, so the thread that owns it is woken with the error
+    (sneed 2026-12-17: no failed PR sits silent). Best effort: a GitHub hiccup only goes in problems.log."""
+    if not job.get("pr"):
+        pcqProblem(root, job.get("id", "?"), f"PR test {job.get('status')} on {job.get('branch')} but it has no PR "
+                                             "number, so no PR comment: queue tests with --pr")
+        return
+    try:
+        import prtest  # noqa: E402 - prtest imports this module; only needed here
+        cfg = prtest.warmCfg(root)
+        prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{job['pr']}/comments", cfg,
+                      {"body": pcqFailureText(job)})
+    except Exception as e:  # noqa: BLE001
+        pcqProblem(root, job.get("id", "?"), f"could not comment on PR {job.get('pr')} about its failed test: {e}")
 
 
 def pcqGit(repo, *args, timeout=180):
@@ -761,12 +1044,17 @@ def pcqPrHead(repo):
 
 
 def pcqBuildRank(job, stale_hours, now=None):
-    """Build-lane order: 0 light PR tests, 1 heavy PR tests (art steps, clean rebuild), 2 game updates and the warm
-    build, 3 other jobs, 4 stale other jobs."""
+    """Build-lane order: -1 game updates (test, merge, update, then the next test: the next PR test then starts from
+    main's finished art instead of redoing it, runner v17), 0 light PR tests, 1 heavy PR tests, 2 the warm build,
+    3 other jobs, 4 stale other jobs."""
     kind = job.get("kind")
+    if job.get("pausedAfter") is not None:  # a paused job resumes first: its warm copy and art are as it left them
+        return -2
+    if kind == "game-update":
+        return -1
     if kind == "prtest":
         return 1 if job.get("weight") == "heavy" else 0
-    if kind in ("game-update", "warm-main"):
+    if kind == "warm-main":
         return 2
     age_h = ((now or time.time()) - pcqQueuedAt(job)) / 3600.0
     return 4 if stale_hours and age_h > float(stale_hours) else 3
@@ -848,7 +1136,7 @@ class Runner:
         self.blocked = {}  # lane -> [since, reported, what]
         self.quick_fails = 0  # build-lane jobs in a row that failed within quickFailSeconds
         self.build_hold_until = 0.0  # after several quick failures the build lane pauses (backoff)
-        self.last_selfcheck = time.time() - 25 * 60  # first look about 5 minutes after starting
+        self.last_selfcheck = time.time() - 5 * 60  # first look about 5 minutes after starting
         self.selftest_failed = None
         self.restart_after = False
 
@@ -953,6 +1241,13 @@ class Runner:
             Path(src).unlink()
         except OSError:
             pass
+        for pid_ in {job["id"], job.get("batch")} - {None}:
+            try:
+                (self.root / "pieces" / f"{pid_}.json").unlink()
+            except OSError:
+                pass
+        if job.get("kind") == "prtest" and status not in QUIET_END_STATES:
+            pcqNotifyFailure(self.root, job)
         self.log(f"{job['id']}: {status}" + (f" (exit {job.get('exitCode')})" if job.get("exitCode") is not None else ""))
 
     def requeue(self, job, src, **extra):
@@ -965,6 +1260,20 @@ class Runner:
             Path(src).unlink()
         except OSError:
             pass
+
+    def pause(self, job, src, piece_id=None):
+        """Night pause: back to pending, first in line, held until quietEnd; no PR comment, no problems.log line."""
+        part = PcqPieces(self.root, piece_id or job["id"]).part()
+        until = pcqNextResume(self.cfg)
+        job.pop("exitCode", None)
+        job.pop("attempts", None)
+        job.pop("recoveries", None)
+        self.requeue(job, src, pausedAfter=part, resumeAfter=until, pausedAt=pcqNow())
+        try:
+            (self.root / "results" / f"{job['id']}.json").unlink()
+        except OSError:
+            pass
+        self.log(f"{job['id']}: paused after part {part}; resumes at {until[11:16]} from part {part + 1}")
 
     def recover(self):
         """Jobs left in running/ by a runner that died (PC restart): back to the queue once, then given up."""
@@ -1003,11 +1312,48 @@ class Runner:
                 self.slots[key] = slot
                 self.log(f"{job['id']}: still running as process {pid}; watched until it ends ({key} slot)")
                 continue
-            if job.get("attempts", 1) < 2:
+            # Killed mid-piece (PC shut down): a job with finished pieces resumes from the unfinished one (up to 3 times).
+            progress = any(PcqPieces(self.root, k).part() for k in {job["id"], job.get("batch")} - {None})
+            if progress and int(job.get("recoveries", 0)) < 3:
+                job.pop("attempts", None)
+                self.requeue(job, p, requeued=pcqNow(), recoveries=int(job.get("recoveries", 0)) + 1)
+                self.log(f"{job['id']}: runner stopped mid-job, queued again to redo only its unfinished piece")
+            elif job.get("attempts", 1) < 2:
                 self.requeue(job, p, requeued=pcqNow())
                 self.log(f"{job['id']}: runner stopped mid-job, queued again")
             else:
                 self.finish(job, p, "interrupted")
+
+    def startupRepair(self):
+        """After a shutdown: stale git index.lock / update.lock files go, and a cut-off game update runs again."""
+        names = pcqRunningImages() if IS_WIN else set()
+        for repo in self.cfg.get("repairRepos") or []:
+            lk = Path(repo) / ".git" / "index.lock"
+            if lk.exists() and "git.exe" not in names and time.time() - lk.stat().st_mtime > 60:
+                try:
+                    lk.unlink()
+                    self.log(f"startup repair: removed {lk} (no git process held it)")
+                except OSError as e:
+                    self.log(f"startup repair: could not remove {lk}: {e}")
+        cut = False
+        for lf in list(self.cfg.get("lockFiles") or []) + list(self.cfg.get("repairLocks") or []):
+            try:
+                pid = int(Path(lf).read_text(encoding="utf-8").split()[0])
+            except (OSError, ValueError, IndexError):
+                continue
+            if pcqProcessAlive(pid):
+                continue
+            try:
+                Path(lf).unlink()
+            except OSError:
+                continue
+            self.log(f"startup repair: removed {lf} (process {pid} is gone)")
+            cut = cut or lf in (self.cfg.get("lockFiles") or [])
+        if cut and not any(j.get("kind") == "game-update" for j in self.activeJobs()):
+            game = self.cfg.get("selfUpdateRepo") or r"C:\Dev\Rim3D"
+            j = pcqMakeJob(self.root, "update-main", ["python", r"tools\update.py"], game, kind="game-update",
+                           thread="startup repair: the last game update was cut off")
+            self.log(f"startup repair: the last game update was cut off; {j['id']} reruns it from main")
 
     def tidy(self):
         cutoff = time.time() - self.cfg["keepDays"] * 86400
@@ -1146,23 +1492,9 @@ class Runner:
         if why:
             self.markWaiting(job, path, why)
             return None, why, []
-        members = []
-        if job.get("kind") == "prtest":
-            members = [(job, path)]
-            waiting = sum(1 for j, _ in mine if j.get("kind") == "prtest")
-            most = int(self.cfg.get("batchMax", 4))
-            if waiting >= int(self.cfg.get("batchBusyAt", 8)):
-                most = max(most, int(self.cfg.get("batchMaxBusy", 8)))
-            if not job.get("solo"):
-                for j, p in mine:
-                    if j is job:
-                        continue
-                    if len(members) >= most:
-                        break
-                    if (j.get("kind") == "prtest" and not j.get("solo") and not self.blocker(j, lane)
-                            and (j.get("weight") or "light") == (job.get("weight") or "light")
-                            and not self.retryHold(j) and not self.dependsOn(j, pending)):
-                        members.append((j, p))
+        # One PR at a time (sneed 2026-12-17, runner v16): a PR test runs alone, then merges, then the next one starts.
+        # No batches, so a failure only ever touches its own PR and nothing is rerun to find out whose it was.
+        members = [(job, path)] if job.get("kind") == "prtest" else []
         return (job, path), None, members
 
     def weigh(self, jobs):
@@ -1175,10 +1507,25 @@ class Runner:
             changed = pcqPrChanged(repo, j["branch"])
             heavy = pcqHeavyInputs(repo) if changed is not None else ()
             j["weight"] = pcqPrWeight(changed, heavy) if changed is not None else "light"
+            why = pcqAloneReason(changed or [], self.recentFailures(j))
+            if why and not j.get("solo"):
+                j["solo"], j["soloWhy"] = True, why
             if changed is not None and pcqPrSkippable(changed, self.cfg.get("lightSkipGlobs") or [], heavy):
                 j["skippable"] = True
                 j["sha"] = pcqPrHead(repo)
             pcqWrite(p, j)
+
+    def recentFailures(self, job, hours=48):
+        """Notes of this thread's PR tests (same tag and branch) that failed in the last `hours`."""
+        cutoff = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - hours * 3600))
+        out = []
+        for p in (self.root / "done").glob(f"*-{job.get('tag') or '#'}-*.json"):
+            if p.name[:15] < cutoff:
+                continue
+            d = pcqRead(p) or {}
+            if d.get("kind") == "prtest" and d.get("branch") == job.get("branch") and d.get("status") == "failed":
+                out.append(str(d.get("note") or ""))
+        return out
 
     def skipLight(self, pending):
         """PR tests of light PRs (docs, briefs, queue scripts) pass without a PC test; with --merge they get the usual
@@ -1282,6 +1629,8 @@ class Runner:
 
     def retryHold(self, job):
         """Why a job the watchdog stopped can't start again yet ('' when it can)."""
+        if job.get("resumeAfter") and pcqNow() < job["resumeAfter"]:
+            return f"paused after part {job.get('pausedAfter', 0)}; resumes at {job['resumeAfter'][11:16]}"
         ra = job.get("retryAfter")
         if ra and pcqNow() < ra:
             return f"retry at {ra[11:16]} after: {job.get('lastProblem', '')}"[:200]
@@ -1340,6 +1689,9 @@ class Runner:
         log_path = self.root / "logs" / f"{j['id']}.log"
         j["_log"] = str(log_path)
         env = dict(os.environ, PCQUEUE_JOB=j["id"], PCQUEUE_DIR=str(self.root), PCQUEUE_LANE=lane, PYTHONUNBUFFERED="1")
+        for k in ("PCQUEUE_PAUSE_AT", "PCQUEUE_RESUME_AT"):
+            env.pop(k, None)
+        env.update(pcqPauseEnv(self.cfg, members[0][0] if members else job))
         kw = {}
         if IS_WIN:
             # Below normal priority, no console window, its own process group.
@@ -1505,6 +1857,8 @@ class Runner:
             code = slot.proc.poll()
             if code is not None:
                 status = "ok" if code == 0 else "failed"
+                if code == PAUSE_EXIT and pcqPauseEnv(self.cfg, slot.job) and pcqInQuietHours(self.cfg):
+                    status = "paused"
             elif any(self.cancelled(i) for i in ids):
                 status = "cancelled"
         if status is None:
@@ -1520,13 +1874,16 @@ class Runner:
             code = got if slot.proc is not None else code
         self.killLeftovers(slot)
         self.jobLog(slot, (f"== watchdog: {reason}\n" if reason and status != "failed" else "")
-                    + f"== {status} (exit {code}) at {pcqNow()}\n")
+                    + (f"== paused for the night at {pcqNow()}; resumes at {pcqNextResume(self.cfg)[11:16]}\n"
+                       if status == "paused" else f"== {status} (exit {code}) at {pcqNow()}\n"))
         if slot.log and not slot.log.closed:
             slot.log.close()
         if key == "build":
             self.noteQuickFail(status, time.time() - slot.begun)
         if slot.members:
             self.finishBatch(slot, status, code, reason)
+        elif status == "paused":
+            self.pause(slot.job, slot.run_path)
         elif slot.adopt_pid and status == "ended":
             self.finish(slot.job, slot.run_path, status, note="ran across a runner switch: exit code unknown, "
                         "check its own result files and the log")
@@ -1553,22 +1910,21 @@ class Runner:
             self.log(f"build lane: {self.quick_fails} jobs in a row failed within seconds; pausing it {mins:.0f} min")
 
     def finishBatch(self, slot, status, code, reason=None):
-        """Each PR test in a batch gets the result prtest.py wrote for it; 'requeue' sends it back to run alone."""
+        """Each PR test in a batch gets the result prtest.py wrote for it; 'requeue' sends it back to run alone,
+        'rebatch' back to the queue as it was (its batch failed in another PR's files)."""
         log = self.root / "logs" / f"{slot.job['id']}.log"
         for job, rp in slot.members:
             res = pcqRead(self.root / "results" / f"{job['id']}.json") or {}
             if status == "cancelled" and not res:
-                res = {"status": "requeue", "note": "another job in its batch was cancelled"}
+                res = {"status": "cancelled", "note": "cancelled while it ran"}  # quiet: no PR comment
             if status in RETRY_STATUSES + ("timeout",) and not res:
                 self.retryOrFinish(job, rp, status, reason, log=log, exitCode=code, batch=slot.job["id"])
                 continue
             st = res.pop("status", None) or ("failed" if status == "ok" else status)
-            if st == "requeue" and not job.get("solo"):
-                job["attempts"] = max(0, job.get("attempts", 1) - 1)
-                self.requeue(job, rp, solo=True, note=res.get("note", ""))
-                self.log(f"{job['id']}: back in the queue to run alone ({res.get('note', '')})")
+            if st == "paused" or (status == "paused" and not res):
+                self.pause(job, rp, slot.job["id"])
                 continue
-            if st == "requeue":
+            if st in ("requeue", "rebatch"):  # one PR per run: never rerun, it is that PR's own result
                 st = "failed"
             self.finish(job, rp, st, log=log, exitCode=code, batch=slot.job["id"], **res)
 
@@ -1579,7 +1935,19 @@ class Runner:
         try:
             self.log(f"runner started (pid {os.getpid()}, version {RUNNER_VERSION}, slots {', '.join(self.slots)})")
             self.recover()
+            if not self.once:
+                self.startupRepair()
             self.tidy()
+            if not self.once:
+                pcqStartConsoleHider(lambda: self.cfg)
+                if IS_WIN:
+                    try:
+                        how = pcqInstallUserCustomize()
+                    except OSError as e:
+                        how = f"failed ({e})"
+                    self.log(f"usercustomize.py (hidden job consoles): {how}")
+                    if how.startswith(("foreign", "failed")):
+                        self.problem("-", f"usercustomize.py not installed: {how}; job consoles may pop up")
             while True:
                 self.cfg = pcqSettings(self.root)
                 self.syncSlots()
@@ -1588,9 +1956,10 @@ class Runner:
                 if not self.once:
                     self.addDaily()
                 busy = any(self.slots.values())
-                # Side jobs keep running across a self-update (the new runner adopts them), so only the build lane
-                # needs to be idle: with Astra jobs always in the side slots the runner was never fully idle.
-                if self.slots.get("build") is None and not self.once and self.selfUpdate():
+                # Running jobs, build lane included, keep running across a self-update: the new runner adopts them by
+                # pid (recover). Waiting for an idle build lane kept the v12 pop-up fix off the PC for hours behind
+                # back-to-back PR tests (sneed 2026-12-17), so a new runner goes in whatever is running.
+                if not self.once and self.selfUpdate():
                     self.restart_after = True
                     break
                 flag = self.root / "restart"
@@ -1695,8 +2064,8 @@ class Runner:
         self.blocked[lane] = cur
 
     def selfUpdate(self):
-        """The installed runner follows origin/main: when idle (every selfUpdateEveryMin) it fetches main in the game
-        folder, and if main's runner files differ and are not an older version, it runs main's selftest, installs them
+        """The installed runner follows origin/main: every selfUpdateEveryMin, whatever runs (running jobs are
+        adopted by pid), it fetches main in the game folder, and if main's runner files differ and are not an older version, it runs main's selftest, installs them
         and stops, so the task starts the new copy. True when it did. Never from a repository checkout."""
         here = Path(__file__).resolve().parent
         if not self.cfg.get("selfUpdate") or not IS_WIN or here != Path(self.cfg["installDir"]).resolve():
@@ -1822,7 +2191,7 @@ def pcqSelftest(say=print):
         if not pcqOneOffTest("abc123-test2", ["powershell", "-File", "x.ps1"]) or pcqOneOffTest(
                 "abc123-neon", ["powershell", "-File", "neon.ps1"]) or pcqOneOffTest("x-test", ["a"], "side"):
             bad.append("one-off test detection")
-        # Build-lane order: PR tests, then updates, then fresh jobs, then stale ones.
+        # Build-lane order: game updates (runner v17), PR tests, then fresh jobs, then stale ones.
         now = time.time()
         old = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 30 * 3600))
         new = time.strftime("%Y%m%d-%H%M%S", time.localtime(now - 600))
@@ -1830,12 +2199,58 @@ def pcqSelftest(say=print):
                          "kind": "game-update"}, {"id": f"{old}-eeeeee-test", "kind": "prtest", "weight": "heavy"},
                         {"id": f"{new}-dddddd-test", "kind": "prtest", "weight": "light"}],
                        key=lambda j: pcqBuildRank(j, 18, now))
-        if [j["id"].split("-", 2)[2] for j in order] != ["dddddd-test", "eeeeee-test", "cccccc-update", "bbbbbb-art",
+        if [j["id"].split("-", 2)[2] for j in order] != ["cccccc-update", "dddddd-test", "eeeeee-test", "bbbbbb-art",
                                                           "aaaaaa-test"]:
             bad.append("build lane order: " + ", ".join(j["id"] for j in order))
+        bad += pcqPauseSelftest(root)
         probs = pcqTail(root / "problems.log", 50)
         if probs.count("stalled") < 3 or "left processes running" not in probs:
             bad.append("problems.log is missing lines: " + probs.replace("\n", " | ")[-400:])
+    return bad
+
+
+def pcqPauseSelftest(root):
+    """Night pause (runner v18): due only inside the window, paused job back in line first and held until 09:00, a
+    killed job with finished pieces requeued to redo only its unfinished piece, nothing in problems.log."""
+    bad = []
+    env = {"PCQUEUE_PAUSE_AT": "22:45", "PCQUEUE_RESUME_AT": "09:00"}
+    at = datetime(2026, 12, 18, 22, 44)
+    if pcqPauseDue(at, env) or not pcqPauseDue(at.replace(minute=46), env) or not pcqPauseDue(
+            at.replace(day=19, hour=3), env) or pcqPauseDue(at.replace(hour=9, minute=0), env) or pcqPauseDue(at, {}):
+        bad.append("pause window")
+    if pcqNextResume({"quietEnd": "09:00"}, at) != "2026-12-19 09:00:00":
+        bad.append("resume time")
+    if pcqPauseEnv({"quietStart": "22:45", "quietEnd": "09:00", "nightPause": False}, {}) or pcqPauseEnv(
+            {"quietStart": "22:45", "quietEnd": "09:00"}, {"anytime": True}):
+        bad.append("off switch / anytime jobs still pause")
+    r = Runner(root, once=True)
+    job = pcqMakeJob(root, "pausetest", ["x"], None)
+    src = root / "pending" / f"{job['id']}.json"
+    run = root / "running" / src.name
+    os.replace(src, run)
+    pc = PcqPieces(root, job["id"])
+    pc.done("compile")
+    pc.done("art")
+    before = pcqTail(root / "problems.log", 200)
+    r.pause(dict(job, attempts=1), run)
+    back = pcqRead(src) or {}
+    if back.get("pausedAfter") != 2 or not back.get("resumeAfter") or run.exists() or back.get("attempts"):
+        bad.append(f"paused job not back in line: {back}")
+    elif not r.retryHold(back).startswith("paused after part 2") or pcqBuildRank(back, 18) != -2:
+        bad.append("paused job not held until morning or not first in line")
+    if not PcqPieces(root, job["id"]).has("art"):
+        bad.append("pieces lost on pause")
+    os.replace(src, run)
+    pcqWrite(run, dict(back, attempts=2, pid=0))
+    r.recover()
+    again = pcqRead(src) or {}
+    if again.get("recoveries") != 1:
+        bad.append("killed job with finished pieces was not queued again")
+    if pcqTail(root / "problems.log", 200) != before:
+        bad.append("a pause wrote to problems.log")
+    r.finish(again, src, "cancelled")
+    if (root / "pieces" / f"{job['id']}.json").exists():
+        bad.append("pieces file left after the job finished")
     return bad
 
 
@@ -1867,15 +2282,17 @@ def main(argv=None):
                    help="side lane: may run beside the same thread's other side jobs (they wait for each other otherwise)")
     p.add_argument("cmd", nargs=argparse.REMAINDER)
     p.set_defaults(fn=cmdAdd)
-    p = sub.add_parser("test", help="queue a PR test in the shared warm copy (batched, prints its id)")
+    p = sub.add_parser("test", help="put a PR in the PC's PR test line (same as backlog.py add)")
     p.add_argument("--branch", required=True)
     p.add_argument("--pr", type=int, default=None)
     p.add_argument("--smokes", default="", help="smoke tests, comma separated; use ; to separate when a test has "
                    "arguments, e.g. 'gunrange -GunRangeOnly=bows;melee'")
     p.add_argument("--merge", action="store_true", help="on a pass: merge once GitHub's checks are green, then update the game")
     p.add_argument("--require", nargs="*", default=None, help="files that must exist on the PC before it merges")
-    p.add_argument("--solo", action="store_true", help="never batch it with other PR tests")
+    p.add_argument("--solo", action="store_true", help="(kept for old callers: every PR test runs alone now)")
     p.add_argument("--no-art", action="store_true", help="don't run the branch's art steps in the warm copy")
+    p.add_argument("--retry-of", default=None, metavar="OLD_ID",
+                   help="the failed test's job id: a retry of a fixed PR keeps the original job's place in line")
     p.add_argument("--name", default=None)
     p.add_argument("--tag", default=None, help="thread tag (default: the branch's last word)")
     p.add_argument("--thread", default=None)

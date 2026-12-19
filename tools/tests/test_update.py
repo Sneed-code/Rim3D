@@ -311,6 +311,16 @@ class SideBySide(unittest.TestCase):
         self.assertIsNone(update.ram_actions(None))  # RAM unreadable: no cap, the build governor paces it
 
 
+class ConsolePythonTest(unittest.TestCase):
+    def test_pythonw_becomes_python_with_a_hidden_console(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for n in ("python.exe", "pythonw.exe"):
+                (Path(tmp) / n).write_text("")
+            self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "python.exe"))
+            self.assertEqual(update.consolePython(Path(tmp) / "python.exe"), str(Path(tmp) / "python.exe"))
+            os.remove(Path(tmp) / "python.exe")
+            self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -476,6 +486,13 @@ class ArtCache(unittest.TestCase):
                                 [], set())
         return code, stamps
 
+    def test_cached_materials_point_at_this_folder(self):
+        f = Path(self.tmp.name) / "materials.json"
+        f.write_text('{"a": "C:\\\\Dev\\\\Rim3D-pr631\\\\game/Saved/MakeHuman/x.png", "b": "fur.png"}', encoding="utf-8")
+        update.cache_relocate(f, "D:\\Games\\Rim3D")
+        self.assertEqual(f.read_text(encoding="utf-8"),
+                         '{"a": "D:\\\\Games\\\\Rim3D\\\\game/Saved/MakeHuman/x.png", "b": "fur.png"}')
+
     def test_second_run_is_copied_from_the_cache(self):
         self.assertEqual(self.run_once()[0], 0)
         self.assertEqual(len(self.calls), 1)
@@ -541,3 +558,31 @@ class QueueAware(unittest.TestCase):
         self.assertIsNone(update.main_known_bad())
         (self.q / "main-health.json").write_text(json.dumps({"last": {"sha": "a" * 40, "ok": True}}))
         self.assertIsNone(update.main_known_bad())
+
+
+class NightPause(unittest.TestCase):
+    """The PC queue's night pause: only queue jobs (PCQUEUE_PAUSE_AT set) pause, and only inside the window."""
+
+    def setUp(self):
+        self.old = {k: os.environ.get(k) for k in ("PCQUEUE_PAUSE_AT", "PCQUEUE_RESUME_AT")}
+
+    def tearDown(self):
+        for k, v in self.old.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def at(self, hh, mm):
+        import time
+        return time.struct_time((2026, 12, 18, hh, mm, 0, 4, 352, 0))
+
+    def test_window(self):
+        os.environ.pop("PCQUEUE_PAUSE_AT", None)
+        self.assertFalse(update.pause_due(self.at(23, 0)))  # update-and-play: never pauses
+        os.environ.update(PCQUEUE_PAUSE_AT="22:45", PCQUEUE_RESUME_AT="09:00")
+        self.assertFalse(update.pause_due(self.at(22, 44)))
+        self.assertTrue(update.pause_due(self.at(22, 45)))
+        self.assertTrue(update.pause_due(self.at(3, 0)))
+        self.assertFalse(update.pause_due(self.at(9, 0)))
+        self.assertEqual(update.PAUSE_EXIT, 75)
