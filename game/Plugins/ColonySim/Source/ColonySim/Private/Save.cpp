@@ -34,6 +34,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Squads.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
@@ -707,6 +708,7 @@ struct SaveData {
     int wildAnimals = 0;               // section "animals": SimSettings::wildAnimals
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
+    SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
     BreedingStats breeding;            // section "breeding": the counters (N4)
@@ -1531,7 +1533,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
-                                            std::is_same_v<Type, SetCombatOptionsCommand> ||
+                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, SquadCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1599,6 +1601,20 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
+    } else if constexpr (std::is_same_v<Type, SquadCommand>) {
+        ar.value("action", c.action);
+        ar.list("pawns", c.pawns, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.value("goal", c.goal);
+        ar.group("cell", [&] { saveCell(ar, c.cell); });
+        ar.value("hasFacing", c.hasFacing);
+        ar.group("facing", [&] { saveCell(ar, c.facing); });
+        ar.value("radius", c.radius);
+        ar.value("guard", c.guard);
+        ar.value("formation", c.formation);
+        ar.value("spacing", c.spacing);
+        ar.value("group", c.group);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(SquadAction::SetGroup) && c.goal <= 5 && c.formation <= 4,
+                   "the save file has a bad squad command");
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);
@@ -3793,6 +3809,47 @@ void saveRaids(Ar& ar, RaidState& r) {
 }
 
 template <typename Ar>
+void saveSquads(Ar& ar, SquadLayerState& s) {
+    static const char* const kSaveSquadGroupKeys[] = {"group0", "group1", "group2", "group3", "group4",
+                                                     "group5", "group6", "group7", "group8", "group9"};
+    ar.value("enabled", s.enabled);
+    ar.value("nextId", s.nextId);
+    ar.list("squads", s.squads, [&](CommandSquad& q) {
+        ar.value("id", q.id);
+        ar.value("side", q.side);
+        ar.list("members", q.members, [&](Entity& m) { ar.value(nullptr, m); });
+        ar.value("started", q.started);
+        ar.value("goal", q.goal);
+        ar.value("formation", q.formation);
+        ar.require(static_cast<int>(q.goal) < kSquadGoalCount && static_cast<int>(q.formation) < kFormationCount,
+                   "the save file has a bad squad goal or formation");
+        ar.value("spacing", q.spacing);
+        ar.group("target", [&] { saveCell(ar, q.target); });
+        ar.value("radius", q.radius);
+        ar.value("guard", q.guard);
+        ar.value("faceX", q.faceX);
+        ar.value("faceY", q.faceY);
+        ar.value("centreX", q.centreX);
+        ar.value("centreY", q.centreY);
+        ar.value("level", q.level);
+        ar.value("rallyX", q.rallyX);
+        ar.value("rallyY", q.rallyY);
+        ar.value("mood", q.mood);
+        ar.require(static_cast<int>(q.mood) <= static_cast<int>(SquadMood::FallingBack), "the save file has a bad squad mood");
+        ar.value("moodSince", q.moodSince);
+        ar.value("engaged", q.engaged);
+        ar.value("lastContact", q.lastContact);
+        ar.value("enemies", q.enemies);
+        ar.value("able", q.able);
+        ar.value("nextThink", q.nextThink);
+        ar.list("slots", q.slots, [&](CellPos& c) { saveCell(ar, c); });
+    });
+    for (size_t i = 1; i < s.groups.size(); ++i) {
+        ar.list(kSaveSquadGroupKeys[i], s.groups[i], [&](Entity& e) { ar.value(nullptr, e); });
+    }
+}
+
+template <typename Ar>
 void saveTrade(Ar& ar, TradeState& t) {
     ar.value("nextVisit", t.nextVisit);
     ar.value("lastDrift", t.lastDrift);
@@ -4937,6 +4994,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("pulseLeft", w.pulseLeft);
             ar.value("hackLeft", w.hackLeft);
         });
+    });
+    ar.section("squads", 1, [&] {  // the RTS command layer (docs/design/squads.md)
+        saveSquads(ar, d.squads);
     });
     // New sections go here, at the end.
 }
@@ -6694,6 +6754,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.deep.portions = deep.portions;
     }
     d.raids = sim.raids_->state();
+    d.squads = sim.squads_->state();
     d.quests = sim.quests_->state();
     d.spoilageState = sim.spoilage_->state();
     d.craftingState = sim.crafting_->state();
@@ -6995,6 +7056,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     if (!sim.raids_->restore(std::move(d.raids), error)) {
+        return false;
+    }
+    if (!sim.squads_->restore(std::move(d.squads), error)) {
         return false;
     }
     for (const Visit& visit : d.trade.visits) {
