@@ -44,6 +44,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Farming.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
@@ -2076,6 +2077,35 @@ namespace
 		bool bColonist = false;
 	};
 
+	/** The glass house a selected, finished glass wall or door belongs to (docs/design/glass-houses.md), or null. */
+	const colony::GlassHouse* OrdGlassHouseOf(const USimSubsystem& Bridge, const colony::ThingView* View)
+	{
+		const colony::Sim* Sim = Bridge.GetSim();
+		if (!View || !Sim || View->category != colony::ThingCategory::Building || View->stage != colony::ConstructionStage::Built)
+		{
+			return nullptr;
+		}
+		const colony::GlassHouses& Houses = Sim->glassHouses();
+		if (!Houses.isGlazed(View->def) && !Houses.isGlassDoor(View->def))
+		{
+			return nullptr;
+		}
+		return Houses.houseOfWallOrFloor(colony::CellPos{FMath::FloorToInt32(View->x), FMath::FloorToInt32(View->y), 0});
+	}
+
+	/** The roof shape after `Style` when the player cycles them: gable, arch, dome. */
+	colony::ThingMark OrdNextGlassRoof(colony::GlassRoofStyle Style, FString& OutName)
+	{
+		switch (Style)
+		{
+			case colony::GlassRoofStyle::Gable: OutName = TEXT("arched"); return colony::ThingMark::GlassRoofArch;
+			case colony::GlassRoofStyle::Arch: OutName = TEXT("dome"); return colony::ThingMark::GlassRoofDome;
+			case colony::GlassRoofStyle::Dome: break;
+		}
+		OutName = TEXT("gable");
+		return colony::ThingMark::GlassRoofGable;
+	}
+
 	FOrdSelectedCounts OrdCountSelected(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 	{
 		FOrdSelectedCounts Out;
@@ -2269,6 +2299,24 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		}
 	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
+	{
+		// A glass house's roof shape (docs/design/glass-houses.md): each click turns it to the next, gable, arch, dome.
+		FString Next;
+		const colony::ThingMark Mark = OrdNextGlassRoof(House->style, Next);
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selglassroof";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_roof_area"), Size);
+		Gizmo.Label = TEXT("Roof shape");
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(FString::Printf(TEXT("Roof shape: %s now. Click for a %s roof (the glass and frame are rebuilt in place)"),
+			UTF8_TO_TCHAR(colony::glassRoofStyleName(House->style)), *Next));
+		if (bClicked)
+		{
+			Submit(colony::ThingMarkCommand{Only->id, Mark, true});
+			FlushIfPaused();
+		}
+	}
 	if (Only && Counts.bMovable)
 	{
 		Gizmo = BuildIntoBar::FGizmo();
@@ -2379,6 +2427,18 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
+	{
+		ImGui::SameLine();
+		FString Next;
+		const colony::ThingMark Mark = OrdNextGlassRoof(House->style, Next);
+		if (ColonyHud::Button(TEXT("Roof shape##SelGlassRoof"), false, Size))
+		{
+			Submit(colony::ThingMarkCommand{Only->id, Mark, true});
+			FlushIfPaused();
+		}
+		ColonyHud::Tip(FString::Printf(TEXT("Glass house roof: %s now. Click for a %s roof"), UTF8_TO_TCHAR(colony::glassRoofStyleName(House->style)), *Next));
+	}
 	if (Only && Counts.bMovable)
 	{
 		ImGui::SameLine();

@@ -86,6 +86,9 @@ try:
             # "{mhfaces}/jawOpen": MetaHuman's version of an ARKit shape on the base mesh (mh_faceshapes.py, in Git).
             elif name.startswith("{mhfaces}/"):
                 path = os.path.join(repo, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
+            # "{mhrig}/raw_jawOpen": one control or corrective of MetaHuman's whole face rig (mh_facerig.py, in Git).
+            elif name.startswith("{mhrig}/"):
+                path = os.path.join(repo, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:

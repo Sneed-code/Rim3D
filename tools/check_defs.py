@@ -153,6 +153,10 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 
 # Cues the sim plays for an event with no def to name them (Sound.cpp, docs/design/sound.md).
 EVENT_CUES = {
+    # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
+    "Drip_Loop", "Frame_Bolt", "GlassFrame_Collapse", "Glass_Blade", "Glass_BlastShatter", "Glass_BulletBreak", "Glass_BulletCrack",
+    "Glass_Crack", "Glass_Repair", "Glass_SmashLarge", "Glazing_Fit", "Irrigator_Break", "Rain_OnGlass_Loop", "RoofVent_Close",
+    "RoofVent_Open", "Shards_Dirt", "Shards_Metal", "Shards_Small", "Shards_Step", "Shards_Stone", "Shards_Wood", "Sprinkler_Loop",
     "MagnetHit_Metal", "MagnetHit_Stone", "MagnetHit_Wood", "MagnetHit_Soft", "MagnetHit_Crate", "Pod_Hatch", "Pod_Fall", "Pod_Thrusters",
     "Pod_Impact", "Meteor_Roar", "Meteor_Impact", "Pod_Reentry", "Pod_SonicBoom",
     "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
@@ -178,6 +182,10 @@ EVENT_CUES = {
     "Work_PlantCut", "Work_Sow", "Work_Deconstruct", "Work_Repair", "Work_Drill", "Bed_Creak", "Work_Blowtorch",
     "Work_Build_Wood", "Work_Build_Steel", "Work_Build_Stone", "Work_Build_Electric", "Work_Build_Furniture",
     "Work_Earthworks", "Work_PlantCut_Small", "Work_PlantCut_Medium", "Work_PlantCut_Large",
+    # Steel walls (soundSteelWallCue, Codex Astra 6.3): hits, wrecks; debris landing and groans (Unreal WallHoleSubsystem)
+    "SteelWall_Bullet", "SteelWall_Ricochet", "SteelWall_Pierce", "SteelWall_Blunt", "SteelWall_Blade", "SteelWall_Tear",
+    "SteelWall_Collapse", "SteelWall_Creak", "SteelDebris_Dirt", "SteelDebris_Stone", "SteelDebris_Metal", "SteelDebris_Wood",
+    "SteelDebris_Small",
 }
 
 

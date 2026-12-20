@@ -48,6 +48,7 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Jobs.h"
@@ -713,6 +714,7 @@ struct SaveData {
     RoofCollapseSaved roofs;           // section "roofs" (M3)
     std::vector<std::pair<uint64_t, RoofMark>> roofMarks;  // section "roofs" 2: the roof areas
     std::vector<PitchedRoofSaved> pitchedRoofs;           // section "roofs" 3: slanted roofs (sneed 2026-12-07)
+    std::vector<std::pair<int, uint8_t>> glassStyles;     // section "roofs" 4: glass house roof shapes (glass-houses.md)
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
@@ -1471,7 +1473,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
             ar.value("on", c.on);
-            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::Upright), "the save file has a bad thing mark");
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::GlassRoofDome), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -4455,7 +4457,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("found", d.deep.found);
         ar.value("portions", d.deep.portions);
     });
-    ar.section("roofs", 3, [&] {
+    ar.section("roofs", 4, [&] {
         ar.value("collapses", d.roofs.collapses);
         ar.list("thin", d.roofs.thin, [&](CellPos& c) { saveCell(ar, c); });
         ar.list("fallenThick", d.roofs.fallenThick, [&](int& cell) { ar.value("cell", cell); });
@@ -4478,6 +4480,13 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.text("stuff", r.stuff);
                 ar.value("rot", r.rot);
                 ar.value("repair", r.repair);
+            });
+        }
+        if (ar.sectionVersion() >= 4) {  // glass house roof shapes (docs/design/glass-houses.md)
+            ar.list("glassStyles", d.glassStyles, [&](std::pair<int, uint8_t>& g) {
+                ar.value("cell", g.first);
+                ar.value("style", g.second);
+                ar.require(g.second <= 2, "the save file has a bad glass roof shape");
             });
         }
     });
@@ -6596,6 +6605,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roofs = sim.roofCollapse_->state();
     d.roofMarks = sim.rooms_->roofMarks();
     d.pitchedRoofs = sim.pitchedRoofs_->state();
+    d.glassStyles = sim.glassHouses_->styles();
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
@@ -7176,6 +7186,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.pitchedRoofs_->restore(d.pitchedRoofs);
+    if (!sim.glassHouses_->restoreStyles(d.glassStyles)) {
+        error = "the save file's glass house roof shapes are off the map";
+        return false;
+    }
     sim.crafting_->restore(d.craftingState);
     sim.repair_->restoreMods();
     if (!sim.fire_->restore(d.fire, error)) {
