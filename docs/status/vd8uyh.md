@@ -22,3 +22,6 @@ smoke no longer needs a fast PC. (2) The new Disruptor's wreck stayed up on its 
 collapse steps). Collapse steps now push the feet out from under a wreck and the body down, and from the second step its
 leg joints go fully slack; a wreck whose chassis sank 35% of its height (belly down) counts as fallen, in the game and in
 the smoke (reported as "sank N%").
+Second try (2026-12-20): the Disruptor still stood (sank 8%): its 4.2 t weight held its feet by friction, so slack legs
+never splayed. While a standing wreck is helped down its slab now has no grip (a zero-friction material), so its feet slide
+out and it sinks onto its belly; the grip returns once it no longer stands (or 1 s before the latest sleep).

@@ -14,6 +14,7 @@
 #include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/ConstraintInstance.h"
 #include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -1534,6 +1535,22 @@ void ASimAnimalActor::CollapseWreck()
 		}
 	}
 	TipWreck(WreckFallWay, WreckTipTopMax * (1.0f + 0.35f * WreckCollapseSteps));
+	// A heavy machine's weight holds its feet where they stand (friction), so straight legs never fold: while it is
+	// helped down its slab has no grip and the feet slide out (a four-legged machine sinks onto its belly). The grip
+	// comes back once it no longer stands (UpdateWreckRagdoll).
+	if (WreckFloor)
+	{
+		if (!WreckSlip)
+		{
+			WreckSlip = NewObject<UPhysicalMaterial>(this, TEXT("WreckSlip"));
+			WreckSlip->Friction = 0.0f;
+			WreckSlip->StaticFriction = 0.0f;
+			WreckSlip->bOverrideFrictionCombineMode = true;
+			WreckSlip->FrictionCombineMode = EFrictionCombineMode::Min;
+		}
+		WreckFloor->SetPhysMaterialOverride(WreckSlip);
+		bWreckSlipping = true;
+	}
 	// Its feet are pushed out from under it (away from its middle) and its body down onto them, so legs that stood
 	// straight fold instead of holding it up.
 	const FVector Middle = Box.GetCenter();
@@ -1600,6 +1617,11 @@ void ASimAnimalActor::UpdateWreckRagdoll(const USimSubsystem& Bridge, float Game
 	if (bStanding && WreckRagdollSeconds >= WreckCollapseAt[WreckCollapseSteps])
 	{
 		CollapseWreck();
+	}
+	if (bWreckSlipping && WreckFloor && (!IsWreckStillStanding() || WreckRagdollSeconds > WreckRestAtLatest - 1.0f))
+	{
+		WreckFloor->SetPhysMaterialOverride(nullptr);  // down (or out of time): its slab grips again so it lies still
+		bWreckSlipping = false;
 	}
 	if (Body->RigidBodyIsAwake())
 	{

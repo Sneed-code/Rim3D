@@ -196,6 +196,10 @@ private:
 	FVector WreckFloorAnchor = FVector::ZeroVector;
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> WreckFloor;
+	// While a wreck is helped down its slab has no grip, so feet held by a heavy machine's weight slide out (CollapseWreck).
+	UPROPERTY()
+	TObjectPtr<class UPhysicalMaterial> WreckSlip;
+	bool bWreckSlipping = false;
 	bool bWreckRagdoll = false;
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
