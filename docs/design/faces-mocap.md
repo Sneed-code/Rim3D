@@ -166,6 +166,36 @@ lids' rotations combined, the one case still notably off).
 by `tools/makehuman/linear_morphs.py` (makehuman.md, "Linear face morphs"). Smoke: `newgame_mhshapes_<face>_rig` beside
 `_ak` and `_mh` (checks the rig's controls and at least three correctives move, the face shapes stay still).
 
+## Lip sync (sneed 2026-12-14)
+
+Any voice clip a pawn plays moves its mouth: sneed's own screams, grunts, moans, lovin, and any spoken line added
+later. Unreal 5.8's own audio-to-face (MetaHuman Animator's Speech2Face, and the realtime speech-to-animation node) runs
+only in the editor, not in the game, so the game reads the sound itself, the way a lip reader would
+(`ColonySim/LipSync.h`, cosmetic, in the sim plugin so it is tested without Unreal):
+
+- Every 10 ms: loudness against the clip's loud parts (and its own noise floor), whether it is voiced (pitch by
+  autocorrelation), the share of hiss above 2.5 kHz and where it is centred, and the first two formants (linear
+  prediction at ~11 kHz, order 12, roots by Durand-Kerner), scaled to the speaker (a woman's sit ~15% higher).
+- Vowels: the first formant and loudness open the jaw (with lower lip down, upper lip up); a low second formant rounds
+  the lips (funnel, and pucker when the jaw is nearly shut: o, u); a high one spreads them (stretch, a little smile: i, e).
+- Hiss: s and z spread with the teeth together; sh, ch, j push forward and round; f, v and th tuck the lower lip.
+- Lips shut for p, b and m: a quiet 20 to 200 ms dip under the speech on both sides that is not hiss, or a nasal hum.
+  Whether it is the lips or the tongue (t, d, k, n) shows in how the second formant bends into the vowels beside it,
+  so tongue closures only bring the lips part way. The jaw comes up and mouthClose is sized to the jaw left, so the
+  lips meet.
+- Movement: curves eased both ways in time (35 ms rise, 60 ms fall; closures 12/20 ms), and the mouth runs 30 ms
+  ahead of the sound, as real lips do.
+
+In Unreal (`PawnLipSync.h`): `USoundSubsystem::GetPawnVoiceClip` gives the clip a pawn is saying and how far in,
+heard or not (a pawn out of hearing has its sound dropped but still moves its lips; the dead do not); each clip is read once (about 8 ms per second of sound) and kept; while it plays, the live face replaces its own
+jaw and lip curves with the track's (smile and stretch keep the larger, so a happy face keeps smiling), easing over
+150 ms at either end. It goes in after the fight faces, before the face mode turns the curves into morphs, so it works
+with our ARKit shapes, MetaHuman's face shapes and the full rig alike. `Pawns.LipSync 0` turns it off.
+**Test line**: `Voice_TestSpeech` (8 s of LibriSpeech, CC BY 4.0), F10 > Developer options > "Say a test line (lip
+sync)" makes the pawn you control read it. Smoke `newgame_lipsync_<ak|mh|rig|closed>`: close-up of your mouth while
+it reads the line in each face mode (pictures at an open vowel and at a b), checks the jaw opens and shuts with the
+sound and the lips close at least once.
+
 ## The tick boxes, more emotions (sneed 2026-12-08)
 
 "the metahuman emotions don't change anything toggled ... what face is rigged?" What each box does:

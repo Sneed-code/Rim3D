@@ -1092,6 +1092,9 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	Sounds[Index].VoiceOf = Play.entity;
 	Sounds[Index].VoiceKind = Kind;
 	Voice.Sound = Index;  // AddSound and CutSound leave PawnVoices alone, so the reference still holds
+	Voice.SaidClip = Sounds[Index].Clip;
+	Voice.SaidFrom = Now;
+	Voice.SaidPitch = Sounds[Index].Pitch;
 	if (Kind == colony::SoundVoice::Hit)
 	{
 		Voice.LastHitAt = Now;
@@ -1280,6 +1283,53 @@ FString USoundSubsystem::GetPawnVoice(colony::Entity Pawn) const
 		return Sounds[Voice->Sound].Cue->Name;
 	}
 	return FString();
+}
+
+bool USoundSubsystem::PlayPawnLine(const FString& CueName, colony::Entity Pawn)
+{
+	const FCue* Cue = Cues.Find(CueName);
+	if (!Cue || Pawn == colony::kNoEntity)
+	{
+		return false;
+	}
+	FPawnVoice& Voice = PawnVoices.FindOrAdd(SoundEntityId(Pawn));
+	if (Sounds.IsValidIndex(Voice.Sound) && !Sounds[Voice.Sound].bDead && Sounds[Voice.Sound].VoiceOf == Pawn)
+	{
+		CutSound(Voice.Sound);
+	}
+	FVector Location = Ears;
+	EntityLocation(Pawn, Location);
+	const int32 Index = AddSound(*Cue, Location, false, Pawn, 0);
+	// Spoken, not a grunt or scream: any other voice of the pawn's cuts it, as it cuts a moan.
+	Sounds[Index].VoiceOf = Pawn;
+	Sounds[Index].VoiceKind = colony::SoundVoice::Moan;
+	// A line keeps its own pitch (and its timing, which the smoke test's pictures count on).
+	Sounds[Index].EndsAt += (Sounds[Index].Clip ? Sounds[Index].Clip->Seconds() : 0.0) * (1.0 - 1.0 / Sounds[Index].Pitch);
+	Sounds[Index].Pitch = 1.0f;
+	Voice.Sound = Index;
+	Voice.SaidClip = Sounds[Index].Clip;
+	Voice.SaidFrom = Now;
+	Voice.SaidPitch = 1.0f;
+	return true;
+}
+
+bool USoundSubsystem::GetPawnVoiceClip(colony::Entity Pawn, TSharedPtr<const FSoundClip>& OutClip, float& OutSeconds) const
+{
+	// What the pawn said last, whether or not it is heard (out of hearing its sound is dropped, its lips still move);
+	// a newer voice of the pawn's replaces it, as it cuts the sound.
+	const FPawnVoice* Voice = PawnVoices.Find(SoundEntityId(Pawn));
+	if (!Voice || !Voice->SaidClip.IsValid())
+	{
+		return false;
+	}
+	const float Seconds = static_cast<float>((Now - Voice->SaidFrom) * Voice->SaidPitch);
+	if (Seconds > Voice->SaidClip->Seconds() + 0.3f)
+	{
+		return false;
+	}
+	OutClip = Voice->SaidClip;
+	OutSeconds = Seconds;
+	return true;
 }
 
 float USoundSubsystem::DistanceGain(float NearM, float RangeM, float DistanceM)

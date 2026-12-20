@@ -784,11 +784,18 @@ private:
 	bool bMetaHumanRig = false;       // SetMetaHumanRig
 	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
+	float LipSyncShare = 0.0f;
+	float LipSyncJaw = 0.0f;
+	float LipSyncClose = 0.0f;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
 	 *  instead of the sim's (none: the sim's), talking or not. */
 	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	/** Lip sync now (the smoke test): how far a voice clip drives the mouth (0 to 1), and the jaw and lip-close curves then. */
+	float GetLipSyncShare() const { return LipSyncShare; }
+	float GetLipSyncJaw() const { return LipSyncJaw; }
+	float GetLipSyncClose() const { return LipSyncClose; }
 	/** The character screen's expression viewer on this face (FPawnFacePreview): a creator expression's units, a captured
 	 *  emotion, or off. It plays in real time, also while the game is paused behind the screen. */
 	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
