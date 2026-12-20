@@ -131,6 +131,10 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			State->MaxHeight = FMath::Max(State->MaxHeight, static_cast<double>(A->GetJumpHeight()));
 			State->MinFootInAir = FMath::Min(State->MinFootInAir, Above);
 			State->FootTrail.Add(Above);
+			// The air frames too (negative times are before the touch-down is known: seconds since the jump), so a pop on the
+			// landing frame itself can be read against the frames that led to it.
+			UE_LOG(LogTemp, Display, TEXT("JUMPTRACE air %.3f hips %.1f foot %.1f bodyZ %.1f"), State->Age - State->JumpAt, Pelvis - State->GroundZ, Above,
+				A->GetBody() ? A->GetBody()->GetRelativeLocation().Z : 0.0);
 			const int32 Keep = FMath::Max(1, FMath::RoundToInt32(0.1f / FMath::Max(0.004f, Delta)));
 			while (State->FootTrail.Num() > Keep)
 			{

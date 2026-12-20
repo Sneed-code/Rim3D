@@ -165,6 +165,8 @@ namespace
 		int32 ClipFrames = 0;
 		int32 Heals = 0;
 		int32 ClipBad = 0;
+		int32 ClipLag = 0;          // slow frames where only the gun's move since the arm's solve put the arm in it
+		float ClipLagWorst = 0.0f;
 		float ClipWorst = 0.0f;
 		float ClipNaturalWorst = 0.0f;
 		TMap<FString, float> ClipWorstBy;
@@ -1074,7 +1076,21 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						State->ClipNaturalWorst = FMath::Max(State->ClipNaturalWorst, NaturalClip);
 						const FString ClipKey = FString::Printf(TEXT("%s %s %s"), *Label(), Body->GetAimBlend() > 0.5f ? TEXT("aimed") : TEXT("ready"), bRight ? TEXT("right") : TEXT("left"));
 						float& WorstClip = State->ClipWorstBy.FindOrAdd(ClipKey);
-						if (DrawnClip > 2.5f)
+						// A slow frame (under 30 fps) where the arm was solved clear of the gun but the gun was drawn somewhere
+						// else (it moved since the solve, by more than the clip allowance): the clip is the frame's lag, not the
+						// hold, and a busy PC (8 to 15 fps) made hundreds of these. Counted and noted, not failed. At 30 fps or
+						// faster every frame counts as before. Switch: gunrangeSlowFrames (docs/setup/smoke-switches.md).
+						const FVector LagTubeSolved = Mesh->GetComponentTransform().TransformPosition(SolvedFirstTube);
+						const FVector LagTubeDrawn = GunShape.Tubes.Num() > 0 ? GunNow->GetComponentTransform().TransformPosition(GunShape.Tubes[0].A) : LagTubeSolved;
+						const float SolveGunMoved = SolvedTubes > 0 ? static_cast<float>(FVector::Dist(LagTubeSolved, LagTubeDrawn)) : 0.0f;
+						const bool bFrameLag = DrawnClip > 2.5f && Dt > 1.0f / 30.0f + 0.001f && SolvedClip <= 2.5f && SolveGunMoved > 2.5f
+							&& SmokeSwitch(TEXT("gunrangeSlowFrames"));
+						if (bFrameLag)
+						{
+							++State->ClipLag;
+							State->ClipLagWorst = FMath::Max(State->ClipLagWorst, DrawnClip);
+						}
+						else if (DrawnClip > 2.5f)
 						{
 							++State->ClipBad;
 							if (DrawnClip > WorstClip + 1.0f)
@@ -2436,6 +2452,12 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		PhaseNumbers.Add(TEXT("arm_hand_short"), State->ArmShort);
 		PhaseNumbers.Add(TEXT("arm_gun_frames"), State->ClipFrames);
 		PhaseNumbers.Add(TEXT("arm_in_gun"), State->ClipBad);
+		PhaseNumbers.Add(TEXT("arm_in_gun_frame_lag"), State->ClipLag);
+		if (State->ClipLag > 0)
+		{
+			Notes.Add(FString::Printf(TEXT("gunrange: %d slow hand-frames (under 30 fps) with the arm solved clear but the gun drawn elsewhere (moved since the solve), worst %.1f cm in: frame lag, noted not failed"),
+				State->ClipLag, State->ClipLagWorst));
+		}
 		Notes.Add(FString::Printf(TEXT("gunrange: arms against the gun on %d hand-frames: %d with an arm over 2.5 cm in, worst %.1f cm (the natural elbow would have gone %.1f cm in)"),
 			State->ClipFrames, State->ClipBad, State->ClipWorst, State->ClipNaturalWorst));
 		{
