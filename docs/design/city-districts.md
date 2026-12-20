@@ -7,6 +7,9 @@ distinct districts each with its own look and people, a river splitting the port
 industrial belt, a drowned slum coast, and farms and wasteland outside the wall. Nothing is copied from any game's map,
 names or art; only the kind of layout.
 
+An alternative template, the city in a drowned crater, is in `docs/design/city-layout-b.md` for sneed to compare
+(20 December); this layout stays the plan until he picks.
+
 The buildings and the kit are in `docs/design/city-buildings.md`; the Astra jobs are in `docs/plans/city-art-jobs.md`;
 the town hall (here the **Commons Hall**) in `docs/design/town-hall.md`.
 
@@ -264,6 +267,10 @@ Thalassa. Fringe tiles use the town planner with a "homestead" template, as in t
 | Drowned Coast | boardwalks, boats, nets, rafts, stilt shacks, half-sunk cars, lanterns, flooded lobbies | the poor, smugglers |
 
 ## Concept art (ChatGPT in sneed's Chrome)
+
+Made 20 December: pictures 1, 2 and 4 below plus layout B's, side by side in `city-layout-b.md` (chat "THALASSA
+Concept Art"; troopers in white armour in picture 2 read too much like a famous film's and must not be used as a
+reference; the night market's blue-and-gold tithe officer is the Concord look). The rest wait until sneed picks a layout.
 
 Made after this layout, the way the 18 presets were done (one chat, one style). Pictures go to
 `/mnt/project-files/city-specs/thalassa/concepts/` and the PC's `Rim3D_Codex\_presets\_src\concepts\` for the Astra jobs.
