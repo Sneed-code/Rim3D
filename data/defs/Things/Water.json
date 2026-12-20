@@ -1,0 +1,65 @@
+[
+  {
+    "defName": "WaterTank", "parent": "BuildingBase", "label": "water tank", "source": "ours",
+    "description": "A tall steel tank holding about ten thousand litres of water. Burst or taken down, the water floods out where the ground leads it.",
+    "size": [2, 2], "passability": "Impassable", "fillPercent": 1.0, "designationCategory": "Misc",
+    "costs": { "Steel": 120 },
+    "visual": { "parts": [
+      {"shape": "cylinder", "radius": 0.95, "height": 2.7, "color": [0.55, 0.58, 0.6]},
+      {"shape": "cylinder", "radius": 0.97, "height": 0.08, "at": [0, 0, 0.6], "color": [0.42, 0.44, 0.46]},
+      {"shape": "cylinder", "radius": 0.97, "height": 0.08, "at": [0, 0, 1.5], "color": [0.42, 0.44, 0.46]},
+      {"shape": "cylinder", "radius": 0.97, "height": 0.08, "at": [0, 0, 2.4], "color": [0.42, 0.44, 0.46]},
+      {"shape": "cylinder", "radius": 0.55, "height": 0.15, "at": [0, 0, 2.7], "color": [0.5, 0.52, 0.55]}
+    ] },
+    "stats": { "maxHitPoints": 200, "workToBuild": 3000, "flammability": 0.0, "beauty": -4 },
+    "water": { "holdsM": 2.6, "fillM": 2.4, "open": false },
+    "ours": ["everything: RimWorld has no water tanks (sneed 2026-12-14: tanks and pools that break and flood); 2 x 2 x 2.4 m of water is 9.6 m3, a common farm tank"]
+  },
+  {
+    "defName": "Cistern", "parent": "BuildingBase", "label": "cistern", "source": "ours",
+    "description": "An open stone basin of rainwater, waist high. Broken, its fourteen thousand litres run out over the ground.",
+    "size": [3, 3], "passability": "Impassable", "fillPercent": 0.75, "designationCategory": "Misc",
+    "stuffCategories": ["Stony", "Metallic"], "costStuffCount": 150,
+    "visual": { "parts": [
+      {"shape": "box", "size": [2.9, 0.3, 1.8], "at": [0, -1.3, 0], "stuff": true},
+      {"shape": "box", "size": [2.9, 0.3, 1.8], "at": [0, 1.3, 0], "stuff": true},
+      {"shape": "box", "size": [0.3, 2.3, 1.8], "at": [-1.3, 0, 0], "stuff": true},
+      {"shape": "box", "size": [0.3, 2.3, 1.8], "at": [1.3, 0, 0], "stuff": true},
+      {"shape": "box", "size": [2.3, 2.3, 0.1], "at": [0, 0, 0], "stuff": true}
+    ] },
+    "stats": { "maxHitPoints": 400, "workToBuild": 4500, "flammability": 0.0, "beauty": 1 },
+    "water": { "holdsM": 1.8, "fillM": 1.6, "open": true },
+    "ours": ["everything: RimWorld has no cisterns; 3 x 3 x 1.6 m of water is 14.4 m3"]
+  },
+  {
+    "defName": "SwimmingPool", "parent": "BuildingBase", "label": "pool", "source": "ours",
+    "description": "An above-ground pool with steel walls, 1.4 m of water, about thirty-four thousand litres. Colonists climb in over the side. If its walls give, it floods everything round it.",
+    "size": [4, 6], "passability": "PassThroughOnly", "pathCost": 30, "fillPercent": 0.0, "designationCategory": "Joy",
+    "costs": { "Steel": 160 },
+    "visual": { "parts": [
+      {"shape": "box", "size": [4.0, 0.12, 1.5], "at": [0, -2.94, 0], "color": [0.85, 0.87, 0.9]},
+      {"shape": "box", "size": [4.0, 0.12, 1.5], "at": [0, 2.94, 0], "color": [0.85, 0.87, 0.9]},
+      {"shape": "box", "size": [0.12, 5.76, 1.5], "at": [-1.94, 0, 0], "color": [0.85, 0.87, 0.9]},
+      {"shape": "box", "size": [0.12, 5.76, 1.5], "at": [1.94, 0, 0], "color": [0.85, 0.87, 0.9]},
+      {"shape": "box", "size": [3.76, 5.76, 0.05], "at": [0, 0, 0], "color": [0.35, 0.62, 0.78]}
+    ] },
+    "stats": { "maxHitPoints": 250, "workToBuild": 6000, "flammability": 0.0, "beauty": 8 },
+    "water": { "holdsM": 1.5, "fillM": 1.4, "open": true },
+    "ours": ["everything: RimWorld has no pools; 4 x 6 x 1.4 m of water is 33.6 m3, chest deep on a man (water.md bands)"]
+  },
+  {
+    "defName": "SumpPump", "parent": "PowerBase", "label": "sump pump", "source": "ours",
+    "description": "Pumps floodwater out of the ground round it, five litres a second, and pipes it away. Needs power.",
+    "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.3, "designationCategory": "Misc",
+    "costs": { "Steel": 40, "ComponentIndustrial": 1 },
+    "visual": { "sound": {"loop": "Hum_Generator"}, "parts": [
+      {"shape": "box", "size": [0.6, 0.6, 0.15], "color": [0.25, 0.27, 0.3]},
+      {"shape": "cylinder", "radius": 0.22, "height": 0.55, "at": [0, 0, 0.15], "color": [0.15, 0.35, 0.65]},
+      {"shape": "cylinder", "radius": 0.06, "height": 0.6, "at": [0.25, 0, 0.3], "color": [0.2, 0.2, 0.2], "rot": [0, 90, 0]}
+    ] },
+    "stats": { "maxHitPoints": 100, "workToBuild": 1200, "flammability": 0.5 },
+    "power": { "consumption": 150 },
+    "water": { "pumpLitres": 5 },
+    "ours": ["everything: RimWorld has no pumps for floods; 5 litres a game second is a small electric sump pump, 150 W"]
+  }
+]

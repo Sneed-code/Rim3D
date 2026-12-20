@@ -11,3 +11,7 @@ never ask for them in a PR test.
 
 **Light PR merges (2026-12-19):** the PC queue's light PR sweep no longer starts a game update while the PR test line has PRs. It leaves
 `update.due`, so the line runs one update when it is empty (PC queue runner version 22).
+
+**Codex art memory (2026-12-19):** the `GunArt` commandlet now frees finished models every 20 models. A full `codex-art` run kept all 700 in
+memory (22.5 GB in a PR test) and starved the PC. The two master materials are held on purpose; every model is saved before it is freed.
+Changing this file re-runs `codex-art` and `power-art` once.

@@ -20,6 +20,9 @@ else()
 endif()
 
 file(GLOB_RECURSE SIM_SOURCES CONFIGURE_DEPENDS Source/ColonySim/Private/*.cpp)
+# RiverKit (Public/RiverKit) is a self-contained water library kept in one folder so it can be copied to other games.
+file(GLOB RIVERKIT_SOURCES CONFIGURE_DEPENDS Source/ColonySim/Public/RiverKit/*.cpp)
+list(APPEND SIM_SOURCES ${RIVERKIT_SOURCES})
 list(FILTER SIM_SOURCES EXCLUDE REGEX ".*ColonySimModule\\.cpp$")
 add_library(colonysim STATIC ${SIM_SOURCES})
 target_include_directories(colonysim PUBLIC Source/ColonySim/Public)

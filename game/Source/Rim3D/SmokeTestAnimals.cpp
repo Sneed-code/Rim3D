@@ -40,7 +40,7 @@ namespace
 	// The remnant war machines on their own models (phase remnants, docs/design/codex-models.md): drawn by the animal
 	// subsystem, not as people.
 	const TCHAR* const AnimalSmokeRemnantDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Centipede"), TEXT("Mech_Militor"), TEXT("Mech_Termite"), TEXT("Mech_Tunneler"),
-		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion")};
+		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion"), TEXT("Mech_Disruptor")};
 
 	// Killed side by side to fall as ragdolls, and pictured for the Wildlife tab (phase animals_carcass, sneed 2026-12-10).
 	const TCHAR* const AnimalSmokeCarcassDefs[] = {TEXT("Deer"), TEXT("Cow"), TEXT("Alpaca"), TEXT("Cat"), TEXT("Elephant"), TEXT("WildBoar")};
@@ -447,7 +447,8 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			if (View && View->def.valid() && View->lifeStage < 0)
 			{
 				const FString DefName = UTF8_TO_TCHAR(B->GetDefs()->get(View->def).defName().c_str());
-				Seen += FString::Printf(TEXT(" %s %.0f cm,"), *DefName, Pair.Value->GetDrawLengthCm());
+				Seen += FString::Printf(TEXT(" %s %.0f cm (%d extra clips, %d clip sounds),"), *DefName, Pair.Value->GetDrawLengthCm(),
+					Pair.Value->GetExtraClipCount(), Pair.Value->GetClipSoundRoleCount());
 				// The Codex machines carry a procedural rig (segments on the path, turret, gun; MachineRig.h).
 				if (DefName == TEXT("Mech_Centipede") || DefName == TEXT("Mech_Militor"))
 				{

@@ -1,5 +1,6 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechWarfare.h"
 
 #include "ColonySim/Genes.h"
 
@@ -37,6 +38,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Gas.h"
+#include "ColonySim/Flood.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
@@ -48,6 +50,7 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Jobs.h"
@@ -556,6 +559,8 @@ struct SaveEntity {
     std::optional<SaveMark> magnetAdapted;       // section "magnet": a machine the gauntlets can't stun again
     std::optional<InPod> inPod;                  // section "magnet": a colonist still in its landing pod (crash-landing.md)
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
+    std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
+    std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
 };
 
 // Another map (W5): its tile, when it was made and its whole sim as a save of its own.
@@ -707,12 +712,14 @@ struct SaveData {
     BreedingStats breeding;            // section "breeding": the counters (N4)
     FireSaved fire;                    // section "fire": fires, burnt ground, the home area (E4)
     GasSaved gas;                      // section "gas": smoke and tox gas by cell (docs/design/gas.md)
+    FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
     std::vector<CellPos> upperFloors;  // section "levels" (M1), by level then row
     RoofCollapseSaved roofs;           // section "roofs" (M3)
     std::vector<std::pair<uint64_t, RoofMark>> roofMarks;  // section "roofs" 2: the roof areas
     std::vector<PitchedRoofSaved> pitchedRoofs;           // section "roofs" 3: slanted roofs (sneed 2026-12-07)
+    std::vector<std::pair<int, uint8_t>> glassStyles;     // section "roofs" 4: glass house roof shapes (glass-houses.md)
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
@@ -1471,7 +1478,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
             ar.value("on", c.on);
-            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::Upright), "the save file has a bad thing mark");
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::GlassRoofDome), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -4373,6 +4380,31 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("tox", r.gas.tox);
         });
     });
+    ar.section("flood", 1, [&] {
+        ar.value("lostM3", d.flood.lostM3);
+        ar.value("floatsLost", d.flood.floatsLost);
+        ar.value("nextSource", d.flood.nextSource);
+        ar.list("chunks", d.flood.chunks, [&](FloodChunkRecord& r) {
+            ar.value("key", r.key);
+            ar.value("awake", r.awake);
+            ar.value("quiet", r.quiet);
+        });
+        ar.list("cells", d.flood.cells, [&](FloodRecord& r) {
+            saveCell(ar, r.cell);
+            ar.value("depth", r.depth);
+            ar.value("east", r.flux[0]);
+            ar.value("west", r.flux[1]);
+            ar.value("north", r.flux[2]);
+            ar.value("south", r.flux[3]);
+        });
+        ar.list("woken", d.flood.woken, [&](CellPos& c) { saveCell(ar, c); });
+        ar.list("sources", d.flood.sources, [&](FloodSource& r) {
+            ar.value("id", r.id);
+            saveCell(ar, r.cell);
+            ar.value("litresPerStep", r.litresPerStep);
+            ar.value("steps", r.steps);
+        });
+    });
     ar.section("resonance", 1, [&] {
         saveParts(ar, "attunement", e, &SaveEntity::attunement, [&](SaveAttunement& a) { saveAttunementPart(ar, a); });
         saveParts(ar, "casting", e, &SaveEntity::casting, [&](SaveCasting& c) { saveCastingPart(ar, c); });
@@ -4455,7 +4487,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("found", d.deep.found);
         ar.value("portions", d.deep.portions);
     });
-    ar.section("roofs", 3, [&] {
+    ar.section("roofs", 4, [&] {
         ar.value("collapses", d.roofs.collapses);
         ar.list("thin", d.roofs.thin, [&](CellPos& c) { saveCell(ar, c); });
         ar.list("fallenThick", d.roofs.fallenThick, [&](int& cell) { ar.value("cell", cell); });
@@ -4478,6 +4510,13 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.text("stuff", r.stuff);
                 ar.value("rot", r.rot);
                 ar.value("repair", r.repair);
+            });
+        }
+        if (ar.sectionVersion() >= 4) {  // glass house roof shapes (docs/design/glass-houses.md)
+            ar.list("glassStyles", d.glassStyles, [&](std::pair<int, uint8_t>& g) {
+                ar.value("cell", g.first);
+                ar.value("style", g.second);
+                ar.require(g.second <= 2, "the save file has a bad glass roof shape");
             });
         }
     });
@@ -4889,6 +4928,16 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         saveParts(ar, "podOpen", e, &SaveEntity::podOpen, [&](SaveMark&) {});
     });
+    ar.section("mechWarfare", 1, [&] {  // machines' domes, EMP and hacking (mech-warfare.md)
+        saveParts(ar, "energyShield", e, &SaveEntity::energyShield, [&](EnergyShield& dome) {
+            ar.value("hp", dome.hp);
+            ar.value("downLeft", dome.downLeft);
+        });
+        saveParts(ar, "mechAbilities", e, &SaveEntity::mechAbilities, [&](MechAbilityWait& w) {
+            ar.value("pulseLeft", w.pulseLeft);
+            ar.value("hackLeft", w.hackLeft);
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -5171,6 +5220,14 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const InPod* pod = reg.try_get<InPod>(e)) {
         out.inPod = *pod;
+    }
+    if (const EnergyShield* dome = reg.try_get<EnergyShield>(e)) {
+        out.energyShield = *dome;
+    }
+    if (const MechAbilityWait* wait = reg.try_get<MechAbilityWait>(e)) {
+        out.mechAbilities = *wait;
+        out.mechAbilities->hackTarget = kNoEntity;  // the beam is only drawn: it isn't saved
+        out.mechAbilities->hackBeamLeft = 0;
     }
     if (reg.all_of<PodOpen>(e)) {
         out.podOpen = SaveMark{};
@@ -5693,6 +5750,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.podOpen) {
         reg.emplace<PodOpen>(entity);
+    }
+    if (e.energyShield) {
+        reg.emplace<EnergyShield>(entity, *e.energyShield);
+    }
+    if (e.mechAbilities) {
+        reg.emplace<MechAbilityWait>(entity, *e.mechAbilities);
     }
     if (e.movePlan) {
         reg.emplace<MovePlan>(entity, *e.movePlan);
@@ -6455,6 +6518,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.nature = sim.nature_->state();
     d.fire = sim.fire_->saved();
     d.gas = sim.gas_->saved();
+    d.flood = sim.flood_->saved();
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
@@ -6596,6 +6660,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roofs = sim.roofCollapse_->state();
     d.roofMarks = sim.rooms_->roofMarks();
     d.pitchedRoofs = sim.pitchedRoofs_->state();
+    d.glassStyles = sim.glassHouses_->styles();
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
@@ -7176,12 +7241,19 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.pitchedRoofs_->restore(d.pitchedRoofs);
+    if (!sim.glassHouses_->restoreStyles(d.glassStyles)) {
+        error = "the save file's glass house roof shapes are off the map";
+        return false;
+    }
     sim.crafting_->restore(d.craftingState);
     sim.repair_->restoreMods();
     if (!sim.fire_->restore(d.fire, error)) {
         return false;
     }
     if (!sim.gas_->restore(d.gas, error)) {
+        return false;
+    }
+    if (!sim.flood_->restore(d.flood, error)) {
         return false;
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it

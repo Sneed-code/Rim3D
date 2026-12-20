@@ -23,6 +23,25 @@ enum class ESimAnimalDetail : uint8
 	Hidden   // too far to see anything but a speck
 };
 
+/** A sound at a time in a clip, from a bone (assets/mech_sounds.json `events`). */
+struct FSimMechClipSound
+{
+	float Time = 0.0f;
+	FString Cue;
+	FName Bone;
+};
+
+/** A war machine's sounds (assets/mech_sounds.json, tools/astra_mechs/wire_mechs.py): its clip sounds by clip role,
+ *  and its state cues (aggro, stagger, stunned, reboot, dome, sparks, fire, leak, wreck ...) by key. */
+struct FSimMechSounds
+{
+	TMap<FName, TArray<FSimMechClipSound>> ByRole;
+	TMap<FName, FString> States;
+	TArray<FName> FxBones;
+	bool IsEmpty() const { return ByRole.IsEmpty() && States.IsEmpty(); }
+	const FString* State(const TCHAR* Key) const { return States.Find(FName(Key)); }
+};
+
 /** One animal model from assets/animal_art.json: the skeletal mesh and the clips it needs. */
 struct FSimAnimalModel
 {
@@ -77,6 +96,11 @@ struct FSimAnimalModel
 	bool bHasDeath = true;
 	/** A war machine's procedural rig (`rig` in the art table's imports; MachineRig.h), unset for the rest. */
 	FSimMachineRig Rig;
+	/** Every other clip the import has, by role (the Astra machines: Idle_Alert, Aggro, Hit_Front, Stagger_Back,
+	 *  Stunned, Stunned_Recover, Stomp_Downed, EMP pulse ...; docs/design/mech-warfare.md). */
+	TMap<FName, TObjectPtr<UAnimSequence>> Extra;
+	/** The machine's sounds (assets/mech_sounds.json), empty for the rest. */
+	FSimMechSounds Sounds;
 	bool bLoaded = false;
 };
 
@@ -156,6 +180,10 @@ private:
 	TMap<FName, FSimMachineRig> Rigs;
 	TMap<FName, TMap<FString, float>> ImportStrikeAt;
 	TMap<FName, TArray<FString>> ImportStrikes;
+	/** Every clip role in the import's `clips` (the Astra machines' Aggro, Stagger_Front, Stomp_Downed ...). */
+	TMap<FName, TArray<FString>> ImportRoles;
+	/** assets/mech_sounds.json by model (the Astra machines' clip and state sounds). */
+	TMap<FName, FSimMechSounds> MechSounds;
 	TMap<FName, FSimAnimalModel> Models;
 
 	/** Keeps every loaded mesh and clip alive (the models above are not a UPROPERTY). */

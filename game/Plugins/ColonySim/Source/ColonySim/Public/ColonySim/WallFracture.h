@@ -79,6 +79,7 @@ struct Kit {
     std::vector<Box> boxes;  // the wall's boxes after joining (for where hits land)
     float volume = 0.0f;     // all the pieces
     int triangles = 0;       // all faces of all pieces
+    std::vector<int> source; // makeKitLaid: per piece, the laid box it was cut from (empty for makeKit)
 };
 
 inline constexpr float kBarStep = 0.04f;
@@ -87,6 +88,18 @@ inline constexpr float kBarRadius = 0.008f;
 // Cuts the wall made of `boxes` into a kit. `seed` varies the cut (the same seed and boxes always give the same kit).
 // Boxes in line with each other are joined first, and a narrower box standing in a wider one starts on top of it.
 COLONY_API Kit makeKit(const std::vector<Box>& boxes, Pattern pattern, uint32_t seed);
+
+// A box already laid as a wall kit lays it (WallKit.h: a block, a plank, a log, a sheet, a stud): cut as it is, no layout.
+// role as Piece::role (0 a mass, 1 a plank, log or sheet, 2 a stud or frame member); grain along the wood (zero for none).
+struct Laid {
+    Box box;
+    uint8_t role = 0;
+    V3 grain;
+};
+
+// Cuts laid pieces into a kit: each is cracked as `pattern` cracks (blocks into a few lumps, planks and logs in long
+// splinters along their grain, sheets into ragged panels). Kit::source says which laid box each piece came from.
+COLONY_API Kit makeKitLaid(const std::vector<Laid>& laid, Pattern pattern, uint32_t seed);
 
 // A hit in the wall's frame: where it landed, how much of it still shows, the building's hit points before it, and its
 // kind (HoleKind).
