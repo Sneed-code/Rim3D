@@ -1,0 +1,281 @@
+{
+ "format": "rim3d-blueprint",
+ "version": 1,
+ "name": "Glass house",
+ "sizeX": 14,
+ "sizeY": 7,
+ "parts": [
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 1,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 2,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 3,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 4,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 7,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 8,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 9,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 10,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 1,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 1,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 2,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 2,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 3,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 3,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 4,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 4,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 5,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 5,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 0,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 1,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 2,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 3,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 4,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 5,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 6,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 7,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 8,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 9,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 10,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassWall",
+   "x": 11,
+   "y": 6,
+   "rot": "N",
+   "sizeX": 1,
+   "sizeY": 1
+  },
+  {
+   "def": "GlassDoubleDoor",
+   "x": 5,
+   "y": 0,
+   "rot": "N",
+   "sizeX": 2,
+   "sizeY": 1
+  },
+  {
+   "def": "Irrigator",
+   "x": 13,
+   "y": 1,
+   "rot": "E",
+   "sizeX": 1,
+   "sizeY": 2
+  }
+ ]
+}

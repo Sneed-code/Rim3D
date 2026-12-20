@@ -244,7 +244,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
-            if (s.stage != ConstructionStage::Frame || !s.hasAllMaterials() ||
+            if (!jobs.construction().canWork(s, reg.get<Thing>(site).def) ||
                 jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site)) {
                 return;

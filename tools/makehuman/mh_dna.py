@@ -161,6 +161,8 @@ class Dna:
                         tris.append((pv[0], pv[k], pv[k + 1]))
                 self.meshes[name] = dict(pos=pos, tris=np.array(tris, dtype=np.int64), skin=skin, bst=bst)
         assert r.d[r.p:r.p + 3] == b"AND", "DNA parse lost its place"
+        self._w0inv = None
+        self._skin = {}
 
     # --- rig evaluation ---------------------------------------------------------------------------------------------
     def raw_index(self):
@@ -230,28 +232,43 @@ class Dna:
 
     def pose_mesh(self, name, raw):
         """Positions of a mesh posed by raw controls (array over raw_names)."""
+        return self.pose_mesh_x(name, self.inputs(raw))
+
+    def pose_mesh_x(self, name, x):
+        """Positions of a mesh posed by RigLogic's input vector x (raw controls then PSDs, as inputs() gives it). Every
+        output (joint moves, blend shape weights) is linear in x, so one input alone at 1 gives that input's own share
+        of the face: a raw control's, or a corrective expression's (PSD) on top of the controls that make it."""
         m = self.meshes[name]
-        x = self.inputs(raw)
         pos = m["pos"].copy()
-        mi = self.mesh_names.index(name)
         bw = self.blend_weights(x)
         for ch, vi, dl in m["bst"]:
             w = bw[ch]
             if w != 0.0:
                 pos[vi] += w * dl
-        W0 = self.world()
+        if self._w0inv is None:
+            self._w0inv = np.linalg.inv(self.world())
         W1 = self.world(self.joint_deltas(x))
-        S = np.einsum("jab,jbc->jac", W1, np.linalg.inv(W0))
-        out = np.zeros_like(pos)
+        S = np.einsum("jab,jbc->jac", W1, self._w0inv)
+        J, Wt = self._skin_arrays(name)
+        M = np.einsum("vk,vkab->vab", Wt, S[J])
         h = np.concatenate([pos, np.ones((len(pos), 1))], axis=1)
-        for v, (w, j) in enumerate(m["skin"]):
-            if len(j) == 0:
-                out[v] = pos[v]
-                continue
-            M = np.tensordot(w, S[j], axes=1)
-            out[v] = (M @ h[v])[:3]
-        _ = mi
+        out = np.einsum("vab,vb->va", M, h)[:, :3]
+        free = Wt.sum(1) == 0.0
+        out[free] = pos[free]
         return out
+
+    def _skin_arrays(self, name):
+        """Skin weights padded to the most influences: joint index and weight per vertex (V x K)."""
+        if name not in self._skin:
+            skin = self.meshes[name]["skin"]
+            k = max(1, max(len(j) for _w, j in skin))
+            J = np.zeros((len(skin), k), dtype=np.int64)
+            Wt = np.zeros((len(skin), k))
+            for v, (w, j) in enumerate(skin):
+                J[v, :len(j)] = j
+                Wt[v, :len(w)] = w
+            self._skin[name] = (J, Wt)
+        return self._skin[name]
 
 
 def _euler_xyz(r):

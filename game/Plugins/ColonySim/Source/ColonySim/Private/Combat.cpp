@@ -1182,7 +1182,10 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
                 const entt::registry& walls = things_.registry();
                 const Window* window = wall != kNoEntity && walls.valid(wall) ? walls.try_get<Window>(wall) : nullptr;
                 if (window != nullptr) {
-                    const float lintel = map_.groundHeight(c) + 0.1f * windowLintelDm_;
+                    // A glass house wall (docs/design/glass-houses.md) is glass up to its own top rail.
+                    const Def& wallDef = things_.defs().get(walls.get<Thing>(wall).def);
+                    const float lintelDm = wallDef.has("building.glazed") ? static_cast<float>(wallDef.number("building.glazed.lintelDm", 30.0)) : windowLintelDm_;
+                    const float lintel = map_.groundHeight(c) + 0.1f * lintelDm;
                     if (std::max(z0, z1) > lintel) {
                         const float t = z0 > lintel ? tIn : tIn + (tOut - tIn) * (lintel - z0) / (z1 - z0);
                         at(t, best);
@@ -3741,7 +3744,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             hp->current = 0;
         }
         ++result.buildingsHit;
-        if (hp->current <= 0) {
+        if (hp->current <= 0 && !things_.holeInstead(target.building)) {
             ++result.buildingsDestroyed;
             if (beforeDestroy_) {
                 beforeDestroy_(target.building);
@@ -3860,7 +3863,7 @@ bool CombatSystem::damageBuilding(Entity building, int damage) {
         return false;
     }
     hp->current -= std::max(0, damage);
-    if (hp->current > 0) {
+    if (hp->current > 0 || things_.holeInstead(building)) {
         return false;
     }
     if (beforeDestroy_) {

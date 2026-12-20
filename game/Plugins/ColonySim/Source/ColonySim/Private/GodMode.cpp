@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Crafting.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
@@ -232,6 +233,19 @@ bool Sim::godModeMake(Entity building, const std::string& recipeName, std::strin
 void Sim::stepGodMode() {
     if (!godMode_.on) {
         return;
+    }
+    // Crops sown in growing zones ripen in the same 5 seconds as plans build (sneed 2026-12-15): each step adds a
+    // 150th of full growth, so a crop sown halfway through still takes its share of the 5 seconds.
+    for (const GrowingZone& zone : farming_->zones()) {
+        for (const CellPos c : zone.cells) {
+            if (!plants_->has(c) || plants_->defAt(c) != zone.crop || plants_->mature(c)) {
+                continue;
+            }
+            const uint32_t step = kPlantFullGrowth / static_cast<uint32_t>(GodModeState::kBuildSteps) + 1;
+            const uint32_t now = plants_->growthPpm(c);
+            plants_->setGrowth(c, now + step >= kPlantFullGrowth ? 1.0f
+                                                                 : static_cast<float>(now + step) / static_cast<float>(kPlantFullGrowth));
+        }
     }
     entt::registry& reg = things_->registry();
     std::vector<Entity> sites;

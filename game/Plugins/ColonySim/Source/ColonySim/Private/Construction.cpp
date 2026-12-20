@@ -105,6 +105,61 @@ Construction::Construction(Map& map, Things& things, Plants& plants, const DefDa
         numbers_.betweenWallsCells = static_cast<int>(rules->integer("betweenWallsCells", numbers_.betweenWallsCells));
         numbers_.earthMaxM = rules->number("earthMaxM", numbers_.earthMaxM);
     }
+    frameShare_.assign(defs_.size(), 1.0f);
+    glazing_.resize(defs_.size());
+    for (size_t i = 0; i < defs_.size(); ++i) {
+        const Def& d = defs_.get(DefId{static_cast<uint32_t>(i)});
+        if (d.kind() != "Things" || !d.has("building.phases")) {
+            continue;
+        }
+        frameShare_[i] = static_cast<float>(std::clamp(d.number("building.phases.frameShare", 0.5), 0.05, 0.95));
+        for (size_t k = 0; k < d.count("building.phases.glazing"); ++k) {
+            const DefId item = defs_.idOf("Things", d.textAt("building.phases.glazing", k));
+            if (item.valid()) {
+                glazing_[i].push_back(item);
+            }
+        }
+    }
+}
+
+float Construction::frameShare(DefId def) const {
+    return def.valid() && def.value < frameShare_.size() ? frameShare_[def.value] : 1.0f;
+}
+
+bool Construction::isGlazingMaterial(DefId def, DefId item) const {
+    if (!def.valid() || def.value >= glazing_.size()) {
+        return false;
+    }
+    const std::vector<DefId>& g = glazing_[def.value];
+    return std::find(g.begin(), g.end(), item) != g.end();
+}
+
+float Construction::workCap(const ConstructionSite& site, DefId def) const {
+    if (site.hasAllMaterials()) {
+        return site.workTotal;
+    }
+    const float share = frameShare(def);
+    if (share >= 1.0f) {
+        return 0.0f;
+    }
+    for (const MaterialCount& m : site.materials) {
+        if (m.have < m.needed && !isGlazingMaterial(def, m.item)) {
+            return 0.0f;
+        }
+    }
+    return site.workTotal * share;
+}
+
+bool Construction::canWork(const ConstructionSite& site, DefId def) const {
+    if (site.stage != ConstructionStage::Frame) {
+        return false;
+    }
+    return site.hasAllMaterials() || site.workDone < workCap(site, def);
+}
+
+bool Construction::framing(const ConstructionSite& site, DefId def) const {
+    const float share = frameShare(def);
+    return share < 1.0f && site.workDone < site.workTotal * share;
 }
 
 // ---- Costs ----------------------------------------------------------------------------------
@@ -947,6 +1002,17 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
             return "too steep: level the earth first";
         }
     }
+    if (const std::string companion = d.text("building.companion"); !companion.empty()) {
+        // A split cooler's outdoor compressor (sneed 2026-12-15) takes the tile behind the wall, on the hot side.
+        const DefId other = defs_.idOf("Things", companion);
+        if (!other.valid()) {
+            return "no Things def '" + companion + "'";
+        }
+        const std::string why = whyNotBlueprint(other, DefId{}, companionCellOf(cell, rot), rot);
+        if (!why.empty()) {
+            return "no room for its outdoor unit behind the wall: " + why;
+        }
+    }
     return {};
 }
 
@@ -1125,7 +1191,44 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
     event.def = def;
     event.cell = cell;
     events_.push_back(std::move(event));
+    if (const std::string companion = d.text("building.companion"); !companion.empty()) {
+        std::string ignored;  // whyNotBlueprint checked its cell above
+        placeBlueprint(defs_.idOf("Things", companion), DefId{}, companionCellOf(cell, rot), rot, ignored);
+    }
     return e;
+}
+
+Entity Construction::companionOf(Entity thing) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(thing) || !reg.all_of<Thing>(thing)) {
+        return kNoEntity;
+    }
+    const DefId other = defs_.idOf("Things", defs_.get(reg.get<Thing>(thing).def).text("building.companion"));
+    if (!other.valid()) {
+        return kNoEntity;
+    }
+    CellPos origin;
+    Rot4 rot = Rot4::North;
+    if (const ConstructionSite* site = reg.try_get<ConstructionSite>(thing)) {
+        origin = site->origin;
+        rot = site->rotation;
+    } else if (const Footprint* footprint = reg.try_get<Footprint>(thing)) {
+        const CellRect rect = footprint->rect();
+        origin = CellPos{rect.minX, rect.minY, rect.level};
+        rot = footprint->rotation;
+    } else {
+        return kNoEntity;
+    }
+    const CellPos behind = companionCellOf(origin, rot);
+    if (!map_.inBounds(behind)) {
+        return kNoEntity;
+    }
+    for (const Entity there : {buildingSiteAt(behind), map_.buildingAt(behind)}) {
+        if (there != kNoEntity && reg.valid(there) && reg.get<Thing>(there).def == other) {
+            return there;
+        }
+    }
+    return kNoEntity;
 }
 
 bool Construction::cancel(Entity thing, std::string& error) {
@@ -1148,7 +1251,12 @@ bool Construction::cancel(Entity thing, std::string& error) {
             }
             map_.cancelEarth(cells);
         }
+        const Entity companion = companionOf(thing);
         indexSite(thing, false);
+        if (companion != kNoEntity && reg.all_of<ConstructionSite>(companion)) {
+            std::string ignored;
+            cancel(companion, ignored);  // a cancelled split cooler takes its outdoor unit's plan with it
+        }
         if (pitchedRoofs_ != nullptr && pitchedRoofs_->isRoofTile(reg.get<Thing>(thing).def)) {
             pitchedRoofs_->forget(copy.origin);  // a cancelled roof tile leaves its roof
         }
@@ -1177,6 +1285,10 @@ bool Construction::markDeconstruct(Entity building, std::string& error) {
         return false;
     }
     reg.emplace<MarkedForDeconstruct>(building);
+    if (const Entity companion = companionOf(building); companion != kNoEntity && !reg.all_of<ConstructionSite>(companion) &&
+                                                        !reg.all_of<MarkedForDeconstruct>(companion)) {
+        reg.emplace<MarkedForDeconstruct>(companion);  // the outdoor unit comes down with its cooler
+    }
     return true;
 }
 

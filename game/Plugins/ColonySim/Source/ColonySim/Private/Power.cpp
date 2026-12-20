@@ -413,7 +413,7 @@ void PowerGrid::balance(const GameTime& time) {
             }
             if (m.info->consumption > 0.0) {
                 ++view.consumers;
-                if (part.on) {
+                if (part.on && !things_.holed(m.entity)) {  // a wall fitting beaten to a hole draws nothing
                     const double wanted = part.draw >= 0.0 ? part.draw : m.info->consumption;
                     view.demand += wanted;
                     part.watts = -wanted;
@@ -524,7 +524,7 @@ bool PowerGrid::powered(Entity building) const {
 
 bool PowerGrid::running(Entity building) const {
     // Knocked over (docs/design/solids.md): it does nothing until stood up again; switched off while it lies (ToppleSystem).
-    if (things_.registry().valid(building) && things_.registry().all_of<Toppled>(building)) {
+    if (things_.registry().valid(building) && (things_.registry().all_of<Toppled>(building) || things_.holed(building))) {
         return false;
     }
     const PowerPart* part = partOf(building);
