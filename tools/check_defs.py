@@ -152,6 +152,18 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 
 
 # Cues the sim plays for an event with no def to name them (Sound.cpp, docs/design/sound.md).
+def mech_sound_cues():
+    """Cues assets/mech_sounds.json names (tools/astra_mechs/wire_mechs.py): played by the war machines' actors."""
+    path = Path(__file__).resolve().parents[1] / "assets" / "mech_sounds.json"
+    if not path.exists():
+        return set()
+    names = set()
+    for model in json.loads(path.read_text(encoding="utf-8"))["models"].values():
+        names.update(model["states"].values())
+        names.update(e["cue"] for e in model["events"])
+    return names
+
+
 EVENT_CUES = {
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
     "Drip_Loop", "Frame_Bolt", "GlassFrame_Collapse", "Glass_Blade", "Glass_BlastShatter", "Glass_BulletBreak", "Glass_BulletCrack",
@@ -505,6 +517,7 @@ def main() -> int:
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)
         problems.extend(sound_problems)
+        used = used | mech_sound_cues()  # the war machines' clip and state sounds (Unreal plays them)
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

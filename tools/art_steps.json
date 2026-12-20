@@ -140,8 +140,17 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/shield_real.py", "--", "game/Content/ThirdParty/Shields"]}]
     },
     {
+      "name": "astra-mechs",
+      "what": "Put the 11 war machines Astra remade (2026-12-15) where the Codex models go, and their sounds into the game",
+      "inputs": ["tools/astra_mechs/install_mechs.py", "data/defs/SoundCues/MechsAstra.json"],
+      "needs": ["codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [{"python": ["tools/astra_mechs/install_mechs.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
+      "after": ["astra-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "needs": ["blender", "codex"],
