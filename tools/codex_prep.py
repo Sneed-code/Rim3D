@@ -597,6 +597,18 @@ def prep(src_root, name, entry):
             print(f"CODEXPREP {name}: mounted ({mount})")
         elif not entry.get("keepOrigin"):
             transform_all(meshes, empties, mathutils.Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
+        squeeze = entry.get("wallSqueeze")
+        if squeeze:
+            # "wallSqueeze" {"from": 0.25, "to": 0.125}: a wall fitting modelled for a wall of half thickness "from" set into
+            # a thinner one (hgbzry: 25 cm walls). Inside the wall (|y| <= from) y is scaled to fit; what stands out on
+            # either face (the indoor unit, the line set) keeps its shape and moves in to the new face.
+            a, b = float(squeeze["from"]), float(squeeze["to"])
+            for o in meshes:
+                for v in o.data.vertices:
+                    y = v.co.y
+                    v.co.y = y * b / a if abs(y) <= a else y - math.copysign(a - b, y)
+                o.data.update()
+            print(f"CODEXPREP {name}: wall squeezed {a} -> {b}")
         kept = []
         for part in parts:
             objs = [o for o in meshes if part_of(o.name, [part])]

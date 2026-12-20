@@ -781,6 +781,8 @@ private:
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
 	bool bMetaHumanShapes = false;    // SetMetaHumanShapes
+	bool bMetaHumanRig = false;       // SetMetaHumanRig
+	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
@@ -801,6 +803,10 @@ public:
 	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
 	void SetMetaHumanShapes(bool bOn);
 	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
+	/** "Full MetaHuman face rig" (tick box, look value mhRig; docs/design/faces-mocap.md): MetaHuman's face controls,
+	 *  correctives, in-betweens and cross shapes (FPawnFaceMocapLibrary::ToMetaHumanRig) instead of the face shapes. */
+	void SetMetaHumanRig(bool bOn);
+	bool HasMetaHumanRig() const { return bMetaHumanRig; }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }

@@ -404,8 +404,8 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
 			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
-			// (The tilt of its heaviest part and the times its legs were made to give way are reported to tell why.)
-			// A chassis tipped past 45 degrees is down even when a leg or arm still reaches high (the centurion on its side).
+			// A machine on its side may still reach high (the Centurion lies 270 of 320 cm tall): a chassis (its heaviest
+			// part) turned 45 degrees or more from how it stood has fallen, however tall it lies.
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
 			const float Tilt = Actor->GetWreckChassisTilt();
 			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f)

@@ -204,6 +204,7 @@ private:
 	// still stands is helped down (CollapseWreck) a few times before it may sleep.
 	float WreckStandHeight = 0.0f;
 	FVector WreckChassisUp = FVector::UpVector;
+	FName WreckChassisBone;
 	FVector WreckFallWay = FVector::ForwardVector;
 	int32 WreckCollapseSteps = 0;
 	float WreckGroundZ() const;

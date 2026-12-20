@@ -35,6 +35,17 @@ struct COLONY_API WeatherEffects {
     bool lightning = false;
 };
 
+// How hard the wind blows, by name (docs/design/weather.md "Wind"): what the HUD says and how plants, smoke,
+// rain and hair are drawn. From windStrength() and ClimateRules windLevels.
+enum class WindLevel : uint8_t { Calm, Breezy, Windy, Storm };
+COLONY_API const char* windLevelName(WindLevel level);
+
+// Which way the wind blows now: the unit vector it blows toward, on the map's x and y.
+struct WindDirection {
+    double x = 0.0;
+    double y = 1.0;
+};
+
 // One snow cell as saved: the cell's index in the map and its depth in hundredths of a percent.
 struct WeatherSnowRecord {
     int cell = 0;
@@ -130,6 +141,14 @@ public:
     // in storms and snow) times gusts that drift over hours, 0 to `windMax` (1.5). Worked out from the
     // seed and the time, so it has no state of its own.
     double wind() const;
+    // The same wind before the turbines' cap (windMax): up to the gusts' top times the weather's factor, 2.6 in a
+    // storm. What plants, smoke, rain and hair are drawn with.
+    double windStrength() const;
+    // Which way it blows: a prevailing direction of the map's own (from the seed) that wanders up to windWander
+    // turns either side over windTurnDays. A pure function of the seed and the time, like the gusts.
+    WindDirection windDirection() const;
+    // The strength by name, from ClimateRules windLevels (where Breezy, Windy and Storm begin).
+    WindLevel windLevel() const;
     // How much faster things lying under the open sky wear now: the wiki's 5 while it rains, else 1. For
     // SpoilageSystem::setOutdoorFactor.
     float deteriorationFactor() const { return cachedEffects().rainRate > 0.001f ? static_cast<float>(rainDeterioration_) : 1.0f; }
@@ -219,6 +238,9 @@ private:
     double windGustMin_ = 0.25;
     double windGustMax_ = 1.75;
     double windMax_ = 1.5;
+    double windLevels_[3] = {0.45, 1.3, 1.9};
+    double windTurnDays_ = 1.0;
+    double windWander_ = 0.125;
     double rainDeterioration_ = 5.0;
     double transitionSeconds_ = 5760.0;
 

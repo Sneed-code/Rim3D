@@ -104,6 +104,7 @@ class Things;
 class UpperFloors;
 class RoofCollapse;
 class PitchedRoofs;
+class GlassHouses;
 class Weather;
 class Zones;
 class Farming;
@@ -473,6 +474,9 @@ public:
     const Areas& areas() const { return *areas_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
+    // Glass houses (docs/design/glass-houses.md).
+    GlassHouses& glassHouses() { return *glassHouses_; }
+    const GlassHouses& glassHouses() const { return *glassHouses_; }
     RoofCollapse& roofCollapse() { return *roofCollapse_; }
     const RoofCollapse& roofCollapse() const { return *roofCollapse_; }
 
@@ -781,6 +785,7 @@ private:
     std::unique_ptr<PowerGrid> power_;
     std::unique_ptr<Lights> lights_;
     std::unique_ptr<Windows> windows_;  // docs/design/windows.md
+    std::unique_ptr<GlassHouses> glassHouses_;  // docs/design/glass-houses.md, after rooms_ and windows_
     std::unique_ptr<TemperatureSystem> temperature_;  // after rooms_ and health_
     std::unique_ptr<Farming> farming_;                // after temperature_, lights_ and zones_
     std::unique_ptr<SpoilageSystem> spoilage_;        // after temperature_ and roomStats_
