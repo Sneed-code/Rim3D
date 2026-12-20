@@ -576,7 +576,8 @@ int32 UBuildingSubsystem::GetGhostInstances() const
 	{
 		for (const TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunk.Components)
 		{
-			if ((Pair.Key & 3) == BldGhost && Pair.Value)
+			// Keys are Look * BldVariants + variant (moving parts have keys of their own past BldMovingKeyBase).
+			if (Pair.Key < BldMovingKeyBase && Pair.Key % BldVariants == BldGhost && Pair.Value)
 			{
 				Count += Pair.Value->GetInstanceCount();
 			}
