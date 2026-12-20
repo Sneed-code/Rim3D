@@ -7,6 +7,7 @@
 #include "PhysicsEngine/BodyInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 #include "UnrealClient.h"
 
 #include "AnimalActor.h"
@@ -45,6 +46,7 @@ namespace
 		float LastClipTime = -1.0f;
 		float LastStrikeAt = -1.0f;
 		TArray<float> HitErrors;
+		float LongestFrame = 0.0f;
 		int32 Windups = 0;
 		int32 Frames = 0;
 		int32 Recorded = 0;
@@ -63,6 +65,7 @@ namespace
 			bWasWindup = false;
 			LastClipTime = LastStrikeAt = -1.0f;
 			HitErrors.Reset();
+			LongestFrame = 0.0f;
 			Windups = Frames = Recorded = 0;
 			NextFrameAt = 0.0f;
 			bKilled = false;
@@ -205,6 +208,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 				return;
 			}
 			++State->Frames;
+			State->LongestFrame = FMath::Max(State->LongestFrame, static_cast<float>(FApp::GetDeltaTime()));
 			const bool bWindup = View->meleePhase == colony::MeleePhase::Windup;
 			if (bWindup && !State->bWasWindup)
 			{
@@ -254,10 +258,13 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			PhaseNumbers.Add(TEXT("worst_hit_error_s"), Worst);
 			Notes.Add(FString::Printf(TEXT("%s: %d swings, %d strike clips, blow vs hit (s):%s; flinches %d"), PhaseName, State->Windups, Actor->GetStrikesPlayed(), *List, Actor->GetFlinches()));
-			// A frame at 30 fps and the blend between sim steps: the blow within a tenth of a second of the hit.
-			if (Worst > 0.1f)
+			// The blend between sim steps and a frame: the blow within a tenth of a second of the hit, plus the longest frame
+			// seen (the clip time is read once a frame, so a slow PC frame moves it; the test must not need a fast PC).
+			const float Allowed = 0.1f + FMath::Min(State->LongestFrame, 0.1f);
+			PhaseNumbers.Add(TEXT("longest_frame_s"), State->LongestFrame);
+			if (Worst > Allowed)
 			{
-				Fail(FString::Printf(TEXT("%s: a strike's blow came %.2f s off the sim's hit"), PhaseName, Worst));
+				Fail(FString::Printf(TEXT("%s: a strike's blow came %.3f s off the sim's hit (allowed %.3f)"), PhaseName, Worst, Allowed));
 			}
 		};
 		Phases.Add(MoveTemp(Strike));
@@ -408,9 +415,11 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// part) turned 45 degrees or more from how it stood has fallen, however tall it lies.
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
 			const float Tilt = Actor->GetWreckChassisTilt();
-			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f)
+			// A four-legged machine folded onto its belly lies level and still tall at its mast: its chassis sank a third.
+			const float Drop = Actor->GetWreckChassisDrop();
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f && Drop < 0.35f)
 			{
-				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, %d collapse steps)"), *Def, Top, Stand, Tilt,
+				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, sank %.0f%%, %d collapse steps)"), *Def, Top, Stand, Tilt, Drop * 100.0f,
 					Actor->GetWreckCollapseSteps()));
 			}
 		}

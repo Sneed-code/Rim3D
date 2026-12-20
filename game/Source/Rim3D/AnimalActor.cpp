@@ -73,6 +73,8 @@ namespace
 	constexpr float WreckTallOver = 150.0f;
 	constexpr float WreckStandingShare = 0.7f;
 	constexpr float WreckFallenTiltDeg = 45.0f;        // ... or its chassis turned at least this far from upright: fallen
+	constexpr float WreckFallenDrop = 0.35f;           // ... or its chassis sank this share of its height (a quad on its belly)
+	constexpr float WreckSplayFeet = 110.0f;           // cm/s: a collapse pushes its feet out from under it, more each step
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
 	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f};
@@ -1361,6 +1363,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 	}
 	WreckChassisUp = Chassis ? Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z) : FVector::UpVector;
 	WreckChassisBone = Chassis && Chassis->BodySetup.IsValid() ? Chassis->BodySetup->BoneName : NAME_None;
+	WreckChassisHeight = Chassis ? static_cast<float>(Chassis->GetUnrealWorldTransform().GetLocation().Z - WreckGroundZ()) : 0.0f;
 	WreckFallWay = Push.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
 	TipWreck(WreckFallWay, FMath::FRandRange(WreckTipTopMin, WreckTipTopMax));
 	return true;
@@ -1388,7 +1391,25 @@ bool ASimAnimalActor::IsWreckStillStanding() const
 	// (A machine far longer than tall, the centipede, is about as tall lying as standing.)
 	// A machine on its side whose top still reaches high (the Centurion's dome lying 270 of 320 cm tall) has fallen:
 	// its chassis has turned well over.
-	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg;
+	// A four-legged machine whose legs folded lies on its belly, level and still tall at its mast (the Disruptor): its
+	// chassis has sunk.
+	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg &&
+		GetWreckChassisDrop() < WreckFallenDrop;
+}
+
+float ASimAnimalActor::GetWreckChassisDrop() const
+{
+	if (!bWreckRagdoll || !Body || WreckChassisHeight < 1.0f)
+	{
+		return 0.0f;
+	}
+	const FBodyInstance* Chassis = WreckChassisBone.IsNone() ? nullptr : Body->GetBodyInstance(WreckChassisBone);
+	if (!Chassis || !Chassis->IsValidBodyInstance() || !Chassis->IsInstanceSimulatingPhysics())
+	{
+		return 0.0f;
+	}
+	const float Now = static_cast<float>(Chassis->GetUnrealWorldTransform().GetLocation().Z - WreckGroundZ());
+	return FMath::Clamp((WreckChassisHeight - Now) / WreckChassisHeight, 0.0f, 1.0f);
 }
 
 float ASimAnimalActor::GetWreckChassisTilt() const
@@ -1465,6 +1486,16 @@ void ASimAnimalActor::CollapseWreck()
 		{
 			continue;
 		}
+		if (WreckCollapseSteps >= 2)
+		{
+			// Still up after a second try (a wide four-legged machine on straight legs balances on them): its leg joints
+			// go fully slack.
+			Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Free, 0.0f);
+			Joint->SetAngularSwing2Limit(EAngularConstraintMotion::ACM_Free, 0.0f);
+			Joint->SetAngularTwistLimit(EAngularConstraintMotion::ACM_Free, 0.0f);
+			++Loosened;
+			continue;
+		}
 		if (Joint->GetAngularSwing1Motion() != EAngularConstraintMotion::ACM_Free)
 		{
 			Joint->SetAngularSwing1Limit(EAngularConstraintMotion::ACM_Limited, FMath::Max(Joint->GetAngularSwing1Motion() == EAngularConstraintMotion::ACM_Limited ? Joint->GetAngularSwing1Limit() : 0.0f, WreckLimpSwingDeg));
@@ -1503,6 +1534,25 @@ void ASimAnimalActor::CollapseWreck()
 		}
 	}
 	TipWreck(WreckFallWay, WreckTipTopMax * (1.0f + 0.35f * WreckCollapseSteps));
+	// Its feet are pushed out from under it (away from its middle) and its body down onto them, so legs that stood
+	// straight fold instead of holding it up.
+	const FVector Middle = Box.GetCenter();
+	for (FBodyInstance* Instance : Body->Bodies)
+	{
+		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics())
+		{
+			const FVector At = Instance->GetUnrealWorldTransform().GetLocation();
+			const double Up = (At.Z - Box.Min.Z) / Height;
+			if (Up < WreckLegShare * 0.5)
+			{
+				Instance->AddImpulse((At - Middle).GetSafeNormal2D() * WreckSplayFeet * WreckCollapseSteps, true);
+			}
+			else if (Up > 0.5)
+			{
+				Instance->AddImpulse(FVector(0.0, 0.0, -WreckSplayFeet * WreckCollapseSteps), true);
+			}
+		}
+	}
 	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened; %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
 		WreckCollapseSteps, WreckRagdollSeconds, Loosened, *DescribeWreck());
 }

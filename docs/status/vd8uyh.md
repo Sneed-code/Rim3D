@@ -15,3 +15,10 @@
 ## Log
 
 - PC 2026-12-15 18:05: Astra mech runs finished (exit 0). Done: Mech_Juggernaut, Mech_Disruptor, Mech_Centurion, Mech_Centroid, Mech_Reaper, Mech_Termite, Mech_Dragoon, Mech_Legionary, Mech_Lancer, Mech_Scorcher, Mech_Militor. Missing: . Cost: Mech_Juggernaut model=gpt-6.3-astra effort=medium minutes=107 tokens=140,067 exit=0; Mech_Centurion model=gpt-6.3-astra effort=medium minutes=107 tokens=102,781 exit=0; Mech_Disruptor model=gpt-6.3-astra effort=medium minutes=108 tokens=121,272 exit=0; Mech_Reaper model=gpt-6.3-astra effort=medium minutes=17 tokens=109,513 exit=0; Mech_Centroid model=gpt-6.3-astra effort=medium minutes=20 tokens=82,033 exit=0; Mech_Termite model=gpt-6.3-astra effort=medium minutes=19 tokens=81,340 exit=0; Mech_Legionary model=gpt-6.3-astra effort=medium minutes=21 tokens=89,879 exit=0; Mech_Lancer model=gpt-6.3-astra effort=medium minutes=20 tokens=94,102 exit=0; Mech_Dragoon model=gpt-6.3-astra effort=medium minutes=23 tokens=95,330 exit=0; Mech_Scorcher model=gpt-6.3-astra effort=medium minutes=13 tokens=79,047 exit=0; Mech_Militor model=gpt-6.3-astra effort=medium minutes=14 tokens=78,942 exit=0
+
+PC test fix (2026-12-20): the line's mechs smoke failed on two things. (1) The Breacher's blow came 0.103 s off the sim's hit
+at 35 fps: the clip time is read once a frame, so the 0.1 s limit now adds the longest frame seen (at most 0.1 s more); the
+smoke no longer needs a fast PC. (2) The new Disruptor's wreck stayed up on its four straight legs (tilt 5 deg after 3
+collapse steps). Collapse steps now push the feet out from under a wreck and the body down, and from the second step its
+leg joints go fully slack; a wreck whose chassis sank 35% of its height (belly down) counts as fallen, in the game and in
+the smoke (reported as "sank N%").

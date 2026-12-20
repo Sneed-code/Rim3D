@@ -205,6 +205,7 @@ private:
 	float WreckStandHeight = 0.0f;
 	FVector WreckChassisUp = FVector::UpVector;
 	FName WreckChassisBone;
+	float WreckChassisHeight = 0.0f;  // its heaviest part over the slab when it died (cm): a belly-down wreck has sunk
 	FVector WreckFallWay = FVector::ForwardVector;
 	int32 WreckCollapseSteps = 0;
 	float WreckGroundZ() const;
@@ -282,6 +283,8 @@ public:
 	FBox GetWreckBodyBox() const;
 	/** Degrees its heaviest physics body has turned away from how it stood when it died (0 = still upright). */
 	float GetWreckChassisTilt() const;
+	// How far its heaviest part sank since it died, as a share of how high it was (0 standing, 1 on the slab).
+	float GetWreckChassisDrop() const;
 	/** Times a still-standing wreck was helped down (its legs gave way). */
 	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;
