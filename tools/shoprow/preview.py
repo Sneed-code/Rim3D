@@ -1,7 +1,7 @@
 """Renders a shop row laid by the generator (simrun --shoprow row.json) in Blender, for judging seeds.
 
     blender -b -P tools/shoprow/preview.py -- --row row.json --out shot.png [--kit SR_1.glb SR_2.glb ...]
-                                              [--view street|front|aerial|back] [--size 1600x900] [--samples 48]
+                                              [--view street|front|aerial|back|avenue|avenue_high] [--ground none] [--size 1600x900] [--samples 48]
 
 Every piece is drawn from the kit's GLBs when one holds an object of its mesh name (e.g. SR_Wall_B), its tint mask
 coloured by the piece's tint; pieces the kit doesn't have yet are drawn as simple stand-in shapes in the right size,
@@ -330,8 +330,9 @@ for b in row["buildings"]:
         hi = Vector(map(max, hi, ob.location))
 print(f"preview: {real} kit pieces, {stand} stand-ins")
 
-# Street: pavement, kerb, road, the far side's kerb.
+# Street: pavement, kerb, road, the far side's kerb (left out with --ground none: the row brings its own street).
 length = hi.x - lo.x + 2
+GROUND = A.get("ground", "yes") != "none"
 gm = bpy.data.meshes.new("ground")
 verts, faces = [], []
 box_into(verts, faces, lo.x - 20, hi.x + 20, -3.0, hi.y + 4, -0.2, 0.0)
@@ -343,7 +344,8 @@ gm.materials.append(mat("asphalt", (0.06, 0.06, 0.06), 0.85))
 for i, poly in enumerate(gm.polygons):
     poly.material_index = 1 if 6 <= i < 12 else 0
 gob = bpy.data.objects.new("ground", gm)
-scene.collection.objects.link(gob)
+if GROUND:
+    scene.collection.objects.link(gob)
 
 # Light: tropical afternoon sun and sky.
 world = bpy.data.worlds.new("w")
@@ -380,6 +382,14 @@ elif view == "back":
     cam.data.lens = 24
     cam.location = (hi.x + 4, hi.y + 18, 8)
     target = Vector((mid.x, mid.y, hi.z * 0.45))
+elif view == "avenue":  # down the middle of a street whose centreline is y = 0
+    cam.data.lens = 20
+    cam.location = (lo.x + 4, -1.5, 1.7)
+    target = Vector((lo.x + length * 0.6, 0.0, 9.0))
+elif view == "avenue_high":
+    cam.data.lens = 24
+    cam.location = (lo.x - 18, -32, 34)
+    target = Vector((mid.x, 2.0, 12.0))
 elif view == "front":  # the whole row from across the street
     cam.data.lens = 26
     cam.location = (mid.x - length * 0.12, -max(24.0, length * 0.62), 5.0)
