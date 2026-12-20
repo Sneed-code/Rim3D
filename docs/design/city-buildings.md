@@ -5,16 +5,28 @@ The city (`docs/design/city-districts.md`) is built from three sets of buildings
    workshop 08, power station 09, hydroponics barn 10, barn 15, refinery 16, clinic 06, gatehouse 13
    (`preset-buildings.md`);
 2. **the town hall** (preset 19, `town-hall.md`) as the city hall, on a bigger plaza;
-3. **twelve new city buildings** (`CT_`), made from a new city kit of 91 pieces in the "Tropic Metro" style.
+3. **thirteen new city buildings** (`CT_`), made from a new city kit of 97 pieces in the "Tropic Metro" style.
    They are new preset blueprints, planned and checked exactly like the 18 (`tools/presets/plans.py` and
-   `layout.py`, prefix `CT_`), and built by Astra (`docs/plans/city-art-jobs.md`, jobs CT_1 to CT_18).
+   `layout.py`, prefix `CT_`), and built by Astra (`docs/plans/city-art-jobs.md`, jobs CT_1 to CT_19).
 
 The towns brief decided (D7) that high-rises are **shells**: the lower floors are walkable buildings like any
 other, and the storeys above them are a solid, breakable, burnable outer shell with no inside. This doc says how
-that works, then lists the twelve buildings, then the kit.
+that works, then lists the thirteen buildings, then the kit.
+
+The city is **Lantern Bay** (`city-districts.md` tells how it grew: a Lattice survey town, ruined in the Hush, patched
+through the Fray, growing again since the Reach). The kit must show those eras side by side.
 
 ## Style: "Tropic Metro"
-A worn, crowded tropical port city, about 50 years past its boom. Same climate as the Frontier Tropical kit, so the
+A worn, crowded tropical port city that grew in layers over 750 years. Three eras show in its buildings:
+- **Lattice era (the Spires, the Landing):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
+  deep sun fins and recessed glass, built to a standard nobody can match now; their upper floors are dark, stripped
+  and weed-grown (shell storeys), their lower floors patched and lived in.
+- **Fray era (the Mouth, the Stilts, Old Town, the wall):** whatever people could build: rendered block, salvaged tower
+  panels and scrap sheet, stilts over the water, cables strung everywhere.
+- **Reach era (Riverport, the Works, Crown Heights, the Terraces):** new money: steel, cladding, glass offices, Frontier
+  Tropical presets (the same kit the colonies use), cranes.
+
+The materials, in short: Same climate as the Frontier Tropical kit, so the
 same staining (rain streaks, black mould, red dust at the foot), but city materials:
 - **Structure:** board-formed and precast concrete, grey-beige; rendered block in faded pastels (tint mask) on
   tenements and shops.
@@ -25,7 +37,7 @@ same staining (rain streaks, black mould, red dust at the foot), but city materi
 - **Industry:** ribbed steel cladding, sawtooth roofs, pipe racks, chain-link.
 - **Slums:** salvaged sheet, plywood, tarps, cable tangles, washing.
 - **Signs:** blank sign bands and billboard frames with decal slots for our own generic, faded signs. **No real
-  brands, no logos copied from anything, not neon everywhere**: a few lit signs downtown at night is the limit.
+  brands, no logos copied from anything, not neon everywhere**: a few lit signs in the Spires at night is the limit.
 - Same rules as the FT kit: separate moving parts, `Slot` sockets on storage, tint masks, A/B variants and UV
   offsets so long walls never repeat, pre-fractured chunks, `__Frame` build stages.
 
@@ -36,6 +48,7 @@ above is a **shell stack**:
 
 | | |
 |---|---|
+| Why | the lore: since the Hush nobody can run a tower's lifts, air or power, so people live only in the lower floors and the dead upper floors were stripped and sealed (`city-districts.md`) |
 | What it is | one `ShellStack` thing per building (new def kind), sitting on the roof slab of the top walkable level. It knows its outline (the building's footprint), storey count, bay width 4 m, and its facade set (Office, Tower, Tenement, Hospital) |
 | Drawn as | Unreal instances the facade bays (`CT_FS_<Set>`) round the outline per storey, corners (`CT_FS_<Set>Corner`) at the corners, a crown bay (`CT_FS_Crown`) on top and a flat roof with fittings. HLOD merges far stacks (city step 15) |
 | Hit points | per bay per storey (a bay is 4 m x 3 m of facade): 600 for concrete sets, 300 for glass sets (our number by material, as for FT set dressing). The sim stores only damaged bays |
@@ -49,7 +62,7 @@ above is a **shell stack**:
 
 Storey count is set per plot by the city generator (seeded), within the range in the table below.
 
-## The twelve city buildings
+## The thirteen city buildings
 
 Sizes are cells on the 1 m grid including steps and yards. "Walkable" = plan levels; "Shell" = storeys of shell
 stack on top. Height = 3 m per storey plus 0.5 m plinth and parapet. Plans are drawn in `plans.py` by the build
@@ -68,6 +81,7 @@ thread from these room lists (city step 13), checked by `layout.py`, like the 18
 | CT_CarPark | Car park | 30 x 20 | 0-1 | none | 6 m | open ground deck on CT columns, CT_F_Asphalt bays, car wrecks, ramp, pay booth | level 1: open roof deck with parapets, more wrecks | 0 / 0 |
 | CT_PowerPlant | Power plant | 60 x 40 | 0-1 | none | hall 12 m, chimneys 40 m | turbine hall 30 x 20 (3 turbine sets, control room on a gallery), boiler house, 2 chimneys, transformer yard 20 x 14 (6 transformers, grille fence), fuel tanks, pipe racks, fenced compound | level 1: control room gallery | 0 / 6; the city's power (RimWorld generator numbers per turbine set) |
 | CT_Police | Police station | 40 x 30 | 0-1 | none | 8 m | front counter and waiting, 4 holding cells (FT cell beds and toilets behind CT_W_Grille), interview room, evidence room, armoury (gun racks, riot racks), sally port garage with shutter door, yard with patrol car wrecks | level 1: squad room (cubicles), chief's office, locker room, 6-bunk rest room | 6 / 10 |
+| CT_Stilt | Stilt house | 12 x 10 | 0 | none | 4.5 m over the water | one room 8 x 6 (sheet walls, scrap door, mattress, stove), deck 4 x 10 with nets and a boat tied up, all on CT_K_Piling 1.5 m above high water; reached by boardwalk | none | 3 / 1 |
 | CT_Hospital | Hospital | 60 x 40 | 0-2 | 2-4 (Hospital) | 18-24 m | ambulance bay and ER (6 FT hospital beds, monitors), waiting with front desk, 2 operating theatres, pharmacy (med shelves, med fridge), store | level 1 and 2: wards of 6 beds, nurses' stations, staff room | 30 patient beds / 15 |
 
 Also from this kit: the megastructure block's building site (hoardings, site cabins, tower crane), park props
@@ -84,11 +98,12 @@ Notes:
 Same rule as the FT kit: every piece is a child of the game def it copies (`base` below) and keeps RimWorld's numbers;
 pieces with no game counterpart are set dressing with our numbers by material. Material classes for hit points, wall
 holes, chunks and sounds: `concrete` (Concrete in wall-holes), `block` (Masonry), `steel` (Sheet; cladding, shutters,
-containers), `mesh` (Frame), `glass` (shatters), `timber`, `fabric` (burns).
+containers), `mesh` (Frame), `glass` (shatters), `timber`, `fabric` (burns), `stone`.
 
-## The kit (91 pieces)
+## The kit (97 pieces)
 
-Jobs are Astra runs of about 5 pieces (`docs/plans/city-art-jobs.md`). `CT_1` goes first and makes the city material
+Jobs are Astra runs of about 5 pieces (`docs/plans/city-art-jobs.md`). CT_19 adds the water edge (piles, boardwalk, boats), the
+Lattice relay mast and vault gate, and the Fray-era wall. `CT_1` goes first and makes the city material
 library every later job reuses. Plan characters for the wall and door pieces are picked by the build thread when it
 adds them to `kit.py` (the FT letters stay as they are).
 
@@ -185,6 +200,12 @@ adds them to `kit.py` (the FT letters stay as they are).
 | `CT_P_SiteCabin` | CT_18 | prop | 6 x 3 | - | steel | Site cabin 6 x 2.5 m, steel, barred windows, steps, door <Piece>_Door. |
 | `CT_P_TowerCrane` | CT_18 | prop | 4 x 4 | - | steel | Idle tower crane 45 m on a concrete base, lattice mast, jib <Piece>_Jib turns slowly in wind, counterweights. |
 | `CT_P_Playground` | CT_18 | prop | 6 x 6 | - | steel | Park playground set on rubber matting: slide, climbing frame, two swings <Piece>_Swing, faded paint (decoration; no children in game). |
+| `CT_K_Piling` | CT_19 | access | 1 x 1 | - | timber | Stilt pile cell: a 0.3 m hardwood pile with a concrete-filled steel sleeve at the waterline, cross brace, barnacles and weed from the... |
+| `CT_U_Boardwalk` | CT_19 | upper | 1 x 1 | - | timber | Boardwalk deck cell: weathered timber planks with gaps (water shows through), rope handrail posts on the edge cells, a lost sandal;... |
+| `CT_P_Boat` | CT_19 | prop | 6 x 2 | - | timber | Small fishing boat 6 x 1.8 m pulled up or moored: painted planks (tint mask), outboard motor, nets and floats, bilge water; a hull of... |
+| `CT_P_RelayMast` | CT_19 | prop | 12 x 12 | - | steel | The dead Lattice relay mast: 40 m triangular lattice tower of pale ceramic-clad struts on a 12 x 12 m plinth, a broken relay dish... |
+| `CT_P_VaultGate` | CT_19 | prop | 8 x 6 | - | concrete | Sealed Sleeper vault entrance on the Crown: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door... |
+| `CT_W_FrayWall` | CT_19 | wall | 1 x 1 | Wall | block | The old Fray-era city wall: 4 m of mixed block, salvaged tower panels and scrap steel, a timber firing step inside at 1.5 m, broken... |
 
 Full descriptions (what Astra models) are in the job briefs. Facade pieces (`facade`) are 4 m x 3 m bays drawn by the
 shell stack code, not placed in plans.
@@ -209,7 +230,7 @@ shell stack code, not placed in plans.
 | `CT_Loop_Fridge` | display fridge hum | yes | 6 m |
 | `CT_Loop_Vending` | vending machine buzz | yes | 5 m |
 | `CT_Loop_Crane` | gantry crane motors and beeps while moving | yes | 80 m |
-| `CT_Amb_Downtown` / `_Slums` / `_Port` / `_Industry` | district ambience beds (distant traffic-free city hum, voices and radios, gulls and ship horns, machinery) | yes | district |
+| `CT_Amb_Spires` / `_Stilts` / `_Port` / `_Works` | district ambience beds (city hum without traffic, voices and radios, water slapping piles and gulls, ship horns, machinery) | yes | district |
 | `CT_Use_Gondola` / `CT_Use_DisplayFridge` | putting stock on a shelf, fridge door | no | 8 m |
 
 Rules as in the FT kit: every cue has a tone fallback, `check_defs` keeps cues and defs in step.
@@ -219,15 +240,16 @@ Rules as in the FT kit: every cue has a tone fallback, `check_defs` keeps cues a
   saves and replay; tests.
 - **ShellStack drawing:** instanced bays, corners, crown, gutted swap, night window lights; HLOD (city step 15).
 - **City-only blueprints:** `buildable: false` for CT_Police, CT_Hospital, CT_PowerPlant and shells.
-- **Boulevard road kind** with the median strip and pillar spots (`city-districts.md`).
+- **Boulevard and Boardwalk road kinds** (`city-districts.md`); boardwalks and stilt houses on piles over water.
+- **Organic city generator** (towns step 14): port `city2.py` (`city-districts.md`, How the generator lays it out).
 - **Containers:** stacking snap points, climbable, storage slots, doors.
 - **Cable spans:** stretch `CT_P_CableSpan` between two wall points chosen by the generator.
 - **Tint masks** for render colours and car colours picked per building by seed.
 
 ## Build order (towns plan steps 13 to 17)
-1. Concept pictures for the 12 buildings (ChatGPT in sneed's Chrome, one style sheet, the way the 18 were done);
+1. Concept pictures for the 13 buildings and one picture of Lantern Bay from the sea (ChatGPT in sneed's Chrome, one style sheet, the way the 18 were done);
    show them to sneed, do not wait.
-2. Plans for the 12 in `plans.py`, `layout.py` passes (cloud, Sonnet medium).
-3. Astra jobs CT_1 to CT_18 and CT_S, one at a time, never beside a PR test (PC queue side lane).
+2. Plans for the 13 in `plans.py`, `layout.py` passes (cloud, Sonnet medium).
+3. Astra jobs CT_1 to CT_19 and CT_S, one at a time, never beside a PR test (PC queue side lane).
 4. `make_preset.py` writes defs and blueprints; Solids measuring; the `presets` smoke grows a `city` phase.
 5. ShellStack code, city generator (step 14), drawing speed (step 15).

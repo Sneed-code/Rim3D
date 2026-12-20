@@ -1,8 +1,8 @@
 # Astra art jobs: town hall and city kit (2026-12-20)
 
 Briefs for every model and sound the town hall (`docs/design/town-hall.md`) and the city
-(`docs/design/city-buildings.md`, `city-districts.md`) need. 22 model jobs (TH_1 to TH_4, CT_1 to CT_18, about 5
-pieces each, 113 pieces) and 2 sound jobs (TH_S, CT_S). Written ready to run; nothing is queued yet (the PC test line
+(`docs/design/city-buildings.md`, `city-districts.md`) need. 23 model jobs (TH_1 to TH_4, CT_1 to CT_19, about 5
+pieces each, 119 pieces) and 2 sound jobs (TH_S, CT_S). Written ready to run; nothing is queued yet (the PC test line
 comes first).
 
 ## Running them (sneed's standing art rules)
@@ -14,7 +14,7 @@ comes first).
   `run_astra.py` (or `tools/presets/run_ft.ps1 -Batch <job>` for the TH jobs, which belong to the FT kit), chained with
   `after` so only one runs at once, **and paused while any PR test runs** (sneed 12-20: no PR fails from Astra RAM use).
 - **Order:** TH_1 first for the hall (it adds the 4 civic materials), then TH_2 to TH_4, TH_S. For the city, CT_1
-  first (it makes the city material library), then CT_2 to CT_18 in order, CT_S last. CT_10 after CT_8 and CT_9.
+  first (it makes the city material library), then CT_2 to CT_19 in order, CT_S last. CT_10 after CT_8 and CT_9.
 - **Job folders:** `Rim3D_Codex\_presets\TH\` (TH jobs share it; copy in the FT `shared_textures/`, concepts,
   layouts, plans) and `Rim3D_Codex\_city\CT\` (CT jobs share it). Each job's brief = its section below + the shared
   rules for its kit + `tools/astra_final_quality.md`.
@@ -24,7 +24,7 @@ comes first).
 - **After each job:** copy `pieces.json` into `tools/presets/pieces/<job>.json`, GLBs into `Rim3D_Codex\<Piece>\`,
   run `make_preset.py`, the art steps and Solids measuring (as in `preset-buildings.md`, Pipeline).
 - Token and time guide from the FT runs: about 40 minutes and 150k to 250k tokens per 5-piece job at HIGH.
-  24 jobs: roughly 16 hours of PC time and 4 to 6 million tokens, spread over several days.
+  25 jobs: roughly 17 hours of PC time and 4 to 6 million tokens, spread over several days.
 
 ## Shared rules: TH jobs
 The TH pieces are Frontier Tropical kit pieces. Append the FT shared rules exactly as `tools/presets/make_briefs.py`
@@ -36,8 +36,10 @@ Append the FT shared rules (as above) and then this block, which **wins where th
 ```
 # Tropic Metro city kit: changes to the Frontier Tropical rules  [Codex Astra 6.3, HIGH]
 
-What this is: the same game, now its one big city: a worn, crowded tropical port city about 50 years past its boom.
-The city is built from a second modular kit, "Tropic Metro". Same climate and wear as the FT kit (rain streaks under
+What this is: the same game, now its one big city, Lantern Bay: a tropical port city that grew in layers for 750
+years (docs/design/city-districts.md). Lattice-era towers (pale ceramic-clad precast, fine joints, deep fins; upper
+floors dead and stripped since the Hush), Fray-era patch-building (render, scrap, stilts, cables) and Reach-era new
+money (steel, cladding, glass) stand side by side. The city is built from a second modular kit, "Tropic Metro". Same climate and wear as the FT kit (rain streaks under
 every ledge, black mould low and in shade, red dust at the foot, rust at fixings, sun-faded paint), different
 materials.
 
@@ -484,5 +486,24 @@ Make ONLY the pieces in this table. Other jobs run one after another in the same
 | `CT_P_Playground` | 6 x 6 | prop | steel | `CT_P_Playground_Swing` | - | 45k | Park playground set on rubber matting: slide, climbing frame, two swings <Piece>_Swing, faded paint (decoration; no children in game). |
 
 Set previews: `set_site.png`: hoardings round a site with a cabin and the tower crane; `set_playground.png`.
+
+Inputs: `concepts/CT_*.png` (the city concept sheets), `layouts/CT_*.json` and `plans/CT_*.png` once the plans exist, and the city `shared_textures/` (after CT_1).
+
+### CT_19: 6 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the water edge (stilt piles, boardwalk, fishing boat), the dead Lattice relay mast, the sealed Sleeper vault gate and a cell of the old Fray-era city wall.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_19.jpg`; notes go in `README.md` under a heading `CT_19`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_K_Piling` | 1 x 1 | access | timber | - | - | 15k | Stilt pile cell: a 0.3 m hardwood pile with a concrete-filled steel sleeve at the waterline, cross brace, barnacles and weed from the seabed to 1.5 m above high water, bolted bearer on top; the game repeats it under stilt houses and boardwalks (length set by the water depth). |
+| `CT_U_Boardwalk` | 1 x 1 | upper | timber | - | - | 10k | Boardwalk deck cell: weathered timber planks with gaps (water shows through), rope handrail posts on the edge cells, a lost sandal; walkable like a floor. |
+| `CT_P_Boat` | 6 x 2 | prop | timber | - | - | 40k | Small fishing boat 6 x 1.8 m pulled up or moored: painted planks (tint mask), outboard motor, nets and floats, bilge water; a hull of our own design. |
+| `CT_P_RelayMast` | 12 x 12 | prop | steel | `CT_P_RelayMast_Dish` | - | 80k | The dead Lattice relay mast: 40 m triangular lattice tower of pale ceramic-clad struts on a 12 x 12 m plinth, a broken relay dish <Piece>_Dish hanging at 30 m, rust and vines; Lattice-era finish (finer, cleaner panels than anything newer). |
+| `CT_P_VaultGate` | 8 x 6 | prop | concrete | `CT_P_VaultGate_Door` | - | 60k | Sealed Sleeper vault entrance on the Crown: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door <Piece>_Door 4 m across with a faint pulsing seam (emissive), offerings and candles left at its foot, fence round it. |
+| `CT_W_FrayWall` | 1 x 1 | wall | block | - | - | 30k | The old Fray-era city wall: 4 m of mixed block, salvaged tower panels and scrap steel, a timber firing step inside at 1.5 m, broken glass along the top, patched holes; 0.6 m thick; A/B variety by UV offset. |
+
+Set previews: `set_stilts.png`: two stilt houses (sheet walls, scrap door, lean-to roof from CT_3/CT_4/CT_7 or boxes) on piles over 1.5 m of water with a boardwalk and a boat; `set_mast.png`: the relay mast with a person for scale; `set_vault.png`: the vault gate on a grassy hilltop at dusk; `set_wall.png`: 10 m of Fray wall with a gate gap.
 
 Inputs: `concepts/CT_*.png` (the city concept sheets), `layouts/CT_*.json` and `plans/CT_*.png` once the plans exist, and the city `shared_textures/` (after CT_1).
