@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/ConstraintInstance.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Engine/SkeletalMesh.h"
@@ -71,6 +72,7 @@ namespace
 	// Still standing: taller than this (cm), its top still over this share of its standing height, and not lying long.
 	constexpr float WreckTallOver = 150.0f;
 	constexpr float WreckStandingShare = 0.7f;
+	constexpr float WreckFallenTiltDeg = 45.0f;        // ... or its chassis turned at least this far from upright: fallen
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
 	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f};
@@ -1236,6 +1238,7 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 		}
 	}
 	WreckChassisUp = Chassis ? Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z) : FVector::UpVector;
+	WreckChassisBone = Chassis && Chassis->BodySetup.IsValid() ? Chassis->BodySetup->BoneName : NAME_None;
 	WreckFallWay = Push.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
 	TipWreck(WreckFallWay, FMath::FRandRange(WreckTipTopMin, WreckTipTopMax));
 	return true;
@@ -1261,7 +1264,9 @@ bool ASimAnimalActor::IsWreckStillStanding() const
 	const float Top = static_cast<float>(Box.Max.Z) - WreckGroundZ();
 	const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
 	// (A machine far longer than tall, the centipede, is about as tall lying as standing.)
-	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f;
+	// A machine on its side whose top still reaches high (the Centurion's dome lying 270 of 320 cm tall) has fallen:
+	// its chassis has turned well over.
+	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg;
 }
 
 float ASimAnimalActor::GetWreckChassisTilt() const
@@ -1270,15 +1275,9 @@ float ASimAnimalActor::GetWreckChassisTilt() const
 	{
 		return 0.0f;
 	}
-	const FBodyInstance* Chassis = nullptr;
-	for (const FBodyInstance* Instance : Body->Bodies)
-	{
-		if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && (!Chassis || Instance->GetBodyMass() > Chassis->GetBodyMass()))
-		{
-			Chassis = Instance;
-		}
-	}
-	if (!Chassis)
+	// The part that was heaviest when it died (the same one, even if a heavier-looking part was thrown off since).
+	const FBodyInstance* Chassis = WreckChassisBone.IsNone() ? nullptr : Body->GetBodyInstance(WreckChassisBone);
+	if (!Chassis || !Chassis->IsValidBodyInstance() || !Chassis->IsInstanceSimulatingPhysics())
 	{
 		return 0.0f;
 	}

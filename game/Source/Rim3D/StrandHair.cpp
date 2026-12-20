@@ -1,4 +1,5 @@
 #include "StrandHair.h"
+#include "WindSubsystem.h"
 
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -173,7 +174,7 @@ namespace
 	 *  component change its hair's damping and friction only by overriding all of the groom's settings, which brings in the
 	 *  component's defaults for stiffness and collision thickness (thin and soft: the 2026-11-22 trial sank), so every value
 	 *  is copied from the groom first and only damping and friction change. A groom whose groups differ is left as it is. */
-	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& MotionAir)
+	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& Air)
 	{
 		FHairSimulationSettings& Settings = Hair.SimulationSettings;
 		// With the override on, Unreal simulates only if the component says so too (the groom still has to): always yes.
@@ -210,7 +211,9 @@ namespace
 		Settings.bOverrideSettings = true;
 		Settings.ExternalForces.GravityVector = Own.ExternalForces.GravityVector;
 		Settings.ExternalForces.AirDrag = Own.ExternalForces.AirDrag;
-		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity + MotionAir;  // add environmental wind here
+		// The air the hair moves through: the wind outdoors (UWindSubsystem, Wind.Hair) plus the capped share of the
+		// head's own travel (StrandHairSubsystem::Tick, Pawns.StrandHairInertia), on top of the groom's own air.
+		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity + decltype(Settings.ExternalForces.AirVelocity)(Air);
 		FHairSimulationConstraints& Out = Settings.MaterialConstraints;
 		Out.BendStiffness = Mat.BendConstraint.BendStiffness;
 		Out.StretchStiffness = Mat.StretchConstraint.StretchStiffness;
@@ -1565,7 +1568,9 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 			}
 			Wearer.bResetLastTick = Strands->bResetSimulation || Strands->bInitSimulation;
 			HairHitchFrames += bHitch ? 1 : 0;
-			StrandHairSettle(*Strands, Wearer.Rest, Wearer.MotionAir);
+			const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+			const FVector Wind = WindSource ? WindSource->GetHairWindAt(Body->GetComponentLocation()) : FVector::ZeroVector;
+			StrandHairSettle(*Strands, Wearer.Rest, Wind + Wearer.MotionAir);
 		}
 	}
 	if (GStrandHairDebug.GetValueOnGameThread() != 0)
