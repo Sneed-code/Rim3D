@@ -51,6 +51,9 @@ namespace
 	constexpr float MachineTurnInPlaceRate = 110.0f;    // degrees a second a standing machine turns to face its fight
 	constexpr float MachineTurnShuffleDeg = 6.0f;       // turning more than this still: its legs walk it round
 	constexpr float MachineHurtFxBelow = 0.45f;         // whole health under which it spits sparks and smoke
+	constexpr float MachineHurtLeakFrom = 0.35f;        // hurt this badly (share of the way down) it leaks too
+	constexpr float MachineHurtFireFrom = 0.65f;        // and this badly it burns (as the Fx_Leak_n / Fx_Fire_n points)
+	constexpr float MechLoopHearCm = 6000.0f;           // its loops are held this near the ears (cue range 40 m)
 	constexpr float MachineLimpBelow = 0.3f;            // whole health under which its walk stutters
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
@@ -538,6 +541,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		// The Astra machines (sneed 2026-12-15): their dome, hack beam, EMP pulse, stun, alert and aggro, and the sounds
 		// keyed to their clips' frames.
 		UpdateMechWarfare(Bridge, Now, Before, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		UpdateMechLoops(Bridge, Now, Location);
 		if (Speed > 0 && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
 		{
 			UpdateClipSounds();
@@ -851,8 +855,8 @@ void ASimAnimalActor::UpdateMachine(const colony::ThingView& Now, const FVector&
 			for (const FName& Bone : Model.Sounds.FxBones)
 			{
 				const FString Name = Bone.ToString();
-				const bool bWanted = Name.StartsWith(TEXT("Fx_Spark")) || ((Name.StartsWith(TEXT("Fx_Smoke")) || Name.StartsWith(TEXT("Fx_Leak"))) && Severity > 0.35f) ||
-					(Name.StartsWith(TEXT("Fx_Fire")) && Severity > 0.65f);
+				const bool bWanted = Name.StartsWith(TEXT("Fx_Spark")) || ((Name.StartsWith(TEXT("Fx_Smoke")) || Name.StartsWith(TEXT("Fx_Leak"))) && Severity > MachineHurtLeakFrom) ||
+					(Name.StartsWith(TEXT("Fx_Fire")) && Severity > MachineHurtFireFrom);
 				if (bWanted && Body->GetBoneIndex(Bone) != INDEX_NONE)
 				{
 					Points.Add(Bone);
@@ -1965,6 +1969,76 @@ void ASimAnimalActor::UpdateClipSounds()
 		}
 	}
 	SoundClipTime = At;
+}
+
+namespace
+{
+	/** The Astra machines' state loops (UpdateMechLoops), by their key in assets/mech_sounds.json `states`. */
+	enum class EMechLoop : uint32
+	{
+		Idle,
+		Stunned,
+		Dome,
+		Sparks,
+		Leak,
+		Fire,
+		Hack,
+		Interference,
+	};
+	const TCHAR* const MechLoopStates[] = {TEXT("idleLoop"), TEXT("stunned"), TEXT("domeLoop"), TEXT("sparks"), TEXT("leak"), TEXT("fire"),
+		TEXT("hackLoop"), TEXT("interference")};
+	uint64 MechLoopKey(colony::Entity Thing, EMechLoop Loop)
+	{
+		return 0x3EC0000000000000ULL ^ (static_cast<uint64>(Loop) << 40) ^ static_cast<uint64>(static_cast<uint32>(Thing));
+	}
+}
+
+void ASimAnimalActor::UpdateMechLoops(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location)
+{
+	MechLoopsWanted = 0;
+	if (Now.dead || Now.downed || Model.Sounds.States.IsEmpty())
+	{
+		return;
+	}
+	// What the machine sounds like now, from the sim's view of it.
+	const float Severity = Now.wholeHealth >= MachineHurtFxBelow ? 0.0f : 1.0f - FMath::Clamp(Now.wholeHealth / MachineHurtFxBelow, 0.0f, 1.0f);
+	float Gain[UE_ARRAY_COUNT(MechLoopStates)] = {};
+	const bool bAwake = !Now.stunned;
+	Gain[static_cast<uint32>(EMechLoop::Idle)] = bAwake ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Stunned)] = Now.stunned ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Dome)] = Now.domeUp && Now.domeRadius > 0.0f ? 1.0f : 0.0f;
+	// Sparks from the first hurt on, louder the worse (a downed machine is a wreck: UpdateWreck, its own crash and blast).
+	Gain[static_cast<uint32>(EMechLoop::Sparks)] = Severity > 0.0f ? FMath::Lerp(0.5f, 1.0f, Severity) : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Leak)] = Severity > MachineHurtLeakFrom ? 0.8f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Fire)] = Severity > MachineHurtFireFrom ? 1.0f : 0.0f;
+	const bool bHacking = bAwake && Now.hackTarget != colony::kNoEntity;
+	Gain[static_cast<uint32>(EMechLoop::Hack)] = bHacking ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Interference)] = bHacking ? 1.0f : 0.0f;
+
+	USoundSubsystem* Sounds = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr;
+	for (uint32 I = 0; I < UE_ARRAY_COUNT(MechLoopStates); ++I)
+	{
+		const FString* Cue = Model.Sounds.State(MechLoopStates[I]);
+		if (Gain[I] <= 0.0f || !Cue || Cue->IsEmpty())
+		{
+			continue;
+		}
+		MechLoopsWanted |= 1u << I;
+		// The static plays on the machine being hacked (its brief: "played on nearby electronics"), the rest on this one.
+		FVector At = Location + FVector(0.0, 0.0, 120.0);
+		if (static_cast<EMechLoop>(I) == EMechLoop::Interference)
+		{
+			if (!Bridge.GetBlendedLocation(Now.hackTarget, At))
+			{
+				continue;
+			}
+			At.Z += 100.0;
+		}
+		if (Sounds && FVector::DistSquared(At, Sounds->GetEars()) < FMath::Square(MechLoopHearCm))
+		{
+			Sounds->HoldLoop(*Cue, MechLoopKey(Thing, static_cast<EMechLoop>(I)), At, Gain[I]);
+		}
+	}
 }
 
 void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
