@@ -247,8 +247,35 @@ if A["kit"]:
             for c in ob.users_collection:
                 c.objects.unlink(ob)
             hold.objects.link(ob)
-            if ob.type == "MESH" and "__C" not in ob.name:
-                KIT[ob.name.split(".")[0]] = ob
+            if ob.type == "MESH" and "__" not in ob.name and ob.parent is None:
+                KIT[ob.name.split(".")[0]] = ob  # one mesh per piece (SR_ kits)
+        # Pieces built as a hierarchy (an empty with its parts, UR_ kits): one collection each, drawn as instances.
+        for root in [o for o in set(bpy.data.objects) - before if o.parent is None and o.type == "EMPTY"]:
+            base = root.name.split(".")[0]
+            if "__" in base:
+                continue
+            parts = []
+
+            def walk(o):
+                for c in o.children:
+                    n = c.name.split(".")[0]
+                    if "__Breakage" in n or "__C" in n.split("__")[-1][:2] or n.endswith("__Frame") or "Gutted" in n:
+                        continue
+                    if c.type == "MESH":
+                        parts.append(c)
+                    walk(c)
+            walk(root)
+            if not parts:
+                continue
+            coll = bpy.data.collections.new("kit_" + base)
+            for o in parts:
+                mw = o.matrix_world.copy()
+                o.parent = None
+                o.matrix_world = mw
+                for c in list(o.users_collection):
+                    c.objects.unlink(o)
+                coll.objects.link(o)
+            KIT[base] = coll
     # Masks (T_<Material>_Mask.png beside each GLB in textures/: R tint, G grime): base colour times the piece's
     # colour where R is white, darkened toward grime where G is white by the building's grime (object colour alpha).
     import os
@@ -307,7 +334,12 @@ for b in row["buildings"]:
         if p["hp"] <= 0:
             continue
         src = kit_object(p["mesh"])
-        if src is not None:
+        if isinstance(src, bpy.types.Collection):
+            ob = bpy.data.objects.new(p["mesh"], None)
+            ob.instance_type = "COLLECTION"
+            ob.instance_collection = src
+            real += 1
+        elif src is not None:
             ob = bpy.data.objects.new(p["mesh"], src.data)
             real += 1
         else:

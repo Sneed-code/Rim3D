@@ -104,8 +104,9 @@ def main():
     tex = out / "textures"
     tex.mkdir(parents=True, exist_ok=True)
     seen = {}
-    for job in sorted(p for p in root.iterdir() if p.is_dir() and (p / f"{p.name}.glb").exists() and (p / "DONE.txt").exists()):
-        packJob(job / f"{job.name}.glb", out, tex, seen)
+    for job in sorted(p for p in root.iterdir() if p.is_dir() and (p / "DONE.txt").exists() and list(p.glob("*.glb"))):
+        for glb in sorted(job.glob("*.glb")):  # one kit file per job (SR_) or one per piece (UR_)
+            packJob(glb, out, tex, seen)
         (out / job.name).mkdir(exist_ok=True)
         for f in ("manifest.json", "REPORT.md", "contact_sheet.jpg", "library_sheet.jpg", "refs.md", "critique.md"):
             if (job / f).exists():
@@ -113,7 +114,7 @@ def main():
         if (job / "scripts").is_dir():
             shutil.copytree(job / "scripts", out / job.name / "scripts", dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("__pycache__"))
-        print(f"{job.name}: {(out / (job.name + '.glb')).stat().st_size / 1e6:.0f} MB geometry", flush=True)
+        print(f"{job.name}: {len(list(job.glob('*.glb')))} GLBs packed", flush=True)
     size = sum(f.stat().st_size for f in tex.iterdir())
     print(f"textures: {len(list(tex.iterdir()))} files, {size / 1e6:.0f} MB", flush=True)
 
