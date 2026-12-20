@@ -1,7 +1,7 @@
 """Renders a shop row laid by the generator (simrun --shoprow row.json) in Blender, for judging seeds.
 
     blender -b -P tools/shoprow/preview.py -- --row row.json --out shot.png [--kit SR_1.glb SR_2.glb ...]
-                                              [--view street|aerial|back] [--size 1600x900] [--samples 48]
+                                              [--view street|front|aerial|back] [--size 1600x900] [--samples 48]
 
 Every piece is drawn from the kit's GLBs when one holds an object of its mesh name (e.g. SR_Wall_B), its tint mask
 coloured by the piece's tint; pieces the kit doesn't have yet are drawn as simple stand-in shapes in the right size,
@@ -354,7 +354,7 @@ world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 sun.data.energy = 3.2
 sun.data.angle = math.radians(1.5)
-sun.rotation_euler = (math.radians(52), 0, math.radians(-30))
+sun.rotation_euler = Vector((0.45, 0.75, -0.6)).to_track_quat("-Z", "Y").to_euler()  # from the street side, afternoon
 scene.collection.objects.link(sun)
 
 # Camera.
@@ -371,10 +371,14 @@ elif view == "back":
     cam.data.lens = 24
     cam.location = (hi.x + 4, hi.y + 18, 8)
     target = Vector((mid.x, mid.y, hi.z * 0.45))
-else:
-    cam.data.lens = 22
-    cam.location = (lo.x + 2, -12.5, 1.7)
-    target = Vector((mid.x + length * 0.12, 2.0, hi.z * 0.42))
+elif view == "front":  # the whole row from across the street
+    cam.data.lens = 26
+    cam.location = (mid.x - length * 0.12, -max(24.0, length * 0.62), 5.0)
+    target = Vector((mid.x, 2.0, hi.z * 0.42))
+else:  # a person on the pavement looking down the row
+    cam.data.lens = 18
+    cam.location = (lo.x + 1.5, -7.5, 1.7)
+    target = Vector((mid.x + length * 0.05, 3.0, hi.z * 0.38))
 cam.rotation_euler = (target - Vector(cam.location)).to_track_quat("-Z", "Y").to_euler()
 
 w, h = (int(v) for v in A["size"].split("x"))

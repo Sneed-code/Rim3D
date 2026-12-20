@@ -12,7 +12,7 @@ roofs with tanks, aerials and a stair hut, AC units, cables, pipes and signs. It
 shell bays (`CT_FS_Tenement`, `city-buildings.md`): every piece is a 1 m cell or a fitting, so it is walkable and
 breaks piece by piece like the wall kits.
 
-## The kit (prefix `SR_`, about 50 pieces, Astra jobs SR_1 to SR_6)
+## The kit (prefix `SR_`, 57 pieces, Astra jobs SR_1 to SR_6)
 
 Briefs: `tools/shoprow/briefs/` (`_shoprow.md` the kit rules; one file per job). Grid: 1 m cells, 3 m storeys, walls
 0.25 m on the cell centre line, outside faces -Y; attachments have their origin on the wall face.
@@ -26,8 +26,10 @@ Briefs: `tools/shoprow/briefs/` (`_shoprow.md` the kit rules; one file per job).
 | SR_5 | `SR_AC_A/B`, `SR_AC_Window`, `SR_Blade_A/B`, `SR_CableRun`, `SR_CableDrop`, `SR_PipeRun`, `SR_MeterBank` |
 | SR_6 | street props: `SR_Bin_A/B`, `SR_BagPile`, `SR_Crates`, `SR_GasCage`, `SR_Bollard`, `SR_PotGroup`, `SR_Scooter` |
 
-**Size.** Six shared 4K material sets and a few 2K ones carry nearly all the pixels; the meshes are small. Expected
-200 to 400 MB on disk for the whole kit, the same for one building or a thousand. Every material has a mask texture
+**Size.** The textures are nearly all of it: 16 maps at 4K (the six library materials) and 45 at 2K or 1K (each job's
+own extra materials), about 590 MB once compressed in Unreal, plus about 100-200 MB of Nanite geometry: roughly
+0.7 GB for the whole kit, the same for one building or a thousand. Importing the jobs' extra 2K materials at 1K and
+the library's normal/ORM maps at 2K would roughly halve it (an import setting, no remake). Every material has a mask texture
 (R tint, G grime, B edge wear, A wet): the game multiplies the building's colour into the tint mask and scales the
 grime by the building's dirt, so the same pieces make many different-looking buildings.
 
@@ -74,6 +76,17 @@ and cloth 60, our number). A piece at 0 is swapped for its pre-fractured chunks 
 `breakage.md`), and everything hanging on it (sills, grilles, balconies, AC units, signs, parapets on the top wall)
 breaks with it (`hit` returns them all). Wall cells stand in for the game's walls, so pathing, cover, roofs and
 support use the normal rules once the game builds them as walls (code task below).
+
+## Results (2026-12-20, cloud trial)
+
+All six jobs ran on one cloud container, two at a time, 10:35 to 11:54 UTC (79 min): SR_1 25 min / 175,642 tokens,
+SR_6 26 / 193,534, SR_2 26.5 / 215,907, SR_3 28 / 228,005, SR_4 22.5 / 174,553, SR_5 24 / 169,938: **1,157,579
+tokens**, 57 pieces, all with chunks. Each GLB embeds its own copy of the library maps; `tools/shoprow/pack_kit.py`
+moves every image out to one shared `textures/` (70 files) beside six geometry-only GLBs (1.2 GB of PNG + GLB).
+The packed kit is in project files `shoprow/kit_parts/` (tar in 20 MB parts, for the PC copy). Known for the import:
+SR_2 and SR_5 both named a material `SR_Enamel` (different maps): rename SR_5's on import. `SR_Pier` (SR_1) is
+spare: corners use `SR_Corner`. Notes from the previews: the B wall looks repeat their fallen-render patch cell to
+cell (a mirror flag per piece, or a fourth look, would break it up); every stair door carries the same house number.
 
 ## Preview
 
