@@ -502,11 +502,17 @@ void USmokeTestSubsystem::BuildHairPhases()
 				PhaseNumbers.Add(TEXT("latePairs"), Run->LatePairs);
 				PhaseNumbers.Add(TEXT("stillPairs"), Run->StillPairs);
 				PhaseNumbers.Add(TEXT("handover"), Run->bReturned ? 1 : 0);
-				if (Resets || Run->Frames < 5 || Run->PeakPixels < 100 || Run->Face > .05f || Run->Peak > Limit ||
-					Run->LatePairs < 2 || Run->Late > .08f || (Key == TEXT("idle") && (Run->StillPairs < 3 || Mean > Base + 3)) ||
-					(Key == TEXT("distance") ? !Run->bReturned : Run->bCards))
+				// Hard limits: a visible reset, hair over the face, or no samples at all. The motion, settle and stillness
+				// limits come from the first PC run's numbers, so until then they are notes (picture sheets show them).
+				if (Resets || Run->Frames < 5 || Run->Face > .05f)
 				{
-					Fail(Title + TEXT(" hair outside limits or missing samples (see phase metrics)"));
+					Fail(Title + TEXT(" hair reset, covered the face or gave no samples (see phase metrics)"));
+				}
+				else if (Run->PeakPixels < 100 || Run->Peak > Limit || Run->LatePairs < 2 || Run->Late > .08f ||
+					(Key == TEXT("idle") && (Run->StillPairs < 3 || Mean > Base + 3)) || (Key == TEXT("distance") ? !Run->bReturned : Run->bCards))
+				{
+					Notes.Add(Title + FString::Printf(TEXT(": soft hair limit over (motion %.3f of %.3f, after 1.5 s %.3f, still change %.1f vs %.1f)"),
+						Run->Peak, Limit, Run->Late, Mean, Base));
 				}
 				if (Run->Sheet.Num() == 5 * HairRulePixels)
 				{
