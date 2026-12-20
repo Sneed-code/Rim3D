@@ -243,26 +243,46 @@ if A["kit"]:
             hold.objects.link(ob)
             if ob.type == "MESH" and "__C" not in ob.name:
                 KIT[ob.name.split(".")[0]] = ob
-    # Tint masks: base colour times the object's colour where the mask's red channel is white.
+    # Masks (T_<Material>_Mask.png beside each GLB in textures/: R tint, G grime): base colour times the piece's
+    # colour where R is white, darkened toward grime where G is white by the building's grime (object colour alpha).
+    import os
+    dirs = [os.path.join(os.path.dirname(os.path.abspath(p)), "textures") for p in A["kit"]]
     for m in bpy.data.materials:
-        if not m.use_nodes:
+        if not m.use_nodes or not m.name.startswith("SR_"):
             continue
         nt = m.node_tree
         bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        mask = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image and "_Mask" in n.image.name), None)
-        if not bsdf or not mask or not bsdf.inputs["Base Color"].links:
+        path = next((os.path.join(d, f"T_{m.name.split('.')[0]}_Mask.png") for d in dirs
+                     if os.path.exists(os.path.join(d, f"T_{m.name.split('.')[0]}_Mask.png"))), None)
+        if not bsdf or not path or not bsdf.inputs["Base Color"].links:
             continue
         src = bsdf.inputs["Base Color"].links[0].from_socket
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(path, check_existing=True)
+        tex.image.colorspace_settings.name = "Non-Color"
+        uv = nt.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = m.get("uv0", "UVMap")
+        nt.links.new(uv.outputs["UV"], tex.inputs["Vector"])
         sep = nt.nodes.new("ShaderNodeSeparateColor")
-        nt.links.new(mask.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(tex.outputs["Color"], sep.inputs["Color"])
         info = nt.nodes.new("ShaderNodeObjectInfo")
-        mul = nt.nodes.new("ShaderNodeMix")
-        mul.data_type = "RGBA"
-        mul.blend_type = "MULTIPLY"
-        nt.links.new(sep.outputs[0], mul.inputs["Factor"])
-        nt.links.new(src, mul.inputs["A"])
-        nt.links.new(info.outputs["Color"], mul.inputs["B"])
-        nt.links.new(mul.outputs["Result"], bsdf.inputs["Base Color"])
+        tint = nt.nodes.new("ShaderNodeMix")
+        tint.data_type = "RGBA"
+        tint.blend_type = "MULTIPLY"
+        nt.links.new(sep.outputs[0], tint.inputs["Factor"])
+        nt.links.new(src, tint.inputs["A"])
+        nt.links.new(info.outputs["Color"], tint.inputs["B"])
+        grime = nt.nodes.new("ShaderNodeMath")
+        grime.operation = "MULTIPLY"
+        nt.links.new(sep.outputs[1], grime.inputs[0])
+        nt.links.new(info.outputs["Alpha"], grime.inputs[1])
+        dirt = nt.nodes.new("ShaderNodeMix")
+        dirt.data_type = "RGBA"
+        dirt.blend_type = "MULTIPLY"
+        dirt.inputs["B"].default_value = (0.35, 0.30, 0.24, 1.0)
+        nt.links.new(grime.outputs[0], dirt.inputs["Factor"])
+        nt.links.new(tint.outputs["Result"], dirt.inputs["A"])
+        nt.links.new(dirt.outputs["Result"], bsdf.inputs["Base Color"])
 
 
 def kit_object(mesh):
@@ -291,8 +311,11 @@ for b in row["buildings"]:
         ob.location = (p["x"], p["y"], p["z"])
         ob.rotation_euler = (0, 0, math.radians(p["yaw"]))
         t = p["tint"]
-        g = 1.0 - 0.35 * b["grime"]
-        ob.color = (t[0] * g, t[1] * g, t[2] * g, 1.0)
+        if src is not None:  # the material's masks do the dirt; the tint mask's paint is white-ish, so lift the colour
+            ob.color = (min(1.0, t[0] * 1.6), min(1.0, t[1] * 1.6), min(1.0, t[2] * 1.6), b["grime"])
+        else:
+            g = 1.0 - 0.35 * b["grime"]
+            ob.color = (t[0] * g, t[1] * g, t[2] * g, 1.0)
         col.objects.link(ob)
         lo = Vector(map(min, lo, ob.location))
         hi = Vector(map(max, hi, ob.location))
@@ -323,11 +346,13 @@ try:
 except TypeError:
     pass
 sky.sun_elevation = math.radians(38)
+if hasattr(sky, "sun_disc"):
+    sky.sun_disc = False  # the sun lamp below is the sun
 sky.sun_rotation = math.radians(210)
 world.node_tree.links.new(sky.outputs["Color"], world.node_tree.nodes["Background"].inputs["Color"])
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.6
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.25
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 4.0
+sun.data.energy = 3.2
 sun.data.angle = math.radians(1.5)
 sun.rotation_euler = (math.radians(52), 0, math.radians(-30))
 scene.collection.objects.link(sun)
@@ -362,7 +387,7 @@ scene.render.resolution_y = h
 scene.render.film_transparent = False
 scene.view_settings.view_transform = "AgX"
 scene.view_settings.look = "AgX - Medium High Contrast"
-scene.view_settings.exposure = -1.3
+scene.view_settings.exposure = -0.3
 scene.render.filepath = A["out"]
 bpy.ops.render.render(write_still=True)
 print("wrote", A["out"])
