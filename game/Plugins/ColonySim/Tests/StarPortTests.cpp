@@ -7,6 +7,10 @@
 #include "ColonySim/Blueprints.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Rooms.h"
+#include "ColonySim/UpperFloors.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/StarPorts.h"
@@ -15,6 +19,7 @@
 #include <doctest.h>
 
 #include <fstream>
+#include <utility>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -178,4 +183,76 @@ TEST_CASE("Star ports: the pre-made blueprint reads, comes with its research and
     STAR_REQUIRE(blueprintFromJson(blueprintToJson(bp), again, error));
     CHECK(again.research == "FlyingMachines");
     CHECK(again.parts.size() == bp.parts.size());
+}
+
+// What the Unreal smoke `starport` does, in the sim: the whole port built at once on a flat map (every part goes in and
+// nothing hangs unsupported), a shuttle made at its bench stands on the full pad, and two blasts wreck some of it.
+TEST_CASE("Star ports: the whole pre-made port builds at once, makes a shuttle on its pad and breaks under blasts") {
+    SavedBlueprint bp;
+    std::string error;
+    STAR_REQUIRE(blueprintFromJson(starReadFile(std::string(COLONY_DATA_DIR) + "/blueprints/StarPort.json"), bp, error));
+    Sim sim(SimSettings{42, 128, 0, 0, true}, starDefs());
+    const CellPos corner{38, 44, 0};
+    std::vector<Entity> inWay;
+    for (const auto [e, pos] : sim.things().registry().view<const Position>().each()) {
+        if (pos.x >= corner.x - 3 && pos.x <= corner.x + bp.sizeX + 2 && pos.y >= corner.y - 3 && pos.y <= corner.y + bp.sizeY + 2) {
+            inWay.push_back(e);
+        }
+    }
+    for (const Entity e : inWay) {
+        if (sim.things().spawned(e)) sim.things().destroy(e);
+    }
+    const DefDatabase& defs = sim.defs();
+    Entity bench = kNoEntity;
+    int missing = 0;
+    std::string firstMissing;
+    for (int level = 0; level < 4; ++level) {
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const BlueprintPart& part : bp.parts) {
+                if (part.level != level || part.floor) continue;
+                const DefId def = defs.idOf("Things", part.def);
+                const bool upper = def.valid() && defs.get(def).flag("building.upperFloor");
+                if (upper != (pass == 0)) continue;
+                const CellPos at{corner.x + part.x, corner.y + part.y, part.level};
+                bool ok = false;
+                if (upper) {
+                    ok = sim.upperFloors().lay(at, nullptr);
+                    if (ok) const_cast<Map&>(sim.map()).setUpperFloorStyle(at, def);
+                } else {
+                    const Entity made = def.valid() ? sim.things().spawn(def, at, 1, part.rot) : kNoEntity;
+                    ok = made != kNoEntity;
+                    if (ok && part.def == "SP_P_FabBench") bench = made;
+                }
+                if (!ok && missing++ == 0) firstMissing = part.def + " at " + std::to_string(part.x) + "," + std::to_string(part.y);
+            }
+            sim.rooms().update();
+        }
+    }
+    CHECK_MESSAGE(missing == 0, firstMissing);
+    CHECK(sim.rooms().unsupportedStructures().empty());
+    STAR_REQUIRE(bench != kNoEntity);
+    sim.step();
+
+    StarPad pad;
+    STAR_REQUIRE(sim.starPorts().padOf(bench, pad));
+    CHECK(pad.cells == 256);
+    starMake(sim, bench, "MakeShuttleFlyer");
+    CHECK(sim.starPorts().made() == 1);
+    const Aircraft* on = sim.starPorts().onPad(pad);
+    CHECK((on != nullptr && on->phase == AircraftPhase::Parked));
+
+    int wrecked = 0;
+    for (const auto& [bx, by] : {std::pair<float, float>{18.5f, 12.5f}, std::pair<float, float>{2.5f, 2.5f}}) {
+        ExplodeCommand blast;
+        blast.x = static_cast<float>(corner.x) + bx;
+        blast.y = static_cast<float>(corner.y) + by;
+        blast.radius = 3.0f;
+        blast.damage = 2000.0f;
+        sim.submit(blast);
+    }
+    for (int i = 0; i < 180; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) wrecked += e.type == EventType::BuildingWrecked ? 1 : 0;
+    }
+    CHECK(wrecked > 0);
 }
