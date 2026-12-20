@@ -1,7 +1,7 @@
 """Renders a shop row laid by the generator (simrun --shoprow row.json) in Blender, for judging seeds.
 
     blender -b -P tools/shoprow/preview.py -- --row row.json --out shot.png [--kit SR_1.glb SR_2.glb ...]
-                                              [--view street|front|aerial|back|avenue|avenue_high] [--ground none] [--size 1600x900] [--samples 48]
+                                              [--view street|front|aerial|back|avenue|avenue_high|tower] [--ground none] [--size 1600x900] [--samples 48]
 
 Every piece is drawn from the kit's GLBs when one holds an object of its mesh name (e.g. SR_Wall_B), its tint mask
 coloured by the piece's tint; pieces the kit doesn't have yet are drawn as simple stand-in shapes in the right size,
@@ -378,6 +378,13 @@ for i, poly in enumerate(gm.polygons):
 gob = bpy.data.objects.new("ground", gm)
 if GROUND:
     scene.collection.objects.link(gob)
+else:  # a plain ground far round the street's own pieces, so the block doesn't float
+    fm = bpy.data.meshes.new("far")
+    fv, ff = [], []
+    box_into(fv, ff, lo.x - 400, hi.x + 400, lo.y - 400, hi.y + 400, -0.6, -0.35)
+    fm.from_pydata(fv, [], ff)
+    fm.materials.append(mat("far", (0.16, 0.15, 0.13), 0.95))
+    scene.collection.objects.link(bpy.data.objects.new("far", fm))
 
 # Light: tropical afternoon sun and sky.
 world = bpy.data.worlds.new("w")
@@ -418,10 +425,18 @@ elif view == "avenue":  # down the middle of a street whose centreline is y = 0
     cam.data.lens = 20
     cam.location = (lo.x + 4, -1.5, 1.7)
     target = Vector((lo.x + length * 0.6, 0.0, 9.0))
-elif view == "avenue_high":
-    cam.data.lens = 24
-    cam.location = (lo.x - 18, -32, 34)
-    target = Vector((mid.x, 2.0, 12.0))
+elif view == "avenue_high":  # the whole block from high above one corner
+    cam.data.lens = 30
+    cam.location = (lo.x - 70, -120, 95)
+    target = Vector((mid.x, 4.0, hi.z * 0.32))
+elif view == "tower":  # the tallest building, from across the street
+    tall = max(row["buildings"], key=lambda bb: max((pp["z"] for pp in bb["pieces"]), default=0))
+    tx = sum(pp["x"] for pp in tall["pieces"]) / len(tall["pieces"])
+    ty = sum(pp["y"] for pp in tall["pieces"]) / len(tall["pieces"])
+    side = -1.0 if ty > 0 else 1.0
+    cam.data.lens = 18
+    cam.location = (tx - 30, side * 4.5, 1.7)  # on the far lane of the road
+    target = Vector((tx, ty, 32.0))
 elif view == "front":  # the whole row from across the street
     cam.data.lens = 26
     cam.location = (mid.x - length * 0.12, -max(24.0, length * 0.62), 5.0)
