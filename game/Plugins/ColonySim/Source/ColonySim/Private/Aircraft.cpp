@@ -78,6 +78,7 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.rollG = std::max(0.1f, static_cast<float>(def.number("aircraft.rollG", s.rollG)));
     s.reverseSpeed = static_cast<float>(def.number("aircraft.reverseSpeed", s.reverseSpeed));
     s.lean = def.flag("aircraft.lean");
+    s.walker = s.ground && def.flag("aircraft.walker");
     s.maxLean = std::clamp(static_cast<float>(def.number("aircraft.maxLean", s.maxLean)), 0.0f, 70.0f);
     s.parkRoll = std::clamp(static_cast<float>(def.number("aircraft.parkRoll", s.parkRoll)), -30.0f, 30.0f);
     s.brake = std::max(0.5f, static_cast<float>(def.number("aircraft.brake", s.brake)));
@@ -140,6 +141,44 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.crashBlastDamage = static_cast<float>(def.number("aircraft.crashBlast.damage", s.crashBlastDamage));
     s.crashBlastType = defs.idOf("DamageTypes", def.text("aircraft.crashBlast.damageDef", "Bomb"));
     s.wreckSeconds = static_cast<int>(def.integer("aircraft.wreckSeconds", s.wreckSeconds));
+    if (s.walker && def.has("aircraft.suit")) {
+        SuitSpec& u = s.suit;
+        SuitWeapon& w = u.weapon;
+        u.valid = true;
+        u.enterSeconds = std::max(0.5f, static_cast<float>(def.number("aircraft.suit.enterSeconds", u.enterSeconds)));
+        u.exitSeconds = std::max(0.5f, static_cast<float>(def.number("aircraft.suit.exitSeconds", u.exitSeconds)));
+        u.ejectSpeed = std::max(0.0f, static_cast<float>(def.number("aircraft.suit.ejectSpeed", u.ejectSpeed)));
+        u.entryBehind = std::max(0.5f, static_cast<float>(def.number("aircraft.suit.entryBehind", u.entryBehind)));
+        w.name = def.text("aircraft.suit.weapon.name", "Sword");
+        w.gun = defs.idOf("Things", def.text("aircraft.suit.weapon.gun"));
+        w.melee = !w.gun.valid();
+        w.damageType = defs.idOf("DamageTypes", def.text("aircraft.suit.weapon.damageDef", "Cut"));
+        for (size_t i = 0; i < 3; ++i) {
+            w.lightDamage[i] = static_cast<float>(def.numberAt("aircraft.suit.weapon.lightDamage", i, w.lightDamage[i]));
+            w.lightSeconds[i] = std::max(0.2f, static_cast<float>(def.numberAt("aircraft.suit.weapon.lightSeconds", i, w.lightSeconds[i])));
+            w.lightImpact[i] = std::clamp(static_cast<float>(def.numberAt("aircraft.suit.weapon.lightImpact", i, w.lightImpact[i])), 0.05f,
+                                          w.lightSeconds[i]);
+        }
+        w.heavyDamage = static_cast<float>(def.number("aircraft.suit.weapon.heavyDamage", w.heavyDamage));
+        w.heavySeconds = std::max(0.3f, static_cast<float>(def.number("aircraft.suit.weapon.heavySeconds", w.heavySeconds)));
+        w.heavyImpact = std::clamp(static_cast<float>(def.number("aircraft.suit.weapon.heavyImpact", w.heavyImpact)), 0.05f, w.heavySeconds);
+        w.penetration = std::clamp(static_cast<float>(def.number("aircraft.suit.weapon.penetration", w.penetration)), 0.0f, 1.0f);
+        w.reach = std::max(0.5f, static_cast<float>(def.number("aircraft.suit.weapon.reach", w.reach)));
+        w.arc = std::clamp(static_cast<float>(def.number("aircraft.suit.weapon.arc", w.arc)), 10.0f, 360.0f);
+        w.heavyRadius = std::max(0.0f, static_cast<float>(def.number("aircraft.suit.weapon.heavyRadius", w.heavyRadius)));
+        w.comboSeconds = std::max(0.0f, static_cast<float>(def.number("aircraft.suit.weapon.comboSeconds", w.comboSeconds)));
+        if (def.count("aircraft.suit.weapon.muzzle") == 3) {
+            for (size_t i = 0; i < 3; ++i) {
+                w.muzzle[i] = static_cast<float>(def.numberAt("aircraft.suit.weapon.muzzle", i, w.muzzle[i]));
+            }
+        }
+        w.fireEvery = std::max(1, static_cast<int>(def.integer("aircraft.suit.weapon.fireEvery", w.fireEvery)));
+        w.magazine = std::max(1, static_cast<int>(def.integer("aircraft.suit.weapon.magazine", w.magazine)));
+        w.reloadSeconds = std::max(0.1f, static_cast<float>(def.number("aircraft.suit.weapon.reloadSeconds", w.reloadSeconds)));
+        w.chargeSeconds = std::max(0.0f, static_cast<float>(def.number("aircraft.suit.weapon.chargeSeconds", w.chargeSeconds)));
+        w.spread = std::max(0.0f, static_cast<float>(def.number("aircraft.suit.weapon.spread", w.spread)));
+        w.range = std::max(2.0f, static_cast<float>(def.number("aircraft.suit.weapon.range", w.range)));
+    }
     if (s.muzzles.size() % 3 != 0) {
         s.muzzles.clear();
     }
@@ -271,6 +310,7 @@ bool AircraftSystem::spawn(DefId def, float x, float y, float yaw, uint32_t fact
     a.cx = x;
     a.cy = y;
     a.phaseStep = now_;
+    a.ammo = s->suit.valid ? s->suit.weapon.magazine : 0;
     aircraft_.push_back(a);
     id = a.id;
     return true;
@@ -408,9 +448,21 @@ bool AircraftSystem::mount(uint32_t id, Entity pawn, std::string& error) {
             setPhase(*a, AircraftPhase::Parked);
             return true;
         }
+        if (a->boardKind != SuitBoard::None) {
+            error = "someone is climbing out of it";
+            return false;
+        }
         a->rider = pawn;
         a->input = AircraftInput{};
         setPhase(*a, AircraftPhase::Flying);
+        if (s->suit.valid) {
+            // Climbs in through the opening back; it stands still until the back is shut.
+            a->boardKind = SuitBoard::Enter;
+            a->boardSteps = a->boardLeft = std::max(1, static_cast<int>(std::lround(s->suit.enterSeconds * kStepsPerRealSecondAt1x)));
+            a->act = SuitAct::None;
+            a->actLeft = 0;
+            a->vx = a->vy = 0.0f;
+        }
         return true;
     }
     const float dx = pos.x - a->x;
@@ -437,7 +489,15 @@ void AircraftSystem::letRiderOff(Aircraft& a) {
     const Entity rider = a.rider;
     a.rider = kNoEntity;
     a.input = AircraftInput{};
+    a.boardKind = SuitBoard::None;
+    a.boardLeft = 0;
     if (rider != kNoEntity && dropRider_) {
+        const AircraftSpec* s = spec(a.def);
+        if (s != nullptr && s->suit.valid) {
+            // A warsuit's pilot steps down off its back.
+            dropRider_(rider, a.x - std::cos(a.yaw) * s->suit.entryBehind, a.y - std::sin(a.yaw) * s->suit.entryBehind);
+            return;
+        }
         // Beside the seat, on the side away from the turret.
         const float sx = -std::sin(a.yaw);
         const float sy = std::cos(a.yaw);
@@ -451,6 +511,18 @@ bool AircraftSystem::dismount(Entity pawn, std::string& error) {
             continue;
         }
         const AircraftSpec* gs = spec(a.def);
+        if (gs != nullptr && gs->suit.valid && a.phase != AircraftPhase::Wreck) {
+            // Climbs out of the back: the pilot stays aboard until the clip has them on the ground behind it.
+            if (a.boardKind == SuitBoard::Exit) {
+                return true;
+            }
+            a.boardKind = SuitBoard::Exit;
+            a.boardSteps = a.boardLeft = std::max(1, static_cast<int>(std::lround(gs->suit.exitSeconds * kStepsPerRealSecondAt1x)));
+            a.act = SuitAct::None;
+            a.actLeft = 0;
+            a.input = AircraftInput{};
+            return true;
+        }
         if (gs != nullptr && gs->ground) {
             // Hops off; the vehicle rolls to a stop on its own.
             letRiderOff(a);
@@ -871,10 +943,17 @@ void AircraftSystem::crash(Aircraft& a) {
     }
     const AircraftSpec* gs = spec(a.def);
     if (gs != nullptr && gs->ground) {
-        // A ground vehicle shot to pieces: the rider is thrown, the fuel goes up, the wreck stays where it is.
+        // A ground vehicle shot to pieces: the rider is thrown, the fuel goes up, the wreck stays where it is. A warsuit
+        // blows its back open and throws its pilot out behind it.
         if (a.rider != kNoEntity) {
-            throwRiderOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy));
+            if (gs->suit.valid) {
+                ejectPilot(a, *gs);
+            } else {
+                throwRiderOff(a, std::sqrt(a.vx * a.vx + a.vy * a.vy));
+            }
         }
+        a.act = SuitAct::None;
+        a.actLeft = 0;
         a.vx = a.vy = a.vz = 0.0f;
         a.spin = 0.0f;
         a.firing = false;
@@ -1196,6 +1275,10 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     }
     // The rider's hands, if fresh.
     const bool fresh = a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    if (s.walker) {
+        walk(a, s, fresh, speed);
+        return;
+    }
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
@@ -1305,17 +1388,298 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
     // The engine: idling with a rider on, revving with the throttle, off without one.
     a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
-    if (s.groundGun) {
-        // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
-        const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
-        const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
-        a.turretYaw = airApproach(a.turretYaw, lookYaw, airRad(120.0f) * kAirDt);
-        a.aimPitch = airApproach(a.aimPitch, lookPitch, 60.0f * kAirDt);
-        a.gunPitch = airRad(a.aimPitch - a.pitch);
-        riderGun(a, s, fresh && a.input.fire);
+    groundTurret(a, s, fresh);
+    if (a.rider == kNoEntity && a.phase == AircraftPhase::Flying) {
+        setPhase(a, AircraftPhase::Parked);
+    }
+}
+
+void AircraftSystem::groundTurret(Aircraft& a, const AircraftSpec& s, bool fresh) {
+    if (!s.groundGun) {
+        return;
+    }
+    // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
+    const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
+    const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
+    a.turretYaw = airApproach(a.turretYaw, lookYaw, airRad(120.0f) * kAirDt);
+    a.aimPitch = airApproach(a.aimPitch, lookPitch, 60.0f * kAirDt);
+    a.gunPitch = airRad(a.aimPitch - a.pitch);
+    riderGun(a, s, fresh && a.input.fire);
+}
+
+// A walker's legs (the Goliath): turns on the spot toward the way wanted, walks once it faces it, never tips over.
+void AircraftSystem::walk(Aircraft& a, const AircraftSpec& s, bool fresh, float speed) {
+    // A warsuit stands still while its pilot climbs in or out, roots itself for a heavy blow, a charge or a shot and
+    // slows for a light blow or a reload.
+    const bool boarding = s.suit.valid && a.boardKind != SuitBoard::None;
+    const bool rooted = s.suit.valid && (a.act == SuitAct::Heavy || a.act == SuitAct::Charge || a.act == SuitAct::Shot);
+    const float actSlow = s.suit.valid && (a.act == SuitAct::Light || a.act == SuitAct::Reload) ? 0.35f : 1.0f;
+    const float fx = fresh && !boarding && !rooted ? a.input.fx : 0.0f;
+    const float fy = fresh && !boarding && !rooted ? a.input.fy : 0.0f;
+    const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy)) * actSlow;
+    const float most = airRad(s.turnRate);
+    float wantSpeed = 0.0f;
+    float wantTurn = 0.0f;
+    if (throttle > 0.1f) {
+        const float off = airAngleTo(a.yaw, std::atan2(fy, fx));
+        wantTurn = std::clamp(off * 2.0f, -most, most);
+        // Full stride facing the way, none 60 degrees or more off it (it turns on the spot first).
+        const float facing = std::cos(off);
+        const float top = a.input.boost && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+        wantSpeed = facing > 0.5f ? throttle * top * (facing - 0.5f) * 2.0f : 0.0f;
+    } else if (fresh && !boarding && (s.groundGun || s.suit.valid) && a.input.steer) {
+        // Standing, looking past where the guns turn: the body turns after the look.
+        const float off = airAngleTo(a.yaw, a.input.steerYaw);
+        const float reach = airRad(s.turretYawMax) * 0.8f;
+        if (std::fabs(off) > reach) {
+            wantTurn = std::clamp((off - (off > 0.0f ? reach : -reach)) * 2.0f, -most, most);
+        }
+    }
+    a.steer = airApproach(a.steer, wantTurn, most * 2.0f * kAirDt);
+    speed = airApproach(speed, wantSpeed, (wantSpeed > speed ? s.accel : s.brake) * kAirDt);
+    a.yaw += a.steer * kAirDt;
+    if (a.yaw > kAirPi) {
+        a.yaw -= 2.0f * kAirPi;
+    } else if (a.yaw < -kAirPi) {
+        a.yaw += 2.0f * kAirPi;
+    }
+    const float cy = std::cos(a.yaw);
+    const float sy = std::sin(a.yaw);
+    // Its legs keep it level; the body leans a little with the slope along it.
+    const float half = s.wheelBase * 0.5f;
+    const float along = std::clamp(groundAt(a.x + cy * half, a.y + sy * half) - groundAt(a.x - cy * half, a.y - sy * half), -0.8f, 0.8f);
+    a.roll = airApproach(a.roll, 0.0f, 30.0f * kAirDt);
+    a.pitch = airApproach(a.pitch, 0.5f * airDeg(std::atan2(along, s.wheelBase)), 30.0f * kAirDt);
+    const float g0 = groundAt(a.x, a.y);
+    const float nx = a.x + cy * speed * kAirDt;
+    const float ny = a.y + sy * speed * kAirDt;
+    const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
+    const float gAhead = groundAt(nx + cy * ahead * half, ny + sy * ahead * half);
+    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || ny < 1.0f || nx > boundW_ - 1.0f || ny > boundH_ - 1.0f);
+    if (offMap || gAhead - g0 > s.stepUp) {
+        speed = 0.0f;  // a wall or a cliff stops its stride; it doesn't crash into it
+    } else {
+        a.x = nx;
+        a.y = ny;
+    }
+    a.z = groundAt(a.x, a.y);
+    a.vx = cy * speed;
+    a.vy = sy * speed;
+    a.vz = 0.0f;
+    a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
+    a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    if (s.suit.valid) {
+        suitStep(a, s, fresh);
+    } else {
+        groundTurret(a, s, fresh);
     }
     if (a.rider == kNoEntity && a.phase == AircraftPhase::Flying) {
         setPhase(a, AircraftPhase::Parked);
+    }
+}
+
+// ---- Warsuits (the Vanguard) --------------------------------------------------------------------
+
+void AircraftSystem::suitStep(Aircraft& a, const AircraftSpec& s, bool fresh) {
+    const SuitWeapon& w = s.suit.weapon;
+    constexpr float kRate = static_cast<float>(kStepsPerRealSecondAt1x);
+    // The pilot getting in or out.
+    if (a.boardKind != SuitBoard::None) {
+        a.boardLeft = std::max(0, a.boardLeft - 1);
+        if (a.boardLeft == 0) {
+            if (a.boardKind == SuitBoard::Exit) {
+                letRiderOff(a);
+            }
+            a.boardKind = SuitBoard::None;
+        }
+        a.lastFire = a.lastHeavy = false;
+        return;
+    }
+    // The torso turns with the pilot's look (up to turretYawMax either side); the arms raise the aim.
+    const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
+    const float lookPitch = fresh ? std::clamp(a.input.steerPitch, s.gunPitchMin, s.gunPitchMax) : 0.0f;
+    a.turretYaw = airApproach(a.turretYaw, lookYaw, airRad(90.0f) * kAirDt);
+    a.aimPitch = airApproach(a.aimPitch, lookPitch, 60.0f * kAirDt);
+    a.gunPitch = airRad(a.aimPitch - a.pitch);
+    const bool fire = fresh && a.rider != kNoEntity && a.input.fire;
+    const bool heavy = fresh && a.rider != kNoEntity && a.input.heavy;
+    const bool reload = fresh && a.rider != kNoEntity && a.input.reload;
+    const bool firePressed = fire && !a.lastFire;
+    const bool heavyPressed = heavy && !a.lastHeavy;
+    a.lastFire = fire;
+    a.lastHeavy = heavy;
+    a.comboLeft = std::max(0, a.comboLeft - 1);
+    // The act under way.
+    if (a.act != SuitAct::None) {
+        --a.actLeft;
+        const int done = a.actSteps - a.actLeft;
+        if (a.act == SuitAct::Light || a.act == SuitAct::Heavy) {
+            const bool isHeavy = a.act == SuitAct::Heavy;
+            const float impact = isHeavy ? w.heavyImpact : w.lightImpact[std::clamp(a.combo, 0, 2)];
+            if (!a.struck && done >= static_cast<int>(std::lround(impact * kRate))) {
+                a.struck = true;
+                suitBlow(a, s, isHeavy);
+            }
+        } else if (a.act == SuitAct::Charge) {
+            if (!fire && a.actLeft > 0) {
+                a.act = SuitAct::None;  // let go before it was charged: nothing fired
+                a.actLeft = 0;
+                return;
+            }
+        }
+        if (a.actLeft > 0) {
+            return;
+        }
+        const SuitAct was = a.act;
+        a.act = SuitAct::None;
+        if (was == SuitAct::Light) {
+            a.comboLeft = static_cast<int>(std::lround(w.comboSeconds * kRate));
+            a.combo = (a.combo + 1) % 3;
+        } else if (was == SuitAct::Heavy) {
+            a.combo = 0;
+        } else if (was == SuitAct::Reload) {
+            a.ammo = w.magazine;
+        } else if (was == SuitAct::Charge) {
+            suitShot(a, s);
+            a.act = SuitAct::Shot;
+            a.actSteps = a.actLeft = std::max(a.gunCooldown, w.fireEvery);
+        }
+        return;
+    }
+    if (a.comboLeft == 0 && w.melee) {
+        a.combo = 0;
+    }
+    if (w.melee) {
+        if (heavyPressed || firePressed) {
+            const bool isHeavy = heavyPressed;
+            a.act = isHeavy ? SuitAct::Heavy : SuitAct::Light;
+            const float secs = isHeavy ? w.heavySeconds : w.lightSeconds[std::clamp(a.combo, 0, 2)];
+            a.actSteps = a.actLeft = std::max(1, static_cast<int>(std::lround(secs * kRate)));
+            a.struck = false;
+        }
+        return;
+    }
+    // A gun.
+    if ((reload && a.ammo < w.magazine) || a.ammo <= 0) {
+        a.act = SuitAct::Reload;
+        a.actSteps = a.actLeft = std::max(1, static_cast<int>(std::lround(w.reloadSeconds * kRate)));
+        return;
+    }
+    if (!fire || a.gunCooldown > 0) {
+        return;
+    }
+    if (w.chargeSeconds > 0.0f) {
+        a.act = SuitAct::Charge;
+        a.actSteps = a.actLeft = std::max(1, static_cast<int>(std::lround(w.chargeSeconds * kRate)));
+        return;
+    }
+    suitShot(a, s);
+}
+
+void AircraftSystem::suitShot(Aircraft& a, const AircraftSpec& s) {
+    const SuitWeapon& w = s.suit.weapon;
+    if (!w.gun.valid() || a.ammo <= 0) {
+        return;
+    }
+    --a.ammo;
+    a.gunCooldown = w.fireEvery;
+    a.firing = true;
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oz = 0.0f;
+    bodyPoint(a, w.muzzle[0], w.muzzle[1], w.muzzle[2], ox, oy, oz);
+    // Along the pilot's look: the torso's turn and the arms' raise, from the suit's chest so the shots meet the crosshair.
+    const float p = airRad(a.aimPitch);
+    const float yaw = a.yaw + a.turretYaw;
+    const float tx = a.x + std::cos(yaw) * std::cos(p) * w.range;
+    const float ty = a.y + std::sin(yaw) * std::cos(p) * w.range;
+    const float tz = oz + std::sin(p) * w.range;
+    const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
+    if (combat_.fireFrom(a.rider, w.gun, ox, oy, oz, 0, cell, tx, ty, tz, w.spread, rng_) != kNoEntity) {
+        ++a.shotsFired;
+        ++shots_;
+    }
+}
+
+void AircraftSystem::suitBlow(Aircraft& a, const AircraftSpec& s, bool heavy) {
+    // The blow lands: everyone hostile within reach in the arc ahead of the torso (a ground slam: all round the point it
+    // lands) is struck, staggered, or knocked off their feet by a heavy blow; enemy machines in reach are hurt.
+    const SuitWeapon& w = s.suit.weapon;
+    const float facing = a.yaw + a.turretYaw;
+    const float amount = heavy ? w.heavyDamage : w.lightDamage[std::clamp(a.combo, 0, 2)];
+    const bool slam = heavy && w.heavyRadius > 0.0f;
+    const float cx = slam ? a.x + std::cos(facing) * w.reach * 0.75f : a.x;
+    const float cy = slam ? a.y + std::sin(facing) * w.reach * 0.75f : a.y;
+    const float reach = slam ? w.heavyRadius : w.reach;
+    const float halfArc = airRad(w.arc * 0.5f);
+    const auto inReach = [&](float px, float py, float extra) {
+        const float dx = px - cx;
+        const float dy = py - cy;
+        const float d = std::sqrt(dx * dx + dy * dy);
+        if (d > reach + extra) {
+            return false;
+        }
+        return slam || d < 0.6f || std::fabs(airAngleTo(facing, std::atan2(dy, dx))) <= halfArc;
+    };
+    entt::registry& reg = things_.registry();
+    std::vector<Entity> struck;
+    for (const auto [e, pos] : reg.view<const Position>().each()) {
+        if (e == a.rider || !enemy_ || !enemy_(a.faction, e)) {
+            continue;
+        }
+        if (inReach(pos.x, pos.y, 0.3f)) {
+            struck.push_back(e);
+        }
+    }
+    std::sort(struck.begin(), struck.end());
+    HitFrom from;
+    from.known = true;
+    from.x = a.x;
+    from.y = a.y;
+    from.blow = true;
+    for (const Entity e : struck) {
+        combat_.strikePawn(e, w.damageType, amount, w.penetration, rng_, from);
+        if (!reg.valid(e)) {
+            continue;
+        }
+        if (heavy) {
+            combat_.knockDown(e, from, amount);
+        } else {
+            combat_.stagger(e, from);
+        }
+        ++a.blowsLanded;
+        ++suitBlows_;
+    }
+    for (Aircraft& other : aircraft_) {
+        if (other.id == a.id || other.faction == a.faction || other.phase == AircraftPhase::Wreck || other.phase == AircraftPhase::Crashing) {
+            continue;
+        }
+        if (inReach(other.x, other.y, 1.0f)) {
+            damage(other.id, amount, a.rider);
+            ++a.blowsLanded;
+            ++suitBlows_;
+        }
+    }
+}
+
+void AircraftSystem::ejectPilot(Aircraft& a, const AircraftSpec& s) {
+    // The back blows open and the pilot is flung out behind it, knocked down where they land.
+    const Entity rider = a.rider;
+    a.rider = kNoEntity;
+    a.input = AircraftInput{};
+    a.boardKind = SuitBoard::None;
+    a.boardLeft = 0;
+    if (rider == kNoEntity) {
+        return;
+    }
+    ++ejections_;
+    const float back = s.suit.entryBehind + std::min(4.0f, s.suit.ejectSpeed * 0.4f);
+    const float x = a.x - std::cos(a.yaw) * back;
+    const float y = a.y - std::sin(a.yaw) * back;
+    if (throwRider_) {
+        throwRider_(rider, x, y, a.x, a.y, s.suit.ejectSpeed);
+    } else if (dropRider_) {
+        dropRider_(rider, x, y);
     }
 }
 
@@ -1464,6 +1828,13 @@ void AircraftSystem::hashState(StateHasher& h) const {
         h.add(a.shotsFired);
         h.add(a.steer);
         h.add(a.roll);
+        h.add(static_cast<int>(a.boardKind));
+        h.add(static_cast<int32_t>(a.boardLeft));
+        h.add(static_cast<int>(a.act));
+        h.add(static_cast<int32_t>(a.actLeft));
+        h.add(static_cast<int32_t>(a.combo));
+        h.add(static_cast<int32_t>(a.ammo));
+        h.add(a.blowsLanded);
     }
 }
 

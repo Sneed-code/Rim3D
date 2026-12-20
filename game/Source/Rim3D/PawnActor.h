@@ -847,6 +847,10 @@ private:
 	TObjectPtr<UAnimSequence> WallClimbClip;
 	bool bWallClimbClipTried = false;
 	TWeakObjectPtr<class UAnimMontage> WallClimbMontage;
+	/** Climbing into or out of a warsuit's back (the Vanguard): the pilot's own clip, held at the suit's time. */
+	TWeakObjectPtr<class UAnimMontage> SuitClipMontage;
+	TWeakObjectPtr<class UAnimSequence> SuitClipNow;
+	void PlaySuitClip(class UAnimSequence* Clip, float Seconds);
 	FVector WallClimbOffset = FVector::ZeroVector;
 	int32 WallClimbsPlayed = 0;
 	// Parkour (docs/design/parkour.md): a vault, mantle, climb, drop or landing the sim has the pawn in, drawn with the

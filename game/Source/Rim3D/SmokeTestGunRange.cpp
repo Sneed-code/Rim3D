@@ -876,7 +876,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		State->AllDownFor = bAllDown ? State->AllDownFor + Dt : 0.0f;
 		const float NewGroupAfter = Downed == 0 ? 20.0f : 60.0f;
 		const bool bWantGuards = PC && PC->WasInputKeyJustPressed(EKeys::U);
-		// P: a skyrider drone beside you (F to get on); Shift+P: our kestrel gunship takes off behind you and patrols the field;
+		// P: a skyrider drone beside you (F to get on); Alt+P: the Goliath mech; Shift+P: our kestrel gunship takes off behind you and patrols the field;
 		// Ctrl+P: a hostile one comes for you (docs/design/aircraft.md). Shift+K (K is the jump pack) brings our kestrel too
 		// (sneed 2026-12-03: "shift + k spawns a kestrel just in the gun range for demo").
 		const bool bShiftK = PC && PC->WasInputKeyJustPressed(EKeys::K) && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
@@ -893,7 +893,21 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				const FVector2D Ahead(FMath::Cos(Rad), FMath::Sin(Rad));
 				colony::AircraftCommand Spawn;
 				Spawn.action = colony::AircraftAction::Spawn;
-				if (!bShift && !bCtrl)
+				const bool bAlt = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
+				if (bAlt && !bShift && !bCtrl)
+				{
+					// Alt+P: the Goliath piloted mech (sneed 2026-12-13), 7 m ahead and to the left: F beside it climbs in. Pressed
+					// again, the Vanguard warsuits in turn, one for each weapon (sneed 2026-12-15).
+					static const char* const PilotedMachines[] = {"Mech_Goliath", "Mech_Vanguard_Sword", "Mech_Vanguard_Hammer", "Mech_Vanguard_Axe",
+						"Mech_Vanguard_Rifle", "Mech_Vanguard_Plasma"};
+					static int32 PilotedNext = 0;
+					Spawn.def = PilotedMachines[PilotedNext % UE_ARRAY_COUNT(PilotedMachines)];
+					++PilotedNext;
+					Spawn.x = Me->x + static_cast<float>(Ahead.X) * 7.0f - static_cast<float>(Ahead.Y) * 3.0f;
+					Spawn.y = Me->y + static_cast<float>(Ahead.Y) * 7.0f + static_cast<float>(Ahead.X) * 3.0f;
+					Spawn.yaw = Rad;
+				}
+				else if (!bShift && !bCtrl)
 				{
 					Spawn.def = "Drone_Skyrider";
 					Spawn.x = Me->x + static_cast<float>(Ahead.X) * 3.0f - static_cast<float>(Ahead.Y) * 2.0f;

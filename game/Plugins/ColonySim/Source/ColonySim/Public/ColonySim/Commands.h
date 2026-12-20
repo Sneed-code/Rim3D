@@ -1257,6 +1257,9 @@ struct PilotCommand {
     bool hasAim = false;
     bool fire = false;
     bool boost = false;
+    // A warsuit's strong attack and reload (AircraftInput).
+    bool heavy = false;
+    bool reload = false;
     // Right mouse held: the nose turns to `steerYaw` (radians) and pitches to `steerPitch` (degrees) (AircraftInput).
     bool steer = false;
     float steerYaw = 0.0f;

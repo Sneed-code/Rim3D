@@ -489,3 +489,247 @@ TEST_CASE("aircraft: machines, riders and jump pack fuel survive a save") {
     }
     CHECK(b.stateHash() == sim->stateHash());
 }
+
+TEST_CASE("aircraft: the Goliath walker turns on the spot, walks, never tips over and fires both guns") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Mech_Goliath", 42.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    const AircraftSpec* spec = sim->aircraft().spec(a->def);
+    AIR_REQUIRE(spec != nullptr);
+    CHECK(spec->walker);
+    CHECK(spec->groundGun);
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    a = sim->aircraft().find(id);
+    AIR_REQUIRE(a->rider == pawn);
+    const float startX = a->x;
+    const float startY = a->y;
+    // The way wanted is straight behind it: it turns on the spot first (barely moving), then walks off that way.
+    for (int i = 0; i < 30; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fx = -1.0f;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::hypot(a->x - startX, a->y - startY) < 0.2f);
+    CHECK(std::fabs(a->steer) > 0.3f);  // turning, fast
+    for (int i = 0; i < 30 * 10; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fx = -1.0f;
+        p.boost = true;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(std::fabs(a->yaw) - 3.14159f) < 0.1f);  // facing the way
+    CHECK(a->x < startX - 10.0f);                           // and well on its way
+    CHECK(a->phase != AircraftPhase::Overturned);
+    CHECK(std::fabs(a->roll) < 1.0f);
+    // A hard turn at full stride does not tip it over.
+    for (int i = 0; i < 30 * 4; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fy = 1.0f;
+        p.boost = true;
+        sim->submit(p);
+        sim->step();
+    }
+    a = sim->aircraft().find(id);
+    CHECK(a->phase != AircraftPhase::Overturned);
+    CHECK(sim->aircraft().ridden(pawn) == a);
+    // Both guns: it fires along the look once wound up.
+    const uint64_t before = sim->aircraft().shotsFired();
+    for (int i = 0; i < 30 * 2; ++i) {
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fire = true;
+        p.steer = true;
+        p.steerYaw = a->yaw;
+        sim->submit(p);
+        sim->step();
+        a = sim->aircraft().find(id);
+    }
+    CHECK(sim->aircraft().shotsFired() > before + 10);
+}
+
+namespace {
+
+void airSuitPilot(Sim& sim, Entity pawn, int steps, bool fire, bool heavy = false, bool reload = false, float fx = 0.0f) {
+    for (int i = 0; i < steps; ++i) {
+        const Aircraft* a = sim.aircraft().ridden(pawn);
+        PilotCommand p;
+        p.pawn = pawn;
+        p.fx = fx;
+        p.fire = fire;
+        p.heavy = heavy;
+        p.reload = reload;
+        p.steer = true;
+        p.steerYaw = a != nullptr ? a->yaw : 0.0f;
+        sim.submit(p);
+        sim.step();
+    }
+}
+
+Entity airEnemy(Sim& sim, CellPos cell) {
+    const Entity e = sim.things().spawn("Human", cell);
+    std::string error;
+    CHECK(sim.fighters().setFaction(e, 2, error));
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("warsuit: the pilot climbs in through the back, swings a string of blows, and is thrown out the back when it breaks") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Mech_Vanguard_Sword", 41.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    const AircraftSpec* spec = sim->aircraft().spec(a->def);
+    AIR_REQUIRE(spec != nullptr && spec->suit.valid);
+    CHECK(spec->suit.weapon.melee);
+    CHECK(spec->suit.weapon.name == "Sword");
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    a = sim->aircraft().find(id);
+    AIR_REQUIRE(a->rider == pawn);
+    CHECK(a->boardKind == SuitBoard::Enter);
+    // Climbing in, it stands still whatever the pilot asks.
+    const float x0 = a->x;
+    airSuitPilot(*sim, pawn, 30 * 3, false, false, false, 1.0f);
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(a->x - x0) < 0.01f);
+    CHECK(a->boardKind == SuitBoard::Enter);
+    airSuitPilot(*sim, pawn, static_cast<int>(spec->suit.enterSeconds * 30) - 30 * 3 + 2, false);
+    a = sim->aircraft().find(id);
+    CHECK(a->boardKind == SuitBoard::None);
+    // An enemy right in front: a press is one light blow (holding does not repeat it); three presses are the string.
+    const Entity enemy = airEnemy(*sim, CellPos{static_cast<int>(a->x + std::cos(a->yaw) * 2.0f), static_cast<int>(a->y + std::sin(a->yaw) * 2.0f), 0});
+    sim->step();
+    airSuitPilot(*sim, pawn, 2, true);
+    a = sim->aircraft().find(id);
+    CHECK(a->act == SuitAct::Light);
+    airSuitPilot(*sim, pawn, 40, true);  // held through the swing: no second blow
+    a = sim->aircraft().find(id);
+    CHECK(a->act == SuitAct::None);
+    CHECK(a->combo == 1);
+    CHECK(a->blowsLanded >= 1);
+    CHECK(sim->aircraft().suitBlows() >= 1);
+    airSuitPilot(*sim, pawn, 1, false);
+    airSuitPilot(*sim, pawn, 2, true);
+    for (int i = 0; i < 120 && sim->aircraft().find(id)->act != SuitAct::None; ++i) {
+        airSuitPilot(*sim, pawn, 1, true);  // held to the end of the swing, then let go within the string's window
+    }
+    airSuitPilot(*sim, pawn, 5, false);
+    a = sim->aircraft().find(id);
+    CHECK(a->combo == 2);
+    (void)enemy;
+    // A heavy blow roots it.
+    airSuitPilot(*sim, pawn, 2, false, true);
+    a = sim->aircraft().find(id);
+    CHECK(a->act == SuitAct::Heavy);
+    const float hx = a->x;
+    airSuitPilot(*sim, pawn, 20, false, true, false, 1.0f);
+    a = sim->aircraft().find(id);
+    CHECK(std::fabs(a->x - hx) < 0.05f);
+    // Saved mid-swing, it plays on the same.
+    const std::vector<uint8_t> bytes = saveSim(*sim);
+    SaveLoadResult loaded = loadSim(bytes, airDefs());
+    AIR_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    for (int i = 0; i < 60; ++i) {
+        sim->step();
+        loaded.sim->step();
+    }
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    // Broken: the back blows open and the pilot lands behind it.
+    a = sim->aircraft().find(id);
+    const float yaw = a->yaw;
+    const float sx = a->x;
+    const float sy = a->y;
+    sim->aircraft().damage(id, 1.0e6f, kNoEntity);
+    a = sim->aircraft().find(id);
+    CHECK(a->phase == AircraftPhase::Wreck);
+    CHECK(a->rider == kNoEntity);
+    CHECK(sim->aircraft().ejections() == 1);
+    const Position& pos = sim->things().registry().get<Position>(pawn);
+    const float behind = -((pos.x - sx) * std::cos(yaw) + (pos.y - sy) * std::sin(yaw));
+    CHECK(behind > 1.0f);
+}
+
+TEST_CASE("warsuit: the rifle empties its magazine and reloads; the plasma cannon charges before each shot; climbing out takes time") {
+    auto sim = airSim(96);
+    const Entity pawn = airPlayer(*sim, CellPos{40, 40, 0});
+    const Aircraft* a = airSpawn(*sim, "Mech_Vanguard_Rifle", 41.5f, 40.5f);
+    AIR_REQUIRE(a != nullptr);
+    const uint32_t id = a->id;
+    const AircraftSpec* spec = sim->aircraft().spec(a->def);
+    AIR_REQUIRE(spec != nullptr && spec->suit.valid && !spec->suit.weapon.melee);
+    CHECK(a->ammo == spec->suit.weapon.magazine);
+    AircraftCommand mount;
+    mount.action = AircraftAction::Mount;
+    mount.id = id;
+    mount.pawn = pawn;
+    sim->submit(mount);
+    sim->step();
+    airSuitPilot(*sim, pawn, static_cast<int>(spec->suit.enterSeconds * 30) + 2, false);
+    const uint64_t before = sim->aircraft().shotsFired();
+    airSuitPilot(*sim, pawn, spec->suit.weapon.fireEvery * spec->suit.weapon.magazine + 5, true);
+    a = sim->aircraft().find(id);
+    CHECK(sim->aircraft().shotsFired() >= before + static_cast<uint64_t>(spec->suit.weapon.magazine) - 1);
+    CHECK(a->act == SuitAct::Reload);
+    airSuitPilot(*sim, pawn, static_cast<int>(spec->suit.weapon.reloadSeconds * 30) + 2, false);
+    a = sim->aircraft().find(id);
+    CHECK(a->ammo == spec->suit.weapon.magazine);
+    // Out: the pilot stays aboard while the back opens, then stands behind it.
+    AircraftCommand off;
+    off.action = AircraftAction::Dismount;
+    off.pawn = pawn;
+    sim->submit(off);
+    sim->step();
+    a = sim->aircraft().find(id);
+    CHECK(a->rider == pawn);
+    CHECK(a->boardKind == SuitBoard::Exit);
+    airSteps(*sim, static_cast<int>(spec->suit.exitSeconds * 30) + 2);
+    a = sim->aircraft().find(id);
+    CHECK(a->rider == kNoEntity);
+    CHECK(sim->aircraft().ridden(pawn) == nullptr);
+
+    const Aircraft* p = airSpawn(*sim, "Mech_Vanguard_Plasma", 50.5f, 40.5f);
+    AIR_REQUIRE(p != nullptr);
+    const uint32_t pid = p->id;
+    const AircraftSpec* ps = sim->aircraft().spec(p->def);
+    AIR_REQUIRE(ps != nullptr && ps->suit.weapon.chargeSeconds > 0.0f);
+    const Entity pilot2 = airPlayer(*sim, CellPos{49, 40, 0});
+    AircraftCommand m2;
+    m2.action = AircraftAction::Mount;
+    m2.id = pid;
+    m2.pawn = pilot2;
+    sim->submit(m2);
+    sim->step();
+    airSuitPilot(*sim, pilot2, static_cast<int>(ps->suit.enterSeconds * 30) + 2, false);
+    const uint64_t b2 = sim->aircraft().shotsFired();
+    airSuitPilot(*sim, pilot2, 15, true);  // half a charge: nothing yet
+    CHECK(sim->aircraft().shotsFired() == b2);
+    p = sim->aircraft().find(pid);
+    CHECK(p->act == SuitAct::Charge);
+    airSuitPilot(*sim, pilot2, 20, true);
+    CHECK(sim->aircraft().shotsFired() == b2 + 1);
+    airSuitPilot(*sim, pilot2, 10, false);
+    airSuitPilot(*sim, pilot2, 10, true);  // let go part way through a charge: it is dropped
+    airSuitPilot(*sim, pilot2, 3, false);
+    CHECK(sim->aircraft().shotsFired() == b2 + 1);
+}

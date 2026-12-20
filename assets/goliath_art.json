@@ -1,0 +1,38 @@
+{
+ "comment": "The Goliath piloted mech (sneed 2026-12-13, Codex Astra 6.3; data/defs/Things/Goliath.json). sneed's source folder D:\\AI2\\Models\\PilotMech\\Warden_Sprint is copied to assets/raw/goliath (not in Git); tools/goliath_prep.py (art step goliath-prep, Blender) writes assets/raw/codex/Mech_Goliath. 'imports' is read by the AnimalArt commandlet (-List=assets/goliath_art.json): the skinned mech and its clips by role into /Game/Rim3D/Generated/Animals/Mech_Goliath (Mech_GoliathAnimalArmature_<role>). 'buildings' is read by GunArt (-List=assets/goliath_art.json): the eight burnt wreck pieces, each SM_Mech_Goliath_<piece> in the mech's frame. assets/aircraft.json says how it is drawn.",
+ "imports": [
+  {
+   "model": "Mech_Goliath",
+   "file": "assets/raw/codex/Mech_Goliath/Mech_Goliath.glb",
+   "credit": "Codex Astra 6.3 (our own model, sneed's PC)",
+   "clips": {
+    "Idle": "Idle",
+    "IdleOff": "Idle_Powered_Down",
+    "PowerUp": "Power_Up",
+    "PowerDown": "Power_Down",
+    "Walk": "Walk_Fwd",
+    "WalkFire": "Walk_Firing",
+    "Gallop": "Run_Fwd",
+    "Sprint": "Sprint",
+    "TurnL": "Turn_L_90",
+    "TurnR": "Turn_R_90",
+    "Fire": "MG_Fire_Loop",
+    "Enter": "Pilot_Enter",
+    "Exit": "Pilot_Exit",
+    "Death": "Fall_Death",
+    "HitFront": "Stagger_Hit_Front",
+    "Attack": "Melee_Stomp"
+   }
+  }
+ ],
+ "buildings": [
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Hull", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Hull_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Hatch", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Hatch_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Arm_L", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Arm_L_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Arm_R", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Arm_R_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Leg_L", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Leg_L_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Leg_R", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Leg_R_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Rack_L", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Rack_L_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}},
+  {"def": "Mech_Goliath", "credit": "Codex Astra 6.3", "art": {"name": "Mech_Goliath_Wreck_Rack_R", "fbx": "assets/raw/codex/Mech_Goliath/Wreck/Wreck_Rack_R_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Mech_Goliath/Wreck", "normalOpenGL": true}}
+ ]
+}

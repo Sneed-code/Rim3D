@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Gas.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Parkour.h"
@@ -210,6 +211,8 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
         in.hasAim = pilot->hasAim;
         in.fire = pilot->fire;
         in.boost = pilot->boost;
+        in.heavy = pilot->heavy;
+        in.reload = pilot->reload;
         in.steer = pilot->steer;
         in.steerYaw = pilot->steerYaw;
         in.steerPitch = pilot->steerPitch;
@@ -217,6 +220,35 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         }
         return;
+    }
+}
+
+void Sim::suitSmokeStep() {
+    // Every second and a half: a warsuit under half its health puffs smoke from its broken back, thicker the worse it
+    // is; a wreck smokes hard for its first two minutes.
+    constexpr int64_t kSuitSmokeEvery = 45;
+    if (time_.steps % kSuitSmokeEvery != 0) {
+        return;
+    }
+    for (const Aircraft& a : aircraft_->all()) {
+        const AircraftSpec* s = aircraft_->spec(a.def);
+        if (s == nullptr || !s->suit.valid || s->maxHp <= 0.0f) {
+            continue;
+        }
+        const float share = a.hp / s->maxHp;
+        int density = 0;
+        float radius = 0.6f;
+        if (a.phase == AircraftPhase::Wreck) {
+            if (time_.steps - a.phaseStep < 120 * kStepsPerRealSecondAt1x) {
+                density = 220;
+                radius = 1.2f;
+            }
+        } else if (share < 0.5f) {
+            density = static_cast<int>(60.0f + 160.0f * (0.5f - share) * 2.0f);
+        }
+        if (density > 0) {
+            gas_->release(GasKind::Smoke, a.x - std::cos(a.yaw) * 0.5f, a.y - std::sin(a.yaw) * 0.5f, radius, std::min(255, density));
+        }
     }
 }
 

@@ -574,8 +574,26 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UMakeHumanAnimInstance* SeatAnim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
 	UAircraftSubsystem::FRiderSeat Seat;
 	const UAircraftSubsystem* Air = Now.riding != 0 && !bRagdoll ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
-	if (Air && Air->GetRiderSeat(Thing, Seat))
+	UAnimSequence* SuitClip = nullptr;
+	float SuitSeconds = 0.0f;
+	FTransform SuitFrame;
+	if (Air && Air->GetRiderClip(Thing, SuitClip, SuitSeconds, SuitFrame))
 	{
+		// Climbing in or out of a warsuit's back (sneed 2026-12-15): the pilot's own clip in the suit's frame, at the
+		// suit's time, its root's travel carried by the actor (the clip was made with its origin at the suit's).
+		if (SeatAnim && SeatAnim->IsSeated())
+		{
+			SeatAnim->SetSeat(false);
+		}
+		const FVector Travel = SuitClip->ExtractRootMotionFromRange(0.0, SuitSeconds, FAnimExtractContext()).GetTranslation();
+		SetActorLocationAndRotation(SuitFrame.TransformPosition(Travel), SuitFrame.GetRotation());
+		Yaw = DrawnYaw = static_cast<float>(SuitFrame.Rotator().Yaw);
+		DrawnYawRate = 0.0f;
+		PlaySuitClip(SuitClip, SuitSeconds);
+	}
+	else if (Air && Air->GetRiderSeat(Thing, Seat))
+	{
+		PlaySuitClip(nullptr, 0.0f);
 		const FVector SeatUp = Seat.Frame.GetUnitAxis(EAxis::Z);
 		const FVector SeatForward = Seat.Frame.GetUnitAxis(EAxis::X);
 		// The actor stands where a standing body's hips would be over the saddle; the seat node brings the hips down.
@@ -590,6 +608,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 	else
 	{
+		PlaySuitClip(nullptr, 0.0f);
 		if (SeatAnim && SeatAnim->IsSeated())
 		{
 			SeatAnim->SetSeat(false);
@@ -3900,6 +3919,35 @@ void ASimPawnActor::UpdateFinisherKneel(const USimSubsystem& Bridge, const colon
 	{
 		Anim->Montage_Stop(0.35f, KneelMontage.Get());
 		KneelMontage.Reset();
+	}
+}
+
+void ASimPawnActor::PlaySuitClip(UAnimSequence* Clip, float Seconds)
+{
+	USimPawnAnimInstance* Anim = GetAnim();
+	if (!Anim)
+	{
+		return;
+	}
+	if (!Clip)
+	{
+		if (SuitClipMontage.IsValid())
+		{
+			Anim->Montage_Stop(0.25f, SuitClipMontage.Get());
+		}
+		SuitClipMontage.Reset();
+		SuitClipNow.Reset();
+		return;
+	}
+	if (SuitClipNow.Get() != Clip || !SuitClipMontage.IsValid() || !Anim->Montage_IsPlaying(SuitClipMontage.Get()))
+	{
+		SuitClipMontage = Anim->PlaySlotAnimationAsDynamicMontage(Clip, FAnimSlotGroup::DefaultSlotName, 0.2f, 0.25f, 1.0f, 1);
+		SuitClipNow = Clip;
+	}
+	if (SuitClipMontage.IsValid())
+	{
+		Anim->Montage_SetPlayRate(SuitClipMontage.Get(), 0.0f);
+		Anim->Montage_SetPosition(SuitClipMontage.Get(), FMath::Clamp(Seconds, 0.0f, Clip->GetPlayLength() - 0.01f));
 	}
 }
 

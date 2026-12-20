@@ -659,6 +659,8 @@ private:
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();
+    // Badly hurt warsuits and fresh warsuit wrecks smoke (sim smoke: it hides what is behind it).
+    void suitSmokeStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
