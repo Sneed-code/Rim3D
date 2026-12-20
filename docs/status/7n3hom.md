@@ -10,3 +10,4 @@ Codex Astra 6.3 medium from `tools/astra_suit/BRIEF.md` (one run on sneed's PC, 
 - cloud 2026-12-15: Astra's run done (14:16 QLD, ~33 min): suit, 74 clips, 5 weapons, wreck, pilot clips, 53 sounds.
   Wired in: sim rules + tests pass, Unreal suit drawing, art steps vanguard-copy/-art/-pilot-clips, sounds committed.
   PC test: tools/vanguard_test.ps1 via pcqueue (appends its result line here).
+- cloud 2026-12-20: PC test art steps failed: goliath-prep (Blender 5.3 has no slice steps on vertices) and vanguard-copy (test copy has no Mixamo clip list). Both fixed; vanguard-copy now copies the suit anyway and only skips listing the pilot clips there.

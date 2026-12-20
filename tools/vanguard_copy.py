@@ -69,8 +69,11 @@ def main():
         made.append({"name": name, "category": "Pilot", "fbx": dst.replace("\\", "/")})
     manifest_path = os.path.join(MOCAP, "Mixamo", "mixamo.json")
     if not os.path.isfile(manifest_path):
-        print("vanguard-copy: no", manifest_path, "(run the art step mixamo-motions first)")
-        return 1
+        # A copy without the Mixamo clips (a PR test copy): the suit and its weapons still come in; the pilot sits in
+        # the seat pose until the game folder's next update lists the clips (sneed's game has mixamo.json).
+        print("vanguard-copy: no", manifest_path, "(no Mixamo clip set here); the pilot's four clips are copied but not listed")
+        print(f"vanguard-copy: {n} file(s) copied to {OUT} and {os.path.join(MOCAP, 'Pilot')}")
+        return 0
     with open(manifest_path, encoding="utf-8") as fh:
         manifest = json.load(fh)
     names = {m["name"] for m in made}

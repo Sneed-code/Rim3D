@@ -166,7 +166,7 @@ def prep_mech(src, out, info):
     if idle is not None:
         arm.animation_data.action = idle
     bpy.context.view_layer.update()
-    zs = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.type == "MESH" for v in o.data.vertices[::25]]
+    zs = [(o.matrix_world @ v.co).z for o in bpy.data.objects if o.type == "MESH" for i, v in enumerate(o.data.vertices) if i % 25 == 0]  # Blender 5.3: no slice steps
     info["heightM"] = round(max(zs) - min(zs), 3) if zs else 0
     info["clips"] = sorted(clips)
     glb = os.path.join(out, "Mech_Goliath.glb")
