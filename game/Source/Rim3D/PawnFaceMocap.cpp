@@ -58,6 +58,230 @@ void FPawnFaceMocapLibrary::ToMetaHumanShapes(const USkeletalMesh* Mesh, TMap<FN
 	}
 }
 
+bool FPawnFaceMocapLibrary::HasMetaHumanRig(const USkeletalMesh* Mesh)
+{
+	static const FName RigProbe(TEXT("Face_MR_jawOpen"));
+	return Mesh && Mesh->FindMorphTarget(RigProbe) != nullptr;
+}
+
+void FPawnFaceMocapLibrary::RigControlsFor(const TMap<FName, float>& Weights, const TArray<float>* Extra, TArray<float>& Out) const
+{
+	Out.Init(0.0f, RigControls.Num());
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		const float* Value = RigArkit[c].IsEmpty() ? nullptr : Weights.Find(Direct[c]);
+		if (!Value)
+		{
+			continue;
+		}
+		// The curve as made (the faceunits gain taken back off), at MetaHuman's own strength.
+		const float Curve = *Value / FMath::Max(Gain[c], 0.01f) * MhGain[c];
+		for (const TPair<int32, float>& Control : RigArkit[c])
+		{
+			Out[Control.Key] += Curve * Control.Value;
+		}
+	}
+	if (Extra && Extra->Num() == Out.Num())
+	{
+		for (int32 i = 0; i < Out.Num(); ++i)
+		{
+			Out[i] += (*Extra)[i];
+		}
+	}
+	// RigLogic clamps its raw controls to 0..1.
+	for (float& Control : Out)
+	{
+		Control = FMath::Clamp(Control, 0.0f, 1.0f);
+	}
+}
+
+void FPawnFaceMocapLibrary::ToMetaHumanRig(const USkeletalMesh* Mesh, TMap<FName, float>& Weights, const TArray<float>* Extra) const
+{
+	if (!CanDrive() || !HasRig() || !HasMetaHumanRig(Mesh))
+	{
+		ToMetaHumanShapes(Mesh, Weights);
+		return;
+	}
+	TArray<float> Controls;
+	RigControlsFor(Weights, Extra, Controls);
+	// The curves MetaHuman's mapping moves are now its controls; the rest (mouthClose) keep their faceunits shape.
+	for (int32 c = 0; c < Channels; ++c)
+	{
+		if (!RigArkit[c].IsEmpty())
+		{
+			Weights.Remove(Direct[c]);
+		}
+	}
+	for (int32 i = 0; i < Controls.Num(); ++i)
+	{
+		const float X = Controls[i];
+		if (X <= 0.0f)
+		{
+			continue;
+		}
+		const FRigControl& Control = RigControls[i];
+		if (!Control.Morph.IsNone())
+		{
+			Weights.FindOrAdd(Control.Morph) += X;
+		}
+		// In-between: the arc's bow at half (shape made at 0.5 minus half the full shape), 4x(1-x) of it, so the
+		// control is exact at 0, 0.5 and 1 and follows the arc between.
+		if (!Control.Between.IsNone())
+		{
+			Weights.FindOrAdd(Control.Between) += 4.0f * X * (1.0f - X);
+		}
+	}
+	// Corrective expressions, as RigLogic works them out: the product of each input control times its weight.
+	for (const FRigPsd& Psd : RigPsds)
+	{
+		float Value = 1.0f;
+		for (const TPair<int32, float>& In : Psd.In)
+		{
+			Value *= Controls[In.Key] * In.Value;
+			if (Value <= 0.0f)
+			{
+				break;
+			}
+		}
+		Value = FMath::Clamp(Value, 0.0f, 1.0f);
+		if (Value > 0.0f)
+		{
+			Weights.FindOrAdd(Psd.Morph) += Value;
+		}
+	}
+	// Two controls turning the same joint: the arc's correction for both together.
+	for (const FRigCross& Cross : RigCross)
+	{
+		const float Value = Controls[Cross.A] * Controls[Cross.B];
+		if (Value > 0.0f)
+		{
+			Weights.FindOrAdd(Cross.Morph) += Value;
+		}
+	}
+}
+
+void FPawnFaceMocapLibrary::LoadRig(const FString& Folder)
+{
+	FString RigText;
+	TSharedPtr<FJsonObject> RigJson;
+	if (!FFileHelper::LoadFileToString(RigText, *(Folder / TEXT("mh_rig.json"))) ||
+		!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(RigText), RigJson) || !RigJson.IsValid())
+	{
+		UE_LOG(LogFaceMocap, Display, TEXT("No mh_rig.json in %s: the full MetaHuman face rig is off"), *Folder);
+		return;
+	}
+	for (const TSharedPtr<FJsonValue>& Value : RigJson->GetArrayField(TEXT("controls")))
+	{
+		const TSharedPtr<FJsonObject> Object = Value->AsObject();
+		FRigControl Control;
+		if (Object.IsValid())
+		{
+			const FString Name = Object->GetStringField(TEXT("name"));
+			if (Object->GetBoolField(TEXT("shape")))
+			{
+				Control.Morph = FName(*(TEXT("Face_MR_") + Name));
+			}
+			bool bBetween = false;
+			if (Object->TryGetBoolField(TEXT("between"), bBetween) && bBetween)
+			{
+				Control.Between = FName(*(TEXT("Face_MI_") + Name));
+			}
+		}
+		RigControls.Add(Control);
+	}
+	const int32 Count = RigControls.Num();
+	const auto Pairs = [Count](const TArray<TSharedPtr<FJsonValue>>& List, TArray<TPair<int32, float>>& Out)
+	{
+		for (const TSharedPtr<FJsonValue>& Pair : List)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& Two = Pair->AsArray();
+			if (Two.Num() == 2)
+			{
+				const int32 Index = static_cast<int32>(Two[0]->AsNumber());
+				if (Index >= 0 && Index < Count)
+				{
+					Out.Add({Index, static_cast<float>(Two[1]->AsNumber())});
+				}
+			}
+		}
+	};
+	const TSharedPtr<FJsonObject>* Arkit = nullptr;
+	if (RigJson->TryGetObjectField(TEXT("arkit"), Arkit))
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& Curve : (*Arkit)->Values)
+		{
+			const int32 Channel = ChannelNames.IndexOfByKey(Curve.Key);
+			if (Channel != INDEX_NONE)
+			{
+				Pairs(Curve.Value->AsArray(), RigArkit[Channel]);
+			}
+		}
+	}
+	for (const TSharedPtr<FJsonValue>& Value : RigJson->GetArrayField(TEXT("psd")))
+	{
+		const TSharedPtr<FJsonObject> Object = Value->AsObject();
+		if (!Object.IsValid())
+		{
+			continue;
+		}
+		FRigPsd Psd;
+		Psd.Morph = FName(*FString::Printf(TEXT("Face_MC_%d"), static_cast<int32>(Object->GetNumberField(TEXT("n")))));
+		Pairs(Object->GetArrayField(TEXT("in")), Psd.In);
+		if (!Psd.In.IsEmpty())
+		{
+			RigPsds.Add(MoveTemp(Psd));
+		}
+	}
+	const TArray<TSharedPtr<FJsonValue>>* CrossList = nullptr;
+	if (RigJson->TryGetArrayField(TEXT("cross"), CrossList))
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *CrossList)
+		{
+			const TSharedPtr<FJsonObject> Object = Value->AsObject();
+			if (!Object.IsValid())
+			{
+				continue;
+			}
+			FRigCross Cross;
+			Cross.A = static_cast<int32>(Object->GetNumberField(TEXT("a")));
+			Cross.B = static_cast<int32>(Object->GetNumberField(TEXT("b")));
+			Cross.Morph = FName(*(TEXT("Face_MX_") + Object->GetStringField(TEXT("name"))));
+			if (Cross.A >= 0 && Cross.A < Count && Cross.B >= 0 && Cross.B < Count)
+			{
+				RigCross.Add(Cross);
+			}
+		}
+	}
+	// What the curves lost on MetaHuman's own takes (by clip name), a signed byte per control per frame.
+	FString ClipsText;
+	TSharedPtr<FJsonObject> ClipsJson;
+	if (FFileHelper::LoadFileToString(ClipsText, *(Folder / TEXT("mh_rig_clips.json"))) &&
+		FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(ClipsText), ClipsJson) && ClipsJson.IsValid() &&
+		static_cast<int32>(ClipsJson->GetNumberField(TEXT("controls"))) == Count)
+	{
+		TMap<FString, int32> ByName;
+		for (int32 i = 0; i < Clips.Num(); ++i)
+		{
+			ByName.Add(Clips[i].Name, i);
+		}
+		int32 Matched = 0;
+		for (const TSharedPtr<FJsonValue>& Value : ClipsJson->GetArrayField(TEXT("clips")))
+		{
+			const TSharedPtr<FJsonObject> Object = Value->AsObject();
+			const int32* Index = Object.IsValid() ? ByName.Find(Object->GetStringField(TEXT("name"))) : nullptr;
+			TArray<uint8> Bytes;
+			if (!Index || !FBase64::Decode(Object->GetStringField(TEXT("data")), Bytes) || Bytes.Num() != Clips[*Index].Frames * Count)
+			{
+				continue;
+			}
+			Clips[*Index].Rig.SetNumUninitialized(Bytes.Num());
+			FMemory::Memcpy(Clips[*Index].Rig.GetData(), Bytes.GetData(), Bytes.Num());
+			++Matched;
+		}
+		UE_LOG(LogFaceMocap, Display, TEXT("MetaHuman face rig: %d controls, %d correctives, %d takes with their own controls"), Count, RigPsds.Num(), Matched);
+	}
+}
+
 void FPawnFaceMocapLibrary::Load()
 {
 	for (int32 c = 0; c < Channels; ++c)
@@ -226,6 +450,7 @@ void FPawnFaceMocapLibrary::Load()
 	{
 		MaxDirect = FMath::Clamp(static_cast<float>(MaxWeight), 0.5f, 3.0f);
 	}
+	LoadRig(Folder);
 	UE_LOG(LogFaceMocap, Display, TEXT("Facial capture: %d clips in %d emotions, %d morphs driven"), Clips.Num(), ByEmotion.Num(), Morphs.Num());
 }
 
@@ -288,6 +513,31 @@ void FPawnFacePlayer::Tick(float Delta, FName WantEmotion, bool bWantTalking, FR
 		const float Raw = FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f;
 		const float Want = Raw * (bTalking || Playing->bWhole ? 1.0f : Library.Quiet[c]);
 		Curves[c] += (Want - Curves[c]) * Ease;
+	}
+	// A MetaHuman take's own controls beyond the curves, eased the same (back to none on any other clip).
+	const int32 Controls = Library.RigControls.Num();
+	if (Controls > 0)
+	{
+		Rig.SetNumZeroed(Controls);
+		const bool bHas = Playing->Rig.Num() == Playing->Frames * Controls;
+		const int8* RA = bHas ? Playing->Rig.GetData() + Frame * Controls : nullptr;
+		for (int32 i = 0; i < Controls; ++i)
+		{
+			const float Want = RA ? FMath::Lerp(static_cast<float>(RA[i]), static_cast<float>(RA[i + Controls]), Between) / 127.0f : 0.0f;
+			Rig[i] += (Want - Rig[i]) * Ease;
+		}
+	}
+}
+
+void FPawnFacePlayer::AddRig(TArray<float>& Out, float Amount) const
+{
+	if (!bStarted || Rig.Num() != Out.Num())
+	{
+		return;
+	}
+	for (int32 i = 0; i < Out.Num(); ++i)
+	{
+		Out[i] += Rig[i] * Amount;
 	}
 }
 
@@ -428,7 +678,7 @@ float FPawnFacePreview::HoldFor() const
 	return FMath::Clamp(static_cast<float>(Clip.Frames - 1) / Library.Fps - InSeconds, 0.5f, TakeSeconds);
 }
 
-void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
+void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves, TArray<float>* Rig)
 {
 	if (!bOn)
 	{
@@ -503,5 +753,14 @@ void FPawnFacePreview::Tick(float Delta, TMap<FName, float>& Out, float* Curves)
 	for (int32 c = 0; c < FPawnFaceMocapLibrary::Channels; ++c)
 	{
 		Curves[c] += FMath::Lerp(static_cast<float>(A[c]), static_cast<float>(B[c]), Between) / 255.0f * Amount * Library.CaptureGain;
+	}
+	const int32 Controls = Library.RigControls.Num();
+	if (Rig && Rig->Num() == Controls && Controls > 0 && Clip.Rig.Num() == Clip.Frames * Controls)
+	{
+		const int8* RA = Clip.Rig.GetData() + Frame * Controls;
+		for (int32 i = 0; i < Controls; ++i)
+		{
+			(*Rig)[i] += FMath::Lerp(static_cast<float>(RA[i]), static_cast<float>(RA[i + Controls]), Between) / 127.0f * Amount;
+		}
 	}
 }

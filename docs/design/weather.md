@@ -73,6 +73,38 @@ times a gust that drifts between 0.25 and 1.75 over a few hours, never above 1.5
 It comes from the seed and the time, so it has no saved state. The gust numbers are ours. With no climate
 defs it is a steady 1.0.
 
+`windStrength()` is the same wind before the turbines' 1.5 cap (up to 1.75 x 1.5 = 2.6 in a storm or snow).
+`windDirection()` is the way it blows: a prevailing direction of the map's own, from the seed, that wanders
+up to `windWander` (1/8) of a turn either side over `windTurnDays` (1 day). `windLevel()` names it: calm,
+breezy from 0.45, windy from 1.3, storm winds from 1.9 (`windLevels`). All three are ours, pure functions of
+the seed and the time (no saved state, plain arithmetic). The HUD's weather readout adds "windy" or "storm
+winds" ("18°C, clear, windy").
+
+### How the wind is drawn (sneed 2026-12-14: every plant sways, as one rule)
+
+`UWindSubsystem` (Unreal) eases the sim's strength and direction (a few seconds) and moves gust waves
+downwind at the wind's speed (`Wind.MetresPerSecond`, 6 m/s at strength 1; waves `Wind.GustWave` 26 m
+apart). It writes `MPC_Wind` every frame (WindA: direction, strength, gust phase; WindB: wave number, gust
+share), and offers the wind's velocity (with the gust there, zero under a roof) to everything else.
+
+- **Plants.** Every plant material (`M_Foliage` for the Megascans plants, `M_FoliageTex` for the scanned
+  trees, `M_PlantShapes` for plants made from shapes; FoliageMaterials commandlet) has the same world
+  position offset, worked out from where a point is on its plant, so no plant needs hand work and a tree's
+  bark and leaves stay together: (1) the whole plant bends downwind from its foot, the more the higher
+  (`Flex`: grass 0.3 of its height per unit of push, trees 0.025), swaying about the lean at its own pace
+  (taller is slower) and harder as a gust wave passes; (2) branches bob, more the further out from the trunk
+  and the higher (`Branch`, from 1 m tall up); (3) leaves flutter, a small fast shiver (`Leaf`, leaf
+  materials only on the trees). Each material's `Plant Height` is the tallest mesh it is on (materials that
+  share a mesh are joined, so they bend alike); the instance's scale is applied in the material. Ground
+  cover the sample drew still (moss) stays still. Past each plant kind's `visual.windDistance` it holds still
+  (costs nothing).
+- **Smoke, embers, blast clouds, rain and snow** drift along the wind's direction at its strength (rain
+  streaks lean into it). **Strand hair** outdoors feels `Wind.Hair` (a quarter) of the wind's velocity.
+
+Console: `Wind.Force` (show a strength: 0 still, 0.6 breezy, 1.4 windy, 2.5 storm; -1 the weather's),
+`Wind.ForceDir` (degrees), `Wind.Plants`, `Wind.Hair`, `Wind.Enable`. Smoke `sky` phases `sky_wind_calm`,
+`sky_wind_storm` (same view, pictures) and `sky_wind_weather` check it.
+
 ## Rain and spoilage
 
 `weather().deteriorationFactor()` is 5 while it rains (the wiki's Deterioration page: rain multiplies an item's

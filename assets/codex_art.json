@@ -4133,19 +4133,6 @@
     2.15
    ]
   },
-  "Cooler": {
-   "kind": "building",
-   "def": "Cooler",
-   "size": [
-    1.0,
-    0.87,
-    3.0
-   ],
-   "parts": [
-    "FanCold",
-    "FanHot"
-   ]
-  },
   "PottedPalm": {
    "kind": "building",
    "def": "PottedPalm",
@@ -4881,6 +4868,152 @@
    "originAt": "Lintel_A",
    "keepOrigin": true,
    "sharedSlots": "WallKit_Textures"
+  },
+  "GH_Irrigator": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Irrigator__C"
+   ],
+   "def": "Irrigator"
+  },
+  "GH_Shard_01": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_01__C"
+   ]
+  },
+  "GH_Shard_02": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_02__C"
+   ]
+  },
+  "GH_Shard_03": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_03__C"
+   ]
+  },
+  "GH_Shard_04": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_04__C"
+   ]
+  },
+  "GH_Shard_05": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_05__C"
+   ]
+  },
+  "GH_Shard_06": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_06__C"
+   ]
+  },
+  "GH_Shard_07": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_07__C"
+   ]
+  },
+  "GH_Shard_08": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_08__C"
+   ]
+  },
+  "GH_Shard_09": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_09__C"
+   ]
+  },
+  "GH_Shard_10": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_10__C"
+   ]
+  },
+  "GH_Shard_11": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_11__C"
+   ]
+  },
+  "GH_Shard_12": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "drop": [
+    "Shard_12__C"
+   ]
+  },
+  "CoolerSplit": {
+   "kind": "building",
+   "def": "Cooler",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Louvre"
+   ],
+   "wallSqueeze": {
+    "from": 0.25,
+    "to": 0.125
+   }
+  },
+  "CoolerCompressor": {
+   "kind": "building",
+   "def": "CoolerCompressor",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Fan"
+   ]
+  },
+  "VentGrille": {
+   "kind": "building",
+   "def": "Vent",
+   "turn": "none",
+   "keepOrigin": true,
+   "wallSqueeze": {
+    "from": 0.25,
+    "to": 0.125
+   }
+  },
+  "PowerConduit": {
+   "kind": "building",
+   "def": "PowerConduit",
+   "turn": "none",
+   "keepOrigin": true,
+   "parts": [
+    "Arm"
+   ]
   }
  },
  "buildings": [
@@ -5341,7 +5474,7 @@
   },
   {
    "def": "PokerTable",
-   "credit": "Codex (our own model)",
+   "credit": "Neon (our own model, Gemini 4 Neon; Codex before 2026-12-15)",
    "art": {
     "name": "PokerTable",
     "fbx": "assets/raw/codex/PokerTable/PokerTable_Game.fbx",
@@ -7769,7 +7902,7 @@
   },
   {
    "def": "Piano",
-   "credit": "Codex (our own model)",
+   "credit": "Neon (our own model, Gemini 4 Neon; Codex before 2026-12-15)",
    "art": {
     "name": "Piano",
     "fbx": "assets/raw/codex/Piano/Piano_Game.fbx",
@@ -11749,39 +11882,6 @@
    }
   },
   {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler",
-    "fbx": "assets/raw/codex/Cooler/Cooler_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler_FanCold",
-    "fbx": "assets/raw/codex/Cooler/Cooler_FanCold_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Cooler",
-   "credit": "Neon (our own model, Gemini 4 Neon)",
-   "art": {
-    "name": "Cooler_FanHot",
-    "fbx": "assets/raw/codex/Cooler/Cooler_FanHot_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Cooler",
-    "normalOpenGL": true
-   }
-  },
-  {
    "def": "PottedPalm",
    "credit": "Neon (our own model, Gemini 4 Neon)",
    "art": {
@@ -12946,6 +13046,226 @@
     "normalOpenGL": true,
     "nanite": true,
     "boxCollision": true
+   }
+  },
+  {
+   "def": "Irrigator",
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Irrigator",
+    "fbx": "assets/raw/codex/GH_Irrigator/GH_Irrigator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Irrigator",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_01",
+    "fbx": "assets/raw/codex/GH_Shard_01/GH_Shard_01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_01",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_02",
+    "fbx": "assets/raw/codex/GH_Shard_02/GH_Shard_02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_02",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_03",
+    "fbx": "assets/raw/codex/GH_Shard_03/GH_Shard_03_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_03",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_04",
+    "fbx": "assets/raw/codex/GH_Shard_04/GH_Shard_04_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_04",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_05",
+    "fbx": "assets/raw/codex/GH_Shard_05/GH_Shard_05_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_05",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_06",
+    "fbx": "assets/raw/codex/GH_Shard_06/GH_Shard_06_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_06",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_07",
+    "fbx": "assets/raw/codex/GH_Shard_07/GH_Shard_07_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_07",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_08",
+    "fbx": "assets/raw/codex/GH_Shard_08/GH_Shard_08_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_08",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_09",
+    "fbx": "assets/raw/codex/GH_Shard_09/GH_Shard_09_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_09",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_10",
+    "fbx": "assets/raw/codex/GH_Shard_10/GH_Shard_10_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_10",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_11",
+    "fbx": "assets/raw/codex/GH_Shard_11/GH_Shard_11_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_11",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "title": true,
+   "credit": "Codex (our own model, GPT 6.3 Astra)",
+   "art": {
+    "name": "GH_Shard_12",
+    "fbx": "assets/raw/codex/GH_Shard_12/GH_Shard_12_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GH_Shard_12",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerSplit",
+    "fbx": "assets/raw/codex/CoolerSplit/CoolerSplit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerSplit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Cooler",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerSplit_Louvre",
+    "fbx": "assets/raw/codex/CoolerSplit/CoolerSplit_Louvre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerSplit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CoolerCompressor",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerCompressor",
+    "fbx": "assets/raw/codex/CoolerCompressor/CoolerCompressor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerCompressor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "CoolerCompressor",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "CoolerCompressor_Fan",
+    "fbx": "assets/raw/codex/CoolerCompressor/CoolerCompressor_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/CoolerCompressor",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Vent",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "VentGrille",
+    "fbx": "assets/raw/codex/VentGrille/VentGrille_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VentGrille",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerConduit",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerConduit",
+    "fbx": "assets/raw/codex/PowerConduit/PowerConduit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerConduit",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "PowerConduit",
+   "credit": "Neon (our own model, Gemini 4 Neon)",
+   "art": {
+    "name": "PowerConduit_Arm",
+    "fbx": "assets/raw/codex/PowerConduit/PowerConduit_Arm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PowerConduit",
+    "normalOpenGL": true
    }
   }
  ]

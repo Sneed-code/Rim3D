@@ -115,3 +115,11 @@ peak -1 dB). Picks are by measurement, not by ear (sneed can swap any): cut-off 
 
 Downed people who are awake beg and groan every 6-14 s (`every` on the cue, `femaleDowned` / `maleDowned` slots);
 mechanoids and chitinids use their own idle, hurt and death cues.
+
+## 2026-12-15: wall fittings, conduit, piano, poker table
+
+Six Neon high models for `wall-fittings.md`: `CoolerSplit`, `CoolerCompressor`, `VentGrille`, `PowerConduit`, and
+`PianoNeon` / `PokerTableNeon` (copied into Rim3D_Codex as `Piano` and `PokerTable`, replacing the Codex models). Job
+script: `game/Saved/7gbsjl/neon.ps1` on the PC (agy from the Claude package's LocalCache when run by the queue); sheets on
+branch `claude/shots-7gbsjl`. Note: the batch 24 run of 2026-12-14 failed at once (agy.exe not at the plain
+%LOCALAPPDATA% path for the queue runner) and needs running again the same way.
