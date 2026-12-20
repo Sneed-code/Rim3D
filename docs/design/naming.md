@@ -108,6 +108,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | gravcore | | lift core | `LiftCore` |
 | vacstone blocks | | voidstone blocks | `BlocksVoidstone` |
 | vacstone chunk | | voidstone chunk | `ChunkVoidstone` |
+| (none: the world's one city) | | Lantern Bay | |
 | Basic gravtech | | basic lift tech | `LiftTechBasic` |
 | Standard gravtech | | standard lift tech | `LiftTechStandard` |
 | Advanced gravtech | | advanced lift tech | `LiftTechAdvanced` |
