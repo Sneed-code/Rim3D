@@ -95,6 +95,10 @@ struct FLookConfig
 	float FogClearDensity = 0.006f;
 	float FogSightDensity = 0.3f;
 	float FogRainDensity = 0.02f;
+	/** Rain haze (Gfx.RainHaze, docs/design/ground-surface.md): extra density per rain rate, and the share of the ground
+	 *  mist that hangs low in rain and over wet ground, both times the graphics level (Off 0, Low half, High all). */
+	float FogRainHaze = 0.08f;
+	float FogRainMist = 0.5f;
 	float FogMaxDensity = 0.6f;
 	float FogHeightFalloff = 0.08f;
 	float FogStartDistanceCm = 500.0f;

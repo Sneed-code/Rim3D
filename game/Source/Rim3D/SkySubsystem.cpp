@@ -55,6 +55,9 @@ namespace
 		TEXT("Sky.DayOfYear"), -1.0f, TEXT("A day of the year (0 to 60) to take the sun's height and the moon's phase from instead of the sim's; negative follows the sim."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyCloudCoverage(
 		TEXT("Sky.CloudCoverage"), -99.0f, TEXT("The cloud material value Cloud_GlobalCoverage to draw instead of the weather s (below -50 follows the weather)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GSkyRainHaze(
+		TEXT("Gfx.RainHaze"), 2,
+		TEXT("Rain haze: 0 Off (the plain weather fog), 1 Low, 2 High (a grey haze in rain and a low mist over wet ground, as after a tropical downpour)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyFogLuminance(
 		TEXT("Sky.FogLuminance"), 1.0f, TEXT("Scales the brightness of the fog's own colour (0 leaves the fog to the atmosphere)."), ECVF_Default);
 	TAutoConsoleVariable<float> GSkyCloudDensity(
@@ -225,6 +228,8 @@ bool FLookConfig::Load(const FString& Path, FString& OutError)
 	LookNumber(FogJson, TEXT("clearDensity"), FogClearDensity);
 	LookNumber(FogJson, TEXT("sightDensity"), FogSightDensity);
 	LookNumber(FogJson, TEXT("rainDensity"), FogRainDensity);
+	LookNumber(FogJson, TEXT("rainHaze"), FogRainHaze);
+	LookNumber(FogJson, TEXT("rainMist"), FogRainMist);
 	LookNumber(FogJson, TEXT("maxDensity"), FogMaxDensity);
 	LookNumber(FogJson, TEXT("heightFalloff"), FogHeightFalloff);
 	LookNumber(FogJson, TEXT("startDistanceCm"), FogStartDistanceCm);
@@ -627,6 +632,9 @@ FSkyState USkySubsystem::ComputeState(const colony::Sim& Sim, float Hour, float 
 	// the density by 1000, per centimetre: 0.3 makes a mist you cannot see 50 m through.)
 	const float Sight = FMath::Clamp(Effects.sightFactor, 0.2f, 1.0f);
 	S.FogDensity = FMath::Min(Look.FogClearDensity + Look.FogSightDensity * (1.0f / Sight - 1.0f) + Look.FogRainDensity * Effects.rainRate, Look.FogMaxDensity);
+	// Rain haze (graphics option): the grey of a tropical downpour, thicker the harder it rains.
+	const float HazeShare = 0.5f * static_cast<float>(FMath::Clamp(GSkyRainHaze.GetValueOnAnyThread(), 0, 2));
+	S.FogDensity = FMath::Min(S.FogDensity + HazeShare * Look.FogRainHaze * Effects.rainRate, Look.FogMaxDensity);
 	// A low mist while the sun is near the horizon, morning and evening, when it is not raining (the volumetric fog's light shafts).
 	S.FogDensity += Look.LowSunMist * SkySmooth(Look.LowSunMistFromDeg, Look.LowSunMistFromDeg + 3.0f, Elevation) *
 		(1.0f - SkySmooth(Look.LowSunMistToDeg - 6.0f, Look.LowSunMistToDeg, Elevation)) * (1.0f - S.Rain);
@@ -643,6 +651,8 @@ FSkyState USkySubsystem::ComputeState(const colony::Sim& Sim, float Hour, float 
 		const float Evening = Look.MistEvening * Window(Hour, 18.5f, 21.5f, 24.0f) + Look.MistEvening * Window(Hour + 24.0f, 18.5f, 21.5f, 24.0f + Look.MistFromHour);
 		const float Damp = FMath::Clamp(Look.MistBaseShare + (1.0f - Look.MistBaseShare) * Look.MistAfterRain * FMath::Clamp(Effects.wetness * 1.5f, 0.0f, 1.0f), 0.0f, 1.5f);
 		S.MistDensity = Look.MistDensity * FMath::Max(Morning, Evening) * Damp * (1.0f - S.Rain) * (1.0f - S.Snow);
+		// Rain haze: a low mist hangs over wet ground at any hour, in the rain and while the ground steams after it.
+		S.MistDensity = FMath::Max(S.MistDensity, Look.MistDensity * HazeShare * Look.FogRainMist * FMath::Clamp(Effects.wetness * 1.5f, 0.0f, 1.0f) * (1.0f - S.Snow));
 	}
 	// Stars (the star dome): out once the sun is well down, gone under cloud; the sky turns once a sidereal day (a little
 	// more than once a day), set by the clock so a given hour shows the same sky season by season.

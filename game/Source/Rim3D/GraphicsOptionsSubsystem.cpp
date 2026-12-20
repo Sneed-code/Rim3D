@@ -50,6 +50,24 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
+		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"),
+	};
+
+	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
+	// default (High: what sneed's PC was tested at), and what Low and High mean.
+	struct FGfxGroundPart
+	{
+		const char* Label;
+		const TCHAR* Variable;
+		int32 Default;
+		const char* Help;
+	};
+	const FGfxGroundPart GfxGroundParts[] = {
+		{"Ground detail", TEXT("Gfx.GroundDetail"), 2, "scanned mud on muddy and worn ground; High adds real depth to mud and ruts up close"},
+		{"Puddles", TEXT("Gfx.Puddles"), 2, "rain fills hollows and ruts, they dry after; High adds rain rings on the water"},
+		{"Mud tracks", TEXT("Gfx.MudTracks"), 2, "walking wears muddy paths into the ground; High updates every second, Low every 4"},
+		{"Ground cover", TEXT("Gfx.GroundCover"), 2, "grass tufts, weeds and dead leaves; Low is half as many (rebuilds the ground)"},
+		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -342,8 +360,36 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The wet muddy ground: Off, Low or High each.
+	ImGui::Separator();
+	ImGui::TextUnformatted("Ground and weather (each can be turned off for speed)");
+	for (const FGfxGroundPart& Part : GfxGroundParts)
+	{
+		int32 Level = FMath::Clamp(GfxGetInt(Part.Variable, Part.Default), 0, 2);
+		ImGui::PushID(Part.Label);
+		ImGui::TextUnformatted(Part.Label);
+		ImGui::SameLine(110.0f * Scale * ColonyHud::TextGrow());
+		bool bPart = GfxRadio("Off", Level, 0);
+		ImGui::SameLine();
+		bPart |= GfxRadio("Low", Level, 1);
+		ImGui::SameLine();
+		bPart |= GfxRadio("High", Level, 2);
+		ImGui::SameLine();
+		ImGui::TextColored(Grey, "(%s)", Part.Help);
+		ImGui::PopID();
+		if (bPart)
+		{
+			GfxSetInt(Part.Variable, Level);
+			bChanged = true;
+		}
+	}
+
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
+		for (const FGfxGroundPart& Part : GfxGroundParts)
+		{
+			GfxSetInt(Part.Variable, Part.Default);
+		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);

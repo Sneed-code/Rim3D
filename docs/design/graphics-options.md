@@ -31,6 +31,7 @@ options hold across maps).
 | Render resolution | `Gfx.Resolution` | Native, Quality 67%, Balanced 58%, Performance 50%, Ultra performance 33% | Quality with DLSS, Native with TSR |
 | Ray reconstruction | `Gfx.RayReconstruction` | on, off (DLSS with ray tracing only) | off |
 | Frame generation | `Gfx.FrameGeneration` | on, off (DLSS only) | off |
+| Ground detail, Puddles, Mud tracks, Ground cover, Rain haze | `Gfx.GroundDetail`, `Gfx.Puddles`, `Gfx.MudTracks`, `Gfx.GroundCover`, `Gfx.RainHaze` | Off, Low, High each ([ground-surface.md](ground-surface.md)) | High |
 
 Ray tracing switches at run time; it is offered only when the engine started with it (`IsRayTracingEnabled()`: DX12, an RTX or
 other ray tracing card, a recent driver). The render resolution goes through the scalability's resolution quality, so changing
