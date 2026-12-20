@@ -5,6 +5,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/MechWarfare.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -56,6 +57,11 @@ MinigunBurst minigunBurstAt(float metres) {
     sim.combat().equip(me, sim.things().make(sim.defs().idOf("Things", "Gun_Minigun")));
     const Entity mech = sim.things().spawn("Mech_Legionary", CellPos{10 + static_cast<int>(metres), 30, 0});
     sim.step();
+    // Its broadshield dome down for the whole burst (MechWarfare.h): this is about where the bullets go, not the dome.
+    if (EnergyShield* dome = sim.things().registry().try_get<EnergyShield>(mech)) {
+        dome->hp = 0.0f;
+        dome->downLeft = 1 << 28;
+    }
     MinigunBurst burst;
     for (int step = 0; step < 400 && burst.shots < 25; ++step) {
         float x = 0.0f;

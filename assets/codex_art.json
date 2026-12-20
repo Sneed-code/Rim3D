@@ -2553,10 +2553,7 @@
    ]
   },
   "Mech_Scorcher": {
-   "kind": "creature",
-   "drop": [
-    "Icosphere"
-   ]
+   "kind": "creature"
   },
   "Mech_HunterDrone": {
    "kind": "creature",
@@ -2680,10 +2677,7 @@
    ]
   },
   "Mech_Termite": {
-   "kind": "creature",
-   "drop": [
-    "Icosphere"
-   ]
+   "kind": "creature"
   },
   "Mech_Tunneler": {
    "kind": "creature",
@@ -2698,6 +2692,9 @@
    "kind": "creature"
   },
   "Mech_Centurion": {
+   "kind": "creature"
+  },
+  "Mech_Disruptor": {
    "kind": "creature"
   },
   "GrowthVat": {
