@@ -1,182 +1,291 @@
-# City districts: Lantern Bay (sneed 2026-12-20, second version)
+# City districts: Thalassa, a vassal city of the Concord (sneed 2026-12-20, third version)
 
-The world has one city, **Lantern Bay**, a sci-fi colony city on a tropical coast. It fills its own 1 km map tile, and
-the farm tiles round it make up its fringe. This doc says how it grew, what its districts are, and how the game lays it
-out. The buildings and the kit are in `docs/design/city-buildings.md`; the Astra jobs are in `docs/plans/city-art-jobs.md`.
+The world's big city is **Thalassa**: a sprawl-world city (RimWorld's urbworld) on a tropical coast, and one of the
+**Seven Shores**, the seven vassal cities that the **Concord** (our Empire) holds on this planet. It is a megacity in
+the Night City *kind* of layout: a dense tower core on the water, elevated highways looping round it and spoking out,
+distinct districts each with its own look and people, a river splitting the port quarter off, rich hills, an
+industrial belt, a drowned slum coast, and farms and wasteland outside the wall. Nothing is copied from any game's map,
+names or art; only the kind of layout.
 
-sneed, 20 December, on the first version (a square grid of 100 m blocks): *"this is rimworld and this is like a normal
-city. it's a sci-fi colony and there will be farms etc outside the town and it's not a square block either or
-necessarily a grid. something like night city … a city in the tropics on the ocean … think about what a rimworld city
-would look like given the lore, how it develops."* This version replaces the grid. Only the old Lattice-era core is
-planned on a grid; everything else grew along the coast, the river, the hill and the roads.
+**sneed picked this layout (A) on 20 December.** The alternative, the city in a drowned crater
+(`docs/design/city-layout-b.md`), is kept as an idea for later.
 
-![Lantern Bay plan, seed 1234](img/city_plan_seed1234.png)
+The buildings and the kit are in `docs/design/city-buildings.md`; the Astra jobs are in `docs/plans/city-art-jobs.md`;
+the town hall (here the **Commons Hall**) in `docs/design/town-hall.md`.
 
-*Seed 1234 from the check script. Black = towers, dark grey = other buildings, yellow = landmarks. Districts by colour:
-grey-violet Spires, sand Landing, brown Mouth and Stilts, pale green Old Town and Terraces, mid green Crown Heights,
-blue-grey Riverport, khaki Saltmarsh Works, bright green farms. The brown line is the old Fray-era wall. Pink is the
-elevated highway corridor kept free for later. North is up.*
+sneed, 20 December, on the second version (Lantern Bay): *"that city isn't what I wanted. get chatgpt to do concept art
+and try match night city's layout. the city should be an urbworld city, look up that kind of lore for rimworld. the
+lore is that it's a vassal city among others to an interstellar imperial (spacers) ie rimworld royalty. layout then
+concept art it. think carefully about all the structures etc it needs and utility etc."* This version replaces Lantern
+Bay completely. Earlier, on the first version: farms outside, not a square block, tropical, on the ocean, high-rises.
 
-## How Lantern Bay grew (the lore behind the map)
+![Thalassa atlas](img/thalassa_atlas.png)
 
-The map is the city's history, read from the water inwards. Every district belongs to one of four eras, and its
-buildings show it.
+*The atlas: 5 x 5 km, north up, 1 km world tiles A1 to E5 (yellow = the first three playable tiles). Orange =
+elevated highways, dashed purple = maglev, brown line = outer wall, blue dots = the storm barrier's tidal turbines,
+thin yellow = main power lines from the Sunhouse. Buildings shaded by height (black = 30+ storeys). Numbers are the
+landmarks in the table below. Drawn by `/mnt/project-files/city-specs/thalassa/tools/thalassa.py` (shapely + PIL; not in
+the repo), which is the reference for the generator.*
 
-1. **The Landing (Lattice era, about 5900).** A Lattice survey ship set down on a rocky point at the mouth of a big
-   river, the best harbour on this coast. The survey crews built a landing field on the point, a relay mast, and a
-   planned town of precast towers on a neat grid just inland: the **Spires**. They chose the spot because of the hill
-   behind it: under it lies a buried **Sleeper** core, and the **Crown** (the hill) was the relay's heart. With the
-   Lattice behind them the town was rich, clean and tall.
-2. **The Hush (6312).** The Sleeper went quiet. Within a generation nobody could run the towers' lifts, air plants or
-   power. People moved down into the lower floors; the upper floors were sealed, then stripped, then left to rot. That
-   is why every tower today is a **shell above its third floor** (the game's shell storeys are the story, not just a
-   shortcut). The vault in the Crown was sealed; people say the ground near it still hums, and attuned folk feel it.
-3. **The Fray (6312 to about 6600).** The town shrank to the harbour and the old core and fed itself from the river
-   valley. Refugees from the fallen inland built where they could: **stilt shacks** on the tide flats west of the
-   point (**the Stilts**), packed tenements at the river mouth (**the Mouth**), terraces and row houses along the coast
-   road and the north road (**Old Town**). Raids made them build a **wall** across the neck of land from the coast to the
-   river, with a gate on the north road. Fields and homesteads spread up the valley **outside the wall**.
-4. **The Reach (6600 to now, 6650).** Slow ships came back. The Fray Compact reopened the old landing field as a
-   **star port**, and trade money flowed again: warehouses and quays on the far bank (**Riverport**), factories and a
-   refinery on drained salt marsh further east (**Saltmarsh Works**), villas for the rich round the Crown's slopes
-   (**Crown Heights**) and newer flats on the **Terraces** above the river. A new city hall stands in the Spires on the
-   old survey plaza. The Compact plans an elevated highway down the valley and a megastructure in the core, but neither
-   is built yet.
+## The lore: what Thalassa is
 
-What this means on the ground: the oldest, tallest, most ruined buildings are in the middle; the poorest are on the
-water; the richest are on the hill; the newest are industrial, on the far bank; the food is outside the wall.
+**What RimWorld says** (rimworldwiki, Lore and Empire pages): urbworlds are planets covered by huge, crowded cities
+(Avenna, Essalon, Euterpe and others are named; Euterpe kept an archive of the Ordo Historia). Backstories paint them as
+places of street urchins, gangs, vat-grown workers and politicians, with a rich top and a vast poor bottom. The Empire
+is a refugee society from the techno-feudal glitterworld Sophiamunda that fled with its fleet: a feudal ladder of
+hereditary titles (freeholder up to stellarch, who governs a star system) under a distant emperor, Byzantine in flavour,
+with an imperial church, attuned (psychic) nobles, grand ships and shuttles, and tribute. It trades only with people who
+hold titles. Our names for all of this: **sprawl world**, **the Concord**, **resonance**, **attuned** (`naming.md`).
 
-## Geography (1 km tile, origin south-west, y north)
+**Our story for Thalassa** (fits `lore.md`):
+- **Lattice age.** This coast was a sprawl: seven cities, the **Seven Shores**, grew round seven buried **Sleeper**
+  cores that the Lattice used as relay nodes. Thalassa's core lies under the headland now called the **Palatine**. The
+  towers of the core (the **Lattice Spires**, 60 to 140 storeys) are from then: pale ceramic, a standard nobody can
+  match now.
+- **The Hush (6312) and the Fray.** Relays dead, the towers' lifts, air and power failed. People moved down: the upper
+  floors were stripped and sealed (our shell storeys), the lower floors packed. Thalassa rotted like every sprawl world:
+  gangs, guild bosses, water riots, a great flood that drowned the south-west quarter (the **Drowned Coast**). The guilds
+  kept the docks, the **Sunhouse** fusion plant (half its reactors still run) and the water works going.
+- **The Reach: the Concord comes (6604).** Concord ships arrived for the Sleeper cores: near a dreaming Sleeper,
+  resonance is strong, and the Concord's attuned nobles draw their power from it. By treaty with the guilds and by
+  force where that failed, the Concord took all seven cores in ten years. Each city became a **vassal city** under a
+  **count** (or countess) who lives on top of the city's Sleeper, and the whole world answers to an **exarch** (our name
+  for RimWorld's stellarch) who rules from the capital shore, **Basileia**, across the sea. Thalassa's count is generated
+  with the world (name, house and traits, like any titled pawn).
+- **Thalassa now (6650).** About 2 million people. The count and the Concord court hold the Palatine; the guilds run the
+  city's business from the **Commons Hall** under the count's charter; the **Watch** keeps order where it can. Every
+  season the **tithe** goes up to the exarch: silver, goods, prisoners and attuned children for the Concord's choirs.
+  The Concord brought back shields, shuttles and lumen medicine, for those with titles. The poor see the Palatine's
+  domes lit over the bay and live under highways.
 
-| Feature | Where | Notes |
+The other six cities (Basileia, Kyrene, Myra, Sardis, Tarsa, Phocaea; listed in `naming.md`) exist on the
+world map as city sites with their own counts. They are built later by the same generator with other seeds and
+weights (Basileia bigger, with the exarch's palace); v1 shows them only on the world map and in dialogue (envoys,
+caravans, tithe ships).
+
+### What the lore means in play
+
+| Thing | How it works in the game |
+|---|---|
+| Faction | Thalassa is its own faction under the Concord (`Concord` faction family): goodwill with Thalassa and with the Concord are linked (half of a change passes to the other) |
+| Titles | RimWorld's royal titles (our names, `naming.md`) gate the city: anyone may enter the public districts; trading with Concord merchants, entering the Palatine and docking a shuttle need a title (RimWorld's rules: knight for caravans, baron for ships) |
+| Tithe | RimWorld's royal tribute collector becomes the Concord's tithe collector: sells favour for goods; his shuttle flies from the Palatine field |
+| Checkpoints | Palatine Gate and the core's checkpoints search visitors: contraband (drugs, guns in hand) is taken or fought over |
+| Districts and danger | each district has a danger level for raids and ambushes: Palatine 0, Crown Centre and Highgarden 1, Harbourside and Stacks 2, Furnace 2, Drowned Coast 3, Greenbelt camps 3 |
+| Resonance | near the Palatine (within 1 km of the core) resonance powers gain focus faster (RimWorld anima/psychic idea, our numbers later) |
+| Attacks on the city | attacking Thalassa makes the Concord hostile; the Concord answers with troopers and shuttles (RimWorld Empire raid rules) |
+
+## Size and world tiles (changes the towns plan)
+
+Thalassa is a **cluster of world tiles**, not one 1 km map: the city proper is about 4.3 x 4.8 km (tiles A1 to D5,
+plus the wall line in column E), and the **Greenbelt** (farms, landfill, camps) fills column E and the tiles beyond.
+Every tile is a normal 1 km map made by the city generator when the player visits it. From any city tile the rest of
+the city shows as a **skyline** (far tiles drawn as merged low-detail meshes, HLOD), so it always reads as a megacity.
+
+- **First playable tiles (v1):** **B3** (Palatine Gate, garrison edge, west core, Lumen Clinic, cable car), **C3**
+  (heart of the core: Commons Hall on Commons Square, Guild Exchange and Central Station, Lattice Spires, the ring),
+  **C4** (river mouth: Night Market, fish market, the North Bridge, edge of Harbourside). These three hold the most
+  sneed wants to see: towers, the Concord, the night market, the highway, the water.
+- **Later:** the other tiles in this order: D4/D5 Harbourside, B5/C5 North Arm docks, C2/C1 Stacks, A3 Palatine (needs
+  the palace set pieces), A1/A2/B1/B2 Drowned Coast, D1/D2 Furnace, D3 Highgarden, E column Greenbelt.
+- **Structure budget:** up to 300 structures per tile (buildings, shells and big props; fences and road props don't
+  count). Atlas counts: C3 about 160 footprints, C4 about 190, B3 about 120 (each footprint may be a preset or a shell
+  tower), so every first tile fits.
+- **People:** 300 to 500 simulated per tile near the player (towns plan T7 background mode for the rest).
+- **Tile seams:** roads, highways, rivers and the coast cross tile edges at fixed points from the city layout file, so
+  two neighbouring tiles always line up. Buildings never straddle an edge (plots crossing it are dropped).
+
+## Geography
+
+| Feature | Where (metres, origin south-west, y north) | Notes |
 |---|---|---|
-| The sea | south and south-west, coast from (0, 420) round the point to (1000, 40) | the bay opens south |
-| Landing Point | the rocky point at about (230, 200) | star port on its tip, the old relay mast beside it |
-| The river | from the north-east corner (1000, 790) down to its mouth at (540, 70) | 28 m wide upstream, 80 m at the mouth; one bridge (Old Bridge) |
-| The Crown | hill centred (420, 570), 95 m radius, about 30 m high | sealed Sleeper vault on top (a fenced ruin; later a dungeon or quest) |
-| Old wall | from the west coast (0, 720) round to the river (790, 560) | Fray-era block and scrap wall with towers; North Gate on the North Road |
-| Tide flats | west of the point, up to 40 m out | the Stilts stand on piles here |
-| Salt marsh | east of the river, drained | flat, where the Works stand |
-
-Levelling: the generator levels each plot as a town does (max 3 m cut), lets streets follow the ground, and keeps the
-Crown as a real hill.
+| Sapphire Sea | west and south | open ocean, coral shallows 50-120 m off the coast |
+| Harbour Bay | 900-2450, 3250-4300 | the city's deep-water bay, closed by the storm barrier between the North Arm tip (900, 4100) and the Palatine headland (520, 3120) |
+| Palatine headland | 380-1330, 2420-3500 | rocky hill 35 m high over the sea; the Sleeper core 120 m under it |
+| Kessa River | in from the east at (5000, 2700), mouth at (2250, 3400) | 70 m wide, tidal, walled banks in the city; splits Harbourside from the core and Highgarden |
+| Highgarden hills | 2600-4300, 1700-3000 | hills to 60 m; the reservoir (3600, 2150) in a valley behind a dam |
+| The Lagoon | 300-2000, 300-1900 | shallow (1-3 m) lagoon behind a sand spit; the Drowned Coast stands in it |
+| South coast | (1750, 620) to (5000, 150) | low, sandy; the Furnace's cooling water and the sewage outfall |
+| Outer wall | (4300, 200) north to (3400, 5000) | Fray-era wall, patched by the Concord: 6 m, gates at the Landgate and Furnace Gate |
 
 ## Districts
 
-| District | Era | Feel | Height | Buildings (presets) | About |
-|---|---|---|---|---|---|
-| **The Spires** (core) | Lattice, re-used | the dense old centre: a 100 m grid turned 20 degrees (the survey's axis), towers, arcades, plazas, the city hall | towers 36 to 66 m (shells above level 1) | high-rise, office, shop row, car park; city hall and plaza, megastructure site | 30 |
-| **The Landing** | Lattice, reopened | star port, old warehouses, the relay mast ruin, docks on the point | up to 12 m | star port, warehouse, shop row, office | 5 |
-| **The Mouth** | Fray | packed tenements and shacks at the river mouth, fish market on the shore | up to 21 m | tenement, shack row, shop row; fish market | 12 |
-| **The Stilts** | Fray | stilt shacks on piles over the tide flats, boardwalks, boats | up to 6 m | stilt house, shack row, tenement on land | 14 |
-| **Old Town** | Fray | crooked streets of row houses, flats and corner shops along the coast and north roads | up to 21 m | apartments, tenement, shop row, cottage, corner shop; police station | 60 |
-| **Crown Heights** | Reach | villas and gardens on the Crown's slopes, a ring road, guards | up to 9 m | cottage (villa), apartments | 25 |
-| **The Terraces** | Reach | newer flats above the river, the hospital | up to 9 m | apartments, cottage, corner shop, tenement; hospital | 13 |
-| **Riverport** | Reach | quays, cranes, containers, cold stores on the far bank | up to 12 m (cranes 35 m) | warehouse, container yard, cold store | 12 |
-| **Saltmarsh Works** | Reach | factories, refinery, power plant on drained marsh | up to 12 m (chimneys 40 m) | factory, warehouse, refinery, workshop; power plant | 36 |
-| **The farms** (outside the wall) | all eras | paddies, plantations and homesteads up the valley | up to 9 m | cottage (homestead), barn, hydroponics barn; fields | 30 |
+| District | Tiles | Kind (layout role) | Built form | Heights | Who | Street grid |
+|---|---|---|---|---|---|---|
+| **The Palatine** | A3, B3 | the seat of power on a headland | Count's palace with its domed throne hall, gardens, garrison, chapel, shuttle field, shield pylon, sky guns; walls and one gate | palace 3-5 storeys, domes to 40 m | count, court, Concord troopers, attuned | formal axes, no through roads |
+| **Crown Centre** | B3, C3, B2, C2 | the dense tower core inside the Ring | Lattice super towers and arcologies on podiums, guild towers, Commons Square, Grand Bazaar, Tithe Court, Central Station | 12-60 storeys, 7 super towers 60-140 | guilds, clerks, shopkeepers, Watch; nobody lives in shells | 95 m blocks turned 20 degrees, broken by plazas |
+| **Harbourside** | C4, D4, D5, C5 | the crowded port quarter across the river | tenement canyons, shop rows, Night Market lanes, fish market, Watch HQ, bonded warehouses on the quays | 3-16 storeys, packed | dockers, fishers, traders, gangs | 75 m blocks turned 35 degrees to the shore, alleys inside |
+| **North Arm docks** | B5, C5 | the port | container port with quay cranes, the Tithe Docks, shipyard and dry dock, fuel jetty | sheds, cranes 50 m | dock crews, Concord customs | long quays, rail spurs |
+| **Highgarden** | D3, D2 | the rich hills | guild villas on contour lanes, Envoys' Row (embassies of the six sister cities), botanic garden, reservoir and water works; private security | 2-4 storeys, a few 10-30 storey towers by the Ring | guild masters, envoys, Concord officials | winding lanes, gated |
+| **The Stacks** | C1, C2, B2 | the housing belt | 100 x 60 m megablock arcologies, vertical farm towers, paste works, charity hospital, pit arena, shrine, schools, markets under the blocks | 15-40 storeys | most of the city's workers | 150 m superblocks turned -12 degrees |
+| **The Furnace** | D1, D2, C1 | the industrial and utility belt | Sunhouse fusion plant, gas turbines and tank farm, smelter and foundry, chem works, sewage works, grid control | 1-4 storeys of sheds, stacks and towers to 80 m | shift workers, engineers | 160 m plots |
+| **Drowned Coast** | A1, A2, B1, B2 | the drowned slum on the lagoon | flooded resort towers standing in the water, stilt town, canals, boat market, smugglers' wharf, broken sea wall | stilts 1 storey; towers 10-25 storeys, lower 3 flooded | the poor, outcasts, smugglers, gangs | canals and boardwalks |
+| **Greenbelt** | column E and beyond | outside the wall | plantations, rice paddies by the river, farm hamlets with vertical farms, Scrap Mountain landfill, outcast camps, jungle | farms 1-2 storeys | farmers, scavengers, raiders | farm tracks |
 
-"About" = structures on seeds 42, 7, 99 and 1234 (232 to 246 in all). The generator's budget is **250**.
+## Transport
 
-## Roads
-
-Roads are hand-drawn polylines in the city's layout file (traced, like the town templates), not a grid:
-
-| Road | Width (with pavements) | Runs |
-|---|---|---|
-| Coast Road | 16 m | west map edge along the coast to the Spires |
-| North Road | 16 m | the world road in from the north, through the North Gate, down to the Spires |
-| Landing Way | 20 m | the point to the Old Bridge along the old waterfront: the main street |
-| Old Bridge | 14 m | across the river to Riverport |
-| East Road | 16 m | Riverport through the Works to the east edge |
-| Dock Road, Dock Link | 12 to 14 m | the quays |
-| River Road | 14 m | up the west bank to the north-east corner |
-| Crown Ring | 10 m | round the hill |
-| Heights Lane, Old Town lanes, Terrace lanes, Mouth lanes, Works lanes | 8 to 12 m | the organic side streets |
-| Boardwalk, Stilt Walk | 6 to 8 m | timber walkways over the flats (new road kind `Boardwalk`) |
-| Spires streets | 12 m | the only grid: 100 m apart, turned 20 degrees, clipped to the Spires |
-| Farm tracks | 8 m | gravel tracks out to the homesteads (`Track` kind) |
-
-Road kinds: `Road` (10 m) and `Street` (7 m) from city roads PR 647, `Track` for farm tracks, plus two new data kinds,
-`Boardwalk` (timber deck on piles, no kerbs) and `Boulevard` (Landing Way: two carriageways and a planted median).
-
-## How the generator lays it out (city step 14)
-
-1. **Geography** from the layout file: coast polygon, river line and widths, the Crown, the wall line, tide flats.
-2. **Districts**: polygons in a fixed order (Landing, Spires, Stilts, Mouth, Riverport, Works, Heights, Terraces, Old
-   Town, farms), each clipped to land and to what earlier ones took. The Stilts may reach 40 m out over the water.
-3. **Roads**: lay the polylines with the city roads planner (junctions, crossings, pavements, kerbs).
-4. **Landmarks** at fixed spots (table below).
-5. **Frontage plots**: walk both sides of every road; at each step pick a preset by the district's weights, turn it to
-   face the road, set it back by the district's setback, and keep it if it is inside its district, off roads, water
-   (except stilt houses), the Crown top and the highway corridor, and at least 3 m from every other plot. Then skip
-   ahead by the plot width plus the district's gap.
-6. **Core fill**: in the Spires, try towers and offices on a 20 m lattice along the grid's axis inside the blocks.
-7. **Budget**: past 250 structures, drop farm homesteads furthest from the wall first.
-8. **Fields and yards**: what is left of the farms becomes fields (crops by biome), pens and orchards; Old Town and the
-   Terraces get small yards and gardens behind plots.
-9. Hand the plots to the town brain (T0 owner: Lantern Bay's faction; T3 orders per district).
-
-| District | Preset weights | Gap along road | Setback |
+| Network | What | Where | Build notes |
 |---|---|---|---|
-| Spires | high-rise 6, office 3, shop row 2, car park 1 | 3-6 m | 2 m |
-| Landing | shop row 4, warehouse 3, office 3 | 4-10 m | 3 m |
-| Mouth | tenement 4, shack row 3, shop row 2 | 2-6 m | 2 m |
-| Stilts | shack row 5, stilt house 4, tenement 2 | 2-5 m | 1 m |
-| Old Town | apartments 4, tenement 3, shop row 2, cottage 2, corner shop 1 | 4-10 m | 3 m |
-| Crown Heights | cottage 6, apartments 2 | 10-18 m | 6 m |
-| Terraces | cottage 4, apartments 4, corner shop 1, tenement 1 | 6-14 m | 4 m |
-| Riverport | warehouse 4, container yard 3, cold store 3 | 6-14 m | 4 m |
-| Works | factory 4, warehouse 3, refinery 2, workshop 2 | 8-20 m | 6 m |
-| Farms | cottage 4, barn 3, hydroponics 2 | 70-160 m | 10 m |
+| **Ring Expressway** | elevated 6-lane ring, deck 24 m wide, 10-14 m up, piers every 40 m | round Crown Centre (about 1.3 x 1.5 km) | new road kind `Expressway` (deck on piers; streets run under it); interchanges where spokes meet it |
+| **Coast Highway** | elevated 4-lane, 18 m | North Arm, across the storm barrier, past the Palatine, on a causeway along the lagoon, along the south coast to the Furnace Gate | on top of the storm barrier for 1.1 km |
+| **Spokes** | elevated 4-lane, 18 m | East Spoke to the Landgate and the world road; South Spoke through the Stacks to the Furnace; North Bridge across the river to Harbourside and the docks; Harbour Road east to the farms | ramps down to street level every 400-600 m |
+| **Maglev** | elevated twin track, 10 m deck, 12-16 m up | shuttle field to Central Station, the Stacks and the Sunhouse | stations 60 x 20 m on the deck; one train set crosses every few minutes (decoration in v1) |
+| **Streets** | avenues 20 m, streets 12 m, lanes 8 m | per district table above | city roads PR 647 kinds plus `Expressway`, `Boulevard`, `Boardwalk` |
+| **Cable car** | 2-cabin aerial line | Lumen Clinic to the Palatine (720 m) | nobles' route that skips the gate |
+| **Water** | ferries and water taxis | bay, river, lagoon canals | boats moored at piers (props); ferry route as decoration |
+| **Shuttles** | Concord shuttles | Palatine field (4 pads) | RimWorld Empire shuttle visits land here |
+| **Checkpoints** | barriers, scanners, troopers | Palatine Gate; Ring ramps into the core; Landgate; Furnace Gate | gatehouse preset grown into `CT_Checkpoint` |
 
-The check script that drew the picture and the counts is `/mnt/project-files/city-specs/tools/city2.py` (shapely; not in
-the repo). It is the reference for step 14, which ports it to sim C++ with tests and the `Rng`.
+## Utilities and services (what the city needs to work)
+
+Every system has a real building on the map, a line on the atlas or both, so a visitor sees how the city runs and a
+raider can hit it. Systems are simulated per tile only as far as they show (see "Game effect").
+
+| System | Buildings and lines | Where | Game effect |
+|---|---|---|---|
+| **Power** | Sunhouse fusion plant (Lattice, 2 of 6 reactors running); gas turbines + tank farm; tidal turbines in the storm barrier; rooftop solar on the Stacks; grid control; substations every 300-500 m; pylons along the highways; cable tangles in the slums | Furnace, barrier, every district | a substation per tile powers its buildings; break it and the tile blacks out (lights off, doors stuck, shops shut) until the city repairs it |
+| **Water** | reservoir and dam in Highgarden; desalination plant on the Palatine's south shore; water works by the botanic garden; pumping stations; water towers on tenements; mains along the avenues; standpipes in the slums | Highgarden, Palatine, every district | water towers and standpipes are water sources for pawns; poisoning the reservoir is a later quest hook |
+| **Sewage and storm water** | sewage works + sea outfall on the south coast; storm drains and grates on every street (monsoon); the storm barrier and sea walls against surges; pumping stations on the lagoon | Furnace coast, barrier, Drowned Coast | floods in storms on the Drowned Coast and river banks (flood PR 633 / river PR 678 rules) |
+| **Waste** | Scrap Mountain landfill outside the wall; incinerator in the Furnace; skips and bin rooms; salvage yards | Greenbelt, Furnace, everywhere | scavenging spots for steel and components |
+| **Food** | plantations and rice paddies (Greenbelt); vertical farm towers (Stacks, Greenbelt); paste works (RimWorld nutrient paste, vat protein); fishing fleet + fish market; Grand Bazaar and Night Market; cold stores at the docks | Greenbelt, Stacks, Harbourside | markets are real traders with real stock (towns T5) |
+| **Transport** | see Transport | | |
+| **Trade and logistics** | container port, quay cranes, bonded warehouses, Tithe Docks, fuel jetty, truck depots | North Arm, Harbourside | trade ships and caravans spawn here |
+| **Comms** | broadcast towers on super towers; the Concord's relay mast on the Palatine (talks to Basileia and orbit); the dead Lattice relay mast in the core | Palatine, core | a quest hook for "Wake a Sleeper" (lore ending) |
+| **Law and order** | Watch HQ and Watch posts (one per tile), Tithe Court and magistrates, the Oubliette (prison under the Tithe Court), checkpoints | core, Harbourside, every tile | Watch patrols react to crimes; prisoners can be bought or freed |
+| **Fire** | fire stations (one per 2 tiles), hydrants, fire stairs on every tall building | every district | city firefighters put out fires (town brain T6 duty) |
+| **Medical** | Lumen Clinic (lumen medicine, titled only); charity hospital (Stacks); street clinics | core, Stacks | healing for pay; the Lumen Clinic sells lumen medicine and implants to titled visitors |
+| **Defence** | Concord garrison and armoury; shield pylon (low shield over the Palatine); sky guns (anti-shuttle); outer wall with towers and gates; Watch armoury | Palatine, wall | big raids on the city meet troopers; the wall stops Greenbelt raiders and Chitinid swarms |
+| **Faith and learning** | Chapel of Resonance (the Concord's church and school of the attuned); Shrine of the Sleeper (the city's old creed); schools under the megablocks; the Ordo-like archive in the Guild Exchange (later) | Palatine, Stacks, core | creeds and rituals later |
+| **Death** | crematorium and reclamation (bodies are rendered, as on any sprawl world); a small walled cemetery for the rich in Highgarden | Stacks edge, Highgarden | |
+| **Leisure and vice** | pit arena, night market bars, bathhouses on the lagoon, gambling dens in flooded towers | Stacks, Harbourside, Drowned Coast | recreation for visiting pawns; fight quests at the arena |
 
 ## Landmarks
 
-| Landmark | Preset | Centre (m) | Turn | Notes |
+Positions are atlas metres; presets and set pieces are in `city-buildings.md` (new ones marked new).
+
+| # | Landmark | Centre | Tile | Building |
 |---|---|---|---|---|
-| Star port | star port (PR 646), 70 x 60 | 235, 230 | -15 | on Landing Point |
-| Old relay mast | ruin, 12 x 12 | 180, 268 | 0 | Lattice relay mast, 40 m lattice tower, dead; climbable later |
-| City hall and plaza | town hall `19_townhall` on a 60 x 46 m plaza | 455, 300 | 20 | on the old survey plaza in the Spires |
-| Megastructure site | reserved, 50 x 50 | 560, 400 | 20 | fenced site: hoardings, cabins, tower crane |
-| Police station | `CT_Police` | 300, 470 | 10 | Old Town edge, by the North Road |
-| Hospital | `CT_Hospital` | 640, 560 | 45 | the Terraces, by the River Road |
-| Power plant | `CT_PowerPlant` | 900, 260 | 8 | Saltmarsh Works |
-| Fish market | market zone, 40 x 24 | 470, 120 | -20 | on the Mouth's shore, stalls and boats |
-| Sleeper vault | ruin, 40 x 40 | 420, 570 | 0 | sealed, on top of the Crown |
-| North Gate | gatehouse preset 13 | 258, 752 | -4 | where the North Road crosses the old wall |
+| 1 | Count's Palace and Throne Hall | 850, 2850 | A3 | `CT_Palace` (new set piece) |
+| 2 | Sleeper Vault gate (under the palace) | 760, 2740 | A3 | `CT_P_VaultGate` |
+| 3 | Concord shuttle field | 880, 3240 | A4 | 4 x `CT_ShuttlePad` (new) |
+| 4 | Garrison and armoury | 1120, 2600 | B3 | `CT_Garrison` (new) |
+| 5 | Chapel of Resonance | 630, 2660 | A3 | `CT_Chapel` (new) |
+| 6 | Palatine Gate | 1290, 2700 | B3 | `CT_Checkpoint` (new, large) |
+| 7 | Shield pylon and sky guns | 560, 2980 | A3 | `CT_ShieldPylon` (new) |
+| 8 | Commons Hall on Commons Square | 1850, 2350 | B3 | `19_townhall` on a 70 x 50 m square |
+| 9 | Lattice Spires (7 super towers) | 2050, 2800 | C3 | `CT_SuperTower` (new) |
+| 10 | Guild Exchange and Central Station | 2000, 2560 | C3 | `CT_SuperTower` + `CT_MaglevStation` (new) |
+| 11 | Tithe Court, magistrates, the Oubliette | 1580, 2150 | B3 | `CT_TitheCourt` (new) |
+| 12 | Grand Bazaar | 1700, 1980 | B2 | market zone 80 x 50 under a canopy |
+| 13 | Lumen Clinic | 1500, 2650 | B3 | `CT_Hospital` (lumen fit-out) + cable car station |
+| 14 | Dead Lattice relay mast | 2350, 3050 | C4 | `CT_P_RelayMast` |
+| 15 | Night Market | 2750, 3700 | C4 | market lanes (`CT_P_MarketStall`, tarps, cable spans) |
+| 16 | Tithe Docks and bonded stores | 2420, 4050 | C5 | warehouses + `CT_ContainerYard` |
+| 17 | Container port | 1800, 4330 | B5 | `CT_ContainerYard` x 4, quay cranes |
+| 18 | Shipyard and dry dock | 1100, 4230 | B5 | later |
+| 19 | Fish market and fleet | 2560, 3560 | C4 | market zone 40 x 24 + boats |
+| 20 | Storm barrier (Coast Highway on top) | 700, 3620 | A4 | `CT_BarrierSegment` (new) |
+| 21 | Desalination plant | 640, 2480 | A3 | `CT_Desal` (new, later) |
+| 22 | Watch HQ | 3100, 3880 | D4 | `CT_Police` (large variant) |
+| 23 | Tenement canyons | 3300, 4250 | D5 | district fill |
+| 24 | Guild villas | 3300, 2600 | D3 | cottage 18 grown into `CT_Villa` (new) |
+| 25 | Envoys' Row | 2850, 2280 | C3/D3 | `CT_Villa` + flags of the six cities |
+| 26 | Reservoir and dam | 3600, 2150 | D3 | terrain + dam set piece (later) |
+| 27 | Botanic garden and water works | 3050, 1980 | D2 | glass houses (PR 636) + `CT_PumpStation` (new) |
+| 28 | Landgate | 4250, 2300 | E3 | `CT_Checkpoint` in the wall |
+| 29 | Megablock arcologies | 2150, 1250 | C2 | `CT_Megablock` (new) |
+| 30 | Paste works | 2450, 1350 | C2 | `CT_PasteWorks` (new) |
+| 31 | Vertical farm towers | 1900, 1050 | B2/C2 | `CT_VertFarm` (new) |
+| 32 | Charity hospital | 1700, 1450 | B2 | `CT_Hospital` |
+| 33 | Pit arena | 2250, 800 | C1 | `CT_Arena` (new, later) |
+| 34 | Shrine of the Sleeper | 1600, 1720 | B2 | `CT_Shrine` (new, later) |
+| 35 | Crematorium and reclamation | 2650, 1600 | C2 | later |
+| 36 | Sunhouse fusion plant | 3300, 700 | D1 | `CT_Sunhouse` (new, skyline only in v1) |
+| 37 | Gas turbines and tank farm | 3800, 520 | D1 | `CT_PowerPlant` + tanks |
+| 38 | Smelter and foundry | 3050, 1100 | D2 | `CT_Factory` large |
+| 39 | Chem works | 3700, 1250 | D2 | refinery 16 + tanks |
+| 40 | Sewage works and outfall | 2700, 520 | C1 | later |
+| 41 | Grid control and substations | 3550, 1450 | D2 | `CT_Substation` (new) |
+| 42 | Furnace Gate | 4280, 330 | E1 | `CT_Checkpoint` |
+| 43 | Flooded resort towers | 750, 950 | A1 | `CT_HighRise` with flooded lower floors |
+| 44 | Stilt town | 1250, 850 | B1 | `CT_Stilt` |
+| 45 | Boat market on the canals | 1100, 1350 | B2 | market on boardwalks |
+| 46 | Smugglers' wharf | 620, 600 | A1 | later |
+| 47 | Broken sea wall | 1000, 1700 | B2 | `CT_W_FrayWall` + breaches |
+| 48-52 | Plantations, rice paddies, Scrap Mountain, farm hamlets, outcast camps | column E | E1-E5 | fringe rules (below) |
 
-## The fringe: farms round the city
+## How the generator lays it out (towns step 14, now per tile)
 
-Lantern Bay's own tile holds the city and the first farms outside the wall. The **8 world tiles round it** are its
-fringe. When the player visits one, the map is made with fringe rules: mostly fields (rice paddies by the river,
-plantations on slopes, pens), homesteads every 150 to 300 m along farm tracks (cottage, barn, hydroponics, water tank,
-fences), a roadside hamlet where the world road crosses (4 to 8 buildings, a trade stall), and normal jungle beyond.
-Fringe people belong to Lantern Bay's faction, so raiding a farm angers the city. Fringe tiles use the town planner
-(towns step 2) with a "homestead" template; no new art.
+1. **City layout file** (`data/cities/thalassa.json`, written in step 14 from the check script): coast, river,
+   lagoon, hills (height field), district polygons, highway and maglev polylines, wall line, landmark list, tile seam
+   points. One file for the whole city; a tile reads only what touches it plus a 200 m margin.
+2. **Terrain**: land, water, hills, river banks walled in the city; the Palatine rock.
+3. **Elevated layer first**: highway decks, ramps, maglev, piers every 40 m; nothing may be placed on a pier spot,
+   and only roads, car parks, markets and shacks may go under a deck.
+4. **Landmarks** at fixed spots.
+5. **Streets per district**: the district's grid (spacing, turn) clipped to the district, then bent by up to 8 m per
+   300 m with seeded noise so lines are never ruler-straight; Highgarden gets contour lanes; Drowned Coast gets canals
+   and boardwalks; the Palatine only its axes.
+6. **Block fill**: per block, place presets or shell towers by the district weights (table below), largest first,
+   frontage to the street, 3 m apart, until the block's fill rate is reached; leftover becomes yards, car parks or
+   courtyards.
+7. **Utilities pass**: a substation and a Watch post per tile, water towers on every third tenement roof, standpipes
+   in slums, hydrants every 80 m, pylons along highways, cable spans between slum buildings.
+8. **Budget**: past 300 structures per tile, drop the smallest fill buildings furthest from the tile's centre.
+9. **Skyline**: tiles round the visited one are drawn as merged far meshes from the same layout (no sim).
+10. Hand plots to the town brain (T0 owner Thalassa; T3 orders per district).
 
-## Elevated highway and megastructure (later)
+| District | Weights (presets and shells) | Fill | Storeys (shell range) |
+|---|---|---|---|
+| Crown Centre | super tower 1 (fixed spots), high-rise 6, office 4, shop row 2, car park 1 | 0.8 | 12-60 |
+| Harbourside | tenement 6, shop row 3, corner shop 2, warehouse 1, high-rise 1 | 0.85 | 3-16 |
+| North Arm docks | container yard 4, warehouse 4, cold store 2, factory 1 | 0.6 | 1-3 |
+| Highgarden | villa 6, apartments 2, high-rise 1 (by the Ring only) | 0.3 | 2-30 |
+| The Stacks | megablock 3, vertical farm 1, tenement 3, shop row 2, school (apartments plan) 1 | 0.7 | 15-40 |
+| The Furnace | factory 4, warehouse 3, refinery 2, power plant 1, substation 1 | 0.55 | 1-4 |
+| Drowned Coast | stilt house 6, shack row 4, flooded high-rise 1 | 0.5 | 1, towers 10-25 |
+| Greenbelt | fringe rules | | |
 
-From the towns plan: built at street level first. The Compact's highway will come down the river valley from the
-north-east, on the west bank above the River Road, and stop at the Spires' edge (later it crosses into the core on a
-viaduct). The corridor (28 m wide, pink) is kept free of buildings now; pillar spots every 40 m along it. The
-megastructure goes on its reserved site in the Spires.
+## The Greenbelt (outside the wall)
+
+The E column and the tiles beyond are the city's fringe: plantations (sugar, fruit, coffee) on slopes, rice paddies
+along the river, farm hamlets of 4-8 buildings with a vertical farm tower, Scrap Mountain (a landfill hill of city
+waste with scavengers), outcast camps (shacks, burn barrels; hostile or neutral) and jungle. Farm people belong to
+Thalassa. Fringe tiles use the town planner with a "homestead" template, as in the earlier plan.
 
 ## Street dressing and people by district
 
-All from the city roads kit (`RD_*`) and the city props (`city-buildings.md`).
-
-| District | Dressing | People (who lives and works here) |
+| District | Dressing | People |
 |---|---|---|
-| Spires | lamps, palms in grates, bus shelters, kiosks, bollards at plazas, a few lit signs (no brands), billboards on roofs, Lattice-era plaques and dead info pillars | office and shop workers, city hall, guards; nobody lives in shells |
-| Landing | bollards, cargo pallets, fuel bowsers, the mast's fence | star port crews, traders |
-| Mouth and Stilts | cable tangles, washing lines, tarps, burn barrels, boats pulled up, nets, posters and graffiti (decals) | fishers, traders, the poor; tenements 16 beds, shacks 8, stilt houses 3 |
-| Old Town | street trees, low walls, letter boxes, parked wrecks, market stalls at corners | most of the city's workers |
-| Crown Heights | hedges, gates, guard posts, garden lamps | merchants and officials |
-| Terraces | trees, benches, bus stop | families, hospital staff |
-| Riverport and Works | chain-link, skips, pipe racks, truck wrecks, cranes, drums | dock and factory workers (few live here) |
-| Farms | farm fences, water tanks, scarecrows, irrigation channels | farmers |
+| Palatine | gravel walks, clipped hedges, fountains, Concord banners, statues of past counts, guard posts, floodlights on the domes | court, troopers in armour, attuned, servants |
+| Crown Centre | palms in grates, kiosks, info pillars (dead Lattice ones and new ones), lit signs at night (generic, a few), billboards on podiums, bus shelters, steam from grates, cable car pylons | guild clerks, shoppers, Watch, beggars at the Ring's feet |
+| Harbourside | cable tangles, tarps, washing, shop shutters, market stalls, lanterns over the Night Market lanes, graffiti decals, fish crates, nets | dockers, fishers, stall keepers, gangs |
+| North Arm | containers, quay cranes, bollards, fuel pipes, rail spurs, Concord customs posts | dock crews, customs |
+| Highgarden | hedges, gates, garden lamps, security posts, flags at Envoys' Row | rich families, envoys, private guards |
+| The Stacks | market under the blocks, laundry between towers, water tanks, solar on roofs, paste queues, kids' murals (decals), shrines | workers and families |
+| The Furnace | pipe racks, chain-link, steam, chimneys, pylons, tank farms, trucks | shift workers |
+| Drowned Coast | boardwalks, boats, nets, rafts, stilt shacks, half-sunk cars, lanterns, flooded lobbies | the poor, smugglers |
 
-The city keeps 300 to 500 people (towns plan T7): full detail near the player, background mode elsewhere.
+## Concept art (ChatGPT in sneed's Chrome)
+
+Made 20 December: pictures 1, 2 and 4 below plus layout B's, side by side in `city-layout-b.md` (chat "THALASSA
+Concept Art"; troopers in white armour in picture 2 read too much like a famous film's and must not be used as a
+reference; the night market's blue-and-gold tithe officer is the Concord look). The rest are made with the build (towns step 13).
+
+Made after this layout, the way the 18 presets were done (one chat, one style). Pictures go to
+`/mnt/project-files/city-specs/thalassa/concepts/` and the PC's `Rim3D_Codex\_presets\_src\concepts\` for the Astra jobs.
+Style line used in every prompt: *"Photoreal concept art for a sci-fi colony game set in 6650 on a tropical ocean
+world. A worn megacity: pale ceramic Lattice-era super towers with dark stripped upper floors and vines, patched
+concrete and scrap below, cables everywhere, palms, monsoon light; the ruling Concord's buildings are white stone and
+gold with domes and banners, clean and guarded. No real brands, no text, not a copy of any existing game or film."*
+
+1. **Aerial of the whole city** from the south-west over the sea at dusk, matching the atlas: Palatine headland with
+   domes on the left, the tower core behind the Ring Expressway, the bay and port to the north, Highgarden hills to the
+   east, the Stacks and the Furnace's stacks to the south, the Drowned Coast's flooded towers in the lagoon in front.
+2. **Crown Centre street level**: under the Ring Expressway, towers rising, Commons Square with the Commons Hall.
+3. **The Palatine**: palace and throne hall dome, garrison, shuttle on a pad, shield shimmer, the gate checkpoint.
+4. **Harbourside Night Market** at night: lanes of stalls, lanterns, cable tangles, the North Bridge above.
+5. **The Stacks**: megablock arcologies with a market under them, vertical farm towers, the maglev passing.
+6. **Drowned Coast**: stilt town and flooded resort towers in the lagoon, boats, the causeway highway behind.
+7. **The Furnace**: Sunhouse domes, gas turbines, chimneys, pylons marching to the city.
+8. **Utilities sheet**: substation, water tower, pump station, desal plant, storm barrier with turbines, checkpoint.
