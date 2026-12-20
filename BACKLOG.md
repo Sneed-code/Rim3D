@@ -140,3 +140,5 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,
   ceiling fittings over furniture, rebuild plans for destroyed preset parts, FT floor surfaces, moving kit parts.
+
+- City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.

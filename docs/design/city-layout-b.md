@@ -1,7 +1,11 @@
-# City layout B: Thalassa in the Drowned Caldera (alternative to compare, 2026-12-20)
+# City layout B: the Drowned Caldera (PARKED idea, 2026-12-20)
+
+**sneed picked layout A on 20 December** ("I like both, do A, but keep the vertical ring city as an idea if it's
+cheap in the future"). Nothing here is planned for the build. Revisit once the terrace kit exists (it would also be the
+way to build another of the Seven Shores, for example Basileia).
 
 sneed, 20 December: *"do the art but I'm not sure that's the right template, make one with that and try another too, I
-will see what's better."* Layout A (the coast districts, `city-districts.md`) stays the current plan until sneed picks.
+will see what's better."* Layout A (the coast districts, `city-districts.md`) is the plan.
 This is a clearly different second template for the same city, the same lore (a Concord vassal city on a sprawl world,
 built over a Sleeper core) and the same kit.
 
