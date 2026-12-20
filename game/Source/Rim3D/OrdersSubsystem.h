@@ -462,6 +462,10 @@ private:
 	mutable int64 DragCountFrames = 0;
 	/** A door (or anything) held over a wall: how many cells it is from the wall's corner or end each way along it. */
 	void DrawWallCounts(const USimSubsystem& Bridge) const;
+	/** A cooler's sides (sneed 2026-12-15): a blue arrow out of its cold face into the room it cools and a red one out of the
+	 *  outdoor unit's tile where the heat goes, on the ghost while placing one and on every selected cooler. */
+	void DrawCoolerArrows(const USimSubsystem& Bridge) const;
+	void DrawCoolerArrowsAt(const USimSubsystem& Bridge, const colony::CellPos& Cell, colony::Rot4 Rot) const;
 	/** What Ctrl+Z puts back: a deleted zone, or the plans a cancel took away. */
 	struct FUndoStep
 	{

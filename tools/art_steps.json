@@ -71,7 +71,7 @@
     {
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -129,8 +129,17 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/shield_real.py", "--", "game/Content/ThirdParty/Shields"]}]
     },
     {
+      "name": "astra-mechs",
+      "what": "Put the 11 war machines Astra remade (2026-12-15) where the Codex models go, and their sounds into the game",
+      "inputs": ["tools/astra_mechs/install_mechs.py", "data/defs/SoundCues/MechsAstra.json"],
+      "needs": ["codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [{"python": ["tools/astra_mechs/install_mechs.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
+      "after": ["astra-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "needs": ["blender", "codex"],
@@ -477,6 +486,25 @@
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
       "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
+      "name": "break-inside-textures",
+      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
+      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
+    },
+    {
+      "name": "breakables",
+      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
+      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes"],
+      "needs": ["blender"],
+      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
+      "run": [{"python": ["tools/breakage/list_models.py"]},
+              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
+              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
+              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
       "name": "wet-look",

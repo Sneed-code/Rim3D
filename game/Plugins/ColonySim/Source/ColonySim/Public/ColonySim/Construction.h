@@ -28,6 +28,14 @@ class PitchedRoofs;
 // through commands (docs/design/bridge.md).
 
 // One material of a site: how many its def costs and how many pawns have delivered.
+// The cell behind a one-cell in-wall building facing `rot` (its back, the hot side of a cooler: TemperatureSystem::sidesOf),
+// where its companion stands (`building.companion`).
+inline CellPos companionCellOf(CellPos cell, Rot4 rot) {
+    const int dx = rot == Rot4::East ? 1 : rot == Rot4::West ? -1 : 0;
+    const int dy = rot == Rot4::North ? 1 : rot == Rot4::South ? -1 : 0;
+    return CellPos{cell.x - dx, cell.y - dy, cell.level};
+}
+
 struct MaterialCount {
     DefId item;
     int needed = 0;
@@ -156,6 +164,19 @@ public:
     // work type), the work follows the stuff's `workToMake` factor, and the finished piece has a quality.
     bool isArt(DefId def) const;
 
+    // Built in stages (`building.phases`, docs/design/glass-houses.md "Building one"): a glass house wall's steel frame
+    // goes up first, then it is glazed. The frame stage is `frameShare` of the work and needs every material but the
+    // glazing ones (glass); the glazing needs them all. A def without phases is one stage.
+    float frameShare(DefId def) const;
+    bool isGlazingMaterial(DefId def, DefId item) const;
+    // How far a site's work may go with what has been delivered: all of it with every material in, the frame stage's
+    // share with every frame material in, else 0.
+    float workCap(const ConstructionSite& site, DefId def) const;
+    // A builder can work on the site now: it is a frame and its work is short of workCap.
+    bool canWork(const ConstructionSite& site, DefId def) const;
+    // The site is (still) in its frame stage: phased and its work short of the frame share.
+    bool framing(const ConstructionSite& site, DefId def) const;
+
     // ---- What a building costs --------------------------------------------------------------
     // True if the def is a Things def of category Building that can be built (it has
     // `stats.workToBuild`).
@@ -174,6 +195,9 @@ public:
     // it can. The same rule placeBlueprint keeps (research is the caller's: Sim checks it). The build
     // menu's ghosts ask this too (BuildPlanner, docs/design/build-menu.md).
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
+    // A building's companion (`building.companion`, a split cooler's outdoor unit; sneed 2026-12-15): planned with it on
+    // the cell behind (companionCellOf), cancelled and taken down with it. Its plan or building there, or none.
+    Entity companionOf(Entity thing) const;
     // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
     std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
     // Wall-mounted things and ceiling lights (batch 22, docs/design/codex-models.md "Batch 22"): a def with
@@ -319,6 +343,8 @@ private:
     void clearFootprint(Entity building, const CellRect& rect, bool blocksMovement, bool standable);
     int stackLimit(DefId def) const;
 
+    std::vector<float> frameShare_;              // by def: the frame stage's share of the work, 1 for one stage
+    std::vector<std::vector<DefId>> glazing_;    // by def: the glazing materials
     Map& map_;
     Things& things_;
     Plants& plants_;

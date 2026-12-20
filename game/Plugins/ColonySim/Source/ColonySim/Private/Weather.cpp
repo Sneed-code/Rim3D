@@ -64,6 +64,11 @@ Weather::Weather(const Map& map, const DefDatabase& defs, uint64_t seed, const s
         windGustMin_ = rules->numberAt("windGustRange", 0, windGustMin_);
         windGustMax_ = rules->numberAt("windGustRange", 1, windGustMax_);
         windMax_ = rules->number("windMax", windMax_);
+        for (size_t i = 0; i < 3; ++i) {
+            windLevels_[i] = rules->numberAt("windLevels", i, windLevels_[i]);
+        }
+        windTurnDays_ = std::max(0.01, rules->number("windTurnDays", windTurnDays_));
+        windWander_ = rules->number("windWander", windWander_);
         rainDeterioration_ = rules->number("rainDeteriorationFactor", rainDeterioration_);
         snowPerHour_ = rules->number("snowPercentPerHourAtRate1", snowPerHour_);
         meltLow_ = rules->number("snowMeltBelow10PerDegreeSquared", meltLow_);
@@ -331,6 +336,10 @@ void Weather::step(int64_t seconds) {
 }
 
 double Weather::wind() const {
+    return std::clamp(windStrength(), 0.0, windMax_);
+}
+
+double Weather::windStrength() const {
     if (kinds_.empty()) {
         return 1.0;  // no climate data: a steady wind of the default strength
     }
@@ -339,7 +348,47 @@ double Weather::wind() const {
     const double a = weatherLattice(seed_ ^ 0x77696E64ULL, static_cast<int64_t>(i));
     const double b = weatherLattice(seed_ ^ 0x77696E64ULL, static_cast<int64_t>(i) + 1);
     const double gust = windGustMin_ + (windGustMax_ - windGustMin_) * (a + (b - a) * weatherSmooth(x - i));
-    return std::clamp(static_cast<double>(cachedEffects().windSpeedFactor) * gust, 0.0, windMax_);
+    return std::max(0.0, static_cast<double>(cachedEffects().windSpeedFactor) * gust);
+}
+
+WindDirection Weather::windDirection() const {
+    // The prevailing direction, a turn fraction from the seed, plus a drift of up to windWander turns either way.
+    const double prevailing = weatherLattice(seed_ ^ 0x7072657661696CULL, 0);
+    const double x = static_cast<double>(now_) / (windTurnDays_ * static_cast<double>(kSecondsPerDay));
+    const double i = weatherFloor(x);
+    const double a = weatherLattice(seed_ ^ 0x7475726E73ULL, static_cast<int64_t>(i));
+    const double b = weatherLattice(seed_ ^ 0x7475726E73ULL, static_cast<int64_t>(i) + 1);
+    const double turns = prevailing + windWander_ * 2.0 * (a + (b - a) * weatherSmooth(x - i) - 0.5);
+    WindDirection out;
+    out.x = weatherCosTurns(turns);
+    out.y = weatherCosTurns(turns - 0.25);  // sin
+    const double length = std::sqrt(out.x * out.x + out.y * out.y);
+    if (length > 1e-9) {
+        out.x /= length;
+        out.y /= length;
+    }
+    return out;
+}
+
+WindLevel Weather::windLevel() const {
+    const double s = windStrength();
+    if (s >= windLevels_[2]) {
+        return WindLevel::Storm;
+    }
+    if (s >= windLevels_[1]) {
+        return WindLevel::Windy;
+    }
+    return s >= windLevels_[0] ? WindLevel::Breezy : WindLevel::Calm;
+}
+
+const char* windLevelName(WindLevel level) {
+    switch (level) {
+        case WindLevel::Calm: return "calm";
+        case WindLevel::Breezy: return "breezy";
+        case WindLevel::Windy: return "windy";
+        case WindLevel::Storm: return "storm winds";
+    }
+    return "calm";
 }
 
 // ---- What a pawn feels -----------------------------------------------------------------------

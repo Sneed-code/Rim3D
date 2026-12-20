@@ -28,7 +28,9 @@ enum class ESimAnimalPose : uint8
 	Dead,
 	Attack,  // a melee strike (models with an Attack clip), played once
 	Shoot,   // a shot (models with a Shoot clip), played once
-	Hit      // a flinch as a blow or shot lands (models with a Hit clip), played once
+	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
+	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
+	Alert    // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
 };
 
 /**
@@ -71,6 +73,9 @@ public:
 
 	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
 	void Jolt(const FVector& Direction, float Strength);
+	/** The Astra machines' extra clips and the clips with sounds keyed to them (for the smokes). */
+	int32 GetExtraClipCount() const { return Model.Extra.Num(); }
+	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
 	/** Machine breakdowns drawn (for the smokes). */
 	int32 GetBreakdowns() const { return Breakdowns; }
 
@@ -130,6 +135,24 @@ private:
 	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
+	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
+	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
+	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
+	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
+	void PlayCueAt(const FString& Cue, FName Bone);
+	/** Sounds keyed to the frames of whatever clip plays now (assets/mech_sounds.json `events`): footsteps, servos,
+	 *  shots, impacts, each from its bone. */
+	void UpdateClipSounds();
+	/** The dome, the hack beam, the EMP pulse clip, stun and its recovery, alert, aggro (MechWarfare.h). */
+	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
+		const FVector& Location, float DeltaTime);
+	/** The clip's role by asset, for its sounds (Setup). */
+	TMap<const UAnimSequence*, FName> RoleOfClip;
+	const UAnimSequence* SoundClip = nullptr;
+	float SoundClipTime = 0.0f;
+	float DomeDebt = 0.0f;
+	float HackFxIn = 0.0f;
 	/** Half the posed skeleton's size at scale 1 (a pose-fitted model), else zero: the mesh's bounds are used. */
 	FVector PoseHalfSize = FVector::ZeroVector;
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
@@ -173,10 +196,27 @@ private:
 	FVector WreckFloorAnchor = FVector::ZeroVector;
 	UPROPERTY()
 	TObjectPtr<class UStaticMeshComponent> WreckFloor;
+	// While a wreck is helped down its slab has no grip, so feet held by a heavy machine's weight slide out (CollapseWreck).
+	UPROPERTY()
+	TObjectPtr<class UPhysicalMaterial> WreckSlip;
+	bool bWreckSlipping = false;
 	bool bWreckRagdoll = false;
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
 	bool bWreckAsleep = false;
+	// How it stood when it died (bodies box top over the slab, cm) and its heaviest part's up axis then: a wreck that
+	// still stands is helped down (CollapseWreck) a few times before it may sleep.
+	float WreckStandHeight = 0.0f;
+	FVector WreckChassisUp = FVector::UpVector;
+	FName WreckChassisBone;
+	float WreckChassisHeight = 0.0f;  // its heaviest part over the slab when it died (cm): a belly-down wreck has sunk
+	FVector WreckFallWay = FVector::ForwardVector;
+	int32 WreckCollapseSteps = 0;
+	float WreckGroundZ() const;
+	bool IsWreckStillStanding() const;
+	void PowerDownWreckJoints();
+	void TipWreck(const FVector& Way, float TopSpeed);
+	void CollapseWreck();
 	FSimMachineWreck Wreck;
 	bool bWrecked = false;
 	bool bWreckCarried = false;
@@ -245,6 +285,12 @@ public:
 	bool IsWreckAsleep() const { return bWreckAsleep; }
 	/** A ragdoll wreck's physics bodies as they lie (world box; invalid when it is not a ragdoll), and a line about them for logs. */
 	FBox GetWreckBodyBox() const;
+	/** Degrees its heaviest physics body has turned away from how it stood when it died (0 = still upright). */
+	float GetWreckChassisTilt() const;
+	// How far its heaviest part sank since it died, as a share of how high it was (0 standing, 1 on the slab).
+	float GetWreckChassisDrop() const;
+	/** Times a still-standing wreck was helped down (its legs gave way). */
+	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }
