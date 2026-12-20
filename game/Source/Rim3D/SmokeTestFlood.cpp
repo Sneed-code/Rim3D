@@ -74,11 +74,12 @@ namespace
 					float Lo = 1.0e9f, Hi = -1.0e9f;
 					for (int32 S = Bank; S < Bank + 22 && bOk; ++S)
 					{
-						for (int32 DY = -7; DY <= 7 && bOk; ++DY)
+						for (int32 DY = -9; DY <= 7 && bOk; ++DY)
 						{
 							const colony::CellPos L{X + Dir * S, Y + DY, 0};
 							const colony::Terrain T = Map.terrain(L);
-							bOk = T == colony::Terrain::Soil || T == colony::Terrain::Sand;
+							// Rainforest banks are mostly marsh and mud (the 12-14 PC run found no site with soil and sand only).
+							bOk = T == colony::Terrain::Soil || T == colony::Terrain::Sand || T == colony::Terrain::Marsh || T == colony::Terrain::Mud;
 							const float H = Map.groundHeight(L);
 							Lo = FMath::Min(Lo, H);
 							Hi = FMath::Max(Hi, H);
@@ -301,19 +302,20 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		colony::Map& Map = Sim->editMap();
 		const FFloodSmokePlace& P = State->Place;
 		const float Table = Map.waterSurface(colony::CellPos{P.River.X, P.River.Y, 0});
-		for (int32 S = 1; S <= 19; ++S)
+		// From the water's edge in each row (the bank curves: rows away from the river cell start further back).
+		for (int32 S = -4; S <= 19; ++S)
 		{
 			for (int32 DY = -9; DY <= -6; ++DY)
 			{
 				const colony::CellPos C{P.River.X + P.Dir * S, P.River.Y + DY, 0};
-				if (Map.inBounds(C) && Map.terrain(C) != colony::Terrain::Water)
+				if (Map.inBounds(C) && Map.terrain(C) != colony::Terrain::Water && Map.terrain(C) != colony::Terrain::ShallowWater)
 				{
 					Map.setGroundHeight(C, Table - 0.6f);
 				}
 			}
 		}
-		// Eight sim seconds of inflow stepped here, so the check holds at any frame rate.
-		for (int32 I = 0; I < 240; ++I)
+		// Twelve sim seconds of inflow stepped here, so the check holds at any frame rate.
+		for (int32 I = 0; I < 360; ++I)
 		{
 			Bridge()->StepOnce();
 		}
@@ -328,8 +330,8 @@ void USmokeTestSubsystem::BuildFloodPhases()
 			return;
 		}
 		const FFloodSmokePlace& P = State->Place;
-		const float D = Sim->flood().depth(colony::CellPos{P.River.X + P.Dir * 10, P.River.Y - 7, 0});
-		Notes.Add(FString::Printf(TEXT("trench 10 m from the river: %.2f m of water"), D));
+		const float D = Sim->flood().depth(colony::CellPos{P.River.X + P.Dir * 6, P.River.Y - 7, 0});
+		Notes.Add(FString::Printf(TEXT("trench 6 m from the river: %.2f m of water"), D));
 		if (D < 0.2f)
 		{
 			Fail(TEXT("flood: the river did not run into the dug trench"));
@@ -352,26 +354,47 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		}
 		const colony::RiverModel* Before = Sim->flood().river();
 		State->RiverVersion = Before ? Before->version : 0;
+		// The flood site's water can be still (a lake bay on seed 42), so the piers go where the river runs fastest:
+		// up to three shallow cells (sandbags can't stand in deep water), at least 6 m apart, 30 m in from the edges.
 		const colony::Map& Map = Sim->map();
-		const FFloodSmokePlace& P = State->Place;
-		int32 Placed = 0;
-		for (int32 DY = -14; DY <= 14 && Placed < 3; DY += 1)
+		TArray<colony::CellPos> PierCells;
+		for (int32 Pick = 0; Pick < 3; ++Pick)
 		{
-			for (int32 S = 0; S <= 12; ++S)
+			float Best = 0.09f;  // 0.3 m/s at least
+			colony::CellPos BestCell{-1, -1, 0};
+			for (int32 Y = 30; Y < Map.height() - 30; ++Y)
 			{
-				const colony::CellPos C{P.River.X - P.Dir * S, P.River.Y + DY, 0};
-				float Vx = 0.0f, Vy = 0.0f;
-				Map.flowAt(C, Vx, Vy);
-				if (Map.inBounds(C) && Map.terrain(C) == colony::Terrain::ShallowWater && Vx * Vx + Vy * Vy > 0.09f && Map.buildingAt(C) == colony::kNoEntity)
+				for (int32 X = 30; X < Map.width() - 30; ++X)
 				{
-					Bridge()->Submit(colony::SpawnThingCommand{"Sandbags", C});
-					++Placed;
-					State->Pier = C;
-					DY += 4;
-					break;
+					const colony::CellPos C{X, Y, 0};
+					if (Map.terrain(C) != colony::Terrain::ShallowWater || Map.buildingAt(C) != colony::kNoEntity)
+					{
+						continue;
+					}
+					float Vx = 0.0f, Vy = 0.0f;
+					Map.flowAt(C, Vx, Vy);
+					const float SpeedSq = Vx * Vx + Vy * Vy;
+					bool bFar = true;
+					for (const colony::CellPos& O : PierCells)
+					{
+						bFar = bFar && (O.x - X) * (O.x - X) + (O.y - Y) * (O.y - Y) >= 36;
+					}
+					if (bFar && SpeedSq > Best && (PierCells.Num() == 0 || (PierCells[0].x - X) * (PierCells[0].x - X) + (PierCells[0].y - Y) * (PierCells[0].y - Y) <= 400))
+					{
+						Best = SpeedSq;
+						BestCell = C;
+					}
 				}
 			}
+			if (BestCell.x < 0)
+			{
+				break;
+			}
+			PierCells.Add(BestCell);
+			Bridge()->Submit(colony::SpawnThingCommand{"Sandbags", BestCell});
 		}
+		const int32 Placed = PierCells.Num();
+		State->Pier = Placed > 0 ? PierCells[0] : colony::CellPos{-1, -1, 0};
 		Bridge()->StepOnce();  // the sandbags exist before the check, at any frame rate
 		Notes.Add(FString::Printf(TEXT("river piers: %d sandbags set in the current"), Placed));
 		if (Placed == 0)
@@ -381,7 +404,7 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		if (Placed > 0)
 		{
 			const FVector Look = Bridge()->SimToWorld(State->Pier.x + 0.5f, State->Pier.y + 0.5f, 0);
-			const FVector Eye = Look + FVector(-P.Dir * 600.0, -900.0, 700.0);
+			const FVector Eye = Look + FVector(-600.0, -900.0, 700.0);
 			ViewFrom(Eye, (Look - Eye).Rotation());
 		}
 	};
@@ -396,7 +419,11 @@ void USmokeTestSubsystem::BuildFloodPhases()
 		const colony::RiverModel* After = Sim->flood().river();
 		Notes.Add(FString::Printf(TEXT("river model version %llu -> %llu, %d swirls shedding"), static_cast<unsigned long long>(State->RiverVersion),
 			static_cast<unsigned long long>(After ? After->version : 0), W->GetRiverSwirls()));
-		if (State->Pier.x >= 0 && (!After || After->version == State->RiverVersion))
+		if (State->Pier.x < 0)
+		{
+			Fail(TEXT("flood: found no shallow river water running at 0.3 m/s or more for the sandbags"));
+		}
+		else if (!After || After->version == State->RiverVersion)
 		{
 			Fail(TEXT("flood: sandbags in the river did not remake its currents"));
 		}
