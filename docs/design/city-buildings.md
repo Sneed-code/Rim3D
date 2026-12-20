@@ -13,18 +13,23 @@ The towns brief decided (D7) that high-rises are **shells**: the lower floors ar
 other, and the storeys above them are a solid, breakable, burnable outer shell with no inside. This doc says how
 that works, then lists the thirteen buildings, then the kit.
 
-The city is **Lantern Bay** (`city-districts.md` tells how it grew: a Lattice survey town, ruined in the Hush, patched
-through the Fray, growing again since the Reach). The kit must show those eras side by side.
+The city is **Thalassa** (`city-districts.md`): a sprawl-world megacity built round a Sleeper core in the Lattice age,
+rotted through the Fray, and since 6604 a vassal city of the **Concord**. The kit must show those eras side by side,
+plus the Concord's own clean white stone and gold. Thalassa also needs the **new buildings** listed after the
+thirteen (super towers, megablocks, the Concord's buildings, transport and utilities); their kit is CT_20 to CT_28.
 
 ## Style: "Tropic Metro"
 A worn, crowded tropical port city that grew in layers over 750 years. Three eras show in its buildings:
-- **Lattice era (the Spires, the Landing):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
+- **Lattice era (Crown Centre's super towers, the maglev, the Sunhouse):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
   deep sun fins and recessed glass, built to a standard nobody can match now; their upper floors are dark, stripped
   and weed-grown (shell storeys), their lower floors patched and lived in.
-- **Fray era (the Mouth, the Stilts, Old Town, the wall):** whatever people could build: rendered block, salvaged tower
+- **Fray era (Harbourside, the Stacks' infill, the Drowned Coast, the wall):** whatever people could build: rendered block, salvaged tower
   panels and scrap sheet, stilts over the water, cables strung everywhere.
-- **Reach era (Riverport, the Works, Crown Heights, the Terraces):** new money: steel, cladding, glass offices, Frontier
+- **Reach era (the docks, the Furnace, Highgarden):** new money: steel, cladding, glass offices, Frontier
   Tropical presets (the same kit the colonies use), cranes.
+- **Concord (the Palatine, checkpoints, the Tithe Court, the garrison):** white honed stone, gold inlay, bronze doors,
+  blue-and-gold banners with the Concord's emblem (a sunburst in a ring of seven stars), mosaic floors, domes. The only
+  buildings in the city that are clean and kept up.
 
 The materials, in short: Same climate as the Frontier Tropical kit, so the
 same staining (rain streaks, black mould, red dust at the foot), but city materials:
@@ -37,7 +42,7 @@ same staining (rain streaks, black mould, red dust at the foot), but city materi
 - **Industry:** ribbed steel cladding, sawtooth roofs, pipe racks, chain-link.
 - **Slums:** salvaged sheet, plywood, tarps, cable tangles, washing.
 - **Signs:** blank sign bands and billboard frames with decal slots for our own generic, faded signs. **No real
-  brands, no logos copied from anything, not neon everywhere**: a few lit signs in the Spires at night is the limit.
+  brands, no logos copied from anything, not neon everywhere**: a few lit signs in Crown Centre and the Night Market at night is the limit.
 - Same rules as the FT kit: separate moving parts, `Slot` sockets on storage, tint masks, A/B variants and UV
   offsets so long walls never repeat, pre-fractured chunks, `__Frame` build stages.
 
@@ -93,6 +98,31 @@ Notes:
 - **Shop stock:** gondolas, display fridges, market stalls and kiosks are storage with slots, so a city shop shows
   what it really sells (T5 trade from real stock).
 - **Hospitals and police** are not player-buildable in v1 (city-only blueprints), like shell stacks.
+
+## Thalassa's new buildings
+
+Same rules as the thirteen. "v1" = needed for the first three tiles (B3, C3, C4) and planned in step 13 now; "later"
+= planned when its tile comes up (until then it is part of the far skyline only, as a simple massing model).
+
+| Id | Building | Cells | Walkable | Shell | When | What is in it | Beds / work spots |
+|---|---|---|---|---|---|---|---|
+| CT_SuperTower | Lattice super tower | 44 x 44 | 0-3 | 60-140 (Spire) | v1 | podium of `CT_W_SpirePodium`: grand lobby (dead lift bank, guard desk), 4 shop units, food court on level 1, guild offices on levels 2-3, fire stairs both ends; above level 3 the Spire shell; storeys past 40 drawn as one far mesh | 0 / 30 |
+| CT_Megablock | Megablock arcology | 100 x 60 | 0-3 | 15-40 (Block) | later (C2) | a covered market street through the middle (stalls, paste canteen, clinic, school rooms), levels 1-3 flats off walkways round two light wells, water towers and solar on the roof | 120 / 30 |
+| CT_VertFarm | Vertical farm tower | 30 x 30 | 0-1 | 6-20 (Farm) | later | ground: packing hall, cold store, nutrient tanks; level 1: hydroponic racks (real growing zone, RimWorld hydroponics numbers) | 0 / 8 |
+| CT_Checkpoint | Checkpoint | 30 x 16 (large 40 x 20) | 0-1 | none | v1 | 2 vehicle lanes with boom barriers, walk lane with scanner arch, guard booth, search bay, 2 holding cells, guard room with arms rack; level 1: watch room over the lanes | 4 / 6 |
+| CT_Garrison | Concord garrison | 60 x 40 | 0-2 | none | v1 (edge in B3) | drill yard, armoury (arms racks), mess hall and kitchen, vehicle bay; levels 1-2: barrack rooms of troop bunks, officers' rooms, command room | 40 / 12 |
+| CT_TitheCourt | Tithe Court and the Oubliette | 50 x 40 | 0-2 | 2-4 (Office, Concord stone set later) | v1 | court room (judge's bench, dock, public benches), tithe counting hall with scales and a vault (silver), the Oubliette: 8 cells round a guarded hall at the back; level 1-2: magistrates' offices and records | 8 prisoners / 10 |
+| CT_MaglevStation | Maglev station | 60 x 20 | 0 and 3 | none | v1 | ground: ticket hall, stairs, kiosks, Watch post; level 3: two platforms of `CT_X_MagPlatform` under canopies | 0 / 3 |
+| CT_Substation | Substation | 24 x 16 | 0 | none | v1 (one per tile) | grille-fenced yard of 4 transformers, a switch house (control panels), cable trench; powers its tile (blackout when broken) | 0 / 1 |
+| CT_Villa | Guild villa | 30 x 24 | 0-1 | none | later | cottage 18 grown: walled garden, pool, guard hut, 6 rooms | 6 / 2 |
+| CT_ShuttlePad | Shuttle pad | 40 x 40 | 0 | none | later (A4) | pad with landing lights, fuel post, blast fence, control booth | 0 / 2 |
+| CT_Chapel | Chapel of Resonance | 40 x 30 | 0-1 | dome | later (A3) | domed nave with meditation spots (resonance focus), choir gallery, student cells | 12 / 4 |
+| CT_Palace | Count's Palace | 140 x 100, several blueprints | 0-3 | domes | later (A3) | throne hall (domed, double height), court rooms, banquet hall, count's apartments, vault stair to the Sleeper gate, gardens | 20 / 30 |
+| CT_ShieldPylon | Shield pylon and sky guns | 20 x 20 | 0 | tower 35 m | later (A3) | RimWorld low-shield idea at city scale (cosmetic dome in v1) | 0 / 2 |
+| CT_PasteWorks, CT_Arena, CT_Shrine, CT_Sunhouse, CT_Desal, CT_PumpStation, CT_BarrierSegment, sewage works, crematorium | utilities and services | see `city-districts.md` | | | later | skyline massing first | |
+
+Transport pieces (not buildings): the expressway deck on piers (`CT_X_*`, road kind `Expressway`) and the maglev
+(`CT_X_Mag*`, train `CT_P_MagTrain`), job CT_20 and CT_21.
 
 ## Behaviour and numbers
 Same rule as the FT kit: every piece is a child of the game def it copies (`base` below) and keeps RimWorld's numbers;
@@ -240,16 +270,22 @@ Rules as in the FT kit: every cue has a tone fallback, `check_defs` keeps cues a
   saves and replay; tests.
 - **ShellStack drawing:** instanced bays, corners, crown, gutted swap, night window lights; HLOD (city step 15).
 - **City-only blueprints:** `buildable: false` for CT_Police, CT_Hospital, CT_PowerPlant and shells.
-- **Boulevard and Boardwalk road kinds** (`city-districts.md`); boardwalks and stilt houses on piles over water.
-- **Organic city generator** (towns step 14): port `city2.py` (`city-districts.md`, How the generator lays it out).
+- **Boulevard, Boardwalk and Expressway road kinds** (`city-districts.md`); boardwalks and stilt houses on piles over
+  water; expressway decks and maglev on piers (a layer above the 4 game levels: blocks sight, not walkable in v1).
+- **City generator, per tile** (towns step 14): port `thalassa.py` (`city-districts.md`, How the generator lays it
+  out): city layout file, tile seams, district fill, utilities pass.
+- **City skyline**: far tiles as merged massing meshes from the layout file (with step 15 HLOD).
+- **Concord rules in the city**: title gates (Palatine, Concord traders), checkpoints search, tithe collector,
+  goodwill shared between Thalassa and the Concord.
+- **Tile power**: substation powers its tile; blackout when broken.
 - **Containers:** stacking snap points, climbable, storage slots, doors.
 - **Cable spans:** stretch `CT_P_CableSpan` between two wall points chosen by the generator.
 - **Tint masks** for render colours and car colours picked per building by seed.
 
 ## Build order (towns plan steps 13 to 17)
-1. Concept pictures for the 13 buildings and one picture of Lantern Bay from the sea (ChatGPT in sneed's Chrome, one style sheet, the way the 18 were done);
-   show them to sneed, do not wait.
-2. Plans for the 13 in `plans.py`, `layout.py` passes (cloud, Sonnet medium).
-3. Astra jobs CT_1 to CT_19 and CT_S, one at a time, never beside a PR test (PC queue side lane).
+1. Concept pictures: the 8 Thalassa pictures in `city-districts.md` (Concept art) first, then one per v1 building
+   (ChatGPT in sneed's Chrome, one style sheet, the way the 18 were done); show them to sneed, do not wait.
+2. Plans for the 13 and the v1 new buildings in `plans.py`, `layout.py` passes (cloud, Sonnet medium).
+3. Astra jobs CT_1 to CT_28 and CT_S, one at a time, never beside a PR test (PC queue side lane).
 4. `make_preset.py` writes defs and blueprints; Solids measuring; the `presets` smoke grows a `city` phase.
 5. ShellStack code, city generator (step 14), drawing speed (step 15).
