@@ -25,8 +25,10 @@
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
+#include "Materials/MaterialExpressionTransform.h"
 #include "Materials/MaterialExpressionTransformPosition.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
@@ -44,6 +46,11 @@ namespace
 	// Versioned: a changed sheath gets a new name, so the art step makes it fresh (one that is there is kept).
 	const TCHAR* const PlasmaSheathName = TEXT("M_PlasmaSheath3");
 	const TCHAR* const ReentryPlasmaName = TEXT("M_ReentryPlasma");
+	// Atmospheric entry heating (UEntryFxSubsystem, docs/design/entry-fx.md). Versioned like the sheath above: a changed one
+	// gets a new name in EntryFxSubsystem.cpp and here.
+	const TCHAR* const EntrySheathName = TEXT("M_EntrySheath");
+	const TCHAR* const EntryHullName = TEXT("M_EntryHullHeat");
+	const TCHAR* const EntryTrailName = TEXT("M_EntryTrail");
 	// The ground marker (docs/design/ground-markers.md), versioned with its pictures (GroundMarkerPattern::kVersion).
 	const TCHAR* const GroundMarkerFolder = TEXT("/Game/Rim3D/Generated/Markers");
 	const int32 GroundMarkerTextureSize = 1024;
@@ -458,6 +465,304 @@ namespace
 		}
 	}
 
+	/** A new unlit additive material for the entry heating, or null if it is there already. */
+	UMaterial* FightEntryNew(IAssetTools& Tools, const TCHAR* Name, bool bTwoSided, int32& Failures)
+	{
+		const FString Package = FString(FightMaterialsFolder) / Name;
+		if (FPackageName::DoesPackageExist(Package))
+		{
+			UE_LOG(LogFightMaterials, Display, TEXT("%s is there already; delete it to make it again"), *Package);
+			return nullptr;
+		}
+		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(Name, FightMaterialsFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		if (!Material)
+		{
+			UE_LOG(LogFightMaterials, Error, TEXT("Could not create %s"), *Package);
+			++Failures;
+			return nullptr;
+		}
+		Material->MaterialDomain = MD_Surface;
+		Material->BlendMode = BLEND_Additive;
+		Material->SetShadingModel(MSM_Unlit);
+		Material->TwoSided = bTwoSided;
+		Material->bUsedWithStaticLighting = false;
+		bool bRecompile = false;
+		UMaterialEditingLibrary::SetMaterialUsage(Material, MATUSAGE_SkeletalMesh, bRecompile);
+		return Material;
+	}
+
+	struct FFightEntryGraph
+	{
+		UMaterial* Material = nullptr;
+		int32 Y = 0;
+
+		UMaterialExpression* Scalar(const TCHAR* Name, float Default)
+		{
+			auto* Node = FightNode<UMaterialExpressionScalarParameter>(Material, -1400, Y += 70);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		}
+		UMaterialExpression* Vector(const TCHAR* Name, const FLinearColor& Default)
+		{
+			auto* Node = FightNode<UMaterialExpressionVectorParameter>(Material, -1400, Y += 70);
+			Node->ParameterName = Name;
+			Node->DefaultValue = Default;
+			return Node;
+		}
+		/** Where a point is in the model's own frame (cm): without this material's push when `bBeforePush`. */
+		UMaterialExpression* LocalPoint(bool bBeforePush)
+		{
+			auto* World = FightNode<UMaterialExpressionWorldPosition>(Material, -1700, Y += 70);
+			if (bBeforePush)
+			{
+				World->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+			}
+			auto* Local = FightNode<UMaterialExpressionTransformPosition>(Material, -1500, Y);
+			Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+			Local->TransformType = TRANSFORMPOSSOURCE_Local;
+			Local->Input.Connect(0, World);
+			return Local;
+		}
+		/** A world direction turned into the model's frame. */
+		UMaterialExpression* ToLocal(UMaterialExpression* WorldVector)
+		{
+			auto* Turn = FightNode<UMaterialExpressionTransform>(Material, -1500, Y += 70);
+			Turn->TransformSourceType = TRANSFORMSOURCE_World;
+			Turn->TransformType = TRANSFORM_Local;
+			Turn->Input.Connect(0, WorldVector);
+			return Turn;
+		}
+		UMaterialExpression* ToWorld(UMaterialExpression* LocalVector)
+		{
+			auto* Turn = FightNode<UMaterialExpressionTransform>(Material, -300, Y += 70);
+			Turn->TransformSourceType = TRANSFORMSOURCE_Local;
+			Turn->TransformType = TRANSFORM_World;
+			Turn->Input.Connect(0, LocalVector);
+			return Turn;
+		}
+		UMaterialExpressionCustom* Custom(const TCHAR* Description, const TCHAR* Code, std::initializer_list<TPair<const TCHAR*, UMaterialExpression*>> Inputs)
+		{
+			auto* Node = FightNode<UMaterialExpressionCustom>(Material, -700, Y += 120);
+			Node->OutputType = CMOT_Float3;
+			Node->Description = Description;
+			Node->Code = Code;
+			Node->Inputs.Reset();
+			for (const TPair<const TCHAR*, UMaterialExpression*>& In : Inputs)
+			{
+				FCustomInput& Added = Node->Inputs.AddDefaulted_GetRef();
+				Added.InputName = In.Key;
+				Added.Input.Connect(0, In.Value);
+			}
+			return Node;
+		}
+	};
+
+	/**
+	 * M_EntrySheath (sneed 2026-12-21: "a realistic atmosphere entry ... a rule that can be applied to other stuff of all
+	 * shapes and sizes"): drawn on a copy of the falling body's own mesh, three times (inner sheath, outer shock, wake; the
+	 * layer's numbers set by UEntryFxSubsystem). The vertex push moves each point of the hull off along the flow's radius by
+	 * the bow shock's standoff (more on the windward side), the outer shock out to Billig's hyperbola, and streams the
+	 * leeward points back into the wake, pinched or flared, with ragged turbulence that grows down the wake. The glow is
+	 * white-hot at the nose, orange over the shoulders, red to violet down the wake, brightest where the eye looks
+	 * through the shell edge-on, streaks rushing back along it. All in the model's own frame (cm): Flow (the way it flies),
+	 * Nose and Centre are set per frame. Python mirror for the cloud previews: docs/design/entry-fx.md.
+	 */
+	void FightMakeEntrySheath(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = FightEntryNew(Tools, EntrySheathName, true, Failures);
+		if (!Material)
+		{
+			return;
+		}
+		FFightEntryGraph G{Material, -1200};
+		auto* Flow = G.Vector(TEXT("Flow"), FLinearColor(0.0f, 0.0f, -1.0f));
+		auto* Nose = G.Vector(TEXT("Nose"), FLinearColor(0.0f, 0.0f, 0.0f));
+		auto* Centre = G.Vector(TEXT("Centre"), FLinearColor(0.0f, 0.0f, 100.0f));
+		auto* Standoff = G.Scalar(TEXT("Standoff"), 13.0f);
+		auto* ShockRc = G.Scalar(TEXT("ShockRc"), 104.0f);
+		auto* ShockTan = G.Scalar(TEXT("ShockTan"), 0.158f);
+		auto* Wake = G.Scalar(TEXT("Wake"), 5000.0f);
+		auto* Push = G.Scalar(TEXT("Push"), 1.0f);
+		auto* ShockFollow = G.Scalar(TEXT("ShockFollow"), 0.0f);
+		auto* Share = G.Scalar(TEXT("Share"), 0.3f);
+		auto* Pinch = G.Scalar(TEXT("Pinch"), 0.3f);
+		auto* Across = G.Scalar(TEXT("Across"), 180.0f);
+		auto* BodyLength = G.Scalar(TEXT("BodyLength"), 270.0f);
+		auto* Turb = G.Scalar(TEXT("Turb"), 0.12f);
+		auto* Plasma = G.Scalar(TEXT("Plasma"), 0.0f);
+		auto* Bright = G.Scalar(TEXT("Bright"), 5.0f);
+		auto* FadeKind = G.Scalar(TEXT("FadeKind"), 0.0f);
+		auto* StreakLo = G.Scalar(TEXT("StreakLo"), 0.4f);
+		auto* StreakHi = G.Scalar(TEXT("StreakHi"), 1.4f);
+		auto* UseExposure = G.Scalar(TEXT("UseExposure"), 1.0f);
+		auto* Core = G.Vector(TEXT("Core"), FLinearColor(1.0f, 0.85f, 0.6f));
+		auto* Hot = G.Vector(TEXT("Hot"), FLinearColor(1.0f, 0.42f, 0.08f));
+		auto* Edge = G.Vector(TEXT("Edge"), FLinearColor(1.0f, 0.18f, 0.035f));
+		auto* Tail = G.Vector(TEXT("Tail"), FLinearColor(0.7f, 0.12f, 0.3f));
+		auto* Time = FightNode<UMaterialExpressionTime>(Material, -1500, G.Y += 70);
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1500, G.Y += 70);
+		auto* Eye = G.ToLocal(FightNode<UMaterialExpressionCameraVectorWS>(Material, -1700, G.Y += 70));
+
+		auto* Offset = G.Custom(TEXT("EntrySheathPush"),
+			TEXT("float3 F = normalize(Flow.xyz);\n")
+			TEXT("float3 rel = P - Nose.xyz;\n")
+			TEXT("float s = -dot(rel, F);\n")
+			TEXT("float3 radial = rel + F * s;\n")
+			TEXT("float r = length(radial);\n")
+			TEXT("float3 rd = r > 0.001 ? radial / r : float3(0.0, 0.0, 0.0);\n")
+			TEXT("float3 c = P - Centre.xyz;\n")
+			TEXT("float cd = dot(c, F) / max(length(c), 0.001);\n")
+			TEXT("float wind = saturate(cd);\n")
+			TEXT("float lee = pow(saturate(-cd), 1.5);\n")
+			TEXT("float d = Standoff + 0.015 * Across;\n")
+			TEXT("float s2 = s - d * wind * Push + Wake * Share * lee;\n")
+			TEXT("float r2 = r + d * (0.5 + 0.5 * wind) * Push;\n")
+			TEXT("if (ShockFollow > 0.5)\n")
+			TEXT("{\n")
+			TEXT("    float dd = max(0.0, s2 + d);\n")
+			TEXT("    float rc = max(ShockRc, 0.1);\n")
+			TEXT("    float tb = max(ShockTan, 0.01);\n")
+			TEXT("    float a = 1.0 + dd * tb * tb / rc;\n")
+			TEXT("    r2 = max(r2, rc / tb * sqrt(max(0.0, a * a - 1.0)));\n")
+			TEXT("}\n")
+			TEXT("r2 *= 1.0 + (Pinch - 1.0) * lee;\n")
+			TEXT("float sw = max(s2, 0.0) / max(Across, 1.0);\n")
+			TEXT("float3 up = abs(F.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);\n")
+			TEXT("float3 e1 = normalize(cross(F, up));\n")
+			TEXT("float3 e2 = cross(F, e1);\n")
+			TEXT("float ang = atan2(dot(rd, e2), dot(rd, e1));\n")
+			TEXT("float n = 0.5 * sin(ang * 5.0 + sw * 1.7 - T * 9.0) + 0.3 * sin(ang * 11.0 - sw * 3.1 + 1.3 - T * 17.0) + 0.2 * sin(ang * 3.0 + sw * 0.6 + 2.0 - T * 5.0);\n")
+			TEXT("r2 *= 1.0 + Turb * saturate(sw / 3.0) * n;\n")
+			TEXT("float3 Pn = Nose.xyz - F * s2 + rd * r2;\n")
+			TEXT("return (Pn - P) * step(0.001, Plasma);"),
+			{{TEXT("P"), G.LocalPoint(true)}, {TEXT("Flow"), Flow}, {TEXT("Nose"), Nose}, {TEXT("Centre"), Centre}, {TEXT("Standoff"), Standoff},
+				{TEXT("ShockRc"), ShockRc}, {TEXT("ShockTan"), ShockTan}, {TEXT("Wake"), Wake}, {TEXT("Push"), Push}, {TEXT("ShockFollow"), ShockFollow},
+				{TEXT("Share"), Share}, {TEXT("Pinch"), Pinch}, {TEXT("Across"), Across}, {TEXT("Turb"), Turb}, {TEXT("Plasma"), Plasma}, {TEXT("T"), Time}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(G.ToWorld(Offset), TEXT(""), MP_WorldPositionOffset);
+
+		auto* Glow = G.Custom(TEXT("EntrySheathGlow"),
+			TEXT("float3 F = normalize(Flow.xyz);\n")
+			TEXT("float3 rel = Pd - Nose.xyz;\n")
+			TEXT("float s = -dot(rel, F);\n")
+			TEXT("float3 radial = rel + F * s;\n")
+			TEXT("float r = length(radial);\n")
+			TEXT("float3 rd = r > 0.001 ? radial / r : F;\n")
+			TEXT("float sw = max(s, 0.0) / max(Across, 1.0);\n")
+			TEXT("float3 n = normalize(rd + F * saturate(1.0 - sw * 1.5) * 1.5);\n")
+			TEXT("float facing = abs(dot(n, normalize(V)));\n")
+			TEXT("float limb = 0.22 / max(facing, 0.22);\n")
+			TEXT("float3 col = sw < 0.35 ? lerp(Core.rgb, Hot.rgb, sw / 0.35) : (sw < 2.5 ? lerp(Hot.rgb, Edge.rgb, (sw - 0.35) / 2.15) : lerp(Edge.rgb, Tail.rgb, saturate((sw - 2.5) / 12.0)));\n")
+			TEXT("float wakeFall = exp(-sw / max(0.22 * Wake / max(Across, 1.0), 0.01)) * saturate((sw - 0.8 * BodyLength / max(Across, 1.0)) / 1.5);\n")
+			TEXT("float fall = FadeKind < 0.5 ? exp(-sw / 1.6) : (FadeKind < 1.5 ? 0.5 * exp(-sw / 0.7) : wakeFall);\n")
+			TEXT("float3 up = abs(F.z) < 0.9 ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);\n")
+			TEXT("float3 e1 = normalize(cross(F, up));\n")
+			TEXT("float3 e2 = cross(F, e1);\n")
+			TEXT("float ang = atan2(dot(rd, e2), dot(rd, e1));\n")
+			TEXT("float k = 0.5 + 0.5 * (0.5 * sin(ang * 13.0 + sw * 0.8 - T * 23.0) + 0.3 * sin(ang * 29.0 - sw * 1.9 - T * 41.0) + 0.2 * sin(ang * 7.0 + sw * 0.3 - T * 11.0));\n")
+			TEXT("float streak = lerp(StreakLo, StreakHi, k);\n")
+			TEXT("float ex = lerp(1.0, E, UseExposure);\n")
+			TEXT("return col * (Bright * Plasma * fall * limb * streak * ex);"),
+			{{TEXT("Pd"), G.LocalPoint(false)}, {TEXT("V"), Eye}, {TEXT("Flow"), Flow}, {TEXT("Nose"), Nose}, {TEXT("Across"), Across},
+				{TEXT("BodyLength"), BodyLength}, {TEXT("Wake"), Wake}, {TEXT("FadeKind"), FadeKind}, {TEXT("Plasma"), Plasma}, {TEXT("Bright"), Bright},
+				{TEXT("Core"), Core}, {TEXT("Hot"), Hot}, {TEXT("Edge"), Edge}, {TEXT("Tail"), Tail}, {TEXT("StreakLo"), StreakLo}, {TEXT("StreakHi"), StreakHi},
+				{TEXT("T"), Time}, {TEXT("E"), Exposure}, {TEXT("UseExposure"), UseExposure}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(Glow, TEXT(""), MP_EmissiveColor);
+		if (!FightSave(Material))
+		{
+			++Failures;
+		}
+	}
+
+	/**
+	 * M_EntryHullHeat: the overlay on a body hot from entry. Each point of the skin glows at its own temperature: the nose's
+	 * (HullK, set per frame from the physics) falling off round the shoulders as heating does (q ~ cos^1.3 of the angle to
+	 * the flow, T ~ q^0.25), down to an eighth on the lee side, in blackbody colour and brightness (T^4), from GlowFrom up,
+	 * mottled like charring ablator. A hair off the surface so it doesn't fight the body's own.
+	 */
+	void FightMakeEntryHull(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = FightEntryNew(Tools, EntryHullName, false, Failures);
+		if (!Material)
+		{
+			return;
+		}
+		FFightEntryGraph G{Material, -800};
+		auto* Flow = G.Vector(TEXT("Flow"), FLinearColor(0.0f, 0.0f, -1.0f));
+		auto* Centre = G.Vector(TEXT("Centre"), FLinearColor(0.0f, 0.0f, 100.0f));
+		auto* HullK = G.Scalar(TEXT("HullK"), 288.0f);
+		auto* GlowFrom = G.Scalar(TEXT("GlowFrom"), 800.0f);
+		auto* Bright = G.Scalar(TEXT("Bright"), 6.0f);
+		auto* UseExposure = G.Scalar(TEXT("UseExposure"), 1.0f);
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1500, G.Y += 70);
+		auto* NormalWS = FightNode<UMaterialExpressionVertexNormalWS>(Material, -1700, G.Y += 70);
+		auto* Normal = G.ToLocal(NormalWS);
+		auto* Lift = G.Custom(TEXT("EntryHullLift"), TEXT("return normalize(N) * 0.3;"), {{TEXT("N"), NormalWS}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(Lift, TEXT(""), MP_WorldPositionOffset);
+		auto* Glow = G.Custom(TEXT("EntryHullGlow"),
+			TEXT("float3 F = normalize(Flow.xyz);\n")
+			TEXT("float3 c = normalize(L - Centre.xyz);\n")
+			TEXT("float wind = saturate(dot(normalize(normalize(N) + c), F));\n")
+			TEXT("float k = HullK * pow(0.12 + 0.88 * pow(wind, 1.3), 0.25);\n")
+			TEXT("float glow = smoothstep(GlowFrom, GlowFrom + 900.0, k);\n")
+			TEXT("float t = clamp(k, 1000.0, 40000.0) / 100.0;\n")
+			TEXT("float3 bb;\n")
+			TEXT("bb.r = t <= 66.0 ? 1.0 : 1.2929362 * pow(t - 60.0, -0.1332048);\n")
+			TEXT("bb.g = t <= 66.0 ? 0.3900816 * log(t) - 0.6318414 : 1.1298909 * pow(t - 60.0, -0.0755148);\n")
+			TEXT("bb.b = t >= 66.0 ? 1.0 : (t <= 19.0 ? 0.0 : 0.5432068 * log(t - 10.0) - 1.1962541);\n")
+			TEXT("bb = pow(saturate(bb), 2.2);\n")
+			TEXT("bb /= max(max(bb.r, bb.g), max(bb.b, 0.0001));\n")
+			TEXT("float mott = 0.75 + 0.25 * sin(L.x * 0.07 + sin(L.y * 0.05) * 3.0) * sin(L.y * 0.09 + L.z * 0.04);\n")
+			TEXT("float ex = lerp(1.0, E, UseExposure);\n")
+			TEXT("return bb * (glow * pow(k / 1500.0, 4.0) * 0.8 * Bright * mott * ex);"),
+			{{TEXT("L"), G.LocalPoint(true)}, {TEXT("N"), Normal}, {TEXT("Flow"), Flow}, {TEXT("Centre"), Centre}, {TEXT("HullK"), HullK},
+				{TEXT("GlowFrom"), GlowFrom}, {TEXT("Bright"), Bright}, {TEXT("E"), Exposure}, {TEXT("UseExposure"), UseExposure}});
+		UMaterialEditingLibrary::ConnectMaterialProperty(Glow, TEXT(""), MP_EmissiveColor);
+		if (!FightSave(Material))
+		{
+			++Failures;
+		}
+	}
+
+	/**
+	 * M_EntryTrail: the ionised trail left in the sky, a camera-facing ribbon UEntryFxSubsystem lays along the path flown.
+	 * Vertex colour is the glow's colour and (alpha) strength there; U runs young to old, V across. Soft across, faint
+	 * streaks along it, drifting.
+	 */
+	void FightMakeEntryTrail(IAssetTools& Tools, int32& Failures)
+	{
+		UMaterial* Material = FightEntryNew(Tools, EntryTrailName, true, Failures);
+		if (!Material)
+		{
+			return;
+		}
+		FFightEntryGraph G{Material, -400};
+		auto* Bright = G.Scalar(TEXT("Bright"), 1.2f);
+		auto* UseExposure = G.Scalar(TEXT("UseExposure"), 1.0f);
+		auto* Exposure = FightNode<UMaterialExpressionEyeAdaptationInverse>(Material, -1500, G.Y += 70);
+		auto* Time = FightNode<UMaterialExpressionTime>(Material, -1500, G.Y += 70);
+		auto* UV = FightNode<UMaterialExpressionTextureCoordinate>(Material, -1500, G.Y += 70);
+		auto* Colour = FightNode<UMaterialExpressionVertexColor>(Material, -1500, G.Y += 70);
+		auto* Glow = G.Custom(TEXT("EntryTrailGlow"),
+			TEXT("float u = UV.x;\n")
+			TEXT("float v = saturate(UV.y);\n")
+			TEXT("float soft = pow(sin(3.14159 * v), 1.6);\n")
+			TEXT("float k = 0.5 + 0.5 * (0.55 * sin(v * 19.0 + u * 7.0 - T * 3.0) + 0.45 * sin(v * 41.0 - u * 13.0 + T * 5.0));\n")
+			TEXT("float streak = lerp(0.35, 1.4, k);\n")
+			TEXT("float ex = lerp(1.0, E, UseExposure);\n")
+			TEXT("return C.rgb * (A * soft * streak * Bright * ex);"),
+			{{TEXT("UV"), UV}, {TEXT("C"), Colour}, {TEXT("T"), Time}, {TEXT("Bright"), Bright}, {TEXT("E"), Exposure}, {TEXT("UseExposure"), UseExposure}});
+		// The vertex colour's alpha (its fifth output) is the glow's strength.
+		FCustomInput& Alpha = Glow->Inputs.AddDefaulted_GetRef();
+		Alpha.InputName = TEXT("A");
+		Alpha.Input.Connect(4, Colour);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Glow, TEXT(""), MP_EmissiveColor);
+		if (!FightSave(Material))
+		{
+			++Failures;
+		}
+	}
+
 	bool FightSaveObject(UObject* Asset)
 	{
 		UPackage* Package = Asset->GetOutermost();
@@ -594,6 +899,9 @@ int32 UFightMaterialsCommandlet::Main(const FString& Params)
 	FightMakeBloodSplat(Tools, Failures);
 	FightMakePlasmaSheath(Tools, Failures);
 	FightMakeReentryPlasma(Tools, Failures);
+	FightMakeEntrySheath(Tools, Failures);
+	FightMakeEntryHull(Tools, Failures);
+	FightMakeEntryTrail(Tools, Failures);
 	FightMakeGroundMarker(Tools, Failures);
 	return Failures == 0 ? 0 : 1;
 }
