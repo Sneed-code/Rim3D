@@ -175,12 +175,18 @@ TEST_CASE("shop row: hit points follow the game's walls and doors; broken walls 
             break;
         }
     }
-    REQUIRE(host >= 0);
+    CHECK(host >= 0);
+    if (host < 0) {
+        return;
+    }
     const float max = b.pieces[static_cast<size_t>(host)].maxHp;
     CHECK(hit(b, static_cast<uint32_t>(host), max * 0.5f).empty());
     CHECK(b.pieces[static_cast<size_t>(host)].hp == doctest::Approx(max * 0.5f));
     const std::vector<uint32_t> broken = hit(b, static_cast<uint32_t>(host), max);
-    REQUIRE(broken.size() >= 2);
+    CHECK(broken.size() >= 2);
+    if (broken.size() < 2) {
+        return;
+    }
     CHECK(broken[0] == static_cast<uint32_t>(host));
     for (size_t i = 1; i < broken.size(); ++i) {
         CHECK(b.pieces[broken[i]].hp == 0.0f);
@@ -200,7 +206,7 @@ TEST_CASE("shop row: a row lays its lots side by side with party walls inside an
     RowSpec spec;
     spec.lots = 5;
     const std::vector<Building> row = generateRow(spec, 2026);
-    REQUIRE(row.size() == 5);
+    CHECK(row.size() == 5);
     float x = 0;
     for (size_t i = 0; i < row.size(); ++i) {
         CHECK(row[i].originX == doctest::Approx(x));
