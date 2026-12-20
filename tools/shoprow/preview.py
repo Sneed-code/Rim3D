@@ -227,7 +227,13 @@ def proxy(mesh, part):
                             (M_PLANT, [(-0.5, -0.1, -0.25, 0.15, 0.35, 0.9), (-0.05, 0.35, -0.3, 0.1, 0.3, 1.3)])])
     if part == "Scooter":
         return shape(mesh, [(M_PAINT, [(-0.9, 0.9, -0.15, 0.15, 0.25, 0.75)]), (M_BLACK, [(-0.8, -0.5, -0.05, 0.05, 0, 0.45), (0.5, 0.8, -0.05, 0.05, 0, 0.45)])])
-    return shape(mesh, [(M_PAINT, [(-0.3, 0.3, -0.3, 0.3, 0, 0.6)])])
+    return None
+
+
+def size_proxy(mesh, size):
+    """A box of the piece's bounding size (bottom-centred), for pieces of other kits (the street JSON gives "size")."""
+    sx, sy, sz = (max(0.02, float(v)) for v in size)
+    return shape(f"{mesh}_{sx:.2f}_{sy:.2f}_{sz:.2f}", [(M_PAINT, [(-sx / 2, sx / 2, -sy / 2, sy / 2, 0, sz)])])
 
 
 # ---------- the kit's own meshes ----------
@@ -305,7 +311,10 @@ for b in row["buildings"]:
             ob = bpy.data.objects.new(p["mesh"], src.data)
             real += 1
         else:
-            ob = bpy.data.objects.new(p["mesh"], proxy(p["mesh"], p["part"][3:]))
+            me = proxy(p["mesh"], p["part"][3:]) if p["part"].startswith("SR_") else None
+            if me is None:
+                me = size_proxy(p["mesh"], p.get("size", (0.6, 0.6, 0.6)))
+            ob = bpy.data.objects.new(p["mesh"], me)
             stand += 1
         # The sim's y runs into the building from the street; Blender's scene keeps it (street at y < 0).
         ob.location = (p["x"], p["y"], p["z"])
