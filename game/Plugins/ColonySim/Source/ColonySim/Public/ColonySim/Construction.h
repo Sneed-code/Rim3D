@@ -28,6 +28,14 @@ class PitchedRoofs;
 // through commands (docs/design/bridge.md).
 
 // One material of a site: how many its def costs and how many pawns have delivered.
+// The cell behind a one-cell in-wall building facing `rot` (its back, the hot side of a cooler: TemperatureSystem::sidesOf),
+// where its companion stands (`building.companion`).
+inline CellPos companionCellOf(CellPos cell, Rot4 rot) {
+    const int dx = rot == Rot4::East ? 1 : rot == Rot4::West ? -1 : 0;
+    const int dy = rot == Rot4::North ? 1 : rot == Rot4::South ? -1 : 0;
+    return CellPos{cell.x - dx, cell.y - dy, cell.level};
+}
+
 struct MaterialCount {
     DefId item;
     int needed = 0;
@@ -187,6 +195,9 @@ public:
     // it can. The same rule placeBlueprint keeps (research is the caller's: Sim checks it). The build
     // menu's ghosts ask this too (BuildPlanner, docs/design/build-menu.md).
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
+    // A building's companion (`building.companion`, a split cooler's outdoor unit; sneed 2026-12-15): planned with it on
+    // the cell behind (companionCellOf), cancelled and taken down with it. Its plan or building there, or none.
+    Entity companionOf(Entity thing) const;
     // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
     std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
     // Wall-mounted things and ceiling lights (batch 22, docs/design/codex-models.md "Batch 22"): a def with
