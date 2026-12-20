@@ -1,8 +1,10 @@
 # Astra art jobs: town hall and city kit (2026-12-20)
 
 Briefs for every model and sound the town hall (`docs/design/town-hall.md`) and the city
-(`docs/design/city-buildings.md`, `city-districts.md`) need. 23 model jobs (TH_1 to TH_4, CT_1 to CT_19, about 5
-pieces each, 119 pieces) and 2 sound jobs (TH_S, CT_S). Written ready to run; nothing is queued yet (the PC test line
+(`docs/design/city-buildings.md`, `city-districts.md`) need. 32 model jobs (TH_1 to TH_4, CT_1 to CT_28, about 5
+pieces each, 165 pieces) and 2 sound jobs (TH_S, CT_S). CT_20 to CT_28 (2026-12-20, third city version) add what
+Thalassa's first three tiles need: the expressway, the maglev, the Lattice Spire and megablock facades, the Concord's
+stone-and-gold pieces, checkpoints, street utilities, garrison and court furniture, and the Night Market. Written ready to run; nothing is queued yet (the PC test line
 comes first).
 
 ## Running them (sneed's standing art rules)
@@ -14,7 +16,7 @@ comes first).
   `run_astra.py` (or `tools/presets/run_ft.ps1 -Batch <job>` for the TH jobs, which belong to the FT kit), chained with
   `after` so only one runs at once, **and paused while any PR test runs** (sneed 12-20: no PR fails from Astra RAM use).
 - **Order:** TH_1 first for the hall (it adds the 4 civic materials), then TH_2 to TH_4, TH_S. For the city, CT_1
-  first (it makes the city material library), then CT_2 to CT_19 in order, CT_S last. CT_10 after CT_8 and CT_9.
+  first (it makes the city material library), then CT_2 to CT_28 in order (CT_24 before CT_25 and CT_27, which reuse its materials), CT_S last. CT_10 after CT_8 and CT_9.
 - **Job folders:** `Rim3D_Codex\_presets\TH\` (TH jobs share it; copy in the FT `shared_textures/`, concepts,
   layouts, plans) and `Rim3D_Codex\_city\CT\` (CT jobs share it). Each job's brief = its section below + the shared
   rules for its kit + `tools/astra_final_quality.md`.
@@ -24,7 +26,7 @@ comes first).
 - **After each job:** copy `pieces.json` into `tools/presets/pieces/<job>.json`, GLBs into `Rim3D_Codex\<Piece>\`,
   run `make_preset.py`, the art steps and Solids measuring (as in `preset-buildings.md`, Pipeline).
 - Token and time guide from the FT runs: about 40 minutes and 150k to 250k tokens per 5-piece job at HIGH.
-  25 jobs: roughly 17 hours of PC time and 4 to 6 million tokens, spread over several days.
+  34 jobs: roughly 23 hours of PC time and 6 to 8 million tokens, spread over several days.
 
 ## Shared rules: TH jobs
 The TH pieces are Frontier Tropical kit pieces. Append the FT shared rules exactly as `tools/presets/make_briefs.py`
@@ -36,10 +38,11 @@ Append the FT shared rules (as above) and then this block, which **wins where th
 ```
 # Tropic Metro city kit: changes to the Frontier Tropical rules  [Codex Astra 6.3, HIGH]
 
-What this is: the same game, now its one big city, Lantern Bay: a tropical port city that grew in layers for 750
-years (docs/design/city-districts.md). Lattice-era towers (pale ceramic-clad precast, fine joints, deep fins; upper
+What this is: the same game, now its one big city, Thalassa: a tropical sprawl-world megacity, a vassal city of the
+Concord, that grew in layers for 750 years (docs/design/city-districts.md). Lattice-era towers (pale ceramic-clad precast, fine joints, deep fins; upper
 floors dead and stripped since the Hush), Fray-era patch-building (render, scrap, stilts, cables) and Reach-era new
-money (steel, cladding, glass) stand side by side. The city is built from a second modular kit, "Tropic Metro". Same climate and wear as the FT kit (rain streaks under
+money (steel, cladding, glass) stand side by side, and the ruling Concord's buildings are white stone, gold and
+bronze, clean and guarded (CT_24). The city is built from a second modular kit, "Tropic Metro". Same climate and wear as the FT kit (rain streaks under
 every ledge, black mould low and in shade, red dust at the foot, rust at fixings, sun-faded paint), different
 materials.
 
@@ -501,9 +504,172 @@ Make ONLY the pieces in this table. Other jobs run one after another in the same
 | `CT_U_Boardwalk` | 1 x 1 | upper | timber | - | - | 10k | Boardwalk deck cell: weathered timber planks with gaps (water shows through), rope handrail posts on the edge cells, a lost sandal; walkable like a floor. |
 | `CT_P_Boat` | 6 x 2 | prop | timber | - | - | 40k | Small fishing boat 6 x 1.8 m pulled up or moored: painted planks (tint mask), outboard motor, nets and floats, bilge water; a hull of our own design. |
 | `CT_P_RelayMast` | 12 x 12 | prop | steel | `CT_P_RelayMast_Dish` | - | 80k | The dead Lattice relay mast: 40 m triangular lattice tower of pale ceramic-clad struts on a 12 x 12 m plinth, a broken relay dish <Piece>_Dish hanging at 30 m, rust and vines; Lattice-era finish (finer, cleaner panels than anything newer). |
-| `CT_P_VaultGate` | 8 x 6 | prop | concrete | `CT_P_VaultGate_Door` | - | 60k | Sealed Sleeper vault entrance on the Crown: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door <Piece>_Door 4 m across with a faint pulsing seam (emissive), offerings and candles left at its foot, fence round it. |
+| `CT_P_VaultGate` | 8 x 6 | prop | concrete | `CT_P_VaultGate_Door` | - | 60k | Sealed Sleeper vault entrance in the Palatine gardens: a sloping ceramic-and-concrete portal 8 x 6 m sunk into the hilltop, a round door <Piece>_Door 4 m across with a faint pulsing seam (emissive), offerings and candles left at its foot, fence round it. |
 | `CT_W_FrayWall` | 1 x 1 | wall | block | - | - | 30k | The old Fray-era city wall: 4 m of mixed block, salvaged tower panels and scrap steel, a timber firing step inside at 1.5 m, broken glass along the top, patched holes; 0.6 m thick; A/B variety by UV offset. |
 
-Set previews: `set_stilts.png`: two stilt houses (sheet walls, scrap door, lean-to roof from CT_3/CT_4/CT_7 or boxes) on piles over 1.5 m of water with a boardwalk and a boat; `set_mast.png`: the relay mast with a person for scale; `set_vault.png`: the vault gate on a grassy hilltop at dusk; `set_wall.png`: 10 m of Fray wall with a gate gap.
+Set previews: `set_stilts.png`: two stilt houses (sheet walls, scrap door, lean-to roof from CT_3/CT_4/CT_7 or boxes) on piles over 1.5 m of water with a boardwalk and a boat; `set_mast.png`: the relay mast with a person for scale; `set_vault.png`: the vault gate on a garden terrace at dusk; `set_wall.png`: 10 m of Fray wall with a gate gap.
 
 Inputs: `concepts/CT_*.png` (the city concept sheets), `layouts/CT_*.json` and `plans/CT_*.png` once the plans exist, and the city `shared_textures/` (after CT_1).
+
+### CT_20: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the Expressway kit: the elevated highway the city is built round (Ring, Coast Highway, spokes). Pieces are 8 m deck segments the game strings along a polyline; streets and markets run under it.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_20.jpg`; notes go in `README.md` under a heading `CT_20`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_X_Pier` | 6 x 3 | access | concrete | - | - | 45k | Expressway pier: a hammerhead concrete column 10 m to the deck bearing (deck sits 10-14 m up; the game stretches the shaft), 2.4 x 1.6 m shaft with chamfers, bearing shelf, drainage pipe down one face, rust stains, posters and graffiti decal slot (`_Decal`) at 0-3 m, a fenced foot. Lattice-era: pale ceramic cladding panels on the hammerhead, half missing. |
+| `CT_X_Deck` | 8 x 24 | upper | concrete | `CT_X_Deck_Lights` | - | 70k | 8 m long deck segment of a 6-lane expressway 24 m wide: box-girder underside with drip lines and hanging cable trays, concrete barriers both edges with a steel rail, lane markings worn, expansion joint at each end, drain grates; `_Lights` = 2 lamp posts (emissive heads). Not walkable in v1 (it is above the game's 4 levels; traffic later); blocks sight and shots between street and sky. A/B variety by UV offset so 100 m never repeats. |
+| `CT_X_Ramp` | 8 x 12 | upper | concrete | - | - | 45k | 8 m slip-ramp segment 12 m wide, 2 lanes, sloped 6 % (the game chains segments; the last one meets the street), barriers both sides, a crash-scarred end barrier with chevrons. |
+| `CT_X_Gantry` | 2 x 24 | prop | steel | `CT_X_Gantry_Sign` | - | 40k | Sign gantry spanning the deck: galvanised truss on two legs bolted to the barriers, maintenance walkway, 3 blank sign panels `_Sign` (decal slots for our own route signs, no real text), 2 cameras, bird nests. |
+| `CT_X_Joint` | 8 x 24 | upper | concrete | `CT_X_Joint_Chunks` | - | 40k | Broken deck segment: the same deck with a blast hole 6 m across through one carriageway, rebar sticking out, a car wreck nose-down in the hole, debris on the street below `_Chunks`; used where the city never repaired it (Drowned Coast causeway, combat). |
+
+Set previews: `set_expressway.png`: 48 m of deck on two piers 10 m up over a CT_5 street, with a ramp starting down, the sign gantry, lights on, from street level and from above; `set_under.png`: the underside at night with market tarps under it (CT_17 or boxes).
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_21: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the maglev: piers, track, a station platform and the train set that crosses the city (decoration in v1).
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_21.jpg`; notes go in `README.md` under a heading `CT_21`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_X_MagPier` | 3 x 3 | access | concrete | - | - | 35k | Maglev pier: slender Y-shaped ceramic-clad concrete column 12 m to the guideway (game stretches the stem), cable conduit up the back, maintenance ladder in a cage, vines from the foot, Lattice-era finish (fine joints, pale ceramic, worn). |
+| `CT_X_MagTrack` | 8 x 6 | upper | concrete | - | - | 35k | 8 m twin guideway: two T-shaped beams with steel reaction rails and power strips (faint emissive blue), walkway between, drip stains; not walkable for pawns except the walkway. |
+| `CT_X_MagPlatform` | 8 x 6 | upper | concrete | `CT_X_MagPlatform_Gate` | - | 40k | Station platform segment 8 m, 6 m deep, beside the guideway: terrazzo deck, tactile strip, platform screen doors `_Gate` (glass, slide), bench, timetable pillar (blank display, emissive). Walkable floor at level 3 (in stations the guideway comes down to 9 m so the platform is the top game level). |
+| `CT_X_MagCanopy` | 8 x 8 | roofFitting | steel | - | - | 30k | Platform canopy segment: curved white steel ribs with translucent panels (some broken), hanging lights, drainage gutter; Lattice-era elegance, patched with sheet in places. |
+| `CT_P_MagTrain` | 24 x 4 | prop | steel | `CT_P_MagTrain_Doors`, `CT_P_MagTrain_Bogie` | - | 90k | One maglev car 24 x 3.6 m (the game links 3): sleek pale hull with a darker window band, scuffed and repainted, grime along the skirt, `_Doors` (2 sliding doors per side), `_Bogie` (levitation skids, faint blue glow), inside seats and handrails visible through glass. Our own design. |
+
+Set previews: `set_maglev.png`: 32 m of track on two piers 12 m up with the train passing over a CT_5 street, day and night; `set_station.png`: a 20 m length of platform with canopy, the train stopped, people for scale.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_22: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the Lattice Spire facade set for the super towers (60-140 storeys): shell bays like CT_8 but the oldest, finest finish in the city.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_22.jpg`; notes go in `README.md` under a heading `CT_22`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_FS_Spire` | 4 x 1 | facade | concrete | `CT_FS_Spire_Glass` | - | 25k | Lattice Spire shell bay 4 m x 3 m: pale ceramic-clad precast frame with very fine joints, a deep vertical fin every 2 m, dark recessed glass `_Glass` (some panes missing, sealed with grey panels on upper floors), vines and bird mess on sills, black weather streaks down the fins. Must read as older and better made than CT_8. |
+| `CT_FS_SpireCorner` | 1 x 1 | facade | concrete | - | - | 15k | Corner of the Spire bay set: a rounded ceramic corner 1 m with a vertical light slot (dead), matching CT_FS_Spire's storey line. |
+| `CT_FS_SpireGutted` | 4 x 1 | facade | concrete | - | - | 25k | Gutted Spire bay: ceramic panels blown off, fins snapped, frame blackened, floor slab edge exposed with rebar; same outline as CT_FS_Spire for the swap. |
+| `CT_FS_SpireCrown` | 4 x 2 | facade | concrete | `CT_FS_SpireCrown_Beacon` | - | 30k | Spire crown bay 4 m x 6 m: a tall open ceramic crown frame with an old aircraft beacon `_Beacon` (red, emissive, blinks) and a Concord broadcast antenna bolted on later, nests. |
+| `CT_W_SpirePodium` | 1 x 1 | wall | concrete | `CT_W_SpirePodium_Glass` | - | 30k | Spire podium wall cell 1 x 3 m: ceramic-clad pilaster grid with tall lobby glass `_Glass` 0.3-2.8 m, bronze-tinted mullions, a polished stone stall riser, patched where panels fell (one cell in four plain concrete, by UV offset). |
+
+Set previews: `set_spire.png`: a 44 x 44 m super tower, 30 storeys of Spire bays with corners and the crown (higher storeys can be the same bays scaled in a far mesh) on a podium of `CT_W_SpirePodium`, with a band of 4 gutted bays; day and dusk (window lights only on the lowest 6 storeys: the dead upper floors stay dark).
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_23: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the megablock arcology and vertical farm facades, plus rooftop solar.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_23.jpg`; notes go in `README.md` under a heading `CT_23`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_FS_Block` | 4 x 1 | facade | concrete | `CT_FS_Block_Glass`, `CT_FS_Block_Laundry` | - | 25k | Megablock shell bay 4 m x 3 m: precast panel with two small windows `_Glass`, a balcony box with a rusted rail, laundry on lines `_Laundry` (cloth, sways; hidden at random), AC units, satellite dish, potted plants; faded pastel paint panel (tint mask). Crowded and lived in from outside even though there is no inside. |
+| `CT_FS_BlockCorner` | 1 x 1 | facade | concrete | - | - | 12k | Megablock corner: plain precast corner with a downpipe and stacked AC units. |
+| `CT_FS_BlockGutted` | 4 x 1 | facade | concrete | - | - | 25k | Burnt-out megablock bay: windows blown, balcony hanging, soot plume up the panel; same outline as CT_FS_Block. |
+| `CT_FS_FarmBay` | 4 x 1 | facade | glass | `CT_FS_FarmBay_Glass`, `CT_FS_FarmBay_Plants` | - | 30k | Vertical farm bay 4 m x 3 m: steel frame with greenhouse glass `_Glass` (condensation, a few panes patched with plastic), inside racks of leafy crops under grow lights `_Plants` (emissive magenta-white), irrigation pipes; reads as farm, not office. |
+| `CT_RF_Solar` | 4 x 4 | roofFitting | steel | - | - | 25k | Rooftop solar cluster 4 x 4 m: 6 tilted panels on scaffold frames (one cracked), cables to a junction box, dust and leaves; fits on any flat roof. |
+
+Set previews: `set_megablock.png`: a 100 x 60 m block corner, 4 walkable storeys (boxes) then 20 storeys of Block bays with laundry, a gutted band, solar on the roof; `set_vertfarm.png`: a 30 x 30 m tower of 12 storeys of farm bays, lit inside at dusk.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_24: 6 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the Concord's building pieces: the white stone and gold that marks every Concord building (garrison, checkpoints, Tithe Court, later the palace). Clean, guarded, expensive: the one thing in the city that is kept up.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_24.jpg`; notes go in `README.md` under a heading `CT_24`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_W_Marble` | 1 x 1 | wall | concrete | - | - | 30k | Concord wall cell 1 x 3 m: white dressed stone (honed, faint veining) with a gold inlay band at 2.6 m and a plinth course of dark stone; kept clean but tropical: a thin green line of algae at the foot, faint streaks under the band. Material class concrete (hit points, holes and sounds as concrete). Adds materials `CT_Marble`, `CT_Gold`, `CT_DarkStone`. |
+| `CT_W_MarbleArch` | 1 x 1 | wall | concrete | `CT_W_MarbleArch_Glass`, `CT_W_MarbleArch_Grille` | - | 35k | Marble wall cell with a tall round-arched window 0.6-2.8 m: deep reveal, gold-leaf keystone, glass `_Glass`, a decorative bronze grille `_Grille` (geometric, our own pattern). |
+| `CT_D_Concord` | 1 x 1 | door | concrete | `CT_D_Concord_Leaf` | - | 35k | Concord door cell (two cells = the pair): marble frame with a gold-lined arch, heavy bronze leaf `_Leaf` with a raised sun-and-star emblem (the Concord's mark: a sunburst inside a ring of seven stars, our design), ring handle. |
+| `CT_F_Mosaic` | 1 x 1 | terrain | concrete | - | - | - | Concord floor: polished stone mosaic of geometric tiles in white, deep blue and gold (repeat every 4 m, A/B variants), 1 m test tile. |
+| `CT_P_Banner` | 1 x 1 | prop | fabric | `CT_P_Banner_Cloth` | - | 15k | Tall Concord banner 1 x 6 m on a gilded pole with a crossbar: deep blue cloth `_Cloth` with the sunburst-and-seven-stars emblem in gold thread, gold fringe; sways in wind. |
+| `CT_P_Statue` | 2 x 2 | prop | concrete | - | - | 50k | Statue of a past count on a 1.5 m plinth: a robed noble figure 3 m tall holding a staff topped by a star (stylised, no real person), white stone with a gold-leaf circlet, inscription band blank (decal slot). |
+
+Set previews: `set_concord.png`: a 10 m Concord facade (marble wall, arched window x 2, bronze door, marble wall) on a mosaic floor strip with two banners and a statue in front, day and night (gold catches light); `materials.png` adds the Concord materials.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_25: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes checkpoint and security pieces (Palatine Gate, Ring ramps, Landgate, Furnace Gate).
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_25.jpg`; notes go in `README.md` under a heading `CT_25`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_P_BoomBarrier` | 6 x 1 | prop | steel | `CT_P_BoomBarrier_Arm` | - | 20k | Boom barrier 6 m: steel post housing with a lamp, arm `_Arm` (striped, raises 90 degrees), counterweight, crash-scuffs. |
+| `CT_P_ScannerArch` | 2 x 1 | prop | steel | `CT_P_ScannerArch_Light` | - | 30k | Walk-through scanner arch 2 m: white-and-gold Concord casing (CT_Marble/CT_Gold from CT_24), sensor strips, status light `_Light` (green/red emissive), tray table beside it. |
+| `CT_P_GuardBooth` | 3 x 3 | prop | concrete | `CT_P_GuardBooth_Door`, `CT_P_GuardBooth_Glass` | - | 40k | Concord guard booth 3 x 3 m: marble base, armoured glass `_Glass` on three sides, bronze door `_Door`, flat roof with a floodlight and camera, a gun port; inside a stool and a desk with a screen. |
+| `CT_P_BlastBlock` | 2 x 1 | prop | concrete | - | - | 15k | Concrete blast block 2 m (jersey shape), chipped, hazard stripes, a stencilled number (decal slot); stacks two high. |
+| `CT_P_Floodlight` | 1 x 1 | prop | steel | `CT_P_Floodlight_Head` | - | 20k | Security floodlight mast 6 m with 2 lamp heads `_Head` (aim, emissive), cable down the pole, junction box at the foot. |
+
+Set previews: `set_checkpoint.png`: two lanes with boom barriers, the scanner arch on the walk lane, guard booth between, blast blocks, floodlights, a Concord banner, from the street and above, night lit.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_26: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the street-level utility pieces every tile needs: substation, water tower, standpipe, hydrant and power pylon.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_26.jpg`; notes go in `README.md` under a heading `CT_26`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_P_Transformer` | 4 x 3 | prop | steel | - | - | 45k | Substation transformer 4 x 3 m, 4 m tall: grey tank with cooling fins, three bushings and insulators, cable trench cover, warning signs (decal slots, no text), oil stain under it; hums (CT_Loop_Transformer). |
+| `CT_P_WaterTower` | 4 x 4 | roofFitting | steel | `CT_P_WaterTower_Ladder` | - | 40k | Roof water tower: a 4 m round tank (steel staves or old fibreglass, tint mask) on a steel frame 3 m high, ladder `_Ladder`, overflow pipe stain, pipes down into the roof; goes on tenement and megablock roofs. A water source for pawns on the roof. |
+| `CT_P_Standpipe` | 1 x 1 | prop | steel | - | - | 12k | Slum standpipe: a riser pipe with two brass taps over a cracked concrete trough, buckets and jerrycans, a puddle; a water source. |
+| `CT_P_Hydrant` | 1 x 1 | prop | steel | - | - | 8k | Street fire hydrant: squat cast iron, faded red (tint mask), two outlets with chained caps, a dented bollard beside it. |
+| `CT_P_Pylon` | 6 x 6 | prop | steel | - | - | 60k | Power pylon 30 m: lattice steel tower with three cross-arms, insulator strings, a few vines climbing the legs, anti-climb barbs, warning plate; the game strings sagging cables between pylons. |
+
+Set previews: `set_utilities.png`: a 24 x 16 m substation yard (transformers x 4 in a grille fence from CT_3) beside a pylon, a roof with the water tower, a slum corner with a standpipe and a hydrant, a person for scale.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_27: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the furniture for the Concord's garrison and the Tithe Court.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_27.jpg`; notes go in `README.md` under a heading `CT_27`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_P_TroopBunk` | 2 x 1 | prop | steel | - | - | 25k | Concord barrack bunk (two beds, one above the other): white-enamelled steel frame, tight grey blankets, a foot locker with the emblem; counts as 2 beds (RimWorld bunk bed numbers per bed). |
+| `CT_P_ArmsRack` | 2 x 1 | prop | steel | - | 6 | 30k | Wall arms rack 2 m: lockable steel cage with a bronze trim, 6 weapon slots (EMPTY: 6 slots, shows the real guns stored), a padlock plate. |
+| `CT_P_CommandTable` | 3 x 2 | prop | steel | `CT_P_CommandTable_Holo` | - | 35k | Command table 3 x 2 m: dark stone top with a map screen inset, a faint holo projection `_Holo` (blue emissive map of the city, generic), brass rail, 4 stools. |
+| `CT_P_JudgeBench` | 4 x 2 | prop | concrete | - | - | 40k | Magistrate's bench 4 m: raised marble desk on a 0.5 m dais, gold emblem on the front, high-backed chair, scales of the tithe on the desk; counts as a table plus chair. |
+| `CT_P_Dock` | 2 x 2 | prop | steel | `CT_P_Dock_Gate` | - | 25k | Prisoner dock 2 x 2 m: a bronze-railed box with a small gate `_Gate`, a bench inside, shackle ring. |
+
+Set previews: `set_court.png`: a 14 x 10 m court room on CT_F_Mosaic with marble walls: judge's bench, prisoner dock, tithe table, banners; `set_garrison.png`: a barrack room with 4 bunks, the arms rack loaded, a command table.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
+
+### CT_28: 5 pieces  [Codex Astra 6.3 HIGH, final quality]
+
+This job makes the Night Market and street food pieces for Harbourside.
+
+Make ONLY the pieces in this table. Other jobs run one after another in the same folder: never delete or change their files; in `pieces.json` add or replace only your own entries. Your contact sheet is `contact_sheet_CT_28.jpg`; notes go in `README.md` under a heading `CT_28`. Rules: the shared rules block for this kit (below this list of jobs), then FINAL QUALITY (`tools/astra_final_quality.md`), both appended by the runner; where this job says more, it wins.
+
+| Piece | Cells x,y | Kind | Material | Separate parts | Storage slots | Tris | What to model |
+|---|---|---|---|---|---|---|---|
+| `CT_P_LanternString` | 1 x 8 | prop | fabric | `CT_P_LanternString_Lamps` | - | 15k | String of 10 paper and plastic lanterns on a sagging wire 8 m long (Unreal stretches it), mixed colours (tint mask), `_Lamps` emissive and swaying, a few torn. |
+| `CT_P_FoodCart` | 3 x 2 | prop | steel | `CT_P_FoodCart_Awning` | 4 | 40k | Street food cart 3 x 1.6 m on bicycle wheels: steel counter with a griddle and a steaming pot, gas bottle, awning `_Awning` (cloth, sways), menu board blank (decal); EMPTY: 4 slots (shows meals for sale). |
+| `CT_P_NoodleBar` | 4 x 2 | prop | timber | `CT_P_NoodleBar_Curtain` | 4 | 45k | Night market noodle bar 4 x 2 m: timber counter with 4 stools, shelf of bowls, a short fabric curtain `_Curtain` hung from the eave, a big stock pot, hanging bulb lights; counts as a table with 4 seats; EMPTY: 4 slots (meals). |
+| `CT_P_BladeSign` | 1 x 1 | prop | steel | `CT_P_BladeSign_Face` | - | 15k | Vertical blade sign 0.8 x 3 m on a wall bracket: steel box with a light strip edge, sign face `_Face` (decal slot for our own generic signs, emissive at night, a few dead letters). |
+| `CT_P_FishCrates` | 2 x 2 | prop | timber | - | 4 | 20k | Stack of fish crates on ice with a scale and a hose: plastic and timber crates, melting ice, a cleaver; EMPTY: 4 slots (shows the fish stored). |
+
+Set previews: `set_night_market.png`: an 8 m wide lane at night: food carts, two noodle bars with stools, lantern strings overhead between buildings, blade signs, fish crates, cable spans (CT_17) and tarps; steam and light.
+
+Inputs: `concepts/thalassa_*.png` (the Thalassa concept pictures, `city-districts.md` Concept art), `concepts/CT_*.png`, the city `shared_textures/` from CT_1 (and the Concord materials after CT_24).
