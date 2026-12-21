@@ -36,7 +36,7 @@ cam_data = bpy.data.cameras.new('cam'); cam_data.type = 'ORTHO'
 cam_data.ortho_scale = max(size.x, size.y, size.z) * 1.25
 cam_data.clip_end = 1000
 cam = bpy.data.objects.new('cam', cam_data); scene.collection.objects.link(cam)
-d = mathutils.Vector((0.6, 1.0, 0.35)).normalized() * (max(size) * 5 + 8)
+d = mathutils.Vector((0.6, -1.0 if len(argv) > 3 and argv[3] == 'back' else 1.0, 0.35)).normalized() * (max(size) * 5 + 8)
 cam.location = center + d
 cam.rotation_euler = (-d).to_track_quat('-Z', 'Y').to_euler()
 scene.camera = cam

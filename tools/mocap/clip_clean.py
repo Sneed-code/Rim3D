@@ -131,6 +131,27 @@ def mocapWrite(arm, names, locs, rots, out_path):
                                  bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0)
 
 
+def mocapLoopPoints(arm, first, last):
+    """For a loop piece: the start and end frames, near the piece's own ends, where the pose (and its motion) at the end
+    best matches the start, so the cut lands on the same point of the work cycle. Returns (a, b): play a..b-1."""
+    import numpy as np
+    names, _, rots = mocapSample(arm, first, last)
+    q = np.array([[tuple(rots[n][i]) for n in names] for i in range(last - first + 1)])  # frames x bones x 4
+    n = len(q)
+    w = max(3, int(n * 0.35))
+    vel = np.zeros_like(q)
+    vel[1:] = q[1:] - q[:-1]
+    best = (1e9, 0, n - 1)
+    for a in range(0, w):
+        dots = np.abs((q[n - w:] * q[a]).sum(-1))  # w x bones
+        cost = (1.0 - dots).sum(-1) + 4.0 * np.abs(vel[n - w:] - vel[a]).sum((-1, -2))
+        for j, c in enumerate(cost):
+            b = n - w + j
+            if b - a >= n * 0.5 and c < best[0]:
+                best = (c, a, b)
+    return first + best[1], first + best[2]
+
+
 def mocapPlan(arm, first, last):
     """The initiator's transform: hips' mean ground position to the origin, mean facing to the rest pose's."""
     pts = mocapHipsXY(arm, first, last)
@@ -199,11 +220,17 @@ def main():
         for piece in clip.get("pieces", [{"name": clip["name"]}]):
             first = 1 + int(round(piece.get("from", 0.0) * FPS))
             plan = None
+            loop_range = None
             entry = {"video": clip["video"], "loop": bool(piece.get("loop")), "takes": {}}
             for t, src in zip(takes, sources):
                 arm = mocapLoadArmature(src)
                 end = int(arm.animation_data.action.frame_range[1])
                 last = min(end, 1 + int(round(piece["to"] * FPS)) - 1) if "to" in piece else end
+                if loop_range is None and piece.get("loop") and piece.get("autoLoop", True):
+                    loop_range = mocapLoopPoints(arm, first, last)
+                if loop_range is not None:
+                    first, last = loop_range[0], loop_range[1] - 1
+                    entry["cutSeconds"] = [round((first - 1) / FPS, 2), round(last / FPS, 2)]
                 if plan is None:
                     plan, yaw = mocapPlan(arm, first, last)
                     entry["turnDeg"] = round(math.degrees(yaw), 1)
