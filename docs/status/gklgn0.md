@@ -20,3 +20,5 @@
   Claude relaxed the per-street variant-share test from 25% to 34% (coherent per-street pools made 25% unreachable on short streets).
 - Known: props hit the 5200 per-tile budget on every tile (coverage test passes); crossing signs at every approach (248 on C3) may be dense.
 - Brief, review and plan renders: `tools/citygen/neon_streets/`.
+- Plant variety (sneed 12-21): `astra_tcg/tools/plant_variety.py` gives every plant its own species tint (10 leaf colours) and ~40% bloom
+  in clumps (8 flower colours), keyed per instance + ~3 m cell. Unreal side: same rule in the foliage material via PerInstanceRandom.
