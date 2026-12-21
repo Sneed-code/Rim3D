@@ -1,0 +1,651 @@
+"""Materials for the district renders: free photo scans (Poly Haven) projected in world space, then aged by rule.
+
+Per-instance numbers come from the placement: `seed` 0..1, `style` a palette index, `lit` 0..1, `yaw` in radians.
+"""
+import glob
+import os
+
+import bpy
+
+SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
+
+FINISHES = [("damaged_plaster", "concrete_wall_007", (1.0, .93, .82)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
+            ("concrete_wall_008", "damaged_plaster", (.95, .92, .86)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
+            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("red_plaster_weathered", "worn_plaster_wall", (.95, .82, .76)),
+            ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
+
+CLOTHS = [(.5, .44, .34), (.38, .33, .26), (.3, .07, .045), (.34, .16, .1), (.075, .11, .21), (.2, .21, .21), (.42, .26, .11), (.13, .17, .12), (.46, .4, .33), (.27, .12, .11)]
+TARPS = [(.36, .035, .02), (.2, .075, .045), (.045, .09, .16), (.05, .1, .065), (.4, .19, .05)]
+SHEETS = [(.5, .5, .48), (.34, .15, .07), (.18, .3, .3), (.42, .38, .3), (.3, .08, .05)]
+SHUTTERS = [(.42, .43, .4), (.1, .22, .26), (.3, .07, .04), (.16, .24, .14), (.4, .3, .13), (.3, .32, .34)]
+SIGNS = [(.05, .46, .22), (.85, .07, .035), (.95, .36, .045), (.04, .36, .34), (.92, .46, .1)]
+LANTERNS = [(1.0, .36, .1), (1.0, .28, .06), (1.0, .5, .2), (1.0, .16, .05)]
+
+
+def scan_files(sid):
+    """Colour, packed AO/rough/metal and plain roughness maps of a scan folder, whichever it has."""
+    files = sorted(glob.glob(os.path.join(SCANS, sid, "*.jpg")) + glob.glob(os.path.join(SCANS, sid, "textures", "*")))
+    if not files:
+        raise FileNotFoundError("no scan %s in %s" % (sid, SCANS))
+    find = lambda *keys: next((f for f in files if any(k in os.path.basename(f) for k in keys)), None)
+    return find("diff", "_col") or files[0], find("_arm"), find("rough")
+
+
+class Nodes:
+    def __init__(self, name):
+        self.mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+        self.mat.use_nodes = True
+        self.t = self.mat.node_tree
+        self.t.nodes.clear()
+        self.out = self.new("ShaderNodeOutputMaterial")
+        self._pos = None
+
+    def new(self, kind, **kw):
+        n = self.t.nodes.new(kind)
+        for k, v in kw.items():
+            setattr(n, k, v)
+        return n
+
+    def link(self, a, b):
+        self.t.links.new(a, b)
+
+    def set(self, sock, v):
+        if hasattr(v, "is_output") or hasattr(v, "links"):
+            self.link(v, sock)
+        elif isinstance(v, (tuple, list)) and len(v) == 3 and sock.type == "RGBA":
+            sock.default_value = (*v, 1)
+        else:
+            sock.default_value = v
+
+    def attr(self, name, color=False):
+        n = self.new("ShaderNodeAttribute", attribute_type="INSTANCER", attribute_name=name)
+        return n.outputs["Color" if color else "Fac"]
+
+    def math(self, op, a, b=0.0, c=None, clamp=False):
+        n = self.new("ShaderNodeMath", operation=op, use_clamp=clamp)
+        self.set(n.inputs[0], a)
+        self.set(n.inputs[1], b)
+        if c is not None:
+            self.set(n.inputs[2], c)
+        return n.outputs[0]
+
+    def mix(self, f, a, b, mode="MIX"):
+        n = self.new("ShaderNodeMix", data_type="RGBA", blend_type=mode)
+        self.set(n.inputs[0], f)
+        self.set(n.inputs[6], a)
+        self.set(n.inputs[7], b)
+        return n.outputs[2]
+
+    def pos(self):
+        """World position turned into the piece's own axes: joins between modules never show."""
+        if self._pos is None:
+            g = self.new("ShaderNodeNewGeometry")
+            r = self.new("ShaderNodeVectorRotate", rotation_type="Z_AXIS", invert=True)
+            self.link(g.outputs["Position"], r.inputs["Vector"])
+            self.link(self.attr("yaw"), r.inputs["Angle"])
+            self._pos = r.outputs[0]
+        return self._pos
+
+    def scale(self, vec, s):
+        n = self.new("ShaderNodeVectorMath", operation="MULTIPLY")
+        self.link(vec, n.inputs[0])
+        n.inputs[1].default_value = s if isinstance(s, tuple) else (s, s, s)
+        return n.outputs[0]
+
+    def noise(self, vec, scale, detail=3.0, rough=.55, stretch=None):
+        n = self.new("ShaderNodeTexNoise")
+        self.link(self.scale(vec, stretch) if stretch else vec, n.inputs["Vector"])
+        n.inputs["Scale"].default_value = scale
+        n.inputs["Detail"].default_value = detail
+        n.inputs["Roughness"].default_value = rough
+        return n.outputs["Fac"] if "Fac" in n.outputs else n.outputs[0]
+
+    def ramp(self, f, lo, hi, a=0.0, b=1.0):
+        n = self.new("ShaderNodeMapRange", clamp=True)
+        self.set(n.inputs[0], f)
+        for i, v in enumerate((lo, hi, a, b)):
+            n.inputs[i + 1].default_value = v
+        return n.outputs[0]
+
+    def palette(self, colours, attr="style"):
+        n = self.new("ShaderNodeValToRGB")
+        n.color_ramp.interpolation = "CONSTANT"
+        e = n.color_ramp.elements
+        while len(e) < len(colours):
+            e.new(1)
+        for i, c in enumerate(colours):
+            e[i].position = i / len(colours)
+            e[i].color = (*c, 1)
+        self.link(self.math("DIVIDE", self.math("ADD", self.attr(attr), .5), len(colours)), n.inputs[0])
+        return n.outputs[0]
+
+    def image(self, path, vec, data=False, box=True):
+        n = self.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(path, check_existing=True)
+        if data:
+            n.image.colorspace_settings.name = "Non-Color"
+        if box:
+            n.projection = "BOX"
+            n.projection_blend = .2
+        self.link(vec, n.inputs["Vector"])
+        return n.outputs["Color"]
+
+    def scan(self, sid, tile, vec=None, rough=True):
+        v = self.scale(vec or self.pos(), 1.0 / tile)
+        diff, arm, plain = scan_files(sid)
+        r = None
+        if rough and plain:
+            r = self.image(plain, v, True)
+        elif rough and arm:
+            s = self.new("ShaderNodeSeparateColor")
+            self.link(self.image(arm, v, True), s.inputs[0])
+            r = s.outputs[1]
+        elif rough:
+            r = self.math("ADD", .75, 0.0)
+        return self.image(diff, v), r
+
+    def bump(self, height, strength=.4, dist=.02, normal=None):
+        n = self.new("ShaderNodeBump")
+        n.inputs["Strength"].default_value = strength
+        n.inputs["Distance"].default_value = dist
+        self.link(height, n.inputs["Height"])
+        if normal:
+            self.link(normal, n.inputs["Normal"])
+        return n.outputs[0]
+
+    def bsdf(self, colour, rough=.6, metal=0.0, normal=None, spec=.5, emit=None, strength=0.0, alpha=None, sheen=0.0, finish=True):
+        n = self.new("ShaderNodeBsdfPrincipled")
+        self.set(n.inputs["Base Color"], colour)
+        self.set(n.inputs["Roughness"], rough)
+        self.set(n.inputs["Metallic"], metal)
+        self.set(n.inputs["Specular IOR Level"], spec)
+        if normal:
+            self.link(normal, n.inputs["Normal"])
+        if emit is not None:
+            self.set(n.inputs["Emission Color"], emit)
+            self.set(n.inputs["Emission Strength"], strength)
+        if alpha is not None:
+            self.set(n.inputs["Alpha"], alpha)
+        if finish:
+            self.link(n.outputs[0], self.out.inputs[0])
+        return n.outputs[0]
+
+    def z(self):
+        s = self.new("ShaderNodeSeparateXYZ")
+        g = self.new("ShaderNodeNewGeometry")
+        self.link(g.outputs["Position"], s.inputs[0])
+        return s.outputs[2]
+
+    def hue(self, col, amount=.03, value=.25):
+        """Small per-instance shift so repeats never match."""
+        n = self.new("ShaderNodeHueSaturation")
+        self.link(col, n.inputs["Color"])
+        s = self.attr("seed")
+        self.link(self.math("ADD", .5 - amount, self.math("MULTIPLY", s, 2 * amount)), n.inputs["Hue"])
+        self.link(self.math("ADD", 1 - value, self.math("MULTIPLY", self.math("FRACT", self.math("MULTIPLY", s, 17.3)), 2 * value)), n.inputs["Value"])
+        return n.outputs[0]
+
+    def grime(self, col, amount=1.0, base=True):
+        """Rain streaks, soot under ledges, damp and algae near the ground."""
+        p = self.pos()
+        streak = self.ramp(self.noise(p, 1.0, 5, .62, (3.1, 3.1, .16)), .47, .68)
+        blotch = self.ramp(self.noise(p, .55, 5, .65), .45, .7)
+        col = self.mix(self.math("MULTIPLY", streak, .72 * amount), col, (.07, .055, .04), "MIX")
+        col = self.mix(self.math("MULTIPLY", blotch, .55 * amount), col, (.32, .27, .2), "MULTIPLY")
+        moss = self.math("MULTIPLY", self.ramp(self.noise(p, 1.7, 6, .7, (1, 1, .45)), .58, .7), .55 * amount)
+        col = self.mix(moss, col, (.055, .07, .025))
+        rust = self.math("MULTIPLY", self.ramp(self.noise(p, 1.0, 4, .6, (5.3, 5.3, .22)), .62, .74), .6 * amount)
+        col = self.mix(rust, col, (.2, .075, .025))
+        if base:
+            z = self.z()
+            wet = self.math("MULTIPLY", self.ramp(self.math("ADD", z, self.math("MULTIPLY", self.noise(p, .9), 1.6)), .7, 2.4, 1, 0), .7)
+            col = self.mix(wet, col, (.3, .27, .2), "MULTIPLY")
+        return col
+
+
+def lum(n, col):
+    b = n.new("ShaderNodeRGBToBW")
+    n.link(col, b.inputs[0])
+    return b.outputs[0]
+
+
+def plaster(name, i, far=False, glow=1.0):
+    n = Nodes(name)
+    a, b, tint = FINISHES[i]
+    p = n.pos()
+    ca, ra = n.scan(a, 2.6, p, rough=not far)
+    if far:
+        col = ca
+    else:
+        cb, _ = n.scan(b, 3.4, p, rough=False)
+        mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
+        col = n.mix(mask, ca, cb)
+    col = n.mix(1.0, col, tint, "MULTIPLY")
+    col = n.hue(col, .02, .22)
+    col = n.grime(col, 1.0 + .15 * (i % 3))
+    if not far:
+        n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03), spec=.35)
+        return
+    # Distant shells: a window grid drawn by rule, some rooms lit.
+    g = n.new("ShaderNodeNewGeometry")
+    tc = n.new("ShaderNodeTexCoord")
+    sn = n.new("ShaderNodeSeparateXYZ")
+    n.link(tc.outputs["Normal"], sn.inputs[0])
+    sp = n.new("ShaderNodeSeparateXYZ")
+    n.link(p, sp.inputs[0])
+    side = n.math("GREATER_THAN", n.math("ABSOLUTE", sn.outputs[0]), .5)
+    wall = n.math("LESS_THAN", n.math("ABSOLUTE", sn.outputs[2]), .5)
+    u = n.math("ADD", n.math("MULTIPLY", sp.outputs[1], side), n.math("MULTIPLY", sp.outputs[0], n.math("SUBTRACT", 1.0, side)))
+    cu, cz = n.math("DIVIDE", u, 2.9), n.math("DIVIDE", n.math("SUBTRACT", sp.outputs[2], .6), 3.0)
+    fu, fz = n.math("FRACT", cu), n.math("FRACT", cz)
+    inside = lambda f, a, b: n.math("MULTIPLY", n.math("GREATER_THAN", f, a), n.math("LESS_THAN", f, b))
+    win = n.math("MULTIPLY", n.math("MULTIPLY", inside(fu, .2, .78), inside(fz, .28, .78)), wall)
+    slab = n.math("MULTIPLY", n.math("LESS_THAN", fz, .09), wall)
+    wn = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+    cv = n.new("ShaderNodeCombineXYZ")
+    n.link(n.math("FLOOR", cu), cv.inputs[0])
+    n.link(n.math("FLOOR", cz), cv.inputs[1])
+    n.link(n.math("MULTIPLY", n.attr("seed"), 97.0), cv.inputs[2])
+    n.link(cv.outputs[0], wn.inputs["Vector"])
+    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("MULTIPLY", n.attr("lit"), .6)), win)
+    col = n.mix(slab, col, (.12, .1, .08))
+    col = n.mix(win, col, (.02, .02, .022))
+    warm = n.mix(n.math("FRACT", n.math("MULTIPLY", wn.outputs["Value"], 31.7)), (1, .36, .1), (1, .68, .38))
+    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=n.math("MULTIPLY", on, 1.3 * glow))
+    n.mat.cycles.emission_sampling = "NONE"
+
+
+def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4):
+    n = Nodes(name)
+    col, r = n.scan(sid, tile)
+    if palette:
+        paint = n.palette(palette)
+        wear = n.ramp(n.noise(n.pos(), 2.2, 6, .7), .5, .62)
+        painted = n.mix(.8, col, paint, "MULTIPLY")
+        painted = n.mix(.55, painted, paint)
+        col = n.mix(wear, painted, col)
+    col = n.hue(n.mix(1.0, col, tint, "MULTIPLY"), .015, .2)
+    if grime:
+        col = n.grime(col, grime, base)
+    n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
+
+
+def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
+    n = Nodes(name)
+    c = n.palette(palette) if palette else colour
+    s = n.math("MULTIPLY", n.attr(attr), strength) if attr else strength
+    n.bsdf((.8, .7, .5), .4, emit=c, strength=s)
+    n.mat.cycles.emission_sampling = sampling
+
+
+def ground(name, sid, tile, wet, second=None, dark=.75):
+    n = Nodes(name)
+    g = n.new("ShaderNodeNewGeometry")
+    p = g.outputs["Position"]
+    col, r = n.scan(sid, tile, p)
+    if second:
+        c2, _ = n.scan(second, tile * 1.3, p, rough=False)
+        col = n.mix(n.ramp(n.noise(p, .13, 5, .6), .48, .56), col, c2)
+    dirt = n.ramp(n.noise(p, .5, 7, .68), .38, .7)
+    col = n.mix(n.math("MULTIPLY", dirt, .7), col, (.075, .058, .042), "MIX")
+    litter = n.ramp(n.noise(p, 9.0, 4, .7), .66, .72)
+    col = n.mix(n.math("MULTIPLY", litter, .5), col, (.12, .09, .05))
+    # Puddles fill the low spots of the scan first.
+    low = n.math("SUBTRACT", n.noise(p, .34, 4, .55), n.math("MULTIPLY", lum(n, col), .22))
+    puddle = n.ramp(low, .53 - .14 * wet, .575 - .14 * wet)
+    damp = n.ramp(low, .36 - .2 * wet, .52 - .14 * wet)
+    col = n.mix(n.math("MULTIPLY", damp, dark), col, (.3, .28, .25), "MULTIPLY")
+    rough = n.math("ADD", n.math("MULTIPLY", n.math("MULTIPLY", r, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", damp, .62))),
+                                 n.math("SUBTRACT", 1.0, puddle)), .035)
+    b = n.new("ShaderNodeBump")
+    b.inputs["Distance"].default_value = .012
+    n.link(n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", puddle, .96)), .75), b.inputs["Strength"])
+    n.link(lum(n, col), b.inputs["Height"])
+    n.bsdf(col, rough, normal=b.outputs[0], spec=.55)
+
+
+def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
+    n = Nodes(name)
+    uv = n.new("ShaderNodeUVMap")
+    p = n.pos()
+    weave, _ = n.scan("rough_linen" if not tarp else "hessian_230", .5 if not tarp else .9, p, rough=False)
+    col = n.palette(palette)
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    col = n.mix(1.0, col, vc.outputs[0], "MULTIPLY")
+    if tarp:
+        v = n.new("ShaderNodeTexVoronoi", distance="CHEBYCHEV")
+        n.link(n.scale(uv.outputs[0], (3.0, 2.3, 1)), v.inputs["Vector"])
+        v.inputs["Scale"].default_value = 1.0
+        v.inputs["Randomness"].default_value = .7
+        n.link(n.attr("seed"), v.inputs["W"]) if "W" in v.inputs and v.voronoi_dimensions == "4D" else None
+        sep = n.new("ShaderNodeSeparateColor")
+        n.link(v.outputs["Color"], sep.inputs[0])
+        patch = n.math("GREATER_THAN", sep.outputs[0], .66)
+        other = n.mix(sep.outputs[1], (.16, .1, .06), (.12, .13, .14))
+        col = n.mix(n.math("MULTIPLY", patch, .8), col, other)
+        ve = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+        n.link(n.scale(uv.outputs[0], (3.0, 2.3, 1)), ve.inputs["Vector"])
+        ve.inputs["Randomness"].default_value = .7
+    else:
+        stripe = n.new("ShaderNodeTexWave", bands_direction="Y")
+        n.link(n.scale(uv.outputs[0], (1, 5.5, 1)), stripe.inputs["Vector"])
+        has = n.math("GREATER_THAN", n.math("FRACT", n.math("MULTIPLY", n.attr("seed"), 7.7)), .66)
+        col = n.mix(n.math("MULTIPLY", has, n.ramp(stripe.outputs["Fac"], .7, .78, 0, .7)), col, (.5, .42, .3))
+    col = n.mix(.75, col, n.mix(1.0, weave, (1.7, 1.75, 1.8), "MULTIPLY"), "MULTIPLY")
+    stain = n.ramp(n.noise(p, 2.4, 6, .68), .42, .72)
+    col = n.mix(n.math("MULTIPLY", stain, .75 if tarp else .35), col, (.2, .15, .1), "MULTIPLY")
+    col = n.hue(col, .015, .2)
+    wr = n.ramp(n.noise(p, 3.0, 4), .4, .65, .22, .55) if tarp else rough
+    nm = n.bump(lum(n, weave), .5, .004)
+    if tarp:
+        nm = n.bump(n.noise(p, 7.0, 5, .6), .35, .02, nm)
+    s = n.bsdf(col, wr, normal=nm, spec=.5 if tarp else .2, finish=False)
+    tr = n.new("ShaderNodeBsdfTranslucent")
+    n.set(tr.inputs["Color"], n.mix(1.0, col, (1.6, 1.35, 1.1), "MULTIPLY"))
+    mx = n.new("ShaderNodeMixShader")
+    mx.inputs[0].default_value = translucent
+    n.link(s, mx.inputs[1])
+    n.link(tr.outputs[0], mx.inputs[2])
+    n.link(mx.outputs[0], n.out.inputs[0])
+
+
+def lit_window(name, strength, kit_pane=False):
+    n = Nodes(name)
+    s = n.new("ShaderNodeSeparateXYZ")
+    if kit_pane:  # shop row panes have no metric UVs: use the piece's own axes
+        tc = n.new("ShaderNodeTexCoord")
+        sw = n.new("ShaderNodeSeparateXYZ")
+        n.link(tc.outputs["Object"], sw.inputs[0])
+        cv = n.new("ShaderNodeCombineXYZ")
+        n.link(sw.outputs[0], cv.inputs[0])
+        n.link(sw.outputs[2], cv.inputs[1])
+        n.link(cv.outputs[0], s.inputs[0])
+    else:
+        uv = n.new("ShaderNodeUVMap")
+        n.link(uv.outputs[0], s.inputs[0])
+    seed = n.attr("seed")
+    lit = n.attr("lit")
+    folds = n.math("ADD", .72, n.math("MULTIPLY", n.math("SINE", n.math("ADD", n.math("MULTIPLY", s.outputs[0], 62.0), n.math("MULTIPLY", n.math("SINE", n.math("MULTIPLY", s.outputs[0], 9.0)), 3.0))), .28))
+    # A curtain drawn part of the way, and shapes in the room behind.
+    half = n.math("SUBTRACT", n.math("MULTIPLY", seed, 2.6), 1.3)
+    curtain = n.math("GREATER_THAN", n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[0], half)), .42)
+    comb = n.new("ShaderNodeCombineXYZ")
+    n.link(n.math("ADD", s.outputs[0], n.math("MULTIPLY", seed, 40.0)), comb.inputs[0])
+    n.link(s.outputs[1], comb.inputs[1])
+    vor = n.new("ShaderNodeTexVoronoi", distance="CHEBYCHEV")
+    n.link(comb.outputs[0], vor.inputs["Vector"])
+    vor.inputs["Scale"].default_value = 3.4
+    sep = n.new("ShaderNodeSeparateColor")
+    n.link(vor.outputs["Color"], sep.inputs[0])
+    room = n.ramp(sep.outputs[0], .0, 1.0, .12, .8)
+    room = n.math("MULTIPLY", room, n.ramp(s.outputs[1], .5, 2.2, .45, 1.25))
+    warm = n.mix(n.math("FRACT", n.math("MULTIPLY", seed, 9.1)), (1, .42, .13), (1, .66, .34))
+    cur = n.mix(n.math("FRACT", n.math("MULTIPLY", seed, 5.3)), (.95, .5, .22), (.9, .3, .12))
+    col = n.mix(curtain, n.mix(1.0, warm, room, "MULTIPLY"), n.mix(1.0, cur, folds, "MULTIPLY"))
+    dirty = n.ramp(n.noise(n.pos(), 5.0, 5), .35, .7, 1.0, .55)
+    glass = n.bsdf(n.mix(curtain, (.02, .022, .024), (.16, .13, .1)), .12, emit=col, strength=n.math("MULTIPLY", n.math("MULTIPLY", lit, strength), dirty))
+    n.mat.cycles.emission_sampling = "NONE"
+    return glass
+
+
+def leaf(name, dark=1.0, canopy=False):
+    n = Nodes(name)
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    tints = [(.055, .1, .02), (.035, .075, .025), (.085, .11, .025), (.06, .08, .03)]
+    col = n.mix(1.0, n.palette(tints) if not canopy else (.03, .05, .018), vc.outputs[0], "MULTIPLY")
+    if canopy:
+        t = n.new("ShaderNodeTexCoord")
+        spots = n.noise(t.outputs["Object"], .5, 8, .8)
+        col = n.mix(n.ramp(spots, .4, .65), n.mix(1.0, col, (.25, .25, .25), "MULTIPLY"), col)
+        n.bsdf(col, .8, normal=n.bump(spots, 1.0, 4.0))
+        return
+    s = n.bsdf(col, .42, spec=.45, finish=False)
+    tr = n.new("ShaderNodeBsdfTranslucent")
+    n.set(tr.inputs["Color"], n.mix(1.0, col, (1.8, 2.0, .9), "MULTIPLY"))
+    mx = n.new("ShaderNodeMixShader")
+    mx.inputs[0].default_value = .35
+    n.link(s, mx.inputs[1])
+    n.link(tr.outputs[0], mx.inputs[2])
+    n.link(mx.outputs[0], n.out.inputs[0])
+
+
+def tower_shell(name, night):
+    """Pale concrete ribs, washed from below by floodlights in the terraces at their feet."""
+    n = Nodes(name)
+    g = n.new("ShaderNodeNewGeometry")
+    p = g.outputs["Position"]
+    col, r = n.scan("concrete_wall_007", 30.0, p)
+    streak = n.ramp(n.noise(p, .09, 5, .65, (1, 1, .12)), .48, .7)
+    col = n.mix(n.math("MULTIPLY", streak, .55), n.mix(1.0, col, (1.2, 1.13, 1.0), "MULTIPLY"), (.16, .14, .1))
+    z = n.math("DIVIDE", n.z(), 380.0)
+    wash = n.math("ADD", n.math("MULTIPLY", n.ramp(z, .02, .55, 1, 0), .6), n.ramp(z, .3, .95, .16, .3))
+    pools = n.ramp(n.noise(p, .035, 3, .5), .35, .65, .45, 1.2)
+    n.bsdf(col, r, emit=n.mix(1.0, col, (1.0, .74, .46), "MULTIPLY"), strength=n.math("MULTIPLY", n.math("MULTIPLY", wash, pools), .5 * night))
+    n.mat.cycles.emission_sampling = "NONE"
+
+
+def tower_glass(name, strength):
+    n = Nodes(name)
+    uv = n.new("ShaderNodeUVMap")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], s.inputs[0])
+    wn = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+    cv = n.new("ShaderNodeCombineXYZ")
+    n.link(n.math("FLOOR", s.outputs[0]), cv.inputs[0])
+    n.link(n.math("FLOOR", s.outputs[1]), cv.inputs[1])
+    n.link(n.math("MULTIPLY", n.attr("seed"), 50.0), cv.inputs[2])
+    n.link(cv.outputs[0], wn.inputs["Vector"])
+    floor = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="1D")
+    n.link(n.math("FLOOR", n.math("DIVIDE", s.outputs[1], 2.0)), floor.inputs["W"])
+    on = n.math("LESS_THAN", wn.outputs["Value"], n.ramp(floor.outputs["Value"], .2, 1.0, .06, .62))
+    fu, fv = n.math("FRACT", s.outputs[0]), n.math("FRACT", s.outputs[1])
+    pane = n.math("MULTIPLY", n.math("MULTIPLY", n.math("GREATER_THAN", fu, .1), n.math("LESS_THAN", fu, .9)), n.math("LESS_THAN", fv, .55))
+    warm = n.mix(n.math("FRACT", n.math("MULTIPLY", wn.outputs["Value"], 41.0)), (1, .5, .2), (1, .78, .5))
+    n.bsdf((.03, .035, .04), .2, emit=warm, strength=n.math("MULTIPLY", n.math("MULTIPLY", on, pane), strength))
+    n.mat.cycles.emission_sampling = "NONE"
+
+
+def fish(name):
+    n = Nodes(name)
+    uv = n.new("ShaderNodeUVMap")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], s.inputs[0])
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    back = n.ramp(s.outputs[1], .3, .75)
+    col = n.mix(back, (.62, .55, .46), vc.outputs[0])
+    v = n.new("ShaderNodeTexVoronoi")
+    n.link(n.scale(uv.outputs[0], (46, 26, 1)), v.inputs["Vector"])
+    v.inputs["Scale"].default_value = 1.0
+    scales = v.outputs["Distance"]
+    head = n.math("LESS_THAN", s.outputs[0], .24)
+    shade = n.ramp(scales, .1, .75, 1.15, .45)
+    col = n.mix(n.math("SUBTRACT", .85, n.math("MULTIPLY", head, .6)), col, n.mix(1.0, col, shade, "MULTIPLY"))
+    gill = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[0], .245)), .0, .018, .7, 0)
+    col = n.mix(gill, col, (.08, .02, .015))
+    col = n.hue(col, .02, .2)
+    n.bsdf(col, .2, .15, n.bump(scales, .4, .003), .8)
+
+
+def simple(name, colour, rough=.5, metal=0.0, spec=.5, trans=0.0):
+    n = Nodes(name)
+    n.bsdf(colour, rough, metal, spec=spec)
+    if trans:
+        n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = trans
+
+
+def steam(name, colour=(1, .8, .6)):
+    n = Nodes(name)
+    uv = n.new("ShaderNodeUVMap")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], s.inputs[0])
+    g = n.new("ShaderNodeNewGeometry")
+    w = n.ramp(n.noise(g.outputs["Position"], 2.6, 6, .62, (1, 1, .55)), .44, .72)
+    side = n.math("SUBTRACT", 1.0, n.math("POWER", n.math("ABSOLUTE", n.math("SUBTRACT", n.math("MULTIPLY", s.outputs[0], 2.0), 1.0)), 1.5))
+    fade = n.math("MULTIPLY", n.ramp(s.outputs[1], 0, .1), n.ramp(s.outputs[1], .35, 1.0, 1, 0))
+    a = n.math("MULTIPLY", n.math("MULTIPLY", w, side), n.math("MULTIPLY", fade, .26))
+    d = n.new("ShaderNodeBsdfDiffuse")
+    d.inputs[0].default_value = (.9, .9, .9, 1)
+    tl = n.new("ShaderNodeBsdfTranslucent")
+    tl.inputs[0].default_value = (.95, .95, .95, 1)
+    add = n.new("ShaderNodeMixShader")
+    n.link(d.outputs[0], add.inputs[1])
+    n.link(tl.outputs[0], add.inputs[2])
+    tr = n.new("ShaderNodeBsdfTransparent")
+    mx = n.new("ShaderNodeMixShader")
+    n.link(a, mx.inputs[0])
+    n.link(tr.outputs[0], mx.inputs[1])
+    n.link(add.outputs[0], mx.inputs[2])
+    n.link(mx.outputs[0], n.out.inputs[0])
+
+
+SKINS = [(.52, .39, .3), (.42, .29, .21), (.31, .2, .14), (.66, .52, .42), (.23, .145, .1), (.46, .33, .25), (.58, .45, .35)]
+
+
+def people(root):
+    """The game's own skin scans, hair and garment textures; tone and dye vary per figure."""
+    for g, name in (("F", "CreatorFemale"), ("M", "CreatorMale")):
+        d = os.path.join(root, name)
+        n = Nodes("P_SKIN_" + g)
+        uv = n.new("ShaderNodeUVMap")
+        tex = n.image(os.path.join(d, "skin_scan.png"), uv.outputs[0], box=False)
+        tone = n.palette(SKINS, "tone")
+        col = n.mix(1.0, n.mix(.45, tex, n.mix(1.0, tex, (1.5, 1.35, 1.25), "MULTIPLY")), tone, "MULTIPLY")
+        col = n.mix(1.0, col, (1.7, 1.75, 1.8), "MULTIPLY")
+        n.bsdf(col, .4, spec=.45)
+        b = n.t.nodes["Principled BSDF"]
+        b.inputs["Subsurface Weight"].default_value = .12
+        b.inputs["Subsurface Radius"].default_value = (.012, .004, .002)
+        for f in glob.glob(os.path.join(d, name + ".fbm", "*.png")):
+            stem = os.path.basename(f).split("_diff")[0].split(".")[0]
+            hair = "P_LASH" if "eyebrow" in stem else "P_EYE" if stem == "brown_eye" else "P_HAIR_" + stem
+            n = Nodes(hair)
+            uv = n.new("ShaderNodeUVMap")
+            t = n.new("ShaderNodeTexImage")
+            t.image = bpy.data.images.load(f, check_existing=True)
+            n.link(uv.outputs[0], t.inputs[0])
+            if stem == "brown_eye":
+                n.bsdf(t.outputs[0], .1, spec=.8)
+            else:
+                dye = n.palette([(.03, .02, .014), (.012, .01, .009), (.055, .03, .017), (.02, .014, .011), (.1, .055, .025), (.018, .013, .01), (.24, .22, .2)], "tone")
+                v = n.ramp(lum(n, t.outputs[0]), 0, .5, .35, 1.6)
+                n.bsdf(n.mix(1.0, dye, v, "MULTIPLY"), .4, alpha=t.outputs[1], spec=.4)
+        for gd in glob.glob(os.path.join(d, "Garments", "*", "")):
+            garment = os.path.basename(gd[:-1])
+            maps = [f for f in glob.glob(os.path.join(gd, "*.fbm", "*")) if not any(k in f.lower() for k in ("norm", "_nor", "bump", "spec", "disp", "_ao"))]
+            n = Nodes("P_%s_G_%s" % (g, garment))
+            uv = n.new("ShaderNodeUVMap")
+            low = garment.startswith("Pants")
+            col = n.palette([(.2, .15, .1), (.1, .1, .11), (.3, .24, .17), (.13, .15, .18), (.17, .1, .07), (.24, .22, .18)] if low else CLOTHS, "dye2" if low else "style")
+            alpha = None
+            if maps:
+                t = n.new("ShaderNodeTexImage")
+                t.image = bpy.data.images.load(sorted(maps)[0], check_existing=True)
+                n.link(uv.outputs[0], t.inputs[0])
+                v = n.math("MULTIPLY", n.math("ADD", lum(n, t.outputs[0]), .1), 1.7)
+                col = n.mix(.8, col, n.mix(1.0, col, v, "MULTIPLY"))
+                alpha = t.outputs[1]
+            tc = n.new("ShaderNodeTexCoord")
+            stain = n.ramp(n.noise(tc.outputs["Object"], 6.0, 6, .65), .45, .72)
+            col = n.mix(n.math("MULTIPLY", stain, .6), col, (.24, .18, .12), "MULTIPLY")
+            wrinkle = n.noise(tc.outputs["Object"], 9.0, 4, .55, (1, 1, .5))
+            n.bsdf(col, .82, spec=.2, alpha=alpha, normal=n.bump(wrinkle, .5, .02))
+    n = Nodes("P_WRAP")
+    uv = n.new("ShaderNodeUVMap")
+    col = n.palette(CLOTHS[::-1], "dye2")
+    w = n.new("ShaderNodeTexWave", bands_direction="Y")
+    n.link(n.scale(uv.outputs[0], (1, 7, 1)), w.inputs["Vector"])
+    v = n.new("ShaderNodeTexVoronoi")
+    n.link(n.scale(uv.outputs[0], (26, 14, 1)), v.inputs["Vector"])
+    v.inputs["Scale"].default_value = 1.0
+    v.inputs["Randomness"].default_value = 0.0
+    has = n.math("GREATER_THAN", n.math("FRACT", n.math("MULTIPLY", n.attr("seed"), 11.3)), .5)
+    motif = n.math("MULTIPLY", has, n.math("ADD", n.ramp(v.outputs["Distance"], .18, .24, .6, 0), n.ramp(w.outputs["Fac"], .85, .9, 0, .5)))
+    col = n.mix(motif, col, (.6, .5, .36))
+    tc = n.new("ShaderNodeTexCoord")
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(tc.outputs["Object"], 6.0, 6, .65), .45, .72), .5), col, (.28, .22, .15), "MULTIPLY")
+    n.bsdf(col, .85, spec=.15, normal=n.bump(n.noise(tc.outputs["Object"], 12.0, 4, .55, (1, 1, .3)), .5, .02))
+    simple("P_GOLD", (.75, .45, .12), .25, 1.0)
+    simple("P_TEETH", (.7, .66, .58), .3)
+
+
+def build_all(night=1.0, wet=.6):
+    """night 0..1: how much the lamps matter against the sky."""
+    e = .15 + .85 * night
+    for i in range(len(FINISHES)):
+        plaster("FINISH@%d" % i, i)
+        plaster("FAR@%d" % i, i, far=True, glow=e)
+    scan_mat("CONC", "concrete_wall_008", 2.2, (.95, .9, .82), grime=1.1, base=True)
+    scan_mat("RUST", "rusty_metal_04", .9, (.62, .55, .5), rough=.8, metal=.25, grime=0)
+    scan_mat("PIPE", "rusty_painted_metal", 1.1, (.75, .68, .6), rough=.75, metal=.3, grime=.5)
+    scan_mat("SHEET", "worn_corrugated_iron", 2.4, rough=.8, metal=.25, grime=.8, palette=SHEETS)
+    scan_mat("SHUTTER", "painted_metal_shutter", 2.0, rough=.75, metal=.15, grime=.8, palette=SHUTTERS)
+    scan_mat("SHUTTERBOX", "rusty_painted_metal", 1.5, (.6, .56, .5), rough=.8, metal=.2, grime=.8)
+    scan_mat("LOUVRE", "rusty_painted_metal", 1.3, (.55, .62, .6), rough=.8, metal=.2, grime=.7)
+    scan_mat("SHUTTERWOOD", "distressed_painted_planks", 1.6, (.45, .6, .55), grime=.6)
+    scan_mat("PAINTWOOD", "distressed_painted_planks", 1.4, (.5, .56, .45), grime=.5)
+    scan_mat("WOOD", "worn_planks", 1.5, (.6, .44, .32), rough=.75, grime=.3)
+    scan_mat("PLANKS", "worn_planks", 1.9, (.55, .42, .33), grime=.7, base=True)
+    scan_mat("WOODPOLE", "wood_textured_concrete", .8, (.34, .22, .14), grime=.4)
+    scan_mat("TILEFLOOR", "square_tiled_wall", 1.6, (.7, .62, .5), rough=.6, grime=.5)
+    scan_mat("INTERIOR", "worn_plaster_wall", 2.2, (.85, .72, .52), grime=.5)
+    scan_mat("KERB", "concrete_wall_005", 1.7, (.7, .67, .6), grime=.9)
+    scan_mat("ROOF", "dirty_concrete", 3.0, (.55, .53, .5), grime=.8)
+    scan_mat("FRAME", "rusty_painted_metal", .9, (.4, .4, .36), rough=.8, metal=.1, grime=.3)
+    scan_mat("SIGNFRAME", "rusty_painted_metal", .7, (.5, .46, .36), rough=.6, metal=.4, grime=.3)
+    scan_mat("STEEL", "rusty_metal_04", 1.4, (1.5, 1.6, 1.7), rough=.45, metal=.85, grime=0)
+    scan_mat("PODIUM", "concrete_slab_wall_02", 9.0, (.7, .68, .62), grime=.5)
+    tower_shell("TOWERSHELL", night)
+    ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
+    ground("LANE", "slab_tiles", 2.6, wet + .12, "rectangular_paving")
+    ground("ASPHALT", "worn_asphalt", 4.5, wet, "asphalt_02", dark=.6)
+    ground("YARD", "cracked_concrete_wall", 4.0, wet * .7, "dirty_concrete")
+    cloth("CLOTH", CLOTHS)
+    cloth("TARP", TARPS, .34, tarp=True)
+    cloth("AWNING", [(1, 1, 1)], .3)
+    lit_window("LITWIN", 3.6 * e)
+    lit_window("LITPANE", 3.6 * e, kit_pane=True)
+    leaf("LEAF")
+    leaf("CANOPY", canopy=True)
+    tower_glass("TOWERGLASS", 2.4 * e)
+    fish("FISH")
+    steam("STEAM")
+    glow("GLOW", (1, .5, .18), 16 * e)
+    glow("HEADLAMP", (1, .85, .65), 30 * e)
+    glow("TAILLAMP", (1, .03, .015), 14 * e)
+    simple("CARPAINT", (.05, .05, .055), .3)
+    glow("LAMPGLOW", (1, .62, .3), 90 * night)
+    n = Nodes("LANTERN")
+    uv = n.new("ShaderNodeUVMap")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], s.inputs[0])
+    core = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[1], .48)), 0, .55, 1.25, .35)
+    ribs = n.ramp(n.math("ABSOLUTE", n.math("SINE", n.math("MULTIPLY", s.outputs[1], 40.8))), 0, .35, .45, 1.0)
+    paper = n.ramp(n.noise(n.pos(), 14, 5), .35, .65, .75, 1.1)
+    n.bsdf((.6, .35, .2), .7, emit=n.palette(LANTERNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", core, ribs), paper), 2.6 * e))
+    n.mat.cycles.emission_sampling = "NONE"
+    n = Nodes("SIGNGLOW")
+    uv = n.new("ShaderNodeUVMap")
+    s = n.new("ShaderNodeSeparateXYZ")
+    n.link(uv.outputs[0], s.inputs[0])
+    edge = n.math("MULTIPLY", n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[0], .5)), .2, .5, 1, .55),
+                  n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[1], .5)), .36, .5, 1, .6))
+    tc = n.new("ShaderNodeTexCoord")
+    dirt = n.math("MULTIPLY", n.ramp(n.noise(tc.outputs["Object"], 2.6, 9, .74), .32, .66, 1.0, .42), n.ramp(n.noise(tc.outputs["Object"], 14, 6, .7), .55, .7, 1, .6))
+    n.bsdf(n.palette(SIGNS), .25, emit=n.palette(SIGNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", edge, dirt), n.attr("lit")), 1.5 * e))
+    n = Nodes("GOODS")
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    n.bsdf(n.mix(n.ramp(n.noise(n.pos(), 9, 5), .3, .8, 0, .6), vc.outputs[0], n.mix(1.0, vc.outputs[0], (.4, .35, .3), "MULTIPLY")), .55)
+    n = Nodes("ICE")
+    n.bsdf((.78, .86, .9), .14, spec=.9)
+    n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .45
+    simple("DARK", (.012, .011, .01), .9)
+    simple("EYE", (.01, .01, .01), .08)
+    simple("CABLE", (.012, .011, .01), .6)
+    simple("ROPE", (.2, .13, .07), .9)
+    simple("TASSEL", (.35, .05, .02), .9)
+    simple("WICKER", (.3, .16, .06), .65)
+    simple("DARKWOOD", (.05, .025, .012), .5)
+    simple("CERAMIC", (.4, .32, .24), .25)
+    simple("NOISEGLASS", (.25, .4, .4), .15, trans=.6)
+    simple("TOWERFRAME", (.12, .11, .1), .6)
+    simple("WATER", (.012, .02, .022), .06, spec=.8)

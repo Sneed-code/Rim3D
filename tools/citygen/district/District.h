@@ -1,0 +1,145 @@
+// District rules: turns a city tile (tools/citygen, exported JSON) into a dense, dressed street district.
+// The city generator decides where streets, plots, landmarks and highways are; this layer packs continuous
+// street walls along every street, runs the market lane, composes each facade from kit pieces and dresses the
+// ground. Plain C++20, no engine code; everything is a pure function of the input and the seed.
+// Design: docs/design/city-district-rules.md
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace colony::district {
+
+struct Vec2 {
+    double x = 0.0;
+    double y = 0.0;
+};
+
+// ---- input: what the city generator already decided ----
+
+struct Street {
+    std::string id;
+    std::string kind;      // Lane, Street, Avenue, Expressway, Market
+    std::string district;
+    double width = 8.0;
+    std::vector<Vec2> points;
+};
+
+struct Plot {
+    std::string id;
+    std::string type;
+    double x = 0.0;
+    double y = 0.0;
+    double w = 0.0;
+    double d = 0.0;
+    double yaw = 0.0;      // degrees; the facade looks along local -Y
+    int storeys = 0;
+    std::string access;
+    double freeWidth = 0.0;  // market plots: clear walkway
+};
+
+struct DeckSpan {          // a piece of raised road; nothing tall may stand under it
+    double x = 0.0;
+    double y = 0.0;
+    double yaw = 0.0;      // degrees, along the road
+    double length = 0.0;
+    double width = 0.0;
+    double z = 0.0;
+};
+
+struct Input {
+    std::vector<Street> streets;
+    std::vector<Plot> plots;
+    std::vector<DeckSpan> decks;
+    std::vector<std::vector<Vec2>> water;
+};
+
+// ---- rules (defaults follow docs/design/city-district-rules.md) ----
+
+struct Rules {
+    Vec2 focus;                    // full facades near here, simple shells further out
+    double detailRadius = 170.0;
+    double packRadius = 900.0;     // no packed street walls beyond this
+    double pavement = 2.5;
+    double alleyChance = 0.10;
+    double marketStallDepth = 2.5;
+    double marketServiceGap = 1.8; // between the stalls and the shop fronts
+    int lotMin = 6;
+    int lotMax = 13;
+};
+
+// ---- output ----
+
+enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far };
+
+struct Lot {
+    std::string id;
+    std::string street;
+    LotKind kind = LotKind::Frame;
+    double x = 0.0;                // front left corner as seen from the street
+    double y = 0.0;
+    double yaw = 0.0;              // degrees; facade looks along local -Y
+    int w = 8;
+    int d = 12;
+    int storeys = 4;
+    int finish = 0;
+    bool joinLeft = false;         // shares a wall with the next lot on that side
+    bool joinRight = false;
+    int order = 0;
+    double height() const;
+};
+
+struct Instance {
+    float x, y, z, yaw, pitch, roll, sx, sy, sz;
+    float seed;                    // 0..1 random, for tint and lit windows
+    float style;                   // colour index, piece specific
+    float lit;                     // 0 off .. 1 on
+};
+
+struct Cable {
+    float ax, ay, az, bx, by, bz, sag, radius;
+};
+
+struct Person {
+    float x, y, z, yaw;
+    std::string action;            // walk, browse, vendor, sit, chat, lean, stand
+    std::uint32_t seed = 0;
+};
+
+struct Light {
+    float x, y, z, kelvin, watts;
+    std::string kind;              // bulb, lantern, basket, lamp, tube, sign
+};
+
+struct Ribbon {                    // ground strip
+    std::string material;          // asphalt, paving
+    float width = 0.0f;
+    int order = 0;
+    std::vector<Vec2> points;
+};
+
+struct Frontage {                  // ground floor for ColonySim/ShopFronts
+    std::string id, street, district;
+    double x, y, z, yaw;
+    float width;
+    int storeys, order;
+};
+
+struct Output {
+    std::vector<Lot> lots;
+    std::map<std::string, std::vector<Instance>> pieces;
+    std::vector<Cable> cables;
+    std::vector<Person> people;
+    std::vector<Light> lights;
+    std::vector<Ribbon> ribbons;
+    std::vector<Frontage> frontages;
+};
+
+Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+
+// True when two lots' floor plans overlap by more than a hair; exposed for the tests.
+bool lotsOverlap(const Lot& a, const Lot& b);
+
+}  // namespace colony::district
