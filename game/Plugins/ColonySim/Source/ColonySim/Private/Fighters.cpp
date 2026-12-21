@@ -1082,7 +1082,7 @@ bool FighterSystem::friendInLineNow(Entity shooter, Entity target) const {
     }
     PawnInfo now;
     now.pawn = target;
-    now.faction = factionOf(target);
+    now.faction = sideOf(target);
     now.x = tp->x;
     now.y = tp->y;
     now.level = tp->level;
@@ -1093,7 +1093,7 @@ bool FighterSystem::friendInLineNow(Entity shooter, Entity target) const {
 }
 
 bool FighterSystem::friendInLine(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool live) const {
-    const FactionId side = factionOf(pawn);
+    const FactionId side = sideOf(pawn);
     const float dx = target.x - x;
     const float dy = target.y - y;
     const float len2 = dx * dx + dy * dy;
@@ -1192,7 +1192,7 @@ bool FighterSystem::friendInLine(Entity pawn, float x, float y, int level, Stanc
             continue;
         }
         const PawnInfo* other = info(hit.thing);
-        if (other != nullptr ? (other->faction == side || other->animal) : (live && factionOf(hit.thing) == side)) {
+        if (other != nullptr ? (other->faction == side || other->animal) : (live && sideOf(hit.thing) == side)) {
             return true;
         }
     }

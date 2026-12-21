@@ -439,7 +439,45 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     townOffer(townId);  // the trader sells the town's spare goods from the start
     townBills(townId);
     townAreas();
+    if (settings_.world.visit) {
+        townHoldPoints(townId);  // only a settlement's own map can be assaulted
+    }
     return true;
+}
+
+// The town's posts for the defenders' commander (docs/design/assault.md): the gatehouse and the wall towers are the outer
+// line, the town hall the keep. The inner ring stays the commander's own (cover beside the town's buildings).
+void Sim::townHoldPoints(uint32_t townId) {
+    const Town* t = towns_ ? towns_->town(townId) : nullptr;
+    if (t == nullptr) {
+        return;
+    }
+    std::vector<CellPos> taken;
+    const auto add = [&](CellPos want, int line) {
+        const CellPos at = assaultSpot(want, 3);
+        if (map_.walkable(at) && std::find(taken.begin(), taken.end(), at) == taken.end()) {
+            taken.push_back(at);
+            addAssaultHoldPoint(at, line);
+        }
+    };
+    for (const TownSite& s : t->sites) {
+        const CellRect r = simTownRect(*t, s);
+        const CellPos mid{r.minX + r.sizeX / 2, r.minY + r.sizeY / 2, 0};
+        if (s.kind == TownSiteKind::Gate) {
+            add(CellPos{r.minX, mid.y, 0}, 0);
+            add(CellPos{r.minX + r.sizeX - 1, mid.y, 0}, 0);
+        } else if (s.kind == TownSiteKind::Tower) {
+            add(mid, 0);
+        } else if (s.kind == TownSiteKind::Seat) {
+            const int dx = std::max(1, r.sizeX / 4);
+            const int dy = std::max(1, r.sizeY / 4);
+            add(mid, 2);
+            add(CellPos{mid.x - dx, mid.y - dy, 0}, 2);
+            add(CellPos{mid.x + dx, mid.y - dy, 0}, 2);
+            add(CellPos{mid.x - dx, mid.y + dy, 0}, 2);
+            add(CellPos{mid.x + dx, mid.y + dy, 0}, 2);
+        }
+    }
 }
 
 void Sim::stepTowns() {
@@ -623,6 +661,12 @@ void Sim::stepTowns() {
             if (!changed) continue;
             Fighter* f = reg.try_get<Fighter>(e);
             if (f == nullptr) continue;
+            // While the colony assaults the town its commander posts the fighters (Assault.cpp); the hour's plan waits.
+            if (t.visit != 0 && assault_.phase == AssaultPhase::UnderAttack && assault_.visit == t.visit) {
+                const bool posted = std::any_of(assault_.posts.begin(), assault_.posts.end(),
+                                                [&](const AssaultPost& p) { return p.pawn == e; });
+                if (posted || assault_.routed) continue;
+            }
             r.shownActivity = r.now.activity;
             r.shownSite = r.now.site;
             const TownSite* s = t.site(r.now.site);

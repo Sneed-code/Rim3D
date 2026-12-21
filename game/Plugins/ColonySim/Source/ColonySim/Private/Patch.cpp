@@ -136,11 +136,11 @@ Entity PatchSystem::crawlThreat(Entity pawn) const {
     if (pos == nullptr) {
         return kNoEntity;
     }
-    const FactionId side = fighters_.factionOf(pawn);
+    const FactionId side = fighters_.sideOf(pawn);
     Entity best = kNoEntity;
     float bestD = rules_.crawlRange;
     const auto consider = [&](Entity other, const Position& at) {
-        if (other == pawn || at.level != pos->level || fighters_.factionOf(other) == side || health_.incapacitated(other) ||
+        if (other == pawn || at.level != pos->level || fighters_.sideOf(other) == side || health_.incapacitated(other) ||
             !things_.spawned(other)) {
             return;
         }

@@ -98,7 +98,11 @@ ownership list on load.
 - Storage space (stores have no cap yet, so a big farm town piles up rice to sell), spoilage, animals in the barn,
   power, prisoners, market day stalls, the leader's speeches.
 - Rebuild costs in `presets` are stand-ins until the preset blueprints land; then they are each blueprint's totals.
-- **Hooking into city assaults** (branch bo7qx0, not merged yet): when both are in, a stamped town hands its posts to
-  `Sim::addAssaultHoldPoint(cell, line)` (line 0 wall, gatehouse and towers; 1 inner posts; 2 town hall guard room)
-  and its guards to `addAssaultDefenders`; `AssaultEnded` ("taken", "repelled", "withdrawn") and `AssaultLineFell`
-  feed the brain's alarm. Deaths already come through ordinary `PawnDied` events.
+
+## When the colony attacks a town
+
+A town stamped on a settlement's own map gives the defenders' commander ([assault.md](assault.md)) its posts: both sides
+of the gatehouse and every wall tower as the outer line, the town hall as the keep (`Sim::townHoldPoints`); the inner ring
+is the commander's own. Its people are already the settlement's defenders. While the assault is on the commander places
+everyone who has a post and `stepTowns` leaves them there; when it ends, the brain's plan takes over again. Deaths reach
+the brain through its own check of the map.

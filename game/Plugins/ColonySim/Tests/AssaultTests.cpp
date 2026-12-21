@@ -9,6 +9,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
 
@@ -545,4 +546,52 @@ TEST_CASE("Assault: a settlement the colony takes is razed on the world map, and
     } else {
         CHECK(map->assault().reinforcementsCalled > 0);
     }
+}
+
+TEST_CASE("Assault: a stamped town holds its own gate and towers, and its brain leaves the posted fighters alone") {
+    Sim colony(assaultColonySettings(), assaultDefs());
+    ASSAULT_REQUIRE(colony.world() != nullptr);
+    int tile = -1;
+    for (int i = 0; i < static_cast<int>(colony.world()->settlements().size()) && tile < 0; ++i) {
+        if (!colony.townLayoutOf(i).empty()) {
+            tile = colony.world()->settlements()[static_cast<size_t>(i)].tile;
+        }
+    }
+    ASSAULT_REQUIRE(tile >= 0);
+    auto map = assaultMap(colony, tile);
+    ASSAULT_REQUIRE(map->towns() != nullptr);
+    ASSAULT_REQUIRE(map->towns()->towns().size() == 1);
+    int given[kAssaultLines] = {0, 0, 0};
+    for (const AssaultHoldPoint& p : map->assault().extraPoints) {
+        CHECK(map->map().walkable(p.cell));
+        ++given[p.line];
+    }
+    CHECK(given[0] >= 2);  // the gatehouse at least
+    CHECK(given[2] >= 2);  // the town hall
+    ASSAULT_REQUIRE(assaultAttackers(*map, 4).size() == 4);
+    const Visit* settlement = assaultVisit(*map);
+    ASSAULT_REQUIRE(settlement != nullptr);
+    if (!colony.trade().hostile(settlement->faction)) {
+        std::string error;
+        ASSAULT_REQUIRE(map->assaultCommand("attack", "", error));
+    }
+    ASSAULT_REQUIRE(assaultStepUntil(*map, EventType::AssaultStarted, 1200));
+    // Long enough for the town to turn hostile, the workers to take up arms and the brain's hour to turn at least once.
+    bool heldPosts = true;
+    size_t most = 0;
+    for (int i = 0; i < kSecondsPerHour + 600 && map->assault().phase == AssaultPhase::UnderAttack && !map->assault().routed; ++i) {
+        map->step();
+        const AssaultState& a = map->assault();
+        most = std::max(most, a.posts.size());
+        for (const AssaultPost& p : a.posts) {
+            const Fighter* f = map->things().registry().valid(p.pawn) ? map->things().registry().try_get<Fighter>(p.pawn) : nullptr;
+            const AssaultHoldPoint& point = a.points[static_cast<size_t>(p.point)];
+            // A pawn hurt or running since the commander's last look has left its post on its own.
+            if (f != nullptr && f->mode == FightMode::Fight && !(f->anchor == point.cell)) {
+                heldPosts = false;
+            }
+        }
+    }
+    CHECK(most > 0);
+    CHECK(heldPosts);
 }

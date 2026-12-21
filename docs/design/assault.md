@@ -9,7 +9,7 @@ Who owns what (agreed 2026-12-21 between the threads):
 - **This file**: the defenders' commander once an attack is on (hold points, falling back to inner lines, running),
   reinforcements from the faction's other settlements, allied factions' contingents, and the outcome.
 - **Town AI** (`town-ai.md`, `Towns.h`, phase T6): a town's everyday alarm (guards to their posts, civilians shelter, the
-  gate shuts), turning hostile, and losses/rebuild after the fight. When towns are wired into the sim, the town hands its
+  gate shuts), turning hostile, and losses/rebuild after the fight. A stamped town hands its
   posts to the commander with `Sim::addAssaultHoldPoint(cell, line)` (wall towers and the gatehouse as line 0, inner posts
   line 1, the town hall guard room line 2) and its guards with `Sim::addAssaultDefenders(pawns)`, and reads deaths back
   for `reportDeath` / `reportSiteDamage`.

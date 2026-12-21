@@ -17,7 +17,7 @@ FactionId FighterSystem::avoidFor(Entity pawn) const {
     if (danger_ == nullptr || weaponRange(pawn) <= 0.0f) {
         return 0;
     }
-    return factionOf(pawn);
+    return sideOf(pawn);  // an ally of the player shares the player's map
 }
 
 void FighterSystem::rebuildDanger() {
@@ -32,7 +32,7 @@ void FighterSystem::rebuildDanger() {
         if (h != nullptr && h->dead) {
             continue;
         }
-        std::map<Entity, KnownEnemy>& side = known[factionOf(pawn)];
+        std::map<Entity, KnownEnemy>& side = known[sideOf(pawn)];
         for (const KnownEnemy& k : f.known) {
             const auto [it, added] = side.emplace(k.pawn, k);
             const KnownEnemy& had = it->second;

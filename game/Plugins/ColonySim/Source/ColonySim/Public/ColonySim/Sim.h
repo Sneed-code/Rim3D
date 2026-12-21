@@ -741,8 +741,9 @@ private:
     void townBills(uint32_t town);
     void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
     void townAreas();
-    void townsAfterLoad();
-    void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
+    void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
     // The corner of the most open sizeX by sizeY rectangle, nearest the middle, `margin` cells from the map's edge
     // (Settlements.cpp): where a settlement or town is built.
     CellPos openSquare(int sizeX, int sizeY, int margin) const;

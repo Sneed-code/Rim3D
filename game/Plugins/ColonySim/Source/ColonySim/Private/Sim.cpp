@@ -661,7 +661,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (const Animal* animal = reg.try_get<Animal>(pawn)) {
             return animal->temper != AnimalTemper::Calm && faction == kPlayerFaction;
         }
-        return fighters_->factionOf(pawn) != static_cast<FactionId>(faction);
+        const FactionId flown = static_cast<FactionId>(faction);
+        return fighters_->sideOf(pawn) != (fighters_->alliedWithPlayer(flown) ? kPlayerFaction : flown);
     });
     aircraft_->setCanRide([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
@@ -849,7 +850,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (reg.any_of<Visitor, Prisoner>(other)) {
             return false;
         }
-        return fighters_->factionOf(other) != fighters_->factionOf(pawn);
+        return fighters_->sideOf(other) != fighters_->sideOf(pawn);
     });
     // The player's swing without a lock is steered at anyone not on its side (sneed 2026-11-20: "a non-friendly, even
     // neutral"): another faction, a visitor, a wild animal; not its own side, tame animals or prisoners.
@@ -859,9 +860,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return false;
         }
         if (const Animal* animal = reg.try_get<Animal>(other)) {
-            return animal->wild || fighters_->factionOf(other) != fighters_->factionOf(pawn);
+            return animal->wild || fighters_->sideOf(other) != fighters_->sideOf(pawn);
         }
-        return fighters_->factionOf(other) != fighters_->factionOf(pawn);
+        return fighters_->sideOf(other) != fighters_->sideOf(pawn);
     });
     defense_ = std::make_unique<DefenseSystem>(*things_, map_, *combat_, *health_, *power_, *defs_, time_);
     defense_->setEventLog(&events_);
