@@ -701,6 +701,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
     });
+    // Talents she only remembers once a chapter of the story is done (the def's `story`).
+    talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());

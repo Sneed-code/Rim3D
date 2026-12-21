@@ -225,6 +225,10 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     CHECK(view->siteX == doctest::Approx(40.0f));
     CHECK(view->siteName == "wreck of the Long Mercy");
     CHECK(snapshot.storyLogs.size() == 4);
+    STORY_REQUIRE(!snapshot.talents.empty());
+    CHECK(snapshot.talents[0].storyLocked.size() == 4);
+    STORY_REQUIRE(snapshot.storyPlaces.size() == 1);
+    CHECK(snapshot.storyPlaces[0].home);
 
     StorySiteState& wreck = places.made["story.long_mercy"];
     wreck.entered = true;
@@ -239,6 +243,10 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     storyRun(*sim, 12, &seen);
     CHECK(sim->quests().storyDone("Story_LongMercy"));
     CHECK(storySaw(seen, EventType::StoryLogFound) == 3 + 4);
+    // Two talents wait for this chapter, two more for the next (docs/design/talents.md "Story talents").
+    sim->writeSnapshot(snapshot);
+    STORY_REQUIRE(!snapshot.talents.empty());
+    CHECK(snapshot.talents[0].storyLocked.size() == 2);
 
     // What it set off: the Vigil's scouts are on their way, and the next chapter points off the map.
     const auto& quests = sim->quests().state().quests;
