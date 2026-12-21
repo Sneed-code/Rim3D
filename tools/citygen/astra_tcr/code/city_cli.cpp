@@ -9,8 +9,8 @@
 using namespace colony::citygen;
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::cerr << "tile ID | all | near X Y radius | print | apply op.json | lock/unlock scope | diff A B "
-                     "| pieces tile block | hit tile plot index amount\n";
+        std::cerr << "tile ID | dress ID [--seed N] [--hour H] [--assets DIR] [--json out.json] | all | near X Y radius "
+                     "| print | apply op.json | lock/unlock scope | diff A B | pieces tile block | hit tile plot index amount\n";
         return 1;
     }
     std::string cmd = argv[1];
@@ -37,6 +37,53 @@ int main(int argc, char **argv) {
     std::string file = "data/cities/thalassa_edits.json";
     if (cmd == "print") {
         std::cout << e.dump(2) << '\n';
+        return 0;
+    }
+    if (cmd == "dress" && argc >= 3) {
+        std::string id = argv[2];
+        if (id.size() != 2 || id[0] < 'A' || id[0] > 'E' || id[1] < '1' || id[1] > '5') {
+            std::cerr << "Unknown tile " << id << "\n";
+            return 2;
+        }
+        std::string jsonOut;
+        std::string assetsDir = "data/streets";
+        int hour = 20;
+        for (int i = 3; i < argc; ++i) {
+            std::string opt = argv[i];
+            if (opt == "--json" && i + 1 < argc) {
+                jsonOut = argv[++i];
+            } else if (opt.starts_with("--json=")) {
+                jsonOut = opt.substr(7);
+            } else if (opt == "--seed" && i + 1 < argc) {
+                seed = std::strtoull(argv[++i], nullptr, 10);
+            } else if (opt == "--hour" && i + 1 < argc) {
+                hour = std::atoi(argv[++i]);
+            } else if (opt == "--assets" && i + 1 < argc) {
+                assetsDir = argv[++i];
+            } else {
+                std::cerr << "Unknown dress option " << opt << "\n";
+                return 2;
+            }
+        }
+        auto begin = std::chrono::steady_clock::now();
+        Json dressed = c.dress(id, seed, assetsDir, hour);
+        if (!dressed.is_object() || !dressed.contains("stats")) {
+            std::cerr << "Failed to dress tile " << id << "\n";
+            return 2;
+        }
+        const auto &st = dressed["stats"];
+        std::cerr << id << " dress surfaces=" << st.value("surfaces", 0)
+                  << " decals=" << st.value("decals", 0)
+                  << " props=" << st.value("props", 0)
+                  << " lit=" << st.value("litProps", 0)
+                  << " layers=" << st.value("uniqueLayers", 0) << " "
+                  << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin)
+                         .count()
+                  << "ms\n";
+        if (!jsonOut.empty()) {
+            return writeFile(jsonOut, dressed) ? 0 : 3;
+        }
+        std::cout << dressed.dump() << '\n';
         return 0;
     }
     if (argc >= 3 && (cmd == "lock" || cmd == "unlock" || cmd == "apply")) {

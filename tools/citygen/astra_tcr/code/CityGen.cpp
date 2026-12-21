@@ -1,4 +1,5 @@
 #include "CityGen.h"
+#include "StreetDress.h"
 #include "ColonySim/Random.h"
 #include <algorithm>
 #include <cmath>
@@ -711,5 +712,37 @@ Json City::snapshot(const string &scope, std::uint64_t seed) const {
                 result[n] = part;
         }
     return result;
+}
+Json dressTile(const Json &tile,
+               std::uint64_t seed,
+               const std::string &assetsFolder,
+               int hour) {
+    if (!tile.is_object() || !tile.contains("streets")) {
+        return Json::object();
+    }
+    StreetDressRules rules;
+    bool loaded = false;
+    for (const std::string &cand :
+         {assetsFolder, std::string("data/streets"), std::string("assets"), std::string("out/assets")}) {
+        if (!cand.empty() && rules.loadFromFolder(cand)) {
+            loaded = true;
+            break;
+        }
+    }
+    if (!loaded) {
+        rules.loadDefaults();
+    }
+    const StreetDressOutput dressed = dressTileStreets(tile, rules, seed, hour);
+    return streetDressToJson(dressed);
+}
+Json City::dress(const string &name,
+                 std::uint64_t seed,
+                 const string &assetsFolder,
+                 int hour) const {
+    const Json resolved = tile(name, seed);
+    if (!resolved.is_object() || !resolved.contains("streets")) {
+        return Json::object();
+    }
+    return dressTile(resolved, seed, assetsFolder, hour);
 }
 } // namespace colony::citygen
