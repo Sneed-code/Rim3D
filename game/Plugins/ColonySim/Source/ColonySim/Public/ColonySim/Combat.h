@@ -571,6 +571,14 @@ public:
         airHit_ = std::move(hit);
     }
     uint64_t airHits() const { return airHits_; }
+    // Energy shield domes (MechWarfare.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
+    // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
+    // shot's `damage` itself. Unset: none.
+    void setShieldTest(std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> test) {
+        shieldTest_ = std::move(test);
+    }
+    // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
+    void setBurstHook(std::function<void(const Explosion&)> hook) { burstHook_ = std::move(hook); }
     // Thrown weapons (the pila): throws wound up and next weapons drawn off the back, since the start.
     uint64_t throws() const { return throws_; }
     uint64_t throwDraws() const { return throwDraws_; }
@@ -771,6 +779,8 @@ private:
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
+    std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
+    std::function<void(const Explosion&)> burstHook_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
     std::function<void(uint32_t, float, Entity)> airHit_;
     uint64_t airHits_ = 0;

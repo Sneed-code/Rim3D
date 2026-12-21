@@ -183,9 +183,12 @@ class Transfer:
 
     def delta(self, pose):
         """The move of every base mesh vertex (decimetres) for one pose (raw control values by name)."""
-        raw = raw_controls(self.dna, pose)
+        return self.delta_x(self.dna.inputs(raw_controls(self.dna, pose)))
+
+    def delta_x(self, x):
+        """The same for RigLogic's input vector x (raw controls then corrective expressions, mh_dna.Dna.inputs)."""
         out = np.zeros_like(self.V)
-        moved = {k: self.dna.pose_mesh(k, raw) for k in self.rest}
+        moved = {k: self.dna.pose_mesh_x(k, x) for k in self.rest}
         dl = {k: (moved[k] - self.rest[k]) * 0.1 * self.s @ self.R.T for k in moved}
         faces, bary = self.head_at
         out[self.head_ids] = (dl["head_lod0_mesh"][faces] * bary[:, :, None]).sum(1) * self.fade[:, None]

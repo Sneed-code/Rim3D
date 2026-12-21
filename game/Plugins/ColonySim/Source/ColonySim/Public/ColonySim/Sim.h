@@ -30,6 +30,7 @@ class AnimalSystem;
 class Breeding;
 class Fire;
 class Gas;
+class Flood;
 class ApparelSystem;
 class Construction;
 class DefDatabase;
@@ -87,6 +88,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class LandingSystem;
+class StarPortSystem;
 class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
@@ -104,12 +106,14 @@ class Things;
 class UpperFloors;
 class RoofCollapse;
 class PitchedRoofs;
+class GlassHouses;
 class Weather;
 class Zones;
 class Farming;
 class NarratorSystem;
 class DisasterSystem;
 struct Snapshot;
+struct ThingView;
 struct OtherMapView;
 class SimSaveAccess;
 class StateHasher;
@@ -472,6 +476,9 @@ public:
     const Areas& areas() const { return *areas_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
+    // Glass houses (docs/design/glass-houses.md).
+    GlassHouses& glassHouses() { return *glassHouses_; }
+    const GlassHouses& glassHouses() const { return *glassHouses_; }
     RoofCollapse& roofCollapse() { return *roofCollapse_; }
     const RoofCollapse& roofCollapse() const { return *roofCollapse_; }
 
@@ -547,6 +554,8 @@ public:
     const TradeSystem& trade() const { return *trade_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
+    StarPortSystem& starPorts() { return *starPorts_; }
+    const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
@@ -558,6 +567,9 @@ public:
     const Fire& fire() const { return *fire_; }
     Gas& gas() { return *gas_; }
     const Gas& gas() const { return *gas_; }
+    // Moving water: floods, burst tanks and pools (docs/design/flood.md).
+    Flood& flood() { return *flood_; }
+    const Flood& flood() const { return *flood_; }
     Breeding& breeding() { return *breeding_; }
     const Breeding& breeding() const { return *breeding_; }
     const Husbandry& husbandry() const { return *husbandry_; }
@@ -652,6 +664,14 @@ private:
     bool magnetPutDown(Entity item, float x, float y, int level);
     void magnetStep();
     void podStep();
+    // War machines' domes, EMP and hacking (SimMechWarfare.cpp, docs/design/mech-warfare.md).
+    void mechWarfareStep();
+    bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
+                     float& t);
+    void empFromBlast(const Explosion& ex);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    void collapseShield(Entity pawn);
+    void mechWarfareView(Entity entity, ThingView& view) const;
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();
@@ -772,6 +792,7 @@ private:
     std::unique_ptr<PowerGrid> power_;
     std::unique_ptr<Lights> lights_;
     std::unique_ptr<Windows> windows_;  // docs/design/windows.md
+    std::unique_ptr<GlassHouses> glassHouses_;  // docs/design/glass-houses.md, after rooms_ and windows_
     std::unique_ptr<TemperatureSystem> temperature_;  // after rooms_ and health_
     std::unique_ptr<Farming> farming_;                // after temperature_, lights_ and zones_
     std::unique_ptr<SpoilageSystem> spoilage_;        // after temperature_ and roomStats_
@@ -823,6 +844,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system
@@ -830,6 +852,7 @@ private:
     std::unique_ptr<Husbandry> husbandry_;  // after animals_ and the job system
     std::unique_ptr<Breeding> breeding_;    // after husbandry_
     std::unique_ptr<Gas> gas_;              // smoke and tox gas (docs/design/gas.md)
+    std::unique_ptr<Flood> flood_;          // moving water (docs/design/flood.md); the map points at it
     std::unique_ptr<Fire> fire_;            // after the weather, temperature, rooms, floors, filth, plants and health
     std::unique_ptr<MentalBreakSystem> mentalBreaks_;  // after the job and fighter systems
     std::unique_ptr<InspirationSystem> inspirations_;  // after the mood system

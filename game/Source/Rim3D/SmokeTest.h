@@ -120,6 +120,7 @@ private:
 	void BuildHandsOnPhases();      // SmokeTestHandsOn.cpp
 	void BuildAnimalsPhases();      // SmokeTestAnimals.cpp
 	void BuildHolesPhases();        // SmokeTestHoles.cpp (holes and chunks shot and blown out of walls, docs/design/wall-holes.md)
+	void BuildWallsPhases();        // SmokeTestWalls.cpp (the photoreal wall kits laid, corners, lone ends, holes, docs/design/wall-kits.md)
 	void BuildBreakagePhases();     // SmokeTestBreakage.cpp (every pre-broken building model blown up, before and after pictures)
 	void BuildMechsPhases();        // SmokeTestMechs.cpp (the war machines' strikes and ragdoll wrecks)
 	void BuildSkyPhases();          // SmokeTestSky.cpp
@@ -132,6 +133,8 @@ private:
 	void BuildGorePhases();         // SmokeTestGore.cpp
 	void BuildClothesPhases();      // SmokeTestClothes.cpp
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp
+	void BuildWorkshopPhases();     // SmokeTestWorkshop.cpp
+	void BuildStarPortPhases();     // SmokeTestStarPort.cpp
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
@@ -153,7 +156,9 @@ private:
 	void BuildSoundPhases();        // SmokeTestSound.cpp
 	void BuildLookPhases();         // SmokeTestLook.cpp
 	void BuildWaterPhases();        // SmokeTestWater.cpp
+	void BuildFloodPhases();        // SmokeTestFlood.cpp (moving water: a pool, a burst tank, a river let in)
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)

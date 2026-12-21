@@ -4,6 +4,7 @@
 #include "AssetToolsModule.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "HAL/FileManager.h"
 #include "Math/RotationMatrix.h"
 #include "StaticMeshResources.h"
@@ -27,8 +28,12 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshCompiler.h"
+#include "TextureCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectGlobals.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGunArt, Log, All);
 
@@ -336,6 +341,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	UMaterial* Master = GunArtMaster(Tools);
 	UMaterial* GlowMaster = GunArtGlowMaster(Tools);
+	// The only objects kept from one model to the next: the memory clean-up below must not free them.
+	const TStrongObjectPtr<UMaterial> KeepMaster(Master);
+	const TStrongObjectPtr<UMaterial> KeepGlowMaster(GlowMaster);
+	int32 ModelsDone = 0;
 	int32 Failed = Master ? 0 : 1;
 	TArray<TPair<TSharedPtr<FJsonValue>, const TCHAR*>> Entries;
 	for (const TPair<const TCHAR*, const TCHAR*> Section : {TPair<const TCHAR*, const TCHAR*>(TEXT("guns"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("melee"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("vehicles"), GunArtVehicleRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("buildings"), GunArtBuildingRoot)})
@@ -370,6 +379,15 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			UE_LOG(LogGunArt, Warning, TEXT("%s: %s is not there (download it first, docs/design/gun-range.md); skipped"), *Name, *File);
 			continue;
 		}
+		// Every 20 models, free the saved ones (a full codex-art run held all 700 and filled the PC's memory, 2026-12-19).
+		// RF_NoFlags, because the editor's usual keep flags would keep every saved asset.
+		if (ModelsDone > 0 && ModelsDone % 20 == 0)
+		{
+			FTextureCompilingManager::Get().FinishAllCompilation();
+			FStaticMeshCompilingManager::Get().FinishAllCompilation();
+			CollectGarbage(RF_NoFlags);
+		}
+		++ModelsDone;
 		const FString Dest = FString(ListEntry.Value) / Name;
 		if (FString(ListEntry.Value) == GunArtBuildingRoot || (Art->HasField(TEXT("clean")) && Art->GetBoolField(TEXT("clean"))))
 		{
@@ -410,6 +428,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		Options->StaticMeshImportData->ImportRotation = FRotator(RotationIn.X, RotationIn.Y, RotationIn.Z);
 		Options->StaticMeshImportData->ImportTranslation = OffsetIn;
 		TArray<UStaticMesh*> Meshes;
+		int32 BodyMeshes = 0;  // the meshes of the main file; the "partFbx" files' meshes come after them in Meshes
 		const auto RunImport = [&]()
 		{
 			UAssetImportTask* Task = NewObject<UAssetImportTask>();
@@ -445,6 +464,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 			Tools.ImportAssetTasks(Tasks);
 			Meshes.Reset();
+			BodyMeshes = 0;
 			for (UAssetImportTask* Done : Tasks)
 			{
 				for (UObject* Object : Done->GetObjects())
@@ -453,6 +473,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Meshes.Add(Mesh);
 					}
+				}
+				if (Done == Tasks[0])
+				{
+					BodyMeshes = Meshes.Num();
 				}
 			}
 		};
@@ -505,14 +529,17 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 
 		// Its material: M_GunPBR with the listed maps (none listed: the FBX's own materials stay). "meshTextures" gives
 		// meshes whose name has a piece in it their own maps (a separate magazine with its own texture set).
+		// "sharedMaterialDir" (the vehicle workshop kit): its slots' textures and instances live once in that folder and are
+		// shared by every piece naming the same material, made the first time this run meets them.
+		FString MatDest = Dest;
 		const auto MakeInstance = [&](const TSharedPtr<FJsonObject>& Tex, const FString& MiName) -> UMaterialInstanceConstant*
 		{
-			UMaterialInstanceConstant* Instance = LoadObject<UMaterialInstanceConstant>(nullptr, *(Dest / MiName + TEXT(".") + MiName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			UMaterialInstanceConstant* Instance = LoadObject<UMaterialInstanceConstant>(nullptr, *(MatDest / MiName + TEXT(".") + MiName), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (!Instance)
 			{
 				UMaterialInstanceConstantFactoryNew* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
 				Factory->InitialParent = Master;
-				Instance = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MiName, Dest, UMaterialInstanceConstant::StaticClass(), Factory));
+				Instance = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MiName, MatDest, UMaterialInstanceConstant::StaticClass(), Factory));
 			}
 			if (!Instance)
 			{
@@ -525,7 +552,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				FString Path;
 				if (Tex->TryGetStringField(Key, Path))
 				{
-					if (UTexture2D* Texture = GunArtTexture(Tools, GunArtResolve(Path), Dest, bNormal, bLinear))
+					if (UTexture2D* Texture = GunArtTexture(Tools, GunArtResolve(Path), MatDest, bNormal, bLinear))
 					{
 						if (bNormal && bFlipGreen && !Texture->bFlipGreenChannel)
 						{
@@ -601,9 +628,16 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		// "slotTextureDir": each material slot named S takes <dir>/T_S_BaseColor.png and, when there, T_S_Normal, T_S_ORM and
 		// T_S_Emissive (tools/codex_prep.py writes them so, one set per material of a Codex model; "normalOpenGL" on the art).
 		FString SlotDir;
+		FString SharedDir;
+		const bool bShared = Art->TryGetStringField(TEXT("sharedMaterialDir"), SharedDir);
+		static TSet<FString> SharedMade;  // shared instances already (re)made this run
 		if (Master && Art->TryGetStringField(TEXT("slotTextureDir"), SlotDir))
 		{
 			SlotDir = GunArtResolve(SlotDir);
+			if (bShared)
+			{
+				MatDest = SharedDir;
+			}
 			for (UStaticMesh* Mesh : Meshes)
 			{
 				for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
@@ -636,6 +670,15 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 							continue;
 						}
 					}
+					if (bShared && SharedMade.Contains(SlotName))
+					{
+						const FString Mi = TEXT("MI_") + SlotName;
+						if (UMaterialInstanceConstant* Made = LoadObject<UMaterialInstanceConstant>(nullptr, *(MatDest / Mi + TEXT(".") + Mi), nullptr, LOAD_NoWarn | LOAD_Quiet))
+						{
+							Mesh->SetMaterial(Slot, Made);
+							continue;
+						}
+					}
 					if (!FPaths::FileExists(Stem + TEXT("BaseColor.png")))
 					{
 						UE_LOG(LogGunArt, Warning, TEXT("%s: no %sBaseColor.png for slot %s; left as imported"), *Name, *Stem, *SlotName);
@@ -661,6 +704,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					if (UMaterialInstanceConstant* Instance = MakeInstance(Set, TEXT("MI_") + SlotName))
 					{
 						Mesh->SetMaterial(Slot, Instance);
+						if (bShared)
+						{
+							SharedMade.Add(SlotName);
+						}
 					}
 				}
 			}
@@ -668,9 +715,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
 		if (FString(ListEntry.Value) == GunArtBuildingRoot)
 		{
-			if (Meshes.Num() != 1)
+			// Its part files (the Astra kits' break chunks, door leaves and bare frames) are meshes of their own beside it.
+			if (BodyMeshes != 1)
 			{
-				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, Meshes.Num());
+				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, BodyMeshes);
 				++Failed;
 				continue;
 			}
@@ -681,7 +729,36 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				Rename.Emplace(Meshes[0], Dest, Want);
 				Tools.RenameAssets(Rename);
 			}
-			Meshes[0]->NaniteSettings.bEnabled = false;
+			// "nanite" (the vehicle workshop's dense kit pieces); everything else stays off as before.
+			bool bNanite = false;
+			Art->TryGetBoolField(TEXT("nanite"), bNanite);
+			Meshes[0]->NaniteSettings.bEnabled = bNanite;
+			// "partBoxCollision": each part file's mesh (not the body) gets one simple box round it, so it can fly as
+			// physics debris (the vehicle workshop kit's pre-broken chunks, <Piece>__Cnn).
+			bool bBox = false;
+			bool bBodyBox = false;
+			// "boxCollision" (the wall kits' pieces, docs/design/wall-kits.md): the mesh itself gets one simple box, so
+			// ragdolls, wrecks and thrown things stop against a wall laid from it.
+			const bool bAllBox = Art->TryGetBoolField(TEXT("boxCollision"), bBodyBox) && bBodyBox;
+			if ((Art->TryGetBoolField(TEXT("partBoxCollision"), bBox) && bBox) || bAllBox)
+			{
+				for (int32 Part = bAllBox ? 0 : 1; Part < (bBox ? Meshes.Num() : 1); ++Part)
+				{
+					UStaticMesh* Chunk = Meshes[Part];
+					Chunk->CreateBodySetup();
+					if (UBodySetup* Body = Chunk->GetBodySetup())
+					{
+						Body->RemoveSimpleCollision();
+						const FBox Box = Chunk->GetBoundingBox();
+						FKBoxElem Elem(static_cast<float>(FMath::Max(1.0, Box.GetSize().X)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Y)), static_cast<float>(FMath::Max(1.0, Box.GetSize().Z)));
+						Elem.Center = Box.GetCenter();
+						Body->AggGeom.BoxElems.Add(Elem);
+						Body->CollisionTraceFlag = CTF_UseSimpleAsComplex;
+						Body->CreatePhysicsMeshes();
+					}
+					Chunk->PostEditChange();
+				}
+			}
 			Meshes[0]->PostEditChange();
 		}
 		for (UStaticMesh* Mesh : Meshes)

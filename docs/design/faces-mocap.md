@@ -128,6 +128,74 @@ nostrils 0.3, lips pressed 0.4 with the upper lip lifted 0.22 at the sides and t
 The expression viewer no longer lists the captured emotions ("remove the (captured by actor) varieties, they talk"):
 only the 13 made expressions. Pawns still show captured emotions by mood in play.
 
+## Full MetaHuman face rig (sneed 2026-12-14)
+
+sneed: "copy as much as you can for face rigging to get the most expression we can", keeping the MetaHuman face shapes
+as the default, with the new rig a tick box on the character screen to compare. Tick box **FULL METAHUMAN FACE RIG**
+(look value `mhRig`, off unless ticked; it wins over the face shapes tick when both are on).
+
+The face shapes above are 51 whole ARKit faces laid on top of each other. MetaHuman's rig does more: it works in its own
+175 face controls (`CTRL_expressions.*`: lip press, lip roll, nasolabial deepen, lips towards teeth and many more that
+ARKit has no shape for) and, when controls act together, adds **corrective expressions** (RigLogic's PSDs: the product
+of the controls that make them). `tools/makehuman/mh_facerig.py` bakes that rig onto our head with the same reader and
+wrap as the face shapes (`mh_dna.py`, `mh_faceshapes.Transfer`):
+
+- `Face_MR_<control>`: each control alone at 1 (175 that move our head; every rig output is linear in RigLogic's
+  inputs, so a control's or a PSD's own share of the face is the rig with only it at 1).
+- `Face_MC_<n>`: each corrective the controls can make (397 that move our head by at least 0.5 mm, of 474).
+- Arcs: MetaHuman's jaw, lids and lip corners turn on joints, morphs only slide. `Face_MI_<control>` in-betweens (13,
+  weight 4x(1-x)) for controls whose half-way point is off by 0.5 mm or more, and `Face_MX_<a>_<b>` cross shapes (15,
+  weight x_a x_b) for pairs turning the same joint that our faces use together (99th percentile over MetaHuman's takes
+  and the capture).
+- `assets/face_mocap/mh_rig.json`: controls, what each ARKit curve sets them to (MetaHuman's mapping pose asset), PSD
+  inputs and weights, cross pairs. `mh_rig_clips.json`: for each of MetaHuman's own expression takes (mh_clips.json),
+  per frame, the controls the 52 curves lost (rms 0.16 of a control's range), a signed byte per control.
+
+In the game (`FPawnFaceMocapLibrary::ToMetaHumanRig`, called where the face shapes' ToMetaHumanShapes was): the face's
+ARKit weights become controls, plus the take's lost controls while a MetaHuman take plays (`FPawnFacePlayer::AddRig`,
+and the viewer), clamped 0..1 as RigLogic does, then every control's shape, in-between, corrective and cross shape is set.
+Fight faces go the same way. `mouthClose` (no pose in MetaHuman's mapping) keeps its faceunits shape.
+
+Measured against MetaHuman's own rig evaluated on our head (mixed faces, largest miss): jaw half open 0.0 vs 1.7 mm with
+the face shapes; smile with jaw open 1.2 vs 3.0 mm; lips pressed with jaw half open 2.7 vs 5.0 mm; funnel and pucker
+with the jaw a little open 1.2 vs 6.6 mm; brows up and frown 0.2 vs 2.4 mm; blink with squint 4.6 vs 7.1 mm (the
+lids' rotations combined, the one case still notably off).
+
+**Bodies**: about 600 more morphs per creator base. Each as a Blender build would add about an hour to every
+`creator-bodies` run, so all but the 16 that move the teeth or tongue are marked `"linear"` in creator.json and laid on
+by `tools/makehuman/linear_morphs.py` (makehuman.md, "Linear face morphs"). Smoke: `newgame_mhshapes_<face>_rig` beside
+`_ak` and `_mh` (checks the rig's controls and at least three correctives move, the face shapes stay still).
+
+## Lip sync (sneed 2026-12-14)
+
+Any voice clip a pawn plays moves its mouth: sneed's own screams, grunts, moans, lovin, and any spoken line added
+later. Unreal 5.8's own audio-to-face (MetaHuman Animator's Speech2Face, and the realtime speech-to-animation node) runs
+only in the editor, not in the game, so the game reads the sound itself, the way a lip reader would
+(`ColonySim/LipSync.h`, cosmetic, in the sim plugin so it is tested without Unreal):
+
+- Every 10 ms: loudness against the clip's loud parts (and its own noise floor), whether it is voiced (pitch by
+  autocorrelation), the share of hiss above 2.5 kHz and where it is centred, and the first two formants (linear
+  prediction at ~11 kHz, order 12, roots by Durand-Kerner), scaled to the speaker (a woman's sit ~15% higher).
+- Vowels: the first formant and loudness open the jaw (with lower lip down, upper lip up); a low second formant rounds
+  the lips (funnel, and pucker when the jaw is nearly shut: o, u); a high one spreads them (stretch, a little smile: i, e).
+- Hiss: s and z spread with the teeth together; sh, ch, j push forward and round; f, v and th tuck the lower lip.
+- Lips shut for p, b and m: a quiet 20 to 200 ms dip under the speech on both sides that is not hiss, or a nasal hum.
+  Whether it is the lips or the tongue (t, d, k, n) shows in how the second formant bends into the vowels beside it,
+  so tongue closures only bring the lips part way. The jaw comes up and mouthClose is sized to the jaw left, so the
+  lips meet.
+- Movement: curves eased both ways in time (35 ms rise, 60 ms fall; closures 12/20 ms), and the mouth runs 30 ms
+  ahead of the sound, as real lips do.
+
+In Unreal (`PawnLipSync.h`): `USoundSubsystem::GetPawnVoiceClip` gives the clip a pawn is saying and how far in,
+heard or not (a pawn out of hearing has its sound dropped but still moves its lips; the dead do not); each clip is read once (about 8 ms per second of sound) and kept; while it plays, the live face replaces its own
+jaw and lip curves with the track's (smile and stretch keep the larger, so a happy face keeps smiling), easing over
+150 ms at either end. It goes in after the fight faces, before the face mode turns the curves into morphs, so it works
+with our ARKit shapes, MetaHuman's face shapes and the full rig alike. `Pawns.LipSync 0` turns it off.
+**Test line**: `Voice_TestSpeech` (8 s of LibriSpeech, CC BY 4.0), F10 > Developer options > "Say a test line (lip
+sync)" makes the pawn you control read it. Smoke `newgame_lipsync_<ak|mh|rig|closed>`: close-up of your mouth while
+it reads the line in each face mode (pictures at an open vowel and at a b), checks the jaw opens and shuts with the
+sound and the lips close at least once.
+
 ## The tick boxes, more emotions (sneed 2026-12-08)
 
 "the metahuman emotions don't change anything toggled ... what face is rigged?" What each box does:

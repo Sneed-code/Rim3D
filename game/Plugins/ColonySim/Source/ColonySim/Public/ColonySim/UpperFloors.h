@@ -24,6 +24,7 @@ class COLONY_API UpperFloors {
 public:
     UpperFloors(Map& map, Rooms& rooms, Things& things, Plants* plants = nullptr);
 
+    Rooms& rooms() const { return rooms_; }
     // Why an upper floor can't be laid on the cell, or empty if it can (or is there already).
     std::string whyNotLay(CellPos c) const;
     // Why an upper floor can't even be planned on the cell (off the map, the ground level, the mountain), or empty.

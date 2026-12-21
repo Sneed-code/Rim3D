@@ -76,6 +76,18 @@ namespace
 	constexpr float WreckSettleSeconds = 6.0f;
 	// The invisible floor the pieces fall on (the ground is drawn from the sim and has no collision of its own), cm thick.
 	constexpr float WreckFloorThicknessCm = 20.0f;
+
+	// As UBuildingSubsystem turns a building's model.
+	float WreckYawOf(colony::Rot4 Rot)
+	{
+		switch (Rot)
+		{
+			case colony::Rot4::East: return 90.0f;
+			case colony::Rot4::South: return 180.0f;
+			case colony::Rot4::West: return 270.0f;
+			default: return 0.0f;
+		}
+	}
 }
 
 bool UWreckSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -236,7 +248,7 @@ UStaticMesh* UWreckSubsystem::PieceMesh(colony::DefId Stuff)
 }
 
 void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, float MapY, float GroundM, int32 SizeX, int32 SizeY, int32 Level,
-	colony::Entity Thing, colony::CellPos Footprint)
+	colony::Entity Thing, colony::CellPos Footprint, float Yaw)
 {
 	USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
@@ -271,7 +283,8 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 	const float HeightCm = Fill >= 0.99f ? TerrainDraw::RoofHeightM * 100.0f : FMath::Clamp(Fill * 150.0f, 50.0f, 150.0f);
 
 	const FVector Origin = Source->GetWorldOrigin();
-	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, GroundM * 100.0);
+	// Upstairs, on its level's floor (3 m a level).
+	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, (GroundM + static_cast<float>(FMath::Max(0, Level)) * colony::Map::kLevelHeightM) * 100.0);
 
 	FWreck Ruin;
 	Ruin.Level = Level;
@@ -309,6 +322,21 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 	Floor->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
 	Floor->SetCollisionResponseToChannel(ECC_Destructible, ECR_Block);
 
+	// A kit piece with its own authored chunks (the Astra kits: workshop, star port) breaks into those.
+	if (Def.valid() && WreckChunks(Sim->defs().get(Def), Centre, Yaw, Ruin))
+	{
+		if (UBlastFxSubsystem* ChunkFx = GetWorld()->GetSubsystem<UBlastFxSubsystem>(); ChunkFx && ChunkFx->IsReady())
+		{
+			for (int32 I = 0; I < FMath::Clamp(3 + SizeX * SizeY * 3, 4, 24); ++I)
+			{
+				ChunkFx->AddDebrisTrail(Centre + FVector(Random.FRandRange(-60.0f, 60.0f) * SizeX, Random.FRandRange(-60.0f, 60.0f) * SizeY, Random.FRandRange(20.0f, HeightCm * 0.8f)),
+					Random.FRandRange(70.0f, 140.0f));
+			}
+		}
+		Wrecks.Add(MoveTemp(Ruin));
+		++WrecksMade;
+		return;
+	}
 	UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
 	const bool bDust = Fx && Fx->IsReady();
 	const int32 Cells = SizeX * SizeY;
@@ -396,6 +424,76 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 	}
 }
 
+const TArray<UStaticMesh*>& UWreckSubsystem::ChunksOf(const colony::Def& Def)
+{
+	if (const TArray<UStaticMesh*>* Found = ChunkMeshes.Find(Def.id().value))
+	{
+		return *Found;
+	}
+	TArray<UStaticMesh*>& Meshes = ChunkMeshes.Add(Def.id().value);
+	const size_t Count = Def.count("visual.chunkMeshes");
+	for (size_t I = 0; I < Count; ++I)
+	{
+		const std::string Path = Def.textAt("visual.chunkMeshes", I);
+		UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Mesh)
+		{
+			KeepMeshes.Add(Mesh);
+		}
+		Meshes.Add(Mesh);
+	}
+	return Meshes;
+}
+
+bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre, float Yaw, FWreck& Ruin)
+{
+	const TArray<UStaticMesh*>& Meshes = ChunksOf(Def);
+	if (Meshes.IsEmpty())
+	{
+		return false;
+	}
+	const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(Yaw));
+	int32 Made = 0;
+	for (int32 I = 0; I < Meshes.Num(); ++I)
+	{
+		if (!Meshes[I])
+		{
+			continue;
+		}
+		// Each piece where it was in the whole model (its origin is its own middle), then let go with a small push out.
+		const FVector Local(Def.numberAt("visual.chunkAt", static_cast<size_t>(I) * 3, 0.0) * 100.0, Def.numberAt("visual.chunkAt", static_cast<size_t>(I) * 3 + 1, 0.0) * 100.0,
+			Def.numberAt("visual.chunkAt", static_cast<size_t>(I) * 3 + 2, 0.0) * 100.0);
+		const FVector Start = Centre + Turn.RotateVector(Local);
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Holder);
+		Piece->SetStaticMesh(Meshes[I]);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetCollisionProfileName(TEXT("PhysicsActor"));
+		Piece->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Piece->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);
+		Piece->SetCanEverAffectNavigation(false);
+		Piece->SetCastShadow(true);
+		Piece->bReceivesDecals = true;
+		Piece->SetWorldLocationAndRotation(Start, Turn);
+		Piece->RegisterComponent();
+		Piece->SetSimulatePhysics(true);
+		Piece->SetEnableGravity(true);
+		Piece->SetLinearDamping(0.2f);
+		Piece->SetAngularDamping(0.4f);
+		const float Mass = static_cast<float>(Def.numberAt("visual.chunkMass", static_cast<size_t>(I), 20.0));
+		Piece->SetMassOverrideInKg(NAME_None, FMath::Clamp(Mass, 0.5f, 2000.0f), true);
+		FVector Out = (Start - Centre).GetSafeNormal2D();
+		if (Out.IsNearlyZero())
+		{
+			Out = Random.VRand().GetSafeNormal2D();
+		}
+		Piece->SetPhysicsLinearVelocity(Out * Random.FRandRange(20.0f, 120.0f) + FVector(0.0, 0.0, Random.FRandRange(-30.0f, 40.0f)));
+		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(10.0f, 90.0f));
+		Ruin.Pieces.Add(Piece);
+		++Made;
+	}
+	return Made > 0;
+}
+
 void UWreckSubsystem::OnSimEvent(const colony::Event& Event)
 {
 	const USimSubsystem* Source = Bridge.Get();
@@ -425,7 +523,18 @@ void UWreckSubsystem::OnSimEvent(const colony::Event& Event)
 		return;
 	}
 	const colony::DefId Stuff = Event.message.empty() ? colony::DefId{} : Sim->defs().idOf("Things", Event.message);
-	Wreck(Event.def, Stuff, Event.x, Event.y, Event.z, Event.count, Event.part, Event.cell.level, Event.thing, Event.cell);
+	// Which way it faced: the building is gone from the newest snapshot, not from the one before.
+	float Yaw = 0.0f;
+	const colony::ThingView* Was = Source->GetPreviousSnapshot().find(Event.thing);
+	if (!Was)
+	{
+		Was = Source->GetCurrentSnapshot().find(Event.thing);
+	}
+	if (Was)
+	{
+		Yaw = WreckYawOf(Was->rotation);
+	}
+	Wreck(Event.def, Stuff, Event.x, Event.y, Event.z, Event.count, Event.part, Event.cell.level, Event.thing, Event.cell, Yaw);
 }
 
 void UWreckSubsystem::NoteBlast(const FVector& CentreCm, float RadiusM)

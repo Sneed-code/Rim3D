@@ -182,6 +182,18 @@ is found leaving out what stands in front of the thighs (`_perineum_heights`), s
 and a swing out against turns (no physics; AnimDynamics let it sag). `-CreatorDemo` (with `-CreatorRecord=<seconds>`)
 moves the sliders by itself for a clip.
 
+## Linear face morphs (sneed 2026-12-14)
+
+A creator morph marked `"linear": true` (one face target file, e.g. MetaHuman's face rig, faces-mocap.md) gets no Blender
+build of its own: `mh_creator.make_linear` learns from the face morphs the build makes anyway (each a single `{mhfaces}/`
+or `{faceunits}/` target, about 100) how every exported point follows the base mesh, and `linear_morphs.LinearMap` lays
+the target on. Per mesh: `sum` (each point a non-negative weighted sum of a few base points, weights summing to 1;
+found by how alike the points moved over the training builds; exact for the anatomy body proxy, eyes, brows, lashes),
+`follow` (the nearest body point, for procedural jewellery and cat ears whose placement is redone per build) or `still`
+(teeth, tongue, tusks; morphs that move the teeth are built in Blender). Checked each build: the body must hit training
+builds left out of the fit within 0.5 mm (measured on the real builds: 0.14 mm; laying on five unseen MetaHuman shapes:
+skin within 0.03 mm), else every linear morph is built in Blender after all. Seconds instead of about an hour.
+
 ## Smoke test `compare`
 
 Three pawns side by side on a cleared flat map in the morning sun: the MakeHuman example woman, a local-only

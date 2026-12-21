@@ -614,6 +614,7 @@ namespace
 		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
 		bool bMhFace = false;          // "MetaHuman expressions" ticked (mhFace): MetaHuman's emotion loops on the face
 		bool bMhShapes = false;        // "MetaHuman face shapes" ticked (mhShapes): MetaHuman's shapes wrapped onto the head
+		bool bMhRig = false;           // "Full MetaHuman face rig" ticked (mhRig): MetaHuman's controls and correctives
 		bool bMhMesh = false;          // "MetaHuman mesh" ticked (mhMesh): a MetaHuman's head shape and face skin on ours
 		float BreastJiggle = 0.0f;     // 0 the default (firm) .. 1 looser and bouncier
 		int32 EarCover = 0;            // headgear test: 0 none, 1 covers the top of the ears, 2 covers them fully
@@ -1021,6 +1022,7 @@ namespace
 		}
 		Pawn.SetMetaHumanFace(P.bMhFace);
 		Pawn.SetMetaHumanShapes(P.bMhShapes);
+		Pawn.SetMetaHumanRig(P.bMhRig);
 		Pawn.SetMetaHumanHeadMesh(P.bMhMesh);
 		Mesh = Pawn.GetMakeHumanMesh();  // the tick box may have put the other body on
 		if (!Mesh)
@@ -2997,6 +2999,8 @@ namespace
 		// used for all pawns spawned from now on keep old stuff"): a look without the key (every new person, random or
 		// made) gets MetaHuman's face shapes; an explicit 0 keeps the old faceunits shapes.
 		P.bMhShapes = Look.Get(TEXT("mhShapes"), 1.0f) > 0.5f;
+		// Off unless ticked (sneed 2026-12-14: the face shapes above stay the default; this one is to compare).
+		P.bMhRig = Look.Get(TEXT("mhRig"), 0.0f) > 0.5f;
 		// Off unless ticked (sneed 2026-12-16: "an option to use our current body and then a new one metahuman mesh body so i
 		// can tick and compare").
 		P.bMhMesh = Look.Get(TEXT("mhMesh"), 0.0f) > 0.5f;
