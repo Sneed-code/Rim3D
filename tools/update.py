@@ -210,8 +210,29 @@ def expand(text, places=None):
     return text
 
 
-def raw_listing(folders, root=ROOT):
-    """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git)."""
+def raw_subdirs(step, root=ROOT):
+    """A step's "rawSubdirsFrom": {"file": <repo json>, "key": <table>} names the only top-level folders of its raw
+    folders it reads: the table's keys and their "from" (codex_prep reads <Rim3D_Codex>/<Name>/ and nothing else). The
+    rest of such a folder (Megascans, the Astra _backlog/_polish/_cloud work folders) changes all day and made the Codex
+    chain (about 35 min) rerun in every PR test and game update (2026-12-21). None = list everything (also when the file
+    can't be read: then the step reruns rather than being wrongly skipped)."""
+    spec = step.get("rawSubdirsFrom")
+    if not spec:
+        return None
+    try:
+        table = json.loads((Path(root) / spec["file"]).read_text(encoding="utf-8"))[spec["key"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(table, dict):
+        return None
+    names = set(table)
+    names.update(e["from"] for e in table.values() if isinstance(e, dict) and isinstance(e.get("from"), str))
+    return names
+
+
+def raw_listing(folders, root=ROOT, only=None):
+    """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
+    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
     rows = []
     for folder in folders:
         base = root / expand(folder)
@@ -219,6 +240,8 @@ def raw_listing(folders, root=ROOT):
             rows.append(f"{folder}: missing")
             continue
         for dirpath, dirnames, filenames in os.walk(base):
+            if only is not None and Path(dirpath) == base:
+                dirnames[:] = [d for d in dirnames if d in only]
             dirnames.sort()
             for f in sorted(filenames):
                 p = Path(dirpath) / f
@@ -245,7 +268,7 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
     h.update(json.dumps(step.get("run"), sort_keys=True).encode())
     for path, blob in sorted(git_blobs(sorted(set(patterns)), root).items()):
         h.update(f"{path} {blob}\n".encode())
-    for row in raw_listing(step.get("raw", []), root):
+    for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
         h.update((row + "\n").encode())
     return h.hexdigest()
 

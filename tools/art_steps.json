@@ -142,6 +142,7 @@
       "after": ["astra-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },

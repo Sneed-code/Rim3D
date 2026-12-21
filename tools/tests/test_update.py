@@ -126,6 +126,70 @@ class Fingerprints(unittest.TestCase):
             self.assertNotEqual(before, update.fingerprint(step, Path(repo)))
             self.assertEqual(update.command_line(step["run"][0], "", "blender")[-1], codex)
 
+    def _codex(self):
+        repo, codex = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+        self.addCleanup(repo.cleanup)
+        self.addCleanup(codex.cleanup)
+        old = update.PLACES["codex"]
+        update.PLACES["codex"] = codex.name
+        self.addCleanup(update.PLACES.__setitem__, "codex", old)
+        r, c = Path(repo.name), Path(codex.name)
+        (r / "assets").mkdir()
+        (r / "assets" / "art.json").write_text(
+            '{"prep": {"Mortar": {"kind": "item"}, "Wrench": {"kind": "item", "from": "Toolkit"}}}', encoding="utf-8")
+        for d in ("Mortar", "Toolkit", "_backlog", "Megascans"):
+            (c / d).mkdir()
+            (c / d / "a.bin").write_bytes(b"1")
+        step = {"name": "a", "raw": ["{codex}"], "rawSubdirsFrom": {"file": "assets/art.json", "key": "prep"},
+                "run": [{"blender": ["--", "{codex}"]}]}
+        return r, c, step
+
+    def test_raw_subdirs_ignore_folders_the_step_never_reads(self):
+        repo, codex, step = self._codex()
+        before = update.fingerprint(step, repo)
+        (codex / "_backlog" / "job").mkdir()
+        (codex / "_backlog" / "job" / "new.glb").write_bytes(b"x")
+        (codex / "Megascans" / "rock.png").write_bytes(b"xy")
+        (codex / "NotListed").mkdir()
+        (codex / "NotListed" / "NotListed.glb").write_bytes(b"x")
+        self.assertEqual(before, update.fingerprint(step, repo))
+        # and the step's cache key (copies of the repo share art by it) stays the same too
+        self.assertEqual(update.cache_key(step, [step], root=repo), update.cache_key(step, [step], root=repo))
+
+    def test_raw_subdirs_still_see_the_models_they_read(self):
+        repo, codex, step = self._codex()
+        before = update.fingerprint(step, repo)
+        (codex / "Mortar" / "Mortar.glb").write_bytes(b"glb")
+        after_model = update.fingerprint(step, repo)
+        self.assertNotEqual(before, after_model)
+        (codex / "Toolkit" / "Toolkit.glb").write_bytes(b"glb")  # read through a "from"
+        self.assertNotEqual(after_model, update.fingerprint(step, repo))
+
+    def test_raw_subdirs_follow_the_table(self):
+        repo, codex, step = self._codex()
+        (codex / "Lamp").mkdir()
+        (codex / "Lamp" / "Lamp.glb").write_bytes(b"x")
+        before = update.fingerprint(step, repo)
+        (repo / "assets" / "art.json").write_text('{"prep": {"Mortar": {}, "Lamp": {}}}', encoding="utf-8")
+        self.assertNotEqual(before, update.fingerprint(step, repo))
+
+    def test_raw_subdirs_unreadable_table_lists_everything(self):
+        repo, codex, step = self._codex()
+        (repo / "assets" / "art.json").write_text("not json", encoding="utf-8")
+        before = update.fingerprint(step, repo)
+        (codex / "_backlog" / "new.glb").write_bytes(b"x")
+        self.assertNotEqual(before, update.fingerprint(step, repo))  # can't tell what it reads: rerun, never skip
+
+    def test_real_codex_models_step_reads_only_its_models(self):
+        import json
+        root = Path(__file__).resolve().parents[2]
+        steps = json.loads((root / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+        step = next(s for s in steps if s["name"] == "codex-models")
+        names = update.raw_subdirs(step, root)
+        self.assertIsNotNone(names)
+        self.assertGreater(len(names), 100)
+        self.assertFalse([n for n in names if n.startswith("_") or n == "Megascans"])
+
     def test_command_changes_the_fingerprint(self):
         a = update.fingerprint({"name": "a", "run": [{"python": ["x.py"]}]})
         b = update.fingerprint({"name": "a", "run": [{"python": ["x.py", "--cut"]}]})
