@@ -1013,6 +1013,15 @@ struct OtherMapView {
     uint32_t visit = 0;
     int residents = 0;
     bool hostile = false;
+    // The colony's attack on it (docs/design/assault.md): the phase (AssaultPhase: 0 none, 1 under attack, 2 taken,
+    // 3 repelled, 4 withdrawn), the line its defenders hold (0 wall, 1 inner ring, 2 keep), its able defenders, groups on
+    // the way (the faction's reinforcements, the colony's allies) and whether the colony razed it.
+    uint8_t assault = 0;
+    int assaultLine = 0;
+    int defenders = 0;
+    int reinforcementsComing = 0;
+    int alliesComing = 0;
+    bool razed = false;
 };
 
 // The date, the weather and the sky's mood (docs/design/weather.md). Snow per cell is not here:

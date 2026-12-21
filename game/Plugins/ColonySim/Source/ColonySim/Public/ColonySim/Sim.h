@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Assault.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -116,6 +117,7 @@ struct ThingView;
 struct OtherMapView;
 class SimSaveAccess;
 class StateHasher;
+struct Visit;
 
 // The planet the game is on (docs/design/world-map.md). Off (the default), there is no world: the map is
 // made from SimSettings::seed in the temperate forest, as before W2. On, the sim makes the world from
@@ -612,6 +614,18 @@ public:
     // linking the map's goodwill to its own); nothing to do on a tile without a settlement. False only for a sim that is
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
+    // The colony attacking a settlement (Assault.cpp, docs/design/assault.md). On a settlement's map: the assault there.
+    const AssaultState& assault() const { return assault_; }
+    // Settlements the colony took, by world tile (sorted): razed on the world map. Every map keeps the colony's list.
+    const std::vector<int>& razedSettlements() const { return razedTiles_; }
+    bool settlementRazed(int tile) const;
+    // For a town's own layout (docs/design/town-ai.md T6): a hold point of a defence line (0 wall, 1 inner, 2 keep), used
+    // instead of the generated ones of that line, and pawns that defend the town beside the settlement's people. Both are
+    // taken up when the next assault starts.
+    void addAssaultHoldPoint(CellPos cell, int line);
+    void addAssaultDefenders(const std::vector<Entity>& pawns);
+    // AssaultCommand on this map: "attack" (a settlement at peace) or "allies" (`faction`'s military aid). False, with why.
+    bool assaultCommand(const std::string& action, const std::string& faction, std::string& error);
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
@@ -716,6 +730,20 @@ private:
     // Trips by flying machine (ShuttleTrips.cpp, outland.md step 3).
     bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
     void stepShuttleTrips();
+    // Assault.cpp (docs/design/assault.md).
+    void refreshAllies();
+    void stepAssault();
+    void razeSettlement(int tile);
+    void noteAssaults(OtherMap& map);
+    const Visit* assaultSettlement() const;
+    void assaultEvent(EventType type, int count, std::string message);
+    CellPos assaultSpot(CellPos want, int search) const;
+    void planAssaultPoints(const AssaultRules& rules);
+    void assaultGarrison(std::vector<Entity>& all, std::vector<Entity>& able) const;
+    void startAssault(const Visit& settlement, const AssaultRules& rules);
+    int assaultAttackers(float& mx, float& my) const;
+    void endAssault(AssaultPhase outcome);
+    void hashAssault(StateHasher& h) const;
     OtherMap* makeOtherMap(int tile, std::string& error);  // the tile's map, made the first time
 public:
     const std::vector<ShuttleTrip>& shuttleTrips() const { return shuttleTrips_; }
@@ -886,6 +914,8 @@ private:
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
+    AssaultState assault_;          // on a settlement's map (Assault.cpp)
+    std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
 };
 

@@ -223,6 +223,14 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    // The colony attacking a settlement (docs/design/assault.md). On the settlement's map, and passed on to the colony's
+    // events: `amount` the settlement's world tile, `cell` its middle.
+    AssaultStarted,   // the colony's people attack it: `count` its able defenders, `message` the defenders' Factions defName
+    AssaultLineFell,  // the defenders fall back: `count` the line they hold now (1 inner ring, 2 keep, 3 routed), `message`
+                      // "thinned" (too many down), "breached" (attackers inside in strength) or "routed" (the rest run)
+    AssaultArrived,   // a group walked in: `count` its pawns, `message` "reinforcements: <faction>" or "allies: <faction>"
+    AssaultEnded,     // `message` the outcome: "taken" (razed on the world map), "repelled" or "withdrawn"; `count` the
+                      // defenders it started with
 };
 
 // What stopped a projectile (ProjectileHit).

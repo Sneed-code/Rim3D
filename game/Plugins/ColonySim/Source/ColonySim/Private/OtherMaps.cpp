@@ -101,6 +101,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
@@ -205,6 +206,7 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     for (OtherMap& m : otherMaps_) {
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
+        noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;
         for (const Event& e : m.sim->events()) {
             if (e.type == EventType::CaravanDeparted) {
@@ -313,6 +315,14 @@ void Sim::writeOtherMaps(std::vector<OtherMapView>& out) const {
                 v.hostile = visit.phase == VisitPhase::Defending;
             }
         }
+        const AssaultState& a = m.sim->assault();
+        v.assault = static_cast<uint8_t>(a.phase);
+        v.assaultLine = a.line;
+        v.defenders = static_cast<int>(a.posts.size());
+        for (const AssaultArrival& c : a.coming) {
+            (c.ally ? v.alliesComing : v.reinforcementsComing) += 1;
+        }
+        v.razed = settlementRazed(m.tile);
         out.push_back(std::move(v));
     }
 }

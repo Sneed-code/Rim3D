@@ -745,6 +745,8 @@ struct SaveData {
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
+    AssaultState assault;              // section "assault" (assault.md)
+    std::vector<int> razedTiles;
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1525,7 +1527,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 
 template <typename Type>
 inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
-                                            std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> ||
+                                            std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
@@ -1565,6 +1567,10 @@ void saveTradeCommand(Ar& ar, Type& c) {
         auto* goodwill = &c;
         ar.text("faction", goodwill->faction);
         ar.value("delta", goodwill->delta);
+    } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.text("faction", c.faction);
     } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         ar.value("building", c.building);
         ar.text("ore", c.ore);
@@ -4938,6 +4944,48 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hackLeft", w.hackLeft);
         });
     });
+    ar.section("assault", 1, [&] {  // the colony attacking a settlement (docs/design/assault.md)
+        AssaultState& a = d.assault;
+        ar.value("phase", a.phase);
+        ar.require(static_cast<int>(a.phase) <= static_cast<int>(AssaultPhase::Withdrawn), "the save file has a bad assault");
+        ar.text("faction", a.faction);
+        ar.value("visit", a.visit);
+        ar.group("centre", [&] { saveCell(ar, a.centre); });
+        ar.value("radius", a.radius);
+        ar.value("startedAt", a.startedAt);
+        ar.value("endedAt", a.endedAt);
+        ar.value("nextThink", a.nextThink);
+        ar.value("line", a.line);
+        ar.require(a.line >= 0 && a.line < kAssaultLines, "the save file has a bad assault line");
+        ar.value("defendersAtStart", a.defendersAtStart);
+        ar.value("lineStrength", a.lineStrength);
+        ar.value("routed", a.routed);
+        ar.value("attackEdge", a.attackEdge);
+        ar.value("reinforcementsCalled", a.reinforcementsCalled);
+        const auto point = [&](AssaultHoldPoint& p) {
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.value("line", p.line);
+            ar.require(p.line < kAssaultLines, "the save file has a bad hold point");
+        };
+        ar.list("points", a.points, point);
+        ar.list("extraPoints", a.extraPoints, point);
+        ar.list("extraDefenders", a.extraDefenders, [&](Entity& p) { ar.value(nullptr, p); });
+        ar.list("posts", a.posts, [&](AssaultPost& p) {
+            ar.value("pawn", p.pawn);
+            ar.value("point", p.point);
+            ar.require(p.point >= -1 && p.point < static_cast<int>(a.points.size()), "the save file has a bad assault post");
+        });
+        ar.list("coming", a.coming, [&](AssaultArrival& c) {
+            ar.text("faction", c.faction);
+            ar.value("points", c.points);
+            ar.value("at", c.at);
+            ar.value("edge", c.edge);
+            ar.value("ally", c.ally);
+        });
+        ar.list("squads", a.squads, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.list("alliesCalled", a.alliesCalled, [&](std::string& f) { ar.text(nullptr, f); });
+        ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
+    });
     // New sections go here, at the end.
 }
 
@@ -6704,6 +6752,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
+    d.assault = sim.assault_;
+    d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
         const auto nameOf = [&](DefId def) { return def.valid() ? sim.defs_->get(def).defName() : std::string(); };
@@ -6999,7 +7049,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     for (const Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
-            if (!reg.valid(m) || !reg.all_of<Visitor>(m)) {
+            // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
+            const bool fighting = visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Defending;
+            if (!reg.valid(m) || (!fighting && !reg.all_of<Visitor>(m))) {
                 error = "the save has a visit with a pawn that isn't there";
                 return false;
             }
@@ -7038,6 +7090,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
+    sim.assault_ = std::move(d.assault);
+    std::sort(d.razedTiles.begin(), d.razedTiles.end());
+    sim.razedTiles_ = std::move(d.razedTiles);
     sim.apparel_->restoreOutfits(std::move(d.outfits), d.nextOutfitId);
     if (d.hasWeather) {
         WeatherState state;

@@ -676,6 +676,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, AdjustGoodwillCommand>) {
                 j["faction"] = c.faction;
                 j["delta"] = c.delta;
+            } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+                j["map"] = c.map;
+                j["action"] = c.action;
+                j["faction"] = c.faction;
             } else if constexpr (std::is_same_v<Type, GiftCommand>) {
                 j["visit"] = c.visit;
                 ReplayJson array = ReplayJson::array();
@@ -2031,6 +2035,13 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 }
                 into.push_back(std::move(line));
             }
+        }
+        out.command = std::move(c);
+    } else if (type == "Assault") {
+        AssaultCommand c;
+        if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) ||
+            (j.contains("faction") && !r.text(j, "faction", c.faction, where))) {
+            return false;
         }
         out.command = std::move(c);
     } else if (type == "AdjustGoodwill") {
