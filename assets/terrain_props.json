@@ -1,5 +1,5 @@
 {
-  "note": "Wiring manifest for all 67 standalone terrain dressing prop kinds (kit.names indices 23..89 in data/defs/Rules/TerrainRules.json). Existing project meshes keep their real Unreal paths; new CC0 Poly Haven photo-scans resolve to /Game/Rim3D/Generated/TerrainProps/<Kind>/SM_<Kind>.",
+  "note": "Wiring manifest for all 67 standalone (and 8 shore, indices 90..97, coast.props) terrain dressing prop kinds (kit.names indices 23..89 in data/defs/Rules/TerrainRules.json). Existing project meshes keep their real Unreal paths; new CC0 Poly Haven photo-scans resolve to /Game/Rim3D/Generated/TerrainProps/<Kind>/SM_<Kind>.",
   "props": [
     {
       "kind": "rock_moss_set_02_rock08",
@@ -950,6 +950,118 @@
         0.06
       ],
       "meshPath": "/Game/Megascans/3D_Plants/DeadLeaves/SM_DeadLeaves_01"
+    },
+    {
+      "kind": "Coast_Rocks_03",
+      "index": 90,
+      "group": "sea_rock",
+      "source": "polyhaven:coast_rocks_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_rocks_03/coast_rocks_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        21.121,
+        28.27,
+        3.198
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Rocks_03/SM_Coast_Rocks_03"
+    },
+    {
+      "kind": "Coast_Rocks_05",
+      "index": 91,
+      "group": "sea_rock",
+      "source": "polyhaven:coast_rocks_05",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_rocks_05/coast_rocks_05_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.039,
+        3.748,
+        1.331
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Rocks_05/SM_Coast_Rocks_05"
+    },
+    {
+      "kind": "Coast_Shelf_A",
+      "index": 92,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_02/coast_land_rocks_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.889,
+        10.454,
+        1.398
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_A/SM_Coast_Shelf_A"
+    },
+    {
+      "kind": "Coast_Shelf_B",
+      "index": 93,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_03/coast_land_rocks_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        8.975,
+        5.63,
+        1.528
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_B/SM_Coast_Shelf_B"
+    },
+    {
+      "kind": "Coast_Shelf_C",
+      "index": 94,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_04",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_04/coast_land_rocks_04_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        9.963,
+        11.501,
+        0.846
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_C/SM_Coast_Shelf_C"
+    },
+    {
+      "kind": "Sand_Rocks_A",
+      "index": 95,
+      "group": "shore_shelf",
+      "source": "polyhaven:sand_rocks_small_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/sand_rocks_small_01/sand_rocks_small_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.627,
+        3.883,
+        0.535
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Sand_Rocks_A/SM_Sand_Rocks_A"
+    },
+    {
+      "kind": "Lambis_Shell",
+      "index": 96,
+      "group": "shell",
+      "source": "polyhaven:lambis_shell",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/lambis_shell/lambis_shell_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.139,
+        0.075,
+        0.047
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Lambis_Shell/SM_Lambis_Shell"
+    },
+    {
+      "kind": "Washed_Crate",
+      "index": 97,
+      "group": "flotsam",
+      "source": "polyhaven:wooden_crate_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/wooden_crate_02/wooden_crate_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.529,
+        1.166,
+        0.464
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Washed_Crate/SM_Washed_Crate"
     }
   ]
 }

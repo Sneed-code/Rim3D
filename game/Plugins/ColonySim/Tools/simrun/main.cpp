@@ -100,6 +100,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -113,6 +114,8 @@
 namespace {
 
 struct Options {
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();  // --coast DEG[,SHARE]: force a sea coast that way
+    float coastShare = 0.25f;
     uint64_t seed = 42;
     int size = 1024;
     bool sizeGiven = false;
@@ -251,6 +254,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.check = true;
         } else if (std::strcmp(arg, "--weather") == 0) {
             out.weather = true;
+        } else if (std::strcmp(arg, "--coast") == 0 && hasValue) {
+            const char* text = argv[++i];
+            out.coastDeg = static_cast<float>(std::atof(text));
+            if (const char* comma = std::strchr(text, ',')) {
+                out.coastShare = static_cast<float>(std::atof(comma + 1));
+            }
         } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
             out.dressJson = argv[++i];
         } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
@@ -285,8 +294,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -421,6 +430,12 @@ bool writeMapPng(const colony::Sim& sim, const std::string& path) {
                 r = 90; g = 100; b = 30;
             } else if (name == "Plant_Dandelion") {
                 r = 235; g = 230; b = 150;
+            } else if (sim.defs().get(plants.defAt(c)).flag("plant.isCrop")) {
+                // Crops in rows: rice light green, corn gold, the rest a warm green (docs/design/coast-farms.md).
+                const bool row = (x + y / 3) % 2 == 0;
+                r = name == "Plant_Corn" ? 200.0f : name == "Plant_Rice" ? 150.0f : 120.0f;
+                g = name == "Plant_Corn" ? 170.0f : 190.0f;
+                b = row ? 40.0f : 70.0f;
             }
             const float grown = 0.5f + 0.5f * plants.growth(c);
             const size_t i = static_cast<size_t>(map.index(c)) * 3;
@@ -851,6 +866,8 @@ int main(int argc, char** argv) {
     // A replay brings its own settings and commands; otherwise they come from the options.
     colony::Replay replay;
     colony::SimSettings settings{options.seed, options.size, options.pawns, options.items};
+    settings.coastDeg = options.coastDeg;
+    settings.coastShare = options.coastShare;
     settings.pathBudget = options.pathBudget;
     settings.scenario = options.start;
     settings.wildAnimals = options.animals;

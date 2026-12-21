@@ -1198,6 +1198,121 @@ struct TerrainDressWriter {
     }
 };
 
+
+// Shore and reef props (docs/design/coast-farms.md): each rules group by coast zone, gathered in noise patches,
+// seated on the lowest ground under the whole footprint (never floating), low enough on walkable ground, and under
+// the water surface where the group is underwater.
+bool terrainDressShorePiece(TerrainDressWriter& w, const TerrainRules::ShoreProp& p, size_t which, float px, float py, float yawDeg,
+                            float scale) {
+    const Map& map = w.map;
+    const auto& size = p.sizeM[which];
+    const float hx = 0.5f * size[0] * scale;
+    const float hy = 0.5f * size[1] * scale;
+    const float height = size[2] * scale;
+    const float rad = yawDeg * std::numbers::pi_v<float> / 180.0f;
+    const float cs = std::cos(rad);
+    const float sn = std::sin(rad);
+    float minLo = std::numeric_limits<float>::infinity();
+    float maxHi = -std::numeric_limits<float>::infinity();
+    for (int j = -1; j <= 1; ++j) {
+        for (int i = -1; i <= 1; ++i) {
+            const float lx = static_cast<float>(i) * hx;
+            const float ly = static_cast<float>(j) * hy;
+            const float x = px + lx * cs - ly * sn;
+            const float y = py + lx * sn + ly * cs;
+            if (x < 0.0f || y < 0.0f || x >= static_cast<float>(map.width()) || y >= static_cast<float>(map.height())) {
+                return false;
+            }
+            const CellPos c{static_cast<int>(x), static_cast<int>(y)};
+            if (map.terrain(c) == Terrain::Rock || map.buildingAt(c) != kNoEntity) {
+                return false;
+            }
+            float lo = 0.0f;
+            float hi = 0.0f;
+            terrainDressGroundRange(map, x, y, lo, hi);
+            minLo = std::min(minLo, lo);
+            maxHi = std::max(maxHi, hi);
+        }
+    }
+    if (maxHi - minLo > p.maxSpanM) {
+        return false;
+    }
+    float z = minLo - p.sinkFrac * height;
+    const float reach = std::max(hx, hy) + 0.5f;
+    const int gx0 = std::max(0, static_cast<int>(std::floor(px - reach)));
+    const int gx1 = std::min(map.width() - 1, static_cast<int>(std::floor(px + reach)));
+    const int gy0 = std::max(0, static_cast<int>(std::floor(py - reach)));
+    const int gy1 = std::min(map.height() - 1, static_cast<int>(std::floor(py + reach)));
+    for (int gy = gy0; gy <= gy1; ++gy) {
+        for (int gx = gx0; gx <= gx1; ++gx) {
+            if (map.groundWalkable({gx, gy})) {
+                z = std::min(z, map.groundHeight(gx, gy) + w.r.showM - height);  // the 15 cm walkable limit
+            }
+        }
+    }
+    if (p.underwater && std::isfinite(map.waterTable())) {
+        z = std::min(z, map.waterTable() - 0.08f - height);
+    }
+    // Buried for the most part: leave it out rather than show a sliver.
+    if (z + height <= minLo + 0.25f * height || z + height <= minLo + 0.03f) {
+        return false;
+    }
+    const bool mirror = w.rng.below(2) != 0;
+    w.put(static_cast<TerrainDressKind>(p.kinds[which]), px, py, z, yawDeg, scale, scale, scale, mirror);
+    return true;
+}
+
+void terrainDressShore(TerrainDressWriter& w, uint64_t seed, int x0, int y0, int x1, int y1) {
+    const Map& map = w.map;
+    const MapCoast& coast = map.coast();
+    if (!coast.on || w.r.shoreProps.empty()) {
+        return;
+    }
+    const float shoreYaw = std::atan2(coast.dirY, coast.dirX) * 180.0f / std::numbers::pi_v<float> + 90.0f;
+    for (int y = y0; y < y1; ++y) {
+        for (int x = x0; x < x1; ++x) {
+            const CellPos c{x, y};
+            if (map.terrain(c) == Terrain::Rock) {
+                continue;
+            }
+            const MapCoast::Here h = coast.at(static_cast<float>(x), static_cast<float>(y));
+            if (h.zone == CoastZone::Inland) {
+                continue;
+            }
+            const float depth = std::isfinite(map.waterTable()) ? map.waterTable() - map.groundHeight(c) : 0.0f;
+            for (size_t g = 0; g < w.r.shoreProps.size(); ++g) {
+                const TerrainRules::ShoreProp& p = w.r.shoreProps[g];
+                if (std::find(p.zones.begin(), p.zones.end(), h.zone) == p.zones.end() || depth < p.minDepthM || depth > p.maxDepthM ||
+                    (p.rocky > 0 && !h.rocky) || (p.rocky < 0 && h.rocky)) {
+                    continue;
+                }
+                const float roll = w.rng.unit();
+                if (roll >= p.chance) {
+                    continue;
+                }
+                const uint64_t salt = 0x73686f7265ULL + g * 0x9E37ULL;
+                const float cl = terrainDressCluster(seed, salt, x, y, p.patchSpanM, p.clusterThreshold);
+                if (roll >= cl * p.chance) {
+                    continue;
+                }
+                const size_t which = w.rng.below(static_cast<uint32_t>(p.kinds.size()));
+                const float px = static_cast<float>(x) + w.rng.range(0.15f, 0.85f);
+                const float py = static_cast<float>(y) + w.rng.range(0.15f, 0.85f);
+                const float scale = w.rng.range(p.scaleMin, p.scaleMax);
+                const float yaw = p.alongShore ? shoreYaw + w.rng.range(-25.0f, 25.0f) + (w.rng.below(2) != 0 ? 180.0f : 0.0f)
+                                               : w.rng.unit() * 360.0f;
+                w.wet = depth > -0.3f ? 1.0f : std::clamp(1.0f + depth, 0.0f, 1.0f);
+                w.shade = 0.3f;
+                if (terrainDressShorePiece(w, p, which, px, py, yaw, scale)) {
+                    break;  // one prop a cell
+                }
+            }
+        }
+    }
+    w.wet = 0.0f;
+    w.shade = 0.0f;
+}
+
 } // namespace
 
 void TerrainDress::build(const Map& map, const TerrainRules& rules, uint64_t seed) {
@@ -1210,7 +1325,7 @@ void TerrainDress::build(const Map& map, const TerrainRules& rules, uint64_t see
     revision_ = map.terrainRevision();
     chunks_.assign(static_cast<size_t>(nx_ * ny_), {});
     cover_.clear();
-    if (std::min(width_, height_) < 192 || rules.names.size() != static_cast<size_t>(TerrainDressKind::kCount)) {
+    if (std::min(width_, height_) < 192 || rules.names.size() < static_cast<size_t>(TerrainDressKind::kCount)) {  // shore props follow the kit
         return;
     }
     cover_.resize(static_cast<size_t>(width_ * height_));
@@ -1941,6 +2056,7 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
             }
         }
     }
+    terrainDressShore(writer, seed_, x0, y0, x1, y1);
     terrainDressBlur(raw, pitch, blur, x1 - x0, y1 - y0, cover_.data() + static_cast<size_t>(y0 * width_ + x0), width_);
     for (const auto& f : map.waterfalls()) {
         if (static_cast<int>(f.poolX) / kChunk == cx && static_cast<int>(f.poolY) / kChunk == cy) {

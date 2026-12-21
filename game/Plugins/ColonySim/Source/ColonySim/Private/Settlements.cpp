@@ -4,6 +4,8 @@
 // the colony's enemy. Built once; the map keeps it like anything else on it.
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Farmland.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
@@ -11,6 +13,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/TerrainRules.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -328,6 +331,56 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     // ---- Its people ----------------------------------------------------------------------------------------------------
+    // Crop fields round the base (docs/design/coast-farms.md): sown at a growth each, some fenced, a harvested stack
+    // by some gates.
+    const float temperature = world_->tile(tile).temperature;
+    const auto good = [&](CellPos c) {
+        return map_.terrain(c) == Terrain::Soil && map_.groundWalkable(c) && map_.buildingAt(c) == kNoEntity && !mineables_->has(c) &&
+               !floors_->at(c).valid() && plants_->fertility(c) >= 0.7f;  // not on the roads
+    };
+    const auto known = [&](const std::string& plant) {
+        const Def* def = defs_->find("Things", plant);
+        return def != nullptr && def->has("plant");
+    };
+    const CellRect baseRect{bx, by, size, size, 0};
+    for (const FarmField& field : planFarmFields(map_, baseRect, *terrainRules_, temperature, rng.next(), good, known)) {
+        const DefId plant = field.plant.empty() ? DefId{} : defs_->idOf("Things", field.plant);
+        for (int y = field.rect.minY; y < field.rect.minY + field.rect.sizeY; ++y) {
+            for (int x = field.rect.minX; x < field.rect.minX + field.rect.sizeX; ++x) {
+                const CellPos c{x, y, 0};
+                if (!good(c)) {
+                    continue;
+                }
+                plants_->remove(c);
+                if (plant.valid()) {
+                    plants_->place(c, plant, field.growth);
+                }
+            }
+        }
+        if (field.fence) {
+            const CellRect& r = field.rect;
+            for (int y = r.minY - 1; y <= r.minY + r.sizeY; ++y) {
+                for (int x = r.minX - 1; x <= r.minX + r.sizeX; ++x) {
+                    const CellPos c{x, y, 0};
+                    if (r.contains(c) || !map_.inBounds(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity ||
+                        floors_->at(c).valid()) {
+                        continue;
+                    }
+                    plants_->remove(c);
+                    build(c.x == field.gate.x && c.y == field.gate.y ? "FenceGate" : "Fence", furnitureStuff, c);
+                }
+            }
+        }
+        if (field.stack && map_.inBounds(field.stackCell) && map_.walkable(field.stackCell) && map_.buildingAt(field.stackCell) == kNoEntity) {
+            const Def* def = defs_->find("Things", field.plant);
+            const std::string crop = def != nullptr ? def->text("plant.harvestedThingDef") : std::string();
+            const int count = def != nullptr ? static_cast<int>(def->number("plant.harvestYield", 0.0)) : 0;
+            if (!crop.empty() && count > 0 && defs_->find("Things", crop) != nullptr) {
+                things_->spawn(crop, field.stackCell, count);
+            }
+        }
+    }
+
     const int residents =
         rules.residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.residentsMax - rules.residentsMin + 1)));
     CellPos middleCell = spot;

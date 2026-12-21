@@ -16,6 +16,7 @@
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
+#include <limits>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -168,6 +169,10 @@ struct SimSettings {
     // (docs/design/day-length.md). SetDayLengthCommand changes it in play; the save keeps the
     // current one in its "clock" section.
     int dayMinutes = kBaseDayMinutes;
+    // A sea coast forced on the map (tools and tests only, not saved): the way to the sea in degrees (0 = east,
+    // 90 = north) and the share of the map under sea; NaN / 0 leave it to the world tile (docs/design/coast-farms.md).
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
 };
 
 struct SimStats {

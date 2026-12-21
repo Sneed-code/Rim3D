@@ -232,9 +232,42 @@ std::optional<WorldSite> simStartSite(const World* world) {
 
 // The map's size and seed, how wet the biome makes it (`mapGen` in the Biomes def) and how much of
 // it is hills (the world tile's hilliness; flat with no world).
+// The sea coast (docs/design/coast-farms.md): forced by the settings, else toward the world tile's sea or lake
+// neighbours, more of the map under water the more of them there are.
+void simCoast(MapSettings& map, const SimSettings& settings, const std::optional<WorldSite>& site, const TerrainRules& rules) {
+    if (settings.coastDeg == settings.coastDeg && settings.coastShare > 0.0f) {
+        map.coastDeg = settings.coastDeg;
+        map.coastShare = settings.coastShare;
+        return;
+    }
+    if (!site) {
+        return;
+    }
+    float vx = 0.0f;
+    float vy = 0.0f;
+    int count = 0;
+    for (int dir = 0; dir < 8; ++dir) {
+        if (site->waterEdges[static_cast<size_t>(dir)]) {
+            // World +y runs south, the map's +Y north.
+            const float dx = static_cast<float>(World::kNeighbourDx[dir]);
+            const float dy = -static_cast<float>(World::kNeighbourDy[dir]);
+            const float len = std::sqrt(dx * dx + dy * dy);
+            vx += dx / len;
+            vy += dy / len;
+            ++count;
+        }
+    }
+    if (count == 0 || count == 8 || vx * vx + vy * vy < 1.0e-4f) {
+        return;  // inland, or water all round (an island tile keeps its plain land)
+    }
+    map.coastDeg = std::atan2(vy, vx) * 180.0f / 3.14159265f;
+    map.coastShare = rules.coastShareMin + (rules.coastShareMax - rules.coastShareMin) * std::min(1.0f, static_cast<float>(count - 1) / 4.0f);
+}
+
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness, const TerrainRules& rules) {
+                           Hilliness hilliness, const TerrainRules& rules, const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
+    simCoast(map, settings, site, rules);
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
@@ -331,7 +364,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, site_)),
       terrainDress_(simTerrainDress(map_, *terrainRules_)),
       pathfinder_(map_),
       zones_(std::make_unique<Zones>(map_)),

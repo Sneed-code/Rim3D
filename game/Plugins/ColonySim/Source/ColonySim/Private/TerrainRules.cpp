@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace colony {
 
@@ -25,6 +26,129 @@ constexpr std::array<const char*, TerrainRules::kSurfaceCount> kTerrainRulesSurf
     "sand",
     "pebbles"
 }};
+
+
+float terrainRulesNum(const Def& d, const std::string& path, double fallback) {
+    return static_cast<float>(d.number(path.c_str(), fallback));
+}
+
+bool terrainRulesCoastZone(const std::string& name, CoastZone& out) {
+    static const std::array<std::pair<const char*, CoastZone>, 9> kZones = {{{"inland", CoastZone::Inland},
+                                                                           {"back", CoastZone::Back},
+                                                                           {"dune", CoastZone::Dune},
+                                                                           {"beach", CoastZone::Beach},
+                                                                           {"wrack", CoastZone::Wrack},
+                                                                           {"lagoon", CoastZone::Lagoon},
+                                                                           {"reefCrest", CoastZone::ReefCrest},
+                                                                           {"foreReef", CoastZone::ForeReef},
+                                                                           {"deep", CoastZone::Deep}}};
+    for (const auto& z : kZones) {
+        if (name == z.first) {
+            out = z.second;
+            return true;
+        }
+    }
+    return false;
+}
+
+void terrainRulesReadCoast(const Def& d, TerrainRules& r) {
+    if (!d.has("coast.shape")) {
+        return;
+    }
+    MapCoast& c = r.coastShape;
+    const std::string b = "coast.shape.";
+    c.bayM = terrainRulesNum(d, b + "bayM", 60);
+    c.baySpanM = std::max(20.0f, terrainRulesNum(d, b + "baySpanM", 420));
+    c.coveM = terrainRulesNum(d, b + "coveM", 18);
+    c.coveSpanM = std::max(8.0f, terrainRulesNum(d, b + "coveSpanM", 90));
+    c.beachMinM = std::max(2.0f, terrainRulesNum(d, b + "beachMinM", 14));
+    c.beachMaxM = std::max(c.beachMinM, terrainRulesNum(d, b + "beachMaxM", 38));
+    // The beach top stays under the generator's sand line (1.2 m over the water table).
+    c.beachTopM = std::clamp(terrainRulesNum(d, b + "beachTopM", 1.0), 0.3f, 1.15f);
+    c.backM = std::max(4.0f, terrainRulesNum(d, b + "backM", 50));
+    c.backGrade = std::clamp(terrainRulesNum(d, b + "backGrade", 0.03), 0.0f, 0.2f);
+    c.duneM = std::clamp(terrainRulesNum(d, b + "duneM", 1.4), 0.0f, 4.0f);
+    c.duneWidthM = std::max(2.0f, terrainRulesNum(d, b + "duneWidthM", 16));
+    c.duneSpanM = std::max(4.0f, terrainRulesNum(d, b + "duneSpanM", 34));
+    c.wrackM = std::max(0.5f, terrainRulesNum(d, b + "wrackM", 3));
+    c.lagoonMinM = std::max(0.0f, terrainRulesNum(d, b + "lagoonMinM", 30));
+    c.lagoonMaxM = std::max(c.lagoonMinM, terrainRulesNum(d, b + "lagoonMaxM", 110));
+    // Lagoon and reef crest stay shallow water (wading), over the generator's deep line (1.5 m under the table).
+    c.lagoonDepthMinM = std::clamp(terrainRulesNum(d, b + "lagoonDepthMinM", 0.5), 0.1f, 1.4f);
+    c.lagoonDepthMaxM = std::clamp(terrainRulesNum(d, b + "lagoonDepthMaxM", 1.3), c.lagoonDepthMinM, 1.45f);
+    c.reefMinM = std::max(0.0f, terrainRulesNum(d, b + "reefMinM", 10));
+    c.reefMaxM = std::max(c.reefMinM, terrainRulesNum(d, b + "reefMaxM", 26));
+    c.reefDepthM = std::clamp(terrainRulesNum(d, b + "reefDepthM", 0.3), 0.1f, 1.0f);
+    c.reefPassSpanM = std::max(10.0f, terrainRulesNum(d, b + "reefPassSpanM", 70));
+    c.reefPassShare = std::clamp(terrainRulesNum(d, b + "reefPassShare", 0.22), 0.0f, 1.0f);
+    c.foreGrade = std::clamp(terrainRulesNum(d, b + "foreGrade", 0.35), 0.02f, 2.0f);
+    c.seaDepthM = std::clamp(terrainRulesNum(d, b + "seaDepthM", 7), 2.0f, 12.0f);
+    c.rockyShare = std::clamp(terrainRulesNum(d, b + "rockyShare", 0.25), 0.0f, 1.0f);
+    c.rockySpanM = std::max(10.0f, terrainRulesNum(d, b + "rockySpanM", 160));
+    c.widthSpanM = std::max(10.0f, terrainRulesNum(d, b + "widthSpanM", 140));
+    r.coastShareMin = std::clamp(terrainRulesNum(d, "coast.shareMin", 0.12), 0.0f, 0.45f);
+    r.coastShareMax = std::clamp(terrainRulesNum(d, "coast.shareMax", 0.3), r.coastShareMin, 0.45f);
+    r.coastKeepMiddleM = std::max(0.0f, terrainRulesNum(d, "coast.keepMiddleM", 190));
+
+    for (const std::string& group : d.keys("coast.props")) {
+        const std::string p = "coast.props." + group + ".";
+        TerrainRules::ShoreProp prop;
+        prop.group = group;
+        for (const std::string& kind : d.keys((p + "kinds").c_str())) {
+            const auto it = std::find(r.names.begin(), r.names.end(), kind);
+            const std::string sizePath = p + "kinds." + kind;
+            if (it == r.names.end() || d.count(sizePath.c_str()) != 3) {
+                continue;
+            }
+            prop.kinds.push_back(static_cast<uint16_t>(it - r.names.begin()));
+            prop.sizeM.push_back({static_cast<float>(d.numberAt(sizePath.c_str(), 0)), static_cast<float>(d.numberAt(sizePath.c_str(), 1)),
+                                  static_cast<float>(d.numberAt(sizePath.c_str(), 2))});
+        }
+        for (size_t i = 0; i < d.count((p + "zones").c_str()); ++i) {
+            CoastZone z{};
+            if (terrainRulesCoastZone(d.textAt((p + "zones").c_str(), i), z)) {
+                prop.zones.push_back(z);
+            }
+        }
+        prop.chance = std::clamp(terrainRulesNum(d, p + "chance", 0.01), 0.0f, 1.0f);
+        prop.patchSpanM = std::max(4.0f, terrainRulesNum(d, p + "patchSpanM", 20));
+        prop.clusterThreshold = std::clamp(terrainRulesNum(d, p + "clusterThreshold", 0.4), 0.0f, 0.99f);
+        prop.scaleMin = std::max(0.05f, terrainRulesNum(d, p + "scaleMin", 1));
+        prop.scaleMax = std::max(prop.scaleMin, terrainRulesNum(d, p + "scaleMax", prop.scaleMin));
+        prop.sinkFrac = std::clamp(terrainRulesNum(d, p + "sinkFrac", 0.2), 0.05f, 0.6f);
+        prop.maxSpanM = std::clamp(terrainRulesNum(d, p + "maxSpanM", 0.4), 0.05f, 1.5f);
+        prop.minDepthM = terrainRulesNum(d, p + "minDepthM", -100);
+        prop.maxDepthM = terrainRulesNum(d, p + "maxDepthM", 100);
+        prop.underwater = d.flag((p + "underwater").c_str(), false);
+        prop.alongShore = d.flag((p + "alongShore").c_str(), false);
+        prop.rocky = static_cast<int>(std::clamp<int64_t>(d.integer((p + "rocky").c_str(), 0), -1, 1));
+        if (!prop.kinds.empty() && !prop.zones.empty()) {
+            r.shoreProps.push_back(std::move(prop));
+        }
+    }
+    c.on = true;  // the shape is read: Sim may lay a coast on a map
+}
+
+void terrainRulesReadFarms(const Def& d, TerrainRules& r) {
+    for (const std::string& plant : d.keys("farms.crops")) {
+        const std::string p = "farms.crops." + plant + ".";
+        r.farmCrops.push_back({plant, std::max(0.0f, terrainRulesNum(d, p + "weight", 1)), terrainRulesNum(d, p + "minTempC", -100),
+                               terrainRulesNum(d, p + "maxTempC", 100)});
+    }
+    r.farmRingM = std::clamp(terrainRulesNum(d, "farms.ringM", 70), 0.0f, 200.0f);
+    r.farmGapM = std::clamp(terrainRulesNum(d, "farms.gapM", 4), 1.0f, 40.0f);
+    r.farmFieldMinM = std::clamp(terrainRulesNum(d, "farms.fieldMinM", 8), 3.0f, 60.0f);
+    r.farmFieldMaxM = std::clamp(terrainRulesNum(d, "farms.fieldMaxM", 22), r.farmFieldMinM, 80.0f);
+    r.farmPathM = std::clamp(terrainRulesNum(d, "farms.pathM", 2), 1.0f, 8.0f);
+    r.farmMaxFields = static_cast<int>(std::clamp<int64_t>(d.integer("farms.maxFields", 10), 0, 64));
+    r.farmMinFill = std::clamp(terrainRulesNum(d, "farms.minFill", 0.8), 0.3f, 1.0f);
+    r.farmMaxGrade = std::clamp(terrainRulesNum(d, "farms.maxGrade", 0.12), 0.01f, 1.0f);
+    r.farmGrowthMin = std::clamp(terrainRulesNum(d, "farms.growthMin", 0.15), 0.0f, 1.0f);
+    r.farmGrowthMax = std::clamp(terrainRulesNum(d, "farms.growthMax", 0.95), r.farmGrowthMin, 1.0f);
+    r.farmFenceChance = std::clamp(terrainRulesNum(d, "farms.fenceChance", 0.6), 0.0f, 1.0f);
+    r.farmStackChance = std::clamp(terrainRulesNum(d, "farms.stackChance", 0.35), 0.0f, 1.0f);
+    r.farmFallowChance = std::clamp(terrainRulesNum(d, "farms.fallowChance", 0.12), 0.0f, 1.0f);
+}
 
 } // namespace
 
@@ -317,6 +441,10 @@ TerrainRules TerrainRules::read(const DefDatabase& defs) {
     r.groundCoverMinMoss = static_cast<float>(d->number("props.groundCover.minMoss", 0.34));
     r.groundCoverMaxGrade = static_cast<float>(d->number("props.groundCover.maxGrade", 0.42));
     r.groundCoverSinkFrac = static_cast<float>(d->number("props.groundCover.sinkFrac", 0.20));
+
+    // coast and farms (docs/design/coast-farms.md). Missing sections leave them off.
+    terrainRulesReadCoast(*d, r);
+    terrainRulesReadFarms(*d, r);
 
     // A missing scale would divide by zero. As with a missing def, keep the original generator.
     if (std::min({r.edgeFadeM,  r.footFadeM,  r.flowScale,   r.buttressSpanM, r.cliffM,     r.talusM,     r.streamFadeM, r.tableDepthM,

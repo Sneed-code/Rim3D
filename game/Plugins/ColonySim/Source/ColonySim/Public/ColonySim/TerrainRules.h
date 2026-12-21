@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Map.h"
 
 #include <array>
 #include <cstddef>
@@ -312,6 +313,50 @@ struct COLONY_API TerrainRules {
     float groundCoverMinMoss = 0;
     float groundCoverMaxGrade = 0;
     float groundCoverSinkFrac = 0;
+
+    // coast (docs/design/coast-farms.md): the shape numbers (on, seed, direction and shoreline are set per map), how
+    // much of a map the sea takes, and the props laid along the shore and on the reef by zone.
+    MapCoast coastShape;
+    float coastShareMin = 0;
+    float coastShareMax = 0;
+    float coastKeepMiddleM = 0;
+    struct ShoreProp {
+        std::string group;
+        std::vector<uint16_t> kinds;               // indexes into names
+        std::vector<std::array<float, 3>> sizeM;  // per kind: measured mesh size at scale 1 (x, y, z; base at z 0)
+        std::vector<CoastZone> zones;
+        float chance = 0;       // per cell, before the patch mask
+        float patchSpanM = 20;  // noise patches the props gather in
+        float clusterThreshold = 0.4f;
+        float scaleMin = 1, scaleMax = 1;
+        float sinkFrac = 0.2f;  // share of the height pushed into the ground (never floating)
+        float maxSpanM = 0.4f;  // largest ground height difference under the footprint
+        float minDepthM = -100, maxDepthM = 100;  // water depth range (negative: above the water)
+        bool underwater = false;  // the top stays under the water surface (reef rocks)
+        bool alongShore = false;  // turned along the shoreline (wrack lines, logs, beached boats)
+        int rocky = 0;            // 1: rocky stretches only, -1: sandy only, 0: both
+    };
+    std::vector<ShoreProp> shoreProps;
+
+    // farms round settlements (docs/design/coast-farms.md)
+    struct FarmCrop {
+        std::string plant;
+        float weight = 1;
+        float minTempC = -100, maxTempC = 100;  // the tile's mean temperature range it is sown in
+    };
+    std::vector<FarmCrop> farmCrops;
+    float farmRingM = 0;       // fields lie up to this far out from the base's wall
+    float farmGapM = 0;        // gap between the base and the first fields
+    float farmFieldMinM = 0;   // field side lengths
+    float farmFieldMaxM = 0;
+    float farmPathM = 0;       // paths between fields
+    int farmMaxFields = 0;
+    float farmMinFill = 0;     // share of a field's cells that must be good soil
+    float farmMaxGrade = 0;    // steepest ground a field is laid on
+    float farmGrowthMin = 0, farmGrowthMax = 0;
+    float farmFenceChance = 0;  // a fence round a field
+    float farmStackChance = 0;  // a harvested stack at a field's corner
+    float farmFallowChance = 0; // a field left fallow (bare tilled soil, no crop)
 };
 
 } // namespace colony

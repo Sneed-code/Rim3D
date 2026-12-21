@@ -314,7 +314,7 @@ bool terrainRulesSameFaceTransform(const TerrainPiece& a, const TerrainPiece& b)
 TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
     using Clock = std::chrono::steady_clock;
     const auto& r = terrainRulesTestData();
-    CHECK(r.names.size() == kTerrainRulesKindCount);
+    CHECK(r.names.size() == kTerrainRulesKindCount + 8);  // + 8 shore props (coast.props)
     for (uint64_t seed : {42, 7, 1}) {
         CAPTURE(seed);
         MapSettings settings{1024, 1024, seed};

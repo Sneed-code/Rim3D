@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -84,6 +85,10 @@ struct MapSettings {
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
     const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
+    // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
+    // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
 
 };
 
@@ -105,6 +110,42 @@ struct Waterfall {
     float poolX = 0.0f, poolY = 0.0f, poolRadiusM = 0.0f;
     std::vector<std::array<float, 3>> path;  // the stream over the rock, source to lip (x, y, z in metres)
 };
+
+// A sea coast along one side of the map (docs/design/coast-farms.md): dunes, beach or rocky shore, a shallow lagoon,
+// a reef crest broken by passes, then the reef's fore slope down to deep sea. Plain numbers from TerrainRules "coast"
+// and the world tile, and analytic, so the land past the edge (MapGenField) goes on with the same shore.
+enum class CoastZone : uint8_t { Inland, Back, Dune, Beach, Wrack, Lagoon, ReefCrest, ForeReef, Deep };
+
+struct COLONY_API MapCoast {
+    bool on = false;
+    uint64_t seed = 0;
+    float dirX = 0.0f, dirY = 0.0f;  // unit vector from the map's middle toward the sea
+    float midX = 0.0f, midY = 0.0f;
+    float shoreAt = 0.0f;  // metres from the middle, along dir, to the mean shoreline
+    float waterTable = 0.0f;
+    // Shape, metres (TerrainRules "coast").
+    float bayM = 0.0f, baySpanM = 1.0f, coveM = 0.0f, coveSpanM = 1.0f;
+    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, backM = 1.0f, backGrade = 0.0f;
+    float duneM = 0.0f, duneWidthM = 1.0f, duneSpanM = 1.0f;
+    float wrackM = 0.0f;
+    float lagoonMinM = 0.0f, lagoonMaxM = 0.0f, lagoonDepthMinM = 0.0f, lagoonDepthMaxM = 0.0f;
+    float reefMinM = 0.0f, reefMaxM = 0.0f, reefDepthM = 0.0f, reefPassSpanM = 1.0f, reefPassShare = 0.0f;
+    float foreGrade = 0.0f, seaDepthM = 0.0f, rockyShare = 0.0f, rockySpanM = 1.0f, widthSpanM = 1.0f;
+
+    struct Here {
+        float s = 0.0f;  // metres seaward of the shoreline (negative inland)
+        float beachW = 0.0f, lagoonW = 0.0f, reefW = 0.0f, lagoonDepth = 0.0f, dune = 0.0f;
+        bool reef = false;   // a reef crest here (false in a pass)
+        bool rocky = false;  // a rocky stretch of shore: narrow beach, rocks
+        float reefAmt = 0.0f, rockyAmt = 0.0f;  // 0..1, fading in and out along the shore
+        CoastZone zone = CoastZone::Inland;
+    };
+    Here at(float x, float y) const;
+    // The ground at a point with the coast laid on, given the land's own ground there.
+    float ground(const Here& h, float land) const;
+};
+// A map's coast from the rules' shape, the way to the sea (degrees, NaN for none) and the share of the map under sea.
+COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed);
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
@@ -142,6 +183,7 @@ private:
     float mtnAngle_ = 0.0f;
     float width_ = 0.0f;
     float height_ = 0.0f;
+    MapCoast coast_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -526,6 +568,8 @@ public:
     // The generator's country, to sample past the edge (MapGenField). Invalid for maps under 192 m (the old generator).
     // Works out this map's hill, lake and rock thresholds again from the seed: a pass over the map (tens of ms).
     MapGenField genField() const;
+    // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
+    const MapCoast& coast() const { return coast_; }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -618,6 +662,7 @@ private:
     uint64_t terrainRevision_ = 0;
     void carveRivers();
     void addWetlands();
+    void shapeCoast();
     void raiseMountains();
     void addWaterfalls();
 
@@ -688,6 +733,7 @@ private:
     std::vector<float> mountainDepth_;  // generation only (emptied after): 0..1 how far into a range, -1 off them
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
+    MapCoast coast_;
 };
 
 }  // namespace colony

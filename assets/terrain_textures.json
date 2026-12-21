@@ -982,6 +982,140 @@
       ],
       "licence": "CC0",
       "downloadUrl": "https://ambientcg.com/get?file=Rocks022_2K-JPG.zip"
+    },
+    "beach_sand_01": {
+      "source": "polyhaven",
+      "id": "coast_sand_03",
+      "tileMetres": 3.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_03",
+      "use": "coast beaches (docs/design/coast-farms.md)"
+    },
+    "beach_sand_02": {
+      "source": "polyhaven",
+      "id": "coast_sand_04",
+      "tileMetres": 3.9,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_04",
+      "use": "coast beaches (docs/design/coast-farms.md)"
+    },
+    "beach_sand_03": {
+      "source": "polyhaven",
+      "id": "coast_sand_05",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_05",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 25.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_04": {
+      "source": "polyhaven",
+      "id": "aerial_beach_01",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_01",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 30.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_05": {
+      "source": "polyhaven",
+      "id": "aerial_beach_02",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_02",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 20.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_06": {
+      "source": "polyhaven",
+      "id": "aerial_beach_03",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_03",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 20.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_07": {
+      "source": "polyhaven",
+      "id": "aerial_sand",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_sand",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 15.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_08": {
+      "source": "polyhaven",
+      "id": "coast_sand_rocks_02",
+      "tileMetres": 6.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_rocks_02",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 15.0 m; 6 m keeps the 1k array sharp"
     }
   },
   "variantGroups": {
@@ -1136,6 +1270,21 @@
       "patchSpanM": 22.0,
       "detailSpanM": 9.0,
       "bias": "wet"
+    },
+    "beach_sand": {
+      "layers": [
+        "beach_sand_01",
+        "beach_sand_02",
+        "beach_sand_03",
+        "beach_sand_04",
+        "beach_sand_05",
+        "beach_sand_06",
+        "beach_sand_07",
+        "beach_sand_08"
+      ],
+      "patchSpanM": 26.0,
+      "detailSpanM": 10.0,
+      "bias": "wet"
     }
   },
   "slope": {
@@ -1164,7 +1313,8 @@
       "dirt"
     ],
     "sand": [
-      "sand"
+      "sand",
+      "beach_sand"
     ],
     "gravel": [
       "gravel",

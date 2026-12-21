@@ -5,6 +5,7 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/TerrainRules.h"
 #include "ColonySim/Regions.h"
 
 #include <algorithm>
@@ -199,6 +200,10 @@ Map::Map(const MapSettings& settings)
       // Maps under 400 m have no room for a range and a colony (they still see the distant ranges past the edge).
       mountains_(std::min(settings.width, settings.height) >= kMountainMapMin ? settings.mountains : 0.0f) {
     solids_->resize(width_, height_);
+    if (!settings.flat && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
+        coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
+                             width_, height_, seed_);
+    }
     if (!settings.flat) {
         generate(settings.terrainRules);
     }
@@ -1722,6 +1727,7 @@ MapGenField Map::genField() const {
     }
     f.width_ = static_cast<float>(width_);
     f.height_ = static_cast<float>(height_);
+    f.coast_ = coast_;
     f.valid_ = true;
     return f;
 }
@@ -1786,6 +1792,23 @@ MapGenLand MapGenField::at(double x, double y) const {
             }
         }
     }
+    // The sea coast goes on past the edge, as on the map: everything but range rock takes the coast's ground.
+    if (coast_.on && out.mountainM <= 0.0f) {
+        const MapCoast::Here h = coast_.at(fx, fy);
+        if (h.zone != CoastZone::Inland) {
+            const float shaped = coast_.ground(h, out.ground);
+            out.ground = out.ground < out.waterTable && h.s < 0.0f ? std::min(shaped, out.ground) : shaped;  // lakes keep their beds
+            if (h.s > 0.0f) {
+                out.rise = 0.0f;
+                out.rock = 0.0f;
+            }
+            out.terrain = out.ground < deepBelowM                          ? Terrain::Water
+                          : out.ground < out.waterTable                     ? Terrain::ShallowWater
+                          : h.rocky && h.s < 0.0f && h.s >= -h.beachW       ? Terrain::RoughStone
+                          : out.ground < out.waterTable + kBeachAboveWaterM ? Terrain::Sand
+                                                                            : Terrain::Soil;
+        }
+    }
     return out;
 }
 
@@ -1801,6 +1824,8 @@ void Map::generate(const TerrainRules* rules) {
         if (rules) {
             shapeTerrain(*rules, rise);
         }
+        coast_.waterTable = waterTable_;
+        shapeCoast();
         mountainDepth_.clear();
         mountainDepth_.shrink_to_fit();
         addWetlands();
