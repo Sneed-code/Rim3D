@@ -44,7 +44,7 @@
   ],
   "mechOnly": true,
   "visual": {
-   "sound": {"shot": "Shot_ChargeLance", "charge": "Charge_Up"}
+   "sound": {"shot": "AG_Shot_ChargeLance", "charge": "Charge_Up"}
   }
  },
  {
@@ -90,7 +90,7 @@
   ],
   "mechOnly": true,
   "visual": {
-   "sound": {"shot": "Shot_Needle"}
+   "sound": {"shot": "AG_Shot_NeedleGun"}
   }
  },
  {
@@ -137,7 +137,7 @@
   ],
   "mechOnly": true,
   "visual": {
-   "sound": {"shot": "Shot_ChargeHeavy"}
+   "sound": {"shot": "AG_Shot_HeavyChargeBlaster"}
   }
  },
  {"defName": "Gun_MiniShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "parent": "GunBase", "label": "mini-shotgun", "source": "RimWorld wiki", "weaponSlot": "Primary", "stats": {"mass": 3, "rangedWeaponCooldown": 51, "accuracyTouch": 0.8, "accuracyShort": 0.87, "accuracyMedium": 0.7, "accuracyLong": 0.55}, "verbs": [{"range": 12.9, "warmupTime": 36, "burstShotCount": 1, "defaultProjectile": "Bullet_MiniShotgun"}], "recoilPerShot": 0.03, "recoilKicks": [{"up": 4.0, "side": 0.3}], "magazineSize": 9999, "reloadTime": 30, "unverified": ["stats.mass"], "ours": ["stats.mass", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime", "weaponSlot"], "mechOnly": true, "visual": {"sound": {"shot": "Shot_Shotgun"}}},

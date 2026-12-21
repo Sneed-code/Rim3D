@@ -342,7 +342,7 @@
   ],
   "visual": {
    "sound": {
-    "shot": "Shot_Charge"
+    "shot": "AG_Shot_PulseLaser"
    },
    "plasma": true
   }
