@@ -130,6 +130,14 @@ Entity Sim::makeScenarioColonist(const Def& scenario, CellPos cell, uint64_t col
         return kNoEntity;
     }
     makeNameUnique(colonist, colonistSeed);
+    // You start with nothing learned (sneed 2026-12-15): every skill at PawnGenRules `protagonistSkillLevel`, passions kept.
+    if (const Def* gen = protagonist ? defs_->find("Rules", "PawnGenRules") : nullptr; gen != nullptr && gen->has("protagonistSkillLevel")) {
+        const int level = static_cast<int>(gen->integer("protagonistSkillLevel", 0));
+        for (SkillRecord& skill : colonist.skills) {
+            skill.level = std::max(0, level);
+            skill.xp = 0.0f;
+        }
+    }
     const Entity pawn = things_->spawn(kind, cell);
     if (pawn == kNoEntity || !things_->registry().all_of<Mover>(pawn)) {
         things_->destroy(pawn);
