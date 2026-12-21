@@ -208,6 +208,8 @@ std::string TownBrain::saveText() const {
         j["onMap"] = t.onMap;
         j["mapX"] = t.mapX;
         j["mapY"] = t.mapY;
+        j["mapW"] = t.mapW;
+        j["mapH"] = t.mapH;
         j["visit"] = t.visit;
         j["offered"] = townCounts(t.offered);
         j["offeredSilver"] = t.offeredSilver;
@@ -305,6 +307,8 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.onMap = townBool(j, "onMap");
         t.mapX = static_cast<int>(townInt(j, "mapX"));
         t.mapY = static_cast<int>(townInt(j, "mapY"));
+        t.mapW = static_cast<int>(townInt(j, "mapW"));
+        t.mapH = static_cast<int>(townInt(j, "mapH"));
         t.visit = static_cast<uint32_t>(townInt(j, "visit"));
         t.offered = townReadCounts(j, "offered");
         t.offeredSilver = static_cast<int>(townInt(j, "offeredSilver"));

@@ -7140,6 +7140,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 }
             }
             sim.towns_ = std::move(brain);
+            sim.townsAfterLoad();
         }
     }
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);

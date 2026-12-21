@@ -185,6 +185,18 @@ struct COLONY_API TownRules {
     std::string furnitureStuff = "Steel";
     std::map<std::string, std::vector<std::string>> furnish;  // site kind name -> things put inside
     int hostileCheckSeconds = 60;
+    // Real jobs (towns step 3): Work tab priorities by role name (roles not listed stay brain-run), the ones every
+    // worker has, and the work type of each planned task.
+    std::map<std::string, std::map<std::string, int>> roleWork;
+    std::map<std::string, int> alwaysWork;
+    std::map<std::string, std::string> taskWork;
+    // Towns on the world (towns step 4).
+    int worldTownsMin = 5;
+    int worldTownsMax = 10;
+    int worldMinApart = 4;
+    std::map<std::string, std::vector<std::string>> worldLayouts;  // faction tech level -> layout defs
+    std::vector<std::string> worldHilliness;
+    std::string debugFaction = "FrayCompact";
 
     static TownRules read(const DefDatabase& defs);
     const TownRoleShare* role(TownRole r) const;
@@ -328,6 +340,7 @@ struct Town {
     // On a map (Sim::stampTown): the cell of the layout's (0, 0), and the trade visit its people belong to.
     bool onMap = false;
     int mapX = 0, mapY = 0;
+    int mapW = 0, mapH = 0;  // the town's whole rectangle on the map (its wall), from mapX, mapY
     uint32_t visit = 0;
     std::map<std::string, int> offered;  // the trader's stock as last set from the stores (T5)
     int offeredSilver = 0;

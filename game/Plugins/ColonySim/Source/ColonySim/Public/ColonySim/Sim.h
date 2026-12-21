@@ -155,6 +155,9 @@ struct SimSettings {
     // A Scenarios def to start (e.g. "Crashlanded"): colonists made from the seed, with starting
     // items, near the middle of the map (docs/design/colonists.md). Empty: no scenario.
     std::string scenario{};
+    // A TownLayouts def to stamp a town of (towns plan, the Debug page's town scene): built after the scenario, east of
+    // the map's middle, for TownRules `debugFaction`. Empty: no town.
+    std::string town{};
     // Wild animals when the map is made (docs/design/animal-life.md): 0 for none, else the biome's
     // animal density in percent (100 = as the biome says). Needs the Biomes and animal defs.
     int wildAnimals = 0;
@@ -614,12 +617,15 @@ public:
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
 
-    // Towns (towns step 2, SimTowns.cpp, docs/design/town-ai.md): stamps a town layout (a data/towns/*.json text) on
+    // Towns (towns step 2, SimTowns.cpp, docs/design/town-ai.md): stamps a town layout (a TownLayouts def's JSON, Def::json()) on
     // this map with the layout's (0, 0) at `origin`: roads, the town wall and gate, stand-in buildings with their beds and
     // furniture, crop fields and the town's people, all owned by the town (TownOwned: the colony's pawns leave them alone).
     // From then on the town brain plans every resident's hour and the pawns walk to it. `town` is its id in towns().
     bool stampTown(const std::string& layoutText, const std::string& faction, CellPos origin, uint64_t seed, uint32_t& town,
                    std::string& error);
+    // Which town layout (a TownLayouts def) the world's settlement `settlement` gets (towns step 4, TownRules `world`):
+    // 5 to 10 of the world's settlements are towns, picked by the world seed. Empty: an ordinary settlement base.
+    std::string townLayoutOf(int settlement) const;
     // The town brain; null until a town is stamped (a colony game has none).
     TownBrain* towns() { return towns_.get(); }
     const TownBrain* towns() const { return towns_.get(); }
@@ -703,6 +709,19 @@ private:
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
     void stepTowns();
+    // SimTowns.cpp: a resident's pawn takes real jobs; the town's items counted on the map; the brain's stores put back on
+    // the map (`change`: more to spawn, fewer to take away); the bills for the town's orders; the colony's no-go areas.
+    void townMakeWorker(uint32_t town, uint32_t resident);
+    std::map<std::string, int> townMapStock(uint32_t town) const;
+    void townStockToMap(uint32_t town, const std::map<std::string, int>& change);
+    void townBills(uint32_t town);
+    void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
+    void townAreas();
+    void townsAfterLoad();
+    void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    // The corner of the most open sizeX by sizeY rectangle, nearest the middle, `margin` cells from the map's edge
+    // (Settlements.cpp): where a settlement or town is built.
+    CellPos openSquare(int sizeX, int sizeY, int margin) const;
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 
     struct EmptyStart {};

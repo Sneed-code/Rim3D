@@ -5,7 +5,7 @@ The "second colony brain" from the towns brief, as plain sim code: `Public/Colon
 reader). Numbers in `data/defs/Rules/TownRules.json`; everything about needs, timetable, skills, healing, prices and
 goodwill is read from the defs the colony already uses (NeedRules, JoyRules, RecreationRules, BillRules,
 HealthRules, TradeRules, FactionRules), so towns and the colony follow the same RimWorld numbers. Tests:
-`Tests/TownTests.cpp`. The trial town's layout is in `data/towns/modern_town_a.json` (from the towns plan).
+`Tests/TownTests.cpp`. The trial town's layout is the def `data/defs/TownLayouts/modern_town_a.json` (from the towns plan; `Def::json()` gives it to `stampTown`).
 
 ## How it is built
 
@@ -52,13 +52,35 @@ anything `TownOwned` (`JobSystem::avoiding`). Stand-in buildings give way to the
 The town's people are a trade settlement's visitors (`TradeSystem::startSettlement`, held in place by
 `townControl`), one pawn per resident, the trader pawn being the trader resident. This is the plan's fallback: the
 brain works out the economy, and the pawns walk its plans. Each hour (`Sim::stepTowns`) a resident whose plan changed
-is sent to it: to their bed for Sleep, otherwise to a free cell in the planned site. Every `hostileCheckSeconds`
+is sent to it: to their bed for Sleep, otherwise to a free cell in the planned site (guards, the trader and the
+leader; the rest take real jobs, below). Every `hostileCheckSeconds`
 the map reports deaths, attacks by the colony and hostiles near the town to the brain; on the alarm the guards (and
 everyone, if the colony attacked) stop being visitors and fight round their post, the rest shelter. Newcomers walk
 in at the gate. The trader's goods are the town's stores: what the colony buys or sells comes off or goes into them.
 
-Real jobs for faction pawns (pawns that actually cook, sow and haul) are still to come: until then the stores move
-by the brain's numbers and the pawns only go where the work is.
+## Real jobs (towns step 3)
+
+Residents whose role is in TownRules `roleWork` (cooks, farmers, crafters, haulers, doctors) get the colony's own job
+system (`JobSystem::addWorker`, `TownWorker`): their pawns really sow and harvest the fields (each field is a growing
+zone), cook at the stove, haul to the warehouse shelves, eat the town's meals and sleep in their own bed in their home.
+The brain still plans their day: each hour the plan sets the pawn's schedule for that hour (Sleep, Joy or Work) and
+puts the work type of its planned task (`taskWork`) at priority 1 over the role's usual priorities. A `TownWorker`
+only takes jobs, food, beds and storage inside its town's rectangle; the colony's pawns skip everything inside any
+town that isn't at war with them (`JobSystem::setTownAreas`, `townBlocks`), and items there are the town's.
+
+The stores are real goods: when a town is stamped its start stock is put in the warehouse, and every hour the
+brain's stores are set from what lies in the town, the brain works the hour out (the brain-run residents eat from
+the stores, newcomers, rebuilds), the trade with the colony comes off or goes on, and the difference is put on or
+taken off the map. Each recipe order becomes a bill on the town's bench (`townBills`: as many as the order is short).
+On the alarm the workers leave their jobs and run for shelter; after the all-clear they go back to work.
+
+## On the world and in the Debug page (towns step 4)
+
+`Sim::townLayoutOf(settlement)`: 5 to 10 of the world's settlements (TownRules `world`) are towns, picked by the world
+seed among factions whose tech level has layouts, on flat or small-hill tiles, at least 4 tiles apart. When a caravan
+first walks onto one, its map gets the town (`buildSettlement`, on the most open ground) instead of the old walled
+base; a map too small for it gets the old base. The Debug page's **Town** scene starts the rainforest colony with the
+trial town east of the landing (`-SimTown=modern_town_a`, `SimSettings::town`, faction `debugFaction`).
 
 ## Saves
 
@@ -69,9 +91,10 @@ ownership list on load.
 
 ## Still to do (later steps)
 
-- **Real jobs for a faction's pawns** (the brief's "second colony brain"): the job system runs only for colonists,
-  so town pawns walk to their planned site but the work itself is the brain's numbers. Placing towns by world seed
-  (towns steps 3 and 4), and Unreal showing the stand-in buildings as preset blueprints.
+- Guards, the trader and the leader are still brain-run walkers (guards could do real jobs off shift); a town's
+  bills and growing zones are the colony's kinds, so they show in the colony's lists until the UI hides other
+  factions' ones; the colony's "until you have" bills count goods in towns too. Unreal shows the stand-in
+  buildings until the preset blueprints land. The world map doesn't mark towns yet.
 - Storage space (stores have no cap yet, so a big farm town piles up rice to sell), spoilage, animals in the barn,
   power, prisoners, market day stalls, the leader's speeches.
 - Rebuild costs in `presets` are stand-ins until the preset blueprints land; then they are each blueprint's totals.

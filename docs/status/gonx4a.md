@@ -16,6 +16,14 @@ resident and claims every thing it built (`TownOwned`; colonists leave those alo
 the brain planned (bed, mess, field, post); raiders near the town raise the alarm and the guards fight; deaths and
 colony attacks are reported back; newcomers walk in at the gate; the trader sells from the town's real stores. Towns
 save and load in their own section (`Save.cpp`), only when a town exists. New `SimTowns.cpp`, `Tests/SimTownTests.cpp`
-(5 cases). Still to come: real jobs for faction pawns (they go where the work is; the stores move by the brain's
-numbers), placing towns by world seed, a Debug scene, Unreal showing it. Nothing calls `stampTown` in the game yet.
+(5 cases). (Real jobs, world placement and the Debug scene came next, below.)
 Rebuild costs in TownRules `presets` are stand-ins until the preset blueprints land.
+
+**Towns steps 3 and 4 (same day).** Real jobs: the town's cooks, farmers, crafters, haulers and doctors are workers of
+the colony's own job system (`TownWorker`), kept to their town; the brain sets each hour's schedule and work priority.
+The stores are real goods in the warehouse, synced with the brain every hour; orders become bills on the town's
+benches; fields are growing zones. Colonists skip everything inside a friendly town. World: 5 to 10 settlements are
+towns (`Sim::townLayoutOf`), built when a caravan first arrives. Debug page: new **Town** scene (`-SimTown=`). Layouts
+are defs now (`data/defs/TownLayouts/`). 10 `SimTownTests` cases; both test files' REQUIRE macros evaluated their
+condition twice (stamping two towns), fixed. Unreal side: `SimSubsystem` reads `-SimTown=`, `DebugScenes.cpp` has the
+scene (uecheck clean; needs the PC build to try it).

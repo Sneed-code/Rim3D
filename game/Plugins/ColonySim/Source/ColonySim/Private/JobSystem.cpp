@@ -831,14 +831,46 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
             return true;
         }
     }
-    // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone.
-    if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<TownOwned>(target.thing)) {
-        return true;
+    // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone, and so do
+    // other towns' workers. Anything inside a town is the town's; a town's workers keep to their own town.
+    const TownWorker* townWorker = things_.registry().try_get<TownWorker>(pawn);
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing)) {
+        if (const TownOwned* owned = things_.registry().try_get<TownOwned>(target.thing)) {
+            if (townWorker == nullptr || townWorker->town != owned->town) {
+                return true;
+            }
+        }
+    }
+    if (townWorker != nullptr || !townAreas_.empty()) {
+        CellPos at = target.cell;
+        bool placed = target.thing == kNoEntity;
+        if (!placed && things_.registry().valid(target.thing)) {
+            if (const Position* pos = things_.registry().try_get<Position>(target.thing)) {
+                at = cellOf(*pos);
+                placed = true;
+            }
+        }
+        if (placed && townBlocks(pawn, at)) {
+            return true;
+        }
     }
     const TargetKey key = keyOf(target);
     for (const AvoidTarget& avoid : worker->avoid) {
         const TargetKey other = keyOf(avoid.target);
         if (!(key < other) && !(other < key) && avoid.until > now()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool JobSystem::townBlocks(Entity pawn, CellPos cell) const {
+    const TownWorker* townWorker = things_.registry().valid(pawn) ? things_.registry().try_get<TownWorker>(pawn) : nullptr;
+    if (townWorker != nullptr) {
+        return !townWorker->rect.contains(CellPos{cell.x, cell.y, townWorker->rect.level});
+    }
+    for (const CellRect& area : townAreas_) {
+        if (area.contains(CellPos{cell.x, cell.y, area.level})) {
             return true;
         }
     }
@@ -1322,6 +1354,8 @@ int JobSystem::roomFor(DefId def, CellPos cell) const {
 }
 
 bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better, Entity pawn, CellPos& out) const {
+    // Town storage is the town's, and a town's workers store only in their town (docs/design/town-ai.md).
+    const bool townCheck = !townAreas_.empty() || (things_.registry().valid(pawn) && things_.registry().all_of<TownWorker>(pawn));
     for (int p = static_cast<int>(StoragePriority::Critical); p > static_cast<int>(better); --p) {
         bool found = false;
         float bestDist = 0.0f;
@@ -1334,7 +1368,8 @@ bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better,
                 if (found && dist >= bestDist) {
                     continue;
                 }
-                if (roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) || !canReach(from, c)) {
+                if (roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) || !canReach(from, c) ||
+                    (townCheck && townBlocks(pawn, c))) {
                     continue;
                 }
                 found = true;
@@ -1355,7 +1390,7 @@ bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better,
                         const CellPos c{x, y, rect.level};
                         const float dist = jobsDistSq(from, c);
                         if ((found && dist >= bestDist) || roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
-                            !canReach(from, c)) {
+                            !canReach(from, c) || (townCheck && townBlocks(pawn, c))) {
                             continue;
                         }
                         found = true;

@@ -294,6 +294,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     if (!settings_.scenario.empty()) {
         startScenario();
     }
+    if (!settings_.town.empty()) {
+        startDebugTown();  // SimTowns.cpp: the Debug page's town scene
+    }
     animals_->populate(settings_.wildAnimals);  // after the colonists, so no herd starts on top of them
     rooms_->noteBedOwners();
     rooms_->update();

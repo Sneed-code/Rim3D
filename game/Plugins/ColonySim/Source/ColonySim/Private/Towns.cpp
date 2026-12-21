@@ -287,6 +287,26 @@ TownRules TownRules::read(const DefDatabase& defs) {
         r.furnish[kind] = townTexts(*town, "furnish." + kind);
     }
     r.hostileCheckSeconds = std::max(1, static_cast<int>(town->integer("hostileCheckSeconds", r.hostileCheckSeconds)));
+    for (const std::string& role : town->keys("roleWork")) {
+        for (const std::string& work : town->keys(("roleWork." + role).c_str())) {
+            r.roleWork[role][work] =
+                std::clamp(static_cast<int>(town->integer(("roleWork." + role + "." + work).c_str(), 0)), 0, 4);
+        }
+    }
+    for (const std::string& work : town->keys("alwaysWork")) {
+        r.alwaysWork[work] = std::clamp(static_cast<int>(town->integer(("alwaysWork." + work).c_str(), 0)), 0, 4);
+    }
+    for (const std::string& task : town->keys("taskWork")) {
+        r.taskWork[task] = town->text(("taskWork." + task).c_str());
+    }
+    r.worldTownsMin = std::clamp(static_cast<int>(town->integer("world.towns.0", r.worldTownsMin)), 0, 100);
+    r.worldTownsMax = std::clamp(static_cast<int>(town->integer("world.towns.1", r.worldTownsMax)), r.worldTownsMin, 100);
+    r.worldMinApart = std::clamp(static_cast<int>(town->integer("world.minApartTiles", r.worldMinApart)), 1, 50);
+    for (const std::string& tech : town->keys("world.layouts")) {
+        r.worldLayouts[tech] = townTexts(*town, "world.layouts." + tech);
+    }
+    r.worldHilliness = townTexts(*town, "world.hilliness");
+    r.debugFaction = town->text("debugFaction", r.debugFaction);
     for (const std::string& kind : townTexts(*town, "rebuildOrder")) {
         TownSiteKind k;
         if (townSiteKindFromName(kind, k)) {

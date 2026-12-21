@@ -1,11 +1,14 @@
 // Towns on a map (towns step 2 and the town people's wiring, docs/design/town-ai.md): Sim::stampTown lays a town layout
 // out on the map and makes its people; Sim::stepTowns runs the town brain and walks the pawns to their plans.
+#include "ColonySim/Bills.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Needs.h"
@@ -13,11 +16,13 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/World.h"
 
 #include "ColonySim/Animals.h"
 
@@ -67,6 +72,46 @@ CellRect simTownRect(const Town& t, const TownSite& s) { return CellRect{t.mapX 
 bool simTownIsBuilding(TownSiteKind kind) {
     return kind != TownSiteKind::Field && kind != TownSiteKind::Square && kind != TownSiteKind::Yard &&
            kind != TownSiteKind::Tower;
+}
+
+// Work tab priorities of a town worker: its role's, the ones every worker has, and its planned task's work at 1.
+void simTownSetPriorities(entt::registry& reg, const DefDatabase& defs, const TownRules& rules, const TownResident& r, Entity e,
+                          const std::string& taskWork) {
+    WorkSettings* settings = reg.try_get<WorkSettings>(e);
+    if (settings == nullptr) {
+        return;
+    }
+    const auto role = rules.roleWork.find(townRoleName(r.role));
+    for (WorkPriority& p : settings->entries) {
+        if (p.disabled || !p.workType.valid()) continue;
+        const std::string& name = defs.get(p.workType).defName();
+        int priority = 0;
+        if (const auto always = rules.alwaysWork.find(name); always != rules.alwaysWork.end()) priority = always->second;
+        if (role != rules.roleWork.end()) {
+            if (const auto work = role->second.find(name); work != role->second.end()) priority = work->second;
+        }
+        if (!taskWork.empty() && name == taskWork) priority = 1;
+        p.priority = static_cast<uint8_t>(priority);
+    }
+}
+
+// A town worker's own bed: one the town owns in their home, given to them if they have none there yet.
+void simTownGiveBed(entt::registry& reg, JobSystem& jobs, const Town& t, const TownResident& r, Entity e) {
+    const TownSite* home = t.site(r.bed);
+    if (home == nullptr) {
+        return;
+    }
+    const CellRect hr = simTownRect(t, *home);
+    Entity free = kNoEntity;
+    for (const auto [b, bed, owned, pos] : reg.view<const Bed, const TownOwned, const Position>().each()) {
+        if (owned.town != t.id || !hr.contains(cellOf(pos))) continue;
+        if (std::find(bed.owners.begin(), bed.owners.end(), e) != bed.owners.end()) return;
+        if (free == kNoEntity && bed.owners.empty()) free = b;
+    }
+    if (free != kNoEntity) {
+        std::string why;
+        jobs.assignBed(free, e, why);
+    }
 }
 
 }  // namespace
@@ -257,6 +302,11 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                     plants_->place(CellPos{r.minX + x, r.minY + y, 0}, plant, growth);
                 }
             }
+            if (plant.valid()) {
+                // A growing zone, so the town's farmers sow and harvest it with the colony's own jobs (towns step 3).
+                std::string why;
+                farming_->createZone(r, plant, why);
+            }
             continue;
         }
         if (s.kind == TownSiteKind::Square && squareFloor.valid() && s.plot == "square") {
@@ -327,6 +377,8 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
     town.onMap = true;
     town.mapX = origin.x;
     town.mapY = origin.y;
+    town.mapW = sizeX;
+    town.mapH = sizeY;
     for (const Entity e : built) {
         reg.emplace_or_replace<TownOwned>(e, TownOwned{townId});
         towns_->claim(townId, simTownBits(e));
@@ -371,7 +423,22 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         }
     }
     rooms_->roofAllNow();  // the town comes built: its rooms are roofed, not left for colonists to roof
+    // Residents of a working role take real jobs (towns step 3); the rest stay brain-run.
+    std::vector<uint32_t> workers;
+    for (const TownResident& r : town.residents) {
+        if (r.pawn != 0 && rules.roleWork.count(townRoleName(r.role)) != 0) {
+            workers.push_back(r.id);
+        }
+    }
+    for (const uint32_t resident : workers) {
+        townMakeWorker(townId, resident);
+    }
+    // The stores are real goods in the warehouse.
+    townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
+    townOffer(townId);  // the trader sells the town's spare goods from the start
+    townBills(townId);
+    townAreas();
     return true;
 }
 
@@ -382,7 +449,11 @@ void Sim::stepTowns() {
     entt::registry& reg = things_->registry();
     const TownRules& rules = towns_->rules();
     const int64_t now = time_.seconds;
+    if (!time_.tick) {
+        return;  // a long day's step that doesn't move the calendar: this second was done already
+    }
     const bool check = now % rules.hostileCheckSeconds == 0;
+    const bool hourly = now % kSecondsPerHour == 0;
 
     for (const Town& tc : towns_->towns()) {
         if (!tc.onMap || tc.ruined || !check) continue;
@@ -420,6 +491,32 @@ void Sim::stepTowns() {
         towns_->reportHostiles(id, seen);
     }
 
+    if (check) {
+        townAreas();  // a town gone to war with the colony may be looted
+    }
+    // Before the hour is worked out: the stores are what really lies in the town, and the brain's people are as their
+    // pawns are (towns step 3).
+    std::map<uint32_t, std::map<std::string, int>> onMapStock;
+    if (hourly) {
+        for (const Town& tc : towns_->towns()) {
+            if (!tc.onMap || tc.ruined) continue;
+            Town& t = *towns_->town(tc.id);
+            onMapStock[t.id] = townMapStock(t.id);
+            t.stock = onMapStock[t.id];
+            for (TownResident& r : t.residents) {
+                const Entity e = simTownEntity(r.pawn);
+                if (!r.alive || r.pawn == 0 || r.background || !reg.valid(e)) continue;
+                if (const Needs* needs = reg.try_get<Needs>(e)) {
+                    r.food = needs->food;
+                    r.rest = needs->rest;
+                }
+                if (const Joy* joy = reg.try_get<Joy>(e)) {
+                    r.joy = joy->level;
+                }
+            }
+        }
+    }
+
     towns_->advance(now);
 
     // Newcomers get a pawn (T8).
@@ -439,6 +536,9 @@ void Sim::stepTowns() {
         const Entity pawn = trade_->addSettlementMember(t->visit, r->role == TownRole::Guard, at, why);
         if (pawn != kNoEntity) {
             r->pawn = simTownBits(pawn);
+            if (rules.roleWork.count(townRoleName(r->role)) != 0) {
+                townMakeWorker(t->id, r->id);
+            }
         }
     }
 
@@ -467,24 +567,62 @@ void Sim::stepTowns() {
                 const int silverDelta = v->silver - t.offeredSilver;
                 if (silverDelta > 0) towns_->addStock(t.id, "Silver", silverDelta);
                 if (silverDelta < 0) towns_->takeStock(t.id, "Silver", -silverDelta);
-                std::vector<TradeLine> lines;
-                t.offered.clear();
-                for (const TownOffer& o : towns_->offers(t.id)) {
-                    lines.push_back(TradeLine{o.thing, o.count});
-                    t.offered[o.thing] = o.count;
-                }
-                t.offeredSilver = t.count("Silver");
-                trade_->setVisitStock(t.visit, std::move(lines), t.offeredSilver);
+                townOffer(t.id);
             }
+        }
+        // What the brain's hour and the trade changed in the stores happens on the map too; the bills follow the orders.
+        if (hourly && onMapStock.count(t.id) != 0) {
+            const std::map<std::string, int>& was = onMapStock.at(t.id);
+            std::map<std::string, int> change;
+            for (const auto& [thing, n] : t.stock) change[thing] += n;
+            for (const auto& [thing, n] : was) change[thing] -= n;
+            townStockToMap(t.id, change);
+            townBills(t.id);
         }
         // Hand each pawn its plan when the plan changes: where to go, and on alarm the guards fight (T6).
         const bool alarm = t.alarm == TownAlarm::Alarm;
         for (TownResident& r : t.residents) {
             if (!r.alive || r.pawn == 0) continue;
-            if (r.now.activity == r.shownActivity && r.now.site == r.shownSite) continue;
             const Entity e = simTownEntity(r.pawn);
-            Fighter* f = reg.valid(e) ? reg.try_get<Fighter>(e) : nullptr;
-            if (f == nullptr || !things_->spawned(e)) continue;
+            if (!reg.valid(e) || !things_->spawned(e)) continue;
+            bool changed = r.now.activity != r.shownActivity || r.now.site != r.shownSite;
+            if (reg.all_of<TownWorker>(e)) {
+                // A working resident (towns step 3): the plan sets its hour and its work; the job system does the rest.
+                const bool fight = t.hostile || (alarm && (r.now.activity == TownActivity::Defend ||
+                                                           r.now.activity == TownActivity::Shelter));
+                if (!fight) {
+                    if (!changed && !hourly) continue;
+                    r.shownActivity = r.now.activity;
+                    r.shownSite = r.now.site;
+                    if (reg.all_of<Fighter>(e)) {
+                        fighters_->standDown(e);  // the alarm is over: back to work
+                        if (!reg.all_of<Visitor>(e) && t.visit != 0) {
+                            reg.emplace<Visitor>(e, Visitor{t.visit, VisitorRole::Visitor});
+                        }
+                    }
+                    const ScheduleKind kind = r.now.activity == TownActivity::Sleep   ? ScheduleKind::Sleep
+                                              : r.now.activity == TownActivity::Relax ? ScheduleKind::Joy
+                                                                                      : ScheduleKind::Work;
+                    std::string why;
+                    jobs_->setSchedule(e, time_.hourOfDay(), kind, why);
+                    std::string taskWork;
+                    if (r.now.activity == TownActivity::Work) {
+                        if (const auto it = rules.taskWork.find(townTaskName(r.now.task)); it != rules.taskWork.end()) {
+                            taskWork = it->second;
+                        }
+                    }
+                    simTownSetPriorities(reg, *defs_, rules, r, e, taskWork);
+                    simTownGiveBed(reg, *jobs_, t, r, e);
+                    continue;
+                }
+                if (!reg.all_of<Fighter>(e)) {
+                    fighters_->enlist(e, "the town's alarm");
+                    changed = true;
+                }
+            }
+            if (!changed) continue;
+            Fighter* f = reg.try_get<Fighter>(e);
+            if (f == nullptr) continue;
             r.shownActivity = r.now.activity;
             r.shownSite = r.now.site;
             const TownSite* s = t.site(r.now.site);
@@ -557,6 +695,283 @@ void Sim::stepTowns() {
             fighters_->replan(e);
         }
     }
+}
+
+// ---- Real jobs for the town's people (towns step 3) ------------------------------------------------------------------
+
+void Sim::townMakeWorker(uint32_t townId, uint32_t residentId) {
+    Town* t = towns_ ? towns_->town(townId) : nullptr;
+    TownResident* r = t != nullptr ? t->resident(residentId) : nullptr;
+    if (r == nullptr || !r->alive || r->pawn == 0) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    const Entity e = simTownEntity(r->pawn);
+    if (!reg.valid(e) || !things_->spawned(e)) {
+        return;
+    }
+    const TownRules& rules = towns_->rules();
+    fighters_->standDown(e);
+    jobs_->addWorker(e, {}, true);
+    if (Needs* needs = reg.try_get<Needs>(e)) {
+        needs->food = r->food;
+        needs->rest = r->rest;
+    }
+    simTownSetPriorities(reg, *defs_, rules, *r, e, std::string());
+    reg.emplace_or_replace<TownWorker>(e, TownWorker{townId, CellRect{t->mapX, t->mapY, t->mapW, t->mapH, 0}});
+    r->background = false;  // the pawn does the work; the brain only plans it
+    simTownGiveBed(reg, *jobs_, *t, *r, e);
+}
+
+std::map<std::string, int> Sim::townMapStock(uint32_t townId) const {
+    std::map<std::string, int> out;
+    const Town* t = towns_ ? towns_->town(townId) : nullptr;
+    if (t == nullptr) {
+        return out;
+    }
+    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, 0};
+    const entt::registry& reg = things_->registry();
+    for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
+        (void)e;
+        if (stack.count > 0 && area.contains(cellOf(pos))) {
+            out[defs_->get(thing.def).defName()] += stack.count;
+        }
+    }
+    return out;
+}
+
+void Sim::townStockToMap(uint32_t townId, const std::map<std::string, int>& change) {
+    const Town* t = towns_ ? towns_->town(townId) : nullptr;
+    if (t == nullptr) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    const CellRect area{t->mapX, t->mapY, t->mapW, t->mapH, 0};
+    // Where new goods go: the warehouses first (inside their walls), then the town hall, then anywhere in town.
+    std::vector<CellRect> places;
+    for (const TownSiteKind kind : {TownSiteKind::Storage, TownSiteKind::Seat}) {
+        for (const TownSite& s : t->sites) {
+            if (s.kind == kind && !s.destroyed && s.w > 2 && s.h > 2) {
+                places.push_back(CellRect{t->mapX + s.x + 1, t->mapY + s.y + 1, s.w - 2, s.h - 2, 0});
+            }
+        }
+    }
+    places.push_back(CellRect{area.minX + 1, area.minY + 1, area.sizeX - 2, area.sizeY - 2, 0});
+    for (const auto& [name, n] : change) {
+        const DefId def = defs_->idOf("Things", name);
+        if (!def.valid() || n == 0) {
+            continue;
+        }
+        if (n > 0) {
+            int left = n;
+            for (const CellRect& place : places) {
+                for (int y = place.minY; y < place.minY + place.sizeY && left > 0; ++y) {
+                    for (int x = place.minX; x < place.minX + place.sizeX && left > 0; ++x) {
+                        const CellPos c{x, y, 0};
+                        const int room = std::min(left, jobs_->roomFor(def, c));
+                        if (room <= 0) continue;
+                        Entity same = kNoEntity;
+                        for (const Entity item : things_->itemsAt(c)) {
+                            if (reg.get<Thing>(item).def == def) same = item;
+                        }
+                        if (same != kNoEntity) {
+                            reg.get<StackCount>(same).count += room;
+                        } else if (things_->spawn(def, c, room) == kNoEntity) {
+                            continue;
+                        }
+                        left -= room;
+                    }
+                }
+            }
+            continue;
+        }
+        // Fewer: taken from the town's stacks of it, ones nobody is fetching first.
+        int left = -n;
+        std::vector<Entity> stacks;
+        for (const auto [e, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
+            (void)stack;
+            if (thing.def == def && area.contains(cellOf(pos))) stacks.push_back(e);
+        }
+        std::sort(stacks.begin(), stacks.end());
+        for (int pass = 0; pass < 2 && left > 0; ++pass) {
+            for (const Entity item : stacks) {
+                if (left <= 0 || !reg.valid(item) || !things_->spawned(item)) continue;
+                if (pass == 0 && jobs_->reservedBy(JobTarget{item, CellPos{}}) != kNoEntity) continue;
+                StackCount& stack = reg.get<StackCount>(item);
+                if (stack.count > left) {
+                    stack.count -= left;
+                    left = 0;
+                } else {
+                    left -= stack.count;
+                    jobs_->forget(item);
+                    things_->destroy(item);
+                }
+            }
+        }
+    }
+}
+
+void Sim::townOffer(uint32_t townId) {
+    Town* t = towns_ ? towns_->town(townId) : nullptr;
+    if (t == nullptr || t->visit == 0 || trade_->find(t->visit) == nullptr) {
+        return;
+    }
+    std::vector<TradeLine> lines;
+    t->offered.clear();
+    for (const TownOffer& o : towns_->offers(t->id)) {
+        lines.push_back(TradeLine{o.thing, o.count});
+        t->offered[o.thing] = o.count;
+    }
+    t->offeredSilver = t->count("Silver");
+    trade_->setVisitStock(t->visit, std::move(lines), t->offeredSilver);
+}
+
+void Sim::townBills(uint32_t townId) {
+    const Town* t = towns_ ? towns_->town(townId) : nullptr;
+    if (t == nullptr || !t->onMap) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    BillSystem& bills = jobs_->bills();
+    for (const TownOrder& order : t->orders) {
+        if (order.recipe.empty()) continue;
+        const DefId recipeDef = defs_->idOf("Recipes", order.recipe);
+        const Recipe* recipe = recipeDef.valid() ? bills.recipe(recipeDef) : nullptr;
+        if (recipe == nullptr) continue;
+        // The town's bench for it, in a site of the order's kind.
+        Entity bench = kNoEntity;
+        for (const TownSite& s : t->sites) {
+            if (s.kind != order.at || s.destroyed) continue;
+            const CellRect sr = simTownRect(*t, s);
+            for (const auto [b, thing, owned, pos] : reg.view<const Thing, const TownOwned, const Position>().each()) {
+                if (bench == kNoEntity && owned.town == t->id && sr.contains(cellOf(pos)) && bills.canMake(thing.def, *recipe)) {
+                    bench = b;
+                }
+            }
+        }
+        if (bench == kNoEntity) continue;
+        const auto have = t->stock.find(order.thing);
+        const int want = std::max(0, order.keep - (have != t->stock.end() ? have->second : 0));
+        uint32_t billId = 0;
+        if (const BillList* list = bills.billsOf(bench)) {
+            for (const Bill& b : list->bills) {
+                if (b.recipe == recipeDef) billId = b.id;
+            }
+        }
+        std::string why;
+        if (billId == 0) {
+            if (want > 0) bills.addBill(bench, order.recipe, BillMode::Count, want, why);
+        } else {
+            bills.setBill(bench, billId, BillMode::Count, std::max(1, want), want == 0, why);
+        }
+    }
+}
+
+void Sim::townAreas() {
+    std::vector<CellRect> areas;
+    if (towns_) {
+        for (const Town& t : towns_->towns()) {
+            if (t.onMap && !t.hostile && !t.ruined && t.mapW > 0) {
+                areas.push_back(CellRect{t.mapX, t.mapY, t.mapW, t.mapH, 0});
+            }
+        }
+    }
+    jobs_->setTownAreas(std::move(areas));
+}
+
+void Sim::townsAfterLoad() {
+    if (!towns_) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    for (const Town& t : towns_->towns()) {
+        if (!t.onMap) continue;
+        for (const TownResident& r : t.residents) {
+            const Entity e = simTownEntity(r.pawn);
+            if (r.alive && r.pawn != 0 && !r.background && reg.valid(e) && reg.all_of<Worker>(e)) {
+                reg.emplace_or_replace<TownWorker>(e, TownWorker{t.id, CellRect{t.mapX, t.mapY, t.mapW, t.mapH, 0}});
+            }
+        }
+    }
+    townAreas();
+}
+
+void Sim::startDebugTown() {
+    const Def* layout = defs_->find("TownLayouts", settings_.town);
+    if (layout == nullptr) {
+        setupErrors_.push_back("no TownLayouts def '" + settings_.town + "'");
+        return;
+    }
+    const int lx = static_cast<int>(layout->numberAt("size", 0, 0.0));
+    const int ly = static_cast<int>(layout->numberAt("size", 1, 0.0));
+    // East of the middle, where the scenario's colonists land, with room to walk over.
+    const int x = std::clamp(map_.width() / 2 + 40, 2, std::max(2, map_.width() - lx - 2));
+    const int y = std::clamp(map_.height() / 2 - ly / 2, 2, std::max(2, map_.height() - ly - 2));
+    uint32_t town = 0;
+    std::string error;
+    if (!stampTown(layout->json(), TownRules::read(*defs_).debugFaction, CellPos{x, y, 0}, splitMix64(settings_.seed ^ 0x746F776EULL),
+                   town, error)) {
+        setupErrors_.push_back("the town: " + error);
+    }
+}
+
+// ---- Towns on the world (towns step 4) -----------------------------------------------------------------------------
+
+std::string Sim::townLayoutOf(int settlement) const {
+    if (world_ == nullptr || defs_ == nullptr || settlement < 0 ||
+        settlement >= static_cast<int>(world_->settlements().size())) {
+        return std::string();
+    }
+    const TownRules rules = TownRules::read(*defs_);
+    static constexpr const char* kHilliness[] = {"Flat", "SmallHills", "LargeHills", "Mountainous", "Impassable"};
+    const std::vector<WorldSettlement>& all = world_->settlements();
+    // The settlements that can be towns: a faction whose tech level has layouts, on ground flat enough.
+    struct Pick {
+        uint64_t order = 0;
+        int index = 0;
+    };
+    std::vector<Pick> candidates;
+    for (size_t i = 0; i < all.size(); ++i) {
+        const Def* faction = defs_->find("Factions", all[i].faction);
+        if (faction == nullptr) continue;
+        const auto layouts = rules.worldLayouts.find(faction->text("techLevel", "Industrial"));
+        if (layouts == rules.worldLayouts.end() || layouts->second.empty()) continue;
+        const WorldTile& tile = world_->tile(all[i].tile);
+        const std::string hills = kHilliness[std::min<size_t>(static_cast<size_t>(tile.hilliness), 4)];
+        if (!rules.worldHilliness.empty() &&
+            std::find(rules.worldHilliness.begin(), rules.worldHilliness.end(), hills) == rules.worldHilliness.end()) {
+            continue;
+        }
+        candidates.push_back(Pick{splitMix64(world_->seed() ^ 0x746F776E73ULL ^ (static_cast<uint64_t>(i) << 24)), static_cast<int>(i)});
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Pick& a, const Pick& b) {
+        return a.order != b.order ? a.order < b.order : a.index < b.index;
+    });
+    const int span = rules.worldTownsMax - rules.worldTownsMin + 1;
+    const int wanted = rules.worldTownsMin + static_cast<int>(splitMix64(world_->seed() ^ 0x636F756E74ULL) % static_cast<uint64_t>(span));
+    // Hex-ish distance in tiles; east and west wrap.
+    const auto apart = [&](int a, int b) {
+        int dx = std::abs(world_->tileX(a) - world_->tileX(b));
+        dx = std::min(dx, world_->width() - dx);
+        const int dy = std::abs(world_->tileY(a) - world_->tileY(b));
+        return std::max(dy, dx + dy / 2);
+    };
+    std::vector<int> chosen;
+    for (const Pick& p : candidates) {
+        if (static_cast<int>(chosen.size()) >= wanted) break;
+        const int tile = all[static_cast<size_t>(p.index)].tile;
+        if (std::any_of(chosen.begin(), chosen.end(),
+                        [&](int other) { return apart(tile, all[static_cast<size_t>(other)].tile) < rules.worldMinApart; })) {
+            continue;
+        }
+        chosen.push_back(p.index);
+        if (p.index == settlement) {
+            const Def* faction = defs_->find("Factions", all[static_cast<size_t>(p.index)].faction);
+            const std::vector<std::string>& layouts = rules.worldLayouts.at(faction->text("techLevel", "Industrial"));
+            return layouts[static_cast<size_t>(p.order % layouts.size())];
+        }
+    }
+    return std::string();
 }
 
 }  // namespace colony

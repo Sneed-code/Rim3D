@@ -6,10 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
-#include <fstream>
 #include <memory>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -17,12 +14,14 @@ using namespace colony;
 
 // The town brain: towns plan AI phases T0 to T9 (docs/design/town-ai.md).
 
-#define TOWN_REQUIRE(cond) \
-    do {                   \
-        CHECK((cond));     \
-        if (!(cond)) {     \
-            return;        \
-        }                  \
+// Evaluates `cond` once (it may stamp a town), checks it and leaves the test case if it failed.
+#define TOWN_REQUIRE(cond)              \
+    do {                              \
+        const bool requireOk_ = (cond); \
+        CHECK(requireOk_);            \
+        if (!requireOk_) {            \
+            return;                   \
+        }                             \
     } while (false)
 
 namespace {
@@ -38,10 +37,8 @@ std::shared_ptr<const DefDatabase> townDefs() {
 }
 
 std::string townLayoutText() {
-    std::ifstream in(std::filesystem::path(COLONY_DATA_DIR) / "towns" / "modern_town_a.json", std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
+    const Def* layout = townDefs()->find("TownLayouts", "modern_town_a");
+    return layout != nullptr ? layout->json() : std::string();
 }
 
 // Seconds at a day and hour of the game clock.
