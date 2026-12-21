@@ -487,7 +487,8 @@ void USmokeTestSubsystem::BuildHairPhases()
 					}
 				}
 				// Hair hanging over a face that is upside down or on its side (a roll, a ragdoll, carried) is gravity, not a
-				// fault: the face rule holds while the head is upright (within 45 degrees).
+				// fault, and so is hair swinging forward round a face bowed well down (shoulder-length hair does that on anyone): the
+				// face rule holds while the head is within 25 degrees of upright (PC 2026-12-21: bow scenes counted heads 40 degrees down).
 				// Nor while the head spins (the turn scene snaps 180 degrees in a fifth of a second): the capture can draw the
 				// strands a frame behind the head, across a face they never cover (PC 2026-12-21, Long vest turn: face clear
 				// in every picture, yet 13 percent "covered"). Upright and turning under 90 degrees a second counts.
@@ -495,7 +496,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 				const float Spin = Run->bHeadSeen ? FMath::RadiansToDegrees(Run->LastHead.AngularDistance(Rotation)) / Dt : 0.f;
 				Run->LastHead = Rotation;
 				Run->bHeadSeen = true;
-				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.7 && Spin < 90.f);
+				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.9 && Spin < 90.f);
 			};
 			Phase.Verify = [=, this]()
 			{

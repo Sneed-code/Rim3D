@@ -20,3 +20,9 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
   keeps its damping floors, airflow and wind again (they were skipped for two-group grooms).
 - Long vest turn was a false fail (face clear in every picture): frames where the head spins over 90 degrees a second
   no longer count for face cover.
+
+## 2026-12-21: third PC test (3 fails left of 64)
+
+- Low ponytail idle and bow, layered bow: pictures show hair streaming sideways in the wind and hanging round heads
+  bowed ~40 degrees. Wind on hair now capped at 100 cm/s (Pawns.StrandHairWindCap); face rule counts heads within
+  25 degrees of upright.

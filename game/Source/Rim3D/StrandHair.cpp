@@ -60,6 +60,9 @@ namespace
 	TAutoConsoleVariable<float> GStrandHairClothGap(TEXT("Pawns.StrandHairClothGap"), 0.3f,
 		TEXT("Strand hair: cm past the cloth's surface that its collision shapes reach (hair strands follow the guide strands ")
 		TEXT("that collide, give or take half a centimetre, so a little past the cloth keeps them all out of it)."));
+	TAutoConsoleVariable<float> GStrandHairWindCap(TEXT("Pawns.StrandHairWindCap"), 100.0f,
+		TEXT("Most wind (cm/s) that reaches strand hair, however hard it blows: a stirring breeze, never a gale that throws long hair ")
+		TEXT("over the face or stands it out sideways (PC 2026-12-21: layered and low ponytail hair blown across the face)."), ECVF_Default);
 	TAutoConsoleVariable<float> GStrandHairInertia(TEXT("Pawns.StrandHairInertia"), 0.12f,
 		TEXT("Share of head travel felt as airflow, limited to 60 cm/s. Never differentiate animation jumps."));
 	TAutoConsoleVariable<float> GStrandHairHitch(TEXT("Pawns.StrandHairHitch"), 0.10f,
@@ -1581,7 +1584,8 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 			Wearer.bResetLastTick = Strands->bResetSimulation || Strands->bInitSimulation;
 			HairHitchFrames += bHitch ? 1 : 0;
 			const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
-			const FVector Wind = WindSource ? WindSource->GetHairWindAt(Body->GetComponentLocation()) : FVector::ZeroVector;
+			const FVector Wind = (WindSource ? WindSource->GetHairWindAt(Body->GetComponentLocation()) : FVector::ZeroVector)
+				.GetClampedToMaxSize(FMath::Max(0.0f, GStrandHairWindCap.GetValueOnGameThread()));
 			StrandHairSettle(*Strands, Wearer.Rest, Wind + Wearer.MotionAir);
 		}
 	}

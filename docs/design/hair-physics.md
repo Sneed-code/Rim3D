@@ -592,5 +592,6 @@ strands keep the face-clear shape check_hair combed them into and move with the 
 style can curtain the face. (Stiff roots, bend 0.6, were tried first: layered, low ponytail and
 messy hair still fell over the face on the PC.) The rest of the style simulates as before, and
 StrandHairSettle (damping floors, airflow, wind) looks only at the simulated groups.
-The `hair` smoke checks face cover as the median over frames where the head is upright and turning
-under 90 degrees a second (rolls, ragdolls and snap turns don't count), limit 5%.
+Wind reaching hair is capped at 100 cm/s (`Pawns.StrandHairWindCap`): a stirring breeze, never a gale
+that throws hair over the face. The `hair` smoke checks face cover as the median over frames where the head
+is within 25 degrees of upright and turning under 90 degrees a second (rolls, ragdolls and snap turns don't count), limit 5%.
