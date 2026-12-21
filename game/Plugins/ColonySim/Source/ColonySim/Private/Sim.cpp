@@ -35,6 +35,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Squads.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
@@ -456,12 +457,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
-    combat_->setBodySize([this](Entity pawn) {
+    // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
+    // a tenth of a big fight's cost).
+    combat_->setBodySize([this, sizes = std::vector<float>()](Entity pawn) mutable {
         const float animal = animals_->bodySize(pawn);
         if (animal > 0.0f) {
             return animal;
         }
-        return static_cast<float>(defs_->get(things_->registry().get<Thing>(pawn).def).number("race.baseBodySize", 1.0));
+        const DefId def = things_->registry().get<Thing>(pawn).def;
+        if (def.value >= sizes.size()) {
+            sizes.resize(static_cast<size_t>(def.value) + 1, -1.0f);
+        }
+        float& size = sizes[def.value];
+        if (size < 0.0f) {
+            size = static_cast<float>(defs_->get(def).number("race.baseBodySize", 1.0));
+        }
+        return size;
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
@@ -593,6 +604,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
     raids_->setEventLog(&events_);
+    squads_ = std::make_unique<SquadSystem>(*things_, map_, *fighters_, *health_, *defs_, time_);
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
@@ -2071,6 +2083,26 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* squad = std::get_if<SquadCommand>(&command)) {
+        std::string why;
+        bool ok = true;
+        const Formation formation = static_cast<Formation>(std::min<int>(squad->formation, kFormationCount - 1));
+        switch (squad->action) {
+            case SquadAction::Enable: squads_->setEnabled(true); break;
+            case SquadAction::Disable: squads_->setEnabled(false); break;
+            case SquadAction::Order:
+                ok = squads_->order(squad->pawns, static_cast<SquadGoal>(std::min<int>(squad->goal, kSquadGoalCount - 1)), squad->cell,
+                                    squad->hasFacing, squad->facing, squad->radius, squad->guard, formation, squad->spacing, why);
+                break;
+            case SquadAction::Formation: ok = squads_->setFormation(squad->pawns, formation, squad->spacing, why); break;
+            case SquadAction::Disband: squads_->disband(squad->pawns); break;
+            case SquadAction::SetGroup: ok = squads_->setGroup(squad->group, squad->pawns, why); break;
+        }
+        if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
         return;
@@ -2914,6 +2946,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         }
     } else if (const auto* moveOrder = std::get_if<MoveOrderCommand>(&command)) {
+        squads_->release(moveOrder->pawn);  // ordered on its own: out of its squad
         if (!fighters_->orderMove(moveOrder->pawn, moveOrder->cell, error)) {
             commandFailed(id, error);
         }
@@ -3463,6 +3496,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         talents_->awardJobXp(events_, eventsBefore, gained);
         events_.insert(events_.end(), gained.begin(), gained.end());
     }
+    { SimLap lap(profile_, "squads"); squads_->step(); }  // sets the squad members' places before they plan
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
     { SimLap lap(profile_, "landing"); landing_->step(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
@@ -4676,6 +4710,36 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                        static_cast<uint8_t>(squad.siege.stage), squad.siege.camp});
     }
 
+    out.rtsOn = squads_->enabled();
+    out.commandSquads.clear();
+    for (const CommandSquad& s : squads_->state().squads) {
+        CommandSquadView view;
+        view.id = s.id;
+        view.side = s.side;
+        view.goal = static_cast<uint8_t>(s.goal);
+        view.formation = static_cast<uint8_t>(s.formation);
+        view.mood = static_cast<uint8_t>(s.mood);
+        view.members = static_cast<int>(s.members.size());
+        view.able = s.able;
+        view.enemies = s.enemies;
+        view.target = s.target;
+        view.radius = s.radius;
+        view.guard = s.guard;
+        view.centreX = s.centreX;
+        view.centreY = s.centreY;
+        view.faceX = s.faceX;
+        view.faceY = s.faceY;
+        out.commandSquads.push_back(view);
+        for (const Entity m : s.members) {
+            const auto it = std::lower_bound(out.things.begin(), out.things.end(), m,
+                                             [](const ThingView& thing, Entity value) { return thing.id < value; });
+            if (it != out.things.end() && it->id == m) {
+                it->commandSquad = s.id;
+            }
+        }
+    }
+    out.controlGroups.assign(squads_->state().groups.begin(), squads_->state().groups.end());
+
     out.visits.clear();
     for (const Visit& visit : trade_->state().visits) {
         VisitView view;
@@ -5022,6 +5086,7 @@ uint64_t Sim::stateHash() const {
     designations_->hashState(h);
     research_->hashState(h);
     raids_->hashState(h);
+    squads_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);

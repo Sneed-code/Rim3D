@@ -1432,6 +1432,26 @@ struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
 };
 
+// The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
+// every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
+// `facing` when `hasFacing`, its area is `radius` metres, 0 for the rules'; Guard needs `guard`); the player's pawns are
+// drafted. Formation: their squads take `formation` and `spacing` (0 for the rules'). Disband: they leave their squads.
+// SetGroup: control group `group` (1 to 9) is bound to `pawns` (empty clears it).
+enum class SquadAction : uint8_t { Enable, Disable, Order, Formation, Disband, SetGroup };
+struct SquadCommand {
+    SquadAction action = SquadAction::Order;
+    std::vector<Entity> pawns;
+    uint8_t goal = 2;       // a SquadGoal: 0 None, 1 Move, 2 AttackMove, 3 Hold, 4 Guard, 5 FallBack
+    CellPos cell;
+    bool hasFacing = false;
+    CellPos facing;
+    float radius = 0.0f;
+    Entity guard = kNoEntity;
+    uint8_t formation = 0;  // a Formation: 0 Loose, 1 Line, 2 Column, 3 Wedge, 4 Box
+    float spacing = 0.0f;
+    int group = 0;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1474,7 +1494,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand>;
+                             SetCombatOptionsCommand, SquadCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

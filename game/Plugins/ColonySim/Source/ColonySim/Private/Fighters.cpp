@@ -66,6 +66,17 @@ constexpr float kFightFriendMaxStray = 2.0f;  // metres: the most a shot's stray
 constexpr float kFightFriendCorridor = 0.9f; // a friend this near the shot's line on the ground gets the exact check (ours)
 constexpr float kFightFallBackCap = 40.0f;  // metres from the nearest enemy beyond which falling back gains nothing
 
+// Another pawn's live centre within `bound` of `at` on the ground (a cheap cull before MeleeSystem::inReach).
+bool fightWithin(const entt::registry& reg, const Position* at, Entity other, float bound) {
+    const Position* o = reg.try_get<Position>(other);
+    if (o == nullptr) {
+        return true;  // let inReach decide
+    }
+    const float dx = o->x - at->x;
+    const float dy = o->y - at->y;
+    return dx * dx + dy * dy <= bound * bound;
+}
+
 float fightDist(float ax, float ay, float bx, float by) {
     const float dx = ax - bx;
     const float dy = ay - by;
@@ -1131,11 +1142,36 @@ bool FighterSystem::friendInLine(Entity pawn, float x, float y, int level, Stanc
     // Strays to either side, and up and down (a shot at a small animal low on the ground that strays up meets the legs
     // of a friend fighting it; cooldown bursts and halved damage made those fights long enough to show it).
     const float half = stray * 0.5f;
+    // The nine lines stray at most `stray` from this one, so only pawns that near it can be on any of them: one cull
+    // for all nine traces (a crowd fight's biggest cost, 2026-12-21; the result is the same).
+    lineNear_.clear();
+    {
+        const float cull = stray + combat_.traceReach();
+        const float cull2 = cull * cull;
+        const float tdx = target.x - x;
+        const float tdy = target.y - y;
+        const float tlen2 = tdx * tdx + tdy * tdy;
+        const auto bodies = things_.registry().view<const Position, const Posture>();
+        for (const Entity other : bodies) {
+            const Position& where = bodies.get<const Position>(other);
+            if (where.level != level || other == pawn) {
+                continue;
+            }
+            const float lineS =
+                tlen2 > 0.0f ? std::clamp(((where.x - x) * tdx + (where.y - y) * tdy) / tlen2, 0.0f, 1.0f) : 0.0f;
+            const float offX = x + tdx * lineS - where.x;
+            const float offY = y + tdy * lineS - where.y;
+            if (offX * offX + offY * offY <= cull2) {
+                lineNear_.push_back(other);
+            }
+        }
+    }
     const float offsets[9][2] = {{0.0f, 0.0f}, {stray, 0.0f}, {-stray, 0.0f}, {half, 0.0f}, {-half, 0.0f},
                                  {0.0f, stray}, {0.0f, -stray}, {0.0f, half}, {0.0f, -half}};
     for (const auto& o : offsets) {
         const float off = o[0];
-        const TraceHit hit = combat_.trace(x, y, az, target.x + sideX * off, target.y + sideY * off, bz + o[1], level, pawn, from, true);
+        const TraceHit hit =
+            combat_.trace(x, y, az, target.x + sideX * off, target.y + sideY * off, bz + o[1], level, pawn, from, true, nullptr, false, &lineNear_);
         if (hit.kind != ProjectileHitKind::Pawn || hit.thing == target.pawn) {
             continue;
         }
@@ -2121,9 +2157,11 @@ bool FighterSystem::meleeAct(Entity pawn, Fighter& f) {
         const entt::registry& reg = things_.registry();
         const PawnInfo* self = reg.all_of<Visitor>(pawn) || reg.all_of<Prisoner>(pawn) ? nullptr : info(pawn);
         float best = 0.0f;
+        const float bound = self != nullptr ? melee_->reachBound(pawn) : 0.0f;
+        const Position* at = reg.try_get<Position>(pawn);
         for (const PawnInfo& p : pawns_) {
-            if (self == nullptr || p.animal || p.faction == self->faction || !p.able || p.level != self->level ||
-                !melee_->inReach(pawn, p.pawn)) {
+            if (self == nullptr || at == nullptr || p.animal || p.faction == self->faction || !p.able || p.level != self->level ||
+                !fightWithin(reg, at, p.pawn, bound) || !melee_->inReach(pawn, p.pawn)) {
                 continue;
             }
             const float d = fightDist(p.x, p.y, self->x, self->y);
@@ -2294,9 +2332,11 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
     } else if (melee_ != nullptr) {
         const Melee* m = reg.try_get<Melee>(pawn);
         if ((m == nullptr || m->phase == MeleePhase::Ready) && !combat_.switching(pawn)) {
+            const float bound = melee_->reachBound(pawn);
+            const Position* at = reg.try_get<Position>(pawn);
             for (const PawnInfo& p : pawns_) {
                 if (p.faction != self->faction && !p.animal && p.able && p.level == self->level && !p.turret &&
-                    melee_->inReach(pawn, p.pawn)) {
+                    at != nullptr && fightWithin(reg, at, p.pawn, bound) && melee_->inReach(pawn, p.pawn)) {
                     strike = true;
                     break;
                 }
