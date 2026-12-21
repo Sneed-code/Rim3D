@@ -82,6 +82,30 @@ With the layer on and colonists selected, a box above the bottom bar on the righ
 on their feet and how many enemies they see; buttons Attack-move, Move, Hold area, Guard (each arms a click on the map;
 Esc or a right click drops it), Fall back, Disband; and the formation buttons.
 
+## Crowd fight brain
+
+Big fights cost about the square of the head count (every fighter checks every other one). Measured on the cloud box with
+the skipped bench test (`SQUAD_CROWD_SIDE=200 ./build/colonysim_tests -tc="Squads: crowd cost*" --no-skip`), riflemen and
+swordsmen, everyone kept alive:
+
+| per side | before | after (2026-12-21) |
+|---|---|---|
+| 100 | 8.7 ms a step | 4.4 ms |
+| 200 | 32 ms a step | 13.5 ms |
+
+A step has 33 ms at 1x, so 200 a side went from unplayable to about 40% of one core. The fixes change no decision (the
+same plans and sight checks happen; old replays play the same):
+
+- **Shot lines** (`CombatSystem::trace`): the cheap "is this pawn anywhere near the line" test runs first, with the biggest
+  hitbox any body has, before the per-pawn lookups.
+- **Friendly fire checks** (`FighterSystem::friendInLine`): its nine traces share one cull of the crowd (only pawns near
+  the line are tested), instead of each trace looking at every pawn on the map.
+- **Melee reach** (`MeleeSystem::reachBound`): a fighter skips everyone farther than its longest possible reach before
+  the exact per-pair check.
+- **Body size and "has clips"**: looked up once per race, not per pair per step.
+
+Still open for thousands of pawns: far-away bodies with a cheaper brain (plan less often), and a spatial grid for sight.
+
 ## Not done yet (next steps)
 
 - Danger-aware paths (pawns still walk the shortest way under fire), big-picture enemy AI using squads, friendly

@@ -456,12 +456,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
-    combat_->setBodySize([this](Entity pawn) {
+    // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
+    // a tenth of a big fight's cost).
+    combat_->setBodySize([this, sizes = std::vector<float>()](Entity pawn) mutable {
         const float animal = animals_->bodySize(pawn);
         if (animal > 0.0f) {
             return animal;
         }
-        return static_cast<float>(defs_->get(things_->registry().get<Thing>(pawn).def).number("race.baseBodySize", 1.0));
+        const DefId def = things_->registry().get<Thing>(pawn).def;
+        if (def.value >= sizes.size()) {
+            sizes.resize(static_cast<size_t>(def.value) + 1, -1.0f);
+        }
+        float& size = sizes[def.value];
+        if (size < 0.0f) {
+            size = static_cast<float>(defs_->get(def).number("race.baseBodySize", 1.0));
+        }
+        return size;
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });

@@ -13,6 +13,8 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -375,4 +377,52 @@ TEST_CASE("Squads: the squad command reads back from its replay line") {
     CHECK(got->radius == doctest::Approx(9.5f));
     CHECK(got->formation == c.formation);
     CHECK(got->spacing == doctest::Approx(2.5f));
+}
+
+// Crowd cost (docs/design/squads.md "Crowd fight brain"): two sides of `perSide` riflemen and swordsmen 60 m apart, every
+// pawn kept alive, timed per sim system. Skipped in the usual run; ./build/colonysim_tests -tc="Squads: crowd cost*" --no-skip
+TEST_CASE("Squads: crowd cost of a big fight" * doctest::skip()) {
+    std::vector<int> sizes{100, 200};
+    if (const char* only = std::getenv("SQUAD_CROWD_SIDE")) {
+        sizes = {std::atoi(only)};
+    }
+    const int steps = std::getenv("SQUAD_CROWD_STEPS") != nullptr ? std::atoi(std::getenv("SQUAD_CROWD_STEPS")) : 600;
+    for (const int perSide : sizes) {
+        SimSettings settings;
+        settings.seed = 3;
+        settings.mapSize = 192;
+        settings.flatMap = true;
+        auto sim = std::make_unique<Sim>(settings, squadTestDefs());
+        std::vector<Entity> all;
+        for (int side = 0; side < 2; ++side) {
+            for (int i = 0; i < perSide; ++i) {
+                const int x = 36 + (i % 40) * 3;
+                const int y = (side == 0 ? 60 : 120) + (i / 40) * 2 * (side == 0 ? -1 : 1);
+                const Entity p = squadTestPawn(*sim, x, y, i % 4 == 3 ? "Melee_Gladius" : "Gun_AssaultRifle");
+                all.push_back(p);
+                sim->submit(SetFactionCommand{p, side == 0 ? 2u : 3u});
+            }
+        }
+        sim->stepMany(30);
+        StepProfile profile;
+        sim->setProfile(&profile);
+        const auto started = std::chrono::steady_clock::now();
+        for (int s = 0; s < steps; ++s) {
+            if (s % 30 == 0) {
+                for (const Entity p : all) {
+                    squadTestHeal(*sim, p);
+                }
+            }
+            sim->step();
+        }
+        const double total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+        sim->setProfile(nullptr);
+        MESSAGE(perSide << " a side: " << total / steps << " ms a step; fighter plans " << sim->fighters().plans()
+                        << ", sight checks " << sim->fighters().sightChecks());
+        for (size_t i = 0; i < profile.names.size(); ++i) {
+            if (profile.ms[i] / steps > 0.05) {
+                MESSAGE("  " << std::string(profile.names[i]) << ": " << profile.ms[i] / steps << " ms");
+            }
+        }
+    }
 }

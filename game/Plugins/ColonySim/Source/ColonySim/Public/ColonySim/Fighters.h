@@ -528,6 +528,7 @@ private:
     std::vector<PawnInfo> pawns_;  // scratch: every pawn on the map this step, by id
     std::vector<Candidate> candidates_;
     std::vector<CellPos> friendSpots_;   // scratch for one plan
+    mutable std::vector<Entity> lineNear_;  // friendInLine's scratch: the pawns near enough a line for its traces
     std::vector<CellPos> shotless_;      // scratch for one plan: spots looked at that have no shot
     std::vector<KnownEnemy> merged_;     // scratch for sharing what friends know
     std::vector<Entity> order_;

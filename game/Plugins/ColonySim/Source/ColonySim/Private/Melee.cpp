@@ -614,6 +614,12 @@ bool MeleeSystem::inReach(Entity pawn, Entity target, bool fists) const {
     return a.level == b.level && dx * dx + dy * dy <= r * r;
 }
 
+float MeleeSystem::reachBound(Entity pawn, bool fists) const {
+    const BodyMotionSystem& motion = combat_.motion();
+    return engageDistance(pawn, kNoEntity, fists) + std::max(0.0f, motion.rules().maxBodyRadius - motion.rules().bodyRadius) +
+           rules_.reachSlack;
+}
+
 bool MeleeSystem::charges(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = reg.try_get<Gear>(pawn);
