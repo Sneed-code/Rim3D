@@ -556,6 +556,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                         pathfinder_, *defs_, time_);
     combat_->setEventLog(&events_);
     combat_->setTalents(talents_.get());
+    health_->setTalents(talents_.get());
     combat_->setTraits(traits_.get());
     explosives_->setEventLog(&events_);
     fighters_->setEventLog(&events_);
@@ -3705,16 +3706,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     out.talents.clear();
-    for (const auto& [pawn, state] : talents_->states()) {
+    // Everyone with talents, and a protagonist that hasn't earned anything yet (level 1, 0 XP).
+    std::vector<Entity> talented;
+    for (const auto& entry : talents_->states()) talented.push_back(entry.first);
+    for (const Entity pawn : things_->registry().view<const Colonist>()) {
+        if (talents_->state(pawn) == nullptr && talents_->eligible(pawn)) talented.push_back(pawn);
+    }
+    std::sort(talented.begin(), talented.end());
+    for (const Entity pawn : talented) {
         TalentView view;
         view.pawn = pawn;
-        view.xp = state.xp;
+        const TalentState* state = talents_->state(pawn);
+        view.xp = state != nullptr ? state->xp : 0;
         const int earned = talents_->pointsEarned(pawn);
         view.xpForNextPoint = earned < talents_->rules().maxPoints ? talents_->xpForPoints(earned + 1) : 0;
         view.pointsFree = talents_->pointsFree(pawn);
+        view.level = earned + 1;
+        view.maxLevel = talents_->rules().maxPoints + 1;
+        view.xpForThisLevel = talents_->xpForPoints(earned);
         for (const TalentDef& talent : talents_->talents()) {
             if (const int rank = talents_->rank(pawn, talent.defName)) {
                 view.ranks.push_back(TalentRankView{talent.def, rank});
+            }
+            if (talents_->storyLocked(talent)) {
+                view.storyLocked.push_back(talent.def);
             }
         }
         out.talents.push_back(std::move(view));

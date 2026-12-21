@@ -77,6 +77,33 @@ namespace ColonyHud
 		}
 	}
 
+	/** Name of the full-screen page that covers every other box (the character profile). It gets no jade bar. */
+	inline const char* CoverName() { return "##HudBarCover"; }
+
+	/** The ImGui frame the cover page was last drawn in. */
+	inline int32& CoverFrame()
+	{
+		static int32 Frame = -1;
+		return Frame;
+	}
+
+	/** Call inside the cover page's window: at the end of this frame it goes in front of every box, and what others drew over
+	 *  the boxes (the crosshair, your bars, notices) is dropped. Tooltips and dragged things still show over it. */
+	inline void CoverScreen() { CoverFrame() = ImGui::GetFrameCount(); }
+
+	inline void DrawCover(ImGuiContext& Context)
+	{
+		if (CoverFrame() != Context.FrameCount || Context.Viewports.Size == 0)
+		{
+			return;
+		}
+		if (ImGuiWindow* Page = ImGui::FindWindowByName(CoverName()))
+		{
+			ImGui::BringWindowToDisplayFront(Page);
+		}
+		ImGui::GetForegroundDrawList(Context.Viewports[0])->_ResetForNewFrame();
+	}
+
 	/**
 	 * Draws the jade bar on the top edge of every plain box this frame, just before ImGui ends it, so no window has to do
 	 * it itself. Skipped: child windows, tooltips, popups, menus, see-through boxes (no background) and small ones (key
@@ -88,6 +115,7 @@ namespace ColonyHud
 		{
 			return;
 		}
+		DrawCover(*Context);
 		const float ViewHeight = Context->Viewports.Size > 0 ? Context->Viewports[0]->Size.y : 1080.0f;
 		const float Scale = FMath::Clamp(ViewHeight / 1080.0f, 1.0f, 2.0f);
 		const ImU32 Jade = ImGui::ColorConvertFloat4ToU32(Accent());

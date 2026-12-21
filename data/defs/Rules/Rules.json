@@ -189,6 +189,8 @@
   },
   {
     "defName": "PawnGenRules", "source": "Rim3D",
+    "protagonistSkillLevel": 0,
+    "protagonistSkillNote": "sneed 2026-12-15: your own colonist starts every skill at 0 of 20.",
     "adultAgeMin": 18,
     "ageGenerationCurve": [[14, 0], [16, 100], [50, 100], [60, 30], [70, 18], [80, 10], [90, 3], [100, 0]],
     "traitCount": [1, 3],

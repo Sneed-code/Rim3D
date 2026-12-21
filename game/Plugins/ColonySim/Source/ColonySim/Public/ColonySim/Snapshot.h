@@ -1077,7 +1077,11 @@ struct TalentView {
     int64_t xp = 0;
     int64_t xpForNextPoint = 0;  // total XP at which the next point comes (0 at the top)
     int pointsFree = 0;
+    int level = 1;               // the character's level: 1 at the start, one more for every point earned
+    int maxLevel = 1;
+    int64_t xpForThisLevel = 0;  // total XP at which this level began
     std::vector<TalentRankView> ranks;  // in Talents def order
+    std::vector<DefId> storyLocked;     // talents that wait for a chapter of the story
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.
