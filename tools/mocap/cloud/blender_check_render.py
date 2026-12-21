@@ -7,7 +7,8 @@ fbx, out_dir = argv[0], argv[1]
 step = int(argv[2]) if len(argv) > 2 else 2
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.fbx(filepath=fbx)
+for one in fbx.split(','):  # several FBX (a pair's two halves) share the scene and the camera
+    bpy.ops.import_scene.fbx(filepath=one)
 scene = bpy.context.scene
 arm = next(o for o in scene.objects if o.type == 'ARMATURE')
 act = arm.animation_data.action if arm.animation_data else None

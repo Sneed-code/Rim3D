@@ -35,7 +35,10 @@ T = 150
 sheet = Image.new('RGB', (T * 6 + 260, T * max(1, len(rows))), (25, 25, 28))
 for k, (name, loop, info) in enumerate(rows):
     tmp = Path(tempfile.mkdtemp())
-    subprocess.run([BLENDER, '-b', '-P', str(RENDER), '--', str(CHECK / f'{name}.fbx'), str(tmp), '3', 'back'], capture_output=True)
+    files = str(CHECK / f'{name}.fbx')
+    if name.endswith('Partner'):  # the pair together, to check their contact
+        files = str(CHECK / f'{name[:-len("Partner")]}.fbx') + ',' + files
+    subprocess.run([BLENDER, '-b', '-P', str(RENDER), '--', files, str(tmp), '3', 'back'], capture_output=True)
     frames = sorted(tmp.glob('f_*.png'))
     if frames:
         n = len(frames)
