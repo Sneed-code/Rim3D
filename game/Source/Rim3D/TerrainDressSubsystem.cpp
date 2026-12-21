@@ -1,5 +1,8 @@
 #include "TerrainDressSubsystem.h"
 
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -7,6 +10,7 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Modules/ModuleManager.h"
 
 #include "SimSubsystem.h"
 
@@ -31,6 +35,44 @@ namespace
 	{
 		const FString N = UTF8_TO_TCHAR(Name.c_str());
 		return FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), *N, *N, *N);
+	}
+
+	/**
+	 * A kit or prop name to its mesh: a full object path as is, else the rock kit's place, the terrain props' place,
+	 * else any static mesh in the project named SM_<Name> or <Name> (reused Megascans, Poly Haven and tree meshes).
+	 */
+	UStaticMesh* DressFindMesh(const std::string& Name)
+	{
+		const FString N = UTF8_TO_TCHAR(Name.c_str());
+		if (N.StartsWith(TEXT("/")))
+		{
+			return LoadObject<UStaticMesh>(nullptr, *N, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		for (const FString& Path : {DressMeshPath(Name), FString::Printf(TEXT("/Game/Rim3D/Generated/TerrainProps/%s/SM_%s.SM_%s"), *N, *N, *N)})
+		{
+			if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				return Mesh;
+			}
+		}
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		const FString Prefixed = N.StartsWith(TEXT("SM_")) ? N : TEXT("SM_") + N;
+		TArray<FAssetData> Found;
+		Registry.GetAssetsByClass(UStaticMesh::StaticClass()->GetClassPathName(), Found);
+		const FAssetData* Best = nullptr;
+		for (const FAssetData& Data : Found)
+		{
+			const FString AssetName = Data.AssetName.ToString();
+			if (AssetName == Prefixed || AssetName == N)
+			{
+				// Prefer our own generated copies over third-party originals when both exist.
+				if (!Best || Data.PackagePath.ToString().StartsWith(TEXT("/Game/Rim3D")))
+				{
+					Best = &Data;
+				}
+			}
+		}
+		return Best ? Cast<UStaticMesh>(Best->GetAsset()) : nullptr;
 	}
 }
 
@@ -114,7 +156,7 @@ void UTerrainDressSubsystem::LoadMeshes(const colony::TerrainDress& Dress)
 	Stats.KindsWithMesh = 0;
 	for (const std::string& Name : Names)
 	{
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *DressMeshPath(Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		UStaticMesh* Mesh = DressFindMesh(Name);
 		Meshes.Add(Mesh);
 		if (Mesh)
 		{
@@ -122,7 +164,7 @@ void UTerrainDressSubsystem::LoadMeshes(const colony::TerrainDress& Dress)
 		}
 		else
 		{
-			UE_LOG(LogTerrainDress, Warning, TEXT("Terrain dress: no mesh %s (run the rock-kit art step); its pieces are skipped"), *DressMeshPath(Name));
+			UE_LOG(LogTerrainDress, Warning, TEXT("Terrain dress: no mesh for %s (run the rock-kit and terrain-props art steps); its pieces are skipped"), UTF8_TO_TCHAR(Name.c_str()));
 		}
 	}
 }
