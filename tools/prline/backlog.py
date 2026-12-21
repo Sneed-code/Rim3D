@@ -34,7 +34,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 8  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 9  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -465,7 +465,12 @@ def queueGameUpdate():
         j = pcqueue.pcqRead(p) or {}
         if j.get("kind") == "game-update":
             return j["id"]
-    j = pcqueue.pcqMakeJob(QUEUE, "update-main", ["python", str(HOME / "upd.py"), str(GAME)], str(GAME),
+    # Art from the line (2026-12-21): the newest merged copy already made the art of every merged PR; update.py takes
+    # each step's art from it where the inputs are exactly the same (docs/setup/update.md). "artFromLine": false in
+    # settings.json = the game folder makes all its art itself again.
+    src = artSource()
+    extra = ["--art-from", str(src)] if setting("artFromLine", True) and src != GAME else []
+    j = pcqueue.pcqMakeJob(QUEUE, "update-main", ["python", str(HOME / "upd.py"), str(GAME)] + extra, str(GAME),
                            kind="game-update", lane="build", timeoutMin=240, thread="PR backlog")
     return j["id"]
 

@@ -111,6 +111,17 @@ copy and the game update after a merge reuse each other's Blender work. Each upd
 cache doesn't have yet; `--seed-art-cache` does only that. The newest 2 keys of each step are kept. Give a new slow
 Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept).
 
+### Art from the line (2026-12-21)
+
+The PR line's batched game update passes `--art-from <newest merged test copy>`. That copy already holds the art of
+every PR merged so far (each copy starts from the one before it). For each art step, update.py hashes this folder's
+scripts on the copy's raw files; where that equals the copy's own stamp (exactly the inputs it was made from), the
+step's art is taken instead of made again. It is used only when it covers more steps than are up to date here; the
+copy is skipped if any step failed there. Files are copied over (`game/Content`, `assets/raw` and the art folders in
+`game/Saved`; nothing deleted), then the stamps are written. While copying, `game/Saved/ArtSteps/adopting.txt` exists:
+an update stopped half way finds it, trusts no stamp and makes all art again. Steps whose inputs differ run as usual.
+Off switch: `"artFromLine": false` in `C:\Dev\Rim3D-backlog\settings.json` (read at each game update).
+
 ## Stopping an update part way
 
 Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for

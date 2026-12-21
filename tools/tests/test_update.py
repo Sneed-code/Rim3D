@@ -1,5 +1,6 @@
 """Tests for tools/update.py: the art step list is valid and the planner runs only what changed."""
 
+import json
 import os
 import subprocess
 import sys
@@ -573,6 +574,106 @@ class ArtCache(unittest.TestCase):
         k1 = update.cache_key(steps[1], steps)
         update.fingerprint = lambda step, *a, **k: step["name"] + ("-v2" if step["name"] == "bodies" else "-v1")
         self.assertNotEqual(k1, update.cache_key(steps[1], steps))
+
+
+class ArtFromLine(unittest.TestCase):
+    """The game update takes the art a PR test copy made, step by step, only where the inputs are exactly the same."""
+
+    STEPS = [{"name": "models", "inputs": ["tools/a.py"], "raw": ["assets/raw/m"], "run": [{"python": ["tools/a.py"]}]},
+             {"name": "skins", "inputs": ["tools/b.py"], "raw": ["game/Saved/MakeHuman"], "after": ["models"],
+              "run": [{"python": ["tools/b.py"]}]}]
+
+    def git(self, root, *a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=root, check=True,
+                       capture_output=True)
+
+    def write(self, path, text):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.game, self.pr = Path(tmp.name) / "Rim3D", Path(tmp.name) / "Rim3D-pr9"
+        self.game.mkdir()
+        self.write(self.game / "tools" / "a.py", "a1")
+        self.write(self.game / "tools" / "b.py", "b1")
+        self.git(self.game, "init", "-q")
+        self.git(self.game, "add", ".")
+        self.git(self.game, "commit", "-qm", "x")
+        self.git(Path(tmp.name), "clone", "-q", str(self.game), str(self.pr))
+        # The game folder's art is old; the test copy made new art and stamped it.
+        self.write(self.game / "assets" / "raw" / "m" / "m.glb", "old")
+        self.write(self.game / "game" / "Content" / "M.uasset", "old")
+        self.write(self.pr / "assets" / "raw" / "m" / "m.glb", "new model")
+        self.write(self.pr / "game" / "Content" / "M.uasset", "new asset")
+        self.write(self.pr / "game" / "Saved" / "MakeHuman" / "materials.json",
+                   '{"t": "C:\\\\Dev\\\\Rim3D-pr9\\\\game\\\\Saved\\\\MakeHuman\\\\skin.png"}')
+        theirs = {s["name"]: {"done": update.fingerprint(s, self.pr)} for s in self.STEPS}
+        self.write(self.pr / "game" / "Saved" / "ArtSteps" / "stamps.json", json.dumps(theirs))
+        self.stamps = {s["name"]: {"done": "before the merge"} for s in self.STEPS}  # main moved on since
+
+    def adopt(self, copy=None):
+        prints = {s["name"]: update.fingerprint(s, self.game) for s in self.STEPS}
+        stamps = update.adopt_art(self.pr, self.STEPS, dict(self.stamps), prints, self.game, copy)
+        prints = {s["name"]: update.fingerprint(s, self.game) for s in self.STEPS}
+        return stamps, {s["name"]: d for s, d, _ in update.plan(self.STEPS, stamps, prints, set(), lambda n: True,
+                                                                self.game)}
+
+    def test_same_inputs_take_the_copys_art(self):
+        stamps, plan = self.adopt()
+        self.assertEqual(plan, {"models": "skip", "skins": "skip"})
+        self.assertEqual((self.game / "game" / "Content" / "M.uasset").read_text(encoding="utf-8"), "new asset")
+        self.assertNotIn("Rim3D-pr9", (self.game / "game" / "Saved" / "MakeHuman" / "materials.json").read_text())
+        self.assertFalse((self.game / "game" / "Saved" / "ArtSteps" / "adopting.txt").exists())
+
+    def test_changed_input_runs_only_that_step(self):
+        self.write(self.game / "tools" / "b.py", "b2")  # main changed the skin script after the copy was tested
+        self.git(self.game, "commit", "-qam", "b2")
+        self.stamps = {}
+        stamps, plan = self.adopt()
+        self.assertEqual(plan, {"models": "skip", "skins": "run"})
+
+    def test_unrelated_change_still_takes_it(self):
+        self.write(self.game / "docs" / "notes.md", "x")
+        self.git(self.game, "add", ".")
+        self.git(self.game, "commit", "-qm", "docs")
+        self.assertEqual(self.adopt()[1], {"models": "skip", "skins": "skip"})
+
+    def test_not_newer_changes_nothing(self):
+        self.write(self.game / "tools" / "a.py", "a2")
+        self.write(self.game / "tools" / "b.py", "b2")
+        self.git(self.game, "commit", "-qam", "both")
+        self.stamps = {s["name"]: {"done": update.fingerprint(s, self.game)} for s in self.STEPS}
+        stamps, plan = self.adopt()
+        self.assertEqual(stamps, self.stamps)
+        self.assertEqual((self.game / "game" / "Content" / "M.uasset").read_text(encoding="utf-8"), "old")
+
+    def test_copy_with_a_failed_step_is_not_used(self):
+        f = self.pr / "game" / "Saved" / "ArtSteps" / "stamps.json"
+        theirs = json.loads(f.read_text())
+        theirs["skins"]["failed"] = "x"
+        f.write_text(json.dumps(theirs))
+        stamps, _ = self.adopt()
+        self.assertEqual(stamps, self.stamps)
+
+    def test_stopped_half_way_trusts_nothing(self):
+        def crash(src, dst):
+            if "Saved" in str(dst):
+                return False  # Content copied, then the copy stopped
+            return update.copy_into(src, dst)
+        stamps, plan = self.adopt(crash)
+        self.assertEqual(stamps, {})
+        self.assertEqual(set(plan.values()), {"run"})
+        self.assertTrue((self.game / "game" / "Saved" / "ArtSteps" / "adopting.txt").exists())
+        stamps, plan = self.adopt()  # the next update finishes it
+        self.assertEqual(plan, {"models": "skip", "skins": "skip"})
+        self.assertFalse((self.game / "game" / "Saved" / "ArtSteps" / "adopting.txt").exists())
+
+    def test_art_dirs_cover_saved_outputs(self):
+        dirs = update.art_dirs(update.load_steps())
+        for d in ("game/Content", "assets/raw", "game/Saved/MakeHuman", "game/Saved/Grooms", "game/Saved/ScanSkin"):
+            self.assertIn(d, dirs)
 
 
 class QueueAware(unittest.TestCase):

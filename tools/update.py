@@ -30,6 +30,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -257,7 +258,8 @@ def raw_listing(folders, root=ROOT, only=None):
     return rows
 
 
-def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
+def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, raw_root=None):
+    """raw_root: list the raw folders in another copy (scripts still from root): "these scripts on that copy's files"."""
     patterns = list(step.get("inputs", []))
     for command in step.get("run", []):
         if "commandlet" in command:
@@ -268,7 +270,7 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
     h.update(json.dumps(step.get("run"), sort_keys=True).encode())
     for path, blob in sorted(git_blobs(sorted(set(patterns)), root).items()):
         h.update(f"{path} {blob}\n".encode())
-    for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
+    for row in raw_listing(step.get("raw", []), Path(raw_root or root), raw_subdirs(step, root)):
         h.update((row + "\n").encode())
     return h.hexdigest()
 
@@ -785,6 +787,15 @@ def update(args):
         say(f"marked all {len(steps)} art steps as done for the files as they are now")
         return 0
 
+    if ADOPT_MARK.exists():
+        say("an earlier update stopped while copying art in: making all art again")
+        stamps = {}
+        save_stamps(stamps)
+        ADOPT_MARK.unlink()
+    if getattr(args, "art_from", None) and not args.list:
+        stamps = adopt_art(args.art_from, steps, stamps, prints)
+        save_stamps(stamps)
+        prints = {s["name"]: fingerprint(s) for s in steps}
     decisions = plan(steps, stamps, prints, set(args.force), lambda n: have.get(n, True))
     if args.list:
         for step, decision, why in decisions:
@@ -899,6 +910,82 @@ def _run_step_commands(step, engine, blender, results):
         results.put((name, "ok", None))
     except Exception as e:  # noqa: BLE001 - a step that can't start fails; the others carry on
         results.put((name, "failed", f"could not run: {e}"))
+
+
+# Art from the line (2026-12-21): the game update takes the art the PR line already made instead of making it again.
+# The newest merged PR's test copy holds the art of every PR merged so far (each copy starts from the one before it).
+# A step's art is taken when that copy made it from exactly the inputs this folder has now: its stamp there equals
+# the fingerprint of the scripts here on the copy's raw files (same exact hash the stamps always use). Only when that
+# covers more steps than are up to date here; steps it doesn't cover run as usual. ADOPT_MARK stays while files are
+# copied: an update stopped half way finds it, trusts no stamp and makes all art again (never half old, half new).
+ADOPT_MARK = STATE_DIR / "adopting.txt"
+
+
+def art_dirs(steps):
+    """Folders the art steps write and read in the repo: what a test copy gets from the game folder, plus Saved ones."""
+    dirs = {"game/Content", "assets/raw"}
+    for st in steps:
+        for rel in st.get("raw", []) + st.get("makes", []) + st.get("cacheDirs", []):
+            rel = rel.replace("\\", "/")
+            if rel.startswith("{") or rel.startswith("game/Content") or rel.startswith("assets/raw"):
+                continue
+            dirs.add("/".join(rel.split("/")[:3]))
+    return sorted(dirs)
+
+
+def copy_into(src, dst):
+    """Copies a folder's new and changed files over another (never deletes: the game folder keeps anything extra;
+    never through a junction). True when every file got there."""
+    src, dst = Path(src), Path(dst)
+    if not src.is_dir():
+        return True
+    if os.name != "nt":
+        shutil.copytree(src, dst, dirs_exist_ok=True, symlinks=True)
+        return True
+    for _ in range(3):  # a file being written at that moment fails one pass
+        r = subprocess.run(["robocopy", str(src), str(dst), "/E", "/XJ", "/MT:8", "/R:2", "/W:5", "/NFL", "/NDL",
+                            "/NJH", "/NJS", "/NP"], capture_output=True, text=True, errors="replace")
+        if r.returncode < 8:
+            return True
+    say(f"copying {src} failed: {r.stdout.strip()[-400:]}")
+    return False
+
+
+def adopt_art(src, steps, stamps, prints, root=None, copy=None):
+    """Takes the art of the test copy `src` (see above). Returns the stamps to plan with."""
+    root, src, copy = Path(root or ROOT), Path(src), copy or copy_into
+    name = lambda s: s["name"]  # noqa: E731
+    try:
+        theirs = json.loads((src / "game" / "Saved" / "ArtSteps" / "stamps.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        say(f"art from the line: no art steps in {src}, making it here")
+        return stamps
+    if any(v.get("failed") for v in theirs.values()) or (src / "game" / "Saved" / "ArtSteps" / "adopting.txt").exists():
+        say(f"art from the line: {src} has a failed or half copied step, making the art here")
+        return stamps
+    if os.path.realpath(src / "game" / "Content") == os.path.realpath(root / "game" / "Content"):
+        return stamps
+    good = {name(s) for s in steps
+            if theirs.get(name(s), {}).get("done") == fingerprint(s, root, raw_root=src)}
+    here = {name(s) for s in steps if stamps.get(name(s), {}).get("done") == prints[name(s)]}
+    if len(good) <= len(here):
+        say(f"art from the line: {src} has no newer art ({len(good)} steps match, {len(here)} up to date here)")
+        return stamps
+    say(f"art from the line: taking {len(good)} steps' art from {src} ({len(here)} were up to date here)")
+    mark = root / "game" / "Saved" / "ArtSteps" / "adopting.txt"
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(str(src), encoding="utf-8")
+    for rel in art_dirs(steps):
+        if not copy(src / rel, root / rel):
+            return {}  # the mark stays: next time nothing is trusted and all art is made again
+    for f in (root / "game" / "Saved").rglob("materials.json"):
+        cache_relocate(f, root)  # textures named by full path in the copy that made them
+    new = {n: dict(v) for n, v in theirs.items()}
+    for s in steps:
+        if name(s) in good:
+            new[name(s)] = {"done": fingerprint(s, root), "when": theirs[name(s)].get("when", ""), "from": str(src)}
+    mark.unlink()
+    return new
 
 
 def art_cache_on():
@@ -1214,6 +1301,8 @@ def main(argv=None):
     p.add_argument("--no-art", action="store_true")
     p.add_argument("--seed-art-cache", action="store_true",
                    help="store the current output of up-to-date cached art steps in the art cache, change nothing else")
+    p.add_argument("--art-from", default=None,
+                   help="a PR test copy whose art to take where it was made from the same inputs (the PR line)")
     p.add_argument("--offline", action="store_true", help="skip the art steps that need internet")
     p.add_argument("--engine", default=DEFAULT_ENGINE)
     p.add_argument("--threads", type=int, default=None,
