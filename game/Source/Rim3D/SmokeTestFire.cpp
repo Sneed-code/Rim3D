@@ -457,9 +457,13 @@ void USmokeTestSubsystem::BuildFirePhases()
 			Fail(FString::Printf(TEXT("fire_burnt: %d burnt and %d ash drawn, the sim has %d and %d"), F->GetBurntDrawn(), F->GetAshDrawn(),
 				static_cast<int32>(Sim->fire().burntCells().size()), AshCells));
 		}
-		if (F->GetSlowestChunkMs() > 50.0)
+		// Switch fireChunkTiming (12-19): the 50 ms is CPU time, so it grows by how busy the PC was (this phase's mean frame
+		// over 50 ms, its 30 ms of sim steps a frame and the drawing); on an idle PC it stays 50. Off: a flat 50 ms.
+		PhaseNumbers.Add(TEXT("busyFactor"), PhaseBusyFactor(50.0f));
+		const double ChunkAllowed = SmokeSwitch(TEXT("fireChunkTiming")) ? 50.0 * PhaseBusyFactor(50.0f) : 50.0;
+		if (F->GetSlowestChunkMs() > ChunkAllowed)
 		{
-			Fail(FString::Printf(TEXT("fire_burnt: a chunk of ground took %.1f ms"), F->GetSlowestChunkMs()));
+			Fail(FString::Printf(TEXT("fire_burnt: a chunk of ground took %.1f ms (%.0f allowed)"), F->GetSlowestChunkMs(), ChunkAllowed));
 		}
 	};
 	Phases.Add(MoveTemp(Burnt));

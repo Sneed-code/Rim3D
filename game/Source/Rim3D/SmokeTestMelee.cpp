@@ -153,6 +153,9 @@ namespace
 		int32 HitsAtStart = 0;
 		int32 OnTimeAtStart = 0;
 		int32 LateAtStart = 0;
+		int32 LateSeen = 0;          // late blows counted so far (swing_flow, frame by frame)
+		int32 LateOnSlowFrames = 0;  // of those, the ones a slow frame explains (meleeSlowFrames switch)
+		float BlowFrameSeconds = 0.0f;  // swing_blow: the frame length when the blow was seen
 		int32 UntimedAtStart = 0;
 		int32 StopsAtStart = 0;
 		int32 ImpactsAtStart = 0;
@@ -342,6 +345,8 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		State->HitsAtStart = W->GetHitsSeen();
 		State->OnTimeAtStart = W->GetHitsOnTime();
 		State->LateAtStart = W->GetHitsLate();
+		State->LateSeen = State->LateAtStart;
+		State->LateOnSlowFrames = 0;
 		State->UntimedAtStart = W->GetHitsUntimed();
 		State->StopsAtStart = W->GetHitStopsPlayed();
 		State->ImpactsAtStart = F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn);
@@ -854,6 +859,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			State->bPaused = true;
 			State->bClipSwing = true;
 			State->ClipToHit = ToHit;
+			State->BlowFrameSeconds = RecentFrameSeconds();
 			B->SetSpeed(0);
 			State->WindupZ = static_cast<float>(MeleeSmokeHand(*Actor).Z);
 		}
@@ -883,10 +889,13 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		if (State->bClipSwing)
 		{
 			// The sim times the clip so that its blow falls on the hit step: on screen it must be at its blow, give or take
-			// four steps (0.13 s).
-			if (FMath::Abs(State->ClipToHit) > 0.13f)
+			// four steps (0.13 s: a 30 fps frame and three steps). Switch meleeSlowFrames: a slower frame than that adds what
+			// it is longer by, since the picture is up to a frame behind (busy PC at 8 to 15 fps, 12-19).
+			const float Allowed = SmokeSwitch(TEXT("meleeSlowFrames")) ? FMath::Max(0.13f, 0.1f + State->BlowFrameSeconds) : 0.13f;
+			if (FMath::Abs(State->ClipToHit) > Allowed)
 			{
-				Fail(FString::Printf(TEXT("swing_blow: when the blow landed the attack clip was %.2f s from its own blow (expected within 0.13)"), State->ClipToHit));
+				Fail(FString::Printf(TEXT("swing_blow: when the blow landed the attack clip was %.2f s from its own blow (expected within %.2f; frame %.0f ms)"),
+					State->ClipToHit, Allowed, State->BlowFrameSeconds * 1000.0f));
 			}
 		}
 		else if (State->WindupZ > 115.0f || State->WindupLean < 8.0f)
@@ -948,6 +957,17 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		// With attack clips the whole body swings by its animation: the right hand's travel shows it.
 		State->bClipSwing = State->bClipSwing || Actor->IsInMotionClip();
 		State->MaxHandMove = FMath::Max(State->MaxHandMove, static_cast<float>(FVector::Dist(MeleeSmokeHand(*Actor), State->HandStart)));
+		// A blow counted late on a frame slower than 30 fps, by no more than that frame's steps on top of the 2.5 allowed
+		// (WeaponDrawSubsystem: late = the picture over 2.5 steps behind the sim's hit), is the slow frame, not the swing.
+		if (const UWeaponDrawSubsystem* W = Weapons(); W && W->GetHitsLate() > State->LateSeen)
+		{
+			const float Frame = RecentFrameSeconds();
+			if (Frame > 1.0f / 30.0f && W->GetMaxStepsBehind() <= 2.5f + Frame * colony::kStepsPerRealSecondAt1x)
+			{
+				State->LateOnSlowFrames += W->GetHitsLate() - State->LateSeen;
+			}
+			State->LateSeen = W->GetHitsLate();
+		}
 	}, [=, this]()
 	{
 		UWeaponDrawSubsystem* W = Weapons();
@@ -964,9 +984,15 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		// Every blow the body shows a swing for lands on time. A blow can also land while the swinger's body plays no swing
 		// (the sim lets a swing finish though a push threw the swinger into a stagger): no moment to time, but most must have one.
-		if (OnTime < Hits - Untimed || Late > 0 || Untimed * 2 > Hits)
+		// Switch meleeSlowFrames: late blows a slow frame explains are reported, not failed (none at 30 fps or faster).
+		const int32 Excused = SmokeSwitch(TEXT("meleeSlowFrames")) ? FMath::Min(Late, State->LateOnSlowFrames) : 0;
+		if (Excused > 0)
 		{
-			Fail(FString::Printf(TEXT("swing_flow: %d blows landed on time, %d late, %d with no swing on screen (the picture was up to %.1f steps behind), expected all on time"), OnTime, Late, Untimed, W->GetMaxStepsBehind()));
+			Notes.Add(FString::Printf(TEXT("swing_flow: %d late blows came on slow frames (under 30 fps) and are not counted"), Excused));
+		}
+		if (OnTime + Excused < Hits - Untimed || Late - Excused > 0 || Untimed * 2 > Hits)
+		{
+			Fail(FString::Printf(TEXT("swing_flow: %d blows landed on time, %d late (%d of them on slow frames), %d with no swing on screen (the picture was up to %.1f steps behind), expected all on time"), OnTime, Late, Excused, Untimed, W->GetMaxStepsBehind()));
 		}
 		if (W->GetHitStopsPlayed() - State->StopsAtStart < Hits)
 		{
