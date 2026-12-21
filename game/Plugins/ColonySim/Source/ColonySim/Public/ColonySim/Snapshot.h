@@ -815,6 +815,8 @@ struct PawnLooksView {
     std::vector<LooksMark> tattoos;
     std::vector<LooksMark> scars;
     std::string creator;  // the character creator's look text (PawnLooks::creator), or empty
+    // Every field, so the drawing can keep what it worked out from a look until any of it changes.
+    bool operator==(const PawnLooksView&) const = default;
 };
 
 // One bill on a work building, in the building's order (first is tried first).

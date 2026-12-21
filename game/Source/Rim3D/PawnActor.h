@@ -50,7 +50,8 @@ public:
 
 	/** Full or simple animation, and how often the mesh updates (0: every frame). Strand hair
 	 *  shows only at full detail. */
-	void SetDetail(ESimPawnDetail InDetail, float TickInterval);
+	/** `DrawnInterval`: seconds between poses of the MakeHuman body that copies the hidden one (0 every frame). */
+	void SetDetail(ESimPawnDetail InDetail, float TickInterval, float DrawnInterval = 0.0f);
 
 	/** Plays the short animation for what the pawn did (picked up, put down). */
 	void PlayAction(colony::PawnAction Action);
@@ -523,6 +524,12 @@ private:
 	FSimPawnApparel Apparel;
 	TMap<uint32, FString> GarmentCuts;
 	uint32 GarmentMorphHash = 0;
+	/** The shapes any worn garment, limb or stump end really has, and what each was last set to: the rest of the body's
+	 *  shapes (a talking face) never touch the clothes. Gathered again when GarmentMorphHash is 0. */
+	TArray<FName> GarmentShapeNames;
+	TArray<float> GarmentShapeValues;
+	bool bGarmentShapesKept = false;
+	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */

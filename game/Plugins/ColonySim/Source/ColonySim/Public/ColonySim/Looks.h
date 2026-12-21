@@ -22,6 +22,7 @@ struct LooksColor {
     float r = 0.0f;  // 0 to 1, sRGB
     float g = 0.0f;
     float b = 0.0f;
+    bool operator==(const LooksColor&) const = default;
 };
 
 // Where on the skin a tattoo or scar sits (V1). Hands count as arms, feet as legs; eyes, ears,
@@ -37,6 +38,7 @@ struct LooksMark {
     float u = 0.5f;
     float v = 0.5f;
     float size = 1.0f;
+    bool operator==(const LooksMark&) const = default;
 };
 
 struct PawnLooks {

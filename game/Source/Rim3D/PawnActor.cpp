@@ -9,9 +9,11 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/MorphTarget.h"
 #include "Animation/PoseSnapshot.h"
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
+#include "CrowdTiming.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
@@ -770,7 +772,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 }
 
-void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval)
+void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval, float DrawnInterval)
 {
 	if (Detail != InDetail)
 	{
@@ -785,6 +787,12 @@ void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval)
 	if (!FMath::IsNearlyEqual(Body->GetComponentTickInterval(), TickInterval))
 	{
 		Body->SetComponentTickInterval(TickInterval);
+	}
+	// A limp body moves with the physics every frame, however far.
+	const float MeshInterval = bRagdoll ? 0.0f : DrawnInterval;
+	if (MakeHumanMesh && !FMath::IsNearlyEqual(MakeHumanMesh->GetComponentTickInterval(), MeshInterval))
+	{
+		MakeHumanMesh->SetComponentTickInterval(MeshInterval);
 	}
 }
 
@@ -2351,6 +2359,31 @@ void ASimPawnActor::StyleGarment(UMeshComponent* Mesh, const FSimWornPiece& Piec
 	Mesh->SetCustomPrimitiveDataFloat(MakeHumanGarmentPuffWaistIndex, Piece.PuffWaist);
 }
 
+void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const
+{
+	for (UMeshComponent* Worn : WornMeshes)
+	{
+		if (USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Worn))
+		{
+			Out.Add(Garment);
+		}
+	}
+	for (USkeletalMeshComponent* Limb : LimbMeshes)
+	{
+		if (Limb)
+		{
+			Out.Add(Limb);  // an artificial limb follows the body's build like a garment
+		}
+	}
+	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
+	{
+		if (End.IsValid())
+		{
+			Out.Add(End.Get());  // and so does a stump end
+		}
+	}
+}
+
 void ASimPawnActor::SyncGarmentMorphs()
 {
 	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
@@ -2358,6 +2391,73 @@ void ASimPawnActor::SyncGarmentMorphs()
 		return;
 	}
 	const TMap<FName, float>& Curves = MakeHumanMesh->GetMorphTargetCurves();
+	const bool bKeep = CrowdTiming::SavingsOn();
+	if (bKeep != bGarmentShapesKept)
+	{
+		bGarmentShapesKept = bKeep;
+		GarmentMorphHash = 0;
+	}
+	if (bKeep)
+	{
+		TArray<USkeletalMeshComponent*, TInlineAllocator<16>> Followers;
+		if (GarmentMorphHash == 0)
+		{
+			// New followers: which shapes their meshes have, all of them set from the body's.
+			GarmentMorphHash = 1;
+			GarmentShapeNames.Reset();
+			GarmentShapeValues.Reset();
+			GatherMorphFollowers(Followers);
+			TSet<FName> Names;
+			for (USkeletalMeshComponent* Follower : Followers)
+			{
+				Follower->ClearMorphTargets();
+				if (const USkeletalMesh* Asset = Follower->GetSkeletalMeshAsset())
+				{
+					for (const TObjectPtr<UMorphTarget>& Morph : Asset->GetMorphTargets())
+					{
+						if (Morph)
+						{
+							Names.Add(Morph->GetFName());
+						}
+					}
+				}
+			}
+			for (const FName Name : Names)
+			{
+				const float* Value = Curves.Find(Name);
+				GarmentShapeNames.Add(Name);
+				GarmentShapeValues.Add(Value ? *Value : 0.0f);
+				if (Value)
+				{
+					for (USkeletalMeshComponent* Follower : Followers)
+					{
+						Follower->SetMorphTarget(Name, *Value, false);
+					}
+				}
+			}
+			GarmentBendWeights.Reset();  // cleared with the rest: UpdateGarmentBends sets them again
+			return;
+		}
+		for (int32 I = 0; I < GarmentShapeNames.Num(); ++I)
+		{
+			const float* Found = Curves.Find(GarmentShapeNames[I]);
+			const float Value = Found ? *Found : 0.0f;
+			if (FMath::Abs(Value - GarmentShapeValues[I]) <= 0.0005f)
+			{
+				continue;
+			}
+			GarmentShapeValues[I] = Value;
+			if (Followers.IsEmpty())
+			{
+				GatherMorphFollowers(Followers);
+			}
+			for (USkeletalMeshComponent* Follower : Followers)
+			{
+				Follower->SetMorphTarget(GarmentShapeNames[I], Value, false);
+			}
+		}
+		return;
+	}
 	uint32 Hash = static_cast<uint32>(Curves.Num()) + 1u;
 	for (const TPair<FName, float>& Morph : Curves)
 	{
@@ -2368,31 +2468,14 @@ void ASimPawnActor::SyncGarmentMorphs()
 		return;
 	}
 	GarmentMorphHash = Hash;
-	TArray<UMeshComponent*, TInlineAllocator<16>> Followers;
-	for (UMeshComponent* Mesh : WornMeshes)
+	TArray<USkeletalMeshComponent*, TInlineAllocator<16>> Followers;
+	GatherMorphFollowers(Followers);
+	for (USkeletalMeshComponent* Follower : Followers)
 	{
-		Followers.Add(Mesh);
-	}
-	for (USkeletalMeshComponent* Limb : LimbMeshes)
-	{
-		Followers.Add(Limb);  // an artificial limb follows the body's build like a garment
-	}
-	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
-	{
-		if (End.IsValid())
+		Follower->ClearMorphTargets();
+		for (const TPair<FName, float>& Morph : Curves)
 		{
-			Followers.Add(End.Get());  // and so does a stump end
-		}
-	}
-	for (UMeshComponent* Mesh : Followers)
-	{
-		if (USkeletalMeshComponent* Garment = Cast<USkeletalMeshComponent>(Mesh))
-		{
-			Garment->ClearMorphTargets();
-			for (const TPair<FName, float>& Morph : Curves)
-			{
-				Garment->SetMorphTarget(Morph.Key, Morph.Value, false);
-			}
+			Follower->SetMorphTarget(Morph.Key, Morph.Value, false);
 		}
 	}
 	GarmentBendWeights.Reset();  // cleared with the rest: UpdateGarmentBends sets them again
@@ -2720,6 +2803,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 {
 	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
 	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+	RIM_CROWD_SCOPE(LiveFace);
 	const bool bPreview = FacePreview.IsOn() && Mesh && Mesh->GetSkeletalMeshAsset();
 	bool bWanted = bPreview || (bLiveFaceEnabled && GPawnLiveFace.GetValueOnGameThread() != 0 && Mesh && Mesh->GetSkeletalMeshAsset() && Library.IsLoaded());
 	if (bWanted && !bPreview)
@@ -2755,6 +2839,12 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	if (!bLiveFaceActive)
 	{
 		LiveFaceRandom.Initialize(static_cast<int32>(FCrc::StrCrc32(*GetName())));
+	}
+	else if (!bPreview && CrowdTiming::SavingsOn() && !Mesh->WasRecentlyRendered(0.25f))
+	{
+		// Near but not drawn (behind the camera): the face keeps its last look until it is seen again.
+		LipSyncShare = 0.0f;
+		return;
 	}
 	bLiveFaceActive = true;
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
