@@ -1,10 +1,10 @@
 # Cleans up video-mocap clips for the game (docs/design/mocap-clips.md): cuts each clip into its pieces, centres it on
 # the origin facing the rest pose's way (what tools/makehuman/clip_prep.py does), keeps looping pieces in place with a
-# seamless loop, and writes one game-ready FBX (Mixamo skeleton, no mesh) per piece and person. Pair clips (two people)
+# seamless loop, and writes one game-ready FBX (Mixamo skeleton with the retarget's body mesh) per piece and person. Pair clips (two people)
 # are moved by the initiator's transform only, so the partner keeps its offset and facing.
 #   blender -b --python tools/mocap/clip_clean.py -- <assets/mocap_clips.json> <mocap out folder> <output folder> [clip ...]
 # <mocap out folder>/<video>/<video>[_p1|_p2]_mixamo_retargeted.fbx are the FlowHMR results (tools/mocap/README.md).
-# Writes <output folder>/<Name>/<Name>.fbx (and, with MOCAP_CHECK_DIR set, a copy with the body mesh there) and <output folder>/clean_report.json (pair offsets, loop pops, foot slide).
+# Writes <output folder>/<Name>/<Name>.fbx (and, with MOCAP_CHECK_DIR set, a copy there for check renders) and <output folder>/clean_report.json (pair offsets, loop pops, foot slide).
 import json
 import math
 import os
@@ -116,19 +116,15 @@ def mocapWrite(arm, names, locs, rots, out_path):
     scene.render.fps = FPS
     scene.frame_start, scene.frame_end = 1, n
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    bpy.ops.object.select_all(action="DESELECT")
-    arm.select_set(True)
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.export_scene.fbx(filepath=out_path, use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False,
+    # With the retarget's body mesh: the MakeHumanArt -Clips import makes a skeletal mesh from the file (as the earlier
+    # mocap entries, which carry their mesh).
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.fbx(filepath=out_path, use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
                              bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False,
-                             bake_anim_simplify_factor=0.0)
+                             bake_anim_simplify_factor=0.0, mesh_smooth_type="FACE")
     if os.environ.get("MOCAP_CHECK_DIR"):
-        # A copy with the retarget's body mesh, only for check renders.
-        check = os.path.join(os.environ["MOCAP_CHECK_DIR"], os.path.basename(out_path))
-        bpy.ops.object.select_all(action="SELECT")
-        bpy.ops.export_scene.fbx(filepath=check, use_selection=True, object_types={"ARMATURE", "MESH"},
-                                 add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=False,
-                                 bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0)
+        import shutil
+        shutil.copy2(out_path, os.path.join(os.environ["MOCAP_CHECK_DIR"], os.path.basename(out_path)))
 
 
 def mocapLoopPoints(arm, first, last):

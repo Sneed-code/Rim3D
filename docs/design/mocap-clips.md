@@ -19,7 +19,7 @@ the list with each clip's use is `Mocap/README.md`. The videos are never in Git.
 3. **Clean-up.** `tools/mocap/clip_clean.py` (Blender 4.5) cuts each video's result into the pieces listed in
    `assets/mocap_clips.json` (seconds from/to), centres each piece on the origin facing the rest pose's way, keeps loop
    pieces in place (hip drift removed) and eases their last 0.4 s into the first pose so they loop without a pop, and
-   writes `<Name>/<Name>.fbx` (skeleton only). Pairs are moved by the initiator's transform only, so `<Name>Partner`
+   writes `<Name>/<Name>.fbx` (skeleton and body mesh). Pairs are moved by the initiator's transform only, so `<Name>Partner`
    keeps its offset and facing: both play from the same spot and facing and stay in contact.
    `clean_report.json` lists per clip its length, loop pop (degrees before easing), worst planted-toe slide and,
    for pairs, the partner's start offset.
