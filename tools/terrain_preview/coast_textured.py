@@ -26,7 +26,65 @@ CROP_MODELS = {"Plant_Corn": ("grass_medium_02", 2.2), "Plant_Rice": ("grass_ber
 # Wild plants: stand-in Poly Haven model and full-grown height in metres (grass is the random cover instead).
 PLANT_MODELS = {"Plant_TreeOak": ("tree_small_02", 9.0), "Plant_TreePoplar": ("island_tree_02", 12.0),
                 "Plant_Bush": ("shrub_02", 1.3), "Plant_Brambles": ("shrub_04", 0.9), "Plant_Berry": ("shrub_04", 1.0)}
+PLANT_MODELS.update({"Plant_TreePalm": ("palm", 11.0), "Plant_TreeCecropia": ("island_tree_01", 13.0),
+                     "Plant_TreeTeak": ("island_tree_02", 14.0)})
 TREE_FALLBACK = ("island_tree_01", 10.0)
+
+
+def palm_mesh(tex_dir):
+    """A coconut palm built here (no free scanned palm exists): a leaning ringed trunk in scanned bark, 16 drooping
+    fronds of leaflets. One unit tall; scaled to the plant's height when placed."""
+    verts, faces, mats = [], [], []
+    seg, ring = 14, 8
+    def trunk_at(t):
+        return (0.10 * t * t, 0.0, t * 0.92)
+    for k in range(seg + 1):
+        t = k / seg
+        cx, cy, cz = trunk_at(t)
+        r = 0.022 - 0.008 * t + (0.002 if k % 2 else 0.0)
+        for a in range(ring):
+            ang = 2 * math.pi * a / ring
+            verts.append((cx + r * math.cos(ang), cy + r * math.sin(ang), cz))
+    for k in range(seg):
+        for a in range(ring):
+            i0, i1 = k * ring + a, k * ring + (a + 1) % ring
+            faces.append((i0, i1, i1 + ring, i0 + ring)); mats.append(0)
+    tx, ty, tz = trunk_at(1.0)
+    rnd = random.Random(11)
+    for f in range(16):
+        az = 2 * math.pi * f / 16 + rnd.uniform(-0.15, 0.15)
+        up = rnd.uniform(0.15, 0.55)
+        length = rnd.uniform(0.32, 0.42)
+        dx, dy = math.cos(az), math.sin(az)
+        sx, sy = -dy, dx
+        n = 18
+        spine = []
+        for k in range(n + 1):
+            u = k / n
+            spine.append((tx + dx * length * u, ty + dy * length * u, tz + length * (up * u - 0.9 * u * u)))
+        for k in range(1, n):
+            u = k / n
+            px, py, pz = spine[k]
+            qx, qy, qz = spine[k + 1]
+            leaf = 0.13 * length * (1.0 - 0.6 * u) * (0.6 + 0.4 * math.sin(math.pi * min(1.0, u * 1.3)))
+            for side in (-1, 1):
+                ox, oy = sx * side * leaf + dx * leaf * 0.35, sy * side * leaf + dy * leaf * 0.35
+                b = len(verts)
+                verts += [(px, py, pz), (qx, qy, qz), (qx + ox, qy + oy, qz - leaf * 0.45), (px + ox, py + oy, pz - leaf * 0.5)]
+                faces.append((b, b + 1, b + 2, b + 3)); mats.append(1)
+    me = bpy.data.meshes.new("palm")
+    me.from_pydata(verts, [], faces)
+    bark = textured("palmBark", tex_dir, "bark_brown_02", 0.6, (0.9, 0.85, 0.78))
+    leaf = bpy.data.materials.new("palmLeaf")
+    bsdf = leaf.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (0.11, 0.22, 0.05, 1)
+    bsdf.inputs["Roughness"].default_value = 0.55
+    me.materials.append(bark)
+    me.materials.append(leaf)
+    for poly, m in zip(me.polygons, mats):
+        poly.material_index = m
+    zs = [v[2] for v in verts]
+    return me, max(zs) - min(zs)
 # Ground layers: texture id, metres per repeat.
 LAYERS = [("sand", "coast_sand_01", 3.0), ("wet", "coast_sand_02", 3.0), ("reef", "coral_mud_01", 2.5), ("rocky", "low_tide_rocks", 3.0),
           ("grass", "aerial_grass_rock", 4.0), ("forest", "forrest_ground_01", 3.0), ("rock", "rock_face", 5.0), ("farm", "farm_soil", 2.5)]
@@ -53,6 +111,78 @@ def tex_node(nt, path, colour, vector):
     n.projection_blend = 0.25
     nt.links.new(vector, n.inputs["Vector"])
     return n
+
+
+ROCK_SCANS = [("rock_face", 5.0), ("rock_wall_08", 4.0), ("rock_06", 3.0)]
+
+
+def rock_layer(nt, tex_dir, table):
+    """Rock as the game's rock material does it: several scans at different scales mixed by a slow world noise,
+    broad light and dark patches, faint warped strata, and wet dark rock just over the water."""
+    coord = nt.nodes.new("ShaderNodeTexCoord").outputs["Object"]
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.035
+    noise.inputs["Detail"].default_value = 3.0
+    nt.links.new(coord, noise.inputs["Vector"])
+    col = rough = nor = None
+    for k, (tid, scale) in enumerate(ROCK_SCANS):
+        vec = mapping(nt, scale)
+        dn, rn, nn = (tex_node(nt, f"{tex_dir}/{tid}/{m}.jpg", m == "diff", vec) for m in ("diff", "rough", "nor"))
+        if col is None:
+            col, rough, nor = dn.outputs["Color"], rn.outputs["Color"], nn.outputs["Color"]
+            continue
+        fac = nt.nodes.new("ShaderNodeMapRange")
+        fac.inputs["From Min"].default_value = 0.38 + 0.1 * k
+        fac.inputs["From Max"].default_value = 0.52 + 0.1 * k
+        nt.links.new(noise.outputs["Fac"], fac.inputs["Value"])
+        outs = []
+        for prev, new in ((col, dn.outputs["Color"]), (rough, rn.outputs["Color"]), (nor, nn.outputs["Color"])):
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = 'RGBA'
+            nt.links.new(fac.outputs["Result"], mx.inputs["Factor"])
+            nt.links.new(prev, mx.inputs["A"])
+            nt.links.new(new, mx.inputs["B"])
+            outs.append(mx.outputs["Result"])
+        col, rough, nor = outs
+    # tone = (1 + 0.3 (noise - 0.5)) * (1 + 0.1 sin((z + 3 noise) * 2.5)) * (z < table + 0.9 ? 0.55 : 1), smoothed.
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(coord, sep.inputs["Vector"])
+    def math_node(op, a, b):
+        m = nt.nodes.new("ShaderNodeMath")
+        m.operation = op
+        for idx, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                m.inputs[idx].default_value = v
+            else:
+                nt.links.new(v, m.inputs[idx])
+        return m.outputs[0]
+    warp = math_node('MULTIPLY_ADD', noise.outputs["Fac"], 3.0)
+    nt.links.new(sep.outputs["Z"], warp.node.inputs[2])
+    band = math_node('SINE', math_node('MULTIPLY', warp, 2.5), 0.0)
+    strata = math_node('MULTIPLY_ADD', band, 0.1)
+    strata.node.inputs[2].default_value = 1.0
+    patch = math_node('MULTIPLY_ADD', noise.outputs["Fac"], 0.3)
+    patch.node.inputs[2].default_value = 0.85
+    wetf = nt.nodes.new("ShaderNodeMapRange")
+    wetf.inputs["From Min"].default_value = table + 0.4
+    wetf.inputs["From Max"].default_value = table + 1.2
+    wetf.inputs["To Min"].default_value = 0.5
+    wetf.inputs["To Max"].default_value = 1.0
+    nt.links.new(sep.outputs["Z"], wetf.inputs["Value"])
+    tone = math_node('MULTIPLY', math_node('MULTIPLY', strata, patch), wetf.outputs["Result"])
+    tinted = nt.nodes.new("ShaderNodeMix")
+    tinted.data_type = 'RGBA'
+    tinted.blend_type = 'MULTIPLY'
+    tinted.inputs["Factor"].default_value = 1.0
+    nt.links.new(col, tinted.inputs["A"])
+    nt.links.new(tone, tinted.inputs["B"])
+    wet_rough = nt.nodes.new("ShaderNodeMix")
+    wet_rough.data_type = 'RGBA'
+    wet_rough.blend_type = 'MULTIPLY'
+    wet_rough.inputs["Factor"].default_value = 1.0
+    nt.links.new(rough, wet_rough.inputs["A"])
+    nt.links.new(wetf.outputs["Result"], wet_rough.inputs["B"])
+    return tinted.outputs["Result"], wet_rough.outputs["Result"], nor
 
 
 def mapping(nt, scale):
@@ -150,7 +280,7 @@ def ground(d, tex_dir, crops):
     if rock_idx:
         sm = ob.modifiers.new("smooth", 'SMOOTH')
         sm.factor = 0.9
-        sm.iterations = 8
+        sm.iterations = 24
         sm.vertex_group = "rock"
         tx = bpy.data.textures.new("rockNoise", 'CLOUDS')
         tx.noise_scale = 3.0
@@ -160,6 +290,16 @@ def ground(d, tex_dir, crops):
         dp.texture_coords = 'GLOBAL'
         dp.vertex_group = "rock"
         dp.direction = 'NORMAL'
+        # Larger lumps and ledges, so the 1 m columns don't read as ribs.
+        tx2 = bpy.data.textures.new("rockLumps", 'VORONOI')
+        tx2.noise_scale = 7.0
+        dp2 = ob.modifiers.new("lumps", 'DISPLACE')
+        dp2.texture = tx2
+        dp2.strength = 2.2
+        dp2.mid_level = 0.3
+        dp2.texture_coords = 'GLOBAL'
+        dp2.vertex_group = "rock"
+        dp2.direction = 'NORMAL'
     m = bpy.data.materials.new("groundMat")
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
@@ -175,12 +315,13 @@ def ground(d, tex_dir, crops):
     noise.inputs["Scale"].default_value = 0.35
     col = rough = nor = None
     for k, (name, tid, scale) in enumerate(LAYERS):
-        vec = mapping(nt, scale)
-        dn = tex_node(nt, f"{tex_dir}/{tid}/diff.jpg", True, vec)
-        rn = tex_node(nt, f"{tex_dir}/{tid}/rough.jpg", False, vec)
-        nn = tex_node(nt, f"{tex_dir}/{tid}/nor.jpg", False, vec)
+        if name == "rock":
+            outs3 = rock_layer(nt, tex_dir, table)
+        else:
+            vec = mapping(nt, scale)
+            outs3 = tuple(tex_node(nt, f"{tex_dir}/{tid}/{m}.jpg", m == "diff", vec).outputs["Color"] for m in ("diff", "rough", "nor"))
         if col is None:
-            col, rough, nor = dn.outputs["Color"], rn.outputs["Color"], nn.outputs["Color"]
+            col, rough, nor = outs3
             continue
         # Sharpen the weight with the noise: factor = clamp((w - 0.5 + 0.6 * (noise - 0.5)) * 3 + 0.5).
         mth = nt.nodes.new("ShaderNodeMath")
@@ -197,7 +338,7 @@ def ground(d, tex_dir, crops):
         fac.inputs["From Max"].default_value = 0.6
         nt.links.new(mth.outputs[0], fac.inputs["Value"])
         outs = []
-        for prev, new, kind in ((col, dn.outputs["Color"], 'RGBA'), (rough, rn.outputs["Color"], 'RGBA'), (nor, nn.outputs["Color"], 'RGBA')):
+        for prev, new, kind in ((col, outs3[0], 'RGBA'), (rough, outs3[1], 'RGBA'), (nor, outs3[2], 'RGBA')):
             mx = nt.nodes.new("ShaderNodeMix")
             mx.data_type = kind
             nt.links.new(fac.outputs["Result"], mx.inputs["Factor"])
@@ -343,7 +484,7 @@ def main():
         if far > (300 if full > 3 else grass_r * 1.5):
             continue
         if model not in plant_models:
-            plant_models[model] = load_model(models_dir, model)
+            plant_models[model] = palm_mesh(tex_dir) if model == "palm" else load_model(models_dir, model)
         got = plant_models[model]
         if not got:
             continue

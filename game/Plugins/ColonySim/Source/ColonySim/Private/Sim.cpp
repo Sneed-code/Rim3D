@@ -235,6 +235,8 @@ std::optional<WorldSite> simStartSite(const World* world) {
 // The sea coast (docs/design/coast-farms.md): forced by the settings, else toward the world tile's sea or lake
 // neighbours, more of the map under water the more of them there are.
 void simCoast(MapSettings& map, const SimSettings& settings, const std::optional<WorldSite>& site, const TerrainRules& rules) {
+    // Reefs need warm sea; a map with no world tile (tools, tests) keeps them.
+    map.coastReefs = !site || site->temperature >= rules.coastReefMinTempC;
     if (settings.coastDeg == settings.coastDeg && settings.coastShare > 0.0f) {
         map.coastDeg = settings.coastDeg;
         map.coastShare = settings.coastShare;

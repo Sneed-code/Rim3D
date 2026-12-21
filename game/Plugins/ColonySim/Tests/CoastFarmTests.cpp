@@ -106,6 +106,31 @@ TEST_CASE("a coast map has beach, lagoon, reef and deep sea on its sea side, and
     }
 }
 
+TEST_CASE("a cool sea has no reef: a narrow wading shelf, then the slope down") {
+    COAST_REQUIRE(coastFarmRules().coastShape.on);
+    CHECK(coastFarmRules().coastReefMinTempC > 15.0f);
+    MapSettings s{1024, 1024, 42};
+    s.terrainRules = &coastFarmRules();
+    s.coastDeg = 0.0f;
+    s.coastShare = 0.25f;
+    s.coastReefs = false;
+    const Map cool(s);
+    const MapCoast& coast = cool.coast();
+    COAST_REQUIRE(coast.on);
+    CHECK(coast.reefMaxM == 0.0f);
+    CHECK(coast.lagoonMaxM < coastFarmRules().coastShape.lagoonMaxM);
+    int reef = 0, deep = 0;
+    for (int y = 0; y < cool.height(); y += 4) {
+        for (int x = 0; x < cool.width(); x += 4) {
+            const CoastZone z = coast.at(static_cast<float>(x), static_cast<float>(y)).zone;
+            reef += z == CoastZone::ReefCrest || z == CoastZone::ForeReef;
+            deep += z == CoastZone::Deep;
+        }
+    }
+    CHECK(reef == 0);
+    CHECK(deep > 1000);
+}
+
 TEST_CASE("a coast is the same every time and goes on past the map's edge") {
     const auto a = coastFarmMap(7, 90.0f);
     const auto b = coastFarmMap(7, 90.0f);

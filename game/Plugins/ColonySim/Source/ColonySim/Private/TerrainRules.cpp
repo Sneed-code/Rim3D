@@ -65,6 +65,9 @@ void terrainRulesReadCoast(const Def& d, TerrainRules& r) {
     c.beachMaxM = std::max(c.beachMinM, terrainRulesNum(d, b + "beachMaxM", 38));
     // The beach top stays under the generator's sand line (1.2 m over the water table).
     c.beachTopM = std::clamp(terrainRulesNum(d, b + "beachTopM", 1.0), 0.3f, 1.15f);
+    // The slope through the waterline (rise per metre), the same on both sides, so the water's edge falls between
+    // cells wherever the shore line runs and never steps along the 1 m grid.
+    c.foreshoreGrade = std::clamp(terrainRulesNum(d, b + "foreshoreGrade", 0.06), 0.01f, 0.3f);
     c.backM = std::max(4.0f, terrainRulesNum(d, b + "backM", 50));
     c.backGrade = std::clamp(terrainRulesNum(d, b + "backGrade", 0.03), 0.0f, 0.2f);
     c.duneM = std::clamp(terrainRulesNum(d, b + "duneM", 1.4), 0.0f, 4.0f);
@@ -89,6 +92,8 @@ void terrainRulesReadCoast(const Def& d, TerrainRules& r) {
     r.coastShareMin = std::clamp(terrainRulesNum(d, "coast.shareMin", 0.12), 0.0f, 0.45f);
     r.coastShareMax = std::clamp(terrainRulesNum(d, "coast.shareMax", 0.3), r.coastShareMin, 0.45f);
     r.coastKeepMiddleM = std::max(0.0f, terrainRulesNum(d, "coast.keepMiddleM", 190));
+    r.coastReefMinTempC = terrainRulesNum(d, "coast.reefMinTempC", 20);
+    r.coastCoolShelfShare = std::clamp(terrainRulesNum(d, "coast.coolShelfShare", 0.3), 0.0f, 1.0f);
 
     for (const std::string& group : d.keys("coast.props")) {
         const std::string p = "coast.props." + group + ".";

@@ -202,7 +202,7 @@ Map::Map(const MapSettings& settings)
     solids_->resize(width_, height_);
     if (!settings.flat && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
         coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
-                             width_, height_, seed_);
+                             width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
     }
     if (!settings.flat) {
         generate(settings.terrainRules);

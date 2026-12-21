@@ -89,6 +89,9 @@ struct MapSettings {
     // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
     float coastDeg = std::numeric_limits<float>::quiet_NaN();
     float coastShare = 0.0f;
+    // Coral reefs and their lagoon only where the sea is warm (the tile's yearly mean); a cool coast gets a narrow
+    // wading shelf, then the slope down to the sea.
+    bool coastReefs = true;
 
 };
 
@@ -125,7 +128,7 @@ struct COLONY_API MapCoast {
     float waterTable = 0.0f;
     // Shape, metres (TerrainRules "coast").
     float bayM = 0.0f, baySpanM = 1.0f, coveM = 0.0f, coveSpanM = 1.0f;
-    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, backM = 1.0f, backGrade = 0.0f;
+    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, foreshoreGrade = 0.06f, backM = 1.0f, backGrade = 0.0f;
     float duneM = 0.0f, duneWidthM = 1.0f, duneSpanM = 1.0f;
     float wrackM = 0.0f;
     float lagoonMinM = 0.0f, lagoonMaxM = 0.0f, lagoonDepthMinM = 0.0f, lagoonDepthMaxM = 0.0f;
@@ -145,7 +148,8 @@ struct COLONY_API MapCoast {
     float ground(const Here& h, float land) const;
 };
 // A map's coast from the rules' shape, the way to the sea (degrees, NaN for none) and the share of the map under sea.
-COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed);
+COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed,
+                                 bool reefs = true, float coolShelfShare = 0.3f);
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this

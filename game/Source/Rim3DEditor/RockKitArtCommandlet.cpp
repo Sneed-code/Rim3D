@@ -112,13 +112,27 @@ namespace
 
 	// Photo detail: a scanned rock texture (the terrain's own rock layer) laid on in world space from three
 	// sides, so every kit piece gets fine grain that never lines up with its neighbours' (no repeated seams).
+	// Against tiling: a second, coarser and turned sampling is mixed in by a slow world-space noise, which also
+	// lightens and darkens the rock in broad patches; strata are faint level bands, warped by the same noise.
 	// Astra's baked maps stay the base; the detail only modulates them.
 	const TCHAR* const RockKitDetailColour = TEXT(
 		"float3 w = pow(abs(N), 4.0); w /= max(w.x + w.y + w.z, 1e-4);\n"
 		"float3 p = WP * Scale;\n"
-		"float3 c = Texture2DSample(Tex, TexSampler, p.yz).rgb * w.x + Texture2DSample(Tex, TexSampler, p.xz).rgb * w.y + Texture2DSample(Tex, TexSampler, p.xy).rgb * w.z;\n"
+		"float3 q = WP * (Scale * 0.37) + float3(17.3, 5.1, 11.7);\n"
+		"float3 c1 = Texture2DSample(Tex, TexSampler, p.yz).rgb * w.x + Texture2DSample(Tex, TexSampler, p.xz).rgb * w.y + Texture2DSample(Tex, TexSampler, p.xy).rgb * w.z;\n"
+		"float3 c2 = Texture2DSample(Tex, TexSampler, q.zy).rgb * w.x + Texture2DSample(Tex, TexSampler, q.zx).rgb * w.y + Texture2DSample(Tex, TexSampler, q.yx).rgb * w.z;\n"
+		"float3 g = WP * MacroScale; float3 i = floor(g); float3 u = frac(g); u = u * u * (3.0 - 2.0 * u);\n"
+		"float4 k = float4(12.9898, 78.233, 37.719, 43758.5453);\n"
+		"float n000 = frac(sin(dot(i, k.xyz)) * k.w), n100 = frac(sin(dot(i + float3(1, 0, 0), k.xyz)) * k.w);\n"
+		"float n010 = frac(sin(dot(i + float3(0, 1, 0), k.xyz)) * k.w), n110 = frac(sin(dot(i + float3(1, 1, 0), k.xyz)) * k.w);\n"
+		"float n001 = frac(sin(dot(i + float3(0, 0, 1), k.xyz)) * k.w), n101 = frac(sin(dot(i + float3(1, 0, 1), k.xyz)) * k.w);\n"
+		"float n011 = frac(sin(dot(i + float3(0, 1, 1), k.xyz)) * k.w), n111 = frac(sin(dot(i + float3(1, 1, 1), k.xyz)) * k.w);\n"
+		"float n = lerp(lerp(lerp(n000, n100, u.x), lerp(n010, n110, u.x), u.y), lerp(lerp(n001, n101, u.x), lerp(n011, n111, u.x), u.y), u.z);\n"
+		"float3 c = lerp(c1, c2, smoothstep(0.3, 0.7, n));\n"
+		"float band = sin((WP.z + (n - 0.5) * StrataWarp) * StrataFreq) * sin((WP.z + 37.0) * StrataFreq * 0.43);\n"
+		"float tone = (1.0 + MacroAmount * (n - 0.5) * 2.0) * (1.0 + StrataAmount * band);\n"
 		"float lum = dot(c, float3(0.3, 0.59, 0.11));\n"
-		"float3 f = lerp(clamp(lum / Mean, 0.35, 1.9).xxx, clamp(c / Mean, 0.3, 2.0), ColourMix);\n"
+		"float3 f = lerp(clamp(lum / Mean, 0.35, 1.9).xxx, clamp(c / Mean, 0.3, 2.0), ColourMix) * tone;\n"
 		"return float4(lerp(float3(1, 1, 1), f, Strength), (Mean - lum) * RoughVar * Strength);\n");
 	const TCHAR* const RockKitDetailNormal = TEXT(
 		"float3 w = pow(abs(N), 4.0); w /= max(w.x + w.y + w.z, 1e-4);\n"
@@ -230,6 +244,12 @@ namespace
 		RockKitInput(DetailColour, TEXT("ColourMix"), RockKitScalar(Material, TEXT("DetailColourMix"), 0.2f, -1200, 1700));
 		RockKitInput(DetailColour, TEXT("RoughVar"), RockKitScalar(Material, TEXT("DetailRoughVar"), 0.5f, -1200, 1800));
 		RockKitInput(DetailColour, TEXT("Strength"), RockKitScalar(Material, TEXT("DetailStrength"), 0.4f, -1200, 1900));
+		// Broad patches about 15 m across (world units are cm); strata about every 2.5 m, warped up to 3 m.
+		RockKitInput(DetailColour, TEXT("MacroScale"), RockKitScalar(Material, TEXT("MacroScale"), 1.0f / 1500.0f, -1500, 2200));
+		RockKitInput(DetailColour, TEXT("MacroAmount"), RockKitScalar(Material, TEXT("MacroAmount"), 0.15f, -1500, 2300));
+		RockKitInput(DetailColour, TEXT("StrataFreq"), RockKitScalar(Material, TEXT("StrataFreq"), 0.025f, -1500, 2400));
+		RockKitInput(DetailColour, TEXT("StrataAmount"), RockKitScalar(Material, TEXT("StrataAmount"), 0.08f, -1500, 2500));
+		RockKitInput(DetailColour, TEXT("StrataWarp"), RockKitScalar(Material, TEXT("StrataWarp"), 300.0f, -1500, 2600));
 		auto* DetailRgb = RockKitNode<UMaterialExpressionComponentMask>(Material, -600, 1300);
 		DetailRgb->R = DetailRgb->G = DetailRgb->B = true;
 		DetailRgb->A = false;

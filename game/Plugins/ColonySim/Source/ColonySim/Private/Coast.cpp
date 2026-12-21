@@ -94,7 +94,7 @@ MapCoast::Here MapCoast::at(float x, float y) const {
         h.zone = CoastZone::ReefCrest;
     } else {
         const float depth = h.reef ? reefDepthM + (s - h.lagoonW - h.reefW) * foreGrade : h.lagoonDepth + (s - h.lagoonW) * foreGrade;
-        h.zone = depth < seaDepthM * 0.85f ? CoastZone::ForeReef : CoastZone::Deep;
+        h.zone = h.reef && depth < seaDepthM * 0.85f ? CoastZone::ForeReef : CoastZone::Deep;
     }
     return h;
 }
@@ -107,12 +107,14 @@ float MapCoast::ground(const Here& h, float land) const {
     if (s < 0.0f) {
         const float in = -s;  // metres inland of the waterline
         const float steep = 1.0f + 1.2f * h.rockyAmt;
-        const float beach = waterTable + 0.05f + beachTopM * coastSmooth(coastClamp01(steep * in / h.beachW));
+        // A straight foreshore through the waterline, eased up into the beach top.
+        const float grade = std::min(foreshoreGrade * steep, 0.8f * beachTopM / h.beachW);
+        const float beach = waterTable + grade * in + (beachTopM - grade * h.beachW) * coastSmooth(coastClamp01(steep * in / h.beachW));
         if (in <= h.beachW) {
             return beach;
         }
         const float past = in - h.beachW;
-        float target = waterTable + 0.05f + beachTopM + past * backGrade;
+        float target = waterTable + beachTopM + past * backGrade;
         if (past < duneWidthM) {
             const float bump = std::sin(3.14159265f * past / duneWidthM);
             target += duneM * bump * h.dune * (1.0f - h.rockyAmt);
@@ -122,30 +124,41 @@ float MapCoast::ground(const Here& h, float land) const {
         return target + (land - target) * blend;
     }
     float depth = 0.0f;
-    const float ramp = std::max(2.0f, 0.25f * h.lagoonW);
+    // Under the water the foreshore runs on at the same grade and levels out to the lagoon floor; `lagoonEnd` is the
+    // depth where the lagoon ends, which the crest, pass and fore reef start from.
+    const float settle = std::max(0.05f, h.lagoonDepth) / foreshoreGrade;
+    const float lagoonEnd = h.lagoonDepth * (1.0f - std::exp(-std::max(0.0f, h.lagoonW) / settle));
     if (s < h.lagoonW) {
-        depth = h.lagoonDepth * coastSmooth(coastClamp01((s + 1.0f) / ramp));
+        depth = h.lagoonDepth * (1.0f - std::exp(-s / settle));
     } else if (s < h.lagoonW + h.reefW) {
         // The crest rises from the lagoon floor and falls off its sea side; in a pass the floor runs on and drops.
         const float u = (s - h.lagoonW) / h.reefW;
         const float edge = coastSmooth(coastClamp01(std::min(u, 1.0f - u) * 4.0f));
-        const float crest = h.lagoonDepth + (reefDepthM - h.lagoonDepth) * edge;
-        const float pass = std::min(seaDepthM, h.lagoonDepth + (s - h.lagoonW) * foreGrade);
+        const float crest = lagoonEnd + (reefDepthM - lagoonEnd) * edge;
+        const float pass = std::min(seaDepthM, lagoonEnd + (s - h.lagoonW) * foreGrade);
         depth = pass + (crest - pass) * h.reefAmt;
     } else {
         const float foreStart = h.lagoonW + h.reefW;
-        const float passDepth = std::min(seaDepthM, h.lagoonDepth + (s - h.lagoonW) * foreGrade);
+        const float passDepth = std::min(seaDepthM, lagoonEnd + (s - h.lagoonW) * foreGrade);
         const float reefDepth = std::min(seaDepthM, reefDepthM + (s - foreStart) * foreGrade);
         depth = passDepth + (reefDepth - passDepth) * h.reefAmt;
     }
     return std::min(land, waterTable - depth);
 }
 
-MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed) {
+MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed,
+                     bool reefs, float coolShelfShare) {
     MapCoast c = shape;
     c.on = shape.on && deg == deg && share > 0.0f;
     if (!c.on) {
         return c;
+    }
+    if (!reefs) {
+        // Cool sea: no reef crest, no fore reef, and the lagoon shrinks to a wading shelf.
+        c.reefMinM = 0.0f;
+        c.reefMaxM = 0.0f;
+        c.lagoonMinM *= coolShelfShare;
+        c.lagoonMaxM *= coolShelfShare;
     }
     const float rad = deg * 3.14159265f / 180.0f;
     c.dirX = std::cos(rad);

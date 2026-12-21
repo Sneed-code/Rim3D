@@ -320,6 +320,8 @@ struct COLONY_API TerrainRules {
     float coastShareMin = 0;
     float coastShareMax = 0;
     float coastKeepMiddleM = 0;
+    float coastReefMinTempC = 0;      // reefs only on tiles at least this warm (yearly mean, degrees C)
+    float coastCoolShelfShare = 0;    // a cool coast's wading shelf, as a share of the lagoon width
     struct ShoreProp {
         std::string group;
         std::vector<uint16_t> kinds;               // indexes into names

@@ -377,6 +377,8 @@
       "about": "Sea coasts (docs/design/coast-farms.md). A map whose world tile has sea or lake on one side (not all round) gets a coast that way: dunes, a beach or a rocky shore, a shallow lagoon, a reef crest broken by passes, then the fore reef down to deep sea. Metres; depths under the water table. The lagoon and crest stay wading depth. share: of the map under sea, more with more water neighbours; keepMiddleM: the shoreline stays at least this far from the middle (colony start).",
       "shareMin": 0.12,
       "shareMax": 0.3,
+      "reefMinTempC": 20,
+      "coolShelfShare": 0.3,
       "keepMiddleM": 190,
       "shape": {
         "bayM": 60,
@@ -386,6 +388,7 @@
         "beachMinM": 14,
         "beachMaxM": 38,
         "beachTopM": 1.0,
+        "foreshoreGrade": 0.06,
         "backM": 50,
         "backGrade": 0.03,
         "duneM": 1.4,
