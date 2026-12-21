@@ -140,6 +140,26 @@ def finish(body, pts, ends):
     return counts
 
 
+def face_frame(body, pts, ends):
+    """The strands that could fall onto the face: rooted on the front half of the head, across the face and out to the
+    temples, and long enough to reach below the brows if they hung straight down. The game simulates them as their own
+    group with stiff roots (hair_grooms.json bend "FaceFrame"), so they keep the face-clear shape they were combed into
+    instead of swinging forward over the eyes (sneed 2026-12-15; PC 2026-12-21: long hair with bangs curtained the
+    face standing still). Returns a bool per strand."""
+    lo, hi = face_box(body)
+    eye = body.eyes[0]
+    roots = pts[:, 0]
+    n = np.arange(pts.shape[1])[None, :]
+    valid = n <= ends[:, None]
+    seg = np.where(valid[:, 1:], np.linalg.norm(np.nan_to_num(np.diff(pts, axis=1)), axis=2), 0.0)
+    length = seg.sum(1)
+    lowest = np.where(valid, pts[..., 2], np.inf).min(1)
+    across = np.abs(roots[:, 0] - eye[0]) < .095
+    front = roots[:, 1] < eye[1] + .075
+    reach = (length > roots[:, 2] - hi[2] + .005) | (lowest < hi[2] + .01)
+    return across & front & reach
+
+
 def sample_depths(body, garments, sample):
     """Maximum sampled depth in mm. For open garment meshes classify against the outer layer."""
     from mathutils import Vector

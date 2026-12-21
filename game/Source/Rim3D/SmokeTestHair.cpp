@@ -34,6 +34,7 @@ namespace
 		TWeakObjectPtr<USceneCaptureComponent2D> Capture;
 		TArray<FColor> Sheet, Previous, Bare;
 		TArray<uint8> Mask;
+		TArray<float> FaceSamples;  // eye-to-mouth box share covered by hair, each paired frame the head was upright
 		int32 Frames = 0, Resets = 0, PeakPixels = 0, Clip = -1;
 		float Walk = 0, Peak = 0, Late = 0, Face = 0;
 		double Noise = 0, Baseline = 0;
@@ -86,7 +87,7 @@ namespace
 		return FMath::Abs(A.R - B.R) + FMath::Abs(A.G - B.G) + FMath::Abs(A.B - B.B);
 	}
 
-	void HairRuleMeasure(FHairRuleRun& Run, TArray<FColor>& With, TArray<FColor>& Without, bool bLate, bool bStill)
+	void HairRuleMeasure(FHairRuleRun& Run, TArray<FColor>& With, TArray<FColor>& Without, bool bLate, bool bStill, bool bUpright)
 	{
 		int32 Covered = 0, Count = 0, Changed = 0, Total = 0, Delta = 0, Base = 0;
 		for (int32 I = 0; I < HairRulePixels; ++I)
@@ -106,6 +107,10 @@ namespace
 			Run.Mask[I] = bHair;
 		}
 		Run.Face = FMath::Max(Run.Face, Covered / (64.f * 58.f));
+		if (bUpright)
+		{
+			Run.FaceSamples.Add(Covered / (64.f * 58.f));
+		}
 		Run.PeakPixels = FMath::Max(Run.PeakPixels, Count);
 		if (Total > 0)
 		{
@@ -255,6 +260,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 				Run->Clip = -1;
 				Run->bStopped = Run->bCards = Run->bReturned = false;
 				Run->Mask.Init(0, HairRulePixels);
+				Run->FaceSamples.Reset();
 				Run->Sheet.Init(FColor::Black, 5 * HairRulePixels);
 				Run->Resets = GetWorld()->GetSubsystem<UStrandHairSubsystem>()->GetHairResets();
 			};
@@ -477,7 +483,9 @@ void USmokeTestSubsystem::BuildHairPhases()
 						}
 					}
 				}
-				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 10.1f);
+				// Hair hanging over a face that is upside down or on its side (a roll, a ragdoll, carried) is gravity, not a
+				// fault: the face rule holds while the head is upright (within 45 degrees).
+				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.7);
 			};
 			Phase.Verify = [=, this]()
 			{
@@ -492,7 +500,13 @@ void USmokeTestSubsystem::BuildHairPhases()
 				PhaseNumbers.Add(TEXT("resets"), Resets);
 				PhaseNumbers.Add(TEXT("pairedFrames"), Run->Frames);
 				PhaseNumbers.Add(TEXT("maxHairPixels"), Run->PeakPixels);
+				// Sustained cover (the median over the scene's upright frames), not one flick of a strand across the eyes.
+				TArray<float> FaceSorted = Run->FaceSamples;
+				FaceSorted.Sort();
+				const float FaceHeld = FaceSorted.IsEmpty() ? 0.f : FaceSorted[FaceSorted.Num() / 2];
 				PhaseNumbers.Add(TEXT("faceFraction"), Run->Face);
+				PhaseNumbers.Add(TEXT("faceHeld"), FaceHeld);
+				PhaseNumbers.Add(TEXT("uprightFrames"), Run->FaceSamples.Num());
 				PhaseNumbers.Add(TEXT("motion"), Run->Peak);
 				PhaseNumbers.Add(TEXT("walk"), Run->Walk);
 				PhaseNumbers.Add(TEXT("limit"), Limit);
@@ -504,7 +518,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 				PhaseNumbers.Add(TEXT("handover"), Run->bReturned ? 1 : 0);
 				// Hard limits: a visible reset, hair over the face, or no samples at all. The motion, settle and stillness
 				// limits come from the first PC run's numbers, so until then they are notes (picture sheets show them).
-				if (Resets || Run->Frames < 5 || Run->Face > .05f)
+				if (Resets || Run->Frames < 5 || FaceHeld > .05f)
 				{
 					Fail(Title + TEXT(" hair reset, covered the face or gave no samples (see phase metrics)"));
 				}

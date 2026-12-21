@@ -582,3 +582,13 @@ Long with bangs and Bob with bangs, "trim" for the pixie); otherwise a style wit
 down in front of the eyes is a bangs style and those strands are cut back to a 1.5 cm stub at their roots (the undercoat
 keeps the scalp covered), and one with fewer is only cut at the brows as before. The grow log prints each style's share.
 
+
+## Face frame group (2026-12-21, PR 652)
+
+Strands rooted round the face (root within 9.5 cm of the eye line sideways, in front of the eyes,
+long enough to reach the eyes) are grown as their own groom group (`groom_group_id` 0). The
+HairGrooms commandlet gives that group the stiff `FaceFrame` bend from `assets/hair_grooms.json`
+(default 0.6 root, 0.9 kept at the tips), so long front locks hold their combed shape and can't
+curtain the face. The rest of the style keeps its own bend. The `hair` smoke checks face cover as
+the median over upright frames (rolls and ragdolls hang upside down and don't count), limit 5%.
+Styles with more than one group skip the settle/airflow override for now.
