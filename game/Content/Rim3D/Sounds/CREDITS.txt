@@ -42,3 +42,14 @@ cues/TechShotgun_*/, cues/Drone_*/, cues/Flame_Spray/, cues/Scorcher_Ignite/ (1-
 
 == Voice_TestSpeech (a line read aloud, for testing lip sync) ==
 cues/Voice_TestSpeech/1.wav | first 7.9 s of LibriSpeech utterance 5703-47212-0000 (a LibriVox volunteer reading a public-domain book) | LibriSpeech ASR corpus, V. Panayotov, G. Chen, D. Povey, S. Khudanpur | CC BY 4.0 | https://www.openslr.org/12  (file from https://github.com/librosa/data, audio/5703-47212-0000.ogg)
+
+== The living soundscape (cut by tools/sounds/ambience.py from assets/sound_ambience.json) ==
+cues/Amb_RainLeaves/1.wav | steady rain outdoors (10 to 47 s) | alex36917 | CC BY 4.0 | https://freesound.org/people/alex36917/sounds/524605/
+cues/Amb_RainLeaves/2.wav | steady rain outdoors (54 to 91 s) | alex36917 | CC BY 4.0 | https://freesound.org/people/alex36917/sounds/524605/
+cues/Amb_River/1.wav | a small stream (5 to 43 s) | gluckose | CC0 1.0 | https://freesound.org/people/gluckose/sounds/333987/
+cues/Amb_River/2.wav | a small stream (80 to 118 s) | gluckose | CC0 1.0 | https://freesound.org/people/gluckose/sounds/333987/
+cues/Amb_River/3.wav | river, close (0 to 16 s) | Adam_N | CC0 1.0 | https://freesound.org/people/Adam_N/sounds/166310/
+cues/Amb_Surf/1.wav | ocean waves on a shore (20 to 63 s) | Luftrum | CC BY 4.0 | https://freesound.org/people/Luftrum/sounds/48412/
+cues/Amb_Surf/2.wav | ocean waves on a shore (70 to 113 s) | Luftrum | CC BY 4.0 | https://freesound.org/people/Luftrum/sounds/48412/
+cues/Amb_WindOpen/1.wav | wind (0 to 14.8 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/217506/
+cues/Amb_Crowd/1.wav | people talking in a restaurant (0 to 16.6 s) | stephan | public domain | https://soundbible.com/1664-Restaurant-Ambiance.html

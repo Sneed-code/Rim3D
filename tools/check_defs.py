@@ -327,6 +327,15 @@ def check_sound_cues(defs_by_kind):
             problems.append(f"{file}: Recipes '{name}' doneSound names unknown SoundCues def '{cue}'")
         else:
             used.add(cue)
+    # The living soundscape's layers and calls (docs/design/soundscape.md).
+    for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
+        if name != "Soundscape":
+            continue
+        for rule in entry.get("layers", []) + entry.get("calls", []):
+            if rule.get("cue") not in cues:
+                problems.append(f"{file}: Soundscape '{rule.get('id')}' names unknown SoundCues def '{rule.get('cue')}'")
+            else:
+                used.add(rule["cue"])
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")

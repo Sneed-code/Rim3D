@@ -38,7 +38,13 @@ add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tool
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# The living soundscape's check and mixer (docs/design/soundscape.md).
+add_executable(soundscape Tools/soundscape/main.cpp)
+target_link_libraries(soundscape PRIVATE colonysim)
+target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
 enable_testing()
+add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
 add_executable(colonysim_tests ${TEST_SOURCES})
 target_link_libraries(colonysim_tests PRIVATE colonysim colonysim_thirdparty)

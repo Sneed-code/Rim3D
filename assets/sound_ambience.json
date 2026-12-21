@@ -1,0 +1,32 @@
+{
+  "note": "The living soundscape's recordings (docs/design/soundscape.md), cut by tools/sounds/ambience.py. Checked 2026-12-22: every licence allows use in a game and storing the cut in a public repository, with the credits in game/Content/Rim3D/Sounds/CREDITS.txt.",
+  "recordings": {
+    "rain": {"what": "steady rain outdoors", "author": "alex36917", "licence": "CC BY 4.0", "page": "https://freesound.org/people/alex36917/sounds/524605/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "rain.ogg"},
+    "stream": {"what": "a small stream", "author": "gluckose", "licence": "CC0 1.0", "page": "https://freesound.org/people/gluckose/sounds/333987/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "stream.ogg"},
+    "river": {"what": "river, close", "author": "Adam_N", "licence": "CC0 1.0", "page": "https://freesound.org/people/Adam_N/sounds/166310/", "package": "Ubuntu package supertuxkart-data 1.4 (usr/share/games/supertuxkart/data/sfx)", "file": "river_loop.ogg"},
+    "waves": {"what": "ocean waves on a shore", "author": "Luftrum", "licence": "CC BY 4.0", "page": "https://freesound.org/people/Luftrum/sounds/48412/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "waves.ogg"},
+    "wind": {"what": "wind", "author": "felix.blume", "licence": "CC0 1.0", "page": "https://freesound.org/people/felix.blume/sounds/217506/", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "wind.ogg"},
+    "crowd": {"what": "people talking in a restaurant", "author": "stephan", "licence": "public domain", "page": "https://soundbible.com/1664-Restaurant-Ambiance.html", "package": "Ubuntu package blanket 0.8.0-2 (data/resources/sounds inside usr/share/blanket/blanket.gresource)", "file": "coffee-shop.ogg"}
+  },
+  "cues": {
+    "Amb_RainLeaves": [
+      {"from": "rain", "start": 10, "seconds": 37, "filters": ["highpass=f=150"]},
+      {"from": "rain", "start": 54, "seconds": 37, "filters": ["highpass=f=150"]}
+    ],
+    "Amb_River": [
+      {"from": "stream", "start": 5, "seconds": 38, "filters": ["highpass=f=80"]},
+      {"from": "stream", "start": 80, "seconds": 38, "filters": ["highpass=f=80"]},
+      {"from": "river", "start": 0, "seconds": 16, "filters": ["highpass=f=60"]}
+    ],
+    "Amb_Surf": [
+      {"from": "waves", "start": 20, "seconds": 43, "filters": ["highpass=f=50"]},
+      {"from": "waves", "start": 70, "seconds": 43, "filters": ["highpass=f=50"]}
+    ],
+    "Amb_WindOpen": [
+      {"from": "wind", "start": 0, "seconds": 14.8, "filters": ["highpass=f=60"]}
+    ],
+    "Amb_Crowd": [
+      {"from": "crowd", "start": 0, "seconds": 16.6, "filters": ["highpass=f=120", "lowpass=f=2600"]}
+    ]
+  }
+}
