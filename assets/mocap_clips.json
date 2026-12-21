@@ -522,7 +522,7 @@
      "name": "Horseshoes",
      "from": 0.0,
      "to": 5.0,
-     "loop": true
+     "comment": "One-shot: a throw has no clean loop point (87 deg pop as a loop, batch 7 sheet)."
     }
    ]
   },
@@ -847,13 +847,14 @@
     {
      "name": "SitOnSofa",
      "from": 0.0,
-     "to": 2.0
+     "to": 2.5
     },
     {
      "name": "WatchTv",
-     "from": 2.0,
-     "to": 8.0,
-     "loop": true
+     "from": 4.5,
+     "to": 7.5,
+     "loop": true,
+     "drop": "The seated part keeps fidgeting and reaching down, so no clean loop exists (batch 7 sheet): the Mixamo sitting idles cover watching TV."
     },
     {
      "name": "GetUpFromSofa",
