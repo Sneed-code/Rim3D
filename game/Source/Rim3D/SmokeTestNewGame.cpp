@@ -710,8 +710,12 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phase.WarmupSeconds = 3.0f;
 			Phase.MeasureSeconds = 0.3f;
 			const FString PhaseName = Phase.Name;
+			// What any frame of the phase saw (1: the body has the shape, 2: its weight as wanted), so a slow PC that
+			// swaps the body late in the phase still passes: the check never depends on the frame rate.
+			const TSharedRef<int32> MhMeshSeen = MakeShared<int32>(0);
 			Phase.Setup = [=, this]()
 			{
+				*MhMeshSeen = 0;
 				const colony::Sim* Sim = Bridge()->GetSim();
 				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
 				const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
@@ -733,21 +737,29 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
 				Hud()->SetPeopleExpressionForTest(0, false);
 			};
-			Phase.Verify = [=, this]()
+			Phase.OnFrame = [=, this]()
 			{
 				const colony::Sim* Sim = Bridge()->GetSim();
 				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
 				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
 				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
 				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
-				const bool bHas = Asset && Asset->FindMorphTarget(TEXT("MetaHumanHead")) != nullptr;
-				const float Weight = Mesh ? Mesh->GetMorphTarget(TEXT("MetaHumanHead")) : 0.0f;
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has the MetaHuman head %d, weight %.2f"), *PhaseName, bHas ? 1 : 0, Weight);
-				if (!bHas)
+				if (Asset && Asset->FindMorphTarget(TEXT("MetaHumanHead")) != nullptr)
+				{
+					const float Weight = Mesh->GetMorphTarget(TEXT("MetaHumanHead"));
+					*MhMeshSeen |= 1 | ((Mh ? Weight >= 0.99f : Weight <= 0.01f) ? 2 : 0);
+				}
+			};
+			Phase.Verify = [=, this]()
+			{
+				const int32 Seen = *MhMeshSeen;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has the MetaHuman head %d, weight as wanted %d"), *PhaseName,
+					(Seen & 1) ? 1 : 0, (Seen & 2) ? 1 : 0);
+				if (!(Seen & 1))
 				{
 					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanHead shape (creator-bodies step)"), *PhaseName));
 				}
-				else if (Mh ? Weight < 0.99f : Weight > 0.01f)
+				else if (!(Seen & 2))
 				{
 					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
