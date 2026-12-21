@@ -23,3 +23,5 @@ This PR also lands the vehicle workshop (#627). Detail: `docs/design/star-port.m
 - 12-21 line run 2: every model now prepared (689 of 689), but codex-art stopped each SP_/WS_ piece with "a building needs
   one combined mesh, got N": the check counted the piece's own part files (break chunks, leaf, frame). It now counts
   only the main file's meshes (GunArtCommandlet `BodyMeshes`).
+- 12-21 line run 3: all models imported; load, buildings, mechs, starport, workshop passed. levels failed "morning: the sim
+  only got to 08:00" (PC at 5 fps, per-frame stepping capped at 30 ms); the morning is now reached at once in the setup.
