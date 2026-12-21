@@ -1,0 +1,490 @@
+{
+ "comment": "The terrain rock kit (docs/design/terrain-rules.md): Astra's three kits (Cliff_Kit, Cliff_Edges, Waterfall_Rocks, made 2026-12-17) cut into one game model per piece. 'prep' is read by tools/codex_prep.py through tools/rockkit/rock_prep.py (art step rock-kit-models; the kits are put in place by tools/rockkit/install_rockkit.py first); 'buildings' by the GunArt commandlet (-List=assets/rock_kit.json, art step rock-kit-art): /Game/Rim3D/Generated/Buildings/<Name>/SM_<Name>, Nanite, one material instance per kit material shared by every piece (RockKit/Materials), moved onto M_RockPBR by the RockKitArt commandlet (art step rock-kit-look). Pieces keep the kit's common origin (bottom centre, front toward Blender -Y). The waterfall rocks' WF_ materials read their maps with UV 1. UTerrainDressSubsystem draws the pieces the sim's TerrainDress places; the names must match data/defs/Rules/TerrainRules.json.",
+ "prep": {
+  "Cliff_Face_1m_A": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_1m_A",
+   "originAt": "Cliff_Face_1m_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Face_1m_B": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_1m_B",
+   "originAt": "Cliff_Face_1m_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Face_4m_A": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_4m_A",
+   "originAt": "Cliff_Face_4m_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Face_4m_B": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_4m_B",
+   "originAt": "Cliff_Face_4m_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Face_4m_C": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_4m_C",
+   "originAt": "Cliff_Face_4m_C",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Face_8m": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Face_8m",
+   "originAt": "Cliff_Face_8m",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Corner_Outer": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Corner_Outer",
+   "originAt": "Cliff_Corner_Outer",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Corner_Inner": {
+   "kind": "building",
+   "from": "Cliff_Kit",
+   "only": "Cliff_Corner_Inner",
+   "originAt": "Cliff_Corner_Inner",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Foot_A": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Cliff_Foot_A",
+   "originAt": "Cliff_Foot_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Foot_B": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Cliff_Foot_B",
+   "originAt": "Cliff_Foot_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Lip_A": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Cliff_Lip_A",
+   "originAt": "Cliff_Lip_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Cliff_Lip_B": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Cliff_Lip_B",
+   "originAt": "Cliff_Lip_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Rock_Boulder_S": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Rock_Boulder_S",
+   "originAt": "Rock_Boulder_S",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Rock_Boulder_M": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Rock_Boulder_M",
+   "originAt": "Rock_Boulder_M",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Rock_Boulder_L": {
+   "kind": "building",
+   "from": "Cliff_Edges",
+   "only": "Rock_Boulder_L",
+   "originAt": "Rock_Boulder_L",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Fall_Lip_A": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Fall_Lip_A",
+   "originAt": "Fall_Lip_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Fall_Lip_B": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Fall_Lip_B",
+   "originAt": "Fall_Lip_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Fall_Face_A": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Fall_Face_A",
+   "originAt": "Fall_Face_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Fall_Face_B": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Fall_Face_B",
+   "originAt": "Fall_Face_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Pool_Rim_A": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Pool_Rim_A",
+   "originAt": "Pool_Rim_A",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Pool_Rim_B": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Pool_Rim_B",
+   "originAt": "Pool_Rim_B",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Pool_Rim_C": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Pool_Rim_C",
+   "originAt": "Pool_Rim_C",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  },
+  "Pool_Bed": {
+   "kind": "building",
+   "from": "Waterfall_Rocks",
+   "only": "Pool_Bed",
+   "originAt": "Pool_Bed",
+   "keepOrigin": true,
+   "turn": "none",
+   "sharedSlots": "RockKit_Textures"
+  }
+ },
+ "buildings": [
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_1m_A",
+    "fbx": "assets/raw/codex/Cliff_Face_1m_A/Cliff_Face_1m_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_1m_B",
+    "fbx": "assets/raw/codex/Cliff_Face_1m_B/Cliff_Face_1m_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_4m_A",
+    "fbx": "assets/raw/codex/Cliff_Face_4m_A/Cliff_Face_4m_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_4m_B",
+    "fbx": "assets/raw/codex/Cliff_Face_4m_B/Cliff_Face_4m_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_4m_C",
+    "fbx": "assets/raw/codex/Cliff_Face_4m_C/Cliff_Face_4m_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Face_8m",
+    "fbx": "assets/raw/codex/Cliff_Face_8m/Cliff_Face_8m_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Corner_Outer",
+    "fbx": "assets/raw/codex/Cliff_Corner_Outer/Cliff_Corner_Outer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Corner_Inner",
+    "fbx": "assets/raw/codex/Cliff_Corner_Inner/Cliff_Corner_Inner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Foot_A",
+    "fbx": "assets/raw/codex/Cliff_Foot_A/Cliff_Foot_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Foot_B",
+    "fbx": "assets/raw/codex/Cliff_Foot_B/Cliff_Foot_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Lip_A",
+    "fbx": "assets/raw/codex/Cliff_Lip_A/Cliff_Lip_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Cliff_Lip_B",
+    "fbx": "assets/raw/codex/Cliff_Lip_B/Cliff_Lip_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Rock_Boulder_S",
+    "fbx": "assets/raw/codex/Rock_Boulder_S/Rock_Boulder_S_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Rock_Boulder_M",
+    "fbx": "assets/raw/codex/Rock_Boulder_M/Rock_Boulder_M_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Rock_Boulder_L",
+    "fbx": "assets/raw/codex/Rock_Boulder_L/Rock_Boulder_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Fall_Lip_A",
+    "fbx": "assets/raw/codex/Fall_Lip_A/Fall_Lip_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Fall_Lip_B",
+    "fbx": "assets/raw/codex/Fall_Lip_B/Fall_Lip_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Fall_Face_A",
+    "fbx": "assets/raw/codex/Fall_Face_A/Fall_Face_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Fall_Face_B",
+    "fbx": "assets/raw/codex/Fall_Face_B/Fall_Face_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Pool_Rim_A",
+    "fbx": "assets/raw/codex/Pool_Rim_A/Pool_Rim_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Pool_Rim_B",
+    "fbx": "assets/raw/codex/Pool_Rim_B/Pool_Rim_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Pool_Rim_C",
+    "fbx": "assets/raw/codex/Pool_Rim_C/Pool_Rim_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Astra (our own model, 2026-12-17)",
+   "art": {
+    "name": "Pool_Bed",
+    "fbx": "assets/raw/codex/Pool_Bed/Pool_Bed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RockKit_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  }
+ ]
+}
