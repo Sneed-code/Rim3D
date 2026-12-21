@@ -5,13 +5,13 @@
 After hair-grow, hair-check and hair-grooms, run on the free PC with the rebuilt editor.
 
 ```
-powershell -ExecutionPolicy Bypass -File tools\smoke.ps1 -Test hair -NoBuild -Force -TimeoutSeconds 540
+powershell -ExecutionPolicy Bypass -File tools\smoke.ps1 -Test hair -NoBuild -Force -TimeoutSeconds 840
 ```
 
 Read game/Saved/Smoke/hair.json and hair/*.png. Hard fails: a hair reset, more than 5% of the face covered, no samples; motion, settle and stillness limits are notes until the first PC run sets them. Each sheet contains three front samples and side/back views.
 Run the whole sequence so each subject has its walk calibration. The subjects are isolated MakeHuman pawn actors
 using creator looks. LongStraight dressed and bare run the full sequence. The other nine cuts (StraightBangs included)
-run walk, idle (4 s, then 3 s held still) and bow. About 6 minutes, inside the 9-minute timeout. The test drives clips, actor travel, turns, spine bend, ragdoll, carrying attachment,
+run walk, idle (4 s, then 3 s held still) and bow. About 6 to 9 minutes (515 s on the PC 2026-12-21), inside the 14-minute timeout. The test drives clips, actor travel, turns, spine bend, ragdoll, carrying attachment,
 a 30 m warp, clothes, sim pause and a camera pass from cards to strands. It does not play a complete combat encounter.
 
 Pairs of 256² captures hide the grooms only in the second capture. They share the head frame and pose. The mask

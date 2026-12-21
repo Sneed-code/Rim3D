@@ -321,9 +321,13 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 		}
 	}
 	TMap<FString, FGroomsBend> Bends;  // per style: [root stiffness, share left at the tips]
-	const TSharedPtr<FJsonObject>* BendValues = nullptr;
-	if (Root->TryGetObjectField(TEXT("bend"), BendValues))
+	const auto ReadBends = [&Bends](const FJsonObject& From)
 	{
+		const TSharedPtr<FJsonObject>* BendValues = nullptr;
+		if (!From.TryGetObjectField(TEXT("bend"), BendValues))
+		{
+			return;
+		}
 		for (const auto& Pair : (*BendValues)->Values)
 		{
 			const TArray<TSharedPtr<FJsonValue>>* Pairs = nullptr;
@@ -334,6 +338,19 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 				Bend.Tip = static_cast<float>((*Pairs)[1]->AsNumber());
 				Bends.Add(FString(Pair.Key), Bend);
 			}
+		}
+	};
+	ReadBends(*Root);
+	// Physics-only settings (assets/hair_physics.json): read by this step alone, so changing them never regrows the hair.
+	// Its "bend" entries win over hair_grooms.json's.
+	{
+		FString PhysicsText;
+		TSharedPtr<FJsonObject> Physics;
+		const FString PhysicsFile = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/hair_physics.json")));
+		if (FFileHelper::LoadFileToString(PhysicsText, *PhysicsFile) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(PhysicsText), Physics) &&
+			Physics.IsValid())
+		{
+			ReadBends(*Physics);
 		}
 	}
 	int32 Made = 0;

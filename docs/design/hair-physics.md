@@ -595,3 +595,8 @@ StrandHairSettle (damping floors, airflow, wind) looks only at the simulated gro
 Wind reaching hair is capped at 100 cm/s (`Pawns.StrandHairWindCap`): a stirring breeze, never a gale
 that throws hair over the face. The `hair` smoke checks face cover as the median over frames where the head
 is within 25 degrees of upright and turning under 90 degrees a second (rolls, ragdolls and snap turns don't count), limit 5%.
+
+`assets/hair_physics.json` holds physics-only settings read by the HairGrooms commandlet alone (art step
+hair-grooms), so changing them re-imports the grooms in minutes and never regrows the hair. Its `bend`
+entries win over `hair_grooms.json`. The low ponytail is a rope like the braid ([0.5, 1.0]): tied at the
+nape, its loose back hair must not swing round the head onto the face.

@@ -26,3 +26,9 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
 - Low ponytail idle and bow, layered bow: pictures show hair streaming sideways in the wind and hanging round heads
   bowed ~40 degrees. Wind on hair now capped at 100 cm/s (Pawns.StrandHairWindCap); face rule counts heads within
   25 degrees of upright.
+
+## 2026-12-22: pre-flight (before the 4th PC test)
+
+- Hair smoke timeout 540 -> 840 s (last run 515 s).
+- Low ponytail (16% face cover standing still in test 3) is now a stiff rope like the braid, via the new
+  assets/hair_physics.json (read only by the hair-grooms step: no regrow). Wind cap (100 cm/s) is still untested on the PC.
