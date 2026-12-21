@@ -27,6 +27,54 @@ using namespace colony;
 
 namespace {
 
+constexpr size_t kTerrainRulesKindCount = 34;
+
+struct TerrainRulesBounds {
+    float minX;
+    float maxX;
+    float minY;
+    float maxY;
+    float minZ;
+    float maxZ;
+};
+
+constexpr std::array<TerrainRulesBounds, kTerrainRulesKindCount> kTerrainRulesBounds = {{
+    {-0.5f, 0.5f, -0.0212f, 0.9f, 0.0f, 1.0f},             // 0: Cliff_Face_1m_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 1.0f},                 // 1: Cliff_Face_1m_B
+    {-0.5f, 0.5f, -0.0205f, 0.9f, 0.0f, 4.0f},             // 2: Cliff_Face_4m_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 3: Cliff_Face_4m_B
+    {-0.5f, 0.5f, -0.0389f, 0.9f, 0.0f, 4.0f},             // 4: Cliff_Face_4m_C
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 8.0f},                 // 5: Cliff_Face_8m
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 6: Cliff_Corner_Outer
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 7: Cliff_Corner_Inner
+    {-0.5f, 0.5f, -0.0462f, 0.9f, 0.0f, 1.2f},             // 8: Cliff_Foot_A
+    {-0.5f, 0.5f, -0.0445f, 0.9f, 0.0f, 1.2f},             // 9: Cliff_Foot_B
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},                 // 10: Cliff_Lip_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},                 // 11: Cliff_Lip_B
+    {-0.215f, 0.215f, -0.1745f, 0.1745f, 0.0f, 0.315f},    // 12: Rock_Boulder_S
+    {-0.3725f, 0.3725f, -0.315f, 0.315f, 0.0f, 0.59f},     // 13: Rock_Boulder_M
+    {-0.484f, 0.484f, -0.4135f, 0.4135f, 0.0f, 1.325f},    // 14: Rock_Boulder_L
+    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 1.0251f},           // 15: Fall_Lip_A
+    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 0.9247f},           // 16: Fall_Lip_B
+    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},                // 17: Fall_Face_A
+    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},                // 18: Fall_Face_B
+    {-0.465f, 0.465f, -0.41f, 0.41f, -0.3446f, 0.4045f},   // 19: Pool_Rim_A
+    {-0.485f, 0.485f, -0.38f, 0.38f, -0.2006f, 0.3379f},   // 20: Pool_Rim_B
+    {-0.395f, 0.395f, -0.455f, 0.455f, -0.2931f, 0.4351f}, // 21: Pool_Rim_C
+    {-5.0f, 5.0f, -5.0f, 5.0f, -2.2f, 0.0f},               // 22: Pool_Bed
+    {-0.603f, 0.603f, -0.492f, 0.492f, -0.011f, 0.518f},   // 23: rock_moss_set_02_rock08
+    {-0.636f, 0.636f, -0.915f, 0.915f, -0.074f, 0.930f},   // 24: boulder_01
+    {-0.275f, 0.275f, -0.275f, 0.275f, 0.0f, 0.38f},       // 25: SM_BostonFern_01
+    {-0.25f, 0.25f, -0.25f, 0.25f, 0.0f, 0.34f},           // 26: SM_SilverLadyFern_01
+    {-0.24f, 0.24f, -0.22f, 0.22f, 0.0f, 0.12f},           // 27: SM_CustomMoss_01
+    {-0.0725f, 0.0725f, -0.037f, 0.037f, 0.0f, 0.033f},    // 28: Scree_Stone_A
+    {-0.0735f, 0.0735f, -0.0445f, 0.0445f, 0.0f, 0.072f},  // 29: Scree_Stone_B
+    {-0.160f, 0.160f, -0.0845f, 0.0845f, 0.0f, 0.144f},    // 30: Ridge_Rock_A
+    {-0.2775f, 0.2775f, -0.918f, 0.918f, 0.0f, 0.178f},    // 31: Tree_Root_A
+    {-1.5255f, 1.5255f, -0.139f, 0.139f, 0.0f, 0.290f},    // 32: Fallen_Log_A
+    {-2.0195f, 2.0195f, -1.874f, 1.874f, 0.0f, 1.331f}     // 33: Rock_Cluster_A
+}};
+
 const TerrainRules& terrainRulesTestData() {
     static const auto rules = [] {
         DefDatabase defs;
@@ -81,12 +129,124 @@ float terrainRulesGrade(const Map& m, int x, int y) {
     return std::hypot(m.groundHeight(x + 1, y) - m.groundHeight(x - 1, y), m.groundHeight(x, y + 1) - m.groundHeight(x, y - 1)) / 2;
 }
 
+bool terrainRulesIsRock(const Map& m, int x, int y) {
+    return m.onGround({x, y}) && m.terrain(x, y) == Terrain::Rock;
+}
+
+float terrainRulesRockCorner(const Map& m, int x, int y) {
+    float total = 0.0f;
+    int count = 0;
+    for (int v : {y - 1, y}) {
+        for (int u : {x - 1, x}) {
+            if (terrainRulesIsRock(m, u, v)) {
+                total += m.groundHeight(u, v) + m.rockHeight({u, v});
+                ++count;
+            }
+        }
+    }
+    return count > 0 ? total / static_cast<float>(count) : 0.0f;
+}
+
+float terrainRulesQuadMin(float h00, float h10, float h01, float h11, float fx, float fy) {
+    const float triA =
+        fx >= fy ? h00 + (h10 - h00) * fx + (h11 - h10) * fy : h00 + (h11 - h01) * fx + (h01 - h00) * fy;
+    const float triB = fx + fy <= 1.0f ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
+                                       : h11 + (h01 - h11) * (1.0f - fx) + (h10 - h11) * (1.0f - fy);
+    return std::min(triA, triB);
+}
+
+float terrainRulesGroundMinAt(const Map& m, float x, float y) {
+    const float cx = std::clamp(x, 0.0f, static_cast<float>(m.width() - 1));
+    const float cy = std::clamp(y, 0.0f, static_cast<float>(m.height() - 1));
+    const int x0 = static_cast<int>(cx);
+    const int y0 = static_cast<int>(cy);
+    const int x1 = std::min(x0 + 1, m.width() - 1);
+    const int y1 = std::min(y0 + 1, m.height() - 1);
+    return terrainRulesQuadMin(m.groundHeight(x0, y0), m.groundHeight(x1, y0), m.groundHeight(x0, y1), m.groundHeight(x1, y1),
+                               cx - static_cast<float>(x0), cy - static_cast<float>(y0));
+}
+
+bool terrainRulesRockTopMinAt(const Map& m, float x, float y, float& outHeight) {
+    if (x < 0.0f || y < 0.0f || x >= static_cast<float>(m.width()) || y >= static_cast<float>(m.height())) {
+        return false;
+    }
+    const int x0 = static_cast<int>(std::floor(x));
+    const int y0 = static_cast<int>(std::floor(y));
+    if (!terrainRulesIsRock(m, x0, y0)) {
+        return false;
+    }
+    const float fx = std::clamp(x - static_cast<float>(x0), 0.0f, 1.0f);
+    const float fy = std::clamp(y - static_cast<float>(y0), 0.0f, 1.0f);
+    outHeight = terrainRulesQuadMin(terrainRulesRockCorner(m, x0, y0), terrainRulesRockCorner(m, x0 + 1, y0),
+                                    terrainRulesRockCorner(m, x0, y0 + 1), terrainRulesRockCorner(m, x0 + 1, y0 + 1), fx, fy);
+    return true;
+}
+
+void terrainRulesWorldPoint(const TerrainPiece& p, float lx, float ly, float lz, float& wx, float& wy, float& wz) {
+    constexpr float kRad = std::numbers::pi_v<float> / 180.0f;
+    float ux = lx * p.sx;
+    if ((p.flags & 1u) != 0) {
+        ux = -ux;
+    }
+    const float uy = ly * p.sy;
+    const float uz = lz * p.sz;
+    const float lr = p.leanDeg * kRad;
+    const float csL = std::cos(lr);
+    const float snL = std::sin(lr);
+    const float ry = uy * csL - uz * snL;
+    const float rz = uy * snL + uz * csL;
+    const float yr = p.yawDeg * kRad;
+    const float csY = std::cos(yr);
+    const float snY = std::sin(yr);
+    wx = p.x + ux * csY - ry * snY;
+    wy = p.y + ux * snY + ry * csY;
+    wz = p.z + rz;
+}
+
+float terrainRulesDistToFace(const Map& m, float wx, float wy, float maxSearchM, float faceGrade) {
+    const int cx = static_cast<int>(std::floor(wx));
+    const int cy = static_cast<int>(std::floor(wy));
+    const int reach = static_cast<int>(std::ceil(maxSearchM)) + 1;
+    float bestSq = (maxSearchM + 2.0f) * (maxSearchM + 2.0f);
+    for (int ny = cy - reach; ny <= cy + reach; ++ny) {
+        for (int nx = cx - reach; nx <= cx + reach; ++nx) {
+            if (!m.onGround({nx, ny})) {
+                continue;
+            }
+            if (!terrainRulesIsRock(m, nx, ny)) {
+                const float dx = std::max({static_cast<float>(nx) - wx, 0.0f, wx - static_cast<float>(nx + 1)});
+                const float dy = std::max({static_cast<float>(ny) - wy, 0.0f, wy - static_cast<float>(ny + 1)});
+                bestSq = std::min(bestSq, dx * dx + dy * dy);
+                continue;
+            }
+            const float topA = m.groundHeight(nx, ny) + m.rockHeight({nx, ny});
+            if (terrainRulesIsRock(m, nx + 1, ny)) {
+                const float topB = m.groundHeight(nx + 1, ny) + m.rockHeight({nx + 1, ny});
+                if (std::abs(topA - topB) >= faceGrade) {
+                    const float ex = wx - static_cast<float>(nx + 1);
+                    const float ey = std::max({static_cast<float>(ny) - wy, 0.0f, wy - static_cast<float>(ny + 1)});
+                    bestSq = std::min(bestSq, ex * ex + ey * ey);
+                }
+            }
+            if (terrainRulesIsRock(m, nx, ny + 1)) {
+                const float topB = m.groundHeight(nx, ny + 1) + m.rockHeight({nx, ny + 1});
+                if (std::abs(topA - topB) >= faceGrade) {
+                    const float ex = std::max({static_cast<float>(nx) - wx, 0.0f, wx - static_cast<float>(nx + 1)});
+                    const float ey = wy - static_cast<float>(ny + 1);
+                    bestSq = std::min(bestSq, ex * ex + ey * ey);
+                }
+            }
+        }
+    }
+    return std::sqrt(bestSq);
+}
+
 } // namespace
 
 TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
     using Clock = std::chrono::steady_clock;
     const auto& r = terrainRulesTestData();
-    CHECK(r.names.size() == 23);
+    CHECK(r.names.size() == kTerrainRulesKindCount);
     for (uint64_t seed : {42, 7, 1}) {
         CAPTURE(seed);
         MapSettings settings{1024, 1024, seed};
@@ -216,11 +376,6 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
     TerrainDress dress;
     dress.build(m, r, settings.seed);
     const CellPos dirs[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-    // Nominal contact planes include the foot, crown and spillway sill.
-    constexpr float heights[] = {1,      1,     4,      4,     4,     8, 4, 4,      1.2f,   1.2f,   0.8f, 0.8f,
-                                 0.315f, 0.59f, 1.325f, 0.58f, 0.58f, 4, 4, 0.405f, 0.338f, 0.436f, 0};
-    constexpr float halfWidths[] = {0.215f, 0.3725f, 0.484f, 2, 2, 1, 1, 0.465f, 0.485f, 0.395f, 5};
-    constexpr float halfDepths[] = {0.1745f, 0.315f, 0.4135f, 1.26f, 1.26f, 0.84f, 0.84f, 0.41f, 0.38f, 0.455f, 5};
     std::map<int, std::vector<TerrainPiece>> columns;
     int clipping = 0, behind = 0, unsupported = 0;
     double shaded = 0, sunny = 0;
@@ -230,7 +385,12 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
         for (int cx = 0; cx < dress.chunksX(); ++cx) {
             for (const auto& p : dress.chunk(cx, cy)) {
                 const int k = p.kind;
-                const int side = static_cast<int>(std::round(p.yawDeg / 90)) % 4;
+                CHECK(k >= 0);
+                if (!(k >= 0)) { continue; }
+                CHECK(static_cast<size_t>(k) < kTerrainRulesKindCount);
+                if (!(static_cast<size_t>(k) < kTerrainRulesKindCount)) { continue; }
+                const auto& b = kTerrainRulesBounds[static_cast<size_t>(k)];
+                const int side = ((static_cast<int>(std::round(p.yawDeg / 90.0f)) % 4) + 4) % 4;
                 const CellPos d = dirs[side];
                 const float dx = static_cast<float>(d.x), dy = static_cast<float>(d.y);
                 const CellPos c{static_cast<int>(p.x - dx * 0.25f), static_cast<int>(p.y - dy * 0.25f)};
@@ -253,46 +413,35 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
                 }
                 if (k == 13 || k == 14) {
                     const int x = static_cast<int>(p.x), y = static_cast<int>(p.y);
-                    if (p.x == std::floor(p.x) && p.y == std::floor(p.y)) {
-                        float mean = 0;
-                        for (int v : {y - 1, y}) {
-                            for (int u : {x - 1, x}) {
-                                unsupported += m.terrain(u, v) != Terrain::Rock;
-                                mean += (m.groundHeight(u, v) + m.rockHeight({u, v})) / 4;
+                    for (auto offset : dirs) {
+                        const CellPos adjacent{x + offset.x, y + offset.y};
+                        unsupported += m.onGround(adjacent) && m.terrain(adjacent) != Terrain::Rock;
+                    }
+                }
+                float xlo = p.x, xhi = p.x, ylo = p.y, yhi = p.y;
+                float topZ = p.z + p.sz * b.maxZ;
+                for (float lz : {b.minZ, b.maxZ}) {
+                    for (float ly : {b.minY, b.maxY}) {
+                        for (float lx : {b.minX, b.maxX}) {
+                            float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                            terrainRulesWorldPoint(p, lx, ly, lz, wx, wy, wz);
+                            xlo = std::min(xlo, wx);
+                            xhi = std::max(xhi, wx);
+                            ylo = std::min(ylo, wy);
+                            yhi = std::max(yhi, wy);
+                            if (lz == b.maxZ) {
+                                topZ = std::max(topZ, wz);
+                            }
+                            if (face) {
+                                behind += (wx - static_cast<float>(c.x) - 0.5f) * dx + (wy - static_cast<float>(c.y) - 0.5f) * dy > 0.5001f;
                             }
                         }
-                        unsupported += p.z > mean - r.sink * p.sz + 0.0001f;
-                    } else {
-                        for (auto offset : dirs) {
-                            CellPos adjacent{x + offset.x, y + offset.y};
-                            unsupported += m.onGround(adjacent) && m.terrain(adjacent) != Terrain::Rock;
-                        }
                     }
                 }
-                const float angle = p.yawDeg * std::numbers::pi_v<float> / 180;
-                const float u = (k < 12 ? 0.5f : halfWidths[k - 12]) * p.sx;
-                const float v = (k < 12 ? 0.9f : halfDepths[k - 12]) * p.sy;
-                const float front = k < 12 ? -0.0462f * p.sy : face ? 0 : -v;
-                float xlo = p.x, xhi = p.x, ylo = p.y, yhi = p.y;
-                const float lean = p.leanDeg * std::numbers::pi_v<float> / 180;
-                const float drift = -std::sin(lean) * heights[k] * p.sz;
-                for (float a : {-u, u}) {
-                    for (float b : {front, v + drift}) {
-                        const float x = p.x + a * std::cos(angle) - b * std::sin(angle);
-                        const float y = p.y + a * std::sin(angle) + b * std::cos(angle);
-                        xlo = std::min(xlo, x);
-                        xhi = std::max(xhi, x);
-                        ylo = std::min(ylo, y);
-                        yhi = std::max(yhi, y);
-                        if (face) {
-                            behind += (x - static_cast<float>(c.x) - 0.5f) * dx + (y - static_cast<float>(c.y) - 0.5f) * dy > 0.5001f;
-                        }
-                    }
-                }
-                for (int y = static_cast<int>(ylo + 0.0001f); y < static_cast<int>(std::ceil(yhi - 0.0001f)); ++y) {
-                    for (int x = static_cast<int>(xlo + 0.0001f); x < static_cast<int>(std::ceil(xhi - 0.0001f)); ++x) {
+                for (int y = static_cast<int>(std::floor(ylo + 0.0001f)); y < static_cast<int>(std::ceil(yhi - 0.0001f)); ++y) {
+                    for (int x = static_cast<int>(std::floor(xlo + 0.0001f)); x < static_cast<int>(std::ceil(xhi - 0.0001f)); ++x) {
                         if (m.onGround({x, y}) && m.groundWalkable({x, y})) {
-                            clipping += p.z + p.sz * heights[k] > m.groundHeight(x, y) + 0.1501f;
+                            clipping += topZ > m.groundHeight(x, y) + 0.1501f;
                         }
                     }
                 }
@@ -321,15 +470,22 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
                 continue;
             }
             const auto& column = columns[4 * i + side];
-            float z = m.groundHeight(n);
+            if (column.empty()) {
+                ++gaps;
+                continue;
+            }
+            const float groundN = m.groundHeight(n);
             const float top = m.groundHeight(c) + m.rockHeight(c);
+            gaps += column.front().z > groundN + 0.0001f;
+            float z = column.front().z;
             int last = -1;
             for (const auto& p : column) {
-                const float height = heights[p.kind] * p.sz * std::cos(p.leanDeg * std::numbers::pi_v<float> / 180);
-                mixed += p.leanDeg != column.front().leanDeg;
                 const bool sill = p.kind == 15 || p.kind == 16;
-                gaps += std::abs(p.z - (sill ? height : 0) - z) > 0.0001f;
-                z = p.z + (sill ? 0 : height);
+                const float spanH = sill ? 0.58f : kTerrainRulesBounds[static_cast<size_t>(p.kind)].maxZ;
+                const float height = spanH * p.sz * std::cos(p.leanDeg * std::numbers::pi_v<float> / 180.0f);
+                mixed += p.leanDeg != column.front().leanDeg;
+                gaps += std::abs(p.z - (sill ? height : 0.0f) - z) > 0.0001f;
+                z = p.z + (sill ? 0.0f : height);
                 repeats += last == p.kind;
                 last = p.kind;
                 mixed += p.flags != column.front().flags;
@@ -340,6 +496,185 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
     CHECK(gaps == 0);
     CHECK(repeats == 0);
     CHECK(mixed == 0);
+}
+
+TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no clipping, and budget at 1 km") {
+    const auto& r = terrainRulesTestData();
+    const CellPos dirs[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    constexpr float kMaxFloatM = 0.02f;
+    for (uint64_t seed : {42, 7, 1}) {
+        CAPTURE(seed);
+        MapSettings settings{1024, 1024, seed};
+        settings.mountains = mapMountainShare(0);
+        settings.terrainRules = &r;
+        const Map m(settings);
+        TerrainDress dress;
+        dress.build(m, r, seed);
+
+        std::map<int, std::vector<TerrainPiece>> columns;
+        std::array<size_t, kTerrainRulesKindCount> kindCounts{};
+        size_t totalPieces = 0;
+        int floating = 0;
+        int crossedEdge = 0;
+        int tooCloseToLip = 0;
+        int clipping = 0;
+        int stackGaps = 0;
+
+        for (int cy = 0; cy < dress.chunksY(); ++cy) {
+            for (int cx = 0; cx < dress.chunksX(); ++cx) {
+                for (const auto& p : dress.chunk(cx, cy)) {
+                    ++totalPieces;
+                    CHECK(p.kind < kTerrainRulesKindCount);
+                if (!(p.kind < kTerrainRulesKindCount)) { continue; }
+                    ++kindCounts[static_cast<size_t>(p.kind)];
+                    const int k = p.kind;
+                    const auto& b = kTerrainRulesBounds[static_cast<size_t>(k)];
+                    const bool face = k < 12 || (k >= 15 && k < 19);
+
+                    // Walkable no-clipping rule for EVERY piece.
+                    float xlo = p.x, xhi = p.x, ylo = p.y, yhi = p.y;
+                    float topZ = p.z + p.sz * b.maxZ;
+                    for (float lz : {b.minZ, b.maxZ}) {
+                        for (float ly : {b.minY, b.maxY}) {
+                            for (float lx : {b.minX, b.maxX}) {
+                                float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                                terrainRulesWorldPoint(p, lx, ly, lz, wx, wy, wz);
+                                xlo = std::min(xlo, wx);
+                                xhi = std::max(xhi, wx);
+                                ylo = std::min(ylo, wy);
+                                yhi = std::max(yhi, wy);
+                                if (lz == b.maxZ) {
+                                    topZ = std::max(topZ, wz);
+                                }
+                            }
+                        }
+                    }
+                    for (int y = static_cast<int>(std::floor(ylo + 0.0001f)); y < static_cast<int>(std::ceil(yhi - 0.0001f)); ++y) {
+                        for (int x = static_cast<int>(std::floor(xlo + 0.0001f)); x < static_cast<int>(std::ceil(xhi - 0.0001f)); ++x) {
+                            if (m.onGround({x, y}) && m.groundWalkable({x, y})) {
+                                clipping += topZ > m.groundHeight(x, y) + 0.1501f;
+                            }
+                        }
+                    }
+
+                    if (face) {
+                        const int side = ((static_cast<int>(std::round(p.yawDeg / 90.0f)) % 4) + 4) % 4;
+                        const CellPos d = dirs[side];
+                        const CellPos c{static_cast<int>(p.x - static_cast<float>(d.x) * 0.25f),
+                                        static_cast<int>(p.y - static_cast<float>(d.y) * 0.25f)};
+                        columns[m.index(c) * 4 + side].push_back(p);
+                        continue;
+                    }
+
+                    const float midX = 0.5f * (b.minX + b.maxX);
+                    const float midY = 0.5f * (b.minY + b.maxY);
+                    const float xs[] = {b.minX, midX, b.maxX};
+                    const float ys[] = {b.minY, midY, b.maxY};
+
+                    if (k == 22) {
+                        // Pool_Bed: geometric bottom is p.z + minZ * sz across its footprint.
+                        for (float ly : ys) {
+                            for (float lx : xs) {
+                                float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                                terrainRulesWorldPoint(p, lx, ly, b.minZ, wx, wy, wz);
+                                const float surface = terrainRulesGroundMinAt(m, wx, wy);
+                                floating += (wz - surface > kMaxFloatM) ? 1 : 0;
+                            }
+                        }
+                        continue;
+                    }
+
+                    // Boulders, pool rims, and all ground/rock props.
+                    const int centerX = static_cast<int>(std::floor(p.x));
+                    const int centerY = static_cast<int>(std::floor(p.y));
+                    const bool onRock = terrainRulesIsRock(m, centerX, centerY);
+                    for (float ly : ys) {
+                        for (float lx : xs) {
+                            float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                            terrainRulesWorldPoint(p, lx, ly, b.minZ, wx, wy, wz);
+                            const int sxCell = static_cast<int>(std::floor(wx));
+                            const int syCell = static_cast<int>(std::floor(wy));
+                            const bool sampleRock = terrainRulesIsRock(m, sxCell, syCell);
+                            if (sampleRock != onRock) {
+                                ++crossedEdge;
+                                continue;
+                            }
+                            float surface = 0.0f;
+                            if (onRock) {
+                                if (!terrainRulesRockTopMinAt(m, wx, wy, surface)) {
+                                    ++crossedEdge;
+                                    continue;
+                                }
+                                const float faceDist = terrainRulesDistToFace(m, wx, wy, r.lipMarginM + 0.5f, r.faceGrade);
+                                tooCloseToLip += (faceDist < r.lipMarginM - 0.001f) ? 1 : 0;
+                            } else {
+                                surface = terrainRulesGroundMinAt(m, wx, wy);
+                            }
+                            const float nominalBase = p.z + b.minZ * p.sz;
+                            floating += (wz - surface > kMaxFloatM || nominalBase - surface > kMaxFloatM) ? 1 : 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Verify every column base piece is seated on its support surface and every stacked course is continuous.
+        for (const auto& [key, column] : columns) {
+            const int cellIndex = key / 4;
+            const int side = key % 4;
+            const CellPos c = m.cellAt(cellIndex);
+            const CellPos d = dirs[side];
+            const CellPos n{c.x + d.x, c.y + d.y};
+            const bool interior = m.onGround(n) && m.terrain(n) == Terrain::Rock;
+            const auto& base = column.front();
+            const auto& b = kTerrainRulesBounds[static_cast<size_t>(base.kind)];
+            const float midX = 0.5f * (b.minX + b.maxX);
+            const float midY = 0.5f * (b.minY + b.maxY);
+            const float xs[] = {b.minX, midX, b.maxX};
+            const float ys[] = {b.minY, midY, b.maxY};
+            for (float ly : ys) {
+                for (float lx : xs) {
+                    float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                    terrainRulesWorldPoint(base, lx, ly, b.minZ, wx, wy, wz);
+                    float surface = 0.0f;
+                    if (interior) {
+                        if (!terrainRulesRockTopMinAt(m, wx, wy, surface)) {
+                            surface = terrainRulesGroundMinAt(m, wx, wy);
+                        }
+                    } else {
+                        surface = terrainRulesGroundMinAt(m, wx, wy);
+                    }
+                    floating += (wz - surface > kMaxFloatM || base.z - surface > kMaxFloatM) ? 1 : 0;
+                }
+            }
+            float z = base.z;
+            for (const auto& p : column) {
+                const bool sill = p.kind == 15 || p.kind == 16;
+                const float spanH = sill ? 0.58f : kTerrainRulesBounds[static_cast<size_t>(p.kind)].maxZ;
+                const float height = spanH * p.sz * std::cos(p.leanDeg * std::numbers::pi_v<float> / 180.0f);
+                stackGaps += std::abs(p.z - (sill ? height : 0.0f) - z) > 0.001f;
+                z = p.z + (sill ? 0.0f : height);
+            }
+        }
+
+        size_t propTotal = 0;
+        for (size_t k = 23; k < kTerrainRulesKindCount; ++k) {
+            propTotal += kindCounts[k];
+        }
+        MESSAGE(seed << " totalPieces=" << totalPieces << " props=" << propTotal);
+        CHECK(totalPieces <= 90000);
+        CHECK(floating == 0);
+        CHECK(crossedEdge == 0);
+        CHECK(tooCloseToLip == 0);
+        CHECK(clipping == 0);
+        CHECK(stackGaps == 0);
+        CHECK(propTotal > 500);
+        // Key prop groups must actually spawn on a 1 km tropical map.
+        CHECK(kindCounts[28] + kindCounts[29] > 100); // scree stones
+        CHECK(kindCounts[25] + kindCounts[26] > 50);  // cliff-foot / gully ferns
+        CHECK(kindCounts[27] > 50);                   // moss clumps
+        CHECK(kindCounts[23] + kindCounts[24] + kindCounts[33] > 20); // mossy/lichen boulders & clusters
+    }
 }
 
 TEST_CASE("Terrain rules: rainforest plant choices change without changing soil or density") {

@@ -107,6 +107,12 @@ struct COLONY_API TerrainRules {
     float largeChance = 0;
     float showM = 0;
     float sink = 0;
+    float faceSinkM = 0;
+    float boulderSinkFrac = 0;
+    float rimSinkFrac = 0;
+    float boulderMaxSpanM = 0;
+    float rimMaxSpanM = 0;
+    float lipMarginM = 0;
     float rimSpacingM = 0;
     float insetRangeM = 0;
     float leanChance = 0;
@@ -120,6 +126,100 @@ struct COLONY_API TerrainRules {
     float courseShiftM = 0;
     float clusterThreshold = 0;
     float clusterScale = 0;
+
+    // props
+    float propPatchSpanM = 0;
+    float propClusterThreshold = 0;
+    float propMaxSpanM = 0;
+    float propLargeMaxSpanM = 0;
+    float propLipMarginM = 0;
+    float propLeanMaxDeg = 0;
+
+    float mossyBoulderChance = 0;
+    float mossyBoulderMinMoss = 0;
+    float mossyBoulderMinShade = 0;
+    float mossyBoulderMaxGrade = 0;
+    float mossyBoulderScaleMin = 0;
+    float mossyBoulderScaleMax = 0;
+    float mossyBoulderSinkFrac = 0;
+
+    float lichenBoulderChance = 0;
+    float lichenBoulderMinBare = 0;
+    float lichenBoulderMaxGrade = 0;
+    float lichenBoulderScaleMin = 0;
+    float lichenBoulderScaleMax = 0;
+    float lichenBoulderSinkFrac = 0;
+
+    float rockClusterChance = 0;
+    float rockClusterMinBare = 0;
+    float rockClusterMaxGrade = 0;
+    float rockClusterScaleMin = 0;
+    float rockClusterScaleMax = 0;
+    float rockClusterSinkFrac = 0;
+
+    float screeStoneChanceA = 0;
+    float screeStoneChanceB = 0;
+    float screeStoneMinScree = 0;
+    int screeStoneMaxRockDist = 0;
+    float screeStoneMinGrade = 0;
+    float screeStoneScaleMinA = 0;
+    float screeStoneScaleMaxA = 0;
+    float screeStoneScaleMinB = 0;
+    float screeStoneScaleMaxB = 0;
+    float screeStoneSinkFrac = 0;
+
+    float ridgeRockChance = 0;
+    float ridgeRockMinBare = 0;
+    float ridgeRockMinGrade = 0;
+    float ridgeRockMaxWet = 0;
+    float ridgeRockScaleMin = 0;
+    float ridgeRockScaleMax = 0;
+    float ridgeRockRockScaleMin = 0;
+    float ridgeRockRockScaleMax = 0;
+    float ridgeRockSinkFrac = 0;
+
+    float cliffFernChanceA = 0;
+    float cliffFernChanceB = 0;
+    float cliffFernMinFern = 0;
+    float cliffFernMinShade = 0;
+    float cliffFernMinWet = 0;
+    int cliffFernMaxRockDist = 0;
+    float cliffFernMinRunoff = 0;
+    float cliffFernMaxGrade = 0;
+    float cliffFernWalkScaleMin = 0;
+    float cliffFernWalkScaleMax = 0;
+    float cliffFernRockScaleMin = 0;
+    float cliffFernRockScaleMax = 0;
+    float cliffFernSinkFrac = 0;
+
+    float mossClumpChance = 0;
+    float mossClumpMinMoss = 0;
+    float mossClumpMinWet = 0;
+    int mossClumpMaxRockDist = 0;
+    float mossClumpMaxGrade = 0;
+    float mossClumpScaleMin = 0;
+    float mossClumpScaleMax = 0;
+    float mossClumpSinkFrac = 0;
+
+    float treeRootChance = 0;
+    float treeRootMinMoss = 0;
+    float treeRootMaxBare = 0;
+    int treeRootMaxRockDist = 0;
+    float treeRootMaxGrade = 0;
+    float treeRootScaleMin = 0;
+    float treeRootScaleMax = 0;
+    float treeRootSinkFrac = 0;
+
+    float fallenLogChance = 0;
+    float fallenLogMinMoss = 0;
+    float fallenLogMinWet = 0;
+    float fallenLogMaxGrade = 0;
+    float fallenLogWalkScaleMin = 0;
+    float fallenLogWalkScaleMax = 0;
+    float fallenLogRockScaleMin = 0;
+    float fallenLogRockScaleMax = 0;
+    float fallenLogWalkSinkFrac = 0;
+    float fallenLogRockSinkFrac = 0;
 };
 
 } // namespace colony

@@ -1,5 +1,5 @@
 {
-  "comment": "Free photoreal (CC0) Poly Haven models used as finished game models (not stand-ins): tools/polyhaven_models.py downloads each one's 2k glTF on sneed's PC into <Rim3D_Codex>/<name>/src/ and writes <name>.glb there, so tools/codex_prep.py and the codex-art step treat it like a Codex model (assets/codex_art.json 'prep'). Batch 22 (2026-12-11): paintings, couch, ottoman, lamps, clocks, mirror.",
+  "comment": "Free photoreal (CC0) Poly Haven models used as finished game models (not stand-ins): tools/polyhaven_models.py downloads each one's 2k glTF on sneed's PC into <Rim3D_Codex>/<name>/src/ and writes <name>.glb there, so tools/codex_prep.py and the codex-art step treat it like a Codex model (assets/codex_art.json 'prep'). Batch 22 (2026-12-11): paintings, couch, ottoman, lamps, clocks, mirror. Terrain pass 3 (2026-12-21): scree stones, ridge rock, tree root, fallen log, rock cluster.",
   "models": [
     {
       "name": "PaintingHangingC",
@@ -44,6 +44,30 @@
     {
       "name": "WallMirror",
       "id": "ornate_mirror_01"
+    },
+    {
+      "name": "Scree_Stone_A",
+      "id": "rock_09"
+    },
+    {
+      "name": "Scree_Stone_B",
+      "id": "stone_01"
+    },
+    {
+      "name": "Ridge_Rock_A",
+      "id": "rock_07"
+    },
+    {
+      "name": "Tree_Root_A",
+      "id": "single_root"
+    },
+    {
+      "name": "Fallen_Log_A",
+      "id": "dead_tree_trunk"
+    },
+    {
+      "name": "Rock_Cluster_A",
+      "id": "coast_rocks_05"
     }
   ]
 }

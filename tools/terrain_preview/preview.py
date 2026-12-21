@@ -196,6 +196,22 @@ def landscape(d, models):
         mesh('Spill', points, quads, water)
     for k,flags,moss,wetness,weather,basalt,x,y,z,yaw,sx,sy,sz,lean in d['pieces']:
         name = d['names'][k]
+        if name not in models:
+            # A prop with no mesh here (photo-scan props import only on the PC): a stand-in, a kit boulder for stones
+            # and logs, a green ball for plants, so seating and spread can still be judged.
+            plant = any(w in name.lower() for w in ('moss', 'fern', 'plant', 'cover', 'grass', 'bush'))
+            if plant:
+                if 'StandInPlant' not in models:
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.3)
+                    ball = bpy.context.object
+                    ball.data.materials.append(bpy.data.materials.new('StandInGreen'))
+                    ball.data.materials[0].diffuse_color = (0.1, 0.3, 0.05, 1)
+                    models['StandInPlant'] = ball.data
+                    bpy.data.objects.remove(ball)
+                stand = models['StandInPlant']
+            else:
+                stand = models['Rock_Boulder_M']
+            models[name] = stand
         obj = bpy.data.objects.new(name, models[name])
         bpy.context.collection.objects.link(obj)
         obj.location = x,y,z

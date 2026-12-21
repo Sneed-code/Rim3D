@@ -94,6 +94,12 @@
       "largeChance": 0.62,
       "showM": 0.145,
       "sink": 0.16,
+      "faceSinkM": 0.04,
+      "boulderSinkFrac": 0.18,
+      "rimSinkFrac": 0.14,
+      "boulderMaxSpanM": 0.35,
+      "rimMaxSpanM": 0.45,
+      "lipMarginM": 1.0,
       "rimSpacingM": 1.2,
       "insetRangeM": 0.2,
       "leanChance": 0.22,
@@ -107,6 +113,110 @@
       "courseShiftM": 0.36,
       "clusterThreshold": 0.46,
       "clusterScale": 1.55
+    },
+    "props": {
+      "about": "Photoreal CC0 and Megascans ground and rock props placed by slope, cover, runoff, shade and noise patches. Metres and degrees.",
+      "patchSpanM": 9.0,
+      "clusterThreshold": 0.48,
+      "maxSpanM": 0.30,
+      "largeMaxSpanM": 0.35,
+      "lipMarginM": 1.05,
+      "leanMaxDeg": 2.5,
+      "mossyBoulder": {
+        "chance": 0.11,
+        "minMoss": 0.38,
+        "minShade": 0.25,
+        "maxGrade": 0.65,
+        "scaleMin": 0.55,
+        "scaleMax": 1.00,
+        "sinkFrac": 0.20
+      },
+      "lichenBoulder": {
+        "chance": 0.08,
+        "minBare": 0.52,
+        "maxGrade": 0.65,
+        "scaleMin": 0.50,
+        "scaleMax": 0.88,
+        "sinkFrac": 0.22
+      },
+      "rockCluster": {
+        "chance": 0.055,
+        "minBare": 0.50,
+        "maxGrade": 0.50,
+        "scaleMin": 0.38,
+        "scaleMax": 0.62,
+        "sinkFrac": 0.25
+      },
+      "screeStone": {
+        "chanceA": 0.26,
+        "chanceB": 0.20,
+        "minScree": 0.30,
+        "maxRockDist": 6,
+        "minGrade": 0.18,
+        "scaleMinA": 1.00,
+        "scaleMaxA": 2.20,
+        "scaleMinB": 0.85,
+        "scaleMaxB": 1.65,
+        "sinkFrac": 0.25
+      },
+      "ridgeRock": {
+        "chance": 0.16,
+        "minBare": 0.35,
+        "minGrade": 0.20,
+        "maxWet": 0.50,
+        "scaleMin": 0.75,
+        "scaleMax": 1.15,
+        "rockScaleMin": 0.90,
+        "rockScaleMax": 1.70,
+        "sinkFrac": 0.24
+      },
+      "cliffFern": {
+        "chanceA": 0.14,
+        "chanceB": 0.12,
+        "minFern": 0.28,
+        "minShade": 0.22,
+        "minWet": 0.30,
+        "maxRockDist": 4,
+        "minRunoff": 0.22,
+        "maxGrade": 0.55,
+        "walkScaleMin": 0.30,
+        "walkScaleMax": 0.40,
+        "rockScaleMin": 0.65,
+        "rockScaleMax": 1.10,
+        "sinkFrac": 0.16
+      },
+      "mossClump": {
+        "chance": 0.18,
+        "minMoss": 0.45,
+        "minWet": 0.32,
+        "maxRockDist": 4,
+        "maxGrade": 0.60,
+        "scaleMin": 0.70,
+        "scaleMax": 1.20,
+        "sinkFrac": 0.22
+      },
+      "treeRoot": {
+        "chance": 0.045,
+        "minMoss": 0.32,
+        "maxBare": 0.48,
+        "maxRockDist": 5,
+        "maxGrade": 0.32,
+        "scaleMin": 0.55,
+        "scaleMax": 0.82,
+        "sinkFrac": 0.28
+      },
+      "fallenLog": {
+        "chance": 0.03,
+        "minMoss": 0.38,
+        "minWet": 0.28,
+        "maxGrade": 0.24,
+        "walkScaleMin": 0.42,
+        "walkScaleMax": 0.56,
+        "rockScaleMin": 0.65,
+        "rockScaleMax": 0.98,
+        "walkSinkFrac": 0.42,
+        "rockSinkFrac": 0.28
+      }
     },
     "plants": {
       "about": "Boost only existing biome weights by 1 + affinity times the local cover fraction. Bush represents tropical understory.",
@@ -127,7 +237,7 @@
       }
     },
     "kit": {
-      "about": "Mesh order matches the course roles in TerrainDress.cpp. Blender metres, Z up, open toward negative Y.",
+      "about": "Mesh order matches the course and prop roles in TerrainDress.cpp. Blender metres, Z up, open toward negative Y.",
       "names": [
         "Cliff_Face_1m_A",
         "Cliff_Face_1m_B",
@@ -151,7 +261,18 @@
         "Pool_Rim_A",
         "Pool_Rim_B",
         "Pool_Rim_C",
-        "Pool_Bed"
+        "Pool_Bed",
+        "rock_moss_set_02_rock08",
+        "boulder_01",
+        "SM_BostonFern_01",
+        "SM_SilverLadyFern_01",
+        "SM_CustomMoss_01",
+        "Scree_Stone_A",
+        "Scree_Stone_B",
+        "Ridge_Rock_A",
+        "Tree_Root_A",
+        "Fallen_Log_A",
+        "Rock_Cluster_A"
       ]
     }
   }
