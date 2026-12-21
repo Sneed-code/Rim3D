@@ -173,7 +173,7 @@ namespace
 	/** Strand hair settling (Pawns.StrandHairStillSpeed): Rest 0 is the groom's own physics, 1 fully settled. Unreal lets a
 	 *  component change its hair's damping and friction only by overriding all of the groom's settings, which brings in the
 	 *  component's defaults for stiffness and collision thickness (thin and soft: the 2026-11-22 trial sank), so every value
-	 *  is copied from the groom first and only damping and friction change. A groom whose groups differ is left as it is. */
+	 *  is copied from the groom first and only damping and friction change. A groom whose simulated groups differ is left as it is. */
 	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& Air)
 	{
 		FHairSimulationSettings& Settings = Hair.SimulationSettings;
@@ -186,10 +186,22 @@ namespace
 			Settings.bOverrideSettings = false;
 			return;
 		}
-		const FHairGroupsPhysics& Own = (*Groups)[0];
+		// Only the simulated groups count: the strands round the face are a group of their own that never simulates
+		// (HairGroomsCommandlet, check_hair.face_frame), and the override does not move them.
+		const FHairGroupsPhysics* First = Groups->FindByPredicate([](const FHairGroupsPhysics& G) { return G.SolverSettings.EnableSimulation; });
+		if (!First)
+		{
+			Settings.bOverrideSettings = false;
+			return;
+		}
+		const FHairGroupsPhysics& Own = *First;
 		const FHairMaterialConstraints& Mat = Own.MaterialConstraints;
 		for (const FHairGroupsPhysics& Other : *Groups)
 		{
+			if (!Other.SolverSettings.EnableSimulation)
+			{
+				continue;
+			}
 			const FHairMaterialConstraints& O = Other.MaterialConstraints;
 			if (O.BendConstraint.BendStiffness != Mat.BendConstraint.BendStiffness || O.BendConstraint.BendDamping != Mat.BendConstraint.BendDamping ||
 				O.StretchConstraint.StretchStiffness != Mat.StretchConstraint.StretchStiffness ||

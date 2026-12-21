@@ -34,7 +34,9 @@ namespace
 		TWeakObjectPtr<USceneCaptureComponent2D> Capture;
 		TArray<FColor> Sheet, Previous, Bare;
 		TArray<uint8> Mask;
-		TArray<float> FaceSamples;  // eye-to-mouth box share covered by hair, each paired frame the head was upright
+		TArray<float> FaceSamples;  // eye-to-mouth box share covered by hair, each paired frame the head was upright and steady
+		FQuat LastHead = FQuat::Identity;
+		bool bHeadSeen = false;
 		int32 Frames = 0, Resets = 0, PeakPixels = 0, Clip = -1;
 		float Walk = 0, Peak = 0, Late = 0, Face = 0;
 		double Noise = 0, Baseline = 0;
@@ -261,6 +263,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 				Run->bStopped = Run->bCards = Run->bReturned = false;
 				Run->Mask.Init(0, HairRulePixels);
 				Run->FaceSamples.Reset();
+				Run->bHeadSeen = false;
 				Run->Sheet.Init(FColor::Black, 5 * HairRulePixels);
 				Run->Resets = GetWorld()->GetSubsystem<UStrandHairSubsystem>()->GetHairResets();
 			};
@@ -485,7 +488,14 @@ void USmokeTestSubsystem::BuildHairPhases()
 				}
 				// Hair hanging over a face that is upside down or on its side (a roll, a ragdoll, carried) is gravity, not a
 				// fault: the face rule holds while the head is upright (within 45 degrees).
-				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.7);
+				// Nor while the head spins (the turn scene snaps 180 degrees in a fifth of a second): the capture can draw the
+				// strands a frame behind the head, across a face they never cover (PC 2026-12-21, Long vest turn: face clear
+				// in every picture, yet 13 percent "covered"). Upright and turning under 90 degrees a second counts.
+				const float Dt = FMath::Max(GetWorld()->GetDeltaSeconds(), 1e-3f);
+				const float Spin = Run->bHeadSeen ? FMath::RadiansToDegrees(Run->LastHead.AngularDistance(Rotation)) / Dt : 0.f;
+				Run->LastHead = Rotation;
+				Run->bHeadSeen = true;
+				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.7 && Spin < 90.f);
 			};
 			Phase.Verify = [=, this]()
 			{

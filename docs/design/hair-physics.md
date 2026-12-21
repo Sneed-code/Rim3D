@@ -586,9 +586,11 @@ keeps the scalp covered), and one with fewer is only cut at the brows as before.
 ## Face frame group (2026-12-21, PR 652)
 
 Strands rooted round the face (root within 9.5 cm of the eye line sideways, in front of the eyes,
-long enough to reach the eyes) are grown as their own groom group (`groom_group_id` 0). The
-HairGrooms commandlet gives that group the stiff `FaceFrame` bend from `assets/hair_grooms.json`
-(default 0.6 root, 0.9 kept at the tips), so long front locks hold their combed shape and can't
-curtain the face. The rest of the style keeps its own bend. The `hair` smoke checks face cover as
-the median over upright frames (rolls and ragdolls hang upside down and don't count), limit 5%.
-Styles with more than one group skip the settle/airflow override for now.
+long enough to reach the eyes) are grown as their own groom group (`groom_group_id` 0,
+`check_hair.face_frame`). The HairGrooms commandlet turns simulation OFF for that group: those
+strands keep the face-clear shape check_hair combed them into and move with the head, so no
+style can curtain the face. (Stiff roots, bend 0.6, were tried first: layered, low ponytail and
+messy hair still fell over the face on the PC.) The rest of the style simulates as before, and
+StrandHairSettle (damping floors, airflow, wind) looks only at the simulated groups.
+The `hair` smoke checks face cover as the median over frames where the head is upright and turning
+under 90 degrees a second (rolls, ragdolls and snap turns don't count), limit 5%.

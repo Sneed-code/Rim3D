@@ -167,7 +167,7 @@ namespace
 	}
 
 	bool GroomsMake(const FString& File, const FString& Name, UMaterialInterface* HairMaterial, bool bSimulate, int32 FileGuides,
-		const FGroomsBend& BendSetting, int32 FaceFrame, const FGroomsBend& FaceBend)
+		const FGroomsBend& BendSetting, int32 FaceFrame)
 	{
 		UGroomAsset* Groom = GroomsImport(File, Name);
 		if (!Groom)
@@ -204,13 +204,15 @@ namespace
 			Material.Material = HairMaterial;
 		}
 		// Strands that could fall onto the face (grow_hair.py writes them first, as their own group, check_hair.face_frame)
-		// keep their combed, face-clear shape with stiff roots; the rest swing as the style's own bend says.
+		// are not simulated: they keep the combed, face-clear shape check_hair gave them and move with the head. Stiff roots
+		// (0.6) were not enough: on the PC (2026-12-21) layered, low ponytail and messy hair still curtained the face.
 		const bool bFaceGroup = FaceFrame > 0 && Groom->GetNumHairGroups() > 1;
 		int32 PhysicsGroup = 0;
 		for (FHairGroupsPhysics& Physics : Groom->GetHairGroupsPhysics())
 		{
-			const FGroomsBend& GroupBend = bFaceGroup && PhysicsGroup++ == 0 ? FaceBend : BendSetting;
-			Physics.SolverSettings.EnableSimulation = bSimulate;
+			const bool bFaceFrame = bFaceGroup && PhysicsGroup++ == 0;
+			const FGroomsBend& GroupBend = BendSetting;
+			Physics.SolverSettings.EnableSimulation = bSimulate && !bFaceFrame;
 			// Twice Unreal's default steps and iterations: at 5 and 5, long hair on bare skin could pass through the
 			// collision shell while the body turned on the spot mid-walk (PC, 2026-11-22) and end up in front or inside.
 			Physics.SolverSettings.SubSteps = 10;
@@ -259,7 +261,7 @@ namespace
 				Curve->AddKey(1.0f, Tip);
 			}
 			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to %.2f at the tips%s"), Bend.BendStiffness, GroupBend.Tip,
-				&GroupBend == &FaceBend ? TEXT(" (strands round the face)") : TEXT(""));
+				bFaceFrame ? TEXT(" (strands round the face: not simulated)") : TEXT(""));
 		}
 		Groom->PostEditChange();
 		UE_LOG(LogHairGrooms, Display, TEXT("Groom %s from %s: %d groups, %d materials, physics %s"), *Groom->GetName(), *File, Groom->GetNumHairGroups(),
@@ -382,7 +384,7 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 				}
 				const FGroomsBend* StyleBend = Bends.Find(StyleValue->AsString());
 				const bool bOk = GroomsMake(File, StrandHairGrownName(Base->AsString(), Style), HairMaterial, !bUnder && !Still.Contains(StyleValue->AsString()), FileGuides,
-					StyleBend ? *StyleBend : Bends.FindRef(TEXT("default")), FaceFrame, Bends.Contains(TEXT("FaceFrame")) ? Bends[TEXT("FaceFrame")] : FGroomsBend{0.6f, 0.9f});
+					StyleBend ? *StyleBend : Bends.FindRef(TEXT("default")), FaceFrame);
 				Made += bOk ? 1 : 0;
 				Failed += bOk ? 0 : 1;
 			}

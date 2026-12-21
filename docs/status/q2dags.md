@@ -12,3 +12,11 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
   upside-down rolls; now median over upright frames. Still window fixed (T > 4.1 after idle trim).
 - Long with bangs really did curtain the face: front strands are now a stiff "face frame" group.
 - `feel` removed from the hair smoke rule: its fails (kick shake, roll facing, grenade debris) are not hair.
+
+## 2026-12-21: second PC test
+
+- Stiff face roots did not hold: layered, low ponytail and messy still curtained the face (pictures). The face-frame
+  group is now not simulated at all; the settle override now ignores unsimulated groups, so the rest of the hair
+  keeps its damping floors, airflow and wind again (they were skipped for two-group grooms).
+- Long vest turn was a false fail (face clear in every picture): frames where the head spins over 90 degrees a second
+  no longer count for face cover.
