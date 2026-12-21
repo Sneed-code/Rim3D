@@ -25,3 +25,7 @@ This PR also lands the vehicle workshop (#627). Detail: `docs/design/star-port.m
   only the main file's meshes (GunArtCommandlet `BodyMeshes`).
 - 12-21 line run 3: all models imported; load, buildings, mechs, starport, workshop passed. levels failed "morning: the sim
   only got to 08:00" (PC at 5 fps, per-frame stepping capped at 30 ms); the morning is now reached at once in the setup.
+- 12-21 line run 4: levels passed; mechs failed on two of main's mechs checks (649 needed 3 runs for the same kind):
+  reaper "no strike clip was playing as one landed" (clips played, no frame caught a hit at ~35 fps: now a note unless no
+  clip played at all) and Scyther's wreck 237 cm under the ground (a limb went through the 0.5 m slab: slab now 3 m thick,
+  same top).

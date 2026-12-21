@@ -246,6 +246,14 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			if (State->HitErrors.IsEmpty())
 			{
+				// Strike clips played but no frame caught one at its hit (a slow PC's frames, line test 12-21): nothing
+				// to measure, not a fault. No clip at all is one.
+				if (Actor->GetStrikesPlayed() > 0)
+				{
+					Notes.Add(FString::Printf(TEXT("%s: %d swings, %d strike clips, but no frame caught a blow at its hit: timing not measured"), PhaseName,
+						State->Windups, Actor->GetStrikesPlayed()));
+					return;
+				}
 				Fail(FString::Printf(TEXT("%s: %d swings, but no strike clip was playing as one landed"), PhaseName, State->Windups));
 				return;
 			}

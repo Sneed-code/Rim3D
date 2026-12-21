@@ -58,7 +58,9 @@ namespace
 	// A wreck's ragdoll (StartWreckRagdoll): the unseen slab it falls on (a 1 m engine cube scaled), as wide as this
 	// many times the machine, this thick (m), lifted this far (cm) over the ground so its plates rest on it, not in it.
 	constexpr float WreckFloorWidths = 3.0f;
-	constexpr float WreckFloorThickness = 0.5f;
+	// 3 m (was 0.5): a limb thrown down hard at a slow frame went through the thin slab and the wreck lay 3 m under
+	// the ground (Scyther, line test 12-21); the top stays where it was (laid at the ground less half this).
+	constexpr float WreckFloorThickness = 3.0f;
 	constexpr float WreckFloorLift = 2.0f;
 	constexpr double WreckFloorFollow = 80.0;          // the slab is laid again when the body moved this far (cm)
 	constexpr float WreckRestSpeed = 6.0f;             // cm/s: every part slower than this ...
