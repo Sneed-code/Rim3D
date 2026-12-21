@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import queue
+import shutil
 import re
 import subprocess
 import sys
@@ -134,6 +135,40 @@ def say(*parts):
 
 
 # ---- The steps and their fingerprints ---------------------------------------------------------------------------
+
+def load_play_only(path=STEPS_FILE):
+    """art_steps.json "playFolderOnly": hand-made inputs under game/Saved that are not in Git and that no step makes
+    (the mocap clips in game/Saved/Mocap). They exist only in sneed's game folder."""
+    try:
+        return list(json.loads(Path(path).read_text(encoding="utf-8")).get("playFolderOnly", []))
+    except (OSError, ValueError):
+        return []
+
+
+def seed_play_only(rels, root=ROOT, play=None):
+    """A test copy gets the play-only folders' files it lacks from the game folder (2026-12-21: test copies never had
+    game/Saved/Mocap, so makehuman-clips emptied the game's animation clips in every copy and still passed). Files
+    already here are never overwritten (a step in this copy may have remade them). Returns the number copied."""
+    root, play = Path(root), Path(play or PLAY_FOLDER)
+    if is_play_folder(root) or not play.is_dir():
+        return 0
+    n = 0
+    for rel in rels:
+        src = play / rel
+        for dirpath, _, files in os.walk(src):
+            for f in files:
+                s = Path(dirpath) / f
+                d = root / rel / s.relative_to(src)
+                if d.exists():
+                    continue
+                try:
+                    d.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(s, d)
+                    n += 1
+                except OSError as e:
+                    say(f"could not copy {s} ({e})")
+    return n
+
 
 def load_steps(path=STEPS_FILE):
     steps = json.loads(Path(path).read_text(encoding="utf-8"))["steps"]
@@ -347,6 +382,42 @@ def run_logged(cmd, log_path, cwd=ROOT):
         finally:
             with RUNNING_LOCK:
                 RUNNING.discard(proc)
+
+
+UNREAL_GAP_S = 15  # an Unreal step starts at least this long after the last one ended
+ZEN_RETRIES = 2
+ZEN_WAIT_S = 30
+ZEN_BUSY = "ZenServerState.cpp"  # with "!m_IsReadOnly": the cache service's state file still held by the editor before
+_LAST_UNREAL_END = [0.0]
+
+
+def zen_busy(log_path):
+    """True when Unreal died at startup because the shared cache (Zen) state file was still held (2026-12-21, PR 715:
+    makehuman-clips crashed 1 s after the previous step's editor had exited)."""
+    try:
+        text = Path(log_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return ZEN_BUSY in text and "m_IsReadOnly" in text
+
+
+def run_unreal_logged(cmd, log_path, cwd=ROOT, sleep=time.sleep):
+    """An Unreal commandlet: started UNREAL_GAP_S after the last one ended, and tried again (ZEN_RETRIES times, ZEN_WAIT_S
+    apart) when it only died on the busy cache state, never on any other failure."""
+    for attempt in range(ZEN_RETRIES + 1):
+        wait = _LAST_UNREAL_END[0] + UNREAL_GAP_S - time.time()
+        if wait > 0:
+            sleep(wait)
+        try:
+            code = run_logged(cmd, log_path, cwd)
+        finally:
+            _LAST_UNREAL_END[0] = time.time()
+        if code == 0 or code in INTERRUPTED_CODES or STOPPING.is_set() or not zen_busy(log_path):
+            return code
+        if attempt < ZEN_RETRIES:
+            say(f"  Unreal's cache was still busy ({Path(log_path).name}): trying again in {ZEN_WAIT_S} s")
+            sleep(ZEN_WAIT_S)
+    return code
 
 
 def stop_running():
@@ -762,6 +833,9 @@ def build(engine, threads=None):
 
 def update(args):
     steps = load_steps()
+    copied = seed_play_only(load_play_only())
+    if copied:
+        say(f"copied {copied} hand-made files (game/Saved/Mocap...) from the game folder {PLAY_FOLDER}")
     stamps = load_stamps()
     blender = find_blender()
     if Path(blender).exists():
@@ -818,6 +892,16 @@ def stamp_done(stamps, step):
     """Done, with the step's fingerprint taken now: its raw folders may hold what earlier steps in this update just
     wrote (Blender bodies, grown hair), and a fingerprint from before them would make it run again next time."""
     stamps[step["name"]] = {"done": fingerprint(step), "when": time.strftime("%Y-%m-%d %H:%M")}
+
+
+def missing_makes(step, root=None):
+    """What the step should have made but isn't there (a folder with no files counts as missing)."""
+    out = []
+    for m in step.get("makes", []):
+        p = Path(root or ROOT) / expand(m)
+        if not p.exists() or (p.is_dir() and not any(files for _, _, files in os.walk(p))):
+            out.append(m)
+    return out
 
 
 def uses_unreal(step):
@@ -889,7 +973,10 @@ def _run_step_commands(step, engine, blender, results):
             if STOPPING.is_set():
                 results.put((name, "interrupted", log))
                 return
-            code = run_logged(command_line(command, engine, blender), log)
+            if "commandlet" in command:
+                code = run_unreal_logged(command_line(command, engine, blender), log)
+            else:
+                code = run_logged(command_line(command, engine, blender), log)
             if code in INTERRUPTED_CODES or STOPPING.is_set():
                 results.put((name, "interrupted", log))
                 return
@@ -1114,6 +1201,13 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     def finish(name, outcome, log):
         step, started, _ = running.pop(name)
         finished.add(name)
+        if outcome == "ok":
+            gone = missing_makes(step)
+            if gone:
+                # It "passed" but made nothing (2026-12-21: makehuman-clips with no clip files emptied the clips
+                # folder and passed in every test copy): a failure, said out loud.
+                say(f"ERROR: {name} ended well but did not make {gone[0]}" + (f" (+{len(gone) - 1} more)" if len(gone) > 1 else ""))
+                outcome = "failed"
         if outcome == "failed":
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")

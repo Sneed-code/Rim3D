@@ -11,3 +11,12 @@
   sneed's game updates.
 - Timing facts: fresh-copy compile 9-12 min, incremental ~2 min, Content mirror < 1 min. A reused test folder
   alone would save ~10 min per PR (plus disk: failed/closed PRs' copies pile up on C:).
+
+## Second push (after the first PC test, 2026-12-21 night)
+- The PC test failed on `makehuman-clips`: Unreal died 1 s after start on its busy cache state (Zen), not on this fix.
+- Found with it: test copies never had game/Saved/Mocap (748 hand-made clip files, only in C:\Dev\Rim3D), so
+  makehuman-clips deleted the game's clips folder and imported nothing, "passing", in every test copy (sleep-poses and
+  melee-clips too). Smokes in copies ran without any animation clips.
+- Fixes in tools/update.py: `playFolderOnly` copies missing hand-made files from the game folder into a copy (never
+  overwrites); a step that ends well without its `makes` fails loudly; Unreal steps 15 s apart, retried only on the Zen
+  busy-state crash. Line code (backlog.py) unchanged.
