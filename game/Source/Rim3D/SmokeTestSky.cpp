@@ -10,6 +10,7 @@
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
+#include "GroundSurfaceSubsystem.h"
 #include "WetnessSubsystem.h"
 #include "WindSubsystem.h"
 #include "SnowSubsystem.h"
@@ -345,6 +346,15 @@ void USmokeTestSubsystem::BuildSkyPhases()
 			if (W->GetCoverWrites() < 1)
 			{
 				Fail(TEXT("sky_rain: the roof cover for the wet look was never written"));
+			}
+		}
+		// Puddles fill hollows in the rain (docs/design/ground-surface.md), at the default graphics levels.
+		if (const UGroundSurfaceSubsystem* G = GetWorld()->GetSubsystem<UGroundSurfaceSubsystem>())
+		{
+			Notes.Add(FString::Printf(TEXT("sky_rain: ground %s"), *G->Describe()));
+			if (G->GetPuddleLevel() > 0 && (G->GetUpdates() < 1 || G->GetSurface().wetCells() < 1))
+			{
+				Fail(FString::Printf(TEXT("sky_rain: no puddles after three hours of rain (%s)"), *G->Describe()));
 			}
 		}
 		if (S->GetRoofedHidden() < 200)
