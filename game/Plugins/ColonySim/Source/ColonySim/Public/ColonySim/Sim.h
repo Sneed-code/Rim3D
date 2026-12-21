@@ -88,6 +88,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class LandingSystem;
+class StarPortSystem;
 class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
@@ -553,6 +554,8 @@ public:
     const TradeSystem& trade() const { return *trade_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
+    StarPortSystem& starPorts() { return *starPorts_; }
+    const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
@@ -841,6 +844,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system

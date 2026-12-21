@@ -51,7 +51,8 @@ namespace
 	constexpr int32 BldRotor = 5;  // a turning part (visual.rotor: wind turbine blades)
 	constexpr int32 BldCableArm = 6;  // a modelled cable's run to a side (visual.cableArt)
 	constexpr int32 BldCableHub = 7;  // and its coupling in the middle
-	constexpr int32 BldVariants = 8;  // batch and component keys are Look * BldVariants + variant
+	constexpr int32 BldFrameArt = 8;  // a kit piece's bare frame while it is built (visual.frameMesh)
+	constexpr int32 BldVariants = 9;  // batch and component keys are Look * BldVariants + variant
 	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
 	constexpr int32 BldMovingKeyBase = 1 << 29;
 	constexpr int32 BldMaxMovingParts = 16;
@@ -575,7 +576,8 @@ int32 UBuildingSubsystem::GetGhostInstances() const
 	{
 		for (const TPair<int32, UInstancedStaticMeshComponent*>& Pair : Chunk.Components)
 		{
-			if ((Pair.Key & 3) == BldGhost && Pair.Value)
+			// Keys are Look * BldVariants + variant (moving parts have keys of their own past BldMovingKeyBase).
+			if (Pair.Key < BldMovingKeyBase && Pair.Key % BldVariants == BldGhost && Pair.Value)
 			{
 				Count += Pair.Value->GetInstanceCount();
 			}
@@ -847,6 +849,47 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				UE_LOG(LogSimBuildings, Warning, TEXT("%s: mesh %s not found, drawing its shapes instead (python tools/placeholder_art.py, then the PlaceholderArt commandlet)"), UTF8_TO_TCHAR(Def.defName().c_str()), UTF8_TO_TCHAR(MeshPath.c_str()));
 			}
 		}
+		Look.bTurnEastWest = Def.flag("visual.turnEastWest");
+		// A kit piece's half-built frame and its glass (docs/design/star-port.md).
+		if (Look.ArtMesh)
+		{
+			const std::string FramePath = Def.text("visual.frameMesh");
+			if (!FramePath.empty())
+			{
+				Look.FrameMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(FramePath.c_str()));
+				if (Look.FrameMesh)
+				{
+					KeepMeshes.Add(Look.FrameMesh);
+				}
+			}
+			const std::string GlassPath = Def.text("visual.glassMesh");
+			if (!GlassPath.empty())
+			{
+				Look.GlassPartMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(GlassPath.c_str()));
+				if (Look.GlassPartMesh)
+				{
+					KeepMeshes.Add(Look.GlassPartMesh);
+				}
+			}
+		}
+		// A door model in two: the frame (visual.mesh) and its leaf (visual.doorLeaf, docs/design/vehicle-workshop.md).
+		const std::string LeafPath = Def.text("visual.doorLeaf.mesh");
+		if (Look.bDoor && Look.ArtMesh && !LeafPath.empty())
+		{
+			Look.LeafMesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(LeafPath.c_str()));
+			if (Look.LeafMesh)
+			{
+				KeepMeshes.Add(Look.LeafMesh);
+				const std::string Motion = Def.text("visual.doorLeaf.motion");
+				Look.bLiftDoor = Motion == "lift";
+				Look.bHingedDoor = Motion == "hinge";
+				Look.bHasSliding = false;
+				Look.SlideCm = static_cast<float>(Def.number("visual.doorLeaf.distance", 1.0)) * 100.0f;
+				Look.HingeCm = static_cast<float>(Def.number("visual.doorLeaf.hingeX", -0.45)) * 100.0f;
+				Look.HingeYCm = static_cast<float>(Def.number("visual.doorLeaf.hingeY", 0.0)) * 100.0f;
+				Look.HeightCm = Look.ArtMesh->GetBounds().BoxExtent.Z * 2.0f;
+			}
+		}
 		// Its turning part (docs/design/building-draw.md "Downloaded models with a moving part"): only with the def's own
 		// mesh, since the shapes drawn without one already have their blades.
 		const std::string RotorPath = Def.text("visual.rotor.mesh");
@@ -994,7 +1037,15 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 		return Mesh;
 	};
 	Look.Fixed = Make(DefLook->bHasSliding ? VisualMesh::EPartSet::Fixed : VisualMesh::EPartSet::All);
-	if (DefLook->bHasSliding)
+	if (DefLook->LeafMesh)
+	{
+		// Frame and leaf both the model's; frames and ghosts keep the plain shapes.
+		Look.All = Look.Fixed;
+		Look.Fixed = DefLook->ArtMesh;
+		Look.Sliding = DefLook->LeafMesh;
+		Look.bArt = true;
+	}
+	else if (DefLook->bHasSliding)
 	{
 		// A door's leaf is its own model in the stuff's surface (wood, stone, steel); a stuff with no surface (silver,
 		// gold) gets the plain leaf in its colour, so the door always matches what it is made of (sneed 2026-12-07).
@@ -1504,6 +1555,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		float SlideCm;
 		bool bHinged;
 		float HingeCm;
+		float HingeYCm = 0.0f;
 	};
 	TArray<FPendingDoor> Pending;
 	struct FPendingRotor
@@ -1636,7 +1688,8 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		// A linked building's arms point at its neighbours on the map, so it is never turned. A door's plan over a wall
 		// lines up with the wall as the finished door will.
 		const float Yaw = bDoorBuilt || (DefLook->bDoor && bOverBuilding) ? (BldDoorAlongY(Map, View) ? 90.0f : 0.0f)
-																		  : (Link >= 0 ? 0.0f : BldYawOf(View.rotation));
+																		  : (Link >= 0 ? 0.0f : BldYawOf(View.rotation) +
+																				(DefLook->bTurnEastWest && (View.rotation == colony::Rot4::East || View.rotation == colony::Rot4::West) ? 180.0f : 0.0f));
 		FVector Location(View.x * 100.0f, View.y * 100.0f, Base * 100.0f);
 		// A finished wall's window (docs/design/windows.md); plans and frames are drawn whole.
 		const int32 Window = View.stage == colony::ConstructionStage::Built ? static_cast<int32>(View.window) : 0;
@@ -1790,6 +1843,12 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					// No shadow, so the sun comes in through it.
 					Add(LookId, BldGlass, Look.Glass, false, false, false, Placed);
 				}
+				else if (DefLook->GlassPartMesh && Look.Fixed == DefLook->ArtMesh && GlassMaterial)
+				{
+					// A kit piece's own glass (visual.glassMesh), in the windows' see-through glass.
+					Add(LookId, BldGlass, DefLook->GlassPartMesh, false, false, false, ArtPlaced);
+					Batches.FindOrAdd(LookId * BldVariants + BldGlass).Override = GlassMaterial;
+				}
 				if (Look.Fixed && Look.Fixed == DefLook->ArtMesh)
 				{
 					// The model's moving parts, each its own instance so it can move (AnimateMoving); drawn at rest until then.
@@ -1811,8 +1870,9 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				{
 					const int32 Index = Add(LookId, BldSliding, Look.Sliding, false, false, true, Placed, BldDamageOf(View));
 					Batches.FindOrAdd(LookId * BldVariants + BldSliding).Override = Look.SlidingMaterial;
-					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed, FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
-						DefLook->bHingedDoor, DefLook->HingeCm});
+					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed,
+						DefLook->bLiftDoor ? FVector::UpVector : FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
+						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
@@ -1829,7 +1889,20 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				// same faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
 				FTransform Part = Placed;
 				Part.SetScale3D(FVector(1.0, 1.0, BldFrameScale(View)));
-				if (Look.All)
+				if (DefLook->FrameMesh && Look.Fixed && Look.Fixed == DefLook->ArtMesh)
+				{
+					// A kit piece (visual.frameMesh): its bare frame stands whole, and the finished model rises round it with
+					// the materials and work, its ghost showing the whole.
+					FTransform Ghost = Placed;
+					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
+					Add(LookId, BldFrameArt, DefLook->FrameMesh, false, false, true, Placed);
+					if (BldFrameScale(View) > BldFrameMinScale + 0.01f)
+					{
+						Add(LookId, BldFixed, Look.Fixed, false, false, true, Part);
+					}
+					Add(LookId, BldGhost, Look.Fixed, true, false, false, Ghost);
+				}
+				else if (Look.All)
 				{
 					FTransform Ghost = Placed;
 					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
@@ -1935,6 +2008,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.SlideCm = Door.SlideCm;
 		Slot.bHinged = Door.bHinged;
 		Slot.HingeCm = Door.HingeCm;
+		Slot.HingeYCm = Door.HingeYCm;
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
@@ -2027,7 +2101,7 @@ void UBuildingSubsystem::AnimateDoors()
 			// Swung on its hinge, a quarter turn when wide open (an ease in and out, as a hand pushes a door).
 			const float Eased = Open * Open * (3.0f - 2.0f * Open);
 			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(-90.0f * Eased));
-			const FVector Hinge(Slot.HingeCm, 0.0, 0.0);
+			const FVector Hinge(Slot.HingeCm, Slot.HingeYCm, 0.0);
 			Moved = FTransform(Swing, Hinge - Swing.RotateVector(Hinge)) * Slot.Base;
 		}
 		else

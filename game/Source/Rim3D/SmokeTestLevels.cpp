@@ -233,6 +233,14 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 			return;
 		}
 		B->SetSpeed(0);
+		// To the morning at once (12-21: a busy PC's frames only reached 08:00 in the phase's 8 s); the stepping below
+		// is left as a backstop and does nothing once it is morning.
+		colony::Sim* MorningSim = const_cast<colony::Sim*>(B->GetSim());
+		for (int32 Chunk = 0; MorningSim->time().hourOfDay() < 10 && Chunk < 200; ++Chunk)
+		{
+			MorningSim->stepMany(600);
+		}
+		B->StepOnce();
 		Listen();
 	}, 8.0f, 0.5f, [=]()
 	{
@@ -466,8 +474,12 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 
 	// 4b. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
 	// goes up to level 1, a ceiling can be placed there beside the walls, and the view comes back down when it is put away.
+	// Since 12-10 a ceiling goes only over a wall or a closed room (Construction::ceilingOverWalls), so a wall stands under
+	// the test cell (11, 3) east of the house: the ceiling over it is the one placed.
 	AddPhase(TEXT("ceiling-tool"), [=, this]()
 	{
+		Bridge()->Submit(colony::SpawnThingCommand{"Wall", At(11, 3), 1});
+		Bridge()->StepOnce();
 		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 		if (!Orders || !Orders->SelectBuilding(TEXT("UpperFloor")))
 		{

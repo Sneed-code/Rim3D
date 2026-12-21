@@ -350,6 +350,35 @@ def stand_up(meshes, empties, size, force=None):
     return best[0]
 
 
+def show_all():
+    """Put every imported object in the view layer. A GLB with more than one glTF scene (the Astra kits: "Intact" and
+    "Fracture", the chunks in the second) comes in with the other scenes' objects in collections left out of the view
+    layer, and an object there can't be selected or joined (Blender 5.3: "not in View Layer")."""
+    layer = bpy.context.view_layer
+
+    def walk(lc):
+        lc.exclude = False
+        lc.hide_viewport = False
+        for c in lc.children:
+            walk(c)
+
+    for lc in layer.layer_collection.children:
+        walk(lc)
+    for c in bpy.data.collections:
+        c.hide_viewport = False
+        c.hide_select = False
+    layer.update()
+    for o in bpy.context.scene.objects:
+        if layer.objects.get(o.name) is None and bpy.context.scene.collection.objects.get(o.name) is None:
+            bpy.context.scene.collection.objects.link(o)
+        o.hide_viewport = False
+        o.hide_select = False
+    layer.update()
+    for o in bpy.context.scene.objects:
+        if layer.objects.get(o.name) is not None:
+            o.hide_set(False)
+
+
 def join(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -498,6 +527,7 @@ def prep(src_root, name, entry):
         print(f"CODEXPREP {name}: creature, {len(gone)} stray object(s) dropped, GLB written -> {out}")
         return True
     bpy.ops.import_scene.gltf(filepath=glb)
+    show_all()
     bpy.context.view_layer.update()  # matrix_world is stale until then
     FRAME[0] = mathutils.Matrix.Identity(4)
     parts = entry.get("parts", [])
@@ -611,7 +641,8 @@ def prep(src_root, name, entry):
             print(f"CODEXPREP {name}: wall squeezed {a} -> {b}")
         kept = []
         for part in parts:
-            objs = [o for o in meshes if part_of(o.name, [part])]
+            # Longest part name first: a door's "<Piece>_Leaf" must not take its own chunks "<Piece>_Leaf__C01".. too.
+            objs = [o for o in meshes if part_of(o.name, sorted(parts, key=len, reverse=True)) == part]
             if objs:
                 # A part named with the model's own name in front (the workshop kit's "<Piece>__C01" chunks) keeps it.
                 kept.append(join(objs, part if part.startswith(name) else f"{name}_{part}"))
@@ -723,7 +754,11 @@ def main():
         table = json.load(f)["prep"]
     ok = 0
     for name in names or list(table):
-        ok += 1 if prep(src, name, table[name]) else 0
+        # One model that can't be read must not stop the ones after it (12-20: one kit piece stopped the other 600).
+        try:
+            ok += 1 if prep(src, name, table[name]) else 0
+        except Exception as e:  # noqa: BLE001 (Blender raises RuntimeError and others)
+            print(f"CODEXPREP {name}: FAILED: {type(e).__name__}: {e}")
     print(f"CODEXPREP done: {ok} of {len(names or table)}")
 
 
