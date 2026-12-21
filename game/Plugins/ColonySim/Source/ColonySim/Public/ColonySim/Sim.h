@@ -26,6 +26,8 @@
 
 namespace colony {
 
+class TerrainDress;
+struct TerrainRules;
 class AnimalSystem;
 class Breeding;
 class Fire;
@@ -296,6 +298,8 @@ public:
     // Sets the day length now (SetDayLengthCommand does this between steps; tests may call it
     // before the first step). Clamped to 48 to 120.
     void setDayMinutes(int minutes);
+    const TerrainDress& terrainDress() const;
+    void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
     Map& mapRules() { return map_; }
@@ -775,7 +779,9 @@ private:
     uint64_t worldHash_ = 0;
     std::optional<WorldSite> site_;
     std::string biome_;
+    std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
+    std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     std::unique_ptr<Zones> zones_;
     std::unique_ptr<Things> things_;

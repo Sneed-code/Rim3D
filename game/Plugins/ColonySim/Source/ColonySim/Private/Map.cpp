@@ -159,6 +159,13 @@ float mapMountainShare(int hilliness) {
     return kShares[std::clamp(hilliness, 0, 4)];
 }
 
+void Map::noteTerrain(CellPos c) {
+    if (terrainBlocks_.empty()) {
+        terrainBlocks_.resize(static_cast<size_t>(chunksX_ * chunksY_));
+    }
+    terrainBlocks_[static_cast<size_t>((c.y / kUpperChunk) * chunksX_ + c.x / kUpperChunk)] = ++terrainRevision_;
+}
+
 void Map::setRockHeight(CellPos c, float metres) {
     if (c.level != 0 || !inBounds(c)) {
         return;
@@ -167,6 +174,7 @@ void Map::setRockHeight(CellPos c, float metres) {
         rockHeight_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_), kRockBlockM);
     }
     rockHeight_[static_cast<size_t>(index(c))] = std::max(kRockBlockM, metres);
+    noteTerrain(c);
     ++rockChanges_;
 }
 
@@ -192,7 +200,7 @@ Map::Map(const MapSettings& settings)
       mountains_(std::min(settings.width, settings.height) >= kMountainMapMin ? settings.mountains : 0.0f) {
     solids_->resize(width_, height_);
     if (!settings.flat) {
-        generate();
+        generate(settings.terrainRules);
     }
 }
 
@@ -310,6 +318,7 @@ void Map::setDeck(CellPos c) {
     }
     const bool had = !std::isnan(deck_[i]);
     deck_[i] = top + kDeckLiftM;
+    noteTerrain(c);
     if (!had) {
         ++deckCount_;
         regions_->markDirty(c);
@@ -323,6 +332,7 @@ void Map::clearDeck(CellPos c) {
     }
     const size_t i = static_cast<size_t>(index(c));
     deck_[i] = std::nanf("");
+    noteTerrain(c);
     --deckCount_;
     deckLost_.push_back(static_cast<uint32_t>(i));
     regions_->markDirty(c);
@@ -397,6 +407,7 @@ void Map::setLevelCorner(int corner, float metres) {
         levelMoved_.assign(groundHeight_.size(), 0);
     }
     groundHeight_[i] = metres;
+    noteTerrain(cellAt(static_cast<int>(i)));
     levelMoved_[i] = 1;
     levelLog_.push_back(static_cast<uint32_t>(corner));
     // A corner is shared by the four cells round it; cover and sight look at all of them.
@@ -1065,6 +1076,7 @@ void Map::setGroundHeight(CellPos c, float metres) {
         return;
     }
     groundHeight_[static_cast<size_t>(index(c))] = metres;
+    noteTerrain(c);
     cover_->markDirty(c);
     // A height is a corner shared by the four cells round it.
     noteFlood(c);
@@ -1085,6 +1097,7 @@ void Map::setTerrain(CellPos c, Terrain terrain) {
     const uint8_t obstacleBefore = obstacleDm(c);
     const bool wasRock = terrain_[i] == Terrain::Rock;
     terrain_[i] = terrain;
+    noteTerrain(c);
     noteFlood(c);
     if (wasRock && terrain != Terrain::Rock && roof_[i] == Roof::Thick) {
         hollow_.push_back(static_cast<int>(i));  // mined out under the mountain's roof
@@ -1109,6 +1122,7 @@ void Map::setThickRoof(CellPos c, bool thick) {
     if ((roof_[i] == Roof::Thick) == thick) {
         return;
     }
+    noteTerrain(c);
     roof_[i] = thick ? Roof::Thick : Roof::None;
     ++rockChanges_;
     if (terrain_[i] != Terrain::Rock) {
@@ -1202,7 +1216,7 @@ float mapGenThreshold(const std::vector<float>& field, int width, int height, fl
 
 }  // namespace
 
-void Map::generateFlatLand() {
+std::vector<float> Map::generateFlatLand() {
     const size_t cells = static_cast<size_t>(width_) * static_cast<size_t>(height_);
     const float midX = static_cast<float>(width_) * 0.5f;
     const float midY = static_cast<float>(height_) * 0.5f;
@@ -1297,6 +1311,7 @@ void Map::generateFlatLand() {
             }
         }
     }
+    return rise;
 }
 
 // The ranges' rock rises (docs/design/mountains.md): each rock cell of a range stands as high as its slope from the
@@ -1774,15 +1789,18 @@ MapGenLand MapGenField::at(double x, double y) const {
     return out;
 }
 
-void Map::generate() {
+void Map::generate(const TerrainRules* rules) {
     const bool world = std::min(width_, height_) >= kMapGenWorldMin;
     waterTable_ = kWaterBelow * kMapGenMaxHeight;  // every water cell lies below it (docs/design/water.md)
     if (world) {
         worldGenerated_ = true;
-        generateFlatLand();
+        const auto rise = generateFlatLand();
         carveRivers();
         raiseMountains();
         addWaterfalls();
+        if (rules) {
+            shapeTerrain(*rules, rise);
+        }
         mountainDepth_.clear();
         mountainDepth_.shrink_to_fit();
         addWetlands();
