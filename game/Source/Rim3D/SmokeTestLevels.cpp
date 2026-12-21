@@ -242,15 +242,18 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 		}
 		B->StepOnce();
 		Listen();
-	}, 8.0f, 0.5f, [=]()
+	}, 8.0f, 0.5f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		if (!B || !B->GetSim())
 		{
 			return;
 		}
+		// Switch levelsMorning (12-19): run the clock on to 10:00 in one frame, so a busy PC's few frames can't leave it
+		// short of the morning (the same steps either way; one long frame). Off: the old 30 ms a frame.
+		const bool bOneGo = SmokeSwitch(TEXT("levelsMorning"));
 		const double Start = FPlatformTime::Seconds();
-		for (int32 Count = 0; B->GetSim()->time().hourOfDay() < 10 && Count < 400 && FPlatformTime::Seconds() - Start < 0.03; ++Count)
+		for (int32 Count = 0; B->GetSim()->time().hourOfDay() < 10 && (bOneGo ? Count < static_cast<int32>(4 * colony::kSecondsPerHour) : Count < 400 && FPlatformTime::Seconds() - Start < 0.03); ++Count)
 		{
 			B->StepOnce();
 		}
