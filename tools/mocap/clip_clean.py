@@ -158,12 +158,35 @@ def mocapPlan(arm, first, last):
     return turn @ Matrix.Translation(Vector((-mean.x, -mean.y, 0.0))), yaw
 
 
+def mocapHeightCurve(keys, i, heights):
+    """Hips height at frame i from [second, metres] keys (metres null: the solved height there), eased between keys;
+    None before the first key. The solver puts a body lying on a bed down on the floor, so a piece on a bed gives the
+    height the hips really have ("hipsHeight" in assets/mocap_clips.json, seconds from the piece's start)."""
+    t = i / FPS
+    pts = [(k, heights[min(len(heights) - 1, int(round(k * FPS)))] if h is None else h) for k, h in keys]
+    if t <= pts[0][0]:
+        return None
+    for (t0, h0), (t1, h1) in zip(pts, pts[1:]):
+        if t <= t1:
+            w = (t - t0) / (t1 - t0)
+            return h0 + (h1 - h0) * w * w * (3.0 - 2.0 * w)
+    return pts[-1][1]
+
+
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
     root = mocapRoot(arm)
     n = last - first + 1
     # Centre and turn: the root's world transform goes through the plan.
     worlds = [plan @ mocapRootWorld(arm, root, locs[root.name][i], rots[root.name][i]) for i in range(n)]
+    keys = piece.get("hipsHeight")
+    if keys:
+        # The root bone's own height is the hips' height here (Mixamo's root is the hips).
+        heights = [w.to_translation().z for w in worlds]
+        for i in range(n):
+            h = mocapHeightCurve(keys, i, heights)
+            if h is not None:
+                worlds[i] = Matrix.Translation(Vector((0.0, 0.0, h - heights[i]))) @ worlds[i]
     if piece.get("loop") and piece.get("inPlace", True) and n > 2:
         # In place: the hips end where they began (a straight-line drift taken out over the clip).
         drift = worlds[-1].to_translation() - worlds[0].to_translation()
