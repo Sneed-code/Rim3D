@@ -230,7 +230,9 @@ void UTerrainDressSubsystem::BuildRegion(const colony::TerrainDress& Dress, int3
 				const double MirrorX = (Piece.flags & 1u) != 0 ? -1.0 : 1.0;
 				const double FlipY = bFlipY ? -1.0 : 1.0;
 				const FVector Scale(Piece.sx * MirrorX, Piece.sy * FlipY, Piece.sz);
-				const FRotator Turn(0.0, Piece.yawDeg, 0.0);
+				// Lean about the piece's own X, then the turn about Z (the sim's order).
+				const FQuat Turn = FQuat(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(Piece.yawDeg))) *
+					FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Piece.leanDeg)));
 				const FVector At(Piece.x * 100.0, Piece.y * 100.0, Piece.z * 100.0);
 				ByKind[Kind].Add(FTransform(Turn, At, Scale));
 				LookByKind[Kind].Add(static_cast<float>(Piece.moss) / 255.0f);

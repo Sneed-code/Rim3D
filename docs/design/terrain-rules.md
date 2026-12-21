@@ -19,6 +19,19 @@ Include `ColonySim/TerrainDress.h`. Concurrent reads of `sim.terrainDress()` lea
 * Recess the backing wall behind the relief. Keep the smooth top. Foot, staggered courses, turns and optional lip share one vertical interval per open edge. The local 5 m rock mask sets turn angles. Neighbours overlap within solid cells. A whole stack shares its lean and mirror. Interior slopes expose short strips above the sheer threshold and scattered boulders elsewhere.
 * Wet courses and a sill mark the spill. The sill narrows to the available rock. Pool pieces and loose stones respect the 15 cm walkable limit. The waterfall system supplies water and spray.
 
+## In the game (Unreal)
+
+- `UTerrainDressSubsystem` (cosmetic, no collision): one instanced component per kit mesh per 128 m region (4 x 4 chunks),
+  rebuilt when a chunk's version changes; moss and wet go to the material as per-instance custom data 0 and 1. Meshes are
+  `/Game/Rim3D/Generated/Buildings/<Name>/SM_<Name>`; a missing one is skipped. Console: `TerrainDress.Enable`,
+  `TerrainDress.FlipY` (the FBX import flips Blender's Y; 1 mirrors it back), `TerrainDress.CullM`.
+- `TerrainSubsystem`: on a dressed map a rock face with open ground in front is drawn `Terrain.RockFaceRecessCm` (85) back
+  into the rock with a strip of top over the gap, so the kit's relief stands in front; the ground's rock/gravel layers,
+  tint and ground-cover tuft density follow `CellCover`.
+- Art steps: `rock-kit-install`, `rock-kit-models` (`tools/rockkit/rock_prep.py`, `assets/rock_kit.json` prep),
+  `rock-kit-art` (GunArt, Nanite), `rock-kit-look` (`RockKitArt` commandlet: `M_RockPBR`, maps on UV 0, or UV 1 for the
+  waterfall rocks; vertex colour staining; moss; wet).
+
 ## Preview
 
 `simrun --seed 7 --size 1024 --days 0 --dress-json fall.json --region 848,146,168,160` exports row-major cells and world-space pieces. The last piece value is lean in degrees. Run both comparisons from the checkout root with Blender, NumPy and Pillow.

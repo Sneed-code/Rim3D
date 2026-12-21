@@ -31,6 +31,8 @@ public:
     static constexpr int kChunk = 32;
     void build(const Map& map, const TerrainRules& rules, uint64_t seed);
     void refresh(const Map& map);
+    // True when this map is dressed (192 m or more, with the rules loaded); false leaves the land drawn as before.
+    bool dressed() const { return !cover_.empty(); }
     int chunksX() const { return nx_; }
     int chunksY() const { return ny_; }
     const std::vector<TerrainPiece>& chunk(int cx, int cy) const { return chunks_[slot(cx, cy)].pieces; }

@@ -42,6 +42,8 @@ namespace
 {
 	TAutoConsoleVariable<int32> GTerrainEnable(
 		TEXT("Terrain.Enable"), 1, TEXT("1 draws the sim's ground and plants, 0 draws nothing."), ECVF_Default);
+	TAutoConsoleVariable<float> GTerrRockRecessCm(
+		TEXT("Terrain.RockFaceRecessCm"), 85.0f, TEXT("How far a rock face the rock kit covers is set back into the rock, so the kit's relief stands in front of it (0: on the edge)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainRoofs(
 		TEXT("Terrain.Roofs"), -1, TEXT("Roofs: -1 hidden in the overseer view and shown otherwise, 0 hidden, 1 shown."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainPlantScan(
@@ -328,6 +330,9 @@ namespace
 		const int32 Y1 = FMath::Min(Y0 + TerrainDraw::ChunkCells, MapH);
 		const int32 Nx = X1 - X0;
 		const int32 Ny = Y1 - Y0;
+		// Faces the rock kit covers (UTerrainDressSubsystem) are drawn set back; maps with no dressing keep them on the edge.
+		const bool bDressed = Dress && Dress->dressed() && GTerrRockRecessCm.GetValueOnAnyThread() > 0.0f;
+		const double RecessCm = GTerrRockRecessCm.GetValueOnAnyThread();
 		const double RockCm = TerrainDraw::RockHeightM * 100.0;
 		const double RoofCm = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 
@@ -488,7 +493,15 @@ namespace
 						return;
 					}
 					const bool bOpen = !IsMass(NX, NY);
-					if (bRock && bOpen)
+					if (bRock && bOpen && bDressed)
+					{
+						// The terrain rules lay the rock kit along this face (docs/design/terrain-rules.md "Drawing"); its relief
+						// reaches up to a metre into the rock, so the plain face goes back behind it, with a strip of top over the gap.
+						const FVector In = -Out * RecessCm;
+						Ground.AddFlatQuad(LowA + In, LowB + In, TopB + In, TopA + In, Out, SideColor);
+						Ground.AddFlatQuad(TopA, TopB, TopB + In, TopA + In, FVector::UpVector, TopLook);
+					}
+					else if (bRock && bOpen)
 					{
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);  // the rock's face, a cliff where it is tall
 					}
