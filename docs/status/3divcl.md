@@ -12,6 +12,8 @@ Each system is a standalone `colony::<system>` C++20 module + rules JSON + docte
 | forests (jungle, mangrove, bamboo, cloud forest, gaps, edges) | 1 | 6/6 | PASS2.md queued |
 | ruins (10 types incl. crash trenches, wrecks, battlefields; old MapFeatures style kept) | 1 | 7/7 | PASS2.md queued |
 | caves (worm tunnels, karst, cenotes, sea/river caves, mines, quarries) | 1 | 8/8 | PASS2.md queued |
-| interiors, highways, gun/vehicle part kits | running | | |
+| interiors (20 building types, room grammar, wealth/state, clutter) | 1 | 7/7 | PASS2.md queued |
+| highways (diamond, parclo, trumpet, stacked, ringway; reuses CT_20/CT_21 pieces; under-deck market) | 1 | 6/6 | PASS2.md queued |
+| part kits (gun + vehicle variants from part slots, sockets, stat mods) | 1 | 8/8 | part meshes still to model (NEW_PIECES.md) |
 
 Neon quota: 5-hour window ~4 job-passes; weekly limit shared with the city thread.
