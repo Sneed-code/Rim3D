@@ -16,7 +16,8 @@
   "entry": {
    "plasmaSystem": "/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_MovingGridFire.Grid3D_MovingGridFire",
    "plasmaResolution": 96, "plasmaBoxM": [9, 9, 30],
-   "shieldGlow": true, "smokeTrail": "missile", "sparks": true, "haze": true
+   "shieldGlow": true, "smokeTrail": "missile", "sparks": true, "haze": true,
+   "rules": true, "speedMps": [6500, 1200], "debrisSpeedMps": 3500, "debrisHullK": 1900
   },
   "burn": { "from": 0.55, "jets": 4, "trail": "rocket" },
   "impact": { "earth": 1.4, "dust": 2.0, "sound": "Pod_Impact", "shake": 1.6 },
@@ -26,7 +27,8 @@
    "the whole def (sneed 2026-12-10: \"set up a system for similar landings in the future (jump pods etc) so we can re-use the assets\"): docs/design/landing-system.md; scatter is the sim's, film/entry/burn/impact/sounds are Unreal's look",
    "scatter (sneed 2026-12-10: \"stagger the landings, locations and orientations\")",
    "film.staggerSeconds: seconds between one pod's touchdown and the next in the film; mineShare: how far through the order yours lands",
-   "film.watchSeconds, blendSeconds: after the last touchdown the camera holds, then glides into the overseer view (no cut to black)"
+   "film.watchSeconds, blendSeconds: after the last touchdown the camera holds, then glides into the overseer view (no cut to black)",
+   "entry.rules (sneed 2026-12-21: \"the atmosphere entry is just a basic low poly fire thing ... this has to be a rule\"): the re-entry is drawn by the entry heating rules on each vehicle's own hull (docs/design/entry-fx.md); the plasma system, shield glow and smoke trail above are only the fallback without its art. speedMps: the vehicles' true speed at the top and the end of the high shot (the shot itself moves slowly); debrisSpeedMps, debrisHullK: the burning chunks streaking in"
   ]
  }
 ]

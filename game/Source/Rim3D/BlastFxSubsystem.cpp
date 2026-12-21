@@ -1705,6 +1705,31 @@ void UBlastFxSubsystem::AddTrailForTest(const FVector& From, const FVector& To, 
 	}
 }
 
+void UBlastFxSubsystem::AddEntrySmoke(const FVector& At, const FVector& Velocity, float StartCm, float EndCm, float Life, float Opacity, const FLinearColor& Tint, float Glow)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 200)
+	{
+		return;
+	}
+	FSprite& Smoke = Add(EKind::Smoke);
+	Smoke.Position = At;
+	Smoke.Velocity = Velocity;
+	Smoke.Drag = 0.6f;
+	Smoke.Gravity = -4.0f;
+	Smoke.Wind = 1.0f;
+	Smoke.StartCm = StartCm;
+	Smoke.EndCm = EndCm;
+	Smoke.Life = FMath::Max(0.5f, Life);
+	Smoke.FadeIn = 0.05f;
+	Smoke.Opacity = FMath::Clamp(Opacity, 0.0f, 1.0f);
+	Smoke.FrameFrom = 4.0f;
+	Smoke.FrameTo = 63.0f;
+	Smoke.Spin = Random.FRandRange(-12.0f, 12.0f);
+	Smoke.Roll = Random.FRandRange(0.0f, 360.0f);
+	Smoke.Tint = Tint;
+	Smoke.Glow = FMath::Clamp(Glow, 0.0f, 1.0f);
+}
+
 void UBlastFxSubsystem::AddDebrisTrail(const FVector& At, float SizeCm)
 {
 	if (!Holder || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread())
