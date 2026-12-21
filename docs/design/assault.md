@@ -100,6 +100,9 @@ trade commands.
 
 ## Not yet
 
+- Moving onto the RTS squad layer once it lands (branch claude/project-thread-u4fwlj, `Squads.h`): each hold point's
+  defenders become a `SquadGoal::Hold` squad (`SquadSystem::order`), allied groups an `AttackMove` squad at the current
+  line. Until then the commander sets `Fighter` anchor/leash/goal itself; it must stop doing so for pawns put in a squad.
 - Banners or sounds when a line falls or help arrives (the strip shows it live); a PC smoke test for the strip.
 - Cities (Thalassa, `city-districts.md`): many districts, each a line of its own; checkpoints and the garrison building as
   strong points; the palace as the keep. The commander takes a town's posts already; a city adds more lines.
