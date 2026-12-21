@@ -49,6 +49,11 @@ as one does when the regions change.
   searches its whole corridor). That is about 1.3 ms of the shared path budget, spread over two steps by the queue.
   The walks to a spot in a firefight are short (the spot is within 10 m), so most cost far less.
 
+- A whole fight, before and after (cloud, the 30 colonists against 40 raiders field of `FighterTests.cpp`, 900 steps,
+  scratch run): 1.59 against 1.61 ms a step, no path waits over one step. Walking pawn-steps under fire went from
+  57% to 56%: on that field almost all the ground near the enemy is in sight (sandbags don't hide a walking pawn) and
+  fighters already hop from cover to cover, so the gain shows on longer walks past walls, buildings and hills.
+
 ## Saves and hash
 
 Section `danger` (1): the change count and each side's non-zero blocks. Section `paths` 2 adds each request's
@@ -60,5 +65,7 @@ exactly as it would have.
 - The region route ignores danger, so a long way round (another street, the far side of a hill 100 m off) isn't found.
 - Spots: a fighter still picks its spot by its own cover score; the map could also steer spot choice and fallback
   lines ("where is the safe side of the base"), which `ThreatMap` was kept for.
+- A fighter in Seize, Shelter or Flee mode forgets the enemies it knew (`planGoal`), so a side whose every fighter is
+  in those modes has no map and walks the shortest way; while any of its fighters still fights, the map stays.
 - Raids' approach walks and squad move orders (the RTS layer) can pass `avoidFor` when they request paths.
 - Grenades, artillery and fire as danger; danger from enemies heard but not seen.
