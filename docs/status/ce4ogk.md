@@ -13,5 +13,13 @@ What had to change to make them work together:
   shock, noises and aircraft gunners too (`FighterSystem::sideOf`), not only for picking targets.
 - **Saves.** Sections `squads`, `danger` and `assault` in that order at the end.
 
-Will clash with PRs 647 (Bridge, Replay, Commands, Pathfinder) and 650 (Fighters, Pathfinder) once those merge. The Unreal
-side (squad panel, assault strip, town scene) has only passed uecheck, never the PC compile.
+**Merging main in after PRs 650 and 647 land, watch these (the compiler won't catch the first two):**
+
+- 650 gives `Pathfinder::request` a third argument `bool vaults`; this branch gives it `FactionId avoid` in the same place.
+  A bool turns silently into a side number and back. Keep both, in the order `(start, goal, vaults, avoid)`, and check every
+  call: the fighters' walk to their spot passes both.
+- 650 and this branch each add a field to a saved path request. 650 takes section `paths` version 2 (`vaults`), so this
+  branch already uses version 3 (`avoid`): keep both checks and leave the section at 3.
+- 647 adds its commands in the same places as `SquadCommand` and `AssaultCommand` (Bridge, Replay, Commands.h): keep all.
+
+The Unreal side (squad panel, assault strip, town scene) has only passed uecheck, never the PC compile.

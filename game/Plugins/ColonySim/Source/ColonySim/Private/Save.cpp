@@ -3413,7 +3413,7 @@ void savePaths(Ar& ar, PathSavedState& p) {
         ar.group("goal", [&] { saveCell(ar, r.goal); });
         ar.value("askedAt", r.askedAt);
         ar.list("path", r.path, [&](CellPos& c) { saveCell(ar, c); });
-        if (ar.sectionVersion() >= 2) {  // danger-aware paths (docs/design/danger-paths.md)
+        if (ar.sectionVersion() >= 3) {  // danger-aware paths (docs/design/danger-paths.md); 2 is PR 650's `vaults`
             ar.value("avoid", r.avoid);
         }
     });
@@ -4115,7 +4115,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("looks", 4, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
-    ar.section("paths", 2, [&] { savePaths(ar, d.paths); });
+    ar.section("paths", 3, [&] { savePaths(ar, d.paths); });
     ar.section("zones", 1, [&] {
         ar.value("nextZoneId", d.nextZoneId);
         ar.list("zones", d.zones, [&](SaveZone& z) { saveZone(ar, z); });
