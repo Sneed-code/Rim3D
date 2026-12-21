@@ -302,6 +302,8 @@ const char* commandName(const Command& command) {
                 return "AdjustGoodwill";
             } else if constexpr (std::is_same_v<Type, GiftCommand>) {
                 return "Gift";
+            } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+                return "Assault";
             } else if constexpr (std::is_same_v<Type, PlaceUpperFloorCommand>) {
                 return "PlaceUpperFloor";
             } else if constexpr (std::is_same_v<Type, StartMentalBreakCommand>) {
@@ -556,6 +558,10 @@ const char* eventTypeName(EventType type) {
         case EventType::MissileLaunched: return "MissileLaunched";
         case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";
         case EventType::ArtificialLimbRepaired: return "ArtificialLimbRepaired";
+        case EventType::AssaultStarted: return "AssaultStarted";
+        case EventType::AssaultLineFell: return "AssaultLineFell";
+        case EventType::AssaultArrived: return "AssaultArrived";
+        case EventType::AssaultEnded: return "AssaultEnded";
     }
     return "?";
 }

@@ -2369,6 +2369,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (!there->trade_->gift(giftCommand->visit, giftCommand->items, why)) {
             commandFailed(id, why);
         }
+    } else if (const auto* assaultCmd = std::get_if<AssaultCommand>(&command)) {
+        std::string why;
+        Sim* there = otherMap(assaultCmd->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->assaultCommand(assaultCmd->action, assaultCmd->faction, why)) {
+            commandFailed(id, why);
+        }
     } else if (const auto* goodwillCommand = std::get_if<AdjustGoodwillCommand>(&command)) {
         std::string why;
         if (!trade_->adjustGoodwill(goodwillCommand->faction, goodwillCommand->delta, why, "dev tool")) {
@@ -3489,6 +3497,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             reg.remove<HaulMarked>(item);
         }
     }
+    refreshAllies();  // the player's allies fight on its side (docs/design/assault.md)
     if (calendar) {
         // after the jobs, which leave caravan members alone; before movement walks them
         { SimLap lap(profile_, "caravans"); caravans_->step(); }
@@ -3498,6 +3507,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             landPods();
         }
         { SimLap lap(profile_, "raids"); raids_->step(); }
+        stepAssault();  // a settlement's defenders under attack (docs/design/assault.md): after the raids, before the fighters
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
     {
@@ -5108,6 +5118,7 @@ uint64_t Sim::stateHash() const {
     outland_->hashState(h);
     pods_->hashState(h);
     hashOtherMaps(h);
+    hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
     for (const ShuttleTrip& t : shuttleTrips_) {
         h.add(t.stage);

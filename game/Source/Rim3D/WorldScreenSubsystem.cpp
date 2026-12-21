@@ -881,6 +881,15 @@ FString UWorldScreenSubsystem::WhyNotStart(int32 Tile) const
 	return TEXT("Too steep for a colony.");
 }
 
+bool UWorldScreenSubsystem::IsRazed(int32 Tile) const
+{
+	// Only on the colony's own world: a preview world for a new game has nothing razed.
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+	const colony::World* Shown = GetShownWorld();
+	return !bPreview && Colony && Colony->world() && Shown && Colony->world()->seed() == Shown->seed() && Colony->settlementRazed(Tile);
+}
+
 TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 {
 	TArray<FString> Lines;
@@ -917,7 +926,8 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	if (T.settlement != colony::kNoSettlement)
 	{
 		const colony::WorldSettlement& S = World->settlements()[static_cast<size_t>(T.settlement)];
-		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)"), UTF8_TO_TCHAR(S.name.c_str()), *Words(S.faction)));
+		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(S.name.c_str()), *Words(S.faction),
+			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));
 	}
 	return Lines;
 }
@@ -1307,9 +1317,22 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					continue;
 				}
 				const float Radius = FMath::Max(3.0f, TileSize * 0.24f);
-				Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 8, 8, 230));
-				Draw->AddCircleFilled(C, Radius, IM_COL32(214, 52, 44, 255));
-				Draw->AddCircleFilled(C, Radius * 0.4f, IM_COL32(255, 214, 190, 255));
+				if (IsRazed(Settlement.tile))
+				{
+					// Ruins of a settlement the colony took: a grey marker crossed out in soot.
+					const float Arm = Radius * 0.75f;
+					const float SootWidth = FMath::Max(1.5f, Radius * 0.28f);
+					Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 18, 16, 230));
+					Draw->AddCircleFilled(C, Radius, IM_COL32(118, 112, 104, 255));
+					Draw->AddLine(ImVec2(C.x - Arm, C.y - Arm), ImVec2(C.x + Arm, C.y + Arm), IM_COL32(30, 26, 22, 255), SootWidth);
+					Draw->AddLine(ImVec2(C.x - Arm, C.y + Arm), ImVec2(C.x + Arm, C.y - Arm), IM_COL32(30, 26, 22, 255), SootWidth);
+				}
+				else
+				{
+					Draw->AddCircleFilled(C, Radius + 1.5f, IM_COL32(20, 8, 8, 230));
+					Draw->AddCircleFilled(C, Radius, IM_COL32(214, 52, 44, 255));
+					Draw->AddCircleFilled(C, Radius * 0.4f, IM_COL32(255, 214, 190, 255));
+				}
 				if (bNames)
 				{
 					const char* Name = Settlement.name.c_str();
@@ -1385,7 +1408,7 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 			ImGui::Separator();
-			ImGui::TextUnformatted("Red markers: settlements. Blue: rivers.");
+			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");
 			if (World->startTile() >= 0 && !bPreview)
 			{

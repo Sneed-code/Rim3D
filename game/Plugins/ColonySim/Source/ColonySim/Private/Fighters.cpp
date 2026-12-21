@@ -254,6 +254,22 @@ FactionId FighterSystem::factionOf(Entity pawn) const {
     return f != nullptr ? f->id : kPlayerFaction;
 }
 
+void FighterSystem::setAllies(std::vector<FactionId> allies) {
+    std::sort(allies.begin(), allies.end());
+    allies.erase(std::unique(allies.begin(), allies.end()), allies.end());
+    allies.erase(std::remove(allies.begin(), allies.end(), kPlayerFaction), allies.end());
+    allies_ = std::move(allies);
+}
+
+bool FighterSystem::alliedWithPlayer(FactionId faction) const {
+    return faction == kPlayerFaction || std::binary_search(allies_.begin(), allies_.end(), faction);
+}
+
+FactionId FighterSystem::sideOf(Entity pawn) const {
+    const FactionId faction = factionOf(pawn);
+    return alliedWithPlayer(faction) ? kPlayerFaction : faction;
+}
+
 float FighterSystem::weaponRange(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = reg.try_get<Gear>(pawn);
@@ -268,7 +284,7 @@ float FighterSystem::weaponRange(Entity pawn) const {
 void FighterSystem::hurt(Entity victim, Entity attacker) {
     entt::registry& reg = things_.registry();
     Fighter* f = reg.valid(victim) ? reg.try_get<Fighter>(victim) : nullptr;
-    if (f == nullptr || reg.all_of<PlayerControl>(victim) || !reg.valid(attacker) || factionOf(attacker) == factionOf(victim) ||
+    if (f == nullptr || reg.all_of<PlayerControl>(victim) || !reg.valid(attacker) || sideOf(attacker) == sideOf(victim) ||
         now() < f->cowerUntil) {
         return;
     }
@@ -553,7 +569,7 @@ void FighterSystem::step() {
         }
         PawnInfo p;
         p.pawn = e;
-        p.faction = factionOf(e);
+        p.faction = sideOf(e);  // an ally of the player fights on its side
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;

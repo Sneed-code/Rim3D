@@ -512,10 +512,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     CellPos target{map_.width() / 2, map_.height() / 2, 0};
     bool hasTarget = false;
     float bestD = 0.0f;
-    for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
-        if (fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn)) {
-            continue;
-        }
+    // The player's allies (military aid, docs/design/assault.md) go for the player's enemy nearest the middle instead.
+    const bool allied = fighters_.alliedWithPlayer(factionId(faction));
+    const auto consider = [&](const Position& pos) {
         const float d = raidDist(pos.x, pos.y, mid, static_cast<float>(map_.height()) * 0.5f);
         const CellPos c = cellOf(pos);
         if (!hasTarget || d < bestD || (d == bestD && (c.y < target.y || (c.y == target.y && c.x < target.x)))) {
@@ -523,6 +522,20 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
             bestD = d;
             hasTarget = true;
         }
+    };
+    if (allied) {
+        for (const auto [pawn, faction2, pos] : reg.view<const Faction, const Position>().each()) {
+            if (!fighters_.alliedWithPlayer(faction2.id) && !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) &&
+                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn)) {
+                consider(pos);
+            }
+        }
+    }
+    for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+        if (allied || fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn)) {
+            continue;
+        }
+        consider(pos);
     }
     if (!hasTarget && !nearestFree(raidCentre(target.x), raidCentre(target.y), 0, target, 30, target)) {
         error = "nowhere for a raid to go";
@@ -878,7 +891,7 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     // Enemies still about: don't sound it again by itself until they are gone.
     const entt::registry& reg = things_.registry();
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
-        if (faction.id != kPlayerFaction && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
+        if (!fighters_.alliedWithPlayer(faction.id) && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
             !health_.incapacitated(pawn)) {
             state_.suppressed = true;
             break;
@@ -1095,12 +1108,17 @@ void RaidSystem::thinkSquad(Squad& squad) {
         }
     }
 
-    // The target: the colony's pawn nearest the squad, moved only when it has gone a fair way.
+    // The target: the colony's pawn nearest the squad, moved only when it has gone a fair way. A squad of the player's
+    // allies (military aid, docs/design/assault.md) goes for the nearest pawn fighting against the player instead.
+    const bool allied = fighters_.alliedWithPlayer(squad.side);
     bool found = false;
     CellPos nearest;
     float bestD = 0.0f;
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
-        if (fighters_.factionOf(pawn) != kPlayerFaction || reg.all_of<Animal>(pawn) || health_.incapacitated(pawn)) {
+        const bool wanted = allied ? (reg.all_of<Faction>(pawn) && !fighters_.alliedWithPlayer(fighters_.factionOf(pawn)) &&
+                                      !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) && things_.spawned(pawn))
+                                   : fighters_.factionOf(pawn) == kPlayerFaction;
+        if (!wanted || reg.all_of<Animal>(pawn) || health_.incapacitated(pawn)) {
             continue;
         }
         const float d = raidDist(pos.x, pos.y, cx, cy);
@@ -1111,7 +1129,7 @@ void RaidSystem::thinkSquad(Squad& squad) {
             found = true;
         }
     }
-    const bool retarget = found && (!squad.hasTarget || raidDist(raidCentre(nearest.x), raidCentre(nearest.y), raidCentre(squad.target.x),
+    const bool retarget = found && (allied || !squad.hasTarget || raidDist(raidCentre(nearest.x), raidCentre(nearest.y), raidCentre(squad.target.x),
                                                                 raidCentre(squad.target.y)) > rules_.retargetDistance);
     if (retarget) {
         squad.hasTarget = true;
@@ -2019,7 +2037,7 @@ void RaidSystem::thinkAlarm() {
         // Wild animals aren't enemies (Animals.h) until they hunt, fight back or go manhunter (N5); nor are the colony's own
         // animals, until one goes mad.
         const Animal* wild = reg.try_get<Animal>(pawn);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
             reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn)) {
             continue;
         }
@@ -2125,7 +2143,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     }
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             p.level != at->level || health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }
@@ -2367,7 +2385,7 @@ std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
     std::vector<std::pair<float, float>> danger;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }

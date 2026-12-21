@@ -117,8 +117,8 @@ bool Sim::buildSettlement(std::string& error) {
         return false;
     }
     const int tile = settings_.world.startTile;
-    if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement) {
-        return true;  // no settlement here: nothing to build
+    if (tile < 0 || tile >= world_->tileCount() || world_->tile(tile).settlement == kNoSettlement || settlementRazed(tile)) {
+        return true;  // no settlement here (or the colony razed it): nothing to build
     }
     const WorldSettlement& home = world_->settlements()[static_cast<size_t>(world_->tile(tile).settlement)];
     const Def* faction = defs_->find("Factions", home.faction);

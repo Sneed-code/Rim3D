@@ -647,6 +647,16 @@ struct GiftCommand {
     int map = -1;  // as TradeCommand's: the tile of the other map the visit is on, or -1
 };
 
+// The colony attacking a settlement (docs/design/assault.md), on the other map of tile `map`: "attack" makes a
+// settlement at peace with the colony an enemy (its faction's goodwill falls to the hostile line); "allies" asks the allied
+// `faction` for military aid while the assault is on (it costs goodwill; a group walks in an hour later and fights on the
+// colony's side). A hostile settlement is attacked as soon as the colony's people stand on its map: no command needed.
+struct AssaultCommand {
+    int map = -1;
+    std::string action;
+    std::string faction;
+};
+
 // Dev command: changes a faction's goodwill by `delta` (within -100 to 100).
 struct AdjustGoodwillCommand {
     std::string faction;
@@ -1479,7 +1489,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
                              ShipCommand, QuestCommand, AddOperationCommand, RemoveOperationCommand,
                              TakeDrugCommand, SetDrugPolicyCommand, SetDrugPolicyEntryCommand, StartVisitCommand,
-                             TradeCommand, AdjustGoodwillCommand, GiftCommand, ClimbCommand, AttuneCommand,
+                             TradeCommand, AdjustGoodwillCommand, GiftCommand, AssaultCommand, ClimbCommand, AttuneCommand,
                              LearnPowerCommand, CastPowerCommand, SetThermostatCommand, RepairGearCommand,
                              FitUpgradeCommand, CreateAreaCommand, PaintAreaCommand, DeleteAreaCommand,
                              AssignAreaCommand, SkipNightCommand, FastTravelCommand, CancelSkipCommand, CaravanCommand, RerollColonistCommand,

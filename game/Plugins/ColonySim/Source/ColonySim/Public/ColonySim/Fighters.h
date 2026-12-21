@@ -353,8 +353,17 @@ public:
     // Dev and scenario command (SetAlertCommand): sets how watchful a fighter is.
     bool setAlert(Entity pawn, Alert alert, std::string& error);
 
-    // A pawn's side (kPlayerFaction without a Faction component). Different factions are enemies.
+    // A pawn's side (kPlayerFaction without a Faction component). Different factions are enemies, except that the
+    // player's allies (setAllies) fight on the player's side.
     FactionId factionOf(Entity pawn) const;
+    // Allies (docs/design/assault.md "Allies"): factions whose pawns fight alongside the player's. The sim sets them at the
+    // start of every step from the factions' goodwill (Relation::Ally), so they need no saving. Sorted, no player id.
+    void setAllies(std::vector<FactionId> allies);
+    const std::vector<FactionId>& allies() const { return allies_; }
+    // The player itself or one of its allies.
+    bool alliedWithPlayer(FactionId faction) const;
+    // The side a pawn fights on: kPlayerFaction for the player's pawns and its allies', else its faction.
+    FactionId sideOf(Entity pawn) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // Drafts a colonist of the player (its job ends, it fights) or lets it go back to work.
@@ -534,6 +543,7 @@ private:
     const GameTime& time_;
     FighterRules rules_;
     std::vector<float> range_;  // per def id: the gun's range in metres, 0 if not a gun
+    std::vector<FactionId> allies_;  // setAllies: not saved, set every step
     std::vector<PawnInfo> pawns_;  // scratch: every pawn on the map this step, by id
     std::vector<Candidate> candidates_;
     std::vector<CellPos> friendSpots_;   // scratch for one plan

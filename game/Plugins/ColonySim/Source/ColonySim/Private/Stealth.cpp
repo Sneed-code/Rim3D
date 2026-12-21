@@ -315,7 +315,7 @@ void FighterSystem::struck(Entity victim, Entity attacker) {
         return;
     }
     const Position* from = attacker != kNoEntity && reg.valid(attacker) ? reg.try_get<Position>(attacker) : nullptr;
-    if (from != nullptr && !reg.all_of<Animal>(attacker) && !reg.all_of<NobodysTarget>(attacker) && factionOf(attacker) != factionOf(victim)) {
+    if (from != nullptr && !reg.all_of<Animal>(attacker) && !reg.all_of<NobodysTarget>(attacker) && sideOf(attacker) != sideOf(victim)) {
         f->hasSuspect = true;
         f->suspectX = from->x;
         f->suspectY = from->y;
