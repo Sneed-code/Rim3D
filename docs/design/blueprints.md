@@ -19,6 +19,14 @@ room, a wall line with its doors or a furnished bedroom, and pastes them as plan
   rock, water, other buildings. Materials are the ones saved (a laid floor, which doesn't remember its material,
   takes wood, else the first that fits).
 
+## Pre-made blueprints
+
+sneed 2026-12-13: "the blueprints UI will have pre-made structures". Files in `data/blueprints/*.json` (same format) are
+listed first under **Pre-made** (read only, never deleted); the player's own follow under **Saved**. The first is the
+vehicle workshop (`vehicle-workshop.md`). Format 2 adds `level` to a part (levels above the paste's own): pasting plans
+every level at once, and the sim keeps upstairs plans whose floor is only planned until it is built
+(`Construction::deferredPlans`). The ghost shows the ground level's parts and the whole box.
+
 ## Code
 
 - Sim (plain C++, tested): `ColonySim/Blueprints.h` - `captureBlueprint` (from the snapshot), `turnBlueprint`,

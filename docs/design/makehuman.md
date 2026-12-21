@@ -182,6 +182,18 @@ is found leaving out what stands in front of the thighs (`_perineum_heights`), s
 and a swing out against turns (no physics; AnimDynamics let it sag). `-CreatorDemo` (with `-CreatorRecord=<seconds>`)
 moves the sliders by itself for a clip.
 
+## Linear face morphs (sneed 2026-12-14)
+
+A creator morph marked `"linear": true` (one face target file, e.g. MetaHuman's face rig, faces-mocap.md) gets no Blender
+build of its own: `mh_creator.make_linear` learns from the face morphs the build makes anyway (each a single `{mhfaces}/`
+or `{faceunits}/` target, about 100) how every exported point follows the base mesh, and `linear_morphs.LinearMap` lays
+the target on. Per mesh: `sum` (each point a non-negative weighted sum of a few base points, weights summing to 1;
+found by how alike the points moved over the training builds; exact for the anatomy body proxy, eyes, brows, lashes),
+`follow` (the nearest body point, for procedural jewellery and cat ears whose placement is redone per build) or `still`
+(teeth, tongue, tusks; morphs that move the teeth are built in Blender). Checked each build: the body must hit training
+builds left out of the fit within 0.5 mm (measured on the real builds: 0.14 mm; laying on five unseen MetaHuman shapes:
+skin within 0.03 mm), else every linear morph is built in Blender after all. Seconds instead of about an hour.
+
 ## Smoke test `compare`
 
 Three pawns side by side on a cleared flat map in the morning sun: the MakeHuman example woman, a local-only
@@ -449,6 +461,26 @@ has a search box.
 there: nothing is deleted and the set's IK rig and retargeter are reused. New Mixamo downloads go the same way: run
 `mixamo_prep.py` on a folder holding only them (same target rig), copy the prepared FBX next to the others and add
 them to `mixamo.json`, then `-Clips -Only=...` (how the punches went in, 2026-11-17).
+
+## MetaHuman mesh (sneed 2026-12-16)
+
+"in the make a pawn thing you'll have a option to use our current body and then a new one metahuman mesh body so i
+can tick and compare." The creator's METAHUMAN MESH tick box (look key `mhMesh`, default off) turns on one creator
+morph, `MetaHumanHead`: our head moved onto a real MetaHuman's head (Ada on women, Taro on men, from Epic's public DNA
+files). The vertex layout stays MakeHuman's, so every face slider, the Face_MH_ shapes, the face rig, hair fitting and
+gore keep working on it; below the neck the body is unchanged (anatomy, clothes).
+
+- `tools/makehuman/mh_headmesh.py` wraps the MetaHuman head onto ours (nricp with eyelid-edge landmarks, then a
+  Laplacian settle that keeps the eye sockets, ears and lids tidy, fading out down the neck between 5.95 and 6.35 dm),
+  shrinks the eye helpers to MetaHuman's eyeball size and moves lashes and the hair helper with the head. It writes
+  `assets/mh_headmesh/<name>.place`: landmark means plus absolute target places in the base mesh's frame.
+- `mh_export.mhmesh_target` places that onto the base as it stands after the macros (a similarity on the landmarks,
+  so any height, weight or age works) and loads it as the `MetaHumanHead` target (`{mhmesh}/<name>` in
+  `creator.json`).
+- The face skin comes from a second scan bake on the MetaHuman's own head (`scanned-skin.md`).
+- **Limit:** our eyelids are only about 13 points round each eye, so close up the lid rim is a little faceted next to
+  a real MetaHuman. A MetaHuman-topology head would fix that (multi-day; backlog).
+- Smoke: `newgame_mhmesh_<woman|man>_<front|three|side>_<ours|mh>` close-ups, which also check the morph weight.
 
 ## Not done (next, as of 2026-11-14)
 

@@ -208,6 +208,34 @@
   }
  },
  {
+  "defName": "Concrete",
+  "researchPrerequisite": "Stonecutting",
+  "parent": "FloorBase",
+  "label": "concrete",
+  "costs": {
+   "Steel": 1
+  },
+  "stuff": false,
+  "workToBuild": 144.0,
+  "stats": {
+   "beauty": -1,
+   "cleanliness": 0,
+   "flammability": 0
+  },
+  "note": "Wiki-checked 2026-12-13 (rimworldwiki.com/wiki/Concrete): 1 steel, 100 ticks, beauty -1, Stonecutting. The vehicle workshop's floor (docs/design/vehicle-workshop.md).",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "floorSurface": "floor_concrete",
+   "color": [
+    0.55,
+    0.55,
+    0.54
+   ]
+  }
+ },
+ {
   "defName": "PackedDirt",
   "visual": {
    "sound": {
@@ -244,34 +272,6 @@
   "unverified": [
    "stats"
   ]
- },
- {
-  "defName": "Concrete",
-  "researchPrerequisite": "Stonecutting",
-  "parent": "FloorBase",
-  "label": "concrete",
-  "costs": {
-   "Steel": 1
-  },
-  "stuff": false,
-  "workToBuild": 144.0,
-  "stats": {
-   "beauty": -1,
-   "cleanliness": 0,
-   "flammability": 0
-  },
-  "source": "RimWorld wiki (Concrete, 2026-12-15): 1 steel, 100 ticks, beauty -1, Stonecutting",
-  "visual": {
-   "sound": {
-    "step": "Step_Concrete"
-   },
-   "floorSurface": "path_concrete",
-   "color": [
-    0.62,
-    0.62,
-    0.6
-   ]
-  }
  },
  {
   "defName": "PavedTile",

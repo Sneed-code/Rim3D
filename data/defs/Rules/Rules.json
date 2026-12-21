@@ -246,6 +246,13 @@
     "note": "Windows in walls (docs/design/windows.md): free, cut and filled in by builders. Heights in decimetres above the ground; work in game seconds at construction speed, like taking up a floor."
   },
   {
+    "defName": "GlassHouseRules", "source": "ours (sneed 2026-12-14: glass houses protect plants and grow them faster; RimWorld has none)",
+    "glazedShare": 0.5, "growthFactor": 1.2, "irrigatedFactor": 1.25, "breachedGrowthFactor": 1.05, "skyShare": 0.9,
+    "gablePitchDeg": 30, "archRiseShare": 0.4, "domeRiseShare": 0.5, "maxRiseM": 6.0, "checkEverySteps": 30, "brokenPaneDamage": 0.2,
+    "ours": ["glazedShare: share of a room's wall cells that must be glass house walls", "growthFactor: sheltered warmth and still air", "irrigatedFactor: on top, with an irrigation unit", "breachedGrowthFactor: with broken panes", "skyShare: daylight through 3 cm glass", "gablePitchDeg, archRiseShare, domeRiseShare (rise over span), maxRiseM: roof shapes", "checkEverySteps", "brokenPaneDamage: a broken pane takes this share of the wall's hit points, so builders come to repair it; mended, it is glazed again"],
+    "note": "docs/design/glass-houses.md. Plants inside a sealed glass house (glazedShare of its walls glass, no broken pane) can't catch fire from outside, can't get blight, are out of the rain and grow growthFactor times as fast (times irrigatedFactor with a running irrigation unit)."
+  },
+  {
     "defName": "PitchedRoofRules", "source": "ours (sneed 2026-12-07: slanted roofs on ceilings; RimWorld has none)",
     "gablePitchDeg": 35, "shedPitchDeg": 18, "maxRiseM": 3.0, "collapseShare": 0.51, "checkEverySteps": 15,
     "ours": ["gablePitchDeg", "shedPitchDeg", "maxRiseM", "collapseShare: sneed's 51%", "checkEverySteps"],
@@ -255,6 +262,7 @@
     "defName": "RoomRules", "source": "RimWorld wiki",
     "roofSupportRadius": 6.9,
     "ceilingSupportCells": 6,
+    "structureSpanCells": 5,
     "hugeRoomCells": 2000,
     "roofWork": 93.6,
     "roofCellsPerBuild": 9,
@@ -266,7 +274,7 @@
       "DiningRoom": { "minTables": 1 }
     },
     "unverified": ["roofSupportRadius"],
-    "ours": ["hugeRoomCells", "roleOrder", "roles", "ceilingSupportCells: a ceiling reaches 6 cells from a wall or column below, in a square (sneed 2026-12-07)"],
+    "ours": ["hugeRoomCells", "roleOrder", "roles", "ceilingSupportCells: a ceiling reaches 6 cells from a wall or column below, in a square (sneed 2026-12-07)", "structureSpanCells: a wall, door or column upstairs not standing on one below hangs off its neighbours at most 5 cells along a chain of them, else it falls (sneed 2026-12-13, structure-support.md)"],
     "note": "roofWork: RimWorld's 65 ticks of roof work (wiki, Constructed roof) x 1.44, done at buildWorkPerSecond (its 1.7 x construction speed); roofCellsPerBuild: one build roofs up to 9 marked cells (wiki)"
   },
   {

@@ -60,7 +60,8 @@
     {"cues": "^(SteelWall_|SteelDebris_)", "from": ["rim3d-made"], "pick": "steel wall hits, tears, collapse and debris landings (sneed 2026-12-14), synthesised for Rim3D by Codex Astra 6.3 (brief tools/wallkits/WallSounds_Steel.md), already in Git (game/Content/Rim3D/Sounds/cues/SteelWall_*, SteelDebris_*)"},
     {"cues": "^Ui_KillConfirm$", "from": ["rim3d-made"], "pick": "made by tools/sounds/kill_confirm.py, already in Git (game/Content/Rim3D/Sounds/cues)"},
     {"cues": "^Voice_", "from": ["sneed-own"], "pick": "sneed's recordings, already in Git (game/Content/Rim3D/Sounds/cues)"},
-    {"cues": "^Amb_Birds_|^Amb_Tropical_", "from": ["wikimedia-commons", "freesound-cc0"], "pick": "tropical birds (4 to 20 s each, many species), insects by day, frogs and crickets by night; cut into game/Content/Rim3D/Sounds/cues"}
+    {"cues": "^Amb_Birds_|^Amb_Tropical_", "from": ["wikimedia-commons", "freesound-cc0"], "pick": "tropical birds (4 to 20 s each, many species), insects by day, frogs and crickets by night; cut into game/Content/Rim3D/Sounds/cues"},
+    {"cues": "^(Glass_(BulletCrack|BulletBreak|Blunt|SmashLarge|BlastShatter|Crack|Blade|Repair)|Shards_(Dirt|Stone|Metal|Wood|Small|Step)|GlassFrame_Collapse|GlassDoor_(SlideOpen|SlideClose|SwingOpen|SwingClose)|RoofVent_(Open|Close)|Glazing_Fit|Frame_Bolt|Irrigator_(Pump_Loop|Start|Stop|Break)|Sprinkler_Loop|Drip_Loop|Rain_OnGlass_Loop)$", "from": ["rim3d-made"], "pick": "glass house sounds (sneed 2026-12-14, glass-houses.md): synthesized from physical models by Codex GPT 6.3 Astra (tools/glasshouse/GH_Sounds.md), already in Git (game/Content/Rim3D/Sounds/cues/<cue>/astra_N.wav)"}
   ],
   "music": [
     {"use": "colony calm tracks (play in a rotation, quiet during raids)", "from": ["oga-indie-meditations"], "note": "CC-BY: keep the credit in the credits screen"},

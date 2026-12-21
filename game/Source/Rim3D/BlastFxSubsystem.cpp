@@ -1,4 +1,5 @@
 #include "BlastFxSubsystem.h"
+#include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
 #include "SeveredPieceActor.h"
@@ -376,6 +377,12 @@ bool UBlastFxSubsystem::ThrowNewRagdoll(ASimPawnActor& Actor, double Seconds)
 
 void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (Event.type == colony::EventType::DomeBlocked || Event.type == colony::EventType::DomeBroken ||
+		Event.type == colony::EventType::EmpBlast || Event.type == colony::EventType::MechHacked)
+	{
+		MechWarfareFx(Event);
+		return;
+	}
 	if (Event.type != colony::EventType::Explosion)
 	{
 		return;
@@ -2680,6 +2687,8 @@ int32 UBlastFxSubsystem::GetSmokeAlive() const
 
 void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 {
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const FVector WindDir = WindSource ? WindSource->GetDirection() : FVector(0.0, 1.0, 0.0);
 	APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector CameraAt = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
 	const FVector CameraRight = Camera ? FRotationMatrix(Camera->GetCameraRotation()).GetUnitAxis(EAxis::Y) : FVector::RightVector;
@@ -2706,8 +2715,12 @@ void UBlastFxSubsystem::UpdateSprites(float DeltaTime, float Wind)
 		}
 		Sprite.Velocity.Z -= Sprite.Gravity * DeltaTime;
 		Sprite.Velocity *= FMath::Max(0.0f, 1.0f - Sprite.Drag * DeltaTime);
-		// The wind carries it along +Y (as the fire's smoke), easing in.
-		Sprite.Velocity.Y += (Wind * 60.0f - Sprite.Velocity.Y) * FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+		// The wind carries it downwind (as the fire's smoke), easing in.
+		{
+			const float Ease = FMath::Min(1.0f, Sprite.Wind * 0.4f * DeltaTime);
+			Sprite.Velocity.X += (WindDir.X * Wind * 60.0f - Sprite.Velocity.X) * Ease;
+			Sprite.Velocity.Y += (WindDir.Y * Wind * 60.0f - Sprite.Velocity.Y) * Ease;
+		}
 		Sprite.Position += Sprite.Velocity * DeltaTime;
 		Sprite.Roll += Sprite.Spin * DeltaTime;
 	}
@@ -2931,6 +2944,52 @@ void UBlastFxSubsystem::UpdateScorches(float DeltaTime)
 	}
 }
 
+void UBlastFxSubsystem::MechWarfareFx(const colony::Event& Event)
+{
+	// War machines' domes, EMP and hacks (docs/design/mech-warfare.md). The dome itself and the hack beam are drawn by
+	// the machine's actor while they last; these are the moments.
+	USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector At = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
+	switch (Event.type)
+	{
+		case colony::EventType::DomeBlocked:
+		{
+			// The shot meets the dome: a ripple of the field where it struck, facing back the way it came.
+			FVector Centre = At;
+			Source->GetBlendedLocation(Event.thing, Centre);
+			AddFieldRipple(At, (At - Centre).GetSafeNormal());
+			break;
+		}
+		case colony::EventType::DomeBroken:
+		{
+			// The dome collapses: arcs and a shower of sparks off the projector.
+			SpawnFx(EFx::ElectricArc, At + FVector(0.0, 0.0, 150.0), 420.0f, 0.6f, FLinearColor(0.5f, 0.8f, 1.0f), 2.0f);
+			SpawnFx(EFx::SparkShower, At + FVector(0.0, 0.0, 200.0), 260.0f, 0.8f);
+			break;
+		}
+		case colony::EventType::EmpBlast:
+		{
+			// An EMP: a blue-white ring of arcs as wide as it reaches, sparks at the heart.
+			const float RadiusCm = Event.amount * 100.0f;
+			SpawnFx(EFx::MagneticField, At, RadiusCm * 2.0f, 0.7f, FLinearColor(0.55f, 0.75f, 1.0f), 3.0f);
+			SpawnFx(EFx::ElectricArc, At, RadiusCm * 1.2f, 0.5f, FLinearColor(0.6f, 0.85f, 1.0f), 2.5f);
+			SpawnFx(EFx::SparkShower, At, 220.0f, 0.6f);
+			break;
+		}
+		case colony::EventType::MechHacked:
+		{
+			// The lock-on: arcs crawl over what it shut down.
+			SpawnFx(EFx::ElectricArc, At + FVector(0.0, 0.0, 100.0), 240.0f, 0.8f, FLinearColor(0.4f, 1.0f, 0.6f), 2.0f);
+			break;
+		}
+		default: break;
+	}
+}
+
 void UBlastFxSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -2951,7 +3010,8 @@ void UBlastFxSubsystem::Tick(float DeltaTime)
 	// Frozen while the game is paused, real time otherwise (as the fire).
 	const float Step = Source->GetSpeed() > 0 ? DeltaTime : 0.0f;
 	BurstClock += Step;
-	const float Wind = static_cast<float>(Source->GetSim()->weather().wind());
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const float Wind = WindSource ? WindSource->GetStrength() : static_cast<float>(Source->GetSim()->weather().wind());
 	UpdateFuel(Step);
 	UpdateSprites(Step, Wind);
 	UpdateLight(Step);

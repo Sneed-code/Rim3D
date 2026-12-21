@@ -89,7 +89,9 @@ def raw_controls(dna, pose):
 
 
 class Transfer:
-    def __init__(self, dna_path, base_path, log=print):
+    def __init__(self, dna_path, base_path, log=print, wrap_landmarks=None):
+        """wrap_landmarks: optional (self, head vertices, head_ids) -> (indices into head vertices, their places on the
+        MetaHuman), points the wrap must take (mh_headmesh.py's eyelid edges)."""
         import trimesh
         self.trimesh = trimesh
         self.log = log
@@ -118,13 +120,19 @@ class Transfer:
         remap[self.head_ids] = np.arange(len(self.head_ids))
         source = trimesh.Trimesh(self.V[self.head_ids], remap[ft], process=False)
         target = trimesh.Trimesh(self.placed["head_lod0_mesh"], m["head_lod0_mesh"]["tris"], process=False)
+        marks = {}
+        if wrap_landmarks is not None:
+            src_ids, tgt = wrap_landmarks(self, self.V[self.head_ids], self.head_ids)
+            marks = dict(source_landmarks=np.asarray(src_ids), target_positions=np.asarray(tgt))
         wrapped = trimesh.registration.nricp_amberg(source, target, steps=[[0.02, 3, 0.5, 10], [0.007, 3, 0.5, 10], [0.002, 3, 0.5, 10]],
-                                                    distance_threshold=0.15)
+                                                    distance_threshold=0.15, **marks)
         # Normals on the wrapped head (our own triangles, at their wrapped places), so each vertex lands on MetaHuman's
         # surface facing the same way: the underside of our upper lip on MetaHuman's upper lip, not the lower one it
         # touches (sneed 2026-12-10: with the mouth open the lips stayed joined by a web of skin, inner lip vertices
         # having taken a blend of both lips' moves).
         wrapped_normals = trimesh.Trimesh(wrapped, remap[ft], process=False).vertex_normals
+        self.wrapped = wrapped
+        self.head_faces = remap[ft]
         self.head_at = self.locate(target, wrapped, wrapped_normals)
         log(f"[mh_faceshapes] wrapped {len(self.head_ids)} head vertices, furthest move {np.linalg.norm(wrapped - self.V[self.head_ids], axis=1).max() * 10:.1f} cm")
         # Helpers: teeth and tongue on MetaHuman's teeth, eyes on its eyes, eyelashes on the lid (nearest head vertex).
@@ -175,9 +183,12 @@ class Transfer:
 
     def delta(self, pose):
         """The move of every base mesh vertex (decimetres) for one pose (raw control values by name)."""
-        raw = raw_controls(self.dna, pose)
+        return self.delta_x(self.dna.inputs(raw_controls(self.dna, pose)))
+
+    def delta_x(self, x):
+        """The same for RigLogic's input vector x (raw controls then corrective expressions, mh_dna.Dna.inputs)."""
         out = np.zeros_like(self.V)
-        moved = {k: self.dna.pose_mesh(k, raw) for k in self.rest}
+        moved = {k: self.dna.pose_mesh_x(k, x) for k in self.rest}
         dl = {k: (moved[k] - self.rest[k]) * 0.1 * self.s @ self.R.T for k in moved}
         faces, bary = self.head_at
         out[self.head_ids] = (dl["head_lod0_mesh"][faces] * bary[:, :, None]).sum(1) * self.fade[:, None]

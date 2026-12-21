@@ -28,8 +28,12 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshCompiler.h"
+#include "TextureCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectGlobals.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogGunArt, Log, All);
 
@@ -337,6 +341,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	UMaterial* Master = GunArtMaster(Tools);
 	UMaterial* GlowMaster = GunArtGlowMaster(Tools);
+	// The only objects kept from one model to the next: the memory clean-up below must not free them.
+	const TStrongObjectPtr<UMaterial> KeepMaster(Master);
+	const TStrongObjectPtr<UMaterial> KeepGlowMaster(GlowMaster);
+	int32 ModelsDone = 0;
 	int32 Failed = Master ? 0 : 1;
 	TArray<TPair<TSharedPtr<FJsonValue>, const TCHAR*>> Entries;
 	for (const TPair<const TCHAR*, const TCHAR*> Section : {TPair<const TCHAR*, const TCHAR*>(TEXT("guns"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("melee"), GunArtRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("vehicles"), GunArtVehicleRoot), TPair<const TCHAR*, const TCHAR*>(TEXT("buildings"), GunArtBuildingRoot)})
@@ -371,6 +379,15 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			UE_LOG(LogGunArt, Warning, TEXT("%s: %s is not there (download it first, docs/design/gun-range.md); skipped"), *Name, *File);
 			continue;
 		}
+		// Every 20 models, free the saved ones (a full codex-art run held all 700 and filled the PC's memory, 2026-12-19).
+		// RF_NoFlags, because the editor's usual keep flags would keep every saved asset.
+		if (ModelsDone > 0 && ModelsDone % 20 == 0)
+		{
+			FTextureCompilingManager::Get().FinishAllCompilation();
+			FStaticMeshCompilingManager::Get().FinishAllCompilation();
+			CollectGarbage(RF_NoFlags);
+		}
+		++ModelsDone;
 		const FString Dest = FString(ListEntry.Value) / Name;
 		if (FString(ListEntry.Value) == GunArtBuildingRoot || (Art->HasField(TEXT("clean")) && Art->GetBoolField(TEXT("clean"))))
 		{
@@ -411,6 +428,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		Options->StaticMeshImportData->ImportRotation = FRotator(RotationIn.X, RotationIn.Y, RotationIn.Z);
 		Options->StaticMeshImportData->ImportTranslation = OffsetIn;
 		TArray<UStaticMesh*> Meshes;
+		int32 BodyMeshes = 0;  // the meshes of the main file; the "partFbx" files' meshes come after them in Meshes
 		const auto RunImport = [&]()
 		{
 			UAssetImportTask* Task = NewObject<UAssetImportTask>();
@@ -446,6 +464,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 			Tools.ImportAssetTasks(Tasks);
 			Meshes.Reset();
+			BodyMeshes = 0;
 			for (UAssetImportTask* Done : Tasks)
 			{
 				for (UObject* Object : Done->GetObjects())
@@ -454,6 +473,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Meshes.Add(Mesh);
 					}
+				}
+				if (Done == Tasks[0])
+				{
+					BodyMeshes = Meshes.Num();
 				}
 			}
 		};
@@ -692,9 +715,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
 		if (FString(ListEntry.Value) == GunArtBuildingRoot)
 		{
-			if (Meshes.Num() != 1)
+			// Its part files (the Astra kits' break chunks, door leaves and bare frames) are meshes of their own beside it.
+			if (BodyMeshes != 1)
 			{
-				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, Meshes.Num());
+				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, BodyMeshes);
 				++Failed;
 				continue;
 			}

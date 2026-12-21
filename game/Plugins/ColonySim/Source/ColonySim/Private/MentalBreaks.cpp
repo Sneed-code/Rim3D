@@ -957,8 +957,10 @@ void MentalBreakSystem::tickAttack(Entity pawn, MentalBreaker& b, int64_t now, R
     HitPoints& hp = reg.get<HitPoints>(target);
     hp.current -= rules_.smashDamage;
     if (hp.current <= 0) {
-        jobs_.forget(target);
-        things_.destroy(target);
+        if (!things_.holeInstead(target)) {
+            jobs_.forget(target);
+            things_.destroy(target);
+        }
         b.target = kNoEntity;
         ++b.done;
         if (b.state == BreakState::Tantrum && b.done >= rules_.tantrumMaxSmashes) {
