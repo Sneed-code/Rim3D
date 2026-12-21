@@ -10,15 +10,20 @@
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionAdd.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -105,6 +110,53 @@ namespace
 		return Node;
 	}
 
+	// Photo detail: a scanned rock texture (the terrain's own rock layer) laid on in world space from three
+	// sides, so every kit piece gets fine grain that never lines up with its neighbours' (no repeated seams).
+	// Astra's baked maps stay the base; the detail only modulates them.
+	const TCHAR* const RockKitDetailColour = TEXT(
+		"float3 w = pow(abs(N), 4.0); w /= max(w.x + w.y + w.z, 1e-4);\n"
+		"float3 p = WP * Scale;\n"
+		"float3 c = Texture2DSample(Tex, TexSampler, p.yz).rgb * w.x + Texture2DSample(Tex, TexSampler, p.xz).rgb * w.y + Texture2DSample(Tex, TexSampler, p.xy).rgb * w.z;\n"
+		"float lum = dot(c, float3(0.3, 0.59, 0.11));\n"
+		"float3 f = lerp(clamp(lum / Mean, 0.35, 1.9).xxx, clamp(c / Mean, 0.3, 2.0), ColourMix);\n"
+		"return float4(lerp(float3(1, 1, 1), f, Strength), (Mean - lum) * RoughVar * Strength);\n");
+	const TCHAR* const RockKitDetailNormal = TEXT(
+		"float3 w = pow(abs(N), 4.0); w /= max(w.x + w.y + w.z, 1e-4);\n"
+		"float3 p = WP * Scale;\n"
+		"float2 d = (Texture2DSample(Tex, TexSampler, p.yz).rg * 2 - 1) * w.x + (Texture2DSample(Tex, TexSampler, p.xz).rg * 2 - 1) * w.y + (Texture2DSample(Tex, TexSampler, p.xy).rg * 2 - 1) * w.z;\n"
+		"return normalize(float3(K.xy + d * Strength, K.z));\n");
+
+	void RockKitInput(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From)
+	{
+		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
+		Input.InputName = Name;
+		Input.Input.Connect(0, From);
+	}
+
+	UMaterialExpressionCustom* RockKitCustom(UMaterial* Material, const TCHAR* Description, const TCHAR* Code, ECustomMaterialOutputType Type, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionCustom>(Material, X, Y);
+		Node->Description = Description;
+		Node->Code = Code;
+		Node->OutputType = Type;
+		Node->Inputs.Reset();
+		return Node;
+	}
+
+	UMaterialExpressionTextureObjectParameter* RockKitTextureObject(UMaterial* Material, const TCHAR* Name, const TCHAR* Path, const TCHAR* Fallback, EMaterialSamplerType Type, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionTextureObjectParameter>(Material, X, Y);
+		Node->ParameterName = Name;
+		Node->Texture = LoadObject<UTexture2D>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Node->Texture)
+		{
+			UE_LOG(LogRockKitArt, Warning, TEXT("No %s (run the terrain-materials art step); rock detail uses a flat stand-in"), Path);
+			Node->Texture = LoadObject<UTexture2D>(nullptr, Fallback, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		Node->SamplerType = Type;
+		return Node;
+	}
+
 	UMaterial* RockKitMaster(IAssetTools& Tools)
 	{
 		const FString Name = TEXT("M_RockPBR");
@@ -162,7 +214,39 @@ namespace
 		// The kit's own staining (vertex colour), by VertexTint.
 		auto* Paint = RockKitNode<UMaterialExpressionVertexColor>(Material, -900, -700);
 		auto* PaintMix = RockKitLerp(Material, RockKitConstant(Material, 1.0f, -900, -600), Paint, RockKitScalar(Material, TEXT("VertexTint"), 1.0f, -900, -500), -600, -650);
-		auto* Painted = RockKitMultiply(Material, Base, TEXT("RGB"), PaintMix, -400, -500);
+		auto* Painted0 = RockKitMultiply(Material, Base, TEXT("RGB"), PaintMix, -400, -500);
+
+		// Photo detail (see RockKitDetailColour): DetailStrength 0 turns it off.
+		auto* WorldPos = RockKitNode<UMaterialExpressionWorldPosition>(Material, -1500, 1300);
+		WorldPos->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+		auto* WorldNormal = RockKitNode<UMaterialExpressionVertexNormalWS>(Material, -1500, 1400);
+		auto* DetailScale = RockKitScalar(Material, TEXT("DetailScale"), 1.0f / 160.0f, -1500, 1500);
+		auto* DetailColour = RockKitCustom(Material, TEXT("RockDetailColour"), RockKitDetailColour, CMOT_Float4, -900, 1300);
+		RockKitInput(DetailColour, TEXT("Tex"), RockKitTextureObject(Material, TEXT("DetailColorMap"), TEXT("/Game/Rim3D/Generated/Terrain/Textures/T_rock_color.T_rock_color"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), SAMPLERTYPE_Color, -1200, 1300));
+		RockKitInput(DetailColour, TEXT("WP"), WorldPos);
+		RockKitInput(DetailColour, TEXT("N"), WorldNormal);
+		RockKitInput(DetailColour, TEXT("Scale"), DetailScale);
+		RockKitInput(DetailColour, TEXT("Mean"), RockKitScalar(Material, TEXT("DetailMean"), 0.3f, -1200, 1600));
+		RockKitInput(DetailColour, TEXT("ColourMix"), RockKitScalar(Material, TEXT("DetailColourMix"), 0.2f, -1200, 1700));
+		RockKitInput(DetailColour, TEXT("RoughVar"), RockKitScalar(Material, TEXT("DetailRoughVar"), 0.5f, -1200, 1800));
+		RockKitInput(DetailColour, TEXT("Strength"), RockKitScalar(Material, TEXT("DetailStrength"), 0.4f, -1200, 1900));
+		auto* DetailRgb = RockKitNode<UMaterialExpressionComponentMask>(Material, -600, 1300);
+		DetailRgb->R = DetailRgb->G = DetailRgb->B = true;
+		DetailRgb->A = false;
+		RockKitConnect(DetailColour, TEXT(""), DetailRgb, TEXT(""));
+		auto* DetailRough = RockKitNode<UMaterialExpressionComponentMask>(Material, -600, 1400);
+		DetailRough->R = DetailRough->G = DetailRough->B = false;
+		DetailRough->A = true;
+		RockKitConnect(DetailColour, TEXT(""), DetailRough, TEXT(""));
+		auto* Painted = RockKitMultiply(Material, Painted0, TEXT(""), DetailRgb, -300, -500);
+
+		auto* DetailNormal = RockKitCustom(Material, TEXT("RockDetailNormal"), RockKitDetailNormal, CMOT_Float3, -600, 0);
+		RockKitInput(DetailNormal, TEXT("Tex"), RockKitTextureObject(Material, TEXT("DetailNormalMap"), TEXT("/Game/Rim3D/Generated/Terrain/Textures/T_rock_normal.T_rock_normal"), TEXT("/Engine/EngineMaterials/DefaultNormal.DefaultNormal"), SAMPLERTYPE_Normal, -1200, 2000));
+		RockKitInput(DetailNormal, TEXT("K"), Normal);
+		RockKitInput(DetailNormal, TEXT("WP"), WorldPos);
+		RockKitInput(DetailNormal, TEXT("N"), WorldNormal);
+		RockKitInput(DetailNormal, TEXT("Scale"), DetailScale);
+		RockKitInput(DetailNormal, TEXT("Strength"), RockKitScalar(Material, TEXT("DetailNormalStrength"), 0.4f, -1200, 2100));
 
 		// Moss (custom data 0): towards MossColor by MossStrength.
 		auto* Moss = RockKitNode<UMaterialExpressionPerInstanceCustomData>(Material, -900, -1000);
@@ -180,10 +264,13 @@ namespace
 		auto* DarkMix = RockKitLerp(Material, Dry, RockKitScalar(Material, TEXT("WetDarken"), 0.6f, -900, 900), Wet, -600, 850);
 		auto* GlossMix = RockKitLerp(Material, Dry, RockKitScalar(Material, TEXT("WetGloss"), 0.35f, -900, 1000), Wet, -600, 950);
 		auto* BaseOut = RockKitMultiply(Material, Mossed, TEXT(""), DarkMix, -100, -700);
-		auto* RoughOut = RockKitMultiply(Material, Roughness, TEXT(""), GlossMix, -100, 400);
+		auto* RoughDetailed = RockKitNode<UMaterialExpressionAdd>(Material, -300, 400);
+		RockKitConnect(Roughness, TEXT(""), RoughDetailed, TEXT("A"));
+		RockKitConnect(DetailRough, TEXT(""), RoughDetailed, TEXT("B"));
+		auto* RoughOut = RockKitMultiply(Material, RoughDetailed, TEXT(""), GlossMix, -100, 400);
 
 		bool bOk = RockKitOutput(BaseOut, TEXT(""), MP_BaseColor);
-		bOk &= RockKitOutput(Normal, TEXT("RGB"), MP_Normal);
+		bOk &= RockKitOutput(DetailNormal, TEXT(""), MP_Normal);
 		bOk &= RockKitOutput(RoughOut, TEXT(""), MP_Roughness);
 		bOk &= RockKitOutput(Metallic, TEXT(""), MP_Metallic);
 		bOk &= RockKitOutput(Occlusion, TEXT(""), MP_AmbientOcclusion);
