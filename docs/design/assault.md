@@ -86,10 +86,21 @@ goodwill doesn't change when a base falls (ours, not checked against RimWorld).
 and `razed`. Section `assault` 1 keeps `AssaultState` and the razed tiles. `AssaultCommand` replays and saves with the
 trade commands.
 
+## Unreal
+
+- **Assault strip** (`UTradePanelSubsystem::DrawAssaultStrip`), at the top of the screen while a settlement's map is
+  viewed: at peace, the settlement's name and an **Attack** button that asks once more ("Yes, attack" / "No") before
+  it sends `AssaultCommand "attack"`; at war, a warning; during the fight, how many defenders stand and which line they
+  hold (or that they run), reinforcement groups on the way with the hours to the first, allied groups on the way, and an
+  **Ask for military aid** button for each ally not asked yet; after, taken / beaten back / withdrew.
+- **Factions window** (the comms console's panel): an ally gets **Ask for military aid** while any attack is on.
+- **World map** (`UWorldScreenSubsystem`): a razed settlement is a grey marker crossed out, and its facts say "ruins:
+  your colony took it".
+- `AssaultCommand` names its map itself, so `USimSubsystem::Submit` sends it to the colony from any map.
+
 ## Not yet
 
-- Unreal: the attack button on a settlement, military aid on the comms console, banners for lines falling, the razed
-  settlement drawn as ruins on the world map.
+- Banners or sounds when a line falls or help arrives (the strip shows it live); a PC smoke test for the strip.
 - Cities (Thalassa, `city-districts.md`): many districts, each a line of its own; checkpoints and the garrison building as
   strong points; the palace as the keep. The commander takes a town's posts already; a city adds more lines.
 - Defenders using doors, closing gates and manning turrets; prisoners and loot carried off after the fight; occupying a

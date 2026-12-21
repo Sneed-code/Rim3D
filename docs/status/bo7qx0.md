@@ -14,5 +14,9 @@ the PC test line is clear.
   section `assault` 1; rules `data/defs/Rules/AssaultRules.json`; tests `Tests/AssaultTests.cpp`.
 - Seams for the town AI (branch claude/project-thread-gonx4a): `Sim::addAssaultHoldPoint`, `Sim::addAssaultDefenders`.
 
-Not yet: Unreal (attack button, aid on the comms console, banners, ruins on the world map), city districts as extra
-lines, gates/doors/turrets, occupying a taken settlement.
+- Unreal (not compiled yet, needs the PC; uecheck passes): assault strip on a settlement's map (Attack with a confirm,
+  fight status, military aid buttons), aid button in the Factions window, razed settlements as crossed grey markers on
+  the world map. `AssaultCommand` is colony-wide in `USimSubsystem::Submit`.
+
+Not yet: banners/sounds for lines falling, a PC smoke test, city districts as extra lines, gates/doors/turrets,
+occupying a taken settlement.
