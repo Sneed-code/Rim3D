@@ -313,6 +313,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
                          site_ ? site_->hilliness : Hilliness::Flat)),
       pathfinder_(map_),
+      dangerMaps_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
       plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_)),
@@ -373,6 +374,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // RimWorld's tree path cost is in ticks on top of the 13 a step takes a pawn of 4.6 cells a second (60 ticks a
     // second): 42 makes a tree cell cost about 3.2 m more (docs/design/structure-damage.md "Trees in the way").
     pathfinder_.setTreeCost(static_cast<float>(plants_->treePathCostTicks() * 4.6 / 60.0 * defs_->tuning("treePathCost")));
+    // Danger-aware paths (docs/design/danger-paths.md): RimWorld's 8 ticks a point of avoid grid over the 13 of a step.
+    pathfinder_.setDanger(&dangerMaps_);
+    pathfinder_.setDangerCost(static_cast<float>(Pathfinder::kDefaultDangerCost * defs_->tuning("dangerPathCost")));
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
@@ -846,6 +850,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fire_->setRunning([this](Entity building) { return power_->running(building); });
     defense_->setOnLearn([this](Entity pawn) { fighters_->replan(pawn); });
     fighters_->setDefense(defense_.get());
+    fighters_->setDanger(&dangerMaps_);
     jobs_->setDefense(defense_.get());
     artillery_ = std::make_unique<ArtillerySystem>(*things_, map_, *combat_, *health_, *power_, *jobs_, *defs_, time_);
     artillery_->setRoofCover([this](float x, float y, int level, int& roofLevel, float& roofZ) {
@@ -3455,6 +3460,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         events_.insert(events_.end(), gained.begin(), gained.end());
     }
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
+    { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
     { SimLap lap(profile_, "landing"); landing_->step(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
     { SimLap lap(profile_, "patches"); patches_->step(); }
@@ -5032,6 +5038,7 @@ uint64_t Sim::stateHash() const {
     talents_->hashState(h);
     drugs_->hashState(h);
     pathfinder_.hashState(h);
+    dangerMaps_.hashState(h);
     zones_->hashState(h);
     floors_->hashState(h);
     filth_->hashState(h);

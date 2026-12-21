@@ -9,6 +9,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Stealth.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
@@ -19,6 +20,7 @@
 namespace colony {
 
 class CombatSystem;
+class DangerMaps;
 class DefDatabase;
 class DefenseSystem;
 class ExplosiveSystem;
@@ -308,6 +310,13 @@ public:
     // Melee (F8, docs/design/melee.md): fighters armed for it charge, the others strike back at
     // enemies in reach. Without it nobody fights in melee.
     void setMelee(MeleeSystem* melee) { melee_ = melee; }
+    // Danger-aware paths (docs/design/danger-paths.md, FighterDanger.cpp): every kDangerRebuildSteps `rebuildDanger`
+    // redraws each side's shared danger map from the enemy guns its fighters know of, and a gunman's walks to its spot
+    // pay for that danger. Without it paths are the shortest.
+    void setDanger(DangerMaps* danger) { danger_ = danger; }
+    void rebuildDanger();
+    // The side whose danger `pawn`'s walk goes round: its own when it carries a gun (a melee charge runs straight in).
+    FactionId avoidFor(Entity pawn) const;
     // Fog and the rest shorten how far a fighter under the open sky spots enemies (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
     // The world seed, for each fighter's own roll of how bold it is (team play).
@@ -537,6 +546,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     MeleeSystem* melee_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
+    DangerMaps* danger_ = nullptr;
+    std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild
     uint64_t plans_ = 0;
     uint64_t jukes_ = 0;
     uint64_t sightChecks_ = 0;

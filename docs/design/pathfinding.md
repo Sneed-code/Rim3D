@@ -94,8 +94,8 @@ wait in steps.
 ## Not done here
 
 - **Costs.** Every walkable cell costs the same, except a door cell (+3.5 m, `DoorRules.pathCost`, in the region
-  route and the cell search; [rooms.md](rooms.md)). Known danger goes into the cell cost and
-  the region hop cost later (the raid tasks for danger). Terrain speed and slope slow the walk
+  route and the cell search; [rooms.md](rooms.md)). Known danger goes into the cell cost of a gunman's paths
+  ([danger-paths.md](danger-paths.md)); the region hop cost doesn't see it yet. Terrain speed and slope slow the walk
   (S4) but do not shape the route yet; [movement.md](movement.md) says why.
 - **Smoothing and local avoidance** are S4: [movement.md](movement.md). The pawn takes a path
   with `takePath`, then `smoothPath` and `Mover::walkTo` (`Sim.cpp` does it for the hauling test).

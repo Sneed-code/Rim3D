@@ -22,6 +22,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
@@ -672,6 +673,7 @@ struct SaveData {
     std::vector<uint32_t> freeIds;
     std::vector<SaveEntity> entities;  // live things, in id order
     PathSavedState paths;              // the path queue (format 2 on)
+    DangerSavedState danger;           // section "danger"
     uint32_t nextZoneId = 1;           // format 4 on
     std::vector<SaveZone> zones;
     SavePlants plants;                 // format 10 on
@@ -3375,6 +3377,9 @@ void savePaths(Ar& ar, PathSavedState& p) {
         ar.group("goal", [&] { saveCell(ar, r.goal); });
         ar.value("askedAt", r.askedAt);
         ar.list("path", r.path, [&](CellPos& c) { saveCell(ar, c); });
+        if (ar.sectionVersion() >= 2) {  // danger-aware paths (docs/design/danger-paths.md)
+            ar.value("avoid", r.avoid);
+        }
     });
     ar.list("freeSlots", p.freeSlots, [&](uint32_t& slot) { ar.value(nullptr, slot); });
     ar.list("queue", p.queue, [&](uint32_t& slot) { ar.value(nullptr, slot); });
@@ -4033,7 +4038,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("looks", 4, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
-    ar.section("paths", 1, [&] { savePaths(ar, d.paths); });
+    ar.section("paths", 2, [&] { savePaths(ar, d.paths); });
     ar.section("zones", 1, [&] {
         ar.value("nextZoneId", d.nextZoneId);
         ar.list("zones", d.zones, [&](SaveZone& z) { saveZone(ar, z); });
@@ -4936,6 +4941,19 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "mechAbilities", e, &SaveEntity::mechAbilities, [&](MechAbilityWait& w) {
             ar.value("pulseLeft", w.pulseLeft);
             ar.value("hackLeft", w.hackLeft);
+        });
+    });
+    ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)
+        ar.value("changes", d.danger.changes);
+        ar.list("maps", d.danger.maps, [&](DangerSavedMap& m) {
+            ar.value("faction", m.faction);
+            ar.list("blocks", m.blocks, [&](uint32_t& b) { ar.value(nullptr, b); });
+            ar.list("values", m.values, [&](uint8_t& v) {
+                uint32_t wide = v;
+                ar.value(nullptr, wide);
+                ar.require(wide <= 255, "the save file has a bad danger value");
+                v = static_cast<uint8_t>(wide);
+            });
         });
     });
     // New sections go here, at the end.
@@ -6558,6 +6576,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.entities.push_back(std::move(out));
     }
     d.paths = sim.pathfinder_.saveState();
+    d.danger = sim.dangerMaps_.saveState();
     d.nextZoneId = sim.zones_->nextId();
     for (const StockpileZone& zone : sim.zones_->stockpiles()) {
         SaveZone z;
@@ -6909,6 +6928,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             error = "the save has a plant the data files can't place";
             return false;
         }
+    }
+    // Before the path queue: a half-done search that pays for danger is redone on the saved maps.
+    if (!sim.dangerMaps_.loadState(d.danger, error)) {
+        return false;
     }
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;

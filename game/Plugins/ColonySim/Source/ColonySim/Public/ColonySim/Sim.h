@@ -13,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
@@ -622,6 +623,8 @@ public:
     // Path requests go through its queue, which runs once per step (docs/design/pathfinding.md).
     Pathfinder& pathfinder() { return pathfinder_; }
     const Pathfinder& pathfinder() const { return pathfinder_; }
+    DangerMaps& dangerMaps() { return dangerMaps_; }
+    const DangerMaps& dangerMaps() const { return dangerMaps_; }
     // How tall a pawn is, metres, which decides how deep water is for it (docs/design/water.md): a person
     // 1.80 m times their looks' height, an animal 0.9 m times the square root of its body size (ours).
     float bodyHeightM(Entity pawn) const;
@@ -777,6 +780,7 @@ private:
     std::string biome_;
     Map map_;
     Pathfinder pathfinder_;
+    DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
     std::unique_ptr<Zones> zones_;
     std::unique_ptr<Things> things_;
     std::unique_ptr<Plants> plants_;

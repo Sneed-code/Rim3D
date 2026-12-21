@@ -10,8 +10,10 @@
 
 namespace colony {
 
+class DangerMaps;
 class Map;
 class StateHasher;
+using FactionId = uint32_t;
 
 // Hierarchical pathfinding. See docs/design/pathfinding.md.
 //
@@ -34,7 +36,10 @@ class StateHasher;
 // extra (docs/design/structure-damage.md), so paths go round trees. Cells with a blocking building can't be walked.
 // Stairs and ladders join two cells on different levels and cost their climb (Map::LevelLink,
 // docs/design/levels.md), so a path can go up and down; a path's cells carry their level.
-// Terrain, slope and danger costs come later.
+// A request may name a side whose danger it avoids (docs/design/danger-paths.md): every cell then costs that side's
+// danger there (DangerMaps) times `dangerCost` extra metres, so a fighter goes round open ground under fire by a covered
+// way when one is near. The region route doesn't see danger; the cell pass finds the covered way inside the corridor.
+// Terrain and slope costs come later.
 
 // A request in the queue. Copy it freely; a ticket for a freed request is simply unknown.
 struct PathTicket {
@@ -73,6 +78,7 @@ struct PathSavedRequest {
     CellPos goal;
     uint64_t askedAt = 0;
     std::vector<CellPos> path;
+    FactionId avoid = 0;  // the side whose danger the path goes round, 0 for none
 };
 
 struct PathSavedState {
@@ -89,6 +95,8 @@ public:
     // Work per step when the sim doesn't say otherwise: regions plus cells expanded. Measured at
     // 1 to 1.5 ms in the cloud (docs/design/pathfinding.md); sneed's PC should be faster.
     static constexpr int kDefaultBudget = 3000;
+    // RimWorld's 8 ticks a point of avoid grid over the 13 ticks of a cardinal step.
+    static constexpr float kDefaultDangerCost = 8.0f / 13.0f;
 
     struct OpenNode {
         float f;
@@ -111,11 +119,17 @@ public:
     static constexpr float kTightTreeSteps = 3.0f;
     void setTreeCost(float metres) { treeCost_ = metres; }
     float treeCost() const { return treeCost_; }
+    // Danger-aware paths: the shared danger maps (none: no request pays for danger) and the extra metres a cell costs for
+    // each point of danger. Set once, before any request. RimWorld: 8 ticks a point over the 13 of a step.
+    void setDanger(const DangerMaps* danger) { danger_ = danger; }
+    void setDangerCost(float metresPerPoint) { dangerCost_ = metresPerPoint; }
+    float dangerCost() const { return dangerCost_; }
 
     // Queues a path search from `start` to `goal`. A request that can't succeed (different
     // reachability groups, off the map) is Failed at once; start == goal is Found
     // at once with an empty path. Every ticket must be taken or cancelled to free its slot.
-    PathTicket request(CellPos start, CellPos goal);
+    // `avoid`: a side whose danger the path goes round (0 for none).
+    PathTicket request(CellPos start, CellPos goal, FactionId avoid = 0);
     PathStatus status(PathTicket ticket) const;
     // Moves a Found path into `out` (the cells after the start up to and including the goal) and
     // frees the ticket. Returns false, leaving `out` empty, for any other status; a Failed ticket
@@ -131,7 +145,7 @@ public:
 
     // Finds a path now, with no budget. For tests and tools: it throws away the progress of a
     // half-done queued search, which then starts again on the next update.
-    bool findPath(CellPos start, CellPos goal, std::vector<CellPos>& out);
+    bool findPath(CellPos start, CellPos goal, std::vector<CellPos>& out, FactionId avoid = 0);
     // Plain cell A* over every level, without regions: the best path, for tests to compare.
     bool findPathFullGrid(CellPos start, CellPos goal, std::vector<CellPos>& out);
 
@@ -154,16 +168,17 @@ private:
         CellPos goal;
         uint64_t askedAt = 0;  // update() count when requested
         std::vector<CellPos> path;
+        FactionId avoid = 0;
     };
 
     Request* find(PathTicket ticket);
     const Request* find(PathTicket ticket) const;
     void freeSlot(uint32_t slot);
     void finish(uint32_t slot, bool found);
-    bool searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical);
+    bool searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical, FactionId avoid);
 
     // One search at a time, kept in the members below so it can stop and go on next step.
-    bool beginSearch(CellPos start, CellPos goal);  // false if it can't succeed
+    bool beginSearch(CellPos start, CellPos goal, FactionId avoid);  // false if it can't succeed
     void pushRegion(uint32_t node, uint32_t parent, float g, float x, float y, float h, uint32_t gen);
     uint32_t regionTie(uint32_t node) const;
     Outcome runRoute(int64_t& work, int64_t budget);
@@ -196,6 +211,11 @@ private:
     bool corridorOnly_ = true;
     float doorCost_ = 3.5f;
     float treeCost_ = 0.0f;
+    const DangerMaps* danger_ = nullptr;
+    float dangerCost_ = kDefaultDangerCost;
+    FactionId avoid_ = 0;                    // the search in hand's side, 0 for none
+    const uint8_t* dangerBlocks_ = nullptr;  // its danger map while it pays for danger
+    uint64_t dangerChangeCount_ = 0;
 
     // Region passes, indexed by region id, plus the goal node at goalNode_. The route pass fills
     // them with the cost from the start and the entry point, the guide pass then with the cost to
