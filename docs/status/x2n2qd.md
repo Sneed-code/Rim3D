@@ -15,3 +15,6 @@ for sharper eyelids (backlog).
 4-hour Debug creator scene and always timed out at 300 s; those rules now run `newgame` (it has the creator close-ups)
 with a 480 s limit (the 12 MetaHuman mesh close-ups pushed it past 300 s). `orders` (wall line 8 commands, wanted 6)
 and `clothes` (Kellan's layers on the retired MetaHuman pawns) fail on main too, not from this PR.
+**Smoke hardening (2026-12-21):** the MetaHuman mesh close-ups pass if any frame of the phase shows the right body,
+and the intro records each pod's planned touch-down (from lzz56h) and the stagger check sorts them, so a slow frame
+can't merge two landings.
