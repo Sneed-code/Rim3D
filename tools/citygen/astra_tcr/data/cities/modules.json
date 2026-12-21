@@ -1,0 +1,4488 @@
+{
+  "CT_X_Pier": {
+    "source": "../CT_20/pieces/CT_X_Pier.glb",
+    "manifest": "../CT_20/pieces.json",
+    "bounds": {
+      "min": [
+        -2.9700000286102295,
+        -1.4799553155899048,
+        0.0
+      ],
+      "max": [
+        2.9700000286102295,
+        1.4500000476837158,
+        10.0
+      ]
+    },
+    "size": [
+      6,
+      3
+    ],
+    "tris": 23174,
+    "parts": [
+      {
+        "name": "CT_X_Pier_Decal",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_X_Deck": {
+    "source": "../CT_20/pieces/CT_X_Deck.glb",
+    "manifest": "../CT_20/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -12.0,
+        -2.0900001525878906
+      ],
+      "max": [
+        4.0,
+        12.0,
+        7.774500370025635
+      ]
+    },
+    "size": [
+      8,
+      24
+    ],
+    "tris": 43248,
+    "parts": [
+      {
+        "name": "CT_X_Deck_Lights",
+        "pivot": [
+          0,
+          0,
+          0.96
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_X_Ramp": {
+    "source": "../CT_20/pieces/CT_X_Ramp.glb",
+    "manifest": "../CT_20/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -6.0,
+        -1.2857599258422852
+      ],
+      "max": [
+        4.0,
+        6.0,
+        1.5376800298690796
+      ]
+    },
+    "size": [
+      8,
+      12
+    ],
+    "tris": 35280,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_X_Joint": {
+    "source": "../CT_20/pieces/CT_X_Joint.glb",
+    "manifest": "../CT_20/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -12.0,
+        -11.850000381469727
+      ],
+      "max": [
+        4.0,
+        12.0,
+        1.6031538248062134
+      ]
+    },
+    "size": [
+      8,
+      24
+    ],
+    "tris": 36320,
+    "parts": [
+      {
+        "name": "CT_X_Joint_Chunks",
+        "pivot": [
+          0,
+          -5.5,
+          -11.85
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_X_Gantry": {
+    "source": "../CT_20/pieces/CT_X_Gantry.glb",
+    "manifest": "../CT_20/pieces.json",
+    "bounds": {
+      "min": [
+        -0.8849999904632568,
+        -11.937999725341797,
+        0.0
+      ],
+      "max": [
+        0.9240000247955322,
+        11.937999725341797,
+        8.206500053405762
+      ]
+    },
+    "size": [
+      2,
+      24
+    ],
+    "tris": 31990,
+    "parts": [
+      {
+        "name": "CT_X_Gantry_Decal",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "CT_X_Gantry_Decal02",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "CT_X_Gantry_Decal03",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "CT_X_Gantry_Sign",
+        "pivot": [
+          0,
+          0,
+          6.72
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_X_MagPier": {
+    "source": "../CT_21/pieces/CT_X_MagPier.glb",
+    "manifest": "../CT_21/pieces.json",
+    "bounds": {
+      "min": [
+        -1.135,
+        -1.4995,
+        0.0
+      ],
+      "max": [
+        1.135,
+        1.4995,
+        12.0
+      ]
+    },
+    "size": [
+      3,
+      3
+    ],
+    "tris": 22958,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_X_MagTrack": {
+    "source": "../CT_21/pieces/CT_X_MagTrack.glb",
+    "manifest": "../CT_21/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -2.3485,
+        -1.52
+      ],
+      "max": [
+        4.0,
+        2.3485,
+        0.0
+      ]
+    },
+    "size": [
+      8,
+      6
+    ],
+    "tris": 28080,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_X_MagPlatform": {
+    "source": "../CT_21/pieces/CT_X_MagPlatform.glb",
+    "manifest": "../CT_21/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -3.0,
+        -0.25
+      ],
+      "max": [
+        4.0,
+        3.0,
+        2.654
+      ]
+    },
+    "size": [
+      8,
+      6
+    ],
+    "tris": 24152,
+    "parts": [
+      {
+        "name": "CT_X_MagPlatform_Gate",
+        "pivot": [
+          0,
+          -2.763,
+          0
+        ],
+        "axis": "X",
+        "motion": {
+          "leaf": "CT_X_MagPlatform_Gate",
+          "move": "slide_x",
+          "distance": 1.62
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "CT_X_MagCanopy": {
+    "source": "../CT_21/pieces/CT_X_MagCanopy.glb",
+    "manifest": "../CT_21/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -3.999,
+        0.0
+      ],
+      "max": [
+        4.0,
+        3.999,
+        4.995919
+      ]
+    },
+    "size": [
+      8,
+      8
+    ],
+    "tris": 25368,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_P_MagTrain": {
+    "source": "../CT_21/pieces/CT_P_MagTrain.glb",
+    "manifest": "../CT_21/pieces.json",
+    "bounds": {
+      "min": [
+        -11.944,
+        -1.8,
+        0.0
+      ],
+      "max": [
+        11.944,
+        1.8,
+        3.848
+      ]
+    },
+    "size": [
+      24,
+      4
+    ],
+    "tris": 73072,
+    "parts": [
+      {
+        "name": "CT_P_MagTrain_Doors",
+        "pivot": [
+          0,
+          0,
+          0.75
+        ],
+        "axis": "X",
+        "motion": {
+          "leaf": "CT_P_MagTrain_Doors",
+          "move": "slide_x",
+          "distance": 1.59
+        }
+      },
+      {
+        "name": "CT_P_MagTrain_Bogie",
+        "pivot": [
+          0,
+          0,
+          0.108
+        ],
+        "axis": "X"
+      }
+    ],
+    "sockets": []
+  },
+  "CT_W_Marble": {
+    "source": "../CT_24/pieces/CT_W_Marble.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.189,
+        -0.15
+      ],
+      "max": [
+        0.5,
+        0.189,
+        3.0
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 10256,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_W_MarbleArch": {
+    "source": "../CT_24/pieces/CT_W_MarbleArch.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.218,
+        -0.15
+      ],
+      "max": [
+        0.5,
+        0.205,
+        3.0
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 31646,
+    "parts": [
+      {
+        "name": "CT_W_MarbleArch_Glass",
+        "pivot": [
+          0,
+          0.056,
+          1.65
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "CT_W_MarbleArch_Grille",
+        "pivot": [
+          0,
+          -0.059,
+          0.6
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_F_Mosaic": {
+    "source": "../CT_24/pieces/CT_F_Mosaic.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.15
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.0
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 10544,
+    "parts": [],
+    "sockets": [],
+    "layout": [
+      "A0 B0 B1 A1",
+      "B2 A2 A3 B3",
+      "A3 B2 A1 B0",
+      "B1 A0 B3 A2"
+    ]
+  },
+  "CT_D_Concord": {
+    "source": "../CT_24/pieces/CT_D_Concord.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.218,
+        -0.15
+      ],
+      "max": [
+        0.5,
+        0.189,
+        3.0
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 28544,
+    "parts": [
+      {
+        "name": "CT_D_Concord_Leaf",
+        "pivot": [
+          -0.386,
+          0.145,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "CT_D_Concord_Leaf",
+          "move": "hinge_z",
+          "angle": 90
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_Banner": {
+    "source": "../CT_24/pieces/CT_P_Banner.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.449,
+        -0.35,
+        0.0
+      ],
+      "max": [
+        0.449,
+        0.35,
+        6.000999
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 14994,
+    "parts": [
+      {
+        "name": "CT_P_Banner_Cloth",
+        "pivot": [
+          0,
+          -0.17,
+          5.682
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "wind": "head pinned"
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_Statue": {
+    "source": "../CT_24/pieces/CT_P_Statue.glb",
+    "manifest": "../CT_24/pieces.json",
+    "bounds": {
+      "min": [
+        -0.908,
+        -0.908,
+        0.0
+      ],
+      "max": [
+        0.908,
+        0.908,
+        4.500076
+      ]
+    },
+    "size": [
+      2,
+      2
+    ],
+    "tris": 47906,
+    "parts": [
+      {
+        "name": "CT_P_Statue_Decal",
+        "pivot": [
+          0,
+          -0.6762,
+          0.88
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_BlastBlock": {
+    "source": "../CT_25/pieces/CT_P_BlastBlock.glb",
+    "manifest": "../CT_25/pieces.json",
+    "bounds": {
+      "min": [
+        -0.945,
+        -0.340016,
+        0.0
+      ],
+      "max": [
+        0.945,
+        0.340014,
+        0.865
+      ]
+    },
+    "size": [
+      2,
+      1
+    ],
+    "tris": 7084,
+    "parts": [
+      {
+        "name": "CT_P_BlastBlock_Decal",
+        "pivot": [
+          0,
+          -0.157,
+          0.7
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_BoomBarrier": {
+    "source": "../CT_25/pieces/CT_P_BoomBarrier.glb",
+    "manifest": "../CT_25/pieces.json",
+    "bounds": {
+      "min": [
+        -2.916,
+        -0.447,
+        0.0
+      ],
+      "max": [
+        2.915,
+        0.329,
+        1.501
+      ]
+    },
+    "size": [
+      6,
+      1
+    ],
+    "tris": 19196,
+    "parts": [
+      {
+        "name": "CT_P_BoomBarrier_Arm",
+        "pivot": [
+          -2.35,
+          -0.36,
+          1.013
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "motion": {
+          "leaf": "CT_P_BoomBarrier_Arm",
+          "move": "hinge_y",
+          "angle": -90
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_ScannerArch": {
+    "source": "../CT_25/pieces/CT_P_ScannerArch.glb",
+    "manifest": "../CT_25/pieces.json",
+    "bounds": {
+      "min": [
+        -0.94,
+        -0.4145,
+        0.0
+      ],
+      "max": [
+        0.942,
+        0.4145,
+        2.423
+      ]
+    },
+    "size": [
+      2,
+      1
+    ],
+    "tris": 29556,
+    "parts": [
+      {
+        "name": "CT_P_ScannerArch_Light",
+        "pivot": [
+          -0.252,
+          0,
+          2.238
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "states": [
+          "go",
+          "stop"
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_Floodlight": {
+    "source": "../CT_25/pieces/CT_P_Floodlight.glb",
+    "manifest": "../CT_25/pieces.json",
+    "bounds": {
+      "min": [
+        -0.44904,
+        -0.242927,
+        0.0
+      ],
+      "max": [
+        0.44904,
+        0.2255,
+        5.995974
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 19956,
+    "parts": [
+      {
+        "name": "CT_P_Floodlight_Head",
+        "pivot": [
+          0,
+          0,
+          5.868
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "CT_P_Floodlight_Head",
+          "move": "aim_x",
+          "angle": 35
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_GuardBooth": {
+    "source": "../CT_25/pieces/CT_P_GuardBooth.glb",
+    "manifest": "../CT_25/pieces.json",
+    "bounds": {
+      "min": [
+        -1.4445,
+        -1.4445,
+        0.0
+      ],
+      "max": [
+        1.4445,
+        1.4445,
+        3.336346
+      ]
+    },
+    "size": [
+      3,
+      3
+    ],
+    "tris": 39152,
+    "parts": [
+      {
+        "name": "CT_P_GuardBooth_Glass",
+        "pivot": [
+          0,
+          0,
+          1.79
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "CT_P_GuardBooth_Door",
+        "pivot": [
+          0.5,
+          1.137,
+          0.165
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "CT_P_GuardBooth_Door",
+          "move": "hinge_z",
+          "angle": 90
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_Transformer": {
+    "source": "../CT_26/pieces/CT_P_Transformer.glb",
+    "manifest": "../CT_26/pieces.json",
+    "bounds": {
+      "min": [
+        -1.945,
+        -1.445,
+        0.0
+      ],
+      "max": [
+        1.945,
+        1.445,
+        4.0
+      ]
+    },
+    "size": [
+      4,
+      3
+    ],
+    "tris": 44358,
+    "parts": [
+      {
+        "name": "CT_P_Transformer_Decal",
+        "pivot": [
+          0.0,
+          -0.951200008392334,
+          1.6190000176429749
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_WaterTower": {
+    "source": "../CT_26/pieces/CT_P_WaterTower.glb",
+    "manifest": "../CT_26/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -2.0,
+        0.0
+      ],
+      "max": [
+        2.0,
+        2.0,
+        6.17197
+      ]
+    },
+    "size": [
+      4,
+      4
+    ],
+    "tris": 37500,
+    "parts": [
+      {
+        "name": "CT_P_WaterTower_Ladder",
+        "pivot": [
+          -1.5478567440173525,
+          -1.5478567440173525,
+          0.12
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_Standpipe": {
+    "source": "../CT_26/pieces/CT_P_Standpipe.glb",
+    "manifest": "../CT_26/pieces.json",
+    "bounds": {
+      "min": [
+        -0.433093,
+        -0.441,
+        0.0
+      ],
+      "max": [
+        0.425,
+        0.377,
+        1.007
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 10692,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_P_Hydrant": {
+    "source": "../CT_26/pieces/CT_P_Hydrant.glb",
+    "manifest": "../CT_26/pieces.json",
+    "bounds": {
+      "min": [
+        -0.369255,
+        -0.205891,
+        0.0
+      ],
+      "max": [
+        0.4335,
+        0.2415,
+        0.848
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 7948,
+    "parts": [],
+    "sockets": []
+  },
+  "CT_P_Pylon": {
+    "source": "../CT_26/pieces/CT_P_Pylon.glb",
+    "manifest": "../CT_26/pieces.json",
+    "bounds": {
+      "min": [
+        -2.941,
+        -2.928,
+        0.0
+      ],
+      "max": [
+        2.941,
+        2.928,
+        30.0
+      ]
+    },
+    "size": [
+      6,
+      6
+    ],
+    "tris": 53598,
+    "parts": [
+      {
+        "name": "CT_P_Pylon_Decal",
+        "pivot": [
+          0.0,
+          -2.632200002670288,
+          1.75
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_LanternString": {
+    "source": "../CT_28/pieces/CT_P_LanternString.glb",
+    "manifest": "../CT_28/pieces.json",
+    "bounds": {
+      "min": [
+        -0.21732831543053774,
+        -3.9999072551727295,
+        0.0
+      ],
+      "max": [
+        0.21920163929462433,
+        3.999890089035034,
+        1.4359825871258391
+      ]
+    },
+    "size": [
+      1,
+      8
+    ],
+    "tris": 14688,
+    "parts": [
+      {
+        "name": "CT_P_LanternString_Lamps",
+        "pivot": [
+          0,
+          0,
+          0.7388919995098723
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_FishCrates": {
+    "source": "../CT_28/pieces/CT_P_FishCrates.glb",
+    "manifest": "../CT_28/pieces.json",
+    "bounds": {
+      "min": [
+        -0.8430000000000001,
+        -0.8835616111755371,
+        -1.207292932292603e-09
+      ],
+      "max": [
+        0.8430000000000001,
+        0.9400000000000001,
+        1.092
+      ]
+    },
+    "size": [
+      2,
+      2
+    ],
+    "tris": 18900,
+    "parts": [],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -0.431,
+          -0.334,
+          0.517
+        ],
+        "size": [
+          0.553,
+          0.342,
+          0.251
+        ]
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          0.431,
+          -0.334,
+          0.186
+        ],
+        "size": [
+          0.553,
+          0.342,
+          0.251
+        ]
+      },
+      {
+        "name": "Slot03",
+        "at": [
+          -0.431,
+          0.317,
+          0.186
+        ],
+        "size": [
+          0.553,
+          0.342,
+          0.251
+        ]
+      },
+      {
+        "name": "Slot04",
+        "at": [
+          0.431,
+          0.317,
+          0.517
+        ],
+        "size": [
+          0.553,
+          0.342,
+          0.251
+        ]
+      }
+    ]
+  },
+  "CT_P_BladeSign": {
+    "source": "../CT_28/pieces/CT_P_BladeSign.glb",
+    "manifest": "../CT_28/pieces.json",
+    "bounds": {
+      "min": [
+        -0.17,
+        -0.45,
+        4.85722573273506e-17
+      ],
+      "max": [
+        0.17,
+        0.45,
+        2.9999999999999996
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 11094,
+    "parts": [
+      {
+        "name": "CT_P_BladeSign_Face",
+        "pivot": [
+          0,
+          -0.054,
+          1.5
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "CT_P_BladeSign_Decal",
+        "pivot": [
+          0.1146,
+          -0.054,
+          1.5
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "CT_P_FoodCart": {
+    "source": "../CT_28/pieces/CT_P_FoodCart.glb",
+    "manifest": "../CT_28/pieces.json",
+    "bounds": {
+      "min": [
+        -1.5059999227523804,
+        -0.8528613448143005,
+        0.0
+      ],
+      "max": [
+        1.5059999227523804,
+        0.812000036239624,
+        2.582556962966919
+      ]
+    },
+    "size": [
+      3,
+      2
+    ],
+    "tris": 35630,
+    "parts": [
+      {
+        "name": "CT_P_FoodCart_Awning",
+        "pivot": [
+          0,
+          0.791,
+          2.5519999999999996
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "CT_P_FoodCart_Decal",
+        "pivot": [
+          -1.116,
+          -0.4165,
+          1.616
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -0.904,
+          -0.495,
+          0.95
+        ],
+        "size": [
+          0.436,
+          0.311,
+          0.29
+        ]
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          -0.3380000000000001,
+          -0.495,
+          0.95
+        ],
+        "size": [
+          0.436,
+          0.311,
+          0.29
+        ]
+      },
+      {
+        "name": "Slot03",
+        "at": [
+          0.22799999999999987,
+          -0.495,
+          0.95
+        ],
+        "size": [
+          0.436,
+          0.311,
+          0.29
+        ]
+      },
+      {
+        "name": "Slot04",
+        "at": [
+          0.7939999999999999,
+          -0.495,
+          0.95
+        ],
+        "size": [
+          0.436,
+          0.311,
+          0.29
+        ]
+      }
+    ]
+  },
+  "CT_P_NoodleBar": {
+    "source": "../CT_28/pieces/CT_P_NoodleBar.glb",
+    "manifest": "../CT_28/pieces.json",
+    "bounds": {
+      "min": [
+        -1.9824999570846558,
+        -0.9458946658243926,
+        0.0
+      ],
+      "max": [
+        1.9824998378753662,
+        0.9229999780654907,
+        2.665088653564453
+      ]
+    },
+    "size": [
+      4,
+      2
+    ],
+    "tris": 44836,
+    "parts": [
+      {
+        "name": "CT_P_NoodleBar_Curtain",
+        "pivot": [
+          0,
+          -0.298,
+          2.121
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ]
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -1.343,
+          -0.206,
+          1.03
+        ],
+        "size": [
+          0.397,
+          0.313,
+          0.26
+        ]
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          -0.461,
+          -0.206,
+          1.03
+        ],
+        "size": [
+          0.397,
+          0.313,
+          0.26
+        ]
+      },
+      {
+        "name": "Slot03",
+        "at": [
+          0.434,
+          -0.206,
+          1.03
+        ],
+        "size": [
+          0.397,
+          0.313,
+          0.26
+        ]
+      },
+      {
+        "name": "Slot04",
+        "at": [
+          1.34,
+          -0.206,
+          1.03
+        ],
+        "size": [
+          0.397,
+          0.313,
+          0.26
+        ]
+      }
+    ]
+  },
+  "TC_Nursery": {
+    "source": "../TC_1/pieces/TC_Nursery.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        19.320518493652344,
+        -6.2095866203308105,
+        0.0
+      ],
+      [
+        23.999929428100586,
+        6.2095866203308105,
+        3.0
+      ]
+    ],
+    "size": [
+      4,
+      12.43,
+      3
+    ],
+    "tris": 411338,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Podium": {
+    "source": "../TC_1/pieces/TC_Podium.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        45.40058344511729,
+        -13.189604759216309,
+        0.0
+      ],
+      [
+        50.99977111816406,
+        13.189604759216309,
+        3.0
+      ]
+    ],
+    "size": [
+      4,
+      26.4,
+      3
+    ],
+    "tris": 406956,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Relay": {
+    "source": "../TC_1/pieces/TC_Relay.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        -1.4817104929061131,
+        -1.9570556196680302,
+        0.0
+      ],
+      [
+        1.9040302601456642,
+        1.5389598621143534,
+        23.0
+      ]
+    ],
+    "size": [
+      4,
+      4,
+      23
+    ],
+    "tris": 61800,
+    "parts": [],
+    "sockets": [
+      {
+        "name": "Tip",
+        "at": [
+          0.0,
+          0.0,
+          23.0
+        ],
+        "size": [
+          0.4,
+          0.4,
+          0.22
+        ]
+      }
+    ]
+  },
+  "TC_Rib": {
+    "source": "../TC_1/pieces/TC_Rib.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        -1.9999999701976776,
+        -2.5,
+        0.0
+      ],
+      [
+        2.0,
+        2.5,
+        3.0
+      ]
+    ],
+    "size": [
+      4,
+      5,
+      3
+    ],
+    "tris": 88576,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Spring": {
+    "source": "../TC_1/pieces/TC_Spring.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        45.40058344511729,
+        -13.191230773925781,
+        0.0
+      ],
+      [
+        50.999881744384766,
+        13.191230773925781,
+        3.0
+      ]
+    ],
+    "size": [
+      4,
+      26.4,
+      3
+    ],
+    "tris": 405012,
+    "parts": [
+      {
+        "name": "TC_Spring_Shear00",
+        "pivot": [
+          49.39055633544922,
+          -11.857624053955078,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.972369909286499,
+          -0.2334454506635666,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear00"
+        }
+      },
+      {
+        "name": "TC_Spring_Shear01",
+        "pivot": [
+          49.94344711303711,
+          -9.256471633911133,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.9832549095153809,
+          -0.182235449552536,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear01"
+        }
+      },
+      {
+        "name": "TC_Spring_Hatch2",
+        "pivot": [
+          50.1815071105957,
+          -7.399303436279297,
+          0.550000011920929
+        ],
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "motion": {
+          "move": "hinge_z",
+          "angle": -94,
+          "leaf": "TC_Spring_Hatch2"
+        }
+      },
+      {
+        "name": "TC_Spring_Shear03",
+        "pivot": [
+          50.63741683959961,
+          -3.9852514266967773,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.9969173073768616,
+          -0.07845912873744965,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear03"
+        }
+      },
+      {
+        "name": "TC_Spring_Shear06",
+        "pivot": [
+          50.63741683959961,
+          3.9852514266967773,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.9969173073768616,
+          0.07845912873744965,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear06"
+        }
+      },
+      {
+        "name": "TC_Spring_Hatch7",
+        "pivot": [
+          50.386695861816406,
+          5.840751647949219,
+          0.550000011920929
+        ],
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "motion": {
+          "move": "hinge_z",
+          "angle": -94,
+          "leaf": "TC_Spring_Hatch7"
+        }
+      },
+      {
+        "name": "TC_Spring_Shear08",
+        "pivot": [
+          49.94344711303711,
+          9.256471633911133,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.9832549095153809,
+          0.182235449552536,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear08"
+        }
+      },
+      {
+        "name": "TC_Spring_Shear09",
+        "pivot": [
+          49.39055633544922,
+          11.857624053955078,
+          1.5499999523162842
+        ],
+        "axis": [
+          0.972369909286499,
+          0.2334454506635666,
+          0.0
+        ],
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.24,
+          "leaf": "TC_Spring_Shear09"
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Foot",
+        "at": [
+          49.0,
+          0.0,
+          3.0
+        ],
+        "size": [
+          4,
+          5,
+          3
+        ]
+      }
+    ]
+  },
+  "TC_Web": {
+    "source": "../TC_1/pieces/TC_Web.glb",
+    "manifest": "../TC_1/pieces.json",
+    "bounds": [
+      [
+        -2.0000000037252903,
+        -0.5000000055879354,
+        0.0
+      ],
+      [
+        2.0000000037252903,
+        0.5,
+        3.000000089406967
+      ]
+    ],
+    "size": [
+      4,
+      1,
+      3
+    ],
+    "tris": 24608,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Stool": {
+    "source": "../TC_14/pieces/TC_Stool.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -0.21,
+        -0.21,
+        0.0
+      ],
+      "max": [
+        0.21,
+        0.21,
+        0.71
+      ]
+    },
+    "size": [
+      0.42,
+      0.42
+    ],
+    "tris": 27684,
+    "parts": [],
+    "sockets": [
+      {
+        "name": "Seat",
+        "at": [
+          0.0,
+          0.0,
+          0.7039755
+        ],
+        "size": [
+          0.36,
+          0.36,
+          0.5
+        ]
+      }
+    ]
+  },
+  "TC_Stockpot": {
+    "source": "../TC_14/pieces/TC_Stockpot.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -0.275,
+        -0.275,
+        0.0
+      ],
+      "max": [
+        0.275,
+        0.275,
+        0.48
+      ]
+    },
+    "size": [
+      0.55,
+      0.55
+    ],
+    "tris": 75432,
+    "parts": [
+      {
+        "name": "TC_Stockpot_Soup",
+        "pivot": [
+          6e-07,
+          -6e-07,
+          0.0099813
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Stockpot_Soup",
+          "move": "slide_z",
+          "distance": 0.38
+        }
+      },
+      {
+        "name": "TC_Stockpot_Lid",
+        "pivot": [
+          6e-07,
+          -6e-07,
+          0.3683094
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Stockpot_Lid",
+          "move": "slide_z",
+          "distance": 0.26
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Steam",
+        "at": [
+          6e-07,
+          -6e-07,
+          0.3014348
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ],
+        "effect": "uncovered"
+      },
+      {
+        "name": "Slot01",
+        "at": [
+          6e-07,
+          -6e-07,
+          0.0099813
+        ],
+        "size": [
+          0.404,
+          0.404,
+          0.293
+        ],
+        "insert": "TC_Stockpot_Soup"
+      }
+    ]
+  },
+  "TC_Catch": {
+    "source": "../TC_14/pieces/TC_Catch.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -0.6,
+        -0.34,
+        -0.0
+      ],
+      "max": [
+        0.6,
+        0.34,
+        0.23
+      ]
+    },
+    "size": [
+      1.2,
+      0.68
+    ],
+    "tris": 141496,
+    "parts": [
+      {
+        "name": "TC_Catch_Grate",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0041931
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Catch_Grate",
+          "move": "slide_z",
+          "distance": 0.15
+        }
+      },
+      {
+        "name": "TC_Catch_Portion01",
+        "pivot": [
+          -0.3270007,
+          0.0,
+          0.1058766
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Catch_Portion01",
+          "move": "slide_z",
+          "distance": 0.24
+        }
+      },
+      {
+        "name": "TC_Catch_Portion02",
+        "pivot": [
+          0.006,
+          0.0,
+          0.1058766
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Catch_Portion02",
+          "move": "slide_z",
+          "distance": 0.24
+        }
+      },
+      {
+        "name": "TC_Catch_Portion03",
+        "pivot": [
+          0.3310008,
+          0.0,
+          0.1058766
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Catch_Portion03",
+          "move": "slide_z",
+          "distance": 0.24
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -0.3270007,
+          0.0,
+          0.1058766
+        ],
+        "size": [
+          0.356,
+          0.59,
+          0.129
+        ],
+        "insert": "TC_Catch_Portion01"
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          0.006,
+          0.0,
+          0.1058766
+        ],
+        "size": [
+          0.356,
+          0.59,
+          0.129
+        ],
+        "insert": "TC_Catch_Portion02"
+      },
+      {
+        "name": "Slot03",
+        "at": [
+          0.3310008,
+          0.0,
+          0.1058766
+        ],
+        "size": [
+          0.356,
+          0.59,
+          0.129
+        ],
+        "insert": "TC_Catch_Portion03"
+      }
+    ]
+  },
+  "TC_Produce": {
+    "source": "../TC_14/pieces/TC_Produce.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -0.36,
+        -0.24,
+        -0.0
+      ],
+      "max": [
+        0.36,
+        0.24,
+        0.33
+      ]
+    },
+    "size": [
+      0.72,
+      0.48
+    ],
+    "tris": 120652,
+    "parts": [
+      {
+        "name": "TC_Produce_Bunch01",
+        "pivot": [
+          -0.1532482,
+          0.0,
+          0.0151404
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Produce_Bunch01",
+          "move": "slide_z",
+          "distance": 0.24
+        }
+      },
+      {
+        "name": "TC_Produce_Bunch02",
+        "pivot": [
+          0.1532482,
+          0.0,
+          0.0151404
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Produce_Bunch02",
+          "move": "slide_z",
+          "distance": 0.24
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -0.1532482,
+          0.0,
+          0.0151404
+        ],
+        "size": [
+          0.302,
+          0.377,
+          0.315
+        ],
+        "insert": "TC_Produce_Bunch01"
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          0.1532482,
+          0.0,
+          0.0151404
+        ],
+        "size": [
+          0.302,
+          0.377,
+          0.315
+        ],
+        "insert": "TC_Produce_Bunch02"
+      }
+    ]
+  },
+  "TC_Awning": {
+    "source": "../TC_14/pieces/TC_Awning.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -2.6,
+        -0.65
+      ],
+      "max": [
+        2.0,
+        -0.0,
+        -0.0
+      ]
+    },
+    "size": [
+      4,
+      2.6
+    ],
+    "tris": 121196,
+    "parts": [
+      {
+        "name": "TC_Awning_Tie01",
+        "pivot": [
+          -1.8829053,
+          -2.5095782,
+          -0.4072158
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Awning_Tie01",
+          "move": "slide_z",
+          "distance": 0.12
+        }
+      },
+      {
+        "name": "TC_Awning_Tie02",
+        "pivot": [
+          1.8831482,
+          -2.542018,
+          -0.4189493
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Awning_Tie02",
+          "move": "slide_z",
+          "distance": 0.12
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "LowTie01",
+        "at": [
+          -1.9488712,
+          -2.4703311,
+          -0.6444165
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "LowTie02",
+        "at": [
+          1.9491141,
+          -2.4703311,
+          -0.6444165
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Rear01",
+        "at": [
+          -1.958866,
+          -0.0198102,
+          -0.0328609
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Rear02",
+        "at": [
+          1.9591089,
+          -0.0198102,
+          -0.0328609
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Umbilical": {
+    "source": "../TC_14/pieces/TC_Umbilical.glb",
+    "manifest": "../TC_14/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -0.23,
+        -1.2
+      ],
+      "max": [
+        4.0,
+        0.23,
+        -0.0
+      ]
+    },
+    "size": [
+      8,
+      0.46
+    ],
+    "tris": 97848,
+    "parts": [
+      {
+        "name": "TC_Umbilical_Splitter01",
+        "pivot": [
+          -1.6816138,
+          0.0033173,
+          -0.4792324
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Umbilical_Splitter01",
+          "move": "slide_z",
+          "distance": 0.16
+        }
+      },
+      {
+        "name": "TC_Umbilical_Extension01",
+        "pivot": [
+          -1.6816138,
+          -0.0973077,
+          -0.6941076
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Umbilical_Extension01",
+          "move": "slide_z",
+          "distance": 0.34
+        }
+      },
+      {
+        "name": "TC_Umbilical_Splitter02",
+        "pivot": [
+          1.6334651,
+          0.0033173,
+          -0.4832971
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Umbilical_Splitter02",
+          "move": "slide_z",
+          "distance": 0.16
+        }
+      },
+      {
+        "name": "TC_Umbilical_Extension02",
+        "pivot": [
+          1.6334651,
+          -0.0973077,
+          -0.6981722
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Umbilical_Extension02",
+          "move": "slide_z",
+          "distance": 0.34
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "End01",
+        "at": [
+          -4.0,
+          0,
+          0
+        ],
+        "size": [
+          0.15,
+          0.16,
+          0.16
+        ]
+      },
+      {
+        "name": "End02",
+        "at": [
+          4.0,
+          0,
+          0
+        ],
+        "size": [
+          0.15,
+          0.16,
+          0.16
+        ]
+      },
+      {
+        "name": "Tap01",
+        "at": [
+          -1.3720733,
+          0.1857692,
+          -1.1352873
+        ],
+        "size": [
+          0.13,
+          0.08,
+          0.08
+        ]
+      },
+      {
+        "name": "Tap02",
+        "at": [
+          1.3239246,
+          0.1857692,
+          -1.1352873
+        ],
+        "size": [
+          0.13,
+          0.08,
+          0.08
+        ]
+      }
+    ]
+  },
+  "TC_Lantern": {
+    "source": "../TC_2/pieces/TC_Lantern.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        18.44437229991053,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        8.796741704944475,
+        26.0
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 102568,
+    "parts": [
+      {
+        "name": "TC_Lantern_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Lantern_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Lantern_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Lantern_Tip",
+        "at": [
+          18.67437229991053,
+          -0.9786823817430496,
+          26.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Lantern_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Needle": {
+    "source": "../TC_2/pieces/TC_Needle.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        20.93349524195569,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        8.796741704944475,
+        35.0
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 195384,
+    "parts": [
+      {
+        "name": "TC_Needle_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Needle_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Needle_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Needle_Tip",
+        "at": [
+          23.057064475001308,
+          -4.107088725074338,
+          35.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Needle_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Sail": {
+    "source": "../TC_2/pieces/TC_Sail.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        20.519197441140026,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        8.796741704944475,
+        22.000000000000004
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 137304,
+    "parts": [
+      {
+        "name": "TC_Sail_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Sail_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Sail_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Sail_Tip",
+        "at": [
+          30.128612693305097,
+          7.372796176822706,
+          22.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Sail_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Fork": {
+    "source": "../TC_2/pieces/TC_Fork.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        24.846573867549903,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        8.796741704944475,
+        28.000000000000004
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 283656,
+    "parts": [
+      {
+        "name": "TC_Fork_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Fork_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Fork_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Fork_Tip",
+        "at": [
+          32.551894933289574,
+          -5.716348157003428,
+          28.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Fork_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Halo": {
+    "source": "../TC_2/pieces/TC_Halo.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        24.054184200460853,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        34.0,
+        8.796741704944475,
+        12.0
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 37176,
+    "parts": [
+      {
+        "name": "TC_Halo_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Halo_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Halo_Tip",
+        "at": [
+          29.0,
+          0.0,
+          12.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Halo_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Steps": {
+    "source": "../TC_2/pieces/TC_Steps.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        14.443209591159437,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        8.796741704944475,
+        30.0
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 319528,
+    "parts": [
+      {
+        "name": "TC_Steps_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Steps_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Steps_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Steps_Tip",
+        "at": [
+          19.6,
+          0.0,
+          30.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Steps_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Helix": {
+    "source": "../TC_2/pieces/TC_Helix.glb",
+    "manifest": "../TC_2/pieces.json",
+    "bounds": {
+      "min": [
+        20.680578199633068,
+        -8.796741704944475,
+        0.0
+      ],
+      "max": [
+        33.99999787046927,
+        21.726080403487526,
+        20.0
+      ]
+    },
+    "size": [
+      68,
+      68
+    ],
+    "tris": 139472,
+    "parts": [
+      {
+        "name": "TC_Helix_Back",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      },
+      {
+        "name": "TC_Helix_Skin",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "fixed": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Tip",
+        "node": "TC_Helix_Tip",
+        "at": [
+          28.422953752205277,
+          16.409999999999997,
+          20.0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Bearing",
+        "node": "TC_Helix_Bearing",
+        "at": [
+          34,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Garden": {
+    "source": "../TC_3/pieces/TC_Garden.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -1.4930000305175781,
+        0.0
+      ],
+      "max": [
+        4.0,
+        1.5,
+        1.2000000476837158
+      ]
+    },
+    "size": [
+      8,
+      3
+    ],
+    "tris": 123112,
+    "parts": [
+      {
+        "name": "TC_Garden_Weeps",
+        "pivot": [
+          0,
+          -1.292,
+          0.634
+        ],
+        "axis": "X",
+        "motion": {
+          "move": "slide_x",
+          "distance": 0.42
+        },
+        "placementOnly": true
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Slot01",
+        "at": [
+          -2,
+          0,
+          1.014
+        ],
+        "size": [
+          3.6,
+          2.37,
+          6
+        ],
+        "use": "soil"
+      },
+      {
+        "name": "Slot02",
+        "at": [
+          2,
+          0,
+          1.014
+        ],
+        "size": [
+          3.6,
+          2.37,
+          6
+        ],
+        "use": "soil"
+      }
+    ]
+  },
+  "TC_Tree": {
+    "source": "../TC_3/pieces/TC_Tree.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -1.3808759480058386,
+        -1.478,
+        0.0
+      ],
+      "max": [
+        1.777,
+        1.3967831455016257,
+        5.999
+      ]
+    },
+    "size": [
+      3.6,
+      3
+    ],
+    "tris": 467108,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Vine": {
+    "source": "../TC_3/pieces/TC_Vine.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -0.8998839259147644,
+        -0.20561666786670685,
+        -6.940238952636719
+      ],
+      "max": [
+        0.946142315864563,
+        0.3499999940395355,
+        0.0
+      ]
+    },
+    "size": [
+      2,
+      0.7
+    ],
+    "tris": 159460,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Solar": {
+    "source": "../TC_3/pieces/TC_Solar.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -1.972000002861023,
+        -0.9406905770301819,
+        0.0
+      ],
+      "max": [
+        1.972000002861023,
+        0.945231020450592,
+        0.8885552883148193
+      ]
+    },
+    "size": [
+      4,
+      2
+    ],
+    "tris": 14448,
+    "parts": [
+      {
+        "name": "TC_Solar_Panel",
+        "pivot": [
+          0,
+          0,
+          0.52
+        ],
+        "axis": "X",
+        "motion": {
+          "move": "rotate_x",
+          "angle": -18,
+          "rest": 14.61,
+          "limit": [
+            -4,
+            17
+          ]
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Cistern": {
+    "source": "../TC_3/pieces/TC_Cistern.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -1.3830000162124634,
+        -0.9539999961853027,
+        0.0
+      ],
+      "max": [
+        1.475000023841858,
+        0.9300000071525574,
+        1.99183988571167
+      ]
+    },
+    "size": [
+      3,
+      2
+    ],
+    "tris": 49612,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_GrowBay": {
+    "source": "../TC_3/pieces/TC_GrowBay.glb",
+    "manifest": "../TC_3/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -0.5,
+        0.0
+      ],
+      "max": [
+        2.0,
+        0.5,
+        3.0
+      ]
+    },
+    "size": [
+      4,
+      1
+    ],
+    "tris": 58424,
+    "parts": [
+      {
+        "name": "TC_GrowBay_Glass",
+        "pivot": [
+          0,
+          -0.46,
+          1.5
+        ],
+        "axis": "Z",
+        "service": "lift out"
+      },
+      {
+        "name": "TC_GrowBay_Strip",
+        "pivot": [
+          0,
+          0.01,
+          2.8
+        ],
+        "axis": "X",
+        "power": "amber"
+      },
+      {
+        "name": "TC_GrowBay_Pump",
+        "pivot": [
+          1.35,
+          -0.415,
+          0.235
+        ],
+        "axis": "Y",
+        "motion": {
+          "move": "slide_y",
+          "distance": -0.52
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Drum": {
+    "source": "../TC_4/pieces/TC_Drum.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        21.365636825561523,
+        -3.1326286792755127,
+        0.0
+      ],
+      "max": [
+        24.0,
+        3.1326286792755127,
+        9.0
+      ]
+    },
+    "size": [
+      48,
+      48
+    ],
+    "tris": 40536,
+    "parts": [
+      {
+        "name": "TC_Drum_Glass",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Dome": {
+    "source": "../TC_4/pieces/TC_Dome.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        0.8923003673553467,
+        -3.1326286792755127,
+        0.0
+      ],
+      "max": [
+        24.0,
+        3.1326286792755127,
+        20.0
+      ]
+    },
+    "size": [
+      48,
+      48
+    ],
+    "tris": 128964,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Finial": {
+    "source": "../TC_4/pieces/TC_Finial.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -2.0,
+        0.0
+      ],
+      "max": [
+        2.0,
+        2.0,
+        9.0
+      ]
+    },
+    "size": [
+      4,
+      4
+    ],
+    "tris": 96680,
+    "parts": [
+      {
+        "name": "TC_Finial_Glass",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Apse": {
+    "source": "../TC_4/pieces/TC_Apse.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -2.5,
+        0.0
+      ],
+      "max": [
+        4.0,
+        2.5,
+        8.999907493591309
+      ]
+    },
+    "size": [
+      8,
+      5
+    ],
+    "tris": 198096,
+    "parts": [
+      {
+        "name": "TC_Apse_Glass",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "sockets": []
+  },
+  "TC_PalaceRoof": {
+    "source": "../TC_4/pieces/TC_PalaceRoof.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -4.0,
+        -0.25
+      ],
+      "max": [
+        4.0,
+        4.0,
+        2.0
+      ]
+    },
+    "size": [
+      8,
+      8
+    ],
+    "tris": 68876,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Shield": {
+    "source": "../TC_4/pieces/TC_Shield.glb",
+    "manifest": "../TC_4/pieces.json",
+    "bounds": {
+      "min": [
+        0.0,
+        -20.884191513061523,
+        0.0
+      ],
+      "max": [
+        160.0,
+        20.884191513061523,
+        160.0
+      ]
+    },
+    "size": [
+      320,
+      320
+    ],
+    "tris": 34720,
+    "parts": [
+      {
+        "name": "TC_Shield_Emitter",
+        "pivot": [
+          159.83,
+          0,
+          0
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "switch": "visibility",
+        "target": "TC_Shield"
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Arcade": {
+    "source": "../TC_5/pieces/TC_Arcade.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -3.0,
+        -4.0,
+        -0.15
+      ],
+      "max": [
+        3.0,
+        4.0,
+        10.0
+      ]
+    },
+    "size": [
+      6,
+      8
+    ],
+    "tris": 74076,
+    "parts": [
+      {
+        "name": "TC_Arcade_RibLights",
+        "pivot": [
+          0,
+          -1.725,
+          9.148
+        ],
+        "axis": "fixed"
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Stair": {
+    "source": "../TC_5/pieces/TC_Stair.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -3.0,
+        -1.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        1.0,
+        0.5
+      ]
+    },
+    "size": [
+      6,
+      2
+    ],
+    "tris": 48232,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Fountain": {
+    "source": "../TC_5/pieces/TC_Fountain.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -3.0,
+        -3.0,
+        0.0
+      ],
+      "max": [
+        3.0,
+        3.0,
+        2.8
+      ]
+    },
+    "size": [
+      6,
+      6
+    ],
+    "tris": 122524,
+    "parts": [
+      {
+        "name": "TC_Fountain_WaterLower",
+        "pivot": [
+          0,
+          0,
+          0.401
+        ],
+        "axis": "Z",
+        "level": 0.401
+      },
+      {
+        "name": "TC_Fountain_WaterUpper",
+        "pivot": [
+          0,
+          0,
+          1.761
+        ],
+        "axis": "Z",
+        "level": 1.761
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Hedge": {
+    "source": "../TC_5/pieces/TC_Hedge.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -0.6,
+        -0.0
+      ],
+      "max": [
+        2.0,
+        0.6,
+        1.5
+      ]
+    },
+    "size": [
+      4,
+      1.2
+    ],
+    "tris": 589256,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Canopy": {
+    "source": "../TC_5/pieces/TC_Canopy.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -3.0,
+        -3.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        0.0,
+        1.0
+      ]
+    },
+    "size": [
+      6,
+      3
+    ],
+    "tris": 65344,
+    "parts": [
+      {
+        "name": "TC_Canopy_Diffuser",
+        "pivot": [
+          0,
+          -2.805,
+          0.01
+        ],
+        "axis": "fixed"
+      },
+      {
+        "name": "TC_Canopy_Glass",
+        "pivot": [
+          0,
+          0,
+          0.268
+        ],
+        "axis": "fixed"
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Bell": {
+    "source": "../TC_5/pieces/TC_Bell.glb",
+    "manifest": "../TC_5/pieces.json",
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.0
+      ],
+      "max": [
+        1.0,
+        1.0,
+        3.0
+      ]
+    },
+    "size": [
+      2,
+      2
+    ],
+    "tris": 78372,
+    "parts": [
+      {
+        "name": "TC_Bell_Yoke",
+        "pivot": [
+          0,
+          0,
+          2.54
+        ],
+        "axis": "X",
+        "swingDegrees": 13
+      },
+      {
+        "name": "TC_Bell_Shell",
+        "pivot": [
+          0,
+          0,
+          2.54
+        ],
+        "axis": "X",
+        "coupled": "TC_Bell_Yoke"
+      },
+      {
+        "name": "TC_Bell_Clapper",
+        "pivot": [
+          0,
+          0,
+          1.89
+        ],
+        "axis": "X",
+        "relativeTo": "TC_Bell_Shell",
+        "swingDegrees": 16
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Quay": {
+    "source": "../TC_7/pieces/TC_Quay.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -1.5,
+        -9.0
+      ],
+      "max": [
+        4.0,
+        1.5,
+        0.0
+      ]
+    },
+    "size": [
+      8,
+      3
+    ],
+    "tris": 48144,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Bollard": {
+    "source": "../TC_7/pieces/TC_Bollard.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.92
+      ]
+    },
+    "size": [
+      1,
+      1
+    ],
+    "tris": 31224,
+    "parts": [
+      {
+        "name": "TC_Bollard_Ring",
+        "pivot": [
+          0,
+          -0.358,
+          0.229
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "motion": {
+          "move": "swing",
+          "angle": 88
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Fender": {
+    "source": "../TC_7/pieces/TC_Fender.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -1.5,
+        -1.5,
+        -6.0
+      ],
+      "max": [
+        1.5,
+        1.5,
+        0.0
+      ]
+    },
+    "size": [
+      3,
+      3
+    ],
+    "tris": 59288,
+    "parts": [],
+    "sockets": []
+  },
+  "TC_Drain": {
+    "source": "../TC_7/pieces/TC_Drain.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -1.5,
+        -5.0
+      ],
+      "max": [
+        2.0,
+        1.5,
+        0.0
+      ]
+    },
+    "size": [
+      4,
+      3
+    ],
+    "tris": 19944,
+    "parts": [
+      {
+        "name": "TC_Drain_Flap",
+        "pivot": [
+          0,
+          -1.002,
+          -0.69
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "motion": {
+          "move": "hinge_x",
+          "angle": -2,
+          "serviceAngle": -72,
+          "restDegrees": -6
+        }
+      },
+      {
+        "name": "TC_Drain_Grate",
+        "pivot": [
+          0,
+          -1.39,
+          -0.555
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "motion": {
+          "move": "hinge_x",
+          "angle": -97,
+          "serviceAngle": -97,
+          "restDegrees": 0
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Pontoon": {
+    "source": "../TC_7/pieces/TC_Pontoon.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -1.49696,
+        -0.36
+      ],
+      "max": [
+        4.0,
+        1.45992,
+        0.639058
+      ]
+    },
+    "size": [
+      8,
+      3
+    ],
+    "tris": 138776,
+    "parts": [
+      {
+        "name": "TC_Pontoon_Ladder",
+        "pivot": [
+          0,
+          -1.451,
+          0.31
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "motion": {
+          "move": "hinge_x",
+          "angle": -32
+        }
+      },
+      {
+        "name": "TC_Pontoon_Extension",
+        "pivot": [
+          0,
+          -1.392,
+          -0.071
+        ],
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "motion": {
+          "move": "hinge_x",
+          "angle": 180,
+          "parent": "TC_Pontoon_Ladder"
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Gangway": {
+    "source": "../TC_7/pieces/TC_Gangway.glb",
+    "manifest": "../TC_7/pieces.json",
+    "bounds": {
+      "min": [
+        -0.078,
+        -0.9852,
+        -0.29
+      ],
+      "max": [
+        7.922,
+        0.9852,
+        1.11
+      ]
+    },
+    "size": [
+      8,
+      2
+    ],
+    "tris": 37452,
+    "parts": [
+      {
+        "name": "TC_Gangway_Starboard",
+        "pivot": [
+          7.73,
+          -0.702,
+          -0.185
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "motion": {
+          "move": "roll"
+        }
+      },
+      {
+        "name": "TC_Gangway_Port",
+        "pivot": [
+          7.73,
+          0.702,
+          -0.185
+        ],
+        "axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "motion": {
+          "move": "roll"
+        }
+      }
+    ],
+    "sockets": []
+  },
+  "TC_Crosshead": {
+    "source": "../TC_8/pieces/TC_Crosshead.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -2.0,
+        -9.0,
+        -0.0
+      ],
+      "max": [
+        2.0,
+        9.0,
+        3.0
+      ]
+    },
+    "size": [
+      4,
+      18
+    ],
+    "tris": 144884,
+    "parts": [],
+    "sockets": [
+      {
+        "name": "Bearing01",
+        "at": [
+          0,
+          -4.62,
+          3.0
+        ],
+        "size": [
+          3.3699999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing02",
+        "at": [
+          0,
+          -2.31,
+          3.0
+        ],
+        "size": [
+          3.3699999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing03",
+        "at": [
+          0,
+          0,
+          3.0
+        ],
+        "size": [
+          3.3699999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing04",
+        "at": [
+          0,
+          2.31,
+          3.0
+        ],
+        "size": [
+          3.3699999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing05",
+        "at": [
+          0,
+          4.62,
+          3.0
+        ],
+        "size": [
+          3.3699999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Leg1",
+        "at": [
+          0,
+          -3.84,
+          0
+        ],
+        "size": [
+          3.65,
+          2.3,
+          0
+        ]
+      },
+      {
+        "name": "Lamp1",
+        "at": [
+          1.035,
+          -6.68,
+          0.2792
+        ],
+        "size": [
+          1,
+          0.6,
+          0.6
+        ]
+      },
+      {
+        "name": "Leg2",
+        "at": [
+          0,
+          3.84,
+          0
+        ],
+        "size": [
+          3.65,
+          2.3,
+          0
+        ]
+      },
+      {
+        "name": "Lamp2",
+        "at": [
+          1.035,
+          6.68,
+          0.2792
+        ],
+        "size": [
+          1,
+          0.6,
+          0.6
+        ]
+      }
+    ]
+  },
+  "TC_Bent": {
+    "source": "../TC_8/pieces/TC_Bent.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -2.5,
+        -6.0,
+        0.0
+      ],
+      "max": [
+        2.5,
+        6.0,
+        11.0
+      ]
+    },
+    "size": [
+      5,
+      12
+    ],
+    "tris": 77976,
+    "parts": [],
+    "sockets": [
+      {
+        "name": "Saddle1",
+        "at": [
+          0,
+          -3.84,
+          11
+        ],
+        "size": [
+          4,
+          4.32,
+          0
+        ]
+      },
+      {
+        "name": "Saddle2",
+        "at": [
+          0,
+          3.84,
+          11
+        ],
+        "size": [
+          4,
+          4.32,
+          0
+        ]
+      }
+    ]
+  },
+  "TC_Turbine": {
+    "source": "../TC_8/pieces/TC_Turbine.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -9.0,
+        0.0
+      ],
+      "max": [
+        4.0,
+        9.0,
+        14.0
+      ]
+    },
+    "size": [
+      8,
+      18
+    ],
+    "tris": 239996,
+    "parts": [
+      {
+        "name": "TC_Turbine_Runner",
+        "pivot": [
+          0,
+          -6.94,
+          5.3
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_Turbine_Runner",
+          "move": "rotate_y",
+          "angle": 360
+        }
+      },
+      {
+        "name": "TC_Turbine_Bulb",
+        "pivot": [
+          0,
+          -7.49,
+          5.3
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_Turbine_Bulb",
+          "move": "extract",
+          "distance": 2.5
+        }
+      },
+      {
+        "name": "TC_Turbine_Gate",
+        "pivot": [
+          0,
+          1.6,
+          5.3
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_Turbine_Gate",
+          "move": "hinge_x",
+          "angle": 90
+        }
+      },
+      {
+        "name": "TC_Turbine_Port",
+        "pivot": [
+          -0.8056439757347107,
+          -8.784000396728516,
+          10.800000190734863
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Turbine_Port",
+          "move": "hinge_z",
+          "angle": -92
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Bearing01",
+        "at": [
+          0,
+          -4.62,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing02",
+        "at": [
+          0,
+          -2.31,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing03",
+        "at": [
+          0,
+          0,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing04",
+        "at": [
+          0,
+          2.31,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing05",
+        "at": [
+          0,
+          4.62,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Walk",
+        "at": [
+          0,
+          -9,
+          8.18
+        ],
+        "size": [
+          8,
+          1.4,
+          1.5
+        ]
+      }
+    ]
+  },
+  "TC_Sluice": {
+    "source": "../TC_8/pieces/TC_Sluice.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -9.0,
+        0.0
+      ],
+      "max": [
+        4.0,
+        9.0,
+        14.0
+      ]
+    },
+    "size": [
+      8,
+      18
+    ],
+    "tris": 271812,
+    "parts": [
+      {
+        "name": "TC_Sluice_Leaf",
+        "pivot": [
+          0,
+          -7.51,
+          1.3
+        ],
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "motion": {
+          "leaf": "TC_Sluice_Leaf",
+          "move": "slide_z",
+          "distance": 4.16
+        }
+      },
+      {
+        "name": "TC_Sluice_Hatch",
+        "pivot": [
+          -0.9521999955177307,
+          4.25,
+          2.0950000286102295
+        ],
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_Sluice_Hatch",
+          "move": "hinge_y",
+          "angle": -92
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "Bearing01",
+        "at": [
+          0,
+          -4.62,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing02",
+        "at": [
+          0,
+          -2.31,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing03",
+        "at": [
+          0,
+          0,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing04",
+        "at": [
+          0,
+          2.31,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Bearing05",
+        "at": [
+          0,
+          4.62,
+          14.0
+        ],
+        "size": [
+          3.6799999999999997,
+          1.52,
+          0.072
+        ]
+      },
+      {
+        "name": "Walk",
+        "at": [
+          0,
+          -9,
+          8.18
+        ],
+        "size": [
+          8,
+          1.4,
+          1.5
+        ]
+      }
+    ]
+  },
+  "TC_PierWalk": {
+    "source": "../TC_8/pieces/TC_PierWalk.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -4.0,
+        -0.7,
+        -0.0
+      ],
+      "max": [
+        4.0,
+        0.7,
+        1.5
+      ]
+    },
+    "size": [
+      8,
+      1.4
+    ],
+    "tris": 117824,
+    "parts": [
+      {
+        "name": "TC_PierWalk_Guard01",
+        "pivot": [
+          -3,
+          -0.569,
+          0.552
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_PierWalk_Guard01",
+          "move": "hinge_x",
+          "angle": -90
+        }
+      },
+      {
+        "name": "TC_PierWalk_Guard02",
+        "pivot": [
+          -1,
+          -0.569,
+          0.552
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_PierWalk_Guard02",
+          "move": "hinge_x",
+          "angle": -90
+        }
+      },
+      {
+        "name": "TC_PierWalk_Guard03",
+        "pivot": [
+          1,
+          -0.569,
+          0.552
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_PierWalk_Guard03",
+          "move": "hinge_x",
+          "angle": -90
+        }
+      },
+      {
+        "name": "TC_PierWalk_Guard04",
+        "pivot": [
+          3,
+          -0.569,
+          0.552
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "motion": {
+          "leaf": "TC_PierWalk_Guard04",
+          "move": "hinge_x",
+          "angle": -90
+        }
+      }
+    ],
+    "sockets": [
+      {
+        "name": "SnapA",
+        "at": [
+          -4,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          1.4,
+          0.277
+        ]
+      },
+      {
+        "name": "SnapB",
+        "at": [
+          4,
+          0,
+          0
+        ],
+        "size": [
+          0,
+          1.4,
+          0.277
+        ]
+      }
+    ]
+  },
+  "TC_UnderLight": {
+    "source": "../TC_8/pieces/TC_UnderLight.glb",
+    "manifest": "../TC_8/pieces.json",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.3,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.3,
+        0.6
+      ]
+    },
+    "size": [
+      1,
+      0.6
+    ],
+    "tris": 55508,
+    "parts": [
+      {
+        "name": "TC_UnderLight_Cage",
+        "pivot": [
+          -0.196,
+          0,
+          0.338
+        ],
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "motion": {
+          "leaf": "TC_UnderLight_Cage",
+          "move": "extract",
+          "distance": 0.375
+        }
+      },
+      {
+        "name": "TC_UnderLight_Lens",
+        "pivot": [
+          -0.196,
+          0,
+          0.32
+        ],
+        "axis": [
+          0,
+          0,
+          -1
+        ],
+        "motion": {
+          "leaf": "TC_UnderLight_Lens",
+          "move": "extract",
+          "distance": 0.33
+        }
+      }
+    ],
+    "sockets": []
+  }
+}
