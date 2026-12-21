@@ -1911,7 +1911,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
                 return;
             }
             ++f.repaths;
-            f.path = pathfinder_.request(here, f.spot);
+            f.path = pathfinder_.request(here, f.spot, avoidFor(pawn));
             f.walk = 1;
             return;
         }
@@ -2771,7 +2771,7 @@ void FighterSystem::walkToSpot(Entity pawn, Fighter& f) {
         f.walk = 0;
         return;
     }
-    f.path = pathfinder_.request(here, f.spot);
+    f.path = pathfinder_.request(here, f.spot, avoidFor(pawn));
     f.walk = 1;
     f.repaths = 0;
 }
