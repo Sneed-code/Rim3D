@@ -14,9 +14,11 @@ anims = json.loads(anims_path.read_text(encoding='utf-8'))
 by_name = {c['name']: i for i, c in enumerate(anims['clips'])}
 added = 0
 for clip in spec['clips']:
+    if clip.get('drop'):
+        continue  # dropped (its reason is in mocap_clips.json)
     for piece in clip['pieces']:
         entry = report.get(piece['name'])
-        if not entry:
+        if not entry or piece.get('drop'):
             continue
         for name, info in entry['takes'].items():
             partner = name.endswith('Partner')

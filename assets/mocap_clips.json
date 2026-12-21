@@ -365,13 +365,15 @@
     {
      "name": "LieDownBed",
      "from": 0.0,
-     "to": 2.5
+     "to": 2.5,
+     "drop": "Under the sheet the solve tumbles (batch 3 sheet): the Mixamo Sleep01-12 clips stay for lying in bed."
     },
     {
      "name": "SleepBed",
      "from": 3.0,
      "to": 6.0,
-     "loop": true
+     "loop": true,
+     "drop": "Under the sheet the solve tumbles (batch 3 sheet): the Mixamo Sleep01-12 clips stay for lying in bed."
     },
     {
      "name": "GetUpFromBed",
@@ -675,7 +677,8 @@
      "to": 10.0
     }
    ],
-   "note": "The mech hides the body for much of the climb: check the solve before use."
+   "note": "The mech hides the body for much of the climb: check the solve before use.",
+   "drop": "The mech hides the body for most of the climb: the solve is a jumble (batch 2 sheet). Remake from a clip with the body in view (side ladder) or hand-key."
   },
   {
    "video": "omni_38_billiards",
@@ -724,8 +727,7 @@
     {
      "name": "Shower",
      "from": 2.0,
-     "to": 8.0,
-     "loop": true
+     "to": 8.0
     }
    ],
    "note": "Seen through glass: check the solve."
