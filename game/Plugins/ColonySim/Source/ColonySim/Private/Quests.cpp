@@ -24,6 +24,9 @@ constexpr const char* kQuestRefugees = "Refugees";
 constexpr const char* kQuestWanderer = "Wanderer";
 constexpr const char* kQuestStash = "Stash";
 constexpr const char* kQuestDefend = "Defend";
+// The main story's chapters (Story.cpp), and how often their steps are looked at (game seconds).
+constexpr const char* kStoryQuestType = "Story";
+constexpr int64_t kStoryCheckSeconds = 10;
 
 // A number between the def's two-number range `path` (inclusive), or `fallback` if it has none.
 int questRollInt(const Def& def, const char* path, Rng& rng, int fallback) {
@@ -136,13 +139,13 @@ void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
 }
 
 void QuestSystem::trim() {
-    // The finished quests beyond the newest `historyKept` are dropped (the list stays in id order).
+    // The finished quests beyond the newest `historyKept` are dropped (the list stays in id order). The story's are kept for good.
     int finished = 0;
     for (const Quest& q : state_.quests) {
-        finished += questIsOpen(q.state) ? 0 : 1;
+        finished += questIsOpen(q.state) || isStory(q) ? 0 : 1;
     }
     for (auto it = state_.quests.begin(); it != state_.quests.end() && finished > rules_.historyKept;) {
-        if (!questIsOpen(it->state)) {
+        if (!questIsOpen(it->state) && !isStory(*it)) {
             it = state_.quests.erase(it);
             --finished;
         } else {
@@ -237,6 +240,9 @@ std::vector<std::string> QuestSystem::available() const {
     }
     for (const DefId id : defs_.idsOfKind("Quests")) {
         const Def& def = defs_.get(id);
+        if (def.flag("story")) {
+            continue;  // the main story's: never offered
+        }
         if (time_.day() < def.integer("earliestDay", 0) || colonists < def.integer("minColonists", 1)) {
             continue;
         }
@@ -342,7 +348,7 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         error = "that quest is not waiting for an answer";
         return false;
     }
-    if (count(QuestState::Active) >= rules_.maxActive) {
+    if (countOrdinary(QuestState::Active) >= rules_.maxActive) {
         error = "too many quests are under way";
         return false;
     }
@@ -432,6 +438,12 @@ bool QuestSystem::launchRaid(Quest& quest) {
 }
 
 void QuestSystem::step() {
+    if (!story_.empty() && !state_.storyBegun) {
+        std::string error;
+        beginStory(story_, error);
+        state_.storyBegun = true;
+    }
+    uint32_t finishedStory = 0;
     // Once a game second is plenty: every deadline here is minutes long at least.
     for (Quest& quest : state_.quests) {
         if (quest.state == QuestState::Offered) {
@@ -445,6 +457,15 @@ void QuestSystem::step() {
         }
         const Def* def = defs_.find("Quests", quest.kind);
         const std::string type = def != nullptr ? def->text("questType") : std::string();
+        if (type == kStoryQuestType) {
+            if (now() % kStoryCheckSeconds == 0) {
+                stepStory(quest);
+            }
+            if (std::all_of(quest.stepsDone.begin(), quest.stepsDone.end(), [](uint8_t done) { return done != 0; })) {
+                finishedStory = quest.id;  // after the loop: the next chapter joins the list
+            }
+            continue;
+        }
         if (type == kQuestRefugees || type == kQuestDefend) {
             if (type == kQuestRefugees && !quest.people.empty() &&
                 std::none_of(quest.people.begin(), quest.people.end(), [&](Entity p) { return alive(p); })) {
@@ -473,6 +494,9 @@ void QuestSystem::step() {
             }
         }
     }
+    if (finishedStory != 0) {
+        finishStory(finishedStory);
+    }
     trim();
 }
 
@@ -500,6 +524,16 @@ void QuestSystem::hashState(StateHasher& h) const {
             h.add(r.thing.data(), r.thing.size());
             h.add(r.count);
         }
+        for (const uint8_t done : q.stepsDone) {
+            h.add(static_cast<int>(done));
+        }
+        h.add(q.stepAt);
+    }
+    h.add(state_.storyBegun);
+    for (const FoundLog& log : state_.logs) {
+        h.add(log.name.data(), log.name.size());
+        h.add(log.at);
+        h.add(log.read);
     }
 }
 

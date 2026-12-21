@@ -757,6 +757,44 @@ struct QuestView {
     int people = 0;
     float points = 0.0f;
     std::vector<std::pair<std::string, int>> rewards;
+    // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
+    bool story = false;
+    int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
+    struct Step {
+        std::string label;
+        bool done = false;
+        int have = 0;
+        int need = 1;
+    };
+    std::vector<Step> steps;
+    // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
+    // colony's own map (`siteHome`), its middle and radius in metres.
+    int siteTile = -1;
+    std::string siteName;
+    bool siteHome = false;
+    float siteX = 0.0f;
+    float siteY = 0.0f;
+    float siteRadius = 0.0f;
+};
+
+// A place of the main story that exists (docs/design/story.md): on the colony's own map (`home`: its middle and radius in
+// metres) or on the world tile `tile`.
+struct StoryPlaceView {
+    std::string key;
+    std::string label;
+    int tile = -1;
+    bool home = false;
+    bool entered = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+
+// Something written the player has found: `name` is a StoryLogs defName (its label, sender, date and text are in the def).
+struct StoryLogView {
+    std::string name;
+    int64_t at = 0;
+    bool read = false;
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -1167,6 +1205,8 @@ struct Snapshot {
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
+    std::vector<StoryPlaceView> storyPlaces;
+    std::vector<StoryLogView> storyLogs;   // in the order they were found
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView

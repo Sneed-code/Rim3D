@@ -679,6 +679,27 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
     quests_->setJoinMaker([this](CellPos cell, uint64_t seed) { return makeJoiner(cell, seed); });
+    // The main story (docs/design/story.md): the scenario names its first chapter.
+    if (const Def* scenario = settings_.scenario.empty() ? nullptr : defs_->find("Scenarios", settings_.scenario)) {
+        quests_->setStory(scenario->text("story"));
+    }
+    quests_->setCropCounter([this] {
+        int sown = 0;
+        for (const GrowingZone& zone : farming_->zones()) {
+            sown += static_cast<int>(std::count_if(zone.cells.begin(), zone.cells.end(), [&](CellPos c) { return plants_->has(c) && plants_->defAt(c) == zone.crop; }));
+        }
+        return sown;
+    });
+    quests_->setXpGiver([this](int64_t amount) {
+        const entt::registry& reg = things_->registry();
+        for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
+            if (colonist.protagonist) {
+                std::string error;
+                talents_->addXp(pawn, amount, events_, error);
+                return;
+            }
+        }
+    });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
@@ -3209,8 +3230,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->accept(quest->quest, error);
         } else if (quest->action == "decline") {
             ok = quests_->decline(quest->quest, error);
+        } else if (quest->action == "readLog") {
+            ok = quests_->readLog(quest->kind, error);
+        } else if (quest->action == "beginStory") {
+            ok = quests_->beginStory(quest->kind, error);
+        } else if (quest->action == "advanceStory") {
+            ok = quests_->advanceStory(error);
         } else {
-            error = "no quest action '" + quest->action + "' (offer, accept or decline)";
+            error = "no quest action '" + quest->action + "' (offer, accept, decline, readLog, beginStory or advanceStory)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -4783,6 +4810,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
     out.goodwill.clear();
     for (const DefId factionId : defs_->idsOfKind("Factions")) {
         const Def& faction = defs_->get(factionId);
+        if (faction.flag("secret")) {
+            continue;  // the Vigil (docs/design/story.md): nobody is known to know of it
+        }
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
@@ -4801,7 +4831,31 @@ void Sim::writeSnapshot(Snapshot& out) const {
         for (const Quest::Reward& reward : quest.rewards) {
             view.rewards.emplace_back(reward.thing, reward.count);
         }
+        if (questDef != nullptr && questDef->flag("story")) {
+            view.story = true;
+            view.chapter = static_cast<int>(questDef->integer("chapter", 0));
+            for (StoryStepView& step : quests_->storySteps(quest)) {
+                view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
+            }
+            StorySiteState site;
+            if (quests_->storySite(quest, site, view.siteName)) {
+                view.siteTile = site.tile;
+                view.siteHome = site.home && site.placed;
+                view.siteX = site.x;
+                view.siteY = site.y;
+                view.siteRadius = site.radius;
+            }
+        }
         out.quests.push_back(std::move(view));
+    }
+    out.storyPlaces.clear();
+    for (const QuestSystem::StoryPlace& place : quests_->storyPlaces()) {
+        out.storyPlaces.push_back(StoryPlaceView{place.key, place.label, place.state.tile, place.state.home && place.state.placed,
+                                                 place.state.entered, place.state.x, place.state.y, place.state.radius});
+    }
+    out.storyLogs.clear();
+    for (const FoundLog& log : quests_->state().logs) {
+        out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
     }
 
     out.rooms.clear();

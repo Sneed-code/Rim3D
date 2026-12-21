@@ -3719,8 +3719,21 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
             ar.text("thing", r.thing);
             ar.value("count", r.count);
         });
+        if (ar.sectionVersion() >= 2) {  // 2: the main story
+            ar.list("stepsDone", quest.stepsDone, [&](uint8_t& done) { ar.value(nullptr, done); });
+            ar.list("stepsHave", quest.stepsHave, [&](int& have) { ar.value(nullptr, have); });
+            ar.value("stepAt", quest.stepAt);
+        }
     });
     ar.require(q.next > 0, "the save file has a bad quest counter");
+    if (ar.sectionVersion() >= 2) {
+        ar.value("storyBegun", q.storyBegun);
+        ar.list("logs", q.logs, [&](FoundLog& log) {
+            ar.text("name", log.name);
+            ar.value("at", log.at);
+            ar.value("read", log.read);
+        });
+    }
 }
 
 template <typename Ar>
@@ -4567,7 +4580,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Guard), "the save file has a bad visitor role");
         });
     });
-    ar.section("quests", 1, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 2, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);

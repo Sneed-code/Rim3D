@@ -223,6 +223,9 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    // The main story (docs/design/story.md).
+    StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
+    StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
 };
 
 // What stopped a projectile (ProjectileHit).

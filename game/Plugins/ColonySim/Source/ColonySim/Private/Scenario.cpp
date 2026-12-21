@@ -14,6 +14,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Clock.h"
@@ -764,6 +765,7 @@ void Sim::startScenario() {
             }
         }
     }
+    quests_->prepareStory();  // the wreck the story leads to lies there from the first day
 }
 
 // A newcomer who joins the colony (T2's wanderer and crashed survivor): made like the scenario's

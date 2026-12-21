@@ -483,6 +483,10 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			// Quests (docs/design/quests.md); the quest window is UQuestPanelSubsystem.
 			const FString What = PCapital(Event.def.valid() ? Sim.defs().get(Event.def).label() : Event.message);
 			const FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			if (Event.type == colony::EventType::QuestAccepted && Event.def.valid() && Sim.defs().get(Event.def).flag("story"))
+			{
+				break;  // the story's chapters begin by themselves: their letter says so
+			}
 			switch (Event.type)
 			{
 				case colony::EventType::QuestOffered: AddAlert(TEXT("Quest offered"), TEXT("QuestOffered"), FString::Printf(TEXT("Quest offered: %s. Open Quests to answer."), *What), 0); break;
@@ -494,6 +498,16 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			}
 			break;
 		}
+		// The main story (docs/design/story.md); its steps and log book are in the quest window.
+		case colony::EventType::StoryStepDone:
+			AddAlert(TEXT("Step done"), TEXT("StoryStep"), FString::Printf(TEXT("Done: %s."), *PCapital(Event.message)), 3);
+			break;
+		case colony::EventType::StoryLogFound:
+			if (Event.def.valid() && Sim.defs().get(Event.def).text("kind") == "log")
+			{
+				AddAlert(TEXT("Something written"), TEXT("StoryLog"), FString::Printf(TEXT("Found: %s. It is in the log book (Quests)."), *PCapital(Event.message)), 0);
+			}
+			break;
 		// The spaceship ending (docs/design/ship.md); the ship window is UShipPanelSubsystem.
 		case colony::EventType::ShipReactorStarted:
 			AddAlert(TEXT("Reactor starting"), TEXT("ShipReactor"), FString::Printf(TEXT("The ship reactor is starting. It needs %.0f days, and raiders will come for it."), Event.amount), 1, Event.thing);

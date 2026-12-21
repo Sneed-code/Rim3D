@@ -5,7 +5,7 @@
     "colonists": 2, "protagonist": true, "colonistKind": "Human", "lineage": "Baseline", "biome": "TropicalRainforest",
     "siteBiomes": ["TropicalRainforest", "TropicalSwamp"],
     "traitPoints": 10, "colonistAge": 18, "startHour": 7,
-    "landingClearRadiusM": 17, "landingSearchM": 24, "landing": "CrashPods", "intro": "PodsDown",
+    "landingClearRadiusM": 17, "landingSearchM": 24, "landing": "CrashPods", "intro": "PodsDown", "story": "Story_PlaceToStand",
     "startingThings": [
       { "thing": "MealSurvivalPack", "count": 50 },
       { "thing": "Silver", "count": 200 },

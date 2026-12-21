@@ -7,6 +7,8 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Snapshot.h"
 
+#include <string>
+
 #include "QuestPanelSubsystem.generated.h"
 
 class USimSubsystem;
@@ -19,6 +21,13 @@ struct FQuestPanelStats
 	int32 OfferedRows = 0;
 	int32 ActiveRows = 0;
 	int32 FinishedRows = 0;
+	/** The main story: steps of the chapter under way and log book entries drawn in the last frame the window was open. */
+	int32 StorySteps = 0;
+	int32 LogRows = 0;
+	/** Frames the walking view's story lines, its marker over the place, and a page just found were drawn. */
+	int32 TrackerFrames = 0;
+	int32 MarkerFrames = 0;
+	int32 PageFrames = 0;
 	/** Commands the panel sent since the sim started. */
 	int32 CommandsSent = 0;
 };
@@ -33,7 +42,11 @@ struct FQuestPanelStats
  *   raid comes, how long is left), and the finished ones, newest first, with how they ended.
  * - The panels' message log says when a quest is offered, answered and ended (UPanelsSubsystem::OnSimEvent).
  *
- * It only draws while the overseer view is the one in use. Console: Quests.UI 0|1, Quests.Open.
+ * The main story (docs/design/story.md) comes first in the window: the chapter under way with its steps ticked off, where its
+ * place is and how far, and the log book of everything written that was found. In the walking view the open steps stand
+ * under your health bar, the place is marked in the world with its distance, and a page just found is shown to read.
+ *
+ * The window only draws while the overseer view is the one in use. Console: Quests.UI 0|1, Quests.Open.
  */
 UCLASS()
 class RIM3D_API UQuestPanelSubsystem : public UTickableWorldSubsystem
@@ -65,6 +78,13 @@ public:
 	/** The quest in the snapshot; nullptr if there is none. */
 	const colony::QuestView* FindQuest(uint32 Quest) const;
 
+	/** The story chapter under way; nullptr when there is none. */
+	const colony::QuestView* GetChapter() const;
+	/** Log book entries not opened yet. */
+	int32 CountUnreadLogs() const;
+	/** Opens an entry of the log book (a StoryLogs defName; empty closes it) and tells the sim it was read. */
+	void OpenLog(const std::string& Name);
+
 	const FQuestPanelStats& GetStats() const { return Stats; }
 
 protected:
@@ -79,11 +99,23 @@ private:
 	void ResetForNewSim();
 
 	void DrawWindow(USimSubsystem& Bridge);
+	/** The chapter under way at the top of the window, and the log book. */
+	void DrawStory(USimSubsystem& Bridge, float Scale);
+	void DrawLogBook(USimSubsystem& Bridge, float Scale);
+	/** The walking view: the open steps, the marker over the place, and the page just found. */
+	void DrawWalking(USimSubsystem& Bridge, float DeltaTime);
+	void DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale);
+	/** "120 m away", "3 tiles away on the world map"; empty if the story has no place now. */
+	FString WhereIs(const USimSubsystem& Bridge, const colony::QuestView& Chapter) const;
 	void DrawQuest(USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
 
 	bool bOpen = false;
 	bool bUnseenOffer = false;
 	TMap<uint32, FString> Outcomes;
+	/** The log book entry open in the window, and the page shown in the walking view with the seconds it has left. */
+	std::string OpenLogName;
+	std::string PageName;
+	float PageLeft = 0.0f;
 	int32 ContentGeneration = -1;
 
 	FDelegateHandle EventHandle;

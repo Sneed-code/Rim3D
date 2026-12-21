@@ -1,20 +1,28 @@
 #include "QuestPanelSubsystem.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
 
+#include "ColonyHudSubsystem.h"
+#include "CrashIntroSubsystem.h"
+#include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
+#include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 
+#include <algorithm>
 #include <string>
 
 namespace
@@ -178,6 +186,9 @@ void UQuestPanelSubsystem::ResetForNewSim()
 	bOpen = false;
 	bUnseenOffer = false;
 	Outcomes.Reset();
+	OpenLogName.clear();
+	PageName.clear();
+	PageLeft = 0.0f;
 	Stats.CommandsSent = 0;
 }
 
@@ -210,6 +221,19 @@ void UQuestPanelSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::QuestFailed:
 			Outcomes.Add(static_cast<uint32>(Event.count), UTF8_TO_TCHAR(Event.message.c_str()));
 			break;
+		case colony::EventType::StoryLogFound:
+		{
+			// Something written just found on foot is held up to read (what she remembers from the Primer isn't).
+			const USimSubsystem* Bridge = GetBridge();
+			const colony::Def* Log = Bridge && Bridge->GetSim() && Event.def.valid() ? &Bridge->GetSim()->defs().get(Event.def) : nullptr;
+			if (Log && Log->text("kind") == "log" && !IsOverseerActive())
+			{
+				PageName = Log->defName();
+				// Time to read it: a second for every 14 letters.
+				PageLeft = FMath::Clamp(static_cast<float>(Log->text("text").size()) / 14.0f, 10.0f, 45.0f);
+			}
+			break;
+		}
 		default:
 			break;
 	}
@@ -306,6 +330,58 @@ bool UQuestPanelSubsystem::Decline(uint32 Quest)
 	return true;
 }
 
+const colony::QuestView* UQuestPanelSubsystem::GetChapter() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return nullptr;
+	}
+	for (const colony::QuestView& View : Bridge->GetCurrentSnapshot().quests)
+	{
+		if (View.story && View.chapter > 0 && View.state == QuestActive)
+		{
+			return &View;
+		}
+	}
+	return nullptr;
+}
+
+int32 UQuestPanelSubsystem::CountUnreadLogs() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	int32 Count = 0;
+	if (Bridge && Bridge->GetSim())
+	{
+		for (const colony::StoryLogView& Log : Bridge->GetCurrentSnapshot().storyLogs)
+		{
+			Count += Log.read ? 0 : 1;
+		}
+	}
+	return Count;
+}
+
+void UQuestPanelSubsystem::OpenLog(const std::string& Name)
+{
+	OpenLogName = Name;
+	const USimSubsystem* Bridge = GetBridge();
+	if (Name.empty() || !Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	for (const colony::StoryLogView& Log : Bridge->GetCurrentSnapshot().storyLogs)
+	{
+		if (Log.name == Name && !Log.read)
+		{
+			colony::QuestCommand Command;
+			Command.action = "readLog";
+			Command.kind = Name;
+			Submit(std::move(Command));
+			return;  // the list may be a new one now
+		}
+	}
+}
+
 // ---- The tick and the window -------------------------------------------------------------------
 
 void UQuestPanelSubsystem::Tick(float DeltaTime)
@@ -317,7 +393,16 @@ void UQuestPanelSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	SyncWithSim();
-	if (!bOpen || !IsOverseerActive() || GQuestShowUi.GetValueOnGameThread() == 0)
+	if (GQuestShowUi.GetValueOnGameThread() == 0 || Bridge->IsTitleBackdrop())
+	{
+		return;
+	}
+	if (!IsOverseerActive())
+	{
+		DrawWalking(*Bridge, DeltaTime);
+		return;
+	}
+	if (!bOpen)
 	{
 		return;
 	}
@@ -353,6 +438,8 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		Stats.OfferedRows = 0;
 		Stats.ActiveRows = 0;
 		Stats.FinishedRows = 0;
+		Stats.StorySteps = 0;
+		Stats.LogRows = 0;
 		QpText(TEXT("Quests"));
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Close"))
@@ -361,7 +448,10 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 			ImGui::End();
 			return;
 		}
+		// Before the lists: opening a log can step the sim, which makes a new snapshot.
+		DrawStory(Bridge, Scale);
 		const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
+		const uint32 ChapterId = GetChapter() ? GetChapter()->id : 0;
 
 		ImGui::SeparatorText("Waiting for an answer");
 		for (const colony::QuestView& Quest : Quests)
@@ -380,7 +470,7 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		ImGui::SeparatorText("Under way");
 		for (const colony::QuestView& Quest : Quests)
 		{
-			if (Quest.state == QuestActive)
+			if (Quest.state == QuestActive && Quest.id != ChapterId)
 			{
 				DrawQuest(Bridge, Quest, Scale);
 				++Stats.ActiveRows;
@@ -445,6 +535,11 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 		{
 			QpText(TEXT("The goods land near the colony at once."));
 		}
+		else if (Type == "Defend" && Quest.story)
+		{
+			// Nobody tells you how many the Vigil sends.
+			QpText(TEXT("Beat them within a day of their coming."));
+		}
 		else if (Type == "Defend")
 		{
 			QpText(FString::Printf(TEXT("%s send a raid of %.0f points; beat it within a day."), *Raiders, Quest.points));
@@ -498,4 +593,206 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	}
 	ImGui::Separator();
 	ImGui::PopID();
+}
+
+// ---- The main story (docs/design/story.md) -----------------------------------------------------
+
+FString UQuestPanelSubsystem::WhereIs(const USimSubsystem& Bridge, const colony::QuestView& Chapter) const
+{
+	if (Chapter.siteHome)
+	{
+		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (IsOverseerActive() || !PC || !PC->PlayerCameraManager)
+		{
+			return TEXT("on this map");
+		}
+		const double Far = FVector::Dist2D(PC->PlayerCameraManager->GetCameraLocation(), Bridge.SimToWorld(Chapter.siteX, Chapter.siteY, 0)) / 100.0;
+		return FString::Printf(TEXT("%.0f m away"), FMath::Max(0.0, Far - Chapter.siteRadius));
+	}
+	return Chapter.siteTile >= 0 ? FString(TEXT("marked on the world map")) : FString();
+}
+
+void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
+{
+	const colony::QuestView* Chapter = GetChapter();
+	if (Chapter)
+	{
+		ImGui::SeparatorText("Your story");
+		const colony::Def* Def = Bridge.GetSim()->defs().find("Quests", Chapter->kind);
+		QpTextColored(ColonyHud::Accent(), FString::Printf(TEXT("Chapter %d: %s"), Chapter->chapter, *QpCapital(Chapter->label)));
+		if (Def)
+		{
+			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Def->text("text").c_str()));
+		}
+		for (const colony::QuestView::Step& Step : Chapter->steps)
+		{
+			const FString Count = Step.need > 1 && !Step.done ? FString::Printf(TEXT("  (%d of %d)"), Step.have, Step.need) : FString();
+			QpTextColored(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
+				FString::Printf(TEXT("%s  %s%s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str()), *Count));
+			++Stats.StorySteps;
+		}
+		if (!Chapter->siteName.empty())
+		{
+			QpText(FString::Printf(TEXT("%s: %s"), *QpCapital(Chapter->siteName), *WhereIs(Bridge, *Chapter)));
+			UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+			AOverseerPawn* Pawn = Overseer ? Overseer->GetOverseerPawn() : nullptr;
+			if (Chapter->siteHome && Pawn)
+			{
+				ImGui::SameLine();
+				if (ImGui::SmallButton("Show it"))
+				{
+					Pawn->FocusOn(Bridge.SimToWorld(Chapter->siteX, Chapter->siteY, 0));
+				}
+			}
+		}
+	}
+	DrawLogBook(Bridge, Scale);
+}
+
+void UQuestPanelSubsystem::DrawLogBook(USimSubsystem& Bridge, float Scale)
+{
+	// A copy: opening an entry can step the sim and replace the snapshot under this loop.
+	const std::vector<colony::StoryLogView> Logs = Bridge.GetCurrentSnapshot().storyLogs;
+	if (Logs.empty())
+	{
+		return;
+	}
+	const int32 Unread = CountUnreadLogs();
+	const FString Heading = Unread > 0 ? FString::Printf(TEXT("Log book (%d new)###LogBook"), Unread) : FString(TEXT("Log book###LogBook"));
+	if (!ImGui::CollapsingHeader(TCHAR_TO_UTF8(*Heading), ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		return;
+	}
+	// Newest first.
+	for (auto It = Logs.rbegin(); It != Logs.rend(); ++It)
+	{
+		const colony::Def* Log = Bridge.GetSim()->defs().find("StoryLogs", It->name);
+		if (!Log)
+		{
+			continue;
+		}
+		ImGui::PushID(It->name.c_str());
+		const bool bThis = OpenLogName == It->name;
+		ImGui::PushStyleColor(ImGuiCol_Text, It->read ? ColonyHud::TextMain() : ColonyHud::Ember());
+		if (ImGui::Selectable(TCHAR_TO_UTF8(*QpCapital(Log->label())), bThis))
+		{
+			OpenLog(bThis ? std::string() : It->name);
+		}
+		ImGui::PopStyleColor();
+		if (bThis)
+		{
+			ImGui::Indent(14.0f * Scale);
+			const std::string Date = Log->text("date");
+			QpTextColored(QpGrey, UTF8_TO_TCHAR((Log->text("from") + (Date.empty() ? std::string() : ". " + Date)).c_str()));
+			QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Log->text("text").c_str()));
+			ImGui::Unindent(14.0f * Scale);
+		}
+		ImGui::PopID();
+		++Stats.LogRows;
+	}
+}
+
+void UQuestPanelSubsystem::DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale)
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!Chapter.siteHome || !PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Place = Bridge.SimToWorld(Chapter.siteX, Chapter.siteY, 0) + FVector(0.0, 0.0, 700.0);
+	const double Far = FVector::Dist2D(PC->PlayerCameraManager->GetCameraLocation(), Place) / 100.0;
+	FVector2D Screen;
+	if (Far < Chapter.siteRadius + 4.0 || !PC->ProjectWorldLocationToScreen(Place, Screen, true))
+	{
+		return;  // there already, or behind you
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const FString Text = FString::Printf(TEXT("%s  %.0f m"), *QpCapital(Chapter.siteName), Far - Chapter.siteRadius);
+	const FTCHARToUTF8 Utf8(*Text);
+	const ImVec2 Size = ImGui::CalcTextSize(Utf8.Get(), Utf8.Get() + Utf8.Length());
+	const float Pad = 5.0f * Scale;
+	const ImVec2 Tip(Viewport->Pos.x + static_cast<float>(Screen.X), Viewport->Pos.y + static_cast<float>(Screen.Y));
+	const ImVec2 Corner(Tip.x - Size.x * 0.5f, Tip.y - Size.y - 16.0f * Scale);
+	ImDrawList* Draw = ImGui::GetBackgroundDrawList();
+	const ImU32 Jade = ImGui::GetColorU32(ColonyHud::Accent());
+	Draw->AddRectFilled(ImVec2(Corner.x - Pad, Corner.y - Pad * 0.6f), ImVec2(Corner.x + Size.x + Pad, Corner.y + Size.y + Pad * 0.6f), IM_COL32(10, 12, 14, 150), 4.0f * Scale);
+	Draw->AddText(Corner, Jade, Utf8.Get(), Utf8.Get() + Utf8.Length());
+	Draw->AddQuadFilled(ImVec2(Tip.x, Tip.y - 9.0f * Scale), ImVec2(Tip.x + 6.0f * Scale, Tip.y - 3.0f * Scale), ImVec2(Tip.x, Tip.y + 3.0f * Scale),
+		ImVec2(Tip.x - 6.0f * Scale, Tip.y - 3.0f * Scale), Jade);
+	++Stats.MarkerFrames;
+}
+
+void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
+{
+	UWorld* World = GetWorld();
+	const UProtagonistSubsystem* Protagonist = World->GetSubsystem<UProtagonistSubsystem>();
+	const UColonyHudSubsystem* Hud = World->GetSubsystem<UColonyHudSubsystem>();
+	const UCrashIntroSubsystem* Film = World->GetSubsystem<UCrashIntroSubsystem>();
+	if (!Protagonist || !Protagonist->IsDirectMode() || Protagonist->IsDeathScreenUp() || Protagonist->IsAsleep() || Protagonist->IsBuildUiOpen() ||
+		(Hud && Hud->IsGameMenuOpen()) || (Film && Film->IsPlaying()))
+	{
+		return;
+	}
+	const colony::QuestView* Chapter = GetChapter();
+	const colony::Def* Page = PageLeft > 0.0f ? Bridge.GetSim()->defs().find("StoryLogs", PageName) : nullptr;
+	PageLeft = FMath::Max(0.0f, PageLeft - DeltaTime);
+	if (!Chapter && !Page)
+	{
+		return;
+	}
+	const ImGui::FScopedContext ScopedContext;
+	if (!ScopedContext)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (Viewport->Size.x <= 0.0f || Viewport->Size.y <= 0.0f)
+	{
+		return;
+	}
+	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
+	ColonyHud::ApplyFrameStyle(Scale);
+	const ImGuiWindowFlags Flags = QpFlags() | ImGuiWindowFlags_NoInputs;
+	if (Chapter)
+	{
+		DrawMarker(Bridge, *Chapter, Scale);
+		// What to do next, under the health and stamina bars.
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + 12.0f * Scale, Viewport->Pos.y + 110.0f * Scale), ImGuiCond_Always);
+		ImGui::SetNextWindowBgAlpha(0.45f);
+		if (ImGui::Begin("##StoryTracker", nullptr, Flags))
+		{
+			QpTextColored(ColonyHud::Accent(), QpCapital(Chapter->label));
+			for (const colony::QuestView::Step& Step : Chapter->steps)
+			{
+				if (!Step.done)
+				{
+					QpText(Step.need > 1 ? FString::Printf(TEXT("%s  %d/%d"), UTF8_TO_TCHAR(Step.label.c_str()), Step.have, Step.need) : FString(UTF8_TO_TCHAR(Step.label.c_str())));
+				}
+			}
+			const FString Where = WhereIs(Bridge, *Chapter);
+			if (!Where.IsEmpty())
+			{
+				QpTextColored(QpGrey, Where);
+			}
+			++Stats.TrackerFrames;
+		}
+		ImGui::End();
+	}
+	if (Page)
+	{
+		// The page she is holding: right of the middle, clear of the body and the crosshair.
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - 24.0f * Scale, Viewport->Pos.y + Viewport->Size.y * 0.45f), ImGuiCond_Always, ImVec2(1.0f, 0.5f));
+		ImGui::SetNextWindowSizeConstraints(ImVec2(430.0f * Scale, 0.0f), ImVec2(430.0f * Scale, Viewport->Size.y * 0.7f));
+		ImGui::SetNextWindowBgAlpha(0.85f * FMath::Clamp(PageLeft / 1.5f, 0.0f, 1.0f));
+		if (ImGui::Begin("##StoryPage", nullptr, Flags))
+		{
+			const std::string Date = Page->text("date");
+			QpTextColored(ColonyHud::Accent(), QpCapital(Page->label()));
+			QpTextWrapped(QpGrey, UTF8_TO_TCHAR((Page->text("from") + (Date.empty() ? std::string() : ". " + Date)).c_str()));
+			QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Page->text("text").c_str()));
+			QpTextWrapped(QpGrey, TEXT("It is in your log book too: overseer view, Quests."));
+			++Stats.PageFrames;
+		}
+		ImGui::End();
+	}
 }
