@@ -158,6 +158,12 @@ void soundPawnAction(const DefDatabase& db, const Event& e, const SoundDefOf& de
         // Building by what goes up (sneed 2026-12-03): earthworks dig, wiring buzzes, steel clanks and welds, furniture
         // is sawn and sanded, the rest hammered by its material.
         name = e.message == "earth" ? std::string("Work_Earthworks") : soundBuildCue(db, soundDefOfEntity(db, defOf, e.target), e.stuff);
+        // A kit piece names its own building sound (the star port: concrete poured, steel bolted, glass set).
+        if (const Def* site = soundDefOfEntity(db, defOf, e.target); site != nullptr && e.message != "earth") {
+            const Def* made = db.find("Things", site->text("frameOf"));
+            const std::string own = soundSlot(made != nullptr ? *made : *site, "build");
+            if (!own.empty() && db.find("SoundCues", own) != nullptr) name = own;
+        }
     }
     if (db.find("SoundCues", name) == nullptr) name = cue;
     // A bench names its own work sound ("work"): a smithy rings, a stove sizzles.
@@ -529,7 +535,13 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             const bool onMachine = e.hit == ProjectileHitKind::Pawn && soundMachineStruck(db, defOf, e.target);
             Event metal = e;
             if (onMachine) metal.hit = ProjectileHitKind::Armor;
-            const std::string cue = soundImpactCue(db, onMachine ? metal : e, stepAt);
+            std::string cue = soundImpactCue(db, onMachine ? metal : e, stepAt);
+            // A building that names its own `hit` (the star port's concrete and steel panels) sounds as that.
+            if (e.hit == ProjectileHitKind::Building) {
+                if (const Def* struck = soundDef(db, e.struckDef); struck != nullptr) {
+                    if (const std::string own = soundSlot(*struck, "hit"); !own.empty() && db.find("SoundCues", own) != nullptr) cue = own;
+                }
+            }
             if (!cue.empty()) out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
             if (e.hit == ProjectileHitKind::Pawn && voiced(e.target)) soundHitVoice(db, e, defOf, genderOf, out);
             if (onMachine || e.hit == ProjectileHitKind::Rock || e.hit == ProjectileHitKind::Armor ||
@@ -585,6 +597,18 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 SoundPlay p = soundAt(fall.c_str(), e.x, e.y, e.z + 1.0f);
                 p.delay = 0.15f;
                 out.push_back(p);
+                break;
+            }
+            // A building that names how it breaks (`break`, then its pieces landing, `debris`): the star port's kit.
+            const Def* wrecked = soundDef(db, e.def);
+            if (wrecked == nullptr) break;
+            if (const std::string cue = soundSlot(*wrecked, "break"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z + 1.0f));
+            }
+            if (const std::string cue = soundSlot(*wrecked, "debris"); !cue.empty() && db.find("SoundCues", cue) != nullptr) {
+                SoundPlay p = soundAt(cue.c_str(), e.x, e.y, e.z);
+                p.delay = 0.7f;
+                out.push_back(p);
             }
             break;
         }
@@ -618,7 +642,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
         }
         case EventType::TrapSprung: out.push_back(soundAt("Trap_Spring", e.x, e.y, e.z)); break;
         case EventType::TrapRearmed: out.push_back(soundAtCell("Trap_Rearm", e.cell)); break;
-        case EventType::WindowBroken: out.push_back(soundAt("Window_Shatter", e.x, e.y, e.z)); break;
+        case EventType::WindowBroken: {
+            // The wall's `break` (a glass house pane), else a window's shatter.
+            const std::string cue = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "break", "Window_Shatter");
+            out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            break;
+        }
         // The magnet gauntlets (magnet-gauntlets.md): the weapon's grab and shock slots, a flung thing's impact by what it is.
         case EventType::MagnetGrabbed: out.push_back(soundOn("Magnet_Grab", e.thing)); break;
         case EventType::MagnetShock: out.push_back(soundAt("Magnet_Shock", e.x, e.y, e.z)); break;
@@ -629,6 +658,36 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::PodOpened: out.push_back(soundAt("Pod_Hatch", e.x, e.y, e.z + 1.0f)); break;
+        case EventType::RecipeDone: {
+            // A recipe that names its finish (`doneSound`: a flying machine powering up on the star port's pad).
+            const Def* recipe = soundDef(db, e.def);
+            if (const std::string cue = recipe != nullptr ? recipe->text("doneSound") : std::string(); !cue.empty() &&
+                db.find("SoundCues", cue) != nullptr) {
+                out.push_back(soundOn(cue, e.target));
+            }
+            break;
+        }
+        // War machines' domes, EMP pulses and hacks (mech-warfare.md): the machine's own slots (wire_mechs.py).
+        case EventType::DomeBlocked:
+        case EventType::DomeBroken:
+        case EventType::DomeRestored:
+        case EventType::EmpBlast:
+        case EventType::MechHacked: {
+            if (e.thing == kNoEntity) break;  // a shell's or grenade's EMP: its explosion sound already plays
+            const char* slot = e.type == EventType::DomeBlocked    ? "domeHit"
+                               : e.type == EventType::DomeBroken   ? "domeDown"
+                               : e.type == EventType::DomeRestored ? "domeUp"
+                               : e.type == EventType::EmpBlast     ? "empPulse"
+                                                                   : "hack";
+            const std::string cue = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), slot, "");
+            if (cue.empty()) break;
+            if (e.type == EventType::DomeBlocked) {
+                out.push_back(soundAt(cue.c_str(), e.x, e.y, e.z));
+            } else {
+                out.push_back(soundOn(cue, e.thing));
+            }
+            break;
+        }
         case EventType::PawnAction: soundPawnAction(db, e, defOf, out); break;
         case EventType::WeaponSwitched: break;  // the PawnAction Switch already sounded
         case EventType::PawnInjured:

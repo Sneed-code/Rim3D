@@ -1182,7 +1182,10 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
                 const entt::registry& walls = things_.registry();
                 const Window* window = wall != kNoEntity && walls.valid(wall) ? walls.try_get<Window>(wall) : nullptr;
                 if (window != nullptr) {
-                    const float lintel = map_.groundHeight(c) + 0.1f * windowLintelDm_;
+                    // A glass house wall (docs/design/glass-houses.md) is glass up to its own top rail.
+                    const Def& wallDef = things_.defs().get(walls.get<Thing>(wall).def);
+                    const float lintelDm = wallDef.has("building.glazed") ? static_cast<float>(wallDef.number("building.glazed.lintelDm", 30.0)) : windowLintelDm_;
+                    const float lintel = map_.groundHeight(c) + 0.1f * lintelDm;
                     if (std::max(z0, z1) > lintel) {
                         const float t = z0 > lintel ? tIn : tIn + (tOut - tIn) * (lintel - z0) / (z1 - z0);
                         at(t, best);
@@ -3205,6 +3208,23 @@ void CombatSystem::step(Rng& rng) {
                 continue;
             }
         }
+        // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
+        if (shieldTest_) {
+            const float maxT = hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t;
+            const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
+            float shieldT = 1.0f;
+            if (shieldTest_(p.x, p.y, p.z, nx, ny, nz, p.launcher, maxT, amount, shieldT)) {
+                TraceHit dome;
+                dome.kind = ProjectileHitKind::Gone;
+                dome.t = shieldT;
+                dome.x = p.x + (nx - p.x) * shieldT;
+                dome.y = p.y + (ny - p.y) * shieldT;
+                dome.z = p.z + (nz - p.z) * shieldT;
+                impact(shot, p, dome);
+                reg.destroy(shot);
+                continue;
+            }
+        }
         if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
             breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, p.launcher);
         }
@@ -3404,6 +3424,9 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
 ExplosionResult CombatSystem::explode(const Explosion& ex) {
     ExplosionResult result;
     entt::registry& reg = things_.registry();
+    if (burstHook_ && ex.radius > 0.0f) {
+        burstHook_(ex);
+    }
     if (ex.radius <= 0.0f || ex.damage < 0.0f || (ex.damage == 0.0f && !ex.sourceDef.valid())) {
         return result;
     }
@@ -3741,7 +3764,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
             hp->current = 0;
         }
         ++result.buildingsHit;
-        if (hp->current <= 0) {
+        if (hp->current <= 0 && !things_.holeInstead(target.building)) {
             ++result.buildingsDestroyed;
             if (beforeDestroy_) {
                 beforeDestroy_(target.building);
@@ -3860,7 +3883,7 @@ bool CombatSystem::damageBuilding(Entity building, int damage) {
         return false;
     }
     hp->current -= std::max(0, damage);
-    if (hp->current > 0) {
+    if (hp->current > 0 || things_.holeInstead(building)) {
         return false;
     }
     if (beforeDestroy_) {

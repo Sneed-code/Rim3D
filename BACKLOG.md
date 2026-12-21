@@ -1,6 +1,7 @@
 # Backlog
 
 Ideas parked for later. Newest first. Move an item into a stage plan when it's picked up.
+- Water next (sneed 2026-12-14, `docs/design/flood.md` "Not yet"): flash floods and burst pipes as incidents (they add `Flood::addSource`), Niagara spray where water falls or surges into walls and a rushing-water sound, a pool dug into the ground, rain filling low ground, water over wall tops, seepage into caves once levels go underground, drowning and being swept off one's feet, the pathfinder avoiding deep floods, water damage, floods putting out ground fires; real tank/pool/pump models.
 - Batch 19 uses (2026-12-04, `docs/design/codex-models.md` "Batch 19", `vehicles.md` "Not done"): war-cluster effects (psychic droner, weather controller, smoke spewer, sun blocker, EMI dynamo, mech assembler making machines), cryptosleep, the chemreactor's endless chemfuel, dance parties at the lightball and loudspeaker, bong drugs, relics in reliquaries, slab-bed and emanator moods, the animal pulser, serums; quad bike bumps and jumps, skids, passengers, fuel, AI riders; a second chitin colour for the insects' markings; psychic distortion effect uses.
 - Batch 24 decor solids (2026-12-13, `neon-assets.md` "Batch 24"): measure the potted palm, monstera, long planter, floor vase, computer desk, coffee table and radio side table with `-run=SolidShapes -Only=<Name>` once their models are in, and drop their `building.solid: false`.
 - Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
@@ -141,3 +142,9 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,
   ceiling fittings over furniture, rebuild plans for destroyed preset parts, FT floor surfaces, moving kit parts.
+- MetaHuman mesh, round 2 (2026-12-16, after the METAHUMAN MESH tick box, `docs/design/makehuman.md`): a head with
+  MetaHuman's own topology round the eyes and mouth (our lids are ~13 points, so close up the lid rim is faceted), as
+  a new base head carrying our sliders by transfer; and, if sneed wants it after comparing, MetaHuman's body form as
+  a creator morph (care for anatomy, clothes fitting and gore).
+
+- City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.

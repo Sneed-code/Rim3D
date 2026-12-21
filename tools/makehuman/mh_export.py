@@ -48,6 +48,42 @@ from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_
                        fuller_labia, innie_labia, labia_thick, add_labia_bones, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
+def mhmesh_target(basemesh, name, folder):
+    """A MakeHuman target file moving this base mesh's head (as it is now, every shape key on) onto the MetaHuman head
+    assets/mh_headmesh/<name>.place, lined up on this body's own eyes and teeth (mh_headmesh.place_on)."""
+    import numpy as np
+    import mh_headmesh
+    me = basemesh.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    if me.shape_keys:
+        blocks = me.shape_keys.key_blocks
+        keyed = {}
+        for kb in blocks:
+            a = np.empty(n * 3, dtype=np.float64)
+            kb.data.foreach_get("co", a)
+            keyed[kb.name] = a.reshape(n, 3)
+        co = keyed[blocks[0].name].copy()
+        for kb in list(blocks)[1:]:
+            if not kb.mute and kb.value:
+                co += kb.value * (keyed[kb.name] - keyed[kb.relative_key.name])
+    move, s, R = mh_headmesh.place_on(co, os.path.join(repo, "assets", "mh_headmesh", name + ".place"))
+    # Back into MakeHuman's own axes and units, as a target file holds them: R is the base mesh's turn (a quarter turn
+    # between MakeHuman's Y up and Blender's Z up, give or take the head's own tilt) and s its scale (the units).
+    axes = np.round(R)
+    unit = 10.0 ** np.round(np.log10(s))
+    mh = move @ axes / unit
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "_mhmesh_" + name + ".target")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for i in np.where(np.abs(mh).max(axis=1) > 1e-6)[0]:
+            f.write(f"{i} {mh[i, 0]:.5f} {mh[i, 1]:.5f} {mh[i, 2]:.5f}\n")
+    log("MetaHuman head", name, f"scale {s:.4f}", f"largest move {np.abs(mh).max():.4f}")
+    return path
+
+
 try:
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -77,7 +113,10 @@ try:
         log("basemesh", basemesh.name, len(basemesh.data.vertices))
         # Detail targets (MakeHuman's modelling sliders by name, e.g. "l-ear-shape-pointed"), before the skeleton is
         # fitted to the shape.
-        for name, weight in cfg.get("targets", {}).items():
+        # "{mhmesh}/ada" (mh_headmesh.py): a MetaHuman's head in place of this body's own, lined up on its eyes and teeth
+        # once every other target is on, so it replaces the face rather than adding to it.
+        later = [(n, w) for n, w in cfg.get("targets", {}).items() if n.startswith("{mhmesh}/")]
+        for name, weight in [(n, w) for n, w in cfg.get("targets", {}).items() if not n.startswith("{mhmesh}/")]:
             # "folder/name" picks one file under MPFB's targets (the face units come in a set per race).
             # "{faceunits}/jawOpen": one of the ARKit face units (faceunits.py finds it, whatever the pack's layout).
             if name.startswith("{faceunits}/"):
@@ -86,6 +125,9 @@ try:
             # "{mhfaces}/jawOpen": MetaHuman's version of an ARKit shape on the base mesh (mh_faceshapes.py, in Git).
             elif name.startswith("{mhfaces}/"):
                 path = os.path.join(repo, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
+            # "{mhrig}/raw_jawOpen": one control or corrective of MetaHuman's whole face rig (mh_facerig.py, in Git).
+            elif name.startswith("{mhrig}/"):
+                path = os.path.join(repo, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -94,6 +136,9 @@ try:
                 TargetService.load_target(basemesh, path, weight=weight, name=name.replace("{", "").replace("}", "").replace("/", "_"))
             else:
                 log("no such target", name)
+        for name, weight in later:
+            path = mhmesh_target(basemesh, name.split("/", 1)[1], os.path.dirname(cfg["out"]))
+            TargetService.load_target(basemesh, path, weight=weight, name="mhmesh_" + name.split("/", 1)[1])
         if cfg.get("targets"):
             log("targets", len(cfg["targets"]))
 

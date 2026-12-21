@@ -245,7 +245,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
-            if (s.stage != ConstructionStage::Frame || !s.hasAllMaterials() ||
+            if (!jobs.construction().canWork(s, reg.get<Thing>(site).def) ||
                 jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
                 jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
                 !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
@@ -595,7 +595,7 @@ public:
         const BillSystem& bills = jobs.bills();
         for (const Bill& bill : list->bills) {
             const Recipe* recipe = bills.recipe(bill.recipe);
-            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill)) {
+            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill) || !bills.gateOpen(building, *recipe)) {
                 continue;
             }
             const int skill = bills.skillLevel(pawn, recipe->skill);

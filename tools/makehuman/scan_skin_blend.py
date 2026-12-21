@@ -25,6 +25,11 @@ SCAN = os.environ.get("SCAN_SKIN_DIR") or os.path.join(REPO, "game", "Saved", "S
 BASES = os.environ.get("SCAN_SKIN_BASES") or os.path.join(REPO, "game", "Saved", "MakeHuman")
 CONFIG = json.load(open(os.environ.get("SCAN_SKIN_CONFIG") or os.path.join(REPO, "assets", "scan_skin.json"), encoding="utf-8"))
 STARTED = time.time()
+# The "MetaHuman mesh" pass (docs/design/scanned-skin.md, "MetaHuman mesh"): a MetaHuman DNA file (Ada's, Taro's) given
+# after the work folder. The base is baked with its MetaHumanHead morph on (mh_headmesh.py: that MetaHuman's head shape on
+# ours) and the face's source is that same MetaHuman head, lined up on the base's eyes and teeth, so the two surfaces
+# lie on each other and no face landmarks are needed. Out: skin_scan_mh*.png.
+MH_DNA = None
 
 # The 33 inner landmarks of the 68-point layout (nose, eyes, outer lips): the jaw line and the brows are left out (the
 # jaw is the outline seen from the front and MakeHuman's brows are separate meshes, not in the skin), and so are the
@@ -77,7 +82,7 @@ def load_target(base):
     for o in bpy.data.objects:
         if o.type == "MESH" and o.data.shape_keys:
             for kb in o.data.shape_keys.key_blocks:
-                kb.value = 0.0
+                kb.value = 1.0 if (MH_DNA and kb.name == "MetaHumanHead") else 0.0
     manifest = {}
     mpath = os.path.join(folder, "materials.json")
     if os.path.exists(mpath):
@@ -159,17 +164,25 @@ def make_target_object(skins, skin_names):
         bm.from_mesh(mesh)
         uvl = bm.loops.layers.uv.active
         ratios = []
+        lengths = []
         for f in bm.faces:
             uv = [l[uvl].uv for l in f.loops]
             a_uv = 0.5 * abs(sum(uv[i].x * uv[i - 1].y - uv[i - 1].x * uv[i].y for i in range(len(uv))))
             ratios.append(a_uv / max(f.calc_area(), 1e-12))
+            # ... and thin ones: a sliver has little texture area but runs a long way across it (a line round the
+            # waist and two down to the hips that baked the crotch's colour, sneed 2026-12-16).
+            lengths.append(max((uv[i] - uv[i - 1]).length / max((f.loops[i].vert.co - f.loops[i - 1].vert.co).length, 1e-9)
+                               for i in range(len(uv))))
         ratios = np.array(ratios)
+        lengths = np.array(lengths)
         typical = np.median(ratios[ratios > 0])
-        gone = [f for f, r in zip(bm.faces, ratios) if r > 12 * typical]
+        typical_len = np.median(lengths[lengths > 0])
+        gone = [f for f, r, k in zip(bm.faces, ratios, lengths) if r > 12 * typical or k > 12 * typical_len]
         if gone:
             bmesh.ops.delete(bm, geom=gone, context="FACES")
             bm.to_mesh(mesh)
-            log(f"left out {len(gone)} target faces stretched over the texture (over 12x the usual texels per area)")
+            log(f"left out {len(gone)} target faces stretched over the texture (over 12x the usual texels per area "
+                "or per length)")
         bm.free()
     log("target mesh", len(mesh.vertices), "points", len(mesh.polygons), "faces, UV", mesh.uv_layers[0].name if mesh.uv_layers else None)
     return target
@@ -437,6 +450,51 @@ def make_object(part, name, materials=None):
     return obj, used
 
 
+def dna_face(dna_path, eyes, teeth):
+    """The MetaHuman head of a DNA file (format 2.1, mh_dna.py) as a face Part, lined up (scale, turn, move) on the base's
+    eyeballs and teeth: the base wears that head's shape (its MetaHumanHead morph, on), so the two lie on each other."""
+    sys.path.insert(0, HERE)
+    import mh_dna
+    dna = mh_dna.Dna(dna_path, meshes=["head_lod0", "teeth_lod0", "eyeLeft_lod0", "eyeRight_lod0"])
+    m = dna.meshes
+
+    def conv(p):  # MetaHuman's Y up, centimetres -> Blender's Z up, metres (a turn, no mirror)
+        return np.stack([p[:, 0], -p[:, 2], p[:, 1]], axis=1) * 0.01
+
+    eye_pts = np.concatenate([mesh_world_points(o) for o in eyes])
+    mid = eye_pts.mean(0)
+    left = eye_pts[eye_pts[:, 0] > mid[0]].mean(0)   # the character's left is +X, as MetaHuman's left eye
+    right = eye_pts[eye_pts[:, 0] <= mid[0]].mean(0)
+    teeth_pts = np.concatenate([mesh_world_points(o) for o in teeth]).mean(0)
+    src = np.array([conv(m["eyeLeft_lod0_mesh"]["pos"]).mean(0), conv(m["eyeRight_lod0_mesh"]["pos"]).mean(0),
+                    conv(m["teeth_lod0_mesh"]["pos"]).mean(0)])
+    dst = np.array([left, right, teeth_pts])
+    scale, rot, trans = umeyama(src, dst)
+    head = m["head_lod0_mesh"]
+    part = Part.__new__(Part)
+    part.name = "face"
+    part.slots = ["head"]
+    part.points = scale * conv(head["pos"]) @ rot.T + trans
+    part.tris = head["tris"].astype(np.int64)
+    uv = head["uv"][head["tris_uv"]].astype(np.float64)
+    uv[..., 1] = 1.0 - uv[..., 1]   # make_object turns Unreal's V down round; MetaHuman's V is already up
+    part.uvs = uv
+    part.tslots = np.zeros(len(part.tris), dtype=np.int64)
+    part.all_tris, part.all_uvs, part.all_slots = part.tris, part.uvs, part.tslots
+    part.bones, part.parents, part.joints = [], [], {}
+    part.skin = [[] for _ in range(len(part.points))]
+    nrm = vertex_normals(part.points, part.tris)
+    used = np.unique(part.tris)
+    if np.mean(np.sign(np.sum(nrm[used] * (part.points[used] - part.points[used].mean(0)), axis=1))) < 0:
+        part.tris, part.uvs = part.tris[:, [0, 2, 1]], part.uvs[:, [0, 2, 1]]
+        part.all_tris, part.all_uvs = part.tris, part.uvs
+        log("MetaHuman head pointed inwards; winding turned round")
+    miss = np.linalg.norm(scale * src @ rot.T + trans - dst, axis=1)
+    log(f"MetaHuman head {os.path.basename(dna_path)}: {len(part.points)} points, lined up on the eyes and teeth (scale "
+        f"{scale:.4f}, misses {np.round(miss * 1000, 2).tolist()} mm)")
+    return part
+
+
 def prepare(base):
     reset_scene()
     rig, skins, eyes, brows, tjoints, ttails, skin_names = load_target(base)
@@ -445,6 +503,11 @@ def prepare(base):
     unit = place_sources(parts, tjoints)
     for part in parts.values():
         skin_part(part, tjoints)
+    if MH_DNA:
+        teeth = [o for o in bpy.data.objects if o.type == "MESH" and "teeth" in o.name.lower()]
+        if not eyes or not teeth:
+            raise SystemExit(f"MetaHuman mesh pass: the base has no eyes or teeth to line the head up on ({[o.name for o in bpy.data.objects]})")
+        parts["face"] = dna_face(MH_DNA, eyes, teeth)
     return {"rig": rig, "skins": skins, "eyes": eyes, "brows": brows, "joints": tjoints, "skin_names": skin_names,
             "parts": parts, "height": float(np.linalg.norm(tjoints["head"] - tjoints["pelvis"])) / 0.62}
 
@@ -1007,6 +1070,37 @@ def seam_weight(points, seam, near, far, chunk=4096):
     return w * w * (3 - 2 * w)
 
 
+def seam_fill(detail, keep, valid, size, neutral):
+    """The scan's detail across the seams of the MetaHuman's textures. Its padding there is a strip of flat colour,
+    which the bake sees as a plain band (and a thin line) round the waist and thighs; fading the detail out there left
+    the band plain, which still showed (sneed 2026-12-16). Instead each texel near a seam (`keep` below 1) borrows the
+    detail of the nearest texel a few texels away that is clear of every seam, so the band carries real pores and
+    blotches like the skin either side. `neutral` is the detail's no-change value, used where nothing is clear."""
+    # The seam weight is baked through the source's coarse points, so the padding line itself only reaches about 0.3 and its edges 0.7:
+    # anything below 0.75 is taken over whole, above 0.98 kept whole.
+    keep = np.clip((np.clip(keep, 0, 1) - 0.75) / 0.23, 0, 1)
+    keep = keep * keep * (3 - 2 * keep)
+    need = (keep < 0.999) & valid
+    out = np.where(need[..., None] if detail.ndim == 3 else need, 0, detail).astype(np.float32)
+    got = np.zeros(keep.shape, dtype=bool)
+    clear = (keep > 0.999) & valid
+    step = max(1, int(round(4 * size / 4096)))
+    for k in range(1, 13):
+        r = k * step
+        for dy, dx in ((0, r), (0, -r), (r, 0), (-r, 0), (r, r), (r, -r), (-r, r), (-r, -r)):
+            if not (need & ~got).any():
+                break
+            src_ok = np.roll(clear, (dy, dx), axis=(0, 1))
+            take = need & ~got & src_ok
+            if take.any():
+                moved = np.roll(detail, (dy, dx), axis=(0, 1))
+                out[take] = moved[take]
+                got |= take
+    out[need & ~got] = neutral
+    w = keep[..., None] if detail.ndim == 3 else keep
+    return np.where((need[..., None] if detail.ndim == 3 else need), detail * w + out * (1 - w), detail)
+
+
 def fill_missed(img, valid, size):
     """Texels the bake's rays missed are black: filled from the nearby hit ones (a coverage-weighted blur), so blending
     with the base's own maps at the edge of the scan doesn't draw a dark ring."""
@@ -1050,7 +1144,10 @@ def match_uncovered(own, scan, covered, below, size):
     w = ((~covered) & below)[..., None].astype(np.float32)     # the base's own skin there, not the background
     r = 48 * size / 4096
     own_local = blur(own * w, r) / np.maximum(blur(w, r), 1e-4)
-    ratio = np.clip(near / np.maximum(own_local, 1e-4), 0.7, 1.4)
+    # The scan's tone over the same footprint as the base's own: a bare texel against a wide average drew a dark
+    # reddish line where the base's skin brightens just past the scan's edge (the waist, sneed 2026-12-16).
+    near_local = blur(near * w, r) / np.maximum(blur(w, r), 1e-4)
+    ratio = np.clip(near_local / np.maximum(own_local, 1e-4), 0.7, 1.4)
     skin = blur(((~covered) & below)[..., None].astype(np.float32), 2) * w
     moved = (~covered) & (skin[..., 0] > 0.5)
     if moved.any():
@@ -1079,8 +1176,10 @@ def bake_mode(base, work):
     for o in list(bpy.data.objects):
         if o.type == "MESH" and o is not target:
             bpy.data.objects.remove(o, do_unlink=True)
-    fit_face(info, work, base)
+    if not MH_DNA:
+        fit_face(info, work, base)
     settle(info)
+    out = "skin_scan_mh" if MH_DNA else "skin_scan"
 
     # One source object: the body's triangles on material 0, the face's on material 1.
     body, face = info["parts"]["body"], info["parts"]["face"]
@@ -1207,8 +1306,11 @@ def bake_mode(base, work):
             # Each MetaHuman part on its own: the face and body maps differ in tone, and an average across where they meet
             # would draw a light and a dark band either side.
             local = np.zeros_like(scan)
+            # (the padding along the MetaHuman's own seams is left out too: it is darker and would lift the skin
+            # either side of it into a light band)
+            clean = seam_w_tex[..., 0] > 0.98
             for side in (part > 0.5, part <= 0.5):
-                cov_w = (covered & side)[..., None].astype(np.float32)
+                cov_w = (covered & side & clean)[..., None].astype(np.float32)
                 avg = blur(scan * cov_w, 24 * size / 4096) / np.maximum(blur(cov_w, 24 * size / 4096), 1e-4)
                 local = np.where(side[..., None], avg, local)
             detail = np.where(covered[..., None], scan / np.maximum(local, 1e-4), 1.0)
@@ -1220,8 +1322,9 @@ def bake_mode(base, work):
             r_in = 24 * size / 4096
             inner = 1.0 - np.clip(blur(1.0 - covered[..., None].astype(np.float32), r_in) * 3.0, 0, 1)
             detail = 1.0 + (detail - 1.0) * inner
-            # ... and along the seams of the MetaHuman's own texture (its padding; a line round the waist and thighs).
-            detail = 1.0 + (detail - 1.0) * seam_w_tex
+            # ... and along the seams of the MetaHuman's own texture (its padding; a line round the waist and thighs)
+            # the detail is borrowed from clear skin nearby.
+            detail = seam_fill(detail, seam_w_tex[..., 0], covered, size, 1.0)
             if CONFIG.get("bodyColour", CONFIG.get("colour")) == "detail" and body_cov.sum() > 50:
                 # The Creator's body colour maps are tone-neutral greys (its material tints them): the body keeps the
                 # base's own colours (its nipples, lips, nails where MakeHuman painted them) and takes only the scan's
@@ -1246,13 +1349,13 @@ def bake_mode(base, work):
             scan = fill_missed(scan, hit, size)
             own = match_uncovered(own, scan, covered, maps["below"] > 0.5, size)
             scan = scan * cover + own * (1 - cover)
-        save_png(linear_to_srgb(scan), os.path.join(folder, "skin_scan.png"), True)
+        save_png(linear_to_srgb(scan), os.path.join(folder, out + ".png"), True)
     if "normal" in maps:
         # Only the scan's surface detail: the tilt the MetaHuman's shape alone gives (where it doesn't lie exactly on
         # the base, e.g. the neck seam where the face was scaled to the base's) is taken off, texel by texel.
         mapped = maps["normal"] * 2 - 1
         flat = maps.get("flatnormal", np.full_like(maps["normal"], 0.5)) * 2 - 1
-        detail = (mapped - flat) * seam_w_tex
+        detail = seam_fill(mapped - flat, seam_w_tex[..., 0], covered, size, 0.0)
         detail[..., 2] += 1.0
         detail /= np.maximum(np.linalg.norm(detail, axis=2, keepdims=True), 1e-6)
         n = detail * 0.5 + 0.5
@@ -1261,26 +1364,26 @@ def bake_mode(base, work):
         if own_normal is not None:
             n = fill_missed(n, hit, size)
             n = n * cover + own_normal * (1 - cover)
-        save_png(n, os.path.join(folder, "skin_scan_normal.png"), False)
+        save_png(n, os.path.join(folder, out + "_normal.png"), False)
     if "rough" in maps or "cavity" in maps:
         rough = np.full((size, size), 0.5, dtype=np.float32)
         if "rough" in maps:
             r = maps["rough"][..., 0]
+            r = seam_fill(r, seam_w_tex[..., 0], covered, size, np.median(r[covered]))
             rough = 0.5 + (r - np.median(r[covered])) * 1.0
         if "cavity" in maps:
             cav = maps["cavity"][..., 0]
             cav_mid = np.median(cav[covered])
-            cav = cav_mid + (cav - cav_mid) * seam_w_tex[..., 0]
+            cav = seam_fill(cav, seam_w_tex[..., 0], covered, size, cav_mid)
             rough = rough + (np.median(cav[covered]) - cav) * 0.3   # pores and creases a little rougher
-            save_png(np.repeat(cav[..., None], 3, axis=2), os.path.join(folder, "skin_scan_cavity.png"), False)
-        rough = 0.5 + (rough - 0.5) * seam_w_tex[..., 0]
+            save_png(np.repeat(cav[..., None], 3, axis=2), os.path.join(folder, out + "_cavity.png"), False)
         rough = rough[..., None].repeat(3, axis=2)
         if own_rough is not None:
             rough = fill_missed(rough, hit, size)
             rough = rough * cover + own_rough * (1 - cover)
-        save_png(rough, os.path.join(folder, "skin_scan_rough.png"), False)
+        save_png(rough, os.path.join(folder, out + "_rough.png"), False)
     save_png(np.repeat(cover, 3, axis=2), os.path.join(work, f"{base}_coverage.png"), False)
-    log("done", base)
+    log("done", base, "(MetaHuman mesh)" if MH_DNA else "")
 
 
 if __name__ == "__main__":
@@ -1288,5 +1391,7 @@ if __name__ == "__main__":
     if len(argv) < 3 or argv[0] not in ("render", "bake"):
         raise SystemExit("usage: scan_skin_blend.py -- render|bake <base> <work folder>")
     mode, base_name, work_dir = argv[:3]
+    if len(argv) > 3:
+        MH_DNA = argv[3]
     os.makedirs(work_dir, exist_ok=True)
     (render_mode if mode == "render" else bake_mode)(base_name, work_dir)

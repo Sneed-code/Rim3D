@@ -17,7 +17,7 @@
   ]
  },
  {
-  "defName": "PowerConduit", "visual": {"cable": {"thickness": 0.07, "height": 0.05, "color": [0.12, 0.12, 0.13]}, "parts": [{"shape": "box", "size": [0.14, 0.14, 0.05], "color": [0.12, 0.12, 0.13]}]}, "researchPrerequisite": "Electricity",
+  "defName": "PowerConduit", "visual": {"cable": {"thickness": 0.07, "height": 0.05, "color": [0.12, 0.12, 0.13]}, "cableArt": {"arm": "/Game/Rim3D/Generated/Buildings/PowerConduit_Arm/SM_PowerConduit_Arm.SM_PowerConduit_Arm", "hub": "/Game/Rim3D/Generated/Buildings/PowerConduit/SM_PowerConduit.SM_PowerConduit"}, "parts": [{"shape": "box", "size": [0.14, 0.14, 0.05], "color": [0.12, 0.12, 0.13]}]}, "researchPrerequisite": "Electricity",
   "parent": "PowerBase",
   "label": "power conduit",
   "size": [
@@ -282,7 +282,7 @@
   ]
  },
  {
-  "defName": "Cooler", "constructionSkillPrerequisite": 5, "visual": {"sound": {"loop": "Hum_Climate"}, "joinsWalls": true, "mesh": "/Game/Rim3D/Generated/Buildings/Cooler/SM_Cooler.SM_Cooler", "moving": {"anims": "Cooler", "parts": [{"part": "FanCold", "mesh": "/Game/Rim3D/Generated/Buildings/Cooler_FanCold/SM_Cooler_FanCold.SM_Cooler_FanCold"}, {"part": "FanHot", "mesh": "/Game/Rim3D/Generated/Buildings/Cooler_FanHot/SM_Cooler_FanHot.SM_Cooler_FanHot"}], "play": [{"clip": "Running", "when": "running", "loop": true}, {"clip": "SpinDown", "when": "always", "hold": true}]}, "parts": [{"shape": "box", "size": [0, 0.5, 3.0], "color": [0.62, 0.63, 0.65]}, {"shape": "box", "size": [0.72, 0.06, 0.46], "at": [0, 0.25, 1.8], "color": [0.86, 0.88, 0.9]}, {"shape": "box", "size": [0.64, 0.07, 0.04], "at": [0, 0.25, 1.88], "color": [0.3, 0.32, 0.35]}, {"shape": "box", "size": [0.64, 0.07, 0.04], "at": [0, 0.25, 2.0], "color": [0.3, 0.32, 0.35]}, {"shape": "box", "size": [0.64, 0.07, 0.04], "at": [0, 0.25, 2.12], "color": [0.3, 0.32, 0.35]}, {"shape": "box", "size": [0.82, 0.34, 0.66], "at": [0, -0.42, 0.3], "color": [0.8, 0.81, 0.82]}, {"shape": "cylinder", "radius": 0.24, "height": 0.03, "at": [0, -0.6, 0.615], "rot": [0, 0, 90], "color": [0.18, 0.18, 0.2]}, {"shape": "cylinder", "radius": 0.05, "height": 0.05, "at": [0, -0.61, 0.605], "rot": [0, 0, 90], "color": [0.6, 0.6, 0.62]}]}, "researchPrerequisite": "AirConditioning",
+  "defName": "Cooler", "constructionSkillPrerequisite": 5, "visual": {"sound": {"loop": "Hum_Climate"}, "joinsWalls": true, "wallFitting": true, "mesh": "/Game/Rim3D/Generated/Buildings/CoolerSplit/SM_CoolerSplit.SM_CoolerSplit", "moving": {"anims": "CoolerSplit", "parts": [{"part": "Louvre", "mesh": "/Game/Rim3D/Generated/Buildings/CoolerSplit_Louvre/SM_CoolerSplit_Louvre.SM_CoolerSplit_Louvre"}], "play": [{"clip": "Running", "when": "running", "loop": true}, {"clip": "Close", "when": "always", "hold": true}]}, "parts": [{"shape": "box", "size": [0.8, 0.5, 0.85], "at": [0, 0, 2.0], "color": [0.3, 0.31, 0.33]}, {"shape": "box", "size": [0.96, 0.22, 0.32], "at": [0, -0.36, 2.2], "color": [0.9, 0.91, 0.92]}, {"shape": "box", "size": [0.82, 0.03, 0.06], "at": [0, -0.47, 2.24], "color": [0.55, 0.57, 0.6]}]}, "researchPrerequisite": "AirConditioning",
   "parent": "ClimateBase",
   "label": "cooler",
   "size": [
@@ -292,7 +292,9 @@
   "passability": "Impassable",
   "building": {
    "holdsRoof": true,
-   "canPlaceOverWall": true
+   "canPlaceOverWall": true,
+   "holeWhenBroken": true,
+   "companion": "CoolerCompressor"
   },
   "costs": {
    "Steel": 100,
@@ -324,8 +326,9 @@
    "heatPusher"
   ]
  },
+ {"defName": "CoolerCompressor", "parent": "BuildingBase", "label": "cooler outdoor unit", "description": "The outdoor half of a split cooler: the compressor and the fan that throw the room's heat outside. It is planned, built and taken down with its cooler, which only cools while this stands whole behind its wall.", "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/CoolerCompressor/SM_CoolerCompressor.SM_CoolerCompressor", "moving": {"anims": "CoolerCompressor", "parts": [{"part": "Fan", "mesh": "/Game/Rim3D/Generated/Buildings/CoolerCompressor_Fan/SM_CoolerCompressor_Fan.SM_CoolerCompressor_Fan"}], "play": [{"clip": "Running", "when": "running", "loop": true}, {"clip": "SpinDown", "when": "always", "hold": true}]}, "parts": [{"shape": "box", "size": [0.84, 0.34, 0.62], "at": [0, 0.02, 0.1], "color": [0.82, 0.83, 0.82]}, {"shape": "box", "size": [0.9, 0.4, 0.1], "color": [0.5, 0.5, 0.48]}, {"shape": "cylinder", "radius": 0.22, "height": 0.02, "at": [0, 0.2, 0.41], "rot": [0, 0, 90], "color": [0.15, 0.15, 0.16]}]}, "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.5, "costs": {}, "stats": {"maxHitPoints": 100, "workToBuild": 300.0, "flammability": 0.0}, "building": {"companionOf": "Cooler", "holeWhenBroken": true, "solid": false}, "ours": ["the whole def: sneed 2026-12-15 asked for the cooler as a split system with an outdoor compressor on the tile behind the wall; RimWorld's cooler is one block, so its costs stay on the cooler and this part only adds work"]},
  {
-  "defName": "Vent", "visual": {"joinsWalls": true, "parts": [{"shape": "box", "size": [0, 0.5, 3.0], "color": [0.62, 0.63, 0.65]}, {"shape": "box", "size": [0.5, 0.54, 0.32], "at": [0, 0, 2.0], "color": [0.3, 0.32, 0.34]}, {"shape": "box", "size": [0.46, 0.56, 0.03], "at": [0, 0, 2.08], "color": [0.75, 0.77, 0.8]}, {"shape": "box", "size": [0.46, 0.56, 0.03], "at": [0, 0, 2.18], "color": [0.75, 0.77, 0.8]}]}, "researchPrerequisite": "ComplexFurniture",
+  "defName": "Vent", "visual": {"joinsWalls": true, "wallFitting": true, "mesh": "/Game/Rim3D/Generated/Buildings/VentGrille/SM_VentGrille.SM_VentGrille", "parts": [{"shape": "box", "size": [0.8, 0.5, 0.85], "at": [0, 0, 2.0], "color": [0.22, 0.23, 0.24]}, {"shape": "box", "size": [0.86, 0.56, 0.04], "at": [0, 0, 2.1], "color": [0.72, 0.74, 0.76]}, {"shape": "box", "size": [0.86, 0.56, 0.04], "at": [0, 0, 2.3], "color": [0.72, 0.74, 0.76]}, {"shape": "box", "size": [0.86, 0.56, 0.04], "at": [0, 0, 2.5], "color": [0.72, 0.74, 0.76]}, {"shape": "box", "size": [0.86, 0.56, 0.04], "at": [0, 0, 2.7], "color": [0.72, 0.74, 0.76]}]}, "researchPrerequisite": "ComplexFurniture",
   "parent": "ClimateBase",
   "label": "vent",
   "size": [
@@ -344,6 +347,7 @@
   "building": {
    "holdsRoof": true,
    "canPlaceOverWall": true,
+   "holeWhenBroken": true,
    "vent": true
   },
   "unverified": [

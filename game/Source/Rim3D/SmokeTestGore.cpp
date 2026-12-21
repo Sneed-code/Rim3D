@@ -59,7 +59,6 @@ namespace
 		double CorpseMoved = 0.0;
 		uint16 SeveredBefore = 0;
 		int32 HitPushesAtStart = 0;
-		int32 GoredAtStart = 0;
 		FVector HitPelvisBefore = FVector::ZeroVector;
 		double HitPelvisMoved = 0.0;
 		int32 CorpseBlows = 0;
@@ -672,12 +671,10 @@ void USmokeTestSubsystem::BuildGorePhases()
 		// hit, not just still"): each blow wakes the ragdoll and jolts the bone it hit.
 		FPhase Phase;
 		Phase.Name = TEXT("corpsehit");
-		Phase.Setup = [=, this]()
+		Phase.Setup = [=]()
 		{
 			const ASimPawnActor* Actor = ActorOf();
 			State->HitPushesAtStart = Actor ? Actor->GetRagdollHitPushes() : 0;
-			const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
-			State->GoredAtStart = Fight ? Fight->GetGoredBlows() : 0;
 			State->HitPelvisBefore = FVector::ZeroVector;
 			if (Actor)
 			{
@@ -715,18 +712,13 @@ void USmokeTestSubsystem::BuildGorePhases()
 		{
 			const ASimPawnActor* Actor = ActorOf();
 			const int32 Pushes = Actor ? Actor->GetRagdollHitPushes() - State->HitPushesAtStart : 0;
-			// A blade into a body on the ground pins it where it lies instead of jolting it (sneed 2026-11-28, "they don't
-			// move and I'm goring them"; FightSubsystem bGored): such a blow counts as landed, and a pinned body need not move.
-			const UFightSubsystem* Fight = GetWorld()->GetSubsystem<UFightSubsystem>();
-			const int32 Gored = Fight ? Fight->GetGoredBlows() - State->GoredAtStart : 0;
 			PhaseNumbers.Add(TEXT("corpseJolts"), Pushes);
-			PhaseNumbers.Add(TEXT("corpseGored"), Gored);
 			PhaseNumbers.Add(TEXT("pelvisMovedCm"), State->HitPelvisMoved);
-			if (Pushes + Gored < 3)
+			if (Pushes < 3)
 			{
-				Fail(FString::Printf(TEXT("corpsehit: %d of %d blows jolted or pinned the corpse's ragdoll"), Pushes + Gored, State->CorpseBlows));
+				Fail(FString::Printf(TEXT("corpsehit: %d of %d blows jolted the corpse's ragdoll"), Pushes, State->CorpseBlows));
 			}
-			else if (Gored == 0 && State->HitPelvisMoved < 2.0)
+			else if (State->HitPelvisMoved < 2.0)
 			{
 				Fail(FString::Printf(TEXT("corpsehit: the corpse barely moved under the blows (%.1f cm)"), State->HitPelvisMoved));
 			}

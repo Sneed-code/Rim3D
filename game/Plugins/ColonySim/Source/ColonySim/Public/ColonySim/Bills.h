@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -75,6 +76,10 @@ struct Recipe {
     std::vector<RecipeIngredient> ingredients;
     std::vector<RecipeProduct> products;
     bool stuffFromIngredient = false;  // the product is made of the stuff the ingredients are (clothes, weapons)
+    // Star ports (docs/design/star-port.md): the flying machine the bill makes (a Things def with an aircraft block),
+    // put down on the bench's landing pad, or the share of a damaged machine's hit points it mends there.
+    DefId aircraft;
+    float repairAircraft = 0.0f;
     // Cuts up a corpse (N2, docs/design/hunting.md): the ingredient is a dead animal, not a stack of items, and the products
     // (meat and leather) come from the animal's def. "Until you have" counts the raw meat on the map.
     bool butcher = false;
@@ -114,6 +119,17 @@ public:
 
     // The zones a bill's `countZone` is looked up in; without them every stock is the whole map's.
     void setZones(const Zones* zones) { zones_ = zones; }
+    // Whether a building can work a recipe's bill just now, past its bill settings (the star port's pad must be free
+    // or hold a damaged machine). Unset: always.
+    void setGate(std::function<bool(Entity building, const Recipe& recipe)> gate) { gate_ = std::move(gate); }
+    bool gateOpen(Entity building, const Recipe& recipe) const { return !gate_ || gate_(building, recipe); }
+    // Called when a bill's work is done at a building, before its products are put down (the star port's machines).
+    void setFinisher(std::function<void(Entity building, const Recipe& recipe)> finisher) { finisher_ = std::move(finisher); }
+    void finished(Entity building, const Recipe& recipe) const {
+        if (finisher_) {
+            finisher_(building, recipe);
+        }
+    }
     const BillNumbers& numbers() const { return numbers_; }
     const std::vector<Recipe>& recipes() const { return recipes_; }
     // The recipe of a Recipes def, or null.
@@ -181,6 +197,8 @@ public:
     double nutritionOf(DefId item) const;
 
 private:
+    std::function<bool(Entity, const Recipe&)> gate_;
+    std::function<void(Entity, const Recipe&)> finisher_;
     bool inCountZone(CellPos cell, uint32_t zone) const;
     Things& things_;
     const DefDatabase& defs_;
