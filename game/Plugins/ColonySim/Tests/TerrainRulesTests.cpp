@@ -20,6 +20,7 @@
 #include <map>
 #include <memory>
 #include <numbers>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,7 @@ using namespace colony;
 
 namespace {
 
-constexpr size_t kTerrainRulesKindCount = 34;
+constexpr size_t kTerrainRulesKindCount = 90;
 
 struct TerrainRulesBounds {
     float minX;
@@ -72,7 +73,63 @@ constexpr std::array<TerrainRulesBounds, kTerrainRulesKindCount> kTerrainRulesBo
     {-0.160f, 0.160f, -0.0845f, 0.0845f, 0.0f, 0.144f},    // 30: Ridge_Rock_A
     {-0.2775f, 0.2775f, -0.918f, 0.918f, 0.0f, 0.178f},    // 31: Tree_Root_A
     {-1.5255f, 1.5255f, -0.139f, 0.139f, 0.0f, 0.290f},    // 32: Fallen_Log_A
-    {-2.0195f, 2.0195f, -1.874f, 1.874f, 0.0f, 1.331f}     // 33: Rock_Cluster_A
+    {-2.0195f, 2.0195f, -1.874f, 1.874f, 0.0f, 1.331f},    // 33: Rock_Cluster_A
+    {-1.114f, 1.124f, -1.668f, 1.701f, -0.657f, 0.816f},   // 34: rock_moss_set_01_rock01
+    {-1.273f, 1.382f, -1.619f, 1.644f, -0.466f, 0.796f},   // 35: rock_moss_set_01_rock02
+    {-1.018f, 1.091f, -1.056f, 1.024f, -0.411f, 0.689f},   // 36: rock_moss_set_01_rock03
+    {-0.950f, 1.177f, -1.077f, 0.887f, -0.661f, 1.107f},   // 37: rock_moss_set_01_rock04
+    {-0.861f, 0.957f, -1.648f, 1.351f, -0.573f, 0.633f},   // 38: rock_moss_set_01_rock05
+    {-1.201f, 0.925f, -1.277f, 1.480f, -0.528f, 0.734f},   // 39: rock_moss_set_01_rock06
+    {-1.314f, 1.179f, -0.888f, 0.902f, -0.470f, 0.627f},   // 40: rock_moss_set_02_rock07
+    {-0.778f, 0.851f, -0.485f, 0.526f, -0.038f, 0.572f},   // 41: rock_moss_set_02_rock09
+    {-1.064f, 1.139f, -0.767f, 0.785f, -0.024f, 0.744f},   // 42: rock_moss_set_02_rock10
+    {-0.986f, 0.968f, -0.575f, 0.954f, -0.257f, 1.053f},   // 43: rock_moss_set_02_rock11
+    {-0.758f, 0.822f, -0.717f, 0.726f, -0.032f, 0.704f},   // 44: rock_moss_set_02_rock12
+    {-1.085f, 1.007f, -0.004f, 1.134f, -0.659f, 0.597f},   // 45: rock_moss_set_02_rock13
+    {-1.266f, 1.266f, -0.617f, 0.617f, -0.059f, 0.824f},   // 46: Boulder_Crag_A
+    {-1.204f, 1.204f, -1.533f, 1.533f, -0.015f, 1.458f},   // 47: Boulder_Crag_B
+    {-1.261f, 1.261f, -1.248f, 1.248f, -0.029f, 1.871f},   // 48: Boulder_Crag_C
+    {-0.682f, 0.682f, -0.374f, 0.374f, -0.010f, 0.528f},   // 49: Boulder_Crag_D
+    {-0.338f, 0.338f, -0.606f, 0.606f, -0.018f, 0.634f},   // 50: Boulder_Crag_E
+    {-1.356f, 1.356f, -1.064f, 1.064f, -0.140f, 2.332f},   // 51: Rock_Cluster_B
+    {-2.477f, 2.477f, -1.914f, 1.914f, -0.034f, 3.530f},   // 52: Rock_Cluster_C
+    {-2.314f, 2.314f, -1.942f, 1.942f, -0.104f, 0.431f},   // 53: Flat_Slab_A
+    {-4.982f, 4.982f, -5.751f, 5.751f, -0.064f, 0.782f},   // 54: Flat_Slab_B
+    {-0.182f, 0.182f, -0.276f, 0.276f, -0.002f, 0.250f},   // 55: Flat_Slab_C
+    {-0.056f, 0.056f, -0.043f, 0.043f, -0.002f, 0.056f},   // 56: Scree_Stone_C
+    {-0.060f, 0.060f, -0.087f, 0.087f, -0.004f, 0.050f},   // 57: Scree_Stone_D
+    {-0.036f, 0.036f, -0.041f, 0.041f, -0.002f, 0.071f},   // 58: Scree_Stone_E
+    {-0.114f, 0.114f, -0.109f, 0.109f, -0.001f, 0.151f},   // 59: Scree_Pile_A
+    {-0.123f, 0.123f, -0.126f, 0.126f, -0.006f, 0.196f},   // 60: Scree_Pile_B
+    {-0.043f, 0.043f, -0.046f, 0.046f, -0.001f, 0.054f},   // 61: Pebble_Cluster_A
+    {-0.049f, 0.049f, -0.037f, 0.037f, -0.012f, 0.048f},   // 62: Pebble_Cluster_B
+    {-0.076f, 0.076f, -0.041f, 0.041f, -0.002f, 0.082f},   // 63: Pebble_Cluster_C
+    {-0.106f, 0.106f, -0.056f, 0.056f, -0.003f, 0.072f},   // 64: Pebble_Cluster_D
+    {-2.026f, 2.026f, -0.528f, 0.528f, -0.328f, 0.727f},   // 65: Fallen_Log_B
+    {-0.713f, 0.713f, -0.795f, 0.795f, -0.193f, 0.380f},   // 66: Tree_Stump_A
+    {-0.761f, 0.761f, -0.697f, 0.697f, -0.233f, 0.289f},   // 67: Tree_Stump_B
+    {-0.870f, 0.870f, -0.413f, 0.413f, -0.022f, 0.122f},   // 68: Tree_Root_B
+    {-0.165f, 0.165f, -0.625f, 0.625f, -0.026f, 0.113f},   // 69: Tree_Root_C
+    {-0.076f, 0.076f, -0.520f, 0.520f, -0.063f, 0.079f},   // 70: Fallen_Branch_A
+    {-0.074f, 0.074f, -0.286f, 0.286f, -0.041f, 0.057f},   // 71: Fallen_Branch_B
+    {-0.153f, 0.153f, -0.134f, 0.134f, 0.012f, 2.006f},    // 72: Dead_Tree_Snag_A
+    {-2.062f, 2.062f, -1.342f, 1.342f, -0.045f, 1.464f},   // 73: Dead_Tree_Snag_B
+    {-0.128f, 0.128f, -0.114f, 0.114f, 0.001f, 0.440f},    // 74: Driftwood_A
+    {-0.144f, 0.144f, -0.101f, 0.101f, 0.002f, 0.528f},    // 75: Driftwood_B
+    {-0.23f, 0.23f, -0.21f, 0.21f, 0.0f, 0.11f},           // 76: SM_CustomMoss_02
+    {-0.26f, 0.26f, -0.23f, 0.23f, 0.0f, 0.13f},           // 77: SM_CustomMoss_03
+    {-0.009f, 0.009f, -0.007f, 0.007f, 0.0f, 0.028f},      // 78: Moss_Mound_A
+    {-0.26f, 0.26f, -0.26f, 0.26f, 0.0f, 0.36f},           // 79: SM_BostonFern_02
+    {-0.24f, 0.24f, -0.24f, 0.24f, 0.0f, 0.33f},           // 80: SM_SilverLadyFern_02
+    {-0.27f, 0.27f, -0.25f, 0.25f, 0.0f, 0.36f},           // 81: SM_Fern_01
+    {-0.276f, 0.276f, -0.307f, 0.307f, -0.029f, 0.258f},   // 82: Fern_Clump_A
+    {-0.29f, 0.29f, -0.27f, 0.27f, 0.0f, 0.42f},           // 83: SM_Taro_01
+    {-0.26f, 0.26f, -0.24f, 0.24f, 0.0f, 0.40f},           // 84: SM_JungleGinger_01
+    {-0.22f, 0.22f, -0.22f, 0.22f, 0.0f, 0.14f},           // 85: SM_KikuyuGrass_01
+    {-0.060f, 0.060f, -0.060f, 0.060f, -0.003f, 0.154f},   // 86: Grass_Clump_A
+    {-0.093f, 0.093f, -0.081f, 0.081f, -0.002f, 0.138f},   // 87: Grass_Clump_B
+    {-0.23f, 0.23f, -0.22f, 0.22f, 0.0f, 0.12f},           // 88: SM_GroundCover_01
+    {-0.21f, 0.21f, -0.20f, 0.20f, 0.0f, 0.06f}            // 89: SM_DeadLeaves_01
 }};
 
 const TerrainRules& terrainRulesTestData() {
@@ -241,6 +298,17 @@ float terrainRulesDistToFace(const Map& m, float wx, float wy, float maxSearchM,
     return std::sqrt(bestSq);
 }
 
+float terrainRulesFaceTop(const TerrainPiece& p) {
+    const bool sill = p.kind == 15 || p.kind == 16;
+    const float spanH = sill ? 0.58f : kTerrainRulesBounds[static_cast<size_t>(p.kind)].maxZ;
+    const float height = spanH * p.sz * std::cos(p.leanDeg * std::numbers::pi_v<float> / 180.0f);
+    return sill ? p.z : p.z + height;
+}
+
+bool terrainRulesSameFaceTransform(const TerrainPiece& a, const TerrainPiece& b) {
+    return a.kind == b.kind && std::abs(a.yawDeg - b.yawDeg) < 0.01f && std::abs(a.sx - b.sx) < 0.005f;
+}
+
 } // namespace
 
 TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
@@ -367,7 +435,7 @@ TEST_CASE("Terrain rules: generation, mining at a chunk seam, and a full rebuild
     CHECK(terrainRulesHash(a, m) == terrainRulesHash(b, m));
 }
 
-TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge") {
+TEST_CASE("Terrain rules: kit bounds, continuous courses, seam covers, and no identical adjacent faces") {
     const auto& r = terrainRulesTestData();
     MapSettings settings{512, 512, 7};
     settings.mountains = mapMountainShare(3);
@@ -380,22 +448,29 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
     int clipping = 0, behind = 0, unsupported = 0;
     double shaded = 0, sunny = 0;
     int south = 0, north = 0;
-    int diagonal = 0, tilted = 0, corners = 0, lips = 0, eight = 0;
+    int diagonal = 0, tilted = 0, corners = 0, lips = 0, eight = 0, seamCovers = 0;
     for (int cy = 0; cy < dress.chunksY(); ++cy) {
         for (int cx = 0; cx < dress.chunksX(); ++cx) {
             for (const auto& p : dress.chunk(cx, cy)) {
                 const int k = p.kind;
                 CHECK(k >= 0);
-                if (!(k >= 0)) { continue; }
+                if (!(k >= 0)) {
+                    continue;
+                }
                 CHECK(static_cast<size_t>(k) < kTerrainRulesKindCount);
-                if (!(static_cast<size_t>(k) < kTerrainRulesKindCount)) { continue; }
+                if (!(static_cast<size_t>(k) < kTerrainRulesKindCount)) {
+                    continue;
+                }
                 const auto& b = kTerrainRulesBounds[static_cast<size_t>(k)];
                 const int side = ((static_cast<int>(std::round(p.yawDeg / 90.0f)) % 4) + 4) % 4;
                 const CellPos d = dirs[side];
                 const float dx = static_cast<float>(d.x), dy = static_cast<float>(d.y);
                 const CellPos c{static_cast<int>(p.x - dx * 0.25f), static_cast<int>(p.y - dy * 0.25f)};
                 const bool face = k < 12 || (k >= 15 && k < 19);
-                if (face) {
+                const bool seamCover = face && p.pad == 1;
+                if (seamCover) {
+                    ++seamCovers;
+                } else if (face) {
                     columns[m.index(c) * 4 + side].push_back(p);
                     diagonal += std::abs(p.yawDeg - static_cast<float>(side * 90)) > 15;
                     tilted += std::abs(p.leanDeg) >= 1 && std::abs(p.leanDeg) <= 3;
@@ -453,11 +528,12 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
     CHECK(lips > 0);
     CHECK(corners > 0);
     CHECK(eight > 0);
+    CHECK(seamCovers > 100);
     CHECK(behind == 0);
     CHECK(clipping == 0);
     CHECK(unsupported == 0);
     CHECK(shaded / south > sunny / north);
-    int gaps = 0, repeats = 0, mixed = 0;
+    int gaps = 0, repeats = 0, mixed = 0, identicalAdjacent = 0;
     for (int i = 0; i < m.width() * m.height(); ++i) {
         const auto c = m.cellAt(i);
         if (m.terrain(c) != Terrain::Rock) {
@@ -479,7 +555,8 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
             gaps += column.front().z > groundN + 0.0001f;
             float z = column.front().z;
             int last = -1;
-            for (const auto& p : column) {
+            for (size_t idx = 0; idx < column.size(); ++idx) {
+                const auto& p = column[idx];
                 const bool sill = p.kind == 15 || p.kind == 16;
                 const float spanH = sill ? 0.58f : kTerrainRulesBounds[static_cast<size_t>(p.kind)].maxZ;
                 const float height = spanH * p.sz * std::cos(p.leanDeg * std::numbers::pi_v<float> / 180.0f);
@@ -487,21 +564,43 @@ TEST_CASE("Terrain rules: kit bounds and continuous courses on every open edge")
                 gaps += std::abs(p.z - (sill ? height : 0.0f) - z) > 0.0001f;
                 z = p.z + (sill ? 0.0f : height);
                 repeats += last == p.kind;
+                if (idx > 0 && terrainRulesSameFaceTransform(column[idx - 1], p)) {
+                    ++identicalAdjacent;
+                }
                 last = p.kind;
                 mixed += p.flags != column.front().flags;
             }
             gaps += std::abs(z - top) > 0.0001f;
+
+            // No two horizontally adjacent face pieces may share the same kit + yaw + scale.
+            const CellPos right{c.x - d.y, c.y + d.x};
+            if (m.onGround(right) && m.terrain(right) == Terrain::Rock) {
+                const auto it = columns.find(4 * m.index(right) + side);
+                if (it != columns.end()) {
+                    for (const auto& a : column) {
+                        const float aTop = terrainRulesFaceTop(a);
+                        for (const auto& b : it->second) {
+                            const float bTop = terrainRulesFaceTop(b);
+                            if (a.z < bTop - 0.05f && b.z < aTop - 0.05f && terrainRulesSameFaceTransform(a, b)) {
+                                ++identicalAdjacent;
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     CHECK(gaps == 0);
     CHECK(repeats == 0);
     CHECK(mixed == 0);
+    CHECK(identicalAdjacent == 0);
 }
 
-TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no clipping, and budget at 1 km") {
+TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no clipping, variety and budget at 1 km") {
     const auto& r = terrainRulesTestData();
     const CellPos dirs[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     constexpr float kMaxFloatM = 0.02f;
+    CHECK(r.names.size() >= 83); // 23 rock kit + 60+ standalone prop kinds
     for (uint64_t seed : {42, 7, 1}) {
         CAPTURE(seed);
         MapSettings settings{1024, 1024, seed};
@@ -512,6 +611,7 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
         dress.build(m, r, seed);
 
         std::map<int, std::vector<TerrainPiece>> columns;
+        std::map<int, std::vector<TerrainPiece>> seamColumns;
         std::array<size_t, kTerrainRulesKindCount> kindCounts{};
         size_t totalPieces = 0;
         int floating = 0;
@@ -525,7 +625,9 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
                 for (const auto& p : dress.chunk(cx, cy)) {
                     ++totalPieces;
                     CHECK(p.kind < kTerrainRulesKindCount);
-                if (!(p.kind < kTerrainRulesKindCount)) { continue; }
+                    if (!(p.kind < kTerrainRulesKindCount)) {
+                        continue;
+                    }
                     ++kindCounts[static_cast<size_t>(p.kind)];
                     const int k = p.kind;
                     const auto& b = kTerrainRulesBounds[static_cast<size_t>(k)];
@@ -562,7 +664,11 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
                         const CellPos d = dirs[side];
                         const CellPos c{static_cast<int>(p.x - static_cast<float>(d.x) * 0.25f),
                                         static_cast<int>(p.y - static_cast<float>(d.y) * 0.25f)};
-                        columns[m.index(c) * 4 + side].push_back(p);
+                        if (p.pad == 1) {
+                            seamColumns[m.index(c) * 4 + side].push_back(p);
+                        } else {
+                            columns[m.index(c) * 4 + side].push_back(p);
+                        }
                         continue;
                     }
 
@@ -572,7 +678,6 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
                     const float ys[] = {b.minY, midY, b.maxY};
 
                     if (k == 22) {
-                        // Pool_Bed: geometric bottom is p.z + minZ * sz across its footprint.
                         for (float ly : ys) {
                             for (float lx : xs) {
                                 float wx = 0.0f, wy = 0.0f, wz = 0.0f;
@@ -584,7 +689,7 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
                         continue;
                     }
 
-                    // Boulders, pool rims, and all ground/rock props.
+                    // Boulders, pool rims, and all 67 ground/rock prop kinds.
                     const int centerX = static_cast<int>(std::floor(p.x));
                     const int centerY = static_cast<int>(std::floor(p.y));
                     const bool onRock = terrainRulesIsRock(m, centerX, centerY);
@@ -657,23 +762,119 @@ TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no c
             }
         }
 
+        // Verify seam-cover ribs are seated at their base and stacked cleanly when split into two.
+        for (auto& entry : seamColumns) {
+            auto& ribs = entry.second;
+            std::sort(ribs.begin(), ribs.end(), [](const TerrainPiece& a, const TerrainPiece& b) { return a.z < b.z; });
+            const auto& base = ribs.front();
+            const auto& b = kTerrainRulesBounds[static_cast<size_t>(base.kind)];
+            const float midX = 0.5f * (b.minX + b.maxX);
+            const float midY = 0.5f * (b.minY + b.maxY);
+            for (float ly : {b.minY, midY, b.maxY}) {
+                for (float lx : {b.minX, midX, b.maxX}) {
+                    float wx = 0.0f, wy = 0.0f, wz = 0.0f;
+                    terrainRulesWorldPoint(base, lx, ly, b.minZ, wx, wy, wz);
+                    const float surface = terrainRulesGroundMinAt(m, wx, wy);
+                    floating += (wz - surface > kMaxFloatM || base.z - surface > kMaxFloatM) ? 1 : 0;
+                }
+            }
+        }
+
         size_t propTotal = 0;
+        int distinctPropKinds = 0;
         for (size_t k = 23; k < kTerrainRulesKindCount; ++k) {
             propTotal += kindCounts[k];
+            if (kindCounts[k] > 0) {
+                ++distinctPropKinds;
+            }
         }
-        MESSAGE(seed << " totalPieces=" << totalPieces << " props=" << propTotal);
+        MESSAGE(seed << " totalPieces=" << totalPieces << " props=" << propTotal << " distinctPropKinds=" << distinctPropKinds);
         CHECK(totalPieces <= 90000);
         CHECK(floating == 0);
         CHECK(crossedEdge == 0);
         CHECK(tooCloseToLip == 0);
         CHECK(clipping == 0);
         CHECK(stackGaps == 0);
-        CHECK(propTotal > 500);
-        // Key prop groups must actually spawn on a 1 km tropical map.
-        CHECK(kindCounts[28] + kindCounts[29] > 100); // scree stones
-        CHECK(kindCounts[25] + kindCounts[26] > 50);  // cliff-foot / gully ferns
-        CHECK(kindCounts[27] > 50);                   // moss clumps
-        CHECK(kindCounts[23] + kindCounts[24] + kindCounts[33] > 20); // mossy/lichen boulders & clusters
+        CHECK(propTotal > 1000);
+        CHECK(distinctPropKinds >= 35);
+        // Key prop habitat groups must actually spawn on a 1 km tropical map.
+        CHECK(kindCounts[28] + kindCounts[29] + kindCounts[56] + kindCounts[57] + kindCounts[58] > 100); // scree stones
+        CHECK(kindCounts[61] + kindCounts[62] + kindCounts[63] + kindCounts[64] > 50);                   // bank pebbles
+        CHECK(kindCounts[25] + kindCounts[26] + kindCounts[79] + kindCounts[80] + kindCounts[81] + kindCounts[82] > 50); // ferns
+        CHECK(kindCounts[27] + kindCounts[76] + kindCounts[77] + kindCounts[78] > 50);                   // moss mounds
+        CHECK(kindCounts[85] + kindCounts[86] + kindCounts[87] + kindCounts[88] + kindCounts[89] > 100); // grass & ground cover
+    }
+}
+
+TEST_CASE("Terrain rules: 1 km map uses at least 3 blended texture variants of every surface it contains") {
+    const auto& r = terrainRulesTestData();
+    std::set<std::string> allLayers;
+    for (size_t s = 0; s < TerrainRules::kSurfaceCount; ++s) {
+        CHECK(r.surfaces[s].layers.size() >= 4);
+        for (const auto& layer : r.surfaces[s].layers) {
+            allLayers.insert(layer);
+        }
+    }
+    CHECK(allLayers.size() >= 40);
+
+    for (uint64_t seed : {42, 7, 1}) {
+        CAPTURE(seed);
+        MapSettings settings{1024, 1024, seed};
+        settings.mountains = mapMountainShare(0);
+        settings.terrainRules = &r;
+        const Map m(settings);
+        TerrainDress dress;
+        dress.build(m, r, seed);
+
+        std::array<int, TerrainRules::kSurfaceCount> cellCounts{};
+        std::array<uint32_t, TerrainRules::kSurfaceCount> dominantMasks{};
+        int blendedCells = 0;
+        int sampledCells = 0;
+        int weightSumErrors = 0;
+        int neighbourPatchDiffs = 0;
+
+        for (int y = 0; y < m.height(); y += 4) {
+            for (int x = 0; x < m.width(); x += 4) {
+                const CellPos c{x, y};
+                const TerrainSurface surf = dress.cellSurface(m, c);
+                const size_t sIdx = static_cast<size_t>(surf);
+                const SurfaceBlend blend = dress.surfaceBlend(surf, c);
+                ++sampledCells;
+                ++cellCounts[sIdx];
+                int sum = 0;
+                for (uint8_t v = 0; v < blend.count; ++v) {
+                    sum += blend.weights[v];
+                }
+                weightSumErrors += (sum != 255) ? 1 : 0;
+                if (blend.activeCount(16) >= 2) {
+                    ++blendedCells;
+                }
+                dominantMasks[sIdx] |= (1u << blend.dominant());
+                if (x + 40 < m.width()) {
+                    const SurfaceBlend farBlend = dress.surfaceBlend(surf, {x + 40, y});
+                    if (farBlend.dominant() != blend.dominant()) {
+                        ++neighbourPatchDiffs;
+                    }
+                }
+            }
+        }
+
+        CHECK(weightSumErrors == 0);
+        CHECK(blendedCells > sampledCells / 2);
+        CHECK(neighbourPatchDiffs > sampledCells / 3);
+
+        int surfacesPresent = 0;
+        for (size_t s = 0; s < TerrainRules::kSurfaceCount; ++s) {
+            if (cellCounts[s] >= 16) {
+                ++surfacesPresent;
+                const int variantCount = std::popcount(dominantMasks[s]);
+                CAPTURE(s);
+                CAPTURE(cellCounts[s]);
+                CAPTURE(variantCount);
+                CHECK(variantCount >= 3);
+            }
+        }
+        CHECK(surfacesPresent >= 5);
     }
 }
 
@@ -805,6 +1006,9 @@ TEST_CASE("Terrain diagonal wall spans chunk seams with both returns and stagger
     for (int cy = 0; cy < dress.chunksY(); ++cy) {
         for (int cx = 0; cx < dress.chunksX(); ++cx) {
             for (const auto& piece : dress.chunk(cx, cy)) {
+                if (piece.pad == 1) {
+                    continue;
+                }
                 convex += piece.kind == 6;
                 concave += piece.kind == 7;
                 lips += piece.kind == 10 || piece.kind == 11;

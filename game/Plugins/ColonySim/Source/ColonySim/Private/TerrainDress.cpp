@@ -18,7 +18,8 @@ namespace colony {
 
 namespace {
 
-// Roles in kit.names. All dimensions here are measured mesh bounds, including leaves.
+// Roles in kit.names (0..22 existing rock kit, 23..89 standalone props).
+// All dimensions below are measured mesh bounds, including leaves.
 enum class TerrainDressKind : uint16_t {
     kOneA,
     kOneB,
@@ -54,6 +55,62 @@ enum class TerrainDressKind : uint16_t {
     kTreeRoot,
     kFallenLog,
     kRockCluster,
+    kMossRock01,
+    kMossRock02,
+    kMossRock03,
+    kMossRock04,
+    kMossRock05,
+    kMossRock06,
+    kMossRock07,
+    kMossRock09,
+    kMossRock10,
+    kMossRock11,
+    kMossRock12,
+    kMossRock13,
+    kBoulderCragA,
+    kBoulderCragB,
+    kBoulderCragC,
+    kBoulderCragD,
+    kBoulderCragE,
+    kRockClusterB,
+    kRockClusterC,
+    kFlatSlabA,
+    kFlatSlabB,
+    kFlatSlabC,
+    kScreeStoneC,
+    kScreeStoneD,
+    kScreeStoneE,
+    kScreePileA,
+    kScreePileB,
+    kPebbleClusterA,
+    kPebbleClusterB,
+    kPebbleClusterC,
+    kPebbleClusterD,
+    kFallenLogB,
+    kTreeStumpA,
+    kTreeStumpB,
+    kTreeRootB,
+    kTreeRootC,
+    kFallenBranchA,
+    kFallenBranchB,
+    kDeadTreeSnagA,
+    kDeadTreeSnagB,
+    kDriftwoodA,
+    kDriftwoodB,
+    kCustomMoss02,
+    kCustomMoss03,
+    kMossMoundA,
+    kBostonFern02,
+    kSilverLadyFern02,
+    kWildFern01,
+    kFernClumpA,
+    kTaro01,
+    kJungleGinger01,
+    kKikuyuGrass01,
+    kGrassClumpA,
+    kGrassClumpB,
+    kGroundCover01,
+    kDeadLeaves01,
     kCount
 };
 
@@ -67,43 +124,198 @@ struct TerrainDressBounds {
 };
 
 constexpr std::array<TerrainDressBounds, static_cast<size_t>(TerrainDressKind::kCount)> kTerrainDressBounds = {{
-    {-0.5f, 0.5f, -0.0212f, 0.9f, 0.0f, 1.0f},       // kOneA: Cliff_Face_1m_A
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 1.0f},           // kOneB: Cliff_Face_1m_B
-    {-0.5f, 0.5f, -0.0205f, 0.9f, 0.0f, 4.0f},       // kFourA: Cliff_Face_4m_A
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},           // kFourB: Cliff_Face_4m_B
-    {-0.5f, 0.5f, -0.0389f, 0.9f, 0.0f, 4.0f},       // kFourC: Cliff_Face_4m_C
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 8.0f},           // kEight: Cliff_Face_8m
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},           // kOuter: Cliff_Corner_Outer
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},           // kInner: Cliff_Corner_Inner
-    {-0.5f, 0.5f, -0.0462f, 0.9f, 0.0f, 1.2f},       // kFootA: Cliff_Foot_A
-    {-0.5f, 0.5f, -0.0445f, 0.9f, 0.0f, 1.2f},       // kFootB: Cliff_Foot_B
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},           // kLipA: Cliff_Lip_A
-    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},           // kLipB: Cliff_Lip_B
-    {-0.215f, 0.215f, -0.1745f, 0.1745f, 0.0f, 0.315f},   // kSmall: Rock_Boulder_S
-    {-0.3725f, 0.3725f, -0.315f, 0.315f, 0.0f, 0.59f},    // kMedium: Rock_Boulder_M
-    {-0.484f, 0.484f, -0.4135f, 0.4135f, 0.0f, 1.325f},   // kLarge: Rock_Boulder_L
-    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 1.0251f},          // kFallLipA: Fall_Lip_A
-    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 0.9247f},          // kFallLipB: Fall_Lip_B
-    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},               // kFallFaceA: Fall_Face_A
-    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},               // kFallFaceB: Fall_Face_B
-    {-0.465f, 0.465f, -0.41f, 0.41f, -0.3446f, 0.4045f},  // kRimA: Pool_Rim_A
-    {-0.485f, 0.485f, -0.38f, 0.38f, -0.2006f, 0.3379f},  // kRimB: Pool_Rim_B
-    {-0.395f, 0.395f, -0.455f, 0.455f, -0.2931f, 0.4351f}, // kRimC: Pool_Rim_C
-    {-5.0f, 5.0f, -5.0f, 5.0f, -2.2f, 0.0f},              // kBed: Pool_Bed
-    {-0.603f, 0.603f, -0.492f, 0.492f, -0.011f, 0.518f},  // kMossyBoulder: rock_moss_set_02_rock08
-    {-0.636f, 0.636f, -0.915f, 0.915f, -0.074f, 0.930f},  // kLichenBoulder: boulder_01
-    {-0.275f, 0.275f, -0.275f, 0.275f, 0.0f, 0.38f},      // kCliffFernA: SM_BostonFern_01
-    {-0.25f, 0.25f, -0.25f, 0.25f, 0.0f, 0.34f},          // kCliffFernB: SM_SilverLadyFern_01
-    {-0.24f, 0.24f, -0.22f, 0.22f, 0.0f, 0.12f},          // kMossClump: SM_CustomMoss_01
-    {-0.0725f, 0.0725f, -0.037f, 0.037f, 0.0f, 0.033f},   // kScreeStoneA: Scree_Stone_A (rock_09)
-    {-0.0735f, 0.0735f, -0.0445f, 0.0445f, 0.0f, 0.072f}, // kScreeStoneB: Scree_Stone_B (stone_01)
-    {-0.160f, 0.160f, -0.0845f, 0.0845f, 0.0f, 0.144f},   // kRidgeRock: Ridge_Rock_A (rock_07)
-    {-0.2775f, 0.2775f, -0.918f, 0.918f, 0.0f, 0.178f},   // kTreeRoot: Tree_Root_A (single_root)
-    {-1.5255f, 1.5255f, -0.139f, 0.139f, 0.0f, 0.290f},   // kFallenLog: Fallen_Log_A (dead_tree_trunk)
-    {-2.0195f, 2.0195f, -1.874f, 1.874f, 0.0f, 1.331f}    // kRockCluster: Rock_Cluster_A (coast_rocks_05)
+    {-0.5f, 0.5f, -0.0212f, 0.9f, 0.0f, 1.0f},             // 0: Cliff_Face_1m_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 1.0f},                 // 1: Cliff_Face_1m_B
+    {-0.5f, 0.5f, -0.0205f, 0.9f, 0.0f, 4.0f},             // 2: Cliff_Face_4m_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 3: Cliff_Face_4m_B
+    {-0.5f, 0.5f, -0.0389f, 0.9f, 0.0f, 4.0f},             // 4: Cliff_Face_4m_C
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 8.0f},                 // 5: Cliff_Face_8m
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 6: Cliff_Corner_Outer
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 4.0f},                 // 7: Cliff_Corner_Inner
+    {-0.5f, 0.5f, -0.0462f, 0.9f, 0.0f, 1.2f},             // 8: Cliff_Foot_A
+    {-0.5f, 0.5f, -0.0445f, 0.9f, 0.0f, 1.2f},             // 9: Cliff_Foot_B
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},                 // 10: Cliff_Lip_A
+    {-0.5f, 0.5f, 0.0f, 0.9f, 0.0f, 0.8f},                 // 11: Cliff_Lip_B
+    {-0.215f, 0.215f, -0.1745f, 0.1745f, 0.0f, 0.315f},    // 12: Rock_Boulder_S
+    {-0.3725f, 0.3725f, -0.315f, 0.315f, 0.0f, 0.59f},     // 13: Rock_Boulder_M
+    {-0.484f, 0.484f, -0.4135f, 0.4135f, 0.0f, 1.325f},    // 14: Rock_Boulder_L
+    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 1.0251f},           // 15: Fall_Lip_A
+    {-2.0f, 2.0f, 0.0f, 1.26f, -0.58f, 0.9247f},           // 16: Fall_Lip_B
+    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},                // 17: Fall_Face_A
+    {-1.0f, 1.0f, 0.0f, 0.84f, 0.0f, 4.0f},                // 18: Fall_Face_B
+    {-0.465f, 0.465f, -0.41f, 0.41f, -0.3446f, 0.4045f},   // 19: Pool_Rim_A
+    {-0.485f, 0.485f, -0.38f, 0.38f, -0.2006f, 0.3379f},   // 20: Pool_Rim_B
+    {-0.395f, 0.395f, -0.455f, 0.455f, -0.2931f, 0.4351f}, // 21: Pool_Rim_C
+    {-5.0f, 5.0f, -5.0f, 5.0f, -2.2f, 0.0f},               // 22: Pool_Bed
+    {-0.603f, 0.603f, -0.492f, 0.492f, -0.011f, 0.518f},   // 23: rock_moss_set_02_rock08
+    {-0.636f, 0.636f, -0.915f, 0.915f, -0.074f, 0.930f},   // 24: boulder_01
+    {-0.275f, 0.275f, -0.275f, 0.275f, 0.0f, 0.38f},       // 25: SM_BostonFern_01
+    {-0.25f, 0.25f, -0.25f, 0.25f, 0.0f, 0.34f},           // 26: SM_SilverLadyFern_01
+    {-0.24f, 0.24f, -0.22f, 0.22f, 0.0f, 0.12f},           // 27: SM_CustomMoss_01
+    {-0.0725f, 0.0725f, -0.037f, 0.037f, 0.0f, 0.033f},    // 28: Scree_Stone_A
+    {-0.0735f, 0.0735f, -0.0445f, 0.0445f, 0.0f, 0.072f},  // 29: Scree_Stone_B
+    {-0.160f, 0.160f, -0.0845f, 0.0845f, 0.0f, 0.144f},    // 30: Ridge_Rock_A
+    {-0.2775f, 0.2775f, -0.918f, 0.918f, 0.0f, 0.178f},    // 31: Tree_Root_A
+    {-1.5255f, 1.5255f, -0.139f, 0.139f, 0.0f, 0.290f},    // 32: Fallen_Log_A
+    {-2.0195f, 2.0195f, -1.874f, 1.874f, 0.0f, 1.331f},    // 33: Rock_Cluster_A
+    {-1.114f, 1.124f, -1.668f, 1.701f, -0.657f, 0.816f},   // 34: rock_moss_set_01_rock01
+    {-1.273f, 1.382f, -1.619f, 1.644f, -0.466f, 0.796f},   // 35: rock_moss_set_01_rock02
+    {-1.018f, 1.091f, -1.056f, 1.024f, -0.411f, 0.689f},   // 36: rock_moss_set_01_rock03
+    {-0.950f, 1.177f, -1.077f, 0.887f, -0.661f, 1.107f},   // 37: rock_moss_set_01_rock04
+    {-0.861f, 0.957f, -1.648f, 1.351f, -0.573f, 0.633f},   // 38: rock_moss_set_01_rock05
+    {-1.201f, 0.925f, -1.277f, 1.480f, -0.528f, 0.734f},   // 39: rock_moss_set_01_rock06
+    {-1.314f, 1.179f, -0.888f, 0.902f, -0.470f, 0.627f},   // 40: rock_moss_set_02_rock07
+    {-0.778f, 0.851f, -0.485f, 0.526f, -0.038f, 0.572f},   // 41: rock_moss_set_02_rock09
+    {-1.064f, 1.139f, -0.767f, 0.785f, -0.024f, 0.744f},   // 42: rock_moss_set_02_rock10
+    {-0.986f, 0.968f, -0.575f, 0.954f, -0.257f, 1.053f},   // 43: rock_moss_set_02_rock11
+    {-0.758f, 0.822f, -0.717f, 0.726f, -0.032f, 0.704f},   // 44: rock_moss_set_02_rock12
+    {-1.085f, 1.007f, -0.004f, 1.134f, -0.659f, 0.597f},   // 45: rock_moss_set_02_rock13
+    {-1.266f, 1.266f, -0.617f, 0.617f, -0.059f, 0.824f},   // 46: Boulder_Crag_A
+    {-1.204f, 1.204f, -1.533f, 1.533f, -0.015f, 1.458f},   // 47: Boulder_Crag_B
+    {-1.261f, 1.261f, -1.248f, 1.248f, -0.029f, 1.871f},   // 48: Boulder_Crag_C
+    {-0.682f, 0.682f, -0.374f, 0.374f, -0.010f, 0.528f},   // 49: Boulder_Crag_D
+    {-0.338f, 0.338f, -0.606f, 0.606f, -0.018f, 0.634f},   // 50: Boulder_Crag_E
+    {-1.356f, 1.356f, -1.064f, 1.064f, -0.140f, 2.332f},   // 51: Rock_Cluster_B
+    {-2.477f, 2.477f, -1.914f, 1.914f, -0.034f, 3.530f},   // 52: Rock_Cluster_C
+    {-2.314f, 2.314f, -1.942f, 1.942f, -0.104f, 0.431f},   // 53: Flat_Slab_A
+    {-4.982f, 4.982f, -5.751f, 5.751f, -0.064f, 0.782f},   // 54: Flat_Slab_B
+    {-0.182f, 0.182f, -0.276f, 0.276f, -0.002f, 0.250f},   // 55: Flat_Slab_C
+    {-0.056f, 0.056f, -0.043f, 0.043f, -0.002f, 0.056f},   // 56: Scree_Stone_C
+    {-0.060f, 0.060f, -0.087f, 0.087f, -0.004f, 0.050f},   // 57: Scree_Stone_D
+    {-0.036f, 0.036f, -0.041f, 0.041f, -0.002f, 0.071f},   // 58: Scree_Stone_E
+    {-0.114f, 0.114f, -0.109f, 0.109f, -0.001f, 0.151f},   // 59: Scree_Pile_A
+    {-0.123f, 0.123f, -0.126f, 0.126f, -0.006f, 0.196f},   // 60: Scree_Pile_B
+    {-0.043f, 0.043f, -0.046f, 0.046f, -0.001f, 0.054f},   // 61: Pebble_Cluster_A
+    {-0.049f, 0.049f, -0.037f, 0.037f, -0.012f, 0.048f},   // 62: Pebble_Cluster_B
+    {-0.076f, 0.076f, -0.041f, 0.041f, -0.002f, 0.082f},   // 63: Pebble_Cluster_C
+    {-0.106f, 0.106f, -0.056f, 0.056f, -0.003f, 0.072f},   // 64: Pebble_Cluster_D
+    {-2.026f, 2.026f, -0.528f, 0.528f, -0.328f, 0.727f},   // 65: Fallen_Log_B
+    {-0.713f, 0.713f, -0.795f, 0.795f, -0.193f, 0.380f},   // 66: Tree_Stump_A
+    {-0.761f, 0.761f, -0.697f, 0.697f, -0.233f, 0.289f},   // 67: Tree_Stump_B
+    {-0.870f, 0.870f, -0.413f, 0.413f, -0.022f, 0.122f},   // 68: Tree_Root_B
+    {-0.165f, 0.165f, -0.625f, 0.625f, -0.026f, 0.113f},   // 69: Tree_Root_C
+    {-0.076f, 0.076f, -0.520f, 0.520f, -0.063f, 0.079f},   // 70: Fallen_Branch_A
+    {-0.074f, 0.074f, -0.286f, 0.286f, -0.041f, 0.057f},   // 71: Fallen_Branch_B
+    {-0.153f, 0.153f, -0.134f, 0.134f, 0.012f, 2.006f},    // 72: Dead_Tree_Snag_A
+    {-2.062f, 2.062f, -1.342f, 1.342f, -0.045f, 1.464f},   // 73: Dead_Tree_Snag_B
+    {-0.128f, 0.128f, -0.114f, 0.114f, 0.001f, 0.440f},    // 74: Driftwood_A
+    {-0.144f, 0.144f, -0.101f, 0.101f, 0.002f, 0.528f},    // 75: Driftwood_B
+    {-0.23f, 0.23f, -0.21f, 0.21f, 0.0f, 0.11f},           // 76: SM_CustomMoss_02
+    {-0.26f, 0.26f, -0.23f, 0.23f, 0.0f, 0.13f},           // 77: SM_CustomMoss_03
+    {-0.009f, 0.009f, -0.007f, 0.007f, 0.0f, 0.028f},      // 78: Moss_Mound_A
+    {-0.26f, 0.26f, -0.26f, 0.26f, 0.0f, 0.36f},           // 79: SM_BostonFern_02
+    {-0.24f, 0.24f, -0.24f, 0.24f, 0.0f, 0.33f},           // 80: SM_SilverLadyFern_02
+    {-0.27f, 0.27f, -0.25f, 0.25f, 0.0f, 0.36f},           // 81: SM_Fern_01
+    {-0.276f, 0.276f, -0.307f, 0.307f, -0.029f, 0.258f},   // 82: Fern_Clump_A
+    {-0.29f, 0.29f, -0.27f, 0.27f, 0.0f, 0.42f},           // 83: SM_Taro_01
+    {-0.26f, 0.26f, -0.24f, 0.24f, 0.0f, 0.40f},           // 84: SM_JungleGinger_01
+    {-0.22f, 0.22f, -0.22f, 0.22f, 0.0f, 0.14f},           // 85: SM_KikuyuGrass_01
+    {-0.060f, 0.060f, -0.060f, 0.060f, -0.003f, 0.154f},   // 86: Grass_Clump_A
+    {-0.093f, 0.093f, -0.081f, 0.081f, -0.002f, 0.138f},   // 87: Grass_Clump_B
+    {-0.23f, 0.23f, -0.22f, 0.22f, 0.0f, 0.12f},           // 88: SM_GroundCover_01
+    {-0.21f, 0.21f, -0.20f, 0.20f, 0.0f, 0.06f}            // 89: SM_DeadLeaves_01
+}};
+
+// Per-kind scale normalization so oversized/undersized scans match their family's target world footprint.
+constexpr std::array<float, static_cast<size_t>(TerrainDressKind::kCount)> kTerrainDressScaleNorm = {{
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, // 0..11
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,       // 12..22
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,       // 23..33
+    0.52f, 0.52f, 0.68f, 0.64f, 0.56f, 0.58f, 0.64f, 0.85f, 0.70f, 0.72f, 0.85f, 0.74f, // 34..45 mossy rocks
+    0.72f, 0.62f, 0.65f, 1.05f, 1.15f, 1.15f, 0.78f,                        // 46..52 crags & clusters
+    0.36f, 0.17f, 1.0f,                                                     // 53..55 flat slabs
+    1.05f, 1.05f, 0.95f, 1.0f, 0.82f,                                       // 56..60 scree
+    1.10f, 1.05f, 0.95f, 1.0f,                                              // 61..64 pebbles
+    0.48f, 1.0f, 1.0f, 1.05f, 1.10f, 1.0f, 1.20f, 1.0f, 0.48f, 1.0f, 0.86f, // 65..75 wood/logs/stumps/roots/snags/driftwood
+    1.0f, 0.95f, 4.0f,                                                      // 76..78 moss
+    1.0f, 1.0f, 1.0f, 1.10f, 1.0f, 1.0f,                                    // 79..84 ferns & gully plants
+    1.0f, 0.95f, 1.0f, 1.0f, 1.25f                                          // 85..89 grass & ground cover
 }};
 
 constexpr CellPos kTerrainDressDirs[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
+constexpr uint8_t kTerrainDressSeamCoverPad = 1;
+
+constexpr std::array<TerrainDressKind, 13> kTerrainDressMossyBoulders = {{
+    TerrainDressKind::kMossyBoulder, TerrainDressKind::kMossRock01, TerrainDressKind::kMossRock02,
+    TerrainDressKind::kMossRock03,   TerrainDressKind::kMossRock04, TerrainDressKind::kMossRock05,
+    TerrainDressKind::kMossRock06,   TerrainDressKind::kMossRock07, TerrainDressKind::kMossRock09,
+    TerrainDressKind::kMossRock10,   TerrainDressKind::kMossRock11, TerrainDressKind::kMossRock12,
+    TerrainDressKind::kMossRock13
+}};
+
+constexpr std::array<TerrainDressKind, 6> kTerrainDressLichenBoulders = {{
+    TerrainDressKind::kLichenBoulder, TerrainDressKind::kBoulderCragA, TerrainDressKind::kBoulderCragB,
+    TerrainDressKind::kBoulderCragC,  TerrainDressKind::kBoulderCragD, TerrainDressKind::kBoulderCragE
+}};
+
+constexpr std::array<TerrainDressKind, 3> kTerrainDressRockClusters = {{
+    TerrainDressKind::kRockCluster, TerrainDressKind::kRockClusterB, TerrainDressKind::kRockClusterC
+}};
+
+constexpr std::array<TerrainDressKind, 3> kTerrainDressFlatSlabsRock = {{
+    TerrainDressKind::kFlatSlabA, TerrainDressKind::kFlatSlabB, TerrainDressKind::kFlatSlabC
+}};
+
+constexpr std::array<TerrainDressKind, 5> kTerrainDressScreeStones = {{
+    TerrainDressKind::kScreeStoneA, TerrainDressKind::kScreeStoneB, TerrainDressKind::kScreeStoneC,
+    TerrainDressKind::kScreeStoneD, TerrainDressKind::kScreeStoneE
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressScreePiles = {{
+    TerrainDressKind::kScreePileA, TerrainDressKind::kScreePileB
+}};
+
+constexpr std::array<TerrainDressKind, 4> kTerrainDressPebbles = {{
+    TerrainDressKind::kPebbleClusterA, TerrainDressKind::kPebbleClusterB,
+    TerrainDressKind::kPebbleClusterC, TerrainDressKind::kPebbleClusterD
+}};
+
+constexpr std::array<TerrainDressKind, 6> kTerrainDressFerns = {{
+    TerrainDressKind::kCliffFernA,       TerrainDressKind::kCliffFernB, TerrainDressKind::kBostonFern02,
+    TerrainDressKind::kSilverLadyFern02, TerrainDressKind::kWildFern01, TerrainDressKind::kFernClumpA
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressGullyPlants = {{
+    TerrainDressKind::kTaro01, TerrainDressKind::kJungleGinger01
+}};
+
+constexpr std::array<TerrainDressKind, 4> kTerrainDressMossMounds = {{
+    TerrainDressKind::kMossClump, TerrainDressKind::kCustomMoss02,
+    TerrainDressKind::kCustomMoss03, TerrainDressKind::kMossMoundA
+}};
+
+constexpr std::array<TerrainDressKind, 3> kTerrainDressTreeRoots = {{
+    TerrainDressKind::kTreeRoot, TerrainDressKind::kTreeRootB, TerrainDressKind::kTreeRootC
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressFallenLogsRock = {{
+    TerrainDressKind::kFallenLog, TerrainDressKind::kFallenLogB
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressTreeStumps = {{
+    TerrainDressKind::kTreeStumpA, TerrainDressKind::kTreeStumpB
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressFallenBranches = {{
+    TerrainDressKind::kFallenBranchA, TerrainDressKind::kFallenBranchB
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressDeadTrees = {{
+    TerrainDressKind::kDeadTreeSnagA, TerrainDressKind::kDeadTreeSnagB
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressDriftwood = {{
+    TerrainDressKind::kDriftwoodA, TerrainDressKind::kDriftwoodB
+}};
+
+constexpr std::array<TerrainDressKind, 3> kTerrainDressGrassClumps = {{
+    TerrainDressKind::kKikuyuGrass01, TerrainDressKind::kGrassClumpA, TerrainDressKind::kGrassClumpB
+}};
+
+constexpr std::array<TerrainDressKind, 2> kTerrainDressGroundCovers = {{
+    TerrainDressKind::kGroundCover01, TerrainDressKind::kDeadLeaves01
+}};
 
 float terrainDressUnit(float v) {
     return std::clamp(v, 0.0f, 1.0f);
@@ -115,6 +327,15 @@ uint8_t terrainDressByte(float v) {
 
 bool terrainDressRock(const Map& map, CellPos c) {
     return map.onGround(c) && map.terrain(c) == Terrain::Rock;
+}
+
+template <size_t N>
+TerrainDressKind terrainDressPickPool(uint64_t seed, uint64_t salt, int x, int y, Rng& rng,
+                                      const std::array<TerrainDressKind, N>& pool) {
+    const float patch = terrainNoise(seed ^ salt, x, y, 22.0f);
+    const float mixed = std::clamp(patch * 0.72f + rng.unit() * 0.28f, 0.0f, 0.9999f);
+    const size_t idx = std::min(N - 1, static_cast<size_t>(mixed * static_cast<float>(N)));
+    return pool[idx];
 }
 
 // Match the four-cell mean used at each summit vertex, including where a ridge
@@ -201,7 +422,6 @@ bool terrainDressLipClear(const Map& map, float wx, float wy, float margin, floa
                 continue;
             }
             const float topA = map.groundHeight(nc) + map.rockHeight(nc);
-            // Check east and north interior edges once per pair to detect interior faces.
             const CellPos east{nx + 1, ny};
             if (terrainDressRock(map, east)) {
                 const float topB = map.groundHeight(east) + map.rockHeight(east);
@@ -245,6 +465,57 @@ void terrainDressTransformPoint(float px, float py, float yawRad, float leanRad,
     const float snY = std::sin(yawRad);
     wx = px + ux * csY - ry * snY;
     wy = py + ux * snY + ry * csY;
+}
+
+// Verify all 8 transformed corners of a face/seam-cover piece stay inside solid Rock
+// cells and behind the owning cell's face plane (zero behind, zero walkable clipping).
+bool terrainDressFaceBoxSafe(const Map& map, TerrainDressKind kind, float px, float py, float yawDeg, float leanDeg, float sx, float sy,
+                             float sz, bool mirror, CellPos owner, CellPos d, bool allowSharedSeam) {
+    const auto& b = kTerrainDressBounds[static_cast<size_t>(kind)];
+    constexpr float kRad = std::numbers::pi_v<float> / 180.0f;
+    const float yawRad = yawDeg * kRad;
+    const float leanRad = leanDeg * kRad;
+    const float dx = static_cast<float>(d.x);
+    const float dy = static_cast<float>(d.y);
+    const CellPos mapped{static_cast<int>(px - dx * 0.25f), static_cast<int>(py - dy * 0.25f)};
+    if (!allowSharedSeam && (mapped.x != owner.x || mapped.y != owner.y)) {
+        return false;
+    }
+    if (!terrainDressRock(map, mapped)) {
+        return false;
+    }
+    float xlo = px, xhi = px, ylo = py, yhi = py;
+    for (float lz : {b.minZ, b.maxZ}) {
+        for (float ly : {b.minY, b.maxY}) {
+            for (float lx : {b.minX, b.maxX}) {
+                float wx = 0.0f, wy = 0.0f, rz = 0.0f;
+                terrainDressTransformPoint(px, py, yawRad, leanRad, sx, sy, sz, mirror, lx, ly, lz, wx, wy, rz);
+                if (wx < 0.0f || wy < 0.0f || wx >= static_cast<float>(map.width()) || wy >= static_cast<float>(map.height())) {
+                    return false;
+                }
+                const float proj = (wx - static_cast<float>(mapped.x) - 0.5f) * dx + (wy - static_cast<float>(mapped.y) - 0.5f) * dy;
+                if (proj > 0.4995f) {
+                    return false;
+                }
+                xlo = std::min(xlo, wx);
+                xhi = std::max(xhi, wx);
+                ylo = std::min(ylo, wy);
+                yhi = std::max(yhi, wy);
+            }
+        }
+    }
+    const int gx0 = static_cast<int>(std::floor(xlo + 0.0001f));
+    const int gx1 = static_cast<int>(std::ceil(xhi - 0.0001f));
+    const int gy0 = static_cast<int>(std::floor(ylo + 0.0001f));
+    const int gy1 = static_cast<int>(std::ceil(yhi - 0.0001f));
+    for (int gy = gy0; gy < gy1; ++gy) {
+        for (int gx = gx0; gx < gx1; ++gx) {
+            if (!terrainDressRock(map, {gx, gy})) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 // Compute the lowest support height under a cliff column's base footprint (9 points),
@@ -309,6 +580,18 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
     const float midY = 0.5f * (b.minY + b.maxY);
     const float xs[] = {b.minX, midX, b.maxX};
     const float ys[] = {b.minY, midY, b.maxY};
+    const float pieceHeight = (b.maxZ - b.minZ) * a.sz;
+
+    // Fast triangle-inequality check: if the centre is clear by lipMargin + bounding radius,
+    // all 9 base samples and all 8 3D corners are guaranteed clear of every cliff lip.
+    bool centerClearAll = false;
+    if (a.onRock) {
+        const float maxRx = std::max(std::abs(b.minX), std::abs(b.maxX)) * a.sx;
+        const float maxRy = std::max(std::abs(b.minY), std::abs(b.maxY)) * a.sy;
+        const float maxRz = std::max(std::abs(b.minZ), std::abs(b.maxZ)) * a.sz;
+        const float boundR = std::hypot(maxRx, maxRy + std::abs(std::sin(leanRad)) * maxRz) + 0.05f;
+        centerClearAll = terrainDressLipClear(map, a.px, a.py, a.lipMarginM + boundR, r.faceGrade);
+    }
 
     float minLo = std::numeric_limits<float>::infinity();
     float maxHi = -std::numeric_limits<float>::infinity();
@@ -328,7 +611,7 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
             }
             float lo = 0.0f, hi = 0.0f;
             if (a.onRock) {
-                if (!terrainDressLipClear(map, wx, wy, a.lipMarginM, r.faceGrade)) {
+                if (!centerClearAll && !terrainDressLipClear(map, wx, wy, a.lipMarginM, r.faceGrade)) {
                     return false;
                 }
                 if (!terrainDressRockTopRange(map, wx, wy, lo, hi)) {
@@ -365,7 +648,7 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
                 if (wx < 0.0f || wy < 0.0f || wx >= static_cast<float>(map.width()) || wy >= static_cast<float>(map.height())) {
                     return false;
                 }
-                if (a.onRock && lz == b.maxZ && !terrainDressLipClear(map, wx, wy, a.lipMarginM, r.faceGrade)) {
+                if (a.onRock && lz == b.maxZ && !centerClearAll && !terrainDressLipClear(map, wx, wy, a.lipMarginM, r.faceGrade)) {
                     return false;
                 }
                 xlo = std::min(xlo, wx);
@@ -379,7 +662,6 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
         }
     }
 
-    const float pieceHeight = (b.maxZ - b.minZ) * a.sz;
     const float sinkM = a.sinkFrac * pieceHeight;
     float pz = std::min(minAdjusted, minLo - minZs) - sinkM;
     if (std::isfinite(a.capZ)) {
@@ -471,6 +753,11 @@ void terrainDressBlur(const std::vector<CellCover>& raw, int pitch, int radius, 
     }
 }
 
+float terrainDressCluster(uint64_t seed, uint64_t salt, int x, int y, float span, float threshold) {
+    const float n = terrainNoise(seed ^ salt, x, y, span);
+    return terrainRamp((n - threshold) / (1.0f - threshold));
+}
+
 // A column is owned by the solid cell. Local +Y points into that cell. The back corners of a
 // yawed rectangle need lateral clearance too, even where the column stands alone.
 struct TerrainDressWriter {
@@ -479,14 +766,16 @@ struct TerrainDressWriter {
     const TerrainRules& r;
     std::vector<TerrainPiece>& out;
     Rng rng;
+    uint64_t mapSeed = 0;
     float tint = 0, wet = 0, shade = 0;
 
-    void put(TerrainDressKind kind, float x, float y, float z, float yaw, float sx, float sy, float sz, bool mirror, float lean = 0.0f) {
+    void put(TerrainDressKind kind, float x, float y, float z, float yaw, float sx, float sy, float sz, bool mirror, float lean = 0.0f,
+             uint8_t padTag = 0) {
         const float height = std::isfinite(map.waterTable()) ? z - map.waterTable() : z;
         const float exposure = terrainDressUnit(height / r.weatherM) * (1 - r.exposure) + (1 - shade) * r.exposure;
         const float tintSample = tint + rng.range(-r.tintJitter, r.tintJitter);
         out.push_back({static_cast<uint16_t>(kind), static_cast<uint8_t>(mirror), terrainDressByte(shade * r.faceMoss + wet * r.faceWet),
-                       terrainDressByte(wet), terrainDressByte(exposure), terrainDressByte(tintSample), 0, x, y, z, yaw, sx, sy, sz,
+                       terrainDressByte(wet), terrainDressByte(exposure), terrainDressByte(tintSample), padTag, x, y, z, yaw, sx, sy, sz,
                        lean});
     }
 
@@ -524,13 +813,16 @@ struct TerrainDressWriter {
             wet = 1;
             const float sillX = x - dx * r.faceInsetM;
             const float sillY = y - dy * r.faceInsetM;
+            const float fallSx = 0.5f - rng.range(0.0f, 0.03f);
             const float baseSupport =
-                terrainDressColumnBase(map, kFallFaceA, sillX, sillY, yaw, 0.0f, 0.5f, 1.0f, 1.0f, mirror, false, bottom);
+                terrainDressColumnBase(map, kFallFaceA, sillX, sillY, yaw, 0.0f, fallSx, 1.0f, 1.0f, mirror, false, bottom);
             float z = baseSupport - r.faceSinkM;
             const int count = static_cast<int>(std::ceil((top - 0.58f - z) / 4.0f));
             for (int n = count; n > 0; --n) {
                 const float h = (top - 0.58f - z) / static_cast<float>(n);
-                put(n % 2 ? kFallFaceA : kFallFaceB, sillX, sillY, z, yaw, 0.5f, 1.0f, h / 4.0f, mirror);
+                const float courseSx = std::max(0.42f, fallSx - rng.range(0.0f, 0.02f));
+                const TerrainDressKind fKind = ((n + (odd ? 1 : 0)) % 2 != 0) ? kFallFaceA : kFallFaceB;
+                put(fKind, sillX, sillY, z, yaw, courseSx, 1.0f, h / 4.0f, mirror);
                 z += h;
             }
             const bool wide = terrainDressRock(map, left) && terrainDressRock(map, right);
@@ -540,13 +832,20 @@ struct TerrainDressWriter {
         }
 
         constexpr float kRad = std::numbers::pi_v<float> / 180.0f;
-        const float yawRand = rng.range(-r.yawJitter, r.yawJitter);
-        const float angle = std::clamp((interior ? 0.0f : normalAngle(c, d) / kRad) + yawRand, -45.0f + r.yawJitter, 45.0f - r.yawJitter);
+        const float baseNormDeg = interior ? 0.0f : normalAngle(c, d) / kRad;
+        // Rich yaw variation on straight and gently curving walls; smoothly taper near 45 deg
+        // so crisp diagonal stairs keep accurate return geometry while never clamping identically.
+        const float diagBlend = terrainRamp((std::abs(baseNormDeg) - 30.0f) / 11.0f);
+        const float effYawJitter = interior ? std::min(r.faceYawJitterDeg, 2.5f) : std::lerp(r.faceYawJitterDeg, r.yawJitter, diagBlend);
+        const float paritySign = odd ? 1.0f : -1.0f;
+        const float yawBias = paritySign * effYawJitter * 0.25f;
+        const float yawRand = yawBias + rng.range(-effYawJitter * 0.72f, effYawJitter * 0.72f);
+        const float maxBase = std::max(0.0f, 44.92f - effYawJitter);
+        const float clampedBase = std::clamp(baseNormDeg, -maxBase, maxBase);
+        const float angle = std::clamp(clampedBase + yawRand, -44.95f, 44.95f);
         const float sn = std::sin(angle * kRad), cs = std::cos(angle * kRad);
         const float skew = std::abs(sn);
         // Fit the full swept box (including leaves) in a rectangle of solid cells.
-        // A diagonal has two edges per step. Offset their centres toward opposite
-        // ends of the diagonal and give them a small shared strip.
         const bool deep = terrainDressRock(map, {c.x - d.x, c.y - d.y});
         const auto room = [&](CellPos n) {
             return terrainDressRock(map, n) && (!deep || terrainDressRock(map, {n.x - d.x, n.y - d.y})) ? 1.5f : 0.5f;
@@ -558,10 +857,16 @@ struct TerrainDressWriter {
         constexpr float kKitDepth = 0.9f;
         const float widthRand = rng.range(-r.widthJitter, r.widthJitter);
         const float span = (1.0f + r.overlapM + widthRand) / (cs + skew);
-        const float width = std::min({span, 2.0f * ((sn > 0 ? lo : hi) - skew * kKitDepth / 2.0f) / cs,
-                                      2.0f * (std::min(lo, hi) - skew * r.faceInsetM) / cs,
-                                      (back - 2.0f * r.faceInsetM) / std::max(skew, 0.5f)});
-        const float recess = rng.unit() * r.insetRangeM * (cs - skew);
+        const float maxSafeWidth = std::min({2.0f * ((sn > 0 ? lo : hi) - skew * kKitDepth / 2.0f) / cs,
+                                             2.0f * (std::min(lo, hi) - skew * r.faceInsetM) / cs,
+                                             (back - 2.0f * r.faceInsetM) / std::max(skew, 0.5f)});
+        // Prevent adjacent columns from saturating at the exact same geometric width cap.
+        const float width = std::min(span, maxSafeWidth * rng.range(0.94f, 1.0f));
+        // Smooth wave-like base recess avoids exposing sheer vertical box sides between columns.
+        const float recessWave = terrainNoise(mapSeed ^ 0x72656365ULL, c.x, c.y, r.seamRecessSpanM);
+        const float recessRaw =
+            std::clamp(recessWave * r.insetRangeM * 0.65f + rng.unit() * r.seamRecessJitterM, 0.0f, r.insetRangeM);
+        const float recess = recessRaw * (cs - skew);
         const float front = r.faceInsetM + skew * width / 2.0f + recess;
         float clearance = (back - front - skew * width / 2.0f) / cs;
         if (skew > 0) {
@@ -572,15 +877,21 @@ struct TerrainDressWriter {
         const float depth = std::min(1.0f - rng.unit() * r.depthJitter, clearance / kKitDepth);
 
         // Seat the lowest course below the full rotated base footprint (including lean corner lift).
-        const TerrainDressKind baseKind = interior ? (odd ? kFourB : kFourC) : (odd ? kFootB : kFootA);
+        const float patchA = terrainNoise(mapSeed, c.x, c.y, r.patchSpanM);
+        const float patchB = terrainNoise(mapSeed ^ 0x66616365ULL, c.x, c.y, 7.0f);
+        const TerrainDressKind footKind = (patchB + (odd ? 0.12f : -0.12f)) < 0.5f ? kFootA : kFootB;
+        const TerrainDressKind baseKind = interior ? (patchA < 0.5f ? kFourB : kFourC) : footKind;
         const float footPx = x - dx * front - dy * shift;
         const float footPy = y - dy * front + dx * shift;
         float seatedBottom =
             terrainDressColumnBase(map, baseKind, footPx, footPy, yaw + angle, 0.0f, width, depth, 1.0f, mirror, interior, origBottom);
-        if (interior && !odd) {
+        if (interior) {
             seatedBottom = std::min(
                 seatedBottom,
-                terrainDressColumnBase(map, kFourA, footPx, footPy, yaw + angle, 0.0f, width, depth, 1.0f, mirror, true, origBottom));
+                terrainDressColumnBase(map, kFourC, footPx, footPy, yaw + angle, 0.0f, width, depth, 1.0f, mirror, true, origBottom));
+            seatedBottom = std::min(
+                seatedBottom,
+                terrainDressColumnBase(map, kFourB, footPx, footPy, yaw + angle, 0.0f, width, depth, 1.0f, mirror, true, origBottom));
         }
         seatedBottom -= r.faceSinkM;
 
@@ -598,51 +909,88 @@ struct TerrainDressWriter {
 
         float z = seatedBottom;
         const float baseOrigin = z;
+        int rowIndex = 0;
+
         const auto course = [&](TerrainDressKind kind, float nominal, float end) {
             const float drift = (z - baseOrigin) * std::tan(lean * kRad);
-            float along = shift - drift * sn;
-            float into = front + drift * cs;
+            const float baseAlong = shift - drift * sn;
+            const float baseInto = front + drift * cs;
+            float along = baseAlong;
+            float into = baseInto;
             float spanM = width;
-            // At alternating heights let the stone run past one joint. Limit
-            // the extension by both bounding planes and the lateral rock
-            // available, including the far end of the rotated back edge.
+            float courseYaw = yaw + angle;
+            const float courseSz = (end - z) / nominal / std::cos(lean * kRad);
+
             if (kind == kLipA || kind == kLipB) {
                 into -= recess;
-            } else if (!interior && lean == 0.0f && kind <= kEight) {
-                const float sign = rng.below(2) ? -1.0f : 1.0f;
-                const float extRand = rng.unit();
-                const float freeSide =
-                    (sign > 0 ? hi : lo) - cs * width / 2.0f - skew * (sn * sign > 0 ? r.faceInsetM : kKitDepth * depth);
-                const float freeBack = back - front - width * skew / 2.0f - kKitDepth * depth * cs;
-                const float extension = std::max(0.0f, std::min({extRand * r.courseShiftM, 0.5f - r.faceInsetM - sign * shift,
+            } else if (!interior && kind <= kEight) {
+                // Running-bond row alternation + per-course width and subtle yaw variation.
+                const float courseSign = ((rowIndex + (odd ? 1 : 0)) % 2 == 0) ? 1.0f : -1.0f;
+                const float extRand = rng.range(0.35f, 1.0f);
+                const float topDrift = (end - baseOrigin) * std::tan(lean * kRad);
+                const float freeSide = (courseSign > 0 ? hi : lo) - cs * width / 2.0f -
+                                       skew * (sn * courseSign > 0 ? r.faceInsetM : kKitDepth * depth) - topDrift * skew;
+                const float freeBack = back - (front + topDrift * cs) - width * skew / 2.0f - kKitDepth * depth * cs;
+                const float extension = std::max(0.0f, std::min({extRand * r.courseShiftM, 0.5f - r.faceInsetM - courseSign * shift,
                                                                  freeSide / (2.0f * cs), freeBack / (2.0f * std::max(skew, r.faceInsetM))}));
-                along += sign * extension * cs;
-                into += skew * extension;
-                spanM += 2.0f * extension;
+                const float candAlong = baseAlong + courseSign * extension * cs;
+                const float candInto = baseInto + skew * extension;
+                const float widthMul = rng.range(1.0f - r.courseWidthJitter, 1.0f + r.courseWidthJitter);
+                const float candSpan = std::max(0.75f, (width + 2.0f * extension) * widthMul);
+                const float yawDelta = diagBlend < 0.5f ? rng.range(-1.6f, 1.6f) * (1.0f - diagBlend) : 0.0f;
+                const float candYaw = std::clamp(angle + yawDelta, -44.95f, 44.95f) + yaw;
+                const float candPx = x - dx * candInto - dy * candAlong;
+                const float candPy = y - dy * candInto + dx * candAlong;
+                if (terrainDressFaceBoxSafe(map, kind, candPx, candPy, candYaw, -lean, candSpan, depth, courseSz, mirror, c, d, false)) {
+                    along = candAlong;
+                    into = candInto;
+                    spanM = candSpan;
+                    courseYaw = candYaw;
+                } else {
+                    const float safeSpan = width * rng.range(1.0f - r.courseWidthJitter * 0.5f, 1.0f);
+                    const float safePx = x - dx * baseInto - dy * baseAlong;
+                    const float safePy = y - dy * baseInto + dx * baseAlong;
+                    if (terrainDressFaceBoxSafe(map, kind, safePx, safePy, yaw + angle, -lean, safeSpan, depth, courseSz, mirror, c, d,
+                                                false)) {
+                        spanM = safeSpan;
+                    }
+                }
+            } else if (interior && rowIndex > 0 && kind <= kEight) {
+                const float safeSpan = width * rng.range(1.0f - r.courseWidthJitter * 0.5f, 1.0f);
+                const float safePx = x - dx * baseInto - dy * baseAlong;
+                const float safePy = y - dy * baseInto + dx * baseAlong;
+                if (terrainDressFaceBoxSafe(map, kind, safePx, safePy, yaw + angle, -lean, safeSpan, depth, courseSz, mirror, c, d,
+                                            false)) {
+                    spanM = safeSpan;
+                }
             }
-            put(kind, x - dx * into - dy * along, y - dy * into + dx * along, z, yaw + angle, spanM, depth,
-                (end - z) / nominal / std::cos(lean * kRad), mirror, -lean);
+            put(kind, x - dx * into - dy * along, y - dy * into + dx * along, z, courseYaw, spanM, depth, courseSz, mirror, -lean);
             z = end;
+            ++rowIndex;
         };
 
         if (!interior) {
             const float footTop = std::min(top, std::min(origBottom + 1.2f, z + 1.6f));
-            course(odd ? kFootB : kFootA, 1.2f, footTop);
+            course(footKind, 1.2f, footTop);
         }
         const bool lip = !interior && grade <= r.lipGrade && top - z > 0.8f;
         const float end = lip ? top - 0.8f : top;
-        // Even columns use limestone or flowstone in broad patches. Odd
-        // neighbours have their own palette, also across chunk boundaries.
-        const float patch = terrainNoise(map.seed(), c.x, c.y, r.patchSpanM);
-        const auto four = odd ? kFourB : patch < 0.5f ? kFourA : kFourC;
-        const auto one = odd ? kOneB : kOneA;
+
+        // Choose broad geological face palettes by noise rather than rigid odd/even vertical stripes.
+        const std::array<TerrainDressKind, 3> fours = {{kFourA, kFourB, kFourC}};
+        const size_t primaryIdx = std::min<size_t>(2, static_cast<size_t>(patchA * 3.0f));
+        const size_t altIdx = (primaryIdx + (patchB < 0.5f ? 1 : 2)) % 3;
+        const TerrainDressKind primaryFour = fours[primaryIdx];
+        const TerrainDressKind altFour = fours[altIdx];
+        const TerrainDressKind oneA = patchB < 0.5f ? kOneA : kOneB;
+        const TerrainDressKind oneB = oneA == kOneA ? kOneB : kOneA;
         TerrainDressKind last = kCount;
         while (end > z) {
             const float leftM = end - z;
-            TerrainDressKind kind = four;
+            TerrainDressKind kind = primaryFour;
             float nominal = 4.0f;
             if (last == kCount && leftM > 4.0f && rng.unit() < r.stagger) {
-                kind = one;
+                kind = rng.below(2) ? oneA : oneB;
                 nominal = 1.0f;
             } else if (outer || inner) {
                 kind = outer ? kOuter : kInner;
@@ -651,14 +999,18 @@ struct TerrainDressWriter {
                 } else {
                     inner = false;
                 }
-            } else if (odd && last != kEight && leftM > 4.0f && (last == four || leftM >= 8.0f)) {
+            } else if (last != kEight && leftM > 4.5f && (patchB > 0.42f || leftM >= 8.5f) && rng.unit() < 0.48f) {
                 kind = kEight;
                 nominal = 8.0f;
-            } else if (last == four && !odd && leftM > 2.0f) {
-                kind = patch < 0.5f ? kFourC : kFourA;
-            } else if (last == four || (leftM <= 2.0f && last != one)) {
-                kind = one;
+            } else if (last == primaryFour && leftM > 2.0f) {
+                kind = altFour;
+            } else if (last == altFour && leftM > 2.0f) {
+                kind = primaryFour;
+            } else if (leftM <= 2.0f) {
+                kind = (last == oneA) ? oneB : oneA;
                 nominal = 1.0f;
+            } else if (last == kind) {
+                kind = (kind == primaryFour) ? altFour : primaryFour;
             }
             const float h = nominal * rng.range(1.0f - r.courseJitter, 1.0f + r.courseJitter);
             float next = leftM <= h + 1.0f ? end : z + h;
@@ -669,7 +1021,65 @@ struct TerrainDressWriter {
             last = kind;
         }
         if (lip) {
-            course(odd ? kLipB : kLipA, 0.8f, top);
+            course((patchA + (odd ? 0.1f : -0.1f)) < 0.5f ? kLipA : kLipB, 0.8f, top);
+        }
+
+        // Drop a narrow seam-cover rock fin/rib directly across the shared vertical joint between
+        // this column and its right neighbour when both expose an open cliff face on the same side.
+        if (!interior && terrainDressRock(map, right) && !terrainDressRock(map, {right.x + d.x, right.y + d.y})) {
+            const float rightTop = map.groundHeight(right) + map.rockHeight(right);
+            const float seamTop = std::min(top, rightTop);
+            if (seamTop - origBottom >= r.seamCoverMinHeightM && rng.unit() < r.seamCoverChance) {
+                const float seamW = rng.range(r.seamCoverWidthMin, r.seamCoverWidthMax);
+                const float seamD = rng.range(0.55f, 0.78f);
+                const float seamAngle = rng.range(-3.2f, 3.2f);
+                const float seamSkew = std::abs(std::sin(seamAngle * kRad));
+                const float seamFront = r.faceInsetM + 0.015f + 0.5f * seamW * seamSkew;
+                // Keep pivot just inside owning cell c (< 0.5) so cell ownership is unambiguous
+                // while the rib width (0.30..0.46 m) still bridges generously across the seam into right.
+                const float seamAlong = 0.485f + rng.range(-0.02f, 0.01f);
+                const float seamPx = x - dx * seamFront - dy * seamAlong;
+                const float seamPy = y - dy * seamFront + dx * seamAlong;
+                const bool seamMirror = rng.below(2) != 0;
+                const TerrainDressKind seamKindA = fours[(primaryIdx + 1) % 3];
+                const TerrainDressKind seamKindB = fours[(primaryIdx + 2) % 3];
+                const float seamBase =
+                    terrainDressColumnBase(map, seamKindA, seamPx, seamPy, yaw + seamAngle, 0.0f, seamW, seamD, 1.0f, seamMirror, false,
+                                           origBottom) -
+                    r.faceSinkM;
+                const float coverTop = seamTop - rng.range(0.18f, 0.55f);
+                if (coverTop - seamBase >= 1.2f) {
+                    const float midZ = seamBase + (coverTop - seamBase) * rng.range(0.45f, 0.62f);
+                    const bool splitTwo = (coverTop - seamBase) > 5.5f;
+                    const float zTop1 = splitTwo ? midZ : coverTop;
+                    const float sz1 = (zTop1 - seamBase) / 4.0f;
+                    if (terrainDressFaceBoxSafe(map, seamKindA, seamPx, seamPy, yaw + seamAngle, 0.0f, seamW, seamD, sz1, seamMirror, c, d,
+                                                true)) {
+                        put(seamKindA, seamPx, seamPy, seamBase, yaw + seamAngle, seamW, seamD, sz1, seamMirror, 0.0f,
+                            kTerrainDressSeamCoverPad);
+                        if (splitTwo) {
+                            const float seamW2 = rng.range(r.seamCoverWidthMin, r.seamCoverWidthMax);
+                            const float seamAngle2 = rng.range(-3.2f, 3.2f);
+                            const float sz2 = (coverTop - zTop1) / 4.0f;
+                            if (terrainDressFaceBoxSafe(map, seamKindB, seamPx, seamPy, yaw + seamAngle2, 0.0f, seamW2, seamD, sz2,
+                                                        !seamMirror, c, d, true)) {
+                                put(seamKindB, seamPx, seamPy, zTop1, yaw + seamAngle2, seamW2, seamD, sz2, !seamMirror, 0.0f,
+                                    kTerrainDressSeamCoverPad);
+                            }
+                        }
+                    }
+                }
+            }
+            // Anchor the seam foot with a low seated scree stone in the open ground right in front.
+            if (rng.unit() < r.seamScreeChance) {
+                const CellPos frontCell{c.x + d.x, c.y + d.y};
+                if (map.onGround(frontCell) && map.groundWalkable(frontCell)) {
+                    const TerrainDressKind screeKind =
+                        terrainDressPickPool(mapSeed, 0x736d7363ULL, c.x, c.y, rng, kTerrainDressScreeStones);
+                    placeProp(screeKind, frontCell, false, r.screeStoneScaleMinB, r.screeStoneScaleMaxB, r.screeStoneSinkFrac, 0.0f,
+                              r.propMaxSpanM, true);
+                }
+            }
         }
     }
 
@@ -725,7 +1135,8 @@ struct TerrainDressWriter {
                    float maxSpan, bool allowLean) {
         const float px = static_cast<float>(c.x) + rng.range(0.2f, 0.8f);
         const float py = static_cast<float>(c.y) + rng.range(0.2f, 0.8f);
-        const float scale = rng.range(scaleMin, scaleMax);
+        const float norm = kTerrainDressScaleNorm[static_cast<size_t>(kind)];
+        const float scale = rng.range(scaleMin, scaleMax) * norm;
         const bool mirrored = rng.below(2) != 0;
         const float yaw = rng.unit() * 360.0f;
         const float lean = allowLean && r.propLeanMaxDeg > 0.0f ? rng.range(-r.propLeanMaxDeg, r.propLeanMaxDeg) : 0.0f;
@@ -753,7 +1164,6 @@ struct TerrainDressWriter {
             }
             const float px = static_cast<float>(c.x) + 0.5f;
             const float py = static_cast<float>(c.y) + 0.5f;
-            // Largest rim corner is sqrt(0.465^2 + 0.410^2) m from the pivot.
             const float scale = std::min(0.5f / 0.621f, rng.range(r.scaleMin, r.scaleMax));
             const float yaw = rng.unit() * 360.0f;
             const TerrainDressKind rimKind = static_cast<TerrainDressKind>(static_cast<int>(kRimA) + i % 3);
@@ -766,8 +1176,6 @@ struct TerrainDressWriter {
                 put(rimKind, px, py, seatedZ, yaw, scale, scale, scale, false);
             }
         }
-        // Lower the whole bed if a hand-dried cell or bridge would expose it,
-        // and stretch downward if the plunge pool floor dips below -2.2 m.
         float z = f.bottomM;
         float minPoolGround = f.bottomM;
         const int bedX0 = static_cast<int>(std::floor(f.poolX - f.poolRadiusM));
@@ -789,11 +1197,6 @@ struct TerrainDressWriter {
         put(kBed, f.poolX, f.poolY, z, 0.0f, f.poolRadiusM / 5.0f, f.poolRadiusM / 5.0f, bedSz, false);
     }
 };
-
-float terrainDressCluster(uint64_t seed, uint64_t salt, int x, int y, float span, float threshold) {
-    const float n = terrainNoise(seed ^ salt, x, y, span);
-    return terrainRamp((n - threshold) / (1.0f - threshold));
-}
 
 } // namespace
 
@@ -832,7 +1235,6 @@ void TerrainDress::refresh(const Map& map) {
         }
         const int x = static_cast<int>(i) % pitch * kBlock;
         const int y = static_cast<int>(i) / pitch * kBlock;
-        // One extra 16 m block covers the halo, lip margins, props and all pool pieces.
         constexpr int kReach = kBlock;
         for (int cy = std::max(0, y - kReach) / kChunk; cy <= std::min(height_ - 1, y + kBlock - 1 + kReach) / kChunk; ++cy) {
             for (int cx = std::max(0, x - kReach) / kChunk; cx <= std::min(width_ - 1, x + kBlock - 1 + kReach) / kChunk; ++cx) {
@@ -853,6 +1255,135 @@ CellCover TerrainDress::cover(CellPos c) const {
         return {};
     }
     return cover_[static_cast<size_t>(c.y * width_ + c.x)];
+}
+
+const std::vector<std::string>& TerrainDress::surfaceVariants(TerrainSurface surface) const {
+    static const std::vector<std::string> kEmpty;
+    const size_t idx = static_cast<size_t>(surface);
+    if (idx >= TerrainRules::kSurfaceCount) {
+        return kEmpty;
+    }
+    return rules_.surfaces[idx].layers;
+}
+
+SurfaceBlend TerrainDress::surfaceBlend(TerrainSurface surface, CellPos c) const {
+    SurfaceBlend blend{};
+    const size_t sIdx = static_cast<size_t>(surface);
+    if (cover_.empty() || sIdx >= TerrainRules::kSurfaceCount) {
+        return blend;
+    }
+    const auto& group = rules_.surfaces[sIdx];
+    const size_t n = std::min(group.layers.size(), SurfaceBlend::kMaxVariants);
+    blend.count = static_cast<uint8_t>(n);
+    if (n == 0) {
+        return blend;
+    }
+    if (n == 1) {
+        blend.weights[0] = 255;
+        return blend;
+    }
+
+    const int cx = std::clamp(c.x, 0, width_ - 1);
+    const int cy = std::clamp(c.y, 0, height_ - 1);
+    const CellCover cov = cover({cx, cy, 0});
+    const float slopeSig = static_cast<float>(std::max(cov.bareRock, cov.scree)) / 255.0f;
+    const float wetSig = static_cast<float>(cov.wet) / 255.0f;
+    const float shadeSig = static_cast<float>(std::max(cov.moss, cov.fern)) / 255.0f;
+
+    std::array<float, SurfaceBlend::kMaxVariants> scores{};
+    float peak = -std::numeric_limits<float>::infinity();
+    const float denom = static_cast<float>(n - 1);
+    for (size_t v = 0; v < n; ++v) {
+        const uint64_t macroSalt = splitMix64(0x73757266ULL ^ (static_cast<uint64_t>(sIdx) << 16) ^ static_cast<uint64_t>(v));
+        const uint64_t detailSalt = splitMix64(0x6465746cULL ^ (static_cast<uint64_t>(sIdx) << 16) ^ static_cast<uint64_t>(v));
+        const float macroN = terrainNoise(seed_ ^ macroSalt, cx, cy, group.patchSpanM);
+        const float detailN = terrainNoise(seed_ ^ detailSalt, cx, cy, group.detailSpanM);
+        // Distribute decorrelated environmental affinities across variants so slope, wetness
+        // and shade nudge variant transitions without locking out any patch variant.
+        const float pos = static_cast<float>(v) / denom;
+        const float slopeTarget = pos;
+        const float wetTarget = std::fmod(pos * 1.618034f + 0.37f, 1.0f);
+        const float shadeTarget = std::fmod(pos * 2.236068f + 0.61f, 1.0f);
+        const float slopeAff = 1.0f - std::abs(slopeSig - slopeTarget);
+        const float wetAff = 1.0f - std::abs(wetSig - wetTarget);
+        const float shadeAff = 1.0f - std::abs(shadeSig - shadeTarget);
+        const float s = macroN * 0.72f + detailN * 0.28f + rules_.surfaceSlopeWeight * slopeAff +
+                        rules_.surfaceWetWeight * wetAff + rules_.surfaceShadeWeight * shadeAff;
+        scores[v] = s;
+        peak = std::max(peak, s);
+    }
+
+    std::array<float, SurfaceBlend::kMaxVariants> exps{};
+    float sumExp = 0.0f;
+    const float sharp = rules_.surfaceBlendSharpness;
+    for (size_t v = 0; v < n; ++v) {
+        exps[v] = std::exp((scores[v] - peak) * sharp);
+        sumExp += exps[v];
+    }
+
+    int total = 0;
+    size_t bestIdx = 0;
+    float bestExp = -1.0f;
+    for (size_t v = 0; v < n; ++v) {
+        if (exps[v] > bestExp) {
+            bestExp = exps[v];
+            bestIdx = v;
+        }
+        const int w = static_cast<int>(std::floor(exps[v] / sumExp * 255.0f + 0.5f));
+        blend.weights[v] = static_cast<uint8_t>(std::clamp(w, 0, 255));
+        total += blend.weights[v];
+    }
+    const int diff = 255 - total;
+    blend.weights[bestIdx] = static_cast<uint8_t>(std::clamp(static_cast<int>(blend.weights[bestIdx]) + diff, 0, 255));
+    return blend;
+}
+
+TerrainSurface TerrainDress::cellSurface(const Map& map, CellPos c) const {
+    const Terrain t = map.terrain(c);
+    const CellCover cov = cover(c);
+    if (t == Terrain::Rock) {
+        if (cov.wet >= 135) {
+            return TerrainSurface::WetRock;
+        }
+        if (cov.moss >= 150 && cov.bareRock < 160) {
+            return TerrainSurface::Moss;
+        }
+        return TerrainSurface::CliffRock;
+    }
+    if (t == Terrain::RoughStone) {
+        return cov.scree >= 110 ? TerrainSurface::Scree : TerrainSurface::CliffRock;
+    }
+    if (t == Terrain::Sand) {
+        return cov.wet >= 145 ? TerrainSurface::Pebbles : TerrainSurface::Sand;
+    }
+    if (t == Terrain::Mud || t == Terrain::Marsh) {
+        return TerrainSurface::Mud;
+    }
+    if (t == Terrain::Water || t == Terrain::ShallowWater) {
+        return TerrainSurface::Pebbles;
+    }
+    if (cov.wet >= 195 && cov.scree < 120) {
+        return TerrainSurface::Mud;
+    }
+    if (cov.scree >= 140) {
+        return TerrainSurface::Scree;
+    }
+    if (cov.bareRock >= 140) {
+        return TerrainSurface::Gravel;
+    }
+    if (cov.moss >= 155) {
+        return TerrainSurface::Moss;
+    }
+    if (cov.fern >= 110) {
+        return TerrainSurface::ForestFloor;
+    }
+    if (cov.grass >= 110) {
+        return TerrainSurface::Grass;
+    }
+    if (cov.wet < 60) {
+        return TerrainSurface::DryDirt;
+    }
+    return TerrainSurface::Dirt;
 }
 
 int TerrainDress::habitat(const std::string& plant) const {
@@ -877,7 +1408,7 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
     block.pieces.clear();
     ++block.version;
     const auto& r = rules_;
-    TerrainDressWriter writer{map, r, block.pieces, Rng(terrainSeed(seed_, cx, cy))};
+    TerrainDressWriter writer{map, r, block.pieces, Rng(terrainSeed(seed_, cx, cy)), seed_};
     const int x0 = cx * kChunk, y0 = cy * kChunk;
     const int x1 = std::min(width_, x0 + kChunk), y1 = std::min(height_, y0 + kChunk);
     const int blur = r.blurRadius;
@@ -940,8 +1471,6 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
             const float wall = terrainDressUnit(site.wall / r.fanHeightM);
             const float flow = static_cast<float>(map.runoff(c)) / 255.0f;
             const bool hill = map.hillGround(c);
-            // Read the cross section beyond a single rill. A valley holds
-            // moisture even on bare stone, while convex ribs dry quickly.
             const bool range = site.rock > Map::kRockBlockM;
             float hollow = 0.0f;
             if (range || hill) {
@@ -990,16 +1519,54 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 if (!site.wetDist) {
                     continue;
                 }
+                const bool nearBank = site.wetDist <= std::max(r.pebbleMaxWetDist, r.driftwoodMaxWetDist);
                 const bool tryFan = fan > 0.0f;
-                const bool nearCliff = site.rockDist <= std::max({r.screeStoneMaxRockDist, r.cliffFernMaxRockDist, r.mossClumpMaxRockDist,
+                const bool nearCliff = site.rockDist <= std::max({r.screeStoneMaxRockDist, r.screePileMaxRockDist,
+                                                                  r.cliffFernMaxRockDist, r.mossClumpMaxRockDist,
                                                                   r.treeRootMaxRockDist});
-                const bool tryGroundProp =
+                const bool tryRichGround =
                     scree >= r.screeStoneMinScree || (hill && bare >= r.ridgeRockMinBare) || grade >= r.ridgeRockMinGrade ||
-                    (nearCliff && (fern >= r.cliffFernMinFern || moss >= r.mossClumpMinMoss || moss >= r.treeRootMinMoss)) ||
-                    (flow >= r.cliffFernMinRunoff && (fern >= r.cliffFernMinFern || moss >= r.mossClumpMinMoss));
-                if (!tryFan && !tryGroundProp) {
+                    nearBank || nearCliff || flow >= r.cliffFernMinRunoff;
+                if (!tryFan && !tryRichGround) {
+                    // Fast sparse forest-floor / meadow detail on open flat plains without burning noise calls.
+                    const float pGrass = (grass >= r.grassClumpMinGrass && grade <= r.grassClumpMaxGrade) ? grass * r.grassClumpChance : 0.0f;
+                    const float pCover = (moss >= r.groundCoverMinMoss && grade <= r.groundCoverMaxGrade) ? moss * r.groundCoverChance : 0.0f;
+                    const float pBranch =
+                        (moss >= r.fallenBranchMinMoss && grade <= r.fallenBranchMaxGrade) ? moss * r.fallenBranchChance * 0.25f : 0.0f;
+                    const float totalPlainP = pGrass + pCover + pBranch;
+                    if (totalPlainP <= 0.0f) {
+                        continue;
+                    }
+                    const float plainRoll = writer.rng.unit();
+                    if (plainRoll >= totalPlainP) {
+                        continue;
+                    }
+                    writer.tint = 0.5f + (terrainNoise(seed_, x, y, r.tintSpanM) - 0.5f) * r.tintContrast;
+                    writer.shade = shade;
+                    writer.wet = wet;
+                    if (plainRoll < pGrass) {
+                        const float cl = terrainDressCluster(seed_, 0x67726173ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (plainRoll < cl * pGrass) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6772706cULL, x, y, writer.rng, kTerrainDressGrassClumps);
+                            writer.placeProp(kind, c, false, 0.65f, 0.95f, r.grassClumpSinkFrac, 0.0f, r.propMaxSpanM, false);
+                        }
+                    } else if (plainRoll < pGrass + pCover) {
+                        const float cl = terrainDressCluster(seed_, 0x636f7672ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (plainRoll - pGrass < cl * pCover) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6376706cULL, x, y, writer.rng, kTerrainDressGroundCovers);
+                            writer.placeProp(kind, c, false, 0.75f, 1.18f, r.groundCoverSinkFrac, 0.0f, r.propMaxSpanM, false);
+                        }
+                    } else {
+                        const float cl = terrainDressCluster(seed_, 0x62726e63ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (plainRoll - pGrass - pCover < cl * pBranch) {
+                            const auto kind =
+                                terrainDressPickPool(seed_, 0x6272706cULL, x, y, writer.rng, kTerrainDressFallenBranches);
+                            writer.placeProp(kind, c, false, 0.78f, 1.12f, r.fallenBranchSinkFrac, 0.0f, r.propMaxSpanM, false);
+                        }
+                    }
                     continue;
                 }
+
                 writer.tint = 0.5f + (terrainNoise(seed_, x, y, r.tintSpanM) - 0.5f) * r.tintContrast;
                 writer.shade = shade;
                 writer.wet = wet;
@@ -1007,69 +1574,178 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 if (tryFan && writer.rng.unit() < fan * r.fanChance) {
                     placed = writer.boulder(c, fan, false);
                 }
-                if (!placed && tryGroundProp) {
+                if (!placed) {
                     using enum TerrainDressKind;
-                    // Ground props: at most one prop per walkable cell, clustered in noise patches.
-                    if (scree >= r.screeStoneMinScree && (site.rockDist <= r.screeStoneMaxRockDist || grade >= r.screeStoneMinGrade)) {
-                        const float cl = terrainDressCluster(seed_, 0x73637265ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f) {
-                            const float roll = writer.rng.unit();
-                            const float pA = cl * scree * r.screeStoneChanceA;
-                            const float pB = cl * scree * r.screeStoneChanceB;
-                            if (roll < pA) {
-                                placed = writer.placeProp(kScreeStoneA, c, false, r.screeStoneScaleMinA, r.screeStoneScaleMaxA,
-                                                          r.screeStoneSinkFrac, 0.0f, r.propMaxSpanM, true);
-                            } else if (roll < pA + pB) {
-                                placed = writer.placeProp(kScreeStoneB, c, false, r.screeStoneScaleMinB, r.screeStoneScaleMaxB,
-                                                          r.screeStoneSinkFrac, 0.0f, r.propMaxSpanM, true);
+                    // Water-bank pebbles and bleached driftwood.
+                    if (site.wetDist <= r.pebbleMaxWetDist && grade <= r.pebbleMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        if (roll < r.pebbleChance) {
+                            const float cl = terrainDressCluster(seed_, 0x70656262ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * r.pebbleChance) {
+                                const auto kind = terrainDressPickPool(seed_, 0x7062706cULL, x, y, writer.rng, kTerrainDressPebbles);
+                                placed = writer.placeProp(kind, c, false, 0.90f, 1.55f, r.pebbleSinkFrac, 0.0f, r.propMaxSpanM, true);
                             }
                         }
                     }
-                    if (!placed && (hill || grade >= r.ridgeRockMinGrade) && bare >= r.ridgeRockMinBare && wet <= r.ridgeRockMaxWet) {
-                        const float cl = terrainDressCluster(seed_, 0x72696467ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f && writer.rng.unit() < cl * bare * r.ridgeRockChance) {
-                            placed = writer.placeProp(kRidgeRock, c, false, r.ridgeRockScaleMin, r.ridgeRockScaleMax, r.ridgeRockSinkFrac,
-                                                      0.0f, r.propMaxSpanM, true);
+                    if (!placed && site.wetDist <= r.driftwoodMaxWetDist && grade <= r.driftwoodMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        if (roll < r.driftwoodChance) {
+                            const float cl = terrainDressCluster(seed_, 0x64726966ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * r.driftwoodChance) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6477706cULL, x, y, writer.rng, kTerrainDressDriftwood);
+                                placed = writer.placeProp(kind, c, false, 0.26f, 0.34f, r.driftwoodSinkFrac, 0.0f, r.propMaxSpanM, false);
+                            }
                         }
                     }
+                    // Talus scree piles and angular scree stones.
+                    if (!placed && scree >= r.screePileMinScree && site.rockDist <= r.screePileMaxRockDist) {
+                        const float roll = writer.rng.unit();
+                        const float p = scree * r.screePileChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x7370696cULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x7370706cULL, x, y, writer.rng, kTerrainDressScreePiles);
+                                placed = writer.placeProp(kind, c, false, 0.62f, 0.85f, r.screePileSinkFrac, 0.0f, r.propMaxSpanM, true);
+                            }
+                        }
+                    }
+                    if (!placed && scree >= r.screeStoneMinScree && (site.rockDist <= r.screeStoneMaxRockDist || grade >= r.screeStoneMinGrade)) {
+                        const float roll = writer.rng.unit();
+                        const float pTotal = scree * (r.screeStoneChanceA + r.screeStoneChanceB);
+                        if (roll < pTotal) {
+                            const float cl = terrainDressCluster(seed_, 0x73637265ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * pTotal) {
+                                const auto kind = terrainDressPickPool(seed_, 0x7373706cULL, x, y, writer.rng, kTerrainDressScreeStones);
+                                const bool useA = kind == kScreeStoneA || kind == kScreeStoneC || kind == kScreeStoneD;
+                                placed = writer.placeProp(kind, c, false, useA ? r.screeStoneScaleMinA : r.screeStoneScaleMinB,
+                                                          useA ? r.screeStoneScaleMaxA : r.screeStoneScaleMaxB, r.screeStoneSinkFrac, 0.0f,
+                                                          r.propMaxSpanM, true);
+                            }
+                        }
+                    }
+                    // Bare dry ridge rocks and low stepping flat slabs.
+                    if (!placed && (hill || grade >= r.ridgeRockMinGrade) && bare >= r.ridgeRockMinBare && wet <= r.ridgeRockMaxWet) {
+                        const float roll = writer.rng.unit();
+                        const float pRock = bare * r.ridgeRockChance;
+                        const float pSlab = bare * r.flatSlabChance * 0.6f;
+                        if (roll < pRock + pSlab) {
+                            const float cl = terrainDressCluster(seed_, 0x72696467ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * pRock) {
+                                placed = writer.placeProp(kRidgeRock, c, false, r.ridgeRockScaleMin, r.ridgeRockScaleMax,
+                                                          r.ridgeRockSinkFrac, 0.0f, r.propMaxSpanM, true);
+                            } else if (roll < cl * (pRock + pSlab)) {
+                                placed = writer.placeProp(kFlatSlabC, c, false, 0.48f, 0.64f, r.flatSlabSinkFrac, 0.0f, r.propMaxSpanM,
+                                                          true);
+                            }
+                        }
+                    }
+                    // Damp cliff-foot and runoff-gully ferns and tropical gully plants.
                     const bool dampPocket = site.rockDist <= r.cliffFernMaxRockDist || (flow >= r.cliffFernMinRunoff && wet >= r.cliffFernMinWet);
                     if (!placed && dampPocket && fern >= r.cliffFernMinFern && shade >= r.cliffFernMinShade && grade <= r.cliffFernMaxGrade) {
-                        const float cl = terrainDressCluster(seed_, 0x6665726eULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f) {
-                            const float roll = writer.rng.unit();
-                            const float pA = cl * fern * r.cliffFernChanceA;
-                            const float pB = cl * fern * r.cliffFernChanceB;
-                            if (roll < pA) {
-                                placed = writer.placeProp(kCliffFernA, c, false, r.cliffFernWalkScaleMin, r.cliffFernWalkScaleMax,
+                        const float roll = writer.rng.unit();
+                        const float pFern = fern * (r.cliffFernChanceA + r.cliffFernChanceB);
+                        const float pGully = (wet >= r.gullyPlantMinWet && fern >= r.gullyPlantMinFern && grade <= r.gullyPlantMaxGrade)
+                                                 ? fern * r.gullyPlantChance
+                                                 : 0.0f;
+                        if (roll < pFern + pGully) {
+                            const float cl = terrainDressCluster(seed_, 0x6665726eULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * pFern) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6672706cULL, x, y, writer.rng, kTerrainDressFerns);
+                                placed = writer.placeProp(kind, c, false, r.cliffFernWalkScaleMin, r.cliffFernWalkScaleMax,
                                                           r.cliffFernSinkFrac, 0.0f, r.propMaxSpanM, false);
-                            } else if (roll < pA + pB) {
-                                placed = writer.placeProp(kCliffFernB, c, false, r.cliffFernWalkScaleMin, r.cliffFernWalkScaleMax,
-                                                          r.cliffFernSinkFrac, 0.0f, r.propMaxSpanM, false);
+                            } else if (roll < cl * (pFern + pGully)) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6770706cULL, x, y, writer.rng, kTerrainDressGullyPlants);
+                                placed = writer.placeProp(kind, c, false, 0.28f, 0.36f, r.gullyPlantSinkFrac, 0.0f, r.propMaxSpanM, false);
                             }
                         }
                     }
+                    // Moss mounds and cushions.
                     const bool mossPocket = site.rockDist <= r.mossClumpMaxRockDist || (wet >= r.mossClumpMinWet && flow >= r.cliffFernMinRunoff);
                     if (!placed && mossPocket && moss >= r.mossClumpMinMoss && grade <= r.mossClumpMaxGrade) {
-                        const float cl = terrainDressCluster(seed_, 0x6d6f7373ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f && writer.rng.unit() < cl * moss * r.mossClumpChance) {
-                            placed = writer.placeProp(kMossClump, c, false, r.mossClumpScaleMin, r.mossClumpScaleMax, r.mossClumpSinkFrac,
-                                                      0.0f, r.propMaxSpanM, false);
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.mossClumpChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x6d6f7373ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6d73706cULL, x, y, writer.rng, kTerrainDressMossMounds);
+                                placed = writer.placeProp(kind, c, false, r.mossClumpScaleMin, r.mossClumpScaleMax, r.mossClumpSinkFrac,
+                                                          0.0f, r.propMaxSpanM, false);
+                            }
                         }
                     }
+                    // Exposed tree roots, fallen branches, weathered stumps and decaying logs.
                     if (!placed && (hill || site.rockDist <= r.treeRootMaxRockDist) && moss >= r.treeRootMinMoss &&
                         bare <= r.treeRootMaxBare && grade <= r.treeRootMaxGrade) {
-                        const float cl = terrainDressCluster(seed_, 0x726f6f74ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f && writer.rng.unit() < cl * moss * r.treeRootChance) {
-                            placed = writer.placeProp(kTreeRoot, c, false, r.treeRootScaleMin, r.treeRootScaleMax, r.treeRootSinkFrac, 0.0f,
-                                                      r.propLargeMaxSpanM, false);
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.treeRootChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x726f6f74ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x7274706cULL, x, y, writer.rng, kTerrainDressTreeRoots);
+                                placed = writer.placeProp(kind, c, false, r.treeRootScaleMin, r.treeRootScaleMax, r.treeRootSinkFrac, 0.0f,
+                                                          r.propLargeMaxSpanM, false);
+                            }
+                        }
+                    }
+                    if (!placed && (hill || site.rockDist <= r.treeRootMaxRockDist) && moss >= r.fallenBranchMinMoss &&
+                        grade <= r.fallenBranchMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.fallenBranchChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x62726e63ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind =
+                                    terrainDressPickPool(seed_, 0x6272706cULL, x, y, writer.rng, kTerrainDressFallenBranches);
+                                placed = writer.placeProp(kind, c, false, 0.78f, 1.15f, r.fallenBranchSinkFrac, 0.0f, r.propMaxSpanM,
+                                                          false);
+                            }
+                        }
+                    }
+                    if (!placed && (hill || site.rockDist <= r.treeRootMaxRockDist) && moss >= r.treeStumpMinMoss &&
+                        grade <= r.treeStumpMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.treeStumpChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x73746d70ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x7374706cULL, x, y, writer.rng, kTerrainDressTreeStumps);
+                                placed = writer.placeProp(kind, c, false, 0.24f, 0.32f, r.treeStumpSinkFrac, 0.0f, r.propMaxSpanM, false);
+                            }
                         }
                     }
                     if (!placed && (hill || site.rockDist <= r.treeRootMaxRockDist) && moss >= r.fallenLogMinMoss &&
                         wet >= r.fallenLogMinWet && grade <= r.fallenLogMaxGrade) {
-                        const float cl = terrainDressCluster(seed_, 0x6c6f6773ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                        if (cl > 0.0f && writer.rng.unit() < cl * moss * r.fallenLogChance) {
-                            writer.placeProp(kFallenLog, c, false, r.fallenLogWalkScaleMin, r.fallenLogWalkScaleMax,
-                                             r.fallenLogWalkSinkFrac, 0.0f, r.propLargeMaxSpanM, false);
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.fallenLogChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x6c6f6773ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                placed = writer.placeProp(kFallenLog, c, false, r.fallenLogWalkScaleMin, r.fallenLogWalkScaleMax,
+                                                          r.fallenLogWalkSinkFrac, 0.0f, r.propLargeMaxSpanM, false);
+                            }
+                        }
+                    }
+                    // Grass clumps and low forest ground cover on hill slopes / margins.
+                    if (!placed && grass >= r.grassClumpMinGrass && grade <= r.grassClumpMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        const float p = grass * r.grassClumpChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x67726173ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6772706cULL, x, y, writer.rng, kTerrainDressGrassClumps);
+                                placed = writer.placeProp(kind, c, false, 0.65f, 0.95f, r.grassClumpSinkFrac, 0.0f, r.propMaxSpanM, false);
+                            }
+                        }
+                    }
+                    if (!placed && moss >= r.groundCoverMinMoss && grade <= r.groundCoverMaxGrade) {
+                        const float roll = writer.rng.unit();
+                        const float p = moss * r.groundCoverChance;
+                        if (roll < p) {
+                            const float cl = terrainDressCluster(seed_, 0x636f7672ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                            if (roll < cl * p) {
+                                const auto kind = terrainDressPickPool(seed_, 0x6376706cULL, x, y, writer.rng, kTerrainDressGroundCovers);
+                                writer.placeProp(kind, c, false, 0.75f, 1.18f, r.groundCoverSinkFrac, 0.0f, r.propMaxSpanM, false);
+                            }
                         }
                     }
                 }
@@ -1092,8 +1768,6 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 }
                 float crown = site.top;
                 if (neighbour.rock > 0.0f) {
-                    // The exposed strip starts at the interpolated edge. Full-height
-                    // feet and lips here would form rows of teeth up the slope.
                     const int u = x + (d.x > 0);
                     const int v = y + (d.y > 0);
                     const float edge =
@@ -1135,61 +1809,133 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
             if (!rockPlaced) {
                 using enum TerrainDressKind;
                 if (site.openDist >= 3 && bare >= r.rockClusterMinBare && grade <= r.rockClusterMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x636c7573ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * bare * r.rockClusterChance) {
-                        rockPlaced = writer.placeProp(kRockCluster, c, true, r.rockClusterScaleMin, r.rockClusterScaleMax,
-                                                      r.rockClusterSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                    const float roll = writer.rng.unit();
+                    const float p = bare * r.rockClusterChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x636c7573ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x7263706cULL, x, y, writer.rng, kTerrainDressRockClusters);
+                            rockPlaced = writer.placeProp(kind, c, true, r.rockClusterScaleMin, r.rockClusterScaleMax,
+                                                          r.rockClusterSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                        }
                     }
                 }
                 if (!rockPlaced && moss >= r.mossyBoulderMinMoss && shade >= r.mossyBoulderMinShade && grade <= r.mossyBoulderMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x6d626c64ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * moss * r.mossyBoulderChance) {
-                        rockPlaced = writer.placeProp(kMossyBoulder, c, true, r.mossyBoulderScaleMin, r.mossyBoulderScaleMax,
-                                                      r.mossyBoulderSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                    const float roll = writer.rng.unit();
+                    const float p = moss * r.mossyBoulderChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x6d626c64ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6d62706cULL, x, y, writer.rng, kTerrainDressMossyBoulders);
+                            rockPlaced = writer.placeProp(kind, c, true, r.mossyBoulderScaleMin, r.mossyBoulderScaleMax,
+                                                          r.mossyBoulderSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                        }
                     }
                 }
                 if (!rockPlaced && bare >= r.lichenBoulderMinBare && grade <= r.lichenBoulderMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x6c696368ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * bare * r.lichenBoulderChance) {
-                        rockPlaced = writer.placeProp(kLichenBoulder, c, true, r.lichenBoulderScaleMin, r.lichenBoulderScaleMax,
-                                                      r.lichenBoulderSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                    const float roll = writer.rng.unit();
+                    const float p = bare * r.lichenBoulderChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x6c696368ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6c62706cULL, x, y, writer.rng, kTerrainDressLichenBoulders);
+                            rockPlaced = writer.placeProp(kind, c, true, r.lichenBoulderScaleMin, r.lichenBoulderScaleMax,
+                                                          r.lichenBoulderSinkFrac, r.propLipMarginM, r.propLargeMaxSpanM, true);
+                        }
+                    }
+                }
+                if (!rockPlaced && site.openDist >= 3 && bare >= r.flatSlabMinBare && grade <= r.flatSlabMaxGrade) {
+                    const float roll = writer.rng.unit();
+                    const float p = bare * r.flatSlabChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x736c6162ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x736c706cULL, x, y, writer.rng, kTerrainDressFlatSlabsRock);
+                            const float sMin = kind == kFlatSlabC ? 1.80f : 0.85f;
+                            const float sMax = kind == kFlatSlabC ? 2.80f : 1.35f;
+                            rockPlaced = writer.placeProp(kind, c, true, sMin, sMax, r.flatSlabSinkFrac, r.propLipMarginM,
+                                                          r.propLargeMaxSpanM, true);
+                        }
+                    }
+                }
+                if (!rockPlaced && site.openDist >= 3 && bare >= r.deadTreeMinBare && grade <= r.deadTreeMaxGrade) {
+                    const float roll = writer.rng.unit();
+                    const float p = bare * r.deadTreeChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x64656164ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6474706cULL, x, y, writer.rng, kTerrainDressDeadTrees);
+                            rockPlaced = writer.placeProp(kind, c, true, 0.60f, 0.95f, r.deadTreeSinkFrac, r.propLipMarginM,
+                                                          r.propLargeMaxSpanM, false);
+                        }
                     }
                 }
                 if (!rockPlaced && bare >= r.ridgeRockMinBare && wet <= r.ridgeRockMaxWet) {
-                    const float cl = terrainDressCluster(seed_, 0x72696467ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * bare * r.ridgeRockChance) {
-                        rockPlaced = writer.placeProp(kRidgeRock, c, true, r.ridgeRockRockScaleMin, r.ridgeRockRockScaleMax,
-                                                      r.ridgeRockSinkFrac, r.lipMarginM, r.propMaxSpanM, true);
+                    const float roll = writer.rng.unit();
+                    const float p = bare * r.ridgeRockChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x72696467ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            rockPlaced = writer.placeProp(kRidgeRock, c, true, r.ridgeRockRockScaleMin, r.ridgeRockRockScaleMax,
+                                                          r.ridgeRockSinkFrac, r.lipMarginM, r.propMaxSpanM, true);
+                        }
                     }
                 }
                 if (!rockPlaced && fern >= r.cliffFernMinFern && shade >= r.cliffFernMinShade && grade <= r.cliffFernMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x6665726eULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f) {
-                        const float roll = writer.rng.unit();
-                        const float pA = cl * fern * r.cliffFernChanceA;
-                        const float pB = cl * fern * r.cliffFernChanceB;
-                        if (roll < pA) {
-                            rockPlaced = writer.placeProp(kCliffFernA, c, true, r.cliffFernRockScaleMin, r.cliffFernRockScaleMax,
+                    const float roll = writer.rng.unit();
+                    const float pFern = fern * (r.cliffFernChanceA + r.cliffFernChanceB);
+                    const float pGully = (wet >= r.gullyPlantMinWet && fern >= r.gullyPlantMinFern && grade <= r.gullyPlantMaxGrade)
+                                             ? fern * r.gullyPlantChance
+                                             : 0.0f;
+                    if (roll < pFern + pGully) {
+                        const float cl = terrainDressCluster(seed_, 0x6665726eULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * pFern) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6672706cULL, x, y, writer.rng, kTerrainDressFerns);
+                            rockPlaced = writer.placeProp(kind, c, true, r.cliffFernRockScaleMin, r.cliffFernRockScaleMax,
                                                           r.cliffFernSinkFrac, r.lipMarginM, r.propMaxSpanM, false);
-                        } else if (roll < pA + pB) {
-                            rockPlaced = writer.placeProp(kCliffFernB, c, true, r.cliffFernRockScaleMin, r.cliffFernRockScaleMax,
-                                                          r.cliffFernSinkFrac, r.lipMarginM, r.propMaxSpanM, false);
+                        } else if (roll < cl * (pFern + pGully)) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6770706cULL, x, y, writer.rng, kTerrainDressGullyPlants);
+                            rockPlaced = writer.placeProp(kind, c, true, 0.60f, 1.05f, r.gullyPlantSinkFrac, r.lipMarginM, r.propMaxSpanM,
+                                                          false);
                         }
                     }
                 }
                 if (!rockPlaced && moss >= r.mossClumpMinMoss && wet >= r.mossClumpMinWet && grade <= r.mossClumpMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x6d6f7373ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * moss * r.mossClumpChance) {
-                        rockPlaced = writer.placeProp(kMossClump, c, true, r.mossClumpScaleMin, r.mossClumpScaleMax, r.mossClumpSinkFrac,
-                                                      r.lipMarginM, r.propMaxSpanM, false);
+                    const float roll = writer.rng.unit();
+                    const float p = moss * r.mossClumpChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x6d6f7373ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x6d73706cULL, x, y, writer.rng, kTerrainDressMossMounds);
+                            rockPlaced = writer.placeProp(kind, c, true, r.mossClumpScaleMin, r.mossClumpScaleMax, r.mossClumpSinkFrac,
+                                                          r.lipMarginM, r.propMaxSpanM, false);
+                        }
+                    }
+                }
+                if (!rockPlaced && site.openDist >= 3 && moss >= r.treeStumpMinMoss && grade <= r.treeStumpMaxGrade) {
+                    const float roll = writer.rng.unit();
+                    const float p = moss * r.treeStumpChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x73746d70ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind = terrainDressPickPool(seed_, 0x7374706cULL, x, y, writer.rng, kTerrainDressTreeStumps);
+                            rockPlaced = writer.placeProp(kind, c, true, 0.58f, 0.95f, r.treeStumpSinkFrac, r.propLipMarginM,
+                                                          r.propLargeMaxSpanM, false);
+                        }
                     }
                 }
                 if (!rockPlaced && site.openDist >= 3 && moss >= r.fallenLogMinMoss && wet >= r.fallenLogMinWet &&
                     grade <= r.fallenLogMaxGrade) {
-                    const float cl = terrainDressCluster(seed_, 0x6c6f6773ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
-                    if (cl > 0.0f && writer.rng.unit() < cl * moss * r.fallenLogChance) {
-                        writer.placeProp(kFallenLog, c, true, r.fallenLogRockScaleMin, r.fallenLogRockScaleMax, r.fallenLogRockSinkFrac,
-                                         r.propLipMarginM, r.propLargeMaxSpanM, false);
+                    const float roll = writer.rng.unit();
+                    const float p = moss * r.fallenLogChance;
+                    if (roll < p) {
+                        const float cl = terrainDressCluster(seed_, 0x6c6f6773ULL, x, y, r.propPatchSpanM, r.propClusterThreshold);
+                        if (roll < cl * p) {
+                            const auto kind =
+                                terrainDressPickPool(seed_, 0x666c706cULL, x, y, writer.rng, kTerrainDressFallenLogsRock);
+                            writer.placeProp(kind, c, true, r.fallenLogRockScaleMin, r.fallenLogRockScaleMax, r.fallenLogRockSinkFrac,
+                                             r.propLipMarginM, r.propLargeMaxSpanM, false);
+                        }
                     }
                 }
             }

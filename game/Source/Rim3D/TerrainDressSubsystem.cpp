@@ -10,6 +10,11 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "Modules/ModuleManager.h"
 
 #include "SimSubsystem.h"
@@ -41,12 +46,55 @@ namespace
 	 * A kit or prop name to its mesh: a full object path as is, else the rock kit's place, the terrain props' place,
 	 * else any static mesh in the project named SM_<Name> or <Name> (reused Megascans, Poly Haven and tree meshes).
 	 */
-	UStaticMesh* DressFindMesh(const std::string& Name)
+	/** assets/terrain_props.json: each prop kind's mesh ("meshPath"), for kinds that reuse meshes from elsewhere in the project. */
+	TMap<FString, FString> DressReadPropPaths()
+	{
+		TMap<FString, FString> Paths;
+		FString Text;
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/terrain_props.json"));
+		if (!FFileHelper::LoadFileToString(Text, *File))
+		{
+			return Paths;
+		}
+		TSharedPtr<FJsonObject> Root;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+		{
+			return Paths;
+		}
+		const TArray<TSharedPtr<FJsonValue>>* Props = nullptr;
+		if (Root->TryGetArrayField(TEXT("props"), Props))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Props)
+			{
+				const TSharedPtr<FJsonObject>* Prop = nullptr;
+				FString Kind, MeshPath;
+				if (Value->TryGetObject(Prop) && (*Prop)->TryGetStringField(TEXT("kind"), Kind) && (*Prop)->TryGetStringField(TEXT("meshPath"), MeshPath))
+				{
+					// "/Game/A/SM_B" is the package; the object inside has the same name.
+					if (!MeshPath.Contains(TEXT(".")))
+					{
+						MeshPath += TEXT(".") + FPaths::GetBaseFilename(MeshPath);
+					}
+					Paths.Add(Kind, MeshPath);
+				}
+			}
+		}
+		return Paths;
+	}
+
+	UStaticMesh* DressFindMesh(const std::string& Name, const TMap<FString, FString>& PropPaths)
 	{
 		const FString N = UTF8_TO_TCHAR(Name.c_str());
 		if (N.StartsWith(TEXT("/")))
 		{
 			return LoadObject<UStaticMesh>(nullptr, *N, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		}
+		if (const FString* Listed = PropPaths.Find(N))
+		{
+			if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, **Listed, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				return Mesh;
+			}
 		}
 		for (const FString& Path : {DressMeshPath(Name), FString::Printf(TEXT("/Game/Rim3D/Generated/TerrainProps/%s/SM_%s.SM_%s"), *N, *N, *N)})
 		{
@@ -154,9 +202,10 @@ void UTerrainDressSubsystem::LoadMeshes(const colony::TerrainDress& Dress)
 	Meshes.Reset();
 	Stats.Kinds = static_cast<int32>(Names.size());
 	Stats.KindsWithMesh = 0;
+	const TMap<FString, FString> PropPaths = DressReadPropPaths();
 	for (const std::string& Name : Names)
 	{
-		UStaticMesh* Mesh = DressFindMesh(Name);
+		UStaticMesh* Mesh = DressFindMesh(Name, PropPaths);
 		Meshes.Add(Mesh);
 		if (Mesh)
 		{

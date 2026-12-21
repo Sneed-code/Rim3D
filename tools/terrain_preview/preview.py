@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 import bpy
+import mathutils
 import numpy as np
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFont
@@ -38,7 +39,48 @@ def export_regions(simrun, folder):
                                check=True)
 
 
-def library(folder):
+def props_library(folder, models):
+    """Photo-scan props (Poly Haven GLB/glTF, e.g. from tools/polyhaven_models.py): each file's meshes, base-centred
+    like tools/codex_prep.py makes them, by file name (one mesh, or all joined) and by each mesh object's own name."""
+    files = sorted(folder.glob('*/*.glb')) + sorted(p for p in folder.glob('**/*.gltf') if not (p.parent.parent / (p.parent.parent.name + '.glb')).exists())
+    for path in files:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(path), import_pack_images=False)
+        objs = [o for o in bpy.data.objects if o not in before and o.type == 'MESH']
+        for obj in objs:
+            obj.data.transform(obj.matrix_world)
+            obj.matrix_world = mathutils.Matrix.Identity(4)
+        def centred(datas, name):
+            pts = [v.co for d in datas for v in d.vertices]
+            lo = [min(p[i] for p in pts) for i in range(3)]
+            hi = [max(p[i] for p in pts) for i in range(3)]
+            for d in datas:
+                d.transform(mathutils.Matrix.Translation((-(lo[0]+hi[0])/2, -(lo[1]+hi[1])/2, -lo[2])))
+                d.use_fake_user = True
+        if len(objs) > 1 or objs and objs[0].name != path.stem:
+            for obj in objs:
+                data = obj.data.copy()
+                centred([data], obj.name)
+                models[obj.name] = data
+        if objs:
+            joined = objs[0]
+            if len(objs) > 1:
+                bpy.ops.object.select_all(action='DESELECT')
+                for obj in objs:
+                    obj.select_set(True)
+                bpy.context.view_layer.objects.active = joined
+                bpy.ops.object.join()
+            stem = path.stem[:-3] if path.stem.endswith('_2k') else path.stem
+            centred([joined.data], stem)
+            models[stem] = joined.data
+        for obj in [o for o in bpy.data.objects if o not in before]:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    for image in bpy.data.images:
+        if image.size[0] > 1024:
+            image.scale(1024, 1024)
+
+
+def library(folder, props=None):
     models = {}
     for file in ['Cliff_Kit', 'Cliff_Edges', 'Waterfall_Rocks']:
         bpy.ops.import_scene.gltf(filepath=str(folder / (file + '.glb')), import_pack_images=False)
@@ -51,6 +93,8 @@ def library(folder):
         for image in bpy.data.images:
             if image.size[0] > 1024:
                 image.scale(1024, 1024)
+    if props:
+        props_library(props, models)
     for mat in bpy.data.materials:
         if not mat.node_tree:
             continue
@@ -282,6 +326,7 @@ if __name__ == '__main__':
     args = argparse.ArgumentParser()
     args.add_argument('folder', type=Path)
     args.add_argument('kit', type=Path)
+    args.add_argument('--props', type=Path, help='folder of photo-scan prop GLBs (<Name>/<Name>.glb)')
     args.add_argument('--simrun', type=Path, help='export the four regions first')
     args.add_argument('--sites', nargs='+', default=list(VIEWS))
     args.add_argument('--views', type=int, nargs='+', default=[0,1,2])
@@ -293,7 +338,7 @@ if __name__ == '__main__':
     assets = {}
     for mode in opt.modes:
         if mode == 'after':
-            assets = library(opt.kit)
+            assets = library(opt.kit, opt.props)
         for site in opt.sites:
             render(opt.folder, assets, site, mode, opt.views)
     sheet(opt.folder)

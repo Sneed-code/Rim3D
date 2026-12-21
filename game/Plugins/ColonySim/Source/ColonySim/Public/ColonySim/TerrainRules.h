@@ -2,6 +2,9 @@
 
 #include "ColonySim/Api.h"
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -9,8 +12,26 @@ namespace colony {
 
 class DefDatabase;
 
+enum class TerrainSurface : uint8_t {
+    CliffRock,
+    WetRock,
+    Scree,
+    Gravel,
+    Dirt,
+    DryDirt,
+    Mud,
+    ForestFloor,
+    Moss,
+    Grass,
+    Sand,
+    Pebbles,
+    kCount
+};
+
 struct COLONY_API TerrainRules {
     static TerrainRules read(const DefDatabase& defs);
+    static constexpr size_t kSurfaceCount = static_cast<size_t>(TerrainSurface::kCount);
+
     std::vector<std::string> names;
     struct Affinity {
         std::string plant;
@@ -18,6 +39,17 @@ struct COLONY_API TerrainRules {
         float boost;
     };
     std::vector<Affinity> affinities;
+
+    struct SurfaceGroup {
+        std::vector<std::string> layers;
+        float patchSpanM = 30.0f;
+        float detailSpanM = 12.0f;
+    };
+    std::array<SurfaceGroup, kSurfaceCount> surfaces;
+    float surfaceBlendSharpness = 0.0f;
+    float surfaceSlopeWeight = 0.0f;
+    float surfaceWetWeight = 0.0f;
+    float surfaceShadeWeight = 0.0f;
 
     // hills
     float edgeFadeM = 0;
@@ -92,6 +124,7 @@ struct COLONY_API TerrainRules {
     float faceInsetM = 0;
     float depthJitter = 0;
     float yawJitter = 0;
+    float faceYawJitterDeg = 0;
     float lipGrade = 0;
     float stagger = 0;
     float faceGrade = 0;
@@ -122,8 +155,16 @@ struct COLONY_API TerrainRules {
     int normalRadius = 0;
     float overlapM = 0;
     float widthJitter = 0;
+    float courseWidthJitter = 0;
     float courseJitter = 0;
     float courseShiftM = 0;
+    float seamRecessSpanM = 0;
+    float seamRecessJitterM = 0;
+    float seamCoverMinHeightM = 0;
+    float seamCoverChance = 0;
+    float seamCoverWidthMin = 0;
+    float seamCoverWidthMax = 0;
+    float seamScreeChance = 0;
     float clusterThreshold = 0;
     float clusterScale = 0;
 
@@ -157,6 +198,11 @@ struct COLONY_API TerrainRules {
     float rockClusterScaleMax = 0;
     float rockClusterSinkFrac = 0;
 
+    float flatSlabChance = 0;
+    float flatSlabMinBare = 0;
+    float flatSlabMaxGrade = 0;
+    float flatSlabSinkFrac = 0;
+
     float screeStoneChanceA = 0;
     float screeStoneChanceB = 0;
     float screeStoneMinScree = 0;
@@ -167,6 +213,16 @@ struct COLONY_API TerrainRules {
     float screeStoneScaleMinB = 0;
     float screeStoneScaleMaxB = 0;
     float screeStoneSinkFrac = 0;
+
+    float screePileChance = 0;
+    float screePileMinScree = 0;
+    int screePileMaxRockDist = 0;
+    float screePileSinkFrac = 0;
+
+    float pebbleChance = 0;
+    int pebbleMaxWetDist = 0;
+    float pebbleMaxGrade = 0;
+    float pebbleSinkFrac = 0;
 
     float ridgeRockChance = 0;
     float ridgeRockMinBare = 0;
@@ -191,6 +247,12 @@ struct COLONY_API TerrainRules {
     float cliffFernRockScaleMin = 0;
     float cliffFernRockScaleMax = 0;
     float cliffFernSinkFrac = 0;
+
+    float gullyPlantChance = 0;
+    float gullyPlantMinWet = 0;
+    float gullyPlantMinFern = 0;
+    float gullyPlantMaxGrade = 0;
+    float gullyPlantSinkFrac = 0;
 
     float mossClumpChance = 0;
     float mossClumpMinMoss = 0;
@@ -220,6 +282,36 @@ struct COLONY_API TerrainRules {
     float fallenLogRockScaleMax = 0;
     float fallenLogWalkSinkFrac = 0;
     float fallenLogRockSinkFrac = 0;
+
+    float treeStumpChance = 0;
+    float treeStumpMinMoss = 0;
+    float treeStumpMaxGrade = 0;
+    float treeStumpSinkFrac = 0;
+
+    float fallenBranchChance = 0;
+    float fallenBranchMinMoss = 0;
+    float fallenBranchMaxGrade = 0;
+    float fallenBranchSinkFrac = 0;
+
+    float deadTreeChance = 0;
+    float deadTreeMinBare = 0;
+    float deadTreeMaxGrade = 0;
+    float deadTreeSinkFrac = 0;
+
+    float driftwoodChance = 0;
+    int driftwoodMaxWetDist = 0;
+    float driftwoodMaxGrade = 0;
+    float driftwoodSinkFrac = 0;
+
+    float grassClumpChance = 0;
+    float grassClumpMinGrass = 0;
+    float grassClumpMaxGrade = 0;
+    float grassClumpSinkFrac = 0;
+
+    float groundCoverChance = 0;
+    float groundCoverMinMoss = 0;
+    float groundCoverMaxGrade = 0;
+    float groundCoverSinkFrac = 0;
 };
 
 } // namespace colony

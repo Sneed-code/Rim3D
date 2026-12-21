@@ -471,6 +471,31 @@
       "run": [{"commandlet": "RockKitArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "terrain-props-install",
+      "what": "Put the terrain props (Poly Haven rock, log, root and plant scans) where the model prep reads them",
+      "inputs": ["tools/rockkit/install_props.py", "assets/terrain_props_art.json"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/rockkit/install_props.py", "{codex}"]}]
+    },
+    {
+      "name": "terrain-props-models",
+      "what": "Turn the terrain props into game models in Blender",
+      "after": ["terrain-props-install"],
+      "inputs": ["tools/rockkit/props_prep.py", "tools/codex_prep.py", "assets/terrain_props_art.json"],
+      "raw": ["{codex}"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/props_prep.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "terrain-props-art",
+      "what": "The terrain props as game meshes (rocks and logs Nanite)",
+      "inputs": ["assets/terrain_props_art.json"],
+      "after": ["terrain-props-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/terrain_props_art.json", "-nullrhi"]}]
+    },
+    {
       "name": "power-models",
       "what": "Turn the downloaded solar panel and wind turbine into game files in Blender",
       "inputs": ["tools/fab_prep.py", "tools/codex_prep.py", "assets/power_art.json"],

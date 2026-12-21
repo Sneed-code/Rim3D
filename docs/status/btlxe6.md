@@ -17,3 +17,15 @@ main. No PR until the PR test line is clear.
 - **Not yet seen in Unreal.** First PC run must check: piece facing (FlipY), the set-back faces, Nanite cost, the rock
   material. Large-map saves made before this load a different land.
 - Kit gap Astra names: a 3 x 1 x 0.8 m recessed ledge to break long vertical joints (not made).
+- **Neon (gemini-4-neon-high, two passes, 2026-12-21):** pieces seated by footprint (no floating boulders, none on cliff
+  lips, test), cliff seams broken by staggered/overlapping faces plus seam covers. 68 ground texture layers in
+  `assets/terrain_textures.json` (12 variant groups, 4-8 photo-scanned CC0 sets each; test: 3+ variants per surface) and
+  67 prop kinds in `assets/terrain_props.json` (40 new Poly Haven scans, the rest reused Megascans/Poly Haven meshes);
+  61-65 kinds used per 1 km map, ~53-67k pieces, dressing ~230-290 ms.
+- **Wiring (Claude):** `TerrainMaterials` packs the variant sets into one colour + one normal texture array and blends them
+  in as ~18 m patches (`variantPools` in terrain_textures.json, material params `VarOn`/`VarPatch`). `M_RockPBR` lays a
+  scanned rock detail texture on the kit in world space (`DetailStrength`). Props: cloud converts the Poly Haven GLBs to
+  Rim3D_Codex\_backlog\TerrainProps; steps `terrain-props-install`/`-models`/`-art` (`assets/terrain_props_art.json`).
+  `UTerrainDressSubsystem` finds reused meshes by `meshPath` in terrain_props.json, else by name.
+- Previews with the real props: project files `btlxe6/terrain_rules_neon_pass2.jpg`.
+- **Untested on the PC:** the new terrain shader code (texture array sampling), RockKitArt detail, prop imports.
