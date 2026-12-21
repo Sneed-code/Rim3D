@@ -32,6 +32,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TerrainDress.h"
 
 #include <string>
 
@@ -178,7 +179,30 @@ namespace
 	};
 
 	/** How a cell's ground looks with the terrain material. Soil follows the fertility the plants use: dry and gravelly, soil, rich and dark. */
-	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y)
+	/**
+	 * The terrain rules' ground cover (docs/design/terrain-rules.md, colony::CellCover) on a natural cell's look: bare rock
+	 * and scree show the rock and gravel layers, moss and ferns darken and green the tint, wet ground darkens it. A map
+	 * with no cover (small and test maps) gives zeros, which leave the look as it was.
+	 */
+	FTerrLook TerrCovered(FTerrLook Look, const colony::TerrainDress* Dress, const colony::CellPos& Cell)
+	{
+		if (!Dress || Look.bSolid)
+		{
+			return Look;
+		}
+		const colony::CellCover C = Dress->cover(Cell);
+		const float Bare = static_cast<float>(C.bareRock) / 255.0f;
+		const float Scree = static_cast<float>(C.scree) / 255.0f;
+		const float Green = FMath::Max(static_cast<float>(C.moss), static_cast<float>(C.fern)) / 255.0f;
+		const float Wet = static_cast<float>(C.wet) / 255.0f;
+		Look.Rock = FMath::Clamp(Look.Rock + Bare, 0.0f, 1.0f);
+		Look.Gravel = FMath::Clamp(Look.Gravel + Scree * (1.0f - Look.Rock), 0.0f, 1.0f);
+		Look.Tint *= FMath::Lerp(FLinearColor::White, FLinearColor(0.72f, 0.84f, 0.6f), Green * 0.6f);
+		Look.Tint *= FMath::Lerp(1.0f, 0.75f, Wet);
+		return Look;
+	}
+
+	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y, const colony::TerrainDress* Dress)
 	{
 		const colony::CellPos Cell{X, Y, 0};
 		// Roads: packed dirt is the gravel and sand layers tinted brown, flagstone the rock layer, broken asphalt dark gravel.
@@ -196,8 +220,8 @@ namespace
 			case colony::Terrain::ShallowWater: return GTerrWaterBed ? FTerrLook(FLinearColor(0.72f, 0.65f, 0.52f), 0.75f, 0.0f, 0.25f, 0.0f) : FTerrLook(FLinearColor(1.1f, 1.1f, 1.1f), 0.5f, 0.0f, 0.0f, 0.7f);
 			case colony::Terrain::Marsh: return FTerrLook(FLinearColor(0.55f, 0.65f, 0.5f), 0.0f, 0.0f, 0.0f, 0.0f);
 			case colony::Terrain::Mud: return FTerrLook(FLinearColor(0.5f, 0.38f, 0.25f), 0.0f, 0.0f, 0.5f, 0.0f);
-			case colony::Terrain::Sand: return FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f);
-			case colony::Terrain::RoughStone: return FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f);
+			case colony::Terrain::Sand: return TerrCovered(FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f), Dress, Cell);
+			case colony::Terrain::RoughStone: return TerrCovered(FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f), Dress, Cell);
 			case colony::Terrain::Rock: return FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f);
 			case colony::Terrain::Soil:
 			case colony::Terrain::Air:  // upper levels only (levels.md); this is the ground
@@ -212,7 +236,7 @@ namespace
 		const FLinearColor Tint = Fertility < 1.0f
 			? FMath::Lerp(Dry, Soil, FMath::Clamp((Fertility - 0.7f) / 0.3f, 0.0f, 1.0f))
 			: FMath::Lerp(Soil, Rich, FMath::Clamp((Fertility - 1.0f) / 0.4f, 0.0f, 1.0f));
-		return FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f);
+		return TerrCovered(FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f), Dress, Cell);
 	}
 
 	/** Triangles with their own vertices (flat shaded), for a procedural mesh section. */
@@ -294,7 +318,7 @@ namespace
 
 	/** The ground of a chunk (section 0) and its roofs (section 1), as vertices in cm from the map's corner. */
 	void TerrBuildChunkMeshes(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, const TArray<uint8>& ThinRoof, bool bTextured,
-		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof)
+		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof, const colony::TerrainDress* Dress)
 	{
 		const int32 MapW = Map.width();
 		const int32 MapH = Map.height();
@@ -343,7 +367,7 @@ namespace
 						{
 							if (bTextured)
 							{
-								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY);
+								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY, Dress);
 								Tint += Look.Tint;
 								Sand += Look.Sand;
 								Rock += Look.Rock;
@@ -1129,7 +1153,7 @@ void UTerrainSubsystem::RebuildChunkGround(int32 ChunkX, int32 ChunkY)
 	FChunk& Chunk = Chunks[ChunkIndex(ChunkX, ChunkY)];
 	FTerrMesh Ground;
 	FTerrMesh Roof;
-	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof);
+	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof, &Sim.terrainDress());
 	Stats.GroundVertices += Ground.Num() - Chunk.GroundVertices;
 	Stats.RoofVertices += Roof.Num() - Chunk.RoofVertices;
 	Chunk.GroundVertices = Ground.Num();
@@ -1486,7 +1510,16 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		return;
 	}
 	const float Rich = FMath::Clamp((Fertility - Cover.MinFertility) / FMath::Max(1.4f - Cover.MinFertility, 0.01f), 0.0f, 1.0f);
-	const float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	if (BuiltSim)
+	{
+		// The terrain rules' cover (docs/design/terrain-rules.md): thin on bare rock and scree, thick in ferny, mossy and
+		// grassy places. Zeros (no cover on this map) leave it as it was.
+		const colony::CellCover C = BuiltSim->terrainDress().cover(Cell);
+		const float Bare = FMath::Max(static_cast<float>(C.bareRock), static_cast<float>(C.scree)) / 255.0f;
+		const float Lush = FMath::Max(FMath::Max(static_cast<float>(C.fern), static_cast<float>(C.grass)), static_cast<float>(C.moss)) / 255.0f;
+		Chance = FMath::Clamp(Chance * FMath::Lerp(1.0f, 0.1f, Bare) * (1.0f + 0.8f * Lush), 0.0f, 1.0f);
+	}
 	for (int32 Try = 0; Try < Cover.PerCell; ++Try)
 	{
 		const uint64 H = TerrHash(static_cast<uint64>(Index) * 8ULL + static_cast<uint64>(Try) + 0x6C8E9CF5ULL);
@@ -1701,7 +1734,7 @@ void UTerrainSubsystem::RebuildAll()
 			const int32 CX = (First + I) % ChunksX;
 			const int32 CY = (First + I) / ChunksX;
 			FTerrChunkBuild& Build = Builds[I];
-			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof);
+			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof, &Core.terrainDress());
 			Build.Plants.SetNum(PlantVisuals.Num());
 			Build.PlantSignature = GatherChunkPlants(CX, CY, &Build.Plants);
 		});

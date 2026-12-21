@@ -1,0 +1,235 @@
+#include "RockKitArtCommandlet.h"
+
+#include "AssetRegistry/AssetData.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "AssetToolsModule.h"
+#include "Engine/Texture2D.h"
+#include "Factories/MaterialFactoryNew.h"
+#include "IAssetTools.h"
+#include "MaterialEditingLibrary.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialExpressionComponentMask.h"
+#include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionLinearInterpolate.h"
+#include "Materials/MaterialExpressionMultiply.h"
+#include "Materials/MaterialExpressionPerInstanceCustomData.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureSampleParameter2D.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialInstanceConstant.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Modules/ModuleManager.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogRockKitArt, Log, All);
+
+namespace
+{
+	const TCHAR* const RockKitFolder = TEXT("/Game/Rim3D/Generated/RockKit");
+	const TCHAR* const RockKitMaterials = TEXT("/Game/Rim3D/Generated/RockKit/Materials");
+
+	bool RockKitSave(UObject* Asset)
+	{
+		UPackage* Package = Asset->GetOutermost();
+		Package->MarkPackageDirty();
+		const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Asset, *File, Args);
+		UE_LOG(LogRockKitArt, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), *File);
+		return bSaved;
+	}
+
+	bool RockKitConnect(UMaterialExpression* From, const TCHAR* FromPin, UMaterialExpression* To, const TCHAR* ToPin)
+	{
+		if (!UMaterialEditingLibrary::ConnectMaterialExpressions(From, FromPin, To, ToPin))
+		{
+			UE_LOG(LogRockKitArt, Error, TEXT("Could not connect %s to %s pin '%s'"), *From->GetName(), *To->GetName(), ToPin);
+			return false;
+		}
+		return true;
+	}
+
+	bool RockKitOutput(UMaterialExpression* From, const TCHAR* FromPin, EMaterialProperty Property)
+	{
+		if (!UMaterialEditingLibrary::ConnectMaterialProperty(From, FromPin, Property))
+		{
+			UE_LOG(LogRockKitArt, Error, TEXT("Could not connect %s to a material output"), *From->GetName());
+			return false;
+		}
+		return true;
+	}
+
+	template <typename T>
+	T* RockKitNode(UMaterial* Material, int32 X, int32 Y)
+	{
+		return Cast<T>(UMaterialEditingLibrary::CreateMaterialExpression(Material, T::StaticClass(), X, Y));
+	}
+
+	UMaterialExpressionConstant* RockKitConstant(UMaterial* Material, float Value, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionConstant>(Material, X, Y);
+		Node->R = Value;
+		return Node;
+	}
+
+	UMaterialExpressionScalarParameter* RockKitScalar(UMaterial* Material, const TCHAR* Name, float Value, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionScalarParameter>(Material, X, Y);
+		Node->ParameterName = Name;
+		Node->DefaultValue = Value;
+		return Node;
+	}
+
+	/** A Lerp node with its three inputs connected. */
+	UMaterialExpressionLinearInterpolate* RockKitLerp(UMaterial* Material, UMaterialExpression* A, UMaterialExpression* B, UMaterialExpression* Alpha, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionLinearInterpolate>(Material, X, Y);
+		RockKitConnect(A, TEXT(""), Node, TEXT("A"));
+		RockKitConnect(B, TEXT(""), Node, TEXT("B"));
+		RockKitConnect(Alpha, TEXT(""), Node, TEXT("Alpha"));
+		return Node;
+	}
+
+	UMaterialExpressionMultiply* RockKitMultiply(UMaterial* Material, UMaterialExpression* A, const TCHAR* APin, UMaterialExpression* B, int32 X, int32 Y)
+	{
+		auto* Node = RockKitNode<UMaterialExpressionMultiply>(Material, X, Y);
+		RockKitConnect(A, APin, Node, TEXT("A"));
+		RockKitConnect(B, TEXT(""), Node, TEXT("B"));
+		return Node;
+	}
+
+	UMaterial* RockKitMaster(IAssetTools& Tools)
+	{
+		const FString Name = TEXT("M_RockPBR");
+		UMaterial* Material = LoadObject<UMaterial>(nullptr, *(FString(RockKitFolder) / Name + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Material)
+		{
+			// Built again on every run, so a fix here reaches the saved material.
+			UMaterialEditingLibrary::DeleteAllMaterialExpressions(Material);
+		}
+		else
+		{
+			Material = Cast<UMaterial>(Tools.CreateAsset(Name, RockKitFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+		}
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->bUsedWithInstancedStaticMeshes = true;
+		Material->bUsedWithNanite = true;
+
+		// Which UV set the maps read.
+		auto* Uv0 = RockKitNode<UMaterialExpressionTextureCoordinate>(Material, -1500, -200);
+		Uv0->CoordinateIndex = 0;
+		auto* Uv1 = RockKitNode<UMaterialExpressionTextureCoordinate>(Material, -1500, -100);
+		Uv1->CoordinateIndex = 1;
+		auto* UvPick = RockKitLerp(Material, Uv0, Uv1, RockKitScalar(Material, TEXT("UseUV1"), 0.0f, -1500, 0), -1200, -100);
+
+		const auto Sample = [Material, UvPick](const TCHAR* Param, int32 Y, const TCHAR* DefaultPath, EMaterialSamplerType Type)
+		{
+			auto* Node = RockKitNode<UMaterialExpressionTextureSampleParameter2D>(Material, -900, Y);
+			Node->ParameterName = Param;
+			Node->Texture = LoadObject<UTexture2D>(nullptr, DefaultPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			Node->SamplerType = Type;
+			RockKitConnect(UvPick, TEXT(""), Node, TEXT("UVs"));
+			return Node;
+		};
+		// The grey maps are masks (linear); GunArt made T_GunMaskWhite for M_GunPBR's mask defaults.
+		auto* Base = Sample(TEXT("BaseColorMap"), -400, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), SAMPLERTYPE_Color);
+		auto* Normal = Sample(TEXT("NormalMap"), -100, TEXT("/Engine/EngineMaterials/DefaultNormal.DefaultNormal"), SAMPLERTYPE_Normal);
+		auto* Orm = Sample(TEXT("ORMMap"), 300, TEXT("/Game/Rim3D/Generated/Guns/T_GunMaskWhite.T_GunMaskWhite"), SAMPLERTYPE_Masks);
+		const auto Channel = [Material, Orm](bool R, bool G, bool B, int32 Y)
+		{
+			auto* Mask = RockKitNode<UMaterialExpressionComponentMask>(Material, -600, Y);
+			Mask->R = R;
+			Mask->G = G;
+			Mask->B = B;
+			Mask->A = false;
+			RockKitConnect(Orm, TEXT("RGB"), Mask, TEXT(""));
+			return Mask;
+		};
+		auto* Occlusion = Channel(true, false, false, 300);
+		auto* Roughness = Channel(false, true, false, 400);
+		auto* Metallic = Channel(false, false, true, 500);
+
+		// The kit's own staining (vertex colour), by VertexTint.
+		auto* Paint = RockKitNode<UMaterialExpressionVertexColor>(Material, -900, -700);
+		auto* PaintMix = RockKitLerp(Material, RockKitConstant(Material, 1.0f, -900, -600), Paint, RockKitScalar(Material, TEXT("VertexTint"), 1.0f, -900, -500), -600, -650);
+		auto* Painted = RockKitMultiply(Material, Base, TEXT("RGB"), PaintMix, -400, -500);
+
+		// Moss (custom data 0): towards MossColor by MossStrength.
+		auto* Moss = RockKitNode<UMaterialExpressionPerInstanceCustomData>(Material, -900, -1000);
+		Moss->DataIndex = 0;
+		auto* MossColor = RockKitNode<UMaterialExpressionVectorParameter>(Material, -900, -1200);
+		MossColor->ParameterName = TEXT("MossColor");
+		MossColor->DefaultValue = FLinearColor(0.11f, 0.16f, 0.05f);
+		auto* MossAmount = RockKitMultiply(Material, Moss, TEXT(""), RockKitScalar(Material, TEXT("MossStrength"), 0.7f, -900, -900), -600, -950);
+		auto* Mossed = RockKitLerp(Material, Painted, MossColor, MossAmount, -250, -800);
+
+		// Wet (custom data 1): darker (x WetDarken) and glossier (roughness x WetGloss) at 1.
+		auto* Wet = RockKitNode<UMaterialExpressionPerInstanceCustomData>(Material, -900, 700);
+		Wet->DataIndex = 1;
+		auto* Dry = RockKitConstant(Material, 1.0f, -900, 800);
+		auto* DarkMix = RockKitLerp(Material, Dry, RockKitScalar(Material, TEXT("WetDarken"), 0.6f, -900, 900), Wet, -600, 850);
+		auto* GlossMix = RockKitLerp(Material, Dry, RockKitScalar(Material, TEXT("WetGloss"), 0.35f, -900, 1000), Wet, -600, 950);
+		auto* BaseOut = RockKitMultiply(Material, Mossed, TEXT(""), DarkMix, -100, -700);
+		auto* RoughOut = RockKitMultiply(Material, Roughness, TEXT(""), GlossMix, -100, 400);
+
+		bool bOk = RockKitOutput(BaseOut, TEXT(""), MP_BaseColor);
+		bOk &= RockKitOutput(Normal, TEXT("RGB"), MP_Normal);
+		bOk &= RockKitOutput(RoughOut, TEXT(""), MP_Roughness);
+		bOk &= RockKitOutput(Metallic, TEXT(""), MP_Metallic);
+		bOk &= RockKitOutput(Occlusion, TEXT(""), MP_AmbientOcclusion);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		RockKitSave(Material);
+		return bOk ? Material : nullptr;
+	}
+}
+
+URockKitArtCommandlet::URockKitArtCommandlet()
+{
+	IsClient = false;
+	IsEditor = true;
+	IsServer = false;
+	LogToConsole = true;
+}
+
+int32 URockKitArtCommandlet::Main(const FString& Params)
+{
+	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+	UMaterial* Master = RockKitMaster(Tools);
+	if (!Master)
+	{
+		UE_LOG(LogRockKitArt, Error, TEXT("M_RockPBR was not made"));
+		return 1;
+	}
+	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+	Registry.ScanPathsSynchronous({FString(RockKitMaterials)}, true);
+	TArray<FAssetData> Found;
+	Registry.GetAssetsByPath(FName(RockKitMaterials), Found, true);
+	int32 Moved = 0;
+	for (const FAssetData& Data : Found)
+	{
+		UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(Data.GetAsset());
+		if (!Instance)
+		{
+			continue;
+		}
+		// GunArt set UseORM on M_GunPBR; M_RockPBR always reads the ORM map, and the parameter names of the maps are the same.
+		Instance->SetParentEditorOnly(Master);
+		const bool bWaterfall = Instance->GetName().StartsWith(TEXT("MI_WF_"));
+		Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("UseUV1")), bWaterfall ? 1.0f : 0.0f);
+		Instance->PostEditChange();
+		RockKitSave(Instance);
+		++Moved;
+	}
+	UE_LOG(LogRockKitArt, Display, TEXT("RockKitArt: M_RockPBR made, %d kit material(s) moved onto it"), Moved);
+	return Moved > 0 ? 0 : 1;
+}
