@@ -108,7 +108,7 @@ TEST_CASE("sound: events turn into cues") {
     shot.x = 10; shot.y = 20; shot.z = 1.5f;
     auto plays = soundTestPlay(db, shot);
     if (plays.size() != 1) { CHECK(plays.size() == 1); return; }
-    CHECK(plays[0].cue == "Shot_Rifle");
+    CHECK(plays[0].cue == "AG_Shot_BoltActionRifle");
     CHECK(plays[0].hasPos);
     CHECK(plays[0].x == doctest::Approx(10.0f));
     CHECK(plays[0].z == doctest::Approx(1.5f));
@@ -587,7 +587,7 @@ TEST_CASE("sound: every gun sounds like itself") {
     shot.def = db.idOf("Things", "Gun_PumpShotgun");
     const auto pumped = soundTestPlay(db, shot);
     if (pumped.size() != 3) { CHECK(pumped.size() == 3); return; }
-    CHECK(pumped[0].cue == "Shot_Shotgun");
+    CHECK(pumped[0].cue == "AG_Shot_PumpShotgun");
     CHECK(pumped[2].cue == "Gun_Pump");
     CHECK(pumped[2].delay > 0.2f);
 }
