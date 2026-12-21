@@ -75,10 +75,11 @@ namespace
 	/** The steady clock's step for a test (s); nought: always real time. */
 	double SmokeSteadyStepFor(const FString& Test)
 	{
-		// Played by a person, or a measure of the frame rate itself.
-		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd")};
+		// Played by a person, or a measure of the frame rate itself. And parkour: a slow frame left the climber stuck on the
+		// wall top (12-22), a real bug that this clock would have hidden; its checks already allow for a frame's length.
+		static const TCHAR* const Real[] = {TEXT("creator"), TEXT("showcase"), TEXT("compare"), TEXT("battle"), TEXT("perf"), TEXT("crowd"), TEXT("parkour")};
 		// Judge the drawn body from frame to frame, or how things fall: the fine step.
-		static const TCHAR* const Fine[] = {TEXT("jump"), TEXT("parkour"), TEXT("motion"), TEXT("moves"), TEXT("idle"), TEXT("melee"),
+		static const TCHAR* const Fine[] = {TEXT("jump"), TEXT("motion"), TEXT("moves"), TEXT("idle"), TEXT("melee"),
 			TEXT("finishers"), TEXT("fights"), TEXT("carry"), TEXT("hurt"), TEXT("feel"), TEXT("gore"), TEXT("mechs"), TEXT("aircraft"),
 			TEXT("freehand"), TEXT("duel"), TEXT("holes")};
 		const auto Is = [&Test](const TCHAR* Name) { return Test == Name; };
@@ -1473,7 +1474,7 @@ void USmokeTestSubsystem::StartSteadyClock()
 	const double Step = SmokeSteadyStepFor(TestName);
 	if (Step <= 0.0)
 	{
-		Notes.Add(TEXT("Steady clock: not used by this test (played by hand, or it measures the frame rate)"));
+		Notes.Add(TEXT("Steady clock: not used by this test (docs/setup/steady-clock.md)"));
 		return;
 	}
 	if (!GameClock::StartSteady(Step))

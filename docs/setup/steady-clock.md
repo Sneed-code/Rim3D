@@ -24,9 +24,9 @@ of play, real seconds, `missedFrames`: must be 0). Frame rates in the results st
 
 | Step | Tests |
 |---|---|
-| 1/60 s | jump, parkour, motion, moves, idle, melee, finishers, fights, carry, hurt, feel, gore, mechs, aircraft, freehand, holes, duel with `-DuelWatch` |
+| 1/60 s | jump, motion, moves, idle, melee, finishers, fights, carry, hurt, feel, gore, mechs, aircraft, freehand, holes, duel with `-DuelWatch` |
 | 1/30 s (one sim step) | every other test |
-| never | creator, showcase, compare, duel and gunrange by hand, scenes from the Debug page; battle, perf and crowd (they measure the frame rate) |
+| never | creator, showcase, compare, duel and gunrange by hand, scenes from the Debug page; battle, perf and crowd (they measure the frame rate); parkour (below) |
 
 A slow PC takes longer: at 15 frames a second a 1/60 test plays at a quarter speed. Every 5 seconds the harness works out
 whether the play left fits in 80% of the time limit. If not it loosens the step to 1/30, then to real time, and writes
@@ -48,6 +48,8 @@ to `GameClock` first.**
 
 - Checks of how long our code takes stay real: fire's ground chunk, horizon's first build, sky's snow chunk.
 - It hides no bug that shows on a PC at 30 or 60 frames a second or more. It does hide bugs that need a frame longer than
-  the step, such as a pop after a hitch. Runs with the switch off still see those.
+  the step, such as a pop after a hitch. This is not theory: the climber stuck on a wall top (12-22) came from one slow
+  frame. So parkour stays in real time (its checks already allow for a frame's length), and an odd run with
+  `-NoSteadyClock` is worth it for any test of movement.
 - With it on, the slow-frame allowances in `smoke-switches.md` for jump, melee and gunrange never apply, so those checks
   are at their strictest. (After a loosening to real time they apply again.)
