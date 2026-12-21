@@ -1313,14 +1313,25 @@ void ruinGenApplyStructuralDecayAndWeathering(const TerrainGrid& grid,
                 }
             }
 
-            // Stairs / broken concrete stairs connecting storey (st-1) -> st
+            // Stairs / broken concrete stairs connecting storey (st-1) -> st (only when stairwell walls/floors survived!)
             if (stairLx >= 0 && rngUpper.unit() < rules.brokenStairsChance_) {
+                int stairSupport = 0;
+                for (int dy = -1; dy <= 3; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int nx = stairLx + dx;
+                        const int ny = stairLy + dy;
+                        if (sg.inLocal(nx, ny) &&
+                            (prevStoreyWallH[sg.lidx(nx, ny)] >= 2.0f || upperFloorMask[sg.lidx(nx, ny)] != 0)) {
+                            ++stairSupport;
+                        }
+                    }
+                }
                 const int gx = sg.originX + stairLx;
                 const int gy = sg.originY + stairLy;
                 if (st == 1 && ruinGenCanPlaceThing(grid, rules, sg, gx, gy, 1, 3)) {
                     ruinGenPlaceThing(grid, rules, site, sg, "Stairs", mat.defName_, gx, gy, 0, 1, 3, 0.0f,
                                       rules.stairsHp_, rngUpper.range(0.25f, 0.72f), true, DamagedMaterialFlag::Damaged);
-                } else {
+                } else if (st >= 2 && stairSupport >= 4) {
                     const int bsIdx = (rngUpper.below(2) == 0 && brokenStairsIdxA >= 0) ? brokenStairsIdxA : brokenStairsIdxB;
                     if (bsIdx >= 0) {
                         const float wx = static_cast<float>(gx) + 0.5f;

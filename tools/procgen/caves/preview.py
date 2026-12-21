@@ -159,7 +159,7 @@ def make_sunbeam_mat():
     sub.inputs[0].default_value = 1.0
     mul = nt.nodes.new("ShaderNodeMath")
     mul.operation = "MULTIPLY"
-    mul.inputs[1].default_value = 0.20
+    mul.inputs[1].default_value = 0.06
     nt.links.new(lw.outputs["Facing"], sub.inputs[1])
     nt.links.new(sub.outputs[0], mul.inputs[0])
     nt.links.new(mul.outputs[0], mix.inputs["Fac"])
@@ -276,31 +276,42 @@ def pick_camera(data, view_mode):
         return Vector((cx + 35, cy - 55, 42)), Vector((cx, cy, 18)), 34, False
 
     if view_mode == "cenote_rim":
-        cen = next((f for f in features if f["kind"] == "Cenote"), None)
-        if cen:
+        # Pick the cenote with the cleanest low-to-medium rim so the circular turquoise pool fills the frame!
+        cens = [f for f in features if f["kind"] == "Cenote"]
+        if cens:
+            def cen_rim_h(c):
+                gx, gy = max(0, min(w - 1, int(c["centerX"]))), max(0, min(h - 1, int(c["centerY"])))
+                return rock_h[gy * w + gx]
+            cen = min(cens, key=cen_rim_h)
             fx, fy, rad = cen["centerX"], cen["centerY"], max(4.5, cen["radiusM"])
-            # Find a rim spot slightly higher than the water looking cleanly down into the circular cenote pool
+            # Stand just inside the upper open rim edge looking cleanly down at 50 deg across the turquoise pool
             best_eye = None
             for ang_deg in range(0, 360, 15):
                 a = math.radians(ang_deg)
-                rx = fx + math.cos(a) * (rad + 2.2)
-                ry = fy + math.sin(a) * (rad + 2.2)
-                gx, gy = max(0, min(w - 1, int(rx))), max(0, min(h - 1, int(ry)))
-                if terrain[gy * w + gx] == 3:
-                    top_z = ground_h[gy * w + gx] + rock_h[gy * w + gx]
-                    err = abs((top_z - water_table) - 11.0)
-                    if best_eye is None or err < best_eye[0]:
-                        best_eye = (err, Vector((rx, ry, top_z + 3.2)))
-            eye = best_eye[1] if best_eye else Vector((fx + rad + 2.5, fy - rad - 2.5, water_table + 13.0))
-            look = Vector((fx, fy, water_table + 0.3))
-            return eye, look, 24, False
+                rx = fx + math.cos(a) * (rad * 0.72)
+                ry = fy + math.sin(a) * (rad * 0.72)
+                if is_open(rx, ry):
+                    # Check rim height just outside this edge
+                    ox = max(0, min(w - 1, int(fx + math.cos(a) * (rad + 1.5))))
+                    oy = max(0, min(h - 1, int(fy + math.sin(a) * (rad + 1.5))))
+                    rh_here = rock_h[oy * w + ox]
+                    eye_z = water_table + max(7.5, min(14.0, rh_here * 0.55))
+                    if best_eye is None or rh_here < best_eye[0]:
+                        best_eye = (rh_here, Vector((rx, ry, eye_z)))
+            eye = best_eye[1] if best_eye else Vector((fx + rad * 0.7, fy - rad * 0.7, water_table + 10.5))
+            look = Vector((fx - (eye.x - fx) * 0.25, fy - (eye.y - fy) * 0.25, water_table + 0.1))
+            return eye, look, 22, False
 
     if view_mode == "cenote_water":
-        cen = next((f for f in features if f["kind"] == "Cenote"), None)
-        if cen:
+        cens = [f for f in features if f["kind"] == "Cenote"]
+        if cens:
+            def cen_rim_h(c):
+                gx, gy = max(0, min(w - 1, int(c["centerX"]))), max(0, min(h - 1, int(c["centerY"])))
+                return rock_h[gy * w + gx]
+            cen = min(cens, key=cen_rim_h)
             fx, fy, rad = cen["centerX"], cen["centerY"], max(4.5, cen["radiusM"])
-            eye = Vector((fx - rad * 0.45, fy - rad * 0.40, water_table + 1.05))
-            look = Vector((fx + rad * 0.45, fy + rad * 0.45, water_table + 6.5))
+            eye = Vector((fx - rad * 0.42, fy - rad * 0.36, water_table + 0.95))
+            look = Vector((fx + rad * 0.35, fy + rad * 0.35, water_table + 7.2))
             return eye, look, 20, False
 
     if view_mode == "interior_mine":
@@ -326,8 +337,8 @@ def pick_camera(data, view_mode):
             in_dir = Vector((px - ex, py - ey, 0.0)).normalized()
             side = Vector((-in_dir.y, in_dir.x, 0.0))
             gz = gz_at(cone["x"], cone["y"])
-            eye = Vector((cone["x"], cone["y"], gz + 1.65)) - in_dir * 7.0 + side * 0.40
-            look = Vector((cone["x"], cone["y"], gz + 1.40))
+            eye = Vector((cone["x"], cone["y"], gz + 1.55)) - in_dir * 4.6 + side * 0.35
+            look = Vector((cone["x"], cone["y"], gz + 1.35))
             return eye, look, 25, True
 
     if view_mode == "interior_skylight":
@@ -898,11 +909,28 @@ def build_scene(json_path, out_path, view_mode):
         # Explorer warm headlamp near camera so dark natural passages & collapsed mines read crisply against dark fog
         hl = bpy.data.lights.new("ExplorerLamp", "POINT")
         hl.color = (1.0, 0.76, 0.46) if view_mode == "interior_collapse" else (0.96, 0.86, 0.72)
-        hl.energy = 145.0 if view_mode == "interior_tunnel" else (120.0 if view_mode == "interior_chamber" else 175.0)
+        hl.energy = 145.0 if view_mode == "interior_tunnel" else (120.0 if view_mode == "interior_chamber" else 220.0)
         hl.shadow_soft_size = 0.28
         hlo = bpy.data.objects.new("ExplorerLamp", hl)
         hlo.location = cam_eye + (cam_look - cam_eye).normalized() * 0.8 + Vector((0.35, 0.0, 0.35))
         scene.collection.objects.link(hlo)
+
+    if view_mode in ("cenote_rim", "cenote_water"):
+        # Overhead tropical sun bounce + turquoise water caustic fill inside the deep karst cenote well
+        cen_l = bpy.data.lights.new("CenoteSkyFill", "AREA")
+        cen_l.color = (0.72, 0.96, 1.0)
+        cen_l.energy = 2600.0
+        cen_l.size = 7.0
+        cen_o = bpy.data.objects.new("CenoteSkyFill", cen_l)
+        cen_o.location = (cam_look.x, cam_look.y, water_table + 12.0)
+        scene.collection.objects.link(cen_o)
+        w_l = bpy.data.lights.new("CenoteWaterBounce", "POINT")
+        w_l.color = (0.18, 0.78, 0.74)
+        w_l.energy = 420.0
+        w_l.shadow_soft_size = 1.5
+        w_o = bpy.data.objects.new("CenoteWaterBounce", w_l)
+        w_o.location = (cam_look.x, cam_look.y, water_table + 1.6)
+        scene.collection.objects.link(w_o)
 
     if len(bm_beams.verts) > 0:
         me_beams = bpy.data.meshes.new("SkylightBeams")
@@ -991,10 +1019,10 @@ def build_scene(json_path, out_path, view_mode):
     nt.nodes["Background"].inputs["Strength"].default_value = 0.04 if is_interior else 0.40
 
     sun_d = bpy.data.lights.new("Sun", "SUN")
-    sun_d.energy = 4.2 if view_mode == "interior_skylight" else 3.4
+    sun_d.energy = 4.2 if view_mode in ("interior_skylight", "cenote_rim", "cenote_water") else 3.4
     sun_d.angle = math.radians(1.4)
     sun_o = bpy.data.objects.new("Sun", sun_d)
-    sun_o.rotation_euler = Euler((math.radians(16 if view_mode == "interior_skylight" else 48), 0.0, math.radians(38)))
+    sun_o.rotation_euler = Euler((math.radians(14 if view_mode in ("interior_skylight", "cenote_rim", "cenote_water") else 48), 0.0, math.radians(38)))
     scene.collection.objects.link(sun_o)
 
     # ---------- 6. Camera ----------
@@ -1024,7 +1052,7 @@ def build_scene(json_path, out_path, view_mode):
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 92
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.exposure = -0.35 if is_interior else -2.0
+    scene.view_settings.exposure = -0.35 if is_interior else (-0.85 if view_mode in ("cenote_rim", "cenote_water") else -2.0)
     scene.render.filepath = os.path.abspath(out_path)
     bpy.ops.render.render(write_still=True)
     print(f"Rendered {out_path} ({view_mode}, eye={tuple(round(v, 1) for v in cam_eye)}, "

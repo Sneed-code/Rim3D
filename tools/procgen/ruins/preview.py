@@ -698,8 +698,13 @@ if terrain:
     bm.free()
     tob = bpy.data.objects.new("Terrain", me)
     scene.collection.objects.link(tob)
-    min_h = min(heights) - 0.15
-    add_box("HorizonGround", (tw * 0.5, th * 0.5, min_h - 0.5), (tw + 280.0, th + 280.0, 0.5), (0, 0, 0), mat_grass)
+    # Seamless 4-strip grass horizon apron OUTSIDE [0..tw] x [0..th] so deep carved trenches/craters are NEVER clipped!
+    avg_h = sum(heights) / max(1, len(heights)) - 0.05
+    apron = 140.0
+    add_box("HorizonS", (tw * 0.5, -apron * 0.5, avg_h - 0.5), (tw + 2 * apron, apron, 0.5), (0, 0, 0), mat_grass)
+    add_box("HorizonN", (tw * 0.5, th + apron * 0.5, avg_h - 0.5), (tw + 2 * apron, apron, 0.5), (0, 0, 0), mat_grass)
+    add_box("HorizonW", (-apron * 0.5, th * 0.5, avg_h - 0.5), (apron, th, 0.5), (0, 0, 0), mat_grass)
+    add_box("HorizonE", (tw + apron * 0.5, th * 0.5, avg_h - 0.5), (apron, th, 0.5), (0, 0, 0), mat_grass)
 else:
     add_box("GroundBackdrop", (20.0, 20.0, -0.5), (300, 300, 0.5), (0, 0, 0), mat_grass)
 
@@ -875,8 +880,8 @@ for s in DATA["sites"]:
             mat_bs = get_scanned_mat("bstair", surface_group="weathered_concrete", moss=p["moss"], soot=p["soot"])
             add_stairs(f"s{s['id']}_bst_{i}", loc, p["yawDeg"], 2.7 * sc[2], mat_bs, broken=True)
         elif grp == "rubble_cone":
-            # Match rubble cone surface family to the site's masonry/concrete so cones look fallen from the actual walls!
-            rc_grp = s.get("primarySurfaceGroup", "rubble_ground")
+            # Match rubble cone surface family cleanly (avoid salmon plaster on concrete tenements!)
+            rc_grp = "weathered_concrete" if s.get("storeys", 1) >= 2 else s.get("primarySurfaceGroup", "rubble_ground")
             mat_rc = get_scanned_mat("rcone", surface_group=rc_grp, moss=p["moss"] * 0.8, soot=p["soot"], tile_m=1.6, seed_hash=s["id"] + (i % 2))
             add_rubble_cone(f"s{s['id']}_rcone_{i}", loc, 1.15 * sc[0], 1.05 * sc[1], 1.05 * sc[2], p["yawDeg"], mat_rc)
         elif grp == "puddle":
