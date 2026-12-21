@@ -1,0 +1,40 @@
+#!/opt/bpy45/bin/python -I
+"""Cloud stand-in for the Blender command line: runs scripts in the pip bpy 5.3.1 module (headless)."""
+import os, runpy, sys
+args = sys.argv[1:]
+after = []
+if "--" in args:
+    i = args.index("--"); after = args[i:]; args = args[:i]
+if "--version" in args or "-v" in args:
+    import bpy; print("Blender " + bpy.app.version_string); sys.exit(0)
+import bpy
+todo = []
+i = 0
+while i < len(args):
+    a = args[i]
+    if a in ("-b", "--background", "--factory-startup", "-noaudio", "--noaudio", "--disable-autoexec", "-y", "--enable-autoexec", "-Y", "--quiet", "-q"):
+        pass
+    elif a in ("-P", "--python"):
+        i += 1; todo.append(("file", args[i]))
+    elif a == "--python-expr":
+        i += 1; todo.append(("expr", args[i]))
+    elif a in ("-t", "--threads", "-E", "--engine", "-o", "--render-output", "-F", "--render-format", "-x", "--use-extension", "--log-level", "--log"):
+        i += 1  # options with a value: ignored except engine is left to the script
+    elif a in ("-f", "--render-frame", "-a", "--render-anim", "--python-exit-code"):
+        if a in ("-f", "--render-frame", "--python-exit-code"): i += 1
+    elif a.endswith(".blend"):
+        bpy.ops.wm.open_mainfile(filepath=os.path.abspath(a))
+    i += 1
+sys.argv = [sys.argv[0]] + after
+code = 0
+for kind, val in todo:
+    try:
+        if kind == "file":
+            runpy.run_path(val, run_name="__main__")
+        else:
+            exec(val, {"__name__": "__main__", "bpy": bpy})
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+    except Exception:
+        import traceback; traceback.print_exc(); code = 1
+sys.exit(code)
