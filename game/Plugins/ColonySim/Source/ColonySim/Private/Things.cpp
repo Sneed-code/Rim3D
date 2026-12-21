@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
@@ -576,6 +577,25 @@ void Things::destroy(Entity thing) {
     despawn(thing);
     report(EventType::ThingDestroyed, thing);
     registry_.destroy(thing);
+}
+
+bool Things::holeInstead(Entity building) {
+    if (!registry_.valid(building) || !registry_.all_of<Thing, Footprint>(building) || registry_.all_of<ConstructionSite>(building) ||
+        !defs_->get(registry_.get<Thing>(building).def).flag("building.holeWhenBroken")) {
+        return false;
+    }
+    if (HitPoints* hp = registry_.try_get<HitPoints>(building)) {
+        hp->current = std::max(hp->current, 0);
+    }
+    return true;
+}
+
+bool Things::holed(Entity building) const {
+    if (!registry_.valid(building) || !registry_.all_of<Thing>(building) || registry_.all_of<ConstructionSite>(building)) {
+        return false;
+    }
+    const HitPoints* hp = registry_.try_get<HitPoints>(building);
+    return hp != nullptr && hp->current <= 0 && defs_->get(registry_.get<Thing>(building).def).flag("building.holeWhenBroken");
 }
 
 void Things::report(EventType type, Entity thing, CellPos cell) {

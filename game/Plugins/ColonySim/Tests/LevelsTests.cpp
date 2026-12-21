@@ -181,12 +181,13 @@ TEST_CASE("Levels: buildings and items go on an upper level only where a floor i
     CHECK(sim->things().spawn("Wall", CellPos{12, 12, 1}) == kNoEntity);   // air
     CHECK(sim->things().spawn("Steel", CellPos{12, 13, 1}) == kNoEntity);  // air
     CHECK(levelsFloor(*sim, 10, 10, 16, 16) == 49);
-    const Entity wall = sim->things().spawn("Wall", CellPos{12, 12, 1});
+    // Over the ring's wall, so it stands on one (a wall upstairs on nothing falls: structure-support.md).
+    const Entity wall = sim->things().spawn("Wall", CellPos{10, 12, 1});
     LEVELS_REQUIRE(wall != kNoEntity);
-    CHECK(sim->map().buildingAt(CellPos{12, 12, 1}) == wall);
+    CHECK(sim->map().buildingAt(CellPos{10, 12, 1}) == wall);
     CHECK(sim->map().buildingAt(CellPos{12, 12, 0}) == kNoEntity);
-    CHECK_FALSE(sim->map().walkable(CellPos{12, 12, 1}));
-    CHECK(sim->map().walkable(CellPos{12, 12, 0}));
+    CHECK_FALSE(sim->map().walkable(CellPos{10, 12, 1}));
+    CHECK(sim->map().walkable(CellPos{12, 12, 1}));
     const Entity steel = sim->things().spawn("Steel", CellPos{12, 13, 1});
     LEVELS_REQUIRE(steel != kNoEntity);
     CHECK(sim->things().itemsAt(CellPos{12, 13, 1}).size() == 1);
@@ -202,7 +203,7 @@ TEST_CASE("Levels: buildings and items go on an upper level only where a floor i
 
     // A floor with something on it stays.
     std::string why;
-    CHECK_FALSE(sim->upperFloors().remove(CellPos{12, 12, 1}, &why));
+    CHECK_FALSE(sim->upperFloors().remove(CellPos{10, 12, 1}, &why));
     CHECK(why == "a building stands on it");
     CHECK_FALSE(sim->upperFloors().remove(CellPos{12, 13, 1}, &why));
     CHECK(why == "something lies on it");

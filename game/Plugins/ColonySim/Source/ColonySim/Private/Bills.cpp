@@ -132,6 +132,10 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
         recipe.smeltFraction = def.number("smelt", 0.0);
         recipe.fuelUsesSet = static_cast<int>(def.integer("fuelUses", 0));
         recipe.stuffFromIngredient = def.flag("productsMadeOfIngredient") || def.flag("productStuffFromIngredient");
+        if (def.has("aircraft")) {
+            recipe.aircraft = defs_.idOf("Things", def.text("aircraft"));
+        }
+        recipe.repairAircraft = static_cast<float>(def.number("repairAircraft", 0.0));
         for (const std::string& name : def.keys("products")) {
             const DefId item = defs_.idOf("Things", name);
             if (item.valid()) {
