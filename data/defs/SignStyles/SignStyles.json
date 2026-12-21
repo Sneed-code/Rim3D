@@ -1,0 +1,151 @@
+[
+ {
+  "defName": "SignStyleBase",
+  "abstract": true,
+  "source": "ours",
+  "mount": "fascia",
+  "widthM": [1.2, 3.0],
+  "heightM": [0.5, 0.9],
+  "depthM": 0.08,
+  "lines": 1,
+  "letterCase": "upper",
+  "light": "none",
+  "flickerChance": 0.0,
+  "deadLetterChance": 0.0,
+  "wearM": [0.15, 0.6],
+  "background": "palette",
+  "secondary": true,
+  "fonts": ["BebasNeue", "Oswald", "Anton", "FjallaOne", "BarlowCondensed"],
+  "districts": { "HA": 1, "CC": 1, "ST": 1, "NA": 1, "DC": 1, "FU": 1, "HG": 1, "PA": 1, "GB": 1 },
+  "ours": ["Sign kinds for Thalassa shop fronts (sneed 2026-12-21). Sizes are real-world shop sign sizes in metres; the text and colours are drawn by the game (sign texture baker), not modelled."]
+ },
+ {
+  "defName": "FasciaPanel", "parent": "SignStyleBase", "label": "painted fascia board",
+  "mount": "fascia", "fill": [0.8, 0.98], "heightM": [0.55, 0.9], "lines": 2, "secondary": false,
+  "fonts": ["BebasNeue", "Oswald", "Anton", "FjallaOne", "AlfaSlabOne", "Rye", "PassionOne", "Staatliches", "ArchivoBlack", "Righteous", "BarlowCondensed", "YesevaOne"],
+  "wearM": [0.2, 0.85],
+  "districts": { "HA": 1.2, "CC": 0.8, "ST": 1.2, "NA": 1.2, "DC": 1.2, "FU": 1.3, "HG": 0.7, "PA": 0.4, "GB": 1.3 }
+ },
+ {
+  "defName": "FasciaLightbox", "parent": "SignStyleBase", "label": "backlit fascia box",
+  "mount": "fascia", "fill": [0.7, 0.95], "heightM": [0.6, 1.0], "depthM": 0.18, "lines": 2, "secondary": false,
+  "light": "backlit", "flickerChance": 0.08, "deadLetterChance": 0.0,
+  "fonts": ["Oswald", "BebasNeue", "RussoOne", "Teko", "NotoSans", "Audiowide", "BarlowCondensed", "ArchivoBlack"],
+  "background": "palette", "wearM": [0.1, 0.5],
+  "districts": { "HA": 1, "CC": 1.2, "ST": 1.3, "NA": 0.8, "DC": 0.5, "FU": 0.8, "HG": 0.6, "PA": 0.3, "GB": 0.4 }
+ },
+ {
+  "defName": "ChannelLetters", "parent": "SignStyleBase", "label": "raised lit letters",
+  "mount": "fascia", "fill": [0.45, 0.8], "heightM": [0.35, 0.6], "depthM": 0.08, "lines": 1, "secondary": false,
+  "light": "halo", "letterCase": "asis",
+  "fonts": ["Cinzel", "PoiretOne", "Limelight", "AbrilFatface", "Gruppo", "Orbitron", "YesevaOne", "Righteous"],
+  "background": "none", "wearM": [0.05, 0.25],
+  "districts": { "HA": 0.4, "CC": 1.6, "ST": 0.4, "NA": 0.3, "DC": 0.1, "FU": 0.2, "HG": 1.8, "PA": 1.5, "GB": 0 }
+ },
+ {
+  "defName": "BrassPlaque", "parent": "SignStyleBase", "label": "brass plaque",
+  "mount": "pier", "widthM": [0.4, 0.7], "heightM": [0.3, 0.5], "depthM": 0.02, "lines": 3, "letterCase": "asis",
+  "fonts": ["Cinzel", "CinzelDecorative", "YesevaOne", "AbrilFatface"],
+  "background": "brass", "wearM": [0.05, 0.4],
+  "districts": { "HA": 0.3, "CC": 1.5, "ST": 0.2, "NA": 0.5, "DC": 0, "FU": 0.2, "HG": 2, "PA": 2.5, "GB": 0 }
+ },
+ {
+  "defName": "BladeLightbox", "parent": "SignStyleBase", "label": "projecting lightbox",
+  "mount": "projecting", "widthM": [0.45, 0.75], "heightM": [1.6, 3.2], "depthM": 0.22, "lines": 1, "vertical": true,
+  "light": "backlit", "flickerChance": 0.12,
+  "fonts": ["BebasNeue", "Oswald", "Anton", "Teko", "SixCaps", "Staatliches"],
+  "wearM": [0.15, 0.6],
+  "districts": { "HA": 1.5, "CC": 1, "ST": 1.2, "NA": 1, "DC": 0.8, "FU": 0.7, "HG": 0.3, "PA": 0, "GB": 0.2 }
+ },
+ {
+  "defName": "BladeEnamel", "parent": "SignStyleBase", "label": "projecting enamel sign",
+  "mount": "projecting", "widthM": [0.5, 0.9], "heightM": [0.5, 1.4], "depthM": 0.04, "lines": 2,
+  "fonts": ["AlfaSlabOne", "Rye", "FjallaOne", "BebasNeue", "SpecialElite", "PassionOne"],
+  "wearM": [0.3, 0.9],
+  "districts": { "HA": 1.2, "CC": 0.6, "ST": 1, "NA": 1.4, "DC": 1.2, "FU": 1.3, "HG": 0.6, "PA": 0.2, "GB": 1 }
+ },
+ {
+  "defName": "HangingBoard", "parent": "SignStyleBase", "label": "hanging board",
+  "mount": "hanging", "widthM": [0.6, 1.0], "heightM": [0.4, 0.7], "depthM": 0.04, "lines": 2, "letterCase": "asis",
+  "fonts": ["Lobster", "Rye", "KaushanScript", "YesevaOne", "AbrilFatface", "MarckScript", "Pacifico"],
+  "light": "spot", "wearM": [0.2, 0.7],
+  "districts": { "HA": 1, "CC": 1, "ST": 0.8, "NA": 0.8, "DC": 0.6, "FU": 0.4, "HG": 1.5, "PA": 0.6, "GB": 1 }
+ },
+ {
+  "defName": "NeonScript", "parent": "SignStyleBase", "label": "neon tube script",
+  "mount": "wallOrWindow", "widthM": [0.9, 2.2], "heightM": [0.35, 0.8], "depthM": 0.05, "lines": 1, "letterCase": "asis",
+  "light": "neon", "flickerChance": 0.25, "deadLetterChance": 0.2,
+  "fonts": ["Pacifico", "Sacramento", "Neonderthaw", "TiltNeon", "Monoton", "GreatVibes", "Lobster", "KaushanScript"],
+  "background": "none", "wearM": [0.05, 0.3],
+  "districts": { "HA": 1.4, "CC": 1, "ST": 0.8, "NA": 1.2, "DC": 1.3, "FU": 0.6, "HG": 0.5, "PA": 0, "GB": 0.2 }
+ },
+ {
+  "defName": "BulbMarquee", "parent": "SignStyleBase", "label": "bulb marquee",
+  "mount": "fascia", "fill": [0.6, 0.9], "heightM": [0.7, 1.1], "depthM": 0.2, "lines": 1, "secondary": false,
+  "light": "bulbs", "flickerChance": 0.15, "deadLetterChance": 0.35,
+  "fonts": ["Bungee", "BungeeInline", "Shrikhand", "Limelight", "AlfaSlabOne", "Fascinate", "Righteous"],
+  "wearM": [0.2, 0.6],
+  "districts": { "HA": 1.3, "CC": 0.8, "ST": 0.8, "NA": 1, "DC": 0.8, "FU": 0.5, "HG": 0.2, "PA": 0, "GB": 0 }
+ },
+ {
+  "defName": "LedTicker", "parent": "SignStyleBase", "label": "LED ticker",
+  "mount": "fasciaStrip", "fill": [0.4, 0.8], "heightM": [0.18, 0.3], "depthM": 0.06, "lines": 1,
+  "light": "led", "flickerChance": 0.05, "deadLetterChance": 0.25,
+  "fonts": ["VT323", "ShareTechMono"],
+  "background": "dark", "wearM": [0.1, 0.4],
+  "districts": { "HA": 1.2, "CC": 1.4, "ST": 1.2, "NA": 0.8, "DC": 0.5, "FU": 0.8, "HG": 0.3, "PA": 0.2, "GB": 0 }
+ },
+ {
+  "defName": "PaperLanterns", "parent": "SignStyleBase", "label": "lettered paper lanterns",
+  "mount": "lanterns", "widthM": [0.32, 0.45], "heightM": [0.45, 0.7], "depthM": 0.4, "lines": 1, "perGlyph": true,
+  "light": "lantern", "flickerChance": 0.1,
+  "fonts": ["CaveatBrush", "KaushanScript", "Shrikhand", "PermanentMarker"],
+  "background": "paper", "wearM": [0.1, 0.6],
+  "districts": { "HA": 1.6, "CC": 0.6, "ST": 1, "NA": 0.6, "DC": 1.2, "FU": 0.3, "HG": 0.5, "PA": 0, "GB": 0.6 }
+ },
+ {
+  "defName": "ClothBanner", "parent": "SignStyleBase", "label": "cloth banner",
+  "mount": "banner", "widthM": [0.5, 0.8], "heightM": [1.4, 2.6], "depthM": 0.01, "lines": 1, "vertical": true,
+  "fonts": ["CaveatBrush", "PermanentMarker", "Bangers", "KaushanScript", "LondrinaSolid"],
+  "background": "cloth", "wearM": [0.2, 0.8],
+  "districts": { "HA": 1.4, "CC": 0.6, "ST": 1, "NA": 0.8, "DC": 1.2, "FU": 0.4, "HG": 0.3, "PA": 0, "GB": 1.2 }
+ },
+ {
+  "defName": "AwningPrint", "parent": "SignStyleBase", "label": "lettered awning valance",
+  "mount": "awning", "fill": [0.5, 0.9], "heightM": [0.2, 0.3], "depthM": 0.0, "lines": 1,
+  "fonts": ["BebasNeue", "Oswald", "Lobster", "Righteous", "Staatliches"],
+  "background": "none", "wearM": [0.2, 0.7], "needsAwning": true
+ },
+ {
+  "defName": "HandLettered", "parent": "SignStyleBase", "label": "hand-lettered board",
+  "mount": "fasciaOrGround", "widthM": [0.8, 2.0], "heightM": [0.4, 0.8], "depthM": 0.02, "lines": 2, "letterCase": "asis",
+  "fonts": ["PermanentMarker", "CaveatBrush", "GochiHand", "RockSalt", "LondrinaSolid", "SedgwickAve"],
+  "background": "scrap", "wearM": [0.3, 0.9],
+  "districts": { "HA": 1.2, "CC": 0.3, "ST": 1, "NA": 1.2, "DC": 2, "FU": 1.2, "HG": 0.1, "PA": 0, "GB": 1.8 }
+ },
+ {
+  "defName": "MenuBoard", "parent": "SignStyleBase", "label": "chalk menu board",
+  "mount": "ground", "widthM": [0.55, 0.7], "heightM": [0.9, 1.1], "depthM": 0.5, "lines": 5, "letterCase": "asis", "menu": true,
+  "fonts": ["GochiHand", "CaveatBrush", "PermanentMarker", "KaushanScript"],
+  "background": "chalk", "wearM": [0.2, 0.7]
+ },
+ {
+  "defName": "WindowVinyl", "parent": "SignStyleBase", "label": "window lettering",
+  "mount": "window", "widthM": [0.8, 1.8], "heightM": [0.25, 0.6], "depthM": 0.0, "lines": 2, "letterCase": "asis",
+  "fonts": ["Lobster", "Pacifico", "Oswald", "PoiretOne", "Righteous", "AbrilFatface", "YesevaOne"],
+  "background": "none", "wearM": [0.05, 0.5]
+ },
+ {
+  "defName": "PaintedWall", "parent": "SignStyleBase", "label": "painted wall sign",
+  "mount": "wallHigh", "widthM": [2.5, 6.0], "heightM": [0.9, 2.0], "depthM": 0.0, "lines": 2, "secondary": true,
+  "fonts": ["AlfaSlabOne", "Rye", "Anton", "BebasNeue", "AbrilFatface", "VastShadow", "SixCaps"],
+  "background": "paint", "wearM": [0.45, 0.95],
+  "districts": { "HA": 1.2, "CC": 0.5, "ST": 1, "NA": 1.5, "DC": 1, "FU": 1.6, "HG": 0.3, "PA": 0, "GB": 1 }
+ },
+ {
+  "defName": "FadedFascia", "parent": "SignStyleBase", "label": "faded old fascia",
+  "mount": "fascia", "fill": [0.75, 0.98], "heightM": [0.55, 0.9], "lines": 1, "secondary": false,
+  "fonts": ["BebasNeue", "AlfaSlabOne", "FjallaOne", "Anton"],
+  "wearM": [0.75, 1.0]
+ }
+]
