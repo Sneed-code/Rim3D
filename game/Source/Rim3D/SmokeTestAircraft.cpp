@@ -4,6 +4,8 @@
 // the hive insects. Pictures of each, from the overseer camera at noon.
 #include "SmokeTest.h"
 
+#include "GameClock.h"
+
 #include "HAL/IConsoleManager.h"
 
 #include "AircraftSubsystem.h"
@@ -378,7 +380,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Jet.ScreenshotAt = 0.4f;
 	Jet.Setup = [=, this]()
 	{
-		State->JetStart = FPlatformTime::Seconds();
+		State->JetStart = GameClock::Seconds();
 		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
 		const colony::DefId PackDef = Sim->defs().idOf("Things", "Apparel_PackJump");
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
@@ -402,7 +404,7 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			return;
 		}
 		// After a few seconds on the ground (off the drone, the pack's model built), one burst 18 m along +x.
-		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && Me->jumpPackFuel >= 0.99f && FPlatformTime::Seconds() - State->JetStart >= 9.4)
+		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && Me->jumpPackFuel >= 0.99f && GameClock::Seconds() - State->JetStart >= 9.4)
 		{
 			Bridge()->Submit(colony::JetJumpCommand{State->Rider, Me->x + 18.0f, Me->y});
 		}
