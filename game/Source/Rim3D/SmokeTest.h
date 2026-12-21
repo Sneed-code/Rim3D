@@ -49,6 +49,7 @@ namespace colony { class Map; }
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
+ * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
  * Run it with tools/smoke.ps1.
@@ -120,6 +121,7 @@ private:
 	void BuildHandsOnPhases();      // SmokeTestHandsOn.cpp
 	void BuildAnimalsPhases();      // SmokeTestAnimals.cpp
 	void BuildHolesPhases();        // SmokeTestHoles.cpp (holes and chunks shot and blown out of walls, docs/design/wall-holes.md)
+	void BuildBigBasePhases();      // SmokeTestBigBase.cpp (a very big base measured before and after, docs/design/big-bases.md)
 	void BuildWallsPhases();        // SmokeTestWalls.cpp (the photoreal wall kits laid, corners, lone ends, holes, docs/design/wall-kits.md)
 	void BuildBreakagePhases();     // SmokeTestBreakage.cpp (every pre-broken building model blown up, before and after pictures)
 	void BuildMechsPhases();        // SmokeTestMechs.cpp (the war machines' strikes and ragdoll wrecks)

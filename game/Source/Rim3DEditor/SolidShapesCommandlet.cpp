@@ -1,4 +1,5 @@
 #include "SolidShapesCommandlet.h"
+#include "SolidShapesStamp.h"
 
 #include "ColonySim/Defs.h"
 #include "CompGeom/ConvexDecomposition3.h"
@@ -33,13 +34,6 @@ namespace
 	constexpr double SolidShapesMinThicknessCm = 1.0;
 	// Corners kept per piece in the Solids defs (the sim makes its own plan outline from them): the farthest-apart ones.
 	constexpr int32 SolidShapesMaxCorners = 32;
-
-	/** A model's package file as last measured: its size and time, so a reimported model is measured again. */
-	FString SolidShapesStamp(UStaticMesh* Mesh)
-	{
-		const FString File = FPackageName::LongPackageNameToFilename(Mesh->GetOutermost()->GetName(), FPackageName::GetAssetPackageExtension());
-		return FString::Printf(TEXT("%lld@%s"), IFileManager::Get().FileSize(*File), *IFileManager::Get().GetTimeStamp(*File).ToString());
-	}
 
 	bool SolidShapesSave(UObject* Asset)
 	{
@@ -204,7 +198,7 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 
 	// Models given collision before and unchanged since (game/Saved/SolidShapes/Measured.txt: mesh path, then its package's
 	// stamp after saving): the art step runs on every defs change, and only new or reimported models take the time.
-	const FString MeasuredFile = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SolidShapes"), TEXT("Measured.txt"));
+	const FString MeasuredFile = SolidShapesStamp::MeasuredFile();
 	TMap<FString, FString> Measured;
 	{
 		TArray<FString> MeasuredLines;
@@ -238,7 +232,7 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 		}
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(MeshPath.c_str()));
 		const FString MeshKey = UTF8_TO_TCHAR(MeshPath.c_str());
-		if (bSkipMeasured && Mesh && Measured.FindRef(MeshKey) == SolidShapesStamp(Mesh))
+		if (bSkipMeasured && Mesh && Measured.FindRef(MeshKey) == SolidShapesStamp::Of(Mesh))
 		{
 			++Skipped;
 			continue;
@@ -318,7 +312,7 @@ int32 USolidShapesCommandlet::Main(const FString& Params)
 				}
 				else
 				{
-					Measured.Add(MeshKey, SolidShapesStamp(Mesh));
+					Measured.Add(MeshKey, SolidShapesStamp::Of(Mesh));
 				}
 			}
 		}

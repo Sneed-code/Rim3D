@@ -8,6 +8,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Snapshot.h"
 
+#include "IsmDiff.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/WallKit.h"
@@ -41,6 +42,18 @@ struct FBuildingStats
 	/** Chunks rebuilt since the sim last started, and the slowest one, in milliseconds. */
 	int64 ChunkRebuilds = 0;
 	double SlowestChunkMs = 0.0;
+	/** What the chunk rebuilds did to the instances (docs/design/big-bases.md): left alone, added, taken away. */
+	int64 InstancesKept = 0;
+	int64 InstancesAdded = 0;
+	int64 InstancesRemoved = 0;
+	/** Reads of a new snapshot, their time in all and the slowest, and how many had to work out every wall's neighbours. */
+	int64 Refreshes = 0;
+	double RefreshMs = 0.0;
+	double SlowestRefreshMs = 0.0;
+	int64 LinkScans = 0;
+	/** The rectangles the laid floors are drawn as, and their slowest redraw. */
+	int32 FloorPieces = 0;
+	double SlowestFloorMs = 0.0;
 	int32 FullBuilds = 0;
 };
 
@@ -174,6 +187,7 @@ public:
 		int32 OutsideY = 1;  // +1 east
 		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
 		FTransform Placed;
+		uint64 Signature = 0;  // changes when anything above does
 	};
 	/** The kit walls as of the last snapshot, by entt id, and a count that changes whenever any of them does. */
 	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
@@ -324,6 +338,9 @@ private:
 	struct FChunk
 	{
 		TMap<int32, UInstancedStaticMeshComponent*> Components;
+		/** What each component holds, to change only what differs; and for those with moving parts, their whole list's hash. */
+		TMap<int32, FIsmDiff> Diffs;
+		TMap<int32, uint64> IndexedHashes;
 		uint64 Signature = 0;
 		int32 Instances = 0;
 		TArray<colony::Entity> Doors;
@@ -394,6 +411,8 @@ private:
 
 	void Teardown();
 	void RebuildAll();
+	/** The second half of Refresh: sorts the things into their chunks and rebuilds the ones that changed. */
+	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);
 	void ReadDefs(const colony::Sim& Sim);
 	const FDefLook* LookOfDef(colony::DefId Def) const;
 	/** The wall a cooler or vent (visual.wallFitting) sits in: the finished wall beside it along its line, else granite blocks. */
@@ -428,6 +447,7 @@ private:
 	UStaticMesh* FloorMeshOf(colony::DefId Floor, colony::DefId Stuff);
 	UPROPERTY()
 	TMap<int64, TObjectPtr<UInstancedStaticMeshComponent>> FloorComponents;
+	TMap<int64, FIsmDiff> FloorDiffs;
 	TMap<int64, UStaticMesh*> FloorMeshes;
 	uint64 BuiltFloorChanges = ~0ULL;
 	bool bBlueprintOutlines = false;
@@ -467,6 +487,9 @@ private:
 	TArray<uint64> ScanSignatures;
 	/** Each snapshot thing's link neighbours (GetLook), -1 for a thing that does not link. */
 	TArray<int16> ScanLinks;
+	/** What ScanLinks and KitWalls were worked out from, and the refreshes since. */
+	uint64 LinkSignature = 0;
+	int32 RefreshesSinceLinks = 0;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 ShownTop = -1;
