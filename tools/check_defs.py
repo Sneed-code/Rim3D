@@ -483,10 +483,15 @@ def check_solid_shapes(defs_by_kind):
                             f"solid in its real shape; low ones are vaulted, flat ones walked on, hung ones walked under")
         if name in solids or not solids_wanted(things, name):
             continue
-        problems.append(f"{file}: Things '{name}' has a model but no Solids def: measure it on the PC with "
-                        f"-run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json (docs/design/solids.md; "
-                        f"sneed's game measures it by itself on update meanwhile)")
+        # Not an error: the solid-shapes art step measures it in the game by itself on the next update, and until then the
+        # sim uses its visual parts or footprint box (docs/design/solids.md "Kept current, by itself"). An error here held
+        # every PR behind the one that added a model.
+        SOLID_NOTES.append(f"{file}: Things '{name}' has a model but no Solids def in Git yet (the game measures it by "
+                           f"itself; to keep it in Git: -run=SolidShapes -Only={name} -Out=<repo>/data/defs/Solids/Solids.json)")
     return problems
+
+
+SOLID_NOTES = []  # models measured only in the game so far (not problems)
 
 
 def main() -> int:
@@ -555,6 +560,9 @@ def main() -> int:
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 
+    if SOLID_NOTES:
+        print(f"note: {len(SOLID_NOTES)} model(s) without a measured shape in Git (measured in the game by itself): "
+              + ", ".join(n.split("'")[1] for n in SOLID_NOTES))
     for problem in problems:
         print(problem)
     count = sum(len(d) for d in defs_by_kind.values())

@@ -881,7 +881,8 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			}
 			if (!Faller.bMeteor)
 			{
-				Touchdowns.Add(Seconds);
+				// Its planned moment, not the frame that saw it: on a slow PC one long frame lands two pods "together".
+				Touchdowns.Add(Faller.Start + Faller.Duration);
 			}
 			LastImpactAt = Seconds;
 			if (Faller.bMine && MineImpactAt < 0.0f)

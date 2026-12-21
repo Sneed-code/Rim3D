@@ -971,7 +971,8 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		else
 		{
 			// Staggered touchdowns (sneed 2026-12-10: "the shuttles landed at the same time"): no two pods within 0.5 s.
-			const TArray<float>& Down = Intro->GetTouchdowns();
+			TArray<float> Down = Intro->GetTouchdowns();  // planned moments (a slow frame can't merge two), in time order
+			Down.Sort();
 			FString List;
 			for (int32 I = 0; I < Down.Num(); ++I)
 			{

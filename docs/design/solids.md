@@ -87,9 +87,10 @@ width up to 0.45 m (`kMoveSolidRadiusCap`), the widest that still fits every one
   again each one whose hash matches nothing on record: its collision, and its shape into `data/local/Solids/Solids.json`
   (not in Git), which the sim uses in place of Git's file while Git's file is unchanged (`.base` holds Git's file's stamp,
   `defsFileStamp`). So a new or changed model is solid in its real shape after the next update, without anyone measuring it.
-- **In Git**: `check_defs.py` fails when a building with its own model has no Solids entry or an entry without a hash, so CI
-  tells a thread that adds a model to measure it on the PC: `-run=SolidShapes -Collision -Only=<DefName>
-  -Out=<repo>/data/defs/Solids/Solids.json`, then commit the file. A PC test can run `-run=SolidShapes -Check` (exit 3 when
+- **In Git**: `check_defs.py` fails on an entry without a hash and on `building.solid`; a model with no Solids entry yet is
+  only listed as a note (the game measures it by itself; an error there held every PR behind the one that added a model).
+  To put its shape in Git: `-run=SolidShapes -Collision -Only=<DefName> -Out=<repo>/data/defs/Solids/Solids.json`, then
+  commit the file. A PC test can run `-run=SolidShapes -Check` (exit 3 when
   any model's shape in Git is stale).
 - **Proof**: `Tests/SolidsWalkIntoTests.cpp` sends four people across every model in the game, from all four sides, and
   fails if any body is ever inside a shape (outside a vault), any gets stuck and slips through, or any doesn't get across.
