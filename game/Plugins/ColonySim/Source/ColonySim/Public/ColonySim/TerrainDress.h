@@ -71,6 +71,14 @@ public:
     const std::vector<std::string>& surfaceVariants(TerrainSurface surface) const;
     SurfaceBlend surfaceBlend(TerrainSurface surface, CellPos c) const;
     TerrainSurface cellSurface(const Map& map, CellPos c) const;
+    // How high the rock is drawn over a cell corner (metres, world height), where rock or a tunnel's roof touches it: the
+    // rock's top, but climbing from a natural wall's foot as a steep slope behind the scanned cliffs instead of a sheer
+    // face on the cell edges. NaN where no rock touches the corner. Looks only: what blocks stays the cells'.
+    float rockSkin(int x, int y) const;
+    // Whether the scanned cliffs dress this map's natural walls, and which rock they are of ("granite"): one per map,
+    // inland and on the coast.
+    bool naturalCliffs() const { return rock_ >= 0; }
+    std::string rockName() const { return rock_ >= 0 ? rules_.cliffs.rocks[static_cast<size_t>(rock_)].first : std::string(); }
     int habitat(const std::string& plant) const;
     float commonality(int habitatIndex, CellCover weights) const;
 
@@ -81,11 +89,14 @@ private:
     };
     size_t slot(int cx, int cy) const { return static_cast<size_t>(cy * nx_ + cx); }
     void rebuild(const Map& map, int cx, int cy);
+    void cliffs(const Map& map, int cx, int cy, std::vector<TerrainPiece>& out);
     TerrainRules rules_;
     int nx_ = 0, ny_ = 0, width_ = 0, height_ = 0;
     uint64_t seed_ = 0, revision_ = 0;
     std::vector<Chunk> chunks_;
     std::vector<CellCover> cover_;
+    int rock_ = -1;             // index into rules_.cliffs.rocks
+    std::vector<float> skin_;  // (width_ + 1) x (height_ + 1)
 };
 
 } // namespace colony

@@ -122,11 +122,28 @@ constexpr int kFallStreamCells = 14;       // the stream over the rock above the
 // The clear middle's radius on a map (smaller maps keep a smaller middle clear, so they still have room for a range).
 float mapGenMountainClear(int width, int height) { return std::min(kMtnClearM, 0.35f * static_cast<float>(std::min(width, height))); }
 
+// Rock outlines are broken, never one long smooth curve: the point a field is read at wanders by up to about 20 m, so
+// a range's foot has bays, spurs and the odd outlier (docs/design/natural-cliffs.md).
+constexpr float kOutlineM = 34.0f;      // the broad wander, side to side, metres
+constexpr float kOutlineFineM = 13.0f;  // the small one
+constexpr float kRockEdgeM = 3.4f;      // a hilltop's rock starts this much higher or lower along its rim
+
+float mapGenOutline(uint64_t seed, float fx, float fy, uint64_t octave) {
+    return kOutlineM * (mapGenValueNoise(seed, fx, fy, 52.0f, octave) - 0.5f) +
+           kOutlineFineM * (mapGenValueNoise(seed, fx, fy, 17.0f, octave + 1) - 0.5f);
+}
+
+float mapGenRockEdge(uint64_t seed, float fx, float fy) {
+    return kRockEdgeM * (0.65f * mapGenValueNoise(seed, fx, fy, 31.0f, 110) + 0.35f * mapGenValueNoise(seed, fx, fy, 11.0f, 111) - 0.5f);
+}
+
 float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float edgeIn, float fromMiddle, float clearM) {
     const float c = std::cos(angle);
     const float s = std::sin(angle);
-    const float u = fx * c + fy * s;
-    const float v = (-fx * s + fy * c) * 2.6f;  // stretched across: ranges run long along u
+    const float wx = fx + mapGenOutline(seed, fx, fy, 112);
+    const float wy = fy + mapGenOutline(seed, fx, fy, 114);
+    const float u = wx * c + wy * s;
+    const float v = (-wx * s + wy * c) * 2.6f;  // stretched across: ranges run long along u
     const float ridge = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, u, v, 420.0f, 90) - 1.0f);
     const float ridge2 = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, u, v, 190.0f, 91) - 1.0f);
     const float cluster = mapGenValueNoise(seed, fx, fy, 700.0f, 92);
@@ -145,6 +162,30 @@ float mapGenMountainAngle(uint64_t seed) { return 3.14159265f * mapGenLattice(se
 float mapGenMountainPeak(uint64_t seed, float fx, float fy, float depth) {
     const float detail = 0.7f * mapGenValueNoise(seed, fx, fy, 60.0f, 95) + 0.3f * mapGenValueNoise(seed, fx, fy, 22.0f, 96);
     return kMountainTopM * (0.15f + 0.85f * mapGenSmooth(depth)) * (0.65f + 0.35f * detail);
+}
+
+// Mountains aren't domes: sharp crests run down from the top with gullies between them (ridged noise), 0 in a gully to
+// 1 on a crest.
+float mapGenCrest(uint64_t seed, float fx, float fy) {
+    const float wx = fx + mapGenOutline(seed, fx, fy, 116);
+    const float wy = fy + mapGenOutline(seed, fx, fy, 118);
+    const float broad = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, wx, wy, 62.0f, 120) - 1.0f);
+    const float fine = 1.0f - std::fabs(2.0f * mapGenValueNoise(seed, wx, wy, 23.0f, 121) - 1.0f);
+    return 0.7f * broad * broad + 0.3f * fine * broad;
+}
+
+// Beds of hard and soft rock: hard ones stand as cliff bands, soft ones weather back to ledges between. Turns a height
+// over the foot into the stepped one; the beds dip and thin along the range, and fade out in places.
+float mapGenBeds(uint64_t seed, float fx, float fy, float h) {
+    const float thick = 9.0f + 6.0f * mapGenValueNoise(seed, fx, fy, 260.0f, 122);
+    const float dip = 16.0f * mapGenValueNoise(seed, fx, fy, 95.0f, 123) + 2.5f * mapGenValueNoise(seed, fx, fy, 14.0f, 124);
+    const float strength = mapGenSmooth(mapGenClamp01(1.8f * mapGenValueNoise(seed, fx, fy, 75.0f, 125) - 0.25f));
+    const float at = (h + dip) / thick;
+    const float bed = std::floor(at);
+    const float t = at - bed;
+    constexpr float kLedge = 0.62f;  // of a bed's height on the old slope: the ledge, gently rising
+    const float step = t < kLedge ? 0.22f * t / kLedge : 0.22f + 0.78f * mapGenSmooth((t - kLedge) / (1.0f - kLedge));
+    return std::max(0.0f, std::lerp(h, (bed + step) * thick - dip, strength * mapGenClamp01(h / 8.0f)));
 }
 
 // The slope factor (0.7..1.4) and the cliff share (0..1) of a range's foot here.
@@ -1301,7 +1342,8 @@ std::vector<float> Map::generateFlatLand() {
             terrain_[i] = Terrain::ShallowWater;
         } else if (ground < waterTable_ + kBeachAboveWaterM) {
             terrain_[i] = Terrain::Sand;
-        } else if (rise[i] > rockAt || (!mtn.empty() && mtn[i] > mtnAt)) {
+        } else if ((rise[i] > 0.0f && rise[i] + mapGenRockEdge(seed_, static_cast<float>(i % static_cast<size_t>(width_)),
+                                                              static_cast<float>(i / static_cast<size_t>(width_))) > rockAt) || (!mtn.empty() && mtn[i] > mtnAt)) {
             terrain_[i] = Terrain::Rock;
             roof_[i] = Roof::Thick;
         } else {
@@ -1387,7 +1429,8 @@ void Map::raiseMountains() {
             const float rise = cliff * kCliffM + mapGenMountainSlope(seed_, fx, fy) * in;
             // Rough rock: the surface wanders a little, more the higher it stands.
             const float rough = 0.7f * mapGenValueNoise(seed_, fx, fy, 23.0f, 87) + 0.3f * mapGenValueNoise(seed_, fx, fy, 8.0f, 88) - 0.5f;
-            const float h = std::max(0.0f, std::min(peak, rise));
+            const float crest = 0.5f + 0.75f * mapGenCrest(seed_, fx, fy);
+            const float h = std::max(0.0f, std::min(peak * crest, cliff * kCliffM + (rise - cliff * kCliffM) * std::lerp(1.0f, crest, 0.7f)));
             rockHeight_[i] = kRockBlockM + std::max(0.0f, h + rough * 0.25f * std::min(h, 40.0f));
         }
     }
@@ -1416,6 +1459,20 @@ void Map::raiseMountains() {
                 }
                 rockHeight_[i] = std::max(kRockBlockM, sum / static_cast<float>(n) - groundHeight_[i]);
             }
+        }
+    }
+    // The rock's beds step the slopes into cliff bands and ledges. Fading out at the map's edge, where the land beyond
+    // is drawn from the plain field.
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            if (terrain_[i] != Terrain::Rock || mountainDepth_[i] < 0.0f || dist[i] < 1.5f) {
+                continue;
+            }
+            const float over = rockHeight_[i] - kRockBlockM;
+            const float edgeIn = static_cast<float>(std::min({x, y, width_ - 1 - x, height_ - 1 - y}));
+            const float stepped = mapGenBeds(seed_, static_cast<float>(x), static_cast<float>(y), over);
+            rockHeight_[i] = kRockBlockM + std::lerp(over, stepped, mapGenClamp01(edgeIn / 24.0f));
         }
     }
 }
@@ -1766,12 +1823,13 @@ MapGenLand MapGenField::at(double x, double y) const {
         ground += (kLakeBedM - ground) * mapGenSmooth(down);
     }
     out.ground = ground;
-    out.rock = mapGenSmooth(mapGenClamp01((out.rise - gRockAt + 2.0f) / 4.0f));
+    const float rocky = out.rise > 0.0f ? out.rise + mapGenRockEdge(seed_, fx, fy) : out.rise;
+    out.rock = mapGenSmooth(mapGenClamp01((rocky - gRockAt + 2.0f) / 4.0f));
     const float deepBelowM = kDeepBelow * kMapGenMaxHeight;
     out.terrain = ground < deepBelowM                                ? Terrain::Water
                   : ground < out.waterTable                         ? Terrain::ShallowWater
                   : ground < out.waterTable + kBeachAboveWaterM     ? Terrain::Sand
-                  : out.rise > gRockAt                               ? Terrain::Rock
+                  : rocky > gRockAt                                  ? Terrain::Rock
                                                                      : Terrain::Soil;
     if (mountains_ > 0.0f && ground >= out.waterTable + kBeachAboveWaterM) {
         // A range: as on the map, but with no distance field out here its foot is judged from how far over the

@@ -758,6 +758,17 @@ float terrainDressCluster(uint64_t seed, uint64_t salt, int x, int y, float span
     return terrainRamp((n - threshold) / (1.0f - threshold));
 }
 
+// Whether a waterfall comes over this side of the cell.
+bool terrainDressSpill(const Map& map, int x, int y, CellPos d) {
+    for (const auto& f : map.waterfalls()) {
+        if (static_cast<int>(f.x - f.nx * 0.5f) == x && static_cast<int>(f.y - f.ny * 0.5f) == y && static_cast<float>(d.x) == f.nx &&
+            static_cast<float>(d.y) == f.ny) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // A column is owned by the solid cell. Local +Y points into that cell. The back corners of a
 // yawed rectangle need lateral clearance too, even where the column stands alone.
 struct TerrainDressWriter {
@@ -1329,6 +1340,12 @@ void TerrainDress::build(const Map& map, const TerrainRules& rules, uint64_t see
         return;
     }
     cover_.resize(static_cast<size_t>(width_ * height_));
+    rock_ = -1;
+    skin_.clear();
+    if (rules_.cliffs.on) {
+        rock_ = static_cast<int>(splitMix64(seed ^ 0x726f636bULL) % rules_.cliffs.rocks.size());
+        skin_.assign(static_cast<size_t>((width_ + 1) * (height_ + 1)), std::numeric_limits<float>::quiet_NaN());
+    }
     for (int cy = 0; cy < ny_; ++cy) {
         for (int cx = 0; cx < nx_; ++cx) {
             rebuild(map, cx, cy);
@@ -1350,7 +1367,7 @@ void TerrainDress::refresh(const Map& map) {
         }
         const int x = static_cast<int>(i) % pitch * kBlock;
         const int y = static_cast<int>(i) / pitch * kBlock;
-        constexpr int kReach = kBlock;
+        const int kReach = rock_ >= 0 ? 2 * kBlock : kBlock;  // a scanned cliff reaches further than a kit piece
         for (int cy = std::max(0, y - kReach) / kChunk; cy <= std::min(height_ - 1, y + kBlock - 1 + kReach) / kChunk; ++cy) {
             for (int cx = std::max(0, x - kReach) / kChunk; cx <= std::min(width_ - 1, x + kBlock - 1 + kReach) / kChunk; ++cx) {
                 dirty[slot(cx, cy)] = 1;
@@ -1881,6 +1898,11 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 if (drop <= 0.0f || (neighbour.rock > 0.0f && drop < r.faceGrade)) {
                     continue;
                 }
+                // The scanned cliffs stand along every natural wall; the kit keeps the dug ones (tunnel mouths, quarries) and
+                // the strips behind a waterfall.
+                if (rock_ >= 0 && !(neighbour.rock <= 0.0f && map.roof(next) == Roof::Thick) && !terrainDressSpill(map, x, y, d)) {
+                    continue;
+                }
                 float crown = site.top;
                 if (neighbour.rock > 0.0f) {
                     const int u = x + (d.x > 0);
@@ -1906,8 +1928,9 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 writer.column(c, side, neighbour.top, crown, summit, spill);
             }
 
-            // Summit boulders and rock-top props stay strictly clear of every cliff lip.
-            if (site.openDist < 2) {
+            // Summit boulders and rock-top props stay strictly clear of every cliff lip (and of the slope drawn behind the
+            // scanned cliffs).
+            if (site.openDist < (rock_ >= 0 ? 6 : 2)) {
                 continue;
             }
             writer.shade = shade;
@@ -2055,6 +2078,9 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 }
             }
         }
+    }
+    if (rock_ >= 0) {
+        cliffs(map, cx, cy, block.pieces);
     }
     terrainDressShore(writer, seed_, x0, y0, x1, y1);
     terrainDressBlur(raw, pitch, blur, x1 - x0, y1 - y0, cover_.data() + static_cast<size_t>(y0 * width_ + x0), width_);

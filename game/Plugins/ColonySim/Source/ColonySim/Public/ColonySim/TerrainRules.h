@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -339,6 +340,28 @@ struct COLONY_API TerrainRules {
         int rocky = 0;            // 1: rocky stretches only, -1: sandy only, 0: both
     };
     std::vector<ShoreProp> shoreProps;
+
+    // Natural cliffs from scanned rock (docs/design/natural-cliffs.md, data/defs/Rules/CliffScans.json).
+    struct CliffScan {
+        uint16_t kind = 0;                 // index into names
+        float w = 1, d = 1, h = 1;         // size at scale 1; x centred, z from the bottom, y 0 at the face's mean plane
+        float back = 1;                    // how far behind that plane it goes
+        std::vector<float> front;          // frontNx x frontNz: where the face stands (y, front is negative), 99: nothing there
+        std::vector<std::array<float, 3>> ledges;  // spots plants root on
+    };
+    struct Cliffs {
+        bool on = false;
+        int frontNx = 0, frontNz = 0;
+        std::vector<CliffScan> scans;
+        std::vector<std::pair<std::string, std::vector<int>>> rocks;  // a rock's name and its scans (indexes)
+        std::vector<int> talus;            // loose blocks at a cliff's foot (indexes)
+        float reachPerM = 0, reachMinM = 1, reachMaxM = 3, curve = 1.5f, waverM = 0, waverSpanM = 7;
+        int blockM = 4;
+        float steepGrade = 1, coverage = 1.5f, scaleMin = 1, scaleMax = 1, sinkMin = 0, sinkMax = 0.2f, proudM = 0.4f, courseStep = 0.6f;
+        float yawJitterDeg = 0, leanMaxDeg = 30, walkClearM = 2.3f, pushMaxM = 3, minShown = 0.3f;
+        float talusChance = 0, talusScaleMin = 0.5f, talusScaleMax = 1, talusMinCliffM = 5, talusSinkMin = 0.2f, talusSinkMax = 0.4f;
+        float ledgeChance = 0, coastChance = 0, coastM = 6, plantScaleMin = 1, plantScaleMax = 1;
+    } cliffs;
 
     // farms round settlements (docs/design/coast-farms.md)
     struct FarmCrop {

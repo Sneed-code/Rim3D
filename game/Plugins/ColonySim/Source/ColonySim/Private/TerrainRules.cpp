@@ -134,6 +134,89 @@ void terrainRulesReadCoast(const Def& d, TerrainRules& r) {
     c.on = true;  // the shape is read: Sim may lay a coast on a map
 }
 
+// data/defs/Rules/CliffScans.json; left out, the rock kit alone dresses the walls as before.
+void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
+    TerrainRules::Cliffs& c = r.cliffs;
+    if (d.count("frontGrid") != 2) {
+        return;
+    }
+    c.frontNx = std::clamp(static_cast<int>(d.numberAt("frontGrid", 0)), 1, 64);
+    c.frontNz = std::clamp(static_cast<int>(d.numberAt("frontGrid", 1)), 1, 64);
+    std::vector<std::string> names;
+    for (const std::string& name : d.keys("scans")) {
+        const std::string p = "scans." + name + ".";
+        const std::string size = p + "sizeM", front = p + "front", ledges = p + "ledges";
+        const size_t bins = static_cast<size_t>(c.frontNx) * static_cast<size_t>(c.frontNz);
+        if (d.count(size.c_str()) != 3 || d.count(front.c_str()) != bins) {
+            continue;
+        }
+        TerrainRules::CliffScan scan;
+        scan.kind = static_cast<uint16_t>(r.names.size());
+        scan.w = std::max(0.1f, static_cast<float>(d.numberAt(size.c_str(), 0)));
+        scan.d = std::max(0.1f, static_cast<float>(d.numberAt(size.c_str(), 1)));
+        scan.h = std::max(0.1f, static_cast<float>(d.numberAt(size.c_str(), 2)));
+        scan.back = std::max(0.1f, terrainRulesNum(d, p + "backM", 1));
+        for (size_t i = 0; i < bins; ++i) {
+            scan.front.push_back(static_cast<float>(d.numberAt(front.c_str(), i)));
+        }
+        for (size_t i = 0; i + 2 < d.count(ledges.c_str()); i += 3) {
+            scan.ledges.push_back({static_cast<float>(d.numberAt(ledges.c_str(), i)), static_cast<float>(d.numberAt(ledges.c_str(), i + 1)),
+                                   static_cast<float>(d.numberAt(ledges.c_str(), i + 2))});
+        }
+        if (name.rfind("Talus_", 0) == 0) {
+            c.talus.push_back(static_cast<int>(c.scans.size()));
+        }
+        r.names.push_back(name);
+        names.push_back(name);
+        c.scans.push_back(std::move(scan));
+    }
+    for (const std::string& rock : d.keys("rocks")) {
+        std::vector<int> members;
+        const std::string p = "rocks." + rock;
+        for (size_t i = 0; i < d.count(p.c_str()); ++i) {
+            const auto it = std::find(names.begin(), names.end(), d.textAt(p.c_str(), i));
+            if (it != names.end()) {
+                members.push_back(static_cast<int>(it - names.begin()));
+            }
+        }
+        if (!members.empty()) {
+            c.rocks.push_back({rock, std::move(members)});
+        }
+    }
+    c.reachPerM = std::max(0.0f, terrainRulesNum(d, "skin.reachPerM", 0.085));
+    c.reachMinM = std::max(0.3f, terrainRulesNum(d, "skin.reachMinM", 1.1));
+    c.reachMaxM = std::clamp(terrainRulesNum(d, "skin.reachMaxM", 3.6), c.reachMinM, 4.5f);
+    c.curve = std::clamp(terrainRulesNum(d, "skin.curve", 1.5), 1.0f, 4.0f);
+    c.waverM = std::clamp(terrainRulesNum(d, "skin.waverM", 0.9), 0.0f, 1.5f);
+    c.waverSpanM = std::max(2.0f, terrainRulesNum(d, "skin.waverSpanM", 7));
+    c.blockM = std::clamp(static_cast<int>(d.integer("lay.blockM", 4)), 2, 16);
+    c.steepGrade = std::max(0.2f, terrainRulesNum(d, "lay.steepGrade", 1.05));
+    c.coverage = std::clamp(terrainRulesNum(d, "lay.coverage", 1.9), 0.0f, 6.0f);
+    c.scaleMin = std::max(0.1f, terrainRulesNum(d, "lay.scaleMin", 0.8));
+    c.scaleMax = std::clamp(terrainRulesNum(d, "lay.scaleMax", 1.35), c.scaleMin, 3.0f);
+    c.sinkMin = std::clamp(terrainRulesNum(d, "lay.sinkMin", 0.06), 0.0f, 0.8f);
+    c.sinkMax = std::clamp(terrainRulesNum(d, "lay.sinkMax", 0.2), c.sinkMin, 0.8f);
+    c.proudM = terrainRulesNum(d, "lay.proudM", 0.45);
+    c.courseStep = std::clamp(terrainRulesNum(d, "lay.courseStep", 0.62), 0.2f, 1.0f);
+    c.yawJitterDeg = std::clamp(terrainRulesNum(d, "lay.yawJitterDeg", 9), 0.0f, 45.0f);
+    c.leanMaxDeg = std::clamp(terrainRulesNum(d, "lay.leanMaxDeg", 34), 0.0f, 60.0f);
+    c.walkClearM = std::max(0.0f, terrainRulesNum(d, "lay.walkClearM", 2.3));
+    c.pushMaxM = std::clamp(terrainRulesNum(d, "lay.pushMaxM", 3.2), 0.0f, 6.0f);
+    c.minShown = std::clamp(terrainRulesNum(d, "lay.minShown", 0.3), 0.0f, 1.0f);
+    c.talusChance = std::clamp(terrainRulesNum(d, "talus.chance", 0.3), 0.0f, 1.0f);
+    c.talusScaleMin = std::max(0.1f, terrainRulesNum(d, "talus.scaleMin", 0.5));
+    c.talusScaleMax = std::clamp(terrainRulesNum(d, "talus.scaleMax", 1.25), c.talusScaleMin, 3.0f);
+    c.talusMinCliffM = std::max(0.0f, terrainRulesNum(d, "talus.minCliffM", 5));
+    c.talusSinkMin = std::clamp(terrainRulesNum(d, "talus.sinkMin", 0.25), 0.0f, 0.8f);
+    c.talusSinkMax = std::clamp(terrainRulesNum(d, "talus.sinkMax", 0.5), c.talusSinkMin, 0.8f);
+    c.ledgeChance = std::clamp(terrainRulesNum(d, "plants.ledgeChance", 0.5), 0.0f, 1.0f);
+    c.coastChance = std::clamp(terrainRulesNum(d, "plants.coastChance", 0.12), 0.0f, 1.0f);
+    c.coastM = std::max(0.0f, terrainRulesNum(d, "plants.coastM", 7));
+    c.plantScaleMin = std::max(0.1f, terrainRulesNum(d, "plants.scaleMin", 0.7));
+    c.plantScaleMax = std::max(c.plantScaleMin, terrainRulesNum(d, "plants.scaleMax", 1.5));
+    c.on = !c.rocks.empty();
+}
+
 void terrainRulesReadFarms(const Def& d, TerrainRules& r) {
     for (const std::string& plant : d.keys("farms.crops")) {
         const std::string p = "farms.crops." + plant + ".";
@@ -450,6 +533,9 @@ TerrainRules TerrainRules::read(const DefDatabase& defs) {
     // coast and farms (docs/design/coast-farms.md). Missing sections leave them off.
     terrainRulesReadCoast(*d, r);
     terrainRulesReadFarms(*d, r);
+    if (const Def* cliffs = defs.find("Rules", "CliffScans")) {
+        terrainRulesReadCliffs(*cliffs, r);
+    }
 
     // A missing scale would divide by zero. As with a missing def, keep the original generator.
     if (std::min({r.edgeFadeM,  r.footFadeM,  r.flowScale,   r.buttressSpanM, r.cliffM,     r.talusM,     r.streamFadeM, r.tableDepthM,

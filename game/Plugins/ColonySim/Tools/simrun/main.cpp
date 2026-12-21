@@ -331,6 +331,15 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
         first = false;
         out << std::quoted(name);
     }
+    // The rock's drawn surface, corner by corner ((w + 1) x (h + 1), null where there is none), and the map's rock.
+    out << "],\"rock\":" << std::quoted(dress.rockName()) << ",\"skin\":[";
+    for (int y = y0; dress.naturalCliffs() && y <= y0 + h; ++y) {
+        for (int x = x0; x <= x0 + w; ++x) {
+            if (x > x0 || y > y0) out << ',';
+            const float z = dress.rockSkin(x, y);
+            if (std::isnan(z)) out << "null"; else out << z;
+        }
+    }
     out << "],\"cells\":[";
     first = true;
     for (int y = y0; y < y0 + h; ++y) {
