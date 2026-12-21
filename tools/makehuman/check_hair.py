@@ -142,8 +142,8 @@ def finish(body, pts, ends):
 
 def face_frame(body, pts, ends):
     """The strands that could fall onto the face: rooted on the front half of the head, across the face and out to the
-    temples, and long enough to reach below the brows if they hung straight down. The game keeps them as their own
-    group that is not simulated, so they keep the face-clear shape they were combed into
+    temples, and long enough to reach below the brows if they hung straight down. The game simulates them as their own
+    group with stiff roots (hair_grooms.json bend "FaceFrame"), so they keep the face-clear shape they were combed into
     instead of swinging forward over the eyes (sneed 2026-12-15; PC 2026-12-21: long hair with bangs curtained the
     face standing still). Returns a bool per strand."""
     lo, hi = face_box(body)

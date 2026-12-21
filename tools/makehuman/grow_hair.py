@@ -1565,7 +1565,7 @@ def main():
         face = 0
         if simulated and body.eyes is not None:
             # Strands that could fall onto the face are their own group, written first (group 0 in Unreal whichever way
-            # it orders groups), with their own guides; HairGrooms leaves that group unsimulated (check_hair.face_frame).
+            # it orders groups), with their own guides; HairGrooms gives that group stiff roots (check_hair.face_frame).
             front = check_hair.face_frame(body, pts, end_idx)
             face = int(front.sum())
             if 0 < face < len(pts):
