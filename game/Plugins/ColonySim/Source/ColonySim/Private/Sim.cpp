@@ -1,5 +1,6 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechWarfare.h"
 #include "ColonySim/Landings.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/OuterLand.h"
@@ -29,6 +30,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Gas.h"
+#include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
@@ -89,6 +91,7 @@
 #include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
@@ -114,8 +117,9 @@ namespace colony {
 
 namespace {
 // A wall climb drawn (docs/design/climbing.md): the body against the face this far from the middle of the
-// cell in front, and its feet this far under the top when its hands reach the edge.
-constexpr float kSimWallFace = 0.28f;
+// cell in front, and its feet this far under the top when its hands reach the edge. Walls are 0.25 m thick since
+// 2026-12-14 (wall-kits.md), so the face is 0.125 m further from the cell in front than with the old 0.5 m walls (0.28).
+constexpr float kSimWallFace = 0.405f;
 constexpr float kSimWallHang = 1.1f;
 
 // Metal to weld (the snapshot's `welding`): stuff whose stuffProps.categories hold Metallic.
@@ -380,6 +384,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
+    // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
+    glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);
+    glassHouses_->setEventLog(&events_);
+    glassHouses_->setRunning([this](Entity unit) { return power_->running(unit); });
+    lights_->setSkyThrough([this](size_t cell) { return glassHouses_->skyShareAtIndex(cell); });
     // The sun for solar panels is the light grid's; a lamp that draws power glows only while it has it,
     // and the lamps are made again when that changes.
     power_->setWind([this](const GameTime&) { return weather_->wind(); });
@@ -415,7 +424,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     // A heater or cooler that draws power pushes heat only while it has it (E5), and one that burns fuel (a campfire, a
     // passive cooler) only while it has some: before, a campfire with no wood left still warmed its room.
-    temperature_->setSourceRunning([this](Entity building) { return power_->running(building) && (jobs_ == nullptr || jobs_->fuel().lit(building)); });
+    temperature_->setSourceRunning([this](Entity building) { return !things_->holed(building) && power_->running(building) && (jobs_ == nullptr || jobs_->fuel().lit(building)); });
     // A heater or cooler at its target (or a cooler that can do nothing) draws a tenth of its power, as RimWorld's
     // CompTempControl.lowPowerConsumptionFactor.
     temperature_->setDrawFactor([this](Entity building, double factor) {
@@ -437,7 +446,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     farming_->setForecast(
         [this](int64_t seconds) { return outdoorOverride_ ? *outdoorOverride_ : outdoorTemperatureAt(seconds); },
         [this]() { return time_.seconds; });
-    plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell); });
+    plants_->setGrowthModifier([this](size_t cell) { return farming_->growthFactor(cell) * glassHouses_->growthFactorAtIndex(cell); });
     farming_->setPlantSpots(things_.get(), [this](Entity building) { return power_->running(building); });
     plants_->setFertilityOverride([this](size_t cell) { return farming_->spotFertility(cell); });
     plants_->setGrowsAnytime([this](size_t cell) { return farming_->sunLampLit(cell); });
@@ -526,8 +535,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return combat_->hurtPawn(pawn, type, amount * (genes != nullptr ? genes->effects.thermalDamage : 1.0f), rng);
     });
     jobs_->setFire(fire_.get());
+    fire_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     gas_ = std::make_unique<Gas>(map_, *things_, *health_, *defs_, settings.seed);
     gas_->setRoofed([this](CellPos c) { return map_.roof(c) != Roof::None; });
+    flood_ = std::make_unique<Flood>(map_, *things_, *defs_);
+    flood_->setRoofed([this](CellPos c) { return (c.level == 0 && map_.roof(c) != Roof::None) || map_.floorAbove(c); });
+    flood_->setPowered([this](Entity e) { return power_->powered(e); });
+    map_.setFlood(flood_.get());
     map_.cover().setGas(gas_.get());
     jobs_->fuel().setLights(lights_.get());
     // A wood-fired generator makes power only with fuel, and burns it only while it makes power.
@@ -875,6 +889,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
+    disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setWorker("QuestOffer", [this](IncidentFiring& f) {
         uint32_t id = 0;
         if (!quests_->offerRandom(id, f.error)) {
@@ -1088,6 +1103,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     patches_ = std::make_unique<PatchSystem>(*things_, map_, *health_, *fighters_, time_);
     patches_->setEventLog(&events_);
     jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
+    combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
+                                  float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+    combat_->setBurstHook([this](const Explosion& ex) { empFromBlast(ex); });
     combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
                                   float y, float z, bool player) {
         return magnetShot(pawn, weapon, ox, oy, oz, level, startCell, x, y, z, player);
@@ -1141,7 +1159,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     map_.regions().update();  // build every region now, not in the first step
 }
 
-Sim::~Sim() = default;
+Sim::~Sim() {
+    map_.setFlood(nullptr);  // the things go after the flood, and clear their cells as they go
+}
 
 ThreatMap& Sim::threatMap(FactionId faction) {
     std::unique_ptr<ThreatMap>& slot = threatMaps_[faction];
@@ -1818,6 +1838,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
         entt::registry& reg = things_->registry();
         const Entity thing = mark->thing;
+        if (mark->mark == ThingMark::GlassRoofGable || mark->mark == ThingMark::GlassRoofArch || mark->mark == ThingMark::GlassRoofDome) {
+            const Footprint* footprint = things_->spawned(thing) ? reg.try_get<Footprint>(thing) : nullptr;
+            const GlassRoofStyle style = mark->mark == ThingMark::GlassRoofArch  ? GlassRoofStyle::Arch
+                                         : mark->mark == ThingMark::GlassRoofDome ? GlassRoofStyle::Dome
+                                                                                  : GlassRoofStyle::Gable;
+            if (footprint == nullptr || !glassHouses_->setStyle(footprint->origin, style)) {
+                commandFailed(id, "only a glass house's wall or door can choose its roof");
+            }
+            return;
+        }
         if (mark->mark == ThingMark::Upright) {
             if (!things_->spawned(thing) || !topple_->toppled(thing)) {
                 commandFailed(id, "only a knocked-over building can be stood up");
@@ -3341,6 +3371,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!keepEvents) {
         events_.clear();
     }
+    const size_t firstEvent = events_.size();
     bool calendar = true;
     if (tick >= 0) {
         calendar = tick != 0;
@@ -3477,6 +3508,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "melee"); melee_->step(); }
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
+    { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
@@ -3498,6 +3530,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
         { SimLap lap(profile_, "gas"); gas_->step(time_.steps, events_, 0); }  // gas blasts, spreads, thins, poisons
+        { SimLap lap(profile_, "flood"); flood_->step(time_.steps, events_, 0); }  // water flows, fills, soaks, floats things
         for (size_t i = 0; i < events_.size(); ++i) {
             if (events_[i].type == EventType::PawnCaughtFire) {
                 jobs_->interrupt(events_[i].thing, "it caught fire");
@@ -3514,6 +3547,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
+    { SimLap lap(profile_, "glassHouses"); glassHouses_->step(time_.steps); }  // glass houses: seals, roofs, irrigation (glass-houses.md)
     dropLostDecks();
     if (calendar) {
         SimLap lap(profile_, "power");
@@ -3561,6 +3595,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
@@ -3991,6 +4026,20 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.powerWatts = static_cast<float>(part->watts);
                 const double capacity = power_->capacityOf(entity);
                 view.batteryFill = capacity > 0.0 ? static_cast<float>(part->stored / capacity) : -1.0f;
+            }
+            // A wall fitting beaten to a hole shows as not running; a split cooler's outdoor unit runs with its cooler in front
+            // (its fan, sneed 2026-12-15).
+            if (things_->holed(entity)) {
+                view.power = PowerState::Unpowered;
+            } else if (!defs_->get(view.def).text("building.companionOf").empty()) {
+                const Footprint* unit = reg.try_get<Footprint>(entity);
+                const CellPos behind = unit != nullptr ? CellPos{unit->rect().minX, unit->rect().minY, unit->rect().level} : CellPos{};
+                const CellPos back = companionCellOf(behind, unit != nullptr ? unit->rotation : Rot4::North);
+                const CellPos front{2 * behind.x - back.x, 2 * behind.y - back.y, behind.level};
+                const Entity cooler = unit != nullptr && map_.inBounds(front) ? map_.buildingAt(front) : kNoEntity;
+                view.power = cooler != kNoEntity && power_->running(cooler) && construction_->companionOf(cooler) == entity
+                                 ? PowerState::Powered
+                                 : PowerState::Unpowered;
             }
         }
         if (const ConstructionSite* site = reg.try_get<ConstructionSite>(entity)) {
@@ -4501,6 +4550,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suicideArmed = !suicide->fired;
         }
         view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
+        mechWarfareView(entity, view);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
             view.meleeStepsLeft = melee->stepsLeft;
@@ -4992,6 +5042,7 @@ uint64_t Sim::stateHash() const {
     breeding_->hashState(h);
     fire_->hashState(h);
     gas_->hashState(h);
+    flood_->hashState(h);
     temperature_->hashState(h);
     h.add(map_.upperFloorHash());
     if (map_.anyLevelled()) {
@@ -4999,6 +5050,7 @@ uint64_t Sim::stateHash() const {
     }
     roofCollapse_->hashState(h);
     pitchedRoofs_->hashState(h);
+    glassHouses_->hashState(h);
     h.add(static_cast<uint64_t>(rooms_->roofMarks().size()));
     for (const auto& [key, mark] : rooms_->roofMarks()) {
         h.add(key);

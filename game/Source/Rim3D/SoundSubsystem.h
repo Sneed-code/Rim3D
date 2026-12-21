@@ -110,12 +110,17 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
+	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
 	 *  meteors); `Key` tells loops apart. It fades out a moment after the calls stop. */
 	void HoldLoop(const FString& Cue, uint64 Key, const FVector& Location, float Gain = 1.0f);
 	/** Stops every HoldLoop loop now (the crash intro when it ends). */
 	void StopHeldLoops();
 
+	/** Plays a cue now as a pawn's own voice, cutting what that voice was saying (its mouth follows it, PawnLipSync.h):
+	 *  Developer options' test line and the smoke test. False if it is not a cue or no pawn. */
+	bool PlayPawnLine(const FString& Cue, colony::Entity Pawn);
 	/** Handles a play as if the sim had sent it, on the next tick (the smoke test sends pawn voices this way). */
 	void QueuePlay(const colony::SoundPlay& Play) { PendingPlays.push_back(Play); }
 
@@ -187,6 +192,9 @@ public:
 	void StartLovinForTest(colony::Entity A, colony::Entity B);
 	/** Whether a pawn's voice sound is playing now, and which cue. */
 	FString GetPawnVoice(colony::Entity Pawn) const;
+	/** The clip a pawn is saying and how far into it (seconds of the clip), for lip sync (PawnLipSync.h), heard or not
+	 *  (out of hearing the sound is dropped, the lips still move). False when that pawn is silent. */
+	bool GetPawnVoiceClip(colony::Entity Pawn, TSharedPtr<const FSoundClip>& OutClip, float& OutSeconds) const;
 	/** Stingers played for letters. */
 	int32 GetStingers() const { return Stingers; }
 	/** Walls and roofs between a place (world cm) and the ears, as the occlusion counts them. */
@@ -278,6 +286,11 @@ private:
 	{
 		int32 Sound = -1;
 		double LastHitAt = -1.0e9;
+		/** The clip the pawn is saying, from when (real seconds, as it leaves the mouth) and at what pitch: lip sync
+		 *  reads this, not the sound, so a pawn out of hearing (its sound dropped) still moves its lips. */
+		TSharedPtr<const FSoundClip> SaidClip;
+		double SaidFrom = 0.0;
+		float SaidPitch = 1.0f;
 	};
 
 	/** A def's `visual.sound` slots that the snapshot uses, read once. */

@@ -238,6 +238,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHolesPhases();
 	}
+	else if (TestName == TEXT("walls"))
+	{
+		BuildWallsPhases();
+	}
 	else if (TestName == TEXT("breakage"))
 	{
 		BuildBreakagePhases();
@@ -253,6 +257,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
+	}
+	else if (TestName == TEXT("glasshouse"))
+	{
+		BuildGlassHousePhases();
 	}
 	else if (TestName == TEXT("melee"))
 	{
@@ -345,6 +353,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("water"))
 	{
 		BuildWaterPhases();
+	}
+	else if (TestName == TEXT("flood"))
+	{
+		BuildFloodPhases();
 	}
 	else
 	{

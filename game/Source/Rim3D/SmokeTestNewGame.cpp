@@ -20,6 +20,8 @@
 #include "HorizonSubsystem.h"
 #include "CreatorPeople.h"
 #include "PawnActor.h"
+#include "PawnLipSync.h"
+#include "PawnFaceMocap.h"
 #include "PawnSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
@@ -47,6 +49,12 @@ namespace
 		int32 FramesBefore = 0;
 		std::string RerolledName;
 		std::string YourLook;  // your creator text before the first stranger's hair style changed
+		// Lip sync phases: what the speaker's mouth did over the line.
+		int32 LipFrames = 0;
+		int32 LipSpeaking = 0;
+		int32 LipClosed = 0;
+		float LipJawMin = 1.0f;
+		float LipJawMax = 0.0f;
 	};
 
 	FString NewGameSmokeName(const colony::Sim& Sim, colony::Entity Pawn)
@@ -553,10 +561,11 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 	};
 	for (const FMhShapesFace& Face : MhShapesFaces)
 	{
-		for (int32 Mh = 0; Mh < 2; ++Mh)
+		// Mh: 0 the faceunits shapes, 1 MetaHuman's face shapes, 2 the full MetaHuman face rig (sneed 2026-12-14).
+		for (int32 Mh = 0; Mh < 3; ++Mh)
 		{
 			FPhase Phase;
-			Phase.Name = FString::Printf(TEXT("newgame_mhshapes_%s_%s"), Face.Name, Mh ? TEXT("mh") : TEXT("ak"));
+			Phase.Name = FString::Printf(TEXT("newgame_mhshapes_%s_%s"), Face.Name, Mh == 2 ? TEXT("rig") : (Mh ? TEXT("mh") : TEXT("ak")));
 			Phase.WarmupSeconds = 4.0f;
 			Phase.MeasureSeconds = 0.3f;
 			const FString PhaseName = Phase.Name;
@@ -579,6 +588,7 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				Look.Values.Add(TEXT("mhEyes"), 1.0f);
 				Look.Values.Add(TEXT("mhFace"), 1.0f);
 				Look.Values.Add(TEXT("mhShapes"), Mh ? 1.0f : 0.0f);
+				Look.Values.Add(TEXT("mhRig"), Mh == 2 ? 1.0f : 0.0f);
 				if (Face.Height > 0.0f)
 				{
 					Look.Values.Add(TEXT("height"), Face.Height);
@@ -626,11 +636,40 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					MhMax = FMath::Max(MhMax, Mesh->GetMorphTarget(Library.DirectMh[c]));
 					AkMax = FMath::Max(AkMax, Mesh->GetMorphTarget(Library.Direct[c]));
 				}
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has MetaHuman shapes %d, ticked %d, largest MetaHuman shape %.2f, faceunits shape %.2f"),
-					*PhaseName, bHas ? 1 : 0, Actor && Actor->HasMetaHumanShapes() ? 1 : 0, MhMax, AkMax);
+				// The full rig's: the largest control shape, and how many correctives, in-betweens and cross shapes move.
+				float RigMax = 0.0f;
+				int32 Correctives = 0;
+				for (const FPawnFaceMocapLibrary::FRigControl& Control : Library.RigControls)
+				{
+					RigMax = FMath::Max(RigMax, Mesh && !Control.Morph.IsNone() ? Mesh->GetMorphTarget(Control.Morph) : 0.0f);
+					Correctives += Mesh && !Control.Between.IsNone() && Mesh->GetMorphTarget(Control.Between) > 0.01f ? 1 : 0;
+				}
+				for (const FPawnFaceMocapLibrary::FRigPsd& Psd : Library.RigPsds)
+				{
+					Correctives += Mesh && Mesh->GetMorphTarget(Psd.Morph) > 0.01f ? 1 : 0;
+				}
+				for (const FPawnFaceMocapLibrary::FRigCross& Cross : Library.RigCross)
+				{
+					Correctives += Mesh && Mesh->GetMorphTarget(Cross.Morph) > 0.01f ? 1 : 0;
+				}
+				const bool bHasRig = FPawnFaceMocapLibrary::HasMetaHumanRig(Asset);
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has MetaHuman shapes %d, rig %d (%d controls), ticked %d/%d, largest MetaHuman shape %.2f, faceunits shape %.2f, rig control %.2f, correctives moving %d"),
+					*PhaseName, bHas ? 1 : 0, bHasRig ? 1 : 0, Library.RigControls.Num(), Actor && Actor->HasMetaHumanShapes() ? 1 : 0,
+					Actor && Actor->HasMetaHumanRig() ? 1 : 0, MhMax, AkMax, RigMax, Correctives);
 				if (!Actor || !bHas)
 				{
 					Fail(FString::Printf(TEXT("%s: the body has no MetaHuman face shapes (Face_MH_jawOpen; creator-bodies step)"), *PhaseName));
+				}
+				else if (Mh == 2)
+				{
+					if (!bHasRig || Library.RigControls.IsEmpty())
+					{
+						Fail(FString::Printf(TEXT("%s: no full MetaHuman face rig (Face_MR_jawOpen on the body, assets/face_mocap/mh_rig.json)"), *PhaseName));
+					}
+					else if (RigMax < 0.05f || Correctives < 3 || MhMax > 0.0f)
+					{
+						Fail(FString::Printf(TEXT("%s: the full face rig should move (control %.2f, %d correctives) and the face shapes stay still (%.2f)"), *PhaseName, RigMax, Correctives, MhMax));
+					}
 				}
 				else if (Mh ? MhMax < 0.05f : MhMax > 0.0f)
 				{
@@ -1066,4 +1105,115 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		}
 	};
 	Phases.Add(MoveTemp(OutPhase));
+
+	// 8. Lip sync (sneed 2026-12-14): your pawn reads a recorded line (Voice_TestSpeech, as Developer options' "Say a
+	// test line") and its mouth follows the sound, in each face mode: our own ARKit shapes, MetaHuman's face shapes (the
+	// default) and MetaHuman's full face rig. Close up on the mouth; the pictures are at 2.29 s into the line (an open
+	// vowel) and, for the last, 2.44 s (the lips shut for a b). docs/design/faces-mocap.md "Lip sync".
+	struct FLipShot
+	{
+		const TCHAR* Name;
+		int32 Mode;  // 0 our ARKit shapes, 1 MetaHuman face shapes, 2 MetaHuman's full rig
+		float At;    // seconds into the line
+	};
+	for (const FLipShot& Shot : {FLipShot{TEXT("newgame_lipsync_ak"), 0, 2.29f}, FLipShot{TEXT("newgame_lipsync_mh"), 1, 2.29f},
+		FLipShot{TEXT("newgame_lipsync_rig"), 2, 2.29f}, FLipShot{TEXT("newgame_lipsync_closed"), 2, 2.44f}})
+	{
+		FPhase Phase;
+		Phase.Name = Shot.Name;
+		Phase.WarmupSeconds = 1.0f;
+		Phase.MeasureSeconds = 7.2f;
+		Phase.ScreenshotAt = Shot.At - Phase.WarmupSeconds;
+		const FString PhaseName = Shot.Name;
+		const int32 Mode = Shot.Mode;
+		const auto Speaker = [=, this]() -> ASimPawnActor*
+		{
+			const colony::Sim* Sim = Bridge()->GetSim();
+			if (!Sim)
+			{
+				return nullptr;
+			}
+			colony::Entity Pawn = Sim->controlledPawn();
+			if (Pawn == colony::kNoEntity && !Sim->startingColonistSlots().empty())
+			{
+				Pawn = Sim->startingColonistSlots()[0];
+			}
+			return Pawn == colony::kNoEntity ? nullptr : Pawns()->FindPawn(Pawn);
+		};
+		const auto Frame = [this, Speaker]()
+		{
+			// The camera stays on the mouth as the pawn moves.
+			ASimPawnActor* Actor = Speaker();
+			const USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+			if (!Mesh)
+			{
+				return;
+			}
+			const FVector Forward = Actor->GetActorForwardVector().GetSafeNormal2D();
+			const FVector Mouth = Mesh->GetBoneLocation(TEXT("head")) + Forward * 8.0f - FVector(0.0f, 0.0f, 2.0f);
+			const FVector Eye = Mouth + Forward * 55.0f + FVector(0.0f, 0.0f, 4.0f);
+			ViewFrom(Eye, (Mouth - Eye).Rotation());
+		};
+		Phase.Setup = [=, this]()
+		{
+			State->LipFrames = 0;
+			State->LipSpeaking = 0;
+			State->LipClosed = 0;
+			State->LipJawMin = 1.0f;
+			State->LipJawMax = 0.0f;
+			ASimPawnActor* Actor = Speaker();
+			USoundSubsystem* Sound = GetWorld()->GetSubsystem<USoundSubsystem>();
+			if (!Actor || !Sound)
+			{
+				Fail(FString::Printf(TEXT("%s: no pawn to speak"), *PhaseName));
+				return;
+			}
+			Actor->SetMetaHumanRig(Mode == 2);
+			Actor->SetMetaHumanShapes(Mode >= 1);
+			Frame();
+			if (!Sound->PlayPawnLine(TEXT("Voice_TestSpeech"), Actor->GetThing()))
+			{
+				Fail(FString::Printf(TEXT("%s: the test line Voice_TestSpeech did not play"), *PhaseName));
+			}
+		};
+		Phase.OnFrame = [=, this]()
+		{
+			Frame();
+			const ASimPawnActor* Actor = Speaker();
+			if (!Actor)
+			{
+				return;
+			}
+			++State->LipFrames;
+			if (Actor->GetLipSyncShare() > 0.9f)
+			{
+				++State->LipSpeaking;
+				State->LipJawMin = FMath::Min(State->LipJawMin, Actor->GetLipSyncJaw());
+				State->LipJawMax = FMath::Max(State->LipJawMax, Actor->GetLipSyncJaw());
+				State->LipClosed += Actor->GetLipSyncClose() > 0.03f ? 1 : 0;
+			}
+		};
+		Phase.Verify = [=, this]()
+		{
+			ASimPawnActor* Actor = Speaker();
+			UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: live face %d, speaking %d of %d frames, jaw %.2f to %.2f, lips shut %d frames, %d clips read"),
+				*PhaseName, Actor && Actor->IsLiveFaceActive() ? 1 : 0, State->LipSpeaking, State->LipFrames, State->LipJawMin, State->LipJawMax,
+				State->LipClosed, FPawnLipSync::TracksRead());
+			if (State->LipSpeaking < State->LipFrames / 2 || State->LipJawMax < 0.3f || State->LipJawMin > 0.15f || State->LipClosed < 1)
+			{
+				Fail(FString::Printf(TEXT("%s: the mouth did not follow the line (speaking %d of %d frames, jaw %.2f to %.2f, shut %d)"), *PhaseName,
+					State->LipSpeaking, State->LipFrames, State->LipJawMin, State->LipJawMax, State->LipClosed));
+			}
+			if (Actor && Mode == 2 && !FPawnFaceMocapLibrary::HasMetaHumanRig(Actor->GetMakeHumanMesh() ? Actor->GetMakeHumanMesh()->GetSkeletalMeshAsset() : nullptr))
+			{
+				Fail(FString::Printf(TEXT("%s: the body has no MetaHuman rig shapes"), *PhaseName));
+			}
+			if (Actor)
+			{
+				Actor->SetMetaHumanRig(false);
+				Actor->SetMetaHumanShapes(true);
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
 }
