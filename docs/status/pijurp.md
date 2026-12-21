@@ -20,3 +20,6 @@ This PR also lands the vehicle workshop (#627). Detail: `docs/design/star-port.m
 - Buildings smoke "ghost instances": the ghost count read `Key & 3`, wrong once a merge made 9 draw variants; now `Key % BldVariants`.
 - Levels smoke "ceiling-tool": since main's 12-10 rule a ceiling goes only over a wall or closed room; the test spot had
   neither. The phase now stands a wall under it first (fails on main too).
+- 12-21 line run 2: every model now prepared (689 of 689), but codex-art stopped each SP_/WS_ piece with "a building needs
+  one combined mesh, got N": the check counted the piece's own part files (break chunks, leaf, frame). It now counts
+  only the main file's meshes (GunArtCommandlet `BodyMeshes`).
