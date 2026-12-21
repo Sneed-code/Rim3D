@@ -277,6 +277,16 @@ TownRules TownRules::read(const DefDatabase& defs) {
                 std::max(0, static_cast<int>(town->integer(("startStock." + templ + "." + thing).c_str(), 0)));
         }
     }
+    for (const std::string& kind : town->keys("roadFloors")) {
+        r.roadFloors[kind] = townTexts(*town, "roadFloors." + kind);
+    }
+    r.squareFloor = town->text("squareFloor", r.squareFloor);
+    r.wallStuff = town->text("wallStuff", r.wallStuff);
+    r.furnitureStuff = town->text("furnitureStuff", r.furnitureStuff);
+    for (const std::string& kind : town->keys("furnish")) {
+        r.furnish[kind] = townTexts(*town, "furnish." + kind);
+    }
+    r.hostileCheckSeconds = std::max(1, static_cast<int>(town->integer("hostileCheckSeconds", r.hostileCheckSeconds)));
     for (const std::string& kind : townTexts(*town, "rebuildOrder")) {
         TownSiteKind k;
         if (townSiteKindFromName(kind, k)) {

@@ -87,6 +87,7 @@ class PowerGrid;
 class Regions;
 class PrisonerSystem;
 class TradeSystem;
+class TownBrain;
 class LandingSystem;
 class AircraftSystem;
 class QuestSystem;
@@ -613,6 +614,16 @@ public:
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
 
+    // Towns (towns step 2, SimTowns.cpp, docs/design/town-ai.md): stamps a town layout (a data/towns/*.json text) on
+    // this map with the layout's (0, 0) at `origin`: roads, the town wall and gate, stand-in buildings with their beds and
+    // furniture, crop fields and the town's people, all owned by the town (TownOwned: the colony's pawns leave them alone).
+    // From then on the town brain plans every resident's hour and the pawns walk to it. `town` is its id in towns().
+    bool stampTown(const std::string& layoutText, const std::string& faction, CellPos origin, uint64_t seed, uint32_t& town,
+                   std::string& error);
+    // The town brain; null until a town is stamped (a colony game has none).
+    TownBrain* towns() { return towns_.get(); }
+    const TownBrain* towns() const { return towns_.get(); }
+
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
     const std::vector<Entity>& haulers() const { return haulers_; }
@@ -691,6 +702,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    void stepTowns();
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 
     struct EmptyStart {};
@@ -839,6 +851,7 @@ private:
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
+    std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<QuestSystem> quests_;        // after the raids

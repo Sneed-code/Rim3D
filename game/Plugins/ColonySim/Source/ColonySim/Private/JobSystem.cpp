@@ -30,6 +30,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Windows.h"
@@ -829,6 +830,10 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
         if (side == nullptr || side->id == kPlayerFaction) {
             return true;
         }
+    }
+    // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone.
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<TownOwned>(target.thing)) {
+        return true;
     }
     const TargetKey key = keyOf(target);
     for (const AvoidTarget& avoid : worker->avoid) {

@@ -40,18 +40,42 @@ Same seed, same town, same history: each town has its own `Rng` stream, and ever
 | T8 Losses | A newcomer every 2 to 3 days while beds are empty, the town is calm and has food (`ResidentArrived`; the map spawns a pawn for it). Everyone dead: `TownRuined`; ruins stay empty. |
 | T9 Rebuild and grow | Destroyed buildings are rebuilt in `rebuildOrder` (the town hall first) once the materials are in the stores (`buildCost`, taken at the start) by `buildWork` of construction (`SiteRebuilt`). A town with every bed taken and its meals over their order for `growAfterFullDays` puts a new cottage on a yard plot (`TownGrew`). |
 
+## On the map (towns step 2, `SimTowns.cpp`)
+
+`Sim::stampTown(layout, faction, origin, seed, ...)` puts a town on the current map: the brain is made on first use,
+plants are cleared, roads are laid as floors (`roadFloors`), the town wall goes round the edge with a gap at the
+gate, every plot gets a stand-in building (walls of `wallStuff`, a door on its `facing` side, beds in rows up to
+the preset's beds, the furniture in `furnish`), fields are sown in staggered plantings and the square is paved. The
+rooms are roofed at once. Every built thing gets `TownOwned` and is claimed by the town; colonists' jobs skip
+anything `TownOwned` (`JobSystem::avoiding`). Stand-in buildings give way to the preset blueprints when they land.
+
+The town's people are a trade settlement's visitors (`TradeSystem::startSettlement`, held in place by
+`townControl`), one pawn per resident, the trader pawn being the trader resident. This is the plan's fallback: the
+brain works out the economy, and the pawns walk its plans. Each hour (`Sim::stepTowns`) a resident whose plan changed
+is sent to it: to their bed for Sleep, otherwise to a free cell in the planned site. Every `hostileCheckSeconds`
+the map reports deaths, attacks by the colony and hostiles near the town to the brain; on the alarm the guards (and
+everyone, if the colony attacked) stop being visitors and fight round their post, the rest shelter. Newcomers walk
+in at the gate. The trader's goods are the town's stores: what the colony buys or sells comes off or goes into them.
+
+Real jobs for faction pawns (pawns that actually cook, sow and haul) are still to come: until then the stores move
+by the brain's numbers and the pawns only go where the work is.
+
 ## Saves
 
 `saveText` / `loadText` (format `rim3d-towns`, version 1) hold every town, resident, site, crop planting, order,
-store and the ownership list. Loading and running on gives exactly what the original would have. The game save will
-carry this text as its own section once the sim owns a `TownBrain` (towns step 2).
+store and the ownership list. Loading and running on gives exactly what the original would have. The game save
+carries this text in its own `towns` section, written only when the map has a town; `TownOwned` is put back from the
+ownership list on load.
 
 ## Still to do (later steps)
 
-- **Wiring into the Sim** (towns steps 2 to 4): the planner stamps a town on its map, makes a pawn for each
-  resident and calls `claim` for every thing it builds; an adapter turns each `TownAssignment` into the existing
-  jobs (the job system today runs only for colonists: it has to run for a faction's pawns too, the brief's
-  "second colony brain") and feeds the reports back. Unreal shows nothing new until then.
+- **Real jobs for a faction's pawns** (the brief's "second colony brain"): the job system runs only for colonists,
+  so town pawns walk to their planned site but the work itself is the brain's numbers. Placing towns by world seed
+  (towns steps 3 and 4), and Unreal showing the stand-in buildings as preset blueprints.
 - Storage space (stores have no cap yet, so a big farm town piles up rice to sell), spoilage, animals in the barn,
   power, prisoners, market day stalls, the leader's speeches.
 - Rebuild costs in `presets` are stand-ins until the preset blueprints land; then they are each blueprint's totals.
+- **Hooking into city assaults** (branch bo7qx0, not merged yet): when both are in, a stamped town hands its posts to
+  `Sim::addAssaultHoldPoint(cell, line)` (line 0 wall, gatehouse and towers; 1 inner posts; 2 town hall guard room)
+  and its guards to `addAssaultDefenders`; `AssaultEnded` ("taken", "repelled", "withdrawn") and `AssaultLineFell`
+  feed the brain's alarm. Deaths already come through ordinary `PawnDied` events.

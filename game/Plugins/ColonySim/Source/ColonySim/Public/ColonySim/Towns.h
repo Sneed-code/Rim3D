@@ -178,9 +178,22 @@ struct COLONY_API TownRules {
     std::map<std::string, std::vector<TownOrder>> orders;          // by template
     std::map<std::string, std::map<std::string, int>> startStock;  // by template
     std::vector<TownSiteKind> rebuildOrder;
+    // Stamping a town on a map (towns step 2)
+    std::map<std::string, std::vector<std::string>> roadFloors;  // layout road kind -> floor defs, first that exists
+    std::string squareFloor = "Flagstone";
+    std::string wallStuff = "BlocksGranite";
+    std::string furnitureStuff = "Steel";
+    std::map<std::string, std::vector<std::string>> furnish;  // site kind name -> things put inside
+    int hostileCheckSeconds = 60;
 
     static TownRules read(const DefDatabase& defs);
     const TownRoleShare* role(TownRole r) const;
+};
+
+// On a real thing (building, bed, furniture) a town owns (T0): the colony's pawns leave it alone. Rebuilt from the
+// town brain's ownership list when a save loads.
+struct TownOwned {
+    uint32_t town = 0;
 };
 
 // A crop planting on a field: `cells` sown together, growing together.
@@ -196,6 +209,7 @@ struct TownSite {
     std::string preset;  // preset building, empty for areas
     TownSiteKind kind = TownSiteKind::Housing;
     int x = 0, y = 0, w = 1, h = 1;  // metres in the town's layout
+    std::string facing;              // N, E, S or W: the side with the front door
     int beds = 0;
     int guardPosts = 0;
     float hp = 1.0f;  // share of hit points left
@@ -240,6 +254,9 @@ struct TownResident {
     int shift = 0;  // guards: 0 day shift, 1 night shift
     TownAssignment now;
     double progress = 0.0;  // game seconds of work carried into the next hour
+    // On the map: the plan last handed to the pawn (so a loaded game hands out nothing twice).
+    TownActivity shownActivity = TownActivity::Idle;
+    uint32_t shownSite = 0;
 
     int skill(TownSkill s) const { return skills[static_cast<size_t>(s)]; }
 };
@@ -308,6 +325,12 @@ struct Town {
     std::map<std::string, int> stock;  // everything in its stores, silver too
     std::vector<TownOrder> orders;
     uint64_t rngState = 0, rngInc = 0;
+    // On a map (Sim::stampTown): the cell of the layout's (0, 0), and the trade visit its people belong to.
+    bool onMap = false;
+    int mapX = 0, mapY = 0;
+    uint32_t visit = 0;
+    std::map<std::string, int> offered;  // the trader's stock as last set from the stores (T5)
+    int offeredSilver = 0;
     uint32_t nextResident = 1;
     uint32_t nextSite = 1;
 
@@ -338,6 +361,7 @@ public:
     void claim(uint32_t townId, uint64_t thing);
     void release(uint64_t thing);
     uint32_t ownerOf(uint64_t thing) const;  // 0: nobody's (the colony may use it)
+    const std::map<uint64_t, uint32_t>& owned() const { return owned_; }
     bool colonyMayUse(uint64_t thing) const { return ownerOf(thing) == 0; }
 
     // Runs every town up to `nowSeconds`, one whole hour at a time.

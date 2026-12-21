@@ -205,6 +205,12 @@ std::string TownBrain::saveText() const {
         j["fullHours"] = t.fullHours;
         j["rngState"] = std::to_string(t.rngState);
         j["rngInc"] = std::to_string(t.rngInc);
+        j["onMap"] = t.onMap;
+        j["mapX"] = t.mapX;
+        j["mapY"] = t.mapY;
+        j["visit"] = t.visit;
+        j["offered"] = townCounts(t.offered);
+        j["offeredSilver"] = t.offeredSilver;
         j["nextResident"] = t.nextResident;
         j["nextSite"] = t.nextSite;
         j["stock"] = townCounts(t.stock);
@@ -216,7 +222,7 @@ std::string TownBrain::saveText() const {
         TownJson sites = TownJson::array();
         for (const TownSite& s : t.sites) {
             TownJson e = {{"id", s.id},       {"plot", s.plot},       {"preset", s.preset},
-                          {"kind", townSiteKindName(s.kind)},         {"rect", {s.x, s.y, s.w, s.h}},
+                          {"kind", townSiteKindName(s.kind)},         {"rect", {s.x, s.y, s.w, s.h}}, {"facing", s.facing},
                           {"beds", s.beds},   {"guardPosts", s.guardPosts}, {"hp", s.hp},
                           {"destroyed", s.destroyed}, {"burning", s.burning}, {"buildLeft", s.buildLeft},
                           {"materialsIn", s.materialsIn}, {"plant", s.plant}, {"cells", s.cells},
@@ -251,7 +257,9 @@ std::string TownBrain::saveText() const {
                               {"site", r.now.site},
                               {"thing", r.now.thing},
                               {"post", r.now.post},
-                              {"progress", r.progress}});
+                              {"progress", r.progress},
+                              {"shownActivity", townActivityName(r.shownActivity)},
+                              {"shownSite", r.shownSite}});
         }
         j["residents"] = std::move(people);
         list.push_back(std::move(j));
@@ -294,6 +302,12 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.fullHours = townNum(j, "fullHours");
         t.rngState = townU64(j, "rngState");
         t.rngInc = townU64(j, "rngInc");
+        t.onMap = townBool(j, "onMap");
+        t.mapX = static_cast<int>(townInt(j, "mapX"));
+        t.mapY = static_cast<int>(townInt(j, "mapY"));
+        t.visit = static_cast<uint32_t>(townInt(j, "visit"));
+        t.offered = townReadCounts(j, "offered");
+        t.offeredSilver = static_cast<int>(townInt(j, "offeredSilver"));
         t.nextResident = static_cast<uint32_t>(townInt(j, "nextResident", 1));
         t.nextSite = static_cast<uint32_t>(townInt(j, "nextSite", 1));
         t.stock = townReadCounts(j, "stock");
@@ -321,6 +335,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
                 s.w = rect[2].get<int>();
                 s.h = rect[3].get<int>();
             }
+            s.facing = townStr(e, "facing");
             s.beds = static_cast<int>(townInt(e, "beds"));
             s.guardPosts = static_cast<int>(townInt(e, "guardPosts"));
             s.hp = static_cast<float>(townNum(e, "hp", 1.0));
@@ -368,6 +383,11 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
             r.now.thing = townStr(p, "thing");
             r.now.post = static_cast<int>(townInt(p, "post", -1));
             r.progress = townNum(p, "progress");
+            const std::string shown = townStr(p, "shownActivity");
+            for (int a = 0; a <= static_cast<int>(TownActivity::Dead); ++a) {
+                if (shown == townActivityName(static_cast<TownActivity>(a))) r.shownActivity = static_cast<TownActivity>(a);
+            }
+            r.shownSite = static_cast<uint32_t>(townInt(p, "shownSite"));
             t.residents.push_back(std::move(r));
         }
         buildPosts(t);
@@ -407,6 +427,7 @@ TownSpec TownBrain::specFromLayout(const std::string& layoutText, uint64_t seed,
         TownSite s;
         s.plot = townStr(p, "id");
         s.preset = townStr(p, "preset");
+        s.facing = townStr(p, "facing");
         if (!rectOf(p, s)) continue;
         auto info = rules_.presets.find(s.preset);
         if (info == rules_.presets.end()) {

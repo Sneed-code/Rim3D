@@ -67,6 +67,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Genes.h"
@@ -3477,6 +3478,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             }
         }
         { SimLap lap(profile_, "trade"); trade_->step(events_); }
+        if (towns_) {
+            SimLap lap(profile_, "towns");
+            stepTowns();
+        }
         { SimLap lap(profile_, "quests"); quests_->step(); }
         { SimLap lap(profile_, "ship"); ship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }

@@ -81,6 +81,7 @@
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Patch.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"
@@ -735,6 +736,7 @@ struct SaveData {
     bool hasWeather = false;           // the file has the weather section; older saves start it fresh
     SaveWeather weather;
     TradeState trade;                  // section "trade" (C23)
+    std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
     NarratorState narrator;
     bool hasDisasters = false;         // section "disasters" (T3); older saves have none on
@@ -4543,6 +4545,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Guard), "the save file has a bad visitor role");
         });
     });
+    if (Ar::kReading || !d.towns.empty()) {
+        ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
+    }
     ar.section("quests", 1, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
@@ -6522,6 +6527,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
+    d.towns = sim.towns_ ? sim.towns_->saveText() : std::string();
     d.calendarAcc = sim.calendarAcc_;
     d.rngState = sim.rng_.state();
     d.rngIncrement = sim.rng_.increment();
@@ -7121,6 +7127,21 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
+    sim.towns_.reset();
+    if (!d.towns.empty()) {
+        auto brain = std::make_unique<TownBrain>(sim.defs_);
+        std::string townError;
+        if (brain->loadText(d.towns, townError)) {
+            entt::registry& townReg = sim.things_->registry();
+            for (const auto& [bits, townId] : brain->owned()) {
+                const Entity owned = static_cast<Entity>(static_cast<std::underlying_type_t<Entity>>(bits));
+                if (townReg.valid(owned)) {
+                    townReg.emplace_or_replace<TownOwned>(owned, TownOwned{townId});
+                }
+            }
+            sim.towns_ = std::move(brain);
+        }
+    }
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);
     sim.rng_.restore(d.rngState, d.rngIncrement);
     sim.stockpileCell_ = d.stockpile;

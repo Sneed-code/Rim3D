@@ -248,6 +248,13 @@ public:
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
     // who defend the base. `id` is the new visit's.
     bool startSettlement(const std::string& faction, CellPos spot, int range, int residents, uint32_t& id, std::string& error);
+    // Towns (docs/design/town-ai.md): the town brain drives a town's settlement visit. Its people stop wandering and its
+    // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
+    void townControl(uint32_t id);
+    // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error);
+    // A visit's trader stock and silver, set from outside (a town's offers).
+    void setVisitStock(uint32_t id, std::vector<TradeLine> stock, int silver);
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
     // killed visitor and hostility on that map are the colony's. Not saved: the colony sets it when the map is made or loaded.
     void setGoodwillOwner(TradeSystem* owner) { owner_ = owner; }
