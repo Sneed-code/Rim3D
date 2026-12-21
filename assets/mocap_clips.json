@@ -897,6 +897,164 @@
      "to": 10.0
     }
    ]
+  },
+  {
+   "video": "omni_54_lie_down_bed",
+   "name": "LieDownInBed",
+   "pieces": [
+    {
+     "name": "LieDownInBed",
+     "from": 2.2,
+     "to": 9.6
+    }
+   ]
+  },
+  {
+   "video": "omni_55_eat_standing",
+   "name": "EatStanding",
+   "pieces": [
+    {
+     "name": "EatStanding",
+     "from": 0,
+     "to": 8.9
+    }
+   ]
+  },
+  {
+   "video": "omni_56_feed_animal_trim",
+   "name": "OfferFeed",
+   "pieces": [
+    {
+     "name": "OfferFeed",
+     "from": 0.2,
+     "to": 4.9
+    }
+   ]
+  },
+  {
+   "video": "omni_57_dress",
+   "name": "PutOnClothes",
+   "pieces": [
+    {
+     "name": "PutOnClothes",
+     "from": 0.3,
+     "to": 9.8
+    }
+   ]
+  },
+  {
+   "video": "omni_58_pair_lead_to_bed",
+   "name": "PairLeadToBed",
+   "pieces": [
+    {
+     "name": "PairLeadToBed",
+     "from": 0.8,
+     "to": 7.0
+    },
+    {
+     "name": "PairSitBedEdge",
+     "from": 7.0,
+     "to": 10,
+     "loop": true
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_60_pair_wake_up",
+   "name": "PairWakeUp",
+   "pieces": [
+    {
+     "name": "PairWakeUp",
+     "from": 0.8,
+     "to": 9.9
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
+  },
+  {
+   "video": "omni_62_poker",
+   "name": "PokerPlay",
+   "pieces": [
+    {
+     "name": "PokerPlay",
+     "from": 0.5,
+     "to": 8.5,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_63_skygaze",
+   "name": "LieDownSkygaze",
+   "pieces": [
+    {
+     "name": "LieDownSkygaze",
+     "from": 0.2,
+     "to": 4.6
+    },
+    {
+     "name": "Skygaze",
+     "from": 4.4,
+     "to": 10,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_64_set_trap",
+   "name": "SetTrap",
+   "pieces": [
+    {
+     "name": "SetTrap",
+     "from": 0,
+     "to": 9.6
+    }
+   ]
+  },
+  {
+   "video": "omni_67_roof_work_trim",
+   "name": "HammerOverhead",
+   "pieces": [
+    {
+     "name": "HammerOverhead",
+     "from": 0.9,
+     "to": 5.6,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_68_load_mortar",
+   "name": "LoadMortar",
+   "pieces": [
+    {
+     "name": "LoadMortar",
+     "from": 0.6,
+     "to": 9.2
+    }
+   ]
+  },
+  {
+   "video": "omni_70_pair_proposal",
+   "name": "PairProposal",
+   "pieces": [
+    {
+     "name": "PairProposal",
+     "from": 0.4,
+     "to": 9.9
+    }
+   ],
+   "takes": [
+    "_p1",
+    "_p2"
+   ]
   }
  ]
 }

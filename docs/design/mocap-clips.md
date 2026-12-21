@@ -52,3 +52,29 @@ the list with each clip's use is `Mocap/README.md`. The videos are never in Git.
 | Mental breaks: Tantrum / sad ones / social fight | Tantrum / SadSlump+SadHuddle / PairBrawl |
 | Drunk or high; leg injury; nausea; fear | DrunkStagger; LimpWalk, SelfBandage; Vomit; Surrender, Cower |
 | Vehicles | Mount/Ride/DismountBike, Quad, Enter/Drive/ExitBuggy, Enter/Fly/ExitCockpit, MechClimbInOut |
+
+## Batch 6 (2026-12-22): what had no proper animation, ranked by how often a player sees it
+
+Checked against `PickEverydayMotion` and `GetActionAnimation` (Unreal side), the Mixamo set, and the 96 clips above.
+Prompts are in project files `Mocap/prompts/batch6.md`.
+
+| # | Action (sim state) | Shown today | New clip |
+|---|---|---|---|
+| 1 | Going to bed (`LieDown`, `LayDown`) | a half-second crouch, then a sleep pose | LieDownInBed |
+| 2 | Eating with no table, or from the bag (`Eat`) | the same crouch | EatStanding |
+| 3 | Taming, training, feeding animals (`Handle`) | nothing | OfferFeed |
+| 4 | Putting clothes on (`WearApparel`) | nothing | PutOnClothes |
+| 5 | A couple at bedtime (the approach to a shared bed) and in the morning | each alone | PairLeadToBed, PairSitBedEdge, PairWakeUp |
+| 6 | Roof areas and overhead building (`AffectRoof`) | nothing | HammerOverhead |
+| 7 | Poker | nothing | PokerPlay |
+| 8 | Skygaze, watch clouds | nothing | LieDownSkygaze, Skygaze |
+| 9 | Setting a sprung trap (`Rearm`) | nothing | SetTrap |
+| 10 | Mortars (`Man`) | nothing | LoadMortar |
+| 11 | Marriage proposal | the plain kiss clip | PairProposal |
+| 12 | Feeding a patient or prisoner (`FeedPawn`) | nothing | not made yet: the first video's spoon never reached the patient |
+| 13 | Scanner, deep drill (`Scan`, `Drill`) | nothing | not made yet |
+| 14 | Field butchering, shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+
+Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
+kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin
+poses the game has (side by side, spooning, embracing).
