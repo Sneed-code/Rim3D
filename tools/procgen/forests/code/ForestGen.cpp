@@ -814,6 +814,7 @@ bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
         spec.trunkHeight = forestGenJsonFloat(ps, "trunkHeight", 0.0f);
         spec.crownRadius = forestGenJsonFloat(ps, "crownRadius", 0.4f);
         spec.crownHeight = forestGenJsonFloat(ps, "crownHeight", 0.5f);
+        spec.heightFactor = forestGenJsonFloat(ps, "heightFactor", 1.0f);
         spec.fertilityMin = forestGenJsonFloat(ps, "fertilityMin", 0.0f);
         spec.growDays = forestGenJsonFloat(ps, "growDays", 3.0f);
         outRules.plantSpecs.push_back(std::move(spec));
@@ -864,6 +865,12 @@ bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
         outRules.maxShrubGrade = forestGenJsonFloat(cl, "maxShrubGrade", 0.78f);
         outRules.maxPropGrade = forestGenJsonFloat(cl, "maxPropGrade", 0.68f);
         outRules.waterTableMoistureM = forestGenJsonFloat(cl, "waterTableMoistureM", 5.5f);
+        outRules.windDirX = forestGenJsonFloat(cl, "windDirX", outRules.windDirX);
+        outRules.windDirY = forestGenJsonFloat(cl, "windDirY", outRules.windDirY);
+        outRules.treeLineAltM = forestGenJsonFloat(cl, "treeLineAltM", outRules.treeLineAltM);
+        outRules.treeLineFadeM = forestGenJsonFloat(cl, "treeLineFadeM", outRules.treeLineFadeM);
+        outRules.cloudStuntAtLine = forestGenJsonFloat(cl, "cloudStuntAtLine", outRules.cloudStuntAtLine);
+        outRules.cloudWindLeanDeg = forestGenJsonFloat(cl, "cloudWindLeanDeg", outRules.cloudWindLeanDeg);
     }
 
     // patches
@@ -940,6 +947,9 @@ bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
             outRules.emergentHeightMaxM = forestGenJsonFloat(em, "heightMaxM", 21.0f);
             outRules.emergentCrownMinM = forestGenJsonFloat(em, "crownRadiusMinM", 4.4f);
             outRules.emergentCrownMaxM = forestGenJsonFloat(em, "crownRadiusMaxM", 6.2f);
+            outRules.trunkScaleMax = forestGenJsonFloat(em, "trunkScaleMax", outRules.trunkScaleMax);
+            outRules.crownAspectMin = forestGenJsonFloat(em, "crownAspectMin", outRules.crownAspectMin);
+            outRules.crownAspectMax = forestGenJsonFloat(em, "crownAspectMax", outRules.crownAspectMax);
         }
         if (ly.contains("canopy")) {
             const ForestGenJson& ca = ly["canopy"];
@@ -970,6 +980,7 @@ bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
             outRules.understoryEdgeBoost = forestGenJsonFloat(us, "edgeDensityBoost", 1.85f);
             outRules.understoryGapBoost = forestGenJsonFloat(us, "gapDensityBoost", 1.55f);
             outRules.understoryDeepShadeFactor = forestGenJsonFloat(us, "deepShadeFactor", 0.78f);
+            outRules.deepShadeStart = forestGenJsonFloat(us, "deepShadeStart", outRules.deepShadeStart);
         }
         if (ly.contains("ground")) {
             const ForestGenJson& gr = ly["ground"];
@@ -1811,7 +1822,8 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
     };
 
     auto addPlantInstance = [&](int cx, int cy, uint16_t plantId, ForestLayer layer, StandKind sk,
-                                float growth, float leanDeg, float scaleMul, Rng& rng) -> int32_t {
+                                float growth, float leanDeg, float scaleMul, Rng& rng, float crownMul = 1.0f,
+                                float fixedYawDeg = -1.0f) -> int32_t {
         const size_t idx = static_cast<size_t>(cy) * static_cast<size_t>(w) + static_cast<size_t>(cx);
         const PlantSpec& sp = rules.plantSpecs[plantId];
         const float jx = rng.range(0.22f, 0.78f);
@@ -1848,12 +1860,14 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
         inst.growth = forestGenClamp(growth, 0.08f, 1.0f);
         const float grownFactor = 0.2f + 0.8f * inst.growth;
         inst.ageHours = static_cast<uint32_t>(sp.growDays * 24.0f * (0.4f + 1.6f * inst.growth));
-        inst.yawDeg = rng.range(0.0f, 360.0f);
+        const float freeYaw = rng.range(0.0f, 360.0f);
+        inst.yawDeg = fixedYawDeg >= 0.0f ? fixedYawDeg : freeYaw;
         inst.leanDeg = leanDeg;
         inst.scale = grownFactor * scaleMul;
-        inst.trunkRadius = sp.trunkRadius * inst.scale;
+        // Height grows freely, girth only up to trunkScaleMax: a 45 m giant still leaves its neighbour cells walkable.
+        inst.trunkRadius = sp.trunkRadius * grownFactor * std::min(scaleMul, rules.trunkScaleMax);
         inst.trunkHeight = sp.trunkHeight * inst.scale;
-        inst.crownRadius = sp.crownRadius * inst.scale;
+        inst.crownRadius = sp.crownRadius * inst.scale * crownMul;
         inst.crownHeight = sp.crownHeight * inst.scale;
         inst.isTree = sp.isTree;
 
@@ -1864,9 +1878,20 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
         ++res.stats.plantsByLayer[static_cast<size_t>(layer)];
         if (sp.isTree) {
             ++res.stats.totalTrees;
+            ++res.stats.treesByStand[static_cast<size_t>(sk)];
             treeOcc.markPoint(wx, wy);
         }
         return outIdx;
+    };
+
+    // 0 below the cloud belt, 1 at the tree line.
+    auto mountainStunt = [&](float altM) -> float {
+        return forestGenClamp((altM - rules.cloudForestMinAltM) /
+                                  std::max(1.0f, rules.treeLineAltM - rules.cloudForestMinAltM), 0.0f, 1.0f);
+    };
+    // Trees thin out over the last metres below the tree line and stop above it.
+    auto treeLineKeep = [&](float altM) -> float {
+        return forestGenClamp((rules.treeLineAltM - altM) / std::max(0.5f, rules.treeLineFadeM), 0.0f, 1.0f);
     };
 
     // 3a. Emergent giants (Kapok) — coarse 4 m stride with jitter
@@ -1914,7 +1939,8 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 const float scaleMul = targetH / baseTotalH;
                 const float growth = rngEm.range(0.86f, 1.0f);
                 const float lean = rngEm.range(-2.5f, 2.5f);
-                addPlantInstance(cx, cy, rules.plantKapok, ForestLayer::Emergent, sk, growth, lean, scaleMul, rngEm);
+                addPlantInstance(cx, cy, rules.plantKapok, ForestLayer::Emergent, sk, growth, lean, scaleMul, rngEm,
+                                 rngEm.range(rules.crownAspectMin, rules.crownAspectMax));
                 emergentOcc.markPoint(wx, wy);
                 forestGenStampShade(shade2m, sw, sh, wx, wy, rules.emergentShadeRadiusM, rules.emergentShadeStrength);
 
@@ -1957,7 +1983,7 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 const float warmth = aspectWarmthGrid[idx];
                 const float envMod = forestGenClamp(0.80f + 0.35f * moist + 0.15f * warmth * rules.aspectWarmthGain,
                                                     0.45f, 1.35f);
-                if (rngCa.unit() >= sr.canopyChance * envMod) {
+                if (rngCa.unit() >= sr.canopyChance * envMod * treeLineKeep(input.elevation[idx])) {
                     continue;
                 }
                 const float wx = static_cast<float>(x) + 0.5f;
@@ -1979,9 +2005,24 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 } else if (static_cast<uint16_t>(pid) == rules.plantCloudLaurel) {
                     lean = rngCa.range(-8.0f, 8.0f);  // Gnarled wind-swept montane cloud laurel
                 }
-                const float scaleMul = rngCa.range(0.86f, 1.24f);
+                // Real canopy heights: old stands grow taller, every species has its own share of the range, and
+                // mountain trees get shorter and lean with the trade wind toward the tree line.
+                const PlantSpec& cSpec = rules.plantSpecs[static_cast<size_t>(pid)];
+                const float heightRoll = forestGenClamp(0.55f * succF + 0.45f * rngCa.unit(), 0.0f, 1.0f);
+                float targetH = (rules.canopyHeightMinM + (rules.canopyHeightMaxM - rules.canopyHeightMinM) * heightRoll) *
+                                cSpec.heightFactor;
+                float yawFixed = -1.0f;
+                const float stunt = mountainStunt(input.elevation[idx]);
+                if (stunt > 0.0f) {
+                    targetH *= 1.0f + (rules.cloudStuntAtLine - 1.0f) * stunt;
+                    lean = rules.cloudWindLeanDeg * stunt * rngCa.range(0.6f, 1.3f);
+                    // leanDeg tips the top toward (sin yaw, -cos yaw): aim that downwind, give or take.
+                    yawFixed = std::atan2(rules.windDirX, -rules.windDirY) * kForestGenRadToDeg + rngCa.range(-16.0f, 16.0f);
+                    yawFixed = yawFixed < 0.0f ? yawFixed + 360.0f : yawFixed;
+                }
+                const float scaleMul = targetH / std::max(1.0f, cSpec.trunkHeight + cSpec.crownHeight);
                 addPlantInstance(x, y, static_cast<uint16_t>(pid), ForestLayer::Canopy, sk, growth, lean, scaleMul,
-                                 rngCa);
+                                 rngCa, rngCa.range(rules.crownAspectMin, rules.crownAspectMax), yawFixed);
                 forestGenStampShade(shade2m, sw, sh, wx, wy, rules.canopyShadeRadiusM, rules.canopyShadeStrength);
 
                 if (static_cast<uint16_t>(pid) == rules.plantTeak && growth > 0.80f) {
@@ -2032,7 +2073,7 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 }
 
                 const StandRule& sr = rules.stands[static_cast<size_t>(sk)];
-                if (rngSub.unit() >= sr.subCanopyChance) {
+                if (rngSub.unit() >= sr.subCanopyChance * treeLineKeep(input.elevation[idx])) {
                     continue;
                 }
                 const int pid = forestGenPickPlant(sr.subCanopyWeights, rules, fert, rngSub);
@@ -2053,8 +2094,11 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 const float growth = rngSub.range(0.45f, 1.0f);
                 const float lean = (static_cast<uint16_t>(pid) == rules.plantBamboo) ? rngSub.range(-6.5f, 6.5f)
                                                                                      : rngSub.range(-4.0f, 4.0f);
+                const float subTargetH = rngSub.range(rules.subCanopyHeightMinM, rules.subCanopyHeightMaxM) * sp.heightFactor *
+                                         (1.0f + (rules.cloudStuntAtLine - 1.0f) * mountainStunt(input.elevation[idx]));
                 addPlantInstance(x, y, static_cast<uint16_t>(pid), ForestLayer::SubCanopy, sk, growth, lean,
-                                 rngSub.range(0.85f, 1.20f), rngSub);
+                                 subTargetH / std::max(1.0f, sp.trunkHeight + sp.crownHeight), rngSub,
+                                 rngSub.range(rules.crownAspectMin, rules.crownAspectMax));
                 forestGenStampShade(shade2m, sw, sh, wx, wy, rules.subCanopyShadeRadiusM, rules.subCanopyShadeStrength);
             }
         }
@@ -2113,7 +2157,7 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                 float usChance = sr.understoryChance;
                 usChance *= (1.0f + edgeF * (rules.understoryEdgeBoost - 1.0f));
                 usChance *= (1.0f + gapF * (rules.understoryGapBoost - 1.0f));
-                if (shade > 0.65f && gapF < 0.2f) {
+                if (shade > rules.deepShadeStart && gapF < 0.2f && edgeF < 0.35f) {
                     usChance *= rules.understoryDeepShadeFactor;
                 }
                 usChance *= std::min(1.0f, 0.35f + fert * 0.75f);

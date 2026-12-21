@@ -161,6 +161,7 @@ struct COLONY_API PlantSpec {
     float trunkHeight = 0.0f;
     float crownRadius = 0.4f;
     float crownHeight = 0.5f;
+    float heightFactor = 1.0f;   // share of the layer's height range this species reaches
     float fertilityMin = 0.0f;
     float growDays = 3.0f;
 };
@@ -210,6 +211,12 @@ struct COLONY_API ForestRules {
     float maxShrubGrade = 0.0f;
     float maxPropGrade = 0.0f;
     float waterTableMoistureM = 1.0f;
+    float windDirX = 0.86f;            // where the trade wind blows to; mountain trees flag this way
+    float windDirY = -0.51f;
+    float treeLineAltM = 34.0f;        // no canopy trees above this
+    float treeLineFadeM = 8.0f;        // trees thin out over this band below the tree line
+    float cloudStuntAtLine = 0.42f;    // tree height share left at the tree line
+    float cloudWindLeanDeg = 13.0f;    // lean at the tree line
 
     // patches
     float clearingSpanM = 64.0f;
@@ -272,6 +279,9 @@ struct COLONY_API ForestRules {
     float emergentHeightMaxM = 21.0f;
     float emergentCrownMinM = 4.4f;
     float emergentCrownMaxM = 6.2f;
+    float trunkScaleMax = 1.35f;       // tall trees thicken only this far, so a trunk stays inside its cell ring
+    float crownAspectMin = 0.78f;      // crown width varies on its own, so no two crowns are the same ball
+    float crownAspectMax = 1.28f;
 
     float canopyMinSpacingM = 3.2f;
     float canopyShadeRadiusM = 3.8f;
@@ -296,6 +306,7 @@ struct COLONY_API ForestRules {
     float understoryEdgeBoost = 1.85f;
     float understoryGapBoost = 1.55f;
     float understoryDeepShadeFactor = 0.78f;
+    float deepShadeStart = 0.55f;
 
     float groundBaseDensity = 0.44f;
     float groundGrassShadeSuppression = 0.88f;
@@ -546,6 +557,13 @@ struct COLONY_API ForestStats {
     float treeShare = 0.0f;
     std::array<size_t, kLayerCount> plantsByLayer{};
     std::array<size_t, kStandCount> cellsByStand{};
+    std::array<size_t, kStandCount> treesByStand{};
+    // Share of a stand's cells with a solid trunk in them (what a walking pawn has to go round).
+    float blockedShare(StandKind stand) const {
+        const size_t cells = cellsByStand[static_cast<size_t>(stand)];
+        return cells == 0 ? 0.0f
+                          : static_cast<float>(treesByStand[static_cast<size_t>(stand)]) / static_cast<float>(cells);
+    }
     std::array<size_t, kPropGroupCount> propsByGroup{};
 };
 
