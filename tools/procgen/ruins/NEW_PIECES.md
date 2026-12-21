@@ -1,10 +1,10 @@
-# New Pieces Needed (`colony::ruins`, Pass 1)
+# New Pieces Needed (`colony::ruins`, Pass 2)
 
-Every existing game mesh (vehicles, aircraft, shuttle, ship parts, title wreck sections, pods, Remnant war machines, wall kits, chunks, barricades, turrets, trees, ferns, moss) and downloaded Quixel Megascans 3D asset (concrete/brick/asphalt/limestone rubble piles, broken barriers, rusty barrels, concrete pipes, scaffolding, military trench sandbags & crates, temple jungle roots, ivy) is reused directly in [ruin_props.json](file:///work/neon3/RW/out/data/ruin_props.json).
+Every existing game mesh (vehicles, aircraft, shuttle, ship parts, title wreck sections, pods, Remnant war machines, wall kits, `UpperFloor`, `Stairs`, chunks, barricades, turrets, trees, ferns, moss) and downloaded Quixel Megascans 3D asset (concrete/brick/asphalt/limestone rubble piles, broken barriers, dusty concrete stairs, dead trees, palm trunks, tree debris, rusty barrels, concrete pipes, scaffolding, military trench sandbags/walls/crates, temple jungle roots, tropical palms, hanging vines, ivy) is reused directly in [ruin_props.json](file:///work/neon3/RW/out/data/ruin_props.json).
 
 Wrecks of existing vehicles, aircraft, shuttles, ship parts, and Remnant mechs reuse their existing models with a shader-side `damagedMaterial` flag (`damaged` or `burnt`, driving scorch/rust/crack overlays) rather than duplicating meshes.
 
-Only **11 new standalone pieces** need to be modelled later (all CC0/project-authored, Nanite static meshes or decals under `/Game/Rim3D/Generated/Ruins/<Kind>/SM_<Kind>`):
+Only **17 new standalone pieces** need to be modelled later (11 from Pass 1 + 6 added in Pass 2; all CC0/project-authored, Nanite static meshes or decals under `/Game/Rim3D/Generated/Ruins/<Kind>/SM_<Kind>`):
 
 | Name | Size (m) | Category | Look & Material Notes | 1-Line Brief |
 | --- | --- | --- | --- | --- |
@@ -19,15 +19,21 @@ Only **11 new standalone pieces** need to be modelled later (all CC0/project-aut
 | `Ruin_BunkerBlastDoor_Jammed` | `1.80 x 0.32 x 2.30` | `structural_ruin` | Heavy pre-Hush Lattice steel-and-concrete bulkhead door warped off its track with rusted handwheel and stencilled numbers (`rusted_metal`). | Heavy pre-war bunker blast door forced half-open and jammed at an angle off its steel frame. |
 | `Ruin_TempleAltar_Broken` | `2.00 x 1.20 x 1.05` | `structural_ruin` | Split carved limestone/marble sanctuary plinth with eroded Lattice-era geometric reliefs and moss-filled fracture seam (`mossy_stone`). | Ancient stone temple dais altar split diagonally in two with weathered carvings and creeping moss. |
 | `Wreck_HullRib_Twisted` | `3.60 x 1.10 x 2.10` | `wreck_ship_debris` | Curved starship/shuttle bulkhead frame rib sheared and bent outward with scorched thermal tiles and dangling conduit stubs (`scorched_paint`). | Twisted curved spacecraft hull structural rib embedded half-upright along a crash debris field. |
+| `Ruin_HangingSlab_Rebar` | `2.50 x 2.10 x 0.28` | `multi_storey` | Fractured reinforced-concrete upper-floor slab snapped along one edge and suspended at 30-55 deg on bent rusted rebar rods (`weathered_concrete` + `rusted_metal`). | Collapsed upper-floor concrete slab hanging diagonally on bent rebar from a broken multi-storey wall. |
+| `Ruin_GableTriangle_A` | `4.00 x 0.30 x 1.65` | `structural_ruin` | Triangular pitched-roof masonry/plank gable wall peak with ragged weather-worn ridge and empty attic vent (`broken_plaster` / `mossy_stone`). | Standing triangular gable end cap perched atop a surviving colony house end wall. |
+| `Mil_BarbedWire_Coil` | `2.40 x 0.95 x 0.85` | `battlefield_wire` | Tangled rusted concertina barbed-wire roll lashed to bent steel pickets (`rusted_metal`, alpha-masked barbs). | Coiled rusty barbed-wire entanglement stretched in front of battlefield trenches and bunkers. |
+| `Mil_SpentCasings_Decal` | `1.40 x 1.40 x 0.02` | `battlefield_decal` | High-density scatter decal of oxidized brass rifle and autocannon shell casings pressed into dirt/concrete (`metallic 0.7`, weathered patina). | Ground decal of scattered spent brass shell casings inside foxholes, firing bays, and bunker embrasures. |
+| `Ruin_RubbleCone_A` | `2.20 x 2.00 x 1.05` | `rubble_cone` | Graded conical talus scree mound (~32 deg angle of repose) of fractured masonry blocks, mortar dust, and brick shards (`rubble_ground`). | Volumetric conical rubble scree heap banking against the base of a collapsed wall break. |
+| `Wreck_FuselageSection_Mid` | `5.40 x 3.60 x 2.40` | `wreck_ship` | Torn open mid-fuselage aircraft/shuttle hull ring with exposed ribs, charred deck plating, and ripped wiring (`scorched_paint` + `rusted_metal`). | Sheared mid-fuselage section resting broken along a crash site gouge behind the nose section. |
 
 ## Reused Existing Assets (Zero New Modelling Needed)
-- **Existing game meshes (38)**:
+- **Existing game meshes (40)**:
   - Aircraft & spacecraft: `Shuttle_VTOL` (`/Game/Rim3D/Generated/Vehicles/VTOLShuttle`), `Gunship_Kestrel`, `Drone_Skyrider`, `TitleWreckHull`, `TitleWreckEngine`, `TitleWreckDebris`, `ShipStructuralBeam`, `ShipChunk`, `LandingPod`, `CargoPodMedium`.
   - Vehicles: `Vehicle_Technical`, `Vehicle_Buggy`, `Vehicle_QuadBike`, `Vehicle_Motorcycle`.
   - Remnant war machines: `Mech_Centroid`, `Mech_Juggernaut`, `Mech_Centurion`, `Mech_Reaper`, `Mech_Lancer`, `Mech_Dragoon`, `Mech_Disruptor`.
-  - Buildings, cover, chunks & trees: `Wall`, `AncientWall`, `Column`, `Barricade`, `Sandbags`, `Turret_Mini`, `Turret_Autocannon`, `CryptosleepCasket`, `Bed`, `Table1x2`, `Battery`, `ChemfuelGenerator`, `ChunkGranite`, `ChunkLimestone`, `ChunkSandstone`, `ChunkSlagSteel`, `Plant_TreeOak`, `Plant_TreeCecropia`, `Plant_TreePalm`.
+  - Buildings, multi-level, cover, chunks & trees: `Wall`, `AncientWall`, `UpperFloor`, `Stairs`, `Column`, `Barricade`, `Sandbags`, `Turret_Mini`, `Turret_Autocannon`, `CryptosleepCasket`, `Bed`, `Table1x2`, `Battery`, `ChemfuelGenerator`, `ChunkGranite`, `ChunkLimestone`, `ChunkSandstone`, `ChunkSlagSteel`, `Plant_TreeOak`, `Plant_TreeCecropia`, `Plant_TreePalm`.
   - Existing terrain props: `SM_CustomMoss_01`, `SM_BostonFern_01`, `SM_SilverLadyFern_01`.
-- **Downloaded Quixel Megascans 3D assets (25)**:
-  - Rubble & masonry: `tgdtfg0da`, `vlsqei0`, `vlsscck`, `tfcnacapa`, `ubxbejwda`, `tlhjacuva`, `uczkfjdva`, `vb1kfhv`, `vb1lafx`, `ujzjee0va`, `vlvnbdcdw`, `tmgobaefa`, `sdsbo`.
-  - Industrial & battlefield: `sdhxp`, `ui1maewga`, `vijnbjz`, `vilidaw`, `xffkaht`, `xiwcfassc`, `yc2kdcsqx`, `xcwofizdw`, `yd0laif`, `ydyqaads`, `yd0tae2`, `ydymfjv`, `wlkice0`, `ydxseav`.
-  - Overgrowth: `tjztef0fa`, `wgxjfhr`, `rkEit`, `xfcnebhqx`, `sjBby`.
+- **Downloaded Quixel Megascans 3D assets (37)** (25 from Pass 1 + 12 added in Pass 2):
+  - Rubble, masonry & stairs: `tgdtfg0da`, `vlsqei0`, `vlsscck`, `tfcnacapa`, `ubxbejwda`, `tlhjacuva`, `uczkfjdva`, `vb1kfhv`, `vb1lafx`, `ujzjee0va`, `vlvnbdcdw`, `tmgobaefa`, `sdsbo`, `uiznce1ga` (Dusty Concrete Stairs), `ujcgdgifa` (Dusty Concrete Stairs), `tezvbcuda` (Wooden Plank).
+  - Industrial, battlefield & crash tree damage: `sdhxp`, `ui1maewga`, `vijnbjz`, `vilidaw`, `xffkaht`, `xiwcfassc`, `yc2kdcsqx`, `xcwofizdw`, `yd0laif`, `ydyqaads`, `yd0tae2`, `ydymfjv`, `wlkice0`, `ydxseav`, `ydxmafp` (Torn Sandbag Wall), `yd0kbfl` (Sandbag Square), `qlEtl` (Dead Tree), `ue1ifg0fa` (Palm Tree Trunk), `vdqjfjhiw` (Tree Debris Pack).
+  - Tropical overgrowth: `tjztef0fa`, `wgxjfhr`, `rkEit`, `xfcnebhqx`, `sjBby`, `tfwoxsh` (Hanging Vine), `shkckqo` (Green Vine), `ukgkcilia` (Alexandra Palm), `rkqjj` (Tropical Palm).

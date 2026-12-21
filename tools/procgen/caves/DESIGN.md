@@ -1,4 +1,4 @@
-# Caves & Mines — Procedural Rules, Kit & Material Design (CV Pass 1)
+# Caves & Mines — Procedural Rules, Kit & Material Design (CV Pass 2)
 
 _Procedural system `colony::caves` for CRASHLANDED (UE5, tropical planet, lore year 6650)._
 
@@ -48,7 +48,13 @@ Directly follows **RimWorld `GenStep_Caves`** baseline numbers (all stored in `C
 | `minTunnelSeparationM` | `6.0 m` | Keeps rock ribs between parallel worms |
 | `chamberChance` / radius | `0.35` / `3.0..4.8 m` | Widens deep nodes (>= `10 m` in) into organic chambers |
 
-Carved cells turn into `Terrain::RoughStone` keeping `Roof::Thick`. After all carving finishes, `caveGenEnforceRoofSupport` places `Cave_Flowstone_Column` pillars wherever any `Roof::Thick` span approaches `safeSpanMaxRadiusM` (`5.2 m`).
+Carved cells turn into `Terrain::RoughStone` keeping `Roof::Thick`. **Cliff-foot entrance siting** (`naturalMinCliffHeightM = 5.5 m`, `entranceMaxGroundStepM = 2.2 m`) ensures natural cave mouths open at real cliff feet, river gorge walls, coastal sea cliffs, and karst sinkhole rims on `TerrainShape`-eroded mountain ranges—never on flat mesa tops. After all carving finishes, `caveGenEnforceRoofSupport` places `Cave_Flowstone_Column` pillars wherever any `Roof::Thick` span approaches `safeSpanMaxRadiusM` (`5.2 m`).
+
+### Wall Lining & Noise Rules (Breaking the Voxel Staircase)
+Grid carving on 1 m cells inherently produces 90° staircases. `wallDressing` in `CaveRules.json` eliminates the voxel look using 11 reused pieces from `assets/rock_kit.json`:
+- **Face lining (`Cliff_Face_4m_A/B/C`)**: Placed across `94%` of natural cave walls (`60%` of mine drift walls between timber sets) with spatially coherent multi-scale noise (`wallNoiseSpanM = 5.5 m`, `wallNoiseJitterM = 0.24 m`), yaw perturbation (`±11°`), subtle lean (`±5°`), and scale variance (`0.88–1.18×`) while remaining strictly within the cell and `<= 4.0 m` ceiling height.
+- **Corner breaking (`Cliff_Corner_Inner`, `Cliff_Corner_Outer`)**: Detects concave 90° rock pockets and convex protruding voxel steps along every tunnel/chamber wall (`95%` coverage) and chamfers/rounds them at the 45° bisector.
+- **Wall toes & rims (`Cliff_Foot_A/B`, `Cliff_Lip_A/B`)**: Softens the sharp floor-to-wall crease (`58%` on non-corridor walls) and overhangs cenote and skylight rims (`78%`).
 
 ### Pass 3 — Tropical Karst Features (`kCaveGenStreamKarst`)
 - **Sinkholes / Cenotes** (up to 2/map): Circular collapsed karst shafts (`4.5..7.5 m` radius) inside solid mountain rock with `Roof::None` overhead. The centre drops `2.2 m` below the water table (`Terrain::Water`), ringed by a `1.6 m` `ShallowWater` shelf and a `1.8 m` walkable `Mud`/`RoughStone` rim dressed with ferns (`SM_BostonFern_01`, `SM_SilverLadyFern_01`), moss (`SM_CustomMoss_01`), and `Pool_Rim_A/B`. A horizontal connecting cave passage links the cenote rim to the exterior or nearest cave so colonists can always walk to it.
@@ -61,10 +67,11 @@ Carved cells turn into `Terrain::RoughStone` keeping `Roof::Thick`. After all ca
 - **Mine Adits** (up to 2/map, 35% working / 65% abandoned): Driven straight into sheer cliffs (`rockHeight >= 6 m`) with preference for ore-bearing rock:
   - Straight `3.0 m` wide × `4.0 m` high drift (`18..42 m` long) under `Roof::Thick`, plus a 65% chance of an orthogonal `8..16 m` cross-cut branch with `Mine_Rail_Curve`.
   - **Timber sets every `1.5 m`**: `Mine_TimberSet_Intact` (92% in working mines) or leaning `Mine_TimberSet_Damaged` (48% in abandoned mines). Intact sets also register as roof support.
-  - **Narrow-gauge rails**: `Mine_Rail_Straight` every `1.5 m` from `7.5 m` outside the portal all the way to the drift face (`Mine_Rail_End`), with `Mine_Cart_Intact` on working track or `Mine_Cart_Derailed` tilted off-axis in abandoned drifts.
-  - **Lamps**: `WallLamp` and `Mine_Lantern_Hanging` every `6.0 m` (90% lit) in working mines, or every `13.5 m` (20% lit) in abandoned mines.
-  - **Collapsed sections**: 70% of abandoned mines suffer a partial cave-in `5 m` short of the face (`CaveZone::MineCollapse`), with splintered timber sets and `Rock_Boulder_M` choke.
-  - **Exterior apron**: Flattened rail runout, ore spoil heap (`MS_Rubble_Pile_A` + rock-matched `Chunk*` stones), barrels/crates/pallets/cable reels/tools (`MS_Rusty_Barrel_A`, `MS_Wooden_Barrel_A`, `MS_Wooden_Crate_A`, `MS_Cable_Reel_A`, `MS_Wooden_Pallet_A`, `Mineaxe_Steel`, `Tool_Shovel`), and a 55% chance of a `4.2 × 4.2 × 7.8 m` timber `Mine_Headframe` over a collared vertical shaft beside the apron.
+  - **Narrow-gauge rails & rail spurs**: `Mine_Rail_Straight` every `1.5 m` from `7.5 m` outside the portal to the drift face (`Mine_Rail_End`), with `Mine_Rail_Switch` + `Mine_Rail_Curve` turnouts feeding both **interior cross-cut rail spurs** and an **exterior dump rail spur** (`4.5–8.5 m`, 85% chance) curving out toward the spoil heap with a bumper stop and ore cart (`Mine_Cart_Intact` or tilted `Mine_Cart_Derailed`).
+  - **Lamps**: `WallLamp` and `Mine_Lantern_Hanging` every `6.0 m` (90% lit) in working mines, or every `13.5 m` (20% lit) in abandoned mines (strictly skipped under open ventilation shafts).
+  - **Collapsed sections with rubble cone**: 70% of abandoned mines suffer a cave-in `5 m` short of the face (`CaveZone::MineCollapse`), plugged by a steep `2.4–3.3 m` conical roof-fall mound (`Mine_Collapse_RubbleCone`) with flanking `Rock_Boulder_S` debris and splintered leaning `Mine_TimberSet_Damaged` timbers.
+  - **Ventilation shafts**: Mines `>= 16 m` long (`85%` chance) punch a `1.15 m` radius vertical air shaft (`CaveZone::MineVentShaft`, `Roof::None`) from the deep drift up through the mountain overburden, capped on top of the eroded mountain slope with a timber-cribbed `Mine_VentShaft_Collar` (`PropAnchor::RockTop`), an interior `WoodenLadder`, and a cool daylight `SkylightShaft` down-beam.
+  - **Volume-sized spoil heaps & exterior apron**: Each mine computes its actual excavated rock volume (`excavatedVolumeM3 = carvedCells * driftHeightM`), applies a `1.35×` swell factor and `30%` local dump retention, and solves the `32°` angle-of-repose cone equation (`R = cbrt(3V / (π tan 32°))`, clamped to `2.2–6.2 m`) to raise a genuine graded crushed-rock mound (`Terrain::RoughStone`, `CaveSurface::CaveRubble`) capped with scaled `MS_Rubble_Pile_A` and `5` rock-matched `Chunk*` stones per `100 m³` excavated. Opposite the spoil heap sit barrels, crates, pallets, cable reels, tools, and a 55% chance of a `4.2 × 4.2 × 7.8 m` timber `Mine_Headframe`.
 - **Quarry Pits with Benches** (up to 1/map): Open-cast stepped amphitheatre (`10..15 m` radius, `Roof::None`) cut into a mountain flank (`38–86%` rock), terraced into `2..3` concentric horizontal benches (`3.5 m` wide) linked from the exterior down to the pit floor by a continuous `3.0 m` wide sloped haul ramp. Perimeter walls are dressed with downloaded Megascans `MS_Quarry_Cliff_A/B/C` faces, cut `ChunkLimestone`/`ChunkGranite`, crates, barrels, and shovels.
 
 ### Pass 5 — Cave Dressing, Chitinid Brood Mounds & Texture Blending (`kCaveGenStreamDress`)
@@ -116,7 +123,16 @@ Follows the exact `assets/terrain_textures.json` schema (`layers`, `variantGroup
 
 ## 6. Prop Register Summary (`out/data/cave_props.json`)
 
-**74 total prop kinds** (exact `assets/terrain_props.json` schema):
-- **39 reused existing Rim3D meshes**: 8 `rock_kit.json` pieces (`Rock_Boulder_S/M/L`, `Fall_Face_A/B`, `Pool_Rim_A/B`, `Pool_Bed`), 11 `terrain_props.json` pieces (`Scree_Stone_A/B`, `Scree_Pile_A/B`, `Pebble_Cluster_A/B`, `SM_BostonFern_01`, `SM_SilverLadyFern_01`, `SM_CustomMoss_01/02`, `Tree_Root_A`), 9 `Hives.json`/`codex_art.json` brood mound pieces (`Hive` + 8 hive props), 11 `codex_art.json` lamps, rock chunks, tools & ladder (`WallLamp`, `CeilingLamp`, `TorchLamp`, `ChunkGranite/Limestone/Sandstone/Slate/Marble`, `Mineaxe_Steel`, `Tool_Shovel`, `Ladder`).
+**88 total prop kinds** (exact `assets/terrain_props.json` schema):
+- **50 reused existing Rim3D meshes**: 19 `rock_kit.json` pieces (`Cliff_Face_4m_A/B/C`, `Cliff_Face_1m_A/B`, `Cliff_Corner_Outer/Inner`, `Cliff_Foot_A/B`, `Cliff_Lip_A/B`, `Rock_Boulder_S/M/L`, `Fall_Face_A/B`, `Pool_Rim_A/B`, `Pool_Bed`), 11 `terrain_props.json` pieces (`Scree_Stone_A/B`, `Scree_Pile_A/B`, `Pebble_Cluster_A/B`, `SM_BostonFern_01`, `SM_SilverLadyFern_01`, `SM_CustomMoss_01/02`, `Tree_Root_A`), 9 `Hives.json`/`codex_art.json` brood mound pieces (`Hive` + 8 hive props), 11 `codex_art.json` lamps, rock chunks, tools & ladder (`WallLamp`, `CeilingLamp`, `TorchLamp`, `ChunkGranite/Limestone/Sandstone/Slate/Marble`, `Mineaxe_Steel`, `Tool_Shovel`, `WoodenLadder`).
+- **15 newly wired locally downloaded Quixel Megascans 3D models** (quarry cliffs, limestone rubble/rocks, barrels, crates, pallet, cable reel, rubble pile, leakage/mud decals).
+- **23 new bespoke pieces** to model later (11 speleothems/formations + 12 mine timber/rail/switch/collapse/vent/headframe pieces; listed in `out/NEW_PIECES.md`, 0 living creatures).
+
+---
+
+## 7. Real `simrun --dress-json` & `TerrainShape` Compatibility
+
+- `colony::caves::loadDressJson(path, seed, outInput)` directly parses `simrun --dress-json` region exports (`x, y, w, h, table, cells [groundZ, rockTop, terrain, ...], falls`) and can be invoked via `cavegen_cli <seed> <out.json> --dress-json <export.json>`.
+- Standalone CLI scenarios port `Map.cpp` (`mapGenMountainField`, `raiseMountains`) + `TerrainShape.cpp` (`shapeTerrain` D8 drainage runoff, buttress ribs, ridge convexity, spur folds, channel cuts, talus aprons, crest smoothing) so all tests and previews run on authentic eroded tropical mountain ranges (6–60 m relief).
 - **15 locally downloaded Quixel Megascans 3D models**: `MS_Limestone_Rubble_A`, `MS_Limestone_Rocks_A`, `MS_Quarry_Cliff_A/B/C`, `MS_Rusty_Barrel_A/B`, `MS_Wooden_Barrel_A`, `MS_Wooden_Crate_A/B`, `MS_Wooden_Pallet_A`, `MS_Cable_Reel_A`, `MS_Rubble_Pile_A`, `MS_Leakage_Decal_A`, `MS_Mud_Stain_A`.
 - **20 new bespoke cave & mine pieces** detailed with sizes and modelling briefs in [NEW_PIECES.md](file:///work/neon3/CV/out/NEW_PIECES.md).

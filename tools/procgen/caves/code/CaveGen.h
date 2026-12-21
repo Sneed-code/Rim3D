@@ -89,6 +89,7 @@ enum class CaveZone : uint8_t {
     Skylight,
     MineAdit,
     MineCollapse,
+    MineVentShaft,
     QuarryBench,
     QuarryRamp
 };
@@ -112,7 +113,8 @@ enum class PropAnchor : uint8_t {
     Ceiling,
     Wall,
     Rail,
-    Decal
+    Decal,
+    RockTop
 };
 
 enum class CaveLightKind : uint8_t {
@@ -197,6 +199,27 @@ struct COLONY_API CaveRules {
     float riverBufferM_ = 0.0f;
     float waterfallBufferM_ = 0.0f;
     int mapEdgeMarginM_ = 0;
+    float naturalMinCliffHeightM_ = 0.0f;
+    float entranceMaxGroundStepM_ = 0.0f;
+
+    // Wall dressing & noise rules (assets/rock_kit.json)
+    float wallNoiseSpanM_ = 0.0f;
+    float wallNoiseJitterM_ = 0.0f;
+    float wallYawJitterDeg_ = 0.0f;
+    float wallLeanMaxDeg_ = 0.0f;
+    float wallScaleMin_ = 0.0f;
+    float wallScaleMax_ = 0.0f;
+    float naturalWallCoverage_ = 0.0f;
+    float mineWallCoverage_ = 0.0f;
+    float cornerCoverage_ = 0.0f;
+    float footChance_ = 0.0f;
+    float lipChance_ = 0.0f;
+    std::vector<std::string> wallFaceKinds_;
+    std::vector<std::string> lowFaceKinds_;
+    std::string cornerOuterKind_;
+    std::string cornerInnerKind_;
+    std::vector<std::string> footPieceKinds_;
+    std::vector<std::string> lipPieceKinds_;
 
     // Karst: cenotes
     int cenoteMaxCount_ = 0;
@@ -272,6 +295,20 @@ struct COLONY_API CaveRules {
     float aditSpoilHeapOffsetM_ = 0.0f;
     int aditSpoilChunkMin_ = 0;
     int aditSpoilChunkMax_ = 0;
+    float aditSpoilSwellFactor_ = 0.0f;
+    float aditSpoilRetainedShare_ = 0.0f;
+    float aditSpoilSlopeAngleDeg_ = 0.0f;
+    float aditSpoilRadiusMinM_ = 0.0f;
+    float aditSpoilRadiusMaxM_ = 0.0f;
+    float aditSpoilChunksPer100M3_ = 0.0f;
+    float aditCollapseConeHeightMinM_ = 0.0f;
+    float aditCollapseConeHeightMaxM_ = 0.0f;
+    float aditExteriorSpurChance_ = 0.0f;
+    float aditExteriorSpurLengthMinM_ = 0.0f;
+    float aditExteriorSpurLengthMaxM_ = 0.0f;
+    float aditVentShaftChance_ = 0.0f;
+    float aditVentShaftMinDriftLenM_ = 0.0f;
+    float aditVentShaftRadiusM_ = 0.0f;
     float aditHeadframeChance_ = 0.0f;
     float aditHeadframeOffsetM_ = 0.0f;
     float aditMinCliffHeightM_ = 0.0f;
@@ -488,6 +525,13 @@ struct COLONY_API CaveFeatureSummary {
     bool working_ = false;
     bool hasHeadframe_ = false;
     bool hasCollapse_ = false;
+    bool hasVentShaft_ = false;
+    bool hasRailSpur_ = false;
+    float excavatedVolumeM3_ = 0.0f;
+    float spoilVolumeM3_ = 0.0f;
+    float spoilRadiusM_ = 0.0f;
+    float ventShaftX_ = 0.0f;
+    float ventShaftY_ = 0.0f;
     bool operator==(const CaveFeatureSummary&) const = default;
 };
 
@@ -536,6 +580,10 @@ struct COLONY_API CaveOutput {
 // Load rules & prop registry from JSON files (no exceptions; returns false with error message on failure).
 COLONY_API bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
                               CaveRules& outRules, std::string* outError = nullptr);
+
+// Load a real simrun --dress-json region export directly into a CaveMapInput.
+COLONY_API bool loadDressJson(const std::string& dressJsonPath, uint64_t seed,
+                              CaveMapInput& outInput, std::string* outError = nullptr);
 
 // Main deterministic generator.
 COLONY_API CaveOutput generate(const CaveMapInput& input, const CaveRules& rules);

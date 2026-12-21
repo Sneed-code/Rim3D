@@ -151,6 +151,9 @@ PropAnchor caveGenParseAnchor(const std::string& s) {
     if (s == "decal") {
         return PropAnchor::Decal;
     }
+    if (s == "rock_top") {
+        return PropAnchor::RockTop;
+    }
     return PropAnchor::Floor;
 }
 
@@ -211,6 +214,7 @@ struct CaveGenWork {
     std::vector<CaveGenChamber> chambers;
     std::vector<CaveGenMineDrift> mineDrifts;
     std::vector<std::pair<float, float>> skylights;
+    std::vector<std::pair<float, float>> ventShafts;
 
     CaveGenWork(const CaveMapInput& inputArg, const CaveRules& rulesArg) : in(inputArg), rules(rulesArg) {
         const int w = inputArg.width_;
@@ -509,20 +513,23 @@ void caveGenCarveNaturalTunnels(CaveGenWork& w) {
         int ey = 0;
         float dirRad = 0.0f;
         float floorZ = 15.0f;
+        float cliffH = 4.0f;
     };
 
     for (size_t cid = 0; cid < w.clusterSize.size() && totalTunnels < w.rules.maxTotalTunnels_; ++cid) {
         const float expected = static_cast<float>(w.clusterSize[cid]) / std::max(100.0f, w.rules.tunnelsPerRockCells_);
         const int wanted = std::clamp(static_cast<int>(std::round(expected)), 1, w.rules.maxTunnelsPerCluster_);
 
-        // Gather valid rock-edge mouth candidates adjacent to walkable open exterior ground
+        // Gather valid cliff-foot mouth candidates adjacent to lowland open exterior ground (never flat tops)
         std::vector<MouthCandidate> candidates;
+        std::vector<MouthCandidate> fallbackCandidates;
         for (int y = w.rules.mapEdgeMarginM_ + 1; y < height - w.rules.mapEdgeMarginM_ - 1; ++y) {
             for (int x = w.rules.mapEdgeMarginM_ + 1; x < width - w.rules.mapEdgeMarginM_ - 1; ++x) {
                 const size_t i = caveGenIdx(x, y, width);
                 if (w.clusterId[i] != static_cast<int32_t>(cid) || w.protectedMask[i] != 0) {
                     continue;
                 }
+                const float rockH = w.in.rockHeight_[i];
                 for (int d = 0; d < 4; ++d) {
                     const int ex = x + kCaveGenDirX[d];
                     const int ey = y + kCaveGenDirY[d];
@@ -533,10 +540,27 @@ void caveGenCarveNaturalTunnels(CaveGenWork& w) {
                     if (w.protectedMask[ei] != 0) {
                         continue;
                     }
-                    // Verify rock continues inward at least 4 cells so we don't punch a tiny nub
+                    // Verify exterior apron is lowland (not perched atop a sharp drop/plateau)
+                    bool flatApron = true;
+                    const float exZ = w.in.groundHeight_[ei];
+                    for (int ad = 0; ad < 4; ++ad) {
+                        const int ax = ex + kCaveGenDirX[ad];
+                        const int ay = ey + kCaveGenDirY[ad];
+                        if (caveGenInBounds(ax, ay, width, height) && w.in.terrain_[caveGenIdx(ax, ay, width)] != CellTerrain::Rock) {
+                            if (std::abs(w.in.groundHeight_[caveGenIdx(ax, ay, width)] - exZ) > w.rules.entranceMaxGroundStepM_) {
+                                flatApron = false;
+                                break;
+                            }
+                        }
+                    }
+                    if (!flatApron) {
+                        continue;
+                    }
+                    // Verify rock continues inward at least 4 cells and rises behind the portal
                     const int inDx = -kCaveGenDirX[d];
                     const int inDy = -kCaveGenDirY[d];
                     bool deepEnough = true;
+                    float peakBehind = rockH;
                     for (int step = 1; step <= 4; ++step) {
                         const int tx = x + inDx * step;
                         const int ty = y + inDy * step;
@@ -546,6 +570,7 @@ void caveGenCarveNaturalTunnels(CaveGenWork& w) {
                             deepEnough = false;
                             break;
                         }
+                        peakBehind = std::max(peakBehind, w.in.rockHeight_[caveGenIdx(tx, ty, width)]);
                     }
                     if (!deepEnough) {
                         continue;
@@ -556,19 +581,30 @@ void caveGenCarveNaturalTunnels(CaveGenWork& w) {
                     cand.ex = ex;
                     cand.ey = ey;
                     cand.dirRad = std::atan2(static_cast<float>(inDy), static_cast<float>(inDx));
-                    cand.floorZ = w.in.groundHeight_[ei];
-                    candidates.push_back(cand);
+                    cand.floorZ = exZ;
+                    cand.cliffH = std::max(rockH, peakBehind * 0.65f);
+                    if (rockH >= w.rules.naturalMinCliffHeightM_ || peakBehind >= w.rules.naturalMinCliffHeightM_ + 3.0f) {
+                        candidates.push_back(cand);
+                    } else {
+                        fallbackCandidates.push_back(cand);
+                    }
                     break;
                 }
             }
         }
         if (candidates.empty()) {
+            candidates = std::move(fallbackCandidates);
+        }
+        if (candidates.empty()) {
             continue;
         }
-        // Deterministic shuffle
+        // Deterministic shuffle then gently bias toward taller cliff feet so entrances hug dramatic cliff bases
         for (size_t i = candidates.size(); i > 1; --i) {
             std::swap(candidates[i - 1], candidates[rng.below(static_cast<uint32_t>(i))]);
         }
+        std::stable_sort(candidates.begin(), candidates.end(), [](const MouthCandidate& a, const MouthCandidate& b) {
+            return (a.cliffH >= 10.0f) > (b.cliffH >= 10.0f);
+        });
 
         int startedInCluster = 0;
         for (const MouthCandidate& cand : candidates) {
@@ -1604,13 +1640,18 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
     const int timberDamaged = w.rules.findPropIndex("Mine_TimberSet_Damaged");
     const int railStraight = w.rules.findPropIndex("Mine_Rail_Straight");
     const int railCurve = w.rules.findPropIndex("Mine_Rail_Curve");
+    const int railSwitch = w.rules.findPropIndex("Mine_Rail_Switch");
     const int railEnd = w.rules.findPropIndex("Mine_Rail_End");
     const int cartIntact = w.rules.findPropIndex("Mine_Cart_Intact");
     const int cartDerailed = w.rules.findPropIndex("Mine_Cart_Derailed");
     const int headframe = w.rules.findPropIndex("Mine_Headframe");
+    const int collapseCone = w.rules.findPropIndex("Mine_Collapse_RubbleCone");
+    const int ventCollar = w.rules.findPropIndex("Mine_VentShaft_Collar");
+    const int woodLadder = w.rules.findPropIndex("WoodenLadder");
     const int wallLamp = w.rules.findPropIndex("WallLamp");
     const int hangingLantern = w.rules.findPropIndex("Mine_Lantern_Hanging");
     const int rubblePile = w.rules.findPropIndex("MS_Rubble_Pile_A");
+    const int boulderS = w.rules.findPropIndex("Rock_Boulder_S");
     const int boulderM = w.rules.findPropIndex("Rock_Boulder_M");
     const int barrelRusty = w.rules.findPropIndex("MS_Rusty_Barrel_A");
     const int barrelWood = w.rules.findPropIndex("MS_Wooden_Barrel_A");
@@ -1836,7 +1877,8 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
                                0, 50, isWorking ? 70 : 180, 128, true, true);
         }
 
-        // Optional perpendicular cross-cut branch
+        // Optional perpendicular cross-cut branch (interior rail spur with switch)
+        bool hasRailSpur = false;
         if (rng.unit() < w.rules.aditCrossCutChance_ && maxSafeLen >= 16) {
             const int branchS = 8 + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, maxSafeLen - 12))));
             if (!hasCollapse || static_cast<float>(branchS) < collapseAtM - 3.0f) {
@@ -1863,6 +1905,7 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
                     bLen = s;
                 }
                 if (bLen >= 6) {
+                    hasRailSpur = true;
                     const float bYaw = caveGenDirToYawDeg(static_cast<float>(bDx), static_cast<float>(bDy));
                     for (int s = 2; s <= bLen; ++s) {
                         for (int p = -1; p <= 1; ++p) {
@@ -1873,17 +1916,36 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
                             ++carved;
                         }
                     }
-                    // Curve rail at junction + straight rails & timber sets along cross-cut
+                    // Turnout switch at junction + curved lead + straight spur rails + timber sets + end bumper
                     const float jx = static_cast<float>(cand.rx + cand.inDx * branchS) + 0.5f;
                     const float jy = static_cast<float>(cand.ry + cand.inDy * branchS) + 0.5f;
-                    caveGenTryAddPiece(w, railCurve, jx, jy, floorZ, bYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 50, 120, 128);
-                    for (float bd = 2.0f; bd <= static_cast<float>(bLen) - 1.0f; bd += timberStep) {
+                    caveGenTryAddPiece(w, railSwitch >= 0 ? railSwitch : railCurve, jx, jy, floorZ, driftYaw, 0.0f, 1.0f, 1.0f, 1.0f,
+                                       0, 50, isWorking ? 65 : 175, 128);
+                    caveGenTryAddPiece(w, railCurve, jx + static_cast<float>(bDx) * 1.2f, jy + static_cast<float>(bDy) * 1.2f,
+                                       floorZ, bYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 50, isWorking ? 65 : 175, 128);
+                    float lastSpurD = 2.0f;
+                    for (float bd = 2.2f; bd <= static_cast<float>(bLen) - 1.4f; bd += timberStep) {
                         const float px = jx + static_cast<float>(bDx) * bd;
                         const float py = jy + static_cast<float>(bDy) * bd;
                         caveGenTryAddPiece(w, isWorking ? timberIntact : timberDamaged, px, py, floorZ, bYaw,
                                            isWorking ? 0.0f : rng.range(-4.0f, 4.0f), 1.0f, 1.0f,
                                            w.rules.aditDriftHeightM_ / 3.6f, 20, 90, isWorking ? 50 : 150, 128);
-                        caveGenTryAddPiece(w, railStraight, px, py, floorZ, bYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 60, 130, 128);
+                        caveGenTryAddPiece(w, railStraight, px, py, floorZ, bYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 60, isWorking ? 65 : 180, 128);
+                        lastSpurD = bd;
+                    }
+                    caveGenTryAddPiece(w, railEnd, jx + static_cast<float>(bDx) * (lastSpurD + 0.9f),
+                                       jy + static_cast<float>(bDy) * (lastSpurD + 0.9f),
+                                       floorZ, bYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 50, isWorking ? 70 : 185, 128, true, true);
+                    // Hanging lamp inside the spur so the cross-cut reads dramatically in interior shots
+                    if (hangingLantern >= 0) {
+                        const float lx = jx + static_cast<float>(bDx) * 3.5f;
+                        const float ly = jy + static_cast<float>(bDy) * 3.5f;
+                        const float lh = w.rules.props_[static_cast<size_t>(hangingLantern)].sizeZ_;
+                        size_t lpidx = 0;
+                        if (caveGenTryAddPiece(w, hangingLantern, lx, ly, floorZ + w.rules.aditDriftHeightM_ - lh, bYaw, 0.0f,
+                                               1.0f, 1.0f, 1.0f, 0, 30, 80, 128, true, false, &lpidx)) {
+                            w.out.pieces_[lpidx].emitsLight_ = isWorking || (rng.unit() < 0.35f);
+                        }
                     }
                 }
             }
@@ -1905,6 +1967,59 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
                                0, 40, isWorking ? 70 : 200, 128, true, true);
         }
 
+        // Vertical ventilation shaft punching from deep drift up to eroded mountain crest
+        // (carved BEFORE placing hanging ceiling lanterns so no lantern hangs in open shaft air)
+        bool hasVentShaft = false;
+        float ventX = 0.0f;
+        float ventY = 0.0f;
+        if (static_cast<float>(maxSafeLen) >= w.rules.aditVentShaftMinDriftLenM_ &&
+            rng.unit() < w.rules.aditVentShaftChance_) {
+            const float ventLimit = hasCollapse ? (collapseAtM - 3.5f) : (static_cast<float>(maxSafeLen) - 3.5f);
+            if (ventLimit >= 9.0f) {
+                const float ventD = rng.range(std::max(8.0f, ventLimit * 0.58f), ventLimit);
+                const int vx = cand.rx + static_cast<int>(std::round(static_cast<float>(cand.inDx) * ventD));
+                const int vy = cand.ry + static_cast<int>(std::round(static_cast<float>(cand.inDy) * ventD));
+                if (caveGenInBounds(vx, vy, width, height) && w.protectedMask[caveGenIdx(vx, vy, width)] == 0) {
+                    const float vr = w.rules.aditVentShaftRadiusM_;
+                    const int vri = static_cast<int>(std::ceil(vr));
+                    int opened = 0;
+                    for (int dy = -vri; dy <= vri; ++dy) {
+                        for (int dx = -vri; dx <= vri; ++dx) {
+                            const int tx = vx + dx;
+                            const int ty = vy + dy;
+                            if (!caveGenInBounds(tx, ty, width, height)) continue;
+                            const size_t ti = caveGenIdx(tx, ty, width);
+                            if (w.out.terrain_[ti] != CellTerrain::Rock &&
+                                std::hypot(static_cast<float>(dx), static_cast<float>(dy)) <= vr) {
+                                w.out.roof_[ti] = CellRoof::None;
+                                w.out.cellZone_[ti] = CaveZone::MineVentShaft;
+                                ++opened;
+                            }
+                        }
+                    }
+                    if (opened > 0) {
+                        hasVentShaft = true;
+                        ventX = static_cast<float>(vx) + 0.5f;
+                        ventY = static_cast<float>(vy) + 0.5f;
+                        w.ventShafts.emplace_back(ventX, ventY);
+                        const size_t vi = caveGenIdx(vx, vy, width);
+                        const float topZ = w.in.groundHeight_[vi] + w.in.rockHeight_[vi];
+                        if (ventCollar >= 0) {
+                            caveGenTryAddPiece(w, ventCollar, ventX, ventY, topZ, driftYaw, 0.0f,
+                                               1.0f, 1.0f, 1.0f, 40, 80, isWorking ? 65 : 175, 128, true, false);
+                        }
+                        if (woodLadder >= 0) {
+                            const float lx = ventX + static_cast<float>(perpX) * 1.28f;
+                            const float ly = ventY + static_cast<float>(perpY) * 1.28f;
+                            const float lyaw = caveGenDirToYawDeg(-static_cast<float>(perpX), -static_cast<float>(perpY));
+                            caveGenTryAddPiece(w, woodLadder, lx, ly, floorZ, lyaw, 0.0f, 1.0f, 1.0f, 1.25f,
+                                               15, 70, isWorking ? 50 : 165, 128, true, false);
+                        }
+                    }
+                }
+            }
+        }
+
         // Mine lamps along the drift
         const float lampStep = isWorking ? w.rules.aditLampSpacingWorkingM_ : w.rules.aditLampSpacingAbandonedM_;
         const float litChance = isWorking ? w.rules.aditLampLitChanceWorking_ : w.rules.aditLampLitChanceAbandoned_;
@@ -1912,7 +2027,10 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
             const bool isLit = (rng.unit() < litChance);
             const float px = static_cast<float>(cand.rx) + 0.5f + static_cast<float>(cand.inDx) * d;
             const float py = static_cast<float>(cand.ry) + 0.5f + static_cast<float>(cand.inDy) * d;
-            const bool useWall = (rng.below(2) == 0);
+            const int lgx = std::clamp(static_cast<int>(std::floor(px)), 0, width - 1);
+            const int lgy = std::clamp(static_cast<int>(std::floor(py)), 0, height - 1);
+            const bool hasRoofHere = (w.out.roof_[caveGenIdx(lgx, lgy, width)] == CellRoof::Thick);
+            const bool useWall = !hasRoofHere || (rng.below(2) == 0);
             if (useWall) {
                 const float side = (static_cast<int>(d) % 2 == 0) ? 1.0f : -1.0f;
                 const float wx = px + static_cast<float>(perpX) * side * 1.32f;
@@ -1932,72 +2050,151 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
             }
         }
 
-        // Collapse rubble mound at cave-in point
+        // Collapse rubble cone & snapped timbers at cave-in point
         if (hasCollapse) {
-            for (int r = 0; r < 5; ++r) {
-                const float rd = collapseAtM + rng.range(0.0f, 2.5f);
-                const float rl = rng.range(-1.0f, 1.0f);
+            const float coneX = static_cast<float>(cand.rx) + 0.5f + static_cast<float>(cand.inDx) * (collapseAtM + 0.8f);
+            const float coneY = static_cast<float>(cand.ry) + 0.5f + static_cast<float>(cand.inDy) * (collapseAtM + 0.8f);
+            const float coneH = rng.range(w.rules.aditCollapseConeHeightMinM_, w.rules.aditCollapseConeHeightMaxM_);
+            const float coneScaleZ = (collapseCone >= 0) ? (coneH / std::max(0.1f, w.rules.props_[static_cast<size_t>(collapseCone)].sizeZ_)) : 1.0f;
+            caveGenTryAddPiece(w, collapseCone >= 0 ? collapseCone : boulderM, coneX, coneY, floorZ - 0.05f,
+                               driftYaw + rng.range(-18.0f, 18.0f), 0.0f, 1.05f, 1.05f, coneScaleZ,
+                               35, 95, 160, 128, true, true);
+            // Flanking rubble apron stones & snapped leaning timber in front of the cone
+            for (int r = 0; r < 6; ++r) {
+                const float side = (r % 2 == 0) ? 1.0f : -1.0f;
+                const float rd = collapseAtM - 1.1f + rng.range(0.0f, 3.0f);
+                const float rl = side * rng.range(0.65f, 1.25f);
                 const float rx = static_cast<float>(cand.rx) + 0.5f + static_cast<float>(cand.inDx) * rd + static_cast<float>(perpX) * rl;
                 const float ry = static_cast<float>(cand.ry) + 0.5f + static_cast<float>(cand.inDy) * rd + static_cast<float>(perpY) * rl;
-                caveGenTryAddPiece(w, boulderM, rx, ry, floorZ - 0.05f, rng.range(0.0f, 359.0f), rng.range(-8.0f, 8.0f),
-                                   rng.range(0.7f, 1.1f), rng.range(0.7f, 1.1f), rng.range(0.7f, 1.2f),
-                                   30, 70, 140, 128, true, true);
+                caveGenTryAddPiece(w, boulderS >= 0 ? boulderS : boulderM, rx, ry, floorZ - 0.04f,
+                                   rng.range(0.0f, 359.0f), rng.range(-10.0f, 10.0f),
+                                   rng.range(0.85f, 1.35f), rng.range(0.85f, 1.35f), rng.range(0.75f, 1.25f),
+                                   30, 80, 150, 128, true, false);
             }
+            caveGenTryAddPiece(w, timberDamaged, coneX - static_cast<float>(cand.inDx) * 1.1f,
+                               coneY - static_cast<float>(cand.inDy) * 1.1f, floorZ,
+                               driftYaw + rng.range(-14.0f, 14.0f), rng.range(12.0f, 22.0f),
+                               1.0f, 1.0f, 0.92f, 65, 110, 185, 128, true, false);
         }
 
-        // Exterior spoil heap, crates, barrels, tools, and optional shaft headframe
+        // Spoil heap parameters sized directly by excavated tunnel rock volume (swell factor + angle of repose cone)
+        const float excavatedVolM3 = static_cast<float>(carved) * w.rules.aditDriftHeightM_;
+        const float spoilVolM3 = excavatedVolM3 * w.rules.aditSpoilSwellFactor_ * w.rules.aditSpoilRetainedShare_;
+        const float slopeRad = w.rules.aditSpoilSlopeAngleDeg_ * 3.14159265358979323846f / 180.0f;
+        const float tanSlope = std::max(0.25f, std::tan(slopeRad));
+        const float rawSpoilR = std::cbrt((3.0f * spoilVolM3) / (3.14159265358979323846f * tanSlope));
+        const float spoilR = caveGenClamp(rawSpoilR, w.rules.aditSpoilRadiusMinM_, w.rules.aditSpoilRadiusMaxM_);
+        const float spoilH = std::min(3.4f, spoilR * tanSlope);
+
         const float spoilSide = (rng.below(2) == 0) ? 1.0f : -1.0f;
-        const float spoilX = static_cast<float>(cand.rx) + 0.5f - static_cast<float>(cand.inDx) * (w.rules.aditExteriorRailRunM_ - 1.5f) +
-                             static_cast<float>(perpX) * spoilSide * w.rules.aditSpoilHeapOffsetM_;
-        const float spoilY = static_cast<float>(cand.ry) + 0.5f - static_cast<float>(cand.inDy) * (w.rules.aditExteriorRailRunM_ - 1.5f) +
-                             static_cast<float>(perpY) * spoilSide * w.rules.aditSpoilHeapOffsetM_;
-        const int sgx = static_cast<int>(std::floor(spoilX));
-        const int sgy = static_cast<int>(std::floor(spoilY));
-        if (caveGenIsOpenExterior(w.in, sgx, sgy) && w.protectedMask[caveGenIdx(sgx, sgy, width)] == 0) {
-            const float sz = w.out.groundHeight_[caveGenIdx(sgx, sgy, width)];
-            caveGenTryAddPiece(w, rubblePile, spoilX, spoilY, sz - 0.05f, rng.range(0.0f, 359.0f), 0.0f,
-                               0.85f, 0.85f, 1.05f, 30, 40, 140, 128, false, true);
-            const int chunks = w.rules.aditSpoilChunkMin_ +
-                               static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, w.rules.aditSpoilChunkMax_ - w.rules.aditSpoilChunkMin_ + 1))));
-            const RockKind rk = (!w.in.rockKind_.empty()) ? w.in.rockKind_[caveGenIdx(cand.rx, cand.ry, width)] : RockKind::Limestone;
-            const int chunkKind = chunkKinds[static_cast<size_t>(rk) % 5];
-            for (int c = 0; c < chunks; ++c) {
-                const float ang = rng.range(0.0f, kCaveGenTwoPi);
-                const float rad = rng.range(1.2f, 3.0f);
-                const float cx = spoilX + std::cos(ang) * rad;
-                const float cy = spoilY + std::sin(ang) * rad;
-                const int cgx = static_cast<int>(std::floor(cx));
-                const int cgy = static_cast<int>(std::floor(cy));
-                if (caveGenIsOpenExterior(w.in, cgx, cgy)) {
-                    caveGenTryAddPiece(w, chunkKind, cx, cy, w.out.groundHeight_[caveGenIdx(cgx, cgy, width)] - 0.02f,
-                                       rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.25f), rng.range(0.8f, 1.25f),
-                                       rng.range(0.8f, 1.25f), 20, 30, 100, 128);
+        const float spoilOffset = std::max(w.rules.aditSpoilHeapOffsetM_, spoilR + 2.6f);
+        const float spoilX = static_cast<float>(cand.rx) + 0.5f - static_cast<float>(cand.inDx) * (w.rules.aditExteriorRailRunM_ - 1.2f) +
+                             static_cast<float>(perpX) * spoilSide * spoilOffset;
+        const float spoilY = static_cast<float>(cand.ry) + 0.5f - static_cast<float>(cand.inDy) * (w.rules.aditExteriorRailRunM_ - 1.2f) +
+                             static_cast<float>(perpY) * spoilSide * spoilOffset;
+
+        // Exterior dump rail spur laid FIRST (marks corridorMask so the spoil mound never buries the track)
+        if (rng.unit() < w.rules.aditExteriorSpurChance_) {
+            const float spurStartD = -std::max(3.5f, w.rules.aditExteriorRailRunM_ * 0.55f);
+            const float sx0 = static_cast<float>(cand.rx) + 0.5f + static_cast<float>(cand.inDx) * spurStartD;
+            const float sy0 = static_cast<float>(cand.ry) + 0.5f + static_cast<float>(cand.inDy) * spurStartD;
+            const float sDirX = static_cast<float>(perpX) * spoilSide;
+            const float sDirY = static_cast<float>(perpY) * spoilSide;
+            const float spurYaw = caveGenDirToYawDeg(sDirX, sDirY);
+            const float spurLen = std::min(std::max(w.rules.aditExteriorSpurLengthMinM_, spoilOffset - spoilR * 0.65f),
+                                           w.rules.aditExteriorSpurLengthMaxM_);
+            bool spurClear = true;
+            for (float sd = 1.0f; sd <= spurLen + 1.5f; sd += 1.0f) {
+                const int gx = static_cast<int>(std::floor(sx0 + sDirX * sd));
+                const int gy = static_cast<int>(std::floor(sy0 + sDirY * sd));
+                if (!caveGenIsOpenExterior(w.in, gx, gy) || w.protectedMask[caveGenIdx(gx, gy, width)] != 0) {
+                    spurClear = false;
+                    break;
+                }
+            }
+            if (spurClear && spurLen >= 3.0f) {
+                hasRailSpur = true;
+                for (float sd = 0.0f; sd <= spurLen + 1.5f; sd += 0.5f) {
+                    const int gx = static_cast<int>(std::floor(sx0 + sDirX * sd));
+                    const int gy = static_cast<int>(std::floor(sy0 + sDirY * sd));
+                    if (caveGenInBounds(gx, gy, width, height)) {
+                        w.out.groundHeight_[caveGenIdx(gx, gy, width)] = floorZ;
+                        w.corridorMask[caveGenIdx(gx, gy, width)] = 1;
+                    }
+                }
+                caveGenTryAddPiece(w, railSwitch >= 0 ? railSwitch : railCurve, sx0, sy0, floorZ, driftYaw, 0.0f,
+                                   1.0f, 1.0f, 1.0f, 0, 50, isWorking ? 65 : 185, 128);
+                float lastSd = 1.5f;
+                for (float sd = 1.5f; sd <= spurLen; sd += railStep) {
+                    const float px = sx0 + sDirX * sd;
+                    const float py = sy0 + sDirY * sd;
+                    caveGenTryAddPiece(w, sd < 2.2f ? railCurve : railStraight, px, py, floorZ, spurYaw, 0.0f,
+                                       1.0f, 1.0f, 1.0f, 0, 55, isWorking ? 65 : 190, 128);
+                    lastSd = sd;
+                }
+                const float endX = sx0 + sDirX * (lastSd + 0.9f);
+                const float endY = sy0 + sDirY * (lastSd + 0.9f);
+                const int egx = std::clamp(static_cast<int>(std::floor(endX)), 0, width - 1);
+                const int egy = std::clamp(static_cast<int>(std::floor(endY)), 0, height - 1);
+                w.out.groundHeight_[caveGenIdx(egx, egy, width)] = floorZ;
+                w.corridorMask[caveGenIdx(egx, egy, width)] = 1;
+                caveGenTryAddPiece(w, railEnd, endX, endY, floorZ, spurYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 50,
+                                   isWorking ? 70 : 190, 128, true, true);
+                if (isWorking && cartIntact >= 0 && lastSd >= 2.5f) {
+                    caveGenTryAddPiece(w, cartIntact, sx0 + sDirX * (lastSd - 0.6f), sy0 + sDirY * (lastSd - 0.6f),
+                                       floorZ + 0.08f, spurYaw, 0.0f, 1.0f, 1.0f, 1.0f, 0, 40, 75, 128, true, true);
                 }
             }
         }
 
-        // Exterior work props opposite spoil heap (barrels, crates, cable reel, pallet, tools)
-        const float propSide = -spoilSide;
-        const float basePropX = static_cast<float>(cand.rx) + 0.5f - static_cast<float>(cand.inDx) * 3.5f +
-                                static_cast<float>(perpX) * propSide * 3.0f;
-        const float basePropY = static_cast<float>(cand.ry) + 0.5f - static_cast<float>(cand.inDy) * 3.5f +
-                                static_cast<float>(perpY) * propSide * 3.0f;
-        const int workProps[6] = {barrelRusty, barrelWood, crateA, cableReel, palletA, (rng.below(2) == 0 ? pickaxe : shovel)};
-        for (int p = 0; p < 6; ++p) {
-            const float px = basePropX + static_cast<float>(cand.inDx) * static_cast<float>(p % 3) * -1.3f +
-                             static_cast<float>(perpX) * propSide * static_cast<float>(p / 3) * 1.2f;
-            const float py = basePropY + static_cast<float>(cand.inDy) * static_cast<float>(p % 3) * -1.3f +
-                             static_cast<float>(perpY) * propSide * static_cast<float>(p / 3) * 1.2f;
-            const int pgx = static_cast<int>(std::floor(px));
-            const int pgy = static_cast<int>(std::floor(py));
-            if (caveGenIsOpenExterior(w.in, pgx, pgy) && w.protectedMask[caveGenIdx(pgx, pgy, width)] == 0) {
-                caveGenTryAddPiece(w, workProps[p], px, py, w.out.groundHeight_[caveGenIdx(pgx, pgy, width)],
-                                   driftYaw + rng.range(-25.0f, 25.0f), 0.0f, 1.0f, 1.0f, 1.0f,
-                                   10, 40, isWorking ? 50 : 170, 128);
+        // Raise exterior spoil heap mound (strictly skipping corridorMask cells!)
+        const int sgx = static_cast<int>(std::floor(spoilX));
+        const int sgy = static_cast<int>(std::floor(spoilY));
+        if (caveGenIsOpenExterior(w.in, sgx, sgy) && w.protectedMask[caveGenIdx(sgx, sgy, width)] == 0) {
+            const int srInt = static_cast<int>(std::ceil(spoilR));
+            for (int dy = -srInt; dy <= srInt; ++dy) {
+                for (int dx = -srInt; dx <= srInt; ++dx) {
+                    const int tx = sgx + dx;
+                    const int ty = sgy + dy;
+                    if (!caveGenIsOpenExterior(w.in, tx, ty)) continue;
+                    const size_t ti = caveGenIdx(tx, ty, width);
+                    if (w.protectedMask[ti] != 0 || w.corridorMask[ti] != 0) continue;
+                    const float dist = std::hypot(static_cast<float>(tx) + 0.5f - spoilX, static_cast<float>(ty) + 0.5f - spoilY);
+                    if (dist <= spoilR) {
+                        const float t = 1.0f - (dist / spoilR);
+                        const float moundH = spoilH * (t * t * (3.0f - 2.0f * t));
+                        w.out.groundHeight_[ti] = std::max(w.out.groundHeight_[ti], floorZ + moundH);
+                        w.out.terrain_[ti] = CellTerrain::RoughStone;
+                        w.out.surfaceGroup_[ti] = CaveSurface::CaveRubble;
+                    }
+                }
+            }
+            const float crestZ = w.out.groundHeight_[caveGenIdx(sgx, sgy, width)];
+            const float pileScaleXY = caveGenClamp(spoilR / 3.1f, 0.70f, 1.85f);
+            const float pileScaleZ = caveGenClamp(spoilH / 1.8f, 0.70f, 1.55f);
+            caveGenTryAddPiece(w, rubblePile, spoilX, spoilY, crestZ - 0.12f, rng.range(0.0f, 359.0f), 0.0f,
+                               pileScaleXY, pileScaleXY, pileScaleZ, 30, 40, 140, 128, false, true);
+            const int volChunks = static_cast<int>(std::round((excavatedVolM3 / 100.0f) * w.rules.aditSpoilChunksPer100M3_));
+            const int chunks = std::clamp(volChunks, w.rules.aditSpoilChunkMin_, w.rules.aditSpoilChunkMax_);
+            const RockKind rk = (!w.in.rockKind_.empty()) ? w.in.rockKind_[caveGenIdx(cand.rx, cand.ry, width)] : RockKind::Limestone;
+            const int chunkKind = chunkKinds[static_cast<size_t>(rk) % 5];
+            for (int c = 0; c < chunks; ++c) {
+                const float ang = rng.range(0.0f, kCaveGenTwoPi);
+                const float rad = rng.range(spoilR * 0.45f, spoilR + 1.2f);
+                const float cx = spoilX + std::cos(ang) * rad;
+                const float cy = spoilY + std::sin(ang) * rad;
+                const int cgx = static_cast<int>(std::floor(cx));
+                const int cgy = static_cast<int>(std::floor(cy));
+                if (caveGenIsOpenExterior(w.in, cgx, cgy) && w.corridorMask[caveGenIdx(cgx, cgy, width)] == 0) {
+                    caveGenTryAddPiece(w, chunkKind, cx, cy, w.out.groundHeight_[caveGenIdx(cgx, cgy, width)] - 0.02f,
+                                       rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.3f), rng.range(0.8f, 1.3f),
+                                       rng.range(0.8f, 1.3f), 20, 30, 100, 128);
+                }
             }
         }
 
-        // Optional vertical shaft headframe beside exterior apron
+        // Optional vertical shaft headframe beside exterior apron (flatten pad BEFORE exterior work props)
+        const float propSide = -spoilSide;
         bool hasHeadframe = false;
         if (rng.unit() < w.rules.aditHeadframeChance_) {
             const float hx = static_cast<float>(cand.rx) + 0.5f - static_cast<float>(cand.inDx) * (w.rules.aditExteriorRailRunM_ + 1.0f) +
@@ -2010,7 +2207,8 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
             for (int dy = -2; dy <= 2 && flatEnough; ++dy) {
                 for (int dx = -2; dx <= 2; ++dx) {
                     if (!caveGenIsOpenExterior(w.in, hgx + dx, hgy + dy) ||
-                        w.protectedMask[caveGenIdx(hgx + dx, hgy + dy, width)] != 0) {
+                        w.protectedMask[caveGenIdx(hgx + dx, hgy + dy, width)] != 0 ||
+                        w.corridorMask[caveGenIdx(hgx + dx, hgy + dy, width)] != 0) {
                         flatEnough = false;
                         break;
                     }
@@ -2027,6 +2225,26 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
                                        10, 40, isWorking ? 60 : 180, 128, false, true)) {
                     hasHeadframe = true;
                 }
+            }
+        }
+
+        // Exterior work props opposite spoil heap (barrels, crates, cable reel, pallet, tools)
+        const float basePropX = static_cast<float>(cand.rx) + 0.5f - static_cast<float>(cand.inDx) * 3.5f +
+                                static_cast<float>(perpX) * propSide * 3.0f;
+        const float basePropY = static_cast<float>(cand.ry) + 0.5f - static_cast<float>(cand.inDy) * 3.5f +
+                                static_cast<float>(perpY) * propSide * 3.0f;
+        const int workProps[6] = {barrelRusty, barrelWood, crateA, cableReel, palletA, (rng.below(2) == 0 ? pickaxe : shovel)};
+        for (int p = 0; p < 6; ++p) {
+            const float px = basePropX + static_cast<float>(cand.inDx) * static_cast<float>(p % 3) * -1.3f +
+                             static_cast<float>(perpX) * propSide * static_cast<float>(p / 3) * 1.2f;
+            const float py = basePropY + static_cast<float>(cand.inDy) * static_cast<float>(p % 3) * -1.3f +
+                             static_cast<float>(perpY) * propSide * static_cast<float>(p / 3) * 1.2f;
+            const int pgx = static_cast<int>(std::floor(px));
+            const int pgy = static_cast<int>(std::floor(py));
+            if (caveGenIsOpenExterior(w.in, pgx, pgy) && w.protectedMask[caveGenIdx(pgx, pgy, width)] == 0) {
+                caveGenTryAddPiece(w, workProps[p], px, py, w.out.groundHeight_[caveGenIdx(pgx, pgy, width)],
+                                   driftYaw + rng.range(-25.0f, 25.0f), 0.0f, 1.0f, 1.0f, 1.0f,
+                                   10, 40, isWorking ? 50 : 170, 128);
             }
         }
 
@@ -2060,6 +2278,13 @@ void caveGenCarveMines(CaveGenWork& w, Rng& rng) {
         feat.working_ = isWorking;
         feat.hasHeadframe_ = hasHeadframe;
         feat.hasCollapse_ = hasCollapse;
+        feat.hasVentShaft_ = hasVentShaft;
+        feat.hasRailSpur_ = hasRailSpur;
+        feat.excavatedVolumeM3_ = excavatedVolM3;
+        feat.spoilVolumeM3_ = spoilVolM3;
+        feat.spoilRadiusM_ = spoilR;
+        feat.ventShaftX_ = ventX;
+        feat.ventShaftY_ = ventY;
         w.out.features_.push_back(feat);
         ++placed;
     }
@@ -2115,6 +2340,18 @@ void caveGenCarveQuarries(CaveGenWork& w, Rng& rng) {
             continue;
         }
 
+        // Keep clear of existing mine/cave exterior aprons and spoil heaps
+        bool tooCloseEnt = false;
+        for (const CaveEntrance& ent : w.out.entrances_) {
+            if (std::hypot(static_cast<float>(cx - ent.portalX_), static_cast<float>(cy - ent.portalY_)) < radius + 5.0f) {
+                tooCloseEnt = true;
+                break;
+            }
+        }
+        if (tooCloseEnt) {
+            continue;
+        }
+
         // Quarry sits on a mountain flank: 38..86% solid rock, rest open exterior ground (for haul road entry)
         int rockCells = 0;
         int openCells = 0;
@@ -2133,7 +2370,8 @@ void caveGenCarveQuarries(CaveGenWork& w, Rng& rng) {
                     continue;
                 }
                 const size_t i = caveGenIdx(x, y, width);
-                if (w.protectedMask[i] != 0 || w.out.cellZone_[i] != CaveZone::None) {
+                if (w.protectedMask[i] != 0 || w.out.cellZone_[i] != CaveZone::None ||
+                    w.corridorMask[i] != 0 || w.out.terrain_[i] == CellTerrain::RoughStone) {
                     clean = false;
                     break;
                 }
@@ -2356,6 +2594,26 @@ void caveGenDressInterior(CaveGenWork& w) {
     const int limRubble = w.rules.findPropIndex("MS_Limestone_Rocks_A");
     const int hiveKind = w.rules.findPropIndex("Hive");
 
+    // Rock-kit wall lining & corner breaking pieces (assets/rock_kit.json)
+    std::vector<int> wallFaceIdx;
+    for (const std::string& nm : w.rules.wallFaceKinds_) {
+        const int idx = w.rules.findPropIndex(nm);
+        if (idx >= 0) wallFaceIdx.push_back(idx);
+    }
+    std::vector<int> footIdx;
+    for (const std::string& nm : w.rules.footPieceKinds_) {
+        const int idx = w.rules.findPropIndex(nm);
+        if (idx >= 0) footIdx.push_back(idx);
+    }
+    std::vector<int> lipIdx;
+    for (const std::string& nm : w.rules.lipPieceKinds_) {
+        const int idx = w.rules.findPropIndex(nm);
+        if (idx >= 0) lipIdx.push_back(idx);
+    }
+    const int cornerOuterIdx = w.rules.findPropIndex(w.rules.cornerOuterKind_);
+    const int cornerInnerIdx = w.rules.findPropIndex(w.rules.cornerInnerKind_);
+    const uint64_t wallNoiseSeed = splitMix64(w.in.seed_ ^ 0x57414C4CULL);
+
     std::vector<int> hivePropIndices;
     for (const std::string& name : w.rules.hivePropKinds_) {
         const int idx = w.rules.findPropIndex(name);
@@ -2376,11 +2634,16 @@ void caveGenDressInterior(CaveGenWork& w) {
             const float ceilZ = floorZ + w.rules.ceilingHeightM_;
             const bool isNatural = (z == CaveZone::NaturalTunnel || z == CaveZone::Chamber ||
                                     z == CaveZone::RiverCave || z == CaveZone::SeaCave);
-            const bool isMine = (z == CaveZone::MineAdit || z == CaveZone::MineCollapse);
+            const bool isMine = (z == CaveZone::MineAdit || z == CaveZone::MineCollapse || z == CaveZone::MineVentShaft);
             const bool hasThickRoof = (w.out.roof_[i] == CellRoof::Thick);
 
-            // Adjacent rock walls & ore exposure
+            // Adjacent rock walls, rock-kit lining (breaks voxel staircase look) & ore exposure
             int adjRockDir = -1;
+            bool rockDir[4] = {false, false, false, false};
+            const float wallSpan = std::max(1.5f, w.rules.wallNoiseSpanM_);
+            const float wallNoise = caveGenValueNoise(wallNoiseSeed, static_cast<float>(x), static_cast<float>(y), wallSpan) * 2.0f - 1.0f;
+            const float wallCov = isMine ? w.rules.mineWallCoverage_ : w.rules.naturalWallCoverage_;
+
             for (int d = 0; d < 4; ++d) {
                 const int nx = x + kCaveGenDirX[d];
                 const int ny = y + kCaveGenDirY[d];
@@ -2388,20 +2651,101 @@ void caveGenDressInterior(CaveGenWork& w) {
                 if (w.out.terrain_[ni] != CellTerrain::Rock) {
                     continue;
                 }
+                rockDir[d] = true;
                 if (adjRockDir < 0) {
                     adjRockDir = d;
                 }
+                const float faceYaw = caveGenDirToYawDeg(static_cast<float>(-kCaveGenDirX[d]),
+                                                         static_cast<float>(-kCaveGenDirY[d]));
+
+                // Break flat voxel tunnel wall with rock_kit Cliff_Face_4m pieces + organic wall noise
+                if ((isNatural || isMine || z == CaveZone::Cenote || z == CaveZone::Skylight) &&
+                    !wallFaceIdx.empty() && rng.unit() < wallCov) {
+                    const int wfPick = wallFaceIdx[rng.below(static_cast<uint32_t>(wallFaceIdx.size()))];
+                    const float pushIn = caveGenClamp(0.38f + wallNoise * w.rules.wallNoiseJitterM_ * 0.35f, 0.28f, 0.45f);
+                    const float latJitter = caveGenClamp(rng.range(-w.rules.wallNoiseJitterM_, w.rules.wallNoiseJitterM_) * 0.55f, -0.22f, 0.22f);
+                    const float perpX = static_cast<float>(-kCaveGenDirY[d]);
+                    const float perpY = static_cast<float>(kCaveGenDirX[d]);
+                    const float wx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[d]) * pushIn + perpX * latJitter;
+                    const float wy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[d]) * pushIn + perpY * latJitter;
+                    const float wyaw = faceYaw + wallNoise * w.rules.wallYawJitterDeg_ + rng.range(-4.5f, 4.5f);
+                    const float wlean = rng.range(-w.rules.wallLeanMaxDeg_, w.rules.wallLeanMaxDeg_);
+                    const float scX = rng.range(w.rules.wallScaleMin_, w.rules.wallScaleMax_);
+                    const float scY = rng.range(0.85f, 1.25f);
+                    const float maxH = w.rules.ceilingHeightM_;
+                    const float scZ = maxH / std::max(0.1f, w.rules.props_[static_cast<size_t>(wfPick)].sizeZ_);
+                    caveGenTryAddPiece(w, wfPick, wx, wy, floorZ, wyaw, wlean, scX, scY, scZ,
+                                       z == CaveZone::Cenote || z == CaveZone::Skylight ? 150 : 35,
+                                       isMine ? 85 : 195, 70, 124 + static_cast<uint8_t>(wallNoise * 14.0f),
+                                       true, false);
+                }
+
+                // Wall-to-floor toe rock kit piece to break 90-degree floor crease
+                if (isNatural && w.corridorMask[i] == 0 && !footIdx.empty() && rng.unit() < w.rules.footChance_) {
+                    const int fPick = footIdx[rng.below(static_cast<uint32_t>(footIdx.size()))];
+                    const float fx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[d]) * 0.34f;
+                    const float fy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[d]) * 0.34f;
+                    caveGenTryAddPiece(w, fPick, fx, fy, floorZ - 0.04f, faceYaw + rng.range(-12.0f, 12.0f), 0.0f,
+                                       rng.range(0.85f, 1.2f), rng.range(0.80f, 1.15f), rng.range(0.75f, 1.15f),
+                                       55, 175, 80, 128, true, false);
+                }
+
+                // Cenote & skylight rim lips overhanging the opening
+                if ((z == CaveZone::Cenote || z == CaveZone::Skylight) && !lipIdx.empty() && rng.unit() < w.rules.lipChance_) {
+                    const int lPick = lipIdx[rng.below(static_cast<uint32_t>(lipIdx.size()))];
+                    const float lx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[d]) * 0.42f;
+                    const float ly = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[d]) * 0.42f;
+                    const float lipZ = std::min(floorZ + w.rules.ceilingHeightM_ - 0.85f,
+                                                floorZ + std::max(1.8f, w.in.rockHeight_[ni] * 0.35f));
+                    caveGenTryAddPiece(w, lPick, lx, ly, lipZ, faceYaw + rng.range(-10.0f, 10.0f), rng.range(-4.0f, 4.0f),
+                                       rng.range(0.9f, 1.2f), rng.range(0.85f, 1.15f), rng.range(0.85f, 1.15f),
+                                       195, 165, 65, 128, true, false);
+                }
+
                 // Exposed ore vein glint on rock wall (both natural caves and mines!)
                 if (!w.in.oreKind_.empty() && w.in.oreKind_[ni] != OreKind::None && (isNatural || isMine) &&
                     rng.unit() < w.rules.oreGlintChance_) {
                     const float wx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[d]) * 0.42f;
                     const float wy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[d]) * 0.42f;
                     const float wz = floorZ + rng.range(1.2f, 2.3f);
-                    const float wyaw = caveGenDirToYawDeg(static_cast<float>(-kCaveGenDirX[d]),
-                                                          static_cast<float>(-kCaveGenDirY[d]));
-                    caveGenTryAddPiece(w, oreGlint, wx, wy, wz, wyaw, 0.0f, rng.range(0.85f, 1.25f), 1.0f,
+                    caveGenTryAddPiece(w, oreGlint, wx, wy, wz, faceYaw, 0.0f, rng.range(0.85f, 1.25f), 1.0f,
                                        rng.range(0.85f, 1.25f), 0, 140, 20, caveGenOreTint(w.in.oreKind_[ni]),
                                        true, false);
+                }
+            }
+
+            // Break 90-degree voxel staircase corners with Cliff_Corner_Inner (concave) and Cliff_Corner_Outer (convex)
+            if (isNatural || z == CaveZone::Cenote || z == CaveZone::Skylight) {
+                static constexpr int kOrthoPairs[4][2] = {{0, 2}, {0, 3}, {1, 2}, {1, 3}};
+                for (int p = 0; p < 4; ++p) {
+                    const int dA = kOrthoPairs[p][0];
+                    const int dB = kOrthoPairs[p][1];
+                    const int diagX = x + kCaveGenDirX[dA] + kCaveGenDirX[dB];
+                    const int diagY = y + kCaveGenDirY[dA] + kCaveGenDirY[dB];
+                    if (rockDir[dA] && rockDir[dB] && cornerInnerIdx >= 0 && rng.unit() < w.rules.cornerCoverage_) {
+                        // Concave 90-degree rock pocket -> chamfer with Cliff_Corner_Inner
+                        const float cx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[dA] + kCaveGenDirX[dB]) * 0.36f;
+                        const float cy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[dA] + kCaveGenDirY[dB]) * 0.36f;
+                        const float cyaw = caveGenDirToYawDeg(static_cast<float>(-(kCaveGenDirX[dA] + kCaveGenDirX[dB])),
+                                                              static_cast<float>(-(kCaveGenDirY[dA] + kCaveGenDirY[dB])));
+                        const float scZ = w.rules.ceilingHeightM_ / std::max(0.1f, w.rules.props_[static_cast<size_t>(cornerInnerIdx)].sizeZ_);
+                        caveGenTryAddPiece(w, cornerInnerIdx, cx, cy, floorZ, cyaw + rng.range(-6.0f, 6.0f),
+                                           rng.range(-3.0f, 3.0f), rng.range(0.9f, 1.15f), rng.range(0.9f, 1.15f), scZ,
+                                           40, 195, 70, 128, true, false);
+                    } else if (!rockDir[dA] && !rockDir[dB] && cornerOuterIdx >= 0 &&
+                               caveGenInBounds(diagX, diagY, width, height) &&
+                               w.out.terrain_[caveGenIdx(diagX, diagY, width)] == CellTerrain::Rock &&
+                               rng.unit() < w.rules.cornerCoverage_) {
+                        // Convex staircase corner sticking into tunnel -> round off with Cliff_Corner_Outer
+                        const float cx = static_cast<float>(x) + 0.5f + static_cast<float>(kCaveGenDirX[dA] + kCaveGenDirX[dB]) * 0.40f;
+                        const float cy = static_cast<float>(y) + 0.5f + static_cast<float>(kCaveGenDirY[dA] + kCaveGenDirY[dB]) * 0.40f;
+                        const float cyaw = caveGenDirToYawDeg(static_cast<float>(-(kCaveGenDirX[dA] + kCaveGenDirX[dB])),
+                                                              static_cast<float>(-(kCaveGenDirY[dA] + kCaveGenDirY[dB])));
+                        const float scZ = w.rules.ceilingHeightM_ / std::max(0.1f, w.rules.props_[static_cast<size_t>(cornerOuterIdx)].sizeZ_);
+                        caveGenTryAddPiece(w, cornerOuterIdx, cx, cy, floorZ, cyaw + rng.range(-6.0f, 6.0f),
+                                           rng.range(-3.0f, 3.0f), rng.range(0.85f, 1.1f), rng.range(0.85f, 1.1f), scZ,
+                                           35, 195, 70, 128, true, false);
+                    }
                 }
             }
             const bool nearWall = (adjRockDir >= 0);
@@ -2621,7 +2965,7 @@ void caveGenComputeSurfaces(CaveGenWork& w) {
             }
             // Pick primary surface group by geology & feature zone
             CaveSurface surf = CaveSurface::WetLimestone;
-            if (z == CaveZone::MineAdit) {
+            if (z == CaveZone::MineAdit || z == CaveZone::MineVentShaft) {
                 surf = (w.corridorMask[i] != 0) ? CaveSurface::RustyRails : CaveSurface::MineTimber;
             } else if (z == CaveZone::MineCollapse || z == CaveZone::QuarryBench || z == CaveZone::QuarryRamp) {
                 surf = CaveSurface::CaveRubble;
@@ -2722,6 +3066,13 @@ void caveGenBuildLightingAndFog(CaveGenWork& w) {
                     d = sd;
                 }
             }
+            for (const auto& vs : w.ventShafts) {
+                const float vd = std::hypot(static_cast<float>(x) + 0.5f - vs.first,
+                                            static_cast<float>(y) + 0.5f - vs.second) * 1.4f;
+                if (vd < d) {
+                    d = vd;
+                }
+            }
             const float frac = caveGenClamp(d / falloff, 0.0f, 1.0f);
             w.out.darkness_[i] = static_cast<uint8_t>(std::round(frac * 255.0f));
         }
@@ -2772,7 +3123,7 @@ void caveGenBuildLightingAndFog(CaveGenWork& w) {
         }
     }
 
-    // 3. Skylight directional sun-shaft lights
+    // 3. Skylight & mine ventilation shaft directional sun-shaft lights
     for (const auto& sk : w.skylights) {
         const int gx = static_cast<int>(std::floor(sk.first));
         const int gy = static_cast<int>(std::floor(sk.second));
@@ -2786,6 +3137,22 @@ void caveGenBuildLightingAndFog(CaveGenWork& w) {
         shaft.intensity_ = w.rules.skylightIntensity_;
         shaft.color_ = w.rules.skylightColor_;
         shaft.tempK_ = 6200;
+        shaft.castsShadows_ = true;
+        w.out.lights_.push_back(shaft);
+    }
+    for (const auto& vs : w.ventShafts) {
+        const int gx = static_cast<int>(std::floor(vs.first));
+        const int gy = static_cast<int>(std::floor(vs.second));
+        if (!caveGenInBounds(gx, gy, width, height)) continue;
+        CaveLight shaft;
+        shaft.kind_ = CaveLightKind::SkylightShaft;
+        shaft.x_ = vs.first;
+        shaft.y_ = vs.second;
+        shaft.z_ = w.out.groundHeight_[caveGenIdx(gx, gy, width)] + w.rules.ceilingHeightM_;
+        shaft.radiusM_ = w.rules.skylightRadiusM_ * 0.75f;
+        shaft.intensity_ = w.rules.skylightIntensity_ * 0.65f;
+        shaft.color_ = w.rules.skylightColor_;
+        shaft.tempK_ = 6500;
         shaft.castsShadows_ = true;
         w.out.lights_.push_back(shaft);
     }
@@ -2905,6 +3272,40 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
     r.riverBufferM_ = caveGenJsonFloat(rw, "riverBufferM", 4.0f);
     r.waterfallBufferM_ = caveGenJsonFloat(rw, "waterfallBufferM", 10.0f);
     r.mapEdgeMarginM_ = caveGenJsonInt(rw, "mapEdgeMarginM", 4);
+    r.naturalMinCliffHeightM_ = caveGenJsonFloat(rw, "naturalMinCliffHeightM", 5.5f);
+    r.entranceMaxGroundStepM_ = caveGenJsonFloat(rw, "entranceMaxGroundStepM", 2.2f);
+
+    if (doc.contains("wallDressing") && doc["wallDressing"].is_object()) {
+        const auto& wd = doc["wallDressing"];
+        r.wallNoiseSpanM_ = caveGenJsonFloat(wd, "wallNoiseSpanM", 5.5f);
+        r.wallNoiseJitterM_ = caveGenJsonFloat(wd, "wallNoiseJitterM", 0.24f);
+        r.wallYawJitterDeg_ = caveGenJsonFloat(wd, "wallYawJitterDeg", 11.0f);
+        r.wallLeanMaxDeg_ = caveGenJsonFloat(wd, "wallLeanMaxDeg", 5.0f);
+        r.wallScaleMin_ = caveGenJsonFloat(wd, "wallScaleMin", 0.88f);
+        r.wallScaleMax_ = caveGenJsonFloat(wd, "wallScaleMax", 1.18f);
+        r.naturalWallCoverage_ = caveGenJsonFloat(wd, "naturalWallCoverage", 0.94f);
+        r.mineWallCoverage_ = caveGenJsonFloat(wd, "mineWallCoverage", 0.60f);
+        r.cornerCoverage_ = caveGenJsonFloat(wd, "cornerCoverage", 0.95f);
+        r.footChance_ = caveGenJsonFloat(wd, "footChance", 0.58f);
+        r.lipChance_ = caveGenJsonFloat(wd, "lipChance", 0.78f);
+        auto readStrVec = [&](const char* key, std::vector<std::string>& outVec) {
+            if (wd.contains(key) && wd[key].is_array()) {
+                for (const auto& s : wd[key]) {
+                    if (s.is_string()) outVec.push_back(s.get<std::string>());
+                }
+            }
+        };
+        readStrVec("wallFaces", r.wallFaceKinds_);
+        readStrVec("lowFaces", r.lowFaceKinds_);
+        readStrVec("footPieces", r.footPieceKinds_);
+        readStrVec("lipPieces", r.lipPieceKinds_);
+        if (wd.contains("cornerOuter") && wd["cornerOuter"].is_string()) {
+            r.cornerOuterKind_ = wd["cornerOuter"].get<std::string>();
+        }
+        if (wd.contains("cornerInner") && wd["cornerInner"].is_string()) {
+            r.cornerInnerKind_ = wd["cornerInner"].get<std::string>();
+        }
+    }
 
     const auto& k = doc["karst"];
     if (k.contains("cenote")) {
@@ -2987,9 +3388,23 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
         r.aditCartChance_ = caveGenJsonFloat(a, "cartChance", 0.85f);
         r.aditDerailedChanceAbandoned_ = caveGenJsonFloat(a, "derailedChanceAbandoned", 0.55f);
         r.aditExteriorRailRunM_ = caveGenJsonFloat(a, "exteriorRailRunM", 7.5f);
-        r.aditSpoilHeapOffsetM_ = caveGenJsonFloat(a, "spoilHeapOffsetM", 4.5f);
+        r.aditSpoilHeapOffsetM_ = caveGenJsonFloat(a, "spoilHeapOffsetM", 5.0f);
         r.aditSpoilChunkMin_ = caveGenJsonInt(a, "spoilChunkCountMin", 6);
-        r.aditSpoilChunkMax_ = caveGenJsonInt(a, "spoilChunkCountMax", 12);
+        r.aditSpoilChunkMax_ = caveGenJsonInt(a, "spoilChunkCountMax", 22);
+        r.aditSpoilSwellFactor_ = caveGenJsonFloat(a, "spoilSwellFactor", 1.35f);
+        r.aditSpoilRetainedShare_ = caveGenJsonFloat(a, "spoilRetainedShare", 0.30f);
+        r.aditSpoilSlopeAngleDeg_ = caveGenJsonFloat(a, "spoilSlopeAngleDeg", 32.0f);
+        r.aditSpoilRadiusMinM_ = caveGenJsonFloat(a, "spoilRadiusMinM", 2.2f);
+        r.aditSpoilRadiusMaxM_ = caveGenJsonFloat(a, "spoilRadiusMaxM", 6.2f);
+        r.aditSpoilChunksPer100M3_ = caveGenJsonFloat(a, "spoilChunksPer100M3", 5.0f);
+        r.aditCollapseConeHeightMinM_ = caveGenJsonFloat(a, "collapseConeHeightMinM", 2.4f);
+        r.aditCollapseConeHeightMaxM_ = caveGenJsonFloat(a, "collapseConeHeightMaxM", 3.3f);
+        r.aditExteriorSpurChance_ = caveGenJsonFloat(a, "exteriorSpurChance", 0.85f);
+        r.aditExteriorSpurLengthMinM_ = caveGenJsonFloat(a, "exteriorSpurLengthMinM", 4.5f);
+        r.aditExteriorSpurLengthMaxM_ = caveGenJsonFloat(a, "exteriorSpurLengthMaxM", 8.5f);
+        r.aditVentShaftChance_ = caveGenJsonFloat(a, "ventShaftChance", 0.85f);
+        r.aditVentShaftMinDriftLenM_ = caveGenJsonFloat(a, "ventShaftMinDriftLenM", 16.0f);
+        r.aditVentShaftRadiusM_ = caveGenJsonFloat(a, "ventShaftRadiusM", 1.15f);
         r.aditHeadframeChance_ = caveGenJsonFloat(a, "headframeChance", 0.55f);
         r.aditHeadframeOffsetM_ = caveGenJsonFloat(a, "headframeOffsetM", 6.5f);
         r.aditMinCliffHeightM_ = caveGenJsonFloat(a, "minCliffHeightM", 6.0f);
@@ -3140,6 +3555,123 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
     return true;
 }
 
+bool loadDressJson(const std::string& dressJsonPath, uint64_t seed,
+                   CaveMapInput& outInput, std::string* outError) {
+    auto fail = [&](const std::string& msg) {
+        if (outError != nullptr) {
+            *outError = msg;
+        }
+        return false;
+    };
+
+    std::ifstream df(dressJsonPath);
+    if (!df.is_open()) {
+        return fail("Cannot open simrun --dress-json file: " + dressJsonPath);
+    }
+    const nlohmann::json root = nlohmann::json::parse(df, nullptr, false);
+    if (root.is_discarded() || !root.is_object() || !root.contains("w") || !root.contains("h") || !root.contains("cells")) {
+        return fail("Invalid simrun --dress-json format in: " + dressJsonPath);
+    }
+
+    const int w = root["w"].get<int>();
+    const int h = root["h"].get<int>();
+    if (w <= 0 || h <= 0 || !root["cells"].is_array() ||
+        root["cells"].size() != static_cast<size_t>(w) * static_cast<size_t>(h)) {
+        return fail("Mismatched cell count in simrun --dress-json: " + dressJsonPath);
+    }
+
+    const int ox = root.value("x", 0);
+    const int oy = root.value("y", 0);
+    CaveMapInput in;
+    in.width_ = w;
+    in.height_ = h;
+    in.seed_ = seed;
+    in.waterTable_ = root.value("table", 13.2f);
+    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
+    in.terrain_.assign(n, CellTerrain::Soil);
+    in.roof_.assign(n, CellRoof::None);
+    in.groundHeight_.assign(n, 15.0f);
+    in.rockHeight_.assign(n, 4.0f);
+    in.riverMask_.assign(n, 0);
+    in.coastalMask_.assign(n, 0);
+    in.oreKind_.assign(n, OreKind::None);
+    in.rockKind_.assign(n, RockKind::Limestone);
+
+    const auto& cells = root["cells"];
+    for (size_t i = 0; i < n; ++i) {
+        const auto& c = cells[i];
+        if (!c.is_array() || c.size() < 3) continue;
+        const float gz = c[0].get<float>();
+        const float rockTop = c[1].get<float>();
+        const int tInt = std::clamp(c[2].get<int>(), 0, 9);
+        const CellTerrain t = static_cast<CellTerrain>(tInt);
+        in.groundHeight_[i] = gz;
+        in.terrain_[i] = t;
+        if (t == CellTerrain::Rock) {
+            in.roof_[i] = CellRoof::Thick;
+            in.rockHeight_[i] = std::max(4.0f, rockTop - gz);
+        }
+        const int x = static_cast<int>(i % static_cast<size_t>(w));
+        const int y = static_cast<int>(i / static_cast<size_t>(w));
+        const float rkN = caveGenValueNoise(splitMix64(seed ^ 0x6B696E64ULL), static_cast<float>(x), static_cast<float>(y), 38.0f);
+        if (rkN < 0.48f) in.rockKind_[i] = RockKind::Limestone;
+        else if (rkN < 0.78f) in.rockKind_[i] = RockKind::Granite;
+        else in.rockKind_[i] = RockKind::Slate;
+    }
+
+    // Mark water cells as protected river or coastal water (coastal if touching an outer map border)
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const size_t i = caveGenIdx(x, y, w);
+            if (in.terrain_[i] == CellTerrain::Water || in.terrain_[i] == CellTerrain::ShallowWater) {
+                if (x < 6 || y < 6 || x >= w - 6 || y >= h - 6) {
+                    in.coastalMask_[i] = 1;
+                } else {
+                    in.riverMask_[i] = 1;
+                }
+            }
+        }
+    }
+
+    // Import waterfalls if present: [x, y, nx, ny, topM, bottomM, widthM]
+    if (root.contains("falls") && root["falls"].is_array()) {
+        for (const auto& f : root["falls"]) {
+            if (!f.is_array() || f.size() < 7) continue;
+            WaterfallZone wf;
+            wf.lipX_ = f[0].get<float>() - static_cast<float>(ox);
+            wf.lipY_ = f[1].get<float>() - static_cast<float>(oy);
+            const float nx = f[2].get<float>();
+            const float ny = f[3].get<float>();
+            wf.poolX_ = wf.lipX_ + nx * 4.5f;
+            wf.poolY_ = wf.lipY_ + ny * 4.5f;
+            wf.poolRadiusM_ = std::max(4.0f, f[6].get<float>() * 1.4f);
+            in.waterfalls_.push_back(wf);
+        }
+    }
+
+    // Seed deterministic ore pockets inside solid rock so dress-json ranges have realistic mineable veins
+    Rng oreRng(splitMix64(seed ^ 0x4F524553ULL), 23);
+    const OreKind ores[5] = {OreKind::Steel, OreKind::Copper, OreKind::Silver, OreKind::Gold, OreKind::Jade};
+    for (int lump = 0; lump < 24; ++lump) {
+        const int sx = std::clamp(6 + static_cast<int>(oreRng.below(static_cast<uint32_t>(std::max(1, w - 12)))), 0, w - 1);
+        const int sy = std::clamp(6 + static_cast<int>(oreRng.below(static_cast<uint32_t>(std::max(1, h - 12)))), 0, h - 1);
+        const int rad = 2 + static_cast<int>(oreRng.below(3));
+        for (int dy = -rad; dy <= rad; ++dy) {
+            for (int dx = -rad; dx <= rad; ++dx) {
+                if (dx * dx + dy * dy <= rad * rad && caveGenInBounds(sx + dx, sy + dy, w, h)) {
+                    const size_t ti = caveGenIdx(sx + dx, sy + dy, w);
+                    if (in.terrain_[ti] == CellTerrain::Rock) {
+                        in.oreKind_[ti] = ores[lump % 5];
+                    }
+                }
+            }
+        }
+    }
+
+    outInput = std::move(in);
+    return true;
+}
+
 CaveOutput generate(const CaveMapInput& input, const CaveRules& rules) {
     CaveGenWork work(input, rules);
     if (input.width_ <= 0 || input.height_ <= 0) {
@@ -3268,6 +3800,7 @@ const char* caveZoneName(CaveZone zone) {
         case CaveZone::Skylight: return "Skylight";
         case CaveZone::MineAdit: return "MineAdit";
         case CaveZone::MineCollapse: return "MineCollapse";
+        case CaveZone::MineVentShaft: return "MineVentShaft";
         case CaveZone::QuarryBench: return "QuarryBench";
         case CaveZone::QuarryRamp: return "QuarryRamp";
     }
@@ -3331,6 +3864,7 @@ const char* propAnchorName(PropAnchor anchor) {
         case PropAnchor::Wall: return "wall";
         case PropAnchor::Rail: return "rail";
         case PropAnchor::Decal: return "decal";
+        case PropAnchor::RockTop: return "rock_top";
     }
     return "floor";
 }
@@ -3478,7 +4012,12 @@ std::string toJson(const CaveOutput& output, const CaveRules& rules, const CaveM
             {"kind", featureKindName(f.kind_)},
             {"centerX", r3(f.centerX_)}, {"centerY", r3(f.centerY_)},
             {"radiusM", r3(f.radiusM_)}, {"cellsCarved", f.cellsCarved_},
-            {"working", f.working_}, {"hasHeadframe", f.hasHeadframe_}, {"hasCollapse", f.hasCollapse_}
+            {"working", f.working_}, {"hasHeadframe", f.hasHeadframe_}, {"hasCollapse", f.hasCollapse_},
+            {"hasVentShaft", f.hasVentShaft_}, {"hasRailSpur", f.hasRailSpur_},
+            {"excavatedVolumeM3", r3(f.excavatedVolumeM3_)},
+            {"spoilVolumeM3", r3(f.spoilVolumeM3_)},
+            {"spoilRadiusM", r3(f.spoilRadiusM_)},
+            {"ventShaftX", r3(f.ventShaftX_)}, {"ventShaftY", r3(f.ventShaftY_)}
         });
     }
     j["features"] = std::move(featJson);

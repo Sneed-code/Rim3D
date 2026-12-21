@@ -1,7 +1,7 @@
 [
   {
     "defName": "CaveRules",
-    "source": "RimWorld GenStep_Caves baseline + tropical karst & mines (CV Pass 1)",
+    "source": "RimWorld GenStep_Caves baseline + tropical karst, rock-kit wall dressing & mines (CV Pass 2)",
     "rimworldBaseline": {
       "about": "Exact RimWorld GenStep_Caves & RoomRules constants. All distances in metres (1 cell = 1 m).",
       "minRockClusterCells": 300,
@@ -34,7 +34,29 @@
       "ceilingHeightM": 4.0,
       "riverBufferM": 4.0,
       "waterfallBufferM": 10.0,
-      "mapEdgeMarginM": 4
+      "mapEdgeMarginM": 4,
+      "naturalMinCliffHeightM": 5.5,
+      "entranceMaxGroundStepM": 2.2
+    },
+    "wallDressing": {
+      "about": "Rock-kit wall lining (assets/rock_kit.json) and organic wall noise rules that break voxel staircase tunnel walls.",
+      "wallNoiseSpanM": 5.5,
+      "wallNoiseJitterM": 0.24,
+      "wallYawJitterDeg": 11.0,
+      "wallLeanMaxDeg": 5.0,
+      "wallScaleMin": 0.88,
+      "wallScaleMax": 1.18,
+      "naturalWallCoverage": 0.94,
+      "mineWallCoverage": 0.60,
+      "cornerCoverage": 0.95,
+      "footChance": 0.58,
+      "lipChance": 0.78,
+      "wallFaces": ["Cliff_Face_4m_A", "Cliff_Face_4m_B", "Cliff_Face_4m_C"],
+      "lowFaces": ["Cliff_Face_1m_A", "Cliff_Face_1m_B"],
+      "cornerOuter": "Cliff_Corner_Outer",
+      "cornerInner": "Cliff_Corner_Inner",
+      "footPieces": ["Cliff_Foot_A", "Cliff_Foot_B"],
+      "lipPieces": ["Cliff_Lip_A", "Cliff_Lip_B"]
     },
     "karst": {
       "about": "Tropical karst features: sinkholes/cenotes with water, river caves, sea caves, collapsed entrances, skylights.",
@@ -113,9 +135,23 @@
         "cartChance": 0.85,
         "derailedChanceAbandoned": 0.55,
         "exteriorRailRunM": 7.5,
-        "spoilHeapOffsetM": 4.5,
+        "spoilHeapOffsetM": 5.0,
         "spoilChunkCountMin": 6,
-        "spoilChunkCountMax": 12,
+        "spoilChunkCountMax": 22,
+        "spoilSwellFactor": 1.35,
+        "spoilRetainedShare": 0.30,
+        "spoilSlopeAngleDeg": 32.0,
+        "spoilRadiusMinM": 2.2,
+        "spoilRadiusMaxM": 6.2,
+        "spoilChunksPer100M3": 5.0,
+        "collapseConeHeightMinM": 2.4,
+        "collapseConeHeightMaxM": 3.3,
+        "exteriorSpurChance": 0.85,
+        "exteriorSpurLengthMinM": 4.5,
+        "exteriorSpurLengthMaxM": 8.5,
+        "ventShaftChance": 0.85,
+        "ventShaftMinDriftLenM": 16.0,
+        "ventShaftRadiusM": 1.15,
         "headframeChance": 0.55,
         "headframeOffsetM": 6.5,
         "minCliffHeightM": 6.0
@@ -228,8 +264,8 @@
           "layers": ["flowstone_01", "flowstone_02", "flowstone_03", "flowstone_04", "flowstone_05", "flowstone_06", "flowstone_07"]
         },
         "cave_basalt": {
-          "patchSpanM": 7.0,
-          "detailSpanM": 3.2,
+          "patchSpanM": 4.2,
+          "detailSpanM": 2.0,
           "layers": ["basalt", "wet_rock_02", "wet_rock_03", "cave_basalt_04", "cave_basalt_05", "cave_basalt_06", "cave_basalt_07"]
         },
         "guano": {

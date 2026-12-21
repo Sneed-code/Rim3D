@@ -6,7 +6,7 @@ This document lists the exact existing Rim3D files, functions, and data hooks ne
 
 1. Copy `out/data/CaveRules.json` to `data/defs/Rules/CaveRules.json` (loaded alongside `data/defs/Rules/TerrainRules.json` by `DefDatabase`).
 2. Merge `out/data/cave_textures.json` into `assets/terrain_textures.json` (add the 48 new `layers` entries, 8 `variantGroups`, and 3 `variantPools` — keep all existing layers untouched; 10 existing layers are already reused by name). Run the existing `TerrainMaterials` commandlet to bake them into the shared colour + normal texture array.
-3. Add `out/data/cave_props.json` as `assets/cave_props.json` (same schema as `assets/terrain_props.json`), and append the 15 Megascans 3D models + 20 new bespoke pieces (once modelled from `NEW_PIECES.md`) to `tools/art_steps.json` using the existing `GunArt` / `RockKitArt` Nanite pipeline. All 39 reused meshes (`rock_kit.json`, `terrain_props.json`, `Hives.json`, `codex_art.json`) resolve immediately at their existing `/Game/Rim3D/...` and `/Game/Megascans/...` paths.
+3. Add `out/data/cave_props.json` as `assets/cave_props.json` (same schema as `assets/terrain_props.json`), and append the 15 Megascans 3D models + 23 new bespoke pieces (once modelled from `NEW_PIECES.md`) to `tools/art_steps.json` using the existing `GunArt` / `RockKitArt` Nanite pipeline. All 50 reused meshes (`rock_kit.json` 19, `terrain_props.json` 11, `Hives.json` 9, `codex_art.json` 11) resolve immediately at their existing `/Game/Rim3D/...` and `/Game/Megascans/...` paths.
 
 ## 2. Sim integration (`game/Plugins/ColonySim/`)
 
@@ -53,7 +53,8 @@ When `Mineables::hit(c, damage)` returns `true` (a rock cell is mined out into `
 2. **Cave Floors, Walls & Ceiling Mesh (`TerrainSubsystem`)**:
    - `TerrainSubsystem` already renders mined-out mountain cells with a 4 m tunnel ceiling (`Map::kRockBlockM`) and overhanging mountain roof section (see `docs/design/mountains.md`).
    - Feed `CaveOutput::surfaceGroup_` and `CaveOutput::surfaceBlend_` into the cave floor/wall material's texture-array blend weights (using the same 18 m patch blend array as `TerrainDress::surfaceBlend`).
-   - Where `Roof == None` inside a mountain (`Cenote`, `Skylight`, `QuarryBench`, `QuarryRamp`), omit the overhead roof cap so sunlight enters naturally.
+   - Where `Roof == None` inside a mountain (`Cenote`, `Skylight`, `MineVentShaft`, `QuarryBench`, `QuarryRamp`), omit the overhead roof cap so sunlight enters naturally; `PropAnchor::RockTop` pieces (`Mine_VentShaft_Collar`) seat directly onto the mountain top mesh at `groundHeight + rockHeight`.
+   - Offline testing against real `simrun` maps is supported directly via `colony::caves::loadDressJson(...)` (`cavegen_cli <seed> <out.json> --dress-json <simrun_export.json>`).
 3. **Lighting, Darkness & Fog (`UCaveLightingSubsystem`)**:
    - **Darkness mask**: upload `CaveOutput::darkness_` (R8 texture, 1 texel = 1 m) to the cave/terrain post-process & skylight occlusion shader. `0` = full exterior sky/sun light; `255` = `0.0` sky ambient (true pitch-black deep cave, `deepAmbientIntensity = 0.0`), transitioning smoothly across `entranceDarknessFalloffM = 8.0 m`.
    - **Light emitters**: spawn pooled `UPointLightComponent`s (or Lumen emissive cards + local point lights) for every entry in `CaveOutput::lights_`:

@@ -1,6 +1,6 @@
 #pragma once
 
-// Procedural ruins and wrecks generator for CRASHLANDED (colony::ruins, Pass 1).
+// Procedural ruins and wrecks generator for CRASHLANDED (colony::ruins, Pass 2).
 //
 // Plain C++20, no Unreal code, no exceptions, no RTTI, unity-build safe.
 // Deterministic across platforms via colony::Rng (own stream per pass).
@@ -27,6 +27,7 @@ enum class RuinKind : uint8_t {
     VehicleWreck,
     MechWreck,
     BattlefieldRemnant,
+    TenementShell,
     Count
 };
 
@@ -42,6 +43,28 @@ enum class DamagedMaterialFlag : uint8_t {
     None = 0,
     Damaged = 1,
     Burnt = 2
+};
+
+enum class WallOpeningKind : uint8_t {
+    None = 0,
+    Window = 1,
+    Door = 2
+};
+
+// Matches colony::HoleKind in ColonySim/Holes.h so map-gen seeds BuildingHoles directly.
+enum class HoleSeedKind : uint8_t {
+    Shot = 0,
+    Blow = 1,
+    Blast = 2
+};
+
+struct COLONY_API WallHoleSeed {
+    float x_ = 0.0f;
+    float y_ = 0.0f;
+    float z_ = 0.0f;
+    int hpBefore_ = 300;
+    int damage_ = 80;
+    HoleSeedKind kind_ = HoleSeedKind::Blast;
 };
 
 struct COLONY_API TerrainGrid {
@@ -128,7 +151,7 @@ struct COLONY_API ArchetypeProfile {
 };
 
 struct COLONY_API RuinRules {
-    int version_ = 1;
+    int version_ = 2;
     // Placement
     int minMapSize_ = 256;
     int edgeMarginM_ = 12;
@@ -166,6 +189,7 @@ struct COLONY_API RuinRules {
     int barricadeHp_ = 300;
     int sandbagsHp_ = 300;
     int roofHp_ = 60;
+    int stairsHp_ = 200;
     int cryptosleepCasketHp_ = 250;
     int table1x2Hp_ = 75;
     int table2x2Hp_ = 100;
@@ -182,35 +206,59 @@ struct COLONY_API RuinRules {
     float cornerStiffnessBonus_ = 0.42f;
     float junctionStiffnessBonus_ = 0.34f;
     float columnSupportBonus_ = 0.25f;
-    float freeEndPenalty_ = 0.18f;
-    float isolatedPenalty_ = 0.32f;
+    float freeEndPenalty_ = 0.14f;
+    float isolatedPenalty_ = 0.75f;
+    int wallRunSmoothPasses_ = 2;
+    float wallStepMaxDeltaM_ = 0.75f;
     int epicentreMinCount_ = 1;
-    int epicentreMaxCount_ = 3;
+    int epicentreMaxCount_ = 2;
     float epicentreRadiusMinM_ = 2.4f;
-    float epicentreRadiusMaxM_ = 5.2f;
+    float epicentreRadiusMaxM_ = 4.4f;
     float minStandingHeightM_ = 0.55f;
     float fullWallHeightM_ = 3.0f;
-    float roofSupportMinWallHeightM_ = 2.1f;
+    float roofSupportMinWallHeightM_ = 2.75f;
+    float holeSeedThresholdM_ = 2.80f;
     float minHpFraction_ = 0.18f;
-    float maxHpFraction_ = 0.9f;
-    float rubbleOutwardBiasM_ = 0.85f;
-    float rubbleSpreadJitterM_ = 0.35f;
-    float rubblePerFallenWallChance_ = 0.82f;
+    float maxHpFraction_ = 0.90f;
+    float rubbleOutwardBiasM_ = 0.55f;
+    float rubbleSpreadJitterM_ = 0.22f;
+    float rubblePerFallenWallChance_ = 0.90f;
+    float rubbleConeMinMissingM3_ = 0.45f;
     float rebarMinWallHeightM_ = 0.65f;
-    float rebarMaxWallHeightM_ = 2.45f;
-    float floorBreakNearFallenChance_ = 0.68f;
-    float floorBreakBaseChance_ = 0.14f;
-    float roofCollapsedSlabChance_ = 0.38f;
+    float rebarMaxWallHeightM_ = 2.65f;
+    float floorBreakNearFallenChance_ = 0.70f;
+    float floorBreakBaseChance_ = 0.16f;
+    float roofCollapsedSlabChance_ = 0.55f;
+    float interiorRoofFallChance_ = 0.75f;
+    float windowOpeningChance_ = 0.46f;
+    float windowSillHeightM_ = 0.92f;
+    float windowLintelHeightM_ = 2.18f;
+    float gableEndChance_ = 0.90f;
+    float gablePeakHeightM_ = 1.65f;
 
-    // Weathering & overgrowth
-    float mossMinAge_ = 0.18f;
-    float fernMinAge_ = 0.32f;
-    float vineMinAge_ = 0.46f;
-    float rootMinAge_ = 0.60f;
-    float treeThroughFloorMinAge_ = 0.68f;
-    float treeWallClearanceM_ = 1.5f;
-    float sootPlumeLengthM_ = 4.2f;
-    float sootPlumeWidthM_ = 2.6f;
+    // Multi-storey shells
+    float bunkerSecondStoreyChance_ = 0.82f;
+    float industrialSecondStoreyChance_ = 0.78f;
+    int tenementMinStoreys_ = 3;
+    int tenementMaxStoreys_ = 4;
+    float upperWallSurvivalFactor_ = 0.82f;
+    float upperFloorSurviveBase_ = 0.56f;
+    float hangingSlabChance_ = 0.68f;
+    float brokenStairsChance_ = 0.88f;
+
+    // Weathering & tropical overgrowth
+    float mossMinAge_ = 0.16f;
+    float fernMinAge_ = 0.28f;
+    float vineMinAge_ = 0.36f;
+    float saplingMinAge_ = 0.44f;
+    float rootMinAge_ = 0.52f;
+    float treeThroughFloorMinAge_ = 0.62f;
+    float treeWallClearanceM_ = 1.45f;
+    float northMossBonus_ = 0.42f;
+    float rootLiftSlabTiltMinDeg_ = 8.0f;
+    float rootLiftSlabTiltMaxDeg_ = 22.0f;
+    float sootPlumeLengthM_ = 4.4f;
+    float sootPlumeWidthM_ = 2.8f;
     float windDriftChance_ = 0.52f;
     float windDriftOffsetM_ = 0.68f;
     float puddleMinMoisture_ = 0.35f;
@@ -220,23 +268,29 @@ struct COLONY_API RuinRules {
     float maxSootOnBurntWreck_ = 0.92f;
 
     // Crash site
-    float trenchLengthMinM_ = 16.0f;
-    float trenchLengthMaxM_ = 28.0f;
-    float trenchWidthMinM_ = 3.8f;
-    float trenchWidthMaxM_ = 6.4f;
-    float trenchDepthMinM_ = 0.55f;
-    float trenchDepthMaxM_ = 1.25f;
-    float bermHeightMinM_ = 0.22f;
-    float bermHeightMaxM_ = 0.48f;
-    int debrisCountMin_ = 12;
-    int debrisCountMax_ = 24;
-    float debrisSpreadAngleDeg_ = 28.0f;
-    float hullPitchMinDeg_ = 5.0f;
-    float hullPitchMaxDeg_ = 13.0f;
-    float hullRollMinDeg_ = 8.0f;
-    float hullRollMaxDeg_ = 22.0f;
-    float hullSinkMinM_ = 0.18f;
-    float hullSinkMaxM_ = 0.42f;
+    float trenchLengthMinM_ = 22.0f;
+    float trenchLengthMaxM_ = 32.0f;
+    float trenchWidthMinM_ = 4.6f;
+    float trenchWidthMaxM_ = 7.0f;
+    float trenchDepthMinM_ = 1.55f;
+    float trenchDepthMaxM_ = 2.85f;
+    float bermHeightMinM_ = 0.55f;
+    float bermHeightMaxM_ = 1.15f;
+    float prowMoundHeightM_ = 0.95f;
+    int hullSectionsMin_ = 2;
+    int hullSectionsMax_ = 3;
+    int snappedTreeCountMin_ = 5;
+    int snappedTreeCountMax_ = 9;
+    int debrisCountMin_ = 20;
+    int debrisCountMax_ = 34;
+    float debrisSpreadAngleDeg_ = 32.0f;
+    float debrisThinningExponent_ = 1.75f;
+    float hullPitchMinDeg_ = 6.0f;
+    float hullPitchMaxDeg_ = 15.0f;
+    float hullRollMinDeg_ = 10.0f;
+    float hullRollMaxDeg_ = 26.0f;
+    float hullSinkMinM_ = 0.22f;
+    float hullSinkMaxM_ = 0.48f;
 
     // Vehicle wreck
     float vehRollMinDeg_ = 10.0f;
@@ -257,23 +311,37 @@ struct COLONY_API RuinRules {
     float mechPitchMaxDeg_ = 36.0f;
     float mechRollMinDeg_ = 15.0f;
     float mechRollMaxDeg_ = 58.0f;
-    float mechHollowDepthM_ = 0.35f;
-    float mechHollowRadiusM_ = 2.6f;
+    float mechHollowDepthM_ = 0.48f;
+    float mechHollowRadiusM_ = 2.8f;
     float mechScorchRadiusM_ = 3.4f;
     int mechSlagCountMin_ = 4;
     int mechSlagCountMax_ = 9;
 
     // Battlefield
-    int bfCraterCountMin_ = 2;
-    int bfCraterCountMax_ = 5;
-    float bfCraterRadiusMinM_ = 1.8f;
-    float bfCraterRadiusMaxM_ = 3.2f;
-    float bfCraterDepthMinM_ = 0.35f;
-    float bfCraterDepthMaxM_ = 0.72f;
-    int bfBarricadeSegMin_ = 5;
-    int bfBarricadeSegMax_ = 11;
-    float bfTurretChance_ = 0.65f;
-    float bfDownedUnitChance_ = 0.55f;
+    int bfCraterClusterCountMin_ = 2;
+    int bfCraterClusterCountMax_ = 3;
+    int bfCraterCountMin_ = 7;
+    int bfCraterCountMax_ = 12;
+    float bfCraterRadiusMinM_ = 1.25f;
+    float bfCraterRadiusMaxM_ = 3.3f;
+    float bfCraterDepthMinM_ = 0.48f;
+    float bfCraterDepthMaxM_ = 1.05f;
+    float bfTrenchDepthM_ = 1.25f;
+    float bfTrenchBermHeightM_ = 0.42f;
+    int bfTrenchZigzagSegments_ = 4;
+    int bfFoxholeCountMin_ = 2;
+    int bfFoxholeCountMax_ = 4;
+    float bfFoxholeRadiusM_ = 1.35f;
+    float bfFoxholeDepthM_ = 0.95f;
+    int bfWireCountMin_ = 4;
+    int bfWireCountMax_ = 8;
+    int bfCasingDecalCountMin_ = 6;
+    int bfCasingDecalCountMax_ = 11;
+    int bfBarricadeSegMin_ = 8;
+    int bfBarricadeSegMax_ = 15;
+    float bfDestroyedBunkerChance_ = 0.92f;
+    float bfTurretChance_ = 0.80f;
+    float bfDownedUnitChance_ = 0.92f;
 
     // Tables loaded from JSON
     std::map<EraKind, EraProfile> eras_;
@@ -295,6 +363,7 @@ struct COLONY_API PlacedWall {
     std::string stuffDef_;
     int cellX_ = 0;
     int cellY_ = 0;
+    int storey_ = 0;
     float x_ = 0.0f;
     float y_ = 0.0f;
     float z_ = 0.0f;
@@ -305,22 +374,31 @@ struct COLONY_API PlacedWall {
     std::string surfaceGroup_;
     std::string surfaceVariant_;
     float moss_ = 0.0f;
+    float northMoss_ = 0.0f;
     float wet_ = 0.0f;
     float soot_ = 0.0f;
+    WallOpeningKind opening_ = WallOpeningKind::None;
+    float openingSillM_ = 0.0f;
+    float openingLintelM_ = 0.0f;
     bool isCorner_ = false;
     bool isJunction_ = false;
     bool isSealedVault_ = false;
     bool hasRebar_ = false;
     bool unowned_ = true;
+    std::vector<WallHoleSeed> holeSeeds_;
 };
 
 struct COLONY_API PlacedFloor {
     std::string floorDef_;
     int cellX_ = 0;
     int cellY_ = 0;
+    int storey_ = 0;
     float x_ = 0.0f;
     float y_ = 0.0f;
     float z_ = 0.0f;
+    float liftM_ = 0.0f;
+    float tiltPitchDeg_ = 0.0f;
+    float tiltRollDeg_ = 0.0f;
     bool intact_ = true;
     bool cracked_ = false;
     bool roofed_ = false;
@@ -334,6 +412,7 @@ struct COLONY_API PlacedFloor {
 struct COLONY_API PlacedRoof {
     int cellX_ = 0;
     int cellY_ = 0;
+    int storey_ = 0;
     float x_ = 0.0f;
     float y_ = 0.0f;
     float z_ = 3.0f;
@@ -349,6 +428,7 @@ struct COLONY_API PlacedThing {
     std::string stuffDef_;
     int cellX_ = 0;
     int cellY_ = 0;
+    int storey_ = 0;
     int sizeX_ = 1;
     int sizeY_ = 1;
     float x_ = 0.0f;
@@ -383,14 +463,14 @@ struct COLONY_API PlacedProp {
     DamagedMaterialFlag damagedMaterial_ = DamagedMaterialFlag::None;
     std::string surfaceVariant_;
     bool isOverlay_ = false;     // decals, puddles, soot, moss patches, wall-attached vines, rebar
-    bool wallAttached_ = false;  // mounted on wall top or wall face
+    bool wallAttached_ = false;  // mounted on wall top, wall face, gable, or upper slab edge
     bool blocksWalk_ = false;
 };
 
 struct COLONY_API TrenchCarve {
     int cellX_ = 0;
     int cellY_ = 0;
-    float deltaZ_ = 0.0f;  // negative = gouge/crater, positive = displaced berm
+    float deltaZ_ = 0.0f;  // negative = gouge/crater/trench/foxhole, positive = displaced berm/prow
     float scorch_ = 0.0f;  // [0..1]
 };
 
@@ -422,7 +502,10 @@ struct COLONY_API RuinSite {
     RuinKind kind_ = RuinKind::LegacyRuin;
     EraKind era_ = EraKind::EarlyFray;
     std::string materialDef_;
+    std::string variantTag_;
     float age01_ = 0.5f;
+    int storeys_ = 1;
+    int orientationDeg_ = 0;
     int originX_ = 0;
     int originY_ = 0;
     int width_ = 0;
@@ -470,6 +553,7 @@ struct COLONY_API RuinPlan {
     int totalThings_ = 0;
     int totalProps_ = 0;
     int totalCarves_ = 0;
+    int totalHoleSeeds_ = 0;
     int totalLootHooks_ = 0;
     int totalDangerHooks_ = 0;
 };
@@ -480,6 +564,8 @@ COLONY_API bool parseRuinKind(const std::string& name, RuinKind& out);
 COLONY_API const char* eraKindName(EraKind era);
 COLONY_API bool parseEraKind(const std::string& name, EraKind& out);
 COLONY_API const char* damagedMaterialName(DamagedMaterialFlag flag);
+COLONY_API const char* wallOpeningName(WallOpeningKind opening);
+COLONY_API const char* holeSeedKindName(HoleSeedKind kind);
 
 // Load rules, textures, and props from JSON files (no exceptions; returns false on error).
 COLONY_API bool loadRules(const std::string& rulesPath,

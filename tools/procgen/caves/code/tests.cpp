@@ -161,7 +161,7 @@ bool caveTestWalkable(CellTerrain t) {
 }
 
 struct CaveTestBox {
-    float minX, maxX, minY, maxY;
+    float minX, maxX, minY, maxY, minZ, maxZ;
 };
 
 CaveTestBox caveTestPieceBox(const CavePiece& p) {
@@ -170,11 +170,13 @@ CaveTestBox caveTestPieceBox(const CavePiece& p) {
     const float s = std::abs(std::sin(rad));
     const float hx = 0.5f * (p.sx_ * c + p.sy_ * s);
     const float hy = 0.5f * (p.sx_ * s + p.sy_ * c);
-    return CaveTestBox{p.x_ - hx, p.x_ + hx, p.y_ - hy, p.y_ + hy};
+    return CaveTestBox{p.x_ - hx, p.x_ + hx, p.y_ - hy, p.y_ + hy, p.z_, p.z_ + p.sz_};
 }
 
 bool caveTestBoxesOverlap(const CaveTestBox& a, const CaveTestBox& b) {
-    return !(a.maxX <= b.minX + 0.01f || b.maxX <= a.minX + 0.01f || a.maxY <= b.minY + 0.01f || b.maxY <= a.minY + 0.01f);
+    return !(a.maxX <= b.minX + 0.01f || b.maxX <= a.minX + 0.01f ||
+             a.maxY <= b.minY + 0.01f || b.maxY <= a.minY + 0.01f ||
+             a.maxZ <= b.minZ + 0.01f || b.maxZ <= a.minZ + 0.01f);
 }
 
 void caveTestAssertInvariants(const CaveMapInput& in, const CaveOutput& out, const CaveRules& rules) {
@@ -314,6 +316,9 @@ void caveTestAssertInvariants(const CaveMapInput& in, const CaveOutput& out, con
             if (out.roof_[gi] == CellRoof::Thick) {
                 CHECK(p.z_ + p.sz_ <= gz + rules.ceilingHeightM_ + 0.25f);
             }
+        } else if (p.anchor_ == PropAnchor::RockTop) {
+            const float expectedTop = in.groundHeight_[gi] + in.rockHeight_[gi];
+            CHECK(p.z_ == doctest::Approx(expectedTop).epsilon(0.20));
         }
 
         if (p.blocksWalk_) {
@@ -338,7 +343,13 @@ TEST_CASE("JSON integrity: every rule, prop, and texture ID exists") {
     CHECK(rules.branchChancePerStep_ == doctest::Approx(0.10f));
     CHECK(rules.roofSupportRadiusM_ == doctest::Approx(6.9f));
     CHECK(rules.aditTimberSpacingM_ == doctest::Approx(1.5f));
-    CHECK(rules.props_.size() >= 60);
+    CHECK(rules.props_.size() >= 85);
+    CHECK(rules.findPropIndex("Cliff_Face_4m_A") >= 0);
+    CHECK(rules.findPropIndex("Cliff_Corner_Outer") >= 0);
+    CHECK(rules.findPropIndex("Cliff_Corner_Inner") >= 0);
+    CHECK(rules.findPropIndex("Mine_Rail_Switch") >= 0);
+    CHECK(rules.findPropIndex("Mine_Collapse_RubbleCone") >= 0);
+    CHECK(rules.findPropIndex("Mine_VentShaft_Collar") >= 0);
 
     // Every hivePropKind exists in cave_props.json
     REQUIRE(!rules.hivePropKinds_.empty());
@@ -409,6 +420,17 @@ TEST_CASE("Karst mountain, rivers, waterfalls, roof support, clearances & ground
     CHECK(!out.entrances_.empty());
     CHECK(!out.pieces_.empty());
     CHECK(!out.fogVolumes_.empty());
+
+    // Pass 2: verify rock-kit tunnel wall lining & corner breaking pieces exist
+    int wallFaceCount = 0;
+    int cornerCount = 0;
+    for (const CavePiece& p : out.pieces_) {
+        const std::string& grp = rules.props_[p.kind_].group_;
+        if (grp == "tunnel_wall") ++wallFaceCount;
+        if (grp == "tunnel_corner") ++cornerCount;
+    }
+    CHECK(wallFaceCount >= 20);
+    CHECK(cornerCount >= 6);
 }
 
 TEST_CASE("Mines (abandoned & working), timber sets at 1.5 m, rails, carts, headframes & quarries") {
@@ -445,17 +467,81 @@ TEST_CASE("Mines (abandoned & working), timber sets at 1.5 m, rails, carts, head
     CHECK(lampCount >= 2);
     CHECK(!outWork.lights_.empty());
 
-    // Abandoned mine
-    CaveMapInput inAband = caveTestBuildMap(107, 128, false, false, true);
-    inAband.forceAbandonedMine_ = true;
-    inAband.enableQuarry_ = false;
-    const CaveOutput outAband = generate(inAband, rules);
-    caveTestAssertInvariants(inAband, outAband, rules);
-    bool hasAbandoned = false;
-    for (const CaveFeatureSummary& f : outAband.features_) {
-        if (f.kind_ == FeatureKind::MineAbandoned) hasAbandoned = true;
+    // Abandoned mine: verify collapse rubble cone, volume-sized spoil heap, rail spurs & ventilation shaft
+    bool sawCollapseCone = false;
+    bool sawVentShaft = false;
+    bool sawRailSpur = false;
+    bool sawSpoilVol = false;
+    for (uint64_t mSeed : {uint64_t{107}, uint64_t{108}, uint64_t{109}, uint64_t{110}}) {
+        CaveMapInput inAband = caveTestBuildMap(mSeed, 128, false, false, true);
+        inAband.forceAbandonedMine_ = true;
+        inAband.enableQuarry_ = false;
+        const CaveOutput outAband = generate(inAband, rules);
+        caveTestAssertInvariants(inAband, outAband, rules);
+        for (const CaveFeatureSummary& f : outAband.features_) {
+            if (f.kind_ == FeatureKind::MineAbandoned) {
+                if (f.spoilVolumeM3_ > 0.0f && f.excavatedVolumeM3_ > 0.0f && f.spoilRadiusM_ >= rules.aditSpoilRadiusMinM_) {
+                    sawSpoilVol = true;
+                }
+                if (f.hasVentShaft_) sawVentShaft = true;
+                if (f.hasRailSpur_) sawRailSpur = true;
+            }
+        }
+        for (const CavePiece& p : outAband.pieces_) {
+            if (rules.props_[p.kind_].kind_ == "Mine_Collapse_RubbleCone") sawCollapseCone = true;
+        }
     }
-    CHECK(hasAbandoned);
+    CHECK(sawSpoilVol);
+    CHECK(sawCollapseCone);
+    CHECK(sawRailSpur);
+    CHECK(sawVentShaft);
+}
+
+TEST_CASE("simrun --dress-json loader reads real terrain export format cleanly") {
+    CaveRules rules;
+    REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
+
+    // Synthesize a minimal simrun --dress-json export (80x80 with steep eroded mountain range + waterfall)
+    const int w = 80;
+    const int h = 80;
+    nlohmann::json dj;
+    dj["x"] = 600;
+    dj["y"] = 700;
+    dj["w"] = w;
+    dj["h"] = h;
+    dj["table"] = 13.2;
+    dj["names"] = nlohmann::json::array();
+    nlohmann::json cells = nlohmann::json::array();
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const bool isRock = (x >= 10 && x <= 70 && y >= 26 && y <= 70);
+            const float gz = 15.4f;
+            const float rh = isRock ? (10.0f + std::min({x - 10, 70 - x, y - 26, 70 - y}) * 0.9f) : 0.0f;
+            const int terr = isRock ? 3 : 2;
+            cells.push_back({gz, gz + rh, terr, 0, 0, 0, 0, 128, 0});
+        }
+    }
+    dj["cells"] = std::move(cells);
+    dj["pieces"] = nlohmann::json::array();
+    dj["falls"] = nlohmann::json::array({{655.0, 726.0, 0.0, -1.0, 30.0, 13.2, 3.0}});
+
+    const std::string tmpPath = "../previews/_test_dress_export.json";
+    {
+        std::ofstream ofs(tmpPath);
+        REQUIRE(ofs.is_open());
+        ofs << dj.dump();
+    }
+
+    CaveMapInput in;
+    std::string err;
+    REQUIRE_MESSAGE(loadDressJson(tmpPath, 314, in, &err), err);
+    CHECK(in.width_ == w);
+    CHECK(in.height_ == h);
+    CHECK(in.waterfalls_.size() == 1);
+    const CaveOutput out = generate(in, rules);
+    caveTestAssertInvariants(in, out, rules);
+    CHECK(!out.features_.empty());
+    std::remove(tmpPath.c_str());
 }
 
 TEST_CASE("Coastal sea caves & cenotes") {

@@ -132,7 +132,7 @@ int main(int argc, char** argv) {
         grid = ruinCliMakeTerrain(sz, sz, seed, true);
         plan = colony::ruins::generateMapRuins(grid, rules, seed);
     } else if (mode == "diorama") {
-        const int sz = (mapSize > 0) ? mapSize : 76;
+        const int sz = (mapSize > 0) ? mapSize : 88;
         grid = ruinCliMakeTerrain(sz, sz, seed, false);
         exportTerrain = true;
         plan.seed_ = seed;
@@ -149,8 +149,8 @@ int main(int argc, char** argv) {
             {colony::ruins::RuinKind::PreWarBunker, 24, 4},
             {colony::ruins::RuinKind::OvergrownTemple, 48, 4},
             {colony::ruins::RuinKind::CrashSite, 4, 30},
-            {colony::ruins::RuinKind::BattlefieldRemnant, 42, 30},
-            {colony::ruins::RuinKind::MechWreck, 28, 54},
+            {colony::ruins::RuinKind::BattlefieldRemnant, 48, 30},
+            {colony::ruins::RuinKind::TenementShell, 28, 60},
         };
         for (int s = 0; s < 6; ++s) {
             colony::ruins::SiteRequest req{};
@@ -174,6 +174,7 @@ int main(int argc, char** argv) {
             plan.totalThings_ += static_cast<int>(s.things_.size());
             plan.totalProps_ += static_cast<int>(s.props_.size());
             plan.totalCarves_ += static_cast<int>(s.carves_.size());
+            for (const auto& w : s.walls_) plan.totalHoleSeeds_ += static_cast<int>(w.holeSeeds_.size());
             plan.totalLootHooks_ += static_cast<int>(s.lootHooks_.size());
             plan.totalDangerHooks_ += static_cast<int>(s.dangerHooks_.size());
         }
@@ -183,7 +184,10 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "Unknown --kind: %s\n", mode.c_str());
             return 1;
         }
-        const int sz = (mapSize > 0) ? mapSize : ((k == colony::ruins::RuinKind::CrashSite) ? 44 : 28);
+        const int defaultSz = (k == colony::ruins::RuinKind::CrashSite)
+                                  ? 46
+                                  : ((k == colony::ruins::RuinKind::BattlefieldRemnant) ? 34 : 28);
+        const int sz = (mapSize > 0) ? mapSize : defaultSz;
         grid = ruinCliMakeTerrain(sz, sz, seed, false);
         exportTerrain = true;
         colony::ruins::SiteRequest req{};
@@ -219,6 +223,7 @@ int main(int argc, char** argv) {
         plan.totalThings_ = static_cast<int>(site.things_.size());
         plan.totalProps_ = static_cast<int>(site.props_.size());
         plan.totalCarves_ = static_cast<int>(site.carves_.size());
+        for (const auto& w : site.walls_) plan.totalHoleSeeds_ += static_cast<int>(w.holeSeeds_.size());
         plan.totalLootHooks_ = static_cast<int>(site.lootHooks_.size());
         plan.totalDangerHooks_ = static_cast<int>(site.dangerHooks_.size());
         plan.sites_.push_back(std::move(site));
@@ -236,10 +241,10 @@ int main(int argc, char** argv) {
     ofs.write(json.data(), static_cast<std::streamsize>(json.size()));
 
     std::printf("Generated %s (seed=%llu, %dx%d) in %.2f ms: %d sites | walls=%d floors=%d roofs=%d things=%d props=%d "
-                "carves=%d loot=%d danger=%d -> %s\n",
+                "carves=%d holeSeeds=%d loot=%d danger=%d -> %s\n",
                 mode.c_str(), static_cast<unsigned long long>(seed), plan.mapWidth_, plan.mapHeight_, ms,
                 static_cast<int>(plan.sites_.size()), plan.totalWalls_, plan.totalFloors_, plan.totalRoofs_,
-                plan.totalThings_, plan.totalProps_, plan.totalCarves_, plan.totalLootHooks_, plan.totalDangerHooks_,
-                outPath.c_str());
+                plan.totalThings_, plan.totalProps_, plan.totalCarves_, plan.totalHoleSeeds_, plan.totalLootHooks_,
+                plan.totalDangerHooks_, outPath.c_str());
     return 0;
 }
