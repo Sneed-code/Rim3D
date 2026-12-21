@@ -1,4 +1,6 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/TerrainDress.h"
+#include "ColonySim/TerrainRules.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Landings.h"
@@ -231,8 +233,9 @@ std::optional<WorldSite> simStartSite(const World* world) {
 // The map's size and seed, how wet the biome makes it (`mapGen` in the Biomes def) and how much of
 // it is hills (the world tile's hilliness; flat with no world).
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness) {
+                           Hilliness hilliness, const TerrainRules& rules) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
+    map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
     if (const Def* biome = defs.find("Biomes", biomeName)) {
@@ -240,6 +243,12 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));
     }
     return map;
+}
+
+std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules) {
+    auto dress = std::make_unique<TerrainDress>();
+    dress->build(map, rules, map.seed());
+    return dress;
 }
 
 void simHashCell(StateHasher& h, CellPos c) {
@@ -272,6 +281,14 @@ private:
 
 }  // namespace
 
+void Sim::refreshTerrainDress() {
+    terrainDress_->refresh(map_);
+}
+
+const TerrainDress& Sim::terrainDress() const {
+    return *terrainDress_;
+}
+
 Sim::Sim(const SimSettings& settings) : Sim(settings, nullptr) {}
 
 Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
@@ -300,6 +317,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     power_->update();
     lights_->update();
     roomStats_->refresh();
+    refreshTerrainDress();
     weather_->startAt(time_.seconds);  // again, in case the scenario moved the calendar (a morning landing)
 }
 
@@ -311,12 +329,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       site_(simStartSite(world_.get())),
       biome_(site_ && !site_->biome.empty() ? site_->biome : std::string("TemperateForest")),
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
+      terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_)),
+      terrainDress_(simTerrainDress(map_, *terrainRules_)),
       pathfinder_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
-      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_)),
+      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
       mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(settings.seed ^ 0x6D696E65ULL))),
       deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(settings.seed ^ 0x64656570ULL))),
       designations_(std::make_unique<Designations>(map_)),
@@ -3293,6 +3313,7 @@ bool Sim::applyPregameCommands() {
         applyCommand(command, id);
         commandLog_.push_back(LoggedCommand{time_.steps, std::move(command)});
     }
+    refreshTerrainDress();
     return true;
 }
 
@@ -3603,6 +3624,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }

@@ -7256,6 +7256,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.flood_->restore(d.flood, error)) {
         return false;
     }
+    sim.refreshTerrainDress();  // catch up with restored mining and earthworks
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
     sim.events_.clear();
     return true;

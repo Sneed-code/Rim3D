@@ -16,6 +16,7 @@
 
 namespace colony {
 
+struct TerrainRules;
 class Cover;
 class Flood;
 class OuterLand;
@@ -82,6 +83,8 @@ struct MapSettings {
     // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
+    const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
+
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -164,6 +167,13 @@ public:
     // Side of an upper-level storage chunk, in cells; the same as a region block.
     static constexpr int kUpperChunk = 16;
 
+    uint64_t seed() const { return seed_; }
+    uint8_t runoff(CellPos c) const {
+        return runoff_.empty() || !onGround(c) ? 0 : runoff_[static_cast<size_t>(index(c))];
+    }
+    // One timestamp per 16 m ground block. Independent readers can catch up without consuming events.
+    uint64_t terrainRevision() const { return terrainRevision_; }
+    const std::vector<uint64_t>& terrainBlocks() const { return terrainBlocks_; }
     int width() const { return width_; }
     int height() const { return height_; }
     int levels() const { return kLevels; }
@@ -599,8 +609,13 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
-    void generate();
-    void generateFlatLand();
+    void generate(const TerrainRules* rules);
+    std::vector<float> generateFlatLand();
+    void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
+    void noteTerrain(CellPos c);
+    std::vector<uint8_t> runoff_;
+    std::vector<uint64_t> terrainBlocks_;
+    uint64_t terrainRevision_ = 0;
     void carveRivers();
     void addWetlands();
     void raiseMountains();
