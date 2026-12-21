@@ -21,6 +21,7 @@
 //   simrun --scenario year [--seed 42] [--days 60] [--narrator NAME] [--start CrashlandedRainforest]   (C25: the colony year with the narrator; docs/design/colony-scenario.md)
 //   simrun --scenario house [--seed 42] [--days 3] [--png house.png] [--verbose]   (the two-storey house, M4: builds, sleeps and hauls
 //                                     across two levels, writes house-level0.png and house-level1.png; docs/design/house-scenario.md)
+//   simrun --shoprow row.json [--seed 42] [--shoprow-lots 5]   (a shop row from the Shop Row kit as JSON; docs/design/shop-row.md)
 //   simrun --world world.png [--seed 42] [--world-size 120x60] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
 //                                     the start tile's biome, climate and map seed; prints the tile; docs/design/world-map.md)
@@ -77,6 +78,7 @@
 #include "ColonySim/Replay.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShopRow.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -130,6 +132,8 @@ struct Options {
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
     double budget = 0.0;   // --budget MS: --perf fails if the average step costs more
+    std::string shopRow;   // --shoprow FILE: lay a shop row from --seed and write it as JSON (docs/design/shop-row.md)
+    int shopRowLots = 5;   // --shoprow-lots N
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
@@ -202,6 +206,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.perf = true;
         } else if (std::strcmp(arg, "--budget") == 0 && hasValue) {
             out.budget = std::atof(argv[++i]);
+        } else if (std::strcmp(arg, "--shoprow") == 0 && hasValue) {
+            out.shopRow = argv[++i];
+        } else if (std::strcmp(arg, "--shoprow-lots") == 0 && hasValue) {
+            out.shopRowLots = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--world") == 0 && hasValue) {
             out.worldPng = argv[++i];
         } else if (std::strcmp(arg, "--world-size") == 0 && hasValue) {
@@ -783,6 +791,21 @@ int main(int argc, char** argv) {
     Options options;
     if (!parseOptions(argc, argv, options)) {
         return 2;
+    }
+
+    // A shop row of the Shop Row kit as JSON (tools/shoprow/preview.py draws it): no map, no defs.
+    if (!options.shopRow.empty()) {
+        colony::shoprow::RowSpec spec;
+        spec.lots = options.shopRowLots;
+        const std::string json = colony::shoprow::toJson(colony::shoprow::generateRow(spec, options.seed));
+        std::FILE* f = std::fopen(options.shopRow.c_str(), "wb");
+        if (!f) {
+            std::fprintf(stderr, "cannot write %s\n", options.shopRow.c_str());
+            return 1;
+        }
+        std::fwrite(json.data(), 1, json.size(), f);
+        std::fclose(f);
+        return 0;
     }
 
     using Clock = std::chrono::steady_clock;
