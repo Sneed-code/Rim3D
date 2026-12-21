@@ -155,6 +155,7 @@ namespace
 		FParse::Value(Line, TEXT("SimItems="), Options.Items);
 		Options.bFlatMap = FParse::Param(Line, TEXT("SimFlat"));
 		FParse::Value(Line, TEXT("SimScenario="), Options.Scenario);
+		FParse::Value(Line, TEXT("SimTown="), Options.Town);
 		Options.WildAnimals = Options.bFlatMap ? 0 : 100;
 		FParse::Value(Line, TEXT("SimWildAnimals="), Options.WildAnimals);
 		Options.bWorld = FParse::Param(Line, TEXT("SimWorld"));
@@ -383,6 +384,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
+	Settings.town = SimBridgeUtf8(Options.Town);
 	Settings.wildAnimals = Options.WildAnimals;
 	Settings.world.enabled = Options.bWorld;
 	Settings.world.seed = Options.WorldSeed;

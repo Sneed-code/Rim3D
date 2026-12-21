@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <set>
 
 namespace colony {
@@ -925,6 +926,59 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
     }
     emit(EventType::VisitArrived, added.id, added.trader, static_cast<float>(VisitKind::Settlement), added.faction);
     return true;
+}
+
+void TradeSystem::townControl(uint32_t id) {
+    for (Visit& v : state_.visits) {
+        if (v.id == id) {
+            v.nextWander = std::numeric_limits<int64_t>::max();
+            v.restockAt = std::numeric_limits<int64_t>::max();
+        }
+    }
+}
+
+Entity TradeSystem::addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error) {
+    Visit* visit = nullptr;
+    for (Visit& v : state_.visits) {
+        if (v.id == id) {
+            visit = &v;
+        }
+    }
+    const Def* factionDef = visit != nullptr ? defs_.find("Factions", visit->faction) : nullptr;
+    if (factionDef == nullptr) {
+        error = "no such settlement";
+        return kNoEntity;
+    }
+    const bool defending = visit->phase == VisitPhase::Defending;
+    const char* guardList = factionDef->count("guardKinds") > 0 ? "guardKinds" : "pawnKinds";
+    const char* villagerList = factionDef->count("visitorKinds") > 0 ? "visitorKinds" : guardList;
+    std::vector<std::pair<std::string, VisitorRole>> bring;
+    KindInfo info;
+    if (!pickKinds(*factionDef, guard || defending ? guardList : villagerList, guard ? VisitorRole::Guard : VisitorRole::Visitor, 1,
+                   bring, error) ||
+        !readKind(bring.front().first, info, error)) {
+        return kNoEntity;
+    }
+    const size_t before = visit->members.size();
+    const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    if (!spawnPawn(*visit, info, bring.front().second, cell, base, defending) || visit->members.size() == before) {
+        error = "the newcomer couldn't be made";
+        return kNoEntity;
+    }
+    const Entity pawn = visit->members.back();
+    std::sort(visit->members.begin(), visit->members.end());
+    ++visit->started;
+    return pawn;
+}
+
+void TradeSystem::setVisitStock(uint32_t id, std::vector<TradeLine> stock, int silver) {
+    for (Visit& v : state_.visits) {
+        if (v.id == id) {
+            std::sort(stock.begin(), stock.end(), [](const TradeLine& a, const TradeLine& b) { return a.thing < b.thing; });
+            v.stock = std::move(stock);
+            v.silver = std::max(0, silver);
+        }
+    }
 }
 
 bool TradeSystem::settlementCell(const Visit& visit, CellPos& out) const {
