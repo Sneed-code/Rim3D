@@ -78,6 +78,8 @@ public:
 	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
 	/** Machine breakdowns drawn (for the smokes). */
 	int32 GetBreakdowns() const { return Breakdowns; }
+	/** The Astra machines' state loops wanted now, bits of EMechLoop (UpdateMechLoops; for the smokes). */
+	uint32 GetMechLoopsWanted() const { return MechLoopsWanted; }
 
 	/** The Quaternius meshes' forward axis is this many degrees off the actor's (+X); other models set their own. */
 	static constexpr float kMeshYawOffset = -90.0f;
@@ -147,6 +149,14 @@ private:
 	/** The dome, the hack beam, the EMP pulse clip, stun and its recovery, alert, aggro (MechWarfare.h). */
 	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 		const FVector& Location, float DeltaTime);
+	/**
+	 * The Astra machines' looping sounds (sneed 2026-12-20, "the mechs' hum and spark sounds still don't play"): the hum
+	 * while it is awake, the stunned buzz while an EMP or a hack holds it, the dome's hum while it is up, sparks, then
+	 * a leak, then fire as its health falls (as the damage effects), the disruptor's hack warble and the static on what
+	 * it hacks. Each is held every frame it is wanted (USoundSubsystem::HoldLoop) and fades when it is not.
+	 */
+	void UpdateMechLoops(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location);
+	uint32 MechLoopsWanted = 0;
 	/** The clip's role by asset, for its sounds (Setup). */
 	TMap<const UAnimSequence*, FName> RoleOfClip;
 	const UAnimSequence* SoundClip = nullptr;

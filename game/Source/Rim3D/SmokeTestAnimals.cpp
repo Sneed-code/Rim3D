@@ -434,6 +434,7 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			return;
 		}
 		FString Seen;
+		int32 Humming = 0;
 		for (const TCHAR* Def : AnimalSmokeRemnantDefs)
 		{
 			if (!Animals->DrawsMachine(FName(Def)))
@@ -449,6 +450,18 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 				const FString DefName = UTF8_TO_TCHAR(B->GetDefs()->get(View->def).defName().c_str());
 				Seen += FString::Printf(TEXT(" %s %.0f cm (%d extra clips, %d clip sounds),"), *DefName, Pair.Value->GetDrawLengthCm(),
 					Pair.Value->GetExtraClipCount(), Pair.Value->GetClipSoundRoleCount());
+				// The Astra machines hum while they stand awake (sneed 2026-12-20: their loops never played).
+				if (Pair.Value->GetClipSoundRoleCount() > 0 && !View->dead && !View->downed && !View->stunned)
+				{
+					if ((Pair.Value->GetMechLoopsWanted() & 1u) == 0)
+					{
+						Fail(FString::Printf(TEXT("remnants: %s stands awake but holds no idle hum (assets/mech_sounds.json `idleLoop`)"), *DefName));
+					}
+					else
+					{
+						++Humming;
+					}
+				}
 				// The Codex machines carry a procedural rig (segments on the path, turret, gun; MachineRig.h).
 				if (DefName == TEXT("Mech_Centipede") || DefName == TEXT("Mech_Militor"))
 				{
@@ -466,6 +479,7 @@ void USmokeTestSubsystem::BuildAnimalsPhases()
 			}
 		}
 		Notes.Add(FString::Printf(TEXT("remnants: drawn as machines:%s"), *Seen));
+		Notes.Add(FString::Printf(TEXT("remnants: %d Astra machines hold their idle hum"), Humming));
 	};
 	Phases.Add(MoveTemp(Remnants));
 
