@@ -10,7 +10,7 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
 - The rules are in the sim (`ColonySim/CityDistrict.h`): streets, square, facades, stalls, crowd places, four graphics
   settings, measured solid shapes. 13 tests. Rules: `docs/design/city-district-rules.md`.
 - Pieces: 110 of our own (`data/city/district_pieces.json`), 95 ready-made (scanned props, highway, shop row and street kits).
-- Unreal side, **written and checked with uecheck only, never compiled or run**: `DistrictArtCommandlet` (models, six master
+- Unreal side, **written and checked with uecheck only, never compiled or run**: `DistrictArtCommandlet` (models, five master
   materials), `UDistrictSubsystem` (draws a scene), smoke `district` (pictures and frame times at Low to Ultra), Debug scene
   "City district", art step `district-art`.
 - Needs on the PC first: `Rim3D_Codex/CityDistrict/{kit,borrowed,scans}` (about 0.9 GB, made by the scripts in

@@ -37,7 +37,7 @@ If a setting is too slow, first look at: the 1,300 to 1,450 draws (kinds times m
 | What | Why it is in doubt | Where to look |
 |---|---|---|
 | It compiles | uecheck reads names, not types | the build |
-| The shader code compiles | six masters are written as HLSL text (stones, tarpaulins, lamps); nothing in the cloud can compile it | log of art step `district-art`, then grey checker surfaces in the pictures |
+| The shader code compiles in Unreal | five masters are HLSL text; `check_shaders.py` compiles them in the cloud without errors, but Unreal's own compiler and node pins are not proven | log of art step `district-art`, then grey checker surfaces in the pictures |
 | The import | 832 model files; time and memory unknown | the art step's time; its output is kept in the art cache, so a retest does not repeat it |
 | Slots and materials | names are checked in the files and again on import | warnings "no material for slot" |
 | Brightness of lamps, windows, light panels | the numbers are a first guess from the preview | `district_ultra` beside the concept picture |
