@@ -563,6 +563,9 @@ void FighterSystem::step() {
             // the others stood by. Its friends fight it like any enemy now, and stop once it is down (the break ends).
             p.faction = kWildFaction;
         }
+        if (ResonanceSystem::frenzied(reg, e)) {
+            p.faction = kWildFaction;  // a frenzy power has it (resonance.md): friend and foe alike fight it
+        }
         p.stance = p.able ? posture.stance : Stance::Prone;
         if (const Mover* mover = reg.try_get<Mover>(e)) {
             p.speed = std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy);
