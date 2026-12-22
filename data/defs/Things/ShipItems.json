@@ -252,15 +252,12 @@
    ]
   },
   "stats": {
-   "maxHitPoints": 50,
-   "marketValue": 1500,
-   "mass": 0.5,
+   "maxHitPoints": 100,
+   "marketValue": 4000,
+   "mass": 2.0,
    "flammability": 0
   },
   "source": "RimWorld wiki",
-  "unverified": [
-   "stats"
-  ],
-  "note": "Our name for the AI persona core. Only found or traded, never made."
+  "note": "Our name for the AI persona core (value, mass and hit points wiki-checked 2026-12-22). Never made: the SleeperShardCourier quest, or now and then an exotic goods trader."
  }
 ]

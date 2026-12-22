@@ -36,7 +36,7 @@ bool JobSystem::failCheckClean(Entity pawn, Job& job, std::string& why) {
 // One layer comes off when the work for it (the filth def's `cleanTicks`, in game seconds at 100%
 // speed) is done; the pawn goes on to the next layer, or the next pile, on the cell.
 JobSystem::StepResult JobSystem::cleanWork(Entity pawn, Job& job, std::string& why) {
-    const double speed = cleaningSpeed(pawn);
+    const double speed = cleaningSpeed(pawn) * machineSpeed(pawn);
     if (!(speed > 0.0)) {
         why = "it can't use its hands";
         return StepResult::Failed;

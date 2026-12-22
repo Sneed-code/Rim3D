@@ -446,4 +446,36 @@ void JobSystem::setAnimalHauler(Entity animal, bool on) {
     }
 }
 
+// ---- Machines as workers --------------------------------------------------------------------
+
+void JobSystem::setMachineWorker(Entity machine, bool on) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(machine) || !reg.all_of<Thing, Mover>(machine)) {
+        return;
+    }
+    if (on) {
+        const Def& def = defs_.get(reg.get<Thing>(machine).def);
+        if (!reg.all_of<Worker>(machine)) {
+            addWorker(machine, {}, false);
+        }
+        WorkSettings& settings = reg.get<WorkSettings>(machine);
+        for (size_t w = 0; w < settings.entries.size() && w < workTypes_.size(); ++w) {
+            bool takes = false;
+            for (size_t i = 0; i < def.count("race.worker.work"); ++i) {
+                takes = takes || def.textAt("race.worker.work", i) == workTypes_[w].defName;
+            }
+            settings.entries[w].priority = takes ? static_cast<uint8_t>(kDefaultPriority) : uint8_t{0};
+            settings.entries[w].disabled = !takes;
+        }
+    } else if (reg.all_of<Worker>(machine)) {
+        if (reg.get<Worker>(machine).job.type != JobType::None && reg.all_of<Position>(machine)) {
+            endJob(machine, JobEnd::Interrupted, "it no longer works for us");
+        }
+        dropCarried(machine);
+        reg.remove<Worker>(machine);
+        reg.remove<WorkSettings>(machine);
+        reg.remove<ForcedWork>(machine);
+    }
+}
+
 }  // namespace colony

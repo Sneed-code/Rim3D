@@ -13,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -67,6 +68,11 @@ ResonanceRules ResonanceRules::read(const DefDatabase& defs) {
         }
     }
     r.startFocus = std::clamp(static_cast<float>(d->number("startFocus", r.startFocus)), 0.0f, 1.0f);
+    r.meditationPerDay = static_cast<float>(d->number("meditationPerDay", r.meditationPerDay));
+    r.meditateBelow = static_cast<float>(d->number("meditateBelow", r.meditateBelow));
+    r.meditateHours = static_cast<float>(d->number("meditateHours", r.meditateHours));
+    r.aiFrenzyCompany = static_cast<float>(d->number("aiFrenzyCompany", r.aiFrenzyCompany));
+    r.aiPulseFoes = static_cast<int>(d->integer("aiPulseFoes", r.aiPulseFoes));
     r.aiEvery = std::max(1, static_cast<int>(d->integer("aiEvery", r.aiEvery)));
     r.aiNumbPain = static_cast<float>(d->number("aiNumbPain", r.aiNumbPain));
     r.aiStunReach = static_cast<float>(d->number("aiStunReach", r.aiStunReach));
@@ -95,6 +101,12 @@ ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health,
             p.kind = PowerDef::Kind::MovingMax;
         } else if (kind == "jump") {
             p.kind = PowerDef::Kind::Jump;
+        } else if (kind == "frenzy") {
+            p.kind = PowerDef::Kind::Frenzy;
+        } else if (kind == "scatter") {
+            p.kind = PowerDef::Kind::Scatter;
+        } else if (kind == "douse") {
+            p.kind = PowerDef::Kind::Douse;
         } else {
             continue;  // a power this build can't cast yet
         }
@@ -110,6 +122,8 @@ ResonanceSystem::ResonanceSystem(Things& things, Map& map, HealthSystem& health,
         p.duration = std::max(0, static_cast<int>(def.integer("effect.duration")));
         p.bySensitivity = def.flag("effect.bySensitivity");
         p.maxBodySize = static_cast<float>(def.number("effect.maxBodySize", 3.5));
+        p.radius = static_cast<float>(def.number("effect.radius"));
+        p.distance = static_cast<float>(def.number("effect.distance"));
         powers_.push_back(std::move(p));
     }
 }
@@ -165,6 +179,28 @@ bool ResonanceSystem::knows(Entity pawn, DefId power) const {
 bool ResonanceSystem::casting(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     return reg.valid(pawn) && reg.all_of<Casting>(pawn);
+}
+
+void ResonanceSystem::meditate(Entity pawn, float perDay) {
+    entt::registry& reg = things_.registry();
+    Attunement* a = reg.valid(pawn) ? reg.try_get<Attunement>(pawn) : nullptr;
+    if (a == nullptr || !time_.tick) {
+        return;
+    }
+    float fades = 0.0f;  // the step takes this off again: focus doesn't fade while one meditates
+    for (size_t b = 0; b < rules_.focusBandBelow.size(); ++b) {
+        if (a->focus < rules_.focusBandBelow[b]) {
+            fades = rules_.focusDecayPerDay[b];
+            break;
+        }
+    }
+    a->focus = std::min(1.0f, a->focus + (perDay + fades) / static_cast<float>(kSecondsPerDay));
+}
+
+// Frenzied: see Fighters.cpp, which counts it as the wild side.
+bool ResonanceSystem::frenzied(const entt::registry& reg, Entity pawn) {
+    const ResonanceEffects* fx = reg.valid(pawn) ? reg.try_get<ResonanceEffects>(pawn) : nullptr;
+    return fx != nullptr && fx->frenzySteps > 0;
 }
 
 // ---- Commands ---------------------------------------------------------------------------------
@@ -292,6 +328,22 @@ bool ResonanceSystem::seesCell(Entity from, CellPos cell) const {
 
 bool ResonanceSystem::checkTarget(Entity pawn, const PowerDef& p, Entity target, CellPos cell, std::string& error) const {
     const entt::registry& reg = things_.registry();
+    if (p.onCell()) {
+        if (!map_.inBounds(cell)) {
+            error = "that place is off the map";
+            return false;
+        }
+        const Position& from = reg.get<Position>(pawn);
+        if (cell.level != from.level || resoCellDist(from, cell) > p.range) {
+            error = "that place is out of range";
+            return false;
+        }
+        if (p.needsSight && !seesCell(pawn, cell)) {
+            error = "that place is out of sight";
+            return false;
+        }
+        return true;
+    }
     if (target == kNoEntity) {
         target = pawn;
     }
@@ -330,11 +382,40 @@ bool ResonanceSystem::checkTarget(Entity pawn, const PowerDef& p, Entity target,
             error = "the target can't see that place";
             return false;
         }
-    } else if (sensitivity(target) <= 0.0f) {
+        return true;
+    }
+    return canAffect(p, target, error);
+}
+
+bool ResonanceSystem::canAffect(const PowerDef& p, Entity target, std::string& error) const {
+    const Def& def = defs_.get(things_.registry().get<Thing>(target).def);
+    if (sensitivity(target) <= 0.0f) {
         error = "the target is deaf to resonance";
         return false;
     }
+    if (p.kind == PowerDef::Kind::Frenzy && def.flag("race.mechanical")) {
+        error = "a machine has no mind to turn";
+        return false;
+    }
+    if (p.kind == PowerDef::Kind::Scatter && static_cast<float>(def.number("race.baseBodySize", 1.0)) > p.maxBodySize) {
+        error = "the target is too big to move";
+        return false;
+    }
     return true;
+}
+
+std::vector<Entity> ResonanceSystem::inArea(Entity caster, const PowerDef& p, float x, float y, int level) const {
+    const entt::registry& reg = things_.registry();
+    std::vector<Entity> out;
+    std::string why;
+    for (const Entity e : reg.view<const Thing, const Health, const Posture, const Position>()) {
+        const Position& at = reg.get<Position>(e);
+        if (e != caster && at.level == level && resoAlive(reg, e) && resoDist(at.x, at.y, x, y) <= p.radius && canAffect(p, e, why)) {
+            out.push_back(e);
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
 bool ResonanceSystem::cast(Entity pawn, DefId powerId, Entity target, CellPos cell, bool player, std::string& error) {
@@ -376,7 +457,7 @@ bool ResonanceSystem::cast(Entity pawn, DefId powerId, Entity target, CellPos ce
     }
     Casting& c = reg.emplace_or_replace<Casting>(pawn);
     c.power = powerId;
-    c.target = target == kNoEntity ? pawn : target;
+    c.target = target == kNoEntity || p->onCell() ? pawn : target;
     c.cell = cell;
     c.stepsLeft = p->warmup;
     c.player = player;
@@ -394,13 +475,14 @@ bool ResonanceSystem::cast(Entity pawn, DefId powerId, Entity target, CellPos ce
     if (reg.all_of<Fighter>(pawn)) {
         fighters_.replan(pawn);
     }
-    if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr && c.target != pawn) {
+    if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr && (c.target != pawn || p->onCell())) {
         const Position& at = reg.get<Position>(pawn);
-        const Position& to = reg.get<Position>(c.target);
-        const float d = resoDist(at.x, at.y, to.x, to.y);
+        const float tx = p->onCell() ? static_cast<float>(cell.x) + 0.5f : reg.get<Position>(c.target).x;
+        const float ty = p->onCell() ? static_cast<float>(cell.y) + 0.5f : reg.get<Position>(c.target).y;
+        const float d = resoDist(at.x, at.y, tx, ty);
         if (d > 0.01f) {
-            posture->facingX = (to.x - at.x) / d;
-            posture->facingY = (to.y - at.y) / d;
+            posture->facingX = (tx - at.x) / d;
+            posture->facingY = (ty - at.y) / d;
         }
     }
     if (events_ != nullptr) {
@@ -487,44 +569,99 @@ void ResonanceSystem::release(Entity pawn, const Casting& c) {
     a->strain += p->strain;
     a->focus = std::max(0.0f, a->focus - p->focusCost);
     const Entity target = c.target;
-    const float sens = sensitivity(target);
-    const int duration = p->bySensitivity ? static_cast<int>(std::lround(static_cast<float>(p->duration) * sens)) : p->duration;
-    switch (p->kind) {
-        case PowerDef::Kind::Stun:
-            stun(target, duration);
-            break;
-        case PowerDef::Kind::PainFactor: {
-            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
-            fx.numbSteps = std::max(fx.numbSteps, duration);
-            fx.painFactor = p->value;
-            effectsChanged(target);
-            break;
+    const Position to = reg.get<Position>(target);  // where the power struck: a jump or a scatter moves the target on
+    if (p->onCell()) {
+        if (douse_) {
+            douse_(c.cell, p->radius);
         }
-        case PowerDef::Kind::MovingMax: {
-            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
-            fx.burdenSteps = std::max(fx.burdenSteps, duration);
-            fx.movingMax = p->value;
-            effectsChanged(target);
-            break;
+    } else if (p->kind == PowerDef::Kind::Jump) {
+        jump(target, c.cell);
+    } else if (p->radius > 0.0f) {
+        for (const Entity e : inArea(pawn, *p, to.x, to.y, to.level)) {
+            affect(pawn, *p, e);
         }
-        case PowerDef::Kind::Jump:
-            jump(target, c.cell);
-            break;
+    } else {
+        affect(pawn, *p, target);
     }
     if (events_ != nullptr) {
-        const Position& to = reg.get<Position>(target);
+        const bool atCell = p->onCell();
+        const Position after = reg.get<Position>(target);
         Event e;
         e.type = EventType::PowerCast;
         e.thing = pawn;
         e.def = p->def;
         e.target = target;
         e.cell = c.cell;
-        e.x = to.x;
-        e.y = to.y;
-        e.z = map_.heightAt(to.x, to.y);
+        e.x = atCell ? static_cast<float>(c.cell.x) + 0.5f : p->radius > 0.0f ? to.x : after.x;
+        e.y = atCell ? static_cast<float>(c.cell.y) + 0.5f : p->radius > 0.0f ? to.y : after.y;
+        e.z = map_.heightAt(e.x, e.y);
         e.amount = a->strain;
-        e.count = duration;
+        e.count = p->bySensitivity && !atCell ? static_cast<int>(std::lround(static_cast<float>(p->duration) * sensitivity(target)))
+                                              : p->duration;
         events_->push_back(e);
+    }
+}
+
+void ResonanceSystem::affect(Entity caster, const PowerDef& p, Entity target) {
+    entt::registry& reg = things_.registry();
+    const int duration =
+        p.bySensitivity ? static_cast<int>(std::lround(static_cast<float>(p.duration) * sensitivity(target))) : p.duration;
+    switch (p.kind) {
+        case PowerDef::Kind::Stun:
+            stun(target, duration);
+            break;
+        case PowerDef::Kind::PainFactor: {
+            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
+            fx.numbSteps = std::max(fx.numbSteps, duration);
+            fx.painFactor = p.value;
+            effectsChanged(target);
+            break;
+        }
+        case PowerDef::Kind::MovingMax: {
+            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
+            fx.burdenSteps = std::max(fx.burdenSteps, duration);
+            fx.movingMax = p.value;
+            effectsChanged(target);
+            break;
+        }
+        case PowerDef::Kind::Frenzy: {
+            ResonanceEffects& fx = reg.get_or_emplace<ResonanceEffects>(target);
+            fx.frenzySteps = std::max(fx.frenzySteps, duration);
+            if (reg.all_of<Fighter>(target)) {
+                fighters_.replan(target);
+            }
+            break;
+        }
+        case PowerDef::Kind::Scatter:
+            scatter(caster, p, target);
+            break;
+        case PowerDef::Kind::Jump:
+        case PowerDef::Kind::Douse:
+            break;  // not on a pawn, or somewhere chosen (release)
+    }
+}
+
+// Thrown to a random free cell it can reach within `distance`, and dazed for the power's duration. From the game's seed, the
+// caster, the target and the step, so it doesn't depend on what else happened.
+void ResonanceSystem::scatter(Entity caster, const PowerDef& p, Entity target) {
+    const Position at = things_.registry().get<Position>(target);
+    Rng rng(splitMix64(seed_ ^ 0x73636174ULL ^ (uint64_t{entt::to_integral(caster)} << 40) ^ (uint64_t{entt::to_integral(target)} << 16) ^
+                       static_cast<uint64_t>(now())));
+    const int reach = std::max(1, static_cast<int>(p.distance));
+    const CellPos from = cellOf(at);
+    for (int tries = 0; tries < 30; ++tries) {
+        const int dx = static_cast<int>(rng.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        const int dy = static_cast<int>(rng.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        const CellPos cell{from.x + dx, from.y + dy, from.level};
+        if (dx * dx + dy * dy < 9 || dx * dx + dy * dy > reach * reach || !map_.inBounds(cell) || !map_.walkable(cell) ||
+            !map_.regions().canReach(from, cell)) {
+            continue;
+        }
+        jump(target, cell);
+        break;
+    }
+    if (p.duration > 0) {
+        stun(target, p.duration);
     }
 }
 
@@ -557,7 +694,13 @@ void ResonanceSystem::step() {
         if (changed) {
             effectsChanged(pawn);
         }
-        if (fx.numbSteps == 0 && fx.burdenSteps == 0) {
+        if (fx.frenzySteps > 0 && --fx.frenzySteps == 0 && reg.all_of<Fighter>(pawn)) {
+            Fighter& f = reg.get<Fighter>(pawn);  // it knows its friends again
+            f.known.clear();
+            f.target = kNoEntity;
+            fighters_.replan(pawn);
+        }
+        if (fx.numbSteps == 0 && fx.burdenSteps == 0 && fx.frenzySteps == 0) {
             reg.remove<ResonanceEffects>(pawn);
         }
     }
@@ -782,6 +925,39 @@ void ResonanceSystem::think(Entity pawn) {
         }
     }
 
+    // Turning them on each other: a pulse where several stand together and no friend does, else one in company.
+    const auto friendIn = [&](const Position& at, float radius) {
+        return std::any_of(friends.begin(), friends.end(), [&](Entity e) {
+            const Position& fp = reg.get<Position>(e);
+            return e != pawn && fp.level == at.level && resoDist(fp.x, fp.y, at.x, at.y) <= radius;
+        });
+    };
+    const auto foesIn = [&](const Position& at, float radius) {
+        return static_cast<int>(std::count_if(foes.begin(), foes.end(), [&](const Foe& other) {
+            const Position& op = reg.get<Position>(other.pawn);
+            return resoDist(op.x, op.y, at.x, at.y) <= radius;
+        }));
+    };
+    for (const DefId id : a.powers) {
+        const PowerDef* p = power(id);
+        const bool turns = p != nullptr && (p->kind == PowerDef::Kind::Frenzy || p->kind == PowerDef::Kind::Scatter);
+        const size_t band = p != nullptr ? static_cast<size_t>(p->level) : 0;
+        const float minFocus = band < rules_.minFocusByLevel.size() ? rules_.minFocusByLevel[band] : 0.0f;
+        if (!turns || p->level > a.level || a.strain + p->strain > limit || a.focus < p->focusCost || a.focus < minFocus) {
+            continue;
+        }
+        for (const Foe& foe : foes) {
+            const Position& at = reg.get<Position>(foe.pawn);
+            const bool worth = p->radius > 0.0f ? foesIn(at, p->radius) >= rules_.aiPulseFoes && !friendIn(at, p->radius) && foe.distance > p->radius
+                               : p->kind == PowerDef::Kind::Frenzy ? foesIn(at, rules_.aiFrenzyCompany) >= 2 && !friendIn(at, rules_.aiStunReach)
+                                                                   : foe.priority == 2;
+            if (worth && !frenzied(reg, foe.pawn) && !reg.all_of<Stunned>(foe.pawn) && checkTarget(pawn, *p, foe.pawn, CellPos{}, why) &&
+                cast(pawn, p->def, foe.pawn, CellPos{}, false, why)) {
+                return;
+            }
+        }
+    }
+
     if (const PowerDef* p = usable(PowerDef::Kind::Stun)) {
         for (const Foe& foe : foes) {
             if (foe.priority > 0 && !reg.all_of<Stunned>(foe.pawn) && checkTarget(pawn, *p, foe.pawn, CellPos{}, why)) {
@@ -836,6 +1012,7 @@ void ResonanceSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(fx->painFactor);
         h.add(fx->burdenSteps);
         h.add(fx->movingMax);
+        h.add(fx->frenzySteps);
     }
 }
 

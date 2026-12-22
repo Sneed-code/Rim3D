@@ -360,7 +360,9 @@ private:
     bool wallLike(CellPos c) const;
     void indexSite(Entity site, bool add);
     // Puts `count` of an item def on the ground near a rect, in stacks (not inside the rect if `skipRect`).
+public:
     void dropNear(DefId item, int count, const CellRect& rect, bool skipRect = false);
+private:
     void clearFootprint(Entity building, const CellRect& rect, bool blocksMovement, bool standable);
     int stackLimit(DefId def) const;
 

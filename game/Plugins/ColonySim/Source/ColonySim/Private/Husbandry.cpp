@@ -305,6 +305,9 @@ bool Husbandry::markInArea(const CellRect& area, const std::string& mark, bool o
     std::vector<Entity> found;
     for (const auto [e, a] : things_.registry().view<Animal>().each()) {
         (void)a;
+        if (!things_.spawned(e)) {
+            continue;  // under the ground
+        }
         const Position& pos = things_.registry().get<Position>(e);
         if (area.contains(CellPos{static_cast<int>(std::floor(pos.x)), static_cast<int>(std::floor(pos.y)), pos.level})) {
             found.push_back(e);

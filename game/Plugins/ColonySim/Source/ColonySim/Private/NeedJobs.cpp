@@ -192,7 +192,8 @@ void JobSystem::interruptForNeeds(Entity pawn) {
     }
     if (current.forced || (current.type != JobType::Wait && current.type != JobType::HaulToCell &&
                            current.type != JobType::Recreate && current.type != JobType::BedRest &&
-                           current.type != JobType::Butcher && current.type != JobType::HaulCorpse && current.type != JobType::Hunt &&
+                           current.type != JobType::Butcher && current.type != JobType::HaulCorpse &&
+                           current.type != JobType::CarryToFacility && current.type != JobType::Hunt &&
                            !jobIsGather(current.type))) {
         return;
     }
@@ -245,6 +246,8 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::CleanFilth:
         case JobType::Hunt:
         case JobType::HaulCorpse:
+        case JobType::GraveWork:
+        case JobType::CarryToFacility:
             return true;
         default:
             return false;

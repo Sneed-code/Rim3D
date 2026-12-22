@@ -683,6 +683,18 @@
   "Mech_Militor": {
    "kind": "creature"
   },
+  "Machine_Hauler": {
+   "kind": "creature"
+  },
+  "Machine_Builder": {
+   "kind": "creature"
+  },
+  "Machine_Farmhand": {
+   "kind": "creature"
+  },
+  "Machine_Sweeper": {
+   "kind": "creature"
+  },
   "ButcherTable": {
    "kind": "building",
    "def": "ButcherTable",

@@ -643,7 +643,11 @@
   "ours": [
    "explodeWhenDestroyed: the wiki's flame burst comes at 50 hp or less; ours when destroyed"
   ],
-  "note": "Wiki-checked 2026-12-04: 1x2, 250 hp, 50% flammable, 180 steel + 5 uranium + 4 components + 1 advanced component, 3200 ticks (1600 steps), 710 silver; bursts into flame (10, radius 2.66). Sleeping in it is not simulated yet (Codex model)."
+  "facility": {
+   "kind": "Stasis",
+   "effect": "Freezes one person: no hunger, no ageing, no bleeding, no illness, for as long as you like."
+  },
+  "note": "Wiki-checked 2026-12-04: 1x2, 250 hp, 50% flammable, 180 steel + 5 uranium + 4 components + 1 advanced component, 3200 ticks (1600 steps), 710 silver; bursts into flame (10, radius 2.66). Sleeping in it works."
  },
  {
   "defName": "InfiniteChemreactor",
@@ -721,15 +725,36 @@
   },
   "unverified": [],
   "ours": [
-   "glower.color: party violet"
+   "glower.color: party violet",
+   "facility.radius"
   ],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 5 kg, 30 steel + 1 component, 1000 ticks, 60 W, light radius 4.69. Dance parties are not simulated yet (Codex model)."
+  "facility": {
+   "kind": "DanceLight",
+   "effect": "People dance round it in their free time, and parties near it are better.",
+   "radius": 12
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 5 kg, 30 steel + 1 component, 1000 ticks, 60 W, light radius 4.69. Dancing and parties: docs/design/facilities.md."
  },
  {
   "defName": "Loudspeaker",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker/SM_Loudspeaker.SM_Loudspeaker",
-   "moving": {"anims": "Loudspeaker", "parts": [{"part": "Cone", "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker_Cone/SM_Loudspeaker_Cone.SM_Loudspeaker_Cone"}], "play": [{"clip": "Woofer_Pump", "when": "running", "loop": true}]}
+   "moving": {
+    "anims": "Loudspeaker",
+    "parts": [
+     {
+      "part": "Cone",
+      "mesh": "/Game/Rim3D/Generated/Buildings/Loudspeaker_Cone/SM_Loudspeaker_Cone.SM_Loudspeaker_Cone"
+     }
+    ],
+    "play": [
+     {
+      "clip": "Woofer_Pump",
+      "when": "running",
+      "loop": true
+     }
+    ]
+   }
   },
   "parent": "BuildingBase",
   "label": "loudspeaker",
@@ -757,7 +782,15 @@
   },
   "researchPrerequisite": "Electricity",
   "unverified": [],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 15 kg, 80 steel + 2 components, 1000 ticks, 150 W. Party quality is not simulated yet (Codex model)."
+  "ours": [
+   "facility.radius"
+  ],
+  "facility": {
+   "kind": "Speaker",
+   "effect": "Louder music: dancing within 12 m is more fun, and parties near it are better.",
+   "radius": 12
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 100 hp, 15 kg, 80 steel + 2 components, 1000 ticks, 150 W. Dancing and parties: docs/design/facilities.md."
  },
  {
   "defName": "Burnbong",
@@ -788,7 +821,24 @@
   "unverified": [
    "stats.flammability: the wiki gives none"
   ],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 50 hp, 25 kg, 30 wood + 150 smokeleaf leaves, 10000 ticks, 310 silver. The smokeleaf ritual is not simulated yet (Codex model)."
+  "fuel": {
+   "item": "SmokeleafLeaves",
+   "capacity": 40,
+   "perDay": 0,
+   "autoRefuelPercent": 0.3
+  },
+  "researchPrerequisite": "DrugProduction",
+  "ours": [
+   "facility: a free-time activity instead of a ritual; four leaves as one joint",
+   "researchPrerequisite"
+  ],
+  "facility": {
+   "kind": "SmokePot",
+   "effect": "People smoke round it in their free time. Each smoke burns 4 smokeleaf leaves.",
+   "leaves": 4,
+   "drug": "SmokeleafJoint"
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x1, 50 hp, 25 kg, 30 wood + 150 smokeleaf leaves, 10000 ticks, 310 silver. A shared smoke instead of the ritual."
  },
  {
   "defName": "Autobong",
@@ -831,7 +881,23 @@
   "unverified": [
    "costs: 100 of any metal or wood; steel here"
   ],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 2x2, 80 hp, 100 stuff + 25 smokeleaf + 3 components, 800 ticks, 150 W, light radius 7.17, holds 25 smokeleaf. Its smoke is not simulated yet (Codex model)."
+  "fuel": {
+   "item": "SmokeleafLeaves",
+   "capacity": 25,
+   "perDay": 1.66,
+   "autoRefuelPercent": 0.3
+  },
+  "ours": [
+   "facility.radius, perMinute"
+  ],
+  "facility": {
+   "kind": "SmokeCloud",
+   "effect": "Fills the room round it with smokeleaf smoke while it has power and leaves: everyone within 5 m gets stoned.",
+   "radius": 5,
+   "perMinute": 0.02,
+   "drug": "SmokeleafJoint"
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 2x2, 80 hp, 100 stuff + 25 smokeleaf + 3 components, 800 ticks, 150 W, light radius 7.17, holds 25 smokeleaf. Its smoke: docs/design/facilities.md."
  },
  {
   "defName": "Reliquary",
@@ -861,7 +927,25 @@
   "unverified": [
    "costs: 300 of any metal or stone; granite blocks here"
   ],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 3x2, 350 hp, 100% flammable, 300 metal or stone + 75 gold, 40000 ticks. Relics and their mood are not simulated yet (Codex model)."
+  "building": {
+   "meditationFocus": true
+  },
+  "ours": [
+   "facility.relicItems, focusPerDay"
+  ],
+  "facility": {
+   "kind": "Focus",
+   "effect": "Put a relic on show: people come to admire it in their free time.",
+   "relics": 1,
+   "focusPerDay": 0.5,
+   "relicItems": [
+    "AIPersonaCore",
+    "TechprofSubpersonaCore",
+    "MechSerumResurrector",
+    "MechSerumHealer"
+   ]
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 3x2, 350 hp, 100% flammable, 300 metal or stone + 75 gold, 40000 ticks. Relics work."
  },
  {
   "defName": "SlabBed",
@@ -896,7 +980,14 @@
    "costs: 30 of any metal, wood or stone; granite blocks here",
    "bed: sleepable like a bed"
   ],
-  "note": "Wiki-checked 2026-12-04 (Ideology): 1x2, 140 hp, 30 kg, 30 stuff, 400 ticks, comfort 0, immunity x1.07, +8 hp a day healing. The ascetic's mood is not simulated yet (Codex model)."
+  "building": {
+   "slab": true
+  },
+  "facility": {
+   "kind": "Passive",
+   "effect": "A bare stone bed. Most people find it hard; an ascetic is happier on it."
+  },
+  "note": "Wiki-checked 2026-12-04 (Ideology): 1x2, 140 hp, 30 kg, 30 stuff, 400 ticks, comfort 0, immunity x1.07, +8 hp a day healing. The ascetic's mood works."
  },
  {
   "defName": "PsychicEmanator",
@@ -952,25 +1043,33 @@
   "passability": "PassThroughOnly",
   "fillPercent": 0.5,
   "stats": {
-   "maxHitPoints": 150,
-   "flammability": 0.5,
-   "workToBuild": 2000
+   "maxHitPoints": 180,
+   "flammability": 0.75,
+   "workToBuild": 3000,
+   "mass": 20
   },
   "designationCategory": "Production",
   "costs": {
    "Steel": 100,
-   "ComponentIndustrial": 4
+   "ComponentIndustrial": 2
   },
   "power": {
-   "consumption": 200
+   "consumption": 375
   },
-  "unverified": [
-   "size",
-   "stats",
-   "costs",
-   "power"
-  ],
-  "note": "Anomaly's serum centrifuge (Codex model). The wiki page could not be read on 2026-12-04, so its numbers are guesses (unverified). Making serums is not simulated yet."
+  "unverified": [],
+  "note": "Anomaly's serum lab (Codex model). Wiki-checked 2026-12-22: 180 hp, 20 kg, 3000 work, 100 steel + 2 components + 80 bioferrite + a shard, 375 W, 75% flammable.",
+  "workGiver": "DoBillsDrugLab",
+  "interactionCell": true,
+  "researchPrerequisite": "SerumSynthesis",
+  "facility": {
+   "kind": "Passive",
+   "effect": "Spins brood ichor into combat serums. Give it a bill."
+  },
+  "ours": [
+   "size: the wiki's is 2x2, our model is 2x1",
+   "costs: without the wiki's shard and 80 bioferrite",
+   "researchPrerequisite"
+  ]
  },
  {
   "defName": "PsychicAnimalPulser",

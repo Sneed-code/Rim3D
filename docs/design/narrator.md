@@ -99,6 +99,8 @@ in plain words for an unknown incident or one with no worker ("nothing can make 
 
 ## Letters
 
+What happens without the narrator (a mental break, a kidnapping) sends its letters through `letters.md`.
+
 Each incident that happens sends a **`Letter` event**: `def` the Incidents def, `message` the letter's
 text ("Raid: 2 raiders from the pirates have come to attack the colony."), `count` its `LetterKind`
 (ThreatBig red, NegativeEvent orange, NeutralEvent grey, PositiveEvent blue: the incident's `letter`),

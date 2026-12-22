@@ -190,6 +190,7 @@ struct FighterRules {
     float searchRadius = 10.0f;     // metres around the pawn it looks for a spot
     float draftLeash = 10.0f;       // a drafted colonist with no move order stays this close to where it was drafted
     float holdRadius = 2.0f;        // and this close to a move order's cell
+    float machineLeash = 15.0f;     // a machine of the colony goes this far from its post at an enemy (binders.md)
     float sightRange = 60.0f;       // metres it can spot an enemy at
     int memorySeconds = 300;        // how long an enemy stays known after it was last seen
     int threats = 4;                // nearest known enemies a spot is scored against

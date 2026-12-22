@@ -87,6 +87,9 @@ public:
     // `overflowReach` away. Returns the cells that got gas.
     int release(GasKind kind, float x, float y, float radius, int density = 255);
 
+    // Takes `amount` of every gas out of these cells (an oxygen pump).
+    void clear(const std::vector<CellPos>& cells, int amount);
+
     // Questions.
     uint8_t density(CellPos cell, GasKind kind) const;
     bool blocks(CellPos cell) const;

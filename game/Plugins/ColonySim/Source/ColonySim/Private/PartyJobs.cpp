@@ -1,6 +1,7 @@
 // Parties on the job system (docs/design/social.md): a wedding calls the colonists to a spot where they stand
 // together, chat (the social system talks to anyone in earshot) and enjoy themselves.
 
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Clock.h"
@@ -63,7 +64,7 @@ JobSystem::StepResult JobSystem::partyWork(Entity pawn, Job& job, std::string&) 
         return StepResult::Next;
     }
     if (Joy* joy = things_.registry().try_get<Joy>(pawn); joy != nullptr && time_.tick) {  // per game hour
-        joy->level = std::min(1.0f, joy->level + job.progress / static_cast<float>(kSecondsPerHour));
+        joy->level = std::min(1.0f, joy->level + job.progress * (facilities_ != nullptr ? facilities_->partyFactor(job.cell) : 1.0f) / static_cast<float>(kSecondsPerHour));
     }
     return StepResult::Running;
 }

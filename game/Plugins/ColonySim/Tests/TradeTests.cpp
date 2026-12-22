@@ -741,3 +741,21 @@ TEST_CASE("Comms: an ally sends a caravan when asked, for goodwill, with a coold
     }
     CHECK(caravan);
 }
+
+TEST_CASE("Trade: what only a trader has does come: advanced components, neutroamine and now and then a Sleeper shard") {
+    Sim sim = trdSim();
+    int shards = 0;
+    int spacer = 0;
+    int neutroamine = 0;
+    for (int i = 0; i < 40; ++i) {
+        const Visit* ship = trdShip(sim, "ExoticGoods");
+        TRD_REQUIRE(ship != nullptr);
+        shards += trdStock(*ship, "SleeperShard");
+        spacer += trdStock(*ship, "ComponentSpacer") >= 3 ? 1 : 0;
+        neutroamine += trdStock(*ship, "Neutroamine") >= 100 ? 1 : 0;
+    }
+    CHECK(spacer == 40);
+    CHECK(neutroamine == 40);
+    CHECK(shards >= 1);
+    CHECK(shards <= 20);  // rare
+}

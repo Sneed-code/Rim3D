@@ -22,6 +22,10 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Burials.h"
+#include "ColonySim/Binders.h"
+#include "ColonySim/Facilities.h"
+#include "ColonySim/SpecialWork.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Farming.h"
@@ -103,6 +107,7 @@
 #include "ColonySim/WorkTools.h"
 #include "ColonySim/Zones.h"
 #include "ColonySim/Disasters.h"
+#include "ColonySim/Letters.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/NatureEvents.h"
 #include "MovementSystem.h"
@@ -553,7 +558,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->fuel().setLights(lights_.get());
     // A wood-fired generator makes power only with fuel, and burns it only while it makes power.
     power_->setFuel([this](Entity building) { return jobs_->fuel().lit(building); });
-    jobs_->fuel().setBurning([this](Entity building) { return !power_->hasPower(building) || power_->stateOf(building) != PowerState::Off; });
+    jobs_->fuel().setBurning([this](Entity building) { return !power_->hasPower(building) || (facilities_ != nullptr && facilities_->kindOf(building) != FacilityKind::None
+                                                      ? power_->running(building)
+                                                      : power_->stateOf(building) != PowerState::Off);
+    });
     mood_->setActiveSkill([this](Entity pawn) { return jobs_->activeSkill(pawn); });
     fighters_ = std::make_unique<FighterSystem>(*things_, map_, *combat_, *health_, *jobs_, pathfinder_, *defs_, time_);
     explosives_ = std::make_unique<ExplosiveSystem>(*things_, map_, *combat_, *health_, *defs_);
@@ -636,10 +644,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
-    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe); });
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
         std::string why;
         starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
+        facilities_->grow(building, recipe, why);
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
@@ -690,6 +699,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
     quests_->setJoinMaker([this](CellPos cell, uint64_t seed) { return makeJoiner(cell, seed); });
+    quests_->setResearchDone([this](const std::string& project) { return research_->isDone(project); });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
@@ -793,6 +803,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     coverTaker_->setRules(coverRulesFrom(*defs_));
     // Lugging a downed pawn by hand (sneed 2026-12-01, pawn-carry.md); the AI's rescues and captures take its lift and lay times.
     pawnCarrier_ = std::make_unique<PawnCarrier>(*things_, *health_, *jobs_);
+    pawnCarrier_->setBury([this](Entity pawn, Entity body) {
+        const Entity grave = burials_->graveInReach(pawn, body);
+        std::string ignored;
+        return grave != kNoEntity && facilities_->putIn(grave, body, ignored);
+    });
     pawnCarrier_->setRules(pawnCarryRulesFrom(*defs_));
     pawnCarrier_->setPrisoners(prisoners_.get());
     pawnCarrier_->setOwnSide([this](Entity pawn) {
@@ -883,6 +898,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_ = std::make_unique<NarratorSystem>(*raids_, *defs_, time_, settings.seed);
     narrator_->setEventLog(&events_);
     narrator_->setBiome(biome_);
+    letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
     narrator_->setWorker("ResourcePodCrash", [this](IncidentFiring& f) {
         // Lands near the colony: the middle of the player's colonists, else of the map.
@@ -1071,6 +1087,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     social_ = std::make_unique<SocialSystem>(*things_, *rooms_, *health_, *melee_, *mood_, *jobs_, *defs_, time_,
                                              splitMix64(settings.seed ^ 0x736F6369616CULL));
+    wireFacilities();
     social_->setEventLog(&events_);
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
@@ -1121,6 +1138,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     resonance_ = std::make_unique<ResonanceSystem>(*things_, map_, *health_, *jobs_, *fighters_, *defs_, time_,
                                                    splitMix64(settings.seed ^ 0x7265736F6EULL));
     resonance_->setEventLog(&events_);
+    wireBinders();
     health_->setMods([this](Entity pawn, HealthMods& mods) {
         resonance_->healthMods(pawn, mods);
         mods.debuffFactor = geneDebuff(pawn);  // cat-strain: pain, lost capacities and limb slows a third worse
@@ -1353,6 +1371,68 @@ void Sim::giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& 
     giveGenes(pawn);
 }
 
+// Graves, pods, instruments, the machine workshop (docs/design/facilities.md): the systems they work with, and the
+// questions those systems ask them.
+void Sim::wireFacilities() {
+    facilities_ = std::make_unique<Facilities>(*things_, map_, *health_, *jobs_, *defs_, time_);
+    FacilityLinks links;
+    links.power = power_.get();
+    links.rooms = rooms_.get();
+    links.gas = gas_.get();
+    links.social = social_.get();
+    links.mood = mood_.get();
+    links.drugs = drugs_.get();
+    links.quests = quests_.get();
+    links.prisoners = prisoners_.get();
+    links.fighters = fighters_.get();
+    links.combat = combat_.get();
+    links.events = &events_;
+    burials_ = std::make_unique<Burials>(*things_, map_, *health_, *jobs_, *facilities_, *defs_, time_);
+    links.burials = burials_.get();
+    BurialLinks burying;
+    burying.social = social_.get();
+    burying.mood = mood_.get();
+    burying.fuel = &jobs_->fuel();
+    burying.events = &events_;
+    burying.strip = [this](Entity body) { apparel_->strip(body); };
+    burying.ash = [this](CellPos cell, int layers) { filth_->add(cell, "Ash", layers); };
+    burying.clear = [this](Entity body) { raids_->removeForGood(body); };
+    burying.danger = [this]() {
+        const auto fighters = things_->registry().view<const Fighter, const Position>();
+        return std::any_of(fighters.begin(), fighters.end(), [this](Entity e) { return killSideOf(e) == KillSide::Enemy && !health_->incapacitated(e); });
+    };
+    burials_->setLinks(std::move(burying));
+    social_->setBurials(burials_.get());
+    links.remakeGenes = [this](Entity pawn) { giveGenes(pawn); };
+    links.leader = [this]() -> Entity {
+        // Whoever the player walks, else the main character.
+        const entt::registry& reg = things_->registry();
+        Entity best = kNoEntity;
+        for (const Entity pawn : reg.view<const PlayerControl, const Position>()) {
+            best = best == kNoEntity || pawn < best ? pawn : best;
+        }
+        if (best == kNoEntity) {
+            for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+                if (colonist.protagonist && !health_->incapacitated(pawn)) {
+                    best = pawn;
+                }
+            }
+        }
+        return best;
+    };
+    facilities_->setLinks(std::move(links));
+    jobs_->setFacilities(facilities_.get());
+    jobs_->setBurials(burials_.get());
+    needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
+                          [this](Entity bed) { return facilities_->sleepHunger(bed); });
+    health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
+    landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
+    mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
+    mood_->addSituation("sleepsOnSlab", [this](Entity pawn) { return facilities_->slabSleeper(pawn) ? 0 : -1; });
+}
+
 void Sim::giveGenes(Entity pawn) {
     entt::registry& reg = things_->registry();
     const PawnLooks* looks = reg.try_get<PawnLooks>(pawn);
@@ -1362,7 +1442,8 @@ void Sim::giveGenes(Entity pawn) {
     PawnGenes genes;
     std::string error;
     // Without the Genes defs (the test defs) the pawn has no genes; that is not an error.
-    makeGenes(*defs_, looks->lineage, genes, error);
+    const ExtraGenes* extra = reg.try_get<ExtraGenes>(pawn);
+    makeGenes(*defs_, looks->lineage, genes, error, extra != nullptr ? extra->genes : std::vector<std::string>{});
     // Hit points and blood follow the lineage (Orcoid +10%); not saved, like the genes.
     if (Health* health = reg.try_get<Health>(pawn)) {
         if (health->lineageHp != genes.effects.healthScale) {
@@ -1688,6 +1769,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (ordered != kNoEntity && mentalBreaks_->active(ordered)) {
         commandFailed(id, "that colonist is in a mental break");
+        return;
+    }
+    if (orderSpecial(command, id)) {
         return;
     }
     // Lugging a downed pawn (pawn-carry.md): X picks one up or sets it down; with a body on the back the hands are full, so
@@ -2093,6 +2177,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         std::string why;
         if (!patches_->patch(patch->pawn, true, why)) {
             commandFailed(id, why);
+        }
+        return;
+    }
+    if (const auto* fac = std::get_if<FacilityCommand>(&command)) {
+        std::string facError;
+        if (!things_->exists(fac->building) || !things_->registry().all_of<Thing>(fac->building)) {
+            commandFailed(id, "that building doesn't exist");
+        } else if (!facilities_->command(fac->building, fac->action, fac->pawn, facError)) {
+            commandFailed(id, facError);
         }
         return;
     }
@@ -3520,7 +3613,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             entt::registry& reg = things_->registry();
             for (const auto [pawn, health, worker] : reg.view<const Health, const Worker>().each()) {
                 (void)worker;
-                if (health.dead || health.missing.empty() || reg.all_of<Animal>(pawn) || medicine_->careOf(pawn) == MedicalCare::NoCare) {
+                if (health.dead || health.missing.empty() || reg.any_of<Animal, ColonyMech>(pawn) || medicine_->careOf(pawn) == MedicalCare::NoCare) {
                     continue;
                 }
                 const Faction* side = reg.try_get<Faction>(pawn);
@@ -3547,6 +3640,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "mentalBreaks"); mentalBreaks_->step(time_.seconds, rng_); }  // before the mood system, which turns its events into memories
         { SimLap lap(profile_, "mood"); mood_->step(time_.seconds, events_); }
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
+        { SimLap lap(profile_, "facilities"); facilities_->step(); binders_->step(); }  // graves, pods, the machine workshop
+        { SimLap lap(profile_, "burials"); burials_->step(); }  // funerals and pyres
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     { SimLap lap(profile_, "outland"); outland_->step(); }
@@ -3667,6 +3762,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    letters_->step(events_, firstEvent);  // last: it reads all the step's events
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }
@@ -3804,6 +3900,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             out.attuned.push_back(AttunedView{pawn, a.level, a.strain, resonance_->strainLimit(pawn), a.focus, a.powers});
         }
     }
+    viewBinders(out);
     out.talents.clear();
     for (const auto& [pawn, state] : talents_->states()) {
         TalentView view;
@@ -4422,6 +4519,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
             } else if (!view.wallClimb) {  // on a wall it faces the wall
                 view.facingX = posture->facingX;
                 view.facingY = posture->facingY;
+            }
+            if (const Worker* guest = reg.try_get<Worker>(entity); guest != nullptr && guest->job.type == JobType::Funeral &&
+                                                                    things_->spawned(guest->job.thing) &&
+                                                                    cellOf(reg.get<Position>(entity)) == guest->job.cell) {
+                const Position& graveAt = reg.get<Position>(guest->job.thing);
+                const float gx = graveAt.x - view.x;
+                const float gy = graveAt.y - view.y;
+                const float gd = std::hypot(gx, gy);
+                if (gd > 0.1f) {
+                    view.atGraveside = true;
+                    view.facingX = gx / gd;
+                    view.facingY = gy / gd;
+                }
             }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
@@ -5619,6 +5729,9 @@ uint64_t Sim::stateHash() const {
         defense_->hashThing(e, h);
         artillery_->hashThing(e, h);
         resonance_->hashThing(e, h);
+        facilities_->hashThing(e, h);
+        burials_->hashThing(e, h);
+        binders_->hashThing(e, h);
         patches_->hashThing(e, h);
         apparel_->hashThing(e, h);
         mentalBreaks_->hashThing(e, h);
@@ -5808,7 +5921,8 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
-           pawnCarrier_->moveFactor(pawn);
+           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) *
+           (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }
 
 bool Sim::pawnSprinting(Entity pawn) const {

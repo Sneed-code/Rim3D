@@ -53,6 +53,9 @@ the map 6 hours after the order to leave are removed anyway. A visit ends when i
 Not yet: visitors using chairs and tables, eating, becoming hostile when attacked, pack animals, a caravan fighting beside the colony
 (BACKLOG).
 
+**Stock.** A trader kind's `stock` lines roll `count` low to high; under 1 is none this time, so -4 to 1 is a thing one
+trader in six has. The exotic trader is where advanced components, neutroamine, hyperweave and the Sleeper shard come from.
+
 ## Prices
 
 The colony **buys** at `colonyBuysAt` (140%) of a thing's `stats.marketValue` times `1 - improvement`, and **sells** at `colonySellsAt`

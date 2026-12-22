@@ -92,6 +92,10 @@ class PrisonerSystem;
 class TradeSystem;
 class LandingSystem;
 class StarPortSystem;
+class Burials;
+class Facilities;
+class BinderSystem;
+class SpecialWork;
 class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
@@ -114,6 +118,7 @@ class GlassHouses;
 class Weather;
 class Zones;
 class Farming;
+class LetterSystem;
 class NarratorSystem;
 class DisasterSystem;
 struct Snapshot;
@@ -571,6 +576,14 @@ public:
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
+    Facilities& facilities() { return *facilities_; }
+    BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
+    const BinderSystem& binders() const { return *binders_; }
+    SpecialWork& special() { return *special_; }
+    const SpecialWork& special() const { return *special_; }
+    const Facilities& facilities() const { return *facilities_; }
+    Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
+    const Burials& burials() const { return *burials_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
@@ -671,6 +684,10 @@ public:
 
 private:
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp
+    void wireFacilities();
+    void wireBinders();  // SimBinders.cpp
+    bool orderSpecial(const Command& command, uint64_t id);  // SpecialOrderCommand, and orders to machines; true when it is dealt with
+    void viewBinders(Snapshot& out) const;
     // After movement: sprinters spend stamina (GaitRules sprintStaminaPerSecond), and a sprint that ends starts the
     // breather (docs/design/gait.md).
     void gaitStep();
@@ -869,6 +886,10 @@ private:
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
+    std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
+    std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
+    std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items
+    std::unique_ptr<Facilities> facilities_;  // graves, pods, the machine workshop (docs/design/facilities.md)
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system
@@ -906,6 +927,7 @@ private:
     std::unique_ptr<LootSystem> loot_;          // after the narrator, whose cargo pod it carries out
     std::unique_ptr<DisasterSystem> disasters_;  // T3, after the narrator and everything it touches
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
+    std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)

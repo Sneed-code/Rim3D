@@ -194,6 +194,13 @@ struct Health {
     float pain = 0.0f;
     float workSpeedFactor = 1.0f;  // product of the stages' `workSpeed` of its environment hediffs (drug highs)
     float hungerFactor = 1.0f;     // likewise `hunger`: how much faster its food falls
+    float meleeFactor = 1.0f;      // `meleeDamage`: times its blows' damage (serums, docs/design/facilities.md)
+    float moveBoost = 1.0f;        // `moveSpeed`: times its walking speed
+    float damageTaken = 1.0f;      // `incomingDamage`: times the damage it takes
+    float fireTaken = 1.0f;        // `fireDamage`: and times that again for fire
+    float healBoost = 1.0f;        // `healing`: times how fast its wounds close
+    bool calmed = false;           // `calm`: no thoughts, a fixed good mood
+    bool chained = false;          // `chained`: held on a holding platform, down whatever its wounds
     float bleedPerDay = 0.0f;    // total bleed rate, blood loss per day
     float movingFactor = 1.0f;   // the Moving capacity, 0 while downed or dead; scales walking speed
     std::vector<float> capacities;  // by position in the Capacities defs (by id)
@@ -440,6 +447,8 @@ public:
     // dirt raises it, clean floors lower it (MedicineRules.infection.cleanlinessSlope). Without it the factor is 1.
     void setCleanliness(std::function<float(Entity pawn)> cleanliness) { cleanliness_ = std::move(cleanliness); }
     // Added to a pawn's immunity gain speed while it rests in a hospital bed (a vitals monitor beside it: +0.02).
+    // People in a pod: nothing bleeds, heals or worsens in them (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
     void setImmunityBonus(std::function<float(Entity pawn)> bonus) { immunityBonus_ = std::move(bonus); }
     // Gives the pawn the disease (a Hediffs def of class Disease) at `severity` (below 0: the def's
     // `initialSeverity`). An infection needs the wound's `part`. False, and nothing changes, if the pawn has no
@@ -543,6 +552,7 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
+    std::function<bool(Entity)> paused_;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it

@@ -9,6 +9,7 @@
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Doors.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
@@ -166,7 +167,7 @@ Entity Things::make(DefId defId, int stackCount) {
             Footprint footprint;
             footprint.sizeX = std::max(1, static_cast<int>(def.numberAt("size", 0, 1.0)));
             footprint.sizeY = std::max(1, static_cast<int>(def.numberAt("size", 1, 1.0)));
-            footprint.isDoor = def.text("thingClass") == "Building_Door";
+            footprint.isDoor = def.text("thingClass") == "Building_Door" || def.flag("building.barrier");
             footprint.blocksMovement = !footprint.isDoor && def.text("passability") == "Impassable";
             footprint.obstacleDm = obstacleFromFill(def.number("fillPercent"));
             registry_.emplace<Footprint>(thing, footprint);
@@ -184,6 +185,9 @@ Entity Things::make(DefId defId, int stackCount) {
             }
             if (def.has("artillery")) {
                 registry_.emplace<Artillery>(thing);  // Artillery.h
+            }
+            if (def.has("facility")) {
+                registry_.emplace<Facility>(thing);  // graves, pods, the workshop (Facilities.h)
             }
             if (def.has("trap")) {
                 registry_.emplace<Trap>(thing);

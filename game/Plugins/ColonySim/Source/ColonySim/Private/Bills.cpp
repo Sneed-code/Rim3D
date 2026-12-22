@@ -135,6 +135,10 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
         if (def.has("aircraft")) {
             recipe.aircraft = defs_.idOf("Things", def.text("aircraft"));
         }
+        if (def.has("mech")) {
+            recipe.mech = defs_.idOf("Things", def.text("mech"));
+        }
+        recipe.growDays = static_cast<float>(def.number("growDays", 1.0));
         recipe.repairAircraft = static_cast<float>(def.number("repairAircraft", 0.0));
         for (const std::string& name : def.keys("products")) {
             const DefId item = defs_.idOf("Things", name);

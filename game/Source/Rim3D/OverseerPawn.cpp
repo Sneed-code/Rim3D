@@ -13,6 +13,7 @@
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -316,6 +317,12 @@ void AOverseerPawn::OnSelectPressed()
 		UE_LOG(LogOverseerInput, Warning, TEXT("Left press: %s"), PC ? TEXT("the viewport has no mouse position") : TEXT("no player controller"));
 		return;
 	}
+	// A resonance power waiting for its target takes the click first.
+	if (UPowersPanelSubsystem* Powers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>(); Powers && Powers->IsAiming())
+	{
+		Powers->HandleAimClick(PickAtScreenPosition(FVector2D(MouseX, MouseY)));
+		return;
+	}
 	// A tool of the architect menu in hand takes the click; else it selects.
 	UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 	UE_LOG(LogOverseerInput, Log, TEXT("Left press at (%.0f, %.0f)"), MouseX, MouseY);
@@ -360,6 +367,11 @@ void AOverseerPawn::OnOrderPressed()
 	float MouseY = 0.0f;
 	if (const APlayerController* PC = GetPlayerController(); PC && PC->GetMousePosition(MouseX, MouseY))
 	{
+		if (UPowersPanelSubsystem* Powers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>(); Powers && Powers->IsAiming())
+		{
+			Powers->CancelAim();
+			return;
+		}
 		if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>())
 		{
 			Orders->HandleRightClick(FVector2D(MouseX, MouseY));

@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+import check_sources
+
 ARGS = [a for a in sys.argv[1:] if a != "--no-references"]
 CHECK_REFERENCES = "--no-references" not in sys.argv[1:]
 ROOT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "data" / "defs"
@@ -40,9 +42,19 @@ REFERENCES = [
     ("Projectiles", "projectile.damageDef", "DamageTypes"),
     ("Projectiles", "explosion.damageDef", "DamageTypes"),
     ("Things", "thrown.projectile", "Projectiles"),
+    ("Things", "facility.makes", "Things"),
+    ("Things", "facility.cycles.medic.costs{}", "Things"),
+    ("Things", "facility.cycles.regenerate.costs{}", "Things"),
+    ("Things", "facility.cycles.age.costs{}", "Things"),
+    ("Things", "facility.cycles.pleasure.costs{}", "Things"),
+    ("Things", "facility.cycles.scan.costs{}", "Things"),
+    ("Things", "facility.cycles.implant.costs{}", "Things"),
+    ("Things", "facility.drug", "Things"),
+    ("Things", "facility.relicItems[]", "Things"),
     ("Hitboxes", "body", "Bodies"),
     ("Recipes", "recipeUsers[]", "Things"),
     ("Recipes", "products{}", "Things"),
+    ("Recipes", "mech", "Things"),
     ("Recipes", "workSkill", "Skills"),
     ("Recipes", "ingredients[].items[]", "Things"),
     ("Recipes", "surgery.addsHediff", "Hediffs"),
@@ -94,6 +106,11 @@ REFERENCES = [
     ("TraderKinds", "stock[].thing", "Things"),
     ("Quests", "faction", "Factions"),
     ("Quests", "rewards[].thing", "Things"),
+    ("Quests", "notWhileOwned[]", "Things"),
+    ("Quests", "needsResearch", "Research"),
+    ("Letters", "notDefs[]", "Hediffs"),
+    ("Incidents", "leaves", "Things"),
+    ("Incidents", "animals[]", "Things"),
     ("Incidents", "hediff", "Hediffs"),
     ("Incidents", "faction", "Factions"),
     ("Rules", "defaultNarrator", "Narrators"),
@@ -515,6 +532,9 @@ def main() -> int:
 
     if CHECK_REFERENCES and "Research" in defs_by_kind:
         problems.extend(check_research_unlocks(defs_by_kind))
+
+    if CHECK_REFERENCES and "TraderKinds" in defs_by_kind:  # the whole game's content, not a test's few defs
+        problems.extend(check_sources.dead_ends(defs_by_kind))
 
     if CHECK_REFERENCES and "HoldStyles" in defs_by_kind:
         problems.extend(check_hold_styles(defs_by_kind))

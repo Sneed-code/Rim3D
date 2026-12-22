@@ -36,6 +36,7 @@
 #include "BlueprintSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -1477,7 +1478,7 @@ namespace
 			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("Earthworks"), TEXT("digging")},
 			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
-			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("Strip"), TEXT("stripping")},
+			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("Strip"), TEXT("stripping")},
 			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},
 			{TEXT("ClearSnow"), TEXT("clearing")}, {TEXT("ExtinguishFires"), TEXT("putting out")}, {TEXT("TendPatients"), TEXT("tending")},
 			{TEXT("Rescue"), TEXT("rescuing")}, {TEXT("FeedPatients"), TEXT("feeding")}, {TEXT("Research"), TEXT("researching at")},
@@ -2516,7 +2517,9 @@ void UOrdersSubsystem::SelectedColonists(const USimSubsystem& Bridge, TArray<con
 	for (const colony::Entity Thing : Things)
 	{
 		const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Thing);
-		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead && Bridge.GetSim()->colonistOf(View->id))
+		// The colony's machines take move and attack orders like drafted colonists (docs/design/binders.md).
+		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead &&
+			(Bridge.GetSim()->colonistOf(View->id) || PowersPanel::IsColonyMachine(*Bridge.GetSim(), View->id)))
 		{
 			Out.Add(View);
 		}
@@ -2527,7 +2530,8 @@ bool UOrdersSubsystem::SetDraft(colony::Entity Pawn, bool bDraft)
 {
 	USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
-	if (!View || View->drafted == bDraft)
+	if (!View || View->drafted == bDraft || (Bridge->GetSim() && PowersPanel::IsColonyMachine(*Bridge->GetSim(), Pawn) &&
+		!PowersPanel::IsWorkerMachine(*Bridge->GetSim(), Pawn)))  // war machines are always on duty
 	{
 		return false;
 	}

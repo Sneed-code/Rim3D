@@ -475,6 +475,10 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 				Event.thing, !Event.message.empty());
 			break;
 		}
+		case colony::EventType::FacilityNote:
+			// A burial, a finished pod cycle, a new machine, a speech (docs/design/facilities.md).
+			AddAlert(TEXT("Buildings"), TEXT("FacilityNote"), UTF8_TO_TCHAR(Event.message.c_str()), 3, Event.thing);
+			break;
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:

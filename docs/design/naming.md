@@ -58,6 +58,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | (ours, no RimWorld mech) | `Mech_Juggernaut` | remnant juggernaut (2026-12-10) | `Remnant_Juggernaut` |
 | mechanitor | | binder | |
 | mechlink | `MechlinkImplant` | binder link | `BinderLink` |
+| lifter, constructoid, agrihand, cleansweeper | `Mech_Lifter`... | hauler, builder, farmhand, sweeper | `Machine_Hauler`, `Machine_Builder`, `Machine_Farmhand`, `Machine_Sweeper` |
 | insectoids | `Insect` (faction) | chitinids | `Chitinid` |
 | Megascarab | `Megascarab` | chitinid drone | `Chitinid_Drone` |
 | Spelopede | `Spelopede` | chitinid stalker | `Chitinid_Stalker` |
@@ -98,6 +99,10 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | psychic sensitivity | `PsychicSensitivity` | resonance sensitivity | `ResonanceSensitivity` |
 | Painblock (psycast) | `Painblock` | numb | `Numb` |
 | Skip (psycast) | `Skip` | jump | `Jump` |
+| Waterskip, Chaos skip, Mass chaos skip (psycasts) | `Waterskip`, `ChaosSkip`, `MassChaosSkip` | douse, scatter, mass scatter | `Douse`, `Scatter`, `MassScatter` |
+| Berserk, Berserk pulse (psycasts) | `Berserk`, `BerserkPulse` | frenzy, frenzy pulse | `Frenzy`, `FrenzyPulse` |
+| psylink neuroformer | `PsychicAmplifier` | resonant seed | `ResonantSeed` |
+| psytrainer | `Psytrainer_*` | primer | `Primer_*` |
 | ideoligion | | creed | |
 | gravship | | skyhull | |
 | grav (gravtech, grav engine, ...) | | lift (lift tech, lift engine, ...) | |

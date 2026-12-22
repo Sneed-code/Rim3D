@@ -119,6 +119,8 @@ public:
     float progress(const Shuttle& s) const;
 
     // Called when a shuttle touches down, with its passengers still listed; the trade system puts them on the map.
+    // Cells framed by landing beacons (Facilities.h): a landing place when the player painted none.
+    void setBeaconCells(std::function<std::vector<CellPos>()> cells) { beaconCells_ = std::move(cells); }
     void setOnLanded(std::function<void(const Shuttle&)> onLanded) { onLanded_ = std::move(onLanded); }
     // Every step: descents and ascents move on; a shuttle whose building is gone (destroyed) is dropped.
     void step();
@@ -149,6 +151,7 @@ private:
     std::vector<Shuttle> shuttles_;
     uint32_t nextId_ = 1;
     std::function<void(const Shuttle&)> onLanded_;
+    std::function<std::vector<CellPos>()> beaconCells_;
 };
 
 }  // namespace colony

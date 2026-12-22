@@ -1,0 +1,25 @@
+[
+  {
+    "defName": "BurialRules",
+    "source": "RimWorld wiki (Rituals, Thoughts/Ritual Quality): the funeral's outcome chances 5/15/60/20 and quality shares (70% for who comes, full at 10; 30% for the speaker). The rest is ours, docs/design/burials.md.",
+    "strangers": {"goneHours": 48, "seenM": 25, "perMinute": 20},
+    "fillSeconds": 288,
+    "digUpSeconds": 576,
+    "lightSeconds": 60,
+    "pyreWaitHours": 6,
+    "speakerReachM": 6.0,
+    "layReachM": 2.5,
+    "funeral": {
+      "minutes": 60,
+      "fromHour": 8,
+      "toHour": 19,
+      "giveUpDays": 3,
+      "radius": 80,
+      "guestOpinion": 10,
+      "fullAttendance": 10,
+      "attendanceShare": 0.7,
+      "speakerShare": 0.3,
+      "weights": {"disgraceful": 5, "lackluster": 15, "good": 60, "heartwarming": 20}
+    }
+  }
+]

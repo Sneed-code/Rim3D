@@ -285,6 +285,7 @@ struct ThingView {
     // in their hands (invalid if none) and steps until it can start a new shot (0: ready).
     // Downed pawns lie prone (docs/design/combat.md).
     Stance stance = Stance::Standing;
+    bool atGraveside = false;  // at a funeral, in its place: facingX/Y point at the grave (docs/design/burials.md)
     float facingX = 1.0f;
     float facingY = 0.0f;
     DefId weapon;
@@ -1091,7 +1092,27 @@ struct AttunedView {
     std::vector<DefId> powers;  // the Powers defs it knows
 };
 
+// The colony's machines and who commands them (docs/design/binders.md).
+struct MachineView {
+    Entity machine = kNoEntity;
+    float energy = 0.0f;      // 0 to 1
+    uint8_t order = 0;        // MechOrder: 0 guard, 1 follow, 2 recharge
+    bool own = false;         // its own order, not the one given to all of them
+    bool charging = false;
+    bool dormant = false;     // out of energy, shut down
+    bool controlled = true;   // false: past the bandwidth limit, takes no orders
+    bool damaged = false;
+    int bandwidth = 1;
+};
+struct BinderView {
+    int bandwidth = 0;
+    int used = 0;
+    std::vector<Entity> binders;        // people with a binder link, by id
+    std::vector<MachineView> machines;  // by id
+};
+
 struct Snapshot {
+    BinderView binders;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
     // run (with a day longer than 48 minutes the calendar stands still on some steps).

@@ -11,7 +11,8 @@ tests `Tests/QuestTests.cpp`. Own names: the Pirate faction, silver and steel as
 `Offered` (waits `offerDays`, then `Expired`) then the player answers: `Declined`, or `Active` once
 accepted, and an active quest ends `Completed` (paid) or `Failed`. The list keeps the newest 20
 finished quests. Limits (`QuestRules`): 4 open offers, 3 active quests, and never two open quests of
-one kind. A kind can have an `earliestDay` and `minColonists`.
+one kind. A kind can have an `earliestDay` and `minColonists`, a project that must be done first
+(`needsResearch`) and things the colony mustn't have yet (`notWhileOwned`).
 
 ## The four kinds (`questType`)
 
@@ -20,7 +21,7 @@ one kind. A kind can have an `earliestDay` and `minColonists`.
 | `Refugees` | `RefugeesChased` | 1 to 3 people walk in from a map edge as colonists; a raid (`faction`, `points`) is sent 1 to 3 hours later | `Completed` and paid when the raid is over; `Failed` if every refugee dies or the raid is still on after 24 hours |
 | `Wanderer` | `WandererAsks` | one person walks in as a colonist | `Completed` at once |
 | `Stash` | `SupplyCache` | the rewards land near the colony's middle | `Completed` at once |
-| `Defend` | `HoldTheLine` | a raid is sent 6 to 12 hours later | `Completed` and paid when the raid is over; `Failed` after 24 hours with it still on |
+| `Defend` | `HoldTheLine`; `SleeperShardCourier` (pays the Sleeper shard for the ship's core, `sources.md`) | a raid is sent 6 to 12 hours later | `Completed` and paid when the raid is over; `Failed` after 24 hours with it still on |
 
 A raid that can't be sent (no way in) ends a Refugees quest `Completed` ("no raid came") and a
 Defend quest `Expired`. Rewards are rolled when the quest is offered (so the offer shows what it

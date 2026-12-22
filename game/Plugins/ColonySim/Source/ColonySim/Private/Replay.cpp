@@ -162,6 +162,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["on"] = road->on;
         return j;
     }
+    if (const auto* special = std::get_if<SpecialOrderCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(special->pawn);
+        j["action"] = special->action;
+        j["target"] = entt::to_integral(special->target);
+        return j;
+    }
+    if (const auto* fac = std::get_if<FacilityCommand>(&logged.command)) {
+        j["building"] = entt::to_integral(fac->building);
+        j["action"] = fac->action;
+        j["pawn"] = entt::to_integral(fac->pawn);
+        return j;
+    }
     if (const auto* god = std::get_if<GodModeCommand>(&logged.command)) {
         j["action"] = static_cast<int>(god->action);
         j["pawn"] = entt::to_integral(god->pawn);
@@ -827,6 +839,8 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
                                           std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, FacilityCommand> ||
+                                          std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2660,6 +2674,31 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "pawn", pawn, where)) {
                 return false;
             }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "SpecialOrder") {
+            SpecialOrderCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.text(j, "action", c.action, where) || !r.integer(j, "target", target, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Facility") {
+            FacilityCommand c;
+            uint32_t building = entt::to_integral(kNoEntity);
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "building", building, where) || !r.text(j, "action", c.action, where) ||
+                !r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            c.building = static_cast<Entity>(building);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
             return true;

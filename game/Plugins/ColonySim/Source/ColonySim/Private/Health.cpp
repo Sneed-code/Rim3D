@@ -147,6 +147,13 @@ public:
         float painFactor = 1.0f;  // multiplies the pawn's pain (drugs)
         float workSpeed = 1.0f;   // multiplies its global work speed
         float hunger = 1.0f;      // multiplies how fast its food falls
+        float meleeDamage = 1.0f;  // the rest: serums (Health::meleeFactor and on)
+        float moveSpeed = 1.0f;
+        float incomingDamage = 1.0f;
+        float fireDamage = 1.0f;
+        float healing = 1.0f;
+        bool calm = false;
+        bool chained = false;     // a holding platform's chains: it stays down
     };
     struct Hediff {
         float painPerSeverity = 0.0f;
@@ -386,6 +393,13 @@ std::vector<HealthModel::Stage> HealthModel::readStages(const Def& def, const st
         s.painFactor = static_cast<float>(def.number((at + ".painFactor").c_str(), 1.0));
         s.workSpeed = static_cast<float>(def.number((at + ".workSpeed").c_str(), 1.0));
         s.hunger = static_cast<float>(def.number((at + ".hunger").c_str(), 1.0));
+        s.meleeDamage = static_cast<float>(def.number((at + ".meleeDamage").c_str(), 1.0));
+        s.moveSpeed = static_cast<float>(def.number((at + ".moveSpeed").c_str(), 1.0));
+        s.incomingDamage = static_cast<float>(def.number((at + ".incomingDamage").c_str(), 1.0));
+        s.fireDamage = static_cast<float>(def.number((at + ".fireDamage").c_str(), 1.0));
+        s.healing = static_cast<float>(def.number((at + ".healing").c_str(), 1.0));
+        s.calm = def.flag((at + ".calm").c_str());
+        s.chained = def.flag((at + ".chained").c_str());
         flagged.push_back(std::move(f));
     }
     std::stable_sort(flagged.begin(), flagged.end(),
@@ -1390,6 +1404,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
     float painFactor = 1.0f;
     health.workSpeedFactor = 1.0f;
     health.hungerFactor = 1.0f;
+    health.meleeFactor = 1.0f;
+    health.moveBoost = 1.0f;
+    health.damageTaken = 1.0f;
+    health.fireTaken = 1.0f;
+    health.healBoost = 1.0f;
+    health.calmed = false;
+    health.chained = false;
     for (const EnvironmentHediff& env : health.environment) {
         const HealthModel::EnvironmentDef* def = model_->environmentOf(env.def);
         const int stage = def != nullptr ? HealthModel::stageIn(def->stages, env.severity) : -1;
@@ -1398,6 +1419,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             painFactor *= st.painFactor;
             health.workSpeedFactor *= st.workSpeed;
             health.hungerFactor *= st.hunger;
+            health.meleeFactor *= st.meleeDamage;
+            health.moveBoost *= st.moveSpeed;
+            health.damageTaken *= st.incomingDamage;
+            health.fireTaken *= st.fireDamage;
+            health.healBoost *= st.healing;
+            health.calmed = health.calmed || st.calm;
+            health.chained = health.chained || st.chained;
         }
     }
     health.pain = mechanical ? 0.0f : eval.pain / healthScale * painFactor * mods.painFactor * mods.debuffFactor;
@@ -1538,6 +1566,10 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             // Downed by the torso or by a leg (lost, or under a quarter: sneed 2026-11-24 "if they lose a leg they crawl
             // and cannot fight"), and awake: it drags itself along; downed, it fights no more.
             health.crawls = (torsoDown || legDown) && !health.unconscious;
+            if (health.chained) {
+                shouldBeDown = true;  // and it can't drag itself off
+                health.crawls = false;
+            }
         }
         if (mechanical && !health.protagonist) {
             // sneed 2026-11-30: "machines never get downed. they just reach a point where they are eventually
@@ -1548,7 +1580,7 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
         }
         return;
     }
-    shouldBeDown = health.pain > model_->painShock + painShockOffset;
+    shouldBeDown = health.chained || health.pain > model_->painShock + painShockOffset;
     for (size_t c = 0; c < model_->capacities.size(); ++c) {
         const HealthModel::Capacity& cap = model_->capacities[c];
         shouldBeDown = shouldBeDown || (cap.hasDownedBelow && health.capacities[c] < cap.downedBelow) ||
@@ -1815,6 +1847,10 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     }
     if (traits_ != nullptr) {
         amount *= traits_->of(pawn).damageFactor;  // Tough
+    }
+    amount *= health.damageTaken;  // metalblood serum
+    if (health.fireTaken != 1.0f && model_->defs.get(damageType).text("mix.sub") == "Fire") {
+        amount *= health.fireTaken;
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
@@ -3023,6 +3059,9 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
     constexpr float kSecondsPerDayF = static_cast<float>(kSecondsPerDay);
     for (const Entity pawn : active_) {
         Health& health = reg.get<Health>(pawn);
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         if (health.dirty) {
             recompute(pawn, health, true);
         }
@@ -3078,7 +3117,7 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                 const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
                 const int64_t delay = static_cast<int64_t>(model_->healDelaySeconds * model_->stepsPerRealSecond);
                 const float keep =
-                    std::max(0.0f, 1.0f - model_->healPerSecond * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f));
+                    std::max(0.0f, 1.0f - model_->healPerSecond * health.healBoost * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f));
                 bool healedAny = false;
                 for (size_t i = 0; i < health.injuries.size();) {
                     Injury& injury = health.injuries[i];
@@ -3146,7 +3185,7 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                 rate *= genes->effects.woundHealing;
             }
             rate *= mealHealFactor(pawn, seconds);
-            injury.severity -= rate * model_->healFactor;
+            injury.severity -= rate * health.healBoost * model_->healFactor;
             if (injury.severity <= 0.0f) {
                 const Injury healed = injury;
                 health.injuries.erase(health.injuries.begin() + static_cast<std::ptrdiff_t>(pick));

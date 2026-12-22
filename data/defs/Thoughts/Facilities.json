@@ -1,0 +1,11 @@
+[
+  {"defName": "FriendEntombed", "label": "laid to rest with honour", "source": "RimWorld wiki", "moodOffset": 4, "durationDays": 8, "trigger": "FriendEntombed", "stackLimit": 4, "ours": ["only for people with a bond to the dead (sneed's rule)"]},
+  {"defName": "SpeechTerrible", "label": "terrible speech", "source": "RimWorld wiki", "moodOffset": -8, "durationDays": 8, "trigger": "SpeechTerrible", "stackLimit": 1},
+  {"defName": "SpeechPoor", "label": "poor speech", "source": "RimWorld wiki", "moodOffset": -4, "durationDays": 8, "trigger": "SpeechPoor", "stackLimit": 1},
+  {"defName": "SpeechGood", "label": "good speech", "source": "RimWorld wiki", "moodOffset": 5, "durationDays": 8, "trigger": "SpeechGood", "stackLimit": 1},
+  {"defName": "SpeechInspiring", "label": "inspiring speech", "source": "RimWorld wiki", "moodOffset": 10, "durationDays": 8, "trigger": "SpeechInspiring", "stackLimit": 1},
+  {"defName": "BiosculpterPleasure", "label": "pleasure dream", "source": "RimWorld wiki", "moodOffset": 15, "durationDays": 12, "trigger": "BiosculpterPleasure", "stackLimit": 1},
+  {"defName": "FriendUnburied", "label": "friend left unburied", "source": "ours", "situation": {"condition": "friendUnburied"}, "stages": [{"label": "friend left unburied", "moodOffset": -6}], "ours": ["moodOffset; only for people with a bond to the dead"]},
+  {"defName": "AsceticOnSlab", "label": "slept on bare stone", "source": "RimWorld wiki", "situation": {"condition": "sleepsOnSlab", "trait": "Ascetic"}, "stages": [{"label": "bare stone bed", "moodOffset": 3}], "ours": ["moodOffset"]},
+  {"defName": "JuggernautSerum", "label": "juggernaut", "source": "RimWorld wiki", "situation": {"condition": "drug:JuggernautSerumHigh"}, "stages": [{"label": "juggernaut serum", "moodOffset": -10}]}
+]

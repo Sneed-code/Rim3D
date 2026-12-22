@@ -184,7 +184,7 @@ inline bool jobIsLyingDown(const Job& job) {
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
 // Sleep: a bed, slept in by pressing (SleepCommand, not HandsOnCommand): the player's night skip.
-enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher };
+enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher, Grave };
 
 struct HandsOnPlan {
     HandsOnKind kind = HandsOnKind::None;
@@ -203,6 +203,9 @@ struct HandsOnTarget {
 
 class ApparelSystem;
 class BillSystem;
+class Burials;
+class Facilities;
+class SpecialWork;
 class Breeding;
 class CombatSystem;
 class TemperatureSystem;
@@ -446,6 +449,10 @@ public:
     // An animal that has learned to haul works through the job system with only the Hauling work type on. `on` false
     // takes it off again (ending its job). The gate says whether it may work now (awake, fed, unhurt).
     void setAnimalHauler(Entity animal, bool on);
+    // A worker machine of the colony (docs/design/binders.md): a worker with only the work types of its `race.worker.work` on.
+    // It only works and idles: no needs, clothes or doctoring. `on` false takes it off again.
+    void setMachineWorker(Entity machine, bool on);
+    float machineSpeed(Entity pawn) const;  // its `race.worker.speed`; 1 for anyone else
     void setAnimalWorkGate(std::function<bool(Entity)> gate) { animalGate_ = std::move(gate); }
     ResearchSystem* research() const { return research_; }
     // Medicine and medical care (MedicineJobs.cpp, docs/design/medicine.md); without it nobody tends or rescues.
@@ -568,6 +575,19 @@ public:
     FuelSystem& fuel() { return *fuel_; }
     // Transport pods (docs/design/transport-pods.md): the LoadPod job puts stacks in them.
     void setPods(TransportPodSystem* pods) { pods_ = pods; }
+    // Graves, pods, instruments and the rest (FacilityJobs.cpp, docs/design/facilities.md); without it nobody buries the dead.
+    void setFacilities(Facilities* facilities) { facilities_ = facilities; }
+    Facilities* facilities() const { return facilities_; }
+    // Filling graves in, funerals (BurialJobs.cpp, docs/design/burials.md).
+    void setBurials(Burials* burials) { burials_ = burials; }
+    Burials* burials() const { return burials_; }
+    // Sends a pawn to stand at a graveside in `cell` until the funeral is over. False if it can't go.
+    bool startFuneral(Entity pawn, Entity grave, CellPos cell);
+    // Resonance and binder work (SpecialWork.h); startSpecial starts a Special job it has already looked over.
+    void setSpecial(SpecialWork* special) { special_ = special; }
+    bool startSpecial(Entity pawn, Job job, std::string& error);
+    // A player order: walk to this building and use it (get in, charge up, speak). Prisoners can be sent too.
+    bool orderUse(Entity pawn, Entity building, std::string& error);
     TransportPodSystem* pods() const { return pods_; }
     const FuelSystem& fuel() const { return *fuel_; }
     const DefDatabase& defs() const { return defs_; }
@@ -868,6 +888,21 @@ private:
     StepResult huntWork(Entity pawn, Job& job, std::string& why);
     bool failCheckHaulCorpse(Entity pawn, Job& job, std::string& why);
     StepResult dropCorpse(Entity pawn, Job& job, std::string& why);
+    // Facilities (FacilityJobs.cpp). UseFacility: `site` the building, `cell` where the pawn stands. CarryToFacility: `thing` the
+    // body or helpless person, `site` the building, `cell` beside it.
+    bool thinkFacility(Entity pawn, Job& out);
+    // Special jobs (SpecialWork.cpp): `bill` a SpecialKind, `thing` the item or machine, `site` where it meditates.
+    bool thinkSpecial(Entity pawn, Job& out);
+    bool failCheckSpecial(Entity pawn, Job& job, std::string& why);
+    StepResult specialWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckFacility(Entity pawn, Job& job, std::string& why);
+    StepResult facilityUse(Entity pawn, Job& job, std::string& why);
+    StepResult facilityPut(Entity pawn, Job& job, std::string& why);
+    // Burials (BurialJobs.cpp). GraveWork: `thing` the grave, `cell` beside it. Funeral: `site` the grave, `cell` where it stands.
+    bool failCheckGrave(Entity pawn, Job& job, std::string& why);
+    StepResult graveWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckFuneral(Entity pawn, Job& job, std::string& why);
+    StepResult funeralWork(Entity pawn, Job& job, std::string& why);
     bool failCheckButcher(Entity pawn, Job& job, std::string& why);
     StepResult butcherWork(Entity pawn, Job& job, std::string& why);
     StepResult butcherFinish(Entity pawn, Job& job, std::string& why);
@@ -1150,6 +1185,9 @@ private:
     DefenseSystem* defense_ = nullptr;
     ToppleSystem* topple_ = nullptr;
     TransportPodSystem* pods_ = nullptr;
+    Facilities* facilities_ = nullptr;
+    Burials* burials_ = nullptr;
+    SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
     DrugSystem* drugs_ = nullptr;
@@ -1185,6 +1223,10 @@ void addHuntWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that carries stacks into transport pods being loaded (PodJobs.cpp).
 void addPodWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addEarthWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that carries the dead to graves and helpless people to pods (FacilityJobs.cpp).
+void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that fills graves in, digs them up and lights pyres (BurialJobs.cpp).
+void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);

@@ -6,6 +6,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/MentalBreaks.h"
@@ -133,7 +134,7 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
     const Position& at = reg.get<Position>(pawn);
     bool someone = false;
     for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient)) {
+        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
             continue;
         }
         const Faction* faction = reg.try_get<Faction>(patient);
@@ -187,7 +188,7 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
 
 bool JobSystem::needsRescue(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Health, Position, Worker>(pawn)) {
+    if (!reg.valid(pawn) || !reg.all_of<Health, Position, Worker>(pawn) || reg.all_of<ColonyMech>(pawn)) {
         return false;
     }
     const Health& health = reg.get<Health>(pawn);

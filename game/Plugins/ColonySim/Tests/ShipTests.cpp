@@ -1,4 +1,5 @@
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -10,6 +11,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trade.h"
 
 #include <doctest.h>
 
@@ -58,7 +60,7 @@ struct ShipYard {
     int engines = 0;
 
     // A whole ship on flat ground: reactor, three engines, core, sensor cluster, a beam with a casket against it.
-    explicit ShipYard(int enginesBuilt = 3, bool casketTouchesBeam = true) {
+    explicit ShipYard(int enginesBuilt = 3, bool casketTouchesBeam = true, bool withCore = true) {
         Things& things = sim.things();
         reactor = things.spawn("ShipReactor", CellPos{5, 5, 0});
         for (int i = 0; i < enginesBuilt; ++i) {
@@ -66,7 +68,9 @@ struct ShipYard {
                 ++engines;
             }
         }
-        things.spawn("ShipComputerCore", CellPos{5, 15, 0});
+        if (withCore) {
+            things.spawn("ShipComputerCore", CellPos{5, 15, 0});
+        }
         things.spawn("ShipSensorCluster", CellPos{9, 15, 0});
         things.spawn("ShipStructuralBeam", CellPos{30, 5, 0});
         casket = things.spawn("ShipCryptosleepCasket", CellPos{casketTouchesBeam ? 32 : 36, 5, 0});
@@ -311,4 +315,69 @@ TEST_CASE("Ship: the snapshot names the reactor and who rides where; the dev ski
     snap = shipSnap(sim);
     CHECK(snap.ship.won);
     CHECK(snap.ship.aboard.empty());
+}
+TEST_CASE("Ship: a shard bought from a trader becomes the core, and the ship flies") {
+    ShipYard yard(3, true, false);
+    Sim& sim = yard.sim;
+    Things& things = sim.things();
+    Colonist builder;
+    builder.skills.push_back(SkillRecord{"Construction", 20, Passion::None, 0.0f, false});
+    builder.skills.push_back(SkillRecord{"Social", 5, Passion::None, 0.0f, false});
+    sim.submit(SpawnThingCommand{"Human", CellPos{20, 20, 0}, 1});  // the command makes one who works
+    sim.step();
+    for (const Event& e : sim.events()) {
+        yard.pawn = e.type == EventType::ThingSpawned && e.cell == CellPos{20, 20, 0} ? e.thing : yard.pawn;
+    }
+    things.registry().emplace<Colonist>(yard.pawn, std::move(builder));
+    CHECK_FALSE(sim.ship().launchProblem().empty());
+
+    // Exotic traders come until one has a shard to sell.
+    sim.trade().setRunning([](Entity) { return true; });
+    things.spawn("CommsConsole", CellPos{50, 50, 0});
+    things.spawn("OrbitalTradeBeacon", CellPos{40, 30, 0});
+    for (int i = 0; i < 16; ++i) {
+        things.spawn("Silver", CellPos{38 + i % 4, 32 + i / 4, 0}, 500);
+    }
+    uint32_t seller = 0;
+    std::string error;
+    for (int i = 0; i < 40 && seller == 0; ++i) {
+        uint32_t id = 0;
+        SHIP_REQUIRE(sim.trade().startVisit("FrayCompact", VisitKind::Orbital, "ExoticGoods", -1, id, error));
+        for (const TradeLine& line : sim.trade().find(id)->stock) {
+            seller = line.thing == "SleeperShard" ? id : seller;
+        }
+    }
+    SHIP_REQUIRE(seller != 0);
+    const bool bought = sim.trade().trade(seller, yard.pawn, {TradeLine{"SleeperShard", 1}, TradeLine{"ComponentSpacer", 3}, TradeLine{"Gold", 70}}, {}, error);
+    CAPTURE(error);
+    SHIP_REQUIRE(bought);
+
+    // The core is built by hand from what was bought and some steel.
+    things.spawn("Steel", CellPos{12, 18, 0}, 75);
+    things.spawn("Steel", CellPos{13, 18, 0}, 75);
+    things.spawn("ComponentSpacer", CellPos{14, 18, 0}, 1);
+    SHIP_REQUIRE(sim.research().unlock("SleeperPersuasion", error));
+    sim.submit(PlaceBlueprintCommand{"ShipComputerCore", "", CellPos{5, 15, 0}, Rot4::North});
+    sim.step();
+    CHECK(yard.lastFailure().empty());
+    const DefId core = sim.defs().idOf("Things", "ShipComputerCore");
+    const auto built = [&] {
+        const Entity e = sim.map().buildingAt(CellPos{5, 15, 0});
+        return e != kNoEntity && things.registry().get<Thing>(e).def == core;
+    };
+    for (int i = 0; i < 40000 && !built(); ++i) {
+        sim.step();
+    }
+    SHIP_REQUIRE(built());
+
+    sim.submit(ShipCommand{"StartReactor", yard.reactor, kNoEntity});
+    sim.step();
+    yard.warmUp();
+    sim.step();
+    sim.submit(ShipCommand{"Board", yard.casket, yard.pawn});
+    sim.step();
+    CHECK(sim.ship().launchProblem().empty());
+    sim.submit(ShipCommand{"Launch", kNoEntity, kNoEntity});
+    sim.step();
+    CHECK(sim.ship().won());
 }
