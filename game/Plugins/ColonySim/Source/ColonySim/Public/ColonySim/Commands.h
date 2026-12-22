@@ -1470,9 +1470,12 @@ struct RoadCommand {
 // people are placed. EvenOut: people move from departments over their share to ones under it.
 // OrderAdd: `text` a Things defName, `value` how many, `value2` 1 for every 10 people. OrderSet: `value`, `value2` the same.
 // OrderRemove. OrderPause: `value` 0 or 1.
+// Auto assign: AutoAssign: `pawn` (kNoEntity: everyone; `value` 1: also those whose work the player set). AutoUndo: the last one is
+// taken back. AutoNew: `value` whether new people are assigned as they join. Ratio: `text` a role's name, `value` percent.
 enum class DepartmentAction : uint8_t {
     SetUp, Create, Rename, Delete, Work, Helps, Hour, Shifts, Area, Outfit, Drugs, Rule, Share, Head, Join, Match, Shift, Placing, EvenOut,
-    OrderAdd, OrderSet, OrderRemove, OrderPause
+    OrderAdd, OrderSet, OrderRemove, OrderPause,
+    AutoAssign, AutoUndo, AutoNew, Ratio
 };
 struct DepartmentCommand {
     DepartmentAction action = DepartmentAction::SetUp;

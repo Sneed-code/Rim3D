@@ -201,6 +201,12 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 			ColonyPage = 2;
 		}
 		ColonyHud::Tip(TEXT("How much of each thing the colony should have. It is made, felled, picked or mined until there is enough"));
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Auto assign"), ColonyPage == 3))
+		{
+			ColonyPage = 3;
+		}
+		ColonyHud::Tip(TEXT("Gives people the work they are best at, fills gaps such as no cook, and keeps the roles even or in your own ratios"));
 		if (ColonyPage == 1 && Picked)
 		{
 			ImGui::SameLine();
@@ -217,6 +223,10 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 		{
 			DrawStockPage(Sim, Scale);
 		}
+		else if (ColonyPage == 3)
+		{
+			DrawAutoAssign(Sim, Scale);
+		}
 		else
 		{
 			DrawColonyOverview(Sim, Report, Scale);
@@ -228,6 +238,7 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 void UColonyHudSubsystem::SubmitColony(const colony::DepartmentCommand& Command)
 {
 	Submit(Command);
+	AssignPlanAt = -10.0;
 	ColonyReportAt = ImGui::GetTime() - 0.8;  // the page shows what it changed shortly after
 }
 

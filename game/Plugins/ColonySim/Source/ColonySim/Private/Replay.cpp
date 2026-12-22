@@ -2373,8 +2373,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.text(j, "text", c.text, where) || !r.integer(j, "value", c.value, where) || !r.integer(j, "value2", c.value2, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(DepartmentAction::OrderPause)) {
-                return r.fail(where + ".action must be 0 to " + std::to_string(static_cast<int>(DepartmentAction::OrderPause)));
+            if (action < 0 || action > static_cast<int>(DepartmentAction::Ratio)) {
+                return r.fail(where + ".action must be 0 to " + std::to_string(static_cast<int>(DepartmentAction::Ratio)));
             }
             c.action = static_cast<DepartmentAction>(action);
             c.pawn = static_cast<Entity>(pawn);

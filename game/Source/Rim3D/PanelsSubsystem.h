@@ -231,6 +231,7 @@ private:
 	bool bWorkShowSkills = false;
 	/** GFrameCounter of the last frame the Work tab was drawn, to see it was closed in between. */
 	uint64 WorkTabLastFrame = 0;
+	bool bWorkAutoAssign = false;  // the Work tab shows the auto assign page instead of the squares
 	TArray<FColonyLogLine> Log;
 	/** Alert kinds turned off for good (shift right click), kept in the player's settings. */
 	TArray<FString> ExcludedKinds;
