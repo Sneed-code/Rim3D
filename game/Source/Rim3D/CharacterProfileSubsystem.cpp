@@ -38,6 +38,7 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <string>
 #include <vector>
@@ -164,6 +165,7 @@ namespace
 
 	/** Within this many metres a lying item shows under Within reach (the sim's reach for Take is 2 m). */
 	constexpr float CpReachMetres = 2.0f;
+	constexpr int32 CpGlowAlpha = 20;  // the page's jade glow at mid-height, out of 255
 
 	/** The bones of the page. */
 	constexpr float CpTop = 140.0f;
@@ -712,7 +714,7 @@ void UCharacterProfileSubsystem::DrawScreen(USimSubsystem& Bridge)
 		const ImVec2 From = Viewport->Pos;
 		const ImVec2 To(From.x + Viewport->Size.x, From.y + Viewport->Size.y);
 		const float Mid = From.y + Viewport->Size.y * 0.5f;
-		const ImU32 Glow = IM_COL32(94, 212, 168, 20);
+		const ImU32 Glow = IM_COL32(94, 212, 168, CpGlowAlpha);
 		const ImU32 None = IM_COL32(94, 212, 168, 0);
 		C.Draw->AddRectFilledMultiColor(From, ImVec2(To.x, Mid), None, None, Glow, Glow);
 		C.Draw->AddRectFilledMultiColor(ImVec2(From.x, Mid), To, Glow, Glow, None, None);
@@ -840,15 +842,28 @@ void UCharacterProfileSubsystem::DrawPortrait(const FCpCanvas& C, float X, float
 		return;
 	}
 	C.Draw->AddImage(ImTextureRef(PortraitTarget.Get()), C.At(X, Y), C.At(X + W, Y + H));
-	// Its edges melt into the page.
-	const ImU32 Full = ImGui::GetColorU32(CpPage());
-	const ImU32 None = Full & ~IM_COL32_A_MASK;
+	// Its edges melt into the page, which glows most at mid-height (DrawScreen): the same colour, height by height.
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	const auto PageAt = [&](float PageY, float Alpha)
+	{
+		const float Half = Viewport->Size.y * 0.5f;
+		const float Glow = FMath::Clamp(1.0f - std::abs(C.At(0.0f, PageY).y - Viewport->Pos.y - Half) / Half, 0.0f, 1.0f) * CpGlowAlpha / 255.0f;
+		const ImVec4 Base = CpPage();
+		return ImGui::GetColorU32(ImVec4(Base.x + (94.0f / 255.0f - Base.x) * Glow, Base.y + (212.0f / 255.0f - Base.y) * Glow, Base.z + (168.0f / 255.0f - Base.z) * Glow, Alpha));
+	};
 	const float Side = W * 0.16f;
 	const float End = H * 0.07f;
-	C.Draw->AddRectFilledMultiColor(C.At(X, Y), C.At(X + Side, Y + H), Full, None, None, Full);
-	C.Draw->AddRectFilledMultiColor(C.At(X + W - Side, Y), C.At(X + W, Y + H), None, Full, Full, None);
-	C.Draw->AddRectFilledMultiColor(C.At(X, Y), C.At(X + W, Y + End), Full, Full, None, None);
-	C.Draw->AddRectFilledMultiColor(C.At(X, Y + H - End), C.At(X + W, Y + H), None, None, Full, Full);
+	const float Middle = 540.0f;
+	const float Stops[] = {Y, Middle, Y + H};
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		const float From = Stops[Index];
+		const float To = Stops[Index + 1];
+		C.Draw->AddRectFilledMultiColor(C.At(X, From), C.At(X + Side, To), PageAt(From, 1.0f), PageAt(From, 0.0f), PageAt(To, 0.0f), PageAt(To, 1.0f));
+		C.Draw->AddRectFilledMultiColor(C.At(X + W - Side, From), C.At(X + W, To), PageAt(From, 0.0f), PageAt(From, 1.0f), PageAt(To, 1.0f), PageAt(To, 0.0f));
+	}
+	C.Draw->AddRectFilledMultiColor(C.At(X, Y), C.At(X + W, Y + End), PageAt(Y, 1.0f), PageAt(Y, 1.0f), PageAt(Y + End, 0.0f), PageAt(Y + End, 0.0f));
+	C.Draw->AddRectFilledMultiColor(C.At(X, Y + H - End), C.At(X + W, Y + H), PageAt(Y + H - End, 0.0f), PageAt(Y + H - End, 0.0f), PageAt(Y + H, 1.0f), PageAt(Y + H, 1.0f));
 }
 
 // ---- Gear ----------------------------------------------------------------------------------------
@@ -1034,9 +1049,10 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 	const float Capacity = FMath::Max(View.capacityKg, 0.001f);
 	const float Load = View.loadKg / Capacity;
 	C.Text(In + InWide, CpTop + 16.0f, 21.0f, Load > 1.0f ? ColonyHud::Bad() : ColonyHud::TextMain(), FString::Printf(TEXT("%.1f of %.0f kg"), View.loadKg, View.capacityKg), 1.0f);
-	C.Bar(In, CpTop + 48.0f, InWide, 9.0f, Load, Load > 1.0f ? ColonyHud::Bad() : Load > 0.2f ? ColonyHud::Ember() : ColonyHud::Good());
+	C.Bar(In, CpTop + 48.0f, InWide, 9.0f, Load, Load > 1.0f ? ColonyHud::Bad() : Load > 0.6f ? ColonyHud::Ember() : ColonyHud::Good());
+	const int32 WalkPercent = FMath::RoundToInt(100.0f * (1.0f - 0.25f * FMath::Max(0.0f, Load - 0.2f) / 0.8f));
 	C.Text(In, CpTop + 62.0f, 18.0f, ColonyHud::TextDim(), Load > 1.0f ? FString(TEXT("Too much: you walk far slower"))
-		: Load > 0.2f ? FString::Printf(TEXT("You walk at %d%% speed"), FMath::RoundToInt(100.0f * (1.0f - 0.25f * (Load - 0.2f) / 0.8f))) : FString(TEXT("Light enough to run freely")));
+		: WalkPercent < 100 ? FString::Printf(TEXT("You walk at %d%% speed"), WalkPercent) : FString(TEXT("Light enough to run freely")));
 
 	constexpr int32 Across = 6;
 	const float Gap = 7.0f;
@@ -1099,9 +1115,9 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 	ImGui::PopStyleVar();
 
 	// ---- What lies within reach.
-	const float NearTop = GridTop + GridHigh + 14.0f;
+	const float NearTop = GridTop + GridHigh + 6.0f;
 	C.Heading(In, NearTop, TEXT("Within reach"));
-	const float NearBoxes = NearTop + 32.0f;
+	const float NearBoxes = NearTop + 29.0f;
 	int32 Near = 0;
 	for (const colony::ThingView& Thing : Snap.things)
 	{

@@ -24,7 +24,8 @@ had. Things done on the screen happen at once: a command is sent and the sim tak
 Everything is laid out on a 1920 x 1080 page scaled to the screen (`FCpCanvas`) and centred on wider ones.
 
 - **Gear**: worn pieces by body part, the character itself (drag to turn), health, food, blood and protection, the three
-  weapons, the bag (six across, five rows, more scrolls) and what lies within 2 m. Drag between them, or click.
+  weapons, the bag (six across, five rows, more scrolls) and what lies within 2 m. Drag between them, or click. A weapon put in hand from the bag leaves one of another slot carried (a rifle goes on the
+  back when the pistol comes up); one of the same slot still drops what it replaces (`ApparelSystem::wearFromBag`).
 - **Health**: the body zone by zone, wounds, capacities, which medicine is allowed, self-tending.
 - **Skills**: the twelve skills out of 20. The main character starts with 0 in all of them.
 - **Talents**: one panel for each of the four trees, side by side (`talents.md`). A tree that grows wider than two branches or
