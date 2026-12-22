@@ -534,6 +534,13 @@ def prep(src_root, name, entry):
     # that object's own origin (the brief's grip) to 0.
     src_name = entry.get("from", name)
     glb = os.path.join(src_root, src_name, f"{src_name}.glb")
+    # "file": a repainted copy kept beside the first one (tools/lab_grave/unstripe.py); until it is there the first one is used.
+    if entry.get("file"):
+        newer = os.path.join(src_root, src_name, entry["file"])
+        if os.path.exists(newer):
+            glb = newer
+        else:
+            print(f"CODEXPREP {name}: no {entry['file']} yet, using {src_name}.glb")
     if not os.path.exists(glb):
         print(f"CODEXPREP {name}: no {glb}")
         return False
