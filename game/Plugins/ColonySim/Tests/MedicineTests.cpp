@@ -521,18 +521,23 @@ TEST_CASE("Medicine: a doctor whose hands barely work tends slowly, but not for 
     const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
     const Entity patient = medPatient(sim, CellPos{12, 10, 0});
     sim.step();
-    for (const char* arm : {"left arm", "right arm"}) {
-        medHit(sim, doctor, "Blunt", 48.0f, arm);
+    // Bruise after bruise on both arms, until they hardly do anything.
+    for (int i = 0; i < 60 && sim.health().capacityValue(doctor, "Manipulation") >= 0.04f; ++i) {
+        medHit(sim, doctor, "Blunt", 1.0f, "left arm");
+        medHit(sim, doctor, "Blunt", 1.0f, "right arm");
     }
     medHit(sim, patient, "Cut", 10.0f, "right arm");
     sim.step();
     const float hands = sim.health().capacityValue(doctor, "Manipulation");
     CAPTURE(hands);
-    MED_REQUIRE((hands > 0.0f && hands < 0.1f));
+    MED_REQUIRE((hands > 0.0f && hands < 0.04f));
     MedLog log;
-    CHECK(medRunUntil(sim, log, 4 * kSecondsPerHour, [&] {
-        return log.find([&](const Event& e) { return e.type == EventType::PawnTended && e.thing == doctor && e.target == patient; }) != nullptr;
-    }));
+    const Job& job = sim.things().registry().get<Worker>(doctor).job;
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return job.type == JobType::TendPatient && job.thing == patient && job.progress > 0.0f; }));
+    const float before = job.progress;
+    sim.stepMany(100);
+    CHECK(job.type == JobType::TendPatient);
+    CHECK(job.progress - before >= 6.9f);  // a tenth of full speed, less for the dark
 }
 
 TEST_CASE("Medicine: with no hospital bed the downed go to an ordinary free bed, and a hospital bed is not slept in") {
