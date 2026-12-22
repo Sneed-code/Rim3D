@@ -1448,6 +1448,8 @@ def main():
     ap.add_argument("body")
     ap.add_argument("out")
     ap.add_argument("--styles", default="")
+    ap.add_argument("--skip", default="", help="styles whose files are up to date (grow_hair_cached.py): not grown, their "
+                    "grooms.json entries kept; with every style skipped only grooms.json is written again")
     ap.add_argument("--joints", default="")
     ap.add_argument("--preview", action="store_true")
     ap.add_argument("--no-hats", action="store_true", help="skip the under-a-hat version of each style")
@@ -1470,7 +1472,8 @@ def main():
     for name, entry in mh_config.get("styles", {}).items():
         if isinstance(entry, dict) and os.path.exists(os.path.join(mh_dir, entry["groom"] + ".strands")):
             styles[name] = dict(mh_config.get("defaults", {}), **entry, metahuman=entry["groom"])
-    wanted = [s for s in a.styles.split(",") if s] or list(styles)
+    skip = {s for s in a.skip.split(",") if s}
+    wanted = [s for s in ([s for s in a.styles.split(",") if s] or list(styles)) if s not in skip]
     verts, tris, head, neck, keys, arms, bone_of = load_body(a.body, a.joints)
     body = Body(verts, tris, head, neck, arms, bone_of)
     body.eyes = LAST_EYES
@@ -1567,7 +1570,7 @@ def main():
         bpy.data.objects.remove(obj)
     # Only some styles grown (--styles): the other styles already in the folder keep their entries.
     old_manifest = os.path.join(a.out, "grooms.json")
-    if a.styles and os.path.exists(old_manifest):
+    if (a.styles or skip) and os.path.exists(old_manifest):
         try:
             kept = json.load(open(old_manifest)).get("styles", {})
             manifest["styles"] = {**{k: v for k, v in kept.items() if k not in manifest["styles"]}, **manifest["styles"]}
