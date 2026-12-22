@@ -114,7 +114,8 @@ struct ExtraGenes {
     std::vector<std::string> genes;
 };
 
-enum class MechOrder : uint8_t { Guard, Follow, Recharge };
+// Work is what a worker machine does without an order of its own; it is never given or saved.
+enum class MechOrder : uint8_t { Guard, Follow, Recharge, Work };
 COLONY_API const char* mechOrderName(MechOrder order);
 
 // What a player can do at a building now. `id` is FacilityCommand::action.
@@ -219,6 +220,8 @@ public:
     void restoreMechOrder(MechOrder order) { order_ = order; }
     std::vector<Entity> machines() const;  // alive, by id
     Entity makeMachine(DefId def, CellPos cell);  // a friendly machine of the colony
+    bool worksAt(Entity machine) const;           // a worker machine (race.worker): it works instead of standing guard
+    void letGo(Entity machine);                   // no longer the colony's
 
     // ---- Shared with Binders
     std::string nameOf(Entity thing) const;

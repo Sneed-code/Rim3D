@@ -111,7 +111,10 @@ int JobSystem::skillLevel(Entity pawn, const char* skill) const {
     const entt::registry& reg = things_.registry();
     const Colonist* colonist = reg.valid(pawn) ? reg.try_get<Colonist>(pawn) : nullptr;
     const SkillRecord* record = colonist != nullptr ? colonist->skill(skill) : nullptr;
-    const int level = record != nullptr ? record->level : gather_.unskilledLevel;
+    int level = record != nullptr ? record->level : gather_.unskilledLevel;
+    if (colonist == nullptr && reg.valid(pawn) && reg.all_of<ColonyMech, Thing>(pawn)) {
+        level = static_cast<int>(defs_.get(reg.get<Thing>(pawn).def).integer("race.worker.skill", level));
+    }
     // Genes add skill levels (aptitudes); a pawn's own level and its gene bonus stay apart.
     const PawnGenes* genes = reg.valid(pawn) ? reg.try_get<PawnGenes>(pawn) : nullptr;
     return genes != nullptr ? std::max(0, level + geneAptitude(*genes, skill)) : level;
@@ -127,6 +130,14 @@ double JobSystem::yieldFactor(int level) const {
 
 bool JobSystem::canUseHands(Entity pawn) const {
     return gatherManipulation(things_.registry(), pawn, manipulationIndex_) > 0.0;
+}
+
+float JobSystem::machineSpeed(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<ColonyMech, Thing>(pawn)) {
+        return 1.0f;
+    }
+    return static_cast<float>(defs_.get(reg.get<Thing>(pawn).def).number("race.worker.speed", 1.0));
 }
 
 float JobSystem::workFactor(Entity pawn) const {
@@ -145,7 +156,7 @@ float JobSystem::workFactor(Entity pawn) const {
             lineage = geneWorkFactor(*fx, lights_->lightAt(cell), sunlit);
         }
     }
-    return light * lineage * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
+    return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }

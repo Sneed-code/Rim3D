@@ -125,6 +125,7 @@ const char* mechOrderName(MechOrder order) {
         case MechOrder::Guard: return "guard";
         case MechOrder::Follow: return "follow";
         case MechOrder::Recharge: return "recharge";
+        case MechOrder::Work: return "work";
     }
     return "?";
 }
@@ -1295,11 +1296,23 @@ Entity Facilities::makeMachine(DefId def, CellPos cell) {
             things_.destroy(gun);
         }
     }
-    if (links_.fighters != nullptr) {
+    if (worksAt(mech)) {
+        jobs_.setMachineWorker(mech, true);
+    } else if (links_.fighters != nullptr) {
         std::string ignored;
         links_.fighters->draft(mech, true, ignored);
     }
     return mech;
+}
+
+bool Facilities::worksAt(Entity machine) const {
+    const entt::registry& reg = things_.registry();
+    return reg.valid(machine) && reg.all_of<ColonyMech, Thing>(machine) && defs_.get(reg.get<Thing>(machine).def).has("race.worker");
+}
+
+void Facilities::letGo(Entity machine) {
+    jobs_.setMachineWorker(machine, false);
+    things_.registry().remove<ColonyMech>(machine);
 }
 
 bool Facilities::orderMachines(const std::string& order) {
@@ -1365,12 +1378,10 @@ void Facilities::stepMachines(int64_t now) {
         }
         const Mover* mover = reg.try_get<Mover>(m);
         const Fighter* fighter = reg.try_get<Fighter>(m);
-        const bool busy = (mover != nullptr && mover->next < mover->path.size()) || (fighter != nullptr && fighter->target != kNoEntity);
         const bool downed = health_.incapacitated(m);
-        if (fighter == nullptr && !downed && links_.fighters != nullptr) {
-            std::string ignored;
-            links_.fighters->draft(m, true, ignored);
-            fighter = reg.try_get<Fighter>(m);
+        bool busy = (mover != nullptr && mover->next < mover->path.size()) || (fighter != nullptr && fighter->target != kNoEntity);
+        if (const Worker* worker = reg.try_get<Worker>(m); worker != nullptr && fighter == nullptr) {
+            busy = worker->job.type != JobType::None && worker->job.type != JobType::Wait;
         }
         // The charger it is at, or the nearest free one.
         const bool wants = c.charging || c.energy <= 0.05f || order == MechOrder::Recharge;
@@ -1384,6 +1395,13 @@ void Facilities::stepMachines(int64_t now) {
                     near = d;
                 }
             }
+        }
+        // A worker machine is off duty while it works, everything else and it on any other errand is on duty.
+        const bool works = order == MechOrder::Work && charger == kNoEntity;
+        if (links_.fighters != nullptr && !downed && works == (fighter != nullptr)) {
+            std::string ignored;
+            links_.fighters->draft(m, !works, ignored);
+            fighter = reg.try_get<Fighter>(m);
         }
         if (charger != kNoEntity) {
             taken.push_back(charger);
@@ -1442,6 +1460,9 @@ void Facilities::stepMachines(int64_t now) {
         if (c.energy <= 0.0f) {
             c.dormant = true;
             c.charging = false;
+            jobs_.interrupt(m, "shut down");
+            Stunned& s = reg.get_or_emplace<Stunned>(m);  // before it thinks of more work
+            s.stepsLeft = std::max(s.stepsLeft, 60);
             note(m, m, nameOf(m) + " ran out of energy and shut down.");
         }
     }

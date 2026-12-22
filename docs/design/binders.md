@@ -39,8 +39,31 @@ More bandwidth takes it back at once until then.
 | `machine:guard`, `:follow`, `:recharge`, `:all` | the target machine's own order; `all` puts it back under the standing order |
 | `machines:guard`, `:follow`, `:recharge` | the standing order, for all of them |
 
-A move or attack order given to a machine makes it guard there until told otherwise. Machines are always on duty: no draft, no
+A move or attack order given to a machine makes it guard there until told otherwise. War machines are always on duty: no draft, no
 waiting behind cover for the others; guarding, they go at most 15 m after an enemy (`machineLeash`).
+
+## Worker machines
+
+A machine with `race.worker` works instead of standing guard (`Facilities::worksAt`, `JobSystem::setMachineWorker`). It is a
+worker of the normal job system with only its own work types on, thinks of nothing but work, and has no needs, moods, clothes,
+doctor or talents. All are grown in the machine gestator, take charge and bandwidth like any machine, work at skill 10 and at the
+speed below (RimWorld's numbers).
+
+| Ours | RimWorld | Work | Speed | Move | Bandwidth | Costs | Research |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hauler `Machine_Hauler` | lifter | hauling | | 2.8 m/s | 1 | basic subcore, 50 steel | basic mechtech |
+| builder `Machine_Builder` | constructoid | construction, repair | 25% | 3.4 m/s | 1 | same | same |
+| farmhand `Machine_Farmhand` | agrihand | growing, plant cutting | 40% | 3.4 m/s | 1 | same | same |
+| sweeper `Machine_Sweeper` | cleansweeper | cleaning, snow | 50% | 3.4 m/s | 1 | same | same |
+| breacher `Mech_Tunneler` | tunneler | mining | 150% | 1.9 m/s | 3 | standard subcore, 150 steel, 75 plasteel, 4 components | standard mechtech |
+
+- The standing orders guard and follow leave them at work; recharge sends them too. An order of its own (or drafting it) takes one
+  off its work: it stands guard, follows, moves and fights like a war machine. "Work" (`machine:all`) or undrafting sends it back.
+- Under 5% energy it goes to a free recharger by itself, then back to work. At 0% it shuts down.
+- Out of control it stops working.
+- **Models needed:** hauler, builder, farmhand and sweeper borrow the trooper's model, scaled (`stand_in` in
+  `assets/animal_art.json`), so their work shows no tool of their own. The breacher has its own model but no mining animation.
+- Not made: RimWorld's fabricor (crafting) and paramedic (doctoring).
 
 ## On screen
 

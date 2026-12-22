@@ -107,6 +107,11 @@ bool PowersPanel::IsColonyMachine(const colony::Sim& Sim, colony::Entity Thing)
 	return Sim.binders().isMachine(Thing);
 }
 
+bool PowersPanel::IsWorkerMachine(const colony::Sim& Sim, colony::Entity Thing)
+{
+	return IsColonyMachine(Sim, Thing) && Sim.facilities().worksAt(Thing);
+}
+
 bool UPowersPanelSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -661,7 +666,7 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 			ColonyHud::Tip(AllOrders[Index][2]);
 		}
 	}
-	static const TCHAR* const OrderNames[] = {TEXT("guarding"), TEXT("following"), TEXT("recharging")};
+	static const TCHAR* const OrderNames[] = {TEXT("guarding"), TEXT("following"), TEXT("recharging"), TEXT("working")};
 	for (const colony::MachineView& Machine : Binders.machines)
 	{
 		const colony::ThingView* View = Snapshot.find(Machine.machine);
@@ -671,11 +676,12 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 		}
 		const uint32 Id = static_cast<uint32>(Machine.machine);
 		const FString State = !Machine.controlled ? FString(TEXT("out of control")) : Machine.dormant ? FString(TEXT("shut down, no energy"))
-			: Machine.charging ? FString(TEXT("charging")) : FString(OrderNames[FMath::Min<int32>(Machine.order, 2)]);
+			: Machine.charging ? FString(TEXT("charging")) : FString(OrderNames[FMath::Min<int32>(Machine.order, 3)]);
 		ColonyHud::TextColored(Machine.controlled ? ColonyHud::TextMain() : ColonyHud::Bad(),
 			FString::Printf(TEXT("%s: %s, energy %.0f%%"), *PowersLabel(Sim, View->def), *State, Machine.energy * 100.0f));
 		static const TCHAR* const OneOrders[][2] = {{TEXT("Guard"), TEXT("machine:guard")}, {TEXT("Follow"), TEXT("machine:follow")},
 			{TEXT("Recharge"), TEXT("machine:recharge")}, {TEXT("As the others"), TEXT("machine:all")}};
+		const bool bWorker = PowersPanel::IsWorkerMachine(Sim, Machine.machine);
 		for (int32 Index = 0; Index < 4; ++Index)
 		{
 			if (Index > 0)
@@ -683,7 +689,7 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 				ImGui::SameLine(0.0f, 4.0f * Scale);
 			}
 			const bool bOn = Index < 3 ? Machine.own && Machine.order == Index : !Machine.own;
-			if (ColonyHud::Button(FString::Printf(TEXT("%s##One%u_%d"), OneOrders[Index][0], Id, Index), bOn))
+			if (ColonyHud::Button(FString::Printf(TEXT("%s##One%u_%d"), bWorker && Index == 3 ? TEXT("Work") : OneOrders[Index][0], Id, Index), bOn))
 			{
 				OrderMachine(OneOrders[Index][1], Machine.machine);
 			}

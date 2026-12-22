@@ -3545,7 +3545,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             entt::registry& reg = things_->registry();
             for (const auto [pawn, health, worker] : reg.view<const Health, const Worker>().each()) {
                 (void)worker;
-                if (health.dead || health.missing.empty() || reg.all_of<Animal>(pawn) || medicine_->careOf(pawn) == MedicalCare::NoCare) {
+                if (health.dead || health.missing.empty() || reg.any_of<Animal, ColonyMech>(pawn) || medicine_->careOf(pawn) == MedicalCare::NoCare) {
                     continue;
                 }
                 const Faction* side = reg.try_get<Faction>(pawn);

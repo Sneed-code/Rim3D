@@ -22,6 +22,8 @@ namespace PowersPanel
 {
 	/** A machine of the colony, alive (docs/design/binders.md): it is selected and ordered like a drafted colonist. */
 	bool IsColonyMachine(const colony::Sim& Sim, colony::Entity Thing);
+	/** One that works (hauls, builds...) until it is drafted, unlike a war machine, which is always on duty. */
+	bool IsWorkerMachine(const colony::Sim& Sim, colony::Entity Thing);
 }
 
 /** What the window drew and did (smoke test `binders`). */

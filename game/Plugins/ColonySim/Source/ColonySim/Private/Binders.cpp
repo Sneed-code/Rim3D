@@ -131,7 +131,9 @@ MechOrder BinderSystem::orderFor(Entity machine, MechOrder colony, Entity leader
     if (mind != nullptr && mind->lostAt >= 0) {
         return MechOrder::Guard;  // it stands where it is
     }
-    const MechOrder order = mind != nullptr && mind->own > 0 ? static_cast<MechOrder>(mind->own - 1) : colony;
+    const MechOrder order = mind != nullptr && mind->own > 0 ? static_cast<MechOrder>(mind->own - 1)
+                            : facilities_.worksAt(machine) && colony != MechOrder::Recharge ? MechOrder::Work
+                                                                                             : colony;
     if (order != MechOrder::Follow) {
         return order;
     }
@@ -172,6 +174,11 @@ bool BinderSystem::setOrder(Entity machine, const std::string& order, std::strin
         mind.own = static_cast<uint8_t>(found + 1);
     }
     mind.hasPost = false;
+    // A worker machine shows it at once: off its work, or back to it.
+    if (const bool duty = mind.own > 0; facilities_.worksAt(machine) && duty != reg.all_of<Fighter>(machine)) {
+        std::string ignored;
+        fighters_.draft(machine, duty, ignored);
+    }
     if (mind.own == static_cast<uint8_t>(MechOrder::Guard) + 1 && things_.spawned(machine) && reg.all_of<Fighter>(machine)) {
         // Here, not where it was walking to.
         std::string ignored;
@@ -261,6 +268,11 @@ void BinderSystem::step() {
         if (!things_.spawned(m) || f == nullptr) {
             continue;
         }
+        if (mind.own == 0 && facilities_.worksAt(m)) {
+            mind.wasCharging = false;  // back to work, not to a post
+            mind.hasPost = false;
+            continue;
+        }
         if (c.charging && !mind.wasCharging && !mind.hasPost) {
             mind.post = cellOf(reg.get<Position>(m));
             mind.hasPost = true;
@@ -279,7 +291,8 @@ void BinderSystem::step() {
 void BinderSystem::turnFeral(Entity machine) {
     entt::registry& reg = things_.registry();
     facilities_.note(machine, machine, defs_.get(reg.get<Thing>(machine).def).label() + " has turned on everyone.");
-    reg.remove<ColonyMech, MachineMind>(machine);
+    facilities_.letGo(machine);
+    reg.remove<MachineMind>(machine);
     std::string ignored;
     fighters_.setFaction(machine, feralFaction_ ? feralFaction_() : 2, ignored);
 }

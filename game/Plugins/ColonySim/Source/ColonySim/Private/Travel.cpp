@@ -3,6 +3,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
@@ -172,7 +173,7 @@ std::string TravelSystem::threat() const {
         }
     }
     for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
-        if (!things_.spawned(pawn) || reg.all_of<Animal>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
+        if (!things_.spawned(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
             continue;
         }
         if (breaks_.active(pawn)) {
@@ -212,7 +213,7 @@ bool TravelSystem::canSkipNight(std::string& why) const {
     int asleep = 0;
     int waiting = 0;
     for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
-        if (!things_.spawned(pawn) || reg.all_of<Animal>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction ||
+        if (!things_.spawned(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction ||
             health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn) || reg.all_of<Prisoner>(pawn)) {
             continue;
         }

@@ -441,6 +441,10 @@ public:
     // An animal that has learned to haul works through the job system with only the Hauling work type on. `on` false
     // takes it off again (ending its job). The gate says whether it may work now (awake, fed, unhurt).
     void setAnimalHauler(Entity animal, bool on);
+    // A worker machine of the colony (docs/design/binders.md): a worker with only the work types of its `race.worker.work` on.
+    // It only works and idles: no needs, clothes or doctoring. `on` false takes it off again.
+    void setMachineWorker(Entity machine, bool on);
+    float machineSpeed(Entity pawn) const;  // its `race.worker.speed`; 1 for anyone else
     void setAnimalWorkGate(std::function<bool(Entity)> gate) { animalGate_ = std::move(gate); }
     ResearchSystem* research() const { return research_; }
     // Medicine and medical care (MedicineJobs.cpp, docs/design/medicine.md); without it nobody tends or rescues.

@@ -1,5 +1,6 @@
 // The work scanners, one per task name in the WorkTypes defs (docs/design/jobs.md).
 #include "ColonySim/Animals.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Jobs.h"
 
@@ -839,7 +840,7 @@ private:
 
 // A pawn of the player's side with a body that thinks (a colonist): who doctors work on.
 bool medicalColonist(const entt::registry& reg, Entity pawn) {
-    if (!reg.all_of<Health, Position, Worker>(pawn) || reg.get<Health>(pawn).dead) {
+    if (!reg.all_of<Health, Position, Worker>(pawn) || reg.get<Health>(pawn).dead || reg.all_of<ColonyMech>(pawn)) {
         return false;
     }
     const Faction* faction = reg.try_get<Faction>(pawn);

@@ -58,6 +58,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | (ours, no RimWorld mech) | `Mech_Juggernaut` | remnant juggernaut (2026-12-10) | `Remnant_Juggernaut` |
 | mechanitor | | binder | |
 | mechlink | `MechlinkImplant` | binder link | `BinderLink` |
+| lifter, constructoid, agrihand, cleansweeper | `Mech_Lifter`... | hauler, builder, farmhand, sweeper | `Machine_Hauler`, `Machine_Builder`, `Machine_Farmhand`, `Machine_Sweeper` |
 | insectoids | `Insect` (faction) | chitinids | `Chitinid` |
 | Megascarab | `Megascarab` | chitinid drone | `Chitinid_Drone` |
 | Spelopede | `Spelopede` | chitinid stalker | `Chitinid_Stalker` |

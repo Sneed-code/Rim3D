@@ -4,6 +4,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
@@ -275,7 +276,7 @@ bool ArtillerySystem::man(Entity building, Entity pawn, std::string& error) {
         return false;
     }
     entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Worker>(pawn) || reg.all_of<Animal>(pawn) || reg.all_of<Prisoner>(pawn)) {
+    if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Worker>(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || reg.all_of<Prisoner>(pawn)) {
         error = "only a colonist can man it";
         return false;
     }

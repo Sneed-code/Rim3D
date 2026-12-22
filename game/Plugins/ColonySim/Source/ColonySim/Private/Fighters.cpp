@@ -1349,8 +1349,9 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     };
     // The combat profile (real-time-combat.md): colonists hold with the others whether the alarm called them up or the
     // player drafted them; an attack order still sends them.
+    const bool frenzy = ResonanceSystem::frenzied(reg, pawn);  // it goes for whoever is nearest with what it has (resonance.md)
     const bool disciplined =
-        !reg.all_of<ColonyMech>(pawn) &&  // a machine of the colony waits for nobody (docs/design/binders.md)
+        !frenzy && !reg.all_of<ColonyMech>(pawn) &&  // a machine of the colony waits for nobody (docs/design/binders.md)
         (f.defending || (self.faction == kPlayerFaction ? rules_.colonistsHoldForFriends : rules_.raidersHoldForFriends));
     // A fighter fresh from a swing at the enemy follows it when it runs (sneed: "they move if enemies flee").
     // Pushing (team play), it doesn't wait: the target is hurt, backing off, quiet or a friend is at it.
@@ -1363,10 +1364,10 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     const bool desperate = lastStand != nullptr && lastStand->cornered && range <= 0.0f && !scared;
     // The player's attack order with nothing to shoot (sneed 2026-12-05): it walks up and hits the target with what it has.
     const bool orderedIn = f.forcedTarget != kNoEntity && f.forcedTarget == f.target && range <= 0.0f;
-    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate || orderedIn)) {
+    if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate || orderedIn || (frenzy && range <= 0.0f))) {
         const CellPos targetCell = cellOf(Position{tx, ty, targetInfo->level});
         const CellPos goal = chargeGoal(pawn, self, targetCell, tx, ty);  // round to the far side of a friend at it
-        if (f.leash <= 0.0f || f.forcedTarget == f.target ||
+        if (frenzy || f.leash <= 0.0f || f.forcedTarget == f.target ||
             fightDist(fightCentre(goal.x), fightCentre(goal.y), fightCentre(f.anchor.x), fightCentre(f.anchor.y)) <=
                 f.leash + melee_->reach(pawn) + 1.0f) {
             planCharge(pawn, f, goal);

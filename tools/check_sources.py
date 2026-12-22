@@ -162,7 +162,7 @@ def grow(kinds, found):
             if thing.get("designationCategory") and known(thing) and all(c in found for c in thing.get("costs") or {}):
                 found.add(name)
         for name, recipe in kinds.get("Recipes", {}).items():
-            made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products"))
+            made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
             if name in cooked or not made or not known(recipe):
                 continue
             if not any(bench in found for bench in recipe.get("recipeUsers", [])):

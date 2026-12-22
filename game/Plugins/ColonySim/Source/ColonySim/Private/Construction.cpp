@@ -1,6 +1,7 @@
 #include "ColonySim/Construction.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
@@ -1731,6 +1732,8 @@ float Construction::skillSpeed(Entity pawn, const char* skillName) const {
         if (const SkillRecord* skill = colonist->skill(skillName)) {
             level = skill->level;
         }
+    } else if (things_.registry().all_of<ColonyMech, Thing>(pawn)) {
+        level = static_cast<int>(defs_.get(things_.registry().get<Thing>(pawn).def).integer("race.worker.skill", level));
     }
     if (const PawnGenes* genes = things_.registry().try_get<PawnGenes>(pawn)) {
         level = std::max(0, level + geneAptitude(*genes, skillName));

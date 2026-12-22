@@ -2503,7 +2503,8 @@ bool UOrdersSubsystem::SetDraft(colony::Entity Pawn, bool bDraft)
 {
 	USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
-	if (!View || View->drafted == bDraft || (Bridge->GetSim() && PowersPanel::IsColonyMachine(*Bridge->GetSim(), Pawn)))  // machines are always on duty
+	if (!View || View->drafted == bDraft || (Bridge->GetSim() && PowersPanel::IsColonyMachine(*Bridge->GetSim(), Pawn) &&
+		!PowersPanel::IsWorkerMachine(*Bridge->GetSim(), Pawn)))  // war machines are always on duty
 	{
 		return false;
 	}

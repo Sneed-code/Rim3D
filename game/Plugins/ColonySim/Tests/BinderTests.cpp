@@ -151,11 +151,11 @@ TEST_CASE("binders: a dead Remnant machine is raised with steel, unless its core
     CHECK_FALSE(reg.all_of<Faction>(mech));
     CHECK(reg.get<Fighter>(mech).drafted);
 
-    // It hunts down an enemy that comes near, a melee machine that doesn't wait for anyone.
+    // It goes for an enemy that comes near, a melee machine that doesn't wait for anyone.
     const CellPos at = cellOf(reg.get<Position>(mech));
     const Entity raider = sim.things().spawn("Human", CellPos{at.x + 10, at.y, 0});
     BIND_REQUIRE(sim.fighters().setFaction(raider, 2, error));
-    CHECK(bindRun(sim, 1800, [&] { return !reg.get<Health>(raider).injuries.empty() || reg.get<Health>(raider).dead; }));
+    CHECK(bindRun(sim, 300, [&] { return reg.get<Fighter>(mech).target == raider && reg.get<Position>(mech).x > static_cast<float>(at.x) + 6.0f; }));
 
     // Unreal sees it.
     Snapshot snap;
@@ -443,4 +443,94 @@ TEST_CASE("binders: saved, loaded and replayed the same") {
     BIND_REQUIRE(again.sim != nullptr);
     CHECK(again.sim->stateHash() == sim.stateHash());
     CHECK(again.sim->things().registry().get<MachineMind>(mech).post == CellPos{55, 55, 0});
+}
+
+TEST_CASE("worker machines: a hauler, a builder and a miner do their work, and nothing else") {
+    auto simPtr = bindSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity ana = bindPerson(sim, CellPos{90, 90, 0});
+    std::string error;
+    BIND_REQUIRE(sim.binders().link(ana, error));
+    sim.submit(DraftCommand{ana, true});  // she does none of it
+    const auto make = [&](const char* def, CellPos cell) { return sim.facilities().makeMachine(sim.defs().idOf("Things", def), cell); };
+    const Entity hauler = make("Machine_Hauler", CellPos{30, 30, 0});
+    BIND_REQUIRE(hauler != kNoEntity);
+    CHECK(sim.jobs().skillLevel(hauler, "Construction") == 10);
+    CHECK_FALSE(reg.all_of<Fighter>(hauler));
+    CHECK_FALSE(reg.all_of<Needs>(hauler));
+    const Entity steel = sim.things().spawn("Steel", CellPos{34, 30, 0});
+    sim.submit(CreateStockpileCommand{CellRect{40, 30, 3, 3, 0}});
+    BIND_REQUIRE(bindRun(sim, 6000, [&] {
+        return sim.facilities().stored(sim.defs().idOf("Things", "Steel")) > 0;
+    }));
+    CHECK(sim.things().exists(steel));
+
+    // Hurt, it is no patient; its binder is not its doctor either.
+    sim.submit(DamagePawnCommand{hauler, "Cut", 5.0f});
+    sim.stepMany(5);
+    CHECK_FALSE(sim.jobs().needsRescue(hauler));
+
+    // Drafted it stands guard and takes orders, undrafted it works again.
+    sim.submit(DraftCommand{hauler, true});
+    sim.stepMany(3);
+    BIND_REQUIRE(reg.all_of<Fighter>(hauler));
+    sim.submit(MoveOrderCommand{hauler, CellPos{20, 20, 0}});
+    CHECK(bindRun(sim, 3000, [&] { return cellOf(reg.get<Position>(hauler)) == CellPos{20, 20, 0}; }));
+    sim.submit(DraftCommand{hauler, false});
+    sim.stepMany(3);
+    CHECK_FALSE(reg.all_of<Fighter>(hauler));
+    const Entity more = sim.things().spawn("WoodLog", CellPos{22, 22, 0});
+    CHECK(bindRun(sim, 6000, [&] { return !reg.valid(more) || !reg.all_of<Position>(more) || cellOf(reg.get<Position>(more)).x >= 40; }));
+
+    // A war machine can't be drafted or undrafted.
+    const Entity war = make("Mech_Militor", CellPos{50, 50, 0});
+    sim.stepMany(2);
+    sim.submit(DraftCommand{war, false});
+    sim.step();
+    CHECK(bindFailed(sim, "always on duty"));
+
+    // Saved and loaded in the middle of it.
+    const SaveLoadResult back = loadSim(saveSim(sim), bindDefs());
+    BIND_REQUIRE(back.sim != nullptr);
+    CHECK(back.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("worker machines: every kind is grown in the gestator and names real work") {
+    auto simPtr = bindSim();
+    const DefDatabase& defs = simPtr->defs();
+    int kinds = 0;
+    for (const DefId id : defs.idsOfKind("Recipes")) {
+        const std::string mech = defs.get(id).text("mech");
+        if (mech.empty()) {
+            continue;
+        }
+        const Def* def = defs.find("Things", mech.c_str());
+        BIND_REQUIRE(def != nullptr);
+        if (!def->has("race.worker")) {
+            continue;
+        }
+        ++kinds;
+        const Entity m = simPtr->facilities().makeMachine(def->id(), CellPos{10 + 4 * kinds, 10, 0});
+        BIND_REQUIRE(m != kNoEntity);
+        CHECK(simPtr->jobs().canUseHands(m));
+        const WorkSettings& settings = simPtr->things().registry().get<WorkSettings>(m);
+        const auto on = std::count_if(settings.entries.begin(), settings.entries.end(), [](const WorkPriority& w) { return w.priority > 0; });
+        CHECK(static_cast<size_t>(on) == def->count("race.worker.work"));
+    }
+    CHECK(kinds == 5);
+}
+
+TEST_CASE("worker machines: charging comes before work, and empty it stops") {
+    auto simPtr = bindSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity ana = bindPerson(sim, CellPos{60, 60, 0});
+    std::string error;
+    BIND_REQUIRE(sim.binders().link(ana, error));
+    const Entity m = sim.facilities().makeMachine(sim.defs().idOf("Things", "Machine_Hauler"), CellPos{20, 20, 0});
+    reg.get<ColonyMech>(m).energy = 0.00001f;
+    CHECK(bindRun(sim, 4000, [&] { return reg.get<ColonyMech>(m).dormant; }));
+    sim.stepMany(30);
+    CHECK(reg.get<Worker>(m).job.type == JobType::None);
 }

@@ -1,4 +1,5 @@
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
@@ -1555,7 +1556,11 @@ void JobSystem::step() {
             interruptForEmergency(pawn);
         }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
+            const bool machine = reg.all_of<ColonyMech>(pawn);  // no wants of its own
             for (const ThinkNode node : kThinkList) {
+                if (machine && node != &JobSystem::thinkWork && node != &JobSystem::thinkIdle) {
+                    continue;
+                }
                 Job job;
                 if ((this->*node)(pawn, job)) {
                     startJob(pawn, std::move(job));
