@@ -545,11 +545,21 @@ private:
     std::vector<float> range_;  // per def id: the gun's range in metres, 0 if not a gun
     std::vector<FactionId> allies_;  // setAllies: not saved, set every step
     std::vector<PawnInfo> pawns_;  // scratch: every pawn on the map this step, by id
+    // Where each pawn is in pawns_, by its entity index (-1: not in it), so `info` needs no search (big-battles.md).
+    std::vector<int32_t> slotOf_;
+    void clearPawns();
+    void indexPawns();
     std::vector<Candidate> candidates_;
     std::vector<CellPos> friendSpots_;   // scratch for one plan
     mutable std::vector<Entity> lineNear_;  // friendInLine's scratch: the pawns near enough a line for its traces
     std::vector<CellPos> shotless_;      // scratch for one plan: spots looked at that have no shot
-    std::vector<KnownEnemy> merged_;     // scratch for sharing what friends know
+    // Scratch for sharing what friends know: by entity index, the look that last put it in the list and where it is there.
+    std::vector<std::pair<uint32_t, uint32_t>> knownAt_;
+    uint32_t knownLook_ = 0;
+    mutable std::vector<int> shootersAt_;  // chooseTarget's scratch: by place in pawns_, the friends shooting at it
+    mutable std::vector<std::pair<FactionId, bool>> sidesUp_;  // ...and whether a side has anyone standing
+    std::vector<float> crowd_;             // plan's scratch: how crowded each cell round the fighter is
+    std::vector<uint8_t> takenSpots_;      // ...and whether a friend has it
     std::vector<Entity> order_;
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
@@ -568,7 +578,6 @@ private:
     const Lights* lights_ = nullptr;
     bool staysAlerted_ = false;
     std::vector<float> noise_;           // per def id: the weapon's own `noiseRadius`, 0 for none
-    std::vector<KnownEnemy> called_;     // scratch for one friend's firsthand knowledge
     std::vector<KnownEnemy> learned_;    // scratch for one look
     std::vector<Entity> hearers_;        // scratch for one noise
     uint64_t seed_ = 0;

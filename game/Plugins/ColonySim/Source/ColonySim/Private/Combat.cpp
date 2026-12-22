@@ -1147,7 +1147,7 @@ float CombatSystem::traceReach() const {
 
 TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
                              CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
-                             const std::vector<Entity>* only) const {
+                             const std::vector<Entity>* only, bool world) const {
     TraceHit best;
     const float dx = bx - ax;
     const float dy = by - ay;
@@ -1160,7 +1160,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     };
 
     // The ground and what stands on it, cell by cell along the line (a grid walk).
-    {
+    if (world) {
         int cx = static_cast<int>(std::floor(ax));
         int cy = static_cast<int>(std::floor(ay));
         const int stepX = dx > 0.0f ? 1 : -1;

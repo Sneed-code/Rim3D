@@ -43,6 +43,7 @@
 // Human and Steel and the WorkTypes def Hauling, which data/defs provides. Its pawns haul items
 // scattered over the map to a stockpile zone in the middle through the job system (C1).
 #include "ColonyScenario.h"
+#include "BattleScenario.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
@@ -142,6 +143,10 @@ struct Options {
     bool fire = false;   // --fire: light a grass fire near the first colonist ten minutes in (E4)
     double raid = -1.0;  // start a pirate raid of this many points at the first step (0: the colony's threat points)
     std::string raidStrategy = "Assault";  // --raid-strategy NAME: Assault, Sappers, DropPods, Thieves, Kidnappers, Siege or Auto (F12, sieges.md)
+    int battle = 0;      // --battle N: big battles of N a side, one per seed (docs/design/big-battles.md)
+    int battleSeeds = 1;  // --seeds N: how many of them, from --seed on
+    bool battleCommanded = false;  // --commanded: the first side is the player's, under one squad order
+    int battleSteps = 3600;  // --steps N: at most this long each
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
@@ -228,6 +233,14 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.farm = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--animal-percent") == 0 && hasValue) {
             out.animals = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--battle") == 0 && hasValue) {
+            out.battle = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--seeds") == 0 && hasValue) {
+            out.battleSeeds = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--commanded") == 0) {
+            out.battleCommanded = true;
+        } else if (std::strcmp(arg, "--steps") == 0 && hasValue) {
+            out.battleSteps = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -277,7 +290,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -743,6 +756,13 @@ int main(int argc, char** argv) {
     }
 
     // The sim cost check (S9): 1 km, one game day, unless the options say.
+    if (options.battle > 0) {
+        if (!defs) {
+            std::fprintf(stderr, "--battle needs the game's defs\n");
+            return 2;
+        }
+        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleSteps, options.budget, defs);
+    }
     if (options.perf) {
         if (!defs) {
             std::fprintf(stderr, "--perf needs the game's defs\n");

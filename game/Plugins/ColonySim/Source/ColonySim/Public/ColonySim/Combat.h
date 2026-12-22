@@ -629,9 +629,10 @@ public:
     // `skipCell`'s cell) or a pawn's hitbox (not `skipPawn`). Kind None if nothing.
     // With `pawns` false only the ground, rock and buildings count (blast lines of sight).
     // `drawn`: a player's shot at a drawn body part (DrawnAim); passing near that spot hits the part.
+    // `only`: just these pawns are looked at. `world` false: just the pawns, as if there were no ground or buildings.
     TraceHit trace(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
                    CellPos skipCell, bool pawns = true, const DrawnAim* drawn = nullptr, bool trees = false,
-                   const std::vector<Entity>* only = nullptr) const;
+                   const std::vector<Entity>* only = nullptr, bool world = true) const;
     // `only`: just these pawns are tested (a caller that traces many lines through one crowd culls it once, with
     // traceReach); every pawn when null.
     // The farthest from a line on the ground any pawn's hitbox reaches (every body, every pose, the tallest scale).
