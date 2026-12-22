@@ -43,6 +43,7 @@ namespace colony { class Map; }
  * perf (G3: the 1 km performance colony at 3x with rain, a fire and a 40-pirate raid; frame, GPU and sim cost).
  * sound (V20: the cues and their files, the voice budget, walls muffling, footsteps, loops, ambience, weather, music, the mixer).
  * aircraft (aircraft.md: the gunship lifting off, patrolling and landing, riding the skyrider, a jump pack burst with flames).
+ * riding (riding.md: galloping, shooting to the side from the saddle, getting off, horses and vehicles in a battle).
  * shuttle (the landing zone tool and overlay, a visitors' shuttle flying in, swinging its engines down, landing with flames, dust and leaning grass, door opening).
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
@@ -113,6 +114,7 @@ private:
 	void BuildTradePhases();        // SmokeTestTrade.cpp
 	void BuildShuttlePhases();      // SmokeTestShuttle.cpp
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
+	void BuildRidingPhases();       // SmokeTestRiding.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
 	void BuildWorldMapPhases();     // SmokeTestWorldMap.cpp
