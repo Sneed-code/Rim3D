@@ -1427,6 +1427,13 @@
       "loop": false,
       "comment": "Video mocap (omni_77_train_animal, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/TrainAnimal/TrainAnimal.fbx"
+    },
+    {
+      "name": "HandOver",
+      "fbx": "game/Saved/Mocap/HandOver/HandOver.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_76_hand_over, 8.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/HandOver/HandOver.fbx"
     }
   ],
   "sets": [
