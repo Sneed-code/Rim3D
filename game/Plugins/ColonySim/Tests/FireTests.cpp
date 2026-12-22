@@ -12,6 +12,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -400,6 +401,32 @@ TEST_CASE("Fire: one colonist beats a full-size fire out in minutes, at RimWorld
     const CellPos c = cellOf(f.reg().get<Position>(table));
     FIRE_REQUIRE(f.fire().ignite(c, 1.75f));
     f.colonist(CellPos{c.x + 2, c.y, 0});
+    CHECK(f.runUntil(12 * 60, [&] { return !f.fire().burning(c); }));
+    CHECK(f.seenOf(EventType::FireOut, "beaten") >= 1);
+}
+
+TEST_CASE("Fire: a colonist whose hands barely work still beats a fire out") {
+    // At 7% hands the fire grew faster than it was beaten, and the pawn stood at it for hours (soak, tropical swamp 256 seed 6 day 4).
+    FireFixture f;
+    f.sim.submit(SetHomeAreaCommand{CellRect{8, 8, 30, 30, 0}, true});
+    f.sim.step();
+    const Entity table = f.sim.things().spawn("Table1x2", CellPos{20, 20, 0});
+    FIRE_REQUIRE(table != kNoEntity);
+    const CellPos c = cellOf(f.reg().get<Position>(table));
+    const Entity pawn = f.colonist(CellPos{c.x + 2, c.y, 0});
+    // Bruise after bruise on both arms, until they hardly do anything.
+    const std::vector<std::string> labels = f.sim.health().partLabels(f.reg().get<Thing>(pawn).def);
+    Rng rng(99);
+    for (int i = 0; i < 60 && f.sim.health().capacityValue(pawn, "Manipulation") >= 0.08f; ++i) {
+        for (const char* arm : {"left arm", "right arm"}) {
+            const int part = static_cast<int>(std::find(labels.begin(), labels.end(), arm) - labels.begin());
+            f.sim.health().applyDamage(pawn, f.sim.health().damageTypeId("Blunt"), 1.0f, part, rng);
+        }
+    }
+    const float hands = f.sim.health().capacityValue(pawn, "Manipulation");
+    CAPTURE(hands);
+    FIRE_REQUIRE((hands > 0.0f && hands < 0.08f));
+    FIRE_REQUIRE(f.fire().ignite(c, 0.5f));
     CHECK(f.runUntil(12 * 60, [&] { return !f.fire().burning(c); }));
     CHECK(f.seenOf(EventType::FireOut, "beaten") >= 1);
 }

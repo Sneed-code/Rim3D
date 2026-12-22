@@ -1956,6 +1956,9 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
         error = "that isn't a pawn who works";
         return false;
     }
+    if (!takesOrders(pawn, error)) {
+        return false;
+    }
     if (health_.incapacitated(pawn)) {
         error = "the pawn can't work now (downed or dead)";
         return false;
@@ -2007,6 +2010,9 @@ bool JobSystem::orderDraftJob(Entity pawn, Entity target, JobType type, std::str
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
         error = "that isn't a pawn who works";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
         return false;
     }
     if (health_.incapacitated(pawn)) {
@@ -3049,10 +3055,29 @@ bool JobSystem::setPriority(Entity pawn, DefId workType, int priority, std::stri
     return true;
 }
 
+bool JobSystem::takesOrders(Entity pawn, std::string& why) const {
+    const entt::registry& reg = things_.registry();
+    if (const MentalBreaker* breaker = reg.try_get<MentalBreaker>(pawn); breaker != nullptr && breaker->active) {
+        why = "they are having a mental break";
+    } else if (reg.all_of<SocialFight>(pawn)) {
+        why = "they are in a fist fight";
+    } else if (reg.all_of<Prisoner>(pawn)) {
+        why = "a prisoner takes no orders";
+    } else if (reg.any_of<CaravanMember, PodPassenger, Outing>(pawn)) {
+        why = "they are on their way off the map";
+    } else {
+        return true;
+    }
+    return false;
+}
+
 bool JobSystem::orderHaul(Entity pawn, Entity thing, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
         error = "that isn't a pawn who works";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
         return false;
     }
     if (health_.incapacitated(pawn)) {

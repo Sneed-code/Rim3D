@@ -1074,6 +1074,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
+    raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
@@ -2545,6 +2546,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* haul = std::get_if<OrderHaulCommand>(&command)) {
         if (!jobs_->orderHaul(haul->pawn, haul->thing, error)) {
             commandFailed(id, error);
+        } else {
+            fighters_->beginJob(haul->pawn);  // drafted, or called up by the alarm: the job goes first
         }
     } else if (const auto* control = std::get_if<ControlPawnCommand>(&command)) {
         entt::registry& reg = things_->registry();
@@ -3476,6 +3479,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* takeDrug = std::get_if<TakeDrugCommand>(&command)) {
         if (!jobs_->orderTakeDrug(takeDrug->pawn, takeDrug->thing, error)) {
             commandFailed(id, error);
+        } else {
+            fighters_->beginJob(takeDrug->pawn);
         }
     } else if (const auto* drugPolicy = std::get_if<SetDrugPolicyCommand>(&command)) {
         if (!drugs_->setPolicy(drugPolicy->pawn, drugPolicy->policy, error)) {

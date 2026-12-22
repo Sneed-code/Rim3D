@@ -76,6 +76,9 @@ bool JobSystem::orderTakeDrug(Entity pawn, Entity thing, std::string& error) {
         error = "that isn't a pawn who works";
         return false;
     }
+    if (!takesOrders(pawn, error)) {
+        return false;
+    }
     if (drugs_ == nullptr || !drugs_->eligible(pawn)) {
         error = "that pawn can't take drugs";
         return false;
