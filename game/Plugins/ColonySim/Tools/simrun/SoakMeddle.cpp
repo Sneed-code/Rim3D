@@ -1,5 +1,6 @@
 // The meddling half of the soak player (SoakSystems.h): every few minutes one order out of the many a player can give,
 // on a pawn, animal, item or building picked at random. Most are sensible, some are silly, all must leave the game sound.
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -112,7 +113,7 @@ void SoakSystems::meddle(Sim& sim) {
     const bool coin = rng_.below(2) == 0;
     const Entity who = pick(people);
     const MeddleThings seen = meddleLook(sim);
-    const size_t kind = below(38);
+    const size_t kind = below(43);
     switch (kind) {
         case 0: {
             ask("meddle draft", DraftCommand{who, true});
@@ -240,6 +241,76 @@ void SoakSystems::meddle(Sim& sim) {
             break;
         }
         case 36: ask("meddle interact", InteractCommand{who, pick(people), name("Interactions"), -1}); break;
+        case 37: {
+            // A riding animal to win over, and now and then one that comes by itself.
+            static constexpr const char* kMounts[] = {"Horse", "Horse", "Dromedary", "Elephant"};
+            ask("supply mount", SpawnThingCommand{kMounts[below(4)], near(who, 8), 1});
+            for (const auto [e, animal, thing] : reg.view<const Animal, const Thing>().each()) {
+                if (animal.wild && sim.defs().get(thing.def).has("riding")) {
+                    ask("meddle tame", MarkAnimalCommand{e, "Tame", true});
+                }
+            }
+            if (coin) {
+                ask("self tame", FireIncidentCommand{"AnimalSelfTame", 0.0f});
+            }
+            break;
+        }
+        case 38: {
+            const CellPos at = near(who, 6);
+            AircraftCommand park;
+            park.def = coin ? "Vehicle_Motorcycle" : "Vehicle_Buggy";
+            park.x = static_cast<float>(at.x) + 0.5f;
+            park.y = static_cast<float>(at.y) + 0.5f;
+            park.yaw = static_cast<float>(below(7));
+            if (sim.aircraft().all().size() < 12) {
+                ask("supply vehicle", park);
+            }
+            break;
+        }
+        case 39:
+        case 40: {
+            // Two get on something, drafted so that they walk to it, and ride or drive somewhere.
+            std::vector<Entity> mounts;
+            for (const Entity e : seen.tame) {
+                if (sim.defs().get(reg.get<Thing>(e).def).has("riding")) {
+                    mounts.push_back(e);
+                }
+            }
+            const std::vector<Aircraft>& craft = sim.aircraft().all();
+            for (const Entity rider : {who, pick(people)}) {
+                RideCommand ride;
+                ride.pawn = rider;
+                if (!mounts.empty() && (coin || craft.empty())) {
+                    ride.mount = pick(mounts);
+                } else if (!craft.empty()) {
+                    ride.craft = craft[below(craft.size())].id;
+                } else {
+                    break;
+                }
+                ask("meddle draft", DraftCommand{rider, true});
+                ask(ride.craft != 0 ? "meddle drive" : "meddle ride", ride);
+                standDown_[now + kMeddleRestSeconds].push_back(rider);
+                riders_.push_back(rider);
+            }
+            break;
+        }
+        case 41: {
+            for (const Entity rider : riders_) {
+                if (!reg.valid(rider)) {
+                    continue;
+                }
+                if (rng_.below(3) == 0) {
+                    ask("meddle get off", RideCommand{RideAction::Dismount, rider, kNoEntity, 0, 255, true});
+                } else {
+                    ask("meddle ride to", MoveOrderCommand{rider, near(rider, 60)});
+                }
+            }
+            riders_.clear();
+            if (rng_.below(6) == 0) {
+                ask("meddle trips", RideCommand{RideAction::AutoTrips, kNoEntity, kNoEntity, 0, 255, rng_.below(3) != 0});
+            }
+            break;
+        }
         default: ask("meddle comms", CommsCommand{"RequestCaravan", name("Factions"), std::string(), who}); break;
     }
 }

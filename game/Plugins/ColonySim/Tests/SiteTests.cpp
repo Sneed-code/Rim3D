@@ -448,6 +448,7 @@ TEST_CASE("sites: nobody goes to warm up in a place that hasn't been cleared") {
     const Site* site = siteTestFind(sim, "test.Bunker");
     SITE_REQUIRE(site != nullptr);
     sim.setOutdoorOverride(-15.0f);
+    sim.step();  // finds the rooms
     std::vector<RoomTemperature> warm;
     for (const Room& room : sim.rooms().rooms()) {
         if (room.enclosed() && !room.outdoors() && site->rect.contains(room.anchor)) {

@@ -51,6 +51,7 @@ private:
     std::vector<colony::Entity> called_;
     int notPlaced_ = 0;
     std::map<int64_t, std::vector<colony::Entity>> standDown_;  // drafted by meddle, let go at that second
+    std::vector<colony::Entity> riders_;  // sent to get on something, to be sent off or down again later
 };
 
 }  // namespace soaksystems
