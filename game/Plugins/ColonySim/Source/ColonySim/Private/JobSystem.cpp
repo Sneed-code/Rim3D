@@ -879,7 +879,11 @@ void JobSystem::reserve(Entity pawn, const Job& job) {
     TargetKey keys[kMaxReservations];
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
-        reservations_[keys[i]] = pawn;
+        const auto [it, fresh] = reservations_.emplace(keys[i], pawn);
+        if (!fresh && it->second != pawn) {
+            contested_.insert(keys[i]);
+            it->second = claimantOf(keys[i], kNoEntity, pawn, job.startedAt);
+        }
     }
 }
 
@@ -888,10 +892,45 @@ void JobSystem::release(Entity pawn, const Job& job) {
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
         const auto it = reservations_.find(keys[i]);
-        if (it != reservations_.end() && it->second == pawn) {
+        if (it == reservations_.end() || it->second != pawn) {
+            continue;
+        }
+        // Another job on the same target gets the reservation back, as it would in a loaded game: without this a patient's bed
+        // was free for the taking once somebody else's job had passed over it (the soak runs, 100 people, seed 7 day 2).
+        const Entity next = contested_.count(keys[i]) != 0 ? claimantOf(keys[i], pawn, kNoEntity, 0) : kNoEntity;
+        if (next != kNoEntity) {
+            it->second = next;
+        } else {
             reservations_.erase(it);
+            contested_.erase(keys[i]);
         }
     }
+}
+
+// Who holds a target that more than one job is on: the job that started last, of two in the same second the later pawn. The
+// same rule as after a load. `newcomer` is about to start a job on it, `leaving` is letting go of it.
+Entity JobSystem::claimantOf(const TargetKey& key, Entity leaving, Entity newcomer, int64_t newcomerStartedAt) const {
+    Entity best = newcomer;
+    int64_t bestAt = newcomerStartedAt;
+    for (const auto [pawn, worker] : things_.registry().view<const Worker>().each()) {
+        if (pawn == leaving || pawn == newcomer) {
+            continue;
+        }
+        const int64_t at = worker.job.startedAt;
+        if (best != kNoEntity && (at < bestAt || (at == bestAt && pawn < best))) {
+            continue;
+        }
+        TargetKey held[kMaxReservations];
+        const int n = reservationsOf(worker.job, held);
+        for (int i = 0; i < n; ++i) {
+            if (!(held[i] < key) && !(key < held[i])) {
+                best = pawn;
+                bestAt = at;
+                break;
+            }
+        }
+    }
+    return best;
 }
 
 // A target in deadly heat is left alone (RimWorld's Danger.Deadly: more than 80 degrees past the pawn's safe range). Without
@@ -1802,7 +1841,34 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
     return false;
 }
 
-bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
+// Work beside an enemy far from home waits until the enemy is gone or the player orders it. Without this a colony of 100 went
+// 140 m, one or two at a time, to fetch the bodies, bows and stone that lay in front of a temple's guards, and most who went
+// were killed there (soak, 384 seed 7 day 1). Work on a living creature (hunting, taming) is not held back.
+bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
+    const entt::registry& reg = things_.registry();
+    if (!farDanger_) {
+        return false;
+    }
+    if (const Faction* side = reg.try_get<Faction>(pawn); side != nullptr && side->id != kPlayerFaction) {
+        return false;
+    }
+    if (c.target.thing != kNoEntity) {
+        if (const Health* health = reg.try_get<Health>(c.target.thing); health != nullptr && !health->dead) {
+            return false;
+        }
+    }
+    CellPos cell = c.target.cell;
+    if (c.target.thing != kNoEntity) {
+        const Position* pos = reg.try_get<Position>(c.target.thing);
+        if (pos == nullptr) {
+            return false;
+        }
+        cell = cellOf(*pos);
+    }
+    return farDanger_(static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f);
+}
+
+bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered) {
     entt::registry& reg = things_.registry();
     const CellPos at = cellOf(reg.get<Position>(pawn));
     std::make_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
@@ -1816,6 +1882,9 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
         if (dutyWork >= 0 &&
             !fieldCare_->dutyAllows(pawn, c.target, c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing)) : c.target.cell)) {
             continue;  // under fire: not now
+        }
+        if (!ordered && dutyWork < 0 && workInFarDanger(pawn, c)) {
+            continue;
         }
         const CellPos targetCell = c.hasReach ? c.reach
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
@@ -1904,7 +1973,7 @@ bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out)
         candidates_[kept++] = c;
     }
     candidates_.resize(kept);
-    return pickCandidate(pawn, out, -1);
+    return pickCandidate(pawn, out, -1, true);
 }
 
 void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found) {
@@ -2050,7 +2119,7 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
         endJob(pawn, JobEnd::Interrupted, "ordered to work here");
     }
     Job job;
-    if (!pickCandidate(pawn, job, -1)) {
+    if (!pickCandidate(pawn, job, -1, true)) {
         error = "the pawn can't get to that work (or someone else has it)";
         return false;
     }
@@ -3205,6 +3274,7 @@ void JobSystem::forget(Entity thing) {
 bool JobSystem::afterLoad(std::string& error) {
     entt::registry& reg = things_.registry();
     reservations_.clear();
+    contested_.clear();
     std::vector<Entity> workers;
     for (const Entity pawn : reg.view<Worker>()) {
         workers.push_back(pawn);
@@ -3218,6 +3288,9 @@ bool JobSystem::afterLoad(std::string& error) {
             // Two jobs on one target can happen in play (reserve() lets the later one take over), so a file with
             // two is not a bad file: the job that started later keeps the reservation, as it did.
             const auto placed = reservations_.emplace(held[i], pawn);
+            if (!placed.second && placed.first->second != pawn) {
+                contested_.insert(held[i]);
+            }
             if (!placed.second && reg.get<Worker>(placed.first->second).job.startedAt <= job.startedAt) {
                 placed.first->second = pawn;
             }

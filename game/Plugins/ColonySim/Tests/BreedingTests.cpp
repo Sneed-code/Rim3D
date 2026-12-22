@@ -879,6 +879,46 @@ TEST_CASE("Breeding: a calf keeps near its mother, and the link survives a save"
     CHECK(y->mother == cow);
 }
 
+TEST_CASE("Breeding: young that set off after their mother in the same second go in the same order after a load") {
+    // Two foals asked for their ways in the registry's order, another one after a load, and the game drifted (soak, 384 seed 12 day 11).
+    BreedFixture f;
+    f.sim.setOutdoorOverride(10.0f);
+    const Entity cow = f.tame("Cow", CellPos{20, 20, 0}, 1);
+    BREED_REQUIRE(cow != kNoEntity);
+    const bool pregnant = f.br().makePregnant(cow, 3, f.sim.time().seconds + 60);
+    BREED_REQUIRE(pregnant);
+    f.runFed(180);
+    std::vector<Entity> young;
+    for (const Entity e : f.reg().view<Young>()) {
+        young.push_back(e);
+    }
+    BREED_REQUIRE(young.size() == 3);
+    // Months of births and deaths leave them in any order.
+    std::sort(young.begin(), young.end());
+    const std::vector<Entity> order = {young[1], young[0], young[2]};
+    for (const Entity& e : order) {
+        const Young link = f.reg().get<Young>(e);
+        f.reg().remove<Young>(e);
+        f.reg().emplace<Young>(e, link);
+        f.reg().get<Position>(e) = Position{12.5f + 3.0f * static_cast<float>(&e - &order[0]), 20.5f, 0};
+    }
+    f.reg().get<Position>(cow).x = 45.5f;
+    f.reg().get<Position>(cow).y = 20.5f;
+    for (int y = 10; y <= 30; ++y) {
+        f.sim.things().spawn("Wall", CellPos{30, y, 0});  // no straight way: they have to ask for one
+    }
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), breedDefs());
+    BREED_REQUIRE(loaded.sim != nullptr);
+    loaded.sim->setOutdoorOverride(10.0f);  // a test aid, not saved
+    bool same = true;
+    for (int i = 0; i < 600 && same; ++i) {
+        f.sim.step();
+        loaded.sim->step();
+        same = f.sim.stateHash() == loaded.sim->stateHash();
+    }
+    CHECK(same);
+}
+
 TEST_CASE("Breeding: goats give 12 milk every 3 days, camels 18 every 2, caribou 10 every 2, and a muffalo none") {
     BreedFixture f;
     const Entity goat = f.tame("Goat", CellPos{20, 20, 0}, 1);

@@ -55,7 +55,8 @@ map's terrain is made again from the seed on loading and buildings would not fit
   damage. Within `spotM` and in sight, each look has `spotChance` of finding one; a found trap is walked round. The snapshot leaves out traps nobody has found, so the game does not draw them.
 - **Turrets** run on the place's own generator: wreck that and they stop.
 - **Guards** (`SitePost`) are bought with threat points: raiders, dead machines, insects, or nobody. They stand at ease
-  until they see or hear somebody (stealth.md), and don't sound the colony's raid alarm before that.
+  until they see or hear somebody (stealth.md), and don't sound the colony's raid alarm before that. Roused, they only call up colonists within
+  `sightRange` (60 m) of them; the rest of the colony works on. The player's own alarm button still calls everybody.
 - **Clues** are read by walking up to them.
 - **Cleared**: somebody reached the deepest room and no guard is left standing.
 
