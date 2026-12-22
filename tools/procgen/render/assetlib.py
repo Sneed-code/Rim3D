@@ -115,7 +115,7 @@ class Nodes:
         n = self.new("ShaderNodeMix", data_type="RGBA", blend_type=mode)
         for sock, v in ((n.inputs[0], fac), (n.inputs[6], a), (n.inputs[7], b)):
             if isinstance(v, (int, float)):
-                sock.default_value = v
+                sock.default_value = v if sock is n.inputs[0] or sock.type == "VALUE" else (v, v, v, 1.0)
             elif isinstance(v, (tuple, list)):
                 sock.default_value = (*v, 1.0)[:4]
             else:

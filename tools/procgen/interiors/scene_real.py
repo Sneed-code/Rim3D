@@ -802,5 +802,5 @@ else:
     else:
         c = [float(v) for v in want.split(",")]
     A.camera(c[:3], c[3:6], c[6])
-A.auto_expose(float(os.environ.get("BRIGHT", "0.42")), tries=3)
+A.auto_expose(float(os.environ.get("BRIGHT", "0.42")), tries=5)
 A.render(OUT)

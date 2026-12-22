@@ -157,8 +157,8 @@
   "fillPercent": 0.25,
   "visual": {
    "meshes": [
-    "/Game/Rim3D/Generated/Trees/Forest_TreeFern_A/SM_Forest_TreeFern_A.SM_Forest_TreeFern_A",
-    "/Game/Rim3D/Generated/Trees/Forest_TreeFern_B/SM_Forest_TreeFern_B.SM_Forest_TreeFern_B"
+    "/Game/Megascans/3D_Plants/AlexandraPalm/SM_AlexandraPalm_01.SM_AlexandraPalm_01",
+    "/Game/Megascans/3D_Plants/AlexandraPalm/SM_AlexandraPalm_03.SM_AlexandraPalm_03"
    ],
    "fitHeight": 3.2,
    "windDistance": 80,
@@ -213,7 +213,7 @@
    "meshes": [
     "/Game/Megascans/3D_Plants/Taro/SM_Taro_01.SM_Taro_01",
     "/Game/Megascans/3D_Plants/Taro/SM_Taro_06.SM_Taro_06",
-    "/Game/Megascans/3D_Plants/Xanadu/SM_Xanadu_01.SM_Xanadu_01"
+    "/Game/Megascans/3D_Plants/Taro/SM_Taro_03.SM_Taro_03"
    ],
    "fitHeight": 1.25,
    "windDistance": 60,
@@ -294,9 +294,7 @@
   "fillPercent": 0.25,
   "visual": {
    "meshes": [
-    "/Game/Megascans/3D_Plants/MileAMinuteVine/SM_MileAMinuteVine_01.SM_MileAMinuteVine_01",
-    "/Game/Megascans/3D_Plants/RubberBush/SM_RubberBush_01.SM_RubberBush_01",
-    "/Game/Megascans/3D_Plants/EnglishIvy/SM_EnglishIvy_01.SM_EnglishIvy_01"
+    "/Game/Megascans/3D_Plants/ArrowheadPlant/SM_ArrowheadPlant_01.SM_ArrowheadPlant_01"
    ],
    "fitHeight": 1.1,
    "windDistance": 55,
@@ -335,8 +333,8 @@
   "fillPercent": 0.15,
   "visual": {
    "meshes": [
-    "/Game/Megascans/3D_Plants/ToadRush/SM_ToadRush_01.SM_ToadRush_01",
-    "/Game/Megascans/3D_Plants/RibbonGrass/SM_RibbonGrass_01.SM_RibbonGrass_01"
+    "/Game/Megascans/3D_Plants/KikuyuGrass/SM_KikuyuGrass_08.SM_KikuyuGrass_08",
+    "/Game/Megascans/3D_Plants/KikuyuGrass/SM_KikuyuGrass_11.SM_KikuyuGrass_11"
    ],
    "fitHeight": 1.15,
    "windDistance": 50,

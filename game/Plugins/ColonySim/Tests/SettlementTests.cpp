@@ -307,3 +307,30 @@ TEST_CASE("a trade or gift on another map names its tile, and replays keep it") 
     }
     CHECK(refused);
 }
+
+TEST_CASE("a walled settlement has houses with real rooms, doors to walk through and windows") {
+    Sim colony(settlementColonySettings(), settlementDefs());
+    const int tile = settlementTileOf(colony, "FrayCompact");
+    SETTLEMENT_REQUIRE(tile >= 0);
+    auto map = settlementMap(colony, tile);
+    int windows = 0;
+    int floors = 0;
+    for (int y = 0; y < map->map().height(); ++y) {
+        for (int x = 0; x < map->map().width(); ++x) {
+            windows += map->windows().at(CellPos{x, y, 0}) != nullptr ? 1 : 0;
+        }
+    }
+    for (const char* floor : {"WoodFloor", "StoneTile", "Concrete", "PackedDirt", "Flagstone"}) {
+        const DefId id = settlementDefs().idOf("Terrain", floor);
+        for (int y = 0; id.valid() && y < map->map().height(); ++y) {
+            for (int x = 0; x < map->map().width(); ++x) {
+                floors += map->floors().at(CellPos{x, y, 0}) == id ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE("walls " << settlementCount(*map, "Wall") << " doors " << settlementCount(*map, "Door") << " beds "
+                     << settlementCount(*map, "Bed") << " windows " << windows << " floors " << floors);
+    CHECK(windows >= 8);
+    CHECK(floors >= 150);
+    CHECK(settlementCount(*map, "Door") >= 8);
+}

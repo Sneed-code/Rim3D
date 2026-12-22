@@ -760,7 +760,7 @@
       "id": "pgpi2ep0",
       "name": "Tiles",
       "path": "Megascans/urban_surface/tiles_pgpi2ep0_4k/",
-      "tileMetres": 1.5,
+      "tileMetres": 0.75,
       "roughness": 0.34,
       "resolution": "4K",
       "maps": [

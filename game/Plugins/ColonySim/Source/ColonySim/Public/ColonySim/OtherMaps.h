@@ -41,6 +41,11 @@ struct SettlementRules {
         bool beds = false;                // beds along two walls
         std::vector<std::string> things;  // Things defNames, put inside in this order
     };
+    // A house planned by the interior generator (InteriorRules buildingTypes) and how often it is picked.
+    struct House {
+        std::string type;
+        float weight = 1.0f;
+    };
     int baseSizeMin = 34;  // cells a side of the base (recalled from RimWorld's settlement generator)
     int baseSizeMax = 38;
     int residentsMin = 8;  // ours
@@ -51,6 +56,8 @@ struct SettlementRules {
     std::map<std::string, std::vector<std::string>> furnitureStuff;
     std::vector<std::string> perimeterTechLevels;  // factions of these tech levels wall their base in
     std::vector<Room> rooms;
+    std::vector<House> houses;      // for the walled-in factions; none: rooms are used instead
+    std::map<std::string, std::string> houseStandIns;  // InteriorProps key -> the Things def that stands in for it
     std::vector<std::string> yard;  // put in the yard, beside the trader's spot
     static SettlementRules read(const DefDatabase& defs);
 };
