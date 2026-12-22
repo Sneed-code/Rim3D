@@ -1313,6 +1313,36 @@
       "loop": false,
       "comment": "Video mocap (omni_74_dismount_horse_trim, 4.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DismountHorse/DismountHorse.fbx"
+    },
+    {
+      "name": "PairProposal",
+      "fbx": "game/Saved/Mocap/PairProposal/PairProposal.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_70_pair_proposal, 9.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairProposalPartner starts [0.208, -1.054] m away.",
+      "source": "project files Mocap/clean/PairProposal/PairProposal.fbx",
+      "pair": {
+        "initiator": "PairProposal",
+        "partner": "PairProposalPartner",
+        "offset": [
+          0.208,
+          -1.054
+        ]
+      }
+    },
+    {
+      "name": "PairProposalPartner",
+      "fbx": "game/Saved/Mocap/PairProposalPartner/PairProposalPartner.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_70_pair_proposal, 9.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairProposal: play both from the same spot and facing.",
+      "source": "project files Mocap/clean/PairProposalPartner/PairProposalPartner.fbx",
+      "pair": {
+        "initiator": "PairProposal",
+        "partner": "PairProposalPartner",
+        "offset": [
+          0.208,
+          -1.054
+        ]
+      }
     }
   ],
   "sets": [
