@@ -15,7 +15,7 @@ class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
 class UAnimSequence;
-namespace colony { struct ThingView; }
+namespace colony { struct AnimalLook; struct ThingView; }
 
 /** What an animal is doing, from the snapshot (the sim has no pose of its own). */
 enum class ESimAnimalPose : uint8
@@ -30,7 +30,8 @@ enum class ESimAnimalPose : uint8
 	Shoot,   // a shot (models with a Shoot clip), played once
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
-	Alert    // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
+	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
+	Rest     // an animal lying about (its Rest clip, else the idle)
 };
 
 /**
@@ -245,6 +246,16 @@ private:
 	FLinearColor ChitinColour = FLinearColor::White;
 	float FieldDebt = 0.0f;
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
+	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
+	void TintCoat(const colony::AnimalLook& Look);
+	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
+	/** Material slots tinted, with the colour each had. */
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> CoatMaterials;
+	TArray<FLinearColor> CoatHad;
+	TArray<FName> CoatParams;
+	bool bCoatTried = false;
 	int32 Flinches = 0;
 	/**
 	 * A dead animal falls limp (sneed 2026-12-10: "animals ragdoll when died but have weight"): the wreck's ragdoll on its
@@ -277,6 +288,9 @@ public:
 	FBox GetCarcassFrozenBox() const { return CarcassFrozenBox; }
 	FLinearColor GetChitinColour() const { return ChitinColour; }
 	bool IsChitinTinted() const { return bChitinTinted; }
+	/** The coat tint it wears and how many of its materials took it (for the smoke test; 0: the model has no such colour). */
+	FLinearColor GetCoatTint() const { return CoatTint; }
+	int32 GetCoatMaterials() const { return CoatMaterials.Num(); }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
 	int32 GetLimbsThrown() const { return LimbsThrown; }
 	bool IsWreck() const { return bWrecked; }

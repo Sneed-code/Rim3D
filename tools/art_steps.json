@@ -239,10 +239,19 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/leopard_glb.py", "--"]}]
     },
     {
+      "name": "animal-wild-prep",
+      "what": "Clean the free animal models into GLBs with one body, real size and every movement (assets/raw/sketchfab/rim3d-animals-3)",
+      "inputs": ["tools/animals/wild_prep.py", "assets/animal_art.json"],
+      "after": ["animal-glb-join"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/sketchfab/rim3d-animals-3/clean"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/wild_prep.py", "--"]}]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["animal-glb-join", "codex-models", "cobra-bake", "leopard-glb"],
+      "after": ["animal-glb-join", "animal-wild-prep", "codex-models", "cobra-bake", "leopard-glb"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },

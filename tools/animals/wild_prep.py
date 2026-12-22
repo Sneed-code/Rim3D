@@ -1,0 +1,527 @@
+"""Turns the real animal models of assets/animal_art.json that have a `prep` block into clean GLBs the AnimalArt
+commandlet imports as they are (docs/design/animals.md "Prepared models").
+
+Why: the free Sketchfab and Fab animals come in every shape: skeletons in centimetres under a 0.01 node, loose eyes and
+stray plants, half a million triangles, one long clip, a walk but no idle. Each one gets the same treatment:
+
+  - parts named in `drop` (by material) and the importer's helpers go; the rest is joined into one skinned mesh
+  - it is thinned to `tris` triangles, its textures to 2048 px
+  - it is turned to face the same way (`turn`, degrees), stood on the ground over its origin, and scaled to `lengthM`
+    metres, nose to tail, with every node's scale at 1
+  - each clip in `clips` is played and written again on the clean skeleton, by its role (Idle, Walk ...): a clip's name,
+    or {"from": name, "frames": [first, last], "slow": times slower, "pingpong": true} for a piece of one
+    A clip may also be made from another: "graze" {"neck": [bones, the head last], "to": 0.1} bows the neck until the
+    muzzle is that share of the animal's height off the ground, "gait" {"legs": [[pivot, knee, foot, phase, more bones
+    ...]], "swing": degrees, "lift": degrees, "seconds": a stride, "sprawl": true for a lizard, "wave": [spine bones]}
+    walks a model that came without a walk. Bones are named by the end of their name.
+  - a clip that carries the body forward is put back on the spot
+  - `recolour` {"grey": 0..1, "gain": n, "tint": [r, g, b]} works on the colour map (the brown bear's into a polar bear)
+
+It prints how far each walk and run clip carries the feet a second: put those in `walkCm` and `gallopCm`.
+
+  blender -b --factory-startup -P tools/animals/wild_prep.py -- [--check] [model ...]
+
+Art step `animal-wild-prep` runs it for every model whose file is missing or older than its source.
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+FPS = 30
+
+
+def say(*words):
+    print("wild_prep:", *words, flush=True)
+
+
+def load(path):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = FPS
+    kind = path.lower().rsplit(".", 1)[-1]
+    if kind == "blend":
+        bpy.ops.wm.open_mainfile(filepath=path)
+        bpy.context.scene.render.fps = FPS
+    elif kind == "fbx":
+        bpy.ops.import_scene.fbx(filepath=path)
+    else:
+        bpy.ops.import_scene.gltf(filepath=path)
+
+
+def skinned(obj):
+    return obj.type == "MESH" and any(m.type == "ARMATURE" for m in obj.modifiers)
+
+
+def clear_tracks():
+    for obj in bpy.context.scene.objects:
+        if obj.animation_data:
+            for track in obj.animation_data.nla_tracks:
+                track.mute = True
+
+
+def play(name):
+    """Puts the clip on every object it moves; returns its first and last frame."""
+    actions = [a for a in bpy.data.actions if a.name.split("|")[-1].strip() == name]
+    if not actions:
+        actions = [a for a in bpy.data.actions if a.name.endswith(name)]
+    if not actions:
+        raise SystemExit("no clip %r; it has %s" % (name, sorted(a.name for a in bpy.data.actions)))
+    action = min(actions, key=lambda a: len(a.name))
+    for obj in bpy.context.scene.objects:
+        data = obj.animation_data
+        if data is None:
+            continue
+        slot = None
+        for track in data.nla_tracks:
+            for strip in track.strips:
+                if strip.action == action:
+                    slot = strip.action_slot
+        if slot is not None:
+            data.action = action
+            data.action_slot = slot
+        elif len(data.nla_tracks) == 0 and obj.type == "ARMATURE":
+            data.action = action
+            if data.action_slot is None and action.slots:
+                data.action_slot = action.slots[0]
+        elif len(data.nla_tracks):
+            data.action = None
+    first, last = action.frame_range
+    return first, last
+
+
+def world_poses(arm, times):
+    """Each bone's matrix in the world at each time (frames)."""
+    scene = bpy.context.scene
+    out = []
+    for t in times:
+        scene.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+        graph = bpy.context.evaluated_depsgraph_get()
+        eva = arm.evaluated_get(graph)
+        world = eva.matrix_world.copy()
+        out.append([world @ bone.matrix for bone in eva.pose.bones])
+    return out
+
+
+def recolour(rules):
+    done = set()
+    for mat in bpy.data.materials:
+        if mat.node_tree is None:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type != "TEX_IMAGE" or node.image is None or node.image.name in done:
+                continue
+            if not any(link.to_socket.name == "Base Color" for sock in node.outputs for link in sock.links):
+                continue
+            image = node.image
+            px = np.empty(len(image.pixels), dtype=np.float32)
+            image.pixels.foreach_get(px)
+            px = px.reshape(-1, 4)
+            luma = px[:, :3] @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+            grey = float(rules.get("grey", 0.0))
+            rgb = px[:, :3] * (1.0 - grey) + luma[:, None] * grey
+            # A lift that keeps the darkest places (nose, eyes, claws) dark.
+            floor = float(rules.get("floor", 0.0))
+            keep = np.clip((luma - floor) / 0.06, 0.0, 1.0)[:, None]
+            lifted = np.power(np.clip(rgb, 0.0, 1.0), float(rules.get("gamma", 1.0))) * float(rules.get("gain", 1.0))
+            lifted *= np.array(rules.get("tint", [1, 1, 1]), dtype=np.float32)
+            px[:, :3] = np.clip(px[:, :3] * (1.0 - keep) + lifted * keep, 0.0, 1.0)
+            image.pixels.foreach_set(px.ravel())
+            image.update()
+            image.pack()
+            done.add(image.name)
+    say("recoloured", sorted(done))
+
+
+def tidy_materials():
+    for image in bpy.data.images:
+        if image.size[0] > 2048 or image.size[1] > 2048:
+            big = max(image.size)
+            image.scale(max(1, image.size[0] * 2048 // big), max(1, image.size[1] * 2048 // big))
+            image.pack()
+    for mat in bpy.data.materials:
+        if mat.node_tree is None:
+            continue
+        for node in mat.node_tree.nodes:
+            if node.type != "BSDF_PRINCIPLED":
+                continue
+            strength = node.inputs.get("Emission Strength")
+            if strength is not None:
+                strength.default_value = 0.0
+            metal = node.inputs.get("Metallic")
+            if metal is not None:
+                for link in list(metal.links):
+                    mat.node_tree.links.remove(link)
+                metal.default_value = 0.0  # no animal is made of metal
+            rough = node.inputs.get("Roughness")
+            if rough is not None and not rough.is_linked and rough.default_value < 0.3:
+                rough.default_value = 0.7
+
+
+def foot_speed(poses, ground, size):
+    """Metres a second the lowest bones slide back while they are on the ground (an in-place walk's own speed)."""
+    points = np.array([[m.translation[:] for m in frame] for frame in poses])  # frames x bones x 3
+    if len(points) < 3:
+        return 0.0
+    low = points[:, :, 2].min(axis=0)
+    moves = np.ptp(points[:, :, 1], axis=0)
+    feet = [b for b in range(points.shape[1]) if low[b] < ground + 0.12 * size[2] and moves[b] > 0.04 * size[1]]
+    speeds = []
+    for b in feet:
+        z = points[:, b, 2]
+        y = points[:, b, 1]
+        down = z < z.min() + 0.25 * max(np.ptp(z), 1e-6)
+        for i in range(len(y) - 1):
+            if down[i] and down[i + 1] and y[i + 1] > y[i]:  # it faces -Y, so a planted foot slides to +Y
+                speeds.append((y[i + 1] - y[i]) * FPS)
+    return float(np.median(speeds)) if speeds else 0.0
+
+
+def turned(pose, names, pivot, axis, degrees):
+    """Turns these bones about a point of the world."""
+    move = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(degrees), 4, axis) @ Matrix.Translation(-pivot)
+    for n in names:
+        pose[n] = move @ pose[n]
+
+
+class Rig:
+    """The bones by the end of their names, and who hangs from whom."""
+
+    def __init__(self, arm):
+        self.names = [b.name for b in arm.data.bones]
+        self.under = {b.name: [b.name] + [c.name for c in b.children_recursive] for b in arm.data.bones}
+
+    def bone(self, end):
+        found = [n for n in self.names if n == end] or [n for n in self.names if n.endswith(end)]
+        if len(found) != 1:
+            raise SystemExit("%d bones end in %r: %s" % (len(found), end, self.names))
+        return found[0]
+
+
+def graze(rig, frames, rules, tall):
+    """Bows the neck until the muzzle is near the ground, with a slow nibble."""
+    neck = [rig.bone(n) for n in rules["neck"]]
+    head = neck[-1]
+    share = rules.get("share", [1.0] * len(neck))  # how much of the bow each joint takes
+    share = [x / sum(share) for x in share]
+    muzzle = rules.get("muzzle", 0.0)  # metres from the head joint to the mouth, along the way it faces
+    out = []
+    angle = None
+    for i, frame in enumerate(frames):
+        def bowed(degrees):
+            pose = {n: m.copy() for n, m in frame.items()}
+            for n, part in zip(neck, share):
+                turned(pose, rig.under[n], pose[n].translation.copy(), "X", degrees * part)
+            return pose
+
+        def mouth(degrees):
+            pose = bowed(degrees)
+            ahead = Matrix.Rotation(math.radians(degrees), 3, "X") @ Vector((0.0, -muzzle, -0.35 * muzzle))
+            return pose[head].translation.z + ahead.z
+
+        if angle is None:
+            low, high = 0.0, float(rules.get("most", 150.0))
+            for _ in range(24):
+                angle = (low + high) / 2
+                if mouth(angle) > float(rules.get("to", 0.06)) * tall:
+                    low = angle
+                else:
+                    high = angle
+        nibble = 0.05 * angle * math.sin(2.0 * math.pi * i / len(frames) * round(len(frames) / FPS))
+        out.append(bowed(angle + nibble))
+    return out
+
+
+def gait(rig, base, rules):
+    """A walk cycle for a model that has none: each leg swings about its hip and folds as it comes forward."""
+    count = int(round(float(rules["seconds"]) * FPS))
+    swing, lift = float(rules["swing"]), float(rules["lift"])
+    planted = float(rules.get("planted", 0.62))
+    sprawl = bool(rules.get("sprawl"))
+    legs = [[rig.bone(leg[0]), rig.bone(leg[1]), rig.bone(leg[2]), float(leg[3]), [rig.bone(n) for n in leg[4:]]] for leg in rules["legs"]]
+    wave = [rig.bone(n) for n in rules.get("wave", [])]
+    reach = float(np.mean([(base[hip].translation - base[foot].translation).length for hip, _, foot, _, _ in legs]))
+
+    def lean(leg):
+        d = base[leg[2]].translation - base[leg[0]].translation
+        return math.degrees(math.atan2(d.y, abs(d.x) if sprawl else -d.z))
+
+    frames = []
+    for i in range(count + 1):
+        pose = {n: m.copy() for n, m in base.items()}
+        t = i / count
+        for k, n in enumerate(wave):
+            turned(pose, rig.under[n], pose[n].translation.copy(), "Z",
+                   float(rules.get("bend", 6.0)) * math.sin(2.0 * math.pi * (t - 0.12 * k)))
+        for k, leg in enumerate(legs):
+            hip, knee, foot, phase, more = leg
+            p = (t + phase) % 1.0
+            if p < planted:
+                angle, up = -swing + 2.0 * swing * p / planted, 0.0
+            else:
+                f = (p - planted) / (1.0 - planted)
+                angle, up = swing * math.cos(math.pi * f), lift * math.sin(math.pi * f)
+            # A model caught in mid stride: both legs of a pair swing about the middle of the two.
+            other = legs[k ^ 1]
+            angle += (lean(leg) + lean(other)) / 2 - lean(leg)
+            moved = rig.under[hip] + [n for m in more for n in rig.under[m] if n not in rig.under[hip]]
+            at = pose[hip].translation.copy()
+            if sprawl:
+                side = 1.0 if base[foot].translation.x > base[hip].translation.x else -1.0
+                turned(pose, moved, at, "Z", side * angle)
+                turned(pose, moved, at, "Y", -side * up)
+            else:
+                turned(pose, moved, at, "X", angle)
+                bent = rig.under[knee] + [n for m in more for n in rig.under[m] if n not in rig.under[knee]]
+                turned(pose, bent, pose[knee].translation.copy(), "X", up)
+        frames.append(pose)
+    speed = 2.0 * reach * math.sin(math.radians(swing)) / (planted * count / FPS)
+    return frames, speed
+
+
+def prepare(entry):
+    prep = entry["prep"]
+    model = entry["model"]
+    source = os.path.join(ROOT, prep["from"])
+    out = os.path.join(ROOT, entry["file"])
+    load(source)
+    scene = bpy.context.scene
+    clear_tracks()
+    drop = tuple(prep.get("drop", []))
+    for obj in list(scene.objects):
+        if obj.type in ("LIGHT", "CAMERA") or (obj.type == "MESH" and obj.name.startswith("Icosphere")):
+            bpy.data.objects.remove(obj)
+        elif obj.type == "MESH" and drop and any(m and m.name.startswith(drop) for m in obj.data.materials):
+            bpy.data.objects.remove(obj)
+    arm = max((o for o in scene.objects if o.type == "ARMATURE"), key=lambda o: len(o.data.bones))
+    for bone in arm.pose.bones:
+        bone.custom_shape = None
+    # Loose parts carried by a bone (eyes) become part of the skin, weighted to that bone.
+    for obj in [o for o in scene.objects if o.type == "MESH" and not skinned(o)]:
+        up = obj
+        while up is not None and not (up.parent == arm and up.parent_type == "BONE"):
+            up = up.parent
+        if up is None:
+            say(model, "leaves out the loose part", obj.name)
+            bpy.data.objects.remove(obj)
+            continue
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+        obj.vertex_groups.clear()
+        obj.vertex_groups.new(name=up.parent_bone).add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+
+    # Every clip as the world sees it, before anything is moved.
+    clips = {}
+    for role, what in prep["clips"].items():
+        what = {"from": what} if isinstance(what, str) else what
+        first, last = play(what["from"])
+        if "frames" in what:
+            first, last = first + what["frames"][0], first + what["frames"][1]
+        slow = float(what.get("slow", 1.0))
+        count = max(2, int(round((last - first) * slow)) + 1)
+        times = [first + (last - first) * i / (count - 1) for i in range(count)]
+        if what.get("pingpong"):
+            # There and back, easing at both ends, so it loops as a breath.
+            times = [first + (last - first) * (0.5 - 0.5 * math.cos(2.0 * math.pi * i / (2 * count - 2))) for i in range(2 * count - 1)]
+        clips[role] = world_poses(arm, times)
+    names = [b.name for b in arm.pose.bones]
+
+    # The bind pose, in the world: the mesh as its vertices are, the bones as the armature has them.
+    for obj in scene.objects:
+        if obj.animation_data:
+            obj.animation_data_clear()
+    for action in list(bpy.data.actions):
+        bpy.data.actions.remove(action)  # the new clips take their names
+    for bone in arm.pose.bones:
+        bone.matrix_basis = Matrix.Identity(4)
+    scene.frame_set(0)
+    bpy.context.view_layer.update()
+    old_world = arm.matrix_world.copy()
+    old_rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
+    meshes = [o for o in scene.objects if o.type == "MESH"]
+    worlds = {o.name: o.matrix_world.copy() for o in meshes + [arm]}
+    for obj in meshes + [arm]:
+        obj.parent = None
+    for obj in meshes + [arm]:
+        obj.matrix_world = worlds[obj.name]
+        if obj.type == "MESH" and obj.data.shape_keys:
+            # As it is drawn, not as it was sculpted (the anole breathes with a shape key).
+            obj.shape_key_add(name="Mixed", from_mix=True)
+            mixed = np.empty(len(obj.data.vertices) * 3, dtype=np.float32)
+            obj.data.shape_keys.key_blocks["Mixed"].data.foreach_get("co", mixed)
+            obj.shape_key_clear()
+            obj.data.vertices.foreach_set("co", mixed)
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+    for obj in list(scene.objects):
+        if obj != arm and obj not in meshes:
+            bpy.data.objects.remove(obj)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes + [arm]:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if len(meshes) > 1:
+        arm.select_set(False)
+        bpy.context.view_layer.objects.active = max(meshes, key=lambda o: len(o.data.vertices))
+        bpy.ops.object.join()
+    body = next(o for o in scene.objects if o.type == "MESH")
+    body.name = body.data.name = model
+    arm.name = arm.data.name = model + "Rig"
+    for mod in list(body.modifiers):
+        body.modifiers.remove(mod)
+    tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    want = int(prep.get("tris", 30000))
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    if tris > want * 1.05:
+        # Split seams are welded first, or thinning would tear the skin open along them.
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.remove_doubles(threshold=max(body.dimensions) * 1e-5)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        thin = body.modifiers.new("Thin", "DECIMATE")
+        thin.ratio = min(1.0, want / sum(len(p.vertices) - 2 for p in body.data.polygons))
+        bpy.ops.object.modifier_apply(modifier=thin.name)
+        if body.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bpy.ops.object.shade_smooth()
+    unbind = {n: (old_world @ old_rest[n]).inverted() for n in names}
+
+    # What each clip does to the skin, then the size, the turn and the place, from how it stands in its idle.
+    def drives(frame):
+        return {n: frame[i] @ unbind[n] for i, n in enumerate(names)}
+
+    coords = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
+    body.data.vertices.foreach_get("co", coords)
+    coords = coords.reshape(-1, 3)
+    groups = {g.index: g.name for g in body.vertex_groups}
+
+    def posed(frame):
+        moves = {n: np.array(m) for n, m in drives(frame).items()}
+        points = np.zeros((len(coords), 3))
+        total = np.zeros(len(coords))
+        by = {}
+        for v in body.data.vertices:
+            for g in v.groups:
+                by.setdefault(groups.get(g.group), []).append((v.index, g.weight))
+        for n, pulls in by.items():
+            if n in moves:
+                idx = np.array([i for i, _ in pulls])
+                w = np.array([x for _, x in pulls])
+                points[idx] += w[:, None] * (coords[idx] @ moves[n][:3, :3].T + moves[n][:3, 3])
+                total[idx] += w
+        loose = total < 1e-6
+        points[~loose] /= total[~loose][:, None]
+        points[loose] = coords[loose]
+        return points
+
+    turn = Matrix.Rotation(math.radians(float(prep.get("turn", 0.0))), 4, "Z")
+    stand = posed(clips["Idle"][0]) @ np.array(turn)[:3, :3].T
+    low, high = stand.min(axis=0), stand.max(axis=0)
+    size = high - low
+    scale = float(prep["lengthM"]) / max(size[0], size[1])
+    middle = Vector(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, np.percentile(stand[:, 2], 0.3)))
+    fix = Matrix.Scale(scale, 4) @ Matrix.Translation(-middle) @ turn
+
+    # The bind pose is moved the same way, and every clip follows it.
+    body.data.transform(fix)
+    arm.data.transform(fix)
+    fixed_rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
+    report = {}
+    rig = Rig(arm)
+    parents = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
+    order = [b.name for b in arm.data.bones]  # parents come first
+    arm.animation_data_create()
+    unfix = fix.inverted()
+    for role, frames in clips.items():
+        poses = []
+        for frame in frames:
+            d = drives(frame)
+            poses.append({n: (fix @ d[n] @ unfix) @ fixed_rest[n] for n in names})
+        what = prep["clips"][role] if isinstance(prep["clips"][role], dict) else {}
+        made = None
+        if "graze" in what:
+            poses = graze(rig, poses, what["graze"], size[2] * scale)
+        if "gait" in what:
+            poses, made = gait(rig, poses[0], what["gait"])
+        # A clip that walks off is put back on the spot: a steady share of the way taken from each frame.
+        first = np.mean([poses[0][n].translation[:2] for n in names], axis=0)
+        last = np.mean([poses[-1][n].translation[:2] for n in names], axis=0)
+        away = last - first
+        travelled = 0.0
+        if role in ("Walk", "Gallop") and np.hypot(*away) > 0.12 * float(prep["lengthM"]):
+            travelled = float(np.hypot(*away)) / ((len(poses) - 1) / FPS)
+            for i, pose in enumerate(poses):
+                back = Matrix.Translation((-away[0] * i / (len(poses) - 1), -away[1] * i / (len(poses) - 1), 0.0))
+                for n in names:
+                    pose[n] = back @ pose[n]
+        if role in ("Walk", "Gallop"):
+            speed = made or travelled or foot_speed([[p[n] for n in names] for p in poses], 0.0, size * scale)
+            report[role] = round(speed * 100)
+        action = bpy.data.actions.new(role)
+        action.use_fake_user = True
+        arm.animation_data.action = action
+        for i, pose in enumerate(poses):
+            for n in order:
+                up = parents[n]
+                rest = fixed_rest[up].inverted() @ fixed_rest[n] if up else fixed_rest[n]
+                here = pose[up].inverted() @ pose[n] if up else pose[n]
+                bone = arm.pose.bones[n]
+                loc, rot, scl = (rest.inverted() @ here).decompose()
+                bone.rotation_mode = "QUATERNION"
+                if i > 0 and rot.dot(bone.rotation_quaternion) < 0.0:
+                    rot.negate()
+                bone.location, bone.rotation_quaternion, bone.scale = loc, rot, scl
+                bone.keyframe_insert("location", frame=i)
+                bone.keyframe_insert("rotation_quaternion", frame=i)
+                if max(abs(s - 1.0) for s in scl) > 0.001 or i == 0:
+                    bone.keyframe_insert("scale", frame=i)
+        arm.animation_data.action = None
+        track = arm.animation_data.nla_tracks.new()
+        track.name = role
+        track.strips.new(role, 0, action).name = role
+        track.mute = True
+
+    skin = body.modifiers.new("Skin", "ARMATURE")
+    skin.object = arm
+    body.parent = arm
+    if "recolour" in prep:
+        recolour(prep["recolour"])
+    tidy_materials()
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_animation_mode="NLA_TRACKS",
+                              export_force_sampling=True, export_frame_range=False, export_image_format="JPEG", export_image_quality=88)
+    now = sum(len(p.vertices) - 2 for p in body.data.polygons)
+    say("MADE", json.dumps({"model": model, "tris": [tris, now], "bones": len(names), "size": [round(float(v * scale), 2) for v in size],
+                            "clips": {r: len(f) for r, f in clips.items()}, "speedCm": report, "mb": round(os.path.getsize(out) / 1e6, 1)}))
+
+
+def main():
+    with open(os.path.join(ROOT, "assets", "animal_art.json"), encoding="utf-8") as f:
+        art = json.load(f)
+    names = [a for a in ARGS if not a.startswith("--")]
+    failed = []
+    for entry in art["imports"]:
+        if "prep" not in entry or (names and entry["model"] not in names):
+            continue
+        source = os.path.join(ROOT, entry["prep"]["from"])
+        out = os.path.join(ROOT, entry["file"])
+        if not os.path.exists(source):
+            say("MISSING", entry["model"], entry["prep"]["from"])
+            failed.append(entry["model"])
+            continue
+        if not names and os.path.exists(out) and os.path.getmtime(out) > max(os.path.getmtime(source), os.path.getmtime(__file__)):
+            continue
+        prepare(entry)
+    if failed:
+        raise SystemExit("wild_prep: no source for " + ", ".join(failed))
+
+
+main()

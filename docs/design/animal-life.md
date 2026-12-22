@@ -1,5 +1,7 @@
 # Animal life (animals on the map)
 
+Newer: strolling, drinking, resting, alertness, stalking and looks are in [animal-ways.md](animal-ways.md), which wins.
+
 Code: `ColonySim/Animals.h`, `Private/Animals.cpp`. Tests: `Tests/AnimalTests.cpp`, the ctest
 `simrun_animals`. Rules: `data/defs/Rules/AnimalRules.json` (all ours). Stage 2 task N1. The animal
 data is [animals.md](animals.md) (D5); hunting and butchering are [hunting.md](hunting.md) (N2); taming, breeding and fighting are N3 to N5.

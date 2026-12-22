@@ -164,7 +164,7 @@ TEST_CASE("Animal fights: gunfire frightens animals nearby, not a wolf, and a he
     const Entity deerA = fightSpawn(*sim, "Deer", 40, 40);
     const Entity deerB = fightSpawn(*sim, "Deer", 42, 41);
     const Entity farDeer = fightSpawn(*sim, "Deer", 85, 85);
-    const Entity wolf = fightSpawn(*sim, "TimberWolf", 38, 42);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 24, 42);  // too far off for the deer to mind it
     const Entity shooter = fightColonist(*sim, 30, 40, "Gun_AssaultRifle");
     const Entity target = fightColonist(*sim, 30, 20);
     FIGHT_REQUIRE((deerA != kNoEntity && deerB != kNoEntity && farDeer != kNoEntity && wolf != kNoEntity && shooter != kNoEntity && target != kNoEntity));
@@ -386,7 +386,7 @@ TEST_CASE("Animal fights: saving in the middle of a hunt and loading plays on th
     fightAnimal(*sim, wolf).foodAt = sim->time().seconds;
     sim->animals().enrage(boar, AnimalTemper::Manhunter, colonist);
     sim->stepMany(40);
-    FIGHT_REQUIRE(fightAnimal(*sim, wolf).mode == AnimalMode::Chase);
+    FIGHT_REQUIRE((fightAnimal(*sim, wolf).mode == AnimalMode::Chase || fightAnimal(*sim, wolf).mode == AnimalMode::Stalk));
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, defs);
     FIGHT_REQUIRE(loaded.sim != nullptr);
