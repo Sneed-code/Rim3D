@@ -151,6 +151,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 			{TEXT("Manage areas"), EHudScreen::Areas, TEXT("Make allowed areas and paint them on the map")},
 			{TEXT("Medical"), EHudScreen::Medical, TEXT("Health, medical care and operations of colonists and prisoners")},
 			{TEXT("Prisoners"), EHudScreen::Prisoners, TEXT("What wardens do with each prisoner, and prison beds")},
+			{TEXT("Defence"), EHudScreen::Defence, TEXT("Who fights, heals or takes shelter when the alarm sounds, where they stand, and your mortars")},
 		};
 		for (const auto& Manager : Managers)
 		{

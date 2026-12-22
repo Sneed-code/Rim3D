@@ -79,6 +79,8 @@ enum class EOrderTool : uint8
 	BlueprintPaste,
 	/** Clicks: the road tools (URoadSubsystem: draw a road through points, add a crossing, repair, remove). */
 	Road,
+	/** A click: picks a place or a thing for UDefensePanelSubsystem (where a mortar aims, a defender's post, the shelter). */
+	PanelPick,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */

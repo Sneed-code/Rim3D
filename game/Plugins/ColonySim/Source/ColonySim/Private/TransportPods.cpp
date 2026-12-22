@@ -287,8 +287,8 @@ bool TransportPodSystem::canBoard(Entity pawn, std::string& error) const {
     return true;
 }
 
-bool TransportPodSystem::load(const std::vector<Entity>& pods, const std::vector<Entity>& pawns, const std::vector<Entity>& items,
-                              int& id, std::string& error) {
+bool TransportPodSystem::checkLoad(const std::vector<Entity>& pods, const std::vector<Entity>& pawns, const std::vector<Entity>& items,
+                                   PodGroup& g, std::string& error) const {
     if (pods.empty()) {
         error = "name at least one transport pod";
         return false;
@@ -297,8 +297,8 @@ bool TransportPodSystem::load(const std::vector<Entity>& pods, const std::vector
         error = "nothing to load";
         return false;
     }
-    entt::registry& reg = things_.registry();
-    PodGroup g;
+    const entt::registry& reg = things_.registry();
+    g = PodGroup{};
     g.id = nextGroup_;
     for (const Entity pod : pods) {
         if (!isPod(pod) || !things_.spawned(pod)) {
@@ -356,6 +356,15 @@ bool TransportPodSystem::load(const std::vector<Entity>& pods, const std::vector
         return false;
     }
     g.spot = cellOf(reg.get<Position>(g.pods.front()));
+    return true;
+}
+
+bool TransportPodSystem::load(const std::vector<Entity>& pods, const std::vector<Entity>& pawns, const std::vector<Entity>& items,
+                              int& id, std::string& error) {
+    PodGroup g;
+    if (!checkLoad(pods, pawns, items, g, error)) {
+        return false;
+    }
     id = g.id;
     ++nextGroup_;
     groups_.push_back(std::move(g));
@@ -382,8 +391,13 @@ bool TransportPodSystem::cancel(int id, std::string& error) {
     return true;
 }
 
-bool TransportPodSystem::launch(int id, int tile, PodArrival arrival, CellPos cell, std::string& error) {
-    PodGroup* g = findMut(id);
+double TransportPodSystem::flightSeconds(int tiles) const {
+    return rimWorldTicksToSeconds(std::max(rules_.minFlightTicks, rules_.ticksPerTile * static_cast<double>(tiles)));
+}
+
+bool TransportPodSystem::checkLaunch(int id, int tile, std::vector<Entity>& launchers, double& fuel, std::string& error) const {
+    launchers.clear();
+    const PodGroup* g = find(id);
     if (g == nullptr) {
         error = "no such pod group";
         return false;
@@ -396,8 +410,8 @@ bool TransportPodSystem::launch(int id, int tile, PodArrival arrival, CellPos ce
     const int to = tile < 0 ? from : tile;
     const int tiles = distance(from, to);
     const double need = std::max(rules_.minFuel, rules_.fuelPerTile * static_cast<double>(tiles));
-    entt::registry& reg = things_.registry();
-    std::vector<Entity> launchers;
+    fuel = need;
+    const entt::registry& reg = things_.registry();
     for (const Entity pod : g->pods) {
         const Entity launcher = launcherOf(pod);
         if (launcher == kNoEntity) {
@@ -411,6 +425,19 @@ bool TransportPodSystem::launch(int id, int tile, PodArrival arrival, CellPos ce
         }
         launchers.push_back(launcher);
     }
+    return true;
+}
+
+bool TransportPodSystem::launch(int id, int tile, PodArrival arrival, CellPos cell, std::string& error) {
+    std::vector<Entity> launchers;
+    double need = 0.0;
+    if (!checkLaunch(id, tile, launchers, need, error)) {
+        return false;
+    }
+    PodGroup* g = findMut(id);
+    const int from = world_ != nullptr ? world_->startTile() : -1;
+    const int to = tile < 0 ? from : tile;
+    entt::registry& reg = things_.registry();
     PodFlight f;
     f.id = nextFlight_++;
     f.pods = static_cast<int>(g->pods.size());
@@ -418,7 +445,7 @@ bool TransportPodSystem::launch(int id, int tile, PodArrival arrival, CellPos ce
     f.to = to;
     f.arrival = arrival;
     f.cell = cell;
-    f.seconds = rimWorldTicksToSeconds(std::max(rules_.minFlightTicks, rules_.ticksPerTile * static_cast<double>(tiles)));
+    f.seconds = flightSeconds(distance(from, to));
     for (PodWalker& w : g->passengers) {
         if (w.walk == 3) {
             f.pawns.push_back(w.pawn);

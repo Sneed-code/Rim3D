@@ -148,6 +148,7 @@ private:
 	void BuildOutlandPhases();      // SmokeTestOutland.cpp
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
+	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp

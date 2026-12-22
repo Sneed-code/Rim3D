@@ -9,6 +9,10 @@
 
 #include "WorldScreenSubsystem.generated.h"
 
+namespace colony
+{
+	class Sim;
+}
 class USimSubsystem;
 class UTexture2D;
 
@@ -121,6 +125,9 @@ private:
 	int32 SeedInput = 42;
 	int32 Selected = -1;
 	int32 SimGeneration = -1;
+	/** The colony whose world is shown (only ever compared) and the map of it looked at, when the generation last changed. */
+	const colony::Sim* ShownColony = nullptr;
+	int32 ShownViewedTile = -1;
 	FWorldScreenStats Stats;
 	bool bNewGame = false;
 	/** Set by SetNewGame: the next draw picks a random valid site once. */

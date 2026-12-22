@@ -34,6 +34,7 @@
 #include "ColonyHudSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "BlueprintSubsystem.h"
+#include "DefensePanelSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PowersPanelSubsystem.h"
@@ -328,6 +329,7 @@ namespace
 			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
 			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
 			case EOrderTool::Road: return TEXT("Road");
+			case EOrderTool::PanelPick: return TEXT("PanelPick");
 			case EOrderTool::RoofArea: return TEXT("RoofArea");
 			case EOrderTool::NoRoofArea: return TEXT("NoRoofArea");
 			case EOrderTool::ClearRoofArea: return TEXT("ClearRoofArea");
@@ -1316,6 +1318,16 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 		return false;
 	}
 	const FSimPick Pick = PickGroundAt(Screen);
+	if (Tool == EOrderTool::PanelPick)
+	{
+		const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		const AOverseerPawn* Camera = Overseer ? Overseer->GetOverseerPawn() : nullptr;
+		if (UDefensePanelSubsystem* Defence = GetWorld()->GetSubsystem<UDefensePanelSubsystem>())
+		{
+			Defence->HandlePick(Camera ? Camera->PickAtScreenPosition(Screen) : FSimPick(), Pick);
+		}
+		return true;
+	}
 	UE_LOG(LogOrders, Log, TEXT("Left press at (%.0f, %.0f): tool %s, ground %s"), Screen.X, Screen.Y, OrdToolName(Tool),
 		Pick.Kind == ESimPickKind::Cell ? *FString::Printf(TEXT("cell %d, %d, %d"), Pick.Cell.x, Pick.Cell.y, Pick.Cell.level) : TEXT("none"));
 	if (Tool == EOrderTool::Road && Pick.Kind == ESimPickKind::Cell)
@@ -1801,6 +1813,8 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Blueprints->PasteAt(Cell);
 			}
 			break;
+		case EOrderTool::PanelPick:
+			break;  // the press itself was the pick
 		case EOrderTool::Stockpile:
 			Submit(colony::CreateStockpileCommand{Rect, colony::StoragePriority::Normal});
 			Say(FString::Printf(TEXT("Stockpile zone %d x %d"), Rect.sizeX, Rect.sizeY));
@@ -3566,9 +3580,9 @@ void UOrdersSubsystem::DrawWorkSpot(const colony::CellPos& Spot, const colony::C
 void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 {
 	UWorld* World = GetWorld();
-	if (Tool == EOrderTool::None || Tool == EOrderTool::BlueprintPaste || !bHasHover)
+	if (Tool == EOrderTool::None || Tool == EOrderTool::BlueprintPaste || Tool == EOrderTool::PanelPick || !bHasHover)
 	{
-		return;  // the paste's ghost is UBlueprintSubsystem's
+		return;  // the paste's ghost is UBlueprintSubsystem's, the pick's rings UDefensePanelSubsystem's
 	}
 	if (Tool == EOrderTool::Build)
 	{
