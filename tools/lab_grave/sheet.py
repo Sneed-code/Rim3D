@@ -174,7 +174,7 @@ if panel == "vats":
         lamp((x + .15, -1.5, 2.6), (x, 0, 1.0), 16, .5, (.80, .90, 1))
     lamp((0, -3, 3.2), (0, 1, 1), 130, 3, (.80, .88, 1))
     sky(.16)
-    camera((.0, -4.2, 1.62), (0, 0, 1.06), 28)
+    camera((-1.7, -4.3, 1.62), (-.12, 0, 1.06), 27)
 elif panel == "bench":
     room(7, 3)
     slab((2.6, .8, .06), (0, 0, .87), scan("Metal046B", .7, (1.9, 1.85, 1.75), .4))
@@ -206,7 +206,7 @@ elif panel == "grave":
     model("MassGrave", (2.0, .5, 0))
     lay("full", (2.0, .5, 0))
     sky(1.0, 180)
-    camera((-.5, 5.0, 1.75), (.0, 0, .42), 28)
+    camera((.1, 5.3, 1.75), (.05, 0, .42), 25)
 else:
     ground()
     fire = panel == "fire"
@@ -235,5 +235,5 @@ sc.render.image_settings.file_format = "JPEG"
 sc.render.image_settings.quality = 92
 sc.render.filepath = out
 if os.environ.get("LG_SMALL"):
-    sc.render.resolution_percentage = 50
+    sc.render.resolution_percentage = int(os.environ["LG_SMALL"])
 bpy.ops.render.render(write_still=True)
