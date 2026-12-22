@@ -850,17 +850,23 @@ void AircraftSystem::fireGun(Aircraft& a, const AircraftSpec& s, float tx, float
     float oy = 0.0f;
     float oz = 0.0f;
     bodyPoint(a, muzzles[m * 3], muzzles[m * 3 + 1], muzzles[m * 3 + 2], ox, oy, oz);
-    // The gun shoots along the turret: at the point that far along its aim (the turret lags a moving target).
+    // The gun shoots along the turret: at the point that far along its aim (the turret lags a moving target). Measured from
+    // the machine's middle, so guns set wide apart (a robot's shoulders) meet at the target and don't pass on both sides of it.
     float aimX = tx;
     float aimY = ty;
     float aimZ = tz;
     if (!rockets) {
-        const float dist = std::sqrt((tx - ox) * (tx - ox) + (ty - oy) * (ty - oy) + (tz - oz) * (tz - oz));
+        float mx = 0.0f;
+        float my = 0.0f;
+        float mz = 0.0f;
+        bodyPoint(a, 0.0f, 0.0f, muzzles[m * 3 + 2], mx, my, mz);
+        // Never nearer than a little past the muzzles: with someone right at the guns they would shoot across each other.
+        const float dist = std::max(4.0f, std::sqrt((tx - mx) * (tx - mx) + (ty - my) * (ty - my) + (tz - mz) * (tz - mz)));
         const float yaw = a.yaw + a.turretYaw;
         const float pitch = airRad(a.pitch) + a.gunPitch;
-        aimX = ox + std::cos(yaw) * std::cos(pitch) * dist;
-        aimY = oy + std::sin(yaw) * std::cos(pitch) * dist;
-        aimZ = oz + std::sin(pitch) * dist;
+        aimX = mx + std::cos(yaw) * std::cos(pitch) * dist;
+        aimY = my + std::sin(yaw) * std::cos(pitch) * dist;
+        aimZ = mz + std::sin(pitch) * dist;
     }
     const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
     const Entity launcher = a.rider;

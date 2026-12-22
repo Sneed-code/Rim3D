@@ -616,6 +616,67 @@ void FMakeHumanTwistNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseC
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+void FMakeHumanSuitNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	Root.Initialize(RequiredBones);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Upper[Side].Initialize(RequiredBones);
+		Lower[Side].Initialize(RequiredBones);
+		Hand[Side].Initialize(RequiredBones);
+		Thigh[Side].Initialize(RequiredBones);
+	}
+}
+
+bool FMakeHumanSuitNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	if (!Suit.changes() || !Root.IsValidToEvaluate(RequiredBones))
+	{
+		return false;
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		if (!Upper[Side].IsValidToEvaluate(RequiredBones) || !Lower[Side].IsValidToEvaluate(RequiredBones) || !Hand[Side].IsValidToEvaluate(RequiredBones) ||
+			!Thigh[Side].IsValidToEvaluate(RequiredBones))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const auto Pose = [&Output, &Container](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Container)); };
+	const FVector Lift(0.0, 0.0, 100.0 * Suit.sole);
+	FTransform RootT = Pose(Root);
+	RootT.AddToTranslation(Lift);
+	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
+	// Outward is the line from the right joint to the left one, so it turns with the chest and the hips in any pose.
+	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * Suit.arm);
+	const FVector HipsOut = (Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation()).GetSafeNormal() * (100.0 * Suit.leg);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const double Sign = Side == 0 ? 1.0 : -1.0;
+		const FTransform UpperNow = Pose(Upper[Side]);
+		FTransform UpperT = UpperNow;
+		UpperT.AddToTranslation(Lift + ShouldersOut * Sign);
+		FTransform LowerT = Pose(Lower[Side]);
+		LowerT.SetLocation(UpperT.GetLocation() + (LowerT.GetLocation() - UpperNow.GetLocation()) * Suit.armLength);
+		FTransform HandT = Pose(Hand[Side]);
+		HandT.SetLocation(UpperT.GetLocation() + (HandT.GetLocation() - UpperNow.GetLocation()) * Suit.armLength);
+		HandT.SetScale3D(HandT.GetScale3D() * Suit.hand);
+		FTransform ThighT = Pose(Thigh[Side]);
+		ThighT.AddToTranslation(Lift + HipsOut * Sign);
+		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), UpperT));
+		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), LowerT));
+		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), HandT));
+		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
 bool FMakeHumanLimpArmNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	return Alpha[0] > 0.0f || Alpha[1] > 0.0f;
@@ -1019,7 +1080,7 @@ void FMakeHumanSeatNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			continue;
 		}
 		// The ankle over the pad; the knee bends forward and out to that side (astride, not knock-kneed).
-		const FVector Goal = Feet[Side] + SeatUp * AnkleCm;
+		const FVector Goal = Feet[Side] + SeatUp * (AnkleCm + SoleCm);
 		FVector ToGoal = Goal - Root;
 		const double Want = ToGoal.Size();
 		const FVector Dir = ToGoal.GetSafeNormal(UE_SMALL_NUMBER, -SeatUp);
@@ -1984,6 +2045,21 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		ArmsIK.BreastR.BoneName = FName(TEXT("breast_r"));
 		ArmsIK.Alpha = 1.0f;
 	}
+	// A worn suit's body (FMakeHumanSuitNode): off until a suit goes on.
+	const bool bSuitBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("upperarm_l")) != INDEX_NONE && Asset->GetRefSkeleton().FindBoneIndex(TEXT("thigh_r")) != INDEX_NONE;
+	if (bSuitBones)
+	{
+		Suit.Root.BoneName = Asset->GetRefSkeleton().GetBoneName(0);
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
+			Suit.Upper[Side].BoneName = FName(*FString::Printf(TEXT("upperarm_%s"), S));
+			Suit.Lower[Side].BoneName = FName(*FString::Printf(TEXT("lowerarm_%s"), S));
+			Suit.Hand[Side].BoneName = FName(*FString::Printf(TEXT("hand_%s"), S));
+			Suit.Thigh[Side].BoneName = FName(*FString::Printf(TEXT("thigh_%s"), S));
+		}
+		Suit.Alpha = 1.0f;
+	}
 	// Twist bones (mh_common.add_twist_bones; bodies exported before them have none and skip the node).
 	if (Asset)
 	{
@@ -2037,6 +2113,11 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 	{
 		ToComponent.LocalPose.SetLinkNode(&Retarget);
 		FAnimNode_Base* Previous = &ToComponent;
+		if (bSuitBones)
+		{
+			Suit.ComponentPose.SetLinkNode(Previous);
+			Previous = &Suit;
+		}
 		if (bSeatBones)
 		{
 			Seat.ComponentPose.SetLinkNode(Previous);
@@ -2087,6 +2168,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[0] = MakeHuman->GetArmLimp(false);
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
+		Suit.Suit = MakeHuman->GetSuitBody();
+		Seat.SoleCm = 100.0f * Suit.Suit.sole;
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)

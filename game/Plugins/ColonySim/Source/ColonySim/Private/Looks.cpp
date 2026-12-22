@@ -203,6 +203,51 @@ GearSize gearSizeFor(const DefDatabase& defs, float height) {
     return out;
 }
 
+SuitBody suitBodyOf(const Def& def) {
+    const auto read = [&def](const char* key, double fallback, float low, float high) {
+        return std::clamp(static_cast<float>(def.number(key, fallback)), low, high);
+    };
+    SuitBody out;
+    out.scale = read("visual.suit.body.scale", 1.0, 1.0f, 1.25f);
+    out.sole = read("visual.suit.body.sole", 0.0, 0.0f, 0.15f);
+    out.arm = read("visual.suit.body.arm", 0.0, 0.0f, 0.15f);
+    out.leg = read("visual.suit.body.leg", 0.0, 0.0f, 0.15f);
+    out.hand = read("visual.suit.body.hand", 1.0, 1.0f, 1.6f);
+    out.armLength = read("visual.suit.body.armLength", 1.0, 1.0f, 1.25f);
+    return out;
+}
+
+SuitBody suitBodyToward(const SuitBody& now, const SuitBody& target, float share) {
+    const float s = std::clamp(share, 0.0f, 1.0f);
+    const auto step = [s](float from, float to) {
+        const float next = from + s * (to - from);
+        return std::abs(next - to) < 0.0005f ? to : next;
+    };
+    SuitBody out;
+    out.scale = step(now.scale, target.scale);
+    out.sole = step(now.sole, target.sole);
+    out.arm = step(now.arm, target.arm);
+    out.leg = step(now.leg, target.leg);
+    out.hand = step(now.hand, target.hand);
+    out.armLength = step(now.armLength, target.armLength);
+    return out;
+}
+
+float suitScaleFor(const DefDatabase& defs, float height, const SuitBody& suit, SuitPlace place) {
+    if (place == SuitPlace::Seated || suit.scale <= 1.0f) return 1.0f;
+    constexpr float kManMetres = 1.80f;     // PawnLooks::height 1
+    constexpr float kHelmetMetres = 0.03f;  // a helmet's top over the skull
+    const Def* rules = defs.find("Rules", "LooksRules");
+    const bool standing = place == SuitPlace::Standing;
+    const char* key = standing ? "suitTallest" : "suitLongest";
+    const double fallback = standing ? 2.16 : 2.05;
+    const float most = static_cast<float>(rules != nullptr ? rules->number(key, fallback) : fallback);
+    const float own = kManMetres * std::clamp(height, 0.5f, 1.5f);
+    // The sole and the helmet grow with the body, as they are drawn.
+    const float room = most / (own + kHelmetMetres + (standing ? suit.sole : 0.0f));
+    return std::clamp(room, 1.0f, suit.scale);
+}
+
 const char* bodyTypeName(BodyType body) {
     return kLooksBodyNames[std::min<size_t>(static_cast<size_t>(body), 3)];
 }

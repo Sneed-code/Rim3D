@@ -597,6 +597,7 @@ struct SaveEntity {
     std::optional<InPod> inPod;                  // section "magnet": a colonist still in its landing pod (crash-landing.md)
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
     std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
+    std::optional<Biocode> biocode;              // section "biocode": the one pawn a locked weapon answers to
     std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
 };
 
@@ -5834,6 +5835,9 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
     });
     ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
+    ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
+        saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
+    });
     // New sections go here, at the end.
 }
 
@@ -6131,6 +6135,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const EnergyShield* dome = reg.try_get<EnergyShield>(e)) {
         out.energyShield = *dome;
+    }
+    if (const Biocode* lock = reg.try_get<Biocode>(e)) {
+        out.biocode = Biocode{reg.valid(lock->owner) ? lock->owner : kNoEntity};
     }
     if (const MechAbilityWait* wait = reg.try_get<MechAbilityWait>(e)) {
         out.mechAbilities = *wait;
@@ -6722,6 +6729,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.energyShield) {
         reg.emplace<EnergyShield>(entity, *e.energyShield);
+    }
+    if (e.biocode) {
+        reg.emplace<Biocode>(entity, *e.biocode);
     }
     if (e.mechAbilities) {
         reg.emplace<MechAbilityWait>(entity, *e.mechAbilities);
@@ -7947,7 +7957,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         if ((e.worker && (!existed(e.worker->job.thing) || !existed(e.worker->job.chair) ||
                           !existed(e.worker->job.site))) ||
-            (e.carrying && !exists(e.carrying->thing)) || !gearExists || (e.equippedBy && !exists(e.equippedBy->pawn)) ||
+            (e.carrying && !exists(e.carrying->thing)) || !gearExists || (e.equippedBy && !exists(e.equippedBy->pawn)) || (e.biocode && !exists(e.biocode->owner)) ||
             (e.casting && !existed(e.casting->c.target))) {
             error = "the save has a thing that names another thing that doesn't exist";
             return false;

@@ -1,0 +1,86 @@
+{
+ "comment": "The Concord's arms and shield (docs/design/concord-troops.md). \"from\": the finished piece's folder in the pack (tools/imperial/install_pack.py). \"prep\": tools/codex_prep.py. The weapons' game entries are in guns.json; the shield is imported from here.",
+ "from": {
+  "Gun_ConcordCarbine": "Carbine",
+  "Gun_ConcordRotaryCannon": "RotaryCannon",
+  "Gun_ConcordCoilRifle": "CoilRifle",
+  "Gun_ConcordPlasmaGun": "PlasmaGun",
+  "Gun_ConcordPistol": "Pistol",
+  "Gun_ConcordMachineGun": "MachineGun",
+  "Gun_ConcordShotgun": "Shotgun",
+  "Melee_ConcordSaber": "Saber",
+  "Melee_ConcordPowerSword": "PowerSword",
+  "Melee_ConcordHammer": "Hammer",
+  "Melee_ConcordCleaver": "Cleaver",
+  "Shield_ConcordTower": "TowerShield",
+  "Robot_Warden": "warden"
+ },
+ "prep": {
+  "Gun_ConcordCarbine": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Gun_ConcordRotaryCannon": {
+   "kind": "gun",
+   "turn": "z+90",
+   "parts": [
+    "Barrels"
+   ]
+  },
+  "Gun_ConcordCoilRifle": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Gun_ConcordPlasmaGun": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Gun_ConcordPistol": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Gun_ConcordMachineGun": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Gun_ConcordShotgun": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Melee_ConcordSaber": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Melee_ConcordPowerSword": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Melee_ConcordHammer": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Melee_ConcordCleaver": {
+   "kind": "gun",
+   "turn": "z+90"
+  },
+  "Shield_ConcordTower": {
+   "kind": "gun",
+   "turn": "z+90"
+  }
+ },
+ "buildings": [
+  {
+   "def": "Apparel_ConcordShield",
+   "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)",
+   "art": {
+    "name": "Shield_ConcordTower",
+    "fbx": "assets/raw/codex/Shield_ConcordTower/Shield_ConcordTower_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shield_ConcordTower",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  }
+ ]
+}

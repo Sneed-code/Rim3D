@@ -15,12 +15,14 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(ROOT / "tools/imperial")]
 
-MACHINES = {"Robot_Picket": "picket", "Robot_Akrite": "akrite", "Drone_Magpie": "magpie", "Drone_Halcyon": "halcyon", "Drone_Buzzard": "buzzard"}
+MACHINES = {"Robot_Picket": "picket", "Robot_Akrite": "akrite", "Drone_Magpie": "magpie", "Drone_Halcyon": "halcyon", "Drone_Buzzard": "buzzard",
+            "Robot_Warden": "warden"}
 NUMBERS = {   # what can't be read off the mesh
     "Robot_Picket": {"trackPitchM": 0.065},
     "Robot_Akrite": {"energy": True},
+    "Robot_Warden": {"energy": True},
     "Drone_Magpie": {"rpm": 5200},
     "Drone_Halcyon": {"ringDegrees": 24, "gearDegrees": -84, "energy": True},
     "Drone_Buzzard": {"rpm": 1500, "ringDegrees": 30},
@@ -31,6 +33,7 @@ ROLES = (("track", None), ("recoil", "recoil"), ("barrels", "barrels"), ("spin",
 SOLID = {
     "Robot_Picket": [("Body", "Track", "Skirt"), ("Turret", "AmmoBox")],
     "Robot_Akrite": [("Leg", "Wheel"), ("Body", "Plate", "Fin"), ("Turret",)],
+    "Robot_Warden": [("Leg", "Wheel"), ("Body",), ("Turret", "Plate"), ("Head",)],
     "Drone_Magpie": [("Body", "Arm")],
     "Drone_Halcyon": [("Body", "Gear", "Plate"), ("Ring",)],
     "Drone_Buzzard": [("Gear",), ("Body", "Cowl"), ("Pod",), ("DuctFL",), ("DuctFR",), ("DuctBL",), ("DuctBR",)],
@@ -96,7 +99,7 @@ for name, module in MACHINES.items():
             e["amount"] = amount
         parts.append(e)
     every = np.concatenate(list(verts.values()))
-    if name == "Robot_Akrite":
+    if name in ("Robot_Akrite", "Robot_Warden"):
         w = verts["WheelFL"]
         NUMBERS[name]["wheelRadiusM"] = round(float(w[:, 2].max() - w[:, 2].min()) / 2, 3)
     if name == "Robot_Picket":

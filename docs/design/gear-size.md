@@ -13,6 +13,8 @@ Already follow the body. Every worn piece is a skinned mesh on the body's skelet
 a hat or helmet sits on the `head` socket, so it grows, shrinks, bends and fattens with the body
 ([clothes-draw.md](clothes-draw.md)). Nothing new was needed.
 
+A suit with a body of its own makes its wearer larger: [suit-body.md](suit-body.md).
+
 ## Weapons and shields
 
 These are separate meshes on the pawn, placed in actor space at spots measured on the 1.80 m man (a gun at the chest,

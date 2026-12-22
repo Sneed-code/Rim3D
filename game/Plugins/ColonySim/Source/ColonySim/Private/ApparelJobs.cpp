@@ -150,7 +150,8 @@ bool JobSystem::findLooseWeapon(Entity pawn, Job& out) {
         WeaponSlot slot = WeaponSlot::Primary;
         if (thing.category != ThingCategory::Item || reg.all_of<EquippedBy>(item) || !combat_->weaponSlot(thing.def, slot) ||
             choice.locked(slot) || !things_.spawned(item) || position.level != at.level ||
-            reg.any_of<RepairMark, FitOrder>(item)) {  // marked for the bench: leave it for the crafter
+            reg.any_of<RepairMark, FitOrder>(item) ||  // marked for the bench: leave it for the crafter
+            !combat_->biocodeAllows(pawn, item)) {
             continue;
         }
         const CellPos cell = cellOf(position);
@@ -268,6 +269,10 @@ bool JobSystem::failCheckApparel(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::EquipWeapon) {
         if (!things_.spawned(job.thing) || reg.all_of<EquippedBy>(job.thing)) {
             why = "the weapon is gone";
+            return false;
+        }
+        if (!combat_->biocodeAllows(pawn, job.thing)) {
+            why = "the weapon is locked to its owner";
             return false;
         }
         return true;
