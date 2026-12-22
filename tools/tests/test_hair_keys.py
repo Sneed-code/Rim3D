@@ -37,7 +37,10 @@ class Keys(unittest.TestCase):
         self.assertEqual(base, self.key())
 
     def test_geometry_key_follows_the_body(self):
-        import numpy as np
+        try:
+            import numpy as np
+        except ImportError:
+            self.skipTest("numpy not installed (Blender has its own)")
         v = np.zeros((4, 3))
         t = [[0, 1, 2]]
         a = hair_keys.geometry_key(v, t, [0, 0, 1], [0, 0, 0.9], {}, None, None)
