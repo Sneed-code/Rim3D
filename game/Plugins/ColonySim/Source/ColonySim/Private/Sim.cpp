@@ -1794,6 +1794,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     // Apart from the chain below: MSVC stops at 128 nested else-ifs (C1061).
+    if (const auto* assaultCmd = std::get_if<AssaultCommand>(&command)) {
+        std::string why;
+        Sim* there = otherMap(assaultCmd->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->assaultCommand(assaultCmd->action, assaultCmd->faction, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* levelEarth = std::get_if<LevelEarthCommand>(&command)) {
         const float base = std::round(static_cast<float>(levelEarth->baseCm) / 100.0f / Map::kLevelStepM) * Map::kLevelStepM;
         if (construction_->planLevelEarth(levelEarth->area, base) == 0) {
@@ -2368,14 +2378,6 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (there == nullptr) {
             commandFailed(id, "no caravan has been to that tile");
         } else if (!there->trade_->gift(giftCommand->visit, giftCommand->items, why)) {
-            commandFailed(id, why);
-        }
-    } else if (const auto* assaultCmd = std::get_if<AssaultCommand>(&command)) {
-        std::string why;
-        Sim* there = otherMap(assaultCmd->map);
-        if (there == nullptr) {
-            commandFailed(id, "no caravan has been to that tile");
-        } else if (!there->assaultCommand(assaultCmd->action, assaultCmd->faction, why)) {
             commandFailed(id, why);
         }
     } else if (const auto* goodwillCommand = std::get_if<AdjustGoodwillCommand>(&command)) {

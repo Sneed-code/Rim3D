@@ -55,6 +55,8 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+        return "Assault";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
         return "Squad";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
@@ -302,8 +304,6 @@ const char* commandName(const Command& command) {
                 return "AdjustGoodwill";
             } else if constexpr (std::is_same_v<Type, GiftCommand>) {
                 return "Gift";
-            } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
-                return "Assault";
             } else if constexpr (std::is_same_v<Type, PlaceUpperFloorCommand>) {
                 return "PlaceUpperFloor";
             } else if constexpr (std::is_same_v<Type, StartMentalBreakCommand>) {
