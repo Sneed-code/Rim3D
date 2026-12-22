@@ -515,6 +515,7 @@ struct SaveEntity {
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
+    std::optional<BlastPunted> punted;      // section "punted"
     std::optional<SaveApparel> apparel;     // section "apparel" (format 20 on)
     std::optional<RecoilKick> kick;         // section "feel"
     std::optional<DodgeRoll> roll;          // section "feel"
@@ -3317,6 +3318,12 @@ void saveStaggeredPart(Ar& ar, Staggered& s) {
 }
 
 template <typename Ar>
+void savePuntedPart(Ar& ar, BlastPunted& p) {
+    ar.value("stepsLeft", p.stepsLeft);
+    ar.require(p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible rest after a blast");
+}
+
+template <typename Ar>
 void savePoisePart(Ar& ar, Poise& p) {
     ar.value("immuneLeft", p.immuneLeft);
     ar.value("staggerWait", p.staggerWait);
@@ -4529,6 +4536,9 @@ void saveSections(Ar& ar, SaveData& d) {
         if (ar.sectionVersion() >= 4) {  // poise (part C)
             saveParts(ar, "poise", e, &SaveEntity::poise, [&](Poise& p) { savePoisePart(ar, p); });
         }
+    });
+    ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
+        saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
     });
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
@@ -6342,6 +6352,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         out.staggered = *st;
     }
+    if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
+        out.punted = *punted;
+    }
     if (const Poise* poise = reg.try_get<Poise>(e)) {
         out.poise = *poise;
     }
@@ -6850,6 +6863,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.staggered) {
         reg.emplace<Staggered>(entity, *e.staggered);
+    }
+    if (e.punted) {
+        reg.emplace<BlastPunted>(entity, *e.punted);
     }
     if (e.poise) {
         reg.emplace<Poise>(entity, *e.poise);
