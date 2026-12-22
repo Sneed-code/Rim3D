@@ -11,7 +11,7 @@
 
 class ASimAnimalActor;
 class UAnimSequence;
-class USkeletalMesh;
+namespace colony { class Sim; struct ThingView; }
 namespace colony { class Sim; }
 
 /** How far an animal is from the camera decides how often it animates (as pawns do, docs/design/pawns.md). */

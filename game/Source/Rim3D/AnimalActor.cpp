@@ -783,7 +783,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		SetPose(ESimAnimalPose::Petted, 1.0f);
 	}
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Idle) && ExtraClip(TEXT("Sit")) &&
-		!Now.fighting && !Now.downed && Now.meleePhase == colony::MeleePhase::None && PetSits(DeltaTime * static_cast<float>(FMath::Max(Speed, 1))))
+		!Now.fighting && !Now.downed && Now.meleePhase == colony::MeleePhase::Ready && PetSits(DeltaTime * static_cast<float>(FMath::Max(Speed, 1))))
 	{
 		SetPose(ESimAnimalPose::Sit, 1.0f);  // a dog or cat with nothing to do sits down for a while
 	}

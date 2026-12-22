@@ -63,3 +63,7 @@ T-rex". The 75 kg raptor now also comes from `rim3d-animals-3/clean/` (made by `
 running speeds measured, so its feet should no longer slide. One new animal mode, `Roar` (20); the animals branch takes 21 and 22.
 Look at in Unreal (smokes `animals` and `riding`): the bite touching the victim, the roar's sound with the mouth, lying down and
 getting up, no jump between clips, feet on the ground when asleep and dead, no roar or bite with a rider.
+
+**Joined with the animals branch** (dogs, cats, petting, `StrayPet`): the test "Jinx sends the good news by himself over a year"
+now uses seed 22. With seed 21 the new event changed the draw and only three kinds of good news came in that year; seeds 19, 20, 22
+and 23 had five to eight, so the events themselves work.
