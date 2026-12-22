@@ -1,3 +1,4 @@
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Combat.h"
@@ -389,4 +390,20 @@ TEST_CASE("Talents: one with a story stays locked until its chapter is done") {
     CHECK(sim.talents().rank(hero, "OldReflexes") == 1);
     CHECK(sim.talents().rank(hero, "ForceOfWill") == 0);
     CHECK(sim.talents().statFactor(hero, "damageTaken") == doctest::Approx(0.85));
+}
+
+TEST_CASE("Talents: a dead protagonist's talents go with the body, and a save made then loads the same") {
+    // They were kept for ever in the running game and dropped by a load, so the two weren't the same game (soak, forest 256 seed 11 day 7).
+    Sim sim = talSim();
+    const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
+    sim.submit(AddTalentXpCommand{hero, 400});
+    sim.step();
+    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
+    sim.things().destroy(hero);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), talDefs());
+    TAL_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    CHECK(saveSim(*loaded.sim) == saveSim(sim));
+    sim.stepMany(kSecondsPerHour);
+    CHECK(sim.talents().state(hero) == nullptr);
 }
