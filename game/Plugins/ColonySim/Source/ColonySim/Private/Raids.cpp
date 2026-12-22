@@ -2613,6 +2613,10 @@ bool RaidSystem::dangerNear(float x, float y, float radius) {
                        [&](const std::pair<float, float>& d) { return raidDist(x, y, d.first, d.second) <= radius; });
 }
 
+bool RaidSystem::farFromHomeInDanger(float x, float y, float radius) {
+    return state_.hasHome && raidDist(x, y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(x, y, radius);
+}
+
 // A cell in the marked shelter room no other sheltering colonist goes to, else the nearest
 // indoor cell, else a cell away from the threat.
 CellPos RaidSystem::shelterCell(Entity pawn) {
