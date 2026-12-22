@@ -212,6 +212,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["steerPitch"] = pilot->steerPitch;
         return j;
     }
+    if (const auto* ride = std::get_if<RideCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(ride->action);
+        j["pawn"] = entt::to_integral(ride->pawn);
+        j["mount"] = entt::to_integral(ride->mount);
+        j["craft"] = ride->craft;
+        j["seat"] = ride->seat;
+        j["on"] = ride->on;
+        return j;
+    }
     if (const auto* slide = std::get_if<SlideCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(slide->pawn);
         return j;
@@ -815,6 +824,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, JetJumpCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
+                                          std::is_same_v<Type, RideCommand> ||
                                           std::is_same_v<Type, CoverCommand> ||
                                           std::is_same_v<Type, CarryPawnCommand> ||
                                           std::is_same_v<Type, CoverAimCommand> ||
@@ -2187,6 +2197,24 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "Ride") {
+            RideCommand c;
+            int action = 0;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t mount = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "mount", mount, where) ||
+                !r.integer(j, "craft", c.craft, where) || !r.integer(j, "seat", c.seat, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(RideAction::AutoTrips)) {
+                return r.fail(where + ".action is not a riding action");
+            }
+            c.action = static_cast<RideAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            c.mount = static_cast<Entity>(mount);
             out.command = c;
             return true;
         }

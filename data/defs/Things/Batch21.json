@@ -37,6 +37,11 @@
     0,
     0.94
    ],
+   "seats": [
+    -0.62,
+    0,
+    0.98
+   ],
    "mountReach": 2.0,
    "hitSpheres": [
     0.45,
@@ -59,7 +64,8 @@
    "everything: RimWorld has no vehicles (sneed 2026-12-06: 'do we have motorcycles? make one of those, have it rigged too')",
    "maxSpeed 22 m/s (80 km/h), 30 with boost",
    "lean: leans into turns up to 48 degrees; rollG 1.0 is where it slides out",
-   "parkRoll -9: rests on its left stand"
+   "parkRoll -9: rests on its left stand",
+   "seats: one passenger behind the rider (docs/design/riding.md)"
   ]
  },
  {
@@ -97,6 +103,11 @@
     0.34,
     0.63
    ],
+   "seats": [
+    -0.14,
+    -0.34,
+    0.63
+   ],
    "mountReach": 2.6,
    "hitSpheres": [
     0.9,
@@ -121,7 +132,7 @@
   },
   "ours": [
    "everything: RimWorld has no vehicles (sneed 2026-12-06 asset batch)",
-   "driver in the left seat; the passenger seat is drawn but not ridden yet"
+   "driver in the left seat, a passenger who shoots their own gun in the right one (docs/design/riding.md)"
   ]
  },
  {

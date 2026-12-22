@@ -9,6 +9,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -705,8 +706,8 @@ void AnimalSystem::step() {
         due_.clear();
     }
     for (const auto [e, a, mover] : reg.view<Animal, Mover>().each()) {
-        if (a.burrow != BurrowPhase::None) {
-            continue;
+        if (a.burrow != BurrowPhase::None || reg.all_of<Mount>(e)) {
+            continue;  // (one under a rider goes where the rider goes: riding.md)
         }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||

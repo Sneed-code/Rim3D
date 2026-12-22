@@ -8,6 +8,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -125,7 +126,7 @@ float AnimalSystem::manhunterChanceOf(Entity animal) const {
 void AnimalSystem::hurt(Entity victim, Entity attacker) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !reg.valid(attacker) || victim == attacker || !reg.all_of<Animal, Position>(victim) ||
-        !reg.all_of<Position>(attacker) || fightDead(reg, victim)) {
+        !reg.all_of<Position>(attacker) || fightDead(reg, victim) || reg.all_of<Mount>(victim)) {
         return;
     }
     const Kind* kindPtr = kindOf(victim);
@@ -144,7 +145,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
     // Its herd mates run.
     if (a.herd != 0) {
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
-            if (mate == victim || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
+            if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
                 fightDist2(mp.x, mp.y, reg.get<Position>(victim).x, reg.get<Position>(victim).y) > rules_.herdAlert * rules_.herdAlert) {
                 continue;
@@ -219,7 +220,7 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
     for (const auto [e, a, pos] : reg.view<Animal, const Position>().each()) {
         if (!a.started || a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Flee || a.mode == AnimalMode::Chase ||
             a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Feast || a.mode == AnimalMode::Leave ||
-            a.mode == AnimalMode::Seized) {
+            a.mode == AnimalMode::Seized || reg.all_of<Mount>(e)) {
             continue;
         }
         bool near = false;

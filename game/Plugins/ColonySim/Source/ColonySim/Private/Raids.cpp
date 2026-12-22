@@ -703,6 +703,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         }
     }
     std::sort(squad.members.begin(), squad.members.end());
+    if (mounts_ && strategy == RaidStrategy::Assault) {
+        mounts_(squad.members, faction, points, squad.id);  // some come on horses or wheels (riding.md)
+    }
     squad.started = static_cast<int>(squad.members.size());
     if (squad.started == 0) {
         error = "the raiders couldn't be made";
@@ -1305,6 +1308,9 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
 
 void RaidSystem::leaveMap(Entity pawn) {
     entt::registry& reg = things_.registry();
+    if (leaves_) {
+        leaves_(pawn);  // its horse or vehicle goes with it
+    }
     // What it carries goes with it: a stolen item vanishes, a kidnapped colonist is gone for good.
     if (Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->loot != kNoEntity) {
         const Entity loot = raider->loot;

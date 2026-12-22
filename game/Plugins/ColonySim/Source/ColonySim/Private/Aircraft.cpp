@@ -135,6 +135,10 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
             s.seat[i] = static_cast<float>(def.numberAt("aircraft.seat", i, s.seat[i]));
         }
     }
+    s.seats = airFloats(def, "aircraft.seats");
+    if (s.seats.size() % 3 != 0) {
+        s.seats.clear();
+    }
     s.mountReach = static_cast<float>(def.number("aircraft.mountReach", s.mountReach));
     s.crashBlastRadius = static_cast<float>(def.number("aircraft.crashBlast.radius", s.crashBlastRadius));
     s.crashBlastDamage = static_cast<float>(def.number("aircraft.crashBlast.damage", s.crashBlastDamage));
@@ -1322,7 +1326,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
 // ---- Combat -------------------------------------------------------------------------------------
 
 bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t,
-                             uint32_t& id) const {
+                             uint32_t& id, uint32_t aboard) const {
     bool found = false;
     t = 2.0f;
     const float dx = x1 - x0;
@@ -1337,7 +1341,7 @@ bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, f
         if (s == nullptr || s->hitSpheres.empty()) {
             continue;
         }
-        if (launcher != kNoEntity && launcher == a.rider) {
+        if ((launcher != kNoEntity && launcher == a.rider) || (aboard != 0 && aboard == a.id)) {
             continue;  // its own guns
         }
         // A shot that starts inside its body is its own (an empty gunship fires as nobody).

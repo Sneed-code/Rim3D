@@ -23,6 +23,7 @@
 #include "ColonySim/Traits.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
+#include "ColonySim/Riding.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1001,7 +1002,7 @@ bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
     const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
     if (kind == nullptr) {
         x = pos.x;
         y = pos.y;
@@ -1048,13 +1049,13 @@ void CombatSystem::shotHeights(Entity pawn, Stance stance, float& muzzle, float&
     const entt::registry& reg = things_.registry();
     const CombatModel::Kind* kind = reg.valid(pawn) && reg.all_of<Thing>(pawn) ? model_->kind(reg.get<Thing>(pawn).def) : nullptr;
     if (kind == nullptr) {
-        muzzle = eyeHeight(stance) - 0.15f;  // as `fire` and `aimPoint` without hitboxes
-        aim = eyeHeight(stance) * 0.7f;
+        muzzle = rideLift(reg, pawn) + eyeHeight(stance) - 0.15f;  // as `fire` and `aimPoint` without hitboxes
+        aim = rideLift(reg, pawn) + eyeHeight(stance) * 0.7f;
         return;
     }
     const float k = hitboxScale(pawn);
-    muzzle = kind->poses[static_cast<int>(stance)].muzzle * k;
-    aim = kind->poses[static_cast<int>(stance)].aim[2] * k;
+    muzzle = kind->poses[static_cast<int>(stance)].muzzle * k + rideLift(reg, pawn);
+    aim = kind->poses[static_cast<int>(stance)].aim[2] * k + rideLift(reg, pawn);
 }
 
 bool CombatSystem::hitboxesOf(Entity pawn, std::vector<HitboxView>& out) const {
@@ -1070,7 +1071,7 @@ bool CombatSystem::hitboxesOf(Entity pawn, std::vector<HitboxView>& out) const {
     }
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
     const float fx = posture.facingX;
     const float fy = posture.facingY;
     const float k = hitboxScale(pawn);
@@ -1251,8 +1252,10 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     // registry's order can't matter.
     const entt::registry& reg = things_.registry();
     const float len2 = dx * dx + dy * dy;
+    const Rider* rides = reg.valid(skipPawn) ? reg.try_get<Rider>(skipPawn) : nullptr;
+    const Entity skipMount = rides != nullptr && rides->mount != kNoEntity ? rides->mount : skipPawn;  // nor the horse under it
     for (const auto [pawn, thing, pos, posture] : reg.view<const Thing, const Position, const Posture>().each()) {
-        if (!pawns || pawn == skipPawn || pos.level != level) {
+        if (!pawns || pawn == skipPawn || pawn == skipMount || pos.level != level) {
             continue;
         }
         if (const DodgeRoll* roll = reg.try_get<DodgeRoll>(pawn); roll != nullptr && roll->proof) {
@@ -1265,7 +1268,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
         }
         const CombatModel::Pose& pose = kind->poses[static_cast<int>(combatStanceOf(reg, pawn))];
         const float k = hitboxScale(pawn);
-        const float ground = map_.heightAt(pos.x, pos.y);
+        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
         const float fx = posture.facingX;
         const float fy = posture.facingY;
         // A player's shot at a drawn body part (DrawnAim): passing near the spot the crosshair was on hits that part.
@@ -1371,7 +1374,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         const float done = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
         pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
     }
-    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + muzzle, pos.level, cellOf(pos), x, y, z,
+    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
                   spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale, player);
 }
 
@@ -1865,7 +1868,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             const Position& tp = reg.get<Position>(s.drawn.pawn);
             s.aimX = tp.x + s.drawn.dx;
             s.aimY = tp.y + s.drawn.dy;
-            s.aimZ = map_.heightAt(tp.x, tp.y) + s.drawn.up;
+            s.aimZ = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.drawn.pawn) + s.drawn.up;
         }
     }
     // Cooldown bursts: a fighter's burst stops when a friend comes into the line, during the aim or between shots (bodies
@@ -1913,7 +1916,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             return hit.kind == ProjectileHitKind::Ground || hit.kind == ProjectileHitKind::Rock;
         };
         const Position& tp = reg.get<Position>(s.target);
-        const float top = map_.heightAt(tp.x, tp.y) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
+        const float top = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.target) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
         if (blocked(fz)) {
             for (float z = fz + kCombatAimRaiseStep; z <= top; z += kCombatAimRaiseStep) {
                 if (!blocked(z)) {
@@ -1944,7 +1947,9 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const WeaponMods* mods = reg.try_get<WeaponMods>(gear->weapon);
     const float partsAccuracy = mods != nullptr ? mods->accuracy : 1.0f;
     const float quality = rangedAccuracyFactor(gear->weapon);
-    const float tierHit = s.player || s.target == kNoEntity ? -1.0f : skillTierHit(pawn, skill);
+    const Rider* seat = reg.try_get<Rider>(pawn);  // from the saddle or a seat, on the move (riding.md)
+    const float seatAim = seat != nullptr ? std::clamp(seat->aim, 0.05f, 1.0f) : 1.0f;
+    const float tierHit = s.player || s.target == kNoEntity ? -1.0f : skillTierHit(pawn, skill) * seatAim;
     if (tierHit > 0.0f && rng.unit() >= tierHit) {
         // Skill tiers (sneed 2026-12-04): a miss is aimed off the man on purpose, past his side or over his shoulder
         // (never at his legs), so it flies by; it may still hit someone behind or the cover.
@@ -1989,7 +1994,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const float slope = tierHit > 0.0f
         ? 0.0f
         : (spread(weaponDef, skill, distance, s.player,
-                  accuracyFactor * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
+                  accuracyFactor * seatAim * quality * partsAccuracy * performance(pawn) * (aimFactor_ ? std::max(0.05f, aimFactor_(pawn)) : 1.0f)) *
                steady + s.recoil) * gun->spreadFactor;
     const Entity shot = fire(pawn, fx, fy, fz, slope, rng, kickUp, kickSide, s.player);
     if (s.throwStage == 1) {
@@ -3499,7 +3504,7 @@ ExplosionResult CombatSystem::explode(const Explosion& ex) {
         const bool corpse = health != nullptr && health->dead;
         const Position pos = reg.get<Position>(pawn);
         const int stance = static_cast<int>(combatStanceOf(reg, pawn));
-        const float ground = map_.heightAt(pos.x, pos.y);
+        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
         float chest[3];
         if (!aimPoint(pawn, chest[0], chest[1], chest[2])) {
             continue;

@@ -35,6 +35,7 @@
   {"defName": "Meat_ArcticFox", "parent": "MeatBase", "label": "arctic fox meat", "stats": {"marketValue": 2.0}},
   {"defName": "Meat_ArcticWolf", "parent": "MeatBase", "label": "arctic wolf meat", "stats": {"marketValue": 2.0}},
   {"defName": "Meat_PolarBear", "parent": "MeatBase", "label": "polar bear meat", "stats": {"marketValue": 2.0}},
+  {"defName": "Meat_Horse", "parent": "MeatBase", "label": "horse meat", "stats": {"marketValue": 2.0}},
   {"defName": "Meat_Dromedary", "parent": "MeatBase", "label": "dromedary meat", "stats": {"marketValue": 2.0}},
   {"defName": "Meat_Gazelle", "parent": "MeatBase", "label": "gazelle meat", "stats": {"marketValue": 2.0}},
   {"defName": "Meat_Ostrich", "parent": "MeatBase", "label": "ostrich meat", "stats": {"marketValue": 2.0}},

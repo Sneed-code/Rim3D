@@ -1263,6 +1263,21 @@ struct PilotCommand {
     float steerPitch = 0.0f;
 };
 
+// Riding (docs/design/riding.md). Mount: `pawn` gets on the animal `mount` (a grown tame one with a `riding` block) or into
+// the ground vehicle `craft` (seat 0 the wheel, 1 on the passenger seats, 255 the first free); the player's own pawn must
+// stand beside it, a drafted one walks there first. Dismount: it gets off. AutoTrips: whether colonists ride and drive to
+// far jobs by themselves (`on`). While on an animal the player steers with PilotCommand (fx, fy, boost) and shoots with
+// ShootCommand; so does anyone in an open vehicle whose wheel fires no gun of its own.
+enum class RideAction : uint8_t { Mount, Dismount, AutoTrips };
+struct RideCommand {
+    RideAction action = RideAction::Mount;
+    Entity pawn = kNoEntity;
+    Entity mount = kNoEntity;
+    uint32_t craft = 0;
+    int seat = 255;
+    bool on = true;
+};
+
 // The player's colonist slides (crouch while sprinting; docs/design/parkour.md "More moves"): on along the way it
 // runs, slowing down, stopping short at anything solid. Fails if the pawn isn't under direct control, isn't moving at
 // ParkourRules slideMinSpeed, is mid-move or out of stamina.
@@ -1470,7 +1485,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              LevelEarthCommand, CancelEarthworksCommand, UnstuckCommand, SetWorkGroupCommand,
                              SetGrimeCommand, EditColonistCommand, SetColonistTraitsCommand, JumpCommand,
                              SlideCommand, CoverCommand, CoverAimCommand, SetGaitCommand, CarryPawnCommand,
-                             JetJumpCommand, AircraftCommand, PilotCommand, PrioritizeWorkCommand,
+                             JetJumpCommand, AircraftCommand, PilotCommand, RideCommand, PrioritizeWorkCommand,
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,

@@ -7,6 +7,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -278,7 +279,7 @@ void AnimalSystem::notice() {
             continue;
         }
         const Kind* kind = kindOf(e);
-        if (kind == nullptr || !a->started || !a->wild) {
+        if (kind == nullptr || !a->started || !a->wild || reg.all_of<Mount>(e)) {
             continue;
         }
         if (kind->predator) {
@@ -435,7 +436,7 @@ void AnimalSystem::fearFire(const std::map<int, FireCell>& fires) {
     };
     std::vector<Scared> scared;
     for (const auto [e, a, pos] : reg.view<Animal, const Position>().each()) {
-        if (!a.started || a.temper != AnimalTemper::Calm || pos.level != 0 || a.burrow != BurrowPhase::None ||
+        if (!a.started || a.temper != AnimalTemper::Calm || pos.level != 0 || a.burrow != BurrowPhase::None || reg.all_of<Mount>(e) ||
             a.mode == AnimalMode::Flee || a.mode == AnimalMode::Seized || a.mode == AnimalMode::Leave) {
             continue;
         }
