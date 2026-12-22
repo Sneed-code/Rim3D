@@ -1036,7 +1036,9 @@ void UTradePanelSubsystem::DrawHelp(const colony::Sim& There, int32 Tile, const 
 	const FString Faction = UTF8_TO_TCHAR(FactionName.c_str());
 	const colony::AllySystem& Allies = There.allies();
 	bool bHere = false;
-	for (const colony::Contingent& Group : Allies.state().contingents)
+	// A copy: "Send home" steps the sim at once while the game is paused, and that can take a group off the list.
+	const auto Groups = Allies.state().contingents;
+	for (const colony::Contingent& Group : Groups)
 	{
 		if (Group.faction != FactionName)
 		{
