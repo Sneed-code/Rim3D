@@ -19,6 +19,7 @@
 
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -148,10 +149,22 @@ void USmokeTestSubsystem::BuildRidingPhases()
 			}
 		}
 		const colony::CellPos At{40, 110, 0};
-		State->Rider = Sim->things().spawn("Human", At);
+		// One of the scenario's own people: only a colonist can be controlled.
+		for (const colony::Entity Pawn : Sim->things().registry().view<const colony::Colonist, const colony::Position>())
+		{
+			State->Rider = Pawn;
+			colony::Position& Pos = Sim->things().registry().get<colony::Position>(Pawn);
+			Pos.x = At.x + 0.5f;
+			Pos.y = At.y + 0.5f;
+			break;
+		}
+		if (State->Rider == colony::kNoEntity)
+		{
+			Fail(TEXT("riding_gallop: no colonist to ride"));
+			return;
+		}
 		State->Horse = Sim->things().spawn("Horse", At);
 		Sim->combat().equip(State->Rider, Sim->things().make(Sim->defs().idOf("Things", "Gun_AssaultRifle")));
-		B->Submit(colony::SetFactionCommand{State->Rider, 1});
 		B->StepOnce();
 		B->Submit(colony::ControlPawnCommand{State->Rider});
 		B->StepOnce();
@@ -240,12 +253,29 @@ void USmokeTestSubsystem::BuildRidingPhases()
 			Fail(FString::Printf(TEXT("riding_shoot: gun up %d frames, chest turned at most %.0f degrees (wanted 30)"), State->GunUp, State->MostTwist));
 		}
 		Notes.Add(FString::Printf(TEXT("riding_shoot: gun up %d frames, chest turned up to %.0f degrees"), State->GunUp, State->MostTwist));
+	};
+	Phases.Add(MoveTemp(Shoot));
+
+	// Reined in first: from a horse still walking on, the rider jumps off without a clip.
+	FPhase Halt;
+	Halt.Name = TEXT("riding_halt");
+	Halt.WarmupSeconds = 1.8f;
+	Halt.MeasureSeconds = 0.4f;
+	Halt.OnFrame = [=]()
+	{
+		colony::PilotCommand Reins;
+		Reins.pawn = State->Rider;
+		Bridge()->Submit(Reins);
+		Aim(State->Rider, 9.0f);
+	};
+	Halt.Verify = [=]()
+	{
 		colony::RideCommand Off;
 		Off.action = colony::RideAction::Dismount;
 		Off.pawn = State->Rider;
 		Bridge()->Submit(Off);
 	};
-	Phases.Add(MoveTemp(Shoot));
+	Phases.Add(MoveTemp(Halt));
 
 	// Off the horse, and on again by itself: a clip each time (docs/design/riding.md "Getting on and off").
 	const auto Climbs = [this, State]()
@@ -273,7 +303,7 @@ void USmokeTestSubsystem::BuildRidingPhases()
 			Fail(TEXT("riding_off: got off without a clip (MountHorse, DismountHorse in assets/animations.json)"));
 		}
 		std::string Error;
-		if (!const_cast<colony::Sim*>(Bridge()->GetSim())->riding().mount(State->Rider, State->Horse, false, Error, true))
+		if (!const_cast<colony::Sim*>(Bridge()->GetSim())->riding().mount(State->Rider, State->Horse, true, Error, true))
 		{
 			Fail(FString::Printf(TEXT("riding_on: could not get on: %hs"), Error.c_str()));
 		}

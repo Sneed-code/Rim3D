@@ -37,7 +37,8 @@ bool RideDraw::HasGunUp(const UWorld& World, const USimSubsystem& Bridge, const 
 	{
 		return true;
 	}
-	return View.fighting || View.reloading || View.fightTarget != colony::kNoEntity;
+	// The last: a colonist under the player's control from above has no fight of its own, but shoots.
+	return View.fighting || View.reloading || View.shotReadyIn > 0 || View.fightTarget != colony::kNoEntity;
 }
 
 bool RideDraw::GetSeat(const UWorld& World, const USimSubsystem& Bridge, const colony::ThingView& View, UAircraftSubsystem::FRiderSeat& Out)
