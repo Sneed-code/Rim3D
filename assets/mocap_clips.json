@@ -1077,6 +1077,30 @@
     "_p1",
     "_p2"
    ]
+  },
+  {
+   "video": "omni_65_field_butcher",
+   "name": "FieldButcher",
+   "pieces": [
+    {
+     "name": "FieldButcher",
+     "from": 0.3,
+     "to": 9.7,
+     "loop": true
+    }
+   ]
+  },
+  {
+   "video": "omni_72_work_controls",
+   "name": "WorkControls",
+   "pieces": [
+    {
+     "name": "WorkControls",
+     "from": 0.3,
+     "to": 9.7,
+     "loop": true
+    }
+   ]
   }
  ]
 }
