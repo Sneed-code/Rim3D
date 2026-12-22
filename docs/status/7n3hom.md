@@ -11,3 +11,11 @@ Codex Astra 6.3 medium from `tools/astra_suit/BRIEF.md` (one run on sneed's PC, 
   Wired in: sim rules + tests pass, Unreal suit drawing, art steps vanguard-copy/-art/-pilot-clips, sounds committed.
   PC test: tools/vanguard_test.ps1 via pcqueue (appends its result line here).
 - cloud 2026-12-20: PC test art steps failed: goliath-prep (Blender 5.3 has no slice steps on vertices) and vanguard-copy (test copy has no Mixamo clip list). Both fixed; vanguard-copy now copies the suit anyway and only skips listing the pilot clips there.
+
+## To do when PR 648 (tank) merges (coordinator, 2026-12-21)
+
+Both PRs raise the save section "commands" to version 15 and "aircraft" to version 4 in Save.cpp, but with different
+fields. Git won't flag this. 648 goes first, so after merging main this PR must:
+- take commands 16 and aircraft 5 for its own fields (heavy/reload, suit state),
+- keep loading saves written at 648's versions (15/4) and older ones,
+- add a doctest that loads a 648-version save and a new save, and checks both come back right.
