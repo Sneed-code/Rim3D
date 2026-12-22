@@ -37,6 +37,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 16. Somebody hungry who ran for shelter was let off at the first corner, saw the enemy again and ran again, in and out of one
    door all day. They run on until they are there.
 17. Ash or rubble that fell in the first step after a load didn't know its age, so the loaded game drifted off from the first.
+18. Fighters (drafted, defending, raiders) and animals that caught fire stood in the flames and carried on until they burned to
+   death: the biggest killer in the last runs. RimWorld puts fire before drafting; now they run about until it is out.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

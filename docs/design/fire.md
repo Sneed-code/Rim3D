@@ -80,7 +80,8 @@ makes the sim `interrupt` it), and the cell under it keeps a fire going (a burni
 ground alight, as the wiki says). A downed pawn burns until it is put out or it burns out: it can
 die of it. Beating out the fire under a pawn puts it out too (`PawnFireOut`).
 
-**Panic.** A burning pawn that isn't downed, drafted or player-controlled does not think: each time it has
+**Panic.** Being on fire comes before drafting, fighting and grazing (wiki, "Drafting"): colonists, raiders and animals alike.
+A burning pawn that isn't downed or player-controlled does not think: each time it has
 stopped (`Fire::panicStep`, called by the job system instead of the think list) it takes one step to a random
 walkable neighbour, preferring one that isn't alight, and its job ends ("it is on fire"). A colonist who is not
 alight and within 1.5 m beats the flames out as it runs past. `panic` in `FireRules` turns it off.
