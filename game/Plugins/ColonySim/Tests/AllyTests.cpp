@@ -126,6 +126,15 @@ std::vector<Entity> allyPawns(Sim& sim, const std::string& faction, bool up) {
     return out;
 }
 
+Entity allyColonist(Sim& sim) {
+    for (const Entity e : sim.things().registry().view<const Colonist>()) {
+        if (sim.fighters().factionOf(e) == kPlayerFaction) {
+            return e;
+        }
+    }
+    return kNoEntity;
+}
+
 void allyKill(Sim& sim, const std::vector<Entity>& pawns) {
     for (const Entity e : pawns) {
         sim.health().kill(e, DeathCause::BloodLoss);
@@ -133,14 +142,14 @@ void allyKill(Sim& sim, const std::vector<Entity>& pawns) {
 }
 
 // Shot in both legs: down, but not about to die of it.
-void allyCripple(Sim& sim, Entity pawn) {
+void allyCripple(Sim& sim, Entity pawn, float blow = 6.0f) {
     const std::vector<std::string> parts = sim.health().partLabels(sim.things().registry().get<Thing>(pawn).def);
     Rng rng(5);
     const DefId blunt = sim.health().damageTypeId("Blunt");
     for (int round = 0; round < 40 && !sim.health().incapacitated(pawn); ++round) {
         for (int i = 0; i < static_cast<int>(parts.size()); ++i) {
             if (parts[static_cast<size_t>(i)].find("leg") != std::string::npos) {
-                sim.health().applyDamage(pawn, blunt, 6.0f, i, rng);
+                sim.health().applyDamage(pawn, blunt, blow, i, rng);
             }
         }
     }
@@ -341,9 +350,12 @@ TEST_CASE("Allies: those too hurt to walk are fetched after the rest have run") 
     allyKill(*sim, allyPawns(*sim, "Pirate", false));
     const std::vector<Entity> friends = allyPawns(*sim, kFriend, true);
     for (const Entity e : friends) {
-        allyCripple(*sim, e);  // nobody on their feet
+        allyCripple(*sim, e, 100.0f);  // nobody on their feet, nor soon again
     }
     CHECK(allyRun(*sim, 6 * static_cast<int>(kSecondsPerHour), log, [&] { return allyGroup(*sim) == nullptr; }));
+    for (const std::string& n : log.news) {
+        MESSAGE(n);
+    }
     CHECK(log.has("came back for their wounded"));
     CHECK(allyPawns(*sim, kFriend, true).empty());
 }
@@ -367,7 +379,7 @@ TEST_CASE("Allies: their dead cost goodwill, and more when the colony killed the
     };
     const Entity pirate = sim->things().spawn("Human", CellPos{20, 20, 0});
     sim->things().registry().emplace_or_replace<Faction>(pirate, Faction{sim->raids().factionId("Pirate")});
-    const Entity colonist = *sim->things().registry().view<const Colonist>().begin();
+    const Entity colonist = allyColonist(*sim);
     ALLY_REQUIRE(sim->allies().colonysOwn(colonist));
     float was = sim->trade().goodwill(kFriend);
     die(0, pirate);
@@ -384,7 +396,9 @@ TEST_CASE("Allies: their dead cost goodwill, and more when the colony killed the
     CHECK(sim->trade().hostile(kFriend));  // and now it is war
     CHECK(allyGroup(*sim) == nullptr);
     sim->step();
-    CHECK(sim->fighters().sideOf(friends[4]) != kPlayerFaction);
+    for (const Entity e : allyPawns(*sim, kFriend, false)) {
+        CHECK(sim->fighters().sideOf(e) != kPlayerFaction);
+    }
     CHECK_FALSE(sim->allyTerms(kFriend, AllyPay::Silver, 1).can);
 }
 
@@ -393,7 +407,7 @@ TEST_CASE("Allies: a stray shot is forgiven, a habit isn't, and an attack order 
     AllyLog log;
     ALLY_REQUIRE(allyBring(*sim, log));
     const std::vector<Entity> friends = allyPawns(*sim, kFriend, true);
-    const Entity colonist = *sim->things().registry().view<const Colonist>().begin();
+    const Entity colonist = allyColonist(*sim);
     const auto hit = [&](Entity by) {
         for (int i = 0; i < sim->allies().rules().accidentGapSteps + 1; ++i) {
             sim->step();
@@ -405,16 +419,24 @@ TEST_CASE("Allies: a stray shot is forgiven, a habit isn't, and an attack order 
         return was - sim->trade().goodwill(kFriend);
     };
     allyKill(*sim, allyPawns(*sim, "Pirate", false));
+    CHECK(hit(friends.front()) == doctest::Approx(0.0f));  // their own business
     CHECK(hit(colonist) == doctest::Approx(0.0f));
     CHECK(hit(colonist) == doctest::Approx(0.0f));
     CHECK(hit(colonist) == doctest::Approx(3.0f));
-    CHECK(hit(friends.front()) == doctest::Approx(0.0f));  // their own business
+}
+
+TEST_CASE("Allies: an attack order on one of them is no accident") {
+    auto sim = allySim();
+    AllyLog log;
+    ALLY_REQUIRE(allyBring(*sim, log));
+    const std::vector<Entity> friends = allyPawns(*sim, kFriend, true);
+    const Entity colonist = allyColonist(*sim);
+    std::string error;
+    CHECK(sim->fighters().draft(colonist, true, error));
+    sim->step();
+    ALLY_REQUIRE(sim->things().registry().all_of<Fighter>(colonist));
     sim->things().registry().get<Fighter>(colonist).forcedTarget = friends.back();
     const float was = sim->trade().goodwill(kFriend);
-    for (int i = 0; i < 61; ++i) {
-        sim->step();
-    }
-    sim->things().registry().get<Fighter>(colonist).forcedTarget = friends.back();
     sim->allies().hurt(friends.back(), colonist);
     sim->allies().settle({});
     CHECK(sim->trade().goodwill(kFriend) < was - 5.0f);
@@ -490,7 +512,10 @@ TEST_CASE("Allies: nobody comes while nobody is hostile, and those here go home"
     auto sim = allySim();
     AllyLog log;
     ALLY_REQUIRE(allyBring(*sim, log));
-    sim->setDevOptions(false, true);
+    GodModeCommand peace;
+    peace.action = GodModeAction::PeaceOn;
+    sim->submit(peace);
+    sim->step();
     CHECK_FALSE(sim->allyTerms(kFriend, AllyPay::Goodwill, 1).can);
     CHECK(allyRun(*sim, 3 * static_cast<int>(kSecondsPerHour), log, [&] { return allyPawns(*sim, kFriend, true).empty(); }));
     CHECK_FALSE(sim->trade().hostile(kFriend));

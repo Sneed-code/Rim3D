@@ -47,7 +47,7 @@ back once for the wounded still lying there. One who gets up later walks home al
 | Half of them or more die | they send nobody for 5 days |
 | Your people hit them by mistake | the first 2 times nothing, then -3 each (hits within 2 real seconds are one) |
 | You order an attack on one | -6 a hit |
-| Your people kill one | -15; after the 2nd they go home, at the 3rd they are at war with you and turn on you |
+| Your people kill one | -15; after the 2nd they go home, at the 3rd they are at war with you, and any still here to fight turn on you |
 
 `AllyNews` events carry a whole sentence for the player; they show as letters.
 

@@ -177,7 +177,7 @@ bool AllySystem::colonysOwn(Entity pawn) const {
         return false;
     }
     const Thing* thing = reg.try_get<Thing>(pawn);
-    return thing != nullptr && thing->category == ThingCategory::Pawn && fighters_.factionOf(pawn) == kPlayerFaction && !reg.any_of<Animal, Raider>(pawn) &&
+    return thing != nullptr && thing->category == ThingCategory::Pawn && fighters_.factionOf(pawn) == kPlayerFaction && !reg.all_of<Animal>(pawn) &&
            !isBerserk(reg.try_get<MentalBreaker>(pawn));
 }
 
@@ -592,7 +592,8 @@ void AllySystem::think(Contingent& c) {
             c.fetched = true;
             std::string error;
             const uint32_t before = raids_.state().nextSquad;
-            if (!peace_ && raids_.startRaid(c.faction, rules_.pointsPerFighter * static_cast<float>(downed.size()), c.edge, error) &&
+            const float each = c.points / static_cast<float>(std::max(1, c.started));  // a pair of hands for each
+            if (!peace_ && raids_.startRaid(c.faction, each * static_cast<float>(downed.size()), c.edge, error) &&
                 raids_.state().nextSquad != before) {
                 c.squads.push_back(before);  // the highest id so far
                 state_.seenSquad = raids_.state().nextSquad;
@@ -817,7 +818,7 @@ void AllySystem::turn(const std::string& faction) {
             ++i;
             continue;
         }
-        here = here || c.phase != AllyPhase::Coming;
+        here = here || c.phase == AllyPhase::Fighting || c.phase == AllyPhase::Gathering;
         if (c.phase == AllyPhase::Gathering) {
             std::vector<Entity> able;
             std::vector<Entity> downed;
@@ -841,7 +842,7 @@ void AllySystem::turn(const std::string& faction) {
     if (!trade_.hostile(faction)) {
         change(faction, std::min(0.0f, trade_.rules().hostileAtOrBelow - trade_.goodwill(faction)), "you killed too many of theirs");
     }
-    say(nullptr, faction, here ? "turned on you." : "are at war with you now. Nobody is coming.");
+    say(nullptr, faction, here ? "turned on you." : "are at war with you now.");
 }
 
 // ---- Saving ---------------------------------------------------------------------------------------------------------
