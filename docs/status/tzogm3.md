@@ -24,7 +24,7 @@ Tokens = growth of the thread's context (new input plus output; cached re-reads 
 | 1 | 04:44:50-05:03 | 99,974 | modelling kit, painter, picture script and the shapes of all five machines |
 | 2 | 05:05-05:21:43 | 264,031 | sim behaviour, flight, robotics recipes and research, Unreal drawing, first pictures |
 | 3 | 05:24-05:51:11 | 259,678 | 32 sound takes, collision, import, tests, film tool, paint faults, Halcyon detail pass |
-| 4 | 05:51- | FILL | repaint, checks, film, comparison |
+| 4 | 05:54-06:39 | 145,977 | repaint, checks, film, comparison |
 - Shapes, one after another: Picket (with first paint) to ~04:50, Magpie ~04:52, Buzzard ~04:57, Akrite and Halcyon ~05:03. The five were
   not made in separate threads, so tokens per single model are not measured; 99,974 is for all five plus the tools.
 - Painting is computer time, no tokens: 6 to 8 minutes a machine at 4096 on 4 cores (Akrite 361 s, Buzzard 455 s).
