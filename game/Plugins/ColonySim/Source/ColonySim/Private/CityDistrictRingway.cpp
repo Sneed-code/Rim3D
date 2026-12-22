@@ -75,7 +75,7 @@ void stallRow(Yard& y, double from, double to, bool outer, Line front, double ga
 }
 
 void palmTree(Yard& y, double a, double r, Rng& rng) {
-    const double s = 0.66 + 0.16 * rng.unit();
+    const double s = 0.50 + 0.12 * rng.unit();
     y.piece(chance(rng, 0.5) ? "SM_CoconutPalm_grown_0" : "SM_CoconutPalm_grown_1", a, r, 0.25, rng, 360.0 * rng.unit(), s);
     y.piece("DX_PlanterRing", a, r, 0.0, rng, 360.0 * rng.unit());
     y.piece("DX_TrunkLamps", a, r, 0.3, rng, 360.0 * rng.unit(), 0.95 + 0.1 * rng.unit()).lit = 1.0f;
@@ -93,7 +93,7 @@ void checkpoint(Yard& y, Rng& rng) {
     const int run[][2] = {{0, 1}, {0, 2}, {2, 3}};
     for (const auto& p : post) {
         y.piece("DX_LanternPost", p[0], p[1], 0.0, rng, 12.0).lit = 1.0f;
-        y.light("lantern", p[0] - 0.4, p[1] - 0.3, 0.75, 2250, 12);
+        y.light("lantern", p[0] - 0.4, p[1] - 0.3, 0.75, 2250, 0.12);
     }
     for (const auto& k : run) {
         const double da = post[k[1]][0] - post[k[0]][0];
@@ -139,11 +139,11 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
     // The hall and its floodlights, hidden behind the steps and on the roof of its middle part.
     y.piece("DX_MarketHall", end, c.hallAside, 0.0, rng, -90.0).lit = 1.0f;
     for (int i = -4; i <= 4; ++i) {
-        y.light("flood", end - 6.5, c.hallAside + i * 5.6, 0.6, 2600, i == 0 ? 230 : 120);
+        y.light("flood", end - 6.5, c.hallAside + i * 5.6, 0.6, 3300, i == 0 ? 200 : 105);
     }
     for (const double s : {-5.6, 5.6}) {
-        y.light("flood", end - 2.6, c.hallAside + s, 12.6, 2600, 170);
-        y.light("flood", end - 2.8, c.hallAside + s * 0.5, 17.8, 2600, 130);
+        y.light("flood", end - 2.6, c.hallAside + s, 12.6, 3300, 150);
+        y.light("flood", end - 2.8, c.hallAside + s * 0.5, 17.8, 3300, 115);
     }
     for (int i = 0; i < 10; ++i) {
         y.light("lantern", end + 1.8, c.hallAside - 21.6 + 4.8 * i, 3.8, 2350, 40);
@@ -154,21 +154,32 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
     const auto outer2 = [](double a) { return -9.8 - 0.11 * a; };
     const auto facing = [&](double a) { return std::min(9.3 + 0.16 * (a - 12.0), y.edgeAt(a) - 9.0); };
     const auto facing2 = [&](double a) { return y.edgeAt(a) - 4.6; };
-    stallRow(y, 3.6, 74.0, true, outer, 0.12, 2, rng);
+    stallRow(y, 8.8, 74.0, true, outer, 0.12, 2, rng);
     stallRow(y, 6.0, 80.0, true, outer2, 0.2, 5, rng);
     stallRow(y, 13.0, 52.0, false, facing, 0.16, 1, rng);
     stallRow(y, 12.0, end - 18.0, false, facing2, 0.25, 3, rng);
     // The cook at the first stall works over an open fire, where everybody walks past.
-    y.piece("DX_WokRange", 5.4, -2.35, 0.0, rng, 0.0).lit = 1.0f;
-    y.piece("DX_Steam", 5.1, -2.35, 1.05, rng, 0.0, 1.0);
-    y.piece("DX_Steam", 5.9, -2.6, 1.0, rng, 40.0, 1.2);
-    y.light("fire", 5.0, -2.2, 0.95, 1950, 26);
+    {
+        const Vec2 o = y.e.frame().at(6.4, c.inner * -1.95);
+        Emit cook(y.e, Frame(o.x, o.y, c.yaw + (c.inner < 0.0 ? 0.0 : 180.0)));
+        cook.piece("DX_StallFrame", 0.0, 0.0, 0.0, rng, 0.0, 1.3, 1.1, 1.0);
+        cook.piece("DX_Tarp1", 0.0, 0.0, 2.4, rng, 0.0, 1.42, 1.1, 1.0).style = 2.0f;
+        cook.piece("DX_WokRange", 0.0, 0.42, 0.0, rng, 0.0).lit = 1.0f;
+        cook.piece("DX_HangingMeat", 0.55, 0.95, 2.34, rng, 0.0);
+        cook.piece("DX_CageLantern", c.inner < 0.0 ? -1.15 : 1.15, 0.1, 2.36, rng, 0.0).lit = 1.0f;
+        cook.light("lantern", c.inner < 0.0 ? -1.15 : 1.15, 0.1, 1.8, 2250, 30);
+        cook.light("bulb", 0.6, 1.3, 2.1, 2500, 34);
+        cook.person("cook", -0.05, 1.12, 0.0, c.inner < 0.0 ? -28.0 : 28.0, rng);
+        cook.person("vendor", 1.1, 1.5, 0.0, c.inner < 0.0 ? 20.0 : -20.0, rng);
+        cook.piece("DX_Steam", -0.35, 0.45, 1.1, rng, 0.0, 0.9);
+        cook.light("fire", -0.4, 0.1, 0.98, 1950, 22);
+    }
     const char* const baskets[] = {"DX_BasketBananas", "DX_BasketPineapple", "DX_BasketMango", "DX_BasketBananas", "DX_BasketMango"};
     for (int i = 0; i < 5; ++i) {
-        y.piece(baskets[i], 4.3 + 0.55 * i, -1.62 - 0.22 * (i % 2) - 0.05 * i, 0.0, rng, 360.0 * rng.unit(), 0.95 + 0.2 * rng.unit());
+        y.piece(baskets[i], 5.3 + 0.55 * i, -1.66 - 0.18 * (i % 2) - 0.05 * i, 0.0, rng, 360.0 * rng.unit(), 0.95 + 0.2 * rng.unit());
     }
     // Palms in two loose rows; nothing with a crown stands under the road.
-    for (double a = 22.0; a < end - 14.0; a += 11.0 + 5.0 * rng.unit()) {
+    for (double a = 27.0; a < end - 12.0; a += 11.0 + 5.0 * rng.unit()) {
         for (const double r : {0.8 - 0.09 * (a - 22.0) + 1.2 * rng.unit(), 11.0 + 0.24 * (a - 22.0) + 1.5 * rng.unit()}) {
             if (!y.covered(a, r, 3.5) && r < y.edgeAt(a) - 8.5) {
                 palmTree(y, a, r, rng);

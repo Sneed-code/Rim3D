@@ -25,11 +25,11 @@ for s, S in (("l", "Left"), ("r", "Right")):
             MAP["%s_0%d_%s" % (f, i, s)] = "%sHand%s%d" % (S, f.capitalize(), i)
 
 HAIR = {"F": ["afro01", "bob02", "braid01", "long01", "ponytail01", "short02"], "M": ["short04", "short_messy"]}
-TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse", "VikingTunic"], "M": ["Tank", "Tank", "TeeCrude", "VikingTunic", "ShirtUntucked", "VikingTunic"]}
+TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse"], "M": ["Tank", "TeeCrude", "ShirtUntucked", "ShirtUntucked", "TeeCrude", "VikingTunic"]}
 HATS = {"F": ["FishingHat"], "M": ["FishingHat", "FlatCap"]}
 
 # action, clip, which of the eight sampled frames
-POSES = [("walk", None, i) for i in range(4)] * 3 + [
+POSES = [("walk", None, i) for i in range(4)] * 7 + [
     ("chat", "PairChitchat", 1), ("chat", "PairChitchat", 5), ("chat", "PairChitchatPartner", 2), ("chat", "PairArgument", 4), ("chat", "PairChitchatPartner", 6),
     ("stand", "PairChitchat", 3), ("stand", "InspectWork", 2), ("stand", "PairChitchatPartner", 4),
     ("browse", "InspectWork", 1), ("browse", "InspectWork", 5), ("browse", "ButcherTable", 1), ("browse", "CommsConsole", 3),
@@ -62,16 +62,17 @@ def walk_deltas(phase, r):
     lean = rx(4)
     d["pelvis"] = lean
     for s, (thigh, knee, foot) in legs.items():
-        d["thigh_" + s] = rx(thigh)
-        d["calf_" + s] = rx(thigh + knee)
+        close = ry(4.5 if s == "l" else -4.5)  # the resting body stands with its legs apart
+        d["thigh_" + s] = rx(thigh) @ close
+        d["calf_" + s] = rx(thigh + knee) @ close
         d["foot_" + s] = rx((thigh + knee) * .35 - foot * .6)
         d["ball_" + s] = d["foot_" + s]
     for s, sg in (("l", 1), ("r", -1)):
         a = (swing if s == lead else -swing) * r.uniform(.7, 1.1)
-        hang = ry(sg * 33)
+        hang = ry(sg * r.uniform(38, 43))
         d["clavicle_" + s] = lean
         d["upperarm_" + s] = rx(a) @ hang
-        d["lowerarm_" + s] = rx(a - r.uniform(14, 34)) @ hang
+        d["lowerarm_" + s] = rx(a * .6 - r.uniform(5, 16)) @ hang
         d["hand_" + s] = d["lowerarm_" + s]
     for b in ("spine_01", "spine_02", "spine_03"):
         d[b] = lean
@@ -151,6 +152,64 @@ def sarong(body, rig, r, bottom):
             groups["calf_" + s].add([i], calf * k, "REPLACE")
     mod = ob.modifiers.new("a", "ARMATURE")
     mod.object = rig
+    return ob
+
+
+def cut_below(ob, height):
+    """Trousers into shorts: everything under this height goes."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    w = ob.matrix_world
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=w.inverted() @ Vector((0, 0, height)),
+                           plane_no=(w.to_3x3().transposed() @ Vector((0, 0, 1))).normalized(), clear_inner=True)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def sandals(body, rig):
+    """Soles cut to the resting feet, with a strap over the toes and one round the instep."""
+    hull2 = mathutils.geometry.convex_hull_2d
+    pts = [body.matrix_world @ v.co for v in body.data.vertices]
+    verts, faces, bones = [], [], []
+    for s, side in (("l", 1), ("r", -1)):
+        foot = [p for p in pts if p.z < .13 and p.x * side > 0]
+        floor = min(p.z for p in foot)
+        flat = [(p.x, p.y) for p in foot if p.z < floor + .035]
+        ring = [flat[k] for k in hull2(flat)]
+        mid = Vector((sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)))
+        ring = [mid + (Vector(p) - mid) * 1.05 for p in ring]
+        toe, heel = min(p.y for p in ring), max(p.y for p in ring)
+        ball = toe + (heel - toe) * .33
+        base, n = len(verts), len(ring)
+        for z in (floor - .022, floor + .003):
+            verts += [(p.x, p.y, z) for p in ring]
+        bones += [("ball_" if p.y < ball else "foot_") + s for p in ring] * 2
+        faces += [[base + n + k for k in range(n)], [base + k for k in reversed(range(n))]]
+        faces += [[base + k, base + (k + 1) % n, base + n + (k + 1) % n, base + n + k] for k in range(n)]
+        for share, bone in ((.27, "ball_"), (.5, "foot_"), (.62, "foot_")):
+            y = toe + (heel - toe) * share
+            near = [(p.x, p.z) for p in foot if abs(p.y - y) < .012]
+            if len(near) < 6:
+                continue
+            band = [Vector(near[k]) for k in hull2(near)]
+            c = sum(band, Vector((0, 0))) / len(band)
+            band = [c + (p - c) * 1.0 + (p - c).normalized() * .005 for p in band]
+            base, n = len(verts), len(band)
+            for dy in (-.013, .013):
+                verts += [(p.x, y + dy, p.y) for p in band]
+            bones += [bone + s] * (2 * n)
+            faces += [[base + k, base + (k + 1) % n, base + n + (k + 1) % n, base + n + k] for k in range(n)]
+    m = bpy.data.meshes.new("sandals")
+    m.from_pydata([rig.matrix_world.inverted() @ Vector(v) for v in verts], [], faces)
+    m.uv_layers.new(name="UVMap")
+    ob = bpy.data.objects.new("sandals", m)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.parent = rig
+    m.materials.append(bpy.data.materials.get("P_SANDAL") or bpy.data.materials.new("P_SANDAL"))
+    for i, name in enumerate(bones):
+        (ob.vertex_groups.get(name) or ob.vertex_groups.new(name=name)).add([i], 1.0, "REPLACE")
+    ob.modifiers.new("a", "ARMATURE").object = rig
     return ob
 
 
@@ -250,7 +309,9 @@ def main():
             r = random.Random(i * 31 + 7)
             hair = [k for k in parts if any(k.startswith(h) for h in HAIR[g])]
             hat = r.random() < .16
-            wrap = g == "F" and r.random() < .6
+            wrap = g == "F" and r.random() < .7
+            shorts = not wrap and r.random() < .6
+            knee = r.uniform(.44, .54)
             wear = ["G_" + r.choice([t for t in TOPS[g] if not (wrap and t == "VikingTunic")])]
             hem = r.choice((.3, .38, .5))
             if not wrap:
@@ -268,6 +329,8 @@ def main():
                 tidy(o, mat)
                 figure.append(o)
             bpy.context.view_layer.update()
+            if shorts:
+                cut_below(next(o for o, k in zip(figure, use) if k.startswith("G_Pants")), knee)
             clothes = [o for o, k in zip(figure, use) if k.startswith("G_") and "Hat" not in k and "Cap" not in k]
             if wrap:
                 s = sarong(figure[0], rig, r, hem)
@@ -275,7 +338,10 @@ def main():
                 figure.append(s)
                 bpy.context.view_layer.update()
                 clothes.append(s)
-            hide_under(figure[0], clothes, (hem + .1, .9) if wrap else (.16, .93))
+            hide_under(figure[0], clothes, (hem + .1, .9) if wrap else (knee + .04 if shorts else .16, .93))
+            if r.random() < .9:
+                figure.append(sandals(parts["body"], rig))
+                bpy.context.view_layer.update()
             deltas = walk_deltas(frame, r) if clip is None else clip_deltas(clip, frame, a.poses)
             apply_pose(rig, deltas)
             bpy.context.view_layer.update()
@@ -291,7 +357,7 @@ def main():
                 b = bpy.data.objects.new("b", me)
                 bpy.context.scene.collection.objects.link(b)
                 baked.append(b)
-            low = min(v.co.z for v in baked[0].data.vertices)
+            low = min(v.co.z for b in baked for v in b.data.vertices)
             for b in baked:
                 b.data.transform(Matrix.Translation((0, 0, -low)))
             for o in figure:

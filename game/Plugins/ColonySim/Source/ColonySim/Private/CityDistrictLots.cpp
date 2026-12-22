@@ -207,7 +207,8 @@ int Packer::sightCap(double x, double y) const {
             cap = std::min(cap, along < 160.0 ? 2 : 4);
         }
     }
-    // Beyond a ringway commons the roofs stay low: from the way in, one sees the spires down to their feet.
+    // Beyond a ringway commons the houses climb in ragged groups over the hall's roof, but stay low in front of the spires:
+    // from the way in, one sees those down to their feet.
     for (const Commons& c : in_.commons) {
         if (!c.ringway) {
             continue;
@@ -216,7 +217,24 @@ int Packer::sightCap(double x, double y) const {
         const double along = (x - c.x) * f.c + (y - c.y) * f.s;
         const double off = c.inner * (-(x - c.x) * f.s + (y - c.y) * f.c);
         if (along > 60.0 && along < 900.0 && off > -0.36 * along && off < 0.42 * along + 4.0) {
-            cap = std::min(cap, std::max(2, static_cast<int>(((off < 0.0 ? 0.185 : 0.135) * along - kGroundStorey) / kStorey) + 1));
+            double slope = off < 0.0 ? 0.185 : 0.135;
+            if (along > c.hallAhead + 50.0) {
+                const double angle = std::atan2(off, along) * 180.0 / kPi;
+                double gap = 99.0;
+                for (const Plot& p : in_.plots) {
+                    const double range = std::hypot(p.x - c.x, p.y - c.y);
+                    if (p.storeys >= 60 && range > 400.0 && range < 1700.0) {
+                        const double px = (p.x - c.x) * f.c + (p.y - c.y) * f.s;
+                        const double py = c.inner * (-(p.x - c.x) * f.s + (p.y - c.y) * f.c);
+                        gap = std::min(gap, std::fabs(std::atan2(py, px) * 180.0 / kPi - angle));
+                    }
+                }
+                if (gap > 1.8) {
+                    Rng group(seedFor(seed_, c.id + ".roofs" + std::to_string(static_cast<int>(std::floor(angle / 1.7)))));
+                    slope = 0.17 + (gap > 3.6 ? 0.10 : 0.04) * group.unit();
+                }
+            }
+            cap = std::min(cap, std::max(2, static_cast<int>((slope * along - kGroundStorey) / kStorey) + 1));
         }
     }
     return cap;
@@ -289,7 +307,7 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
         l.storeys = market ? 5 + static_cast<int>(rng.below(4)) : storeysNear(mid.x, mid.y, rng);
         const int cap = sightCap(mid.x, mid.y);
         if (cap > 9 && cap < 99) {  // the view over a commons ends in a jagged band of tall houses, not in empty sky
-            l.storeys = std::max(l.storeys, static_cast<int>(std::min(cap, 26) * (0.5 + 0.5 * rng.unit())));
+            l.storeys = std::max(l.storeys, static_cast<int>(std::min(cap, 34) * (0.72 + 0.28 * rng.unit())));
         }
         l.storeys = std::min(l.storeys, cap);
         l.finish = static_cast<int>(rng.below(kFinishes));

@@ -19,22 +19,66 @@ def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
     m.face(q, mat)
 
 
-def lantern_post(slim=.66):
-    """Chest-high concrete post with a lit, framed box in its head (concept A2, right foreground)."""
+def lantern_post(slim=.72):
+    """Chest-high concrete post with a small lit panel set into each face near its head (concept A2, right foreground)."""
     m = Mesh()
-    bevel_box(m, -.27, .27, -.27, .27, 0, .12, "CONCFINE", .02)
-    bevel_box(m, -.23, .23, -.23, .23, .12, .5, "CONCFINE", .025)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            m.box(sx * .2 - .03, sx * .2 + .03, sy * .2 - .03, sy * .2 + .03, .5, 1.0, "BRONZE")
-    m.box(-.17, .17, -.17, .17, .52, .98, "LANTERNGLASS")
-    for z in (.5, .74, .97):
-        for s in (-1, 1):
-            m.box(-.21, .21, s * .195 - .015, s * .195 + .015, z, z + .03, "BRONZE")
-            m.box(s * .195 - .015, s * .195 + .015, -.21, .21, z, z + .03, "BRONZE")
-    bevel_box(m, -.28, .28, -.28, .28, 1.0, 1.13, "CONCFINE", .03)
-    m.box(-.07, .07, -.245, -.22, .2, .34, "BRONZE")
+    bevel_box(m, -.29, .29, -.29, .29, 0, .1, "CONCFINE", .02)
+    bevel_box(m, -.25, .25, -.25, .25, .1, 1.04, "CONCFINE", .03)
+    bevel_box(m, -.29, .29, -.29, .29, 1.04, 1.14, "CONCFINE", .03)
+    for turn in range(4):
+        c, sn = (1, 0, -1, 0)[turn], (0, 1, 0, -1)[turn]
+
+        def put(x0, x1, y0, y1, z0, z1, mat):
+            p, q = (x0 * c - y0 * sn, x0 * sn + y0 * c), (x1 * c - y1 * sn, x1 * sn + y1 * c)
+            m.box(min(p[0], q[0]), max(p[0], q[0]), min(p[1], q[1]), max(p[1], q[1]), z0, z1, mat)
+        put(-.13, .13, -.258, -.24, .6, .94, "LANTERNGLASS")
+        for x in (-.15, .13):
+            put(x, x + .02, -.275, -.24, .58, .96, "BRONZE")
+        for z in (.58, .94):
+            put(-.15, .15, -.275, -.24, z, z + .02, "BRONZE")
     m.v = [(x * slim, y * slim, z) for x, y, z in m.v]
+    return m
+
+
+def cage_lantern():
+    """Paper-lit cage hung from a stall's pole: bamboo hoops and staves round a glowing drum (concept A2, over the cook)."""
+    m = Mesh()
+    m.tube([(0, 0, 0), (0, 0, -.16)], .007, "ROPE", 5)
+    lathe(m, 0, 0, -.2, [(.13, 0), (.14, .02), (.05, .05), (.02, .05)], "IRON", 14)
+    lathe(m, 0, 0, -.56, [(.02, 0), (.12, .01), (.15, .07), (.155, .18), (.14, .3), (.11, .36)], "LANTERNGLASS", 16)
+    for k in range(12):
+        g = TAU * k / 12
+        c, sn = math.cos(g), math.sin(g)
+        m.tube([(.12 * c, .12 * sn, -.19), (.172 * c, .172 * sn, -.32), (.168 * c, .168 * sn, -.47), (.12 * c, .12 * sn, -.575)], .0065, "WOODPOLE", 5)
+    for z, q in ((-.27, .163), (-.39, .176), (-.5, .162), (-.575, .122)):
+        m.tube([(q * math.cos(TAU * k / 20), q * math.sin(TAU * k / 20), z) for k in range(21)], .0065, "WOODPOLE", 5)
+    return m
+
+
+def hanging_meat():
+    """A pole of cured strips, sausages and roast ducks under a stall's roof."""
+    r = random.Random(12)
+    m = Mesh()
+    m.tube([(-.75, 0, 0), (.75, 0, 0)], .014, "WOODPOLE", 7)
+    for i in range(13):
+        x = -.68 + 1.36 * i / 12
+        kind = i % 4
+        z = -r.uniform(.05, .1)
+        m.tube([(x, 0, 0), (x, .005, z)], .003, "IRON", 4)
+        red = r.choice(((.26, .05, .025), (.32, .08, .03), (.2, .045, .025)))
+        if kind == 0:  # duck: body, neck, legs
+            m.ball(x, 0, z - .2, .055, .06, .11, "GOODS", 12, 9, (.11, .035, .012))
+            m.ball(x, -.01, z - .06, .02, .02, .07, "GOODS", 8, 6, (.1, .03, .01))
+            for sx in (-1, 1):
+                m.ball(x + sx * .03, 0, z - .32, .015, .017, .055, "GOODS", 7, 5, (.09, .028, .01))
+        elif kind == 1:  # string of sausages
+            for k in range(4):
+                m.ball(x + r.uniform(-.008, .008), 0, z - .05 - .1 * k, .018, .018, .052, "GOODS", 8, 6, red)
+        else:  # flat strips, ribbed with fat
+            h = r.uniform(.25, .42)
+            for k in range(9):
+                c = red if k % 3 else (.45, .22, .12)
+                m.ball(x + .008 * math.sin(k * 1.3 + i), 0, z - h * (k + .5) / 9, .026 + .008 * math.sin(k * 2.1 + i), .011, h / 14, "GOODS", 8, 5, c)
     return m
 
 
@@ -124,23 +168,40 @@ def wok_range():
     """Brick range with an open fire, a wide wok full of food, skewers over coals and a tray of greens. Front at -y."""
     r = random.Random(3)
     m = Mesh()
-    bevel_box(m, -1.1, 1.1, -.35, .4, 0, .78, "BRICK", .02)
-    bevel_box(m, -1.16, 1.16, -.42, .45, .78, .84, "STEEL", .01)
-    m.box(-.36, .36, -.37, -.3, .3, .62, "DARK")
-    for i in range(46):  # flames round the wok
+    m.box(-1.08, 1.08, -.33, .4, 0, .78, "DARKWOOD")
+    for i in range(11):  # front of old painted boards, each a little off
+        x = -1.1 + .2 * i
+        d = r.uniform(0, .012)
+        bevel_box(m, x + .004, x + .196, -.36 - d, -.33, r.uniform(.03, .07), .78, "PLANKS", .006)
+    for z in (.14, .62):
+        bevel_box(m, -1.12, 1.12, -.395, -.36, z, z + .07, "WOOD", .008)
+    for i in range(4):  # worktop: four thick boards
+        bevel_box(m, -1.17, 1.17, -.44 + .225 * i, -.222 + .225 * i, .775 + r.uniform(0, .004), .835, "WOOD", .008)
+    lathe(m, -.35, .02, .835, [(.3, 0), (.32, .02), (.33, .12), (.3, .13), (.28, .03)], "IRON", 24)  # fire ring the wok stands in
+    for i in range(70):  # small tongues of flame round the wok, curling as they rise
         g = r.uniform(0, TAU)
-        d = r.uniform(.16, .33)
+        d = r.uniform(.2, .34)
         x, y = -.35 + d * math.cos(g), .02 + d * math.sin(g)
-        h = r.uniform(.05, .16)
-        w = r.uniform(.012, .03)
-        c, s = math.cos(g + 1.4), math.sin(g + 1.4)
-        m.face([(x - w * c, y - w * s, .84), (x + w * c, y + w * s, .84), (x + .01, y, .84 + h)], "FLAME", uv=[(0, 0), (1, 0), (.5, 1)])
-    wok = [(.02, .9), (.2, .92), (.36, 1.0), (.44, 1.09), (.45, 1.1), (.43, 1.095), (.34, 1.01), (.19, .94), (.02, .925)]
+        h = r.uniform(.04, .125)
+        w = r.uniform(.014, .032)
+        t = g + r.uniform(.6, 2.4)
+        c, s = math.cos(t), math.sin(t)
+        curl = r.uniform(-.025, .025)
+        prev = None
+        for k in range(6):
+            v = k / 5
+            q = w * (1 - v) ** .7 * (1 + .9 * math.sin(math.pi * min(1, v * 1.7)))
+            o = curl * v * v
+            row = ((x + (o - q) * c, y + (o - q) * s, .94 + h * v), (x + (o + q) * c, y + (o + q) * s, .94 + h * v))
+            if prev:
+                m.face([prev[0], prev[1], row[1], row[0]], "FLAME", uv=[(0, v - .2), (1, v - .2), (1, v), (0, v)])
+            prev = row
+    wok = [(.02, .95), (.16, .97), (.28, 1.03), (.35, 1.1), (.36, 1.11), (.345, 1.105), (.27, 1.04), (.15, .99), (.02, .975)]
     lathe(m, -.35, .02, 0, wok, "IRON", 28)
     for i in range(150):
-        g, d = r.uniform(0, TAU), .33 * math.sqrt(r.random())
+        g, d = r.uniform(0, TAU), .27 * math.sqrt(r.random())
         c = r.choice(((.45, .16, .03), (.5, .28, .06), (.12, .2, .03), (.55, .1, .03), (.6, .42, .18)))
-        m.ball(-.35 + d * math.cos(g), .02 + d * math.sin(g), 1.0 + .03 * r.random() - .02 * (d / .33), r.uniform(.014, .03), r.uniform(.012, .022), .012, "GOODS", 6, 4, c)
+        m.ball(-.35 + d * math.cos(g), .02 + d * math.sin(g), 1.045 + .03 * r.random() - .01 * (d / .27), r.uniform(.014, .03), r.uniform(.012, .022), .012, "GOODS", 6, 4, c)
     m.tube([(-.7, -.2, 1.12), (-.45, -.02, 1.02)], .012, "WOOD", 6)
     # coals and skewers
     m.box(.15, 1.05, -.36, .08, .84, .9, "IRON")
@@ -306,7 +367,7 @@ PIECES = {
     "DX_LightTrail": light_trail,
     "DX_RingPier": ring_pier, "DX_DeckRibs": deck_ribs,
     "DX_LanternPost": lantern_post, "DX_RailRun": rail_run, "DX_PlanterBox": planter_box, "DX_PlanterRing": planter_ring, "DX_TrunkLamps": trunk_lamps,
-    "DX_LightPanel": light_panel, "DX_DeckLantern": deck_lantern, "DX_StringBulb": string_bulb, "DX_WokRange": wok_range,
+    "DX_LightPanel": light_panel, "DX_DeckLantern": deck_lantern, "DX_StringBulb": string_bulb, "DX_WokRange": wok_range, "DX_CageLantern": cage_lantern, "DX_HangingMeat": hanging_meat,
     "DX_BasketBananas": lambda: basket("bananas"), "DX_BasketPineapple": lambda: basket("pineapple"), "DX_BasketMango": lambda: basket("mango"),
     "DX_VentSteam": lambda: cards(3, .55, 3.4, "STEAM", 5, .5), "DX_MistBank": mist_bank,
 }

@@ -543,22 +543,22 @@ def greens(m, r, H, shaft, foot, t, ends, rib_pt):
         for s in range(9):
             side = -1 + 2 * (s + r.random()) / 9
             x, y, z = rib_pt(i, ends[i], side, 0)
-            if r.random() < .8:
-                hang(x, y, z + 1, r.uniform(12, 72), r.uniform(1.5, 4))
+            if r.random() < .92:
+                hang(x, y, z + 1, r.uniform(20, 95), r.uniform(2, 5.5))
             if r.random() < .5:
                 bush(x, y, z, r.uniform(1.2, 2.6))
-        for _ in range(3):  # ledges on the ribs
+        for _ in range(5):  # ledges on the ribs
             z = r.uniform(.22, ends[i] - .04)
             x, y, zz = rib_pt(i, z, r.uniform(-1, 1), -.4)
             bush(x, y, zz, r.uniform(.8, 1.6))
-            hang(x, y, zz, r.uniform(8, 34), r.uniform(.8, 2))
+            hang(x, y, zz, r.uniform(12, 46), r.uniform(1.2, 3))
     z0 = H * (t["head"] - .07)
     for _ in range(70):  # over the frame
         a = r.uniform(0, TAU)
         d = shaft * r.uniform(.72, .98)
         z = z0 + 7.0 * r.randint(1, 8)
         bush(d * math.cos(a), d * math.sin(a), z, r.uniform(1, 2.4))
-        if r.random() < .7:
+        if r.random() < .85:
             hang(d * math.cos(a) * 1.02, d * math.sin(a) * 1.02, z, r.uniform(10, 50), r.uniform(1.2, 3))
     for _ in range(110):  # gardens on the terraces
         a = r.uniform(0, TAU)

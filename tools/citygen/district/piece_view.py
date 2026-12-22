@@ -24,6 +24,7 @@ ap.add_argument("--fov", type=float, default=50)
 ap.add_argument("--mood", default="dusk")
 ap.add_argument("--floods", type=float, default=0, help="watts of warm floodlight at the foot of the first piece")
 ap.add_argument("--light", type=vec, action="append", default=[], help="x,y,z,watts warm lamp, repeatable")
+ap.add_argument("--bodies", help="the game's MakeHuman folder, when a piece is a person")
 ap.add_argument("--out", required=True)
 ap.add_argument("--samples", type=int, default=24)
 ap.add_argument("--width", type=int, default=900)
@@ -33,6 +34,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 mood = render.MOODS[a.mood]
 materials.build_all(mood["night"], mood["wet"])
+if a.bodies:
+    materials.people(a.bodies)
 lib, group, store = render.Library(), render.instancer(), bpy.data.collections.new("pieces")
 rows = {}
 for i, spec in enumerate(a.pieces):

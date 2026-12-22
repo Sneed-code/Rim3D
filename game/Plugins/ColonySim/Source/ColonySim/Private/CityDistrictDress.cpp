@@ -94,7 +94,14 @@ void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
         e.piece("DX_Bulb", x, 0.45, 2.30, rng);
         e.light("bulb", x, 0.45, 1.94, 2350, 34);
     }
-    if (chance(rng, 0.45)) {
+    if (bar && chance(rng, 0.7)) {
+        e.piece("DX_HangingMeat", -0.5 + rng.unit(), 0.95, 2.30, rng, 0.0);
+    }
+    if (chance(rng, 0.5)) {
+        const double x = -w * 0.4 + w * 0.8 * rng.unit();
+        e.piece("DX_CageLantern", x, 0.05, 2.3, rng, 360.0 * rng.unit(), 0.8 + 0.3 * rng.unit()).lit = 1.0f;
+        e.light("lantern", x, 0.0, 1.8, 2250, 24);
+    } else if (chance(rng, 0.45)) {
         const double x = -w * 0.35 + w * 0.7 * rng.unit();
         e.piece("DX_BasketLamp", x, -0.05, 2.25, rng, 360.0 * rng.unit(), 0.8 + 0.5 * rng.unit());
         e.light("basket", x, -0.05, 1.75, 2200, 22);
@@ -115,7 +122,7 @@ void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
     for (int i = 0; i < 2; ++i) {
         e.piece(floorGoods[pick(rng, 12)], -w * 0.45 + w * 0.9 * rng.unit(), back - 0.35, 0.0, rng, 360.0 * rng.unit());
     }
-    if (chance(rng, 0.55)) {
+    if (chance(rng, 0.2)) {
         for (int i = 0; i < 3; ++i) {
             e.piece("DX_Cloth" + std::to_string(pick(rng, 8)), -w * 0.5 + 0.05, 0.4 + 0.6 * i, 2.15, rng, 90).style =
                 static_cast<float>(pick(rng, 10));

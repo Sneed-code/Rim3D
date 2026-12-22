@@ -34,6 +34,8 @@ Expect 5 to 8 rounds. The first two bring most of the likeness (layout, scale, l
 | Raised road | 18 m wide, underside about 13 m up, cross beams every 2 m, deep in the middle and thin at the edge |
 | Road pier | blunt slab 3 x 4.5 m that opens like a hand into the full road width over its top 4 m |
 | Market hall | 48 m wide, two arcaded floors of 6 m, clock tower in the middle, 40 m to the tip |
+| Housing between the spires | ragged groups 1.7 degrees wide, 10 to 15 degrees up, so the sky never meets the hall's roof |
+| Palms | 7 to 9 m, none within 27 m of the way in |
 | Roofs in front of the spires | stay under 7.7 degrees up (10.5 on the outer side) as seen from the square, so the spires' feet show |
 | Stall | 2.9 to 4.1 m wide, 2.5 m deep, cloth at 2.3 to 2.6 m, counter 0.8 m (0.98 m at a bar) |
 | Guard post | 0.36 m wide, 1.13 m high |
@@ -58,7 +60,7 @@ Recipe for any hard surface (`materials.py`, `stained_concrete` is the full exam
 7. Roughness from the scan, lower where it is wet.
 
 Wet paving: flagstones of 1.1 x 0.7 m, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
-weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor.
+weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
 
 Sources, in this order: Megascans (`megascans-fab.md`), Poly Haven, ambientCG. The ones that worked best:
 `concrete_wall_007` and `_008` (nearly everything pale), `concrete_layers_02` (broken concrete), `rectangular_paving`,
@@ -75,9 +77,9 @@ blotches), `rusty_painted_metal` as brass (red pipes), `slab_tiles` for a square
   lamp. Hide the light source itself from the camera and from reflections; the glowing lamp model is what one sees.
 - Warm light low, cold light high. Hall fronts get floodlights from below, 120 to 230 W each, hidden behind steps.
 - Spires get almost no light of their own (0.26 of what felt right at first); lit windows do the work.
-- Lamps glow, they don't burn out: keep lantern glass near 1.15, bulbs near 16, light panels near 2.4.
+- Lamps glow, they don't burn out: keep lantern glass near 0.35 (above 1 it turns white), bulbs near 16, light panels near 2.4.
 - Mist: soft banks low between the roofs and the spires. Steam at food, drains and vents, lit from behind.
-- Picture finishing (`grade.py`): at dusk exposure 1.62, crispness 0.34, local contrast 0.34, colour 1.06, glow 7 %,
+- Picture finishing (`grade.py`): at dusk exposure 1.42, crispness 0.34, contrast curve 0.46, colour 1.08, glow 7 %,
   haze distance 2400 m.
   Too much glow and haze is what makes a render look like a dull game from 2010.
 
@@ -133,6 +135,9 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
 5. Place it in `CityDistrictDress.cpp` or `CityDistrictRingway.cpp`, give it a line in `CityDistrictDetail.cpp` (a piece
    without one counts as small clutter and vanishes at 18 m on Low), and add a test when it must keep clear of something.
 6. The art step `district-art` and the smoke test `district` do the rest on the PC.
+
+Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
+a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).
 
 People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `guards.py` wraps body, helmet and gun
 models; shells are the farthest point of the body in each direction at each height plus 2 to 4 cm, with straps and seams.

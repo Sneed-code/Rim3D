@@ -269,7 +269,7 @@ def cables(d, origin, scene):
 
 
 def kelvin(k):
-    return {True: (1, .64, .35), False: (1, .69, .43)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3500 else (.85, .93, 1)
+    return {True: (1, .64, .35), False: (1, .69, .43)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3000 else (1, .8, .59) if k < 3500 else (.85, .93, 1)
 
 
 def lights(d, origin, scene, eye, reach, night):
@@ -358,7 +358,7 @@ def camera_and_engine(scene, eye, at, fov, samples, width, height):
     c.adaptive_threshold = .05
     c.use_denoising = True
     c.denoiser = "OPENIMAGEDENOISE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 2, 3, 12
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 2, 3, 32
     c.sample_clamp_indirect = 6
     c.caustics_reflective = c.caustics_refractive = False
     scene.render.use_persistent_data = False

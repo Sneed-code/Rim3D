@@ -337,6 +337,10 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     addRingwayCommons(in, rules);
     Output out;
     out.closedRoutes = closeRamps(in);
+    const bool ringway = std::any_of(in.commons.begin(), in.commons.end(), [](const Commons& c) { return c.ringway; });
+    if (ringway) {
+        spreadSpires(in);  // before the houses, which leave the view of the spires free
+    }
     Packer packer(in, rules, seed);
     out.lots = packer.pack();
     for (const Lot& l : out.lots) {
@@ -355,10 +359,8 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             dressStreet(s, in, rules, packer, out, seed);
         }
     }
-    bool ringway = false;
     for (const Commons& c : in.commons) {
         if (c.ringway) {
-            ringway = true;
             for (const Ground& g : c.ground) {
                 const Frame f(g.x, g.y, g.yaw);
                 out.ribbons.push_back({"commons", static_cast<float>(g.halfLength * 2.0), order++, {f.at(0.0, -g.halfWidth), f.at(0.0, g.halfWidth)}});
@@ -370,9 +372,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"paving", static_cast<float>(c.halfWidth * 2.0), order++, {f.at(-c.halfLength, 0.0), f.at(c.halfLength, 0.0)}});
         dressCommons(c, in, out, seed);
     }
-    if (ringway) {
-        spreadSpires(in);
-    } else {
+    if (!ringway) {
         alignVistas(in);
     }
     int spire = 0;
