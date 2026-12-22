@@ -5,6 +5,7 @@
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
 #include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "HAL/FileManager.h"
@@ -805,6 +806,25 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				{
 					Meshes[Part]->NaniteSettings.bEnabled = true;
 					Meshes[Part]->PostEditChange();
+				}
+			}
+			// "lods": [0.45, 0.18, 0.06]: far versions with that share of the triangles, for models Nanite can't draw because
+			// part of them is glass or liquid (the serums, docs/design/lab-grave-art.md).
+			const TArray<TSharedPtr<FJsonValue>>* FarShares = nullptr;
+			if (Art->TryGetArrayField(TEXT("lods"), FarShares) && FarShares)
+			{
+				constexpr float FarScreen[4] = {1.0f, 0.45f, 0.18f, 0.06f};
+				const int32 Levels = FMath::Min(FarShares->Num() + 1, 4);
+				Meshes[0]->SetNumSourceModels(Levels);
+				Meshes[0]->bAutoComputeLODScreenSize = false;
+				for (int32 Level = 0; Level < Levels; ++Level)
+				{
+					FStaticMeshSourceModel& Far = Meshes[0]->GetSourceModel(Level);
+					Far.ScreenSize = FarScreen[Level];
+					if (Level > 0)
+					{
+						Far.ReductionSettings.PercentTriangles = FMath::Clamp(static_cast<float>((*FarShares)[Level - 1]->AsNumber()), 0.01f, 1.0f);
+					}
 				}
 			}
 			// "partBoxCollision": each part file's mesh (not the body) gets one simple box round it, so it can fly as
