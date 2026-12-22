@@ -55,7 +55,7 @@
   "note": "The wiki infobox says beauty 0; kept at 1 because the colony scenario (seed 42) sits on a food-supply edge that this flips (seeds 1 and 9 already fail there). See STATUS."
  },
  {
-  "defName": "StoneTile",
+  "defName": "StoneTile", "constructionSkillPrerequisite": 3,
   "researchPrerequisite": "Stonecutting",
   "parent": "FloorBase",
   "label": "stone tiles",
@@ -179,7 +179,7 @@
   ]
  },
  {
-  "defName": "SterileTile",
+  "defName": "SterileTile", "constructionSkillPrerequisite": 6,
   "researchPrerequisite": "SterileMaterials",
   "parent": "FloorBase",
   "label": "sterile tile",

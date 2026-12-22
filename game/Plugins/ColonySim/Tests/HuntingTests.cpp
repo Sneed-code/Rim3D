@@ -171,6 +171,7 @@ TEST_CASE("Hunting: a hunt mark is for living wild animals only, and replaces a 
     for (int i = 0; i < 200 && !f.hu().isTame(cow); ++i) {
         f.hu().markTame(cow, true, error);
         f.hu().finishTame(pawn, cow, 20);
+        f.sim.step();  // a new second: a new roll
     }
     HUNT_REQUIRE(f.hu().isTame(cow));
     CHECK_FALSE(f.hu().markHunt(cow, true, error));  // tame: slaughter it
@@ -320,9 +321,9 @@ TEST_CASE("Butchering: a bill carries a corpse to the table and cuts it up into 
     f.sim.stepMany(5);
     CHECK(f.onMap("Meat_Deer") == meat);
     CHECK(f.onMap("Leather_Plain") == leather);
-    // The one-time bill is finished.
+    // The one-time bill is done: it stays at 0 (sneed 2026-12-15).
     const BillList* list = f.sim.jobs().bills().billsOf(table);
-    CHECK((list == nullptr || list->bills.empty()));
+    CHECK((list == nullptr || list->bills.empty() || list->bills[0].count == 0));
 }
 
 TEST_CASE("Butchering: the yield follows the butcher's Cooking skill") {

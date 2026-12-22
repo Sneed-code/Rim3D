@@ -172,8 +172,8 @@ namespace
 	{
 		switch (Mode)
 		{
-			case colony::BillMode::Count: return "Do a number of times";
-			case colony::BillMode::UntilHave: return "Do until you have";
+			case colony::BillMode::Count: return "Do X times";
+			case colony::BillMode::UntilHave: return "Do until you have X";
 			default: return "Do forever";
 		}
 	}
@@ -977,22 +977,36 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			const colony::Recipe* Recipe = Bills.recipe(Bill.recipe);
 			ImGui::PushID(static_cast<int>(Bill.id));
 			FString Title = Recipe ? PCapital(Recipe->label.empty() ? Recipe->defName : Recipe->label) : FString(TEXT("(unknown recipe)"));
-			if (Bill.suspended)
+			// A "do X times" bill that has made them all stays, red, until it is ordered again or removed (sneed 2026-12-15).
+			const bool bDone = Bill.mode == colony::BillMode::Count && Bill.count <= 0;
+			if (bDone)
+			{
+				Title += TEXT("  (done)");
+			}
+			else if (Bill.suspended)
 			{
 				Title += TEXT("  (paused)");
 			}
-			PTextColored(Bill.suspended ? ImVec4(0.6f, 0.6f, 0.6f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f), FString::Printf(TEXT("%u. %s"), Index + 1, *Title));
+			const ImVec4 TitleColor = bDone ? ImVec4(0.95f, 0.3f, 0.25f, 1.0f) : Bill.suspended ? ImVec4(0.6f, 0.6f, 0.6f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+			PTextColored(TitleColor, FString::Printf(TEXT("%u. %s"), Index + 1, *Title));
 			FString HowLong;
 			switch (Bill.mode)
 			{
-				case colony::BillMode::Count: HowLong = FString::Printf(TEXT("%d more time%s"), Bill.count, Bill.count == 1 ? TEXT("") : TEXT("s")); break;
+				case colony::BillMode::Count:
+					HowLong = bDone ? FString::Printf(TEXT("made all %d"), FMath::Max(Bill.ordered, 1))
+					                : FString::Printf(TEXT("%d more time%s"), Bill.count, Bill.count == 1 ? TEXT("") : TEXT("s"));
+					break;
 				case colony::BillMode::UntilHave:
 					HowLong = FString::Printf(TEXT("until %d on the map (%d now)"), Bill.count, Recipe && !Recipe->products.empty() ? Bills.stockOf(Recipe->products[0].item) : 0);
 					break;
 				default: HowLong = TEXT("forever"); break;
 			}
 			ImGui::SameLine();
-			PTextColored(ImVec4(0.7f, 0.8f, 0.9f, 1.0f), HowLong);
+			PTextColored(bDone ? ImVec4(0.95f, 0.45f, 0.4f, 1.0f) : ImVec4(0.7f, 0.8f, 0.9f, 1.0f), HowLong);
+			if (Recipe && Recipe->minSkill > 0 && !Recipe->skill.empty())
+			{
+				PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("   needs %s %d"), UTF8_TO_TCHAR(Recipe->skill.c_str()), Recipe->minSkill));
+			}
 
 			// Mode, count, pause, remove.
 			int ModeIndex = static_cast<int>(Bill.mode);
@@ -1015,7 +1029,7 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 				{
 					if (ImGui::SmallButton(Label))
 					{
-						ChangeBill(View.id, Bill.id, Bill.mode, FMath::Clamp(Bill.count + Delta, 1, Bills.numbers().maxBillCount), Bill.suspended);
+						ChangeBill(View.id, Bill.id, Bill.mode, FMath::Clamp(Bill.count + Delta, 1, Bills.numbers().maxBillCount), bDone ? false : Bill.suspended);
 					}
 					ImGui::SameLine();
 				};
@@ -1028,7 +1042,14 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			{
 				ImGui::SameLine();
 			}
-			if (ImGui::SmallButton(Bill.suspended ? "Resume" : "Pause"))
+			if (bDone)
+			{
+				if (ImGui::SmallButton(TCHAR_TO_UTF8(*FString::Printf(TEXT("Order %d again"), FMath::Max(Bill.ordered, 1)))))
+				{
+					ChangeBill(View.id, Bill.id, Bill.mode, FMath::Clamp(Bill.ordered, 1, Bills.numbers().maxBillCount), false);
+				}
+			}
+			else if (ImGui::SmallButton(Bill.suspended ? "Resume" : "Pause"))
 			{
 				ChangeBill(View.id, Bill.id, Bill.mode, FMath::Max(Bill.count, 1), !Bill.suspended);
 			}
@@ -1061,7 +1082,12 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			for (int32 Index = 0; Index < static_cast<int32>(Usable.size()); ++Index)
 			{
 				const colony::Recipe& Option = *Usable[Index];
-				if (ImGui::Selectable(TCHAR_TO_UTF8(*PCapital(Option.label.empty() ? Option.defName : Option.label)), Index == NewRecipe))
+				FString OptionName = PCapital(Option.label.empty() ? Option.defName : Option.label);
+				if (Option.minSkill > 0 && !Option.skill.empty())
+				{
+					OptionName += FString::Printf(TEXT("  (needs %s %d)"), UTF8_TO_TCHAR(Option.skill.c_str()), Option.minSkill);
+				}
+				if (ImGui::Selectable(TCHAR_TO_UTF8(*OptionName), Index == NewRecipe))
 				{
 					NewRecipe = Index;
 				}
