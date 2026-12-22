@@ -21,6 +21,11 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
   A T-rex keeps its taming tier (15% at Animals 10) and gets 2% more for each meal it took, so about four meals. Save section
   `husbandry` is version 5. Nobody sits down on a sofa that isn't the colony's to watch TV or play.
 
+**How to test on the PC (recommended):** compile this branch once first, without art or smokes, which shows the compile faults of all six.
+Then two pull requests: `bases` (holds `colony`, `story`, `war`) after 723, and `empire` (holds `land`) after 665. That is about 48 smoke
+runs instead of 68 for six pull requests, and one bad smoke doesn't hold back everything. If the first one fails in several unrelated
+places, go one branch at a time in the order below.
+
 These combined branches replace the separate ones: open no PR from a branch named here. Each group holds the one before
 it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land`, `empire` (all named
 `claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
