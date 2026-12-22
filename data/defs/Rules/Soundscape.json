@@ -21,17 +21,17 @@
         "drift": 0.4, "driftSeconds": 30, "take": [40, 90]
       },
       {
-        "id": "frogsMarsh", "cue": "Amb_Frogs", "place": "marsh", "gain": 1.0, "hush": 1.0,
+        "id": "frogsMarsh", "cue": "Amb_Frogs", "place": "marsh", "gain": 0.65, "hush": 1.0,
         "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp"],
         "hours": [[4.5, 0.8], [6.5, 0.05], [16.5, 0.05], [19, 0.9], [22, 1]],
-        "by": [{"of": "marsh", "from": 0.02, "to": 0.3}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
+        "by": [{"of": "cave", "from": 0.6, "to": 0.4}, {"of": "marsh", "from": 0.02, "to": 0.3}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
         "drift": 0.6, "driftSeconds": 35, "take": [30, 70]
       },
       {
-        "id": "frogsPond", "cue": "Amb_Frogs", "place": "water", "gain": 0.7, "hush": 1.0,
+        "id": "frogsPond", "cue": "Amb_Frogs", "place": "water", "gain": 0.45, "hush": 1.0,
         "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp", "TemperateForest"],
         "hours": [[4.5, 0.7], [6.5, 0], [17.5, 0], [19.5, 0.9], [22, 1]],
-        "by": [{"of": "stillWater", "from": 0.05, "to": 0.4}, {"of": "sea", "from": 0.45, "to": 0.25}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
+        "by": [{"of": "cave", "from": 0.6, "to": 0.4}, {"of": "stillWater", "from": 0.05, "to": 0.4}, {"of": "sea", "from": 0.45, "to": 0.25}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
         "drift": 0.6, "driftSeconds": 50, "take": [30, 70]
       },
       {
