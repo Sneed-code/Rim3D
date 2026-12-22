@@ -466,6 +466,9 @@ TEST_CASE("sites: hidden traps catch whoever does not see them, and those who lo
             }
             ++traps;
             const CellPos cell = cellOf(reg.get<Position>(trap));
+            Snapshot view;
+            sim.writeSnapshot(view);
+            CHECK(view.find(trap) == nullptr);  // not drawn before somebody has seen it
             if (look) {
                 // Two metres off, in the open: seen before long.
                 CellPos beside = cell;
@@ -475,7 +478,10 @@ TEST_CASE("sites: hidden traps catch whoever does not see them, and those who lo
                     }
                 }
                 siteTestHold(sim, pawn, beside, 300);
-                spotted += reg.valid(trap) && reg.get<Rigged>(trap).spotted ? 1 : 0;
+                const bool seen = reg.valid(trap) && reg.get<Rigged>(trap).spotted;
+                spotted += seen ? 1 : 0;
+                sim.writeSnapshot(view);
+                CHECK((view.find(trap) != nullptr) == seen);
             } else {
                 for (int i = 0; i < 40 && !(!reg.valid(trap) || reg.get<Trap>(trap).sprung); ++i) {
                     siteTestMove(sim, pawn, CellPos{cell.x, cell.y - 1, 0});

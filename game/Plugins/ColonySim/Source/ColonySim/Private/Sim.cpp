@@ -3848,6 +3848,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         return apparel_->stats().isApparel(d) || crafting_->hasQuality(d) || reg.all_of<Quality>(item) ? apparel_->stats().qualityOf(reg, item) : -1;
     };
     for (const auto [entity, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (const Rigged* rig = reg.try_get<Rigged>(entity); rig != nullptr && !rig->spotted && reg.all_of<Trap>(entity) && !reg.get<Trap>(entity).sprung) {
+            continue;  // a hidden trap in a place to explore: nobody has seen it yet (docs/design/explore-sites.md)
+        }
         ThingView view;
         view.id = entity;
         view.def = thing.def;

@@ -25,17 +25,17 @@ EYE = 1.65
 
 LOOKS = {
     "Bunker": dict(high=3.1, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "hangar_concrete_floor"], roof="concrete_moss",
-                   trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.72, 0.42), power=42, pipes=True),
-    "HiddenLab": dict(high=3.1, wall=["white_plaster_rough_02", "peeling_painted_wall"], floor=["large_grey_tiles", "dirty_tiles"], roof="concrete_wall_008",
-                      trim="metal_plate_02", grime=0.55, moss=0.12, lamp=(0.72, 0.9, 1.0), power=48, pipes=True),
-    "CrashedShip": dict(high=3.3, wall=["rusty_painted_metal", "blue_metal_plate"], floor=["metal_plate", "rusty_metal_grid"], roof="metal_plate_02",
-                        trim="rusty_metal_04", grime=0.6, moss=0.3, lamp=(1.0, 0.45, 0.25), power=36, pipes=True),
+                   trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.76, 0.5), power=130, pipes=True),
+    "HiddenLab": dict(high=3.1, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["large_grey_tiles", "dirty_tiles"], roof="concrete_wall_008",
+                      trim="blue_metal_plate", grime=0.7, moss=-0.12, lamp=(0.78, 0.92, 1.0), power=110, pipes=True),
+    "CrashedShip": dict(high=3.3, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "rusty_metal_grid"], roof="metal_plate_02",
+                        trim="rusty_metal_04", grime=0.6, moss=0.3, lamp=(1.0, 0.6, 0.36), power=110, pipes=True),
     "Temple": dict(high=4.6, wall=["mossy_stone_wall", "large_sandstone_blocks_01"], floor=["monastery_stone_floor", "patterned_slate_tiles"], roof="mossy_sandstone",
-                   trim="large_sandstone_blocks_01", grime=0.5, moss=0.8, lamp=(1.0, 0.55, 0.22), power=60, pipes=False),
+                   trim="large_sandstone_blocks_01", grime=0.5, moss=0.8, lamp=(1.0, 0.55, 0.22), power=150, pipes=False),
 }
 
 
-def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=1.0, metal=0.0):
+def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=1.0, metal=0.0, hue=0.5, sat=1.0):
     """A scanned surface laid over the world: darker low down and in streaks, moss in patches, dirt over floors."""
     if name in A._mats:
         return A._mats[name]
@@ -50,13 +50,13 @@ def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=
     pos = geo.outputs["Position"]
     sep = n.new("ShaderNodeSeparateXYZ")
     n.link(pos, sep.inputs[0])
-    col = n.hsv(n.tex(maps["BaseColor"], vec=vec, box=True), 0.5, 1.0, val)
+    col = n.hsv(n.tex(maps["BaseColor"], vec=vec, box=True), hue, sat, val)
     # The same scan at another size underneath, so that it does not repeat in rows.
     big = n.new("ShaderNodeMapping")
     big.inputs["Scale"].default_value = (0.37 / metres,) * 3
     big.inputs["Rotation"].default_value = (0, 0, 0.6)
     n.link(pos, big.inputs["Vector"])
-    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(0.45, 3, pos), 0.4, 0.62), 0.5), col, n.hsv(n.tex(maps["BaseColor"], vec=big.outputs[0], box=True), 0.5, 0.9, val * 0.9))
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(0.45, 3, pos), 0.4, 0.62), 0.5), col, n.hsv(n.tex(maps["BaseColor"], vec=big.outputs[0], box=True), hue, 0.9 * sat, val * 0.9))
     rough = n.tex(maps["Roughness"], True, vec, True)
     if grime > 0:
         streak = n.new("ShaderNodeMapping")
@@ -97,6 +97,101 @@ def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=
     return m
 
 
+def casing(name, colour, rough):
+    """Painted machine casing: scratched to the metal and grimy in patches (the scan is the wear, not the paint)."""
+    if name not in A._mats:
+        maps = A.ph_tex_maps("rusty_painted_metal")
+        m = bpy.data.materials.new(name)
+        n = A.Nodes(m)
+        geo = n.new("ShaderNodeNewGeometry")
+        pos = geo.outputs["Position"]
+        wear = n.tex(maps["Roughness"], True, pos, True)
+        dirt = n.ramp(n.noise(2.3, 7, pos, 0.7), 0.42, 0.7)
+        col = n.mix(n.math("MULTIPLY", dirt, 0.6), colour, tuple(c * 0.35 + 0.02 for c in colour))
+        rust = n.ramp(n.noise(5.0, 8, pos, 0.75), 0.64, 0.72)
+        col = n.mix(rust, col, n.tex(maps["BaseColor"], vec=pos, box=True))
+        p = n.new("ShaderNodeBsdfPrincipled")
+        n.link(col, p.inputs["Base Color"])
+        n.link(n.math("ADD", n.math("MULTIPLY", wear, 0.5), rough - 0.2), p.inputs["Roughness"])
+        p.inputs["Metallic"].default_value = 0.25
+        bp = n.new("ShaderNodeBump")
+        bp.inputs["Distance"].default_value = 0.004
+        n.link(rust, bp.inputs["Height"])
+        n.link(bp.outputs[0], p.inputs["Normal"])
+        n.link(p.outputs[0], n.out.inputs[0])
+        A._mats[name] = m
+    return A._mats[name]
+
+
+def hull_skin():
+    """Outer plating: scuffed paint, plate seams, scorched along the belly and in long streaks, moss on top."""
+    if "hull" not in A._mats:
+        maps = A.ph_tex_maps("green_metal_rust")
+        m = bpy.data.materials.new("hull")
+        n = A.Nodes(m)
+        geo = n.new("ShaderNodeNewGeometry")
+        pos = geo.outputs["Position"]
+        uv = n.new("ShaderNodeUVMap").outputs[0]
+        seams = n.new("ShaderNodeTexBrick")
+        for k, v in (("Scale", 1.0), ("Mortar Size", 0.012), ("Brick Width", 2.3), ("Row Height", 1.15), ("Mortar Smooth", 0.3)):
+            seams.inputs[k].default_value = v
+        seams.inputs["Color1"].default_value = (0.42, 0.42, 0.42, 1)
+        seams.inputs["Color2"].default_value = (0.58, 0.58, 0.58, 1)
+        seams.inputs["Mortar"].default_value = (0, 0, 0, 1)
+        n.link(uv, seams.inputs["Vector"])
+        line = seams.outputs["Fac"]
+        half = n.new("ShaderNodeMapping")
+        half.inputs["Scale"].default_value = (0.5,) * 3
+        n.link(pos, half.inputs["Vector"])
+        scan = n.tex(maps["BaseColor"], vec=half.outputs[0], box=True)
+        paint = n.mix(1.0, (0.44, 0.43, 0.39), n.hsv(seams.outputs["Color"], 0.5, 0, 1.7), "MULTIPLY")
+        col = n.mix(n.ramp(n.noise(1.1, 8, pos, 0.72), 0.5, 0.6), paint, scan)
+        st = n.new("ShaderNodeMapping")
+        st.inputs["Scale"].default_value = (0.25, 2.2, 1.0)
+        n.link(uv, st.inputs["Vector"])
+        sep = n.new("ShaderNodeSeparateXYZ")
+        n.link(pos, sep.inputs[0])
+        low = n.math("SUBTRACT", 1.0, n.ramp(sep.outputs[2], 0.1, 2.4))
+        burn = n.math("MULTIPLY", n.ramp(n.math("ADD", n.noise(1.0, 6, st.outputs[0], 0.65), n.math("MULTIPLY", low, 0.25)), 0.52, 0.75), 0.85)
+        col = n.mix(burn, col, (0.022, 0.019, 0.017))
+        col = n.mix(n.math("MULTIPLY", line, 0.8), col, (0.02, 0.018, 0.015))
+        ns = n.new("ShaderNodeSeparateXYZ")
+        n.link(geo.outputs["Normal"], ns.inputs[0])
+        moss = n.math("MULTIPLY", n.ramp(n.math("ADD", n.noise(0.8, 8, pos, 0.7), n.math("MULTIPLY", ns.outputs[2], 0.2)), 0.6, 0.72), 0.9)
+        col = n.mix(moss, col, n.mix(n.noise(24, 4, pos), (0.02, 0.032, 0.006), (0.09, 0.12, 0.02)))
+        p = n.new("ShaderNodeBsdfPrincipled")
+        n.link(col, p.inputs["Base Color"])
+        p.inputs["Roughness"].default_value = 0.62
+        p.inputs["Metallic"].default_value = 0.15
+        bp = n.new("ShaderNodeBump")
+        bp.inputs["Distance"].default_value = 0.02
+        n.link(n.math("SUBTRACT", n.math("MULTIPLY", n.noise(0.9, 3, pos), 1.6), line), bp.inputs["Height"])
+        n.link(bp.outputs[0], p.inputs["Normal"])
+        n.link(p.outputs[0], n.out.inputs[0])
+        A._mats["hull"] = m
+    return A._mats["hull"]
+
+
+def murk(name, colour, strength, thick):
+    """Lit cloudy fluid."""
+    if name not in A._mats:
+        m = bpy.data.materials.new(name)
+        n = A.Nodes(m)
+        co = n.new("ShaderNodeNewGeometry").outputs["Position"]
+        e = n.new("ShaderNodeEmission")
+        e.inputs[0].default_value = (*colour, 1)
+        n.link(n.math("MULTIPLY", n.ramp(n.noise(2.0, 5, co), 0.3, 0.75), strength), e.inputs[1])
+        t = n.new("ShaderNodeBsdfTransparent")
+        t.inputs[0].default_value = (*[0.6 + 0.4 * c for c in colour], 1)
+        mx = n.new("ShaderNodeMixShader")
+        mx.inputs[0].default_value = thick
+        n.link(t.outputs[0], mx.inputs[1])
+        n.link(e.outputs[0], mx.inputs[2])
+        n.link(mx.outputs[0], n.out.inputs[0])
+        A._mats[name] = m
+    return A._mats[name]
+
+
 def glow(name, colour, strength):
     if name not in A._mats:
         m = bpy.data.materials.new(name)
@@ -109,15 +204,22 @@ def glow(name, colour, strength):
     return A._mats[name]
 
 
-def glass(name, colour, rough=0.05):
+def thin(name, colour):
+    """A thin sheet of glass: what is behind it, and what it mirrors."""
     if name not in A._mats:
         m = bpy.data.materials.new(name)
         n = A.Nodes(m)
-        g = n.new("ShaderNodeBsdfGlass")
-        g.inputs["Color"].default_value = (*colour, 1)
-        g.inputs["Roughness"].default_value = rough
-        g.inputs["IOR"].default_value = 1.1
-        n.link(g.outputs[0], n.out.inputs[0])
+        t = n.new("ShaderNodeBsdfTransparent")
+        t.inputs[0].default_value = (*colour, 1)
+        g = n.new("ShaderNodeBsdfGlossy")
+        g.inputs["Roughness"].default_value = 0.06
+        f = n.new("ShaderNodeFresnel")
+        f.inputs[0].default_value = 1.45
+        mx = n.new("ShaderNodeMixShader")
+        n.link(f.outputs[0], mx.inputs[0])
+        n.link(t.outputs[0], mx.inputs[1])
+        n.link(g.outputs[0], mx.inputs[2])
+        n.link(mx.outputs[0], n.out.inputs[0])
         A._mats[name] = m
     return A._mats[name]
 
@@ -157,13 +259,14 @@ class Builder:
         self.cells = [[int(c) for c in row] for row in plan["cells"]]
         self.lamps = 0
         k = self.look
-        self.wall_mats = [surface(f"wall{i}", t, 2.4, k["grime"], k["moss"], k["high"]) for i, t in enumerate(k["wall"])]
+        self.wall_mats = [surface(f"wall{i}", t, 2.4, k["grime"], k["moss"], k["high"], hue=k.get("hues", [(0.5, 1), (0.5, 1)])[i][0], sat=k.get("hues", [(0.5, 1), (0.5, 1)])[i][1])
+                          for i, t in enumerate(k["wall"])]
         self.floor_mats = [surface(f"floor{i}", t, 2.6, 0.0, k["moss"] * 0.5, 9, dirt=0.55 if self.kind in ("Temple", "CrashedShip") else 0.18) for i, t in enumerate(k["floor"])]
         self.roof_mat = surface("roof", k["roof"], 2.8, 0.4, k["moss"] * 0.6, 3)
         self.trim = surface("trim", k["trim"], 1.3, 0.3, 0.0, 3)
         self.steel = surface("steel", "rusty_metal_02", 1.1, 0.2)
-        self.plate = surface("plate", "metal_plate_02", 1.0, 0.35, val=0.75, metal=0.35)
-        self.dark = surface("dark", "metal_plate", 0.9, 0.5, val=0.35, metal=0.3)
+        self.plate = casing("plate", (0.33, 0.35, 0.36), 0.45)
+        self.dark = casing("dark", (0.045, 0.05, 0.055), 0.5)
         self.stone = surface("stone", "large_sandstone_blocks_01", 2.3, 0.4, 0.55, 2.0)
         self.holes = set()
 
@@ -373,6 +476,120 @@ class Builder:
                 if not dead:
                     self.light((cx, cy, z - 0.16), k["lamp"], k["power"], 0.25)
 
+    def hull(self):
+        """The ship's skin over its rooms, open where it broke."""
+        flip = self.h > self.w  # the ship lies north to south
+        at = (lambda a, c: self.at(c, a)) if flip else self.at
+        length, across = (self.h, self.w) if flip else (self.w, self.h)
+        spans = []
+        for a in range(length):
+            ys = [c for c in range(across) if at(a, c) == WALL]
+            inner = [c for c in range(across) if at(a, c) in (FLOOR, DOOR)]
+            spans.append((min(ys), max(ys)) if ys and (inner or len(ys) > 3) and max(ys) - min(ys) >= 3 else None)
+        pieces, run = [], []
+        for a in range(length + 1):
+            s = spans[a] if a < length else None
+            if run and (s is None or abs((s[0] + s[1]) - (run[-1][1][0] + run[-1][1][1])) > 2):
+                pieces.append(run)
+                run = []
+            if s:
+                run.append((a, s))
+        r = self.rng
+        seg = 44
+        for piece in pieces:
+            if len(piece) < 4:
+                continue
+            bm = bmesh.new()
+            uvl = bm.loops.layers.uv.new()
+            rings = []
+            stations = []
+            for a, (lo, hi) in piece:
+                stations.append((a, (lo + hi + 1) / 2, (hi - lo + 1) / 2))
+            stations.append((piece[-1][0] + 1, *stations[-1][1:]))
+            mids = [s[1] for s in stations]
+            widths = [s[2] for s in stations]
+            for i, (a, _, _) in enumerate(stations):
+                w = sum(widths[max(0, i - 2):i + 3]) / len(widths[max(0, i - 2):i + 3])
+                w = max(w, widths[i])
+                mid = sum(mids[max(0, i - 2):i + 3]) / len(mids[max(0, i - 2):i + 3])
+                ring = []
+                for k in range(seg + 1):
+                    th = math.pi * k / seg
+                    cx, cz = math.cos(th), math.sin(th)
+                    y = math.copysign(abs(cx) ** 0.62, cx) * (w + 0.95)
+                    z = abs(cz) ** 0.62 * min(4.9, 3.75 + 0.18 * w) - 0.15
+                    end = i in (0, len(stations) - 1)
+                    da = r.uniform(-0.9, 0.9) if end else 0.0
+                    dents = 0.05 * math.sin(a * 1.7 + k) * math.sin(k * 0.6)
+                    ring.append(bm.verts.new((a + da, mid + y * (1 + dents * 0.3), z + dents)))
+                rings.append(ring)
+            doors = {(a, c) for a in range(length) for c in range(across) if at(a, c) == DOOR}
+            for i in range(len(rings) - 1):
+                a = piece[i][0]
+                lo, hi = piece[i][1]
+                for k in range(seg):
+                    q = (rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1])
+                    zmid = sum(v.co.z for v in q) / 4
+                    side = hi if k < seg / 2 else lo
+                    if zmid < 2.5 and (a, side) in doors:
+                        continue
+                    if i in (0, len(rings) - 2) and r.random() < 0.16:
+                        continue
+                    if r.random() < 0.006:
+                        continue
+                    f = bm.faces.new(q)
+                    f.smooth = True
+                    for loop, (u, v) in zip(f.loops, ((a, k), (a + 1, k), (a + 1, k + 1), (a, k + 1))):
+                        loop[uvl].uv = (u, v * 0.36)
+            nose = min((0, len(rings) - 1), key=lambda i: stations[i][2])
+            if stations[nose][2] < 3.2:
+                tip = rings[nose]
+                step = -1 if nose == 0 else 1
+                c = Vector((stations[nose][0] + step * 1.7, stations[nose][1], 1.1))
+                prev = tip
+                for s in (0.45, 0.8, 1.0):
+                    now = [bm.verts.new(v.co.lerp(c, s * 0.98) + Vector((step * 1.5 * math.sin(s * math.pi) * 0.5, 0, 0))) for v in tip]
+                    for k in range(seg):
+                        f = bm.faces.new((prev[k], now[k], now[k + 1], prev[k + 1]))
+                        f.smooth = True
+                        for loop in f.loops:
+                            loop[uvl].uv = (loop.vert.co.x, k * 0.36)
+                    prev = now
+            if flip:
+                for v in bm.verts:
+                    v.co.x, v.co.y = v.co.y, v.co.x
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+            me = bpy.data.meshes.new("hull")
+            bm.to_mesh(me)
+            bm.free()
+            me.materials.append(hull_skin())
+            o = A.place(me, (0, 0, 0))
+            sol = o.modifiers.new("s", "SOLIDIFY")
+            sol.thickness = 0.07
+            # Ribs showing at the torn ends.
+            for i in (0, len(rings) - 1):
+                if i == nose and stations[nose][2] < 3.2:
+                    continue
+                a, mid, w = stations[i]
+                cu = bpy.data.curves.new("rib", "CURVE")
+                cu.dimensions = "3D"
+                cu.bevel_depth = 0.09
+                for inn in (0.35, 1.2):
+                    sp = cu.splines.new("POLY")
+                    pts = []
+                    for k in range(3, seg - 2):
+                        th = math.pi * k / seg
+                        cx, cz = math.cos(th), math.sin(th)
+                        y = mid + math.copysign(abs(cx) ** 0.62, cx) * (w + 0.8)
+                        z = abs(cz) ** 0.62 * (min(4.9, 3.75 + 0.18 * w) - 0.15) - 0.15
+                        ax = a + (inn if i == 0 else -inn)
+                        pts.append((y, ax, z) if flip else (ax, y, z))
+                    sp.points.add(len(pts) - 1)
+                    for q, pt in zip(sp.points, pts):
+                        q.co = (*pt, 1)
+                cu.materials.append(self.steel)
+                bpy.context.scene.collection.objects.link(bpy.data.objects.new("rib", cu))
+
     # ---- props ----
     def props(self):
         for q in self.p["props"]:
@@ -529,7 +746,10 @@ class Builder:
             for i in range(n):
                 t = (i + 0.5) * max(w, h) / n - max(w, h) / 2
                 if r.random() < 0.9:
-                    self.model("painted_wooden_bench", x + (t if along else 0), y + (0 if along else t), 0, yaw + 180 + jit)
+                    px, py, g = x + (t if along else 0), y + (0 if along else t), 0.55
+                    a, b = (g, 0.2) if along else (0.2, g)
+                    self.mesh("bench", [(px - a, py - b, 0.36, px + a, py + b, 0.48)] +
+                              [(px + s * a * 0.7 - 0.1, py + s * b * 0.7 - 0.1, 0, px + s * a * 0.7 + 0.1, py + s * b * 0.7 + 0.1, 0.36) for s in (-1, 1)], self.stone, 0.02)
         elif d == "Skullspike":
             self.lathe("spike", [(0.03, 0), (0.025, 1.35), (0.004, 1.6)], self.steel, (x, y, 0), 8)
             self.model("bull_head", x, y, 1.15, yaw + 180, 0.9)
@@ -609,9 +829,9 @@ class Builder:
             self.lathe("foot", [(rad + 0.12, 0), (rad + 0.12, 0.3), (rad + 0.04, 0.42), (rad, 0.42)], self.plate, (x, y, 0), 36)
             self.lathe("cap", [(rad, 2.15), (rad + 0.06, 2.16), (rad + 0.1, 2.45), (rad * 0.6, 2.62)], self.plate, (x, y, 0), 36)
             full = self.rng.random() < 0.7
-            self.lathe("tube", [(rad - 0.02, 0.42), (rad - 0.02, 2.16)], glass("vat", (0.75, 1.0, 0.85)), (x, y, 0), 40)
+            self.lathe("tube", [(rad - 0.02, 0.42), (rad - 0.02, 2.16)], thin("vat", (0.75, 1.0, 0.85)), (x, y, 0), 40)
             if full:
-                self.lathe("fluid", [(rad - 0.05, 0.44), (rad - 0.05, 1.95)], glass("fluid", (0.35, 0.95, 0.6), 0.12), (x, y, 0), 40)
+                self.lathe("fluid", [(rad - 0.05, 0.44), (rad - 0.05, 1.95)], murk("fluid", (0.12, 0.8, 0.35), 1.1, 0.45), (x, y, 0), 40)
                 self.lathe("glowring", [(rad - 0.08, 0.43), (rad - 0.08, 0.45)], glow("vatglow", (0.25, 1.0, 0.55), 12), (x, y, 0), 30)
                 self.light((x, y, 1.2), (0.3, 1.0, 0.6), 26, 0.3)
             for i in range(4):
@@ -634,7 +854,7 @@ class Builder:
         for f in me.polygons:
             f.use_smooth = True
         opened = self.rng.random() < 0.35
-        me.materials.append(surface("shell", "metal_plate_02", 1.6, 0.35, val=1.0, metal=0.2))
+        me.materials.append(casing("shell", (0.55, 0.57, 0.56), 0.35))
         parts.append(A.place(me, (0, 0, 0.45)))
         win = self.mesh("window", [(long * 0.12, -wide * 0.2, 0.86, long * 0.36, wide * 0.2, 0.955)],
                         glow("podlight", (0.35, 0.8, 1.0), 5) if not opened else self.dark, 0.04)
@@ -680,6 +900,36 @@ class Builder:
             n = "metal_jerrycan_green"
         self.model(n, x, y, 0, r.uniform(0, 360))
 
+    def litter(self):
+        """Papers, crumbs of concrete and tins on the floors, most of it along the walls."""
+        r = self.rng
+        paper = casing("paper", (0.62, 0.58, 0.48), 0.9)
+        crumb = surface("crumb", "concrete_wall_008", 0.7, 0.2)
+        for y in range(self.h):
+            for x in range(self.w):
+                if self.at(x, y) != FLOOR:
+                    continue
+                edge = any(self.at(x + dx, y + dy) == WALL for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                for _ in range(r.choice((0, 1, 2, 4)) if edge else r.choice((0, 0, 0, 1, 2))):
+                    s = r.uniform(0.02, 0.075) * (1.5 if edge else 1)
+                    me = bpy.data.meshes.new("crumb")
+                    bm = bmesh.new()
+                    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=s)
+                    for v in bm.verts:
+                        v.co *= r.uniform(0.6, 1.25)
+                        v.co.z *= 0.6
+                    bm.to_mesh(me)
+                    bm.free()
+                    me.materials.append(crumb)
+                    A.place(me, (x + r.random(), y + r.random(), s * 0.3), r.uniform(0, 360))
+                if self.kind in ("Bunker", "HiddenLab") and r.random() < 0.22:
+                    for _ in range(r.randrange(1, 4)):
+                        o = self.mesh("paper", [(-0.105, -0.148, 0, 0.105, 0.148, 0.002)], paper)
+                        o.location = (x + r.random(), y + r.random(), 0.004 + r.random() * 0.004)
+                        o.rotation_euler = (r.uniform(-0.03, 0.03), r.uniform(-0.03, 0.03), r.uniform(0, 6))
+                if self.kind != "Temple" and edge and r.random() < 0.05:
+                    self.model(r.choice(("russian_food_cans_01", "long_life_food", "metal_toolbox")), x + 0.5, y + 0.5, 0, r.uniform(0, 360))
+
     # ---- outside, and what has grown in ----
     def outside(self, eye):
         r = self.rng
@@ -702,7 +952,7 @@ class Builder:
         bm.free()
         for f in me.polygons:
             f.use_smooth = True
-        me.materials.append(surface("ground", "forest_leaves_03" if self.kind != "CrashedShip" else "forest_ground_04", 2.6, 0, 0.35, 99, dirt=0.75))
+        me.materials.append(surface("ground", "forest_leaves_03" if self.kind != "CrashedShip" else "forest_ground_04", 2.6, 0, 0.05, 99, dirt=0.85))
         A.place(me, (0, 0, 0))
 
         def free(x, y, gap):
@@ -734,10 +984,10 @@ class Builder:
                     ms = ms[:6]
                 A.place(r.choice(ms), (x, y, ground(x, y) - sink), r.uniform(0, 360), r.uniform(*scale))
                 put += 1
-        scatter(26, ["island_tree_01"], 2.6, (1.4, 2.6), 26, 0.1, 9)
-        scatter(9, ["jacaranda_tree"], 6, (0.8, 1.15), 30, 0.1, 16)
-        scatter(420, ["fern_02", "calathea_orbifolia_01", "anthurium_botany_01", "shrub_02"], 0.6, (0.9, 1.9), 20)
-        scatter(170, ["shrub_02", "pachira_aquatica_01"], 1.0, (1.2, 2.6), 24, 0, 3)
+        scatter(38, ["island_tree_01"], 2.6, (1.4, 2.6), 26, 0.1, 9)
+        scatter(14, ["jacaranda_tree"], 6, (0.8, 1.15), 30, 0.1, 16)
+        scatter(1500, ["fern_02", "calathea_orbifolia_01", "anthurium_botany_01", "shrub_02", "fern_02"], 0.6, (0.9, 2.2), 20, 0, 2.6)
+        scatter(420, ["shrub_02", "pachira_aquatica_01"], 1.0, (1.2, 2.8), 24, 0, 5)
         scatter(26, ["rock_moss_set_01", "rock_moss_set_02", "namaqualand_boulder_02"], 1.6, (0.4, 1.0), 20, 0.25, 4)
         scatter(5, ["dead_tree_trunk", "root_cluster_01"], 2.5, (0.9, 1.6), 14, 0.05, 5)
 
@@ -787,7 +1037,7 @@ def best_view(b, role):
                     continue
                 ex, ey = x + 0.5, y + 0.5
                 for a in range(0, 360, 15):
-                    seen, far = set(), 0.0
+                    seen, far = {}, 0.0
                     for da in range(-34, 35, 4):
                         t = math.radians(a + da)
                         d = 0.5
@@ -795,15 +1045,15 @@ def best_view(b, role):
                             cx, cy = math.floor(ex + math.cos(t) * d), math.floor(ey + math.sin(t) * d)
                             if b.at(cx, cy) in (WALL, OUTSIDE):
                                 break
-                            if (cx, cy) in full and d > 1.4:
-                                seen.add((cx, cy))
+                            if (cx, cy) in full and d > 1.4 and (cx, cy) not in seen:
+                                seen[cx, cy] = 2.0 if d < 8 else 0.7
                             if (cx, cy) in tall:
                                 if d < 1.4:
                                     far -= 6
                                 break
                             d += 0.25
-                        far += min(d, 14) * 0.35
-                    score = len(seen) * 1.6 + far
+                        far += min(d, 11) * 0.12
+                    score = sum(seen.values()) + far
                     if score > best[0]:
                         best = (score, (ex, ey), (ex + math.cos(math.radians(a)) * 5, ey + math.sin(math.radians(a)) * 5))
     return best[1], best[2]
@@ -818,6 +1068,7 @@ def main():
     ap.add_argument("--look", type=float, nargs="+")
     ap.add_argument("--lens", type=float, default=21)
     ap.add_argument("--fast", action="store_true")
+    ap.add_argument("--outside", action="store_true", help="the jungle round it too (always for ships and temples; heavy)")
     ap.add_argument("--exposure", type=float, default=0.0)
     ap.add_argument("--sky", type=float, default=0.8)
     a = ap.parse_args()
@@ -833,11 +1084,15 @@ def main():
                 for _ in range(2 if r["role"] == "hall" else 1):
                     hx, hy, hr = b.rng.uniform(x + 1, x + w - 1), b.rng.uniform(y + 1, y + h - 1), b.rng.uniform(1.3, 2.3)
                     b.holes |= {(i, j) for i in range(x, x + w) for j in range(y, y + h) if math.hypot(i + 0.5 - hx, j + 0.5 - hy) < hr}
-    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure)
+    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
     b.shell()
+    if plan["kind"] == "CrashedShip":
+        b.hull()
     b.props()
+    b.litter()
     b.growth(eye)
-    b.outside(eye)
+    if a.outside or plan["kind"] in ("Temple", "CrashedShip"):
+        b.outside(eye)
     A.sun((0.42, 0.5, -0.75), 5.0 * a.sky)
     z = eye[2] if len(eye) > 2 else EYE
     A.camera((eye[0], eye[1], z), (look[0], look[1], look[2] if len(look) > 2 else 1.35), a.lens)
