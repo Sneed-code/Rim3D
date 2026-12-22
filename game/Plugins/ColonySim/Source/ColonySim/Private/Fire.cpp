@@ -1040,10 +1040,11 @@ void Fire::pass(int64_t now) {
     std::sort(hotRooms.begin(), hotRooms.end());
     hotRooms.erase(std::unique(hotRooms.begin(), hotRooms.end()), hotRooms.end());
     for (const RoomId id : hotRooms) {
-        Rng rng(rngSeed(now, static_cast<int>(id), 3), 3);
         for (const CellPos& c : rooms_.cellsOf(rooms_.room(id))) {
-            if (fires_.count(map_.index(c)) == 0 && flammabilityAt(c) > 0.0f && rng.unit() < numbers_.hotRoomIgniteChance) {
-                ignitions.push_back(map_.index(c));
+            const int index = map_.index(c);
+            // Rolled per cell: a room's id is another one after a load, and then other things caught.
+            if (fires_.count(index) == 0 && flammabilityAt(c) > 0.0f && Rng(rngSeed(now, index, 3), 3).unit() < numbers_.hotRoomIgniteChance) {
+                ignitions.push_back(index);
             }
         }
     }

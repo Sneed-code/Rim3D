@@ -31,6 +31,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
@@ -46,6 +47,9 @@
 namespace colony {
 
 namespace {
+
+constexpr float kJobsFireHeatC = 20.0f;    // a room this much hotter than outside was heated by a fire (ours, as in NeedJobs.cpp)
+constexpr float kJobsDeadlyHeatC = 80.0f;  // this far past the safe range is deadly (RimWorld's Region.DangerFor)
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
@@ -862,10 +866,50 @@ void JobSystem::release(Entity pawn, const Job& job) {
     }
 }
 
+// A target in deadly heat is left alone (RimWorld's Danger.Deadly: more than 80 degrees past the pawn's safe range). Without
+// this people went back into a burning dining room for their meal each time they had run out of it, until it killed them (the
+// soak runs, swamp 256 seed 6 day 2). As in RimWorld a fire and a downed pawn are still gone in for; ours: not by a pawn
+// that already has a serious heatstroke, which goes near nothing a fire has heated past its safe range.
+bool JobSystem::tooHotToWork(Entity pawn, const JobTarget& target) const {
+    const entt::registry& reg = things_.registry();
+    if (temperature_ == nullptr) {
+        return false;
+    }
+    CellPos cell = target.cell;
+    bool worthIt = false;
+    if (target.thing != kNoEntity) {
+        const Position* pos = reg.valid(target.thing) ? reg.try_get<Position>(target.thing) : nullptr;
+        if (pos == nullptr) {
+            return false;
+        }
+        cell = cellOf(*pos);
+        const Health* health = reg.try_get<Health>(target.thing);
+        worthIt = health != nullptr && health->downed && !health->dead;
+    } else {
+        worthIt = fire_ != nullptr && fire_->burning(cell);
+    }
+    if (!map_.inBounds(cell)) {
+        return false;
+    }
+    const float t = temperature_->temperatureAt(cell);
+    if (t <= temperature_->outdoor() + kJobsFireHeatC) {
+        return false;  // only as hot as the day
+    }
+    float safeMin = 0.0f;
+    float safeMax = 0.0f;
+    if (!temperature_->safeRange(pawn, safeMin, safeMax) || t <= safeMax) {
+        return false;
+    }
+    return (!worthIt && t > safeMax + kJobsDeadlyHeatC) || temperature_->seriousTemperatureInjury(pawn);
+}
+
 bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
     const Worker* worker = things_.registry().try_get<Worker>(pawn);
     if (worker == nullptr) {
         return false;
+    }
+    if (tooHotToWork(pawn, target)) {
+        return true;
     }
     // A forbidden item or body (the player's Allow button): the colony's own pawns leave it alone.
     if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<Forbidden>(target.thing)) {

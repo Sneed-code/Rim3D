@@ -637,6 +637,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     husbandry_->setTameAttackHook([this](Entity handler, Entity) { tameRunners_.push_back(handler); });
     jobs_->setAnimalWorkGate([this](Entity animal) { return animals_->mayWork(animal); });
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
+    // Hotter than the pawn can stand, and much hotter than outside: in a heat wave every house is hot, and still a shelter.
+    raids_->setTooHot([this](Entity pawn, CellPos cell) {
+        float low = 0.0f;
+        float high = 0.0f;
+        const float t = temperature_->temperatureAt(cell);
+        return temperature_->safeRange(pawn, low, high) && t > high && t > temperature_->outdoor() + temperature_->numbers().safeMarginC;
+    });
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
     raids_->setEventLog(&events_);
     squads_ = std::make_unique<SquadSystem>(*things_, map_, *fighters_, *health_, *defs_, time_);
@@ -1118,28 +1125,29 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             f.error = "no cruise missile def";
             return false;
         }
-        std::vector<std::pair<float, float>> aims;
+        std::vector<Entity> targets;
         entt::registry& reg = things_->registry();
         for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
             if (fighters_->factionOf(pawn) == kPlayerFaction && pos.level == 0) {
-                aims.emplace_back(pos.x, pos.y);
+                targets.push_back(pawn);
             }
         }
-        if (aims.empty()) {
+        if (targets.empty()) {
             f.error = "no colonists on the map";
             return false;
         }
+        std::sort(targets.begin(), targets.end());  // the view has no fixed order: another one after a load
         Rng rng = loot_->rngFor(0x6D69737369ULL, time_.seconds);
-        const std::pair<float, float> aim = aims[rng.below(static_cast<uint32_t>(aims.size()))];
+        const Position aim = reg.get<Position>(targets[rng.below(static_cast<uint32_t>(targets.size()))]);
         const float bearing = rng.unit() * 6.2831853f;
         const float fromM = incident != nullptr ? static_cast<float>(incident->number("fromM", 6000.0)) : 6000.0f;
-        if (artillery_->launchFromAfar(missile, aim.first, aim.second, bearing, fromM, rng) == kNoEntity) {
+        if (artillery_->launchFromAfar(missile, aim.x, aim.y, bearing, fromM, rng) == kNoEntity) {
             f.error = "the missile could not be fired";
             return false;
         }
         const int seconds = std::max(1, artillery_->cruiseOf(missile).steps / 30);
         f.hasCell = true;
-        f.cell = CellPos{static_cast<int>(aim.first), static_cast<int>(aim.second), 0};
+        f.cell = CellPos{static_cast<int>(aim.x), static_cast<int>(aim.y), 0};
         f.text = "Cruise missile! Someone far away has fired a cruise missile at the colony. It will hit here in about " +
                  std::to_string(seconds) + " seconds: get everyone clear!";
         return true;
