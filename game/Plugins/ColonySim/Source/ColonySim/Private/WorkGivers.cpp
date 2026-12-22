@@ -1072,7 +1072,9 @@ public:
         for (const auto& [index, piles] : filth->all()) {
             (void)piles;
             const CellPos cell = jobs.map().cellAt(index);
-            if (cell.level != at.level || !rooms->indoors(cell)) {
+            // Not what ended up inside a wall (soot, or a wall built over it): nobody can stand there, and a colonist kept
+            // trying it every second, a quarter of a million times in one soak run.
+            if (cell.level != at.level || !rooms->indoors(cell) || !jobs.map().walkable(cell)) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;

@@ -356,6 +356,23 @@ TEST_CASE("Cleaning: a colonist cleans indoor filth a layer at a time, and leave
     CHECK_FALSE(sim.filth().has(CellPos{12, 12, 0}));
 }
 
+TEST_CASE("Cleaning: nobody tries to clean what a wall was built over") {
+    // A colonist kept trying the dirt under the walls of its own house: 200 000 failed jobs in one soak run.
+    Sim sim = rsSim();
+    CHECK(sim.filth().add(CellPos{10, 13, 0}, "Dirt", 1));
+    rsRing(sim, 10, 10, 16, 16);
+    CHECK(sim.filth().has(CellPos{10, 13, 0}));
+    rsColonist(sim, CellPos{12, 13, 0});
+    int started = 0;
+    for (int i = 0; i < 600; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            started += e.type == EventType::JobStarted && e.job == JobType::CleanFilth ? 1 : 0;
+        }
+    }
+    CHECK(started == 0);
+}
+
 TEST_CASE("Beauty need: a colonist starts at what it sees, and filth drags it down slowly") {
     Sim sim = rsSim();
     rsRing(sim, 10, 10, 16, 16);
