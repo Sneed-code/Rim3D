@@ -3758,6 +3758,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     time_.tick = calendar;
+    if (calendar) {
+        filth_->setNow(time_.seconds);  // before anything drops filth: a loaded game has had no last step to know it from
+    }
     // A controlled pawn only has a velocity in the steps it was moved.
     for (const auto [pawn, mover] : things_->registry().view<Mover, const PlayerControl>().each()) {
         mover.vx = 0.0f;
