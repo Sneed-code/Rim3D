@@ -8304,6 +8304,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
+    sim.pathfinder_.redoSearch();  // last: mined rock, roads and fires are all part of what a path pays for
     sim.events_.clear();
     return true;
 }

@@ -5,6 +5,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Pathfinder.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Regions.h"
@@ -681,6 +682,23 @@ TEST_CASE("Harvesting: a mark whose plant dies of old age is pruned") {
     sim.plants().remove(CellPos{12, 8, 0});
     sim.stepMany(kSecondsPerHour);
     CHECK(sim.designations().count() == 0);
+}
+
+TEST_CASE("Mining: a path search half done on a map with rock goes on where it was after a load") {
+    // The rock was put back after the search was redone, so the loaded game began it again (soak, 100 people, day 1).
+    Sim original = miningSim();
+    for (int y = 0; y < 30; ++y) {
+        miningPlaceRock(original, CellPos{16, y, 0}, "Rock_Granite");
+    }
+    const PathTicket ticket = original.pathfinder().request(CellPos{2, 2, 0}, CellPos{30, 2, 0});
+    MINING_REQUIRE(ticket.valid());
+    original.pathfinder().update(20);
+    const int64_t work = original.pathfinder().saveState().activeWork;
+    CHECK(work > 0);
+    const SaveLoadResult loaded = loadSim(saveSim(original), miningTestDefs());
+    MINING_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->pathfinder().saveState().activeWork == work);
+    CHECK(loaded.sim->stateHash() == original.stateHash());
 }
 
 TEST_CASE("Mining: designations, rock and a half-done pick come back from a save") {
