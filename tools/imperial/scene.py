@@ -78,6 +78,16 @@ def materials(tex):
             b.inputs["Emission Color"].default_value = (*c, 1)
             b.inputs["Roughness"].default_value = .25
             continue
+        if m.name == "IS_Display":                                                      # pictures of make_screens.py behind smooth glass
+            n, uv = new("ShaderNodeTexImage"), new("ShaderNodeUVMap")
+            uv.uv_map = "UVMap"
+            n.image = bpy.data.images.load(f"{tex}/IS_Display.png", check_existing=True)
+            link(uv.outputs[0], n.inputs[0])
+            link(n.outputs[0], b.inputs["Emission Color"])
+            b.inputs["Emission Strength"].default_value = 1.5
+            b.inputs["Base Color"].default_value = (.01, .012, .015, 1)
+            b.inputs["Roughness"].default_value = .16
+            continue
         if m.name == "IS_Glass":
             b.inputs["Base Color"].default_value = (.012, .016, .02, 1)
             b.inputs["Roughness"].default_value = .06

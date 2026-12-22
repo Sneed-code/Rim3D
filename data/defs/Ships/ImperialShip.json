@@ -82,7 +82,7 @@
   "pieces": [
    {"piece": "bow", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false},
    {"piece": "bow", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true},
-   {"piece": "bow_crown", "at": [0.0, 6.6, 10.6], "turn": [19.4, 0.0, 0.0], "size": 1.0, "mirror": false},
+   {"piece": "bow_star", "at": [0.0, 6.6, 10.6], "turn": [19.4, 0.0, 0.0], "size": 1.0, "mirror": false},
    {"piece": "hull_gun", "at": [0.0, 31.4, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false},
    {"piece": "hull_gun", "at": [0.0, 31.4, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true},
    {"piece": "hull_hangar", "at": [0.0, 46.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false},

@@ -283,13 +283,14 @@ def bow():
         inner = [p - n * (t + .01) for p in poly][::-1]
         k.plates(inner, "IS_Grey", (2.2, 5), t=(.04, .1), detail=.35)
         k.plates(poly, "IS_Grey" if poly is low else "IS_White", (2.8, 6), spread=.11, mats=[("IS_White", .16)] if poly is low else WHITE)
-    # the crown's own plate in the middle
+    # the star's own plate in the middle
     lo = lambda y, z, o=0.0: Vector((SX(y) + o, y, z))                                  # noqa: E731
     C = [lo(14.6, .4, .06), lo(24.5, .4, .06), lo(24.5, 7.6, .06), lo(15.4, 7.6, .06), lo(12.8, 5.6, .06), lo(12.8, 1.4, .06)]
     k.plate(C, .34, "IS_Grey", .06, .6)
     n = Vector((1, -.2102, 0)).normalized()
     with k.at(basis(lo(19.3, 1.1, .4), n)):
-        orn.crown(k, 7.0, .5)
+        with k.at(T(0, 3.2, 0)):
+            orn.orbit_star(k, 2.3, .16)
     # gold frame on each face, and the heavy triangle at its tip
     k.ring([p + n * .02 for p in low], .62, .5, "IS_Gold", .08)
     un = (RE - F1).cross(RT - F1).normalized()
@@ -351,10 +352,11 @@ def bow():
     return k
 
 
-def bow_crown():
-    """The small crown on the wedge between the shields (sits on the centre line)."""
-    k = Kit("IS_BowCrown")
-    orn.crown(k, 3.4, .5)
+def bow_star():
+    """The small star on the wedge between the shields (sits on the centre line)."""
+    k = Kit("IS_BowStar")
+    with k.at(T(0, 1.45, .12)):
+        orn.orbit_star(k, .95, .18)
     return k
 
 
@@ -535,9 +537,8 @@ def bridge():
         k.plates(Q if s > 0 else Q[::-1], "IS_Dark", (2, 3.5), t=(.05, .1), mats=[("IS_Deck", .5)], detail=.3)
     k.rail([(*p, 5.65) for p in [*A, A[0]]], 1.0, 1.5)
     with k.at(basis((0, .2, 4.8), (0, -1, .35))):                                      # crest over the front panes
-        orn.medallion(k, 1.05)
-        with k.at(T(0, 1.0, .2)):
-            orn.crown(k, 1.5, .6)
+        with k.at(T(0, .5, .16)):
+            orn.orbit_star(k, 1.0, .18)
         for s in (-1, 1):
             with k.at(S(s, 1, 1)):
                 for a in (10, 35, 60):
@@ -925,7 +926,7 @@ def figure():
     return k
 
 
-PIECES = {f.__name__: f for f in (hull_gun, hull_hangar, hull_rib, hull_band, bow, bow_crown, centre_plinth, turret_base, forecastle, tower_base, bridge, tower_top, radar,
+PIECES = {f.__name__: f for f in (hull_gun, hull_hangar, hull_rib, hull_band, bow, bow_star, centre_plinth, turret_base, forecastle, tower_base, bridge, tower_top, radar,
           mast, dome, balcony, tower_ramp, aft_tower, shoulder, light_seat, engine_block, pod, solar, keel_fin, keel_tower, gantry, fighter, figure)}
 PIECES["mast_small"] = lambda: mast("IS_MastSmall", 9.0)
 PIECES["engine_big"] = lambda: engine()
@@ -954,7 +955,7 @@ def layout(run=(hull_gun, hull_hangar, "ribs", hull_hangar)):
             gun.append((name, T(p.x * s, p.y, p.z) @ R(0, math.degrees(tilt), 0) @ R(0, 0, a) @ S(size, size, size), yaw, pitch, f"{tag}{side_}"))
 
     both("bow")
-    out.append(("bow_crown", basis((0, 6.6, 10.6), (0, -.332, .943), (0, 1, .35))))
+    out.append(("bow_star", basis((0, 6.6, 10.6), (0, -.332, .943), (0, 1, .35))))
     gun.append(("medium", T(0, 19.6, DZ - .4) @ S(1.05, 1.05, 1.05), (-150, 150), (-5, 60), "FrontDeck"))
     both_guns("lance", T(3.9, 10.2, -1.6), (0, 0), (0, 0), "Bow")
     both_guns("lance", T(5.6, 9.6, -2.2), (0, 0), (0, 0), "BowSmall", .55)

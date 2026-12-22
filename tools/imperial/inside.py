@@ -13,6 +13,7 @@ import bpy  # noqa: I001
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import furniture as fur  # noqa: E402
 import ornaments as orn  # noqa: E402
 from islib import R, S, T, Kit, basis  # noqa: E402
 from ship import under  # noqa: E402
@@ -68,7 +69,8 @@ def door(k, w=1.7, h=2.35):
         k.box((s * (w / 2 + .11), h / 2, .15), (.22, h + .1, .34), "IS_Bronze", .04)
         k.box((s * (w / 2 + .11), h / 2, .33), (.07, h, .03), "IS_Gold", .01)
         k.box((s * (w / 2 + .3), h / 2, .1), (.18, h + .3, .22), "IS_Dark", .04)
-        k.box((s * (w / 2 + .3), h * .58, .22), (.12, .2, .04), "IS_Screen", .01)
+        with k.at(T(s * (w / 2 + .3), h * .58, .20)):
+            fur.display(k, .14, .22, "log", crop=(.2, .75))
         for i in range(6):
             k.cyl((s * (w / 2 + .11), .2 + i * (h - .4) / 5, .32), (s * (w / 2 + .11), .2 + i * (h - .4) / 5, .345), .028, "IS_Steel", 8, ch=.006)
     k.box((0, h + .14, .17), (w + .66, .28, .38), "IS_Bronze", .05)
@@ -92,148 +94,14 @@ def crate(k, x, y, w=1.1, d=.8, h=.7, z=0.0, a=0.0, mat="IS_Dark"):
                 k.box((sx * (w / 2 - .06), sy * (d / 2 - .06), h), (.12, .12, .05), "IS_Bronze", .012)
 
 
-def console(k, w=1.6, tone=.5):
-    """Standing desk with a slanted board of keys and two screens; the person stands at -y."""
-    k.solid([(x * w / 2, y, z) for x in (-1, 1) for y, z in ((.05, 0), (.62, 0), (-.12, .86), (.62, 1.12), (.1, .3), (-.12, .78))], "IS_Dark", .03)
-    k.box((0, .34, .06), (w + .06, .66, .12), "IS_Steel", .03)
-    up = Vector((0, .74, .26)).normalized()
-    with k.at(basis((0, .25, .995), Vector((0, -.26, .74)), up)):
-        k.box((0, 0, .015), (w - .1, .62, .05), "IS_Grey", .02)
-        for s in (-1, 1):
-            k.box((s * w * .24, .1, .045), (w * .36, .3, .03), "IS_Screen", .005, k.rng.uniform(.3, .8))
-            for i in range(int(w * 5)):
-                for j in range(2):
-                    x = -w * .43 + i * .17
-                    if x < w * .43:
-                        m = k.rng.choice(("IS_Steel", "IS_Steel", "IS_White", "IS_Bronze", "IS_Lit", "IS_Cyan"))
-                        if s > 0:
-                            k.box((x, -.15 - j * .09, .05), (.1, .055, .035), m, .008)
-    k.box((0, .56, 1.13), (w + .04, .14, .1), "IS_Gold", .03)
-    k.box((0, .64, .55), (w * .7, .05, .6), "IS_Steel", .02)
-    for i in range(7):
-        k.box((0, .672, .33 + i * .06), (w * .4, .02, .028), "IS_Dark", .004)
-    for s in (-1, 1):
-        k.box((s * w * .43, .635, .55), (.1, .06, .95), "IS_Bronze", .02)
-        k.cyl((s * w * .3, .69, .02), (s * w * .3, .69, .8), .028, "IS_Dark", 8, ch=0)
-        k.box((s * (w / 2 + .01), .3, .5), (.04, .4, .5), "IS_Grey", .015)
-        k.box((s * (w / 2 + .035), .3, .62), (.02, .26, .1), "IS_Steel", .005)
-    lamp(k, (0, .05, 1.2), w * .7, .25, (0, -.8, .6), 7, SCREEN)
-
-
-def seat(k):
-    k.cyl((0, 0, 0), (0, 0, .42), .09, "IS_Steel", 12)
-    k.cyl((0, 0, 0), (0, 0, .05), .3, "IS_Dark", 16)
-    k.box((0, 0, .48), (.56, .54, .13), "IS_Dark", .05)
-    k.solid([(x * .27, y, z) for x in (-1, 1) for y, z in ((.2, .52), (.32, .52), (.34, 1.25), (.44, 1.25))], "IS_Dark", .04)
-    k.box((0, .42, 1.3), (.4, .1, .2), "IS_Bronze", .03)
-    for s in (-1, 1):
-        k.box((s * .33, .02, .7), (.09, .42, .06), "IS_Steel", .02)
-        k.box((s * .33, .15, .6), (.05, .05, .22), "IS_Steel", .01)
-
-
-def throne(k):
-    """The captain's seat on its two steps, facing -y."""
-    for i, (r, z) in enumerate(((2.3, .18), (1.75, .36))):
-        P = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(22, 382, 45)]
-        k.prism(P, z - .18, z, "IS_Floor", .03, .42)
-        for a, b in zip(P, P[1:] + P[:1]):
-            k.bar((*a, z - .03), (*b, z - .03), .09, .09, "IS_Gold", .02)
-    with k.at(T(0, .2, .36)):
-        k.solid([(x * .55, y, z) for x in (-1, 1) for y, z in ((-.5, 0), (.6, 0), (-.42, .42), (.6, .42))], "IS_Dark", .05)
-        k.box((0, 0, .5), (.8, .78, .16), "IS_Dark", .07, .3)
-        k.solid([(x * w, y, z) for x in (-1, 1) for w, y, z in ((.5, .3, .5), (.5, .62, .5), (.42, .48, 1.75), (.42, .76, 1.75), (.2, .56, 2.05), (.2, .74, 2.05))], "IS_Grey", .05)
-        k.solid([(x * .3, y, z) for x in (-1, 1) for y, z in ((.24, .6), (.3, .6), (.4, 1.55), (.5, 1.55))], "IS_Dark", .03, .28)
-        for s in (-1, 1):
-            k.box((s * .56, .05, .74), (.2, .95, .14), "IS_Gold", .05)
-            k.box((s * .56, .1, .52), (.16, .75, .36), "IS_Dark", .04)
-            for z in (.14, .3):                                                         # gold bands and a fluted post at each front corner
-                k.box((s * .3, -.5 + z * .19, z), (.5, .05, .045), "IS_Gold", .012)
-            k.cyl((s * .56, -.42, 0), (s * .56, -.42, .7), .085, "IS_Bronze", 10, ch=.02)
-            k.ball((s * .56, -.44, .84), .085, "IS_Gold", 10)
-            k.bar((s * .5, .27, .6), (s * .42, .45, 1.75), .05, .07, "IS_Gold", .015, (0, 1, 0))
-            k.bar((s * .42, .45, 1.75), (s * .2, .53, 2.05), .05, .07, "IS_Gold", .015, (0, 1, 0))
-            k.box((s * .56, -.28, .83), (.14, .22, .04), "IS_Screen", .01)
-            k.bar((s * .47, .5, .6), (s * .4, .68, 1.85), .07, .1, "IS_Gold", .02, (0, 1, 0))
-        for z in (.62, .86, 1.1, 1.34, 1.58):                                           # ribs, spine and hoses down its back
-            y = .66 + (z - .5) * .11
-            k.box((0, y, z), (.78 - z * .08, .07, .07), "IS_Bronze", .02)
-            k.box((0, y + .03, z + .11), (.16, .12, .15), "IS_Gold", .03)
-        k.box((0, .66, .26), (.8, .14, .34), "IS_Dark", .03)
-        for i in range(5):
-            k.box((0, .74, .14 + i * .06), (.62, .03, .025), "IS_Steel", .005)
-        for s in (-1, 1):
-            k.tube([(s * .3, .84, 1.5), (s * .36, .92, 1.1), (s * .3, .95, .6), (s * .42, 1.0, .1), (s * .7, 1.25, .04)], [.035] * 5, "IS_Dark", 8)
-            k.tube([(s * .2, .83, 1.3), (s * .22, .93, .9), (s * .2, .92, .4), (s * .1, 1.1, .04)], [.022] * 4, "IS_Bronze", 8)
-        with k.at(basis((0, .43, 1.72), (0, -1, .12)) @ S(.085, .085, .085)):
-            orn.medallion(k)
-        with k.at(basis((0, .5, 2.08), (0, -1, .1))):
-            orn.crown(k, .8, .3)
-
-
-def star_table(k, r=1.35):
-    """Round chart table with a lit globe of lines over it."""
-    k.lathe([(r * .55, 0), (r * .6, .08), (r * .42, .2), (r * .42, .6), (r * .9, .8), (r, .84), (r, .95), (r * .93, .98), (r * .88, .93)], "IS_Dark", 28, None, .45, False)
-    k.lathe([(r * 1.01, .84), (r * 1.03, .88), (r * 1.01, .94)], "IS_Gold", 28, None, .5, False)
-    k.lathe([(r * .88, .935), (.01, .935)], "IS_Screen", 28, None, .15, False)
-    for i in range(8):
-        a = math.tau * i / 8
-        k.box((r * .7 * math.cos(a), r * .7 * math.sin(a), .45), (.16, .16, .7), "IS_Bronze", .03)
-    c = Vector((0, 0, 1.62))
-    for i in range(6):                                                                  # meridians and parallels as thin threads of light
-        a = math.pi * i / 6
-        k.tube([c + Vector((math.cos(a) * math.sin(t), math.sin(a) * math.sin(t), math.cos(t))) * .52 for t in [math.tau * j / 28 for j in range(29)]], [.004] * 29, "IS_Cyan", 4)
-    for z in (-.3, 0, .3):
-        q = math.sqrt(.52 ** 2 - z * z)
-        k.tube([c + Vector((q * math.cos(t), q * math.sin(t), z)) for t in [math.tau * j / 28 for j in range(29)]], [.004] * 29, "IS_Cyan", 4)
-    lamp(k, (0, 0, 1.05), 1.6, 1.6, (0, 0, 1), 26, SCREEN)
-
-
-def floor(k, P, mat="IS_Floor", size=(1.1, 2.0)):
+def floor(k, P, mat="IS_Floor", size=(1.1, 2.0), mats=None):
     k.add([(x, y, -.03) for x, y in P], [tuple(range(len(P)))], "IS_Dark", .25)
-    k.plates([(x, y, -.03) for x, y in P], mat, size, t=(.025, .035), gap=.025, ch=.008, detail=0, spread=.12)
+    k.plates([(x, y, -.03) for x, y in P], mat, size, t=(.025, .035), gap=.025, ch=.008, detail=0, spread=.12, mats=mats)
 
 
 def ceiling(k, P, z, mat="IS_Dark"):
     k.add([(x, y, z + .12) for x, y in P][::-1], [tuple(range(len(P)))], "IS_Dark", .2)
     k.plates([(x, y, z + .12) for x, y in P][::-1], mat, (1.2, 2.4), t=(.05, .1), detail=.2, mats=[("IS_Grey", .35)])
-
-
-def banner(k, w=1.0, h=2.2, mark="shield"):
-    """Crimson cloth with a gold hem on a pole, hung from its top edge at y = 0 and falling to -h; on z = 0, folds and a torn foot."""
-    nx, ny, ph = 30, 16, k.rng.uniform(0, 6)
-    foot = [k.rng.uniform(0, .05) + (.16 if k.rng.random() < .07 else 0) for _ in range(nx + 1)]
-
-    def at(u, v, o=0.0):
-        a = .3 + .7 * v
-        z = .09 + a * (.030 * math.sin(u * 15 + ph) + .016 * math.sin(u * 31 + ph * 2 + v * 1.7) + .012 * math.sin(v * 4 + u * 5))
-        i = u * nx
-        f = foot[int(i)] * (1 - i % 1) + foot[min(nx, int(i) + 1)] * (i % 1)
-        point = .30 * abs(u - .5) * 2                                                   # the foot hangs lowest in the middle
-        return Vector(((u - .5) * w * (1 - .03 * math.sin(v * math.pi)), -v * (h - point - f * v), z + o))
-
-    def sheet(us, vs, mat, o, tone):
-        V = [at(u, v, o) for v in vs for u in us]
-        n = len(us)
-        F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(vs) - 1) for i in range(n - 1)]
-        k.add(V, [q[::-1] for q in F], mat, tone, smooth=True)
-
-    U, W = [i / nx for i in range(nx + 1)], [j / ny for j in range(ny + 1)]
-    sheet(U, W, "IS_Cloth", 0, .5)
-    for a in (.05, .92):
-        sheet([a, a + .03], W, "IS_Gold", .004, .45)
-        sheet([a + (.045 if a < .5 else -.02), a + (.052 if a < .5 else -.013)], W, "IS_Gold", .004, .45)
-    sheet(U, [.955, .985], "IS_Gold", .004, .45)
-    for i in range(nx):                                                                 # fringe
-        p = at((i + .5) / nx, 1.0)
-        k.bar(p, p + Vector((k.rng.uniform(-.006, .006), -.07, 0)), .012, .008, "IS_Gold", 0)
-    k.cyl((-w / 2 - .1, .01, .09), (w / 2 + .1, .01, .09), .022, "IS_Bronze", 10, ch=.004)
-    for s in (-1, 1):
-        k.ball((s * (w / 2 + .12), .01, .09), .045, "IS_Gold", 10)
-        k.box((s * w * .36, .03, .045), (.05, .08, .1), "IS_Bronze", .01)
-    with k.at(T(0, -h * .36, .125) @ (S(.13 * w, .13 * w, .035) if mark == "shield" else S(w * .1, w * .1, w * .04))):
-        orn.medallion(k) if mark == "shield" else orn.crown(k, 6)
-    with k.at(T(0, -h * .62, .12)):
-        orn.nameplate(k, w * .5, .12, 1)
 
 
 # ---------------------------------------------------------------- rooms
@@ -290,25 +158,21 @@ def corridor(L=16.0):
         door(k)
     with k.at(basis((w - .06, 9.0, 0), (-1, 0, 0))):
         door(k)
-    for s, y in ((1, 5.0), (-1, 9.0), (1, 13.0)):                              # shrines, and lockers with cables between
+    for s, y in ((1, 5.0), (-1, 9.0), (1, 13.0)):                              # emergency lockers with cables between
         with k.at(basis((s * (w - .07), y, 1.5), (-s, 0, 0))):
-            k.box((0, 0, .02), (1.0, 1.35, .08), "IS_Dark", .03)
-            for q in (-1, 1):
-                k.box((q * .5, 0, .06), (.1, 1.45, .16), "IS_Bronze", .03)
-                k.box((0, q * .7, .06), (1.1, .1, .16), "IS_Bronze", .03)
-            with k.at(T(0, .14, .06) @ S(.21, .21, .21)):
-                orn.medallion(k)
-            with k.at(T(0, -.5, .06)):
-                orn.nameplate(k, .7, .2, 2)
+            k.box((0, 0, .01), (.86, 1.72, .06), "IS_Dark", .02)
+            with k.at(T(0, 0, .02)):
+                fur.locker(k)
         lamp(k, (s * (w - .5), y, 2.2), .3, .3, (s, 0, -.8), 5)
     for s, y in ((1, 3.0), (-1, 7.0), (1, 11.0)):
         with k.at(basis((s * (w - .06), y, 2.12), (-s, 0, 0))):
-            banner(k, .95, 1.75, "crown")
+            fur.cloth_panel(k, .95, 1.75)
         lamp(k, (s * (w - .5), y, 2.3), .5, .1, (s, 0, -.9), 5)
     for s, y in ((-1, 3.0), (1, 7.0), (-1, 11.0), (-1, 13.0)):
         with k.at(basis((s * (w - .07), y, 0), (-s, 0, 0))):
             k.box((-.35, 1.45, .12), (.5, .8, .24), "IS_Dark", .03)
-            k.box((-.35, 1.6, .25), (.34, .26, .03), "IS_Screen", .005)
+            with k.at(T(-.35, 1.6, .24)):
+                fur.display(k, .40, .32)
             for i in range(4):
                 k.cyl((.05 + i * .13, .85, .06), (.05 + i * .13, 2.3, .06), .035, k.rng.choice(("IS_Steel", "IS_Bronze", "IS_Dark")), 8, ch=0)
             k.box((.25, 1.3, .06), (.62, .07, .12), "IS_Steel", .01)
@@ -375,21 +239,21 @@ def hangar():
         k.cyl((3.4 + e, 1.4, H - 1.3), (3.4 + e, 1.4, 4.0), .025, "IS_Steel", 6, ch=0)
     k.box((3.4, 1.4, 3.85), (.7, .4, .45), "IS_Hazard", .06)
     k.tube([(3.4, 1.4, 3.65), (3.4, 1.4, 3.45), (3.25, 1.4, 3.3), (3.35, 1.4, 3.12), (3.55, 1.4, 3.2)], [.05, .05, .05, .045, .03], "IS_Steel", 8)
-    # back wall: door, control window, crown
+    # back wall: door, control window, star
     with k.at(basis((-X + .08, 0, 0), (1, 0, 0))):
         door(k, 2.6, 2.9)
         for s in (-1, 1):
             k.windows((s * 4.2 - 1.7, 3.5, .06), (s * 4.2 + 1.7, 3.5, .06), 1.1, 4, "IS_Gold", .16, "IS_LitBig", .08, (0, 1, 0), .16)
-        with k.at(T(0, 4.35, .1)):
-            orn.crown(k, 2.6, .5)
+        with k.at(T(0, 5.25, .1)):
+            orn.orbit_star(k, .72, .16)
     with k.at(basis((-X + .1, 0, 0), (1, 0, 0))):
         for s in (-1, 1):
             with k.at(T(s * 2.05, 5.9, .05)):
-                banner(k, .9, 2.6, "crown")
+                fur.cloth_panel(k, .9, 2.6)
     for i in range(5):
         for s in (-1, 1):
             with k.at(basis((-X + 2.7 + i * 4.4, s * (Y - .08), 6.3), (0, -s, 0))):
-                banner(k, 1.5, 2.7)
+                fur.cloth_panel(k, 1.5, 2.7)
     for s in (-1, 1):                                                                   # walk along the back wall under the windows
         k.box((-X + .8, s * 4.6, 3.05), (1.5, 5.2, .14), "IS_Deck", .03)
         k.rail([(-X + 1.5, s * 2.05, 3.12), (-X + 1.5, s * 7.0, 3.12)], 1.05, 1.2)
@@ -420,7 +284,7 @@ def hangar():
             k.box((-.5 + i * .16, k.rng.uniform(-.12, .12), 1.11), (.05, .3, .05), k.rng.choice(("IS_Steel", "IS_Bronze", "IS_White")), .01, None, (0, 0, k.rng.uniform(-20, 20)))
         k.box((.1, 0, .5), (.9, .5, .24), "IS_White", .03)
     with k.at(T(-3.6, 5.1, 0) @ R(0, 0, 180)):
-        console(k)
+        fur.desk(k, 1.6, ("hull", "log"), hood=False)
     k.tube([(-4.2, 6.9, 1.2), (-4.0, 5.9, .06), (-3.0, 4.6, .05), (-1.4, 4.3, .05), (-.4, 3.0, .05), (-.2, 2.2, .5), (-.1, 1.9, 1.1)], [.05] * 7, "IS_Dark", 8)   # fuel hose
     for s in (-1, 1):
         k.box((0, s * (Y - .2), 3.35), (2 * X - 1, .22, .16), "IS_Steel", .03)
@@ -462,12 +326,12 @@ def bridge():
     centre = [A[i] for i in (17, 0, 1, 2, 3, 8, 9, 10, 11, 16)]
     wings = [[A[i] for i in (3, 4, 5, 6, 7, 8)], [A[i] for i in (11, 12, 13, 14, 15, 16)]]
     for Q in (centre, *wings):
-        floor(k, Q, "IS_Dark", (1.2, 2.4))
+        floor(k, Q, "IS_Dark", (1.2, 2.4), [("IS_Deck", .16), ("IS_Floor", .2)])
         ceiling(k, Q, H)
     for i in range(n):
         a, b = Vector(A[i]), Vector(A[(i + 1) % n])
         L = (b - a).length
-        if i in (9,):                                                                   # the back wall: door and crown
+        if i in (9,):                                                                   # the back wall: door
             wall(k, b, a, H, "IS_Grey", .9, ribs=2.4)
             continue
         d = (b - a) / L
@@ -485,12 +349,16 @@ def bridge():
                 k.box((x, 1.8, .17), (.07, 1.5, .06), "IS_Gold", .015)
             for j in range(m):
                 x = L * (j + .5) / m
-                k.box((x, .5, .17), (L / m - .22, .72, .06), k.rng.choice(("IS_Grey", "IS_Grey", "IS_Steel", "IS_White")), .025)
-                k.box((x, 3.05, .17), (L / m - .16, .55, .06), "IS_White", .025)
+                fur.panel(k, x, .5, L / m - .20, .74, .15, k.rng.choice(("IS_Grey", "IS_Grey", "IS_Dark", "IS_White")))
+                fur.panel(k, x, 3.05, L / m - .14, .56, .15, "IS_White" if j % 3 else "IS_Grey")
                 k.box((x, 2.72, .26), (L / m - .5, .05, .06), "IS_Lit", 0, .8)
-                if j % 2 == 0 and L > 2:
-                    k.box((x, .6, .22), (.5, .3, .06), "IS_Dark", .02)
-                    k.box((x, .62, .255), (.36, .18, .02), "IS_Screen", .004)
+                if j % 3 == 1 and L > 2:                                                # a small picture on the sill
+                    with k.at(T(x, 1.17, .16) @ R(-24, 0, 0)):
+                        fur.display(k, .38, .24)
+            for y, r_, m_ in ((.93, .022, "IS_Steel"), (.89, .014, "IS_Bronze"), (3.38, .035, "IS_Dark"), (3.30, .022, "IS_Steel")):
+                k.cyl((.05, y, .24), (L - .05, y, .24), r_, m_, 8, ch=0)
+                for j in range(m + 1):
+                    k.box((min(L - .05, max(.05, L * j / m)), y, .22), (.05, r_ * 3, .09), "IS_Steel", .006)
             lamp(k, (L / 2, 2.6, .35), L * .8, .1, (0, -1, .5), 9 * L / 2)
     c = Vector((0, 9.6))
     for i in range(10):                                                                 # ceiling beams to a gold ring
@@ -507,114 +375,123 @@ def bridge():
         for e in range(8):
             v = (z_[0] + .4 * math.cos(e * math.pi / 4), z_[1] + .4 * math.sin(e * math.pi / 4))
             k.cyl((*v, H - .1), (*v, H - .125), .022, "IS_Steel", 6, ch=.005)
-        lamp(k, (*z_, H - .16), .6, .6, (0, 0, -1), 80)
+        lamp(k, (*z_, H - .16), .6, .6, (0, 0, -1), 105)
         lamp(k, (*c.lerp(q, .75), H - .4), .3, .3, (0, 0, 1), 7)
         u_ = (Vector(centre[(i + 1) % 10]) - q).normalized()
         for e in (-.34, -.24, .3):                                                      # pipes along each beam
             k.cyl((*(c.lerp(q, .22) + u_ * e), H - .02), (*(c.lerp(q, .97) + u_ * e), H - .02), .045 if e > 0 else .03, "IS_Steel" if e > 0 else "IS_Bronze", 8, ch=0)
-        for f_ in (.3, .5, .72, .9):
-            k.box((*c.lerp(q, f_), H - .1), (.46, .46, .2), "IS_Grey", .04)
+        way = math.degrees(math.atan2((q - c).y, (q - c).x))
+        for f_ in (.30, .50, .72, .90):                                                 # bolted clamps where the beam is hung
+            with k.at(T(*c.lerp(q, f_), H - .1) @ R(0, 0, way)):
+                for e in (-1, 1):
+                    k.solid([(x, e * y, z) for x in (-.13, .13) for y, z in ((.13, .12), (.30, .12), (.13, -.11), (.19, -.11), (.30, .06))], "IS_Grey", .010)
+                    for x in (-.08, .08):
+                        with k.at(basis((x, e * .245, -.02), (0, e, -1.3))):
+                            k.bolt(.014)
+                k.box((0, 0, -.14), (.16, .28, .03), "IS_Steel", .008)
+                if f_ == .50:                                                           # an air outlet under some
+                    k.lathe([(.12, 0), (.14, .05), (.13, .07), (.09, .06), (.08, .02), (.001, .015)], "IS_Steel", 20, basis((0, 0, -.155), (0, 0, -1)), .5, False)
+        a_, b_ = c.lerp(q, .22), c.lerp(q, .97)
+        side = Vector((-(q - c).y, (q - c).x)).normalized()
+        for e in range(4):                                                              # loose cables in a tray beside the beam
+            P_ = [(*(a_.lerp(b_, t_ / 6) + side * (.42 + .045 * e + k.rng.uniform(-.012, .012))), H - .03 - k.rng.uniform(0, .02)) for t_ in range(7)]
+            fur.hose(k, P_, .016 if e % 2 else .022, ("IS_Dark", "IS_Dark", "IS_Cloth", "IS_Bronze")[e], 6, 18)
+        for t_ in range(9):
+            p_ = a_.lerp(b_, (t_ + .5) / 9)
+            k.bar((*(p_ + side * .37), H - .075), (*(p_ + side * .62), H - .075), .03, .012, "IS_Steel", .003)
     for s in (-1, 1):                                                                   # second row: low desks with their crew seats facing the chart table
         for x, y, a in ((3.3, 6.2, -78), (2.7, 9.0, -115)):
             with k.at(T(s * x, y, 0) @ R(0, 0, a * s + 180)):
-                console(k, 1.5)
-            d_ = Vector((math.sin(math.radians(a * s + 180)), -math.cos(math.radians(a * s + 180))))
-            with k.at(T(s * x + d_.x * .75, y + d_.y * .75, 0) @ R(0, 0, a * s)):
-                seat(k)
-    k.lathe([(1.5, 0), (1.5, .16), (1.3, .26), (1.15, .16), (1.15, 0)], "IS_Gold", 36, basis((*c, H + .02), (0, 0, -1)), .5, False)
-    with k.at(basis((*c, H + .04), (0, 0, -1))):
-        orn.medallion(k, 1.05)
+                fur.desk(k, 1.55, ("ship", "reactor") if y < 8 else ("guns", "radar") if s > 0 else ("waves", "alarm"), hood=y > 8)
+                with k.at(T(0, -.72, 0) @ R(0, 0, 180)):
+                    fur.crew_seat(k)
+    with k.at(basis((*c, H + .06), (0, 0, -1))):
+        fur.sensor_ring(k)
+    for i in range(6):
+        a_ = math.tau * i / 6 + math.pi / 2
+        lamp(k, (c.x + 1.28 * math.cos(a_), c.y + 1.28 * math.sin(a_), H - .24), .1, .1, (0, 0, -1), 9)
     with k.at(T(0, 12.4, 0)):
-        throne(k)
-    lamp(k, (0, 10.9, 3.1), .5, .3, (0, .7, -1), 45)                                    # on the throne
+        fur.cradle(k)
+    for s in (-1, 1):                                                                   # its feed: covered cable trench to the racks at the back
+        k.box((s * .57, 17.6, .03), (.36, 4.8, .06), "IS_Dark", .012)
+        for i in range(8):
+            k.box((s * .57, 15.5 + i * .6, .066), (.32, .56, .016), "IS_Deck", .005, .5 + k.rng.uniform(-.06, .06))
+    lamp(k, (-1.3, 10.6, 3.2), .5, .3, (.35, .7, -.75), 42)
+    lamp(k, (1.7, 14.6, 3.2), .4, .4, (-.45, -.55, -.8), 30, COOL)
     with k.at(T(0, 7.2, 0)):
-        star_table(k)
+        fur.chart_table(k)
+        for i in range(20):                                                             # grating round it, over lit cable ducts
+            a0, a1 = math.tau * i / 20 + .010, math.tau * (i + 1) / 20 - .010
+            for q in (1.52, 1.98):
+                k.lathe([(q - .02, 0), (q - .02, .016), (q + .02, .016), (q + .02, 0)], "IS_Bronze" if q > 1.6 else "IS_Steel", 4, None, .5, False, a0, a1)
+            for j in range(9):
+                a = a0 + (a1 - a0) * (j + .5) / 9
+                k.box((1.75 * math.cos(a), 1.75 * math.sin(a), .008), (.44, .020, .016), "IS_Steel", .003, rot=(0, 0, math.degrees(a)))
+            for q in (1.67, 1.83):
+                k.lathe([(q - .008, .006), (q - .008, .013), (q + .008, .013), (q + .008, .006)], "IS_Steel", 4, None, .45, False, a0, a1)
+            if i % 2:
+                a = (a0 + a1) / 2
+                k.box((1.75 * math.cos(a), 1.75 * math.sin(a), .003), (.05, .34, .004), "IS_Cyan", 0, rot=(0, 0, math.degrees(a)))
     for s in (-1, 1):
-        for x, y, a in ((2.2, 2.5, 0), (4.5, 3.9, -40), (5.7, 6.6, -80)):
-            with k.at(T(s * x, y, 0) @ R(0, 0, a * s)):
-                console(k, 1.7)
+        for x, y, a, q in ((2.0, 2.35, 0, ("coast", "log")), (4.5, 3.7, 40, ("radar", "stars")), (5.9, 6.7, 80, ("orbit", "waves"))):  # front row, facing the panes
+            with k.at(T(s * x, y, 0) @ R(0, 0, 180 + a * s)):
+                fur.desk(k, 1.75, q if s > 0 else q[::-1], hood=False)
+                with k.at(T(0, -.74, 0) @ R(0, 0, 180 + k.rng.uniform(-14, 14))):
+                    fur.crew_seat(k)
         for y in (12.0, 15.0):
             with k.at(T(s * 9.2, y, 0) @ R(0, 0, -90 * s)):
-                console(k, 1.9)
-            with k.at(T(s * 8.1, y, 0) @ R(0, 0, 90 * s + 180)):
-                seat(k)
+                fur.desk(k, 1.9, ("hull", "faces", "guns") if y < 13 else ("log", "coast", "reactor"))
+                with k.at(T(0, -.76, 0) @ R(0, 0, 180 + k.rng.uniform(-10, 10))):
+                    fur.crew_seat(k)
         for x, y in ((3.6, 9.6), (4.6, 13.2)):                                            # tall pillars
-            k.cyl((s * x, y, 0), (s * x, y, H), .24, "IS_Dark", 12, ch=.02)
-            for z, h_ in ((.2, .4), (H - .3, .5)):
-                k.cyl((s * x, y, z - h_ / 2), (s * x, y, z + h_ / 2), .34, "IS_Gold" if z > 1 else "IS_Bronze", 12, ch=.05)
-            for q in range(4):
-                a = math.tau * q / 4 + .4
-                k.box((s * x + .25 * math.cos(a), y + .25 * math.sin(a), 1.8), (.05, .05, 1.5), "IS_Lit", 0, .8)
+            with k.at(T(s * x, y, 0)):
+                fur.column(k, H, math.degrees(math.atan2(-.66, -s * .75)))
         k.rail([(s * 2.6, 10.2, 0), (s * 2.6, 14.6, 0)], 1.0, 1.1)
     for s in (-1, 1):                                                                   # wall of instruments either side of the way in
         for i in range(3):
             with k.at(T(s * (2.6 + i * 1.15), A[10][1] - .55, 0)):
-                k.box((0, 0, 1.15), (1.05, .6, 2.3), "IS_Dark", .05)
-                k.box((0, -.31, 1.7), (.86, .06, .8), "IS_Steel", .03)
-                k.box((0, -.345, 1.72), (.74, .02, .64), "IS_Screen", .006)
-                for r_ in range(4):
-                    for c_ in range(6):
-                        k.box((-.35 + c_ * .14, -.32, .72 + r_ * .13), (.09, .04, .07), k.rng.choice(("IS_Steel", "IS_White", "IS_Bronze", "IS_Lit", "IS_Cyan", "IS_Steel")), .008)
-                k.box((0, -.31, .32), (.86, .05, .42), "IS_Grey", .02)
-                k.box((0, 0, 2.36), (1.12, .68, .12), "IS_Gold", .03)
+                fur.rack(k, (("guns", "log"), ("reactor", "waves"), ("faces", "radar"))[i] if s > 0 else (("ship", "alarm"), ("hull", "stars"), ("coast", "log"))[i])
                 lamp(k, (0, -.45, 1.7), .7, .6, (0, -1, 0), 6, SCREEN)
-    for r_, w_ in ((3.1, .1), (3.35, .04)):                                             # gold line let into the floor round the throne
-        for i in range(8):
-            q = [(r_ * math.cos(math.radians(t)), 12.4 + r_ * math.sin(math.radians(t)), .008) for t in (22.5 + 45 * i, 67.5 + 45 * i)]
-            k.bar(*q, w_, .012, "IS_Gold", 0)
+    for i in range(28):                                                                 # small lamps let into the deck round the platform
+        a_ = math.tau * i / 28
+        k.lathe([(.034, 0), (.034, .006), (.024, .007), (.022, .003)], "IS_Steel", 12, T(2.42 * math.cos(a_), 12.4 + 2.42 * math.sin(a_), .002), .5, False)
+        k.lathe([(.022, .004), (.001, .004)], "IS_Lit", 10, T(2.42 * math.cos(a_), 12.4 + 2.42 * math.sin(a_), .002), .8, False)
     for s in (-1, 1):
         for x, y in ((3.6, 9.6), (4.6, 13.2)):
             d = Vector((-s * .75, -.66, 0)).normalized()
-            with k.at(basis(Vector((s * x, y, 2.95)) + d * .24, d)):
-                banner(k, .62, 1.9)
+            with k.at(basis(Vector((s * x, y, 2.86)) + d * .235, d)):
+                fur.cloth_panel(k, .60, 1.95)
             lamp(k, Vector((s * x, y, 3.2)) + d * 1.0, .4, .2, -d + Vector((0, 0, -1.2)), 14)
     back = A[10]
     with k.at(basis((0, back[1] - .12, 0), (0, -1, 0))):
         door(k, 2.0, 2.3)
-        for s in (-1, 1):
-            with k.at(T(s * 6.6, 1.85, .05) @ S(.3, .3, .15)):
-                orn.relic(k, 4.4)
     return k
 
 
+def trial():
+    """Furniture by itself on a bare deck, to look at (--room trial, views 1 to 6)."""
+    k = Kit("IS_Trial")
+    k.fine = 2.6
+    floor(k, [(-9, -5), (9, -5), (9, 5), (-9, 5)], "IS_Dark", (1.2, 2.4))
+    for x, make in ((0, fur.cradle), (3.6, fur.desk), (5.6, fur.crew_seat), (-4.0, fur.chart_table), (-6.4, fur.column)):
+        with k.at(T(x, 0, 0)):
+            make(k)
+    with k.at(T(7.4, 0, 0)):
+        fur.rack(k, ("guns", "log"))
+    with k.at(T(-7.6, 0, 0) @ basis((0, 0, 2.4), (0, -1, 0))):
+        fur.cloth_panel(k, .8, 1.9)
+    for x in (-7, -4, -1.2, 1.6, 4.4, 7):
+        lamp(k, (x, -3.0, 3.4), 1.2, .5, (.1, 1.0, -.8), 130)
+        lamp(k, (x + 1, 3.0, 3.0), 1.2, .5, (0, -1, -.6), 60, COOL)
+    return k
+
+
+TRIALS = {"trial": trial}
 ROOMS = {"corridor": corridor, "hangar": hangar, "bridge": bridge}
-VIEWS = {"corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
+VIEWS = {"trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62)],
+         "corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
          "hangar": [((9.6, -4.9, 1.7), (-7, 1.4, 2.6), 72), ((-9.4, 3.2, 4.8), (7, -1.2, 1.6), 70)],
-         "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74)]}
-
-
-def screens():
-    """Screens show lines of writing and bars instead of one flat glow."""
-    m = bpy.data.materials.get("IS_Screen")
-    if not m:
-        return
-    t = m.node_tree
-    b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    N, K = t.nodes.new, t.links.new
-    g, s3 = N("ShaderNodeNewGeometry"), N("ShaderNodeSeparateXYZ")
-    K(g.outputs["Position"], s3.inputs[0])
-
-    def M(op, a_, b_):
-        n = N("ShaderNodeMath")
-        n.operation = op
-        for i, v in enumerate((a_, b_)):
-            if isinstance(v, (int, float)):
-                n.inputs[i].default_value = v
-            else:
-                K(v, n.inputs[i])
-        return n.outputs[0]
-
-    u = M("ADD", s3.outputs[0], M("MULTIPLY", s3.outputs[1], .8))                       # across and up, whatever way the screen faces
-    v = M("MULTIPLY", M("ADD", s3.outputs[2], M("MULTIPLY", s3.outputs[1], .23)), 48)
-    row, vec, nz, blk = M("FLOOR", v, 0), N("ShaderNodeCombineXYZ"), N("ShaderNodeTexNoise"), N("ShaderNodeTexNoise")
-    K(M("MULTIPLY", u, 60), vec.inputs[0])
-    K(M("MULTIPLY", row, 7.3), vec.inputs[1])
-    K(vec.outputs[0], nz.inputs["Vector"])
-    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = 1, 0
-    K(g.outputs["Position"], blk.inputs["Vector"])
-    blk.inputs["Scale"].default_value, blk.inputs["Detail"].default_value = 5, 0
-    line = M("MULTIPLY", M("GREATER_THAN", nz.outputs[0], .5), M("LESS_THAN", M("FRACT", v, 0), .5))
-    K(M("ADD", M("MULTIPLY", M("MULTIPLY", line, M("GREATER_THAN", blk.outputs[0], .47)), 4.5), .3), b.inputs["Emission Strength"])
+         "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74), ((-1.75, 9.35, 1.68), (.12, 12.7, 1.42), 60)]}
 
 
 def main():
@@ -630,7 +507,7 @@ def main():
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    k = ROOMS[a.room]()
+    k = {**ROOMS, **TRIALS}[a.room]()
     scene.put(k.mesh(), T(), k.name)
     if a.room == "hangar":
         scene.put(scene.piece("fighter")[0], T(.4, 0, 1.95) @ R(0, 0, 90), "fighter")
@@ -640,9 +517,8 @@ def main():
             c.cyl((x, y, .2), (x, y, 1.15), .13, "IS_Steel", 12)
             c.box((x, y, 1.2), (.9, .5, .14), "IS_Hazard", .03)
         scene.put(c.mesh(), T(), "cradle")
-    scene.LIT.update({"IS_LitBig": ((1.0, .78, .5), 2.6), "IS_Lit": ((1.0, .62, .25), 4.0), "IS_Screen": ((.16, .55, .8), 1.6), "IS_Cyan": ((.25, .8, 1.0), 3.0)})
+    scene.LIT.update({"IS_LitBig": ((1.0, .78, .5), 2.6), "IS_Lit": ((1.0, .62, .25), 4.0), "IS_Cyan": ((.25, .8, 1.0), 3.0)})
     scene.materials(a.tex)
-    screens()
     for q, sx, sy, d, w, c in LAMPS:
         ld = bpy.data.lights.new("l", "AREA")
         ld.shape, ld.size, ld.size_y, ld.energy, ld.color = "RECTANGLE", sx, sy, w, c

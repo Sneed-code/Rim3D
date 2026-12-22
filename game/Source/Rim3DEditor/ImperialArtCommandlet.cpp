@@ -503,7 +503,7 @@ namespace
 
 	struct FImperialArtLook;
 	UMaterial* ImperialArtSurface(FImperialArtLook& Look);
-	UMaterial* ImperialArtGlowMaster();
+	UMaterial* ImperialArtGlowMaster(UTexture2D* Picture);
 	UMaterial* ImperialArtJetMaster(UTexture2D* Fire);
 
 	struct FImperialArtLook
@@ -605,11 +605,16 @@ namespace
 		return Material;
 	}
 
-	// Kind 0 an even glow, 1 a lit room behind a pane, 2 a screen with lines of writing.
+	// Kind 0 an even glow, 1 a lit room behind a pane, 2 a screen with lines of writing,
+	// 3 one of the pictures of make_screens.py.
 	const TCHAR* const ImperialArtGlowCode = TEXT(
 		IMPERIAL_ART_NOISE
 		"float3 p = Position / 100.0;\n"
 		"float shade = 1.0;\n"
+		"if (Kind > 2.5) {\n"
+		"  OutBase = float3(0.01, 0.012, 0.015);\n"
+		"  return Texture2DSample(Picture, PictureSampler, UV).rgb * Colour.rgb * Strength;\n"
+		"}\n"
 		"if (Kind > 1.5) {\n"
 		"  float u = p.x + p.y * 0.8; float v = (p.z + p.y * 0.23) * 48.0;\n"
 		"  float text = step(0.5, Noise.Value(float3(u * 60.0, floor(v) * 7.3, 1.0))) * step(frac(v), 0.5);\n"
@@ -619,7 +624,7 @@ namespace
 		"OutBase = Colour.rgb * 0.3;\n"
 		"return Colour.rgb * Strength * shade;\n");
 
-	UMaterial* ImperialArtGlowMaster()
+	UMaterial* ImperialArtGlowMaster(UTexture2D* Picture)
 	{
 		UMaterial* Material = ImperialArtMaster(TEXT("M_ImperialGlow"));
 		if (!Material)
@@ -633,6 +638,8 @@ namespace
 		Code.Scalar(TEXT("Strength"), 1.0f);
 		Code.Scalar(TEXT("Kind"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
+		ImperialArtCoordinates(Code, 0, TEXT("UV"), nullptr, nullptr);
+		Code.Texture(TEXT("Picture"), Picture, SAMPLERTYPE_Color);
 		Code.Output(TEXT("OutBase"), CMOT_Float3);
 		Code.Finish();
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutBase"), MP_BaseColor);
@@ -696,6 +703,7 @@ namespace
 			{TEXT("IS_Jet"), FLinearColor(0.42f, 0.80f, 1.0f), 8.0f, 0.0f},
 			{TEXT("IS_JetRim"), FLinearColor(0.30f, 0.65f, 1.0f), 1.6f, 0.0f},
 			{TEXT("IS_Screen"), FLinearColor(0.16f, 0.55f, 0.80f), 0.5f, 2.0f},
+			{TEXT("IS_Display"), FLinearColor(1.0f, 1.0f, 1.0f), 0.5f, 3.0f},
 		};
 		for (const FGlow& G : Glows)
 		{
@@ -899,6 +907,7 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 	FImperialArtLook Look;
 	Look.Sheets = Kit / TEXT("tex");
 	UTexture2D* const Fire = Look.Sheet(TEXT("IS_Jet"), false, true);
+	UTexture2D* const Screens = Look.Sheet(TEXT("IS_Display"), false, false);
 	for (const TCHAR* Needed : {TEXT("IS_White_col"), TEXT("IS_White_orm"), TEXT("IS_White_nor"), TEXT("IS_Detail_msk"), TEXT("IS_Detail_nor"), TEXT("IS_Wear")})
 	{
 		const FString Name(Needed);
@@ -907,12 +916,12 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 			return 1;
 		}
 	}
-	if (!Fire)
+	if (!Fire || !Screens)
 	{
 		return 1;
 	}
 	Look.Surface = ImperialArtSurface(Look);
-	Look.Glow = ImperialArtGlowMaster();
+	Look.Glow = ImperialArtGlowMaster(Screens);
 	UMaterial* const Jet = ImperialArtJetMaster(Fire);
 	for (UMaterial* Master : {Look.Surface, Look.Glow, Jet})
 	{

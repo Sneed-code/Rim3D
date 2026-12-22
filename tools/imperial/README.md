@@ -4,9 +4,11 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 
 | Script | What it does |
 |---|---|
-| `islib.py`, `ornaments.py` | the kit: plates, pipes, windows, machinery; crowns, scrolls, sun shields, name boards |
+| `islib.py`, `ornaments.py` | the kit: plates, pipes, windows, machinery; the orbit star, scrolls, sun discs, name boards |
 | `guns.py`, `ship.py`, `inside.py` | the guns, the outside, the rooms |
-| `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005, Fabric030 |
+| `furniture.py` | what stands in the rooms: command cradle, desks, seats, chart table, racks; `inside.py --room trial --view 1..6` shows it by itself |
+| `make_screens.py <out>` | the sheet with twelve screen pictures and the chart table's city |
+| `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005, Fabric030, Leather026 |
 | `make_detail.py` | the shared plate detail and wear sheets |
 | `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |

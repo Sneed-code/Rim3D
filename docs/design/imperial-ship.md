@@ -38,8 +38,12 @@ Not placed over Thalassa yet: the city view (`UDistrictSubsystem`, branch dhl24z
 Rooms are separate pieces so that the game loads only the one you are near.
 - **Hangar** 23 x 15 x 7 m, open to one side, crane, tie-downs, control windows, door to the corridor.
 - **Corridor** 3 x 3.1 m, ribs every 2 m, lit grating, doors, shrines, pipes.
-- **Bridge** same plan as the outside piece: ring of windows, desks, chart table, throne under the crown.
-More rooms wait until sneed has seen these three.
+- **Bridge** same plan as the outside piece: ring of windows, twelve desks with crew seats, chart table with a world drawn in light,
+  racks at the back, and the **command cradle** in the middle: a jointed spine out of the deck that carries a reclining shell, control
+  arms, and behind the head the mind link, an open ring with probes (sneed 2026-12-22: no goofy throne, no crowns).
+  About 0.6 million triangles, a Nanite mesh.
+- Furniture is in `tools/imperial/furniture.py`; what the screens show is one sheet by `make_screens.py`.
+More rooms in the same style come next.
 
 ## Still open
 What the ship does in the game besides floating and shooting is sneed's to decide.

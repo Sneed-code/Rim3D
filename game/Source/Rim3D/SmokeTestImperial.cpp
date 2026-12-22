@@ -167,7 +167,7 @@ void USmokeTestSubsystem::BuildImperialPhases()
 	static const FImperialSmokeView Rooms[] = {
 		{TEXT("corridor"), {0.35, 0.7, 1.68}, {-0.1, 9.0, 1.45}, 68.0f, 12.0f},
 		{TEXT("hangar"), {9.6, -4.9, 1.7}, {-7.0, 1.4, 2.6}, 72.0f, 12.0f},
-		{TEXT("bridge"), {-1.7, 18.6, 1.72}, {0.6, 5.0, 1.55}, 72.0f, 12.0f},
+		{TEXT("bridge"), {3.1, 3.4, 1.72}, {-1.2, 13.5, 1.45}, 74.0f, 12.0f},
 	};
 	for (const FImperialSmokeView& View : Rooms)
 	{

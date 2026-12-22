@@ -161,3 +161,10 @@ if __name__ == "__main__":
     c = mix(c, np.array((.42, .13, .10), np.float32) * np.ones_like(c), step(patchy(52, 120), .2, 2.2) * .35)
     c = mix(c, np.array((.07, .035, .028), np.float32) * np.ones_like(c), np.clip(step(patchy(53, 140), .2, 2.0) * .5 + drip * .35, 0, .7))
     save("IS_Cloth", c, nrm("Fabric030"), np.full((N, N), .88, np.float32), .0)
+    # seat leather, black-brown and crimson: rubbed paler where people sit, darker in the grain
+    for name, rgb, worn, seed in (("IS_Leather", (.105, .085, .075), (.23, .18, .15), 61), ("IS_LeatherRed", (.27, .040, .038), (.42, .13, .10), 63)):
+        w = flat(lum(load("Leather026", "Color")), 80)
+        c = np.array(rgb, np.float32) * np.ones((N, N, 3), np.float32) * (1 + (w - 1) * .9)[..., None] * (1 + cloud(seed, 90) * .08)[..., None]
+        g = step(patchy(seed + 1, 150), .1, 2.0)
+        c = mix(c, np.array(worn, np.float32) * np.ones_like(c), np.clip(g * .4 + scr * .35, 0, .7))
+        save(name, c, nrm("Leather026") * 1.3, .52 - g * .12 + (w - 1) * .3 + scr * .1, .0)
