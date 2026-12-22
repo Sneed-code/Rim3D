@@ -46,6 +46,9 @@ about it, "Show" to go there, and a button when one press helps (bigger or small
 departments: people and how many there should be, a bar of what they are doing now, how much of the last day they had
 nothing to do, jobs waiting, who is in charge. A click opens a department's orders and people. "Stock targets" is the second page.
 
+The colonist bar keeps to two rows of faces. When there are more people it shows whoever needs the player (their own colonist,
+the selected, down or at breaking point, drafted, hurt, then the heads) and a "+172" button that opens this tab.
+
 The report (`ColonyReport`) is made on demand, about once a second while the tab is open; nothing in the sim depends on it.
 
 ## Code
@@ -59,4 +62,5 @@ The report (`ColonyReport`) is made on demand, about once a second while the tab
 
 - Targets for raw meat (hunting) and for butchering.
 - A department's own rooms, stockpiles or benches.
+- Picking a department on the Schedule and Assign tabs (they still list everybody).
 - Heads have no mood or rank effects. A tab icon (`tab_colony`) has not been painted; the tab shows its name.
