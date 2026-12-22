@@ -1,6 +1,6 @@
 # Defense robots and drones, modelled by Claude (2026-12-22)
 
-WORK IN PROGRESS on branch claude/project-thread-tzogm3, no PR until the coordinator says the line is clear.
+Branch claude/project-thread-tzogm3, no PR until the coordinator says the line is clear.
 sneed 2026-12-22: dumb static defense robots and flying drones, modern and spacer tech, several sizes incl. a large gunship
 drone, realistic banking and drifting, damage, falling apart, explosions, sounds; log tokens and time to compare with Astra.
 No safety colours. The robotics facility (def RoboticsFacility, thread "Build a robotics facility") makes them.
@@ -25,6 +25,9 @@ Tokens = growth of the thread's context (new input plus output; cached re-reads 
 | 2 | 05:05-05:21:43 | 264,031 | sim behaviour, flight, robotics recipes and research, Unreal drawing, first pictures |
 | 3 | 05:24-05:51:11 | 259,678 | 32 sound takes, collision, import, tests, film tool, paint faults, Halcyon detail pass |
 | 4 | 05:54-06:39 | 145,977 | repaint, checks, film, comparison |
+| 5 | 06:39-06:51, 08:52-10:14 | 82,223 | film: clips, effects fixed, Picket repaint, sound, cut (mostly waiting for renders) |
+
+Total without stretch 0: 851,883 tokens.
 - Shapes, one after another: Picket (with first paint) to ~04:50, Magpie ~04:52, Buzzard ~04:57, Akrite and Halcyon ~05:03. The five were
   not made in separate threads, so tokens per single model are not measured; 99,974 is for all five plus the tools.
 - Painting is computer time, no tokens: 6 to 8 minutes a machine at 4096 on 4 cores (Akrite 361 s, Buzzard 455 s).
@@ -39,6 +42,9 @@ Tokens = growth of the thread's context (new input plus output; cached re-reads 
 - Not made: a button to send a robot to a new post (sim order exists), an automatic `robots` smoke test, ground robots finding a way
   through mazes (they go round single obstacles only).
 
-## Paused 2026-12-22 06:51 UTC (saving usage for merges; carry on after the reset, about 08:50 UTC)
-Next: check the film clips, add sound and cut them together (cut.sh), send the film to sneed, add lessons to memory art-playbook.md.
-Clip settings, flight logs and scripts are kept in /mnt/project-files/tzogm3/film/ in case the cloud machine is gone.
+## State 2026-12-22 10:15 UTC: cloud work done, NO PR until the line is clear
+- Film (25.8 s, with sound): /mnt/project-files/tzogm3/robots_and_drones_film.mp4; pictures/, models/ and sounds/ beside it.
+- The film replays real simulated flights and fights; its fire, smoke and light are Blender's, not the game's effects.
+- GitHub run 50988160732 green on Linux and Windows; after it only Picket's paint, the film tools and notes changed.
+- Next: sneed's verdict; then merge main, copy models and sounds to the PC (Rim3D_Codex/_claude_robots), art steps robot-models and
+  robot-art, compile and look in game.

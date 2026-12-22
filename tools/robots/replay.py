@@ -135,8 +135,8 @@ def puff_material(name, colour, glow=0.0):
     else:
         s = nt.nodes.new("ShaderNodeBsdfDiffuse")
         s.inputs[0].default_value = (*colour, 1)
-    n["noise"].inputs["Scale"].default_value = 1.7
-    n["noise"].inputs["Detail"].default_value = 5
+    n["noise"].inputs["Scale"].default_value = 2.6
+    n["noise"].inputs["Detail"].default_value = 7
     n["face"].inputs[0].default_value = 0.5
 
     def math_(op, a, b):
@@ -151,8 +151,8 @@ def puff_material(name, colour, glow=0.0):
     nt.links.new(n["tc"].outputs["Object"], n["add"].inputs[0])
     nt.links.new(n["oi"].outputs["Random"], n["add"].inputs[1])
     nt.links.new(n["add"].outputs[0], n["noise"].inputs["Vector"])
-    core = math_("POWER", math_("SUBTRACT", 1.0, n["face"].outputs["Facing"]), 1.6)
-    broken = math_("MULTIPLY", math_("SUBTRACT", n["noise"].outputs[0], 0.3), 2.6)
+    core = math_("POWER", math_("SUBTRACT", 1.0, n["face"].outputs["Facing"]), 2.4)
+    broken = math_("MULTIPLY", math_("SUBTRACT", n["noise"].outputs[0], 0.42), 3.6)
     a = math_("MULTIPLY", math_("MULTIPLY", core, broken), n["oi"].outputs["Alpha"])
     nt.links.new(a, n["mix"].inputs[0])
     nt.links.new(n["clear"].outputs[0], n["mix"].inputs[1])
@@ -234,7 +234,6 @@ for q in J.get("scatter", []):
 SMOKE = puff_material("smoke", (.035, .033, .031))
 DUST = puff_material("dust", (.30, .25, .18))
 FIRE = puff_material("fire", (1.0, .33, .07), 14)
-FLASH = glow_material("flash", (1.0, .62, .25), 60)
 TRACE = glow_material("trace", (1.0, .55, .2), 25)
 CHARGE = glow_material("charge", (.45, .75, 1.0), 40)
 SPARK = glow_material("spark", (1.0, .7, .35), 40)
@@ -386,9 +385,12 @@ def film(mid_, name):
     flash = []
     energy = cfg.get("energy", False)
     for _ in cfg["muzzles"]:
-        bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=.05, radius2=0, depth=.5)
-        c = bpy.context.object
-        c.data.materials.append(CHARGE if energy else FLASH)
+        me = BALLS["fire"].copy()         # a soft tongue of fire, not a hard shape
+        me.transform(Matrix.Diagonal((.06, .06, .05, 1) if energy else (.085, .085, .32, 1)))
+        c = bpy.data.objects.new("flash", me)
+        sc.collection.objects.link(c)
+        if energy:
+            me.materials[0] = CHARGE
         lamp = bpy.data.objects.new("l", bpy.data.lights.new("l", "POINT"))
         lamp.data.color, lamp.data.shadow_soft_size = ((.5, .8, 1) if energy else (1, .7, .4)), .08
         sc.collection.objects.link(lamp)
@@ -548,21 +550,21 @@ def film(mid_, name):
             SHOTS.append([f, mid_, "crash", m["x"], m["y"], m["z"]])
             z = cfg["sizeM"] ** .75
             c = frame.translation + Vector((0, 0, .3 * z))
-            for _ in range(16):
+            for _ in range(26):
                 d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, .8)))).normalized()
-                puff("fire", int(f), c + d * .25 * z, d * 3.2 * z, .16 * z, rng.uniform(.4, .75) * z, rng.randint(11, 18), 1)
+                puff("fire", int(f), c + d * .25 * z, d * 3.2 * z, .14 * z, rng.uniform(.25, .55) * z, rng.randint(8, 16), 1)
             for _ in range(18):
                 d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(.4, .8)))).normalized()
-                puff("smoke", int(f) + rng.randint(3, 9), c + d * .4 * z, d * 1.7 * z, .25 * z, rng.uniform(.8, 1.5) * z, rng.randint(60, 100), .9)
+                puff("smoke", int(f) + rng.randint(3, 9), c + d * .4 * z, d * 1.7 * z, .2 * z, rng.uniform(.5, 1.1) * z, rng.randint(60, 100), .75)
             for _ in range(22):
                 a = rng.uniform(0, 6.283)
-                puff("dust", int(f), c + Vector((math.cos(a), math.sin(a), -.6)) * .4 * z, Vector((math.cos(a), math.sin(a), .12)) * 5 * z, .15 * z, rng.uniform(.6, 1.1) * z, 45, .5)
+                puff("dust", int(f), c + Vector((math.cos(a), math.sin(a), -.6)) * .4 * z, Vector((math.cos(a), math.sin(a), .12)) * 5 * z, .1 * z, rng.uniform(.4, .8) * z, 40, .22)
             chips(int(f), c, vel * .3, 34, 6 * z ** .5, .05 * z, METAL)
             chips(int(f), c, vel * .3, 50, 8, .015, SPARK)
             boom = bpy.data.objects.new("boom", bpy.data.lights.new("boom", "POINT"))
             sc.collection.objects.link(boom)
             boom.location, boom.data.color, boom.data.shadow_soft_size = c + Vector((0, 0, 1)), (1, .55, .2), .5
-            for k, e in ((-1, 0), (0, 9000), (2, 6000), (5, 2500), (9, 600), (14, 0)):
+            for k, e in ((-1, 0), (0, 2500), (2, 1600), (5, 700), (9, 200), (14, 0)):
                 boom.data.energy = e * z
                 boom.data.keyframe_insert("energy", frame=f + k)
         if wreck and wreckAt is not None and (step - wreckAt) % 2 == 0:
@@ -587,7 +589,7 @@ for k, name in J["machines"].items():
 
 # Bullets: a pool of streaks, each step's projectiles in turn.
 most = max((len(r["p"]) for r in LOG), default=0)
-for i in range(min(most, 14)):
+for i in range(0 if J.get("tracer") == "none" else min(most, 14)):
     bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=.012, depth=1)
     o = bpy.context.object
     o.data.materials.append(TRACE if J.get("tracer", "bullet") == "bullet" else CHARGE)
