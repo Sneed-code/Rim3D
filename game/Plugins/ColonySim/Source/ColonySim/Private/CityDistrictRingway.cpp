@@ -1,6 +1,7 @@
 // Dresses the commons inside a bend of the raised road (concept art "Rainlit Commons Beneath the Ringway"):
 // a food market in the shade of the deck, wet open paving, palms wound with lamps, a guarded checkpoint, the hall.
 #include <cmath>
+#include <string>
 
 #include "CityDistrictEmit.h"
 
@@ -76,9 +77,11 @@ void stallRow(Yard& y, double from, double to, bool outer, Line front, double ga
 
 void palmTree(Yard& y, double a, double r, Rng& rng) {
     const double s = 0.50 + 0.12 * rng.unit();
-    y.piece(chance(rng, 0.5) ? "SM_CoconutPalm_grown_0" : "SM_CoconutPalm_grown_1", a, r, 0.25, rng, 360.0 * rng.unit(), s);
+    const std::string kind = std::to_string(pick(rng, 2));
+    const double turn = 360.0 * rng.unit();
+    y.piece("SM_CoconutPalm_grown_" + kind, a, r, 0.25, rng, turn, s);
+    y.piece("DX_TrunkLamps" + kind, a, r, 0.25, rng, turn, s).lit = 1.0f;  // wound round that very trunk
     y.piece("DX_PlanterRing", a, r, 0.0, rng, 360.0 * rng.unit());
-    y.piece("DX_TrunkLamps", a, r, 0.3, rng, 360.0 * rng.unit(), 0.95 + 0.1 * rng.unit()).lit = 1.0f;
     for (int i = 0; i < 4; ++i) {
         const double g = (90.0 * i + 50.0 * rng.unit()) / kDeg;
         const char* const low[] = {"SM_SwordFern_grown_0", "SM_ShrubRoundleaf_grown_0", "anthurium_botany_01"};
@@ -178,7 +181,12 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
         y.piece(baskets[i], 5.3 + 0.55 * i, -1.66 - 0.18 * (i % 2) - 0.05 * i, 0.0, rng, 360.0 * rng.unit(), 0.95 + 0.2 * rng.unit());
     }
     // Palms in two loose rows; nothing with a crown stands under the road.
-    for (double a = 27.0; a < end - 12.0; a += 11.0 + 5.0 * rng.unit()) {
+    for (const Vec2& p : {Vec2{20.5, 0.6}, Vec2{24.5, 2.2}, Vec2{33.0, -2.4}}) {  // the first ones stand in the open square, their lamps low over the wet stones
+        if (!y.covered(p.x, p.y, 2.0)) {
+            palmTree(y, p.x, p.y, rng);
+        }
+    }
+    for (double a = 27.0; a < end - 12.0; a += 9.0 + 4.0 * rng.unit()) {
         for (const double r : {0.8 - 0.09 * (a - 22.0) + 1.2 * rng.unit(), 11.0 + 0.24 * (a - 22.0) + 1.5 * rng.unit()}) {
             if (!y.covered(a, r, 3.5) && r < y.edgeAt(a) - 8.5) {
                 palmTree(y, a, r, rng);

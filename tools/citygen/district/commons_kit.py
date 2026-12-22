@@ -141,18 +141,26 @@ def planter_ring():
     return m
 
 
-def trunk_lamps():
-    """A chain of warm bulbs wound round the foot of a palm trunk, 2.8 m."""
+# The leaning trunks of the plant library's two grown coconut palms: height, middle x and y, radius (measured from the models).
+TRUNKS = (((.5, .0, .0, .27), (1.5, -.17, -.12, .17), (2.5, -.42, -.33, .15), (4.0, -.93, -.6, .13), (5.5, -1.22, -.71, .13), (7.0, -1.64, -.84, .13), (8.5, -1.8, -.86, .12)),
+          ((.5, -.05, .1, .27), (1.5, .01, .21, .17), (2.5, .02, .52, .15), (4.0, .05, 1.03, .13), (5.5, .06, 1.47, .13), (7.0, .1, 1.83, .13), (8.5, .05, 2.0, .12)))
+
+
+def trunk_lamps(kind):
+    """A chain of warm bulbs wound up one of those trunks. Stands where the palm stands, with the same turn and size."""
     m = Mesh()
-    pts = []
-    for i in range(150):
-        g, z = i * .55, .3 + 2.5 * i / 150
-        rr = .2 - .03 * i / 150
-        x, y = rr * math.cos(g), rr * math.sin(g)
+    line, pts, n = TRUNKS[kind], [], 260
+    for i in range(n):
+        z = .55 + 6.6 * i / n
+        k = max(q for q in range(len(line) - 1) if line[q][0] <= z)
+        t = (z - line[k][0]) / (line[k + 1][0] - line[k][0])
+        cx, cy, rad = (a + (b - a) * t for a, b in zip(line[k][1:], line[k + 1][1:]))
+        g = i * .5
+        x, y = cx + (rad + .03) * math.cos(g), cy + (rad + .03) * math.sin(g)
         pts.append((x, y, z))
         if i % 2 == 0:
-            m.ball(x * 1.08, y * 1.08, z, .02, .02, .026, "GLOW", 5, 4)
-    m.tube(pts, .006, "DARK", 3)
+            m.ball(cx + (rad + .055) * math.cos(g), cy + (rad + .055) * math.sin(g), z, .034, .034, .044, "GLOW", 5, 4)
+    m.tube(pts, .01, "CABLE", 3)
     return m
 
 
@@ -444,7 +452,7 @@ def light_trail():
 PIECES = {
     "DX_LightTrail": light_trail,
     "DX_RingPier": ring_pier, "DX_DeckRibs": deck_ribs,
-    "DX_LanternPost": lantern_post, "DX_RailRun": rail_run, "DX_PlanterBox": planter_box, "DX_PlanterRing": planter_ring, "DX_TrunkLamps": trunk_lamps,
+    "DX_LanternPost": lantern_post, "DX_RailRun": rail_run, "DX_PlanterBox": planter_box, "DX_PlanterRing": planter_ring, "DX_TrunkLamps0": lambda: trunk_lamps(0), "DX_TrunkLamps1": lambda: trunk_lamps(1),
     "DX_LightPanel": light_panel, "DX_DeckLantern": deck_lantern, "DX_StringBulb": string_bulb, "DX_WokRange": wok_range, "DX_CageLantern": cage_lantern, "DX_HangingMeat": hanging_meat,
     "DX_BasketBananas": lambda: basket("bananas"), "DX_BasketPineapple": lambda: basket("pineapple"), "DX_BasketMango": lambda: basket("mango"),
     "DX_VentSteam": lambda: cards(3, .55, 3.4, "STEAM", 5, .5), "DX_MistBank": mist_bank,

@@ -219,6 +219,7 @@ int Packer::sightCap(double x, double y) const {
         if (along > 60.0 && along < 900.0 && off > -0.36 * along && off < 0.42 * along + 4.0) {
             double slope = off < 0.0 ? 0.185 : 0.135;
             if (along > c.hallAhead + 50.0) {
+                slope = 0.13;
                 const double angle = std::atan2(off, along) * 180.0 / kPi;
                 double gap = 99.0;
                 for (const Plot& p : in_.plots) {
@@ -231,7 +232,7 @@ int Packer::sightCap(double x, double y) const {
                 }
                 if (gap > 1.8) {
                     Rng group(seedFor(seed_, c.id + ".roofs" + std::to_string(static_cast<int>(std::floor(angle / 1.7)))));
-                    slope = 0.17 + (gap > 3.6 ? 0.10 : 0.04) * group.unit();
+                    slope = 0.14 + (gap > 3.6 ? 0.08 : 0.03) * group.unit();
                 }
             }
             cap = std::min(cap, std::max(2, static_cast<int>((slope * along - kGroundStorey) / kStorey) + 1));

@@ -148,7 +148,7 @@ class Nodes:
 
     def bump(self, height, strength=.4, dist=.02, normal=None):
         n = self.new("ShaderNodeBump")
-        n.inputs["Strength"].default_value = strength
+        self.set(n.inputs["Strength"], strength)
         n.inputs["Distance"].default_value = dist
         self.link(height, n.inputs["Height"])
         if normal:
@@ -222,7 +222,7 @@ def plaster(name, i, far=False, glow=1.0):
         cb, _ = n.scan(b, 3.4, p, rough=False)
         mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
         col = n.mix(mask, ca, cb)
-    col = n.mix(1.0, col, tint, "MULTIPLY")
+    col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
     col = n.grime(col, 1.0 + .15 * (i % 3))
     if not far:
@@ -325,8 +325,11 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
         col = n.mix(1.0, col, bt.outputs["Color"], "MULTIPLY")
         joint = n.math("SUBTRACT", 1.0, bt.outputs["Fac"])
     # Puddles fill the low spots of the scan first.
-    low = n.math("SUBTRACT", n.noise(p, .34, 4, .55), n.math("MULTIPLY", lum(n, col), .22))
-    puddle = n.ramp(low, (.555 if slabs else .53) - .14 * wet, (.66 if slabs else .575) - .14 * wet)
+    pools = n.noise(p, .34, 4, .55)
+    if slabs:  # many small ones, a hand to a metre wide, in the hollows between the stones
+        pools = n.math("ADD", n.math("MULTIPLY", pools, .5), n.math("MULTIPLY", n.noise(p, 1.5, 4, .55), .5))
+    low = n.math("SUBTRACT", pools, n.math("MULTIPLY", lum(n, col), .22))
+    puddle = n.ramp(low, (.535 if slabs else .53) - .14 * wet, (.575 if slabs else .575) - .14 * wet)
     damp = n.ramp(low, .36 - .2 * wet, .52 - .14 * wet)
     col = n.mix(n.math("MULTIPLY", damp, dark), col, (.3, .28, .25), "MULTIPLY")
     rough = n.math("ADD", n.math("MULTIPLY", n.math("MULTIPLY", r, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", damp, .62))),
@@ -336,8 +339,8 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
     n.link(n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", puddle, .96)), .75), b.inputs["Strength"])
     n.link(lum(n, col), b.inputs["Height"])
     if slabs:
-        rough = n.math("ADD", n.math("MULTIPLY", rough, .56), .035)  # rain has just stopped: a film of water lies on everything
-        col = n.mix(1.0, col, (.68, .65, .53), "MULTIPLY")
+        rough = n.math("ADD", n.math("MULTIPLY", rough, .42), .03)  # rain has just stopped: a film of water lies on everything
+        col = n.mix(1.0, col, (.42, .41, .36), "MULTIPLY")
         cell = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")  # each stone lies a degree or two off level, so a lamp's streak jumps from one to the next
         n.link(bt.outputs["Color"], cell.inputs["Vector"])
         off = n.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
@@ -348,7 +351,7 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
         n.link(off.outputs[0], lie.inputs[1])
         even = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
         n.link(lie.outputs[0], even.inputs[0])
-        ripple = n.bump(n.noise(p, 9, 5, .66), .3, .035, even.outputs[0])  # the film of water is never quite flat
+        ripple = n.bump(n.noise(p, 16, 5, .7), n.math("ADD", .1, n.math("MULTIPLY", n.math("SUBTRACT", 1.0, puddle), .4)), .02, even.outputs[0])  # the film of water is never quite flat
         b.inputs["Distance"].default_value = .035
         n.link(n.math("SUBTRACT", 1.0, n.math("MULTIPLY", puddle, .62)), b.inputs["Strength"])
         n.link(ripple, b.inputs["Normal"])

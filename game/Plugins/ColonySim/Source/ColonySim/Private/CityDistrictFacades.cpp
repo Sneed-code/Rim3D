@@ -399,7 +399,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
         const double z = kGroundStorey + kStorey * (s - 1);
         for (int b = 0; b * 3 + 3 <= lot.w; ++b) {
             if (chance(rng, 0.8)) {
-                e.piece("DX_WindowS", 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = chance(rng, 0.5) ? 0.7f : 0.0f;
+                e.piece("DX_WindowS", 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
             }
         }
         for (int side = 0; side < 2; ++side) {
@@ -408,7 +408,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
             }
             for (double y = 3.2; y < lot.d - 1.5; y += 3.4) {
                 if (chance(rng, 0.4)) {
-                    e.piece("DX_WindowS", side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.5) ? 0.7f : 0.0f;
+                    e.piece("DX_WindowS", side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
                 } else if (chance(rng, 0.3)) {
                     e.piece(chance(rng, 0.5) ? "SR_AC_A" : "SR_AC_B", side == 0 ? 0.0 : lot.w, y, z + 1.0, rng, side == 0 ? -90 : 90);
                 } else if (chance(rng, 0.35)) {

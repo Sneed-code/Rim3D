@@ -386,6 +386,7 @@ def main():
     ap.add_argument("--samples", type=int, default=64)
     ap.add_argument("--width", type=int, default=1672)
     ap.add_argument("--height", type=int, default=941)
+    ap.add_argument("--border", help="x0,y0,x1,y1 from 0 to 1, from the top left: only this part, for quick trials")
     ap.add_argument("--reach", type=float, default=320.0)
     ap.add_argument("--save")
     a = ap.parse_args([x for x in sys.argv[1:] if x != "--"])
@@ -444,6 +445,11 @@ def main():
     world(mood, scene)
     here = lambda p: (p[0] - origin[0], p[1] - origin[1], p[2])
     camera_and_engine(scene, here(eye), here(at), fov, a.samples, a.width, a.height)
+    if a.border:
+        x0, y0, x1, y1 = (float(v) for v in a.border.split(","))
+        r = scene.render
+        r.use_border = r.use_crop_to_border = True
+        r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
     scene.render.filepath = a.out
     print("scene: %d pieces, %d lights, missing %s, %.0f s" % (count, nl, sorted(lib.missing), time.time() - t0), flush=True)
     if a.save:

@@ -49,18 +49,18 @@ hold titles. Our names for all of this: **sprawl world**, **the Concord**, **res
 - **The Reach: the Concord comes (6604).** Concord ships arrived for the Sleeper cores: near a dreaming Sleeper,
   resonance is strong, and the Concord's attuned nobles draw their power from it. By treaty with the guilds and by
   force where that failed, the Concord took all seven cores in ten years. Each city became a **vassal city** under a
-  **count** (or countess) who lives on top of the city's Sleeper, and the whole world answers to an **exarch** (our name
-  for RimWorld's stellarch) who rules from the capital shore, **Basileia**, across the sea. Thalassa's count is generated
+  **governor** who lives on top of the city's Sleeper, and the whole world answers to an **exarch** (our name
+  for RimWorld's stellarch) who rules from the capital shore, **Basileia**, across the sea. Thalassa's governor is generated
   with the world (name, house and traits, like any titled pawn).
-- **Thalassa now (6650).** About 2 million people. The count and the Concord court hold the Palatine; the guilds run the
-  city's business from the **Commons Hall** under the count's charter; the **Watch** keeps order where it can. Every
+- **Thalassa now (6650).** About 2 million people. The governor and the Concord command hold the Palatine; the guilds run the
+  city's business from the **Commons Hall** under the governor's charter; the **Watch** keeps order where it can. Every
   season the **tithe** goes up to the exarch: silver, goods, prisoners and attuned children for the Concord's choirs.
   The Concord brought back shields, shuttles and lumen medicine, for those with titles. The poor see the Palatine's
   domes lit over the bay and live under highways.
 
 The other six cities (Basileia, Kyrene, Myra, Sardis, Tarsa, Phocaea; listed in `naming.md`) exist on the
 world map as city sites with their own counts. They are built later by the same generator with other seeds and
-weights (Basileia bigger, with the exarch's palace); v1 shows them only on the world map and in dialogue (envoys,
+weights (Basileia bigger, with the exarch's command seat); v1 shows them only on the world map and in dialogue (envoys,
 caravans, tithe ships).
 
 ### What the lore means in play
@@ -87,7 +87,7 @@ the city shows as a **skyline** (far tiles drawn as merged low-detail meshes, HL
   **C4** (river mouth: Night Market, fish market, the North Bridge, edge of Harbourside). These three hold the most
   sneed wants to see: towers, the Concord, the night market, the highway, the water.
 - **Later:** the other tiles in this order: D4/D5 Harbourside, B5/C5 North Arm docks, C2/C1 Stacks, A3 Palatine (needs
-  the palace set pieces), A1/A2/B1/B2 Drowned Coast, D1/D2 Furnace, D3 Highgarden, E column Greenbelt.
+  the Governance set pieces), A1/A2/B1/B2 Drowned Coast, D1/D2 Furnace, D3 Highgarden, E column Greenbelt.
 - **Structure budget:** up to 300 structures per tile (buildings, shells and big props; fences and road props don't
   count). Atlas counts: C3 about 160 footprints, C4 about 190, B3 about 120 (each footprint may be a preset or a shell
   tower), so every first tile fits.
@@ -112,7 +112,7 @@ the city shows as a **skyline** (far tiles drawn as merged low-detail meshes, HL
 
 | District | Tiles | Kind (layout role) | Built form | Heights | Who | Street grid |
 |---|---|---|---|---|---|---|
-| **The Palatine** | A3, B3 | the seat of power on a headland | Count's palace with its domed throne hall, gardens, garrison, chapel, shuttle field, shield pylon, sky guns; walls and one gate | palace 3-5 storeys, domes to 40 m | count, court, Concord troopers, attuned | formal axes, no through roads |
+| **The Palatine** | A3, B3 | the seat of power on a headland | Concord Governance: the governor's stepped command building with its link hall, roof gardens, garrison, chapel, shuttle field, shield pylon, sky guns; walls and one gate | stepped plates 3-5 storeys, sensor mast to 40 m | governor, staff, Concord troopers, attuned | formal axes, no through roads |
 | **Concord Core** | B3, C3, B2, C2 | the dense tower core inside the Ring | Lattice super towers and arcologies on podiums, guild towers, Commons Square, Grand Bazaar, Tithe Court, Central Station | 12-60 storeys, 7 super towers 60-140 | guilds, clerks, shopkeepers, Watch; nobody lives in shells | 95 m blocks turned 20 degrees, broken by plazas |
 | **Harbourside** | C4, D4, D5, C5 | the crowded port quarter across the river | tenement canyons, shop rows, Night Market lanes, fish market, Watch HQ, bonded warehouses on the quays | 3-16 storeys, packed | dockers, fishers, traders, gangs | 75 m blocks turned 35 degrees to the shore, alleys inside |
 | **North Arm docks** | B5, C5 | the port | container port with quay cranes, the Tithe Docks, shipyard and dry dock, fuel jetty | sheds, cranes 50 m | dock crews, Concord customs | long quays, rail spurs |
@@ -165,8 +165,8 @@ Positions are atlas metres; presets and set pieces are in `city-buildings.md` (n
 
 | # | Landmark | Centre | Tile | Building |
 |---|---|---|---|---|
-| 1 | Count's Palace and Throne Hall | 850, 2850 | A3 | `CT_Palace` (new set piece) |
-| 2 | Sleeper Vault gate (under the palace) | 760, 2740 | A3 | `CT_P_VaultGate` |
+| 1 | Concord Governance and Link Hall | 850, 2850 | A3 | `CT_Palace` (new set piece) |
+| 2 | Sleeper Vault gate (under Governance) | 760, 2740 | A3 | `CT_P_VaultGate` |
 | 3 | Concord shuttle field | 880, 3240 | A4 | 4 x `CT_ShuttlePad` (new) |
 | 4 | Garrison and armoury | 1120, 2600 | B3 | `CT_Garrison` (new) |
 | 5 | Chapel of Resonance | 630, 2660 | A3 | `CT_Chapel` (new) |
@@ -283,7 +283,7 @@ gold with domes and banners, clean and guarded. No real brands, no text, not a c
    domes on the left, the tower core behind the Ring Expressway, the bay and port to the north, Highgarden hills to the
    east, the Stacks and the Furnace's stacks to the south, the Drowned Coast's flooded towers in the lagoon in front.
 2. **Concord Core street level**: under the Ring Expressway, towers rising, Commons Square with the Commons Hall.
-3. **The Palatine**: palace and throne hall dome, garrison, shuttle on a pad, shield shimmer, the gate checkpoint.
+3. **The Palatine**: Governance, its link hall and mast, garrison, shuttle on a pad, shield shimmer, the gate checkpoint.
 4. **Harbourside Night Market** at night: lanes of stalls, lanterns, cable tangles, the North Bridge above.
 5. **The Stacks**: megablock arcologies with a market under them, vertical farm towers, the maglev passing.
 6. **Drowned Coast**: stilt town and flooded resort towers in the lagoon, boats, the causeway highway behind.

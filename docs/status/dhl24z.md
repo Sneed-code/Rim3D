@@ -21,10 +21,11 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   tile's map"), with 60 living people round the square. Developer travel (branch dugvkj, merged in here) lands on the square. Tests:
   `CityGroundTests.cpp`. PC smoke: `devtravel` has a new phase `devtravel_city`; the drawing over the map has never been run.
 - Close-up pass: lamp posts, brass rail, storm lanterns, cook's counter, food, light panels, fluted towers, 62 preview people from real
-  motions (`people.py`; pictures only, the game uses live pawns). Still off beside the art: no sharp golden streaks on the stones, housing
-  behind the hall too dark, towers half hidden behind it, few palms with lamps. The guards wait for the imperial armour job.
+  motions (`people.py`; pictures only, the game uses live pawns). Second round: golden
+  streaks, lower paler housing, lamp-wound palms mid-square (`DX_TrunkLamps0/1` follow the library palms' trunks). The guards wait for the imperial armour job.
 - sneed 2026-12-22: the empire is spacer, not medieval, so no crowns. Out of shop names, a shop icon, a street mark, one street and the
-  district "Crown Centre" (now Concord Core). Left: the unbuilt count's palace in the layout tools (`Palace`, `CrownSeat`).
+  district "Crown Centre" (now Concord Core). The count's palace is planned as Concord Governance
+  (`city-buildings.md`); the layout tools still call its plot `Palace`.
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.

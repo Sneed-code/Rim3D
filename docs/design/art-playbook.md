@@ -60,7 +60,10 @@ Recipe for any hard surface (`materials.py`, `stained_concrete` is the full exam
 7. Roughness from the scan, lower where it is wet.
 
 Wet paving: flagstones of 1.1 x 0.7 m, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
-weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
+weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor.
+What finally gave the golden streaks: dark stones (albedo about 0.4 of the dry scan), many puddles a hand to a metre wide instead of a few
+big ones, each stone tilted a degree or two at random, a fine ripple outside the puddles only, and lamps LOW over the square (strings of
+bulbs wound round palm trunks 20 to 35 m in front of the camera). High lamps alone never do it. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
 
 Sources, in this order: Megascans (`megascans-fab.md`), Poly Haven, ambientCG. The ones that worked best:
 `concrete_wall_007` and `_008` (nearly everything pale), `concrete_layers_02` (broken concrete), `rectangular_paving`,
@@ -108,6 +111,7 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 
 - Many wide ribs, nearly touching, and a foot that sweeps out only in the lower 60 %. Few thin ribs look like a lighthouse.
 - Ribs get wider towards the ground. Lit floors show only in the two or three gaps. The broken frame on top is as wide as the shaft.
+- Keep the houses between square and towers under about 8 degrees above the eye, or they hide the sweeping feet.
 - Housing between square and towers must be grey and pale. Brick-red plaster scans turn it into a dark wall.
 
 ## 5. Placing by rules
