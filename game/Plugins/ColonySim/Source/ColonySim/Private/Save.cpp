@@ -554,7 +554,6 @@ struct SaveEntity {
     std::optional<SaveCasting> casting;         // section "resonance"
     std::optional<Stunned> stunned;             // section "resonance"
     std::optional<Patching> patching;           // section "patch" (body-health.md part B)
-    std::optional<BlastPunted> blastPunted;     // section "patch" version 2
     std::optional<ResonanceEffects> resonanceFx;  // section "resonance"
     std::optional<Prisoner> prisoner;       // section "prisoners" (C22)
     std::optional<PrisonBed> prisonBed;     // section "prisoners" (C22)
@@ -4934,19 +4933,13 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "stunned", e, &SaveEntity::stunned, [&](Stunned& s) { ar.value("stepsLeft", s.stepsLeft); });
         saveParts(ar, "effects", e, &SaveEntity::resonanceFx, [&](ResonanceEffects& fx) { saveResonanceFxPart(ar, fx); });
     });
-    ar.section("patch", 2, [&] {
+    ar.section("patch", 1, [&] {
         saveParts(ar, "patching", e, &SaveEntity::patching, [&](Patching& p) {
             ar.value("zone", p.zone);
             ar.value("stepsLeft", p.stepsLeft);
             ar.value("player", p.player);
             ar.require(p.zone >= 0 && p.zone < 64 && p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible patch");
         });
-        if (ar.sectionVersion() >= 2) {  // a crawler thrown by a blast lies still for a moment
-            saveParts(ar, "blastPunted", e, &SaveEntity::blastPunted, [&](BlastPunted& b) {
-                ar.value("stepsLeft", b.stepsLeft);
-                ar.require(b.stepsLeft >= 0 && b.stepsLeft < 100000, "the save file has an impossible blast rest");
-            });
-        }
     });
     ar.section("prisoners", 4, [&] {
         saveParts(ar, "prisoner", e, &SaveEntity::prisoner, [&](Prisoner& p) {
@@ -6273,9 +6266,6 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Patching* p = reg.try_get<Patching>(e)) {
         out.patching = *p;
     }
-    if (const BlastPunted* b = reg.try_get<BlastPunted>(e)) {
-        out.blastPunted = *b;
-    }
     if (const ResonanceEffects* fx = reg.try_get<ResonanceEffects>(e)) {
         out.resonanceFx = *fx;
     }
@@ -7172,9 +7162,6 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.patching) {
         reg.emplace<Patching>(entity, *e.patching);
-    }
-    if (e.blastPunted) {
-        reg.emplace<BlastPunted>(entity, *e.blastPunted);
     }
     if (e.resonanceFx) {
         reg.emplace<ResonanceEffects>(entity, *e.resonanceFx);
