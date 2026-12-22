@@ -1055,6 +1055,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
+    jobs_->setFarDanger([this](float x, float y) { return raids_->farFromHomeInDanger(x, y, fieldCare_->rules().rescueEnemyRadius); });
+    jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);

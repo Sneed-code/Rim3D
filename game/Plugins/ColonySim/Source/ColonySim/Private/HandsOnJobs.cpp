@@ -449,7 +449,7 @@ bool JobSystem::handsOnSleep(Entity pawn, Entity bed, std::string& error) {
                 return false;
             }
         }
-        if (reservedByOther(JobTarget{kNoEntity, slot}, pawn)) {
+        if (reservedByOther(JobTarget{kNoEntity, slot}, pawn) || bedOccupied(slot, pawn)) {
             error = "someone is in that bed";
             return false;
         }
