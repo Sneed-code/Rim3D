@@ -349,6 +349,29 @@ TEST_CASE("BaseWear: marks are saved and go on the same after a load") {
     CHECK_FALSE(sim->baseWear().restore(bad, error));
 }
 
+TEST_CASE("BaseWear: a floor that burnt and was taken up doesn't spoil the save") {
+    // The path under it grew over to less than nothing for as long as the soot was there, and the save was refused (soak,
+    // tropical swamp 256 seed 6 day 5).
+    auto sim = baseWearTestSim();
+    BaseWear& wear = sim->baseWear();
+    const CellPos c{20, 21, 0};
+    sim->floors().set(c, sim->defs().idOf("Terrain", "WoodFloor"));
+    BASEWEAR_REQUIRE(sim->floors().at(c).valid());
+    const bool lit = sim->fire().ignite(c, 1.0f, true);
+    BASEWEAR_REQUIRE(lit);
+    for (int m = 1; m <= 10; ++m) {
+        wear.step(m * 60, 0.0f, 20.0f);
+    }
+    sim->floors().set(c, DefId{});
+    BASEWEAR_REQUIRE(wear.softGround(c));
+    BASEWEAR_REQUIRE(wear.groundAt(c).soot > 0.1f);
+    baseWearDays(wear, 1, 0.0f);
+    CHECK(wear.groundAt(c).tread >= 0.0f);
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), baseWearTestDefs());
+    CHECK(loaded.error == "");
+    CHECK(loaded.sim != nullptr);
+}
+
 TEST_CASE("BaseWear: a hundred-room base ages without being felt") {
     auto sim = baseWearTestSim(128);
     BigBaseSpec spec;

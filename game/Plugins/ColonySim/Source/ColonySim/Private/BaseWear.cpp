@@ -447,7 +447,7 @@ void BaseWear::hour(float rainRate, float outdoorC) {
         const CellPos c = cellOfKey(it->first);
         GroundWear& g = it->second;
         if (softGround(c)) {
-            g.tread -= regrow;
+            g.tread = std::max(0.0f, g.tread - regrow);
             g.soot *= wash;
         } else if (c.level > 0 ? !map_.upperFloor(c) : !floors_.at(c).valid()) {
             g = GroundWear{};
