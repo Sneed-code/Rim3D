@@ -413,6 +413,9 @@ void SoakSystems::play(Sim& sim) {
     if (hourPart == 1200) {
         specialOrder(sim);
     }
+    if (now % 180 == 45) {
+        meddle(sim);
+    }
     if (now % 600 == 300) {
         castPower(sim);
     }

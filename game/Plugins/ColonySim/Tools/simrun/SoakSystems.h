@@ -31,6 +31,7 @@ private:
     void specialOrder(colony::Sim& sim);
     void castPower(colony::Sim& sim);
     void army(colony::Sim& sim);
+    void meddle(colony::Sim& sim);  // SoakMeddle.cpp: one order of the many a player can give, on something at random
     bool put(colony::Sim& sim, const std::string& def, int w, int h, int count = 1);
     void ask(const std::string& what, colony::Command command);
     std::vector<colony::Entity> colonists(colony::Sim& sim) const;  // up and about, in order
@@ -49,6 +50,7 @@ private:
     int64_t armySince_ = 0;
     std::vector<colony::Entity> called_;
     int notPlaced_ = 0;
+    std::map<int64_t, std::vector<colony::Entity>> standDown_;  // drafted by meddle, let go at that second
 };
 
 }  // namespace soaksystems
