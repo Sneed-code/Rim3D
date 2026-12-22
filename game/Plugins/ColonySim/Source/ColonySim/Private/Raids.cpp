@@ -1303,7 +1303,7 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
             continue;  // a cornered raider fights on wherever it stands
         }
         const CellPos c = cellOf(reg.get<Position>(m));
-        if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+        if (atMapEdge(c, w, h)) {
             leaving.push_back(m);
         }
     }
@@ -1789,7 +1789,7 @@ void RaidSystem::stepStrategies() {
                     v.level = p.level;
                 }
                 const CellPos c = cellOf(p);
-                if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+                if (atMapEdge(c, w, h)) {
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
                 }

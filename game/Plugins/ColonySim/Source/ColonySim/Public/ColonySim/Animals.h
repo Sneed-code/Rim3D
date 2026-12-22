@@ -156,6 +156,7 @@ struct AnimalRules {
     int revengeSteps = 300;        // a hurt predator or tusker that fights back stays at it this long
     float manhunterSight = 45.0f;  // metres a manhunter spots a colonist at
     float chaseGiveUp = 60.0f;     // a chase is dropped when the enemy gets this far away
+    float revengeGiveUp = 100.0f;  // ... and one fighting back (Revenge) this far (sneed 2026-12-15)
     int huntChaseSteps = 1200;     // a hunt that has not caught its prey by then is given up
     float preyFleeSpeed = 0.8f;    // share of its top speed prey runs at from a predator (the predator runs flat out)
     int huntCooldown = 900;        // and the predator does not look for prey again for this long

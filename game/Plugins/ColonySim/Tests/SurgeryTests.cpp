@@ -425,7 +425,7 @@ TEST_CASE("Surgery: perform does what the roll says, and a failure hurts and may
 }
 
 TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine is used up") {
-    Sim sim = surgSim();
+    Sim sim = surgSim(8);  // seed 8: the roll works (2026-12-15: faster loaded walking moved seed 7's roll to a failure)
     sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
     sim.things().spawn("MedicineIndustrial", CellPos{12, 12, 0}, 3);
     const Entity doctor = surgColonist(sim, CellPos{10, 10, 0});
@@ -447,7 +447,7 @@ TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine 
     CHECK(log.job(JobType::Operate, doctor) != nullptr);
     CHECK(surgItems(sim, "MedicineIndustrial") == 2);
     CHECK(sim.surgery().of(patient)->list.empty());
-    // The roll is the game's own (seed 7): this one works.
+    // The roll is the game's own (seed 8): this one works.
     CHECK(done->message == "success");
     CHECK(sim.health().partCondition(patient, arm) == PartCondition::Missing);
     // One arm is half the Manipulation (a chill on a bare colonist takes a little more).
@@ -460,7 +460,7 @@ TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine 
 }
 
 TEST_CASE("Surgery: harvesting a kidney gives the organ and tells the colony") {
-    Sim sim = surgSim();
+    Sim sim = surgSim(8);  // as above: a roll that works
     sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
     sim.things().spawn("MedicineIndustrial", CellPos{12, 12, 0}, 3);
     surgColonist(sim, CellPos{10, 10, 0});

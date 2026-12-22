@@ -130,6 +130,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         rules_.revengeSteps = static_cast<int>(r->number("revengeSteps", rules_.revengeSteps));
         rules_.manhunterSight = static_cast<float>(r->number("manhunterSight", static_cast<double>(rules_.manhunterSight)));
         rules_.chaseGiveUp = static_cast<float>(r->number("chaseGiveUp", static_cast<double>(rules_.chaseGiveUp)));
+        rules_.revengeGiveUp = static_cast<float>(r->number("revengeGiveUp", static_cast<double>(rules_.revengeGiveUp)));
         rules_.huntChaseSteps = static_cast<int>(r->number("huntChaseSteps", rules_.huntChaseSteps));
         rules_.preyFleeSpeed = static_cast<float>(r->number("preyFleeSpeed", static_cast<double>(rules_.preyFleeSpeed)));
         rules_.huntCooldown = static_cast<int>(r->number("huntCooldown", rules_.huntCooldown));

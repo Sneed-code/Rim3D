@@ -536,7 +536,8 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     if (!lost) {
         const Position& p = reg.get<Position>(e);
         const Position& q = reg.get<Position>(enemy);
-        lost = fightDist2(p.x, p.y, q.x, q.y) > rules_.chaseGiveUp * rules_.chaseGiveUp;
+        const float giveUp = a.temper == AnimalTemper::Revenge ? rules_.revengeGiveUp : rules_.chaseGiveUp;
+        lost = fightDist2(p.x, p.y, q.x, q.y) > giveUp * giveUp;
         const Health* h = reg.try_get<Health>(enemy);
         // Revenge is over once the one it fought can't fight on.
         lost = lost || (a.temper == AnimalTemper::Revenge && h != nullptr && h->downed);

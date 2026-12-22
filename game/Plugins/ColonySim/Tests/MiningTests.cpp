@@ -616,7 +616,7 @@ TEST_CASE("Plant work: the tuning's plant speed-up cuts grass and picks berries 
     CHECK(berryFast.seconds <= 15);
 }
 
-TEST_CASE("Plant work: with the game's data, Plants 1 works at a third of Plants 20, and Plants 8 at RimWorld's speed") {
+TEST_CASE("Plant work: with the game's data, Plants 20 works twice as fast as Plants 0, 5% more a level (sneed 2026-12-15)") {
     Sim sim(SimSettings{5, 32, 0, 0, true}, miningRealDefs());
     const auto speedAt = [&](int level, int x) {
         return sim.jobs().plantWorkSpeed(miningColonist(sim, CellPos{x, 8, 0}, 8, level));
@@ -625,13 +625,13 @@ TEST_CASE("Plant work: with the game's data, Plants 1 works at a third of Plants
     const double s1 = speedAt(1, 5);
     const double s8 = speedAt(8, 6);
     const double s20 = speedAt(20, 7);
-    const double s25 = speedAt(25, 8);  // genes can lift a level past 20: still the top speed
+    const double s25 = speedAt(25, 8);  // genes can lift a level past 20: the line goes on
     MINING_REQUIRE(s20 > 0.0);
-    CHECK(s1 / s20 == doctest::Approx(1.0 / 3.0).epsilon(0.01));
-    CHECK(s8 / s20 == doctest::Approx((1.0 / 3.0 + (2.0 / 3.0) * 7.0 / 19.0)).epsilon(0.01));
+    CHECK(s0 / s20 == doctest::Approx(0.5).epsilon(0.01));
+    CHECK(s1 / s20 == doctest::Approx(1.05 / 2.0).epsilon(0.01));
+    CHECK(s8 / s20 == doctest::Approx(1.4 / 2.0).epsilon(0.01));
     CHECK(s0 < s1);
-    CHECK(s0 > 0.25 * s20);
-    CHECK(s25 == doctest::Approx(s20));
+    CHECK(s25 / s20 == doctest::Approx(2.25 / 2.0).epsilon(0.01));
     // The tuning's speed-ups: trees 10 times (felling), every other plant 7.5 times.
     CHECK(sim.jobs().plantWorkFactor(sim.defs().idOf("Things", "Plant_Grass")) == doctest::Approx(7.5));
     CHECK(sim.jobs().plantWorkFactor(sim.defs().idOf("Things", "Plant_Rice")) == doctest::Approx(7.5));

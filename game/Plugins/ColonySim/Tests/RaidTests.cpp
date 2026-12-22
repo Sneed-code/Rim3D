@@ -931,6 +931,32 @@ TEST_CASE("Raids: a routed raider caught by an enemy at its heels turns and figh
     CHECK(reg.get<Fighter>(caught).mode == FightMode::Fight);
 }
 
+TEST_CASE("Raids: a big raid that runs leaves the map to the last one") {
+    // They all run for the same bit of the edge. The ones behind stop a few cells short of it and must be gone too: they
+    // used to stand there for ever, and the raid never ended.
+    SimSettings settings;
+    settings.seed = 41;
+    settings.mapSize = 128;
+    settings.flatMap = true;
+    Sim sim(settings, raidTestDefs());
+    sim.submit(StartRaidCommand{"Pirate", 3000.0f, 0});
+    sim.step();
+    const std::vector<Entity> raiders = raidTestRaiders(sim);
+    RAID_REQUIRE(raiders.size() >= 30);
+    sim.stepMany(60);
+    for (size_t i = 0; i < (raiders.size() + 1) / 2; ++i) {
+        sim.submit(DamagePawnCommand{raiders[i], "Bullet", 500.0f, 0});
+    }
+    sim.stepMany(3000);
+    const entt::registry& reg = sim.things().registry();
+    int running = 0;
+    for (const Entity e : raiders) {
+        const Fighter* f = reg.valid(e) && sim.things().spawned(e) ? reg.try_get<Fighter>(e) : nullptr;
+        running += f != nullptr && f->mode == FightMode::Flee && !sim.health().incapacitated(e) ? 1 : 0;
+    }
+    CHECK(running == 0);
+}
+
 TEST_CASE("Raids: a routed raider walled in with no way off the map fights instead") {
     SimSettings settings;
     settings.seed = 41;

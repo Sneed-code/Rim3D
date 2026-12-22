@@ -112,6 +112,7 @@ struct HusbFixture {
         }
         for (int i = 0; i < 200 && !hu().isTame(animal); ++i) {
             hu().finishTame(colonist, animal, 20);
+            sim.step();  // a new second: a new roll
         }
         return hu().isTame(animal);
     }
@@ -155,12 +156,21 @@ TEST_CASE("Husbandry: chances follow skill and wildness, and what can be learned
     CHECK(hu.trainability(muffalo) == 1);
     CHECK(hu.trainability(husky) == 3);
     CHECK(hu.trainability(deer) == 0);
-    // (0.5 + 0.05 x skill) x (1 - wildness)
-    CHECK(hu.tameChance(0, muffalo) == doctest::Approx(0.25));
-    CHECK(hu.tameChance(10, muffalo) == doctest::Approx(0.5));
-    CHECK(hu.tameChance(20, muffalo) == doctest::Approx(0.75));
-    CHECK(hu.tameChance(10, deer) < hu.tameChance(10, muffalo));  // wilder is harder
-    CHECK(hu.tameChance(20, f.animal("TRex", CellPos{50, 50, 0})) < 0.05);
+    // Taming tiers (sneed 2026-12-15): wildness 0.5 is tier 3, 30% base, times 1 + 0.05 x skill.
+    CHECK(hu.tameTier(muffalo) == 3);
+    CHECK(hu.tameChance(0, muffalo) == doctest::Approx(0.3));
+    CHECK(hu.tameChance(10, muffalo) == doctest::Approx(0.45));
+    CHECK(hu.tameChance(20, muffalo) == doctest::Approx(0.6));
+    CHECK(hu.tameChance(10, deer) <= hu.tameChance(10, muffalo));  // wilder is no easier
+    // The tyrannosaurus is tier 5: 10% base, 20% for a master handler; and as a predator, a failed try makes it attack
+    // 10% of the time at Animals 0 and 5% at 20. A deer never attacks.
+    const Entity rex = f.animal("TRex", CellPos{50, 50, 0});
+    CHECK(hu.tameTier(rex) == 5);
+    CHECK(hu.tameChance(0, rex) == doctest::Approx(0.1));
+    CHECK(hu.tameChance(20, rex) == doctest::Approx(0.2));
+    CHECK(hu.tameAttackChance(0, rex) == doctest::Approx(0.1));
+    CHECK(hu.tameAttackChance(20, rex) == doctest::Approx(0.05));
+    CHECK(hu.tameAttackChance(0, deer) == 0.0);
     CHECK(hu.trainChance(10, muffalo) == doctest::Approx(1.0));
     CHECK(hu.trainChance(0, muffalo) == doctest::Approx(0.5));
     CHECK(hu.stepsNeeded(Trainable::Obedience) == 10);
