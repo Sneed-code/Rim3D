@@ -46,6 +46,22 @@ int assaultNearestEdge(float x, float y, int width, int height) {
     return best;
 }
 
+// How many world tiles `to` is from `here`, and which way (east and west wrap).
+int assaultTilesAway(const World& world, int here, int to, int& dx, int& dy) {
+    dx = world.tileX(to) - world.tileX(here);
+    const int w = world.width();
+    if (dx > w / 2) {
+        dx -= w;
+    } else if (dx < -w / 2) {
+        dx += w;
+    }
+    dy = world.tileY(to) - world.tileY(here);
+    return std::max(std::abs(dx), std::abs(dy));
+}
+
+// The map edge on that side (world y grows southward, as the map's does).
+int assaultSideOf(int dx, int dy) { return std::abs(dx) >= std::abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); }
+
 }  // namespace
 
 const char* assaultPhaseName(AssaultPhase phase) {
@@ -83,9 +99,6 @@ AssaultRules AssaultRules::read(const DefDatabase& defs) {
     r.reinforceMinHours = std::max(0.0f, static_cast<float>(d->number("reinforceMinHours", r.reinforceMinHours)));
     r.pointsPerDefender = std::max(1.0f, static_cast<float>(d->number("pointsPerDefender", r.pointsPerDefender)));
     r.reinforceStrength = std::max(0.0f, static_cast<float>(d->number("reinforceStrength", r.reinforceStrength)));
-    r.allyGoodwillCost = std::max(0.0f, static_cast<float>(d->number("allyGoodwillCost", r.allyGoodwillCost)));
-    r.allyPoints[0] = std::max(1.0f, static_cast<float>(d->numberAt("allyPoints", 0, r.allyPoints[0])));
-    r.allyPoints[1] = std::max(r.allyPoints[0], static_cast<float>(d->numberAt("allyPoints", 1, r.allyPoints[1])));
     r.allyArriveHours = std::max(0.0f, static_cast<float>(d->number("allyArriveHours", r.allyArriveHours)));
     return r;
 }
@@ -97,13 +110,13 @@ void Sim::refreshAllies() {
     const std::vector<std::string>& factions = raids_->state().factions;
     for (size_t i = 0; i < factions.size(); ++i) {
         const std::string& faction = factions[i];
-        const bool called = std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end();
-        if (called || trade_->relation(faction) == Relation::Ally) {
+        const Relation relation = trade_->relation(faction);
+        // Those who came to help are on its side until they are home, unless the colony made enemies of them.
+        const bool called = relation != Relation::Hostile &&
+                            (allies_->fighting(faction) || std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end());
+        if (called || relation == Relation::Ally) {
             allies.push_back(static_cast<FactionId>(i + 2));  // RaidState: faction id = index + 2
         }
-    }
-    for (const std::string& faction : assault_.alliesCalled) {
-        allies.push_back(raids_->factionId(faction));  // called before any of its pawns came: give it its id now
     }
     std::sort(allies.begin(), allies.end());
     allies.erase(std::unique(allies.begin(), allies.end()), allies.end());
@@ -129,7 +142,7 @@ void Sim::razeSettlement(int tile) {
 void Sim::noteAssaults(OtherMap& map) {
     for (const Event& e : map.sim->events()) {
         if (e.type != EventType::AssaultStarted && e.type != EventType::AssaultLineFell && e.type != EventType::AssaultArrived &&
-            e.type != EventType::AssaultEnded) {
+            e.type != EventType::AssaultEnded && e.type != EventType::AllyNews) {
             continue;
         }
         events_.push_back(e);  // the colony hears how the fight there goes (`amount` the tile)
@@ -187,41 +200,97 @@ bool Sim::assaultCommand(const std::string& action, const std::string& faction, 
         return trade_->adjustGoodwill(settlement->faction, drop, error, "attacked their settlement");
     }
     if (action == "allies") {
-        const AssaultRules rules = AssaultRules::read(*defs_);
-        if (assault_.phase != AssaultPhase::UnderAttack) {
-            error = "military aid comes only while the colony attacks the settlement";
+        AllyCommand ask;
+        ask.action = "ask";
+        ask.faction = faction;
+        return allyCommand(ask, error);
+    }
+    error = "no assault action '" + action + "' (attack or allies)";
+    return false;
+}
+
+// ---- Asking for help (docs/design/allies.md) ---------------------------------------------------------------------------
+
+bool Sim::nearestHome(const std::string& faction, int& tiles, int& edge) const {
+    tiles = 0;
+    edge = -1;
+    if (world_ == nullptr || world_->empty()) {
+        return true;  // no world map: every faction is just over the hill
+    }
+    const int here = settings_.world.startTile;
+    bool found = false;
+    for (const WorldSettlement& s : world_->settlements()) {
+        if (s.tile == here || s.faction != faction || settlementRazed(s.tile)) {
+            continue;
+        }
+        int dx = 0;
+        int dy = 0;
+        const int dist = assaultTilesAway(*world_, here, s.tile, dx, dy);
+        if (!found || dist < tiles) {
+            found = true;
+            tiles = dist;
+            edge = assaultSideOf(dx, dy);
+        }
+    }
+    return found;
+}
+
+AllyTerms Sim::allyTerms(const std::string& faction, AllyPay pay, int size) const {
+    const bool visit = settings_.world.visit;
+    AllyTerms t = allies_->terms(faction, pay, size, visit);
+    if (visit) {
+        t.hours = AssaultRules::read(*defs_).allyArriveHours;
+    }
+    if (visit && t.can && assault_.phase != AssaultPhase::UnderAttack) {
+        t.can = false;
+        t.why = "help comes only while the colony attacks the settlement";
+    }
+    if (visit && t.can && faction == assault_.faction) {
+        t.can = false;
+        t.why = "it is their settlement";
+    }
+    return t;
+}
+
+bool Sim::allyCommand(const AllyCommand& command, std::string& error) {
+    if (command.action == "dismiss") {
+        if (!allies_->sendHome(command.faction, error)) {
             return false;
         }
-        if (defs_->find("Factions", faction) == nullptr) {
-            error = "no Factions def '" + faction + "'";
-            return false;
-        }
-        if (faction == assault_.faction || trade_->relation(faction) != Relation::Ally) {
-            error = "the " + faction + " are not the colony's allies";
-            return false;
-        }
-        if (std::find(assault_.alliesCalled.begin(), assault_.alliesCalled.end(), faction) != assault_.alliesCalled.end()) {
-            error = "the " + faction + " have already been asked to help";
-            return false;
-        }
-        if (!trade_->adjustGoodwill(faction, -rules.allyGoodwillCost, error, "asked for military aid")) {
-            return false;
-        }
-        assault_.alliesCalled.push_back(faction);  // on the player's side from now on, whatever the goodwill (refreshAllies)
-        refreshAllies();
+        assault_.coming.erase(std::remove_if(assault_.coming.begin(), assault_.coming.end(),
+                                             [&](const AssaultArrival& a) { return a.ally && a.faction == command.faction; }),
+                              assault_.coming.end());
+        return true;
+    }
+    if (command.action != "ask" || (command.pay != "goodwill" && command.pay != "silver") || command.size < 0 || command.size > 2) {
+        error = "no way of asking for help '" + command.action + "' (ask or dismiss; goodwill or silver; size 0 to 2)";
+        return false;
+    }
+    const AllyPay pay = command.pay == "silver" ? AllyPay::Silver : AllyPay::Goodwill;
+    const AllyTerms t = allyTerms(command.faction, pay, command.size);
+    if (!t.can) {
+        error = t.why;
+        return false;
+    }
+    const bool assault = settings_.world.visit;
+    const uint32_t id = allies_->ask(command.faction, pay, command.size, assault, assault ? assault_.attackEdge : -1, t.hours, error);
+    if (id == 0) {
+        return false;
+    }
+    if (assault) {
+        const Contingent& c = allies_->state().contingents.back();
+        assault_.alliesCalled.push_back(command.faction);
         AssaultArrival a;
-        a.faction = faction;
-        a.points = rng_.range(rules.allyPoints[0], rules.allyPoints[1]);
-        a.at = time_.seconds + static_cast<int64_t>(rules.allyArriveHours * static_cast<float>(kSecondsPerHour));
-        a.edge = assault_.attackEdge;
+        a.faction = c.faction;
+        a.points = c.points;
+        a.at = c.at;
+        a.edge = c.edge;
         a.ally = true;
         assault_.coming.insert(std::upper_bound(assault_.coming.begin(), assault_.coming.end(), a,
                                                 [](const AssaultArrival& x, const AssaultArrival& y) { return x.at < y.at; }),
                                std::move(a));
-        return true;
     }
-    error = "no assault action '" + action + "' (attack or allies)";
-    return false;
+    return true;
 }
 
 // ---- The commander --------------------------------------------------------------------------------------------------
@@ -377,8 +446,6 @@ void Sim::startAssault(const Visit& settlement, const AssaultRules& rules) {
     // Reinforcements: each other settlement of the faction near enough on the world map sends a group, the nearest first.
     if (world_ != nullptr && !world_->empty() && rules.reinforceMaxGroups > 0) {
         const int here = settings_.world.startTile;
-        const int hx = world_->tileX(here);
-        const int hy = world_->tileY(here);
         struct Source {
             int dist;
             int tile;
@@ -390,15 +457,9 @@ void Sim::startAssault(const Visit& settlement, const AssaultRules& rules) {
             if (s.tile == here || s.faction != assault_.faction || settlementRazed(s.tile)) {
                 continue;
             }
-            int dx = world_->tileX(s.tile) - hx;
-            const int w = world_->width();
-            if (dx > w / 2) {
-                dx -= w;  // east and west wrap
-            } else if (dx < -w / 2) {
-                dx += w;
-            }
-            const int dy = world_->tileY(s.tile) - hy;
-            const int dist = std::max(std::abs(dx), std::abs(dy));
+            int dx = 0;
+            int dy = 0;
+            const int dist = assaultTilesAway(*world_, here, s.tile, dx, dy);
             if (dist <= rules.reinforceRangeTiles) {
                 sources.push_back(Source{dist, s.tile, dx, dy});
             }
@@ -414,8 +475,7 @@ void Sim::startAssault(const Visit& settlement, const AssaultRules& rules) {
             a.points = points;
             const float hours = std::max(rules.reinforceMinHours, static_cast<float>(s.dist) * rules.reinforceHoursPerTile);
             a.at = time_.seconds + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour));
-            // In from the side its home lies on (world y grows southward, as the map's does).
-            a.edge = std::abs(s.dx) >= std::abs(s.dy) ? (s.dx > 0 ? 1 : 3) : (s.dy > 0 ? 2 : 0);
+            a.edge = assaultSideOf(s.dx, s.dy);
             assault_.coming.push_back(std::move(a));
             ++assault_.reinforcementsCalled;
         }
@@ -449,6 +509,7 @@ void Sim::endAssault(AssaultPhase outcome) {
     assault_.endedAt = time_.seconds;
     assault_.posts.clear();
     assault_.coming.clear();  // nobody else comes to a fight that is over
+    allies_->callOff();
     assaultEvent(EventType::AssaultEnded, assault_.defendersAtStart, assaultPhaseName(outcome));
 }
 
@@ -503,12 +564,26 @@ void Sim::stepAssault() {
         AssaultArrival a = std::move(assault_.coming.front());
         assault_.coming.erase(assault_.coming.begin());
         std::string why;
+        if (a.ally) {  // on the colony's side before they stand here
+            std::vector<FactionId> sides = fighters_->allies();
+            sides.push_back(raids_->factionId(a.faction));
+            fighters_->setAllies(std::move(sides));
+        }
         const uint32_t before = raids_->state().nextSquad;
         bool ok = raids_->startRaid(a.faction, a.points, a.edge, RaidStrategy::Assault, -1.0f, why);
         if (!ok && a.edge != -1) {
             ok = raids_->startRaid(a.faction, a.points, -1, RaidStrategy::Assault, -1.0f, why);
         }
-        if (ok && raids_->state().nextSquad != before && !raids_->state().squads.empty()) {
+        const bool came = ok && raids_->state().nextSquad != before && !raids_->state().squads.empty();
+        if (a.ally) {
+            for (const Contingent& c : allies_->state().contingents) {
+                if (c.assault && c.phase == AllyPhase::Coming && c.faction == a.faction) {
+                    allies_->arrived(c.id, came ? raids_->state().squads.back().id : 0);
+                    break;
+                }
+            }
+        }
+        if (came) {
             const Squad& s = raids_->state().squads.back();
             assault_.squads.insert(std::upper_bound(assault_.squads.begin(), assault_.squads.end(), s.id), s.id);
             assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()), (a.ally ? "allies: " : "reinforcements: ") + a.faction);

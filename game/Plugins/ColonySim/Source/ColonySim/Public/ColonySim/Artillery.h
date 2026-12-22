@@ -126,6 +126,8 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Ammunition (the building's fuel). Null: artillery never runs dry.
     void setFuel(FuelSystem* fuel) { fuel_ = fuel; }
+    // The colony's allies (Fighters.h): their pawns count as the colony's own here.
+    void setAllies(std::function<bool(FactionId)> allied) { allied_ = std::move(allied); }
     const ArtilleryNumbers& numbers() const { return numbers_; }
     void setNumbers(const ArtilleryNumbers& numbers) { numbers_ = numbers; }
 
@@ -201,6 +203,7 @@ private:
     const GameTime& time_;
     ArtilleryNumbers numbers_;
     std::unique_ptr<ArtilleryModel> model_;
+    std::function<bool(FactionId)> allied_;
     std::vector<Event>* events_ = nullptr;
     std::vector<Entity> order_;
     uint64_t shots_ = 0;

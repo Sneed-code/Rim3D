@@ -11,6 +11,7 @@
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
@@ -995,19 +996,127 @@ bool UTradePanelSubsystem::AttackSettlement()
 	return true;
 }
 
-bool UTradePanelSubsystem::CallMilitaryAid(const FString& Faction, int32 Tile)
+bool UTradePanelSubsystem::AskForHelp(const FString& Faction, int32 Tile, bool bSilver, int32 Size)
 {
-	const int32 At = Tile >= 0 ? Tile : GetAssaultTile();
-	if (At < 0)
-	{
-		return false;
-	}
-	colony::AssaultCommand Command;
-	Command.map = At;
-	Command.action = "allies";
+	colony::AllyCommand Command;
+	Command.map = Tile;
+	Command.action = "ask";
+	Command.faction = TCHAR_TO_UTF8(*Faction);
+	Command.pay = bSilver ? "silver" : "goodwill";
+	Command.size = FMath::Clamp(Size, 0, 2);
+	Submit(Command);
+	return true;
+}
+
+bool UTradePanelSubsystem::SendHelpHome(const FString& Faction, int32 Tile)
+{
+	colony::AllyCommand Command;
+	Command.map = Tile;
+	Command.action = "dismiss";
 	Command.faction = TCHAR_TO_UTF8(*Faction);
 	Submit(Command);
 	return true;
+}
+
+int32 UTradePanelSubsystem::GetHelpTile() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+	if (!Colony)
+	{
+		return -1;
+	}
+	const int32 Attack = GetAssaultTile();
+	// The attack being watched first, then a fight at home, then an attack elsewhere.
+	return Attack >= 0 && (Attack == Bridge->GetViewedTile() || Colony->allies().enemies() == 0) ? Attack : -1;
+}
+
+void UTradePanelSubsystem::DrawHelp(const colony::Sim& There, int32 Tile, const std::string& FactionName, float Scale)
+{
+	const FString Faction = UTF8_TO_TCHAR(FactionName.c_str());
+	const colony::AllySystem& Allies = There.allies();
+	bool bHere = false;
+	for (const colony::Contingent& Group : Allies.state().contingents)
+	{
+		if (Group.faction != FactionName)
+		{
+			continue;
+		}
+		bHere = bHere || !(Group.phase == colony::AllyPhase::Resting && Group.fetched);
+		int Able = 0;
+		int Downed = 0;
+		Allies.count(Group, Able, Downed);
+		ImGui::PushID(static_cast<int>(Group.id));
+		if (Group.phase == colony::AllyPhase::Coming)
+		{
+			const double Hours = FMath::Max(0.0, static_cast<double>(Group.at - There.time().seconds) / colony::kSecondsPerHour);
+			TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("Their fighters are on the way: here in %.1f h."), Hours));
+		}
+		else
+		{
+			TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("%d of them here, %s%s%s."), Able, UTF8_TO_TCHAR(colony::allyPhaseName(Group.phase)),
+				Downed > 0 ? *FString::Printf(TEXT(", %d down"), Downed) : TEXT(""), Group.lost > 0 ? *FString::Printf(TEXT(", %d dead"), Group.lost) : TEXT("")));
+		}
+		if (Group.phase == colony::AllyPhase::Coming || Group.phase == colony::AllyPhase::Fighting)
+		{
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Send home")))
+			{
+				SendHelpHome(Faction, Tile);
+			}
+			ColonyHud::Tip(TEXT("They pick up their wounded and leave. You get nothing back."));
+		}
+		ImGui::PopID();
+	}
+	if (bHere)
+	{
+		return;
+	}
+	static const TCHAR* const Sizes[3] = {TEXT("A few"), TEXT("A group"), TEXT("Many")};
+	int32& Size = HelpSizes.FindOrAdd(Faction, 1);
+	const bool bAlly = There.trade().relation(FactionName) == colony::Relation::Ally;
+	const colony::AllyTerms Favour = There.allyTerms(FactionName, colony::AllyPay::Goodwill, Size);
+	const colony::AllyTerms Hired = There.allyTerms(FactionName, colony::AllyPay::Silver, Size);
+	if (!Favour.can && !Hired.can)
+	{
+		// One quiet line, not greyed buttons. An ally's reason is why a favour won't do; anyone else can only be hired.
+		TpTextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("Fighters: %s."), UTF8_TO_TCHAR((bAlly ? Favour.why : Hired.why).c_str())));
+		return;
+	}
+	ImGui::SetNextItemWidth(110.0f * Scale);
+	if (ImGui::BeginCombo("##helpsize", TCHAR_TO_UTF8(Sizes[Size])))
+	{
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			if (ImGui::Selectable(TCHAR_TO_UTF8(Sizes[Index]), Size == Index))
+			{
+				Size = Index;
+			}
+		}
+		ImGui::EndCombo();
+	}
+	const colony::AllyTerms& Terms = Favour.can ? Favour : Hired;
+	const FString Comes = FString::Printf(TEXT("About %d fighters, here in %.1f h. They fight beside you, take nothing and go home after. Every one who dies costs goodwill, and more if your people kill them."),
+		Terms.people, Terms.hours);
+	if (bAlly)
+	{
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!Favour.can);
+		if (ColonyHud::Button(FString::Printf(TEXT("Ask for fighters (-%.0f goodwill)"), Favour.goodwill)))
+		{
+			AskForHelp(Faction, Tile, false, Size);
+		}
+		ImGui::EndDisabled();
+		ColonyHud::Tip(Favour.can ? Comes : FString(UTF8_TO_TCHAR(Favour.why.c_str())));
+	}
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!Hired.can);
+	if (ColonyHud::Button(FString::Printf(TEXT("Hire fighters (%d silver)"), Hired.silver)))
+	{
+		AskForHelp(Faction, Tile, true, Size);
+	}
+	ImGui::EndDisabled();
+	ColonyHud::Tip(Hired.can ? Comes : FString(UTF8_TO_TCHAR(Hired.why.c_str())));
 }
 
 void UTradePanelSubsystem::DrawAssaultStrip(USimSubsystem& Bridge, float Scale, float Margin)
@@ -1080,34 +1189,24 @@ void UTradePanelSubsystem::DrawAssaultStrip(USimSubsystem& Bridge, float Scale, 
 				{
 					TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("%d allied group%s on the way."), Allies, Allies == 1 ? TEXT("") : TEXT("s")));
 				}
-				// Military aid: each ally not asked yet this fight.
-				const colony::TradeSystem& Trade = Colony->trade();
-				const colony::AssaultRules Rules = colony::AssaultRules::read(Colony->defs());
-				bool bAnyAlly = false;
+				// Help: every faction that isn't an enemy, for goodwill or silver (docs/design/allies.md).
+				bool bAnyone = false;
 				for (const colony::GoodwillView& Line : Bridge.GetCurrentSnapshot().goodwill)
 				{
-					if (Line.faction == Assault.faction || Trade.relation(Line.faction) != colony::Relation::Ally)
+					const colony::Def* AllyDef = Colony->defs().find("Factions", Line.faction);
+					if (Line.faction == Assault.faction || Colony->trade().hostile(Line.faction) || !AllyDef || AllyDef->count("pawnKinds") == 0)
 					{
 						continue;
 					}
-					bAnyAlly = true;
-					const colony::Def* AllyDef = Colony->defs().find("Factions", Line.faction);
-					const FString AllyName = AllyDef ? TpCapital(AllyDef->label()) : FString(UTF8_TO_TCHAR(Line.faction.c_str()));
-					const bool bAsked = std::find(Assault.alliesCalled.begin(), Assault.alliesCalled.end(), Line.faction) != Assault.alliesCalled.end();
+					bAnyone = true;
 					ImGui::PushID(Line.faction.c_str());
-					ImGui::BeginDisabled(bAsked);
-					if (ColonyHud::Button(FString::Printf(TEXT("Ask %s for military aid (-%.0f goodwill)"), *AllyName, Rules.allyGoodwillCost)))
-					{
-						CallMilitaryAid(UTF8_TO_TCHAR(Line.faction.c_str()), Tile);
-					}
-					ImGui::EndDisabled();
-					ColonyHud::Tip(bAsked ? FString(TEXT("Already asked in this fight."))
-										  : FString::Printf(TEXT("They walk in %.0f h later where you attacked from, and fight on your side."), Rules.allyArriveHours));
+					TpText(TpCapital(AllyDef->label()));
+					DrawHelp(*Here, Tile, Line.faction, Scale);
 					ImGui::PopID();
 				}
-				if (!bAnyAlly)
+				if (!bAnyone)
 				{
-					TpTextColored(ColonyHud::TextFaint(), FString(TEXT("No ally to ask for military aid.")));
+					TpTextColored(ColonyHud::TextFaint(), FString(TEXT("Nobody to ask for help.")));
 				}
 				break;
 			}
@@ -1185,7 +1284,7 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 		const bool bConsole = Trade.commsConsole(Speaker) != colony::kNoEntity;
 		ColonyHud::TextColored(ColonyHud::TextDim(), bConsole
 			? FString::Printf(TEXT("Comms console ready. %s does the talking."), *NameOf(Speaker))
-			: FString(TEXT("Build a comms console (and power it) to call allies for a caravan.")));
+			: FString(TEXT("Build a comms console (and power it) to call allies for a caravan or for fighters.")));
 		ImGui::Separator();
 
 		// The player's own colony first, with its crest.
@@ -1298,24 +1397,14 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				}
 			}
 
-			// Military aid for an attack on a settlement under way (docs/design/assault.md): allies only, once a fight each.
-			if (Line.relation == 2)
+			// Fighters to stand beside the colony, at home or in its attack on a settlement (docs/design/allies.md).
+			if (const colony::Sim* Colony = Bridge.GetColonySim(); Colony && Line.relation != 0 && Faction && Faction->count("pawnKinds") > 0)
 			{
-				const int32 AssaultTile = GetAssaultTile();
-				const colony::Sim* AssaultMap = AssaultTile >= 0 && Bridge.GetColonySim() ? Bridge.GetColonySim()->otherMap(AssaultTile) : nullptr;
-				if (AssaultMap && AssaultMap->assault().faction != Line.faction)
+				const int32 HelpTile = GetHelpTile();
+				const colony::Sim* There = HelpTile >= 0 ? Colony->otherMap(HelpTile) : Colony;
+				if (There && !(HelpTile >= 0 && There->assault().faction == Line.faction))
 				{
-					const colony::AssaultState& Assault = AssaultMap->assault();
-					const bool bAsked = std::find(Assault.alliesCalled.begin(), Assault.alliesCalled.end(), Line.faction) != Assault.alliesCalled.end();
-					const colony::AssaultRules AidRules = colony::AssaultRules::read(Sim.defs());
-					ImGui::BeginDisabled(bAsked);
-					if (ColonyHud::Button(FString::Printf(TEXT("Ask for military aid (-%.0f goodwill)"), AidRules.allyGoodwillCost)))
-					{
-						CallMilitaryAid(UTF8_TO_TCHAR(Line.faction.c_str()), AssaultTile);
-					}
-					ImGui::EndDisabled();
-					ColonyHud::TextColored(ColonyHud::TextFaint(), bAsked ? FString(TEXT("Already on their way to your attack."))
-						: FString::Printf(TEXT("They join your attack %.0f h after the call."), AidRules.allyArriveHours));
+					DrawHelp(*There, HelpTile, Line.faction, Scale);
 				}
 			}
 

@@ -3092,7 +3092,7 @@ colony::Entity UWeaponDrawSubsystem::FindSwingTarget() const
 	float BestDistance = 0.0f;
 	for (const colony::ThingView& Other : Bridge->GetCurrentSnapshot().things)
 	{
-		if (Other.category != colony::ThingCategory::Pawn || Other.id == Me->id || Other.dead || Other.prisoner || (Other.faction == Me->faction && !bAnySide) ||
+		if (Other.category != colony::ThingCategory::Pawn || Other.id == Me->id || Other.dead || Other.prisoner || ((Other.faction == Me->faction || Other.ally) && !bAnySide) ||
 			!Melee.inPlayerReach(Me->id, Other.id))
 		{
 			continue;

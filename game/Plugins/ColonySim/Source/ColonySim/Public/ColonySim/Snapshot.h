@@ -343,6 +343,7 @@ struct ThingView {
     // Pawns: their side (1 is the player's), and for fighters (docs/design/fighters.md) whether the
     // player drafted them, whom they shoot at, the cell they hold and whether they are falling back.
     uint32_t faction = 1;
+    bool ally = false;    // of another faction, but on the player's side (docs/design/allies.md)
     bool onFire = false;  // burning (docs/design/fire.md)
     bool drafted = false;
     bool fighting = false;

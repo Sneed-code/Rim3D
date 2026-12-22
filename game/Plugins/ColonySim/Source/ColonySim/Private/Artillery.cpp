@@ -619,7 +619,7 @@ Entity ArtillerySystem::pickTarget(Entity building) const {
             continue;
         }
         const Faction* f = reg.try_get<Faction>(e);
-        const bool colonys = f != nullptr ? f->id == kPlayerFaction : reg.all_of<Colonist>(e);  // a colonist may have no Faction
+        const bool colonys = f != nullptr ? f->id == kPlayerFaction || (allied_ && allied_(f->id)) : reg.all_of<Colonist>(e);  // a colonist may have no Faction
         if ((raiders ? !colonys : (f == nullptr || colonys)) || health_.incapacitated(e) ||
             (!raiders && reg.all_of<Animal>(e)) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e)) {
             continue;

@@ -1,5 +1,6 @@
 #include "ColonySim/Loot.h"
 
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Things.h"
@@ -230,6 +231,9 @@ void LootSystem::step(const std::vector<Event>& events, size_t from, const RaidS
         }
         const Entity pawn = events[i].thing;
         if (!reg.valid(pawn) || !reg.all_of<Raider, Position>(pawn)) {
+            continue;
+        }
+        if (const Faction* f = reg.try_get<Faction>(pawn); f != nullptr && allied_ && allied_(f->id)) {
             continue;
         }
         const Raider& raider = reg.get<Raider>(pawn);

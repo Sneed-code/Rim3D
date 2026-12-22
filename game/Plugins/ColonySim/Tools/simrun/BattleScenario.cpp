@@ -1,5 +1,6 @@
 #include "BattleScenario.h"
 
+#include "ColonySim/Allies.h"
 #include "ColonySim/Battlefield.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commander.h"
@@ -12,6 +13,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trade.h"
 
 #include <algorithm>
 #include <chrono>
@@ -126,7 +128,7 @@ double dearestSecond(const std::vector<float>& stepMs) {
 
 }  // namespace
 
-int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commanders, const std::string& style, bool orders, int maxSteps, double budgetMs, std::shared_ptr<const DefDatabase> defs) {
+int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int allies, int commanders, const std::string& style, bool orders, int maxSteps, double budgetMs, std::shared_ptr<const DefDatabase> defs) {
     using Clock = std::chrono::steady_clock;
     std::vector<float> all;
     StepProfile profile;
@@ -185,6 +187,25 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commande
                 sim.submit(go);
             }
         }
+        if (allies > 0) {
+            // A friendly faction comes to help the first side (docs/design/allies.md).
+            std::string why;
+            sim.trade().adjustGoodwill("FrayCompact", 200.0f, why);
+            const Def* guard = defs->find("PawnKinds", "FrayGuard");
+            const float each = guard != nullptr ? static_cast<float>(guard->number("combatPower", 100.0)) : 100.0f;
+            AllyState answered = sim.allies().state();
+            answered.seenSquad = sim.raids().state().nextSquad;  // only those brought here, no volunteers besides
+            if (!sim.allies().restore(std::move(answered), why)) {
+                return 2;
+            }
+            sim.step();  // they are on its side from now on
+            if (!sim.raids().startRaid("FrayCompact", each * static_cast<float>(allies), -1, RaidStrategy::Assault, -1.0f, why)) {
+                std::fprintf(stderr, "battle: no allies: %s\n", why.c_str());
+                return 2;
+            }
+        }
+        Contingent friends;  // as they were last seen
+        int brought = 0;
         Fight fight;
         std::map<Entity, Seen> seen;
         std::vector<float> stepMs;
@@ -228,6 +249,9 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commande
                         fight.left[side] += std::find(sides[side].begin(), sides[side].end(), e.thing) != sides[side].end() ? 1 : 0;
                     }
                 }
+                if (orders && e.type == EventType::AllyNews) {
+                    std::printf("     %5.1f s  %s\n", static_cast<double>(i) / 30.0, e.message.c_str());
+                }
                 if (orders && e.type == EventType::ArmyOrder) {
                     std::printf("     %5.1f s  raid %u: %s (%d on their feet)\n", static_cast<double>(i) / 30.0, e.squad, e.message.c_str(), e.count);
                 }
@@ -240,7 +264,11 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commande
                         return sim.things().exists(e) && !sim.health().incapacitated(e);
                     }));
                 }
-                if (fight.standing[0] == 0 || fight.standing[1] == 0) {
+                if (allies > 0 && !sim.allies().state().contingents.empty()) {
+                    friends = sim.allies().state().contingents.front();
+                    brought = std::max(brought, friends.started);
+                }
+                if (allies > 0 ? sim.allies().state().contingents.empty() && brought > 0 : fight.standing[0] == 0 || fight.standing[1] == 0) {
                     break;
                 }
             }
@@ -249,6 +277,15 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commande
         for (int side = 0; side < 2; ++side) {
             fight.fallen[side] = static_cast<int>(sides[side].size()) - fight.standing[side] - fight.left[side];
             sum.fallen[side] += fight.fallen[side];
+        }
+        if (allies > 0) {
+            int lying = 0;
+            for (const auto [e, r] : sim.things().registry().view<const Raider>().each()) {
+                const Health* h = sim.things().registry().try_get<Health>(e);
+                lying += std::binary_search(friends.squads.begin(), friends.squads.end(), r.squad) && sim.things().spawned(e) && h != nullptr && !h->dead ? 1 : 0;
+            }
+            std::printf("     allies: %d came, %d dead (%d by the first side), %d still here, hit by the first side %d times, goodwill now %.0f\n", brought, friends.lost,
+                        friends.lostToYou, lying, friends.accidents, static_cast<double>(sim.trade().goodwill("FrayCompact")));
         }
         const CommanderSystem::Stats& orderStats = sim.commander().stats();
         std::printf("     fallen %d v %d, left the map %d v %d; commander: %llu armies, helped %llu, committed %llu, rejoined %llu, pulled out %llu\n",

@@ -16,11 +16,13 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Allies.h"
 #include "ColonySim/Commander.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/DangerMap.h"
@@ -551,6 +553,7 @@ struct SaveEntity {
     std::optional<SaveCasting> casting;         // section "resonance"
     std::optional<Stunned> stunned;             // section "resonance"
     std::optional<Patching> patching;           // section "patch" (body-health.md part B)
+    std::optional<BlastPunted> blastPunted;     // section "patch" version 2
     std::optional<ResonanceEffects> resonanceFx;  // section "resonance"
     std::optional<Prisoner> prisoner;       // section "prisoners" (C22)
     std::optional<PrisonBed> prisonBed;     // section "prisoners" (C22)
@@ -802,6 +805,7 @@ struct SaveData {
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     SiteState sites;                   // section "sites": places to explore (docs/design/explore-sites.md)
     AssaultState assault;              // section "assault" (assault.md)
+    AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
 };
 
@@ -1620,7 +1624,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
-                                             std::is_same_v<Type, CommanderCommand> ||
+                                             std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1658,6 +1662,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("map", c.map);
         ar.text("action", c.action);
         ar.text("faction", c.faction);
+    } else if constexpr (std::is_same_v<Type, AllyCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.text("faction", c.faction);
+        ar.text("pay", c.pay);
+        ar.value("size", c.size);
     } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         ar.value("building", c.building);
         ar.text("ore", c.ore);
@@ -4149,6 +4159,40 @@ void saveSquads(Ar& ar, SquadLayerState& s) {
 }
 
 template <typename Ar>
+void saveAllies(Ar& ar, AllyState& s) {
+    ar.value("nextId", s.nextId);
+    ar.value("seenSquad", s.seenSquad);
+    ar.value("nextThink", s.nextThink);
+    ar.list("contingents", s.contingents, [&](Contingent& c) {
+        ar.value("id", c.id);
+        ar.text("faction", c.faction);
+        ar.value("pay", c.pay);
+        ar.value("phase", c.phase);
+        ar.value("points", c.points);
+        ar.value("at", c.at);
+        ar.value("edge", c.edge);
+        ar.value("assault", c.assault);
+        ar.list("squads", c.squads, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.value("started", c.started);
+        ar.value("lost", c.lost);
+        ar.value("lostToYou", c.lostToYou);
+        ar.value("accidents", c.accidents);
+        ar.value("lastHit", c.lastHit);
+        ar.value("quietSince", c.quietSince);
+        ar.value("fought", c.fought);
+        ar.value("broke", c.broke);
+        ar.value("fetched", c.fetched);
+    });
+    ar.list("memory", s.memory, [&](AllyMemory& m) {
+        ar.text("faction", m.faction);
+        ar.value("askAgainAt", m.askAgainAt);
+        ar.value("helped", m.helped);
+        ar.value("lost", m.lost);
+        ar.value("lostToYou", m.lostToYou);
+    });
+}
+
+template <typename Ar>
 void saveCommander(Ar& ar, CommanderState& s) {
     ar.value("nextId", s.nextId);
     ar.value("raidsOn", s.raidsOn);
@@ -4880,13 +4924,19 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "stunned", e, &SaveEntity::stunned, [&](Stunned& s) { ar.value("stepsLeft", s.stepsLeft); });
         saveParts(ar, "effects", e, &SaveEntity::resonanceFx, [&](ResonanceEffects& fx) { saveResonanceFxPart(ar, fx); });
     });
-    ar.section("patch", 1, [&] {
+    ar.section("patch", 2, [&] {
         saveParts(ar, "patching", e, &SaveEntity::patching, [&](Patching& p) {
             ar.value("zone", p.zone);
             ar.value("stepsLeft", p.stepsLeft);
             ar.value("player", p.player);
             ar.require(p.zone >= 0 && p.zone < 64 && p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible patch");
         });
+        if (ar.sectionVersion() >= 2) {  // a crawler thrown by a blast lies still for a moment
+            saveParts(ar, "blastPunted", e, &SaveEntity::blastPunted, [&](BlastPunted& b) {
+                ar.value("stepsLeft", b.stepsLeft);
+                ar.require(b.stepsLeft >= 0 && b.stepsLeft < 100000, "the save file has an impossible blast rest");
+            });
+        }
     });
     ar.section("prisoners", 4, [&] {
         saveParts(ar, "prisoner", e, &SaveEntity::prisoner, [&](Prisoner& p) {
@@ -5632,6 +5682,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.list("alliesCalled", a.alliesCalled, [&](std::string& f) { ar.text(nullptr, f); });
         ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
     });
+    ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
     // New sections go here, at the end.
 }
 
@@ -6211,6 +6262,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Patching* p = reg.try_get<Patching>(e)) {
         out.patching = *p;
+    }
+    if (const BlastPunted* b = reg.try_get<BlastPunted>(e)) {
+        out.blastPunted = *b;
     }
     if (const ResonanceEffects* fx = reg.try_get<ResonanceEffects>(e)) {
         out.resonanceFx = *fx;
@@ -7103,6 +7157,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.patching) {
         reg.emplace<Patching>(entity, *e.patching);
     }
+    if (e.blastPunted) {
+        reg.emplace<BlastPunted>(entity, *e.blastPunted);
+    }
     if (e.resonanceFx) {
         reg.emplace<ResonanceEffects>(entity, *e.resonanceFx);
     }
@@ -7523,6 +7580,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.shuttleTrips.push_back(t);
     }
     d.assault = sim.assault_;
+    d.allies = sim.allies_->state();
     d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
@@ -7874,6 +7932,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.trade_->restore(std::move(d.trade), error)) {
         return false;
     }
+    if (!sim.allies_->restore(std::move(d.allies), error)) {
+        return false;
+    }
     // A quest keeps the ids of people who are gone (a butchered or burned body) as the running game does; dropping them here made a
     // loaded game hash differently from the one it was saved from. The quest checks each one is alive before using it.
     sim.quests_->state() = std::move(d.quests);
@@ -7898,6 +7959,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
+        loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
