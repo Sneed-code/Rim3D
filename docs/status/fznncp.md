@@ -20,6 +20,9 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    everybody now, as in RimWorld.
 9. After a load, a cruise missile from afar came down on somebody else: it picked from the colonists in the order they lay in
    memory. They are sorted now.
+10. **At an alarm everybody without a weapon ran into the nearest house even when it was on fire** (498 C), stood there and
+   died: 99 of 100 in one run. Nobody shelters where it is much hotter than outside and too hot for them, and they leave a
+   shelter that burns.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
