@@ -164,9 +164,10 @@ public:
     // Adds the queue and the progress of the search in hand to a state hash (not the stats).
     void hashState(StateHasher& h) const;
     PathSavedState saveState() const;
-    // Puts a saved queue back and redoes the half-done search, on a map that already has every
-    // building. Returns false, with `error`, if the state doesn't add up.
+    // Puts a saved queue back; its half-done search waits for redoSearch. Returns false, with `error`, if the state doesn't add up.
     bool loadState(PathSavedState state, std::string& error);
+    // After loadState, once everything a path pays for is loaded (rock, buildings, roads, fires): redoes the half-done search.
+    void redoSearch();
 
 private:
     enum class Phase : uint8_t { Idle, Route, Guide, Cells };
@@ -215,6 +216,7 @@ private:
 
     // The search in progress; while phase_ isn't Idle it belongs to queue_.front().
     Phase phase_ = Phase::Idle;
+    int64_t redoWork_ = 0;  // loadState to redoSearch: how far the half-done search was
     int64_t activeWork_ = 0;  // work done on it since it (re)started; the search is a function of this
     uint64_t regionsChangeCount_ = 0;
     CellPos start_;
