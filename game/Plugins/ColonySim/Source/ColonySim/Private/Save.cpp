@@ -7182,6 +7182,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
+    sim.disasters_->applyConditions();
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);
     sim.rng_.restore(d.rngState, d.rngIncrement);
     sim.stockpileCell_ = d.stockpile;

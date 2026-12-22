@@ -23,13 +23,14 @@ using namespace colony;
 
 // W5: other maps (docs/design/other-maps.md).
 
-#define OTHERMAP_REQUIRE(cond) \
-    do {                       \
-        CHECK((cond));         \
-        if (!(cond)) {         \
-            return;            \
-        }                      \
-    } while (false)
+#define OTHERMAP_REQUIRE(cond)                           \
+    do {                                                 \
+        const bool othermapOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(othermapOk, #cond);                \
+        if (!othermapOk) {                               \
+            return;                                      \
+        }                                                \
+    } while (0)
 
 namespace {
 

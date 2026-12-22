@@ -135,6 +135,23 @@ TEST_CASE("Cold: with no warm room, or a colonist that is not cold enough, nothi
     }
 }
 
+TEST_CASE("Heat: in a heat wave with nowhere cool a tired colonist still goes to sleep") {
+    auto sim = coldArmsSim(45.0f);
+    coldArmsWarmRoom(*sim, false);  // as hot as outside
+    const Entity pawn = coldArmsColonist(*sim, 13, 13);
+    entt::registry& reg = sim->things().registry();
+    COLDARMS_REQUIRE(reg.all_of<Needs>(pawn));
+    reg.get<Needs>(pawn).rest = 0.0f;
+    reg.get<Needs>(pawn).food = 1.0f;
+    COLDARMS_REQUIRE(sim->temperature().outsideSafeRange(pawn));
+    sim->stepMany(180);
+    CHECK(coldArmsJob(*sim, pawn) == JobType::LayDown);
+    const float rest = reg.get<Needs>(pawn).rest;
+    sim->stepMany(1800);
+    CHECK(coldArmsJob(*sim, pawn) == JobType::LayDown);
+    CHECK(reg.get<Needs>(pawn).rest > rest);
+}
+
 TEST_CASE("Cold: a colonist whose frozen hands no longer work lets go of its work, and takes it up again once it can") {
     auto sim = coldArmsSim(-60.0f);  // no warm room to go to
     const Entity pawn = coldArmsColonist(*sim, 26, 24);

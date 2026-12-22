@@ -17,12 +17,13 @@
 
 using namespace colony;
 
-#define MTR_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MTR_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool mtrOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(mtrOk, #__VA_ARGS__);                \
+        if (!mtrOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 // Three new Remnant machines from sneed's concept art (2026-12-10): the remnant juggernaut (ours: a clawed super-heavy on

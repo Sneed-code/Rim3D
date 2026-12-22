@@ -610,8 +610,12 @@ bool RoomStats::conditionValue(Entity pawn, const std::string& condition, double
 }
 
 void RoomStats::hashState(StateHasher& h) const {
-    h.add(static_cast<uint64_t>(needs_.size()));
+    h.add(static_cast<uint64_t>(std::count_if(needs_.begin(), needs_.end(),
+                                              [&](const auto& e) { return things_.registry().valid(static_cast<Entity>(e.first)); })));
     for (const auto& [id, need] : needs_) {
+        if (!things_.registry().valid(static_cast<Entity>(id))) {
+            continue;  // as in state(): a loaded game doesn't have it
+        }
         h.add(id);
         h.add(need.level);
         h.add(need.perceived);
@@ -622,6 +626,9 @@ void RoomStats::hashState(StateHasher& h) const {
 RoomStatsState RoomStats::state() const {
     RoomStatsState out;
     for (const auto& [id, need] : needs_) {
+        if (!things_.registry().valid(static_cast<Entity>(id))) {
+            continue;  // left or died since the last step (as in Filth::state)
+        }
         out.needs.push_back(RoomStatsState::Need{id, need.level, need.perceived, need.sampledAt});
     }
     return out;
@@ -631,7 +638,10 @@ bool RoomStats::restore(const RoomStatsState& state, std::string& error) {
     needs_.clear();
     built_ = false;
     for (const RoomStatsState::Need& n : state.needs) {
-        if (!things_.registry().valid(static_cast<Entity>(n.pawn)) || !(n.level >= 0.0f && n.level <= 1.0f)) {
+        if (!things_.registry().valid(static_cast<Entity>(n.pawn))) {
+            continue;  // saves made before 2026-12-22 may still name a pawn that had just left
+        }
+        if (!(n.level >= 0.0f && n.level <= 1.0f)) {
             error = "the save file has a beauty need that does not fit";
             needs_.clear();
             return false;

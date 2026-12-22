@@ -25,12 +25,13 @@
 
 using namespace colony;
 
-#define QUEST_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define QUEST_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool questOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(questOk, #__VA_ARGS__);                \
+        if (!questOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

@@ -43,6 +43,7 @@ float needJobsDistSq(const Position& a, CellPos b) {
 constexpr int kNeedJobsShelterRadius = 30;
 constexpr int64_t kNeedJobsShelterSeconds = 120;
 constexpr int64_t kNeedJobsShelterCheckEvery = 30;
+constexpr float kNeedJobsFireHeatC = 20.0f;  // a room this much hotter than outside was heated by a fire (ours)
 
 }  // namespace
 
@@ -763,11 +764,12 @@ bool JobSystem::fireNear(CellPos cell, int radius, Entity pawn) const {
     if (pawn != kNoEntity && things_.registry().all_of<Burning>(pawn)) {
         return true;
     }
-    // A room a fire has heated past what the pawn can stand counts as fire too.
+    // A room a fire has heated past what the pawn can stand counts as fire too. Not one that is only as hot as the day: in a
+    // heat wave nobody slept for as long as it lasted, on their feet at no rest at all (the soak runs, arid 512 seed 7 day 19).
     float safeMin = 0.0f;
     float safeMax = 0.0f;
     if (pawn != kNoEntity && temperature_ != nullptr && temperature_->safeRange(pawn, safeMin, safeMax) &&
-        temperature_->temperatureAt(cell) > safeMax) {
+        temperature_->temperatureAt(cell) > std::max(safeMax, temperature_->outdoor() + kNeedJobsFireHeatC)) {
         return true;
     }
     for (int dy = -radius; dy <= radius; ++dy) {
