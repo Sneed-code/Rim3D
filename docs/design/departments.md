@@ -39,6 +39,27 @@ target (same state hash).
   charge, half an hour sooner per level of the head, at best every 2. When a target can't be met it says why: no bench, out of
   an ingredient, nobody able, only from fields, none near.
 
+## Auto assign
+
+sneed, 2026-12-22. `AutoAssign.cpp`, roles and numbers in `Rules/AutoAssignRules.json`. For any colony, with or without departments.
+
+- **The rule:** everybody does what they are best at first (level, 3 or 6 more for a passion). Needed roles nobody has are filled
+  before that, in the order cook, builder, farmer, miner, crafter, researcher: the best person for it does it at priority 1 and
+  their own best work at 2. All other work is on at 3, but people under level 4 stay out of skilled work somebody already does.
+  With no doctor or warden by trade, the best at it is on call at 1 besides their own role.
+- **Even roles, or ratios:** 100% each to start with; 150% farmers means half as many again. 0% means nobody. Changing a ratio
+  moves nobody by itself. Animal handlers and wardens count only while there are tame animals or prisoners.
+- **When it runs:** for each new person within an hour of joining (can be switched off), and when the player presses it for one person or
+  for everyone. People here from the start are left alone. Anybody whose work the player set by hand is skipped by the press for
+  everyone unless a box is ticked. It never touches the player's own colonist unless pressed for them alone.
+- **With departments:** the department's share still says how many people it has; the ratios split the work inside it. The
+  press for everyone may move people between departments that take newcomers, never heads or people the player placed. Needed
+  work that no department does first is given to somebody in one that does it second (miners in Works).
+- **Preview and undo:** the page lists who would change before the press, worked out by the same code. One press takes the last auto assign
+  back, except what was changed by hand since; it is kept in saves.
+- **Where:** a button in the Work tab and a page in the Colony tab (`ColonyHudAutoAssign.cpp`); for one person, a click on the
+  name in the Work tab.
+
 ## The Colony tab
 
 `game/Source/Rim3D/ColonyHudColony.cpp`. The overview lists what is **short, idle or stuck**, worst first, each with what to do

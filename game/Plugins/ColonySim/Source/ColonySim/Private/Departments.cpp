@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace colony {
 
@@ -54,6 +55,20 @@ int deptSkillLevel(const Colonist& person, const std::string& skill) {
     return record != nullptr && !record->disabled ? record->level : 0;
 }
 
+void deptAdd(std::vector<Entity>& list, Entity pawn) {  // kept in id order
+    const auto at = std::lower_bound(list.begin(), list.end(), pawn);
+    if (at == list.end() || *at != pawn) {
+        list.insert(at, pawn);
+    }
+}
+
+void deptDrop(std::vector<Entity>& list, Entity pawn) {
+    const auto at = std::lower_bound(list.begin(), list.end(), pawn);
+    if (at != list.end() && *at == pawn) {
+        list.erase(at);
+    }
+}
+
 }  // namespace
 
 DepartmentSystem::DepartmentSystem(Things& things, JobSystem& jobs, Areas& areas, ApparelSystem& apparel, DrugSystem& drugs, const HealthSystem& health,
@@ -76,6 +91,28 @@ DepartmentSystem::DepartmentSystem(Things& things, JobSystem& jobs, Areas& areas
         numbers_.uncoveredPriority = std::clamp(static_cast<int>(r->integer("uncoveredPriority", numbers_.uncoveredPriority)), 0, JobSystem::kMaxPriority);
         numbers_.everyone = deptReadWork(*r, "everyone");
         numbers_.helpWith = deptReadWork(*r, "helpWith");
+    }
+    if (const Def* r = defs.find("Rules", "AutoAssignRules")) {
+        secondPriority_ = std::clamp(static_cast<int>(r->integer("secondPriority", secondPriority_)), 1, JobSystem::kMaxPriority);
+        otherPriority_ = std::clamp(static_cast<int>(r->integer("otherPriority", otherPriority_)), 0, JobSystem::kMaxPriority);
+        poorLevel_ = static_cast<int>(r->integer("poorLevel", poorLevel_));
+        ratioMax_ = std::max(100, static_cast<int>(r->integer("ratioMax", ratioMax_)));
+        ratioStep_ = std::max(1, static_cast<int>(r->integer("ratioStep", ratioStep_)));
+        for (size_t i = 0; i < r->count("roles"); ++i) {
+            const auto at = [&](const char* key) { return "roles." + std::to_string(i) + "." + key; };
+            WorkRole role;
+            role.name = r->text(at("name").c_str());
+            role.skill = r->text(at("skill").c_str());
+            role.work = deptReadWork(*r, at("work").c_str());
+            role.ratio = std::max(0, static_cast<int>(r->integer(at("ratio").c_str(), role.ratio)));
+            role.needed = r->flag(at("needed").c_str());
+            role.skilled = r->flag(at("skilled").c_str());
+            role.onCall = r->flag(at("onCall").c_str());
+            role.when = r->text(at("when").c_str());
+            if (!role.work.empty()) {
+                roles_.push_back(std::move(role));
+            }
+        }
     }
 }
 
@@ -255,6 +292,40 @@ std::vector<bool> DepartmentSystem::coverage() const {
     return covered;
 }
 
+std::vector<uint8_t> DepartmentSystem::workIn(const Department& d, const DepartmentMember& member, const WorkSettings& now,
+                                              const std::vector<bool>& covered) const {
+    const auto& types = jobs_.workTypes();
+    const int first = member.first.empty() ? -1 : roleFor(member.first);
+    std::vector<uint8_t> out;
+    for (size_t w = 0; w < types.size() && w < now.entries.size(); ++w) {
+        if (now.entries[w].disabled) {
+            out.push_back(now.entries[w].priority);
+            continue;
+        }
+        int priority = deptPriorityIn(d.work, types[w].defName);
+        if (first >= 0 && priority > 0) {
+            const int his = deptPriorityIn(roles_[static_cast<size_t>(first)].work, types[w].defName);
+            const int whose = roleFor(types[w].defName);
+            const bool onCall = whose >= 0 && roles_[static_cast<size_t>(whose)].onCall;  // done when it comes up, whatever else they do
+            priority = his > 0 ? his : onCall ? priority : std::max(priority, secondPriority_);
+        }
+        if (priority == 0) {
+            priority = deptPriorityIn(numbers_.everyone, types[w].defName);
+        }
+        if (priority == 0 && types[w].defName == member.second) {
+            priority = secondPriority_;
+        }
+        if (priority == 0 && d.helps) {
+            priority = deptPriorityIn(numbers_.helpWith, types[w].defName);
+        }
+        if (priority == 0 && !covered[w]) {
+            priority = numbers_.uncoveredPriority;  // no department does it: then it is everybody's
+        }
+        out.push_back(static_cast<uint8_t>(priority));
+    }
+    return out;
+}
+
 void DepartmentSystem::apply(Entity pawn, const std::vector<bool>& covered) {
     entt::registry& reg = things_.registry();
     const Department* d = of(pawn);
@@ -265,23 +336,10 @@ void DepartmentSystem::apply(Entity pawn, const std::vector<bool>& covered) {
     const DepartmentMember member = reg.get<DepartmentMember>(pawn);
     std::string ignored;
     if ((member.own & kOwnWork) == 0) {
-        const auto& types = jobs_.workTypes();
         WorkSettings& own = reg.get<WorkSettings>(pawn);
-        for (size_t w = 0; w < types.size() && w < own.entries.size(); ++w) {
-            if (own.entries[w].disabled) {
-                continue;
-            }
-            int priority = deptPriorityIn(d->work, types[w].defName);
-            if (priority == 0) {
-                priority = deptPriorityIn(numbers_.everyone, types[w].defName);
-            }
-            if (priority == 0 && d->helps) {
-                priority = deptPriorityIn(numbers_.helpWith, types[w].defName);
-            }
-            if (priority == 0 && !covered[w]) {
-                priority = numbers_.uncoveredPriority;  // no department does it: then it is everybody's
-            }
-            own.entries[w].priority = static_cast<uint8_t>(priority);
+        const std::vector<uint8_t> work = workIn(*d, member, own, covered);
+        for (size_t w = 0; w < work.size(); ++w) {
+            own.entries[w].priority = work[w];
         }
     }
     if ((member.own & kOwnHours) == 0) {
@@ -763,6 +821,10 @@ bool DepartmentSystem::enter(Entity pawn, uint32_t id, bool byPlayer, std::strin
     if (const DepartmentMember* old = reg.try_get<DepartmentMember>(pawn)) {
         member.own = static_cast<uint8_t>(old->own & ~kOwnPlace);
         member.shift = old->department == id ? old->shift : uint8_t{0};
+        if (old->department == id) {
+            member.first = old->first;
+            member.second = old->second;
+        }
     }
     const bool moved = of(pawn) == nullptr || of(pawn)->id != id;
     member.department = id;
@@ -784,6 +846,7 @@ bool DepartmentSystem::match(Entity pawn, std::string& error) {
     }
     DepartmentMember& member = reg.get<DepartmentMember>(pawn);
     member.own = static_cast<uint8_t>(member.own & kOwnPlace);
+    deptDrop(byHand_, pawn);
     applyOne(pawn);
     return true;
 }
@@ -846,6 +909,9 @@ int DepartmentSystem::evenOut() {
 
 void DepartmentSystem::noteOwn(Entity pawn, uint8_t what) {
     entt::registry& reg = things_.registry();
+    if ((what & kOwnWork) != 0) {
+        deptAdd(byHand_, pawn);
+    }
     if (of(pawn) != nullptr) {
         DepartmentMember& member = reg.get<DepartmentMember>(pawn);
         member.own = static_cast<uint8_t>(member.own | what);
@@ -921,6 +987,9 @@ void DepartmentSystem::step() {
     if (time_.seconds % kSecondsPerHour == 0) {
         peak_ = std::max(peak_, static_cast<int>(people().size()));
     }
+    if (!knowsPeople_ || (departments_.empty() && time_.seconds % kSecondsPerHour == 0)) {
+        welcome();
+    }
     if (departments_.empty() || time_.seconds % 60 != 0) {
         return;
     }
@@ -953,6 +1022,7 @@ void DepartmentSystem::step() {
                 place(pawn);
             }
         }
+        welcome();
         applyEveryone();
     }
     weighHeads();
@@ -965,6 +1035,13 @@ DepartmentsSaved DepartmentSystem::saved() const {
     out.peak = peak_;
     out.placing = placing_;
     out.departments = departments_;
+    out.assignNew = assignNew_;
+    out.knowsPeople = knowsPeople_;
+    out.ratios = ratios_;
+    const auto stays = [&](Entity pawn) { return things_.registry().valid(pawn) && things_.registry().all_of<Colonist>(pawn); };
+    std::copy_if(known_.begin(), known_.end(), std::back_inserter(out.known), stays);
+    std::copy_if(byHand_.begin(), byHand_.end(), std::back_inserter(out.byHand), stays);
+    std::copy_if(undo_.begin(), undo_.end(), std::back_inserter(out.undo), [&](const AssignUndo& u) { return stays(u.pawn); });
     for (const auto [pawn, member] : things_.registry().view<const DepartmentMember>().each()) {
         out.members.emplace_back(pawn, member);
     }
@@ -985,6 +1062,12 @@ bool DepartmentSystem::restore(const DepartmentsSaved& saved, std::string& error
     nextId_ = saved.nextId;
     peak_ = saved.peak;
     placing_ = saved.placing;
+    assignNew_ = saved.assignNew;
+    knowsPeople_ = saved.knowsPeople;
+    ratios_ = saved.ratios;
+    known_ = saved.known;
+    byHand_ = saved.byHand;
+    undo_ = saved.undo;
     for (Department& d : departments_) {
         if (d.head != kNoEntity && !things_.registry().valid(d.head)) {
             d.head = kNoEntity;
@@ -1001,6 +1084,14 @@ bool DepartmentSystem::restore(const DepartmentsSaved& saved, std::string& error
 }
 
 void DepartmentSystem::hashState(StateHasher& h) const {
+    if (!assignNew_ || !ratios_.empty() || !undo_.empty()) {  // a colony that never touched auto assign keeps the hash it had
+        h.add(assignNew_ ? 1 : 0);
+        for (const auto& [role, percent] : ratios_) {
+            h.add(static_cast<uint64_t>(role.size()));
+            h.add(percent);
+        }
+        h.add(static_cast<uint64_t>(undo_.size()));
+    }
     if (departments_.empty()) {
         return;  // colonies without departments keep the hash they had
     }
@@ -1027,6 +1118,9 @@ void DepartmentSystem::hashState(StateHasher& h) const {
     for (const auto& [pawn, member] : all.members) {
         h.add(static_cast<uint64_t>(entt::to_integral(pawn)));
         h.add(static_cast<uint64_t>(member.department) * 65536u + member.shift * 256u + member.own);
+        if (!member.first.empty()) {
+            h.add(roleFor(member.first));
+        }
     }
 }
 
