@@ -90,14 +90,10 @@ struct StoryPlaces {
 };
 
 void storyRun(Sim& sim, int seconds, std::vector<Event>* seen = nullptr) {
-    for (int i = 0; i < seconds * kStepsPerRealSecondAt1x && i < 2000000; ++i) {
-        const int64_t before = sim.time().seconds;
+    for (int i = 0; i < seconds; ++i) {  // a step is a game second
         sim.step();
         if (seen != nullptr) {
             seen->insert(seen->end(), sim.events().begin(), sim.events().end());
-        }
-        if (sim.time().seconds != before && --seconds <= 0) {
-            return;
         }
     }
 }
@@ -166,11 +162,17 @@ TEST_CASE("story: a base is counted: roofed beds, a fire, sown crops") {
     const Entity bed = things.spawn("Bed", CellPos{36, 30, 0});
     STORY_REQUIRE(twin != kNoEntity && bed != kNoEntity);
     CHECK(sim->quests().storySteps(*chapter)[0].have == 0);
-    for (int x = 28; x < 40; ++x) {
-        for (int y = 28; y < 34; ++y) {
-            const_cast<Map&>(sim->map()).setRoof(CellPos{x, y, 0}, Roof::Constructed);
-        }
+    // Walls all round: a closed room is roofed.
+    for (int x = 28; x <= 40; ++x) {
+        CHECK(things.spawn("Wall", CellPos{x, 28, 0}) != kNoEntity);
+        CHECK(things.spawn("Wall", CellPos{x, 35, 0}) != kNoEntity);
     }
+    for (int y = 29; y < 35; ++y) {
+        CHECK(things.spawn("Wall", CellPos{28, y, 0}) != kNoEntity);
+        CHECK(things.spawn("Wall", CellPos{40, y, 0}) != kNoEntity);
+    }
+    sim->rooms().setInstantRoofs(true);  // in play, people build it
+    sim->rooms().update();
     // Counted every ten game seconds.
     const auto again = [&] {
         storyRun(*sim, 11);
