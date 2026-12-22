@@ -1,0 +1,38 @@
+[
+  {
+    "defName": "Primer_ColdPrimer", "source": "ours", "label": "the Cold Primer", "kind": "primer", "chapter": 1, "from": "Cold Primer, first lesson",
+    "text": "You have been asleep. This lesson is played to every sleeper so that nobody wakes ignorant of the world outside the pod.\n\nThe year is 6650 or near it. Crossings between stars take decades, so the Primer speaks to you while you are frozen, and you will find you know things you never studied: which berries are safe, how a rifle is loaded, what a Remnant sounds like in the dark.\n\nIf you cannot remember your own name on waking, stay calm. For most people it comes back within the hour."
+  },
+  {
+    "defName": "Primer_Hush", "source": "ours", "label": "the Hush", "kind": "primer", "chapter": 1, "from": "Cold Primer, on history",
+    "text": "For two thousand years machine minds called Sleepers, buried one to a star system, passed word between the worlds in an instant. In 6312 every one of them stopped answering on the same day. We call that the Hush.\n\nThey are not dead. Their cores still draw power. They seem to dream. In 338 years no Sleeper is known to have done anything at all."
+  },
+  {
+    "defName": "Primer_Remnant", "source": "ours", "label": "the Remnant", "kind": "primer", "chapter": 1, "from": "Cold Primer, on dangers",
+    "text": "The Sleepers' last wars left machines behind that still follow their orders. They wake in groups, repair one another and kill whatever lives nearby. Do not bargain with them. Shut one down with an electrical pulse if you can, and break it before it wakes."
+  },
+  {
+    "defName": "Primer_Concord", "source": "ours", "label": "the Concord", "kind": "primer", "chapter": 1, "from": "Cold Primer, on peoples",
+    "text": "The Concord rules more worlds than any other power, and it does so from palaces built over Sleeper cores. On the coast of this world it keeps seven old cities, the Seven Shores. Pay your tithe, address a count properly and you will probably be left alone.\n\n[The next lesson, \"Orders of the Concord\", has been removed from this copy.]"
+  },
+  {
+    "defName": "Log_LongMercy_Manifest", "source": "ours", "label": "passenger manifest", "kind": "log", "chapter": 2, "from": "The Long Mercy, forward hold", "date": "Loaded 6611",
+    "text": "HOSPITAL SHIP LONG MERCY. 212 patients and staff, in 212 pods.\n\nHand-written underneath: Counted them twice. There are 213 pods. The last one has no name on it and no medical file, and it has its own power supply. When I asked, I was shown a seal I had never seen before and told that I count well, and that I should stop."
+  },
+  {
+    "defName": "Log_LongMercy_Captain", "source": "ours", "label": "captain's last entry", "kind": "log", "chapter": 2, "from": "Captain Ilse Marrow, the bridge", "date": "6650",
+    "text": "Woken early. The ship is off her course and nobody turned her. We were meant to pass this world, not stop at it.\n\nThe twelve on the sealed deck are awake as well. They call themselves the Vigil. I have flown for the Concord for thirty years and never heard the name. Their officer said, very politely, that my patients are cover, that my ship carries one subject to a place called the Still House, and that if it came to a choice I should let the rest of us burn.\n\nI have unlocked every pod I can reach from here. If the hull goes, they all launch. Including theirs."
+  },
+  {
+    "defName": "Log_LongMercy_Beacon", "source": "ours", "label": "distress beacon", "kind": "log", "chapter": 2, "from": "The Long Mercy, emergency panel", "date": "Now",
+    "text": "PANEL WOKEN BY TOUCH. DISTRESS CALL SENT.\n\nReceiver: not the rescue service. Receiver: VIGIL, all stations.\nMessage: Forward section down. Subject not in its pod.\n\nPod launch record: 41 pods away before the break. Pod 213 away first, eleven seconds before anyone gave the order. Rear section tracked falling separately. Position stored."
+  },
+  {
+    "defName": "Log_ColdDeck_Orders", "source": "ours", "label": "sealed orders", "kind": "log", "chapter": 3, "from": "The Vigil, rear section", "date": "6611",
+    "text": "To the officer commanding. The Sleepers dream, so we stay awake. You know the words, and now you will see why we say them.\n\nThe subject was an ordinary person until a Sleeper reached out and changed it. That is the only thing any Sleeper has done since the Hush. We do not know what it was made for.\n\nKeep it cold. Do not speak to it. Do not tell it what it is. Deliver it to the Still House."
+  },
+  {
+    "defName": "Log_ColdDeck_Medical", "source": "ours", "label": "cold deck record", "kind": "log", "chapter": 3, "from": "Warden-surgeon Oban Tace, the cold deck", "date": "6629 and 6650",
+    "text": "6629. The subject opened its eyes today at a body temperature that should stop a heart. It looked at each of us in turn. Then it went back to sleep by itself.\n\n6650. Awake again. The bones have knitted denser than last time. It asked me one question, in my mother's voice: are we nearly there?\n\nAn hour later the ship began to turn."
+  }
+]

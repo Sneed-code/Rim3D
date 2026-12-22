@@ -574,6 +574,7 @@ struct SaveEntity {
     std::optional<SiteStock> siteStock;          // section "sites": loot of a place to explore, not taken yet
     std::optional<SaveMark> sitePost;            // section "sites": one of its guards
     std::optional<Rigged> rigged;                // section "sites": its traps and turrets
+    std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
     std::optional<MagnetFlung> magnetFlung;      // section "magnet": a flung thing in the air (it comes down on load)
@@ -1159,6 +1160,14 @@ void saveCell(Ar& ar, CellPos& c) {
 }
 
 template <typename Ar>
+void saveTuning(Ar& ar, std::vector<QuestTune>& set) {
+    ar.list("tuning", set, [&](QuestTune& t) {
+        ar.text("key", t.key);
+        ar.value("value", t.value);
+    });
+}
+
+template <typename Ar>
 void saveRect(Ar& ar, CellRect& r) {
     ar.value("minX", r.minX);
     ar.value("minY", r.minY);
@@ -1597,7 +1606,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
-                                            std::is_same_v<Type, SpecialOrderCommand> ||
+                                            std::is_same_v<Type, SpecialOrderCommandClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1663,6 +1672,11 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
+    } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
+        ar.value("tile", c.tile);
+        ar.group("cell", [&] { saveCell(ar, c.cell); });
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+        saveTuning(ar, c.set);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
     } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
@@ -3771,6 +3785,43 @@ void saveLegacyData(Ar& ar, SaveData& d) {
 }
 
 template <typename Ar>
+void saveGuest(Ar& ar, GuestInfo& g) {
+    ar.value("seed", g.seed);
+    ar.text("first", g.first);
+    ar.text("nick", g.nick);
+    ar.text("last", g.last);
+    ar.value("female", g.female);
+    ar.value("quest", g.quest);
+}
+
+// What was drawn for a quest that uses the world (Errands.h).
+template <typename Ar>
+void saveErrand(Ar& ar, Errand& e) {
+    ar.value("seed", e.seed);
+    ar.text("giver", e.giver);
+    ar.text("foe", e.foe);
+    ar.text("placeKey", e.placeKey);
+    ar.text("placeKind", e.placeKind);
+    ar.value("town", e.town);
+    ar.text("cargo", e.cargo);
+    ar.value("cargoCount", e.cargoCount);
+    ar.group("guest", [&] { saveGuest(ar, e.guest); });
+    ar.value("guestOut", e.guestOut);
+    ar.text("twist", e.twist);
+    ar.value("twistAt", e.twistAt);
+    ar.text("decision", e.decision);
+    ar.value("decideBy", e.decideBy);
+    ar.value("payFactor", e.payFactor);
+    ar.value("goodwill", e.goodwill);
+    ar.text("ending", e.ending);
+    ar.value("chain", e.chain);
+    ar.list("words", e.words, [&](std::pair<std::string, std::string>& w) {
+        ar.text("slot", w.first);
+        ar.text("text", w.second);
+    });
+}
+
+template <typename Ar>
 void saveQuests(Ar& ar, QuestSystemState& q) {
     ar.value("next", q.next);
     ar.list("quests", q.quests, [&](Quest& quest) {
@@ -3793,8 +3844,43 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
             ar.text("thing", r.thing);
             ar.value("count", r.count);
         });
+        if (ar.sectionVersion() >= 2) {  // 2: the main story
+            ar.list("stepsDone", quest.stepsDone, [&](uint8_t& done) { ar.value(nullptr, done); });
+            ar.list("stepsHave", quest.stepsHave, [&](int& have) { ar.value(nullptr, have); });
+            ar.value("stepAt", quest.stepAt);
+        }
+        if (ar.sectionVersion() >= 3) {  // 3: quests that use the world
+            ar.group("errand", [&] { saveErrand(ar, quest.errand); });
+        }
     });
+    if (ar.sectionVersion() >= 3) {
+        ar.list("errandRaids", q.errandRaids, [&](ErrandRaid& r) {
+            ar.text("faction", r.faction);
+            ar.value("share", r.share);
+            ar.value("at", r.at);
+        });
+        ar.list("errandsDue", q.errandsDue, [&](ErrandDue& due) {
+            ar.text("job", due.job);
+            ar.text("giver", due.giver);
+            ar.value("town", due.town);
+            ar.value("chain", due.chain);
+            ar.value("at", due.at);
+        });
+        ar.list("errandPlaces", q.errandPlaces, [&](ErrandPlace& p) {
+            ar.text("key", p.key);
+            ar.text("name", p.name);
+        });
+        saveTuning(ar, q.tuning);
+    }
     ar.require(q.next > 0, "the save file has a bad quest counter");
+    if (ar.sectionVersion() >= 2) {
+        ar.value("storyBegun", q.storyBegun);
+        ar.list("logs", q.logs, [&](FoundLog& log) {
+            ar.text("name", log.name);
+            ar.value("at", log.at);
+            ar.value("read", log.read);
+        });
+    }
 }
 
 // Places to explore (docs/design/explore-sites.md): those on the map, and what quests asked for on any.
@@ -3850,6 +3936,19 @@ void saveSites(Ar& ar, SiteState& state) {
             ar.group("cell", [&] { saveCell(ar, c.cell); });
             ar.value("read", c.read);
         });
+        if (ar.sectionVersion() >= 2) {  // 2: people held there, claiming a place
+            ar.list("captives", s.captives, [&](SiteCaptive& c) {
+                ar.group("who", [&] { saveGuest(ar, c.who); });
+                ar.group("cell", [&] { saveCell(ar, c.cell); });
+                ar.value("pawn", c.pawn);
+                ar.value("freed", c.freed);
+                ar.value("dead", c.dead);
+            });
+            ar.text("captiveSide", s.captiveSide);
+            ar.text("leader", s.leader);
+            ar.value("claimed", s.claimed);
+            ar.value("returnAt", s.returnAt);
+        }
     });
     ar.list("asked", state.asked, [&](SitePromise& p) {
         ar.text("key", p.ask.key);
@@ -3873,6 +3972,11 @@ void saveSites(Ar& ar, SiteState& state) {
         });
         ar.value("tile", p.tile);
         ar.value("built", p.built);
+        if (ar.sectionVersion() >= 2) {
+            ar.list("captives", p.ask.captives, [&](GuestInfo& g) { saveGuest(ar, g); });
+            ar.text("captiveSide", p.ask.captiveSide);
+            ar.text("leader", p.ask.leader);
+        }
     });
 }
 
@@ -4792,7 +4896,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Guard), "the save file has a bad visitor role");
         });
     });
-    ar.section("quests", 1, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 3, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -5241,7 +5345,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
-    ar.section("sites", 1, [&] {  // places to explore (docs/design/explore-sites.md)
+    ar.section("sites", 2, [&] {  // places to explore (docs/design/explore-sites.md)
         saveSites(ar, d.sites);
         saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
         saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});
@@ -5251,6 +5355,13 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("damageFactor", r.damageFactor);
             ar.value("spotted", r.spotted);
         });
+        if (ar.sectionVersion() >= 2) {
+            saveParts(ar, "questGuest", e, &SaveEntity::questGuest, [&](QuestGuest& g) {
+                ar.value("quest", g.quest);
+                ar.value("leaving", g.leaving);
+                ar.value("since", g.since);
+            });
+        }
     });
     ar.section("marks", 1, [&] {  // the player's forbid and haul marks on things (sneed 2026-12-06)
         saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
@@ -5593,6 +5704,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Rigged* rig = reg.try_get<Rigged>(e)) {
         out.rigged = *rig;
+    }
+    if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
+        out.questGuest = *guest;
     }
     if (reg.all_of<CoreTaken>(e)) {
         out.coreTaken = SaveMark{};
@@ -6161,6 +6275,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.rigged) {
         reg.emplace<Rigged>(entity, *e.rigged);
+    }
+    if (e.questGuest) {
+        reg.emplace<QuestGuest>(entity, *e.questGuest);
     }
     if (e.coreTaken) {
         reg.emplace<CoreTaken>(entity);
@@ -7558,6 +7675,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);

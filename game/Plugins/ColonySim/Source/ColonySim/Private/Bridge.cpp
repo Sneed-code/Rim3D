@@ -53,6 +53,10 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+        return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
+        return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
@@ -475,6 +479,8 @@ const char* eventTypeName(EventType type) {
         case EventType::SiteClueRead: return "SiteClueRead";
         case EventType::SiteItemTaken: return "SiteItemTaken";
         case EventType::SiteCleared: return "SiteCleared";
+        case EventType::SiteClaimed: return "SiteClaimed";
+        case EventType::QuestChoice: return "QuestChoice";
         case EventType::FireStarted: return "FireStarted";
         case EventType::FireOut: return "FireOut";
         case EventType::PawnCaughtFire: return "PawnCaughtFire";
@@ -525,6 +531,8 @@ const char* eventTypeName(EventType type) {
         case EventType::QuestExpired: return "QuestExpired";
         case EventType::QuestCompleted: return "QuestCompleted";
         case EventType::QuestFailed: return "QuestFailed";
+        case EventType::StoryStepDone: return "StoryStepDone";
+        case EventType::StoryLogFound: return "StoryLogFound";
         case EventType::InspirationStarted: return "InspirationStarted";
         case EventType::InspirationEnded: return "InspirationEnded";
         case EventType::ShipReactorStarted: return "ShipReactorStarted";

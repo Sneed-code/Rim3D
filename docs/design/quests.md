@@ -28,6 +28,12 @@ Defend quest `Expired`. Rewards are rolled when the quest is offered (so the off
 pays) and spawned as stacks round the colony's middle; if there is no room the accept fails and
 the offer stays open.
 
+Quests that send people out into the world (`questType` `Errand`) are drawn by rules and have choices: see
+[world-quests.md](world-quests.md).
+
+The main story's quests (`questType` `Story`, and the `Defend` ones flagged `story`) are never offered: see
+[story.md](story.md).
+
 ## Hooks for the narrator
 
 - `sim.quests().offerRandom(id, error)` makes an offer of a kind chosen by `weight` among the kinds
@@ -44,4 +50,4 @@ the offer stays open.
 Snapshot `quests` (`QuestView`: id, kind, label, state, expiresAt, deadline, people, points,
 rewards). Events `QuestOffered`, `QuestAccepted`, `QuestDeclined`, `QuestExpired`, `QuestCompleted`,
 `QuestFailed` (`count` the quest id, `message` the def or the reason). New colonists come as the
-usual `ThingSpawned`. Save section `quests` 1; the command is saved by name (`Quest`).
+usual `ThingSpawned`. Save section `quests` 3 (2: the main story, 3: errands); the command is saved by name (`Quest`).

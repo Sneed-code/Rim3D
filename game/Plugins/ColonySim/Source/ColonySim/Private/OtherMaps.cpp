@@ -8,11 +8,13 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -102,6 +104,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         buildAskedSites(tile, *sim);

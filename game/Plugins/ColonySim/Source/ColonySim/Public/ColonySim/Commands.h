@@ -11,6 +11,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
@@ -993,6 +994,8 @@ struct RerollColonistCommand {
 // Quests (task Q1, docs/design/quests.md). `action` is "offer" (a dev command and the narrator's hook: `kind` is a Quests defName, or
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
+// The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1491,6 +1494,17 @@ struct SpecialOrderCommand {
     std::string action;
     Entity target = kNoEntity;
 };
+// Makes a cleared place to explore the colony's own, to live in (docs/design/explore-sites.md "Claiming one").
+struct ClaimPlaceCommand {
+    int tile = -1;  // the world tile it is on; -1 for the colony's own map
+    CellPos cell;   // any cell of it, on that map
+};
+
+// Everything the player set in the quest tuning menu, in place of what was set before; empty: all back to normal
+// (docs/design/world-quests.md "The tuning menu"). Unknown knobs are dropped and values held to their range.
+struct QuestTuningCommand {
+    std::vector<QuestTune> set;
+};
 
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
@@ -1535,7 +1549,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
-                             SpecialOrderCommand>;
+                             SpecialOrderCommand,
+                             ClaimPlaceCommand, QuestTuningCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

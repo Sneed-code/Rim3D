@@ -758,6 +758,77 @@ struct QuestView {
     int people = 0;
     float points = 0.0f;
     std::vector<std::pair<std::string, int>> rewards;
+    // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
+    bool story = false;
+    int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
+    struct Step {
+        std::string label;
+        bool done = false;
+        int have = 0;
+        int need = 1;
+    };
+    std::vector<Step> steps;
+    // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
+    // colony's own map (`siteHome`), its middle and radius in metres.
+    int siteTile = -1;
+    std::string siteName;
+    bool siteHome = false;
+    float siteX = 0.0f;
+    float siteY = 0.0f;
+    float siteRadius = 0.0f;
+    // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
+    bool errand = false;
+    std::string text;    // the offer
+    std::string giver;   // who asks
+    int goodwill = 0;    // what doing it as asked is worth to the giver's side
+    std::string now;     // the question waiting for an answer, or how it ended
+    int64_t decideBy = 0;  // game second its first possible answer is taken; 0 when nothing waits
+    struct Option {
+        std::string id;      // QuestCommand "choose": `kind`
+        std::string label;
+        std::string does;    // what comes of it
+        std::string whyNot;  // empty when it can be chosen now
+    };
+    std::vector<Option> options;
+};
+
+// A place of the main story that exists (docs/design/story.md): on the colony's own map (`home`: its middle and radius in
+// metres) or on the world tile `tile`.
+struct StoryPlaceView {
+    std::string key;
+    std::string label;
+    int tile = -1;
+    bool home = false;
+    bool entered = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+
+// A place away from the base the player knows of: one a quest or the story named, one somebody walked past, or the town a quest
+// is about. For the markers on the world map and the overseer map. On the colony's snapshot it lists every map's.
+enum class KnownPlaceState : uint8_t { Heard, Found, Entered, Cleared, Claimed };
+struct KnownPlaceView {
+    std::string key;      // empty for one nobody asked for
+    std::string name;
+    std::string kind;     // SiteKinds, or "Town"
+    int tile = -1;        // its world tile; -1 for a game with no world
+    bool home = false;    // on the colony's own map
+    bool placed = false;  // its map exists: `x`, `y` and `radius` (metres on that map) are known
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    KnownPlaceState state = KnownPlaceState::Heard;
+    uint32_t quest = 0;   // the open quest it belongs to
+    bool story = false;
+    bool canClaim = false;  // ClaimPlaceCommand at (x, y) on `tile` would work
+};
+
+// Something written the player has found: `name` is a StoryLogs defName (its label, sender, date and text are in the def).
+struct StoryLogView {
+    std::string name;
+    int64_t at = 0;
+    bool read = false;
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -1123,6 +1194,8 @@ struct SiteView {
     CellPos entrance;   // the cell outside the way in
     bool entered = false;
     bool cleared = false;
+    bool claimed = false;           // the colony's own
+    bool canClaim = false;
     int clues = 0;                  // how many records lie there
     std::vector<std::string> read;  // what those read so far say, in the order of the way in
 };
@@ -1206,6 +1279,9 @@ struct Snapshot {
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
+    std::vector<StoryPlaceView> storyPlaces;
+    std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
+    std::vector<StoryLogView> storyLogs;   // in the order they were found
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView

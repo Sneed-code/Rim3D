@@ -42,6 +42,9 @@ generic (it will be reused).
 - The pod's moving parts: `HatchOpen` plays when `opened` (and holds), legs deployed always.
 - Smoke test `newgame`: phases `newgame_intro`, `newgame_landed`, `newgame_pods_out`.
 
+After the film, in a game with the main story, the ship itself goes down in the distance and loose hull keeps falling for a
+few minutes: `UStoryOpeningSubsystem`, [story.md](story.md) "The opening".
+
 Model: Neon (brief `tools/neon_assets/LandingPod.md`). Sounds `Pod_Reentry`, `Pod_SonicBoom`, `Pod_Fall`,
 `Pod_Thrusters`, `Pod_Impact`, `Pod_Hatch`, `Meteor_Roar`, `Meteor_Impact` (Stable Audio takes in Git plus Freesound CC0
 recordings in `sound_picks.json`, 2026-12-10: a seamless rocket roar, the Chelyabinsk meteor, a shuttle launch rumble,

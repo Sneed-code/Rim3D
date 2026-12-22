@@ -225,6 +225,9 @@ enum class EventType : uint8_t {
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
     // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
     FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
+    // The main story (docs/design/story.md).
+    StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
+    StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
     // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
     // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
     // `cell` is then 0, 0.
@@ -232,6 +235,9 @@ enum class EventType : uint8_t {
     SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
     SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
     SiteCleared,     // the deepest room was reached and no guard is left standing
+    SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
+    // Quests that use the world (docs/design/world-quests.md).
+    QuestChoice,     // the quest `count` waits for an answer: `def` its Quests def, `message` its title
 };
 
 // What stopped a projectile (ProjectileHit).

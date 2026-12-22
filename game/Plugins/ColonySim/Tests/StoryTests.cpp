@@ -1,0 +1,442 @@
+// The main story (docs/design/story.md): chapters, steps, places, logs, what follows, saves.
+#include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Construction.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Quests.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Sites.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Talents.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/World.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+using namespace colony;
+
+#define STORY_REQUIRE(...)     \
+    do {                       \
+        CHECK((__VA_ARGS__));  \
+        if (!(__VA_ARGS__)) {  \
+            return;            \
+        }                      \
+    } while (0)
+
+namespace {
+
+std::shared_ptr<const DefDatabase> storyDefs() {
+    static std::shared_ptr<const DefDatabase> defs = [] {
+        auto db = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors);
+        return std::shared_ptr<const DefDatabase>(db);
+    }();
+    return defs;
+}
+
+std::unique_ptr<Sim> storySim(uint64_t seed = 11) {
+    SimSettings settings;
+    settings.seed = seed;
+    settings.mapSize = 128;
+    settings.flatMap = true;
+    settings.scenario = "CrashLanded";
+    return std::make_unique<Sim>(settings, storyDefs());
+}
+
+// Places made of nothing: the tests say what happened there.
+struct StoryPlaces {
+    std::map<std::string, StorySiteState> made;
+    std::map<std::string, StorySiteAsk> asked;
+    int refuse = 0;  // how many asks to turn down first
+    void attach(Sim& sim) {
+        sim.quests().setSites(
+            [this](const StorySiteAsk& ask, std::string& error) {
+                if (refuse > 0) {
+                    --refuse;
+                    error = "no room";
+                    return false;
+                }
+                asked[ask.key] = ask;
+                StorySiteState site;
+                site.home = ask.home;
+                site.tile = ask.home ? 100 : 104;
+                site.placed = ask.home;
+                site.x = 40.0f;
+                site.y = 50.0f;
+                site.radius = 20.0f;
+                made.emplace(ask.key, site);
+                return true;
+            },
+            [this](const std::string& key, StorySiteState& out) {
+                const auto it = made.find(key);
+                if (it == made.end()) {
+                    return false;
+                }
+                out = it->second;
+                return true;
+            });
+    }
+};
+
+void storyRun(Sim& sim, int seconds, std::vector<Event>* seen = nullptr) {
+    for (int i = 0; i < seconds; ++i) {  // a step is a game second
+        sim.step();
+        if (seen != nullptr) {
+            seen->insert(seen->end(), sim.events().begin(), sim.events().end());
+        }
+    }
+}
+
+int storySaw(const std::vector<Event>& seen, EventType type) {
+    return static_cast<int>(std::count_if(seen.begin(), seen.end(), [&](const Event& e) { return e.type == type; }));
+}
+
+bool storyHasLog(const Sim& sim, const char* name) {
+    const auto& logs = sim.quests().state().logs;
+    return std::any_of(logs.begin(), logs.end(), [&](const FoundLog& log) { return log.name == name; });
+}
+
+Entity storyMainCharacter(const Sim& sim) {
+    for (const auto [pawn, colonist] : sim.things().registry().view<const Colonist>().each()) {
+        if (colonist.protagonist) {
+            return pawn;
+        }
+    }
+    return kNoEntity;
+}
+
+bool storyAdvance(Sim& sim) {
+    std::string error;
+    return sim.quests().advanceStory(error);
+}
+
+}  // namespace
+
+TEST_CASE("story: the first chapter begins by itself, and only where the scenario has a story") {
+    auto sim = storySim();
+    STORY_REQUIRE(sim->setupErrors().empty());
+    std::vector<Event> seen;
+    storyRun(*sim, 2, &seen);
+    const Quest* chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_PlaceToStand");
+    CHECK(storySaw(seen, EventType::Letter) >= 1);
+    CHECK(storyHasLog(*sim, "Primer_ColdPrimer"));
+    CHECK(sim->quests().storySteps(*chapter).size() == 3);  // any order: all three show
+    // The story is never offered and takes no room from the everyday quests.
+    const std::vector<std::string> offers = sim->quests().available();
+    CHECK(std::none_of(offers.begin(), offers.end(), [](const std::string& kind) { return kind.rfind("Story_", 0) == 0; }));
+    CHECK_FALSE(sim->quests().storyDone("Story_PlaceToStand"));
+
+    SimSettings settings;
+    settings.mapSize = 128;
+    settings.flatMap = true;
+    settings.scenario = "Crashlanded";
+    Sim plain(settings, storyDefs());
+    storyRun(plain, 2);
+    CHECK(plain.quests().storyQuest() == nullptr);
+    CHECK(plain.quests().state().quests.empty());
+}
+
+TEST_CASE("story: a base is counted: roofed beds, a fire, sown crops") {
+    auto sim = storySim();
+    storyRun(*sim, 1);
+    const Quest* chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    Things& things = sim->things();
+    const DefId wood = sim->defs().idOf("Things", "WoodLog");
+    CHECK(wood.valid());
+    // Two people's worth out of the rain doesn't count until there is a roof; a wreck's things never do.
+    const Entity twin = things.spawn("DoubleBed", CellPos{30, 30, 0});
+    const Entity bed = things.spawn("Bed", CellPos{36, 30, 0});
+    STORY_REQUIRE(twin != kNoEntity && bed != kNoEntity);
+    CHECK(sim->quests().storySteps(*chapter)[0].have == 0);
+    // Walls all round: a closed room is roofed.
+    for (int x = 28; x <= 40; ++x) {
+        CHECK(things.spawn("Wall", CellPos{x, 28, 0}) != kNoEntity);
+        CHECK(things.spawn("Wall", CellPos{x, 35, 0}) != kNoEntity);
+    }
+    for (int y = 29; y < 35; ++y) {
+        CHECK(things.spawn("Wall", CellPos{28, y, 0}) != kNoEntity);
+        CHECK(things.spawn("Wall", CellPos{40, y, 0}) != kNoEntity);
+    }
+    sim->rooms().setInstantRoofs(true);  // in play, people build it
+    sim->rooms().update();
+    // Counted every ten game seconds.
+    const auto again = [&] {
+        storyRun(*sim, 11);
+        chapter = sim->quests().storyQuest();
+        return chapter != nullptr;
+    };
+    things.registry().emplace_or_replace<Unowned>(bed);
+    STORY_REQUIRE(again());
+    CHECK(sim->quests().storySteps(*chapter)[0].have == 2);
+    CHECK_FALSE(sim->quests().storySteps(*chapter)[0].done);
+    CHECK(sim->quests().storySteps(*chapter)[1].have == 0);
+    things.registry().remove<Unowned>(bed);
+    CHECK(things.spawn("Campfire", CellPos{50, 30, 0}) != kNoEntity);
+    STORY_REQUIRE(again());
+    CHECK(sim->quests().storySteps(*chapter)[0].have == 3);
+    CHECK(sim->quests().storySteps(*chapter)[0].done);
+    CHECK(sim->quests().storySteps(*chapter)[1].have == 1);
+    CHECK(sim->quests().storySteps(*chapter)[2].have == 0);
+    CHECK(sim->quests().storySteps(*chapter)[2].need == 20);
+}
+
+TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next chapter") {
+    auto sim = storySim();
+    StoryPlaces places;
+    places.attach(*sim);
+    sim->quests().prepareStory();
+    // The wreck is there from the first day; the far half is not asked for before its chapter.
+    STORY_REQUIRE(places.asked.count("story.long_mercy") == 1);
+    CHECK(places.asked.count("story.cold_deck") == 0);
+    CHECK(places.asked["story.long_mercy"].home);
+    CHECK(places.asked["story.long_mercy"].clues.size() == 3);
+    CHECK_FALSE(places.asked["story.long_mercy"].clues[0].text.empty());
+    std::vector<Event> seen;
+    storyRun(*sim, 1, &seen);
+    STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 2, &seen);
+    CHECK(sim->quests().storyDone("Story_PlaceToStand"));
+    const Entity her = storyMainCharacter(*sim);
+    STORY_REQUIRE(her != kNoEntity);
+    STORY_REQUIRE(sim->talents().state(her) != nullptr);
+    CHECK(sim->talents().state(her)->xp >= 100);
+
+    const Quest* chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_LongMercy");
+    CHECK(sim->quests().storySteps(*chapter).size() == 1);  // in order: only the walk shows
+    Snapshot snapshot;
+    sim->writeSnapshot(snapshot);
+    const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 2; });
+    STORY_REQUIRE(view != snapshot.quests.end());
+    CHECK(view->siteHome);
+    CHECK(view->siteX == doctest::Approx(40.0f));
+    CHECK(view->siteName == "wreck of the Long Mercy");
+    CHECK(snapshot.storyLogs.size() == 4);
+    STORY_REQUIRE(!snapshot.talents.empty());
+    CHECK(snapshot.talents[0].storyLocked.size() == 4);
+    STORY_REQUIRE(snapshot.storyPlaces.size() == 1);
+    CHECK(snapshot.storyPlaces[0].home);
+
+    StorySiteState& wreck = places.made["story.long_mercy"];
+    wreck.entered = true;
+    wreck.cluesRead = {"Log_LongMercy_Manifest"};
+    storyRun(*sim, 12, &seen);
+    chapter = sim->quests().storyQuest();
+    CHECK(sim->quests().storySteps(*chapter).size() == 2);
+    CHECK(sim->quests().storySteps(*chapter)[1].have == 1);
+    CHECK(storyHasLog(*sim, "Log_LongMercy_Manifest"));
+    CHECK_FALSE(storyHasLog(*sim, "Log_LongMercy_Beacon"));
+    wreck.cluesRead = {"Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon"};
+    storyRun(*sim, 12, &seen);
+    CHECK(sim->quests().storyDone("Story_LongMercy"));
+    CHECK(storySaw(seen, EventType::StoryLogFound) == 3 + 4);
+    // Two talents wait for this chapter, two more for the next (docs/design/talents.md "Story talents").
+    sim->writeSnapshot(snapshot);
+    STORY_REQUIRE(!snapshot.talents.empty());
+    CHECK(snapshot.talents[0].storyLocked.size() == 2);
+
+    // What it set off: the Vigil's scouts are on their way, and the next chapter points off the map.
+    const auto& quests = sim->quests().state().quests;
+    const auto scouts = std::find_if(quests.begin(), quests.end(), [](const Quest& q) { return q.kind == "Story_VigilScouts"; });
+    STORY_REQUIRE(scouts != quests.end());
+    CHECK(scouts->state == QuestState::Active);
+    CHECK(scouts->faction == "Vigil");
+    CHECK(scouts->points >= 180.0f);
+    CHECK(scouts->launchAt >= sim->time().seconds + 47 * kSecondsPerHour);
+    chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_ColdDeck");
+    STORY_REQUIRE(places.asked.count("story.cold_deck") == 1);
+    CHECK_FALSE(places.asked["story.cold_deck"].home);
+    // An everyday quest can still be taken with the story and its scouts under way.
+    uint32_t id = 0;
+    std::string error;
+    CHECK(sim->quests().offer("SupplyCache", id, error));
+    CHECK(sim->quests().accept(id, error));
+}
+
+TEST_CASE("story: what was read before its chapter still counts, and a refused place is asked for again") {
+    auto sim = storySim();
+    StoryPlaces places;
+    places.refuse = 2;
+    places.attach(*sim);
+    storyRun(*sim, 1);
+    STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 2);
+    CHECK(sim->quests().storyQuest()->kind == "Story_LongMercy");
+    CHECK(places.made.empty());
+    storyRun(*sim, static_cast<int>(2 * kSecondsPerHour) + 5);
+    STORY_REQUIRE(places.made.count("story.long_mercy") == 1);
+    StorySiteState& wreck = places.made["story.long_mercy"];
+    wreck.cluesRead = {"Log_LongMercy_Beacon", "Log_LongMercy_Captain", "Log_LongMercy_Manifest"};
+    storyRun(*sim, 25);
+    CHECK(sim->quests().storyDone("Story_LongMercy"));
+}
+
+TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the far half on the world") {
+    for (const uint64_t seed : {uint64_t{42}, uint64_t{7}, uint64_t{1234}}) {
+        CAPTURE(seed);
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 512;
+        settings.scenario = "CrashLanded";
+        settings.world.enabled = true;
+        Sim sim(settings, storyDefs());
+        STORY_REQUIRE(sim.setupErrors().empty());
+        // There before the first second, outside the landing and inside a short walk.
+        const std::optional<SiteStatus> wreck = sim.siteByKey("story.long_mercy");
+        STORY_REQUIRE(wreck.has_value());
+        CHECK(wreck->mapExists);
+        CHECK(wreck->kind == "CrashedShip");
+        const float far = std::hypot(wreck->x - 256.0f, wreck->y - 256.0f);
+        CHECK(far > 90.0f);
+        CHECK(far < 260.0f);
+        storyRun(sim, 1);
+        Snapshot snapshot;
+        sim.writeSnapshot(snapshot);
+        STORY_REQUIRE(snapshot.storyPlaces.size() == 1);
+        CHECK(snapshot.storyPlaces[0].home);
+        CHECK(snapshot.storyPlaces[0].tile == sim.world()->startTile());
+        STORY_REQUIRE(storyAdvance(sim));
+        storyRun(sim, 2);
+        STORY_REQUIRE(sim.quests().storyQuest() != nullptr);
+        CHECK(sim.quests().storyQuest()->kind == "Story_LongMercy");
+
+        // She can walk there, and reads each page where it lies.
+        const Entity her = storyMainCharacter(sim);
+        const auto& sites = sim.sites().sites();
+        const auto site = std::find_if(sites.begin(), sites.end(), [](const Site& s) { return s.key == "story.long_mercy"; });
+        STORY_REQUIRE(her != kNoEntity && site != sites.end());
+        STORY_REQUIRE(site->clues.size() >= 3);
+        const std::vector<SiteClue> clues = site->clues;
+        storyRun(sim, 120);  // out of the pod
+        CHECK(sim.regions().canReach(CellPos{256, 256, 0}, site->entrance));
+        for (const SiteClue& clue : clues) {
+            CHECK(sim.regions().canReach(site->entrance, clue.cell));
+            for (int i = 0; i < 12; ++i) {
+                Position& at = sim.things().registry().get<Position>(her);
+                at.x = static_cast<float>(clue.cell.x) + 0.5f;
+                at.y = static_cast<float>(clue.cell.y) + 0.5f;
+                sim.step();
+            }
+        }
+        storyRun(sim, 12);
+        CHECK(sim.quests().storyDone("Story_LongMercy"));
+        CHECK(storyHasLog(sim, "Log_LongMercy_Beacon"));
+
+        // The far half: another tile, a few steps off, whose map is not made before somebody goes.
+        const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");
+        STORY_REQUIRE(deck.has_value());
+        CHECK_FALSE(deck->mapExists);
+        CHECK(deck->tile >= 0);
+        CHECK(deck->tile != sim.world()->startTile());
+        sim.writeSnapshot(snapshot);
+        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 3; });
+        STORY_REQUIRE(view != snapshot.quests.end());
+        CHECK(view->siteTile == deck->tile);
+        CHECK_FALSE(view->siteHome);
+
+        // All of it kept.
+        const SaveLoadResult loaded = loadSim(saveSim(sim), storyDefs());
+        INFO(loaded.error);
+        STORY_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        CHECK(loaded.sim->quests().storyDone("Story_LongMercy"));
+    }
+}
+
+TEST_CASE("story: the scouts can really be sent, by the story alone") {
+    auto sim = storySim();
+    std::string error;
+    CHECK(sim->raids().startRaid("Vigil", 270.0f, -1, error));
+    CHECK(error.empty());
+    CHECK(sim->raids().state().squads.size() == 1);
+    CHECK_FALSE(sim->defs().find("Factions", "Vigil")->flag("canRaid", true));  // the narrator never picks them
+    Snapshot snapshot;
+    sim->writeSnapshot(snapshot);
+    CHECK(std::none_of(snapshot.goodwill.begin(), snapshot.goodwill.end(), [](const GoodwillView& g) { return g.faction == "Vigil"; }));
+    // They hold no town on any world.
+    const World world = World::generate(*storyDefs(), 42, 60, 30);
+    CHECK(std::none_of(world.settlements().begin(), world.settlements().end(), [](const WorldSettlement& s) { return s.faction == "Vigil"; }));
+}
+
+TEST_CASE("story: saves keep the chapter, its steps and the logs; the commands work") {
+    auto sim = storySim();
+    StoryPlaces places;
+    places.attach(*sim);
+    storyRun(*sim, 1);
+    QuestCommand command;
+    command.action = "advanceStory";
+    sim->submit(command);
+    storyRun(*sim, 3);
+    places.made["story.long_mercy"].entered = true;
+    storyRun(*sim, 12);
+    command.action = "readLog";
+    command.kind = "Primer_Hush";
+    sim->submit(command);
+    command.kind = "Log_ColdDeck_Orders";  // not found yet: refused
+    sim->submit(command);
+    storyRun(*sim, 1);
+    const SaveLoadResult result = loadSim(saveSim(*sim), storyDefs());
+    STORY_REQUIRE(result.sim != nullptr);
+    const std::unique_ptr<Sim>& loaded = result.sim;
+    CHECK(loaded->stateHash() == sim->stateHash());
+    const Quest* chapter = loaded->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->kind == "Story_LongMercy");
+    CHECK(chapter->stepsDone == std::vector<uint8_t>{1, 0});
+    for (const FoundLog& log : loaded->quests().state().logs) {
+        CHECK(log.read == (log.name == "Primer_Hush"));
+    }
+    // It does not begin again after loading.
+    storyRun(*loaded, 2);
+    CHECK(std::count_if(loaded->quests().state().quests.begin(), loaded->quests().state().quests.end(),
+                        [](const Quest& q) { return q.kind == "Story_PlaceToStand"; }) == 1);
+}
+
+TEST_CASE("story: every chapter's data holds together") {
+    const DefDatabase& defs = *storyDefs();
+    int chapters = 0;
+    for (const DefId id : defs.idsOfKind("Quests")) {
+        const Def& def = defs.get(id);
+        if (def.text("questType") != "Story") {
+            continue;
+        }
+        ++chapters;
+        INFO(def.defName());
+        CHECK(def.flag("story"));
+        CHECK(def.integer("chapter", 0) > 0);
+        CHECK(def.count("steps") > 0);
+        for (size_t i = 0; i < def.count("steps"); ++i) {
+            const std::string base = "steps." + std::to_string(i) + ".";
+            const std::string goal = def.text((base + "goal").c_str());
+            CHECK((goal == "Build" || goal == "Crops" || goal == "Enter" || goal == "Read" || goal == "Clear"));
+            const std::string site = def.text((base + "site").c_str());
+            bool known = site.empty() && (goal == "Build" || goal == "Crops");
+            for (size_t n = 0; n < def.count("sites"); ++n) {
+                known = known || def.text(("sites." + std::to_string(n) + ".key").c_str()) == site;
+            }
+            CHECK(known);
+        }
+    }
+    CHECK(chapters >= 3);
+}

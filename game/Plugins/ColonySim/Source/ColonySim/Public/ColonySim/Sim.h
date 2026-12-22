@@ -14,6 +14,7 @@
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
@@ -291,6 +292,8 @@ public:
 
     // Fills `out` with what Unreal draws, reusing its memory.
     void writeSnapshot(Snapshot& out) const;
+    // Only the quests and the story: they are the colony's, also while another map is the one looked at.
+    void writeQuests(Snapshot& out) const;
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
     bool magFieldUp(Entity pawn) const;
@@ -663,6 +666,10 @@ public:
     bool askSite(const SiteAsk& ask, std::string& error);
     // What has become of it; empty if nobody asked with that key.
     std::optional<SiteStatus> siteByKey(const std::string& key) const;
+    // Changes who guards a place a quest asked for (SiteSystem::changeGuards), wherever it is; false when it is too late.
+    bool changeSiteGuards(const std::string& key, float factor);
+    // Quests that use the world (Errands.h).
+    const ErrandSystem& errands() const { return *errands_; }
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
@@ -747,6 +754,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 
@@ -824,6 +832,9 @@ private:
 
     // Gives a new pawn its looks if it is humanlike (its def names no other intelligence).
     Entity makeJoiner(CellPos cell, uint64_t seed);
+    // Somebody a quest is about (Errands.h): a joiner with this name, marked QuestGuest.
+    Entity makeQuestGuest(CellPos cell, const GuestInfo& who);
+    void writePlaces(std::vector<struct KnownPlaceView>& out) const;
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
     void makeNameUnique(Colonist& colonist, uint64_t seed) const;
@@ -956,6 +967,7 @@ private:
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
+    std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;

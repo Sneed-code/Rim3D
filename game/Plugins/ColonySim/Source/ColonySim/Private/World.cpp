@@ -491,7 +491,7 @@ struct WorldBuilder {
         std::vector<Slot> slots;
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
-            if (f.flag("humanlike", true)) {
+            if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
                 slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f) : 1.0f, 0});
             }
         }

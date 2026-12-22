@@ -117,6 +117,10 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | (none: the seven vassal cities of this world's coast) | | the Seven Shores | |
 | (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
 | (none: a count's seat over a city's Sleeper core) | | the Palatine | |
+| (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
+| (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
+| (none: where the Vigil studies such people) | | the Still House | |
+| (none: the ship the player fell from, a false hospital ship) | | the *Long Mercy* | |
 | stellarch (title) | | exarch | |
 | royal tribute collector | | tithe collector | |
 | tribute (to the Empire) | | tithe | |

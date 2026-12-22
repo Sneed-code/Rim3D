@@ -18,6 +18,8 @@
   "maxPoints": 900,
   "maxGuards": 12,
   "wallHealth": [0.45, 1.0],
+  "returnChance": 0.5,
+  "returnDays": [2, 6],
   "record": "SiteRecord",
   "people": {
    "Pirate": ["ScavengerGunner", "PirateGunner", "MercenaryGunner"],
@@ -51,6 +53,6 @@
    "Osei"
   ],
   "years": [6318, 6600],
-  "notes": "Places to explore. Distances in metres. A home map smaller than homeMinMap gets none of its own. Traps in a site do trapDamageFactor of what a new one does: they are old, and they are there to hurt a careless visitor, not to kill one outright. Threat points of a site nobody gave any are the colony threat times pointsFactor, kept between minPoints and maxPoints."
+  "notes": "Places to explore. Distances in metres. A home map smaller than homeMinMap gets none of its own. Traps in a site do trapDamageFactor of what a new one does: they are old, and they are there to hurt a careless visitor, not to kill one outright. Threat points of a site nobody gave any are the colony threat times pointsFactor, kept between minPoints and maxPoints. A claimed place whose people were people is attacked by them with returnChance, once, returnDays after it was claimed."
  }
 ]
