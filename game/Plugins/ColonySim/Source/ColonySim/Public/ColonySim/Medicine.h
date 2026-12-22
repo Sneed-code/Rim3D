@@ -53,6 +53,7 @@ struct COLONY_API MedicineRules {
     float noMedicineFactor = 0.7f;
     float noMedicineMaxQuality = 0.7f;   // HealthRules.medicineMaxTendQuality.None
     int64_t tendWorkSeconds = 864;       // 600 RimWorld ticks, at 100% speed
+    double tendSpeedMin = 0.1;           // hands that barely work still tend at this speed (its patient has to stand still)
     float tendXp = 500.0f;
     float selfTendQualityFactor = 0.7f;
     float herbalMaxPotency = 0.6f;
