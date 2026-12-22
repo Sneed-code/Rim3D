@@ -201,7 +201,7 @@ TEST_CASE("shore and reef props sit on the ground, reef rubble under the water")
     for (int cy = 0; cy < dress.chunksY(); ++cy) {
         for (int cx = 0; cx < dress.chunksX(); ++cx) {
             for (const TerrainPiece& p : dress.chunk(cx, cy)) {
-                if (p.kind < firstShore) {
+                if (p.kind < firstShore || p.kind >= firstShore + 8) {  // the scanned cliffs' kinds follow the 8 shore props
                     continue;
                 }
                 ++shore;

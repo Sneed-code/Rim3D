@@ -232,7 +232,7 @@ struct CliffPlacer {
                 const float lz = (static_cast<float>(zi) + 0.5f) * bh;
                 const auto face = world(p, lx * p.sx, front * p.sy, lz * p.sz);
                 seen += face[2] > skin.sample(map, face[0], face[1]) ? 1 : 0;
-                for (const float edge : {-0.5f, 0.5f}) {
+                for (const float edge : {-0.5f, -0.25f, 0.0f, 0.25f, 0.5f}) {
                     const auto low = world(p, (lx + edge * bw) * p.sx, front * p.sy, (lz - 0.5f * bh) * p.sz);
                     const CellPos cell{static_cast<int>(std::floor(low[0])), static_cast<int>(std::floor(low[1]))};
                     if (!map.onGround(cell) || cliffMass(map, cell.x, cell.y)) {

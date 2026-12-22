@@ -298,6 +298,17 @@ float terrainRulesDistToFace(const Map& m, float wx, float wy, float maxSearchM,
     return std::sqrt(bestSq);
 }
 
+// The rock kit alone, as on a map with no scanned cliffs: every wall gets kit columns.
+const TerrainRules& terrainRulesKitOnly() {
+    static const TerrainRules kit = [] {
+        TerrainRules r = terrainRulesTestData();
+        r.cliffs.on = false;
+        r.names.resize(kTerrainRulesKindCount + 8);
+        return r;
+    }();
+    return kit;
+}
+
 float terrainRulesFaceTop(const TerrainPiece& p) {
     const bool sill = p.kind == 15 || p.kind == 16;
     const float spanH = sill ? 0.58f : kTerrainRulesBounds[static_cast<size_t>(p.kind)].maxZ;
@@ -314,7 +325,8 @@ bool terrainRulesSameFaceTransform(const TerrainPiece& a, const TerrainPiece& b)
 TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
     using Clock = std::chrono::steady_clock;
     const auto& r = terrainRulesTestData();
-    CHECK(r.names.size() == kTerrainRulesKindCount + 8);  // + 8 shore props (coast.props)
+    // Then 8 shore props (coast.props), and the scanned cliffs with their plants (CliffScans.json).
+    CHECK(r.names.size() == kTerrainRulesKindCount + 8 + r.cliffs.scans.size() + r.cliffs.plants.size());
     for (uint64_t seed : {42, 7, 1}) {
         CAPTURE(seed);
         MapSettings settings{1024, 1024, seed};
@@ -436,7 +448,7 @@ TEST_CASE("Terrain rules: generation, mining at a chunk seam, and a full rebuild
 }
 
 TEST_CASE("Terrain rules: kit bounds, continuous courses, seam covers, and no identical adjacent faces") {
-    const auto& r = terrainRulesTestData();
+    const auto& r = terrainRulesKitOnly();
     MapSettings settings{512, 512, 7};
     settings.mountains = mapMountainShare(3);
     settings.terrainRules = &r;
@@ -597,7 +609,7 @@ TEST_CASE("Terrain rules: kit bounds, continuous courses, seam covers, and no id
 }
 
 TEST_CASE("Terrain rules: every piece seated, boulders clear of cliff lips, no clipping, variety and budget at 1 km") {
-    const auto& r = terrainRulesTestData();
+    const auto& r = terrainRulesKitOnly();
     const CellPos dirs[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     constexpr float kMaxFloatM = 0.02f;
     CHECK(r.names.size() >= 83); // 23 rock kit + 60+ standalone prop kinds
@@ -987,7 +999,7 @@ TEST_CASE("Terrain dress reads are passive and pregame, step and save restore pu
 }
 
 TEST_CASE("Terrain diagonal wall spans chunk seams with both returns and staggered courses") {
-    const auto& rules = terrainRulesTestData();
+    const auto& rules = terrainRulesKitOnly();
     Map m({192, 192, 7, true});
     // Sawtooth footprint. One left return and one right crease per stair,
     // plus the three remaining outer corners of the triangle.
