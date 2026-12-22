@@ -185,6 +185,10 @@ void Pathfinder::update(int budget) {
         phase_ = Phase::Idle;  // it pays for danger and the danger maps were rebuilt; start it again on the new ones
         activeWork_ = 0;
         ++stats_.restarts;
+    } else if (fireStale()) {
+        phase_ = Phase::Idle;
+        activeWork_ = 0;
+        ++stats_.restarts;
     }
     int64_t work = 0;
     while (!queue_.empty() && work < budget) {
@@ -244,8 +248,12 @@ void Pathfinder::hashState(StateHasher& h) const {
         h.add(slot);
     }
     // A half-done search is fully decided by its request, the map and the work done so far.
-    h.add(static_cast<int>(phase_));
-    h.add(activeWork_);
+    h.add(static_cast<int>(fireStale() ? Phase::Idle : phase_));
+    h.add(fireStale() ? int64_t{0} : activeWork_);
+}
+
+bool Pathfinder::fireStale() const {
+    return phase_ != Phase::Idle && map_.fireChanges() != fireChangeCount_;
 }
 
 PathSavedState Pathfinder::saveState() const {
@@ -257,7 +265,7 @@ PathSavedState Pathfinder::saveState() const {
     }
     out.freeSlots = freeSlots_;
     out.queue.assign(queue_.begin(), queue_.end());
-    out.activeWork = phase_ == Phase::Idle ? 0 : activeWork_;
+    out.activeWork = phase_ == Phase::Idle || fireStale() ? 0 : activeWork_;
     return out;
 }
 
@@ -382,6 +390,7 @@ bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     avoid_ = danger_ != nullptr ? avoid : 0;
     dangerBlocks_ = avoid_ != 0 && dangerCost_ > 0.0f ? danger_->blocks(avoid_) : nullptr;
     dangerChangeCount_ = danger_ != nullptr ? danger_->changeCount() : 0;
+    fireChangeCount_ = map_.fireChanges();
     start_ = start;
     goal_ = goal;
     int levels = 1;
@@ -653,6 +662,7 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         // Danger-aware paths: the side's danger in the block of the cell stepped into (level 0 only).
         const uint8_t* danger = level == 0 ? dangerBlocks_ : nullptr;
         const int dangerWide = danger != nullptr ? danger_->blocksWide() : 0;
+        const FireLayer* fires = level == 0 ? map_.fireLayer() : nullptr;
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + kDx[d];
             const int ny = cy + kDy[d];
@@ -688,7 +698,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
             }
             const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
             const float risk = danger != nullptr ? dangerCost_ * static_cast<float>(danger[(ny / kDangerBlock) * dangerWide + nx / kDangerBlock]) : 0.0f;
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk, nx, ny);
+            const float heat = fires != nullptr ? fires->cost(static_cast<size_t>(i)) : 0.0f;
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk + heat, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.

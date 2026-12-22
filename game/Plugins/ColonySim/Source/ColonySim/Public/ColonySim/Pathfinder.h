@@ -39,6 +39,7 @@ using FactionId = uint32_t;
 // A request may name a side whose danger it avoids (docs/design/danger-paths.md): every cell then costs that side's
 // danger there (DangerMaps) times `dangerCost` extra metres, so a fighter goes round open ground under fire by a covered
 // way when one is near. The region route doesn't see danger; the cell pass finds the covered way inside the corridor.
+// A cell that is alight, or beside one, costs a lot (Map::fireLayer, docs/design/fire.md): people go round a fire if they can.
 // Terrain and slope costs come later.
 
 // A request in the queue. Copy it freely; a ticket for a freed request is simply unknown.
@@ -228,6 +229,10 @@ private:
     FactionId avoid_ = 0;                    // the search in hand's side, 0 for none
     const uint8_t* dangerBlocks_ = nullptr;  // its danger map while it pays for danger
     uint64_t dangerChangeCount_ = 0;
+    uint64_t fireChangeCount_ = 0;  // Map::fireChanges when the search in hand began
+    // The search in hand began before a fire started or went out: the next update starts it again. Saves and the hash
+    // already count it as not begun, since a loaded game can't redo it on the fires of before.
+    bool fireStale() const;
 
     // Region passes, indexed by region id, plus the goal node at goalNode_. The route pass fills
     // them with the cost from the start and the entry point, the guide pass then with the cost to

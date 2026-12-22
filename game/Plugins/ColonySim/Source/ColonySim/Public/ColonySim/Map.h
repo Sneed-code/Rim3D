@@ -211,6 +211,21 @@ private:
 //
 // The map owns its regions and tells them when a cell's passage changes. It can't be copied or
 // moved, because its regions point back at it.
+// Where it burns on the ground, for finding a way round (fire.md "Going round a fire"). Kept by Fire, cell by cell.
+struct FireLayer {
+    static constexpr uint8_t kAlight = 0x80;
+    // RimWorld's path cost of a cell with a fire and of one beside a fire (each), 1000 and 150 ticks, over the 13 of a step.
+    static constexpr float kAlightCost = 1000.0f / 13.0f;
+    static constexpr float kBesideCost = 150.0f / 13.0f;
+    std::vector<uint8_t> cells;  // by cell index: kAlight, plus how many of its neighbours are alight
+    size_t alight = 0;
+    uint64_t changes = 0;
+    float cost(size_t index) const {
+        const uint8_t c = cells[index];
+        return c == 0 ? 0.0f : ((c & kAlight) != 0 ? kAlightCost : 0.0f) + kBesideCost * static_cast<float>(c & 0x0F);
+    }
+};
+
 class COLONY_API Map {
 public:
     explicit Map(const MapSettings& settings);
@@ -300,6 +315,10 @@ public:
     // Raw trunk layer of the ground (radius in cm, 0 none) for the pathfinder's inner loop; null while there are none.
     const uint8_t* groundTrunks() const { return trunk_.empty() ? nullptr : trunk_.data(); }
     size_t trunkCount() const { return trunkCount_; }
+    // The fires' layer, null while nothing is alight; and a number that goes up with every fire that starts or goes out.
+    void setFireLayer(const FireLayer* layer) { fireLayer_ = layer; }
+    const FireLayer* fireLayer() const { return fireLayer_ != nullptr && fireLayer_->alight > 0 ? fireLayer_ : nullptr; }
+    uint64_t fireChanges() const { return fireLayer_ != nullptr ? fireLayer_->changes : 0; }
     // Steps out of a ground cell too tight between trunks for a walker (Movement.h refreshTrunkSteps): bit d for the step
     // to the neighbour (kStepDx[d], kStepDy[d]). Null while there are none. The pathfinder makes them dear.
     static constexpr int kStepDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -762,6 +781,7 @@ private:
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
     MapCoast coast_;
+    const FireLayer* fireLayer_ = nullptr;
 };
 
 }  // namespace colony
