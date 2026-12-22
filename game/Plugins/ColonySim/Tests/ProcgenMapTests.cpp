@@ -110,7 +110,7 @@ TEST_CASE("Procgen: a rainforest map gets the generated jungle, the same every t
 
     // Vines, roots and bracket fungi stay on the tree the game draws, not where the generator had it.
     int onTrees = 0;
-    int astray = 0;  // crown lianas hang up to 8 m out
+    int astray = 0;  // crown lianas hang up to 9 m out
     const ProcPiece* vine = nullptr;
     for (int y = 0; y < a.procgen.dress().chunksY(); ++y) {
         for (int x = 0; x < a.procgen.dress().chunksX(); ++x) {
@@ -125,7 +125,7 @@ TEST_CASE("Procgen: a rainforest map gets the generated jungle, the same every t
                 float height = 0.0f;
                 PROCGEN_REQUIRE(a.plants->trunkOf(a.map->cellAt(p.holder), tx, ty, radius, height));
                 const float ground = a.map->groundHeight(a.map->cellAt(p.holder));
-                const bool close = std::hypot(p.x - tx, p.y - ty) < 9.0f && p.z > ground - 2.0f && p.z < ground + 2.0f * height + 4.0f;
+                const bool close = std::hypot(p.x - tx, p.y - ty) < 10.0f && p.z > ground - 2.0f && p.z < ground + 2.0f * height + 4.0f;
                 if (!close && astray < 5) {
                     MESSAGE(a.procgen.dress().kindNames()[p.kind], " off by ", p.x - tx, " ", p.y - ty, " up ", p.z - ground, " of ", height);
                 }

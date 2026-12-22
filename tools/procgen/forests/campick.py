@@ -10,7 +10,8 @@ trees = [p for p in J["plants"] if p["tree"]]
 low = [p for p in J["plants"] if not p["tree"]]
 rocks = [q for q in J["props"] if q["group"] == "canopy_rock" and max(q["sx"], q["sy"]) > 0.9]
 out = []
-for h in (p for p in trees if p["def"] == hero):
+heroes = [p for p in J["plants"] if p["def"] == hero]
+for h in heroes[:: max(1, len(heroes) // 40)]:  # a sample: every one takes minutes
     for k in range(24):
         a = k * math.pi / 12
         x, y = h["x"] + math.cos(a) * want, h["y"] + math.sin(a) * want
