@@ -26,9 +26,7 @@ void balconyLife(Emit& e, double x, double y, double z, Rng& rng, bool market, i
         }
     }
     if (chance(rng, 0.42)) {
-        Instance& v = e.piece("DX_Vine" + std::to_string(pick(rng, 4)), x - 0.6 + 1.2 * rng.unit(), y - 0.03, z + 1.0, rng, 0,
-                              0.8 + 0.6 * rng.unit(), 1.0, 0.6 + 0.9 * rng.unit());
-        v.style = static_cast<float>(pick(rng, 4));
+        hangingPlant(e, x - 0.6 + 1.2 * rng.unit(), y - 0.03, z + 1.0, 0.0, 0.9 + 1.6 * rng.unit(), rng);
     }
     if (chance(rng, 0.45)) {
         const char* const pots[] = {"potted_plant_01", "potted_plant_02", "potted_plant_04", "SR_PotGroup", "calathea_orbifolia_01",
@@ -188,9 +186,7 @@ void servicePipes(Emit& e, const Lot& lot, const std::vector<double>& lines, Rng
     const int tufts = lot.w * lot.storeys / 9;
     for (int i = 0; i < tufts; ++i) {
         const double z = kGroundStorey + kStorey * pick(rng, std::max(1, lot.storeys - 1)) + (chance(rng, 0.5) ? 0.0 : 2.85);
-        Instance& v = e.piece("DX_Vine" + std::to_string(pick(rng, 4)), 0.3 + rng.unit() * (lot.w - 0.6), -0.16, z, rng, 0, 0.7 + 1.1 * rng.unit(), 1.1,
-                              0.6 + 1.5 * rng.unit());
-        v.style = static_cast<float>(pick(rng, 4));
+        hangingPlant(e, 0.3 + rng.unit() * (lot.w - 0.6), -0.16, z, 0.0, 0.8 + 2.2 * rng.unit(), rng);
     }
     const int bundles = 1 + pick(rng, 3);
     for (int b = 0; b < bundles; ++b) {
@@ -229,14 +225,24 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
             e.piece("SR_Aerial", 0.8 + rng.unit() * (w - 1.6), 0.9 + rng.unit() * 2.0, z, rng, 360.0 * rng.unit());
         }
     }
-    const int green = 2 + pick(rng, 4);
-    for (int i = 0; i < green; ++i) {
-        const double x = 0.5 + rng.unit() * (w - 1.0);
-        if (chance(rng, 0.55)) {
-            e.piece("DX_Vine" + std::to_string(pick(rng, 4)), x, -0.05, z + 0.95, rng, 0, 1.3, 1.0, 1.0 + 1.4 * rng.unit()).style =
-                static_cast<float>(pick(rng, 4));
-        } else {
-            e.piece(chance(rng, 0.5) ? "UR_Plant" : "UR_Weed", x, 0.7, z, rng, 360.0 * rng.unit());
+    // The roof edge is the building's garden: shrubs behind the parapet, long curtains over it (concept A2).
+    const bool lush = chance(rng, 0.55);
+    for (double x = 0.5 + 1.5 * rng.unit(); x < w - 0.3; x += (lush ? 0.9 : 2.6) + 1.8 * rng.unit()) {
+        const char* const shrubs[] = {"SM_ShrubRoundleaf_grown_0", "SM_ShrubRoundleaf_grown_1", "SM_SwordFern_grown_0", "SM_Bougainvillea_grown_0", "SM_Banana_grown_0"};
+        if (chance(rng, 0.62)) {
+            hangingPlant(e, x, -0.06, z + 0.95, 0.0, chance(rng, 0.35) ? 3.5 + 4.0 * rng.unit() : 1.2 + 2.0 * rng.unit(), rng);
+        }
+        if (chance(rng, 0.7)) {
+            const double size = 0.55 + 0.5 * rng.unit();
+            const int kind = chance(rng, 0.86) ? pick(rng, 3) : 3 + pick(rng, 2);
+            e.piece(shrubs[kind], x, 0.75, z, rng, 360.0 * rng.unit(), size, size, size);
+        }
+    }
+    for (int side = 0; side < 2; ++side) {
+        if (!(side == 0 ? lot.joinLeft : lot.joinRight) && chance(rng, 0.6)) {
+            for (double y = 1.0; y < d - 1.0; y += 1.6 + 2.2 * rng.unit()) {
+                hangingPlant(e, side == 0 ? -0.06 : w + 0.06, y, z + 0.95, side == 0 ? -90.0 : 90.0, 1.5 + 4.0 * rng.unit() * rng.unit(), rng);
+            }
         }
     }
     // People live up here: washing lines, a vegetable bed, a second hut at the back, a lamp over the chairs.
@@ -406,7 +412,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
                 } else if (chance(rng, 0.3)) {
                     e.piece(chance(rng, 0.5) ? "SR_AC_A" : "SR_AC_B", side == 0 ? 0.0 : lot.w, y, z + 1.0, rng, side == 0 ? -90 : 90);
                 } else if (chance(rng, 0.35)) {
-                    e.piece("DX_Vine" + std::to_string(pick(rng, 4)), side == 0 ? -0.03 : lot.w + 0.03, y, z + 2.6, rng, side == 0 ? -90 : 90, 1.6, 1.0, 2.0);
+                    hangingPlant(e, side == 0 ? -0.03 : lot.w + 0.03, y, z + 2.6, side == 0 ? -90.0 : 90.0, 2.5 + 2.5 * rng.unit(), rng);
                 }
             }
         }

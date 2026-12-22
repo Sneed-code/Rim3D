@@ -34,7 +34,7 @@ VIEWS = {
 }
 MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
-    "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.24, .43, 1.0), gamma=1.9, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
+    "dusk": dict(hdri="overcast_soil_puresky", sky=.52, tint=(.22, .4, 1.0), gamma=2.3, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
     "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
@@ -44,6 +44,45 @@ def local(f, r, z=0.0):
     a = math.radians(yaw)
     ahead, right = (math.sin(a), -math.cos(a)), (-math.cos(a), -math.sin(a))
     return cx + ahead[0] * f + right[0] * r, cy + ahead[1] * f + right[1] * r, z
+
+
+def commons_view(d, name, eye, at):
+    """Eye and target given as (ahead, towards the inner side, height) on the ringway commons."""
+    c = next(q for q in d["commons"] if q["ringway"])
+    a = math.radians(c["yaw"])
+
+    def world(p):
+        x, y = p[0], c["inner"] * p[1]
+        return c["x"] + x * math.cos(a) - y * math.sin(a), c["y"] + x * math.sin(a) + y * math.cos(a), p[2]
+    return world(eye), world(at)
+
+
+# (eye, target, field of view, mood) on the ringway commons; "commons" is the concept's own camera.
+COMMONS_VIEWS = {
+    "commons": ((0, 0, 1.62), (60, 1.0, 6.9), 62, "dusk"),
+}
+PLANTS = os.environ.get("RIM3D_PLANTS", "/mnt/user-data/uploads/Rim3D_Codex/PlantLibrary")
+
+
+def plant(name):
+    """A model of the jungle plant library (the game's own plants), detail level 0 or 1."""
+    path = next((p for p in (os.path.join(PLANTS, "meshes", "%s_LOD%d.glb" % (name, k)) for k in (0, 1)) if os.path.exists(p)), None)
+    if not path:
+        return None
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    ob = next(o for o in new if o.type == "MESH")
+    ob.parent = None
+    ob.data.transform(ob.matrix_basis)
+    for i, m in enumerate(ob.data.materials):
+        ob.data.materials[i] = materials.plant(m.name.split(".")[0], os.path.join(PLANTS, "textures"))
+    for c in list(ob.users_collection):
+        c.objects.unlink(ob)
+    for o in new:
+        if o is not ob:
+            bpy.data.objects.remove(o)
+    return ob
 
 
 def index_library():
@@ -70,7 +109,11 @@ class Library:
             return self.cache[name]
         base, _, finish = name.partition("@")
         ob = None
-        if base in self.dx:
+        if base.startswith("SM_"):
+            ob = plant(base)
+            if not ob:
+                self.missing.add(base)
+        elif base in self.dx:
             ob = self.dx[base]().build(name)
         elif base in self.where:
             path, real = self.where[base]
@@ -143,13 +186,18 @@ def place(name, rows, piece, group, origin, scene, store):
     getattr(mod.properties.inputs, next(s.identifier for s in group.interface.items_tree if s.name == "Piece")).value = piece
 
 
-def highway_rows(path):
+def highway_rows(path, closed=(), rebuilt=()):
+    """The highways module's pieces, without closed ramps and without the piers a commons has its own kind for."""
     out = {}
     if not path:
         return out
     d = json.load(open(path))
     for p in d["pieces"]:
         mesh = p["meshId"]
+        if p["routeId"] in closed:
+            continue
+        if mesh in ("TC_Bent", "TC_Crosshead", "CT_X_Pier", "HW_PortalStraddle") and any(math.hypot(p["x"] - q[0], p["y"] - q[1]) < 5.5 for q in rebuilt):
+            continue
         sx, sy, sz = 1.0, p["scaleY"], p["scaleZ"]
         if mesh in ("RD_S_Barrier_Jersey", "MsConcreteBarrier"):
             mesh, sx = "DX_Barrier", p["lengthM"]
@@ -162,16 +210,20 @@ def highway_rows(path):
     return out
 
 
-def traffic(path, rows):
+def traffic(path, rows, closed=()):
     """Head and tail lights on the raised road."""
     r = random.Random(4)
     for p in json.load(open(path))["pieces"]:
-        if p["meshId"] not in ("CT_X_Deck", "CT_X_Ramp") or r.random() > .62:
+        if p["meshId"] not in ("CT_X_Deck", "CT_X_Ramp") or p["routeId"] in closed:
             continue
         a = math.radians(p["yawDeg"])
         side = r.choice((-1, 1))
         off = side * r.uniform(2.2, 6.4) * p["widthM"] / 18
         x, y = p["x"] - math.sin(a) * off, p["y"] + math.cos(a) * off
+        if p["meshId"] == "CT_X_Deck":  # the traffic reads as streaks of light
+            rows.setdefault("DX_LightTrail", []).append([p["x"], p["y"], p["z"], p["yawDeg"], 0, 0, p.get("lengthM", 8.0) / 8.0, 1, 1, r.random(), 0, 1])
+        if r.random() > .62:
+            continue
         rows.setdefault("TR_Car", []).append([x, y, p["z"] + .02, p["yawDeg"] + (0 if side < 0 else 180), 0, 0, 1, 1, 1, r.random(), r.randrange(5), 1])
 
 
@@ -183,6 +235,7 @@ def ribbons(d, origin, scene):
         ob = bpy.data.objects.new(name, me)
         scene.collection.objects.link(ob)
     s = 3500
+    names = {"paving": "LANE", "commons": "LANE"}
     flat("ground", [(origin[0] - s, origin[1] - s), (origin[0] + s, origin[1] - s), (origin[0] + s, origin[1] + s), (origin[0] - s, origin[1] + s)], -.02, "YARD")
     for w in d.get("water", []):
         flat("water", w, .02, "WATER")
@@ -192,10 +245,10 @@ def ribbons(d, origin, scene):
             l = math.hypot(dx, dy) or 1
             nx, ny = -dy / l * r["width"] / 2, dx / l * r["width"] / 2
             ex, ey = dx / l * r["width"] / 2, dy / l * r["width"] / 2
-            if r["material"] == "paving":
+            if r["material"] in names:
                 ex = ey = 0
             flat("road", [(a[0] - ex - nx, a[1] - ey - ny), (b[0] + ex - nx, b[1] + ey - ny), (b[0] + ex + nx, b[1] + ey + ny), (a[0] - ex + nx, a[1] - ey + ny)],
-                 .001 + .00012 * r["order"] + (.03 if r["material"] == "paving" else 0), "LANE" if r["material"] == "paving" else "ASPHALT")
+                 .001 + .00012 * r["order"] + (.03 if r["material"] in names else 0), names.get(r["material"], "ASPHALT"))
 
 
 def cables(d, origin, scene):
@@ -216,7 +269,7 @@ def cables(d, origin, scene):
 
 
 def kelvin(k):
-    return {True: (1, .56, .25), False: (1, .64, .35)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3500 else (.85, .93, 1)
+    return {True: (1, .64, .35), False: (1, .69, .43)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3500 else (.85, .93, 1)
 
 
 def lights(d, origin, scene, eye, reach, night):
@@ -288,6 +341,34 @@ def world(mood, scene):
         t.links.new(m.outputs[0], img.inputs[0])
 
 
+def camera_and_engine(scene, eye, at, fov, samples, width, height):
+    cam = bpy.data.cameras.new("cam")
+    cam.angle = math.radians(fov)
+    cam.clip_end = 6000
+    co = bpy.data.objects.new("cam", cam)
+    co.location = eye
+    co.rotation_euler = mathutils.Vector(tuple(q - p for p, q in zip(eye, at))).to_track_quat("-Z", "Y").to_euler()
+    scene.collection.objects.link(co)
+    scene.camera = co
+    scene.render.engine = "CYCLES"
+    c = scene.cycles
+    c.device = "CPU"
+    c.samples = samples
+    c.use_adaptive_sampling = True
+    c.adaptive_threshold = .05
+    c.use_denoising = True
+    c.denoiser = "OPENIMAGEDENOISE"
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 2, 3, 12
+    c.sample_clamp_indirect = 6
+    c.caustics_reflective = c.caustics_refractive = False
+    scene.render.use_persistent_data = False
+    scene.render.resolution_x, scene.render.resolution_y = width, height
+    vl = scene.view_layers[0]
+    vl.use_pass_z = True
+    scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+    scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--place", required=True)
@@ -311,14 +392,18 @@ def main():
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
+    d = json.load(open(a.place))
     view = VIEWS.get(a.view) or ((0, 0, 1.6), (40, 0, 3), 60, "night")
     eye, at, fov, mood = view
     vec = lambda s: tuple(float(v) for v in s.split(","))
     frame = (lambda *p: p) if a.world else local
-    eye = frame(*(vec(a.eye) if a.eye else eye))
-    at = frame(*(vec(a.at) if a.at else at))
+    if a.view in COMMONS_VIEWS:
+        eye, at, fov, mood = COMMONS_VIEWS[a.view]
+        eye, at = commons_view(d, a.view, vec(a.eye) if a.eye else eye, vec(a.at) if a.at else at)
+    else:
+        eye = frame(*(vec(a.eye) if a.eye else eye))
+        at = frame(*(vec(a.at) if a.at else at))
     fov, mood = a.fov or fov, MOODS[a.mood or mood]
-    d = json.load(open(a.place))
     origin = (d["focus"][0], d["focus"][1])
     materials.build_all(mood["night"], mood["wet"])
     if a.bodies:
@@ -327,17 +412,17 @@ def main():
     store = bpy.data.collections.new("pieces")  # never linked to the scene: sources stay hidden
     group = instancer()
     rows = dict(d["pieces"])
-    for src in (highway_rows(a.highway), people_rows(d, lib, eye)):
+    for src in (highway_rows(a.highway, d.get("closedRoutes", ()), d["pieces"].get("DX_RingPier", ())), people_rows(d, lib, eye)):
         for k, v in src.items():
             rows.setdefault(k, [])
             rows[k] = rows[k] + v
     if a.highway:
-        traffic(a.highway, rows)
+        traffic(a.highway, rows, d.get("closedRoutes", ()))
     look = mathutils.Vector((at[0] - eye[0], at[1] - eye[1])).normalized()
     count = 0
     for name, rr in sorted(rows.items()):
         keep = []
-        far = name.split("@")[0] in ("DX_Far",) or name.startswith(("DX_Tower", "DX_Block"))
+        far = name.split("@")[0] in ("DX_Far",) or name.startswith(("DX_Tower", "DX_Block", "DX_Mist"))
         for r in rr:
             dx, dy = r[0] - eye[0], r[1] - eye[1]
             dist = math.hypot(dx, dy)
@@ -357,31 +442,8 @@ def main():
     if a.signs:
         signs.hang(a.signs, a.bakes, origin, scene, eye, 170, mood["night"])
     world(mood, scene)
-    cam = bpy.data.cameras.new("cam")
-    cam.angle = math.radians(fov)
-    cam.clip_end = 6000
-    co = bpy.data.objects.new("cam", cam)
-    co.location = (eye[0] - origin[0], eye[1] - origin[1], eye[2])
-    co.rotation_euler = mathutils.Vector((at[0] - eye[0], at[1] - eye[1], at[2] - eye[2])).to_track_quat("-Z", "Y").to_euler()
-    scene.collection.objects.link(co)
-    scene.camera = co
-    scene.render.engine = "CYCLES"
-    c = scene.cycles
-    c.device = "CPU"
-    c.samples = a.samples
-    c.use_adaptive_sampling = True
-    c.adaptive_threshold = .05
-    c.use_denoising = True
-    c.denoiser = "OPENIMAGEDENOISE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 2, 3, 12
-    c.sample_clamp_indirect = 6
-    c.caustics_reflective = c.caustics_refractive = False
-    scene.render.use_persistent_data = False
-    scene.render.resolution_x, scene.render.resolution_y = a.width, a.height
-    vl = scene.view_layers[0]
-    vl.use_pass_z = True
-    scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
-    scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+    here = lambda p: (p[0] - origin[0], p[1] - origin[1], p[2])
+    camera_and_engine(scene, here(eye), here(at), fov, a.samples, a.width, a.height)
     scene.render.filepath = a.out
     print("scene: %d pieces, %d lights, missing %s, %.0f s" % (count, nl, sorted(lib.missing), time.time() - t0), flush=True)
     if a.save:
@@ -390,4 +452,5 @@ def main():
     print("rendered in %.0f s" % (time.time() - t0), flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

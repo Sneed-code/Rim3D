@@ -114,7 +114,9 @@ int main(int argc, char** argv) {
         for (const json& p : highway.at("pieces")) {
             const std::string mesh = p.value("meshId", "");
             if (mesh == "CT_X_Deck" || mesh == "CT_X_Joint" || mesh == "CT_X_Ramp") {
-                in.decks.push_back({p["x"], p["y"], p["yawDeg"], p["lengthM"], p["widthM"], p["z"]});
+                in.decks.push_back({p["x"], p["y"], p["yawDeg"], p["lengthM"], p["widthM"], p["z"], p["routeId"], mesh == "CT_X_Ramp"});
+            } else if (mesh == "CT_X_Pier" || mesh == "TC_Bent") {
+                in.piers.push_back({p["x"], p["y"]});
             }
         }
     }
@@ -152,6 +154,11 @@ int main(int argc, char** argv) {
             pts.push_back({p.x, p.y});
         }
         j["water"].push_back(pts);
+    }
+    j["closedRoutes"] = o.closedRoutes;
+    for (const Commons& c : o.commons) {
+        j["commons"].push_back({{"id", c.id}, {"x", c.x}, {"y", c.y}, {"yaw", c.yaw}, {"inner", c.inner}, {"ringway", c.ringway},
+                                {"hallAhead", c.hallAhead}, {"hallAside", c.hallAside}});
     }
     std::ofstream(outPath, std::ios::binary) << j.dump();
     if (!frontsPath.empty()) {

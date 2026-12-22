@@ -47,6 +47,16 @@ struct DeckSpan {          // a piece of raised road; nothing tall may stand und
     double length = 0.0;
     double width = 0.0;
     double z = 0.0;
+    std::string route;
+    bool ramp = false;     // comes down to the ground
+};
+
+struct Ground {            // an oblong of open ground
+    double x = 0.0;
+    double y = 0.0;
+    double yaw = 0.0;
+    double halfLength = 0.0;
+    double halfWidth = 0.0;
 };
 
 struct Commons {           // open ground under a raised road at the end of a market lane
@@ -57,6 +67,14 @@ struct Commons {           // open ground under a raised road at the end of a ma
     double halfLength = 0.0;
     double halfWidth = 0.0;
     double hallDepth = 0.0;    // at the far end
+    // Ringway commons only: open ground inside a bend of a raised road. x, y is then the spot under the deck where one
+    // walks out onto it, yaw looks across to the hall, and `inner` says which side the bend curls to.
+    bool ringway = false;
+    double inner = -1.0;       // +1 left, -1 right
+    double hallAhead = 0.0;
+    double hallAside = 0.0;    // towards the inner side
+    std::vector<Ground> ground;
+    std::vector<Vec2> edge;    // building line on the inner side
 };
 
 struct Input {
@@ -64,6 +82,7 @@ struct Input {
     std::vector<Commons> commons;  // filled in by the rules
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
+    std::vector<Vec2> piers;
     std::vector<std::vector<Vec2>> water;
 };
 
@@ -80,6 +99,9 @@ struct Rules {
     double commonsLength = 118.0;  // forecourt past a market lane's mouth, reaching under and beyond the raised road
     double commonsHallDepth = 17.0;  // its far end is closed by the old market hall
     double commonsHalfWidth = 21.0;
+    double spireStorey = 3.55;  // height of a storey in a spire, metres: taller than in a house
+    double bendTurn = 98.0;          // a ringway commons wants this much bend ahead of where one enters it, degrees
+    double hallWidth = 49.0;
     int lotMin = 6;
     int lotMax = 13;
 };
@@ -149,6 +171,8 @@ struct Output {
     std::vector<Light> lights;
     std::vector<Ribbon> ribbons;
     std::vector<Frontage> frontages;
+    std::vector<Commons> commons;
+    std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
 };
 
 Output build(const Input& in, const Rules& rules, std::uint64_t seed);

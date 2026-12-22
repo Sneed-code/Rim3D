@@ -63,6 +63,10 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
+void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
+void marketStall(Emit& e, double width, double depth, int index, Rng& rng);
+// A hanging or climbing plant from the jungle plant library (SM_*), `length` metres long.
+void hangingPlant(Emit& e, double x, double y, double z, double yaw, double length, Rng& rng);
 void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
 

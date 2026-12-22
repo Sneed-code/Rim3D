@@ -44,8 +44,15 @@ void addMarketLanes(Input& in, const Rules& rules) {
         s.points = {{p.x - ahead.x * p.d * 0.5, p.y - ahead.y * p.d * 0.5}, {p.x + ahead.x * reach, p.y + ahead.y * reach}};
         lanes.push_back(s);
         const double mid = reach + 1.0 + rules.commonsLength * 0.5;
-        in.commons.push_back({p.id + ".commons", p.x + ahead.x * mid, p.y + ahead.y * mid, std::atan2(ahead.y, ahead.x) / kDegToRad,
-                              rules.commonsLength * 0.5, rules.commonsHalfWidth, rules.commonsHallDepth});
+        Commons c;
+        c.id = p.id + ".commons";
+        c.x = p.x + ahead.x * mid;
+        c.y = p.y + ahead.y * mid;
+        c.yaw = std::atan2(ahead.y, ahead.x) / kDegToRad;
+        c.halfLength = rules.commonsLength * 0.5;
+        c.halfWidth = rules.commonsHalfWidth;
+        c.hallDepth = rules.commonsHallDepth;
+        in.commons.push_back(c);
         replaced.push_back(p.access);
     }
     in.plots = keep;
@@ -53,6 +60,240 @@ void addMarketLanes(Input& in, const Rules& rules) {
                                     [&](const Street& s) { return std::find(replaced.begin(), replaced.end(), s.id) != replaced.end(); }),
                      in.streets.end());
     in.streets.insert(in.streets.end(), lanes.begin(), lanes.end());
+}
+
+double wrap(double deg) {
+    while (deg > 180.0) {
+        deg -= 360.0;
+    }
+    while (deg < -180.0) {
+        deg += 360.0;
+    }
+    return deg;
+}
+
+// The ground inside a bend of the ringway is a commons: one walks out from under the deck, the road sweeps round behind
+// the stalls, the market hall closes the far side and the spires stand over it (concept "Rainlit Commons").
+// One per district: the bend nearest to a night market. The market's own forecourt then has no hall.
+void addRingwayCommons(Input& in, const Rules& rules) {
+    if (in.commons.empty()) {
+        return;
+    }
+    const Vec2 market{in.commons.front().x, in.commons.front().y};
+    std::vector<DeckSpan> road;
+    for (const DeckSpan& d : in.decks) {
+        if (!d.ramp) {
+            road.push_back(d);
+        }
+    }
+    const auto linked = [&](std::size_t i) {
+        return i + 1 < road.size() && road[i].route == road[i + 1].route && std::hypot(road[i + 1].x - road[i].x, road[i + 1].y - road[i].y) < 18.0;
+    };
+    int best = -1;
+    double bestWay = 0.0;
+    double bestInner = 0.0;
+    double nearest = 260.0;
+    for (const int way : {1, -1}) {  // the road may be read in either direction
+        const int n = static_cast<int>(road.size());
+        for (int i = 0; i < n; ++i) {
+            double turn = 0.0;
+            double run = 0.0;
+            int k = i;
+            while (k + way >= 0 && k + way < n && run < 230.0 && std::fabs(turn) < rules.bendTurn) {
+                if (!linked(static_cast<std::size_t>(std::min(k, k + way)))) {
+                    break;
+                }
+                const DeckSpan& a = road[static_cast<std::size_t>(k)];
+                const DeckSpan& b = road[static_cast<std::size_t>(k + way)];
+                turn += wrap(b.yaw - a.yaw);
+                run += std::hypot(b.x - a.x, b.y - a.y);
+                k += way;
+            }
+            if (std::fabs(turn) < rules.bendTurn || run < 90.0) {
+                continue;
+            }
+            const DeckSpan& d = road[static_cast<std::size_t>(i)];
+            const double far = std::hypot(d.x - market.x, d.y - market.y);
+            // The last such spot before the bend begins in earnest gives the widest view.
+            const double inner = turn > 0.0 ? 1.0 : -1.0;
+            const double look = d.yaw + (way > 0 ? 0.0 : 180.0) + 23.0 * inner;
+            int spires = 0;
+            for (const Plot& p : in.plots) {
+                const double range = std::hypot(p.x - d.x, p.y - d.y);
+                if (p.storeys >= 60 && range > 400.0 && range < 1700.0 &&
+                    std::fabs(wrap(std::atan2(p.y - d.y, p.x - d.x) / kDegToRad - look)) < 26.0) {
+                    ++spires;
+                }
+            }
+            if (spires < 2 || far > 260.0) {
+                continue;  // no skyline, no ringway commons
+            }
+            const double score = far + 0.8 * std::fabs(run - 160.0) - 40.0 * std::min(spires, 5);
+            if (score < nearest) {
+                nearest = score;
+                best = i;
+                bestWay = way;
+                bestInner = inner;
+            }
+        }
+    }
+    if (best < 0) {
+        return;
+    }
+    const DeckSpan& start = road[static_cast<std::size_t>(best)];
+    Commons c;
+    c.id = in.commons.front().id + ".ringway";
+    c.ringway = true;
+    c.inner = bestInner;
+    c.x = start.x;
+    c.y = start.y;
+    c.yaw = start.yaw + (bestWay > 0.0 ? 0.0 : 180.0) + 23.0 * bestInner;
+    c.hallDepth = 15.0;
+    // The way in passes a pier on its outer side: the pier frames the view and shelters the first stalls.
+    const Frame way(c.x, c.y, c.yaw);
+    double nearPier = 30.0;
+    for (const Vec2& p : in.piers) {
+        const double d = std::hypot(p.x - start.x, p.y - start.y);
+        if (d < nearPier) {
+            nearPier = d;
+            c.x = p.x - 19.0 * way.c - 8.6 * bestInner * way.s;
+            c.y = p.y - 19.0 * way.s + 8.6 * bestInner * way.c;
+        }
+    }
+    const Frame f(c.x, c.y, c.yaw);
+    const auto local = [&](double px, double py) {  // ahead, towards the inner side
+        const double dx = px - c.x;
+        const double dy = py - c.y;
+        return Vec2{dx * f.c + dy * f.s, (-dx * f.s + dy * f.c) * bestInner};
+    };
+    // The hall stands as far out as the road allows.
+    const auto hallClear = [&](double ahead, double aside) {
+        for (const DeckSpan& d : road) {
+            const Vec2 p = local(d.x, d.y);
+            const double reach = d.width * 0.5 + 2.0;
+            if (p.x > ahead - reach && p.x < ahead + c.hallDepth + reach && std::fabs(p.y - aside) < rules.hallWidth * 0.5 + reach) {
+                return false;
+            }
+        }
+        return true;
+    };
+    double bestHall = 0.0;
+    for (double ahead = 135.0; ahead > 45.0; ahead -= 1.0) {
+        for (double shift = 0.0; shift < 45.0; shift += 1.0) {  // far away is good, far aside is bad
+            const double worth = ahead - 1.2 * shift;
+            if (worth > bestHall && hallClear(ahead, 0.24 * ahead + shift)) {
+                bestHall = worth;
+                c.hallAhead = ahead;
+                c.hallAside = 0.24 * ahead + shift;
+            }
+        }
+    }
+    if (bestHall <= 0.0) {
+        return;  // the bend is too tight for a hall
+    }
+    const double x1 = c.hallAhead + 2.0;
+    const auto edgeAt = [&](double a) {
+        const double t = std::clamp((a - 6.0) / (x1 - 6.0), 0.0, 1.0);
+        return 16.5 + (c.hallAside + rules.hallWidth * 0.5 + 3.0 - 16.5) * t;
+    };
+    for (double a = -15.0; a < c.hallAhead + c.hallDepth + 3.0; a += 6.0) {
+        double outer = -13.0;  // open right across under the road
+        for (const DeckSpan& d : road) {
+            const Vec2 p = local(d.x, d.y);
+            if (std::fabs(p.x - a) < 7.0 && p.y > -85.0 && p.y < 5.0) {
+                outer = std::min(outer, p.y - d.width * 0.5);
+            }
+        }
+        const double in1 = edgeAt(a);
+        const Vec2 m = f.at(a, bestInner * 0.5 * (outer + in1));
+        c.ground.push_back({m.x, m.y, c.yaw, 3.1, 0.5 * (in1 - outer)});
+    }
+    Street edge;
+    edge.id = c.id + ".edge";
+    edge.kind = "Edge";
+    edge.district = "HA";
+    edge.width = 5.0;
+    edge.points = {f.at(6.0, bestInner * (edgeAt(6.0) - 5.0)), f.at(x1 - 4.0, bestInner * (edgeAt(x1 - 4.0) - 5.0))};
+    c.edge = {f.at(6.0, bestInner * edgeAt(6.0)), f.at(x1 - 4.0, bestInner * edgeAt(x1 - 4.0))};
+    in.streets.push_back(edge);
+    in.commons.push_back(c);
+    in.commons.front().hallDepth = 0.0;
+}
+
+// Ramps that would land on a commons are left out, whole.
+std::vector<std::string> closeRamps(Input& in) {
+    std::vector<std::string> closed;
+    for (const DeckSpan& d : in.decks) {
+        if (!d.ramp || d.z > 13.0) {
+            continue;
+        }
+        for (const Commons& c : in.commons) {
+            for (const Ground& g : c.ground) {
+                if (Box::fromCentre(g.x, g.y, g.yaw, g.halfLength, g.halfWidth + 4.0).contains(d.x, d.y) &&
+                    std::find(closed.begin(), closed.end(), d.route) == closed.end()) {
+                    closed.push_back(d.route);
+                }
+            }
+        }
+    }
+    in.decks.erase(std::remove_if(in.decks.begin(), in.decks.end(),
+                                  [&](const DeckSpan& d) { return std::find(closed.begin(), closed.end(), d.route) != closed.end(); }),
+                   in.decks.end());
+    return closed;
+}
+
+// Over a ringway commons the spires stand apart: the tallest a little to the inner side of the way in, the others spread
+// so each has its own piece of sky. Every one stays within 150 m of its plot.
+void spreadSpires(Input& in) {
+    for (const Commons& c : in.commons) {
+        if (!c.ringway) {
+            continue;
+        }
+        struct Spire {
+            Plot* plot;
+            double angle;
+            double range;
+            double home;
+        };
+        std::vector<Spire> sky;
+        for (Plot& p : in.plots) {
+            const double range = std::hypot(p.x - c.x, p.y - c.y);
+            const double angle = c.inner * wrap(std::atan2(p.y - c.y, p.x - c.x) / kDegToRad - c.yaw);
+            if (p.storeys >= 60 && range > 400.0 && range < 1700.0 && std::fabs(angle) < 32.0) {
+                sky.push_back({&p, angle, range, angle});
+            }
+        }
+        if (sky.empty()) {
+            continue;
+        }
+        std::sort(sky.begin(), sky.end(), [](const Spire& a, const Spire& b) { return a.angle < b.angle; });
+        std::size_t tallest = 0;
+        for (std::size_t i = 1; i < sky.size(); ++i) {
+            // Looks tallest, that is; a spire that is only close by does not count.
+            if (sky[i].plot->storeys / sky[i].range > sky[tallest].plot->storeys / sky[tallest].range && std::fabs(sky[i].angle) < 20.0) {
+                tallest = i;
+            }
+        }
+        for (int round = 0; round < 60; ++round) {
+            for (std::size_t i = 0; i < sky.size(); ++i) {
+                Spire& s = sky[i];
+                double pull = 0.15 * ((i == tallest ? 9.0 : s.home) - s.angle);
+                for (std::size_t k = 0; k < sky.size(); ++k) {
+                    const double gap = s.angle - sky[k].angle;
+                    if (k != i && std::fabs(gap) < 7.5) {
+                        pull += (i > k ? 1.0 : -1.0) * 0.3 * (7.5 - std::fabs(gap));
+                    }
+                }
+                const double most = 150.0 / s.range / kDegToRad;
+                s.angle = std::clamp(s.angle + pull, s.home - most, s.home + most);
+            }
+        }
+        for (const Spire& s : sky) {
+            const double yaw = (c.yaw + c.inner * s.angle) * kDegToRad;
+            s.plot->x = c.x + s.range * std::cos(yaw);
+            s.plot->y = c.y + s.range * std::sin(yaw);
+        }
+    }
 }
 
 // Vistas: a market lane looks at the skyline, so the two spires nearest to its line of sight step onto it, each within
@@ -93,15 +334,17 @@ void alignVistas(Input& in) {
 Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     Input in = source;
     addMarketLanes(in, rules);
-    Packer packer(in, rules, seed);
+    addRingwayCommons(in, rules);
     Output out;
+    out.closedRoutes = closeRamps(in);
+    Packer packer(in, rules, seed);
     out.lots = packer.pack();
     for (const Lot& l : out.lots) {
         composeFacade(l, out, seed);
     }
     int order = 0;
     for (const Street& s : in.streets) {
-        if (s.kind == "Expressway") {
+        if (s.kind == "Expressway" || s.kind == "Edge") {
             continue;
         }
         const bool market = s.kind == "Market";
@@ -112,32 +355,55 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             dressStreet(s, in, rules, packer, out, seed);
         }
     }
+    bool ringway = false;
     for (const Commons& c : in.commons) {
+        if (c.ringway) {
+            ringway = true;
+            for (const Ground& g : c.ground) {
+                const Frame f(g.x, g.y, g.yaw);
+                out.ribbons.push_back({"commons", static_cast<float>(g.halfLength * 2.0), order++, {f.at(0.0, -g.halfWidth), f.at(0.0, g.halfWidth)}});
+            }
+            dressRingway(c, in, rules, out, seed);
+            continue;
+        }
         const Frame f(c.x, c.y, c.yaw);
         out.ribbons.push_back({"paving", static_cast<float>(c.halfWidth * 2.0), order++, {f.at(-c.halfLength, 0.0), f.at(c.halfLength, 0.0)}});
         dressCommons(c, in, out, seed);
     }
-    alignVistas(in);
+    if (ringway) {
+        spreadSpires(in);
+    } else {
+        alignVistas(in);
+    }
+    int spire = 0;
     // Skyline: towers keep their plot. Under about 60 storeys they are plain high-rises.
     for (const Plot& p : in.plots) {
-        if (p.storeys <= 15) {
+        if (p.storeys <= 15) {  // packed streets stand here; beyond them a plain house front does
+            if (p.storeys >= 3 && std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) > rules.packRadius + 15.0) {
+                Rng far(seedFor(seed, p.id));
+                Emit e(out, Frame(p.x, p.y, p.yaw));
+                const double tall = std::min(p.storeys + 2 + pick(far, 5), packer.sightCap(p.x, p.y));
+                e.piece("DX_Block" + std::to_string(pick(far, 3)) + "@" + std::to_string(pick(far, kFinishes)), 0, 0, 0, far, 90.0 * pick(far, 4),
+                        p.w * 0.95, p.d * 0.95, 3.0 * tall).lit = 0.75f;
+            }
             continue;
         }
         Rng rng(seedFor(seed, p.id));
         Emit e(out, Frame(p.x, p.y, p.yaw));
         if (p.storeys >= 60) {
-            const double h = 2.9 * p.storeys;
-            const double r = std::clamp(h / 380.0, 0.45, 1.15);
-            e.piece("DX_Tower" + std::to_string(pick(rng, 4)), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
-        } else if (packer.sightCap(p.x, p.y) > 40) {
+            const double h = rules.spireStorey * p.storeys;
+            const double r = std::clamp(h / 380.0, 0.45, 1.08);
+            e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
+        } else if (const int storeys = std::min(p.storeys, packer.sightCap(p.x, p.y)); storeys > 4) {
             const int volumes = 1 + pick(rng, 2);  // a slab and sometimes a lower one leaning on it
             for (int v = 0; v < volumes; ++v) {
                 const double share = v == 0 ? 1.0 : 0.45 + 0.35 * rng.unit();
                 e.piece("DX_Block" + std::to_string(pick(rng, 3)) + "@" + std::to_string(pick(rng, kFinishes)), v * p.w * 0.8, v * p.d * 0.3, 0, rng, 90.0 * pick(rng, 4),
-                        p.w * 0.9, p.d * 0.9, 3.0 * p.storeys * share).lit = 0.6f;
+                        p.w * 0.9, p.d * 0.9, 3.0 * storeys * share).lit = 0.6f;
             }
         }
     }
+    out.commons = in.commons;
     return out;
 }
 

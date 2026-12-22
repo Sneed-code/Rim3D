@@ -56,14 +56,16 @@ void fillCounter(Emit& e, const std::string& trade, double x, double w, double t
     }
 }
 
-void stall(Emit& e, double w, double depth, int index, Rng& rng) {
+}  // namespace
+
+void marketStall(Emit& e, double w, double depth, int index, Rng& rng) {
     const char* const trades[] = {"fish", "produce", "noodle", "produce", "pots", "noodle", "cloth", "fish"};
     const std::string trade = trades[(index + pick(rng, 3)) % 8];
     const double back = depth;
     e.piece("DX_StallFrame", 0.0, 0.0, 0.0, rng, 0, w / 3.0, depth / 2.5, 0.94 + 0.12 * rng.unit());
     Instance& tarp = e.piece("DX_Tarp" + std::to_string(pick(rng, 5)), 0.0, 0.0, 2.35 + 0.15 * rng.unit(), rng, 0, w / 3.0 * 1.08, depth / 2.5, 1.0);
-    const int hues[] = {0, 0, 0, 1, 1, 2, 3, 4};
-    tarp.style = static_cast<float>(hues[pick(rng, 8)]);
+    const int hues[] = {0, 1, 2, 4, 0, 2, 1, 3};  // neighbours never share a colour
+    tarp.style = static_cast<float>(hues[index % 8]);
     const bool bar = trade == "noodle";
     const double counterY = bar ? 0.55 : 0.42;
     const double top = bar ? 0.98 : 0.80;
@@ -123,7 +125,14 @@ void stall(Emit& e, double w, double depth, int index, Rng& rng) {
     }
 }
 
-}  // namespace
+void hangingPlant(Emit& e, double x, double y, double z, double yaw, double length, Rng& rng) {
+    const char* const small[] = {"SM_VineCurtain_grown_0", "SM_VineCurtain_grown_1", "SM_VineCurtain_grown_2"};
+    const char* const large[] = {"SM_VineCurtain_old_0", "SM_VineCurtain_old_1", "SM_VineCurtain_old_2"};
+    const bool big = length > 3.4;
+    const double s = length / (big ? 4.8 : 2.8);
+    const double wide = std::clamp(s, 0.45, 1.3);
+    e.piece(big ? large[pick(rng, 3)] : small[pick(rng, 3)], x, y, z, rng, yaw, wide, wide, s);
+}
 
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
     const Vec2 a = lane.points.front();
@@ -147,7 +156,7 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
             // Stall frame: -y faces the walkway.
             const Vec2 o = e.frame().at(s + w * 0.5, side * walk);
             Emit st(out, Frame(o.x, o.y, side > 0 ? yaw : yaw + 180.0));
-            stall(st, w, rules.marketStallDepth, index++, rng);
+            marketStall(st, w, rules.marketStallDepth, index++, rng);
             s += w + (chance(rng, 0.16) ? 1.5 : 0.12);
         }
     }
@@ -261,7 +270,7 @@ void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t 
                 if (chance(rng, shade ? 0.92 : row > 12.0 ? 0.6 : 0.12)) {
                     const Vec2 o = e.frame().at(x, side * row);
                     Emit st(out, Frame(o.x, o.y, side > 0 ? g.yaw : g.yaw + 180.0));
-                    stall(st, w, 2.5, index++, rng);
+                    marketStall(st, w, 2.5, index++, rng);
                 }
             }
             s += w + (chance(rng, 0.2) ? 2.0 : 0.3);

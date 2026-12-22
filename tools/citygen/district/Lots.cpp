@@ -141,7 +141,12 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
         }
     }
     for (const Commons& c : in.commons) {  // counts as street, so nothing is built on it and no kerb crosses it
-        streets_.add(Box::fromCentre(c.x, c.y, c.yaw, c.halfLength, c.halfWidth), -7);
+        if (!c.ringway) {
+            streets_.add(Box::fromCentre(c.x, c.y, c.yaw, c.halfLength, c.halfWidth), -7);
+        }
+        for (const Ground& g : c.ground) {
+            streets_.add(Box::fromCentre(g.x, g.y, g.yaw, g.halfLength, g.halfWidth), -7);
+        }
     }
     for (const DeckSpan& d : in.decks) {
         blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.0), 0);
@@ -200,6 +205,18 @@ int Packer::sightCap(double x, double y) const {
         const double off = std::fabs(-(x - b.x) * uy + (y - b.y) * ux);
         if (along > 0.0 && along < 700.0 && off < 16.0 + 0.16 * along) {
             cap = std::min(cap, along < 160.0 ? 2 : 4);
+        }
+    }
+    // Beyond a ringway commons the roofs stay low: from the way in, one sees the spires down to their feet.
+    for (const Commons& c : in_.commons) {
+        if (!c.ringway) {
+            continue;
+        }
+        const Frame f(c.x, c.y, c.yaw);
+        const double along = (x - c.x) * f.c + (y - c.y) * f.s;
+        const double off = c.inner * (-(x - c.x) * f.s + (y - c.y) * f.c);
+        if (along > 60.0 && along < 900.0 && off > -0.36 * along && off < 0.42 * along + 4.0) {
+            cap = std::min(cap, std::max(2, static_cast<int>((0.135 * along - kGroundStorey) / kStorey) + 1));
         }
     }
     return cap;
