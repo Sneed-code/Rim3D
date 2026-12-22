@@ -82,7 +82,7 @@ TEST_CASE("models batch 14: beds, seats, instruments and braziers carry the wiki
     CHECK(brazier.number("glower.radius") == doctest::Approx(7.17));
     CHECK(brazier.number("heatPusher.heatPerSecond") == doctest::Approx(3.5));
     CHECK(brazier.text("fuel.item") == "WoodLog");
-    CHECK(db.find("Recipes", "CookMealLavish")->number("minSkill") == doctest::Approx(8.0));
+    CHECK(db.find("Recipes", "CookMealLavish")->number("minSkill") == doctest::Approx(10.0));
     CHECK(db.find("Recipes", "SmeltSlag")->number("products.Steel") == doctest::Approx(15.0));
     CHECK(db.find("Things", "Plant_Agave")->text("plant.harvestedThingDef") == "RawAgave");
 }

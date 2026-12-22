@@ -643,6 +643,7 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         const uint8_t* trunks = level == 0 && treeCost_ > 0.0f ? map_.groundTrunks() : nullptr;  // null: no trees to pay for
         const uint8_t* tight = trunks != nullptr ? map_.groundTightSteps() : nullptr;
         const uint8_t tightHere = tight != nullptr ? tight[cy * w + cx] : uint8_t{0};
+        const uint8_t* extra = level == 0 && groundCosts_ != nullptr && !groundCosts_->empty() ? groundCosts_->data() : nullptr;
         // Building shapes (docs/design/solids.md): a cell nobody can stand in is climbed through only when there is no
         // reasonable way round; one with a shape beside its middle costs a little.
         const SolidLayer& solids = map_.solids();
@@ -686,7 +687,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
                 solid = state == SolidCell::Full ? kPathSolidFullCost : state == SolidCell::Partial ? kPathSolidPartialCost : 0.0f;
             }
             const float risk = danger != nullptr ? dangerCost_ * static_cast<float>(danger[(ny / kDangerBlock) * dangerWide + nx / kDangerBlock]) : 0.0f;
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + risk, nx, ny);
+            const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.

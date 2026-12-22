@@ -93,6 +93,8 @@ enum class EOrderTool : uint8
 	BlueprintArea,
 	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */
 	BlueprintPaste,
+	/** Clicks: the road tools (URoadSubsystem: draw a road through points, add a crossing, repair, remove). */
+	Road,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -359,6 +361,8 @@ public:
 	bool IsDraftMenuOpen() const { return DraftMenu.Num() > 0; }
 	/** Sends a command from another HUD piece (the Allow and Haul tiles), shown at once while paused. */
 	void SubmitCommand(colony::Command Command) { Submit(MoveTemp(Command)); FlushIfPaused(); }
+	/** Shows a short line in the strip over the tiles (other tools: the roads). */
+	void SayText(const FString& Text) { Say(Text); }
 	/** Closes the right-click orders menu; false if none was open. */
 	bool CloseDraftMenu() { const bool bWas = DraftMenu.Num() > 0; DraftMenu.Reset(); return bWas; }
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */

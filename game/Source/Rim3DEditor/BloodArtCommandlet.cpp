@@ -901,7 +901,7 @@ return cover;
 		TArray<FSoftSkinVertex> Vertices;
 		Lod.GetVertices(Vertices);
 		const TArray<FSkeletalMaterial>& Materials = Mesh->GetMaterials();
-		const FString SkinName = MakeHumanSkinName(Base);
+		const FString SkinName = MakeHumanSkinName(MakeHumanBaseOf(Base));
 		constexpr int32 Res = SkinBloodResolution;
 		TArray<FVector4f> Texels;
 		Texels.SetNumZeroed(Res * Res);

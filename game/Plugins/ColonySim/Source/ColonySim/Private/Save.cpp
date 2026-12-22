@@ -61,6 +61,7 @@
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
 #include "ColonySim/Repair.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Travel.h"
@@ -313,6 +314,7 @@ struct SaveBill {
     int unpauseAt = 0;
     bool satisfied = false;
     std::vector<std::string> disallowed;  // Things defNames
+    int ordered = 0;  // version 4: a Count bill's times last ordered
 };
 
 struct SaveBillList {
@@ -744,6 +746,7 @@ struct SaveData {
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
+    Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
     std::vector<OutfitPolicy> outfits;  // section "apparel"; empty: the outfits the defs make
@@ -1490,6 +1493,17 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("rot", c.rot);
             ar.value("cancel", c.cancel);
             ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        } else if constexpr (std::is_same_v<Type, RoadCommand>) {
+            ar.value("action", c.action);
+            ar.text("kind", c.kind);
+            ar.text("surface", c.surface);
+            ar.text("pavement", c.pavement);
+            ar.list("points", c.points, [&](float& v) { ar.value(nullptr, v); });
+            ar.value("segment", c.segment);
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("on", c.on);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(RoadAction::AutoRepair), "the save file has a bad road command");
         } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
             ar.value("action", c.action);
             ar.value("pawn", c.pawn);
@@ -2493,6 +2507,10 @@ void saveBillsPart(Ar& ar, SaveBillList& list) {
                            bill.unpauseAt >= 0,
                        "the save file has an impossible bill setting");
         }
+        if (ar.sectionVersion() >= 4) {
+            ar.value("ordered", bill.ordered);
+            ar.require(bill.ordered >= 0 && bill.ordered <= 1000000, "the save file has an impossible bill count");
+        }
         ar.require(bill.id != 0 && bill.id < list.nextId, "the save file has a bill with a bad id");
     });
 
@@ -3026,6 +3044,9 @@ void saveFighterPart(Ar& ar, Fighter& f) {
     if (ar.sectionVersion() >= 9) {  // drafted orders (sneed 2026-12-05): a building to attack, a job of the player's
         ar.value("forcedBuilding", f.forcedBuilding);
         ar.value("onJob", f.onJob);
+    }
+    if (ar.sectionVersion() >= 10) {  // running from an animal after a failed taming (sneed 2026-12-15)
+        ar.value("panicUntil", f.panicUntil);
     }
     if (ar.sectionVersion() >= 6) {  // team play (docs/design/team-play.md)
         ar.value("role", f.role);
@@ -4132,7 +4153,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "schedule", e, &SaveEntity::schedule, [&](Schedule& s) { saveSchedulePart(ar, s); });
         saveParts(ar, "bed", e, &SaveEntity::bed, [&](Bed& b) { saveBedPart(ar, b); });
     });
-    ar.section("bills", 3, [&] {
+    ar.section("bills", 4, [&] {
         saveParts(ar, "bills", e, &SaveEntity::bills, [&](SaveBillList& list) { saveBillsPart(ar, list); });
     });
     ar.section("construction", 2, [&] {
@@ -4160,7 +4181,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
-    ar.section("fighters", 9, [&] {
+    ar.section("fighters", 10, [&] {
         saveParts(ar, "faction", e, &SaveEntity::faction, [&](Faction& f) { saveFactionPart(ar, f); });
         saveParts(ar, "fighter", e, &SaveEntity::fighter, [&](Fighter& f) { saveFighterPart(ar, f); });
         if (ar.sectionVersion() >= 7) {  // the remnant reaper's pounce
@@ -4847,6 +4868,39 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         ar.list("gifts", d.godMode.gifts, [&](Entity& gift) { ar.value(nullptr, gift); });
     });
+    ar.section("roads", 1, [&] {  // built roads and their damage (docs/design/roads.md)
+        const auto point = [&](RoadVec& p) {
+            ar.value("x", p.x);
+            ar.value("y", p.y);
+            ar.require(std::isfinite(p.x) && std::isfinite(p.y), "the save file has a bad road point");
+        };
+        ar.list("nodes", d.roads.nodes, point);
+        ar.list("segments", d.roads.segments, [&](Roads::SavedSegment& g) {
+            ar.text("kind", g.kind);
+            ar.text("surface", g.surface);
+            ar.text("pavement", g.pavement);
+            ar.value("from", g.from);
+            ar.value("to", g.to);
+            ar.list("control", g.control, point);
+            ar.list("crossings", g.crossings, [&](float& v) { ar.value(nullptr, v); });
+            ar.value("autoRepair", g.autoRepair);
+        });
+        const auto cellByte = [&](std::pair<int, uint8_t>& c) {
+            ar.value("cell", c.first);
+            ar.value("v", c.second);
+        };
+        ar.list("wear", d.roads.wear, cellByte);
+        ar.list("scorch", d.roads.scorch, cellByte);
+        ar.list("broken", d.roads.broken, cellByte);
+        ar.list("patched", d.roads.patched, [&](int& c) { ar.value(nullptr, c); });
+        ar.list("craters", d.roads.craters, [&](RoadCrater& k) {
+            ar.value("x", k.cell.x);
+            ar.value("y", k.cell.y);
+            ar.value("size", k.size);
+            ar.value("seed", k.seed);
+            ar.require(k.size == 1 || k.size == 3 || k.size == 5, "the save file has a bad road crater");
+        });
+    });
     ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
         saveParts(ar, "fuel", e, &SaveEntity::jumpPackFuel, [&](JumpPackFuel& f) {
             ar.value("fuel", f.fuel);
@@ -5499,6 +5553,7 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
             b.countZone = bill.countZone;
             b.unpauseAt = bill.unpauseAt;
             b.satisfied = bill.satisfied;
+            b.ordered = bill.ordered;
             for (const DefId def : bill.disallowed) {
                 b.disallowed.push_back(sim.defs_->get(def).defName());
             }
@@ -6046,6 +6101,7 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             bill.countZone = saved.countZone;
             bill.unpauseAt = saved.unpauseAt;
             bill.satisfied = saved.satisfied;
+            bill.ordered = saved.mode == BillMode::Count ? std::max(saved.ordered, saved.count) : 0;
             for (const std::string& name : saved.disallowed) {
                 const Def* item = sim.defs_->find("Things", name);
                 if (item == nullptr) {
@@ -6869,6 +6925,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
+    d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
         const entt::registry& godReg = sim.things_->registry();
@@ -7063,9 +7120,24 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
 
+    // Things worn, held or bagged by a pawn that is gone (games saved before Things::destroy took them along) go too.
+    for (const SaveEntity& e : d.entities) {
+        if (e.equippedBy && e.equippedBy->pawn != kNoEntity && !reg.valid(e.equippedBy->pawn)) {
+            things.destroy(static_cast<Entity>(e.id));
+        }
+    }
+
     // Everything a thing names must exist.
     const auto exists = [&](Entity e) { return e == kNoEntity || reg.valid(e); };
+    // What a job or a cast is about may have been destroyed this very step (its owner notices on the next one), so
+    // it only has to be a thing there once was: its id stays unused after loading just as it was before.
+    const auto existed = [&](Entity e) {
+        return e == kNoEntity || static_cast<size_t>(entt::to_entity(e)) < std::as_const(reg).storage<Entity>()->size();
+    };
     for (const SaveEntity& e : d.entities) {
+        if (!reg.valid(static_cast<Entity>(e.id))) {
+            continue;  // left out just above
+        }
         bool gearExists = true;
         if (e.gear) {
             const Gear& gear = reg.get<Gear>(static_cast<Entity>(e.id));
@@ -7080,20 +7152,18 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 gearExists = gearExists && a != kNoEntity && reg.valid(a);
             }
         }
-        if ((e.worker && (!exists(e.worker->job.thing) || !exists(e.worker->job.chair) ||
-                          !exists(e.worker->job.site))) ||
+        if ((e.worker && (!existed(e.worker->job.thing) || !existed(e.worker->job.chair) ||
+                          !existed(e.worker->job.site))) ||
             (e.carrying && !exists(e.carrying->thing)) || !gearExists || (e.equippedBy && !exists(e.equippedBy->pawn)) ||
-            (e.casting && !exists(e.casting->c.target))) {
+            (e.casting && !existed(e.casting->c.target))) {
             error = "the save has a thing that names another thing that doesn't exist";
             return false;
         }
         if (e.bed) {
-            for (const Entity owner : e.bed->owners) {
-                if (!reg.valid(owner)) {
-                    error = "the save has a bed owned by a pawn that doesn't exist";
-                    return false;
-                }
-            }
+            // An owner that is gone (destroyed as the game was saved, or in a game from before beds were freed) is
+            // struck off, as the job system does every step.
+            std::vector<Entity>& owners = reg.get<Bed>(static_cast<Entity>(e.id)).owners;
+            owners.erase(std::remove_if(owners.begin(), owners.end(), [&](Entity owner) { return !reg.valid(owner); }), owners.end());
         }
     }
     // At most one controlled pawn, and it must be one a command could have taken over.
@@ -7462,6 +7532,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     if (!sim.aircraft_->restore(d.aircraft, error)) {
+        return false;
+    }
+    if (!sim.roads_->restore(d.roads, error)) {
         return false;
     }
     sim.health_->restoreSevered(d.severed);

@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "RoadSubsystem.h"
 #include "BuildIntoBar.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -41,6 +42,7 @@
 #include "VisualMesh.h"
 
 #include "ColonySim/BuildPlanner.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Farming.h"
@@ -292,6 +294,7 @@ namespace
 			case EOrderTool::RoofArea: return TEXT("Add roof area");
 			case EOrderTool::NoRoofArea: return TEXT("No roof area");
 			case EOrderTool::ClearRoofArea: return TEXT("Remove roof area");
+			case EOrderTool::Road: return TEXT("Roads");
 			default: return TEXT("Build");
 		}
 	}
@@ -323,6 +326,7 @@ namespace
 			case EOrderTool::Slaughter: return TEXT("Slaughter");
 			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
 			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
+			case EOrderTool::Road: return TEXT("Road");
 			case EOrderTool::RoofArea: return TEXT("RoofArea");
 			case EOrderTool::NoRoofArea: return TEXT("NoRoofArea");
 			case EOrderTool::ClearRoofArea: return TEXT("ClearRoofArea");
@@ -372,6 +376,12 @@ namespace
 	{
 		const FTCHARToUTF8 Utf8(*Text);
 		ImGui::TextUnformatted(Utf8.Get(), Utf8.Get() + Utf8.Length());
+	}
+	/** A road tile is lit when the road tool in hand does what it does (and draws its kind). */
+	bool OrdRoadTileActive(UWorld* World, ERoadToolMode Mode, const FString& Kind)
+	{
+		const URoadSubsystem* Roads = World ? World->GetSubsystem<URoadSubsystem>() : nullptr;
+		return Roads && Roads->GetMode() == Mode && (Mode != ERoadToolMode::Draw || Roads->GetKind() == Kind);
 	}
 }
 
@@ -1315,6 +1325,15 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 	const FSimPick Pick = PickGroundAt(Screen);
 	UE_LOG(LogOrders, Log, TEXT("Left press at (%.0f, %.0f): tool %s, ground %s"), Screen.X, Screen.Y, OrdToolName(Tool),
 		Pick.Kind == ESimPickKind::Cell ? *FString::Printf(TEXT("cell %d, %d, %d"), Pick.Cell.x, Pick.Cell.y, Pick.Cell.level) : TEXT("none"));
+	if (Tool == EOrderTool::Road && Pick.Kind == ESimPickKind::Cell)
+	{
+		// The road tools take clicks, not drags (docs/design/roads.md).
+		if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>())
+		{
+			Roads->HandleClick(Pick);
+		}
+		return true;
+	}
 	if (Pick.Kind == ESimPickKind::Cell)
 	{
 		BeginDrag(Pick.Cell);
@@ -1342,6 +1361,14 @@ bool UOrdersSubsystem::HandleLeftReleased(const FVector2D& Screen)
 
 bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 {
+	if (Tool == EOrderTool::Road)
+	{
+		// Right click finishes the road being drawn; with no point down it puts the tool away.
+		if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>(); Roads && Roads->Finish())
+		{
+			return true;
+		}
+	}
 	if (Tool != EOrderTool::None || bDragging)
 	{
 		CancelTool();
@@ -4332,6 +4359,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		ImGui::InputTextWithHint("##BuildSearch", "Search", BuildSearch, sizeof(BuildSearch));
 		TArray<FString> Categories = {TEXT("Orders"), TEXT("Zone")};
 		Categories.Append(BuildCategories);
+		Categories.Add(TEXT("Roads"));
 		// Only the categories there are (an odd count leaves the last cell of the grid empty, not drawn).
 		const int32 Slots = Categories.Num();
 		const float CellWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
@@ -4373,6 +4401,9 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		const FBuildOption* Option = nullptr;
 		/** The wall, dragged as a 45 degree line (the "Diagonal wall" tile, sneed 2026-11-30). */
 		bool bDiagonal = false;
+		/** A road tool: the kind drawn (empty for the crossing, repair and remove tools) and what a click does. */
+		FString RoadKind;
+		ERoadToolMode RoadMode = ERoadToolMode::Draw;
 	};
 	TArray<FTile> Tiles;
 	const auto AddTool = [&Tiles](const TCHAR* Label, EOrderTool ForTool, const TCHAR* Tip)
@@ -4428,6 +4459,23 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
 		AddTool(TEXT("No roof area"), EOrderTool::NoRoofArea, TEXT("Drag a no-roof area: builders take built roofs off and closed rooms there stay open to the sky"));
 	}
+	else if (OpenCategory == TEXT("Roads"))
+	{
+		// City roads and pavements (sneed 2026-12-15, docs/design/roads.md): one tile per road kind, then the road tools.
+		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
+		for (const colony::RoadKindInfo& RoadKind : Sim.roads().kinds())
+		{
+			const colony::Def& KindDef = Sim.defs().get(RoadKind.def);
+			AddTool(*OrdCapital(KindDef.label()), EOrderTool::Road, UTF8_TO_TCHAR(KindDef.text("description").c_str()));
+			Tiles.Last().RoadKind = UTF8_TO_TCHAR(KindDef.defName().c_str());
+		}
+		AddTool(TEXT("Zebra crossing"), EOrderTool::Road, TEXT("Click on a road: a zebra crossing there, the kerbs dropped"));
+		Tiles.Last().RoadMode = ERoadToolMode::Crossing;
+		AddTool(TEXT("Repair road"), EOrderTool::Road, TEXT("Click on a road: its craters and cracked patches are dug up and laid again"));
+		Tiles.Last().RoadMode = ERoadToolMode::Repair;
+		AddTool(TEXT("Remove road"), EOrderTool::Road, TEXT("Click on a road: it is taken away and its floors taken up"));
+		Tiles.Last().RoadMode = ERoadToolMode::Remove;
+	}
 	else if (!OpenCategory.IsEmpty())
 	{
 		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
@@ -4466,6 +4514,25 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			else if (SelectBuilding(Tile.Option->DefName) && Tile.bDiagonal)
 			{
 				BuildShape = colony::DragShape::Diagonal;
+			}
+		}
+		else if (Tile.TileTool == EOrderTool::Road)
+		{
+			URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>();
+			const bool bSame = Roads && Tool == EOrderTool::Road && Roads->GetMode() == Tile.RoadMode &&
+				(Tile.RoadMode != ERoadToolMode::Draw || Roads->GetKind() == Tile.RoadKind);
+			if (bSame || !Roads)
+			{
+				SetTool(EOrderTool::None);
+			}
+			else
+			{
+				if (Tile.RoadMode == ERoadToolMode::Draw)
+				{
+					Roads->SetKind(Tile.RoadKind);
+				}
+				Roads->SetMode(Tile.RoadMode);
+				SetTool(EOrderTool::Road);
 			}
 		}
 		else
@@ -4537,7 +4604,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				const bool bLocked = Tile.Option && !Tile.Option->Locked.IsEmpty();
 				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && (BuildDef == Tile.Option->Def || (Tile.Option->bFloorGroup && IsFloorGroupDef(BuildDef))) &&
 					(Tile.Option->DefName != TEXT("Wall") || (BuildShape == colony::DragShape::Diagonal) == Tile.bDiagonal))
-					: (Tool == Tile.TileTool && Tool != EOrderTool::None);
+					: (Tool == Tile.TileTool && Tool != EOrderTool::None && (Tool != EOrderTool::Road || OrdRoadTileActive(GetWorld(), Tile.RoadMode, Tile.RoadKind)));
 				ImGui::PushID(Index);
 				const ImVec2 Min = ImGui::GetCursorScreenPos();
 				if (bLocked)
@@ -4852,6 +4919,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					{
 						ColonyHud::Tip(TEXT("Not enough on the map yet: builders wait for more, as in RimWorld"));
 					}
+				}
+			}
+			else if (Tool == EOrderTool::Road)
+			{
+				ColonyHud::Title(TEXT("Roads"));
+				if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>())
+				{
+					Roads->DrawToolContents(Scale);
 				}
 			}
 			else if (Tool == EOrderTool::Grow)

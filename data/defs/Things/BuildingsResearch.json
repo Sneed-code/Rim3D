@@ -1,6 +1,6 @@
 [
  {
-  "defName": "MultiAnalyzer",
+  "defName": "MultiAnalyzer", "constructionSkillPrerequisite": 8,
   "parent": "BuildingBase",
   "label": "multi-analyzer",
   "size": [
@@ -89,7 +89,7 @@
   "note": "Wiki-checked 2026-11-13: cost, 2x2, 200 W, 10000 ticks, 200 HP, flammability 100%, mass 60 kg. Links to every powered hi-tech research bench whose middle is within 8 cells of its own: +0.1 research speed, and projects that need it (requiredFacility) can only be worked at a linked bench. Several analyzers do not stack. Wiki's Construction skill 8 requirement is not modelled."
  },
  {
-  "defName": "LongRangeMineralScanner",
+  "defName": "LongRangeMineralScanner", "constructionSkillPrerequisite": 8,
   "parent": "BuildingBase",
   "label": "long-range mineral scanner",
   "size": [
