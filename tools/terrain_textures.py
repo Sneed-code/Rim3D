@@ -21,17 +21,29 @@ def get(url):
         return r.read()
 
 
-def polyhaven(layer, tex_id):
+def polyhaven(layer, tex_id, res="1k", height=False):
     files = json.loads(get(f"https://api.polyhaven.com/files/{tex_id}"))
     for kind, name in (("Diffuse", "color"), ("nor_dx", "normal")):
-        (DEST / f"{layer}_{name}.jpg").write_bytes(get(files[kind]["1k"]["jpg"]["url"]))
+        (DEST / f"{layer}_{name}.jpg").write_bytes(get(files[kind][res]["jpg"]["url"]))
+    if height:
+        disp = files["Displacement"][res]
+        fmt = "png" if "png" in disp else "jpg"
+        (DEST / f"{layer}_height.{fmt}").write_bytes(get(disp[fmt]["url"]))
 
 
-def ambientcg(layer, tex_id):
-    z = zipfile.ZipFile(io.BytesIO(get(f"https://ambientcg.com/get?file={tex_id}_1K-JPG.zip")))
-    for suffix, name in (("_Color.jpg", "color"), ("_NormalDX.jpg", "normal")):
+def ambientcg(layer, tex_id, res="1k", height=False):
+    z = zipfile.ZipFile(io.BytesIO(get(f"https://ambientcg.com/get?file={tex_id}_{res.upper()}-JPG.zip")))
+    wanted = [("_Color.jpg", "color", "jpg"), ("_NormalDX.jpg", "normal", "jpg")]
+    if height:
+        wanted.append(("_Displacement.jpg", "height", "jpg"))
+    for suffix, name, ext in wanted:
         member = next(n for n in z.namelist() if n.endswith(suffix))
-        (DEST / f"{layer}_{name}.jpg").write_bytes(z.read(member))
+        (DEST / f"{layer}_{name}.{ext}").write_bytes(z.read(member))
+
+
+def complete(layer, height):
+    names = ["color", "normal"] + (["height"] if height else [])
+    return all(any((DEST / f"{layer}_{n}.{ext}").exists() for ext in ("jpg", "png")) for n in names)
 
 
 def main():
@@ -45,10 +57,22 @@ def main():
         if info["source"] == "local":
             print(f"{layer}: local files {'found' if len(have) >= 2 else 'MISSING'} in {DEST}")
             continue
-        if (DEST / f"{layer}_color.jpg").exists() and (DEST / f"{layer}_normal.jpg").exists():
+        height = bool(info.get("height"))
+        if complete(layer, height):
             continue
-        {"polyhaven": polyhaven, "ambientcg": ambientcg}[info["source"]](layer, info["id"])
-        print("downloaded", layer, info["id"])
+        # "ids" lists fallbacks tried in order (the first that downloads wins), as {"source", "id"} or plain ids.
+        tries = [{"source": info["source"], "id": info["id"]}] + [t if isinstance(t, dict) else {"source": info["source"], "id": t} for t in info.get("fallbacks", [])]
+        for t in tries:
+            try:
+                {"polyhaven": polyhaven, "ambientcg": ambientcg}[t["source"]](layer, t["id"], info.get("res", "1k"), height)
+                print("downloaded", layer, t["source"], t["id"])
+                break
+            except Exception as error:  # a texture renamed or gone: try the next
+                print(f"{layer}: {t['source']} {t['id']} failed ({error}), trying the next")
+        else:
+            print(f"{layer}: no texture downloaded", file=sys.stderr)
+            if not info.get("optional"):
+                sys.exit(1)
 
 
 if __name__ == "__main__":
