@@ -10,8 +10,10 @@ and decided to keep it as it is, because longer might look cartoonish.
 
 ## Outside
 Built from repeated pieces (ribs, guns, windows, nozzles) placed by a list, so the game draws each piece many times cheaply.
-About 604,000 triangles of its own. Close detail (rivets, seams, hatches) comes from one shared detail sheet laid on each plate
-by its own size, wear from a second shared sheet. Far versions are still to be exported.
+Close detail (rivets, seams, hatches) comes from one shared detail sheet laid on each plate
+by its own size, wear from a second shared sheet. Each piece is
+exported with four detail levels (100, 45, 18, 6 %); the whole ship also exists as one model of 36,000, 9,000 and 2,600 triangles
+for the skyline. All placed pieces up close are about 1.03 million triangles; frame rate not measured yet.
 
 ## Engine fire
 Real gas simulation (`FireSim.h`, `Scene::Jet`), 64 frames that loop, drawn on crossed cards; the nozzle metal glows by its

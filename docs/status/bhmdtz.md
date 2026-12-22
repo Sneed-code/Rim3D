@@ -7,6 +7,7 @@ Built in the cloud by Claude; design in `docs/design/imperial-ship.md`, style fo
 - **Data:** new def kinds `ShipGuns` and `Ships`, sound cues `IS_*`.
 - **Unreal, editor only:** `FireSim.h` gained `Scene::Jet` for engine fire. Existing scenes unchanged.
 - **Art:** `tools/imperial/`, all scripts. Outside, hangar, corridor and bridge.
-- **Not done:** export of game models (far versions, solid shapes), the actor that draws the ship and plays guns, sparks and falling parts,
+- **Models:** 63 GLB sets and sheets in project files `bhmdtz/kit/`, made by `tools/imperial/export_models.py`.
+- **Not done:** solid shapes (measured on the PC), the actor that draws the ship and plays guns, sparks and falling parts,
   the jet texture and material. **Nothing compiled or seen in Unreal.**
 - **Merge note:** the janissary branch v4wpke also has a `tools/imperial/` folder; no file has the same name.

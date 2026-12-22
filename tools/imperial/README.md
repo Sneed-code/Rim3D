@@ -12,6 +12,9 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |
 | `scene.py` | pictures of the outside; `--city` lays it at true size for the Thalassa views, `--save` keeps the .blend |
 | `inside.py <sheets> <out.png> --room hangar\|corridor\|bridge [--view 2]` | pictures of the rooms |
+| `export_models.py <out>`, then `--join` | game models: every piece, gun part and room as GLB with 4 detail levels, the whole ship for far away, `ship.json` with every place |
 | `film_dump.cpp`, `film.py`, `film_fx.py` | the film: the sim plays the fight, Blender draws what moves, fire and sound are laid on |
 
 Engine fire frames: `tools/fire_sim_preview.cpp` writes `jet.rgba`.
+
+Finished models and sheets (2026-12-22): project files `bhmdtz/kit/imperial_ship_kit.tar.xz` (`models/`, `tex/`). Unpack before the PR's PC test.
