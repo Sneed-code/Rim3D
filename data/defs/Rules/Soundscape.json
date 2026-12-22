@@ -1,0 +1,115 @@
+[
+  {
+    "defName": "Soundscape", "source": "ours (docs/design/soundscape.md; RimWorld has one ambient loop per biome)",
+    "takeFade": 6, "settle": 2.5,
+    "muffleRoof": 1.0, "muffleCave": 2.5,
+    "hushHold": 12, "hushReturn": 45, "dripSeconds": 240,
+    "bed": {"drift": 0.25, "driftSeconds": 40, "take": [25, 60], "hush": 0.8},
+    "layers": [
+      {
+        "id": "cicadas", "cue": "Amb_Cicadas", "insects": true, "gain": 0.8, "hush": 1.0,
+        "biomes": ["TropicalRainforest", "TropicalSwamp"],
+        "hours": [[6.5, 0], [9, 0.5], [12, 1], [15.5, 1], [17.5, 0.7], [19, 0]],
+        "by": [{"of": "canopy", "from": 0.15, "to": 0.7}, {"of": "rain", "from": 0.35, "to": 0.05}, {"of": "temperature", "from": 18, "to": 26}, {"of": "cave", "from": 0.6, "to": 0.4}, {"of": "height", "from": 90, "to": 25}],
+        "drift": 0.75, "driftSeconds": 45, "take": [35, 80]
+      },
+      {
+        "id": "nightInsects", "cue": "Amb_NightInsects", "insects": true, "gain": 0.7, "hush": 0.9,
+        "biomes": ["TropicalRainforest", "TropicalSwamp"],
+        "hours": [[4.5, 1], [6, 0], [17.5, 0], [19, 0.9], [21, 1]],
+        "by": [{"of": "leaves", "from": 0.0, "to": 0.3}, {"of": "rain", "from": 0.6, "to": 0.1}, {"of": "temperature", "from": 12, "to": 20}, {"of": "cave", "from": 0.6, "to": 0.4}, {"of": "height", "from": 90, "to": 25}],
+        "drift": 0.4, "driftSeconds": 30, "take": [40, 90]
+      },
+      {
+        "id": "frogsMarsh", "cue": "Amb_Frogs", "place": "marsh", "gain": 0.65, "hush": 1.0,
+        "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp"],
+        "hours": [[4.5, 0.8], [6.5, 0.05], [16.5, 0.05], [19, 0.9], [22, 1]],
+        "by": [{"of": "cave", "from": 0.6, "to": 0.4}, {"of": "marsh", "from": 0.02, "to": 0.3}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
+        "drift": 0.6, "driftSeconds": 35, "take": [30, 70]
+      },
+      {
+        "id": "frogsPond", "cue": "Amb_Frogs", "place": "water", "gain": 0.45, "hush": 1.0,
+        "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp", "TemperateForest"],
+        "hours": [[4.5, 0.7], [6.5, 0], [17.5, 0], [19.5, 0.9], [22, 1]],
+        "by": [{"of": "cave", "from": 0.6, "to": 0.4}, {"of": "stillWater", "from": 0.05, "to": 0.4}, {"of": "sea", "from": 0.45, "to": 0.25}, {"of": "temperature", "from": 10, "to": 19}, {"of": "rain", "from": 0.9, "to": 0.5}],
+        "drift": 0.6, "driftSeconds": 50, "take": [30, 70]
+      },
+      {
+        "id": "windLeaves", "cue": "Amb_WindTrees", "gain": 1.0,
+        "by": [{"of": "leaves", "from": 0.02, "to": 0.4}, {"of": "wind", "from": 0.35, "to": 2.0}, {"of": "cave", "from": 0.6, "to": 0.4}],
+        "drift": 0.8, "driftSeconds": 14, "take": [30, 60]
+      },
+      {
+        "id": "windOpen", "cue": "Amb_WindOpen", "gain": 0.7,
+        "by": [{"of": "leaves", "from": 0.5, "to": 0.05}, {"of": "wind", "from": 0.6, "to": 2.2}, {"of": "cave", "from": 0.6, "to": 0.4}],
+        "drift": 0.7, "driftSeconds": 18, "take": [30, 60]
+      },
+      {
+        "id": "rainLeaves", "cue": "Amb_RainLeaves", "gain": 0.9,
+        "by": [{"of": "rain", "from": 0.02, "to": 0.7}, {"of": "leaves", "from": 0.05, "to": 0.5}, {"of": "cave", "from": 0.6, "to": 0.4}],
+        "drift": 0.25, "driftSeconds": 20, "take": [30, 70]
+      },
+      {
+        "id": "rainRoof", "cue": "Amb_RainRoof", "gain": 1.0,
+        "by": [{"of": "rain", "from": 0.02, "to": 0.7}, {"of": "roofed", "from": 0.4, "to": 0.6}],
+        "drift": 0.25, "driftSeconds": 25, "take": [30, 70]
+      },
+      {
+        "id": "river", "cue": "Amb_River", "place": "river", "gain": 1.0,
+        "by": [{"of": "river", "from": 0.0, "to": 0.4}],
+        "drift": 0.15, "driftSeconds": 25, "take": [35, 80]
+      },
+      {
+        "id": "lakeShore", "cue": "Amb_LakeLap", "place": "water", "gain": 0.7,
+        "by": [{"of": "stillWater", "from": 0.05, "to": 0.5}, {"of": "sea", "from": 0.45, "to": 0.3}, {"of": "wind", "from": 0.1, "to": 1.2}],
+        "drift": 0.5, "driftSeconds": 20, "take": [30, 70]
+      },
+      {
+        "id": "surf", "cue": "Amb_Surf", "place": "water", "gain": 1.0,
+        "by": [{"of": "sea", "from": 0.3, "to": 0.45}],
+        "drift": 0.3, "driftSeconds": 28, "take": [35, 80]
+      },
+      {
+        "id": "crowd", "cue": "Amb_Crowd", "place": "crowd", "gain": 0.8, "hush": 1.0,
+        "hours": [[5.5, 0.2], [8, 1], [19, 1], [23, 0.3]],
+        "by": [{"of": "people", "from": 10, "to": 35}, {"of": "rain", "from": 0.9, "to": 0.2}],
+        "drift": 0.3, "driftSeconds": 30, "take": [35, 80]
+      }
+    ],
+    "calls": [
+      {
+        "id": "frogCall", "cue": "Amb_FrogCall", "place": "marsh", "gain": 0.9, "hush": 1.0, "every": [6, 40], "distance": [1, 12],
+        "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp"],
+        "hours": [[5, 1], [7, 0.1], [16, 0.1], [18.5, 1]],
+        "by": [{"of": "marsh", "from": 0.02, "to": 0.25}, {"of": "temperature", "from": 10, "to": 19}]
+      },
+      {
+        "id": "frogCallPond", "cue": "Amb_FrogCall", "place": "water", "gain": 0.7, "hush": 1.0, "every": [10, 60], "distance": [1, 8],
+        "biomes": ["TropicalRainforest", "TropicalSwamp", "TemperateSwamp", "TemperateForest"],
+        "hours": [[5, 1], [6.5, 0], [17.5, 0], [19, 1]],
+        "by": [{"of": "stillWater", "from": 0.05, "to": 0.4}, {"of": "sea", "from": 0.45, "to": 0.25}, {"of": "temperature", "from": 10, "to": 19}]
+      },
+      {
+        "id": "gecko", "cue": "Amb_Gecko", "gain": 0.8, "hush": 1.0, "every": [50, 220], "distance": [6, 25], "up": 2.5,
+        "biomes": ["TropicalRainforest", "TropicalSwamp"],
+        "hours": [[4.5, 1], [6, 0], [18, 0], [19.5, 1]],
+        "by": [{"of": "canopy", "from": 0.05, "to": 0.4}, {"of": "rain", "from": 0.4, "to": 0.05}, {"of": "cave", "from": 0.6, "to": 0.4}, {"of": "height", "from": 60, "to": 20}]
+      },
+      {
+        "id": "apes", "cue": "Amb_ApeCall", "gain": 0.9, "hush": 1.0, "every": [150, 600], "distance": [120, 260], "up": 12,
+        "biomes": ["TropicalRainforest"],
+        "hours": [[5, 0], [6, 1], [8.5, 0.6], [10, 0], [16.5, 0], [17.5, 0.4], [19, 0]],
+        "by": [{"of": "canopy", "from": 0.2, "to": 0.6}, {"of": "rain", "from": 0.3, "to": 0.05}, {"of": "roofed", "from": 0.6, "to": 0.4}, {"of": "cave", "from": 0.6, "to": 0.4}]
+      },
+      {
+        "id": "leafDrip", "cue": "Amb_LeafDrip", "gain": 0.7, "every": [0.6, 5], "distance": [1.5, 9],
+        "by": [{"of": "afterRain", "from": 0.02, "to": 0.6}, {"of": "leaves", "from": 0.1, "to": 0.5}, {"of": "roofed", "from": 0.6, "to": 0.4}, {"of": "cave", "from": 0.6, "to": 0.4}, {"of": "height", "from": 20, "to": 8}]
+      },
+      {
+        "id": "caveDrip", "cue": "Amb_CaveDrip", "gain": 0.9, "every": [1.5, 12], "distance": [3, 18],
+        "by": [{"of": "cave", "from": 0.4, "to": 0.6}]
+      }
+    ],
+    "note": "A layer or call is heard by its gain times every factor in `by` (0 at `from`, 1 at `to`) times its `hours` (hour, share). Birds keep sneed's own rule (dawn, dusk and before rain, under 2% of the day; USoundSubsystem::UpdateBirds) and are not listed here."
+  }
+]

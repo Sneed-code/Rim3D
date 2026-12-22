@@ -18,6 +18,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Soundscape.h"
 #include "ColonySim/Things.h"
 
 namespace
@@ -177,6 +178,13 @@ void USmokeTestSubsystem::BuildSoundPhases()
 		if (!State->bCampfireLoop && !SoundSmokeHas(*S, TEXT("Fire_Campfire"), false))
 		{
 			Fail(TEXT("sound_cues: the campfire with fuel has no crackle loop"));
+		}
+		// The living soundscape plays the bed (docs/design/soundscape.md), when the bed has recordings.
+		PhaseNumbers.Add(TEXT("scape_voices"), S->GetScapeVoices());
+		PhaseNumbers.Add(TEXT("scape_canopy"), S->GetScapePlace().value(colony::SoundscapeInput::Canopy));
+		if (S->GetClipCount(S->GetBed()) > 0 && S->GetScapeVoices() < 1)
+		{
+			Fail(FString::Printf(TEXT("sound_cues: the soundscape does not play the bed '%s'"), *S->GetBed()));
 		}
 		PhaseNumbers.Add(TEXT("bed_cue_is_temperate_night"), S->GetBed() == TEXT("Amb_Temperate_Night") ? 1 : 0);
 	};

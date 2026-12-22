@@ -88,6 +88,8 @@ terrain under the foot: `soundStepCue`), **doors** (`doorOpen` going from shut t
 - **Beds:** the biome's `day` (06:00 to 20:00) or `night`, `indoor` under a thin roof and `cave` under a thick one; the
   weather's `loop` fades in with the transition and the old one out. Thunder follows the sky's lightning flashes by
   0.4 to 2.5 s.
+- **Living soundscape** (`soundscape.md`): outdoors in a biome with recordings, layers and calls chosen from what is
+  around the ears replace the thin parts of the single bed; `Sound.Soundscape 0` gives the old single bed back.
 - **Music:** tense with raiders (a pawn of another faction in a squad) or the alarm, combat when a colonist or a raider
   is shooting at someone; it rises at once and falls after 20 quiet seconds. Calm tracks play once with 45 to 150 s of
   quiet between; tense and combat tracks loop until the mood changes (3 s fade). Combat uses the tense tracks while it

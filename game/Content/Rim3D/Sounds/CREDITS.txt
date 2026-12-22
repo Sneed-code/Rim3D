@@ -42,3 +42,64 @@ cues/TechShotgun_*/, cues/Drone_*/, cues/Flame_Spray/, cues/Scorcher_Ignite/ (1-
 
 == Voice_TestSpeech (a line read aloud, for testing lip sync) ==
 cues/Voice_TestSpeech/1.wav | first 7.9 s of LibriSpeech utterance 5703-47212-0000 (a LibriVox volunteer reading a public-domain book) | LibriSpeech ASR corpus, V. Panayotov, G. Chen, D. Povey, S. Khudanpur | CC BY 4.0 | https://www.openslr.org/12  (file from https://github.com/librosa/data, audio/5703-47212-0000.ogg)
+
+== The living soundscape (cut by tools/sounds/ambience.py from assets/sound_ambience.json) ==
+cues/Amb_Cicadas/1.wav | daytime rainforest with loud cicadas, Bako, Borneo (10 to 36 s) | gladkiy | CC0 1.0 | https://freesound.org/people/gladkiy/sounds/333225/
+cues/Amb_Cicadas/2.wav | cicadas by the Rio Arenal, Costa Rica (1.2 to 16.7 s) | zachrau | CC0 1.0 | https://freesound.org/people/zachrau/sounds/812936/
+cues/Amb_Cicadas/3.wav | jungle cicadas, Thailand (20 to 46 s) | Greencouch | CC BY 3.0 | https://freesound.org/people/Greencouch/sounds/103563/
+cues/Amb_Cicadas/4.wav | jungle insects (30 to 56 s) | rucisko | CC0 1.0 | https://freesound.org/people/rucisko/sounds/469276/
+cues/Amb_NightInsects/1.wav | night insects, Sian Ka'an, Mexico (95 to 121 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328293/
+cues/Amb_NightInsects/2.wav | night jungle, Tanjung Puting, Borneo (64 to 90 s) | RTB45 | CC BY 4.0 | https://freesound.org/people/RTB45/sounds/253301/
+cues/Amb_NightInsects/3.wav | night rainforest, Tambopata, Peru (80 to 106 s) | RTB45 | CC BY 4.0 | https://freesound.org/people/RTB45/sounds/473570/
+cues/Amb_Frogs/1.wav | large frog colony at midnight (30 to 56 s) | juskiddink | CC BY 4.0 | https://freesound.org/people/juskiddink/sounds/118897/
+cues/Amb_Frogs/2.wav | common frogs in a pond (10 to 36 s) | Benboncan | CC BY 4.0 | https://freesound.org/people/Benboncan/sounds/62256/
+cues/Amb_Frogs/3.wav | frogs calling in a pond at night (1 to 28 s) | Tito Lahaye | CC0 1.0 | https://freesound.org/people/Tito%20Lahaye/sounds/323628/
+cues/Amb_WindTrees/1.wav | strong wind in birch and ash leaves (2 to 28 s) | juskiddink | CC BY 4.0 | https://freesound.org/people/juskiddink/sounds/81188/
+cues/Amb_WindTrees/2.wav | wind through trees, Northumberland (6 to 32 s) | spoonbender | CC BY 4.0 | https://freesound.org/people/spoonbender/sounds/244939/
+cues/Amb_WindTrees/3.wav | wind in leaves (85 to 111 s) | Borgory | CC0 1.0 | https://freesound.org/people/Borgory/sounds/751473/
+cues/Amb_WindOpen/1.wav | wind (0 to 14.8 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/217506/
+cues/Amb_RainLeaves/1.wav | heavy rain in the jungle, Thailand (70 to 96 s) | nonzeroenfilade | CC0 1.0 | https://freesound.org/people/nonzeroenfilade/sounds/172099/
+cues/Amb_RainLeaves/2.wav | tropical downpour (20 to 46 s) | Doc Jon | CC BY 4.0 | https://freesound.org/people/Doc%20Jon/sounds/420635/
+cues/Amb_RainLeaves/3.wav | steady rain outdoors (10 to 36 s) | alex36917 | CC BY 4.0 | https://freesound.org/people/alex36917/sounds/524605/
+cues/Amb_RainRoof/1.wav | rain on a tin shed roof (40 to 66 s) | LeviDT | CC BY 3.0 | https://freesound.org/people/LeviDT/sounds/102172/
+cues/Amb_RainRoof/2.wav | rain on a roof, from inside (10 to 36 s) | TheBoatman | CC BY 4.0 | https://freesound.org/people/TheBoatman/sounds/347703/
+cues/Amb_RainRoof/3.wav | rain on a tin roof (20 to 46 s) | George_Papargyris | CC BY 4.0 | https://freesound.org/people/George_Papargyris/sounds/843432/
+cues/Amb_River/1.wav | a small stream (5 to 31 s) | gluckose | CC0 1.0 | https://freesound.org/people/gluckose/sounds/333987/
+cues/Amb_River/2.wav | a small stream (80 to 106 s) | gluckose | CC0 1.0 | https://freesound.org/people/gluckose/sounds/333987/
+cues/Amb_River/3.wav | river, close (0 to 16 s) | Adam_N | CC0 1.0 | https://freesound.org/people/Adam_N/sounds/166310/
+cues/Amb_LakeLap/1.wav | small waves on sand, close (40 to 66 s) | Alex_hears_things | CC0 1.0 | https://freesound.org/people/Alex_hears_things/sounds/352356/
+cues/Amb_LakeLap/2.wav | gentle waves on a lake shore (5 to 31 s) | Benboncan | CC BY 4.0 | https://freesound.org/people/Benboncan/sounds/67884/
+cues/Amb_LakeLap/3.wav | lake water on rocks (8 to 34 s) | salilnair | CC0 1.0 | https://freesound.org/people/salilnair/sounds/524688/
+cues/Amb_Surf/1.wav | ocean waves on a shore (20 to 53 s) | Luftrum | CC BY 4.0 | https://freesound.org/people/Luftrum/sounds/48412/
+cues/Amb_Surf/2.wav | ocean waves on a shore (70 to 103 s) | Luftrum | CC BY 4.0 | https://freesound.org/people/Luftrum/sounds/48412/
+cues/Amb_Crowd/1.wav | flea market, many voices (45 to 71 s) | CHallSmith | CC0 1.0 | https://freesound.org/people/CHallSmith/sounds/870530/
+cues/Amb_Crowd/2.wav | medieval market crowd (35 to 61 s) | Metzik | CC BY 4.0 | https://freesound.org/people/Metzik/sounds/371222/
+cues/Amb_FrogCall/1.wav | one tree frog, France (4.6 to 5.3 s) | reinsamba | CC BY 4.0 | https://freesound.org/people/reinsamba/sounds/15689/
+cues/Amb_FrogCall/2.wav | one tree frog, France (57.65 to 58.3 s) | reinsamba | CC BY 4.0 | https://freesound.org/people/reinsamba/sounds/15689/
+cues/Amb_FrogCall/3.wav | one common frog (5.42 to 6.9 s) | Benboncan | CC BY 4.0 | https://freesound.org/people/Benboncan/sounds/67261/
+cues/Amb_FrogCall/4.wav | one common frog (13.06 to 13.9 s) | Benboncan | CC BY 4.0 | https://freesound.org/people/Benboncan/sounds/67261/
+cues/Amb_FrogCall/5.wav | one common frog (22.56 to 24.75 s) | Benboncan | CC BY 4.0 | https://freesound.org/people/Benboncan/sounds/67261/
+cues/Amb_FrogCall/6.wav | two Mexican treefrogs (2.1 to 2.95 s) | wak4n | CC0 1.0 | https://freesound.org/people/wak4n/sounds/749487/
+cues/Amb_FrogCall/7.wav | two Mexican treefrogs (68.55 to 69.95 s) | wak4n | CC0 1.0 | https://freesound.org/people/wak4n/sounds/749487/
+cues/Amb_Gecko/1.wav | gecko call (1.05 to 7.6 s) | mopedmetzger | CC0 1.0 | https://freesound.org/people/mopedmetzger/sounds/351301/
+cues/Amb_Gecko/2.wav | gecko call (1.45 to 12.1 s) | lomboy | CC BY 4.0 | https://freesound.org/people/lomboy/sounds/84688/
+cues/Amb_Gecko/3.wav | gecko call (11.1 to 23.2 s) | lomboy | CC BY 4.0 | https://freesound.org/people/lomboy/sounds/84688/
+cues/Amb_ApeCall/1.wav | gibbons, Dusit, Bangkok (14 to 32 s) | RTB45 | CC BY 4.0 | https://freesound.org/people/RTB45/sounds/197567/
+cues/Amb_ApeCall/2.wav | siamang pair (8 to 23 s) | RTB45 | CC BY 4.0 | https://freesound.org/people/RTB45/sounds/327443/
+cues/Amb_ApeCall/3.wav | howler monkeys, Palenque, Mexico (6 to 22 s) | itsmrjack | CC0 1.0 | https://freesound.org/people/itsmrjack/sounds/123044/
+cues/Amb_ApeCall/4.wav | howler monkeys, Palenque, Mexico (58 to 74 s) | itsmrjack | CC0 1.0 | https://freesound.org/people/itsmrjack/sounds/123041/
+cues/Amb_ApeCall/5.wav | black howler monkeys, Belize (36 to 52 s) | RTB45 | CC BY 4.0 | https://freesound.org/people/RTB45/sounds/148422/
+cues/Amb_LeafDrip/1.wav | drops falling from trees after rain, Sian Ka'an, Mexico (0.8 to 1.12 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/2.wav | drops falling from trees after rain, Sian Ka'an, Mexico (8.62 to 8.94 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/3.wav | drops falling from trees after rain, Sian Ka'an, Mexico (14.04 to 14.36 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/4.wav | drops falling from trees after rain, Sian Ka'an, Mexico (23.02 to 23.34 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/5.wav | drops falling from trees after rain, Sian Ka'an, Mexico (24.64 to 24.96 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/6.wav | drops falling from trees after rain, Sian Ka'an, Mexico (29.8 to 30.12 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/7.wav | drops falling from trees after rain, Sian Ka'an, Mexico (36.54 to 36.86 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_LeafDrip/8.wav | drops falling from trees after rain, Sian Ka'an, Mexico (56.6 to 56.92 s) | felix.blume | CC0 1.0 | https://freesound.org/people/felix.blume/sounds/328298/
+cues/Amb_CaveDrip/1.wav | water dripping in a cave (with echo added by its author) (11.03 to 15.4 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+cues/Amb_CaveDrip/2.wav | water dripping in a cave (with echo added by its author) (20.12 to 24.9 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+cues/Amb_CaveDrip/3.wav | water dripping in a cave (with echo added by its author) (25.1 to 32 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+cues/Amb_CaveDrip/4.wav | water dripping in a cave (with echo added by its author) (34.85 to 41.5 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+cues/Amb_CaveDrip/5.wav | water dripping in a cave (with echo added by its author) (41.92 to 48.5 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+cues/Amb_CaveDrip/6.wav | water dripping in a cave (with echo added by its author) (49.42 to 51.85 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
