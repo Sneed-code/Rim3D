@@ -672,7 +672,8 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
     const CellPos pawnCell = cellOf(at);
     const auto usable = [&](Entity candidate, CellPos c) {
         return map_.walkable(c) && !reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
-               !avoiding(pawn, JobTarget{candidate, CellPos{}}) && canReach(pawnCell, c);
+               !avoiding(pawn, JobTarget{candidate, CellPos{}}) && canReach(pawnCell, c) &&
+               !bedOccupied(c, pawn);  // a downed patient carried here has no job, so nothing is reserved
     };
 
     const auto slotsOf = [&](Entity candidate) {
