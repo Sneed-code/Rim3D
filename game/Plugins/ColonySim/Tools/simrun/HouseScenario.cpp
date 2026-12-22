@@ -317,7 +317,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         sim.writeSnapshot(snapshot);
         out.clear();
         for (const ThingView& t : snapshot.things) {
-            if (t.category != ThingCategory::Building) {
+            if (t.category != ThingCategory::Building || t.unowned) {
                 continue;
             }
             Count& c = out[{defs->get(t.def).defName(), t.level}];
@@ -433,8 +433,8 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 if (built("Wall", 0) + built("Door", 0) >= wallsPlanned) {
                     for (int y = 0; y < kHeight; ++y) {
                         for (int x = 0; x < kWidth; ++x) {
-                            if (sim.map().stairwell(at(x, y, 1))) {
-                                continue;  // stairs poke a hole in the ceiling (sneed 2026-12-07)
+                            if (sim.map().stairwell(at(x, y, 1)) || sim.map().upperFloor(at(x, y, 1))) {
+                                continue;  // stairs poke a hole in the ceiling (sneed 2026-12-07) and may have a landing
                             }
                             sim.submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", at(x, y, 1), Rot4::North});
                         }
