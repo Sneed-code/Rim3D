@@ -28,6 +28,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    heatstroke leaves the fire in there to the others (`JobSystem::tooHotToWork`).
 12. After a load, a room over 235 C set other things alight than in the game that was saved: the dice hung on the room's id,
    and a loaded game numbers its rooms anew. Rolled per cell now. **Never seed dice with a room or region id.**
+13. A starving prisoner nobody fed got up and lay down every two seconds all night: it woke to eat, but a prisoner only eats
+   what a warden brings.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
