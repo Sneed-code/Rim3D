@@ -397,10 +397,10 @@ void SoakSystems::play(Sim& sim) {
         const int short_ = people_ - static_cast<int>(colonists(sim).size());
         const int come = sim.time().day() < 3 ? std::min(short_, 10) : now / kSecondsPerHour % 24 == 12 ? std::min(short_, 1) : 0;
         for (int i = 0; i < come; ++i) {
+            ask("newcomer", FireIncidentCommand{"WandererJoin", 0.0f});  // a whole person, who walks in from the edge
             for (int tries = 0; tries < 60; ++tries) {
                 const CellPos c{landing_.x + static_cast<int>(rng_.below(25)) - 12, landing_.y + static_cast<int>(rng_.below(25)) - 12, 0};
                 if (openGround(sim, c) && sim.regions().canReach(landing_, c)) {
-                    ask("newcomer", SpawnThingCommand{"Human", c});
                     ask("bedroll", SpawnThingCommand{"Bedroll", c});
                     break;
                 }

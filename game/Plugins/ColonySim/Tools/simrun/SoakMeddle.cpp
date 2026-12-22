@@ -64,7 +64,7 @@ MeddleThings meddleLook(Sim& sim) {
             out.beds.push_back(e);
         } else if (reg.all_of<StackCount>(e)) {
             out.items.push_back(e);
-            if (def.has("weapon") || def.has("apparel")) {
+            if (def.has("verbs") || def.has("apparel")) {
                 out.gear.push_back(e);
             }
             if (def.has("drug")) {
@@ -227,7 +227,7 @@ void SoakSystems::meddle(Sim& sim) {
             const std::vector<DefId>& ids = sim.defs().idsOfKind("Things");
             for (int tries = 0; tries < 40; ++tries) {
                 const Def& def = sim.defs().get(ids[below(ids.size())]);
-                if (def.has("weapon") || def.has("apparel") || def.has("drug") || def.has("stackLimit")) {
+                if (def.has("verbs") || def.has("apparel") || def.has("drug") || def.has("stackLimit")) {
                     ask("supply anything", SpawnThingCommand{def.defName(), near(who, 6), 1});
                     break;
                 }

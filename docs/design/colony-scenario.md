@@ -601,3 +601,21 @@ the day, the pawn and the place, and counted at the end.
 The scripted colony is no player: it builds little storage, no coolers without wood, and its deaths of heat, cold and
 raids say little about the game's balance by themselves.
 
+### Everything at once (`--soak-systems`)
+
+`Tools/simrun/SoakSystems.*` and `SoakMeddle.cpp` add a made-up player to a soak, so the systems that need orders get used too.
+
+```
+SOAK_COPY_HOURS=3 ./build/simrun --scenario year --soak --soak-systems --soak-people 30 --soak-raids 5 --soak-reload 12 \
+  --soak-dump /tmp/run1 --biome TropicalSwamp --size 256 --seed 6 --days 60
+```
+
+- `--soak-systems`: at hour 6 it puts down every building with an effect of its own (graves, vats, band nodes...) with power and
+  supplies, then presses their buttons, gives special orders to people and machines, casts powers, calls half the colony up as
+  an army when a big raid comes, and every 3 minutes gives one random order out of about 38 kinds (surgery, drugs, arrests,
+  quests, allies, disasters, moving buildings...).
+- `--soak-people N`: wanderers join until there are N colonists; after day 3 at most one a day takes the place of the dead.
+- `--soak-raids DAYS`: a raid sized to the colony every so many days.
+- `SOAK_COPY_HOURS` (environment): how long a loaded copy plays along; big colonies need it short.
+- The report on stdout counts what was asked (`soakAsked`), refused and why (`soakRefused`) and what buildings said (`soakNote`).
+
