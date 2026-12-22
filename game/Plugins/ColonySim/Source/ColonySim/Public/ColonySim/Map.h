@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -270,6 +271,12 @@ public:
     // True if the cell's layers are stored: always on the ground, on an upper level only once
     // something was built in its 16 m chunk. Regions skip chunks that aren't.
     bool hasUpperChunk(CellPos c) const { return c.level == 0 || (inBounds(c) && upperChunk(c) != nullptr); }
+    // The look of an upper floor (sneed 2026-12-13, the vehicle workshop's grating decks and roof tiles): the def that
+    // laid it when that def has `building.floorStyle`, else none (a plain ceiling). Set by Construction when the floor
+    // is built; taken away with the floor.
+    DefId upperFloorStyle(CellPos c) const;
+    // False if the cell has no upper floor or the map already knows 254 styles.
+    bool setUpperFloorStyle(CellPos c, DefId style);
     // Every upper floor, by level then row, and how many times one was laid or taken up.
     std::vector<CellPos> upperFloorCells() const;
     uint64_t upperFloorChanges() const { return upperFloorChanges_; }
@@ -533,7 +540,7 @@ private:
     struct UpperChunk {
         static constexpr int kCells = kUpperChunk * kUpperChunk;
         UpperChunk() { building.fill(kNoEntity); }
-        std::array<uint8_t, kCells> floor{};  // 1 where an upper floor is laid
+        std::array<uint8_t, kCells> floor{};  // 1 where an upper floor is laid, 2 + n for floorStyles_[n]
         std::array<Entity, kCells> building;
         std::array<Passage, kCells> passage{};
         std::array<uint8_t, kCells> obstacle{};
@@ -583,6 +590,7 @@ private:
     // chunk is null until something is built in it.
     std::vector<std::unique_ptr<UpperChunk>> upper_;
     uint64_t upperFloorChanges_ = 0;
+    std::vector<DefId> floorStyles_;  // upper floor looks in the order first used (upperFloorStyle)
     uint64_t buildingChanges_ = 0;
     uint64_t rockChanges_ = 0;
     std::vector<float> deck_;       // per ground cell: the bridge deck's height, NaN where none; empty until the first

@@ -23,7 +23,7 @@ namespace {
 using BlueprintJson = nlohmann::ordered_json;
 
 constexpr const char* kBlueprintFormat = "rim3d-blueprint";
-constexpr int64_t kBlueprintFormatVersion = 1;
+constexpr int64_t kBlueprintFormatVersion = 2;  // 2: parts on upper levels ("level")
 constexpr size_t kBlueprintMaxParts = 20000;
 
 bool blueprintBuildable(const Def& def) { return !def.text("designationCategory").empty(); }
@@ -207,7 +207,7 @@ std::vector<PlaceBlueprintCommand> blueprintCommands(const SavedBlueprint& bluep
     std::vector<PlaceBlueprintCommand> out;
     out.reserve(blueprint.parts.size());
     for (const BlueprintPart& part : blueprint.parts) {
-        out.push_back(PlaceBlueprintCommand{part.def, part.stuff, CellPos{corner.x + part.x, corner.y + part.y, corner.level},
+        out.push_back(PlaceBlueprintCommand{part.def, part.stuff, CellPos{corner.x + part.x, corner.y + part.y, corner.level + part.level},
                                             part.floor ? Rot4::North : part.rot});
     }
     return out;
@@ -229,6 +229,9 @@ std::string blueprintToJson(const SavedBlueprint& blueprint) {
         }
         entry["x"] = part.x;
         entry["y"] = part.y;
+        if (part.level > 0) {
+            entry["level"] = part.level;
+        }
         if (part.floor) {
             entry["floor"] = true;
         } else {
@@ -239,6 +242,9 @@ std::string blueprintToJson(const SavedBlueprint& blueprint) {
         parts.push_back(std::move(entry));
     }
     root["parts"] = std::move(parts);
+    if (!blueprint.research.empty()) {
+        root["research"] = blueprint.research;
+    }
     return root.dump(1) + "\n";
 }
 
@@ -264,6 +270,10 @@ bool blueprintFromJson(const std::string& text, SavedBlueprint& out, std::string
         error = "its name or size is missing";
         return false;
     }
+    if (!blueprintReadText(root, "research", read.research)) {
+        error = "its research is broken";
+        return false;
+    }
     const auto parts = root.find("parts");
     if (parts == root.end() || !parts->is_array() || parts->empty() || parts->size() > kBlueprintMaxParts) {
         error = "it has no parts";
@@ -275,6 +285,10 @@ bool blueprintFromJson(const std::string& text, SavedBlueprint& out, std::string
             !blueprintReadText(entry, "stuff", part.stuff) || !blueprintReadInt(entry, "x", 0, read.sizeX - 1, part.x) ||
             !blueprintReadInt(entry, "y", 0, read.sizeY - 1, part.y)) {
             error = "a part is broken";
+            return false;
+        }
+        if (entry.contains("level") && !blueprintReadInt(entry, "level", 0, 3, part.level)) {
+            error = "a part's level is broken";
             return false;
         }
         const auto floor = entry.find("floor");

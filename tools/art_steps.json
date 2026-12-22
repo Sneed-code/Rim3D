@@ -1,5 +1,6 @@
 {
   "comment": "The one-off art steps tools/update.py runs after a pull and a build (docs/setup/update.md). A step runs again only when one of its inputs changed since it last ran on this PC (the stamps in game/Saved/ArtSteps/stamps.json), when a step it comes 'after' ran in this update, or when something it 'makes' is missing. inputs: files in Git (globs), fingerprinted by their Git blob ids. raw: folders not in Git (downloads, Blender output), fingerprinted by their files' names, sizes and times. A commandlet step's own source files (Rim3DEditor/<Name>Commandlet.cpp/.h and the project headers they include) are inputs too. needs: 'internet', 'blender' or 'codex' (the Codex models folder); {codex} in a command or raw folder is that folder (RIM3D_CODEX overrides it); a step whose need is missing is skipped and tried again next time. Steps that write files in Git (MotionClips, tools/clothes_art.py setting defs) are left out on purpose: their output is committed.",
+  "playFolderOnly": ["game/Saved/Mocap"],
   "steps": [
     {
       "name": "sounds",
@@ -71,7 +72,7 @@
     {
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -142,6 +143,7 @@
       "after": ["astra-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
@@ -283,10 +285,11 @@
     {
       "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
-      "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "assets/scan_skin.json"],
+      "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],
       "needs": ["blender", "internet"],
-      "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png",
+                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png"],
       "run": [{"python": ["tools/makehuman/scan_skin.py"]}]
     },
     {

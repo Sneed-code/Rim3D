@@ -137,9 +137,14 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).
 - Mech wrecks as a resource (sneed 2026-12-03): cores done 2026-12-10 (F takes the core, shred/smash bills). Still open: rebuilding a mech from its core.
 - Batch 22 (2026-12-11, `docs/design/codex-models.md` "Batch 22"): fly the skyhull (lift engine range, thrusters, chemfuel use, pilot console launch, lift anchor keeping the map), air and vacuum for the vac barrier and oxygen pump, tanks filling and bursting, orbital sites found by the orbital scanner, sources of lift cores and voidstone, wall-mounted things taking no cell and falling when their wall goes, rugs drawn under furniture, more paintings (CC0 artworks on blank frames).
+- Schematic upgrades (sneed 2026-12-15): the only way to make an item legendary; crafting caps at masterwork.
 - Frontier Tropical preset buildings (sneed 2026-12-15, `docs/design/preset-buildings.md` "Code tasks"): blueprint
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,
   ceiling fittings over furniture, rebuild plans for destroyed preset parts, FT floor surfaces, moving kit parts.
+- MetaHuman mesh, round 2 (2026-12-16, after the METAHUMAN MESH tick box, `docs/design/makehuman.md`): a head with
+  MetaHuman's own topology round the eyes and mouth (our lids are ~13 points, so close up the lid rim is faceted), as
+  a new base head carrying our sliders by transfer; and, if sneed wants it after comparing, MetaHuman's body form as
+  a creator morph (care for anatomy, clothes fitting and gore).
 
 - City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.
