@@ -73,7 +73,7 @@ enum class AnimalMode : uint8_t {
     Rest,      // fed and at ease, standing or lying about until `until`
     Alert,     // head up, facing what it heard or saw, until `until`
     Stalk,     // a predator creeping up on `enemy`, before the chase
-    // 20 is kept for the riding branch's Roar.
+    Roar = 20, // standing and roaring at `enemy` (`race.roarSteps`) until `nextThink`, then the chase (`until` is the chase's end)
     Nuzzle = 21, // a tame animal on its way to a person it likes (`enemy`, no enemy at all) to be petted
     Petted = 22  // beside that person, being petted, until `until`
 };
@@ -227,6 +227,7 @@ struct AnimalRules {
     float quietScare = 0.6f;       // a weapon with its own noiseRadius scares within this share of it
     float fireRadius = 12.0f;      // metres it runs from flames at
     float pounceRange = 10.0f;     // a creeping predator breaks into its run this close
+    float roarBeyond = 7.0f;       // metres: one that roars (`race.roarSteps`) does so at a person further off than this
     float stalkSpeed = 0.28f;      // share of its top speed it creeps at
     int stalkSteps = 1800;         // the longest creep
     int sprintSteps = 450;         // a predator that hunts alone gives up its run after this long
@@ -422,6 +423,7 @@ private:
         double lifeExpectancyDays = 0.0;
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
+        int roarSteps = 0;           // `race.roarSteps` (ours): how long it stands and roars at a person before it charges
         double nuzzleHours = 0.0;    // `race.nuzzleMtbHours`: hours between its visits to people to be petted, on average; 0 never
         // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at

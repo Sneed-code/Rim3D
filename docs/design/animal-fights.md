@@ -77,6 +77,27 @@ A kill (`stats.kills`) is walked to and eaten for `gorgeSteps` (240): the corpse
 predator gains the meat as nutrition (`race.meatAmount` x 0.05, RimWorld's raw meat). Wild animals
 still do not starve, so a hungry predator hunts again and again.
 
+## The raptors and the T-rex
+
+How they attack, roar, sleep and die (2026-12-22). Any animal can have the same: it is all data and clip names.
+
+- **Roar** (`AnimalMode::Roar`): one that turns on a person more than `roarBeyond` (7 m, ours) away first stands, faces them and
+  roars for `race.roarSteps` (ours: as long as the clip, 43 steps for the raptors, 81 for the T-rex), then charges. Being hurt
+  again cuts it short. Not at prey, not when already chasing, not the young, never with a rider on its back.
+- **Reach**: `race.reach` (ours, metres) is where the mouth is when the jaws shut, measured on the model at its size in the game:
+  raptor 2.0, utahraptor 2.8, T-rex 3.6 (its body size adds about a metre more). The size rule alone had the victim standing
+  under its belly. A young one's is shorter with its size.
+- **Blows land with the jaw**: `strikeAt` in `assets/animal_art.json` is the second in each clip where the jaws shut or the claws
+  hit; the clip is paced so that this moment comes on the sim's hit step. `strikes` picks the clip by the tool it uses: teeth
+  bite, claws leap, the head rams. The T-rex has no foot attack any more (no clip for it): it bites or swings its head.
+- **Clip roles** beside the usual ones: `LieDown` and `WakeUp` before and after `Sleep` or `Rest`, `Roar`, `Drink`, and `Sniff`
+  and `Call` now and then while it stands about. A model without one simply skips it. Moving off cuts them short; one hit while
+  it lies doesn't flinch standing, and one that dies lying stays lying.
+- **Sounds**: `sounds` in the same file plays a cue at a moment of a clip (the roar as the mouth opens).
+- **Where the clips come from**: the raptor's file has them all, made by its author. The T-rex's file has only an idle, a walk, a
+  run and a bite, so its roar, head swing, flinch, sleep and fall are made on its own bones by `act` in
+  `tools/animals/wild_prep.py`. Better ones can replace them under the same names.
+
 ## Numbers
 
 Ours, to tune in `AnimalRules.json`; every one except `meatNutrition` is unverified. On a 1 km map

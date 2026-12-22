@@ -8,6 +8,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -96,7 +97,7 @@ bool AnimalSystem::enrage(Entity animal, AnimalTemper temper, Entity target) {
 
 void AnimalSystem::beginChase(Entity e, Animal& a, const Kind& kind, Entity enemy, AnimalTemper temper, int64_t chaseUntil) {
     entt::registry& reg = things_.registry();
-    (void)kind;
+    const bool already = a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight || a.mode == AnimalMode::Roar;
     // A manhunter that picks a new target stays a manhunter; a prey chase keeps the animal calm.
     if (temper != AnimalTemper::Calm || a.temper == AnimalTemper::Calm) {
         a.temper = temper;
@@ -108,6 +109,17 @@ void AnimalSystem::beginChase(Entity e, Animal& a, const Kind& kind, Entity enem
     a.feeding = false;
     if (Mover* mover = reg.try_get<Mover>(e)) {
         fightStop(*mover);
+    }
+    // A big hunter turning on a person some way off stands and roars at them first. A new blow or shot cuts it short: it
+    // is hurt again, and that begins the chase at once.
+    if (kind.roarSteps > 0 && !already && temper != AnimalTemper::Calm && a.burrow == BurrowPhase::None && !reg.all_of<Animal>(enemy) && isAdult(e)) {
+        const Position& own = reg.get<Position>(e);
+        const Position& at = reg.get<Position>(enemy);
+        if (own.level == at.level && fightDist2(own.x, own.y, at.x, at.y) > rules_.roarBeyond * rules_.roarBeyond) {
+            a.mode = AnimalMode::Roar;
+            a.nextThink = time_.seconds + kind.roarSteps;
+            faceToward(e, at.x, at.y);
+        }
     }
 }
 
@@ -125,7 +137,7 @@ float AnimalSystem::manhunterChanceOf(Entity animal) const {
 void AnimalSystem::hurt(Entity victim, Entity attacker) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(victim) || !reg.valid(attacker) || victim == attacker || !reg.all_of<Animal, Position>(victim) ||
-        !reg.all_of<Position>(attacker) || fightDead(reg, victim)) {
+        !reg.all_of<Position>(attacker) || fightDead(reg, victim) || reg.all_of<Mount>(victim)) {
         return;
     }
     const Kind* kindPtr = kindOf(victim);
@@ -144,7 +156,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
     // Its herd mates run.
     if (a.herd != 0) {
         for (const auto [mate, ma, mp] : reg.view<Animal, const Position>().each()) {
-            if (mate == victim || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
+            if (mate == victim || reg.all_of<Mount>(mate) || ma.herd != a.herd || ma.temper != AnimalTemper::Calm || ma.mode == AnimalMode::Flee ||
                 ma.mode == AnimalMode::Chase || ma.mode == AnimalMode::Fight || fightDead(reg, mate) ||
                 fightDist2(mp.x, mp.y, reg.get<Position>(victim).x, reg.get<Position>(victim).y) > rules_.herdAlert * rules_.herdAlert) {
                 continue;
@@ -170,6 +182,9 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
     if (a.temper == AnimalTemper::Manhunter) {
         if (a.enemy == kNoEntity || !reg.valid(a.enemy) || fightDead(reg, a.enemy)) {
             beginChase(victim, a, kind, attacker, AnimalTemper::Manhunter, a.temperUntil);
+        } else if (a.mode == AnimalMode::Roar) {
+            a.mode = AnimalMode::Chase;  // shot as it roars: it charges at once
+            a.nextThink = now;
         }
         return;
     }
@@ -219,7 +234,7 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
     for (const auto [e, a, pos] : reg.view<Animal, const Position>().each()) {
         if (!a.started || a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Flee || a.mode == AnimalMode::Chase ||
             a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Feast || a.mode == AnimalMode::Leave ||
-            a.mode == AnimalMode::Seized) {
+            a.mode == AnimalMode::Seized || reg.all_of<Mount>(e)) {
             continue;
         }
         bool near = false;
@@ -379,7 +394,7 @@ int AnimalSystem::spawnManhunters(DefId def, int count, double hours, Entity tar
             a.staysUntil = until;  // it does not walk off the edge again before the pack is done
             if (enrage(e, AnimalTemper::Manhunter, placed == 0 ? target : kNoEntity)) {
                 a.temperUntil = until;
-                if (a.mode == AnimalMode::Chase) {
+                if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Roar) {
                     a.until = std::max(a.until, until);
                 }
             }
@@ -469,7 +484,7 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
     // A temper that has run its time.
     if ((a.temper == AnimalTemper::Revenge || a.temper == AnimalTemper::Manhunter) && now >= a.temperUntil) {
         a.temper = AnimalTemper::Calm;
-        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight) {
+        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight || a.mode == AnimalMode::Roar) {
             fightStop(mover);
             a.mode = AnimalMode::Idle;
         }
@@ -504,6 +519,7 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         case AnimalMode::Nuzzle:
         case AnimalMode::Petted: return nuzzleStep(e, a, kind, now);
         case AnimalMode::Chase:
+        case AnimalMode::Roar:  // roared out: chaseStep sets off
         case AnimalMode::Fight: return chaseStep(e, a, kind, now);
         case AnimalMode::Feast:
         case AnimalMode::Gorge: return feastStep(e, a, kind, now);
@@ -525,7 +541,7 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         const Entity target = now >= a.huntAfter ? nearestColonist(e, rules_.manhunterSight) : kNoEntity;
         if (target != kNoEntity) {
             beginChase(e, a, kind, target, AnimalTemper::Manhunter, a.temperUntil);
-            return chaseStep(e, a, kind, now);
+            return a.mode == AnimalMode::Roar || chaseStep(e, a, kind, now);
         }
     }
     return false;

@@ -31,6 +31,7 @@ class JobSystem;
 class Lights;
 class Map;
 class MeleeSystem;
+class RidingSystem;
 class StateHasher;
 class Things;
 class Weather;
@@ -351,6 +352,8 @@ public:
     FactionId avoidFor(Entity pawn) const;
     // Fog and the rest shorten how far a fighter under the open sky spots enemies (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
+    // Riding (docs/design/riding.md, FighterRiding.cpp): fighters on a mount or in a vehicle fight from it.
+    void setRiding(RidingSystem* riding) { riding_ = riding; }
     // The world seed, for each fighter's own roll of how bold it is (team play).
     void setSeed(uint64_t seed) { seed_ = seed; }
     // How bold `pawn` is, 0 to 1 (team play): side, traits, skill and its own roll.
@@ -534,6 +537,14 @@ private:
     void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).
     void shieldAct(Entity pawn, Fighter& f);
+    // FighterRiding.cpp: a fighter on a mount. False when it is on foot (or has just got off): the plan on foot goes on.
+    bool rideStep(Entity pawn, Fighter& f);
+    void ridePlan(Entity pawn, Fighter& f);
+    bool rideTo(Entity pawn, Fighter& f, CellPos goal, float near);  // by the pathfinder, straight if it can
+    void rideRoute(Entity pawn, Fighter& f);                         // the route asked for, once it is found
+    void rideCircle(Entity pawn, Fighter& f, float tx, float ty, float range);
+    bool rideAway(Entity pawn, Fighter& f);
+    void rideShoot(Entity pawn, Fighter& f);
     // Rescue mode (FighterRescue.cpp): lifts the patient once in reach, keeps it with the fighter, lays it down at
     // the end. `endRescue` lays it where the fighter stands (if lifted) and sends the fighter back to Fight.
     void rescueStep(Entity pawn, Fighter& f);
@@ -609,6 +620,7 @@ private:
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
+    RidingSystem* riding_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     DangerMaps* danger_ = nullptr;
     std::vector<DangerSource> dangerSources_;  // scratch for one side's rebuild

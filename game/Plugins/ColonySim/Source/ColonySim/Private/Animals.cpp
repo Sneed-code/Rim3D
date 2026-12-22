@@ -9,6 +9,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -163,6 +164,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         share("quietScare", rules_.quietScare);
         share("fireRadius", rules_.fireRadius);
         share("pounceRange", rules_.pounceRange);
+        share("roarBeyond", rules_.roarBeyond);
         share("stalkSpeed", rules_.stalkSpeed);
         share("packRange", rules_.packRange);
         share("packPrey", rules_.packPrey);
@@ -233,6 +235,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.domestic = def.flag("race.domestic");
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
+        k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
         k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
         if (def.has("burrow")) {
             k.burrower = true;
@@ -710,12 +713,12 @@ void AnimalSystem::step() {
         due_.clear();
     }
     for (const auto [e, a, mover] : reg.view<Animal, Mover>().each()) {
-        if (a.burrow != BurrowPhase::None) {
-            continue;
+        if (a.burrow != BurrowPhase::None || reg.all_of<Mount>(e)) {
+            continue;  // (one under a rider goes where the rider goes: riding.md)
         }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||
-                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert;
+                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar;
         if (husbandry_ != nullptr) {
             const AnimalCare* care = reg.try_get<AnimalCare>(e);
             mover.hold = mover.hold || (care != nullptr && care->heldUntil > now);

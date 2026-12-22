@@ -4,6 +4,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -162,6 +163,44 @@ void USimAnimalSubsystem::LoadArtTable()
 			Entry->TryGetNumberField(TEXT("gallopCm"), Gallop);
 			const FName ModelName(*Entry->GetStringField(TEXT("model")));
 			ImportLooks.Add(ModelName, FVector3f(YawValue, Walk, Gallop));
+			{
+				FSimAnimalModel Ride;
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotFrom"), Speed))
+				{
+					Ride.TrotFrom = static_cast<float>(Speed);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotCm"), Speed))
+				{
+					Ride.TrotClipSpeed = FMath::Max(static_cast<float>(Speed), 10.0f);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("gallopFrom"), Speed))
+				{
+					Ride.GallopFrom = static_cast<float>(Speed);
+				}
+				if (const TSharedPtr<FJsonObject>* Rider = nullptr; Entry->TryGetObjectField(TEXT("rider"), Rider))
+				{
+					const auto Point = [Rider](const TCHAR* Key, FVector& Into)
+					{
+						const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+						if (!(*Rider)->TryGetArrayField(Key, Values) || Values->Num() != 3)
+						{
+							return false;
+						}
+						Into = FVector((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(), (*Values)[2]->AsNumber());
+						return true;
+					};
+					Ride.bRideSeat = Point(TEXT("seatM"), Ride.RideSeatM) && Point(TEXT("footM"), Ride.RideFootM) && Point(TEXT("handM"), Ride.RideHandM);
+					if (FString Bone; (*Rider)->TryGetStringField(TEXT("bone"), Bone))
+					{
+						Ride.RideBone = FName(*Bone);
+					}
+				}
+				ImportRides.Add(ModelName, Ride);
+			}
+			if (Entry->HasField(TEXT("tack")))
+			{
+				ImportTacks.Add(ModelName);
+			}
 			if (FString Fit; Entry->TryGetStringField(TEXT("fit"), Fit) && Fit == TEXT("pose"))
 			{
 				FitFromPose.Add(ModelName);
@@ -196,6 +235,23 @@ void USimAnimalSubsystem::LoadArtTable()
 				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ClipRoles)->Values)
 				{
 					Roles.Add(Pair.Key);
+				}
+			}
+			// A living animal's roar and call, timed to its clips (the machines' are in mech_sounds.json).
+			if (const TArray<TSharedPtr<FJsonValue>>* ClipSounds = nullptr; Entry->TryGetArrayField(TEXT("sounds"), ClipSounds))
+			{
+				FSimMechSounds& Heard = MechSounds.FindOrAdd(ModelName);
+				for (const TSharedPtr<FJsonValue>& HeardValue : *ClipSounds)
+				{
+					const TSharedPtr<FJsonObject> Ev = HeardValue->AsObject();
+					FSimMechClipSound One;
+					One.Time = static_cast<float>(Ev->GetNumberField(TEXT("t")));
+					One.Cue = Ev->GetStringField(TEXT("cue"));
+					if (FString Bone; Ev->TryGetStringField(TEXT("bone"), Bone))
+					{
+						One.Bone = FName(*Bone);
+					}
+					Heard.ByRole.FindOrAdd(FName(*Ev->GetStringField(TEXT("role")))).Add(One);
 				}
 			}
 			if (const TSharedPtr<FJsonObject>* Strikes = nullptr; Entry->TryGetObjectField(TEXT("strikeAt"), Strikes))
@@ -308,6 +364,60 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelForAnimal(FName DefName, con
 	return LoadModel(OutArt.Model);  // asked again: loading the other one can have moved the usual one in memory
 }
 
+void USimAnimalSubsystem::LoadTack(const FString& Name, FSimAnimalModel& Model)
+{
+	const auto Load = [this, &Name](const TCHAR* Piece)
+	{
+		USkeletalMesh* Mesh = AnimalLoad<USkeletalMesh>(Name + TEXT("_Tack"), Name + TEXT("_") + Piece);
+		if (Mesh)
+		{
+			KeepAlive.Add(Mesh);
+		}
+		return Mesh;
+	};
+	Model.Tack[0] = Load(TEXT("Tack"));
+	Model.Tack[1] = Load(TEXT("Tack_Mid"));
+	Model.Tack[2] = Load(TEXT("Tack_Far"));
+	Model.ReinsHeld = Load(TEXT("Tack_ReinsHeld"));
+	Model.ReinsRest = Load(TEXT("Tack_ReinsRest"));
+	if (!Model.Tack[0])
+	{
+		UE_LOG(LogSimAnimals, Warning, TEXT("Model %s has no saddle yet: run the art steps animal-tack and animal-art"), *Name);
+		return;
+	}
+	if (Model.bRideSeat)
+	{
+		return;
+	}
+	// A saddle fitted to a body only Unreal has (the elephant) says itself where the rider goes, by bones nothing hangs on.
+	const FReferenceSkeleton& Ref = Model.Tack[0]->GetRefSkeleton();
+	const auto Point = [&Ref, &Model](const TCHAR* BoneName, FVector& Into, int32& OutParent)
+	{
+		const int32 Bone = Ref.FindBoneIndex(FName(BoneName));
+		if (Bone == INDEX_NONE)
+		{
+			return false;
+		}
+		FTransform Rest = FTransform::Identity;
+		for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+		{
+			Rest = Rest * Ref.GetRefBonePose()[I];
+		}
+		Into = FRotator(0.0, Model.YawOffset, 0.0).RotateVector(Rest.GetLocation()) * 0.01;
+		Into.Y = FMath::Abs(Into.Y);  // told for the right side
+		OutParent = Ref.GetParentIndex(Bone);
+		return true;
+	};
+	int32 Back = INDEX_NONE;
+	int32 Other = INDEX_NONE;
+	Model.bRideSeat = Point(TEXT("Rider_Seat"), Model.RideSeatM, Back) && Point(TEXT("Rider_Foot"), Model.RideFootM, Other) && Point(TEXT("Rider_Hand"), Model.RideHandM, Other);
+	if (Model.bRideSeat && Back != INDEX_NONE)
+	{
+		Model.RideBone = Ref.GetBoneName(Back);
+		UE_LOG(LogSimAnimals, Display, TEXT("Model %s: its saddle seats a rider %.2f m up on %s"), *Name, Model.RideSeatM.Z, *Model.RideBone.ToString());
+	}
+}
+
 const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 {
 	FSimAnimalModel& Model = Models.FindOrAdd(ModelName);
@@ -406,6 +516,21 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.YawOffset = Looks->X;
 			Model.WalkClipSpeed = FMath::Max(Looks->Y, 10.0f);
 			Model.GallopClipSpeed = FMath::Max(Looks->Z, 10.0f);
+		}
+		if (const FSimAnimalModel* Ride = ImportRides.Find(ModelName))
+		{
+			Model.bRideSeat = Ride->bRideSeat;
+			Model.RideBone = Ride->RideBone;
+			Model.RideSeatM = Ride->RideSeatM;
+			Model.RideFootM = Ride->RideFootM;
+			Model.RideHandM = Ride->RideHandM;
+			Model.TrotFrom = Ride->TrotFrom;
+			Model.TrotClipSpeed = Ride->TrotClipSpeed;
+			Model.GallopFrom = Ride->GallopFrom;
+		}
+		if (ImportTacks.Contains(ModelName))
+		{
+			LoadTack(Name, Model);
 		}
 		if (const FSimMachineRig* Rig = Rigs.Find(ModelName))
 		{
@@ -563,6 +688,7 @@ void USimAnimalSubsystem::AssignDetail(const FVector& CameraLocation)
 	{
 		ASimAnimalActor* Animal = Pair.Value;
 		const double Distance = FVector::DistSquared(Animal->GetActorLocation(), CameraLocation);
+		Animal->SetTackDistance(FMath::Sqrt(Distance));
 		if (Distance < Near)
 		{
 			Animal->SetDetail(ESimAnimalDetail::Near);

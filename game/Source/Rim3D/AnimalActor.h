@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
+#include "AircraftSubsystem.h"
 #include "AnimalSubsystem.h"
 #include "MachineWreck.h"
 
@@ -33,6 +34,12 @@ enum class ESimAnimalPose : uint8
 	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
 	Work,    // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
 	Rest,    // an animal lying about (its Rest clip, else the idle)
+	Trot,    // between a walk and a gallop (models with a Trot clip)
+	LieDown, // an animal lying down to sleep or rest (models with a LieDown clip), played once
+	WakeUp,  // and getting up again (WakeUp), played once
+	Roar,    // roaring at what it is about to charge (Roar), played once
+	Look,    // standing about: sniffing the ground, calling (Sniff, Call), played once
+	Drink,   // at the water (its Drink clip, else the eating one)
 	Sit,     // a tame dog or cat sitting (its Sit clip, else the idle)
 	Petted   // enjoying a stroke (its Petted clip, else the idle)
 };
@@ -57,11 +64,19 @@ public:
 	void UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
 
 	void SetDetail(ESimAnimalDetail InDetail);
+	/** How far the camera is (cm), for how finely its saddle is drawn. */
+	void SetTackDistance(double DistanceCm) { TackDistance = DistanceCm; }
+	/** Its saddle and its reins now, null while it wears none (docs/design/riding.md "Tack"). */
+	USkeletalMeshComponent* GetTack() const { return TackPart; }
+	USkeletalMeshComponent* GetReins() const { return ReinsPart; }
 
 	colony::Entity GetThing() const { return Thing; }
 	ESimAnimalDetail GetDetail() const { return Detail; }
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
+	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
+	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
+	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
@@ -113,6 +128,22 @@ private:
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;
+	/** Its back's move from where the skeleton rests (actor space), a little smoothed so a change of clip doesn't jolt its
+	 *  rider. */
+	FTransform RideBack = FTransform::Identity;
+	bool bRideBackSet = false;
+	/** Its saddle and bridle, and its reins: made when it is first saddled. */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> ReinsPart;
+	double TackDistance = 0.0;
+	int32 TackLevel = 0;
+	/** Saddles and unsaddles it as the sim says, with the reins in its rider's hands or on its neck. */
+	void UpdateTack(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Draws a piece of tack on the body's pose (none: takes it off). */
+	void WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece);
+	void UpdateRideBack(float GameDelta);
 	bool bPoseSet = false;
 	float ArtScale = 1.0f;
 	float DrawScale = 1.0f;
@@ -141,6 +172,10 @@ private:
 	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
+	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
+	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	/** Seconds until it next sniffs about or calls. */
+	float LookIn = 0.0f;
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;

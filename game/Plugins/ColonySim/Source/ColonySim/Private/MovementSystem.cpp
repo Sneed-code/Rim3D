@@ -13,6 +13,7 @@
 #include "ColonySim/Solids.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Water.h"
@@ -55,6 +56,7 @@ constexpr float kMoveReachWaypoint = 0.2f;        // metres from a waypoint that
 constexpr float kMoveLookAhead = 1.5f;            // metres ahead on its line a pawn aims for
 constexpr float kMoveCornerSpeed = 0.35f;         // share of its speed kept through a right-angle turn
 constexpr int kMoveGiveUpAfter = 300;             // steps held up before the pawn drops its path
+constexpr float kMoveReachRiding = 0.8f;          // the same on a mount
 constexpr float kMoveReachGoal = 0.25f;           // the same for the last one
 constexpr int kMoveArrivedBlockedSteps = 10;      // held up this long inside the goal cell: arrived
 constexpr float kMoveHorizon = 30.0f;             // steps ahead a meeting is looked for
@@ -279,6 +281,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     heldUp_ = 0;
     agents_.clear();
     for (const auto [entity, pos, mover] : reg.view<const Position, const Mover>().each()) {
+        if (reg.all_of<Mount>(entity)) {
+            continue;  // under a rider, who is the one that moves (riding.md)
+        }
         Agent agent;
         agent.entity = entity;
         agent.x = pos.x;
@@ -337,9 +342,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             continue;
         }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.
-        bool stays = mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
+        const float ride = ridePace_ ? ridePace_(a.entity) : -1.0f;  // on a mount: its pace
+        const bool rides = ride >= 0.0f;
+        bool stays = rides ? mover.hold : mover.hold || reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse>(a.entity);  // a clip (or a vault, climb or fall: parkour.md) moves its own body
         float base = 0.0f;
-        if (!stays) {
+        if (rides) {
+            base = ride;
+            stays = stays || base <= 0.0f;
+            mover.pace = base;
+        } else if (!stays) {
             // Injuries slow a pawn down (its Moving capacity); a downed or dead one doesn't walk.
             const Health* health = reg.try_get<Health>(a.entity);
             const PawnGenes* genes = reg.try_get<PawnGenes>(a.entity);
@@ -362,7 +373,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             mover.climbed = 0.0f;  // still in the cell in front of the climb: it starts again
             continue;
         }
-        const float accel = base * kMoveAccelFraction;
+        const float accel = rides ? std::max(rideAccel_, base * 0.04f) : base * kMoveAccelFraction;
         const float bodyHeight = bodyHeight_ ? bodyHeight_(a.entity) : kPersonHeightM;
 
         // In deep water off any path (let go by the player mid-swim): it swims for the nearest shore, carried by the
@@ -404,10 +415,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float dy = wpY - a.y;
             const float d2 = dx * dx + dy * dy;
             const bool last = mover.next + 1 == mover.path.size();
-            const float reachDist = last ? kMoveReachGoal : kMoveReachWaypoint;
+            const float reachDist = rides ? kMoveReachRiding : last ? kMoveReachGoal : kMoveReachWaypoint;
             // The goal is reached in its own cell (a walk point beside a trunk can lie near the cell's edge).
             bool reached = d2 <= reachDist * reachDist &&
-                           (!last || (static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y));
+                           (!last || rides || (static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y));
             if (last && !reached && mover.blockedSteps >= kMoveArrivedBlockedSteps) {
                 reached = static_cast<int>(std::floor(a.x)) == wp.x && static_cast<int>(std::floor(a.y)) == wp.y;
             }

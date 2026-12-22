@@ -649,6 +649,7 @@ private:
     struct ToolSet {
         std::vector<Tool> tools;
         float reach = 0.0f;
+        float grownReach = 0.0f;         // metres more a grown animal's mouth reaches (`race.reach`), less while it is young
         std::vector<DefId> attackClips;  // MotionClips of its style that are short enough
         std::vector<DefId> lowAttackClips;  // the same for blows at a body on the ground (MeleeRules lowAttacks)
         int finisher = 0;                // 1 + its MeleeRules finishers index (0: none): its blow at a body on the ground

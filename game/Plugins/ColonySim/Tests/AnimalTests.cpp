@@ -170,7 +170,7 @@ TEST_CASE("Animals: the map is filled with herds by the biome's density and spec
 
     // Only the temperate forest's wild animals, never domestic or zero-commonality ones.
     const std::set<std::string> allowed = {"Hare", "Squirrel", "Deer", "WildBoar", "Muffalo", "Alpaca",
-                                           "TimberWolf", "GrizzlyBear", "Cougar", "Boomalope"};
+                                           "TimberWolf", "GrizzlyBear", "Cougar", "Boomalope", "Horse"};
     std::set<std::string> seen;
     std::map<uint32_t, int> herdSizes;
     int grown = 0;

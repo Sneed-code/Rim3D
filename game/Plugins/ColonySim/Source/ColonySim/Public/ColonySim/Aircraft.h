@@ -175,6 +175,8 @@ struct AircraftSpec {
     float hitBound = 0.0f;           // the ball round all of them
     // The rider's seat over the skids (forward, left, up) and how near a pawn must stand to get on.
     float seat[3] = {0.0f, 0.0f, 0.95f};
+    // A ground vehicle's other seats (forward, left, up each): passengers who shoot their own guns (riding.md).
+    std::vector<float> seats;
     float mountReach = 3.0f;
     // The wreck's blast where it hits the ground.
     float crashBlastRadius = 4.0f;
@@ -300,8 +302,9 @@ public:
 
     // ---- Combat ----
     // The nearest of a bullet's step from (x0, y0, z0) to (x1, y1, z1) that meets a machine (`t` 0 to 1 along it);
-    // never its own shooter's machine.
-    bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id) const;
+    // never its own shooter's machine (nor `aboard`, the one the shooter sits in as a passenger).
+    bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id,
+                 uint32_t aboard = 0) const;
     void damage(uint32_t id, float amount, Entity by);
     // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
     void repair(uint32_t id, float amount);

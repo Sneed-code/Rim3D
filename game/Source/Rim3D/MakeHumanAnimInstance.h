@@ -340,6 +340,9 @@ struct FMakeHumanSeatNode : public FAnimNode_SkeletalControlBase
 
 	FBoneReference Pelvis;
 	FBoneReference Thigh[2], Calf[2], Foot[2];  // 0 left, 1 right
+	/** The back, bottom up: turned round over hips that stay in the seat when the body is turned to shoot (riding.md). */
+	TArray<FBoneReference> Spine;
+	FVector Chest = FVector(0.0, 1.0, 0.0);     // the way the body (its chest) faces in component space
 	bool bOn = false;
 	FVector Hip = FVector::ZeroVector;          // component space: the saddle's top under the hips
 	FVector Feet[2] = {FVector::ZeroVector, FVector::ZeroVector};  // the foot pads' tops
@@ -501,7 +504,7 @@ public:
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,
 				 const FVector& InHandL = FVector::ZeroVector, const FVector& InHandR = FVector::ZeroVector, const FVector& InForward = FVector::ForwardVector,
-				 const FVector& InUp = FVector::UpVector)
+				 const FVector& InUp = FVector::UpVector, bool bInHands = true, float InWeight = 1.0f)
 	{
 		bSeat = bOn;
 		SeatHip = InHip;
@@ -511,9 +514,13 @@ public:
 		SeatHand[1] = InHandR;
 		SeatForward = InForward;
 		SeatUp = InUp;
+		bSeatHands = bInHands;
+		SeatWeight = InWeight;
 	}
 	bool IsSeated() const { return bSeat; }
 	bool bSeat = false;
+	bool bSeatHands = true;  // both hands on the grips or the reins; false: they stay on the gun it shoots
+	float SeatWeight = 1.0f;  // how far into the seat it is: part of the way while climbing on or off (its clip shows the rest)
 	FVector SeatHip = FVector::ZeroVector;
 	FVector SeatFoot[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	FVector SeatHand[2] = {FVector::ZeroVector, FVector::ZeroVector};

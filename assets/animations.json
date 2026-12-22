@@ -917,6 +917,13 @@
       "source": "project files Mocap/clean/MountBike/MountBike.fbx"
     },
     {
+      "name": "MountBikeMirror",
+      "fbx": "game/Saved/Mocap/MountBikeMirror/MountBikeMirror.fbx",
+      "loop": false,
+      "comment": "MountBike the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/MountBikeMirror/MountBikeMirror.fbx"
+    },
+    {
       "name": "RideBike",
       "fbx": "game/Saved/Mocap/RideBike/RideBike.fbx",
       "loop": true,
@@ -931,11 +938,25 @@
       "source": "project files Mocap/clean/DismountBike/DismountBike.fbx"
     },
     {
+      "name": "DismountBikeMirror",
+      "fbx": "game/Saved/Mocap/DismountBikeMirror/DismountBikeMirror.fbx",
+      "loop": false,
+      "comment": "DismountBike the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/DismountBikeMirror/DismountBikeMirror.fbx"
+    },
+    {
       "name": "MountQuad",
       "fbx": "game/Saved/Mocap/MountQuad/MountQuad.fbx",
       "loop": false,
       "comment": "Video mocap (omni_34_quad_mount_ride, 2.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/MountQuad/MountQuad.fbx"
+    },
+    {
+      "name": "MountQuadMirror",
+      "fbx": "game/Saved/Mocap/MountQuadMirror/MountQuadMirror.fbx",
+      "loop": false,
+      "comment": "MountQuad the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/MountQuadMirror/MountQuadMirror.fbx"
     },
     {
       "name": "RideQuad",
@@ -952,11 +973,25 @@
       "source": "project files Mocap/clean/DismountQuad/DismountQuad.fbx"
     },
     {
+      "name": "DismountQuadMirror",
+      "fbx": "game/Saved/Mocap/DismountQuadMirror/DismountQuadMirror.fbx",
+      "loop": false,
+      "comment": "DismountQuad the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/DismountQuadMirror/DismountQuadMirror.fbx"
+    },
+    {
       "name": "EnterBuggy",
       "fbx": "game/Saved/Mocap/EnterBuggy/EnterBuggy.fbx",
       "loop": false,
       "comment": "Video mocap (omni_35_car_seat_enter_drive_exit, 3.0 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/EnterBuggy/EnterBuggy.fbx"
+    },
+    {
+      "name": "EnterBuggyMirror",
+      "fbx": "game/Saved/Mocap/EnterBuggyMirror/EnterBuggyMirror.fbx",
+      "loop": false,
+      "comment": "EnterBuggy the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/EnterBuggyMirror/EnterBuggyMirror.fbx"
     },
     {
       "name": "DriveBuggy",
@@ -971,6 +1006,13 @@
       "loop": false,
       "comment": "Video mocap (omni_35_car_seat_enter_drive_exit, 2.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/ExitBuggy/ExitBuggy.fbx"
+    },
+    {
+      "name": "ExitBuggyMirror",
+      "fbx": "game/Saved/Mocap/ExitBuggyMirror/ExitBuggyMirror.fbx",
+      "loop": false,
+      "comment": "ExitBuggy the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/ExitBuggyMirror/ExitBuggyMirror.fbx"
     },
     {
       "name": "EnterCockpit",
@@ -1308,11 +1350,25 @@
       "source": "project files Mocap/clean/MountHorse/MountHorse.fbx"
     },
     {
+      "name": "MountHorseMirror",
+      "fbx": "game/Saved/Mocap/MountHorseMirror/MountHorseMirror.fbx",
+      "loop": false,
+      "comment": "MountHorse the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/MountHorseMirror/MountHorseMirror.fbx"
+    },
+    {
       "name": "DismountHorse",
       "fbx": "game/Saved/Mocap/DismountHorse/DismountHorse.fbx",
       "loop": false,
       "comment": "Video mocap (omni_74_dismount_horse_trim, 4.4 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/DismountHorse/DismountHorse.fbx"
+    },
+    {
+      "name": "DismountHorseMirror",
+      "fbx": "game/Saved/Mocap/DismountHorseMirror/DismountHorseMirror.fbx",
+      "loop": false,
+      "comment": "DismountHorse the other way round, made by tools/mocap/mirror_clip.py (docs/design/riding.md).",
+      "source": "project files 7n9xzd/clips/DismountHorseMirror/DismountHorseMirror.fbx"
     },
     {
       "name": "PairProposal",

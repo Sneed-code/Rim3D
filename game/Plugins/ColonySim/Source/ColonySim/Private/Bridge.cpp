@@ -112,9 +112,9 @@ const char* bridgeLateCommandName() {
     } else if constexpr (std::is_same_v<Type, SetColonistTraitsCommand>) {
         return "SetColonistTraits";
     } else {
-        // FocusCommand and SetFightResponseCommand are named before the visit (commandName).
+        // FocusCommand, RideCommand and SetFightResponseCommand are named before the visit (commandName).
         static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
-                          std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand>,
+                          std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, RideCommand> || std::is_same_v<Type, SetFightResponseCommand>,
                       "name every command type");
         return std::is_same_v<Type, SetLandingZoneCommand> ? "SetLandingZone" : "RerollColonist";
     }
@@ -123,6 +123,9 @@ const char* bridgeLateCommandName() {
 }  // namespace
 
 const char* commandName(const Command& command) {
+    if (std::holds_alternative<RideCommand>(command)) {
+        return "Ride";  // outside the chain below (MSVC's nesting limit)
+    }
     if (std::holds_alternative<FocusCommand>(command)) {
         return "Focus";
     }

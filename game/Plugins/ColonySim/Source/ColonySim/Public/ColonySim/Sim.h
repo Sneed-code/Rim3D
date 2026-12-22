@@ -112,6 +112,7 @@ class Facilities;
 class BinderSystem;
 class SpecialWork;
 class AircraftSystem;
+class RidingSystem;
 class QuestSystem;
 class ShipSystem;
 class CaravanSystem;
@@ -649,6 +650,10 @@ public:
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
+    // Riding animals and ground vehicles (docs/design/riding.md).
+    RidingSystem& riding() { return *riding_; }
+    const RidingSystem& riding() const { return *riding_; }
+
     // Taming, training, animal zones and pens (docs/design/husbandry.md).
     Husbandry& husbandry() { return *husbandry_; }
     // Fire, burning pawns, burnt ground and the home area (docs/design/fire.md).
@@ -920,6 +925,11 @@ private:
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
     // Transport pods (PodArrivals.cpp): PodCommand, and landing the flights that came down this step.
+    void applyRideCommand(const RideCommand& command, uint64_t id);  // SimRiding.cpp
+    // The mounts and vehicles a raid brings (its faction's `raidMounts`).
+    void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
+    void setUpRiding();
+    void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
@@ -1058,6 +1068,7 @@ private:
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md

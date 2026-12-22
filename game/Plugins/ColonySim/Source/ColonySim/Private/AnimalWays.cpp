@@ -12,6 +12,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -398,13 +399,13 @@ void AnimalSystem::notice() {
             continue;
         }
         const Kind* kind = kindOf(e);
-        if (kind == nullptr || !a->started || !a->wild) {
+        if (kind == nullptr || !a->started || !a->wild || reg.all_of<Mount>(e)) {
             continue;
         }
         if (kind->predator) {
             if (a->mode != AnimalMode::Sleep && a->mode != AnimalMode::Feast && a->mode != AnimalMode::Gorge && a->burrow == BurrowPhase::None) {
                 const float radius = a->mode == AnimalMode::Stalk ? rules_.noticeStalker
-                                     : (a->mode == AnimalMode::Chase || a->mode == AnimalMode::Fight) ? rules_.noticeChase
+                                     : (a->mode == AnimalMode::Chase || a->mode == AnimalMode::Fight || a->mode == AnimalMode::Roar) ? rules_.noticeChase
                                                                                                      : rules_.noticePredator;
                 threats.push_back(Threat{pos.x, pos.y, pos.level, radius, bodySize(e)});
             }
@@ -555,7 +556,7 @@ void AnimalSystem::fearFire(const std::map<int, FireCell>& fires) {
     };
     std::vector<Scared> scared;
     for (const auto [e, a, pos] : reg.view<Animal, const Position>().each()) {
-        if (!a.started || a.temper != AnimalTemper::Calm || pos.level != 0 || a.burrow != BurrowPhase::None ||
+        if (!a.started || a.temper != AnimalTemper::Calm || pos.level != 0 || a.burrow != BurrowPhase::None || reg.all_of<Mount>(e) ||
             a.mode == AnimalMode::Flee || a.mode == AnimalMode::Seized || a.mode == AnimalMode::Leave) {
             continue;
         }
@@ -598,7 +599,7 @@ void AnimalSystem::fearFire(const std::map<int, FireCell>& fires) {
         }
         Rng rng = waysRngFor(seed_, s.e, now);
         wake(s.e);
-        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Stalk || a.mode == AnimalMode::Fight) {
+        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Stalk || a.mode == AnimalMode::Fight || a.mode == AnimalMode::Roar) {
             a.enemy = kNoEntity;
         }
         startFlee(s.e, a, *kind, s.x, s.y, rng, 1.0f, 0.0f, a.wild ? 1 : 0);

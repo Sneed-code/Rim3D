@@ -145,6 +145,26 @@ struct ThingView {
     HangView hang;
     // Riding a flying machine (docs/design/aircraft.md): its id (0 none); x, y and z are its seat, posture Sit.
     uint32_t riding = 0;
+    // Riding (docs/design/riding.md). A rider: the animal under it (`mount`) or the ground vehicle (`riding`) and its
+    // `rideSeat` there (0 the wheel); z is the seat, posture Sit, facingX/Y the way the mount points, `twist` how far its body is turned
+    // from that to shoot (radians, left positive), `rideWind` the animal's gallop left (0 to 1). An animal under a rider:
+    // who that is (`mountedBy`).
+    Entity mount = kNoEntity;
+    Entity mountedBy = kNoEntity;
+    uint8_t rideSeat = 0;
+    float twist = 0.0f;
+    float rideWind = 1.0f;
+    // Getting on (`climbing` 1: the mount as above, the pawn's own place already the seat) or off (-1: it stands beside
+    // `climbMount` or `climbCraft`, whose seat `rideSeat` it left): `climbShare` 0 to 1 of the way through, `climbSide`
+    // which side of the mount (1 its left, -1 its right), getting on also where it stood. An animal with a saddle on: `tacked`.
+    int8_t climbing = 0;
+    int8_t climbSide = 1;
+    float climbShare = 0.0f;
+    float climbFromX = 0.0f;
+    float climbFromY = 0.0f;
+    Entity climbMount = kNoEntity;
+    uint32_t climbCraft = 0;
+    bool tacked = false;
     // A worn jump pack's fuel (aircraft.md "Jump pack"): 0 to 1 of a full tank, -1 without one; `jumpPackJumps` the
     // leaps left in it.
     float jumpPackFuel = -1.0f;

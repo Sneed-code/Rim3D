@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 
@@ -68,6 +69,9 @@ void b21Mount(Sim& sim, uint32_t id, Entity pawn) {
     m.pawn = pawn;
     sim.submit(m);
     sim.step();
+    for (int i = 0; i < 300 && sim.riding().boarding(pawn); ++i) {
+        sim.step();  // climbing on takes a moment (docs/design/riding.md)
+    }
 }
 
 void b21Pilot(Sim& sim, PilotCommand p, int steps) {

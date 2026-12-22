@@ -18,6 +18,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "ShooterFeelSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/BodyMotion.h"
@@ -332,7 +333,7 @@ bool AProtagonistPawn::TryJet()
 	const USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Actor = Pawns && Thing != colony::kNoEntity ? Pawns->FindPawn(Thing) : nullptr;
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
-	if (!Actor || !View || View->jumpPackFuel <= 0.0f || View->riding != 0 || Bridge->GetSpeed() == 0)
+	if (!Actor || !View || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || Bridge->GetSpeed() == 0)
 	{
 		return false;
 	}
@@ -361,7 +362,7 @@ void AProtagonistPawn::TickJetAim()
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge && Bridge->GetSim() ? Bridge->GetCurrentSnapshot().find(Thing) : nullptr;
 	APlayerController* PC = GetPlayerController();
-	if (!View || !PC || View->jumpPackFuel <= 0.0f || View->riding != 0 || View->downed || View->dead)
+	if (!View || !PC || View->jumpPackFuel <= 0.0f || RideDraw::Rides(*View) || View->downed || View->dead)
 	{
 		StopJetAim();
 		return;
