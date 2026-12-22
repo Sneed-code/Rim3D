@@ -166,7 +166,7 @@ TEST_CASE("Bills: the recipes in the data are RimWorld's simple meal, four at on
     const Recipe* fine = bills.recipe(defs.idOf("Recipes", "CookMealFine"));
     BILLS_REQUIRE(fine != nullptr);
     CHECK(fine->work == doctest::Approx(648.0f));  // 450 ticks
-    CHECK(fine->minSkill == 6);
+    CHECK(fine->minSkill == 5);  // sneed 2026-12-15 (RimWorld 6)
     CHECK(fine->ingredients.size() == 2);
 
     // The meals are food a hungry pawn picks: simple and fine tiers, nutrition 0.9, stacks of 10.
@@ -254,7 +254,11 @@ TEST_CASE("Bills: a cook fetches ten berries, cooks one simple meal and the bill
     CHECK(events.done == 1);
     CHECK(events.ended == 1);
     CHECK(billsItemTotal(sim, "RawBerries") == 15);  // 0.5 nutrition is 10 berries
-    CHECK(sim.jobs().bills().billsOf(stove)->bills.empty());  // "do 1 time" removes itself
+    // "Do 1 time" is done: it stays on the list at 0, red in the panel, and asks for nothing more (sneed 2026-12-15).
+    BILLS_REQUIRE(sim.jobs().bills().billsOf(stove)->bills.size() == 1);
+    CHECK(sim.jobs().bills().billsOf(stove)->bills[0].count == 0);
+    CHECK(sim.jobs().bills().billsOf(stove)->bills[0].ordered == 1);
+    CHECK_FALSE(sim.jobs().bills().shouldDo(sim.jobs().bills().billsOf(stove)->bills[0]));
     sim.stepMany(200);
     CHECK(billsItemsOnMap(sim, "MealSimple") == 1);  // and nothing more is cooked
     CHECK(sim.stats().failedJobs == 0);
@@ -317,7 +321,7 @@ TEST_CASE("Bills: with too little to cook nothing happens, and the cook starts w
 }
 
 TEST_CASE("Bills: the repeat modes - times, until you have, forever") {
-    // Do 3 times: three meals from thirty berries, then the bill is gone.
+    // Do 3 times: three meals from thirty berries, then the bill is done (it stays, at 0).
     {
         Sim sim = billsSim();
         const Entity stove = billsSpawn(sim, "FueledStove", kBillsStoveCell);
@@ -327,7 +331,7 @@ TEST_CASE("Bills: the repeat modes - times, until you have, forever") {
         BillsEventCount events;
         BILLS_REQUIRE(billsRunUntil(sim, 8000, [&] {
                           events.look(sim);
-                          return sim.jobs().bills().billsOf(stove)->bills.empty();
+                          return sim.jobs().bills().billsOf(stove)->bills[0].count == 0;
                       }) >= 0);
         CHECK(billsItemsOnMap(sim, "MealSimple") == 3);
         CHECK(events.done == 3);
@@ -408,11 +412,11 @@ TEST_CASE("Bills: a better Cooking skill cooks faster, and a bill nobody is skil
     const int unskilled = timeFor(0);
     BILLS_REQUIRE(skilled > 0);
     BILLS_REQUIRE(unskilled > 0);
-    // 432 s of work at speed 1.6 against 0.6, walking aside.
+    // 432 s of work at speed 2 against 1 (sneed 2026-12-15: 1 + 5% a level), walking aside.
     CHECK(skilled < 400);
-    CHECK(unskilled > 2 * skilled);
+    CHECK(unskilled > 1.4 * skilled);
 
-    // Fine meals need Cooking 6, and the second ingredient (meat) isn't in the data yet, so use a
+    // Fine meals need Cooking 5, and the second ingredient (meat) isn't in the data yet, so use a
     // test item with the category: a cook of skill 3 must not take the bill even with everything there.
     Sim sim = billsSim();
     const Entity stove = billsSpawn(sim, "FueledStove", kBillsStoveCell);

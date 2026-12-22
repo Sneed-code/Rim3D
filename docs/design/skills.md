@@ -62,6 +62,27 @@ then eases back at the usual 8 an hour). `JobSystem::activeSkill(pawn)` says whi
 uses (empty for none); `MoodSystem` is given it with `setActiveSkill`. The colonist panel shows the
 thought like any other (`MoodSystem::thoughts`).
 
+## What a skill does (sneed 2026-12-15)
+
+Every work skill is linear: **speed = 1 + 0.05 x level**, so level 20 works twice as fast as 0 (the numbers live in
+WorkRules, ConstructionRules and BillRules).
+
+| Skill | Effect |
+| --- | --- |
+| Mining | mining and digging (earthworks) speed; yield `1 + 0.025 x level`; carries `2 kg x level` more and the load's slowdown is `2% x level` less (CarryRules `skillKgPerLevel`, `skillSlowdownCutPerLevel`) |
+| Plants | sowing, cutting and harvesting speed; harvest yield `1 + 0.05 x level` |
+| Construction | building, deconstructing, repairing and sapping speed; gear repair material `-2.5% x level` (RepairRules `costCut*`); a building's `constructionSkillPrerequisite` (RimWorld's numbers, 85 buildings) must be met to build it |
+| Cooking | cooking speed; fine meals need 5, lavish 10 |
+| Crafting (and every bill's skill) | work speed; the recipe's `minSkill` (components 8...) |
+| Animals | taming chance `tier base x (1 + 0.05 x level)`; a dangerous animal's attack chance after a failed try `0.1 / (1 + 0.05 x level)` (`husbandry.md`) |
+
+**Quality is capped by skill** (CraftingRules `qualityCapBySkill`): normal at 0-4, good from 5, excellent from 10,
+masterwork from 15. An inspiration's shift never passes the cap; legendary comes only from schematic upgrades (not made
+yet, BACKLOG). **Meals**: a fine meal is +3 mood for a day, a lavish one +5 (Thoughts `extendsDuration`: another adds a
+day to what is left), and while the memory lasts wounds heal 20% / 35% faster (`healFactor`, `HealthSystem::mealHealFactor`;
+an Ascetic, who has no such memory, gets neither). **The protagonist starts every skill at 0** (PawnGenRules
+`protagonistSkillLevel`).
+
 ## Saving
 
 `SkillRecord::xpToday` is new: `colonists` section version 2 (older files load with 0). It is in

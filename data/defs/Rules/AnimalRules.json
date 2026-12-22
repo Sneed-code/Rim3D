@@ -40,6 +40,7 @@
     "revengeSteps": 300,
     "manhunterSight": 45,
     "chaseGiveUp": 60,
+    "revengeGiveUp": 100,
     "huntChaseSteps": 1200,
     "preyFleeSpeed": 0.8,
     "huntCooldown": 900,
@@ -56,7 +57,7 @@
              "nocturnalStartHour", "nocturnalEndHour", "nocturnal", "edgeReach", "leaveChance", "entryChance",
              "underTarget", "overTarget", "areaPerDensity", "groupSpread", "startClearRadius", "corpseDays", "startAgeMax",
              "scareRadius", "fleeDistance", "fleeSteps", "herdAlert", "manhunterChanceFlagged", "manhunterChancePredator",
-             "manhunterChanceOther", "manhunterSteps", "revengeSteps", "manhunterSight", "chaseGiveUp", "huntChaseSteps", "preyFleeSpeed",
+             "manhunterChanceOther", "manhunterSteps", "revengeSteps", "manhunterSight", "chaseGiveUp", "revengeGiveUp: sneed 2026-12-15, an animal fighting back gives up 100 m from its enemy", "huntChaseSteps", "preyFleeSpeed",
              "huntCooldown", "huntLook", "predatorHungryBelow", "huntRadius", "preyMaxRatio", "loneRadius", "gorgeSteps", "seizedSteps"]
   }
 ]
