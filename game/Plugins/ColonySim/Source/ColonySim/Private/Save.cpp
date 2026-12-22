@@ -7357,6 +7357,10 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         if (drugs != from.drugs_->states().end()) {
             to.drugs_->states()[there] = drugs->second;
         }
+        const auto talents = from.talents_->states().find(idOf[i].first);
+        if (talents != from.talents_->states().end()) {
+            to.talents_->states()[there] = talents->second;
+        }
     }
     for (const auto& [here, there] : idOf) {
         (void)here;
@@ -7377,6 +7381,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.caravans_->forget(e);
         from.pods_->forget(e);
         from.drugs_->states().erase(e);
+        from.talents_->states().erase(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -7531,6 +7536,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.moodWealthAt = sim.mood_->wealthAt();
     d.travel = sim.travel_->state();
     for (const auto& [pawn, s] : sim.talents_->states()) {
+        if (!sim.things_->exists(pawn)) {
+            continue;  // a pawn that is gone: the load would forget it anyway
+        }
         d.talentPawns.push_back(pawn);
         d.talentXp.push_back(s.xp);
         d.talentNames.emplace_back();

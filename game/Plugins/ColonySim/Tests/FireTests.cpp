@@ -856,6 +856,10 @@ TEST_CASE("Fire: nobody goes into a burning room for a meal, and a fire there is
     FIRE_REQUIRE(lit);
     const JobTarget flames{kNoEntity, CellPos{12, 14, 0}};
     CHECK_FALSE(f.sim.jobs().avoiding(pawn, flames));
+    // A wall is in no room itself, but mending one means standing in that heat.
+    const JobTarget wall{f.sim.map().buildingAt(CellPos{10, 13, 0}), CellPos{}};
+    FIRE_REQUIRE(wall.thing != kNoEntity);
+    CHECK(f.sim.jobs().avoiding(pawn, wall));
     const DefId heatstroke = f.sim.defs().idOf("Hediffs", "Heatstroke");
     f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
     CHECK(f.sim.jobs().avoiding(pawn, flames));
