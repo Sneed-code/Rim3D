@@ -3,6 +3,7 @@
 // covers the whole game on its real data, which is where a system that keeps state outside the
 // save, a value worked out at the end of a step and not saved, or a reference held across the
 // destruction of another thing shows up. Each case found a bug that SaveTests could not see.
+#include "ColonySim/Animals.h"
 #include "ColonySim/Battlefield.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -211,4 +212,49 @@ TEST_CASE("Save: a pawn at death's door when the game is saved dies in the next 
         CHECK(std::any_of(each->events().begin(), each->events().end(), [&](const Event& e) { return e.type == EventType::PawnDied && e.thing == pawn; }));
     }
     CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("Save: a missile from afar picks the same colonist, and a scared herd runs the same way, after a load") {
+    // The colonists and the herd were taken in the order they lay in memory, which a load changes (soak, boreal forest 256
+    // seed 11 day 3: the missile came down on somebody else).
+    for (const uint64_t seed : {uint64_t{3}, uint64_t{4}, uint64_t{5}, uint64_t{6}}) {
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 96;
+        settings.flatMap = true;
+        Sim sim(settings, saveSoakDefs());
+        entt::registry& reg = sim.things().registry();
+        std::vector<Entity> people;
+        std::vector<Entity> herd;
+        for (int i = 0; i < 6; ++i) {
+            people.push_back(sim.things().spawn("Human", CellPos{12 + 8 * i, 20, 0}));
+            reg.emplace<Colonist>(people.back());
+            herd.push_back(sim.things().spawn("Deer", CellPos{30 + 2 * i, 60, 0}));
+        }
+        sim.stepMany(2);
+        for (const Entity deer : herd) {
+            reg.get<Animal>(deer).herd = 7;
+        }
+        // Somebody and some deer gone: the last ones take their places in memory.
+        sim.things().destroy(people.front());
+        sim.things().destroy(herd.front());
+        SaveLoadResult loaded = loadSim(saveSim(sim), saveSoakDefs());
+        CHECK_MESSAGE(loaded.error.empty(), loaded.error);
+        if (loaded.sim == nullptr) {
+            return;
+        }
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        for (Sim* each : {&sim, loaded.sim.get()}) {
+            each->animals().hurt(herd[2], people[2]);
+            each->submit(FireIncidentCommand{"CruiseMissileStrike", 0.0f});
+            each->step();
+            CHECK(std::any_of(each->events().begin(), each->events().end(), [](const Event& e) { return e.type == EventType::MissileLaunched; }));
+        }
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        for (const Entity deer : herd) {
+            if (reg.valid(deer)) {
+                CHECK(reg.get<Animal>(deer).mode == AnimalMode::Flee);
+            }
+        }
+    }
 }
