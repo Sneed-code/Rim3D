@@ -1427,6 +1427,7 @@ namespace
 		{
 			FString Base = Mesh->GetSkeletalMeshAsset() ? Mesh->GetSkeletalMeshAsset()->GetName() : FString();
 			Base.RemoveFromStart(TEXT("SK_MH_"));
+			Base = MakeHumanBaseOf(Base);  // the MetaHuman-layout head wears the base's grown hair
 			// Under a drawn hat or helmet (or with -CreatorHairHat) the under-a-hat version: pressed flat above the brim, hanging below it.
 			FStrandHairTint Tint;
 			Tint.Ombre = P.HairOmbre;
