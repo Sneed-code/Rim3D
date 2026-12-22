@@ -114,7 +114,9 @@ key is the step's own inputs plus the keys of the steps it comes after or reads 
 is in the cache, the files are copied back instead (`copied from the art cache` in the log): the PC queue's warm test
 copy and the game update after a merge reuse each other's Blender work. Each update also stores up-to-date output the
 cache doesn't have yet; `--seed-art-cache` does only that. The newest 2 keys of each step are kept. Give a new slow
-Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept).
+Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept). A step that rebuilds only
+the part of its output whose inputs changed (hair-grow) also needs `"cacheWhole": true`: it keeps every file in its
+`cacheDirs`, because the part it wrote here alone would leave a copy that is further behind with old files under new keys.
 
 ## Stopping an update part way
 

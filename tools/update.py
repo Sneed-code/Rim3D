@@ -1067,11 +1067,16 @@ def cache_listing(step, root=None):
 
 
 def cache_store(step, key, before, root=None, cache=None):
-    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many."""
+    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many.
+    A step with "cacheWhole" (one that rebuilds only part of its output, like hair-grow) keeps every file in its
+    cacheDirs: what it wrote this time is only the part that changed here, and a copy that is further behind would get
+    the new keys with the old rest (2026-12-22)."""
     root = Path(root or ROOT)
     import shutil
     cache = Path(cache or ART_CACHE)
     after = cache_listing(step, root)
+    if step.get("cacheWhole"):
+        before = {}
     wrote = sorted(f for f, v in after.items() if before.get(f) != v)
     home = cache / step["name"]
     tmp = home / f".{key}.tmp"
