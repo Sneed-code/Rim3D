@@ -462,6 +462,10 @@ const char* eventTypeName(EventType type) {
         case EventType::WeaponSwitched: return "WeaponSwitched";
         case EventType::PlantSown: return "PlantSown";
         case EventType::Letter: return "Letter";
+        case EventType::SiteEntered: return "SiteEntered";
+        case EventType::SiteClueRead: return "SiteClueRead";
+        case EventType::SiteItemTaken: return "SiteItemTaken";
+        case EventType::SiteCleared: return "SiteCleared";
         case EventType::FireStarted: return "FireStarted";
         case EventType::FireOut: return "FireOut";
         case EventType::PawnCaughtFire: return "PawnCaughtFire";
@@ -512,6 +516,8 @@ const char* eventTypeName(EventType type) {
         case EventType::QuestExpired: return "QuestExpired";
         case EventType::QuestCompleted: return "QuestCompleted";
         case EventType::QuestFailed: return "QuestFailed";
+        case EventType::StoryStepDone: return "StoryStepDone";
+        case EventType::StoryLogFound: return "StoryLogFound";
         case EventType::InspirationStarted: return "InspirationStarted";
         case EventType::InspirationEnded: return "InspirationEnded";
         case EventType::ShipReactorStarted: return "ShipReactorStarted";

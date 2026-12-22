@@ -28,7 +28,11 @@ struct GameTime;
 // accepts or declines it (RimWorld's quest tab). Four kinds need no world travel: Refugees (people run to the colony with
 // raiders behind them), Wanderer (one person asks to join), Stash (a cache of goods is dropped for the colony) and Defend (a
 // raid is coming; beat it and be paid). The narrator offers quests through `QuestSystem::offer` / `offerRandom`, or the
-// QuestCommand "offer". Unreal does not include this header: it reads `quests` from the snapshot and sends QuestCommand.
+// QuestCommand "offer".
+//
+// The main story (docs/design/story.md) is made of quests of the kind Story: a chain of chapters, each a list of steps
+// (build something, grow food, reach a place, read what is there). A chapter begins by itself when the one before it is done,
+// is never offered, declined or timed out, and doesn't count against the limits above. Unreal does not include this header: it reads `quests` from the snapshot and sends QuestCommand.
 
 enum class QuestState : uint8_t {
     Offered,    // waiting for the player's answer
@@ -62,12 +66,73 @@ struct Quest {
         int count = 0;
     };
     std::vector<Reward> rewards;
+    // Story: which of the def's `steps` are done (once done, they stay done), and when the newest one opened.
+    std::vector<uint8_t> stepsDone;
+    std::vector<int> stepsHave;  // how far each is, as last counted (counting looks at every building)
+    int64_t stepAt = 0;
+};
+
+// Something written that the player has found (a StoryLogs def): a ship's log, or an entry of the Cold Primer.
+struct FoundLog {
+    std::string name;  // StoryLogs defName
+    int64_t at = 0;    // game second
+    bool read = false;
+};
+
+// A place the story needs (the `sites` of a Story quest's def), as the quests ask the site system for it, and how it stands.
+// The quests know places only through these two, by key, so they run without a site system too (tests).
+struct StorySiteAsk {
+    std::string key;     // the place's own name for good, "story.long_mercy"
+    std::string kind;    // CrashedShip, Bunker, Temple, HiddenLab
+    std::string label;
+    std::string guards;  // Remnant, Pirate, Chitinid, None; empty for any
+    float threatPoints = 0.0f;
+    bool home = false;   // on the colony's own map, between minDistance and maxDistance metres from its middle
+    float minDistance = 0.0f;
+    float maxDistance = 0.0f;
+    int minHops = 1;     // else on another world tile this many steps away
+    int maxHops = 3;
+    struct Item {
+        std::string id;
+        std::string thing;
+        int count = 1;
+    };
+    struct Clue {
+        std::string id;  // StoryLogs defName
+        std::string title;
+        std::string text;
+    };
+    std::vector<Item> items;
+    std::vector<Clue> clues;
+};
+
+struct StorySiteState {
+    int tile = -1;          // its world tile; -1 for a game with no world
+    bool placed = false;    // x, y and radius are known (its map exists)
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    bool home = false;      // it is on the colony's own map
+    bool entered = false;
+    bool cleared = false;
+    std::vector<std::string> cluesRead;
+    std::vector<std::string> itemsTaken;
+};
+
+// One step of a Story quest as the player sees it.
+struct StoryStepView {
+    std::string label;
+    bool done = false;
+    int have = 0;
+    int need = 1;
 };
 
 // Everything the quests keep between steps; saved as a whole (Save.cpp).
 struct QuestSystemState {
     std::vector<Quest> quests;  // in id order, finished ones included (the newest `historyKept` of them)
     uint32_t next = 1;
+    bool storyBegun = false;     // the story's first chapter has started (or was found to be missing)
+    std::vector<FoundLog> logs;  // in the order they were found
 };
 
 // The numbers (QuestRules in data/defs/Rules/QuestRules.json). All ours: RimWorld's quests are far more varied.
@@ -110,6 +175,42 @@ public:
     bool accept(uint32_t id, std::string& error);
     bool decline(uint32_t id, std::string& error);
 
+    // ---- The main story (Story.cpp) -------------------------------------------------------------
+
+    using SiteMaker = std::function<bool(const StorySiteAsk& ask, std::string& error)>;     // asking twice for one key is fine
+    using SiteReader = std::function<bool(const std::string& key, StorySiteState& out)>;    // false: no such place yet
+    using FoodCounter = std::function<int()>;                                               // cells with a sown crop in them
+    using XpGiver = std::function<void(int64_t amount)>;                                    // to the main character
+    void setSites(SiteMaker maker, SiteReader reader) { siteMaker_ = std::move(maker); siteReader_ = std::move(reader); }
+    void setCropCounter(FoodCounter counter) { cropCounter_ = std::move(counter); }
+    void setXpGiver(XpGiver giver) { xpGiver_ = std::move(giver); }
+    // The scenario's first chapter (a Quests defName; empty for no story). It begins on the first step of the clock, also in
+    // a save from before there was a story.
+    void setStory(std::string first);
+    // While a new game is set up: asks for the places marked `fromStart`, so they are there from the first day.
+    void prepareStory();
+    // Starts a chapter now (dev and tests). False, with a reason, if it is not one or has been started before.
+    bool beginStory(const std::string& kind, std::string& error);
+    // Marks every step of the chapter under way as done (dev and smoke tests).
+    bool advanceStory(std::string& error);
+    // The chapter with this Quests defName is finished: what talents and later chapters ask.
+    bool storyDone(const std::string& kind) const;
+    // The chapter under way; nullptr when there is none.
+    const Quest* storyQuest() const;
+    // The steps of a Story quest the player can see now: all of them, or up to the first unfinished one when they are in order.
+    std::vector<StoryStepView> storySteps(const Quest& quest) const;
+    // The place its current step is about; false when it has none (or it is not known yet).
+    bool storySite(const Quest& quest, StorySiteState& out, std::string& label) const;
+    // Every place of the story that exists by now, whichever chapter is open (the wreck smokes from the first day).
+    struct StoryPlace {
+        std::string key;
+        std::string label;
+        StorySiteState state;
+    };
+    std::vector<StoryPlace> storyPlaces() const;
+    // The player has opened a found log.
+    bool readLog(const std::string& name, std::string& error);
+
     // Runs once a step: offers lapse, raids are sent when their time comes, active quests are checked for success or failure.
     void step();
 
@@ -128,6 +229,17 @@ private:
     bool launchRaid(Quest& quest);
     bool alive(Entity pawn) const;
     bool peopleArrive(Quest& quest, int count);
+    bool isStory(const Quest& quest) const;
+    int countOrdinary(QuestState state) const;
+    bool askSites(const Def& def, bool onlyFromStart) const;
+    void giveLogs(const Def& def, const char* list);
+    void giveLog(const std::string& name);
+    int stepHave(const Def& def, size_t step) const;
+    int stepNeed(const Def& def, size_t step) const;
+    void stepStory(Quest& quest);
+    void finishStory(uint32_t id);
+    void startFollowUp(const std::string& kind);
+    void letter(const Def& def, const std::string& text, int kind, const Quest* quest);
 
     Things& things_;
     Map& map_;
@@ -140,6 +252,12 @@ private:
     QuestRules rules_;
     QuestSystemState state_;
     JoinMaker joinMaker_;
+    std::string story_;
+    std::vector<std::pair<std::string, std::string>> storyPlaceNames_;  // key, label of every chapter's places
+    SiteMaker siteMaker_;
+    SiteReader siteReader_;
+    FoodCounter cropCounter_;
+    XpGiver xpGiver_;
     std::vector<Event>* events_ = nullptr;
 };
 

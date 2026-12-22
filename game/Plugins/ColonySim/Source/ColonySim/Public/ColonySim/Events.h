@@ -223,6 +223,16 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    // The main story (docs/design/story.md).
+    StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
+    StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
+    // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
+    // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
+    // `cell` is then 0, 0.
+    SiteEntered,     // one of the player's people walked in, the first time
+    SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
+    SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
+    SiteCleared,     // the deepest room was reached and no guard is left standing
 };
 
 // What stopped a projectile (ProjectileHit).

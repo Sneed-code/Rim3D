@@ -59,6 +59,7 @@ namespace
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
 			{ERim3DAction::Inventory, TEXT("Inventory"), TEXT("Inventory"), TEXT("Other"), EKeys::I},
+			{ERim3DAction::CharacterProfile, TEXT("CharacterProfile"), TEXT("Your character: gear, health, skills, talents (pauses)"), TEXT("Other"), EKeys::P},
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
 			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
@@ -245,7 +246,7 @@ namespace
 			return true;
 		}
 		return bKeyBindGameBlocked && Action != ERim3DAction::BuildMode && Action != ERim3DAction::Inventory &&
-			Action != ERim3DAction::EventsWindow;  // (I closes the inventory window that blocked them)
+			Action != ERim3DAction::EventsWindow && Action != ERim3DAction::CharacterProfile;  // (I and P close the window that blocked them)
 	}
 }
 

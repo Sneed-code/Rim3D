@@ -432,7 +432,7 @@ bool USimSubsystem::ViewMap(int32 Tile)
 	}
 	ViewedTile = Tile;
 	++SimGeneration;
-	ViewedSim()->writeSnapshot(Current);
+	WriteViewedSnapshot(Current);
 	Previous = Current;
 	BlendAlpha = 0.0f;
 	UE_LOG(LogColonySim, Display, TEXT("Viewing %s"), Tile < 0 ? TEXT("the colony's map") : *FString::Printf(TEXT("the map of tile %d"), Tile));
@@ -582,7 +582,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 			{
 				Swap(Previous, Current);  // the old newest becomes the one before it
 			}
-			ViewedSim()->writeSnapshot(Index == Steps - 1 ? Current : Previous);
+			WriteViewedSnapshot(Index == Steps - 1 ? Current : Previous);
 			SnapshotMs += (FPlatformTime::Seconds() - SnapshotStart) * 1000.0;
 		}
 	}
@@ -604,6 +604,15 @@ void USimSubsystem::RunSteps(int64 Steps)
 	MaybeAutosave();
 }
 
+void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
+{
+	ViewedSim()->writeSnapshot(Out);
+	if (ViewedSim() != Sim.get())
+	{
+		Sim->writeQuests(Out);  // the quests and the story are the colony's, wherever you are
+	}
+}
+
 void USimSubsystem::HandleEvents()
 {
 	// The colony's events, then the viewed map's own when it is another (its sounds, failures and deaths).
@@ -614,9 +623,17 @@ void USimSubsystem::HandleEvents()
 	}
 	if (ViewedSim() != Sim.get())
 	{
+		const colony::DefId Record = Defs ? Defs->idOf("Things", "SiteRecord") : colony::DefId{};
 		for (const colony::Event& Event : ViewedSim()->events())
 		{
-			All.push_back(&Event);
+			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
+			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared ||
+				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
+			if (!bTold)
+			{
+				All.push_back(&Event);
+			}
 		}
 	}
 	for (const colony::Event* EventPtr : All)

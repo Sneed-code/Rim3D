@@ -4,6 +4,7 @@
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Random.h"
@@ -222,7 +223,7 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
             return a.cell.x != b.cell.x ? a.cell.x < b.cell.x : a.cell.y < b.cell.y;
         });
         for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.all_of<Toppled>(chair)) {
+            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.any_of<Toppled, Unowned>(chair)) {
                 continue;
             }
             const CellRect rect = footprint.rect();
@@ -261,7 +262,7 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
     const bool atTable = flagPath == "building.isTable";
     if (atTable) {
         for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.all_of<Toppled>(chair)) {
+            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.any_of<Toppled, Unowned>(chair)) {
                 continue;
             }
             const CellRect rect = footprint.rect();
@@ -293,7 +294,7 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
 
     // A game at a building: a free cell beside it.
     for (const auto [building, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (!isTheBuilding(thing.def) || !things_.spawned(building)) {
+        if (!isTheBuilding(thing.def) || !things_.spawned(building) || reg.all_of<Unowned>(building)) {
             continue;
         }
         const int usersMax = std::min(activity.usersMax, std::max(1, static_cast<int>(defs_.get(thing.def).integer("building.maxSimultaneousUsers", activity.usersMax))));

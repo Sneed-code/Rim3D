@@ -221,7 +221,11 @@ TEST_CASE("Trade: a ship arrives with stock and silver, stays 16 hours and leave
     CHECK(snapshot.visits[0].faction == "FrayCompact");
     CHECK(snapshot.visits[0].kind == static_cast<uint8_t>(VisitKind::Orbital));
     CHECK_FALSE(snapshot.visits[0].stock.empty());
-    CHECK(snapshot.goodwill.size() == trdDefs()->idsOfKind("Factions").size());
+    size_t known = 0;  // every faction but a secret one (the main story's Vigil)
+    for (const DefId faction : trdDefs()->idsOfKind("Factions")) {
+        known += trdDefs()->get(faction).flag("secret") ? 0 : 1;
+    }
+    CHECK(snapshot.goodwill.size() == known);
     // It goes when its time is up.
     sim.stepMany(16 * 3600 + 30);
     CHECK(sim.trade().find(id) == nullptr);

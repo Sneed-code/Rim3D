@@ -148,3 +148,6 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   a creator morph (care for anatomy, clothes fitting and gore).
 
 - City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.
+
+- Main story, chapters 4 to 6 (`docs/design/story.md`, 2026-12-22): the Vigil's listening post, the door under the hill (a Sleeper core
+  that knows the player), getting off world with a choice at the end; the Vigil coming with squads, a siege and an army.

@@ -17,6 +17,7 @@
 #include "ItemTooltip.h"
 
 #include "BuildingSubsystem.h"
+#include "CharacterProfileSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
@@ -136,6 +137,11 @@ namespace
 		}
 		return TEXT("Accessories");
 	}
+}
+
+const TCHAR* UInventoryPanelSubsystem::SlotOf(const colony::Sim& Sim, colony::DefId Def)
+{
+	return InvSlotOf(Sim, Def);
 }
 
 // ---- Setup -------------------------------------------------------------------------------------
@@ -475,7 +481,9 @@ void UInventoryPanelSubsystem::UpdateIcons()
 
 bool UInventoryPanelSubsystem::TakesEscape() const
 {
-	return (bOpen && bCursorTaken) || EscFrame == GFrameCounter;
+	// The main character's profile is the big form of this window: whoever asks about Esc asks for both.
+	const UCharacterProfileSubsystem* Profile = GetWorld() ? GetWorld()->GetSubsystem<UCharacterProfileSubsystem>() : nullptr;
+	return (bOpen && bCursorTaken) || EscFrame == GFrameCounter || (Profile && Profile->TakesEscape());
 }
 
 // ---- The mouse ---------------------------------------------------------------------------------
@@ -552,7 +560,21 @@ void UInventoryPanelSubsystem::Tick(float DeltaTime)
 	{
 		if (Rim3DKeys::WasPressed(PC, ERim3DAction::Inventory))
 		{
-			bOpen = !bOpen;
+			// Your own character's things are on its full-screen profile (sneed 2026-12-22); this window is for everyone else's.
+			UCharacterProfileSubsystem* Profile = GetWorld()->GetSubsystem<UCharacterProfileSubsystem>();
+			const colony::Entity Whose = GetShownPawn();
+			if (Profile && Profile->IsOpen())
+			{
+				Profile->SetOpen(false);
+			}
+			else if (Profile && !bOpen && Whose != colony::kNoEntity && Whose == Profile->GetCharacter())
+			{
+				Profile->OpenPage(ECharacterPage::Gear);
+			}
+			else
+			{
+				bOpen = !bOpen;
+			}
 		}
 		else if (bOpen && PC->WasInputKeyJustPressed(EKeys::Escape))
 		{

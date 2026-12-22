@@ -6,6 +6,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -294,6 +295,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     if (!settings_.scenario.empty()) {
         startScenario();
     }
+    if (!settings_.world.visit) {
+        sites_->placeOwn();  // after the landing and what the story put down; a visited tile's come with makeOtherMap
+    }
     animals_->populate(settings_.wildAnimals);  // after the colonists, so no herd starts on top of them
     rooms_->noteBedOwners();
     rooms_->update();
@@ -556,6 +560,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                         pathfinder_, *defs_, time_);
     combat_->setEventLog(&events_);
     combat_->setTalents(talents_.get());
+    health_->setTalents(talents_.get());
     combat_->setTraits(traits_.get());
     explosives_->setEventLog(&events_);
     fighters_->setEventLog(&events_);
@@ -682,6 +687,79 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
     quests_->setJoinMaker([this](CellPos cell, uint64_t seed) { return makeJoiner(cell, seed); });
+    // The main story (docs/design/story.md): the scenario names its first chapter.
+    if (const Def* scenario = settings_.scenario.empty() ? nullptr : defs_->find("Scenarios", settings_.scenario)) {
+        quests_->setStory(scenario->text("story"));
+    }
+    quests_->setCropCounter([this] {
+        int sown = 0;
+        for (const GrowingZone& zone : farming_->zones()) {
+            sown += static_cast<int>(std::count_if(zone.cells.begin(), zone.cells.end(), [&](CellPos c) { return plants_->has(c) && plants_->defAt(c) == zone.crop; }));
+        }
+        return sown;
+    });
+    quests_->setXpGiver([this](int64_t amount) {
+        const entt::registry& reg = things_->registry();
+        for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
+            if (colonist.protagonist) {
+                std::string error;
+                talents_->addXp(pawn, amount, events_, error);
+                return;
+            }
+        }
+        // She may be off on another map (the far places of the story).
+        for (OtherMap& map : otherMaps_) {
+            for (const auto [pawn, colonist] : map.sim->things_->registry().view<const Colonist>().each()) {
+                if (colonist.protagonist) {
+                    std::string error;
+                    map.sim->talents_->addXp(pawn, amount, map.sim->events_, error);
+                    return;
+                }
+            }
+        }
+    });
+    // Talents she only remembers once a chapter of the story is done (the def's `story`).
+    talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
+    // The story's places are the site system's (Sites.h): the home map's tile, or one some hops away.
+    quests_->setSites(
+        [this](const StorySiteAsk& want, std::string& error) {
+            SiteAsk ask;
+            ask.key = want.key;
+            ask.kind = want.kind;
+            ask.tile = want.home && world_ != nullptr ? world_->startTile() : -1;
+            ask.minHops = want.minHops;
+            ask.maxHops = want.maxHops;
+            ask.points = want.threatPoints;
+            ask.guards = want.guards;
+            if (want.home) {
+                ask.minDistanceM = want.minDistance;
+                ask.maxDistanceM = want.maxDistance;
+            }
+            for (const StorySiteAsk::Item& item : want.items) {
+                ask.items.push_back(SiteAsk::Item{item.id, item.thing, item.count});
+            }
+            for (const StorySiteAsk::Clue& clue : want.clues) {
+                ask.clues.push_back(SiteAsk::Clue{clue.id, clue.title, clue.text});
+            }
+            return askSite(ask, error);
+        },
+        [this](const std::string& key, StorySiteState& out) {
+            const std::optional<SiteStatus> status = siteByKey(key);
+            if (!status) {
+                return false;
+            }
+            out.tile = status->tile;
+            out.placed = status->mapExists;
+            out.x = status->x;
+            out.y = status->y;
+            out.radius = status->radiusM;
+            out.home = world_ == nullptr || status->tile == world_->startTile();
+            out.entered = status->entered;
+            out.cleared = status->cleared;
+            out.cluesRead = status->cluesRead;
+            out.itemsTaken = status->itemsTaken;
+            return true;
+        });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
@@ -898,6 +976,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
+    sites_ = std::make_unique<SiteSystem>(*this);
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
@@ -3212,8 +3291,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->accept(quest->quest, error);
         } else if (quest->action == "decline") {
             ok = quests_->decline(quest->quest, error);
+        } else if (quest->action == "readLog") {
+            ok = quests_->readLog(quest->kind, error);
+        } else if (quest->action == "beginStory") {
+            ok = quests_->beginStory(quest->kind, error);
+        } else if (quest->action == "advanceStory") {
+            ok = quests_->advanceStory(error);
         } else {
-            error = "no quest action '" + quest->action + "' (offer, accept or decline)";
+            error = "no quest action '" + quest->action + "' (offer, accept, decline, readLog, beginStory or advanceStory)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -3615,6 +3700,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
+    { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
@@ -3674,6 +3760,50 @@ void Sim::pruneDesignations() {
     }
 }
 
+void Sim::writeQuests(Snapshot& out) const {
+    out.quests.clear();
+    for (const Quest& quest : quests_->state().quests) {
+        QuestView view;
+        view.id = quest.id;
+        view.kind = quest.kind;
+        const Def* questDef = defs_->find("Quests", quest.kind);
+        view.label = questDef != nullptr ? questDef->label() : quest.kind;
+        view.state = static_cast<uint8_t>(quest.state);
+        view.expiresAt = quest.expiresAt;
+        view.deadline = quest.deadline;
+        view.people = quest.count;
+        view.points = quest.points;
+        for (const Quest::Reward& reward : quest.rewards) {
+            view.rewards.emplace_back(reward.thing, reward.count);
+        }
+        if (questDef != nullptr && questDef->flag("story")) {
+            view.story = true;
+            view.chapter = static_cast<int>(questDef->integer("chapter", 0));
+            for (StoryStepView& step : quests_->storySteps(quest)) {
+                view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
+            }
+            StorySiteState site;
+            if (quests_->storySite(quest, site, view.siteName)) {
+                view.siteTile = site.tile;
+                view.siteHome = site.home && site.placed;
+                view.siteX = site.x;
+                view.siteY = site.y;
+                view.siteRadius = site.radius;
+            }
+        }
+        out.quests.push_back(std::move(view));
+    }
+    out.storyPlaces.clear();
+    for (const QuestSystem::StoryPlace& place : quests_->storyPlaces()) {
+        out.storyPlaces.push_back(StoryPlaceView{place.key, place.label, place.state.tile, place.state.home && place.state.placed,
+                                                 place.state.entered, place.state.x, place.state.y, place.state.radius});
+    }
+    out.storyLogs.clear();
+    for (const FoundLog& log : quests_->state().logs) {
+        out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
+    }
+}
+
 void Sim::writeSnapshot(Snapshot& out) const {
     out.gameSeconds = time_.seconds;
     out.steps = time_.steps;
@@ -3712,16 +3842,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     out.talents.clear();
-    for (const auto& [pawn, state] : talents_->states()) {
+    // Everyone with talents, and a protagonist that hasn't earned anything yet (level 1, 0 XP).
+    std::vector<Entity> talented;
+    for (const auto& entry : talents_->states()) talented.push_back(entry.first);
+    for (const Entity pawn : things_->registry().view<const Colonist>()) {
+        if (talents_->state(pawn) == nullptr && talents_->eligible(pawn)) talented.push_back(pawn);
+    }
+    std::sort(talented.begin(), talented.end());
+    for (const Entity pawn : talented) {
         TalentView view;
         view.pawn = pawn;
-        view.xp = state.xp;
+        const TalentState* state = talents_->state(pawn);
+        view.xp = state != nullptr ? state->xp : 0;
         const int earned = talents_->pointsEarned(pawn);
         view.xpForNextPoint = earned < talents_->rules().maxPoints ? talents_->xpForPoints(earned + 1) : 0;
         view.pointsFree = talents_->pointsFree(pawn);
+        view.level = earned + 1;
+        view.maxLevel = talents_->rules().maxPoints + 1;
+        view.xpForThisLevel = talents_->xpForPoints(earned);
         for (const TalentDef& talent : talents_->talents()) {
             if (const int rank = talents_->rank(pawn, talent.defName)) {
                 view.ranks.push_back(TalentRankView{talent.def, rank});
+            }
+            if (talents_->storyLocked(talent)) {
+                view.storyLocked.push_back(talent.def);
             }
         }
         out.talents.push_back(std::move(view));
@@ -3849,6 +3993,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         return apparel_->stats().isApparel(d) || crafting_->hasQuality(d) || reg.all_of<Quality>(item) ? apparel_->stats().qualityOf(reg, item) : -1;
     };
     for (const auto [entity, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (const Rigged* rig = reg.try_get<Rigged>(entity); rig != nullptr && !rig->spotted && reg.all_of<Trap>(entity) && !reg.get<Trap>(entity).sprung) {
+            continue;  // a hidden trap in a place to explore: nobody has seen it yet (docs/design/explore-sites.md)
+        }
         ThingView view;
         view.id = entity;
         view.def = thing.def;
@@ -4791,26 +4938,35 @@ void Sim::writeSnapshot(Snapshot& out) const {
     out.goodwill.clear();
     for (const DefId factionId : defs_->idsOfKind("Factions")) {
         const Def& faction = defs_->get(factionId);
+        if (faction.flag("secret")) {
+            continue;  // the Vigil (docs/design/story.md): nobody is known to know of it
+        }
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
-    out.quests.clear();
-    for (const Quest& quest : quests_->state().quests) {
-        QuestView view;
-        view.id = quest.id;
-        view.kind = quest.kind;
-        const Def* questDef = defs_->find("Quests", quest.kind);
-        view.label = questDef != nullptr ? questDef->label() : quest.kind;
-        view.state = static_cast<uint8_t>(quest.state);
-        view.expiresAt = quest.expiresAt;
-        view.deadline = quest.deadline;
-        view.people = quest.count;
-        view.points = quest.points;
-        for (const Quest::Reward& reward : quest.rewards) {
-            view.rewards.emplace_back(reward.thing, reward.count);
+    out.sites.clear();
+    for (const Site& site : sites_->sites()) {
+        if (!site.stocked) {
+            continue;  // nobody has been near it: the player doesn't know of it
         }
-        out.quests.push_back(std::move(view));
+        SiteView view;
+        view.key = site.key;
+        view.kind = site.kind;
+        const Def* siteDef = defs_->find("SiteKinds", site.kind);
+        view.label = siteDef != nullptr ? siteDef->label() : site.kind;
+        view.rect = site.rect;
+        view.entrance = site.entrance;
+        view.entered = site.entered;
+        view.cleared = site.cleared;
+        view.clues = static_cast<int>(site.clues.size());
+        for (const SiteClue& clue : site.clues) {
+            if (clue.read) {
+                view.read.push_back(clue.title.empty() ? clue.text : clue.title + ". " + clue.text);
+            }
+        }
+        out.sites.push_back(std::move(view));
     }
+    writeQuests(out);
 
     out.rooms.clear();
     for (const Room& room : rooms_->rooms()) {
@@ -5036,6 +5192,7 @@ uint64_t Sim::stateHash() const {
     caravans_->hashState(h);
     outland_->hashState(h);
     pods_->hashState(h);
+    sites_->hashState(h);
     hashOtherMaps(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
     for (const ShuttleTrip& t : shuttleTrips_) {
@@ -5323,6 +5480,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<CoreTaken>(e)) {
             h.add(static_cast<uint64_t>(0x436f7265ULL));
+        }
+        if (reg.any_of<SiteStock, SitePost>(e)) {
+            h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);

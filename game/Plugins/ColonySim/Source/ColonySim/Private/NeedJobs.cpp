@@ -3,6 +3,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fire.h"
@@ -505,7 +506,7 @@ Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
     float bestDist = 0.0f;
     const float radiusSq = rules_.eatSpotRadius * rules_.eatSpotRadius;
     for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.all_of<Toppled>(chair)) {
+        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.any_of<Toppled, Unowned>(chair)) {
             continue;
         }
         const CellRect rect = footprint.rect();
@@ -711,8 +712,8 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
             !sharable(owners)) {
             continue;
         }
-        // Prison beds are for prisoners and nobody else.
-        if (reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
+        // Prison beds are for prisoners and nobody else, and nobody walks off to sleep in a ruin.
+        if (reg.all_of<Unowned>(candidate) || reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
             continue;
         }
         const CellRect rect = footprint.rect();

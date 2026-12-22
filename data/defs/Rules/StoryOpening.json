@@ -1,0 +1,12 @@
+[
+  {
+    "defName": "StoryOpening", "source": "ours",
+    "model": "ShipChunk",
+    "ship": { "startSeconds": 6, "fallSeconds": 11, "fromM": 2600, "heightM": 1500, "scale": [16, 8, 7], "speedMps": 2200, "impactCue": "Explosion_Massive", "smokeM": 5, "secondBlasts": [2.5, 5, 9] },
+    "chunks": { "count": 9, "firstSeconds": 14, "gapSeconds": [7, 34], "fallSeconds": [4, 6], "heightM": 900, "slant": 0.9, "minM": 70, "maxM": 235, "clearM": 22,
+                "scale": [0.5, 1.5], "speedMps": 1600, "burnSeconds": 45, "stayDays": 0.5 },
+    "sounds": { "fall": "Meteor_Roar", "impact": "Meteor_Impact" },
+    "soundMps": 343,
+    "notes": "sneed 2026-12-22: the ship crashes in the distance as the game starts, then random chunks fall, delayed, with photorealistic fire and distant crash noises. Looks and sounds only; the sim knows nothing of it. The numbers are ours. docs/design/story.md."
+  }
+]

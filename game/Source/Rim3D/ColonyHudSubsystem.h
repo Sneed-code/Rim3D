@@ -45,6 +45,8 @@ enum class EHudTab : uint8
 	Inventory,
 	/** Saved blueprints (UBlueprintSubsystem draws its box; sneed 2026-12-05). */
 	Blueprint,
+	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
+	Character,
 	Count
 };
 
@@ -76,7 +78,7 @@ struct FHudStats
 /**
  * The overseer's screen layout (docs/design/ui-layout.md), ImGui:
  *
- * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint;
+ * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint, Character;
  *   at the far right the speed buttons, Factions (F10 opens the game menu, which holds Tutorial and Keys). A click opens a tab's window above the bar,
  *   a second click closes it; the open tab stays lit. Build, Work, Schedule, Quests and World are drawn by the subsystems
  *   that already had them (Orders, Panels, QuestPanel, WorldScreen); this one opens and closes them and draws the rest.

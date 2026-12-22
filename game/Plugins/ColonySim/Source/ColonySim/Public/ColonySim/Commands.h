@@ -993,6 +993,8 @@ struct RerollColonistCommand {
 // Quests (task Q1, docs/design/quests.md). `action` is "offer" (a dev command and the narrator's hook: `kind` is a Quests defName, or
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
+// The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;

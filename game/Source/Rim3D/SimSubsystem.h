@@ -271,6 +271,8 @@ private:
 	colony::Sim* ViewedSimMutable();
 	void FollowProtagonist();
 	void HandleEvents();
+	/** The viewed map's state, with the colony's quests. */
+	void WriteViewedSnapshot(colony::Snapshot& Out) const;
 	void AdvanceTimingWindow(double DeltaTime);
 	void ShowTimings() const;
 	void DrawDebug() const;

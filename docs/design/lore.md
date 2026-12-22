@@ -66,6 +66,11 @@ powers and leaves room for our own spells and rituals later.
 - **Settlers and clans.** The **Fray Compact** is a loose union of trading towns; **free holds** are
   rougher, armed homesteads; **clans** live off the land with older tools and can be gentle, fierce
   or savage. Pirates are pirates.
+- **The Vigil.** A secret order inside the Concord. It hunts whatever the Sleepers have touched, people included, and takes
+  them to the **Still House**. Most of the Concord has never heard of it. The main story ([story.md](story.md)) is about
+  one of the people it took.
+- **The Cold Primer.** Lessons played to everyone who crosses between stars frozen, so that nobody wakes ignorant. It is why
+  a woman with no memory of herself knows what a Remnant is.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

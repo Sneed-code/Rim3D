@@ -263,4 +263,64 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		Notes.Add(FString::Printf(TEXT("quests_decline: %d commands sent by the quest panel"), Stats.CommandsSent));
 	};
 	Phases.Add(MoveTemp(Decline));
+
+	// 4. The main story (docs/design/story.md): its first chapter with three steps and four Primer entries in the log book,
+	// one of them opened; then the chapter is done and the next one stands in its place.
+	const auto StoryCommand = [=, this](const char* Action, const char* Kind)
+	{
+		colony::QuestCommand Command;
+		Command.action = Action;
+		Command.kind = Kind;
+		Bridge()->Submit(std::move(Command));
+		Bridge()->StepOnce();
+	};
+	FPhase Story;
+	Story.Name = TEXT("quests_story");
+	Story.WarmupSeconds = 1.5f;
+	Story.MeasureSeconds = 1.0f;
+	Story.Setup = [=, this]()
+	{
+		if (!Quests() || !SimOf())
+		{
+			return;
+		}
+		StoryCommand("beginStory", "Story_PlaceToStand");
+		Quests()->OpenLog("Primer_ColdPrimer");
+	};
+	Story.Verify = [=, this]()
+	{
+		const colony::QuestView* Chapter = Quests()->GetChapter();
+		const FQuestPanelStats& Stats = Quests()->GetStats();
+		if (!Chapter || Chapter->chapter != 1 || Stats.StorySteps != 3 || Stats.LogRows != 4)
+		{
+			Fail(FString::Printf(TEXT("quests_story: chapter %d with %d steps and %d log entries drawn, wanted 1, 3 and 4"), Chapter ? Chapter->chapter : 0, Stats.StorySteps, Stats.LogRows));
+		}
+		if (Quests()->CountUnreadLogs() != 3)
+		{
+			Fail(FString::Printf(TEXT("quests_story: %d entries unread after opening one of four, wanted 3"), Quests()->CountUnreadLogs()));
+		}
+	};
+	Phases.Add(MoveTemp(Story));
+
+	FPhase Chapter;
+	Chapter.Name = TEXT("quests_chapter");
+	Chapter.WarmupSeconds = 1.5f;
+	Chapter.MeasureSeconds = 1.0f;
+	Chapter.Setup = [=, this]()
+	{
+		if (Quests() && SimOf())
+		{
+			StoryCommand("advanceStory", "");
+			Bridge()->StepOnce();
+		}
+	};
+	Chapter.Verify = [=, this]()
+	{
+		const colony::QuestView* Open = Quests()->GetChapter();
+		if (!Open || Open->chapter != 2 || Quests()->GetStats().StorySteps != 1)
+		{
+			Fail(FString::Printf(TEXT("quests_chapter: chapter %d with %d steps drawn after the first was done, wanted 2 and 1"), Open ? Open->chapter : 0, Quests()->GetStats().StorySteps));
+		}
+	};
+	Phases.Add(MoveTemp(Chapter));
 }

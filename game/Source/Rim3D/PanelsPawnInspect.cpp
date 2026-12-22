@@ -12,6 +12,7 @@
 
 #include <imgui.h>
 
+#include "CharacterProfileSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "HudIcons.h"
@@ -751,7 +752,16 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 			const EPawnTab Which = Order[Index];
 			if (ColonyHud::Button(FString::Printf(TEXT("%s##PawnTab%d"), PiTabName(Which), Index), PawnTab == Which, ImVec2(Button, 0.0f)))
 			{
-				PawnTab = PawnTab == Which ? EPawnTab::None : Which;
+				// Your own character's gear, skills and health open on its full-screen profile (sneed 2026-12-22).
+				UCharacterProfileSubsystem* Profile = ColonistPtr->protagonist && !View.dead ? World->GetSubsystem<UCharacterProfileSubsystem>() : nullptr;
+				if (Profile && (Which == EPawnTab::Gear || Which == EPawnTab::Health))
+				{
+					Profile->OpenPage(Which == EPawnTab::Gear ? ECharacterPage::Gear : ECharacterPage::Health);
+				}
+				else
+				{
+					PawnTab = PawnTab == Which ? EPawnTab::None : Which;
+				}
 			}
 		}
 		WindowBottom = ImGui::GetWindowPos().y;

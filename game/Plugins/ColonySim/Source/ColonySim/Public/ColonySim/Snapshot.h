@@ -757,6 +757,44 @@ struct QuestView {
     int people = 0;
     float points = 0.0f;
     std::vector<std::pair<std::string, int>> rewards;
+    // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
+    bool story = false;
+    int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
+    struct Step {
+        std::string label;
+        bool done = false;
+        int have = 0;
+        int need = 1;
+    };
+    std::vector<Step> steps;
+    // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
+    // colony's own map (`siteHome`), its middle and radius in metres.
+    int siteTile = -1;
+    std::string siteName;
+    bool siteHome = false;
+    float siteX = 0.0f;
+    float siteY = 0.0f;
+    float siteRadius = 0.0f;
+};
+
+// A place of the main story that exists (docs/design/story.md): on the colony's own map (`home`: its middle and radius in
+// metres) or on the world tile `tile`.
+struct StoryPlaceView {
+    std::string key;
+    std::string label;
+    int tile = -1;
+    bool home = false;
+    bool entered = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+
+// Something written the player has found: `name` is a StoryLogs defName (its label, sender, date and text are in the def).
+struct StoryLogView {
+    std::string name;
+    int64_t at = 0;
+    bool read = false;
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -1078,7 +1116,11 @@ struct TalentView {
     int64_t xp = 0;
     int64_t xpForNextPoint = 0;  // total XP at which the next point comes (0 at the top)
     int pointsFree = 0;
+    int level = 1;               // the character's level: 1 at the start, one more for every point earned
+    int maxLevel = 1;
+    int64_t xpForThisLevel = 0;  // total XP at which this level began
     std::vector<TalentRankView> ranks;  // in Talents def order
+    std::vector<DefId> storyLocked;     // talents that wait for a chapter of the story
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.
@@ -1091,6 +1133,19 @@ struct AttunedView {
     std::vector<DefId> powers;  // the Powers defs it knows
 };
 
+// A place to explore the player knows of (docs/design/explore-sites.md): one of theirs has been near it.
+struct SiteView {
+    std::string key;    // the quest's that asked for it, or empty
+    std::string kind;   // SiteKinds
+    std::string label;
+    CellRect rect;
+    CellPos entrance;   // the cell outside the way in
+    bool entered = false;
+    bool cleared = false;
+    int clues = 0;                  // how many records lie there
+    std::vector<std::string> read;  // what those read so far say, in the order of the way in
+};
+
 struct Snapshot {
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
@@ -1101,6 +1156,7 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<SiteView> sites;    // places to explore found on this map
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
     std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
     std::vector<BillView> bills;           // the work buildings' bills, see ThingView
@@ -1168,6 +1224,8 @@ struct Snapshot {
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
+    std::vector<StoryPlaceView> storyPlaces;
+    std::vector<StoryLogView> storyLogs;   // in the order they were found
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView
