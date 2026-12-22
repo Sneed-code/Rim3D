@@ -93,13 +93,16 @@ public:
     const QuestRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     void setJoinMaker(JoinMaker maker) { joinMaker_ = std::move(maker); }
+    // Is a Research project done? For kinds with `needsResearch` (never offered without this).
+    void setResearchDone(std::function<bool(const std::string&)> done) { researchDone_ = std::move(done); }
     const QuestSystemState& state() const { return state_; }
     QuestSystemState& state() { return state_; }
 
     const Quest* find(uint32_t id) const;
     int count(QuestState state) const;
 
-    // The quest kinds the colony could be offered now (earliest day, enough colonists, room in the lists), by Quests defName.
+    // The quest kinds the colony could be offered now (earliest day, enough colonists, room in the lists, its `needsResearch`
+    // done and none of its `notWhileOwned` things on the map), by Quests defName.
     std::vector<std::string> available() const;
     // The incident hooks for the narrator: make an offer of this kind / of a kind chosen by weight. False, with the reason in
     // plain words, when none can be made. `id` is the new quest's number.
@@ -122,6 +125,7 @@ private:
     void finish(Quest& quest, QuestState state, const char* message);
     void trim();
     CellPos colonyCentre() const;
+    bool wantedNow(const Def& def) const;
     bool nearbyCells(CellPos around, size_t wanted, std::vector<CellPos>& out) const;
     bool edgeCells(size_t wanted, std::vector<CellPos>& out) const;
     bool pay(const Quest& quest);
@@ -140,6 +144,7 @@ private:
     QuestRules rules_;
     QuestSystemState state_;
     JoinMaker joinMaker_;
+    std::function<bool(const std::string&)> researchDone_;
     std::vector<Event>* events_ = nullptr;
 };
 

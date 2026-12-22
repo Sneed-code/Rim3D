@@ -226,6 +226,23 @@ bool QuestSystem::edgeCells(size_t wanted, std::vector<CellPos>& out) const {
     return false;
 }
 
+// A kind's own conditions: `needsResearch`, and nothing it names in `notWhileOwned` on the map (or in someone's hands).
+bool QuestSystem::wantedNow(const Def& def) const {
+    const std::string project = def.text("needsResearch");
+    if (!project.empty() && (!researchDone_ || !researchDone_(project))) {
+        return false;
+    }
+    for (size_t i = 0; i < def.count("notWhileOwned"); ++i) {
+        const DefId owned = defs_.idOf("Things", def.textAt("notWhileOwned", i));
+        for (const auto [e, thing] : things_.registry().view<const Thing>().each()) {
+            if (thing.def == owned) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 std::vector<std::string> QuestSystem::available() const {
     std::vector<std::string> kinds;
     if (count(QuestState::Offered) >= rules_.maxOffered) {
@@ -242,7 +259,7 @@ std::vector<std::string> QuestSystem::available() const {
         }
         const bool taken = std::any_of(state_.quests.begin(), state_.quests.end(),
                                        [&](const Quest& q) { return q.kind == def.defName() && questIsOpen(q.state); });
-        if (!taken) {
+        if (!taken && wantedNow(def)) {
             kinds.push_back(def.defName());
         }
     }

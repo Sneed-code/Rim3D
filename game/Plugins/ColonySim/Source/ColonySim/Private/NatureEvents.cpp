@@ -45,6 +45,7 @@ NatureEvents::NatureEvents(NarratorSystem& narrator, RaidSystem& raids, const De
     narrator_.setWorker("ResourcePodCrash", [this](IncidentFiring& f) { return cargoPod(f); });
     narrator_.setWorker("HerdMigration", [this](IncidentFiring& f) { return herd(f); });
     narrator_.setWorker("AnimalSelfTame", [this](IncidentFiring& f) { return animalJoins(f); });
+    narrator_.setWorker("FarmAnimalsWanderIn", [this](IncidentFiring& f) { return farmAnimals(f); });
     for (const char* name : {"ColdSnap", "HeatWave", "Eclipse", "Aurora"}) {
         narrator_.setWorker(name, [this](IncidentFiring& f) { return spell(f); });
     }
@@ -162,6 +163,7 @@ bool NatureEvents::refugee(IncidentFiring& f) {
     const Colonist& c = things_.registry().get<Colonist>(pawn);
     f.hasCell = true;
     f.cell = spot;
+    podWreck(*def, spot);
     f.text = "A pod has crashed nearby. " + natureNameOf(c) + " is hurt inside it and needs help.";
     return true;
 }
@@ -226,6 +228,7 @@ bool NatureEvents::cargoPod(IncidentFiring& f) {
     }
     f.hasCell = true;
     f.cell = spot;
+    podWreck(*def, spot);
     f.text = "A cargo pod has fallen from the sky with " + std::to_string(total0 - left) + " " + defs_.get(item).label() + ".";
     return true;
 }
@@ -279,6 +282,52 @@ bool NatureEvents::animalJoins(IncidentFiring& f) {
     f.cell = cellOf(things_.registry().get<Position>(best));
     f.text = "A wild " + defs_.get(thing.def).label() + " has taken to the colony and joined it.";
     return true;
+}
+
+bool NatureEvents::farmAnimals(IncidentFiring& f) {
+    const Def* def = defs_.find("Incidents", f.incident);
+    if (def == nullptr || def->count("animals") == 0) {
+        f.error = "no farm animals are listed";
+        return false;
+    }
+    const std::string kind = def->textAt("animals", rng_.below(static_cast<uint32_t>(def->count("animals"))));
+    const Def* animal = defs_.find("Things", kind);
+    if (animal == nullptr) {
+        f.error = "a farm animal isn't in the data: " + kind;
+        return false;
+    }
+    // RimWorld's: as many as make up a total body size, two at least.
+    const double size = std::max(0.05, animal->number("race.baseBodySize", 1.0));
+    const int count = std::clamp(static_cast<int>(std::lround(def->number("totalBodySize", 2.5) / size)),
+                                 static_cast<int>(def->numberAt("count", 0, 2)), static_cast<int>(def->numberAt("count", 1, 10)));
+    CellPos entry;
+    const std::vector<Entity> placed = animals_.arrive(kind, count, 24, entry);
+    int joined = 0;
+    for (const Entity e : placed) {
+        joined += husbandry_.joinColony(e) ? 1 : 0;
+    }
+    if (joined == 0) {
+        f.error = "no farm animals could come in";
+        return false;
+    }
+    f.hasCell = true;
+    f.cell = entry;
+    f.text = "Tame farm animals (" + animal->label() + " x" + std::to_string(joined) + ") have wandered in and joined the colony.";
+    return true;
+}
+
+void NatureEvents::podWreck(const Def& def, CellPos spot) {
+    const DefId wreck = defs_.idOf("Things", def.text("leaves"));
+    if (!wreck.valid()) {
+        return;
+    }
+    for (int i = 0; i < 81; ++i) {
+        const CellPos c{spot.x + i % 9 - 4, spot.y + i / 9 - 4, 0};
+        if (map_.inBounds(c) && map_.walkable(c) && map_.obstacleDm(c) == 0 && !map_.isDoor(c) && things_.itemsAt(c).empty()) {
+            things_.spawn(wreck, c);
+            return;
+        }
+    }
 }
 
 bool NatureEvents::spell(IncidentFiring& f) {

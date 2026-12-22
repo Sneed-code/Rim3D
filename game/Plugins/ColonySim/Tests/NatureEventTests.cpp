@@ -288,3 +288,33 @@ TEST_CASE("Nature events: Jinx sends the good news by himself over a year") {
     }
     CHECK(kinds >= 4);
 }
+
+TEST_CASE("Nature events: farm animals wander in and are ours, enough to breed") {
+    auto sim = natureTestSim();
+    NATURE_REQUIRE(sim->narrator().hasWorker("FarmAnimalsWanderIn"));
+    for (int i = 0; i < 6; ++i) {
+        const size_t before = natureThings(*sim);
+        std::string letter;
+        NATURE_REQUIRE(natureFire(*sim, "FarmAnimalsWanderIn", &letter));
+        CHECK(natureThings(*sim) >= before + 2);
+        CHECK(natureThings(*sim) <= before + 10);
+        CHECK(letter.find("joined the colony") != std::string::npos);
+    }
+}
+
+TEST_CASE("Nature events: a crashed pod leaves a slag chunk to smelt") {
+    auto sim = natureTestSim();
+    const DefId slag = sim->defs().idOf("Things", "ChunkSlagSteel");
+    const auto count = [&] {
+        int n = 0;
+        for (const auto [e, thing] : sim->things().registry().view<const Thing>().each()) {
+            n += thing.def == slag ? 1 : 0;
+        }
+        return n;
+    };
+    const int before = count();
+    NATURE_REQUIRE(natureFire(*sim, "ResourcePodCrash"));
+    CHECK(count() == before + 1);
+    NATURE_REQUIRE(natureFire(*sim, "RefugeePodCrash"));
+    CHECK(count() == before + 2);
+}
