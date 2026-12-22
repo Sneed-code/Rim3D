@@ -2696,7 +2696,16 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("burrowAfter", a.burrowAfter);
         ar.require(static_cast<int>(a.burrow) <= static_cast<int>(BurrowPhase::Emerge), "the save file has a bad burrow phase");
     }
-    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Seized), "the save file has a bad animal mode");
+    if (ar.sectionVersion() >= 4) {  // animal ways (animal-ways.md)
+        ar.value("drinkAt", a.drinkAt);
+        ar.value("alertAfter", a.alertAfter);
+        ar.value("fleeX", a.fleeX);
+        ar.value("fleeY", a.fleeY);
+        ar.value("fleeLegs", a.fleeLegs);
+        ar.value("bodyShare", a.bodyShare);
+        ar.require(a.bodyShare > 0.0f && a.bodyShare <= 100.0f, "the save file has a bad share of hit points for an animal");
+    }
+    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Petted), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
 
@@ -4634,7 +4643,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("earthTargets", d.earth.targetCm, [&](int32_t& cm) { ar.value(nullptr, cm); });
         }
     });
-    ar.section("animals", 3, [&] {
+    ar.section("animals", 4, [&] {
         ar.value("wildAnimals", d.wildAnimals);
         ar.value("populated", d.animals.populated);
         ar.value("percent", d.animals.percent);
@@ -4653,6 +4662,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("kills", d.animals.stats.kills);
             ar.value("meals", d.animals.stats.meals);
             ar.value("scares", d.animals.stats.scares);
+        }
+        if (ar.sectionVersion() >= 4) {  // animal ways
+            ar.value("drinks", d.animals.stats.drinks);
+            ar.value("alerts", d.animals.stats.alerts);
+            ar.value("shied", d.animals.stats.shied);
+            ar.value("stalks", d.animals.stats.stalks);
+            ar.value("packHunts", d.animals.stats.packHunts);
+            ar.value("fireFlights", d.animals.stats.fireFlights);
         }
         ar.require(d.wildAnimals >= 0 && d.animals.percent >= 0, "the save file has a bad wild animal density");
         saveParts(ar, "animal", e, &SaveEntity::animal, [&](Animal& a) { saveAnimalPart(ar, a); });
@@ -6989,6 +7006,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.animal) {
         reg.emplace<Animal>(entity, *e.animal);
+        // A young one is as frail as it was, before the loaded health is worked out.
+        if (Health* body = reg.try_get<Health>(entity)) {
+            body->stageHp = e.animal->bodyShare;
+        }
     }
     if (e.operations) {
         Operations operations;

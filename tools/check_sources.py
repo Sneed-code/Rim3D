@@ -112,6 +112,7 @@ def world_sources(kinds):
             add(line.get("thing"))
         add(incident.get("leaves"))
         add(incident.get("animals"))
+        add(incident.get("pets"))
     for scenario in kinds.get("Scenarios", {}).values():
         for key in ("startingThings", "nearbyThings", "scatteredThings", "colonistApparel", "wreckage"):
             for line in scenario.get(key) or []:

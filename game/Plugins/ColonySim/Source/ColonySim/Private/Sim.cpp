@@ -4022,6 +4022,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
+    if (fire_->count() > 0 && time_.steps % 15 == 0) {
+        animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
+    }
     fighters_->hear(events_, eventsBefore);  // and fighters in earshot hear them (stealth.md)
     fighters_->noteLosses(events_, eventsBefore);  // friends going down shake those near (team-play.md)
     { SimLap lap(profile_, "defense"); defense_->step(rng_); }
@@ -5254,6 +5257,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.animalBed = care->bed;
             }
             view.sex = static_cast<int>(breeding_->sexOf(entity));
+            view.animalLook = animals_->look(entity, breeding_->female(entity));
             view.pregnant = breeding_->pregnant(entity);
             view.milkFullness = breeding_->fullness(entity, AnimalProduct::Milk);
             view.woolFullness = breeding_->fullness(entity, AnimalProduct::Wool);

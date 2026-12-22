@@ -15,7 +15,7 @@ class USimSubsystem;
 class USkeletalMeshComponent;
 class UPoseableMeshComponent;
 class UAnimSequence;
-namespace colony { struct ThingView; }
+namespace colony { struct AnimalLook; struct ThingView; }
 
 /** What an animal is doing, from the snapshot (the sim has no pose of its own). */
 enum class ESimAnimalPose : uint8
@@ -30,8 +30,11 @@ enum class ESimAnimalPose : uint8
 	Shoot,   // a shot (models with a Shoot clip), played once
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
-	Alert,   // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
-	Work     // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
+	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
+	Work,    // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
+	Rest,    // an animal lying about (its Rest clip, else the idle)
+	Sit,     // a tame dog or cat sitting (its Sit clip, else the idle)
+	Petted   // enjoying a stroke (its Petted clip, else the idle)
 };
 
 /**
@@ -141,6 +144,10 @@ private:
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	/** Whether a dog or cat standing idle is sitting just now: it stands a while, sits longer, and gets up again. */
+	bool PetSits(float Seconds);
+	float PetSitLeft = 0.0f;
+	bool bPetSitting = false;
 	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
 	/** Worker machines (docs/design/worker-mechs.md, AnimalActorWork.cpp): the clip role for the job in hand (none when it
@@ -276,6 +283,16 @@ private:
 	FLinearColor ChitinColour = FLinearColor::White;
 	float FieldDebt = 0.0f;
 	void TintChitin(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Its own coat (docs/design/animal-ways.md "Looks"): the sim's tint multiplied into the coat materials' colour, once
+	 *  (again as it greys). Eyes, mouths, horns and hooves keep theirs. */
+	void TintCoat(const colony::AnimalLook& Look);
+	FLinearColor CoatTint = FLinearColor(-1.0f, -1.0f, -1.0f);
+	/** Material slots tinted, with the colour each had. */
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> CoatMaterials;
+	TArray<FLinearColor> CoatHad;
+	TArray<FName> CoatParams;
+	bool bCoatTried = false;
 	int32 Flinches = 0;
 	/**
 	 * A dead animal falls limp (sneed 2026-12-10: "animals ragdoll when died but have weight"): the wreck's ragdoll on its
@@ -308,6 +325,9 @@ public:
 	FBox GetCarcassFrozenBox() const { return CarcassFrozenBox; }
 	FLinearColor GetChitinColour() const { return ChitinColour; }
 	bool IsChitinTinted() const { return bChitinTinted; }
+	/** The coat tint it wears and how many of its materials took it (for the smoke test; 0: the model has no such colour). */
+	FLinearColor GetCoatTint() const { return CoatTint; }
+	int32 GetCoatMaterials() const { return CoatMaterials.Num(); }
 	/** Limbs a wreck has thrown off (for the smokes), and whether it is a wreck now. */
 	int32 GetLimbsThrown() const { return LimbsThrown; }
 	bool IsWreck() const { return bWrecked; }

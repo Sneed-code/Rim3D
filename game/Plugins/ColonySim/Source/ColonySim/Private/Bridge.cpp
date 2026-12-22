@@ -443,6 +443,7 @@ const char* eventTypeName(EventType type) {
         case EventType::EmpBlast: return "EmpBlast";
         case EventType::MechHacked: return "MechHacked";
         case EventType::FacilityNote: return "FacilityNote";
+        case EventType::AnimalNuzzled: return "AnimalNuzzled";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";

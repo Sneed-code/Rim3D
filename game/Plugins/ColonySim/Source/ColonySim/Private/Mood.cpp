@@ -509,6 +509,14 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
             }
             continue;
         }
+        // A tame animal came to be petted (RimWorld): it cheers up anyone but the cold-hearted.
+        if (event.type == EventType::AnimalNuzzled) {
+            Mood* felt = reg.valid(event.target) ? reg.try_get<Mood>(event.target) : nullptr;
+            if (felt != nullptr && !hasTrait(event.target, "Psychopath")) {
+                addMemory(*felt, "Nuzzled", now);
+            }
+            continue;
+        }
         // A death is felt only through a bond (sneed, 2026-11-17, docs/decisions/0011): a lover, spouse, friend or rival
         // dying is the social system's (Social.cpp); a stranger's death or a colonist nobody was close to costs no mood,
         // and neither does seeing a death or a corpse.

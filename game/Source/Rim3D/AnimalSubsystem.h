@@ -110,6 +110,11 @@ struct FSimAnimalArt
 	FName Model;
 	float Scale = 1.0f;
 	bool bStandIn = false;
+	/** `femaleModel` and `femaleScale`: what its grown females are drawn with, none for the same as the males. */
+	FName FemaleModel;
+	float FemaleScale = 1.0f;
+	/** `variants`: more models of the same animal (other coats), one picked for each animal; Model is among the choices. */
+	TArray<FName> Variants;
 };
 
 /** Animals at each detail level this frame (USimAnimalSubsystem). */
@@ -147,6 +152,9 @@ public:
 
 	/** The model a def is drawn with, or null (the log says why once). Loads it on first use. */
 	const FSimAnimalModel* GetModelFor(FName DefName, FSimAnimalArt& OutArt);
+	/** The same for one animal: its sex and its own variant (docs/design/animal-ways.md "Looks"); its kind's model when
+	 *  that one isn't imported. */
+	const FSimAnimalModel* GetModelForAnimal(FName DefName, const colony::ThingView& View, FSimAnimalArt& OutArt);
 	/** True for a pawn that is no animal but has its own model in the art table's `defs` (the remnant war machines,
 	 *  docs/design/codex-models.md): this subsystem draws it, not USimPawnSubsystem. Loads the model on first use. */
 	bool DrawsMachine(FName DefName);
@@ -158,6 +166,8 @@ protected:
 
 private:
 	void LoadArtTable();
+	/** The model of that name, loaded on first use; null if it isn't imported (the log says so once). */
+	const FSimAnimalModel* LoadModel(FName ModelName);
 	void AssignDetail(const FVector& CameraLocation);
 
 	UPROPERTY()

@@ -251,6 +251,7 @@ enum class EventType : uint8_t {
     AllyNews,         // those who came to help (docs/design/allies.md): `message` a whole sentence for the player ("The Concord are
                       // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
                       // they are the colony's enemies now, else 0
+    AnimalNuzzled,   // the tame animal `thing` came to `target` to be petted, at `cell` (docs/design/animal-ways.md)
 };
 
 // What stopped a projectile (ProjectileHit).

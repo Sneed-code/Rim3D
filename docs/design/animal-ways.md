@@ -1,0 +1,91 @@
+# Animal ways (how animals look and behave)
+
+Goal (sneed, 2026-12-22): more realistic and varied animals. Everything here is ours; the numbers are in
+`data/defs/Rules/AnimalRules.json` and each animal's `race.look` / `race.activity`. Code: `Private/AnimalWays.cpp`,
+`Private/AnimalLook.cpp`, the calls in `Animals.cpp` and `AnimalFights.cpp`. Tests: `Tests/AnimalWaysTests.cpp`.
+Basics (feeding, sleep, leaving the map): [animal-life.md](animal-life.md). Fights: [animal-fights.md](animal-fights.md).
+
+## Behaviour
+
+| What | How | Keys |
+| --- | --- | --- |
+| Pace | Wild animals stroll at a walk (bigger ones step longer), trot only over long ways or when starving. They stand 5 to 30 real seconds between walks (it was one or two) and never stroll twice in a row. A meal takes 5 seconds, so the eating movement shows | `strollPace`, `trotBeyond`, `starvingBelow`, `idleMin`, `idleMax`, `eatSeconds` |
+| Drinking | About every 10 game hours the leader looks for a bank cell within 45 m (one breadth-first search, never wading), its herd follows, each faces the water and drinks | `drinkEvery`, `drinkSeconds`, `drinkRadius`, `drinkRetry` |
+| Rest | Day animals lie down round midday; fed predators most of the time | `restChance`, `restMin`, `restMax`, `restStartHour`, `restEndHour` |
+| Hours | `race.activity`: `Day` (default), `Night`, `Dusk` (up at dawn and dusk, asleep at noon and deep night) | `duskNightStart` ... `duskDayEnd` |
+| Herds | Each keeps its own place round the leader, the young in the middle; the herd sets off with the leader. A quarter of a wild herd (never its first two) is young | `herdRadius`, `herdPull`, `youngShare` |
+| Alert | Every 15 steps awake grazers near a predator or a person look up, face it, then walk off if it keeps coming. Big or many animals are bolder; sleepers notice at 0.4 of the distance; tame ones don't mind people | `notice*`, `bolderAt`, `shyDistance`, `shySpeed`, `alertSeconds`, `alertCooldown` |
+| Stalking | A hungry hunter creeps up at a slow walk, sprints from 10 m, gives up after 15 seconds. Seen early, the herd bolts together | `stalkSpeed`, `stalkSteps`, `pounceRange`, `sprintSteps` |
+| Packs | Pack mates in reach join, and each adds a quarter to the size of prey they dare | `packRange`, `packPrey` |
+| Gunfire | Animals run from a shot by the gun's own `noiseRadius` (at most `hearShot`), farther from blasts, away from the noise | `hearShot`, `blastScare`, `quietScare` |
+| Fire | Animals run from flames within 12 m, sleepers too | `fireRadius` |
+
+Modes added: `GoToWater`, `Drink`, `Rest`, `Alert`, `Stalk` (save section `animals` 4; older saves load).
+
+## Looks
+
+`AnimalLook` (in the snapshot) comes from the game seed and the animal's id alone, so it needs no save data and never
+changes for one animal except with age:
+
+- `size`: the usual spread; `male`, `female`: factor on it by sex; growth is smooth from `newborn` to 1 at the adult age.
+- `coats`: named tints with weights; `light`: brightness spread; the old turn grey (`greying`).
+- `variant`: a number the art uses to pick among several models (`variants` in `assets/animal_art.json`). `femaleModel`
+  there gives the sexes their own model: deer are antlered stags and plain does.
+
+Unreal multiplies the coat into the material's base colour (not eyes, teeth, horns). Imported glTF and Fab materials
+have such a colour; packs with their own material (elephant, rhino, lion) may ignore it.
+
+## Being petted
+
+RimWorld's nuzzling. A tame dog or cat (`race.nuzzleMtbHours`, 12 hours on average, RimWorld's number) that is fed and has
+nothing better to do walks to the nearest colonist within `nuzzleRange` (40 m, as far as it strays from home) who is awake, on their feet and not drafted
+(`AnimalMode::Nuzzle`), stands by them and is petted for `pettedSeconds` (`Petted`), and gives up after `nuzzleWalkSeconds`.
+The person gets the thought "nuzzled" (+4 for a day), psychopaths don't. RimWorld lets three of them stack; our memories
+keep one of each kind and start its day over, so more visits only make it last. Event `AnimalNuzzled`. Mode 20 is kept free
+for the riding branch's Roar. The person has no petting movement yet; only the animal shows it.
+
+**Where pets come from**: traders don't sell animals yet and nobody lands with one, so the event `StrayPet` (ours) now and
+then sends a tame dog or cat in from the map edge, whose home is the middle of the colony.
+
+## Models
+
+`assets/animal_art.json` lists each model, its maker, `licence` and `shareable`. `python tools/animals/licences.py`
+prints which animals wear a **private-use only** model (non-commercial licence), to swap before the game is ever shared
+or sold; `tools/tests/test_animal_licences.py` fails if a new model has no tag. No model file goes in Git.
+
+**Prepared models**: entries with a `prep` block are cleaned by `tools/animals/wild_prep.py` (art step
+`animal-wild-prep`): one mesh, 30,000 triangles at most, true size, facing one way, each movement as its own clip. Missing
+movements are made there from the model's own bones: grazing (the neck bows until the muzzle is near the ground) and,
+for the rat, anteater, ostrich and green lizard, the walk. The polar bear is the brown bear recoloured (its own free
+model has no skeleton). It prints the walking speeds for `walkCm` and `gallopCm`.
+
+Still stand-ins (`stand_in`): muffalo, yak and musk ox (one buffalo), cougar (lioness), squirrel
+(small rat), caribou (elk), gazelle (small sable antelope), sheep (bighorn), chicken (guinea fowl), cassowary (dark
+ostrich), iguana (green anole). Turned down: the free donkey (its 117 clips look copied from a paid pack), the ostrich
+ripped from another game, sheep with broken feet, cartoon squirrel and hare, Komodo and Sketchfab polar bear (no bones).
+
+New wild animals: alligator (RimWorld's numbers), giant anteater, honey badger, warthog, pheasant (ours); the tortoise is
+back now that it has a model. Frogs, geckos, turtle, toucan, lovebirds, butterfly and snake are downloaded for later
+background life.
+
+## Dogs and cats
+
+| Animal | Model | Fur |
+|---|---|---|
+| Husky | HuskyDog: the German shepherd's body, its coat painted by `pet_prep.py` | hair strands |
+| German shepherd (ours) | GermanShepherd | hair strands, the best one |
+| Labrador retriever (RimWorld's numbers) | Labrador | smooth, painted |
+| Shiba inu (ours) | ShibaDog | painted, a bit round |
+| Cat | TabbyCat, GreyTabbyCat or TuxedoCat (`variants`), one body in three coats | photo-like, no strands |
+
+`tools/animals/pet_prep.py` (art step `animal-pet-prep`, entries with a `pet` block) puts one 35-bone skeleton in every body
+and carries the same hand-made movements over: Idle, Walk, Gallop, Sit, Rest, Sleep, Eating, Attack, Death, Petted.
+`tools/animals/pet_rigs.json` says which bone is which joint, so another dog or cat needs one entry there and one in
+`animal_art.json`. The movements are FeralMotion's free Labrador (Fab Standard License; its AI-made body is not used), the
+curled sleep is the shepherd's own, and being petted, eating and the cat's swipe are made in the script. Cats use the dog's
+walk and run.
+
+In the game an idle pet with a `Sit` clip sits down for a while and gets up again (cosmetic, `PetSits` in AnimalActor.cpp).
+
+Turned down: the hairless sphynx cat we had (marked AI-made), a husky that looks AI-made, a pit bull and a black and
+white cat whose skin tears when they sit, a ragged long-haired cat, a plastic-looking malamute, a border collie with no bones.
