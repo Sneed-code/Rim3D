@@ -1043,25 +1043,33 @@
   "passability": "PassThroughOnly",
   "fillPercent": 0.5,
   "stats": {
-   "maxHitPoints": 150,
-   "flammability": 0.5,
-   "workToBuild": 2000
+   "maxHitPoints": 180,
+   "flammability": 0.75,
+   "workToBuild": 3000,
+   "mass": 20
   },
   "designationCategory": "Production",
   "costs": {
    "Steel": 100,
-   "ComponentIndustrial": 4
+   "ComponentIndustrial": 2
   },
   "power": {
-   "consumption": 200
+   "consumption": 375
   },
-  "unverified": [
-   "size",
-   "stats",
-   "costs",
-   "power"
-  ],
-  "note": "Anomaly's serum centrifuge (Codex model). The wiki page could not be read on 2026-12-04, so its numbers are guesses (unverified). Making serums is not simulated yet."
+  "unverified": [],
+  "note": "Anomaly's serum lab (Codex model). Wiki-checked 2026-12-22: 180 hp, 20 kg, 3000 work, 100 steel + 2 components + 80 bioferrite + a shard, 375 W, 75% flammable.",
+  "workGiver": "DoBillsDrugLab",
+  "interactionCell": true,
+  "researchPrerequisite": "SerumSynthesis",
+  "facility": {
+   "kind": "Passive",
+   "effect": "Spins brood ichor into combat serums. Give it a bill."
+  },
+  "ours": [
+   "size: the wiki's is 2x2, our model is 2x1",
+   "costs: without the wiki's shard and 80 bioferrite",
+   "researchPrerequisite"
+  ]
  },
  {
   "defName": "PsychicAnimalPulser",
