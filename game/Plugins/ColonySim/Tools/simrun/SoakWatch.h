@@ -46,6 +46,7 @@ private:
         int64_t blockedSince = -1;
         int jobsThisHour = 0;
         std::map<int, int> jobKinds;
+        std::vector<std::string> hurts;  // its last injuries, newest last
         std::string lastEnd;  // the last job it ended, and how
     };
     struct Day {

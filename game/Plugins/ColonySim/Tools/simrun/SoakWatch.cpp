@@ -256,6 +256,18 @@ void SoakWatch::runCopy(Sim& sim) {
 void SoakWatch::events(const Sim& sim) {
     const entt::registry& reg = sim.things().registry();
     for (const Event& e : sim.events()) {
+        if ((e.type == EventType::PawnInjured || e.type == EventType::PawnPartLost) && reg.valid(e.thing) && reg.all_of<Colonist>(e.thing)) {
+            std::vector<std::string>& hurts = pawns_[e.thing].hurts;
+            const std::vector<std::string> labels = sim.health().partLabels(reg.get<Thing>(e.thing).def);
+            const Worker* worker = reg.try_get<Worker>(e.thing);
+            hurts.push_back(say("day %lld %02lld:%02lld %s %.1f %s (%s%s)", static_cast<long long>(sim.time().seconds / kSecondsPerDay), static_cast<long long>(sim.time().seconds % kSecondsPerDay / 3600),
+                                static_cast<long long>(sim.time().seconds % 3600 / 60), e.def.valid() ? std::string(defs_->get(e.def).defName()).c_str() : "?",
+                                static_cast<double>(e.amount), e.part >= 0 && static_cast<size_t>(e.part) < labels.size() ? labels[static_cast<size_t>(e.part)].c_str() : "?",
+                                worker != nullptr ? jobTypeName(worker->job.type) : "-", reg.all_of<Fighter>(e.thing) ? ", fighting" : ""));
+            if (hurts.size() > 6) {
+                hurts.erase(hurts.begin());
+            }
+        }
         if (e.type == EventType::JobEnded) {
             pawns_[e.thing].lastEnd = std::string(jobTypeName(e.job)) + ": " + e.message;
         }
@@ -277,6 +289,9 @@ void SoakWatch::events(const Sim& sim) {
             ++jobFails_[who + " " + jobTypeName(e.job) + ": " + e.message + about];
         } else if (e.type == EventType::PawnDied && reg.valid(e.thing) && std::string(sideOf(sim, e.thing)) == "colonist") {
             issue(sim, "colonist died of " + e.message, say("%u", static_cast<unsigned>(entt::to_integral(e.thing))));
+            for (const std::string& hurt : pawns_[e.thing].hurts) {
+                std::fprintf(stderr, "    hurt: %s\n", hurt.c_str());
+            }
         }
     }
 }
