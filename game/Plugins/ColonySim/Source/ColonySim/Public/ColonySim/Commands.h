@@ -1539,6 +1539,18 @@ struct SquadCommand {
     int group = 0;
 };
 
+// Friendly factions that fight beside the colony (docs/design/allies.md, Allies.h). "ask": `faction` sends fighters against
+// the enemies on the map, for goodwill (`pay` "goodwill", allies only) or for silver ("silver"), a small, usual or large
+// group (`size` 0, 1, 2). "dismiss": those of `faction` here go home. `map` is the tile of the other map (the colony's attack
+// on a settlement), -1 the colony's own.
+struct AllyCommand {
+    int map = -1;
+    std::string action;
+    std::string faction;
+    std::string pay = "goodwill";
+    int size = 1;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
@@ -1597,7 +1609,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

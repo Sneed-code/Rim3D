@@ -828,7 +828,8 @@ bool FighterSystem::sprinting(Entity pawn) const {
         return false;
     }
     if (f->mode == FightMode::Flee || f->mode == FightMode::Shelter) {
-        return !f->known.empty() || f->mode == FightMode::Flee;  // running from enemies it knows of, or routed
+        // Running from enemies it knows of, or routed; an ally going home when all is over just walks.
+        return !f->known.empty() || (f->mode == FightMode::Flee && (factionOf(pawn) == kPlayerFaction || !alliedWithPlayer(factionOf(pawn))));
     }
     if (f->mode != FightMode::Fight) {
         return false;
@@ -2242,7 +2243,7 @@ bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
         reach = std::min(reach, fightDist(pos.x, pos.y, target->x, target->y));
     }
     FighterMachine machine;
-    if (pos.level != 0 || !machines_(factionOf(pawn), pos.x, pos.y, reach, machine)) {
+    if (pos.level != 0 || !machines_(sideOf(pawn), pos.x, pos.y, reach, machine)) {
         return false;
     }
     ++sightChecks_;

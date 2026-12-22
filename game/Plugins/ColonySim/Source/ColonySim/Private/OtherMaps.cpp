@@ -104,9 +104,10 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->allies_->setOwner(allies_.get());
         sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
-        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
+        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         buildAskedSites(tile, *sim);

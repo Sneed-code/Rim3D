@@ -9,9 +9,11 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trade.h"
 
 #include <doctest.h>
 
@@ -217,6 +219,30 @@ TEST_CASE("robots: a raider with a gun shoots a robot, and enough of it makes a 
         return;
     }
     CHECK(sim->aircraft().find(id)->phase == AircraftPhase::Wreck);
+}
+
+TEST_CASE("robots: people of an allied faction leave the colony's robots alone, and the robots them") {
+    auto sim = robotSim();
+    std::string error;
+    sim->trade().adjustGoodwill("FrayCompact", 95.0f - sim->trade().goodwill("FrayCompact"), error);
+    const FactionId friends = sim->raids().factionId("FrayCompact");
+    const uint32_t id = robotSpawn(*sim, "Robot_Picket", 60.0f, 60.0f);
+    std::vector<Entity> people;
+    for (int i = 0; i < 4; ++i) {
+        people.push_back(robotFoe(*sim, 74, 52 + i * 5, "Gun_AssaultRifle", friends));
+    }
+    for (int i = 0; i < 600; ++i) {
+        sim->step();
+    }
+    CHECK(sim->fighters().alliedWithPlayer(friends));
+    const Aircraft* a = sim->aircraft().find(id);
+    CHECK(a != nullptr);
+    if (a != nullptr) {
+        CHECK(a->hp == doctest::Approx(sim->aircraft().spec(a->def)->maxHp));
+    }
+    for (const Entity pawn : people) {
+        CHECK_FALSE(sim->health().incapacitated(pawn));
+    }
 }
 
 TEST_CASE("robots: shot-down drones fall in different ways and end as wrecks on the ground") {

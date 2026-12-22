@@ -1267,6 +1267,15 @@ void TradeSystem::arriveRequested() {
                        state_.calls.end());
 }
 
+bool TradeSystem::paySilver(int count, std::string& error) {
+    if (silverOnMap() < count) {
+        error = "the colony doesn't have " + std::to_string(count) + " silver";
+        return false;
+    }
+    takeFromMap("Silver", count, nullptr);
+    return true;
+}
+
 int TradeSystem::silverOnMap() const {
     return colonyHas("Silver");
 }

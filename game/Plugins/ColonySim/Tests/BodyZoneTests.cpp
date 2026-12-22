@@ -1754,6 +1754,13 @@ TEST_CASE("Crawling: a blast punts a crawler along the ground (no knock-down cli
     sim->stepMany(40);
     const Position resting = reg.get<Position>(pawn);
     CHECK(std::hypot(resting.x - thrown.x, resting.y - thrown.y) < 0.05f);
+    // A save made during the rest keeps it: the copy doesn't crawl off early.
+    SaveLoadResult copy = loadSim(saveSim(*sim), zoneTestDefs());
+    CHECK(copy.sim != nullptr);
+    if (copy.sim != nullptr) {
+        const BlastPunted* kept = copy.sim->things().registry().try_get<BlastPunted>(pawn);
+        CHECK((kept != nullptr && kept->stepsLeft == reg.get<BlastPunted>(pawn).stepsLeft));
+    }
     sim->stepMany(kBlastPuntRestSteps);
     CHECK_FALSE(reg.all_of<BlastPunted>(pawn));
     sim->stepMany(300);

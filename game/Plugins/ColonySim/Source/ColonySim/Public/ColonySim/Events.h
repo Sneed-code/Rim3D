@@ -248,6 +248,9 @@ enum class EventType : uint8_t {
                       // defenders it started with
     ArmyOrder,        // a commander (docs/design/commander.md) gave its army an order: `squad` its raid (0 for none), `message` the
                       // order in plain words ("sending in reserves"), `count` its fighters on their feet, `cell` where
+    AllyNews,         // those who came to help (docs/design/allies.md): `message` a whole sentence for the player ("The Concord are
+                      // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
+                      // they are the colony's enemies now, else 0
 };
 
 // What stopped a projectile (ProjectileHit).
