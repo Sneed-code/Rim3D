@@ -43,6 +43,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    a cool house next door alight. (It also made a loaded game drift off.)
 20. People frozen in a cryptosleep casket (or any pod) still sobered up, went through withdrawal and had moods. All of it stands
    still now, as in RimWorld.
+21. Two foals that set off after their mother in the same second asked for their ways in another order after a load, so the
+   loaded game drifted off.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
