@@ -2310,6 +2310,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* haul = std::get_if<OrderHaulCommand>(&command)) {
         if (!jobs_->orderHaul(haul->pawn, haul->thing, error)) {
             commandFailed(id, error);
+        } else {
+            fighters_->beginJob(haul->pawn);  // drafted, or called up by the alarm: the job goes first
         }
     } else if (const auto* control = std::get_if<ControlPawnCommand>(&command)) {
         entt::registry& reg = things_->registry();
@@ -3240,6 +3242,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* takeDrug = std::get_if<TakeDrugCommand>(&command)) {
         if (!jobs_->orderTakeDrug(takeDrug->pawn, takeDrug->thing, error)) {
             commandFailed(id, error);
+        } else {
+            fighters_->beginJob(takeDrug->pawn);
         }
     } else if (const auto* drugPolicy = std::get_if<SetDrugPolicyCommand>(&command)) {
         if (!drugs_->setPolicy(drugPolicy->pawn, drugPolicy->policy, error)) {
