@@ -73,6 +73,10 @@ add_test(NAME simrun_narrator COMMAND simrun --seed 42 --size 128 --days 15.7 --
 # Raid soak (F7, docs/design/raid-soak.md): firefights and raids over a few seeds. The nightly workflow runs many more.
 add_test(NAME simrun_raid_soak COMMAND simrun --seed 1 --raid-soak 3)
 
+# Big battles (docs/design/big-battles.md): 100 a side, one of them an army under one squad order. The budget is far over what
+# it costs (about 3 ms on the cloud box) and only catches a step that has become several times dearer.
+add_test(NAME simrun_big_battle COMMAND simrun --battle 100 --commanded --steps 600 --budget 25)
+
 # The world map (docs/design/world-map.md): a planet of tiles with biomes, rivers, roads and settlements; the picture is the check.
 add_test(NAME simrun_world COMMAND simrun --seed 42 --world ${CMAKE_BINARY_DIR}/world.png --check)
 add_test(NAME simrun_world_seed7 COMMAND simrun --seed 7 --world ${CMAKE_BINARY_DIR}/world7.png --world-size 180x90 --check)

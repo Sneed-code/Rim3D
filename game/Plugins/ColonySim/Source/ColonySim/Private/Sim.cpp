@@ -3610,7 +3610,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "suicide"); fighters_->suicideStep(events_, 0); }  // drones whose fuse ran out, or killed, go off
     { SimLap lap(profile_, "apparel"); apparel_->step(time_.seconds, rng_, events_, calendar); }
     { SimLap lap(profile_, "loot"); loot_->step(events_, 0, raids_->state(), time_.seconds); }  // raiders killed this step drop their packs
-    { SimLap lap(profile_, "pathfinder"); pathfinder_.update(pathfinder_.crowdBudget(settings_.pathBudget)); }  // paths asked for this step are ready next step at the earliest
+    // Many fighters changing places at once get more pathfinding a step (docs/design/big-battles.md); a colony keeps its budget.
+    const bool bigBattle = things_->registry().view<const Fighter>().size() >= Pathfinder::kCrowdFighters;
+    { SimLap lap(profile_, "pathfinder"); pathfinder_.update(bigBattle ? pathfinder_.crowdBudget(settings_.pathBudget) : settings_.pathBudget); }  // paths asked for this step are ready next step at the earliest
     { SimLap lap(profile_, "rooms"); rooms_->noteBedOwners(); rooms_->update(); rooms_->settleRoofs(); }  // later rooms are roofed by pawns
     if (time_.steps % 60 == 0) {
         construction_->respawnGeysers();  // a steam geyser comes back where a geothermal plan or generator is gone

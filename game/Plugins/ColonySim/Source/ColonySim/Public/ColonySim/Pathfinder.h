@@ -98,6 +98,8 @@ public:
     static constexpr int kDefaultBudget = 3000;
     // A long queue (a big battle, where hundreds of fighters change places) gets more work a step, up to kCrowdMost times
     // the budget: one more budget for every kCrowdQueue requests waiting (docs/design/big-battles.md).
+    // Only while there are kCrowdFighters or more.
+    static constexpr size_t kCrowdFighters = 40;
     static constexpr size_t kCrowdQueue = 16;
     static constexpr size_t kCrowdMost = 5;
     int crowdBudget(int budget) const { return budget * static_cast<int>(1 + (queue_.size() / kCrowdQueue < kCrowdMost - 1 ? queue_.size() / kCrowdQueue : kCrowdMost - 1)); }
