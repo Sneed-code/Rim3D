@@ -60,7 +60,8 @@ Recipe for any hard surface (`materials.py`, `stained_concrete` is the full exam
 7. Roughness from the scan, lower where it is wet.
 
 Wet paving: flagstones of 1.1 x 0.7 m, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
-weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
+weak ripple so lamps make long streaks instead of a perfect mirror. When a pale piece looks lit from within, list the lamps within 5 m of it before touching its own lamp: the checkpoint posts were lit by the cook's
+stall across the path, and their concrete was too pale. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
 
 Sources, in this order: Megascans (`megascans-fab.md`), Poly Haven, ambientCG. The ones that worked best:
 `concrete_wall_007` and `_008` (nearly everything pale), `concrete_layers_02` (broken concrete), `rectangular_paving`,

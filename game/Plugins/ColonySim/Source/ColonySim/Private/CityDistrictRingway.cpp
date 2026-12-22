@@ -167,12 +167,12 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
         cook.piece("DX_WokRange", 0.0, 0.42, 0.0, rng, 0.0).lit = 1.0f;
         cook.piece("DX_HangingMeat", 0.55, 0.95, 2.34, rng, 0.0);
         cook.piece("DX_CageLantern", c.inner < 0.0 ? -1.15 : 1.15, 0.1, 2.36, rng, 0.0).lit = 1.0f;
-        cook.light("lantern", c.inner < 0.0 ? -1.15 : 1.15, 0.1, 1.8, 2250, 30);
+        cook.light("lantern", c.inner < 0.0 ? -1.15 : 1.15, 0.1, 1.8, 2250, 17);
         cook.light("bulb", 0.6, 1.3, 2.1, 2500, 34);
         cook.person("cook", -0.05, 1.12, 0.0, c.inner < 0.0 ? -28.0 : 28.0, rng);
         cook.person("vendor", 1.1, 1.5, 0.0, c.inner < 0.0 ? 20.0 : -20.0, rng);
         cook.piece("DX_Steam", -0.35, 0.45, 1.1, rng, 0.0, 0.9);
-        cook.light("fire", -0.4, 0.1, 0.98, 1950, 22);
+        cook.light("fire", -0.4, 0.1, 0.98, 1950, 13);
     }
     const char* const baskets[] = {"DX_BasketBananas", "DX_BasketPineapple", "DX_BasketMango", "DX_BasketBananas", "DX_BasketMango"};
     for (int i = 0; i < 5; ++i) {

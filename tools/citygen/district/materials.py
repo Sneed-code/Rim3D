@@ -11,7 +11,7 @@ SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
 FINISHES = [("damaged_plaster", "concrete_wall_007", (1.0, .93, .82)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
             ("concrete_wall_008", "damaged_plaster", (.95, .92, .86)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
-            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("red_plaster_weathered", "worn_plaster_wall", (.95, .82, .76)),
+            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "red_plaster_weathered", (1.0, .8, .7)),
             ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
 
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
@@ -676,7 +676,7 @@ def stained_concrete(name, sid, second, tile, tint, fine=1.0):
     spall = n.ramp(n.noise(p, .55 * fine, 6, .62), .56, .6)
     height = n.math("SUBTRACT", lum(n, col), n.math("MULTIPLY", spall, .5))
     col = n.mix(1.0, col, tint, "MULTIPLY")
-    col = n.mix(spall, col, n.mix(1.0, worn, (.8, .72, .6), "MULTIPLY"))
+    col = n.mix(spall, col, n.mix(1.0, worn, (.8, .72, .6) if fine == 1.0 else tuple(.6 * t for t in tint), "MULTIPLY"))
     lift = n.math("FRACT", n.math("DIVIDE", n.z(), 2.4))
     joint = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", lift, .5)), .478, .492)
     col = n.mix(n.math("MULTIPLY", joint, .5), col, (.1, .085, .07))
@@ -817,7 +817,7 @@ def build_all(night=1.0, wet=.6):
     scan_mat("G_SUIT", "hessian_230", .12, (.075, .08, .09), rough=.75, grime=.2, strength=.9)
     scan_mat("G_GOLD", "concrete_wall_008", .3, (1.25, .78, .3), rough=.4, metal=.95, grime=.25)
     simple("G_VISOR", (.012, .012, .014), .08, 0.0)
-    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.6, .58, .54), fine=4.0)
+    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.2, .19, .18), fine=4.0)
     scan_mat("BRONZE", "concrete_wall_008", .5, (.8, .52, .27), rough=.42, metal=.9, grime=.45)
     scan_mat("IRON", "rusty_metal_04", .5, (.22, .2, .19), rough=.6, metal=.8, grime=.2)
     scan_mat("BRICK", "concrete_block_wall_02", .8, (.8, .42, .3), grime=.7)
