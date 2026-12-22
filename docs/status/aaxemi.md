@@ -19,3 +19,6 @@ keep the beds. `waterEdges` is on both branches (keep either); `simMapSettings` 
 
 Preview tile: `simrun --seed 42 --size 1024 --days 0 --on-world --world-tile 2890 [--coast 90|180]`. Render one at a time
 (10 GB RAM).
+
+PAUSED 2026-12-22 16:50 QLD to save usage. Next: look at the new pictures (`/mnt/project-files/aaxemi/*_new.jpg`), post old against new of the same
+spots, re-run the scenario ctests and the `scan_models.py` dry-run (its thick rims are new).
