@@ -163,7 +163,7 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
             scan.ledges.push_back({static_cast<float>(d.numberAt(ledges.c_str(), i)), static_cast<float>(d.numberAt(ledges.c_str(), i + 1)),
                                    static_cast<float>(d.numberAt(ledges.c_str(), i + 2))});
         }
-        if (name.rfind("Talus_", 0) == 0) {
+        if (name.rfind("Talus_", 0) == 0 || d.flag((p + "talus").c_str(), false)) {
             c.talus.push_back(static_cast<int>(c.scans.size()));
         }
         r.names.push_back(name);
@@ -181,11 +181,21 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
         }
         if (!members.empty()) {
             c.rocks.push_back({rock, std::move(members)});
+            const std::string look = "looks." + rock + ".";
+            const std::string colour = look + "color";
+            std::array<float, 4> shade = {0.3f, 0.3f, 0.3f, 0.0f};
+            if (d.count(colour.c_str()) == 3) {
+                for (size_t i = 0; i < 3; ++i) {
+                    shade[i] = std::clamp(static_cast<float>(d.numberAt(colour.c_str(), i)), 0.0f, 1.0f);
+                }
+                shade[3] = std::clamp(terrainRulesNum(d, look + "pull", 0.5), 0.0f, 1.0f);
+            }
+            c.looks.push_back(shade);
         }
     }
     c.reachPerM = std::max(0.0f, terrainRulesNum(d, "skin.reachPerM", 0.085));
     c.reachMinM = std::max(0.3f, terrainRulesNum(d, "skin.reachMinM", 1.1));
-    c.reachMaxM = std::clamp(terrainRulesNum(d, "skin.reachMaxM", 3.6), c.reachMinM, 4.5f);
+    c.reachMaxM = std::clamp(terrainRulesNum(d, "skin.reachMaxM", 3.6), c.reachMinM, 6.0f);
     c.curve = std::clamp(terrainRulesNum(d, "skin.curve", 1.5), 1.0f, 4.0f);
     c.waverM = std::clamp(terrainRulesNum(d, "skin.waverM", 0.9), 0.0f, 1.5f);
     c.waverSpanM = std::max(2.0f, terrainRulesNum(d, "skin.waverSpanM", 7));
@@ -201,6 +211,9 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
     c.yawJitterDeg = std::clamp(terrainRulesNum(d, "lay.yawJitterDeg", 9), 0.0f, 45.0f);
     c.leanMaxDeg = std::clamp(terrainRulesNum(d, "lay.leanMaxDeg", 34), 0.0f, 60.0f);
     c.walkClearM = std::max(0.0f, terrainRulesNum(d, "lay.walkClearM", 2.3));
+    c.walkInM = std::clamp(terrainRulesNum(d, "lay.walkInM", 0.0f), 0.0f, 0.5f);
+    c.looseMax = std::clamp(terrainRulesNum(d, "lay.looseMax", 0.4f), 0.0f, 1.0f);
+    c.tries = std::clamp(static_cast<int>(d.integer("lay.tries", 4)), 1, 16);
     c.pushMaxM = std::clamp(terrainRulesNum(d, "lay.pushMaxM", 3.2), 0.0f, 6.0f);
     c.minShown = std::clamp(terrainRulesNum(d, "lay.minShown", 0.3), 0.0f, 1.0f);
     c.talusChance = std::clamp(terrainRulesNum(d, "talus.chance", 0.3), 0.0f, 1.0f);
@@ -209,11 +222,33 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
     c.talusMinCliffM = std::max(0.0f, terrainRulesNum(d, "talus.minCliffM", 5));
     c.talusSinkMin = std::clamp(terrainRulesNum(d, "talus.sinkMin", 0.25), 0.0f, 0.8f);
     c.talusSinkMax = std::clamp(terrainRulesNum(d, "talus.sinkMax", 0.5), c.talusSinkMin, 0.8f);
+    c.rubbleChance = std::clamp(terrainRulesNum(d, "talus.rubbleChance", 0), 0.0f, 1.0f);
+    c.rubbleMin = std::clamp(terrainRulesNum(d, "talus.rubbleMinM", 0.5), 0.1f, 3.0f);
+    c.rubbleMax = std::clamp(terrainRulesNum(d, "talus.rubbleMaxM", 1.1), c.rubbleMin, 3.0f);
     c.ledgeChance = std::clamp(terrainRulesNum(d, "plants.ledgeChance", 0.5), 0.0f, 1.0f);
     c.coastChance = std::clamp(terrainRulesNum(d, "plants.coastChance", 0.12), 0.0f, 1.0f);
     c.coastM = std::max(0.0f, terrainRulesNum(d, "plants.coastM", 7));
     c.plantScaleMin = std::max(0.1f, terrainRulesNum(d, "plants.scaleMin", 0.7));
     c.plantScaleMax = std::max(c.plantScaleMin, terrainRulesNum(d, "plants.scaleMax", 1.5));
+    for (const std::string& name : d.keys("plants.kinds")) {
+        const std::string p = "plants.kinds." + name + ".";
+        TerrainRules::CliffPlant plant;
+        plant.kind = static_cast<uint16_t>(r.names.size());
+        plant.weight = std::max(0.0f, terrainRulesNum(d, p + "weight", 1));
+        plant.scaleMin = std::max(0.05f, terrainRulesNum(d, p + "scaleMin", 0.8));
+        plant.scaleMax = std::max(plant.scaleMin, terrainRulesNum(d, p + "scaleMax", 1.3));
+        plant.tree = d.flag((p + "tree").c_str(), false);
+        r.names.push_back(name);
+        c.plants.push_back(plant);
+    }
+    c.ledgeBushShare = std::clamp(terrainRulesNum(d, "plants.ledgeBushShare", 0.4), 0.0f, 1.0f);
+    c.plantSpacingM = std::clamp(terrainRulesNum(d, "plants.spacingM", 2.5), 1.0f, 16.0f);
+    c.plantChance = std::clamp(terrainRulesNum(d, "plants.chance", 0.8), 0.0f, 1.0f);
+    c.plantMaxGrade = std::max(0.05f, terrainRulesNum(d, "plants.maxGrade", 1.1));
+    c.treeMaxGrade = std::max(0.05f, terrainRulesNum(d, "plants.treeMaxGrade", 0.8));
+    c.treeInM = std::max(0.0f, terrainRulesNum(d, "plants.treeInM", 2.5));
+    c.bankM = std::clamp(terrainRulesNum(d, "skin.bankM", 0), 0.0f, 3.0f);
+    c.bankGrade = std::clamp(terrainRulesNum(d, "skin.bankGrade", 0.5), 0.0f, 1.0f);
     c.on = !c.rocks.empty();
 }
 

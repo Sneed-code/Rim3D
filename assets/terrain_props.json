@@ -1062,6 +1062,46 @@
         0.464
       ],
       "meshPath": "/Game/Rim3D/Generated/Buildings/Washed_Crate/SM_Washed_Crate"
+    },
+    {
+      "kind": "CliffPlant_Tree_A",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 9.5,
+      "meshPath": "/Game/Rim3D/Generated/Trees/island_tree_01/island_tree_01/StaticMeshes/island_tree_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Tree_B",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 9.5,
+      "meshPath": "/Game/Rim3D/Generated/Trees/tree_small_02/tree_small_02/StaticMeshes/tree_small_02",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_A",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 1.2,
+      "meshPath": "/Game/Megascans/3D_Plants/JungleGinger/SM_JungleGinger_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_B",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 1.2,
+      "meshPath": "/Game/Megascans/3D_Plants/BirdOfParadise/SM_BirdOfParadise_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_C",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 0.7,
+      "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
     }
   ]
 }

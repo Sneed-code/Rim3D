@@ -58,7 +58,8 @@ struct SurfaceBlend {
 class COLONY_API TerrainDress {
 public:
     static constexpr int kChunk = 32;
-    void build(const Map& map, const TerrainRules& rules, uint64_t seed);
+    // green: how thickly plants grow here (a biome's plantDensity, 0 to 1); it thins the plants on the rock.
+    void build(const Map& map, const TerrainRules& rules, uint64_t seed, float green = 1.0f);
     void refresh(const Map& map);
     // True when this map is dressed (192 m or more, with the rules loaded); false leaves the land drawn as before.
     bool dressed() const { return !cover_.empty(); }
@@ -79,6 +80,10 @@ public:
     // inland and on the coast.
     bool naturalCliffs() const { return rock_ >= 0; }
     std::string rockName() const { return rock_ >= 0 ? rules_.cliffs.rocks[static_cast<size_t>(rock_)].first : std::string(); }
+    // That rock's colour (linear red, green, blue) and how far the scans' own colours are pulled to it (0 to 1).
+    std::array<float, 4> rockLook() const {
+        return rock_ >= 0 ? rules_.cliffs.looks[static_cast<size_t>(rock_)] : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
+    }
     int habitat(const std::string& plant) const;
     float commonality(int habitatIndex, CellCover weights) const;
 
@@ -95,6 +100,7 @@ private:
     uint64_t seed_ = 0, revision_ = 0;
     std::vector<Chunk> chunks_;
     std::vector<CellCover> cover_;
+    float green_ = 1.0f;
     int rock_ = -1;             // index into rules_.cliffs.rocks
     std::vector<float> skin_;  // (width_ + 1) x (height_ + 1)
 };

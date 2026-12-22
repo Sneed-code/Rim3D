@@ -11,6 +11,7 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionAdd.h"
+#include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionLinearInterpolate.h"
@@ -25,9 +26,14 @@
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialInstanceConstant.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
@@ -37,6 +43,7 @@ namespace
 {
 	const TCHAR* const RockKitFolder = TEXT("/Game/Rim3D/Generated/RockKit");
 	const TCHAR* const RockKitMaterials = TEXT("/Game/Rim3D/Generated/RockKit/Materials");
+	const TCHAR* const RockKitCliffs = TEXT("/Game/Rim3D/Generated/RockKit/Cliffs");
 
 	bool RockKitSave(UObject* Asset)
 	{
@@ -140,6 +147,31 @@ namespace
 		"float2 d = (Texture2DSample(Tex, TexSampler, p.yz).rg * 2 - 1) * w.x + (Texture2DSample(Tex, TexSampler, p.xz).rg * 2 - 1) * w.y + (Texture2DSample(Tex, TexSampler, p.xy).rg * 2 - 1) * w.z;\n"
 		"return normalize(float3(K.xy + d * Strength, K.z));\n");
 
+	// The scanned cliffs' shared look (docs/design/natural-cliffs.md; tools/terrain_preview/cliffs_textured.py rock_finish is
+	// the same recipe): every scan pulled to the map's one rock, broad light and dark, rust and dark water streaks, moss
+	// where it faces up (not by the salt water), the tide's dark band. Returns the colour, and in w how wet it is.
+	const TCHAR* const RockKitCliffLook = TEXT(
+		"if (On < 0.5) return float4(Base, 0);\n"
+		"struct FNoise {\n"
+		"  float Hash(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n"
+		"  float At(float3 x) { float3 i = floor(x), f = frac(x); f = f * f * (3.0 - 2.0 * f);\n"
+		"    return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),\n"
+		"      lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z); }\n"
+		"  float Fbm(float3 x) { return 0.533 * At(x) + 0.267 * At(x * 2.03 + 7.1) + 0.133 * At(x * 4.01 + 3.7) + 0.067 * At(x * 8.05 + 1.3); }\n"
+		"} Fn;\n"
+		"float3 m = fmod(WP * 0.01, 4096.0) + 8192.0;\n"
+		"float3 c = Base * clamp(1.0 + Pull * (Rock / max(Mean, 0.01) - 1.0), 0.35, 3.5);\n"
+		"float lum = dot(c, float3(0.2126, 0.7152, 0.0722));\n"
+		"c = lerp(c, lum * Rock / max(dot(Rock, float3(0.2126, 0.7152, 0.0722)), 0.01), 0.6 * Pull);\n"
+		"c = lerp(c, c * float3(1.25, 0.84, 0.5), 0.55 * smoothstep(0.5, 0.66, Fn.Fbm(m * 0.11)));\n"
+		"c *= lerp(0.7, 1.2, Fn.Fbm(m * 0.06 + 31.0));\n"
+		"c = lerp(c, c * 0.3, 0.75 * smoothstep(0.54, 0.68, Fn.Fbm(m * float3(0.9, 0.9, 0.05))));\n"
+		"float over = (WP.z - WaterZ) * 0.01;\n"
+		"float moss = smoothstep(0.35, 0.85, N.z + (Fn.Fbm(m * 0.9) - 0.5) * 0.9) * smoothstep(2.5, 8.0, over);\n"
+		"c = lerp(c, lerp(float3(0.035, 0.05, 0.012), float3(0.085, 0.095, 0.028), Fn.Fbm(m * 2.5)), 0.72 * moss);\n"
+		"float tide = 1.0 - smoothstep(0.9, 2.3, over + (Fn.Fbm(m * 0.5) - 0.5) * 1.6);\n"
+		"return float4(lerp(c, c * float3(0.24, 0.23, 0.2), tide), tide);\n");
+
 	void RockKitInput(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From)
 	{
 		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
@@ -228,7 +260,51 @@ namespace
 		// The kit's own staining (vertex colour), by VertexTint.
 		auto* Paint = RockKitNode<UMaterialExpressionVertexColor>(Material, -900, -700);
 		auto* PaintMix = RockKitLerp(Material, RockKitConstant(Material, 1.0f, -900, -600), Paint, RockKitScalar(Material, TEXT("VertexTint"), 1.0f, -900, -500), -600, -650);
-		auto* Painted0 = RockKitMultiply(Material, Base, TEXT("RGB"), PaintMix, -400, -500);
+		// The scanned cliffs' look (CliffLook 1): see RockKitCliffLook.
+		const auto Data = [Material](int32 Index, int32 Y)
+		{
+			auto* Node = RockKitNode<UMaterialExpressionPerInstanceCustomData>(Material, -1800, Y);
+			Node->DataIndex = Index;
+			return Node;
+		};
+		const auto Join = [Material](UMaterialExpression* A, UMaterialExpression* B, int32 X, int32 Y)
+		{
+			auto* Node = RockKitNode<UMaterialExpressionAppendVector>(Material, X, Y);
+			RockKitConnect(A, TEXT(""), Node, TEXT("A"));
+			RockKitConnect(B, TEXT(""), Node, TEXT("B"));
+			return Node;
+		};
+		auto* CliffPos = RockKitNode<UMaterialExpressionWorldPosition>(Material, -1800, -1500);
+		CliffPos->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+		auto* CliffMean = RockKitNode<UMaterialExpressionVectorParameter>(Material, -1800, -1700);
+		CliffMean->ParameterName = TEXT("MeanColor");
+		CliffMean->DefaultValue = FLinearColor(0.2f, 0.2f, 0.2f);
+		auto* CliffMeanRgb = RockKitNode<UMaterialExpressionComponentMask>(Material, -1600, -1700);
+		CliffMeanRgb->R = CliffMeanRgb->G = CliffMeanRgb->B = true;
+		CliffMeanRgb->A = false;
+		RockKitConnect(CliffMean, TEXT(""), CliffMeanRgb, TEXT(""));
+		auto* CliffBase = RockKitNode<UMaterialExpressionComponentMask>(Material, -700, -450);
+		CliffBase->R = CliffBase->G = CliffBase->B = true;
+		CliffBase->A = false;
+		RockKitConnect(Base, TEXT("RGB"), CliffBase, TEXT(""));
+		auto* CliffLook = RockKitCustom(Material, TEXT("CliffLook"), RockKitCliffLook, CMOT_Float4, -1300, -1400);
+		RockKitInput(CliffLook, TEXT("Base"), CliffBase);
+		RockKitInput(CliffLook, TEXT("On"), RockKitScalar(Material, TEXT("CliffLook"), 0.0f, -1600, -1800));
+		RockKitInput(CliffLook, TEXT("Mean"), CliffMeanRgb);
+		RockKitInput(CliffLook, TEXT("Rock"), Join(Join(Data(2, -1400), Data(3, -1300), -1600, -1400), Data(4, -1200), -1500, -1300));
+		RockKitInput(CliffLook, TEXT("Pull"), Data(5, -1100));
+		RockKitInput(CliffLook, TEXT("WaterZ"), Data(6, -1000));
+		RockKitInput(CliffLook, TEXT("WP"), CliffPos);
+		RockKitInput(CliffLook, TEXT("N"), RockKitNode<UMaterialExpressionVertexNormalWS>(Material, -1800, -900));
+		auto* CliffRgb = RockKitNode<UMaterialExpressionComponentMask>(Material, -1000, -1400);
+		CliffRgb->R = CliffRgb->G = CliffRgb->B = true;
+		CliffRgb->A = false;
+		RockKitConnect(CliffLook, TEXT(""), CliffRgb, TEXT(""));
+		auto* CliffTide = RockKitNode<UMaterialExpressionComponentMask>(Material, -1000, -1300);
+		CliffTide->R = CliffTide->G = CliffTide->B = false;
+		CliffTide->A = true;
+		RockKitConnect(CliffLook, TEXT(""), CliffTide, TEXT(""));
+		auto* Painted0 = RockKitMultiply(Material, CliffRgb, TEXT(""), PaintMix, -400, -500);
 
 		// Photo detail (see RockKitDetailColour): DetailStrength 0 turns it off.
 		auto* WorldPos = RockKitNode<UMaterialExpressionWorldPosition>(Material, -1500, 1300);
@@ -287,7 +363,9 @@ namespace
 		auto* RoughDetailed = RockKitNode<UMaterialExpressionAdd>(Material, -300, 400);
 		RockKitConnect(Roughness, TEXT(""), RoughDetailed, TEXT("A"));
 		RockKitConnect(DetailRough, TEXT(""), RoughDetailed, TEXT("B"));
-		auto* RoughOut = RockKitMultiply(Material, RoughDetailed, TEXT(""), GlossMix, -100, 400);
+		auto* RoughGloss = RockKitMultiply(Material, RoughDetailed, TEXT(""), GlossMix, -200, 400);
+		auto* TideGloss = RockKitLerp(Material, Dry, RockKitScalar(Material, TEXT("TideGloss"), 0.5f, -900, 1100), CliffTide, -400, 1050);
+		auto* RoughOut = RockKitMultiply(Material, RoughGloss, TEXT(""), TideGloss, -100, 400);
 
 		bool bOk = RockKitOutput(BaseOut, TEXT(""), MP_BaseColor);
 		bOk &= RockKitOutput(DetailNormal, TEXT(""), MP_Normal);
@@ -297,6 +375,39 @@ namespace
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		RockKitSave(Material);
 		return bOk ? Material : nullptr;
+	}
+}
+
+namespace
+{
+	/** data/defs/Rules/CliffScans.json: each scan's mean colour (linear), by name. */
+	TMap<FString, FLinearColor> RockKitScanColours()
+	{
+		TMap<FString, FLinearColor> Colours;
+		FString Text;
+		const FString File = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../data/defs/Rules/CliffScans.json"));
+		TArray<TSharedPtr<FJsonValue>> Defs;
+		if (!FFileHelper::LoadFileToString(Text, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Defs) || Defs.Num() == 0)
+		{
+			UE_LOG(LogRockKitArt, Warning, TEXT("Could not read %s"), *File);
+			return Colours;
+		}
+		const TSharedPtr<FJsonObject>* Def = nullptr;
+		const TSharedPtr<FJsonObject>* Scans = nullptr;
+		if (!Defs[0]->TryGetObject(Def) || !(*Def)->TryGetObjectField(TEXT("scans"), Scans))
+		{
+			return Colours;
+		}
+		for (const auto& Entry : (*Scans)->Values)
+		{
+			const TSharedPtr<FJsonObject>* Scan = nullptr;
+			const TArray<TSharedPtr<FJsonValue>>* Mean = nullptr;
+			if (Entry.Value->TryGetObject(Scan) && (*Scan)->TryGetArrayField(TEXT("meanColor"), Mean) && Mean->Num() == 3)
+			{
+				Colours.Add(FString(Entry.Key), FLinearColor(static_cast<float>((*Mean)[0]->AsNumber()), static_cast<float>((*Mean)[1]->AsNumber()), static_cast<float>((*Mean)[2]->AsNumber())));
+			}
+		}
+		return Colours;
 	}
 }
 
@@ -318,9 +429,11 @@ int32 URockKitArtCommandlet::Main(const FString& Params)
 		return 1;
 	}
 	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	Registry.ScanPathsSynchronous({FString(RockKitMaterials)}, true);
+	Registry.ScanPathsSynchronous({FString(RockKitMaterials), FString(RockKitCliffs)}, true);
 	TArray<FAssetData> Found;
 	Registry.GetAssetsByPath(FName(RockKitMaterials), Found, true);
+	Registry.GetAssetsByPath(FName(RockKitCliffs), Found, true);
+	const TMap<FString, FLinearColor> ScanColours = RockKitScanColours();
 	int32 Moved = 0;
 	for (const FAssetData& Data : Found)
 	{
@@ -333,6 +446,17 @@ int32 URockKitArtCommandlet::Main(const FString& Params)
 		Instance->SetParentEditorOnly(Master);
 		const bool bWaterfall = Instance->GetName().StartsWith(TEXT("MI_WF_"));
 		Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("UseUV1")), bWaterfall ? 1.0f : 0.0f);
+		// MI_<scan>: the scan's own colour and the cliffs' shared look; its map is 4K, so the kit's added grain stays off.
+		if (Data.PackagePath.ToString().StartsWith(RockKitCliffs))
+		{
+			const FLinearColor* Mean = ScanColours.Find(Instance->GetName().RightChop(3));
+			Instance->SetVectorParameterValueEditorOnly(FMaterialParameterInfo(TEXT("MeanColor")), Mean ? *Mean : FLinearColor(0.2f, 0.2f, 0.2f));
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("CliffLook")), 1.0f);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("DetailStrength")), 0.0f);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("DetailNormalStrength")), 0.0f);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("VertexTint")), 0.0f);
+			Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(TEXT("MossStrength")), 0.25f);
+		}
 		Instance->PostEditChange();
 		RockKitSave(Instance);
 		++Moved;

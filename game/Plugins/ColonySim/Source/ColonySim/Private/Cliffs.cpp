@@ -154,10 +154,12 @@ CliffSkin cliffSkin(const Map& map, const TerrainRules::Cliffs& c, uint64_t seed
                 }
                 const float waver = c.waverM * (terrainNoise(seed ^ 0x736b696eULL, x, y, c.waverSpanM) - 0.5f);
                 const float reach = std::min(std::clamp(rise * c.reachPerM, c.reachMinM, c.reachMaxM) + waver, std::max(0.6f, 0.8f * fat));
-                const float t = std::clamp(d / std::max(0.5f, reach), 0.0f, 1.0f);
-                // Loose rock at the foot, then steep, then a rounded brow.
-                share = std::pow(t, c.curve) * (2.0f - t);
-                share = std::clamp(share, 0.0f, 1.0f);
+                // A low bank at the foot, then steep, then a rounded brow. The scans of the lowest course stand on the
+                // bank, clear of the ground people walk on.
+                const float bank = std::min(c.bankM, 0.4f * fat);
+                const float t = std::clamp((d - bank) / std::max(0.5f, reach), 0.0f, 1.0f);
+                share = std::clamp(std::pow(t, c.curve) * (2.0f - t), 0.0f, 1.0f);
+                share = std::max(share, std::min(1.0f, std::min(d, bank) * c.bankGrade / rise));
             }
             for (const Waterfall& f : map.waterfalls()) {
                 const float rx = static_cast<float>(x) - f.x, ry = static_cast<float>(y) - f.y;
@@ -168,6 +170,19 @@ CliffSkin cliffSkin(const Map& map, const TerrainRules::Cliffs& c, uint64_t seed
             }
             s.z[static_cast<size_t>(s.at(x, y))] = ground + rise * share;
             s.depth[static_cast<size_t>(s.at(x, y))] = d;
+        }
+    }
+    // No single corner stands up as a needle: a crest is at most a little over its neighbours.
+    const std::vector<float> raw = s.z;
+    for (int y = s.y0 + 1; y < s.y0 + s.side - 1; ++y) {
+        for (int x = s.x0 + 1; x < s.x0 + s.side - 1; ++x) {
+            const size_t i = static_cast<size_t>(s.at(x, y));
+            const std::array<float, 4> near = {raw[i - 1], raw[i + 1], raw[i - static_cast<size_t>(s.side)], raw[i + static_cast<size_t>(s.side)]};
+            if (std::isnan(raw[i]) || std::any_of(near.begin(), near.end(), [](float v) { return std::isnan(v); })) {
+                continue;
+            }
+            const float mean = 0.25f * (near[0] + near[1] + near[2] + near[3]);
+            s.z[i] = std::min(raw[i], std::max(mean + 0.8f, map.groundHeight(std::min(x, map.width() - 1), std::min(y, map.height() - 1))));
         }
     }
     return s;
@@ -189,6 +204,7 @@ struct CliffPlacer {
     std::vector<TerrainPiece>& out;
     Rng rng;
     uint64_t seed;
+    float green;
 
     // Where a point of the piece (its own metres, scaled) lands.
     std::array<float, 3> world(const TerrainPiece& p, float lx, float ly, float lz) const {
@@ -232,7 +248,7 @@ struct CliffPlacer {
                     if (map.terrain(cell) == Terrain::Water) {
                         continue;
                     }
-                    if (low[2] < map.groundHeight(cell) + c.walkClearM) {
+                    if (low[2] < map.groundHeight(cell) + c.walkClearM && intoOpen(low[0], low[1], cell) > c.walkInM) {
                         fit = Fit::Push;
                     }
                 }
@@ -255,6 +271,56 @@ struct CliffPlacer {
             }
         }
         return fit;
+    }
+
+    // How far a point in an open cell stands in from the rock next to it.
+    float intoOpen(float x, float y, CellPos cell) const {
+        const float u = x - static_cast<float>(cell.x), v = y - static_cast<float>(cell.y);
+        float in = 1.0f;
+        in = cliffMass(map, cell.x - 1, cell.y) ? std::min(in, u) : in;
+        in = cliffMass(map, cell.x + 1, cell.y) ? std::min(in, 1.0f - u) : in;
+        in = cliffMass(map, cell.x, cell.y - 1) ? std::min(in, v) : in;
+        in = cliffMass(map, cell.x, cell.y + 1) ? std::min(in, 1.0f - v) : in;
+        return in;
+    }
+
+    // The share of the piece's cut back and ends that hangs outside the rock.
+    float loose(const TerrainPiece& p, const TerrainRules::CliffScan& s) const {
+        int out3 = 0, all = 0;
+        for (const float up : {0.12f, 0.42f, 0.7f}) {
+            for (const float side : {-0.5f, -0.28f, 0.0f, 0.28f, 0.5f}) {
+                const auto at = world(p, side * s.w * p.sx, s.back * p.sy * 0.8f, up * s.h * p.sz);
+                out3 += at[2] > skin.sample(map, at[0], at[1]) + 0.2f ? 1 : 0;
+                ++all;
+            }
+        }
+        // Its face, too, must have rock close behind it, or it stands up like a loose plate.
+        int free = 0, bins = 0;
+        float ends = 0.0f;
+        const float bw = s.w / static_cast<float>(c.frontNx), bh = s.h / static_cast<float>(c.frontNz);
+        for (int xi = 0; xi < c.frontNx; ++xi) {
+            int columnFree = 0, column = 0;
+            for (int zi = 0; zi < c.frontNz; ++zi) {
+                const float front = s.front[static_cast<size_t>(zi * c.frontNx + xi)];
+                if (front > kCliffNothing) {
+                    continue;
+                }
+                const auto at = world(p, ((static_cast<float>(xi) + 0.5f) * bw - s.w * 0.5f) * p.sx, front * p.sy + 2.4f,
+                                      (static_cast<float>(zi) + 0.5f) * bh * p.sz);
+                const int hangs = at[2] > skin.sample(map, at[0], at[1]) + 0.6f ? 1 : 0;
+                columnFree += hangs;
+                ++column;
+                if (zi >= c.frontNz / 2) {
+                    free += hangs;
+                    ++bins;
+                }
+            }
+            if (column && (xi < 2 || xi >= c.frontNx - 2)) {
+                ends = std::max(ends, 0.7f * static_cast<float>(columnFree) / static_cast<float>(column));
+            }
+        }
+        const float plate = bins ? static_cast<float>(free) / static_cast<float>(bins) : 0.0f;
+        return std::max({static_cast<float>(out3) / static_cast<float>(all), plate, ends});
     }
 
     // Slides the piece into the wall until it keeps clear. False: it doesn't fit here.
@@ -310,7 +376,13 @@ struct CliffPlacer {
             const float roll = rng.unit();
             const float scale = rng.range(c.plantScaleMin, c.plantScaleMax);
             const float yaw = rng.unit() * 360.0f;
-            const uint16_t kind = kCliffLedgePlants[rng.below(static_cast<uint32_t>(kCliffLedgePlants.size()))];
+            uint16_t kind = kCliffLedgePlants[rng.below(static_cast<uint32_t>(kCliffLedgePlants.size()))];
+            float grown = 1.0f;
+            if (!c.plants.empty() && rng.unit() < c.ledgeBushShare) {  // a bush or a small tree has got hold here
+                const TerrainRules::CliffPlant& bush = c.plants[rng.below(static_cast<uint32_t>(c.plants.size()))];
+                kind = bush.kind;
+                grown = std::lerp(bush.scaleMin, bush.scaleMax, 0.6f * rng.unit()) / scale;
+            }
             const int cx = static_cast<int>(std::floor(at[0])), cy = static_cast<int>(std::floor(at[1]));
             if (!map.onGround({cx, cy}) || !cliffMass(map, cx, cy) || cliffHollow(map, cx, cy) || at[2] < skin.sample(map, at[0], at[1])) {
                 continue;  // over open ground, or under the rock
@@ -318,7 +390,7 @@ struct CliffPlacer {
             const float table = map.waterTable();
             const float over = std::isfinite(table) ? at[2] - table : 100.0f;
             const float chance = over < 2.0f ? 0.0f : std::lerp(c.coastChance, c.ledgeChance, std::clamp((over - 2.0f) / std::max(0.1f, c.coastM), 0.0f, 1.0f));
-            if (roll >= chance) {
+            if (roll >= chance * green) {
                 continue;
             }
             TerrainPiece plant{};
@@ -331,7 +403,7 @@ struct CliffPlacer {
             plant.y = at[1];
             plant.z = at[2] - 0.06f;
             plant.yawDeg = yaw;
-            plant.sx = plant.sy = plant.sz = scale;
+            plant.sx = plant.sy = plant.sz = scale * grown;
             out.push_back(plant);
         }
     }
@@ -339,65 +411,73 @@ struct CliffPlacer {
     // One course of the wall at a spot. Returns how high it reaches over the spot.
     float course(const CliffSpot& at, const std::vector<int>& rock) {
         const float need = std::max(0.8f, at.crown - at.z);
-        // Prefer a scan about as tall as the wall over here, and keep it from taking the same one everywhere.
-        float total = 0.0f;
+        // Prefer a scan about as tall as the wall over here; one that doesn't sit well makes room for the next.
         std::array<float, 32> weight{};
         const size_t n = std::min(weight.size(), rock.size());
         for (size_t i = 0; i < n; ++i) {
             const float h = c.scans[static_cast<size_t>(rock[i])].h;
             const float ratio = std::log2(h / std::clamp(need, 1.8f, 17.0f));
             weight[i] = std::exp(-1.1f * ratio * ratio) + 0.02f;
-            total += weight[i];
         }
-        float pick = rng.unit() * total;
-        size_t chosen = 0;
-        while (chosen + 1 < n && pick >= weight[chosen]) {
-            pick -= weight[chosen++];
-        }
-        const TerrainRules::CliffScan& s = c.scans[static_cast<size_t>(rock[chosen])];
-        const float scale = rng.range(c.scaleMin, c.scaleMax);
-        const float tall = s.h * scale;
-        const float yaw = rng.range(-c.yawJitterDeg, c.yawJitterDeg);
-        const float sink = rng.range(c.sinkMin, c.sinkMax);
-        const float proud = c.proudM * rng.range(0.4f, 1.6f);
-        const bool lay = rng.unit() < c.coverage * static_cast<float>(c.blockM) / (s.w * scale);
+        const bool lay = rng.unit() < c.coverage * static_cast<float>(c.blockM) / 10.0f;
         if (!lay) {
-            return tall * c.courseStep;
+            return 4.0f * c.courseStep;
         }
-        TerrainPiece p = piece(s, at, scale);
-        p.yawDeg += yaw;
-        p.leanDeg = -at.lean;
-        const float up = std::cos(at.lean * kCliffRad);
-        p.z = std::min(at.z - sink * tall, at.crown + 0.35f - tall * p.sz / scale * up);
-        // The face's middle stands a little in front of the drawn rock.
-        const float mid = std::max(at.z, p.z + 0.5f * tall * up);
-        float back = 0.0f;
-        while (back < 6.0f && skin.sample(map, at.x - at.nx * back, at.y - at.ny * back) < std::min(mid, at.crown - 0.4f)) {
-            back += 0.25f;
+        float scale = rng.range(c.scaleMin, c.scaleMax);
+        for (int attempt = 0; attempt < c.tries; ++attempt, scale *= 0.88f) {
+            float total = 0.0f;
+            for (size_t i = 0; i < n; ++i) {
+                total += weight[i];
+            }
+            float pick = rng.unit() * total;
+            size_t chosen = 0;
+            while (chosen + 1 < n && pick >= weight[chosen]) {
+                pick -= weight[chosen++];
+            }
+            weight[chosen] *= 0.15f;
+            const TerrainRules::CliffScan& s = c.scans[static_cast<size_t>(rock[chosen])];
+            const float tall = s.h * scale;
+            const float sink = rng.range(c.sinkMin, c.sinkMax);
+            const float proud = c.proudM * rng.range(0.4f, 1.6f);
+            TerrainPiece p = piece(s, at, scale);
+            p.yawDeg += rng.range(-c.yawJitterDeg, c.yawJitterDeg);
+            p.leanDeg = -at.lean;
+            const float up = std::cos(at.lean * kCliffRad);
+            p.z = std::min(at.z - sink * tall, at.crown + 0.35f - tall * p.sz / scale * up);
+            // The face's middle stands a little in front of the drawn rock.
+            const float mid = std::max(at.z, p.z + 0.5f * tall * up);
+            float back = 0.0f;
+            while (back < 6.0f && skin.sample(map, at.x - at.nx * back, at.y - at.ny * back) < std::min(mid, at.crown - 0.4f)) {
+                back += 0.25f;
+            }
+            const float leanBack = (mid - p.z) * std::tan(at.lean * kCliffRad);
+            p.x -= at.nx * (back - leanBack - proud);
+            p.y -= at.ny * (back - leanBack - proud);
+            if (settle(p, s, at.nx, at.ny, c.pushMaxM, c.minShown) && loose(p, s) <= c.looseMax) {
+                out.push_back(p);
+                ledges(p, s);
+                return std::max(1.0f, (p.z + tall * up - at.z)) * c.courseStep;
+            }
         }
-        const float leanBack = (mid - p.z) * std::tan(at.lean * kCliffRad);
-        p.x -= at.nx * (back - leanBack - proud);
-        p.y -= at.ny * (back - leanBack - proud);
-        if (settle(p, s, at.nx, at.ny, c.pushMaxM, c.minShown)) {
-            out.push_back(p);
-            ledges(p, s);
-        }
-        return std::max(1.0f, (p.z + tall * up - at.z)) * c.courseStep;
+        return 1.5f;
     }
 
-    void talus(const CliffSpot& at) {
-        if (c.talus.empty() || at.cliffM < c.talusMinCliffM) {
+    // A loose block lying on the rock at a spot, turned any way. small: rubble on the bank along a wall's foot.
+    void talus(const CliffSpot& at, bool small) {
+        if (c.talus.empty() || (!small && at.cliffM < c.talusMinCliffM)) {
             return;
         }
         const TerrainRules::CliffScan& s = c.scans[static_cast<size_t>(c.talus[rng.below(static_cast<uint32_t>(c.talus.size()))])];
-        const float scale = rng.range(c.talusScaleMin, c.talusScaleMax);
+        const float scale = small ? rng.range(c.rubbleMin, c.rubbleMax) * 2.0f / std::max(s.w, s.d) : rng.range(c.talusScaleMin, c.talusScaleMax);
         const float sink = rng.range(c.talusSinkMin, c.talusSinkMax);
         CliffSpot spot = at;
         TerrainPiece p = piece(s, spot, scale);
-        p.yawDeg += rng.range(-70.0f, 70.0f);
+        p.yawDeg += small ? rng.range(-180.0f, 180.0f) : rng.range(-70.0f, 70.0f);
         p.leanDeg = rng.range(-14.0f, 14.0f);
-        p.x -= at.nx * s.back * scale * 0.5f;
-        p.y -= at.ny * s.back * scale * 0.5f;
+        if (!small) {
+            p.x -= at.nx * s.back * scale * 0.5f;
+            p.y -= at.ny * s.back * scale * 0.5f;
+        }
         p.z = skin.sample(map, p.x, p.y) - sink * s.h * scale;
         // A loose block shows its sides too: its whole footprint keeps to the rock.
         const float radius = 0.42f * std::max(s.w, s.d) * scale;
@@ -416,6 +496,75 @@ struct CliffPlacer {
         }
     }
 };
+
+// Plants rooted in the rock's soil pockets: thick where it lies easy, none on the sheer parts, few by the salt water.
+void cliffPlants(const Map& map, const TerrainRules::Cliffs& c, const CliffSkin& skin, uint64_t seed, float green, int x0, int y0, int chunk,
+                 std::vector<TerrainPiece>& out) {
+    if (c.plants.empty() || green <= 0.0f) {
+        return;
+    }
+    float bushes = 0.0f, all = 0.0f;
+    for (const TerrainRules::CliffPlant& p : c.plants) {
+        all += p.weight;
+        bushes += p.tree ? 0.0f : p.weight;
+    }
+    const float table = map.waterTable();
+    const int across = static_cast<int>(std::ceil(static_cast<float>(chunk) / c.plantSpacingM));
+    const float step = static_cast<float>(chunk) / static_cast<float>(across);
+    for (int j = 0; j < across; ++j) {
+        for (int i = 0; i < across; ++i) {
+            Rng rng(terrainSeed(seed ^ 0x67726f77ULL, x0 * 8 + i, y0 * 8 + j));
+            const float x = static_cast<float>(x0) + (static_cast<float>(i) + rng.unit()) * step;
+            const float y = static_cast<float>(y0) + (static_cast<float>(j) + rng.unit()) * step;
+            const float roll = rng.unit(), which = rng.unit(), size = rng.unit(), yaw = rng.unit() * 360.0f;
+            const int cx = static_cast<int>(std::floor(x)), cy = static_cast<int>(std::floor(y));
+            if (!map.onGround({cx, cy}) || map.terrain({cx, cy}) != Terrain::Rock) {
+                continue;
+            }
+            bool dug = false;
+            for (int v = -2; v <= 2; ++v) {
+                for (int u = -2; u <= 2; ++u) {
+                    dug |= cliffHollow(map, cx + u, cy + v);
+                }
+            }
+            if (dug) {
+                continue;
+            }
+            const float z = skin.sample(map, x, y);
+            const float grade = std::hypot(skin.sample(map, x + 1.0f, y) - skin.sample(map, x - 1.0f, y),
+                                           skin.sample(map, x, y + 1.0f) - skin.sample(map, x, y - 1.0f)) * 0.5f;
+            const float salt = std::isfinite(table) ? std::clamp((z - table - 2.0f) / std::max(0.1f, c.coastM), 0.0f, 1.0f) : 1.0f;
+            const float patch = std::clamp(2.2f * terrainNoise(seed ^ 0x70617463ULL, cx, cy, 13.0f) - 0.35f, 0.0f, 1.0f);
+            if (roll >= c.plantChance * green * salt * (0.3f + 0.7f * patch) * (1.0f - grade / c.plantMaxGrade)) {
+                continue;
+            }
+            const bool trees = grade <= c.treeMaxGrade && skin.depth[static_cast<size_t>(skin.at(cx, cy))] >= c.treeInM;
+            float pick = which * (trees ? all : bushes);
+            const TerrainRules::CliffPlant* chosen = nullptr;
+            for (const TerrainRules::CliffPlant& p : c.plants) {
+                if (p.tree && !trees) {
+                    continue;
+                }
+                chosen = &p;
+                pick -= p.weight;
+                if (pick < 0.0f) {
+                    break;
+                }
+            }
+            if (!chosen) {
+                continue;
+            }
+            TerrainPiece plant{};
+            plant.kind = chosen->kind;
+            plant.x = x;
+            plant.y = y;
+            plant.z = z - (0.08f + 0.25f * std::min(grade, 1.0f));
+            plant.yawDeg = yaw;
+            plant.sx = plant.sy = plant.sz = std::lerp(chosen->scaleMin, chosen->scaleMax, size);
+            out.push_back(plant);
+        }
+    }
+}
 
 }  // namespace
 
@@ -464,10 +613,10 @@ void TerrainDress::cliffs(const Map& map, int cx, int cy, std::vector<TerrainPie
             std::sort(spots.begin(), spots.end(), [](const CliffSpot& a, const CliffSpot& b) {
                 return a.z != b.z ? a.z < b.z : a.x != b.x ? a.x < b.x : a.y < b.y;
             });
-            CliffPlacer placer{map, rules_, c, skin, out, Rng(terrainSeed(seed_ ^ 0x636c6966ULL, bx, by)), seed_};
+            CliffPlacer placer{map, rules_, c, skin, out, Rng(terrainSeed(seed_ ^ 0x636c6966ULL, bx, by)), seed_, green_};
             float next = spots.front().z;
             bool foot = true;
-            for (int n = 0; n < 10 && next <= spots.back().z; ++n) {
+            for (int n = 0; n < 24 && next <= spots.back().z; ++n) {
                 // One of the corners about this high.
                 size_t from = 0;
                 while (from + 1 < spots.size() && spots[from].z < next - 0.01f) {
@@ -517,12 +666,30 @@ void TerrainDress::cliffs(const Map& map, int cx, int cy, std::vector<TerrainPie
                 at.lean = std::clamp(0.75f * (90.0f - slope), 0.0f, c.leanMaxDeg);
                 next = at.z + placer.course(at, rock);
                 if (foot && placer.rng.unit() < c.talusChance) {
-                    placer.talus(at);
+                    placer.talus(at, false);
                 }
                 foot = false;
             }
         }
     }
+    // Rubble along the bank.
+    if (c.bankM > 0.0f && c.rubbleChance > 0.0f) {
+        for (int y = y0; y < std::min(height_, y0 + kChunk); ++y) {
+            for (int x = x0; x < std::min(width_, x0 + kChunk); ++x) {
+                const size_t i = static_cast<size_t>(skin.at(x, y));
+                if (std::isnan(skin.z[i]) || skin.depth[i] < 0.5f || skin.depth[i] > c.bankM + 0.8f || x < 1 || y < 1) {
+                    continue;
+                }
+                CliffPlacer placer{map, rules_, c, skin, out, Rng(terrainSeed(seed_ ^ 0x72756262ULL, x, y)), seed_, green_};
+                if (placer.rng.unit() >= c.rubbleChance) {
+                    continue;
+                }
+                CliffSpot at{static_cast<float>(x) + placer.rng.range(-0.4f, 0.4f), static_cast<float>(y) + placer.rng.range(-0.4f, 0.4f), z(x, y), 0.0f, -1.0f, 0.0f, 0.0f, 0.0f};
+                placer.talus(at, true);
+            }
+        }
+    }
+    cliffPlants(map, c, skin, seed_, green_, x0, y0, kChunk, out);
 }
 
 }  // namespace colony

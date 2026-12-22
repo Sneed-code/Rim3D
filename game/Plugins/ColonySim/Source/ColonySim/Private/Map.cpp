@@ -126,7 +126,7 @@ float mapGenMountainClear(int width, int height) { return std::min(kMtnClearM, 0
 // a range's foot has bays, spurs and the odd outlier (docs/design/natural-cliffs.md).
 constexpr float kOutlineM = 34.0f;      // the broad wander, side to side, metres
 constexpr float kOutlineFineM = 13.0f;  // the small one
-constexpr float kRockEdgeM = 3.4f;      // a hilltop's rock starts this much higher or lower along its rim
+constexpr float kRockEdgeM = 17.0f;     // a hilltop's rock starts this much higher or lower along its rim
 
 float mapGenOutline(uint64_t seed, float fx, float fy, uint64_t octave) {
     return kOutlineM * (mapGenValueNoise(seed, fx, fy, 52.0f, octave) - 0.5f) +
@@ -134,7 +134,7 @@ float mapGenOutline(uint64_t seed, float fx, float fy, uint64_t octave) {
 }
 
 float mapGenRockEdge(uint64_t seed, float fx, float fy) {
-    return kRockEdgeM * (0.65f * mapGenValueNoise(seed, fx, fy, 31.0f, 110) + 0.35f * mapGenValueNoise(seed, fx, fy, 11.0f, 111) - 0.5f);
+    return kRockEdgeM * (0.65f * mapGenValueNoise(seed, fx, fy, 40.0f, 110) + 0.35f * mapGenValueNoise(seed, fx, fy, 14.0f, 111) - 0.5f);
 }
 
 float mapGenMountainField(uint64_t seed, float angle, float fx, float fy, float edgeIn, float fromMiddle, float clearM) {

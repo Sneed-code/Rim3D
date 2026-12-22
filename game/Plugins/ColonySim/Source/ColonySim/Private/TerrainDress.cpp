@@ -1326,8 +1326,9 @@ void terrainDressShore(TerrainDressWriter& w, uint64_t seed, int x0, int y0, int
 
 } // namespace
 
-void TerrainDress::build(const Map& map, const TerrainRules& rules, uint64_t seed) {
+void TerrainDress::build(const Map& map, const TerrainRules& rules, uint64_t seed, float green) {
     rules_ = rules;
+    green_ = std::clamp(green, 0.0f, 1.0f);
     seed_ = seed;
     width_ = map.width();
     height_ = map.height();

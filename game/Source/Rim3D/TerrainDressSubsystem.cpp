@@ -22,6 +22,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/TerrainDress.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,8 @@ namespace
 	TAutoConsoleVariable<float> GDressCullM(TEXT("TerrainDress.CullM"), 900.0f, TEXT("Kit pieces fade out past this many metres from the camera (0: never)."));
 
 	constexpr int32 DressRegionChunks = 4;  // a region is 4 x 4 sim chunks
+	// Per piece: moss, wet, the map's rock colour (linear R, G, B), how far to pull to it, and the water's world height (cm).
+	constexpr int32 DressLookFloats = 7;
 
 	FString DressMeshPath(const std::string& Name)
 	{
@@ -47,7 +50,7 @@ namespace
 	 * else any static mesh in the project named SM_<Name> or <Name> (reused Megascans, Poly Haven and tree meshes).
 	 */
 	/** assets/terrain_props.json: each prop kind's mesh ("meshPath"), for kinds that reuse meshes from elsewhere in the project. */
-	TMap<FString, FString> DressReadPropPaths()
+	TMap<FString, FString> DressReadPropPaths(TMap<FString, double>& Heights)
 	{
 		TMap<FString, FString> Paths;
 		FString Text;
@@ -76,6 +79,12 @@ namespace
 						MeshPath += TEXT(".") + FPaths::GetBaseFilename(MeshPath);
 					}
 					Paths.Add(Kind, MeshPath);
+					// "heightM": the piece at scale 1 is this tall, whatever size the mesh was made (reused trees and bushes).
+					double HeightM = 0.0;
+					if ((*Prop)->TryGetNumberField(TEXT("heightM"), HeightM) && HeightM > 0.0)
+					{
+						Heights.Add(Kind, HeightM);
+					}
 				}
 			}
 		}
@@ -200,13 +209,21 @@ void UTerrainDressSubsystem::LoadMeshes(const colony::TerrainDress& Dress)
 {
 	const std::vector<std::string>& Names = Dress.pieceNames();
 	Meshes.Reset();
+	MeshScales.Reset();
+	MeshPlants.Reset();
 	Stats.Kinds = static_cast<int32>(Names.size());
 	Stats.KindsWithMesh = 0;
-	const TMap<FString, FString> PropPaths = DressReadPropPaths();
+	TMap<FString, double> Heights;
+	const TMap<FString, FString> PropPaths = DressReadPropPaths(Heights);
 	for (const std::string& Name : Names)
 	{
 		UStaticMesh* Mesh = DressFindMesh(Name, PropPaths);
 		Meshes.Add(Mesh);
+		const FString Kind = UTF8_TO_TCHAR(Name.c_str());
+		const double* HeightM = Heights.Find(Kind);
+		const double MeshCm = Mesh ? Mesh->GetBoundingBox().GetSize().Z : 0.0;
+		MeshScales.Add(HeightM && MeshCm > 1.0 ? static_cast<float>(*HeightM * 100.0 / MeshCm) : 1.0f);
+		MeshPlants.Add(Kind.StartsWith(TEXT("CliffPlant_")) ? 1 : 0);
 		if (Mesh)
 		{
 			Stats.KindsWithMesh += 1;
@@ -299,7 +316,12 @@ void UTerrainDressSubsystem::BuildRegion(const colony::TerrainDress& Dress, int3
 
 	const bool bFlipY = GDressFlipY.GetValueOnGameThread() != 0;
 	TArray<TArray<FTransform>> ByKind;
-	TArray<TArray<float>> LookByKind;  // two floats a piece: moss, wet (M_RockPBR's per-instance custom data 0 and 1)
+	TArray<TArray<float>> LookByKind;  // DressLookFloats a piece (M_RockPBR's per-instance custom data)
+	const std::array<float, 4> RockLook = Dress.rockLook();
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Core = Source ? Source->GetSim() : nullptr;
+	const float WaterM = Core ? Core->map().waterTable() : 0.0f;
+	const float WaterZ = FMath::IsFinite(WaterM) ? static_cast<float>(BuiltOrigin.Z) + WaterM * 100.0f : -1.0e6f;
 	ByKind.SetNum(Meshes.Num());
 	LookByKind.SetNum(Meshes.Num());
 	for (int32 CY = RY * DressRegionChunks; CY < FMath::Min(Dress.chunksY(), (RY + 1) * DressRegionChunks); ++CY)
@@ -320,7 +342,10 @@ void UTerrainDressSubsystem::BuildRegion(const colony::TerrainDress& Dress, int3
 				// mirrored piece (flags bit 0) is flipped in X as well.
 				const double MirrorX = (Piece.flags & 1u) != 0 ? -1.0 : 1.0;
 				const double FlipY = bFlipY ? -1.0 : 1.0;
-				const FVector Scale(Piece.sx * MirrorX, Piece.sy * FlipY, Piece.sz);
+				// Plants reuse meshes from elsewhere in the project, made in Unreal's own frame and at their own size.
+				const double Fit = MeshScales[Kind];
+				const bool bPlant = MeshPlants[Kind] != 0;
+				const FVector Scale(Piece.sx * MirrorX * Fit, Piece.sy * (bPlant ? 1.0 : FlipY) * Fit, Piece.sz * Fit);
 				// Lean about the piece's own X, then the turn about Z (the sim's order).
 				const FQuat Turn = FQuat(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(Piece.yawDeg))) *
 					FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Piece.leanDeg)));
@@ -328,6 +353,7 @@ void UTerrainDressSubsystem::BuildRegion(const colony::TerrainDress& Dress, int3
 				ByKind[Kind].Add(FTransform(Turn, At, Scale));
 				LookByKind[Kind].Add(static_cast<float>(Piece.moss) / 255.0f);
 				LookByKind[Kind].Add(static_cast<float>(Piece.wet) / 255.0f);
+				LookByKind[Kind].Append({RockLook[0], RockLook[1], RockLook[2], RockLook[3], WaterZ});
 			}
 		}
 	}
@@ -349,13 +375,13 @@ void UTerrainDressSubsystem::BuildRegion(const colony::TerrainDress& Dress, int3
 		{
 			Component->SetCullDistances(static_cast<int32>(CullCm * 0.85f), static_cast<int32>(CullCm));
 		}
-		Component->SetNumCustomDataFloats(2);
+		Component->SetNumCustomDataFloats(DressLookFloats);
 		Component->RegisterComponent();
 		const TArray<int32> Added = Component->AddInstances(ByKind[Kind], true, false, false);
 		const TArray<float>& Look = LookByKind[Kind];
 		for (int32 I = 0; I < Added.Num(); ++I)
 		{
-			Component->SetCustomData(Added[I], TArrayView<const float>(Look.GetData() + I * 2, 2), false);
+			Component->SetCustomData(Added[I], TArrayView<const float>(Look.GetData() + I * DressLookFloats, DressLookFloats), false);
 		}
 		Component->MarkRenderStateDirty();
 		Region.Components[Kind] = Component;

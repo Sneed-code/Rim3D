@@ -34,6 +34,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/TerrainDress.h"
 
+#include <array>
 #include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimTerrain, Log, All);
@@ -430,8 +431,21 @@ namespace
 			const colony::CellPos C{X, Y, 0};
 			return static_cast<double>(Map.groundHeight(C) + Map.rockHeight(C)) * 100.0;
 		};
+		// Natural cliffs (docs/design/natural-cliffs.md): the sim's rock skin climbs from each natural wall's foot as a steep
+		// slope, and the scanned cliffs stand in front of it (UTerrainDressSubsystem).
+		const bool bNatural = Dress && Dress->dressed() && Dress->naturalCliffs();
+		const std::array<float, 4> RockLook = bNatural ? Dress->rockLook() : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
+		const float WaterM = Map.waterTable();
 		const auto TopCorner = [&](int32 X, int32 Y)
 		{
+			if (bNatural)
+			{
+				const float Skin = Dress->rockSkin(X, Y);
+				if (FMath::IsFinite(Skin))
+				{
+					return FVector(X * 100.0, Y * 100.0, Skin * 100.0);
+				}
+			}
 			double Sum = 0.0;
 			int32 N = 0;
 			for (int32 DY = -1; DY <= 0; ++DY)
@@ -480,10 +494,28 @@ namespace
 				const FTerrLook SideColor = bTextured ? FTerrLook(FLinearColor(0.8f + Shade, 0.8f + Shade, 0.8f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockSideColor, Variation));
 				// The top: smooth normals, so a range's slopes read as one mountain. Over a tunnel it is part of the roof.
 				FTerrMesh& TopMesh = bRock ? Ground : Roof;
-				const int32 First = TopMesh.AddVertex(Top00, TopNormal(X, Y), TopLook);
-				TopMesh.AddVertex(Top01, TopNormal(X, Y + 1), TopLook);
-				TopMesh.AddVertex(Top10, TopNormal(X + 1, Y), TopLook);
-				TopMesh.AddVertex(Top11, TopNormal(X + 1, Y + 1), TopLook);
+				// On a natural range, rock that lies easy carries soil and litter, as on any hill; the steep parts are the map's
+				// one rock, in its colour. By the sea it stays bare.
+				const auto SkinLook = [&](const FVector& At, const FVector& Normal)
+				{
+					if (!bNatural || !bTextured)
+					{
+						return TopLook;
+					}
+					const float Salt = FMath::IsFinite(WaterM) ? FMath::Clamp((static_cast<float>(At.Z) * 0.01f - WaterM - 1.0f) / 3.0f, 0.0f, 1.0f) : 1.0f;
+					const float Easy = FMath::SmoothStep(0.68f, 0.86f, static_cast<float>(Normal.Z)) * Salt;
+					const auto Pulled = [&](int32 I) { return FMath::Clamp(FMath::Lerp(1.0f, RockLook[I] / 0.2f, RockLook[3]), 0.3f, 2.0f); };
+					const FLinearColor Stone(Pulled(0), Pulled(1), Pulled(2));
+					return FTerrLook(FMath::Lerp(Stone, FLinearColor(0.8f, 0.86f, 0.72f), Easy), 0.0f, 1.0f - Easy, 0.0f, 0.0f);
+				};
+				const FVector N00 = TopNormal(X, Y);
+				const FVector N01 = TopNormal(X, Y + 1);
+				const FVector N10 = TopNormal(X + 1, Y);
+				const FVector N11 = TopNormal(X + 1, Y + 1);
+				const int32 First = TopMesh.AddVertex(Top00, N00, SkinLook(Top00, N00));
+				TopMesh.AddVertex(Top01, N01, SkinLook(Top01, N01));
+				TopMesh.AddVertex(Top10, N10, SkinLook(Top10, N10));
+				TopMesh.AddVertex(Top11, N11, SkinLook(Top11, N11));
 				TopMesh.Triangles.Append({First, First + 1, First + 2, First + 2, First + 1, First + 3});
 				const FVector Ceiling(0.0, 0.0, RockCm);
 				const auto Face = [&](int32 NX, int32 NY, const FVector& LowA, const FVector& LowB, const FVector& TopB, const FVector& TopA, const FVector& Out)
@@ -493,7 +525,12 @@ namespace
 						return;
 					}
 					const bool bOpen = !IsMass(NX, NY);
-					if (bRock && bOpen && bDressed)
+					if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
+					{
+						// The skin already comes down to the ground here (it may stand a hand over it).
+						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);
+					}
+					else if (bRock && bOpen && bDressed)
 					{
 						// The terrain rules lay the rock kit along this face (docs/design/terrain-rules.md "Drawing"); its relief
 						// reaches up to a metre into the rock, so the plain face goes back behind it, with a strip of top over the gap.

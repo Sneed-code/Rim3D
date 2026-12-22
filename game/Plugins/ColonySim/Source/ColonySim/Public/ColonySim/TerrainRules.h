@@ -349,18 +349,32 @@ struct COLONY_API TerrainRules {
         std::vector<float> front;          // frontNx x frontNz: where the face stands (y, front is negative), 99: nothing there
         std::vector<std::array<float, 3>> ledges;  // spots plants root on
     };
+    // A plant grown on the rock itself: tops, ledges and the bank at a wall's foot. Looks only.
+    struct CliffPlant {
+        uint16_t kind = 0;
+        float weight = 1, scaleMin = 1, scaleMax = 1;
+        bool tree = false;
+    };
     struct Cliffs {
         bool on = false;
         int frontNx = 0, frontNz = 0;
         std::vector<CliffScan> scans;
         std::vector<std::pair<std::string, std::vector<int>>> rocks;  // a rock's name and its scans (indexes)
+        std::vector<std::array<float, 4>> looks;  // each rock's colour (linear) and how far its scans are pulled to it
         std::vector<int> talus;            // loose blocks at a cliff's foot (indexes)
         float reachPerM = 0, reachMinM = 1, reachMaxM = 3, curve = 1.5f, waverM = 0, waverSpanM = 7;
+        float bankM = 0, bankGrade = 0.5f;  // a low bank this wide lies along a wall's foot, inside the rock's edge
         int blockM = 4;
         float steepGrade = 1, coverage = 1.5f, scaleMin = 1, scaleMax = 1, sinkMin = 0, sinkMax = 0.2f, proudM = 0.4f, courseStep = 0.6f;
-        float yawJitterDeg = 0, leanMaxDeg = 30, walkClearM = 2.3f, pushMaxM = 3, minShown = 0.3f;
+        float yawJitterDeg = 0, leanMaxDeg = 30, walkClearM = 2.3f, walkInM = 0, pushMaxM = 3, minShown = 0.3f;
+        float looseMax = 0.4f;  // the share of a scan's cut back that may stand outside the rock
+        int tries = 4;          // scans tried at a spot before it is left bare
         float talusChance = 0, talusScaleMin = 0.5f, talusScaleMax = 1, talusMinCliffM = 5, talusSinkMin = 0.2f, talusSinkMax = 0.4f;
+        float rubbleChance = 0, rubbleMin = 0.5f, rubbleMax = 1;  // small blocks along a wall's foot, metres across
         float ledgeChance = 0, coastChance = 0, coastM = 6, plantScaleMin = 1, plantScaleMax = 1;
+        std::vector<CliffPlant> plants;
+        float ledgeBushShare = 0;
+        float plantSpacingM = 3, plantChance = 0, plantMaxGrade = 0.9f, treeMaxGrade = 0.7f, treeInM = 2.5f;
     } cliffs;
 
     // farms round settlements (docs/design/coast-farms.md)

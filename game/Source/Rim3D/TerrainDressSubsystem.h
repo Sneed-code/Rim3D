@@ -70,6 +70,8 @@ private:
 	TObjectPtr<AActor> Holder = nullptr;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> Meshes;
+	TArray<float> MeshScales;  // brings a reused mesh to its listed height
+	TArray<uint8> MeshPlants;  // 1: a plant that isn't from the rock kit (no Y flip)
 	TArray<FDressRegion> Regions;
 	int32 RegionsX = 0;
 	int32 RegionsY = 0;

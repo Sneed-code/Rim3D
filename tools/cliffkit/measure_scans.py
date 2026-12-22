@@ -2,7 +2,10 @@
 data/defs/Rules/CliffScans.json: size, how far the front face reaches out (a grid over width and height), and the ledges
 plants can root on.
 
-  blender -b --python tools/cliffkit/measure_scans.py -- MEGASCANS_DIR OUT.json
+  blender -b --python tools/cliffkit/measure_scans.py -- MEGASCANS_DIR OUT.json [MESH_DIR]
+
+The scans come with a skirt of flat ground round the foot; it is cut off, or it would hang in the air as a thin shelf
+wherever the scan stands on another one. MESH_DIR gets the cut meshes, one <scan>.blend each.
 
 The mesh frame is the kit's: +X along the wall, front towards -Y, +Z up; x centred, z from the lowest point, y = 0 at the
 face's mean plane.
@@ -14,6 +17,7 @@ import os
 import re
 import sys
 
+import bmesh
 import bpy
 import mathutils
 import numpy as np
@@ -31,17 +35,89 @@ SCANS = {
 }
 # Which rock each belongs to (one rock per map) and how it is used.
 ROCKS = {
-    "granite": ["Cliff_GraniteFace", "Cliff_CoastCrag", "Cliff_MossSlab", "Cliff_WallLong", "Cliff_WallShort", "Cliff_Outcrop", "Cliff_LedgeMossy"],
+    "granite": ["Cliff_GraniteFace", "Cliff_CoastCrag", "Cliff_MossSlab", "Cliff_WallLong", "Cliff_WallShort"],
+    "limestone": ["Cliff_GraniteFace", "Cliff_BedsTall", "Cliff_CoastCrag", "Cliff_WallLong", "Cliff_WallShort", "Cliff_BedsShort",
+                  "Cliff_BlockTall", "Cliff_Blocks"],
     "sandstone": ["Cliff_BedsWide", "Cliff_BedsTall", "Cliff_BedsLong", "Cliff_BedsShort", "Cliff_Blocks", "Cliff_BlockTall"],
     "basalt": ["Cliff_BasaltLedge", "Cliff_CoastCrag", "Cliff_BedsWide", "Cliff_BedsShort", "Cliff_WallLong", "Cliff_BedsTall"],
 }
 
 
-def measure(scan, path):
+def mean_colour(path):
+    """The rock's mean colour (linear), so every scan can be pulled to its map's one rock."""
+    im = bpy.data.images.load(glob.glob(os.path.join(os.path.dirname(path), "*_BaseColor.jpg"))[0])
+    im.scale(256, 256)
+    px = np.empty(256 * 256 * 4, "f")
+    im.pixels.foreach_get(px)
+    c = px.reshape(-1, 4)[:, :3]
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    return [round(float(v), 3) for v in c[c.sum(1) > 0.02].mean(0)]
+
+
+def cut_skirt(me):
+    """Drops the flat ground in front of and beside the rock: low, facing up, and forward of the face over it."""
+    co = np.empty(len(me.vertices) * 3, "f")
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(0), co.max(0)
+    size = hi - lo
+    tree = BVHTree.FromPolygons([mathutils.Vector(c) for c in co], [tuple(p.vertices) for p in me.polygons])
+    columns = 48
+    face = np.full(columns, hi[1])
+    for i in range(columns):
+        x = lo[0] + size[0] * (i + 0.5) / columns
+        for up in (0.16, 0.2, 0.25, 0.3):
+            hit = tree.ray_cast(mathutils.Vector((x, lo[1] - 1, lo[2] + up * size[2])), mathutils.Vector((0, 1, 0)))
+            if hit[0] is not None:
+                face[i] = min(face[i], hit[0].y)
+    drop = []
+    for p in me.polygons:
+        if p.normal.z < 0.55 or p.center.z > lo[2] + 0.15 * size[2]:
+            continue
+        i = min(columns - 1, int((p.center.x - lo[0]) / size[0] * columns))
+        if p.center.y < face[i] - 0.05:
+            drop.append(p.index)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in drop], context="FACES")
+    # Crumbs that lost their ground.
+    seen, crumbs = set(), []
+    for f in bm.faces:
+        if f in seen:
+            continue
+        island, todo = [], [f]
+        seen.add(f)
+        while todo:
+            g = todo.pop()
+            island.append(g)
+            for e in g.edges:
+                for o in e.link_faces:
+                    if o not in seen:
+                        seen.add(o)
+                        todo.append(o)
+        if len(island) < 0.01 * len(me.polygons):
+            crumbs += island
+    bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    return len(drop) + len(crumbs)
+
+
+def measure(scan, path, meshes):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=path)
     ob = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.polygons))
     ob.data.transform(ob.matrix_world)
+    faces = len(ob.data.polygons)
+    cut = cut_skirt(ob.data)
+    print(scan, "cut", cut, "of", faces, "faces")
+    if meshes:
+        me = ob.data
+        me.name = scan
+        me.materials.clear()
+        os.makedirs(meshes, exist_ok=True)
+        bpy.data.libraries.write(os.path.join(meshes, scan + ".blend"), {me}, fake_user=True)
     co = np.empty(len(ob.data.vertices) * 3, "f")
     ob.data.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
@@ -93,19 +169,21 @@ def measure(scan, path):
             break
     r = lambda v: round(float(v), 2)
     # 99 where the scan has nothing.
-    return {"scan": scan, "sizeM": [r(s) for s in size], "backM": r(hi[1] - shift[1]), "originM": [r(s) for s in shift],
+    return {"scan": scan, "meanColor": mean_colour(path), "sizeM": [r(s) for s in size], "backM": r(hi[1] - shift[1]), "originM": [r(s) for s in shift],
             "front": [99 if np.isnan(v) else r(v - shift[1]) for v in front.ravel()],
             "ledges": [r(v) for x, y, z in keep for v in (x - shift[0], y - shift[1], z - shift[2])]}
 
 
 def main():
-    root, out = sys.argv[sys.argv.index("--") + 1:][:2]
+    root, out, *meshes = sys.argv[sys.argv.index("--") + 1:]
     result = {}
     for scan, name in SCANS.items():
         found = glob.glob(os.path.join(root, "*", "*", f"*_{scan}_*.fbx"))
         if not found:
             sys.exit(f"no FBX for {scan} under {root}")
-        result[name] = measure(scan, found[0])
+        # Low mossy outcrops lie about like boulders; stood in a wall they would be shelves.
+        low = {"talus": True} if name in ("Cliff_Outcrop", "Cliff_LedgeMossy") else {}
+        result[name] = low | measure(scan, found[0], meshes[0] if meshes else None)
         print(name, result[name]["sizeM"], "back", result[name]["backM"], "ledges", len(result[name]["ledges"]), "front",
               min(result[name]["front"]))
     # The numbers set by hand stay; only the measured part is replaced.
@@ -120,4 +198,5 @@ def main():
         f.write(text + "\n")
 
 
-main()
+if __name__ == "__main__":
+    main()

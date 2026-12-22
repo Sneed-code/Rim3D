@@ -280,9 +280,10 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
     return map;
 }
 
-std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules) {
+std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules, const DefDatabase& defs, const std::string& biome) {
+    const Def* def = defs.find("Biomes", biome);
     auto dress = std::make_unique<TerrainDress>();
-    dress->build(map, rules, map.seed());
+    dress->build(map, rules, map.seed(), def ? static_cast<float>(def->number("plantDensity", 1.0)) : 1.0f);
     return dress;
 }
 
@@ -367,7 +368,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
                          site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, site_)),
-      terrainDress_(simTerrainDress(map_, *terrainRules_)),
+      terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),

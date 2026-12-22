@@ -3,7 +3,7 @@ lays down: the rock's drawn surface, the scanned cliffs, their ledge plants and 
 
   simrun ... --dress-json map.json
   blender -b --python tools/terrain_preview/cliffs_textured.py -- map.json OUT.jpg --assets DIR --cam X,Y,H --look X,Y,H
-          [--clearing M] [--bare] [--lens MM] [--size WxH] [--samples N] [--exposure E] [--sun ELEVATION,AZIMUTH] [--rock granite|sandstone|basalt]
+          [--clearing M] [--bare] [--lens MM] [--size WxH] [--samples N] [--exposure E] [--sun ELEVATION,AZIMUTH] [--rock granite|limestone|sandstone|basalt]
 
 Cam and look are in map metres; H over the ground (cam) or over the water table (look, or "cam" with @ in front).
 DIR holds kit/<scan>.blend (one mesh each), tex/<scan>/{BaseColor,Normal,Roughness[,Opacity]}.jpg, plants/<id>.blend,
@@ -30,7 +30,7 @@ D = arg("--assets")
 SCANS = {k: v["scan"] for k, v in json.load(open(os.path.join(os.path.dirname(__file__), "../../data/defs/Rules/CliffScans.json")))[0]["scans"].items()}
 ORIGIN = {k: v["originM"] for k, v in json.load(open(os.path.join(os.path.dirname(__file__), "../../data/defs/Rules/CliffScans.json")))[0]["scans"].items()}
 # The one rock a map is of: the colour its scans are pulled towards (linear), and how far.
-ROCKS = {"granite": ((0.27, 0.245, 0.205), 0.55), "sandstone": ((0.30, 0.185, 0.115), 0.45), "basalt": ((0.105, 0.098, 0.09), 0.75)}
+ROCKS = {"granite": ((0.27, 0.245, 0.205), 0.55), "limestone": ((0.40, 0.37, 0.31), 0.95), "sandstone": ((0.33, 0.22, 0.14), 0.5), "basalt": ((0.105, 0.098, 0.09), 0.75)}
 FERNS = [("wdvlditia", 9), ("seEoW", 6), ("tkytbjdia", 5), ("sjli7", 6), ("siroZ", 6)]
 SHRUBS = [("ud4geejja", 7), ("shqke", 6), ("ulrtcjsia", 5), ("sjli7", 6), ("ukgkcilia", 4), ("tjejafeia", 3), ("wdvlditia", 9)]
 GRASSES = [("vczndjqja", 8), ("wiljearqx", 8)]
@@ -126,6 +126,16 @@ def rock_finish(n, col, rough, table, rock, avg):
     target, pull = ROCKS[rock]
     gain = tuple(float(np.clip(1 + pull * (t / max(a, 0.01) - 1), 0.35, 3.5)) for t, a in zip(target, avg))
     col = n.mix(1.0, col, gain, "MULTIPLY")
+    # Scans of other places keep their light and dark but only part of their own hue.
+    grey = n.new("ShaderNodeRGBToBW")
+    n.link(col, grey.inputs[0])
+    own = n.new("ShaderNodeCombineColor")
+    low = 0.2126 * target[0] + 0.7152 * target[1] + 0.0722 * target[2]
+    for k in range(3):
+        n.link(n.math("MULTIPLY", grey.outputs[0], target[k] / low), own.inputs[k])
+    col = n.mix(0.6 * pull, col, own.outputs[0])
+    # Rust runs out of the cracks here and there.
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(0.11, 4), 0.5, 0.66), 0.55), col, n.mix(1.0, col, (1.25, 0.84, 0.5), "MULTIPLY"))
     geo = n.new("ShaderNodeNewGeometry")
     sep = n.new("ShaderNodeSeparateXYZ")
     n.link(geo.outputs["Position"], sep.inputs[0])
@@ -136,7 +146,7 @@ def rock_finish(n, col, rough, table, rock, avg):
     m.inputs["Scale"].default_value = (0.9, 0.9, 0.05)
     n.link(geo.outputs["Position"], m.inputs["Vector"])
     streak = n.ramp(n.noise(1.0, 5, m.outputs["Vector"]), 0.54, 0.68)
-    col = n.mix(n.math("MULTIPLY", streak, 0.55), col, n.mix(1.0, col, (0.36, 0.35, 0.34), "MULTIPLY"))
+    col = n.mix(n.math("MULTIPLY", streak, 0.75), col, n.mix(1.0, col, (0.30, 0.30, 0.30), "MULTIPLY"))
     # Moss and lichen where the rock faces up, broken by noise.
     up = n.new("ShaderNodeSeparateXYZ")
     n.link(geo.outputs["Normal"], up.inputs[0])
@@ -147,8 +157,8 @@ def rock_finish(n, col, rough, table, rock, avg):
     col = n.mix(n.math("MULTIPLY", moss, 0.72), col, green)
     # The tide's dark band.
     edge = n.math("ADD", z, n.math("MULTIPLY", n.math("SUBTRACT", n.noise(0.5, 4), 0.5), 1.6))
-    wet = n.ramp(edge, table + 0.7, table + 1.7, 1.0, 0.0)
-    col = n.mix(wet, col, n.mix(1.0, col, (0.33, 0.33, 0.30), "MULTIPLY"))
+    wet = n.ramp(edge, table + 0.9, table + 2.3, 1.0, 0.0)
+    col = n.mix(wet, col, n.mix(1.0, col, (0.24, 0.23, 0.20), "MULTIPLY"))
     rough = n.math("SUBTRACT", rough, n.math("MULTIPLY", wet, 0.45))
     return col, n.math("MAXIMUM", rough, 0.22)
 
@@ -168,15 +178,17 @@ def scan_material(scan, table, rock):
 def leaf_material(pid):
     n = Nodes(pid)
     col = n.tex(f"{D}/tex/{pid}/BaseColor.jpg", True, None)
-    col = n.mix(1.0, col, n.mix(n.new("ShaderNodeObjectInfo").outputs["Random"], (0.75, 0.8, 0.7), (1.15, 1.1, 1.0)), "MULTIPLY")
+    col = n.mix(1.0, col, n.mix(n.new("ShaderNodeObjectInfo").outputs["Random"], (1.6, 1.9, 1.3), (2.5, 2.6, 1.7)), "MULTIPLY")
     n.link(col, n.bsdf.inputs["Base Color"])
     n.bsdf.inputs["Roughness"].default_value = 0.5
-    alpha = n.math("GREATER_THAN", n.tex(f"{D}/tex/{pid}/Opacity.jpg", False, None), 0.45)
+    red = n.new("ShaderNodeSeparateColor")  # the cut-out is in the red channel alone
+    n.link(n.tex(f"{D}/tex/{pid}/Opacity.jpg", False, None), red.inputs[0])
+    alpha = n.math("GREATER_THAN", red.outputs[0], 0.4)
     # Light comes through the leaf.
     glow = n.new("ShaderNodeBsdfTranslucent")
     n.link(n.mix(1.0, col, (1.0, 1.15, 0.45), "MULTIPLY"), glow.inputs["Color"])
     mixs = n.new("ShaderNodeMixShader")
-    mixs.inputs[0].default_value = 0.3
+    mixs.inputs[0].default_value = 0.42
     n.link(n.bsdf.outputs[0], mixs.inputs[1])
     n.link(glow.outputs[0], mixs.inputs[2])
     hole = n.new("ShaderNodeMixShader")
@@ -230,8 +242,8 @@ def ground(d, cells, skin, rock):
     cov = cells[..., 3:9] / 255.0
     layer = {k: np.zeros((h, w), "f") for k, _, _ in GROUND}
     soil = np.isin(t, (2, 8, 9))
-    layer["grass"][soil] = 0.55 + 0.45 * cov[..., 4][soil]
-    layer["jungle"][soil] = 0.35 + cov[..., 3][soil] + 0.5 * cov[..., 2][soil]
+    layer["grass"][soil] = 0.95 + 0.45 * cov[..., 4][soil]
+    layer["jungle"][soil] = 0.2 + cov[..., 3][soil] + 0.5 * cov[..., 2][soil]
     layer["pebble"] += np.where(soil, 0.9 * cov[..., 1], 0)
     layer["sand"][t == 1] = 1
     layer["coral"][np.isin(t, (0, 7))] = 1
@@ -474,7 +486,7 @@ def main():
     nt.links.new(env.outputs[0], nt.nodes["Background"].inputs[0])
     nt.nodes["Background"].inputs[1].default_value = 0.75
     # The sky photo carries its own sun; a lamp adds to it where the shot asks for one.
-    lamp = float(arg("--lamp", "2.4"))
+    lamp = float(arg("--lamp", "3.0"))
     if lamp > 0:
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         sun.data.energy = lamp
@@ -494,11 +506,11 @@ def main():
     s.cycles.samples = int(arg("--samples", "48"))
     s.cycles.use_denoising = True
     s.cycles.max_bounces = 6
-    s.cycles.transparent_max_bounces = 12
+    s.cycles.transparent_max_bounces = 40
     s.cycles.adaptive_threshold = 0.04
     s.view_settings.view_transform = "AgX"
     s.view_settings.look = "AgX - Medium High Contrast"
-    s.view_settings.exposure = float(arg("--exposure", "0.0"))
+    s.view_settings.exposure = float(arg("--exposure", "0.2"))
     s.render.resolution_x, s.render.resolution_y = (int(v) for v in arg("--size", "1280x720").split("x"))
     s.render.image_settings.file_format = "JPEG"
     s.render.image_settings.quality = 93
