@@ -6749,6 +6749,15 @@
     "RF_P_ElecBench__Frame"
    ]
   },
+  "RF_P_Fan": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Fan_Blades"
+   ],
+   "animSubframes": 4
+  },
   "RF_P_Mast": {
    "kind": "building",
    "keepOrigin": true,
@@ -6862,6 +6871,14 @@
     "RF_P_Turbine_Cowl"
    ],
    "animSubframes": 4
+  },
+  "RF_P_Workbench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Workbench__Frame"
+   ]
   },
   "RF_R_M4_EndL": {
    "kind": "building",
@@ -18336,6 +18353,23 @@
    }
   },
   {
+   "def": "RF_P_Fan",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Fan",
+    "fbx": "assets/raw/codex/RF_P_Fan/RF_P_Fan_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Fan/RF_P_Fan_Blades_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
    "def": "RF_P_Mast",
    "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
    "art": {
@@ -18563,6 +18597,23 @@
     "nanite": true,
     "partFbx": [
      "assets/raw/codex/RF_P_Turbine/RF_P_Turbine_Cowl_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Workbench",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Workbench",
+    "fbx": "assets/raw/codex/RF_P_Workbench/RF_P_Workbench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Workbench/RF_P_Workbench__Frame_Game.fbx"
     ],
     "partBoxCollision": true
    }

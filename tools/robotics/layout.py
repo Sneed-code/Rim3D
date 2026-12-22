@@ -16,7 +16,7 @@ J0, J1 = 6, 17                      # the building's front and rear wall rows
 FRAMES = (0, 5, 10, 17, 22)         # portal frames
 DOORS = range(11, 17)               # the 6 m opening
 MON = range(6, 17)                  # the ridge monitor
-SIZES = {"RoboticsFacility": (5, 3), "RF_P_TestStand": (3, 3), "RF_P_DroneRack": (3, 1), "RF_P_Mill": (3, 2), "RF_P_Printer": (2, 1),
+SIZES = {"RoboticsFacility": (5, 3), "RF_P_TestStand": (3, 3), "RF_P_DroneRack": (3, 1), "RF_P_Mill": (3, 2), "RF_P_Workbench": (3, 2), "RF_P_Printer": (2, 1),
          "RF_P_PartsRack_A": (2, 1), "RF_P_PartsRack_B": (2, 1), "RF_P_ElecBench": (3, 1), "RF_P_Console": (3, 1), "RF_P_ToolWall": (2, 1),
          "RF_P_RobotBay": (2, 2), "RF_P_Pallet": (2, 1), "RF_P_Board": (2, 1), "RF_P_RainTank": (2, 2), "RF_P_Solar": (2, 3),
          "RF_P_Crane": (1, 8)}
@@ -67,6 +67,9 @@ def main():
     put("RF_P_ToolCart", 9, 12, 0, "W")
     put("RF_P_Pallet", 8, 7)
     put("RF_P_Crates", 6, 7, 0, "E")
+    put("RF_P_PartsRack_A", 6, 8, 0, "E")
+    put("RF_P_Workbench", 8, 9)
+    put("RF_P_Pallet", 17, 7)
     put("RF_P_Crates", 7, 7, 0, "S")
     put("RF_P_TestStand", 19, 7, 0, "W")
     put("RF_P_RobotBay", 20, 12, 0, "W")
@@ -112,6 +115,8 @@ def main():
     put("RF_P_Mast", 3, 8, 1, "S", "roofprop")
     put("RF_P_Turbine", 1, 8, 1, "S", "roofprop")
     put("RF_P_Turbine", 19, 15, 1, "N", "roofprop")
+    for i, j in ((8, 9), (15, 9), (8, 14), (15, 14)):
+        put("RF_P_Fan", i, j, 1, "S" if j < 12 else "N", "roofprop")
     put("RF_P_Crane", 11, 8, 1, "S", "roofprop")
 
     seen = {}

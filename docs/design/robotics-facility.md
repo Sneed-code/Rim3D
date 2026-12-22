@@ -9,9 +9,9 @@ The machines it makes: `robots.md`.
 - 23 x 18 cells. The hall is 23 x 12 m: painted block walls between sage steel frames, louvres, a 20 degree corrugated
   roof with a raised ridge vent, rain tanks. In front an 8 x 6 m launch deck, open to the sky.
 - Inside: the assembly cell (two arms, a turntable, a half-built hull), drone racks, a drone test cage, a milling machine,
-  a metal printer, parts racks, a service bay with a turret on a hoist, a bridge crane; behind glass the control and
+  a metal printer, parts racks, a service bay with a turret on a hoist, assembly bench, a bridge crane and ceiling fans; behind glass the control and
   electronics room with servers and battery cabinets. Every place a colonist works at can be walked to (layout.py checks).
-- 84 defs (`data/defs/Things/RoboticsFacility.json`, build menu "Robotics", research RoboticsBasic), blueprint
+- 86 defs (`data/defs/Things/RoboticsFacility.json`, build menu "Robotics", research RoboticsBasic), blueprint
   "Robotics facility". Each metre of wall and roof, each door and each machine has its own health and breaks alone.
 
 ## How it works in the game
@@ -22,7 +22,7 @@ The machines it makes: `robots.md`.
 - The bay doors tilt up and in (`visual.doorLeaf.motion` "tilt", `hingeZ`), so the 6 m opening has no posts and nothing
   goes through the roof. Clear height 2.5 m.
 - Moving parts (`visual.moving`): arms and turntable while someone works, mill, printer, test drone and air unit while
-  powered, crane and roof vent always.
+  powered, crane, fans and roof vent always.
 - Sounds: three of our own (`tools/robotics/make_sounds.py`), the rest the star port's cues, the test drone the robots'.
 - Solids come from the hulls written beside each model (`p.hull(...)`), not from the PC's measuring step.
 

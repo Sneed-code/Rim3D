@@ -1237,6 +1237,86 @@ def _(p):
     p.hull(box8(0, 0, 0, w + 0.03, d + 0.03, 0.92))
 
 
+@piece("RF_P_Workbench", (3, 2), "prop")
+def _(p):
+    """Free-standing assembly bench: a big drone with its covers off on a mat, an overhead rail with lamp, air lines and
+    hanging drivers, bins of parts, drawers under a thick worn top."""
+    w, d = 2.80, 1.50
+    with p.structure():
+        for x in (-1.30, 0, 1.30):
+            for y in (-0.64, 0.64):
+                p.box((x, y, 0.42), (0.08, 0.08, 0.80), "RF_Sage", 0.005)
+                p.box((x, y, 0.008), (0.14, 0.14, 0.016), "RF_Dark", 0.002)
+        for y in (-0.64, 0.64):
+            p.box((0, y, 0.78), (2.68, 0.06, 0.09), "RF_Sage", 0.004)
+        for x in (-1.30, 0, 1.30):
+            p.box((x, 0, 0.78), (0.06, 1.24, 0.09), "RF_Sage", 0.004)
+            p.box((x, 0, 0.17), (0.05, 1.24, 0.05), "RF_Sage", 0.004)
+        p.box((0, 0, 0.205), (2.66, 1.26, 0.02), "RF_Galv", 0.003)
+        for x in (-1.32, 1.32):                                                     # overhead rail
+            p.box((x, 0.60, 1.62), (0.06, 0.06, 1.46), "RF_Sage", 0.004)
+            p.box((x, 0.28, 2.33), (0.06, 0.70, 0.06), "RF_Sage", 0.004)
+            p.tube([(x, 0.60, 1.95), (x, 0.20, 2.31)], 0.014, "RF_Sage", 8, bend=0)
+        p.box((0, -0.04, 2.33), (2.70, 0.07, 0.06), "RF_Sage", 0.004)
+        p.box((0, 0.60, 2.33), (2.70, 0.05, 0.05), "RF_Sage", 0.004)
+    for k in range(6):                                                              # planks
+        p.box((0, -0.625 + k * 0.25, 0.862), (w, 0.246, 0.062), "RF_Teak", 0.006)
+    for y in (-0.755, 0.755):
+        p.box((0, y, 0.862), (w + 0.02, 0.010, 0.066), "RF_Steel", 0.002)
+        p.bolts([(-1.3 + k * 0.325, y + math.copysign(0.005, y), 0.862) for k in range(9)], (0, math.copysign(1, y), 0), 0.007)
+    p.box((-0.10, -0.08, 0.896), (1.50, 0.96, 0.006), "RF_Rubber", 0.002)
+    # the drone: arms and rotors on, top cover beside it, its insides showing
+    for x in (-0.22, 0.22):
+        p.box((-0.10 + x, -0.05, 0.925), (0.07, 0.34, 0.055), "RF_Dark", 0.006)
+    with p.at(T(-0.10, -0.05, 0.955) @ R(0, 0, 12)):
+        quad(p, span=1.12, body="RF_Graphite", gun=True)
+        for k in range(5):
+            p.tube([(-0.12 + k * 0.05, -0.16, 0.30), (-0.10 + k * 0.055, -0.05, 0.36 + 0.012 * (k % 3)), (-0.11 + k * 0.05, 0.14, 0.30)], 0.006, ("RF_Copper", "RF_Rubber", "RF_Cream")[k % 3], 8, bend=0.05)
+    p.box((0.86, -0.36, 0.935), (0.30, 0.22, 0.05), "RF_Cream", 0.022, rot=(0, 0, 24))
+    propeller(p, (0.93, 0.02, 0.91), 0.19, 30, "RF_Dark", 2)
+    propeller(p, (0.90, 0.05, 0.93), 0.19, 80, "RF_Dark", 2)
+    for k in range(4):
+        motor(p, (0.72 + 0.09 * k, 0.26, 0.893), 0.036, 0.05)
+    for k in range(5):                                                              # bins along the back edge
+        tote(p, (-1.16 + k * 0.27, 0.60, 0.893), (0.24, 0.22, 0.13), ("RF_Olive", "RF_Plastic", "RF_Cream")[k % 3], ("bolts", "motors", "cable")[k % 3])
+    p.box((1.10, 0.44, 0.985), (0.34, 0.26, 0.18), "RF_Cream", 0.010)                 # bench supply with a read-out
+    dress(p, (1.10, 0.44, 0.985), (0.34, 0.26, 0.18), "x+", "RF_Cream", 1, 1, 0.015, vent=(0,))
+    p.sheet((1.04, 0.3085, 1.01), (0.15, 0.08), (0, 0), "RF_Screens", atlas.screen("mini"))
+    for k in range(3):
+        p.cyl((1.16 + 0.04 * k, 0.31, 1.01), (1.16 + 0.04 * k, 0.295, 1.01), 0.012, "RF_Dark", 14, ch=0.002)
+    for k in range(6):                                                              # hand tools
+        x, L = -1.28 + k * 0.05, 0.15 + 0.02 * k
+        p.box((x, -0.42, 0.897), (0.013, L, 0.007), "RF_Steel", 0.002)
+        for s in (-1, 1):
+            p.cyl((x, -0.42 + s * L / 2, 0.894), (x, -0.42 + s * L / 2, 0.902), 0.014, "RF_Steel", 6 if s > 0 else 14, ch=0.001)
+    p.box((-1.12, -0.02, 0.945), (0.24, 0.16, 0.10), "RF_Olive", 0.012)              # a drill case, a mug, a clipboard
+    p.lathe([(0.0, 0.893), (0.036, 0.893), (0.038, 0.98), (0.033, 0.98), (0.031, 0.90), (0.0, 0.90)], "RF_Cream", 20, T(0.52, -0.58, 0))
+    p.box((0.95, -0.62, 0.897), (0.23, 0.17, 0.006), "RF_Teak", 0.001, rot=(0, 0, 100))
+    p.box((0.95, -0.62, 0.9015), (0.20, 0.145, 0.003), "RF_Cream", 0, rot=(0, 0, 100))
+    # lamp, balancers with drivers on coiled lines, an air line reel
+    p.box((0, -0.04, 2.275), (1.70, 0.13, 0.05), "RF_Graphite", 0.006)
+    p.box((0, -0.04, 2.247), (1.62, 0.09, 0.012), "RF_Light", 0.003)
+    p.light((0, -0.04, 2.22), 38, 1.5)
+    for x, z in ((-1.02, 1.50), (0.98, 1.42)):
+        p.cyl((x - 0.03, -0.04, 2.22), (x + 0.03, -0.04, 2.22), 0.075, "RF_Graphite", 26, ch=0.008)
+        p.cyl((x, -0.04, 2.15), (x, -0.04, z + 0.30), 0.003, "RF_Steel", 6, ch=0)
+        p.cyl((x, -0.04, z + 0.06), (x, -0.04, z + 0.30), 0.024, "RF_Dark", 18, ch=0.004)
+        p.cyl((x, -0.04, z), (x, -0.04, z + 0.06), 0.010, "RF_Steel", 10, r2=0.018)
+        p.tube([(x + 0.02 + 0.035 * math.cos(t * 1.0472), 0.02 + 0.035 * math.sin(t * 1.0472), 2.2 - (1.92 - z) * t / 60) for t in range(61)], 0.005, "RF_Rubber", 6, bend=0)
+    for x in (-0.86, -0.29, 0.29, 0.86):                                            # drawers and stores underneath
+        if abs(x) > 0.5:
+            p.box((x, -0.36, 0.60), (0.72, 0.52, 0.26), "RF_Sage", 0.008)
+            for z in (0.665, 0.54):
+                p.box((x, -0.624, z), (0.68, 0.014, 0.112), "RF_Sage", 0.004)
+                p.box((x, -0.640, z + 0.02), (0.20, 0.020, 0.014), "RF_Steel", 0.004)
+                p.sheet((x + 0.25, -0.6315, z + 0.015), (0.09, 0.045), (0, 0), "RF_Labels", atlas.label("tag"))
+    for k in range(4):
+        tote(p, (-0.98 + k * 0.65, 0.18, 0.217), (0.56, 0.44, 0.27), ("RF_Plastic", "RF_Olive", "RF_Graphite", "RF_Cream")[k], ("cable", "motors", "bolts", "cable")[k])
+    p.hull(box8(0, 0, 0, w, d + 0.02, 0.90))
+    for x in (-1.32, 1.32):
+        p.hull(box8(x, 0.60, 0.9, 0.07, 0.07, 1.46))
+
+
 @piece("RF_P_ToolWall", (2, 1), "prop")
 def _(p):
     """Bench against the wall with a vice, a grinder and a board of tools above."""
@@ -1516,6 +1596,25 @@ def _(p):
     p.cyl((0, 0, z + 0.34), (0, 0, z + 0.36), 0.17, "RF_Galv", 28)
     p.body()
     p.anims = {"Turn": {"Cowl": [(0, 0), (3, 360)]}}
+
+
+@piece("RF_P_Fan", (1, 1), "roofprop")
+def _(p):
+    """Ceiling fan on a long rod from the purlins (a cell of the slope's fourth row), slow in the tropical heat."""
+    top = Z0 + 3.5 * TAN
+    z = 0.52
+    p.cyl((0, 0, z + 0.10), (0, 0, top), 0.014, "RF_Steel", 12, ch=0)
+    p.lathe([(0.016, top - 0.12), (0.055, top - 0.06), (0.060, top - 0.01)], "RF_Sage", 20)
+    p.lathe([(0.016, z + 0.17), (0.05, z + 0.13), (0.055, z + 0.10)], "RF_Sage", 20)
+    p.part("Blades", (0, 0, z))
+    p.lathe([(0.0, z - 0.075), (0.05, z - 0.07), (0.105, z - 0.04), (0.115, z + 0.02), (0.10, z + 0.075), (0.045, z + 0.10), (0.0, z + 0.10)], "RF_Graphite", 32)
+    for k in range(3):
+        with p.at(T(0, 0, z) @ R(0, 0, 120 * k)):
+            p.box((0.17, 0, 0.0), (0.18, 0.05, 0.008), "RF_Steel", 0.002)
+            p.bolts([(0.21 + i * 0.03, j, 0.004) for i in range(2) for j in (-0.013, 0.013)], (0, 0, 1), 0.006)
+            p.box((0.52, 0, 0.006), (0.62, 0.135, 0.009), "RF_Teak", 0.003, rot=(11, 0, 0))
+    p.body()
+    p.anims = {"Turn": {"Blades": [(0, 0), (1.5, 360)]}}
 
 
 @piece("RF_P_Crane", (1, 8), "roofprop")

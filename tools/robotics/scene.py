@@ -21,10 +21,10 @@ import shell  # noqa: E402
 VIEWS = {   # camera, target, lens, what is hidden
     "front": ((-9.5, -17.5, 1.75), (-0.2, -2.0, 1.9), 24, ""), "doors": ((1.0, -13.5, 1.7), (3.0, 3.0, 1.55), 26, ""),
     "rear": ((15.5, 15.0, 1.75), (2.0, 5.0, 2.0), 24, ""), "concept": ((-13.5, -23.0, 12.5), (0.2, 1.4, 1.0), 32, "cut"),
-    "hall": ((-4.2, -1.55, 1.7), (3.4, 4.0, 1.25), 18, ""), "hall2": ((9.6, 1.55, 1.75), (-1.5, 4.6, 1.45), 18, ""),
+    "hall": ((-4.35, -0.35, 1.72), (3.4, 3.6, 1.25), 17, ""), "hall2": ((9.6, 1.55, 1.75), (-1.5, 4.6, 1.45), 18, ""),
     "cell": ((0.2, -0.3, 1.65), (2.0, 3.8, 1.0), 22, ""), "racks": ((1.4, 5.3, 1.65), (4.2, 7.6, 1.2), 20, ""),
     "control": ((-7.7, -1.7, 1.65), (-9.0, 5.5, 1.1), 17, ""), "test": ((5.0, 0.6, 1.65), (9.0, -0.6, 1.25), 20, ""),
-    "work": ((-1.6, 1.2, 1.65), (-5.2, 5.6, 1.2), 19, ""), "bay": ((6.6, 1.5, 1.6), (9.5, 4.1, 0.7), 26, ""),
+    "work": ((-0.1, -1.0, 1.7), (-3.9, 2.6, 1.05), 19, ""), "bay": ((6.6, 1.5, 1.6), (9.5, 4.1, 0.7), 26, ""),
     "arm": ((1.55, 0.9, 1.45), (3.2, 3.8, 1.05), 38, ""),
 }
 
@@ -180,6 +180,7 @@ def build(tex, src, out):
             q = bpy.data.objects.new("L", li)
             q.matrix_world = M @ Matrix.Translation(c) @ rflib.R(*rot)
             q["cell"] = (e["i"], e["j"], e["level"])
+            li.color = (1.0, 0.80, 0.58)
             q["kind"] = "light"
             house.objects.link(q)
     # The game's Concrete floor under the building.
@@ -204,7 +205,7 @@ def build(tex, src, out):
     nt.links.new(env.outputs[0], nt.nodes["Background"].inputs[0])
     nt.nodes["Background"].inputs[1].default_value = 0.9
     su = bpy.data.lights.new("Sun", "SUN")
-    su.energy, su.angle, su.color = 4.2, math.radians(0.9), (1.0, 0.90, 0.76)
+    su.energy, su.angle, su.color = 6.0, math.radians(0.9), (1.0, 0.86, 0.68)
     q = bpy.data.objects.new("Sun", su)
     q.rotation_euler = (math.radians(50), 0, math.radians(-38))
     sc.collection.objects.link(q)
@@ -239,7 +240,7 @@ def shots(blend, out, width, samples, views):
             hide = False
             if cut and "cell" in o:
                 i, j, lv = o["cell"]
-                hide = (lv == 1 and j < 12 and i < 18 and o["kind"] != "roofprop") or (lv == 1 and o["kind"] == "roofprop" and i < 18 and j < 12 and i != 11) or \
+                hide = (lv == 1 and j < 12 and i < 18 and o["kind"] != "roofprop") or (lv == 1 and o["kind"] == "roofprop" and i < 18 and j < 12 and i != 11 and i != 15 and i != 8) or \
                     (lv == 0 and j == 6 and i < 17 and o["kind"] in ("wall", "door", "light"))
             o.hide_render = hide
         cam.location = at

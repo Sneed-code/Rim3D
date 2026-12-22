@@ -35,18 +35,18 @@ LABELS = {
     "RF_P_BatteryCab": "battery cabinet", "RF_P_ToolCart": "tool cart", "RF_P_ToolWall": "tool wall", "RF_P_RobotBay": "robot charging bay",
     "RF_P_Pallet": "bar stock pallet", "RF_P_Crates": "hard cases (robotics)", "RF_P_Board": "planning board", "RF_P_RainTank": "rain tank",
     "RF_P_AirUnit": "air unit (robotics)", "RF_P_Solar": "roof solar panels", "RF_P_Mast": "radio mast", "RF_P_Turbine": "roof vent",
-    "RF_P_Crane": "bridge crane",
+    "RF_P_Crane": "bridge crane", "RF_P_Workbench": "assembly bench", "RF_P_Fan": "ceiling fan (long rod)",
 }
 # Watts while running, ours; the solar panels are set dressing.
 POWER = {BENCH: 500, "RF_P_TestStand": 150, "RF_P_Mill": 300, "RF_P_Printer": 200, "RF_P_Console": 100, "RF_P_Server": 100, "RF_P_AirUnit": 300,
          "RF_P_ElecBench": 60, "RF_P_RobotBay": 100, "RF_P_DroneRack": 60}
 # Which clip plays when.
 PLAY = {BENCH: ("Work", "working"), "RF_P_TestStand": ("Run", "on"), "RF_P_Mill": ("Cut", "on"), "RF_P_Printer": ("Print", "on"),
-        "RF_P_AirUnit": ("Run", "on"), "RF_P_Turbine": ("Turn", "always"), "RF_P_Crane": ("Travel", "always")}
+        "RF_P_AirUnit": ("Run", "on"), "RF_P_Turbine": ("Turn", "always"), "RF_P_Fan": ("Turn", "always"), "RF_P_Crane": ("Travel", "always")}
 LOOPS = {"RF_P_Mill": "RF_Mill_Loop", "RF_P_Printer": "RF_Printer_Loop", "RF_P_AirUnit": "SP_AC_Loop", "RF_P_Server": "SP_Control_Loop",
          "RF_P_TestStand": "Robot_RotorSmall"}
 # See-through or walked under.
-OPEN = {"RF_P_Crane", "RF_P_Turbine", "RF_P_Solar", "RF_P_Mast"}
+OPEN = {"RF_P_Crane", "RF_P_Fan", "RF_P_Turbine", "RF_P_Solar", "RF_P_Mast"}
 FILL = {"RF_P_Chair": 0.25, "RF_P_Pallet": 0.35, "RF_P_Crates": 0.45, "RF_P_Board": 0.3, "RF_P_ToolCart": 0.5}
 
 
