@@ -1,0 +1,8 @@
+[
+  {"defName": "IS_Shot_Heavy", "label": "imperial main gun", "loop": false, "volume": 1.0, "range": 6000, "priority": 0, "near": 60, "far": "Explosion_Far", "farFrom": 700, "tone": {"wave": "noise", "hz": 45, "seconds": 0.8}},
+  {"defName": "IS_Shot_Light", "label": "imperial light turret shot", "loop": false, "volume": 0.9, "range": 3000, "priority": 1, "near": 25, "far": "Shot_Far_Rifle", "farFrom": 250, "tone": {"wave": "noise", "hz": 110, "seconds": 0.2}},
+  {"defName": "IS_Shot_Lance", "label": "imperial lance", "loop": false, "volume": 1.0, "range": 4500, "priority": 0, "near": 40, "tone": {"wave": "saw", "hz": 220, "seconds": 0.5}},
+  {"defName": "IS_Turret_Turn", "label": "big turret turning", "loop": true, "volume": 0.5, "range": 250, "priority": 2, "near": 12, "tone": {"wave": "saw", "hz": 60, "seconds": 1.0}},
+  {"defName": "IS_Reload", "label": "big gun reloading", "loop": false, "volume": 0.6, "range": 250, "priority": 2, "near": 12, "tone": {"wave": "noise", "hz": 140, "seconds": 0.6}},
+  {"defName": "IS_Engine_Loop", "label": "imperial ship drone", "loop": true, "volume": 0.7, "range": 2500, "priority": 1, "near": 150, "tone": {"wave": "sine", "hz": 31, "seconds": 2.0}}
+]

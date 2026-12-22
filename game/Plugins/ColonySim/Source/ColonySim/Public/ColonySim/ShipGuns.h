@@ -1,0 +1,125 @@
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "ColonySim/Api.h"
+
+namespace colony {
+
+class DefDatabase;
+
+// The guns of a big ship (docs/design/imperial-ship.md): turning, aiming, loading and firing. Everything is in the
+// ship's own frame, in metres: x to port, y from the bow aft, z up. Whoever flies the ship turns world places into
+// it and back. The battery needs no map and no random numbers: the same targets always give the same shots.
+struct ShipPoint {
+    double x = 0.0;
+    double y = 0.0;
+    double z = 0.0;
+};
+
+// One kind of gun (def kind "ShipGuns"). Loading times and shell come from the RimWorld turret gun it is `like`.
+struct ShipGunKind {
+    std::string defName;
+    std::string projectile;
+    double shellSpeed = 1.0;  // metres a step
+    double warmup = 0.0;      // steps from being on target to the first shot
+    double cooldown = 0.0;    // steps after the last shot of a burst
+    double burstGap = 0.0;
+    int burst = 1;
+    double turnSpeed = 0.0;  // degrees a step
+    double tiltSpeed = 0.0;
+    double recoil = 0.0;  // metres a barrel slides back
+    double range = 0.0;
+    ShipPoint yawPivot;
+    ShipPoint pitchPivot;
+    std::vector<ShipPoint> muzzles;  // from the pitch pivot, one for each barrel
+};
+
+// Where one gun sits (def kind "Ships", "guns").
+struct ShipGunMount {
+    std::string name;
+    size_t kind = 0;
+    ShipPoint at;
+    double turn[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};  // from the gun's frame to the ship's
+    double size = 1.0;
+    double yawMin = 0.0;  // degrees; 0 points along the gun's own -y
+    double yawMax = 0.0;
+    double pitchMin = 0.0;  // up is positive
+    double pitchMax = 0.0;
+};
+
+struct ShipTarget {
+    ShipPoint at;
+    ShipPoint velocity;  // metres a step, relative to the ship
+};
+
+struct ShipBarrelState {
+    double wait = 0.0;    // steps until the next thing happens
+    int left = 0;         // shots left in this burst
+    double recoil = 0.0;  // metres back right now, before the mount.s size
+};
+
+// What the drawing needs to know about one gun.
+struct ShipGunState {
+    double yaw = 0.0;
+    double pitch = 0.0;
+    bool hasTarget = false;
+    bool turning = false;   // play the turning sound
+    bool onTarget = false;  // pointing right, in range, nothing of the ship in the way
+    ShipTarget target;
+    std::vector<ShipBarrelState> barrels;
+};
+
+struct ShipShot {
+    size_t gun = 0;
+    size_t barrel = 0;
+    ShipPoint from;
+    ShipPoint direction;  // length 1
+};
+
+class COLONY_API ShipBattery {
+public:
+    // Reads the ship from the "Ships" defs. False, with the reason in `error`, when something is missing.
+    bool load(const DefDatabase& defs, const std::string& shipName, std::string& error);
+
+    size_t gunCount() const { return mounts_.size(); }
+    const ShipGunMount& mount(size_t gun) const { return mounts_[gun]; }
+    const ShipGunKind& kindOf(size_t gun) const { return kinds_[mounts_[gun].kind]; }
+    const ShipGunState& state(size_t gun) const { return states_[gun]; }
+
+    // Where the shell leaves and which way, for a gun turned to `yaw` and `pitch`.
+    ShipShot shotAt(size_t gun, size_t barrel, double yaw, double pitch) const;
+
+    // True when the gun could hit this target after turning: inside its limits and range, hull not in the way.
+    bool canHit(size_t gun, const ShipTarget& target) const;
+
+    // Give every gun the nearest target it can hit; guns with none hold their fire and swing back to rest.
+    void engage(const std::vector<ShipTarget>& targets);
+    void aim(size_t gun, const ShipTarget& target);
+    void ceaseFire(size_t gun);
+
+    // One sim step: turn, load, fire. Shots of this step are in shots(). Moving targets are moved along.
+    void step();
+    const std::vector<ShipShot>& shots() const { return shots_; }
+
+    // True when a line from `from` along `direction` meets the ship itself within `length` metres.
+    bool hullInTheWay(const ShipPoint& from, const ShipPoint& direction, double length) const;
+
+private:
+    struct Box {
+        ShipPoint lo;
+        ShipPoint hi;
+    };
+    // The yaw and pitch that hit the target, allowing for its movement while the shell flies.
+    bool solve(size_t gun, const ShipTarget& target, double& yaw, double& pitch) const;
+
+    std::vector<ShipGunKind> kinds_;
+    std::vector<ShipGunMount> mounts_;
+    std::vector<ShipGunState> states_;
+    std::vector<Box> blocks_;
+    std::vector<ShipShot> shots_;
+};
+
+}  // namespace colony

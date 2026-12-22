@@ -960,7 +960,7 @@ def layout(run=(hull_gun, hull_hangar, "ribs", hull_hangar)):
         elif mod is hull_hangar:
             both("hull_hangar", y=y)
             for dy in (4.4, 12):
-                both_guns("flak", T(6.4, y + dy, KZ - .9), (-180, 180), (0, 0), f"Keel{int(y)}_{int(dy)}")
+                both_guns("flak", T(6.4, y + dy, KZ - 1.0), (-180, 180), (-85, 5), f"Keel{int(y)}_{int(dy)}")
             y += HANGAR
         else:
             both("hull_band", y=y)
@@ -1017,4 +1017,12 @@ def layout(run=(hull_gun, hull_hangar, "ribs", hull_hangar)):
     return out, gun, d
 
 
-
+def blocks(d=0.0):
+    """The ship as a few boxes ((x0, y0, z0), (x1, y1, z1)): guns never fire through them. Kept inside the drawn hull."""
+    half = [((0, 2, 1), (8.0, 11, 10.2)), ((0, 11, -5), (8.0, 31, 10.2)), ((8.0, 14, -2), (12.0, 31, 8.0)), ((0, 31, -6), (14.6, 98 + d, 8.0)), ((0, 31, 8), (9.0, 98 + d, 12.0)),
+            ((0, 47.5, 12), (4.4, 54.5, 15.0)), ((0, 55.5, 12), (6.0, 68, 14.8)), ((0, 76 + d, 12), (7.5, 95 + d, 17.8)),
+            ((0, 95.5 + d, 12), (6.4, 113 + d, 21.5)), ((0, 101 + d, 21.5), (7.0, 119 + d, 27.4)), ((7, 109 + d, 23), (10.8, 116.5 + d, 27.4)), ((0, 105 + d, 27.4), (3.6, 117 + d, 34)),
+            ((0, 99 + d, -6), (15.5, 131 + d, 10.6)), ((15.5, 103 + d, 2.4), (26.8, 120 + d, 7.8)), ((0, 113 + d, 10.6), (10, 128 + d, 15.5)), ((0, 129 + d, -5), (14.5, 180 + d, 12.4)),
+            ((0, 131 + d, 12.4), (4.4, 162 + d, 15.8)), ((19.8, 127.5 + d, -5.4), (26.5, 166 + d, 3.4)), ((20, 143 + d, 3.4), (24.2, 166 + d, 7)),
+            ((0, 116 + d, -15), (2.2, 126 + d, -6))]
+    return [((-b[0], a[1], a[2]), b) for a, b in half if a[0] == 0] + [q for a, b in half if a[0] > 0 for q in ((a, b), ((-b[0], a[1], a[2]), (-a[0], b[1], b[2])))]

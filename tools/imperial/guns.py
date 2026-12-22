@@ -177,14 +177,35 @@ def lance(name="IS_Lance", L=13.0):
 
 
 def flak(name="IS_Flak"):
-    """Little hanging triple gun under the keel, points down and forward."""
-    b, y = Kit(name), Kit(name + "_Yaw")
+    """Little hanging triple gun under the keel, covers everything below the ship."""
+    b, y, p = Kit(name), Kit(name + "_Yaw"), Kit(name + "_Pitch")
     b.cyl((0, 0, 0), (0, 0, -.35), .8, "IS_Steel", 16)
-    y.solid([(x * .6, yy, z) for x in (-1, 1) for yy in (-.6, .7) for z in (-.3, -1.1)], "IS_Dark", .1)
-    out = {"": (b, (0, 0, 0), None), "Yaw": (y, (0, 0, 0), "")}
+    for s_ in (-1, 1):
+        y.solid([(s_ * a, yy, z) for a in (.5, .72) for yy, z in ((-.7, -.3), (.6, -.3), (-.85, -1.2), (.1, -1.2))], "IS_Dark", .06)
+    p.cyl((-.5, 0, 0), (.5, 0, 0), .34, "IS_Steel", 14)
+    p.box((0, .35, 0), (.8, .8, .5), "IS_Dark", .08)
+    out = {"": (b, (0, 0, 0), None), "Yaw": (y, (0, 0, 0), ""), "Pitch": (p, (0, -.4, -.8), "Yaw")}
     for i, x in enumerate((-.35, 0, .35)):
         g = Kit(name + f"_Barrel{i + 1}")
-        with g.at(T(x, -.4, -.75) @ R(28, 0, 0)):
+        with g.at(T(x, -.2, 0)):
             barrel(g, 2.6, .08, .4, False, 8, False)
-        out[f"Barrel{i + 1}"] = (g, (0, 0, 0), "Yaw")
+        out[f"Barrel{i + 1}"] = (g, (0, 0, 0), "Pitch")
     return out
+
+
+# How each gun shoots. `like` is the RimWorld turret gun whose shell, warm-up, burst and cooldown it uses; `turn`, `tilt`
+# (degrees a second), `recoil` (metres) and `range` (metres) are ours: the guns are bigger than anything in RimWorld.
+SPEC = {
+    "heavy": dict(label="main gun", like="Gun_Mortar", turn=12, tilt=6, recoil=1.5, range=500, speedTimes=3, sound=dict(shot="IS_Shot_Heavy", turn="IS_Turret_Turn", reload="IS_Reload"),
+                  yawPivot=(0, 0, 0), pitchPivot=(0, -2.8, 2.4), muzzles=[(-2.0, -11.7, 0), (2.0, -11.7, 0)]),
+    "medium": dict(label="deck gun", like="Gun_AutocannonTurret", turn=30, tilt=20, recoil=.6, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+                   yawPivot=(0, 0, 0), pitchPivot=(0, -1.3, 1.45), muzzles=[(-.6, -5.4, 0), (.6, -5.4, 0)]),
+    "light": dict(label="light turret", like="Gun_AutocannonTurret", turn=60, tilt=45, recoil=.4, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+                  yawPivot=(0, 0, 0), pitchPivot=(0, -1.0, 1.4), muzzles=[(-.42, -4.7, 0), (.42, -4.7, 0)]),
+    "casemate": dict(label="broadside gun", like="Gun_AutocannonTurret", turn=40, tilt=30, recoil=.5, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+                     yawPivot=(0, .1, 0), pitchPivot=(0, -1.1, 0), muzzles=[(0, -4.8, -.45), (0, -4.8, .45)]),
+    "lance": dict(label="lance", like="Gun_UraniumSlugTurret", turn=0, tilt=0, recoil=.8, range=600, speedTimes=3, sound=dict(shot="IS_Shot_Lance"),
+                  yawPivot=(0, 0, 0), pitchPivot=(0, 0, 0), muzzles=[(0, -13.0, 0)]),
+    "flak": dict(label="keel gun", like="Gun_AutocannonTurret", turn=90, tilt=70, recoil=.25, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+                 yawPivot=(0, 0, 0), pitchPivot=(0, -.4, -.8), muzzles=[(-.35, -2.8, 0), (0, -2.8, 0), (.35, -2.8, 0)]),
+}
