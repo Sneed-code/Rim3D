@@ -830,3 +830,38 @@ TEST_CASE("Fire: a serious heatstroke drops any job of the colonist's own to fin
     f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
     CHECK(f.runUntil(60, [&] { return f.reg().get<Worker>(pawn).job.type == JobType::SeekShelter; }));
 }
+
+TEST_CASE("Fire: nobody goes into a burning room for a meal, and a fire there is left to those the heat hasn't got to") {
+    // People ran out of a burning dining room with heatstroke and went straight back in for their meal, again and again,
+    // until 31 of 40 were dead (soak, tropical swamp 256 seed 6 day 2).
+    FireFixture f;
+    f.ring(10, 10, 16, 16, CellPos{16, 13, 0});
+    const CellPos inside{12, 13, 0};
+    const Entity meal = f.sim.things().spawn("MealSimple", inside);
+    FIRE_REQUIRE(meal != kNoEntity);
+    const Entity pawn = f.colonist(CellPos{22, 13, 0}, true);
+    f.reg().get<Needs>(pawn).food = 0.1f;
+    bool wentIn = false;
+    for (int i = 0; i < 1800; ++i) {
+        f.sim.temperature().addHeat(inside, 1.0e6, 1.0, 400.0f);
+        f.run(1);
+        wentIn = wentIn || f.sim.rooms().indoors(cellOf(f.reg().get<Position>(pawn)));
+    }
+    CHECK_FALSE(wentIn);
+    FIRE_REQUIRE(f.sim.temperature().temperatureAt(inside) > 200.0f);
+    // A fire in there: a fit colonist still goes for it, one with a serious heatstroke doesn't.
+    const bool table = f.sim.things().spawn("Table1x2", CellPos{12, 14, 0}) != kNoEntity;
+    FIRE_REQUIRE(table);
+    const bool lit = f.fire().ignite(CellPos{12, 14, 0}, 0.5f);
+    FIRE_REQUIRE(lit);
+    const JobTarget flames{kNoEntity, CellPos{12, 14, 0}};
+    CHECK_FALSE(f.sim.jobs().avoiding(pawn, flames));
+    const DefId heatstroke = f.sim.defs().idOf("Hediffs", "Heatstroke");
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
+    CHECK(f.sim.jobs().avoiding(pawn, flames));
+    // The room has cooled down: now it goes and eats.
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, 0.0f);
+    f.fire().extinguish(CellPos{12, 14, 0}, 10.0f);
+    f.sim.temperature().restore({RoomTemperature{f.sim.rooms().roomOf(inside)->anchor, 22.0f}});
+    CHECK(f.runUntil(1800, [&] { return f.reg().get<Needs>(pawn).food > 0.3f; }));
+}
