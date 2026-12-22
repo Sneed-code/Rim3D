@@ -1049,6 +1049,56 @@ def car():
     return m
 
 
+def palm(kind):
+    """Coconut palm, 8 to 11 m, a string of lamps wound round the trunk."""
+    r = random.Random(kind + 31)
+    m = Mesh()
+    H, lean = r.uniform(7.5, 10.5), r.uniform(.4, 1.6)
+
+    def trunk(t):
+        return lean * t ** 1.8, .25 * math.sin(3 * t), H * t
+    n = 60
+    m.tube([trunk(i / n) for i in range(n + 1)], [(.19 - .08 * i / n + .1 * max(0, .1 - i / n) * 10) * (1.05 if i % 2 else .95) for i in range(n + 1)], "WOODPOLE", 12)
+    cx, cy, cz = trunk(1)
+    for i in range(90):
+        x, y, z = trunk(.05 + .72 * i / 90)
+        g = i * .95
+        m.ball(x + .21 * math.cos(g), y + .21 * math.sin(g), z, .022, .022, .022, "GLOW", 5, 4)
+    for i in range(26):
+        yaw, up = i * 2.39996, r.uniform(-.35, 1.25) if i > 5 else r.uniform(1.0, 1.4)
+        size = r.uniform(2.7, 3.7)
+        dry = up < -.15
+        col = (1.2, .95, .5) if dry else (r.uniform(.75, 1.2),) * 3
+        rib = []
+        for k in range(17):
+            t = k / 16
+            a = up - 1.75 * t ** 1.4
+            q = rib[-1] if rib else (0, 0)
+            rib.append((q[0] + size / 16 * math.cos(a), q[1] + size / 16 * math.sin(a)))
+        c, sn = math.cos(yaw), math.sin(yaw)
+
+        def at(u, side, w):
+            return cx + u * c - side * sn, cy + u * sn + side * c, cz + w
+        m.tube([at(u, 0, w) for u, w in rib], [.035 - .03 * k / 16 for k in range(17)], "LEAF", 5, col)
+        for k in range(44):
+            t = .1 + .9 * k / 44
+            j = min(15, int(t * 16))
+            f = t * 16 - j
+            u, w = [rib[j][q] + (rib[j + 1][q] - rib[j][q]) * f for q in (0, 1)]
+            l = .78 * math.sin(math.pi * min(1, t * .92 + .1)) ** .6 * r.uniform(.8, 1.1)
+            for side in (-1, 1):
+                du, dw = l * .45, -l * r.uniform(.35, .75)
+                b0, b1 = at(u, 0, w), at(u + .05, 0, w)
+                mid = at(u + du * .5, side * l * .5, w + dw * .3)
+                mid1 = at(u + du * .5 + .06, side * l * .5, w + dw * .3)
+                m.face([b0, b1, mid1, mid], "LEAF", col)
+                m.face([mid, mid1, at(u + du, side * l * .85, w + dw)], "LEAF", col)
+    for i in range(7):
+        g = i * .9
+        m.ball(cx + .25 * math.cos(g), cy + .25 * math.sin(g), cz - .22, .11, .11, .14, "LEAF", 8, 6, (.9, .8, .4))
+    return m
+
+
 def market_hall():
     """The old market hall that closes a commons: two lit arcades, a long tiled roof, a clock tower. 42 m wide, front at y = 0."""
     m = Mesh()
@@ -1190,6 +1240,7 @@ def all_pieces():
         p[name] = lambda mat=mat: unit(mat)  # scaled to the size the road module asks for
     for i in range(4):
         p["DX_ShopOpen%d" % i] = lambda i=i: shop(i + 11)
+        p["DX_Palm%d" % i] = lambda i=i: palm(i)
         p["DX_Vine%d" % i] = lambda i=i: vine(i)
         p["DX_Tower%d" % i] = lambda i=i: tower(i)
         p["DX_Block%d" % i] = lambda i=i: block(i)

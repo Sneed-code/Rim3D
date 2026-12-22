@@ -28,13 +28,13 @@ MARKET = ((2750.0, 3700.0), -30.0)  # the night market plot: views are given alo
 VIEWS = {
     "market": ((30.6, .7, 1.62), (90, .25, 6.6), 64, "night"),
     "market_side": ((8, -2.4, 1.6), (22, 4.2, 2.3), 58, "night"),
-    "bridge": ((106, -5.0, 1.65), (165, -2.5, 13.5), 72, "dusk"),
-    "street": ((-52, 40, 1.65), (-40, 80, 6), 64, "dusk"),
+    "bridge": ((119, -6.5, 1.65), (165, -1.5, 13.0), 82, "dusk"),
+    "street": ((29.5, 38.0, 1.65), (-8, 112, 7.5), 68, "dusk"),
     "roof": ((-95, 45, 46), (120, 0, 22), 58, "dusk"),
 }
 MOODS = {
-    "night": dict(hdri="moonless_golf_2k", sky=.22, tint=(.5, .62, 1.0), night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
-    "dusk": dict(hdri="overcast_soil_puresky", sky=.24, tint=(.2, .4, 1.0), gamma=1.7, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
+    "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
+    "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.24, .43, 1.0), gamma=1.9, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
     "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
@@ -216,7 +216,7 @@ def cables(d, origin, scene):
 
 
 def kelvin(k):
-    return {True: (1, .42, .12), False: (1, .55, .24)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3500 else (.85, .93, 1)
+    return {True: (1, .56, .25), False: (1, .64, .35)}[k < 2300] if k < 2600 else (1, .68, .4) if k < 3500 else (.85, .93, 1)
 
 
 def lights(d, origin, scene, eye, reach, night):

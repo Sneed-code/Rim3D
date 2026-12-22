@@ -247,7 +247,9 @@ void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t 
             e.light("lantern", end + 2.8, i * 3.8, 3.6, 2400, 60);
             e.light("lantern", end + 2.8, i * 3.8, 8.8, 2400, 45);
         }
-        e.light("under", end - 6.0, -5.7, 3.0, 2700, 400);  // floods the tower
+        e.light("under", end - 9.0, -5.7, 3.0, 2700, 1500);  // floods the tower and the front
+        e.light("under", end - 9.0, 13.0, 3.0, 2700, 900);
+        e.light("under", end - 9.0, -16.0, 3.0, 2700, 700);
     }
     int index = 0;
     for (const double side : {1.0, -1.0}) {
@@ -268,7 +270,7 @@ void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t 
             if (cover(s, side * 6.6)) {
                 continue;
             }
-            e.piece("UR_Palm", s, side * 6.6, 0.0, rng, 360.0 * rng.unit(), 1.2, 1.2, 1.2 + 0.5 * rng.unit());
+            e.piece("DX_Palm" + std::to_string(pick(rng, 4)), s, side * 6.6, 0.3, rng, 360.0 * rng.unit());
             e.piece("DX_Planter", s, side * 6.6, 0.0, rng);
             if (index % 2 == 0) {
                 e.light("lantern", s, side * 5.6, 0.6, 2300, 30);

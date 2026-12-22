@@ -420,7 +420,7 @@ def tower_shell(name, night):
     z = n.math("DIVIDE", n.z(), 380.0)
     wash = n.math("ADD", n.math("MULTIPLY", n.ramp(z, .02, .55, 1, 0), .6), n.ramp(z, .3, .95, .16, .3))
     pools = n.ramp(n.noise(p, .035, 3, .5), .35, .65, .45, 1.2)
-    n.bsdf(col, r, emit=n.mix(1.0, col, (1.0, .74, .46), "MULTIPLY"), strength=n.math("MULTIPLY", n.math("MULTIPLY", wash, pools), .5 * night))
+    n.bsdf(col, r, emit=n.mix(1.0, col, (1.0, .84, .64), "MULTIPLY"), strength=n.math("MULTIPLY", n.math("MULTIPLY", wash, pools), 2.0 * night))
     n.mat.cycles.emission_sampling = "NONE"
 
 
@@ -517,6 +517,7 @@ def people(root):
         b.inputs["Subsurface Radius"].default_value = (.012, .004, .002)
         for f in glob.glob(os.path.join(d, name + ".fbm", "*.png")):
             stem = os.path.basename(f).split("_diff")[0].split(".")[0]
+            stem = "afro01" if stem == "afro" else stem  # the mesh and its texture are named differently
             hair = "P_LASH" if "eyebrow" in stem else "P_EYE" if stem == "brown_eye" else "P_HAIR_" + stem
             n = Nodes(hair)
             uv = n.new("ShaderNodeUVMap")
@@ -536,6 +537,8 @@ def people(root):
             uv = n.new("ShaderNodeUVMap")
             low = garment.startswith("Pants")
             col = n.palette([(.2, .15, .1), (.1, .1, .11), (.3, .24, .17), (.13, .15, .18), (.17, .1, .07), (.24, .22, .18)] if low else CLOTHS, "dye2" if low else "style")
+            if garment in ("FishingHat", "FlatCap"):  # straw, felt and faded cloth
+                col = n.palette([(.2, .13, .06), (.05, .045, .04), (.11, .1, .07), (.14, .07, .04)], "dye2")
             alpha = None
             if maps:
                 t = n.new("ShaderNodeTexImage")
@@ -594,10 +597,10 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SIGNFRAME", "rusty_painted_metal", .7, (.5, .46, .36), rough=.6, metal=.4, grime=.3)
     scan_mat("STEEL", "rusty_metal_04", 1.4, (1.5, 1.6, 1.7), rough=.45, metal=.85, grime=0)
     scan_mat("PODIUM", "concrete_slab_wall_02", 9.0, (.7, .68, .62), grime=.5)
-    scan_mat("HALL", "yellow_plaster_02", 3.0, (.95, .86, .68), grime=.7, base=True)
+    scan_mat("HALL", "yellow_plaster_02", 3.0, (1.1, 1.0, .82), grime=.25, base=True)
     scan_mat("HALLTRIM", "concrete_wall_007", 2.5, (1.15, 1.05, .88), grime=.6)
-    scan_mat("HALLROOF", "worn_corrugated_iron", 2.0, (.42, .26, .2), rough=.7, grime=.8)
-    glow("CLOCK", (1, .85, .6), 3.0 * e)
+    scan_mat("HALLROOF", "worn_corrugated_iron", 2.0, (.55, .27, .18), rough=.95, grime=.6)
+    glow("CLOCK", (1, .85, .6), 1.6 * e)
     tower_shell("TOWERSHELL", night)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
     ground("LANE", "slab_tiles", 2.6, wet + .12, "rectangular_paving")
