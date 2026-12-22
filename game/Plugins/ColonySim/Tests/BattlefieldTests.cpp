@@ -24,12 +24,13 @@
 
 using namespace colony;
 
-#define BATTLE_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BATTLE_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool battleOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(battleOk, #__VA_ARGS__);                \
+        if (!battleOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 // The Debug battle (docs/design/battlefield.md).

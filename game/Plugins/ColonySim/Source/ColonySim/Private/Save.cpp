@@ -7241,6 +7241,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
+    sim.disasters_->applyConditions();
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);
     sim.rng_.restore(d.rngState, d.rngIncrement);
     sim.stockpileCell_ = d.stockpile;
@@ -7323,6 +7324,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.rooms_->update();
+    // Finding the rooms plans their floors anew, which the saved game had yet to do (it does when a wall changes, and
+    // furniture put in since may have levelled its own spot): put the saved bases and digging back.
+    if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {
+        error = "the save has levelled ground off the map";
+        return false;
+    }
     sim.power_->markDirty();
     sim.power_->update();
     sim.roomStats_->refresh();

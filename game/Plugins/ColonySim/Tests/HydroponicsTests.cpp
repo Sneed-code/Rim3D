@@ -18,12 +18,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define HYDRO_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define HYDRO_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool hydroOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(hydroOk, #__VA_ARGS__);                \
+        if (!hydroOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

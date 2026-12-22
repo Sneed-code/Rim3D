@@ -21,12 +21,14 @@
 
 using namespace colony;
 
-#define MB15_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MB15_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool mb15Ok = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(mb15Ok);                                      \
+        if (!mb15Ok) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 // Models batch 15 (sneed 2026-12-01): 20 Codex things and the Neon biosculpter pod, each a new def with its own model;

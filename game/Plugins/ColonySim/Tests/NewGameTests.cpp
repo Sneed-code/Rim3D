@@ -22,12 +22,13 @@
 
 using namespace colony;
 
-#define NG_REQUIRE(...)        \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define NG_REQUIRE(...)                                   \
+    do {                                                  \
+        const bool ngOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(ngOk, #__VA_ARGS__);                \
+        if (!ngOk) {                                      \
+            return;                                       \
+        }                                                 \
     } while (0)
 
 // Tests for docs/design/new-game.md: the Crash Landed scenario and the character screen's edits, on the real data.

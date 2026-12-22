@@ -32,12 +32,14 @@ using namespace colony;
 
 // These tests check docs/design/melee.md (task F8).
 
-#define MELEE_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MELEE_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool meleeOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(meleeOk);                                      \
+        if (!meleeOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

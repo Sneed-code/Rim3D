@@ -27,9 +27,10 @@ using namespace colony;
 
 #define STRING_REQUIRE(...)                                   \
     do {                                                      \
-        const bool stringOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(stringOk_, #__VA_ARGS__);               \
-        if (!stringOk_) {                                     \
+        const bool stringOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(stringOk);                                      \
+        if (!stringOk) {                                      \
             return;                                           \
         }                                                     \
     } while (0)

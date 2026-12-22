@@ -106,6 +106,9 @@ public:
     // After loading a save.
     DisasterState state() const;
     void restore(const DisasterState& state);
+    // Tells the power grid and the weather what the conditions that are on do to them. Every step, and once a loaded game's
+    // clock is set: the grid steps before the disasters, and lit up for a second in the middle of a solar flare.
+    void applyConditions();
     void hashState(StateHasher& h) const;
 
 private:

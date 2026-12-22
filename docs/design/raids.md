@@ -96,6 +96,10 @@ empty) is a Shelter, not a Defender, like RimWorld's default of fleeing when una
 wolf with its fists (found by the year run, `colony-scenario.md`). The moment it carries a weapon it defends.
 A colonist the player gave a plan (`SetDefenseRoleCommand`) does what the plan says, armed or not.
 
+**Out of sight for hours.** An alarm nobody sounded by hand also ends when no enemy has been seen for 2 game hours
+(`alarmUnseenHours`, ours); it sounds again as soon as one is. Three mad monkeys that stood in a far corner of the map kept
+a colony at its posts for a day, until it dropped from exhaustion (soak run, tropical swamp seed 6, day 13).
+
 The alarm **stops by itself** when no enemy is left on the map that can still fight (all dead, downed
 or fleeing), and everyone it called up goes back to work. One the player sounded
 (`SoundAlarmCommand{true}`) stays on until the player stops it; stopping it while enemies are about
@@ -107,6 +111,9 @@ leaves its duty, and it goes to eat; once fed it is called up again at the next 
 kept the alarm on for days and the colonists starved at their posts. RimWorld has no automatic alarm, so this is ours.
 Not while an enemy that can see it stands within `keepWorkingRadius` (20 m): then it fights on hungry (the eighth year
 pass found colonists eating while a raider shot them from 1 to 6 m).
+
+**So does being dead tired.** With no rest left (`alarmSleepBelow`, 0.001) it is let off to sleep in the same way, and
+isn't called back before it has `alarmSleptEnough` (0.3, ours).
 
 **The sick stay in bed (C25 ninth pass).** A colonist on a bed rest job (`BedRest`: getting over an illness or wounds) when
 the alarm sounds is not called up; it stays in bed, as a player leaves the sick undrafted. In the year run a raid two days

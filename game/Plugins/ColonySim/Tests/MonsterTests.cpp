@@ -26,12 +26,13 @@ using namespace colony;
 
 // These tests check docs/design/monsters.md.
 
-#define MONSTER_REQUIRE(...)   \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MONSTER_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool monsterOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(monsterOk, #__VA_ARGS__);                \
+        if (!monsterOk) {                                      \
+            return;                                            \
+        }                                                      \
     } while (0)
 
 namespace {
@@ -159,7 +160,7 @@ TEST_CASE("Monsters: an infestation grows mounds and sends insects after the col
     MONSTER_REQUIRE(sim->setupErrors().empty());
     std::string error;
     MONSTER_REQUIRE(sim->monsters().infest(900.0f, error));
-    CHECK(sim->monsters().hiveCount() >= 2);
+    CHECK(sim->monsters().hiveCount() == 1);  // in the open: only the first mound may stand without a roof
     const size_t insects = monsterCount(*sim, "Megascarab") + monsterCount(*sim, "Spelopede") + monsterCount(*sim, "Megaspider");
     CHECK(insects >= 3);
     sim->step();
@@ -226,7 +227,7 @@ TEST_CASE("Monsters: a destroyed mound leaves 30 jelly, and a mound takes no mor
 TEST_CASE("Monsters: a Remnant cluster walks in armed and fights the colony") {
     auto sim = monsterSim();
     std::string error;
-    MONSTER_REQUIRE(sim->monsters().remnantCluster(400.0f, 3, error));
+    MONSTER_REQUIRE(sim->monsters().remnantCluster(1200.0f, 3, error));  // the dearest costs 400
     const FactionId side = sim->raids().factionId("Remnant");
     const std::vector<Entity> mechs = monsterPawnsOf(*sim, side);
     MONSTER_REQUIRE(mechs.size() >= 2);

@@ -23,12 +23,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define LND_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define LND_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool lndOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(lndOk, #__VA_ARGS__);                \
+        if (!lndOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

@@ -25,12 +25,13 @@ using namespace colony;
 
 // These tests check docs/design/weapon-quality.md: a weapon's quality and stuff scale what it does.
 
-#define WQ_REQUIRE(...)       \
-    do {                      \
-        CHECK(__VA_ARGS__);   \
-        if (!(__VA_ARGS__)) { \
-            return;           \
-        }                     \
+#define WQ_REQUIRE(...)                                   \
+    do {                                                  \
+        const bool wqOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(wqOk, #__VA_ARGS__);                \
+        if (!wqOk) {                                      \
+            return;                                       \
+        }                                                 \
     } while (0)
 
 namespace {

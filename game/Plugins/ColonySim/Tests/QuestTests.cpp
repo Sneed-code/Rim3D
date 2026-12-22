@@ -25,12 +25,13 @@
 
 using namespace colony;
 
-#define QUEST_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define QUEST_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool questOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(questOk, #__VA_ARGS__);                \
+        if (!questOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -277,6 +278,7 @@ TEST_CASE("quests: saving and loading keeps open and finished quests, and the ga
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, questDefs());
     QUEST_REQUIRE(loaded.sim != nullptr);
+    loaded.sim->setOutdoorOverride(20.0f);  // a test's own, not in the save
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(loaded.sim->quests().state().quests.size() == 3);
     CHECK(loaded.sim->quests().find(id)->people.size() == sim->quests().find(id)->people.size());
@@ -305,6 +307,7 @@ TEST_CASE("quests: a quest whose person is gone saves and loads to the same game
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, questDefs());
     QUEST_REQUIRE(loaded.sim != nullptr);
+    loaded.sim->setOutdoorOverride(20.0f);  // a test's own, not in the save
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(saveSim(*loaded.sim) == bytes);
     sim->stepMany(600);

@@ -21,12 +21,14 @@
 
 using namespace colony;
 
-#define B16_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define B16_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool b16Ok = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(b16Ok);                                      \
+        if (!b16Ok) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 // Batch 16 (sneed 2026-12-01): the tech shotgun (hold to charge 1.2 s, one charged spray of slugs, then a cooldown), the

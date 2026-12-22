@@ -26,12 +26,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure. The expression is
 // evaluated twice, so it must have no effects.
-#define TRD_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TRD_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool trdOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(trdOk);                                      \
+        if (!trdOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {
@@ -545,6 +547,8 @@ TEST_CASE("Trade: releasing a prisoner and killing a visitor move the faction's 
     reg.emplace<Prisoner>(prisoner);
     CHECK(sim.trade().factionOf(prisoner) == "FrayCompact");
     TRD_REQUIRE(sim.prisoners().release(prisoner, kNoEntity));
+    std::vector<Event> happened = sim.events();  // done between two steps, so the trade system is told here
+    sim.trade().step(happened);
     sim.step();
     CHECK(sim.trade().goodwill("FrayCompact") == 12.0f);
     // An executed one angers it.
@@ -564,7 +568,8 @@ TEST_CASE("Trade: releasing a prisoner and killing a visitor move the faction's 
         sim.health().applyDamage(victim, sim.health().damageTypeId("Cut"), 200.0f, static_cast<int>(torso - labels.begin()), rng);
     }
     TRD_REQUIRE(reg.get<Health>(victim).dead);
-    sim.stepMany(2);
+    happened = sim.events();
+    sim.trade().step(happened);
     CHECK(sim.trade().goodwill("FrayCompact") == -23.0f);
 
     // At -75 the faction is hostile: its group leaves, nobody new comes, and it can raid.

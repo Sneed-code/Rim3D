@@ -25,12 +25,14 @@
 
 using namespace colony;
 
-#define STRAT_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define STRAT_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool stratOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(stratOk);                                      \
+        if (!stratOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 // These tests check docs/design/raid-strategies.md (task F12).
@@ -388,6 +390,49 @@ TEST_CASE("Raid strategies: kidnappers carry a downed colonist off the map, and 
     CHECK(lifted);
     CHECK(gone);
     CHECK_FALSE(sim->things().exists(victim));
+}
+
+TEST_CASE("Raid strategies: a kidnapped colonist who comes round gets free") {
+    auto sim = stratSim(62, 128);
+    const std::vector<Entity> colonists = stratColonists(*sim);
+    STRAT_REQUIRE(colonists.size() == 6);
+    entt::registry& reg = sim->things().registry();
+    const auto found = std::find_if(colonists.begin(), colonists.end(), [&](Entity c) { return !reg.get<Colonist>(c).protagonist; });
+    STRAT_REQUIRE(found != colonists.end());
+    const Entity victim = *found;
+    sim->step();
+    for (int i = 0; i < 200 && !sim->health().incapacitated(victim); ++i) {
+        sim->submit(DamagePawnCommand{victim, "Blunt", 4.0f, -1});
+        sim->step();
+    }
+    STRAT_REQUIRE(sim->health().incapacitated(victim));
+    Position& vp = reg.get<Position>(victim);
+    vp.x = 30.5f;
+    vp.y = 64.5f;
+    sim->submit(StartStrategyRaidCommand{"Pirate", 120.0f, 3, "Kidnappers", -1.0f});
+    for (int i = 0; i < 2000 && !reg.all_of<Kidnapped>(victim); ++i) {
+        sim->step();
+    }
+    STRAT_REQUIRE(reg.all_of<Kidnapped>(victim));
+    const Entity captor = reg.get<Kidnapped>(victim).by;
+    // Healed on the way: it is on its feet again.
+    Health& health = reg.get<Health>(victim);
+    health.injuries.clear();
+    health.bloodLoss = 0.0f;
+    health.dirty = true;
+    sim->stepMany(120);
+    STRAT_REQUIRE(sim->things().exists(victim));
+    CHECK_FALSE(sim->health().incapacitated(victim));
+    CHECK_FALSE(reg.all_of<Kidnapped>(victim));
+    // The raider isn't held up by it: it fights on with its squad.
+    STRAT_REQUIRE(reg.valid(captor));
+    CHECK(reg.get<Raider>(captor).loot == kNoEntity);
+    CHECK(reg.get<Fighter>(captor).mode != FightMode::Flee);
+    // Whatever becomes of the raid, nobody is left stuck to somebody else.
+    sim->stepMany(3000);
+    if (reg.valid(victim) && reg.all_of<Kidnapped>(victim)) {
+        CHECK(sim->health().incapacitated(victim));
+    }
 }
 
 TEST_CASE("Raid strategies: the commands go through a replay file and play back the same game") {

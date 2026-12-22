@@ -20,12 +20,13 @@
 
 using namespace colony;
 
-#define GOD_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GOD_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool godOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(godOk, #__VA_ARGS__);                \
+        if (!godOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {
