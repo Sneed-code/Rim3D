@@ -134,6 +134,8 @@ public:
     // cell to cell, and bleeding pawns drop blood.
     // Piles of a kind with `fadeSeconds` go once they are that old (checked every kFilthFadeEvery seconds).
     void step(int64_t now = -1);
+    // The game second it is, for what is dropped before step() has its turn.
+    void setNow(int64_t now) { now_ = now; }
     // One game hour has passed: layers under the open sky go by their kind's `fadeHours` (and quicker in rain,
     // `rainRate` being the weather's), a pile of three layers three times as often as a pile of one.
     void fadeHour(float rainRate);
@@ -159,7 +161,7 @@ private:
     std::map<uint32_t, FilthCarrier> carriers_;  // by entity id
     Rng rng_;
     uint64_t changes_ = 0;
-    int64_t now_ = -1;  // the game second of the last step; -1 before the first
+    int64_t now_ = -1;  // the game second it is; -1 before the first step
 };
 
 }  // namespace colony
