@@ -2480,6 +2480,12 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
             mover.next = 0;
             const bool found = pathfinder_.takePath(job.path, mover.path);
             job.path = PathTicket{};
+            if (!found && job.repaths < maxRepaths_ && canReach(cellOf(reg.get<Position>(pawn)), goal)) {
+                // The ground was being dug while the path was worked out, and there is a way again: asked once more.
+                ++job.repaths;
+                job.walk = 0;
+                return StepResult::Running;
+            }
             if (!found) {
                 why = "it found no way there";
                 return StepResult::Failed;
