@@ -38,7 +38,7 @@ Nothing per piece, so [big-bases.md](big-bases.md) keeps its gains: no redraws, 
 - `-run=WetLook` puts a node (`WetLookWear`, code in `game/Source/Rim3DEditor/BaseWearShader.hlsl`) in every building
   material, over the damage cracks and under the wet. It finds its cell by world position, blends along a wall but never
   through it, and paints from 40 scans (ambientCG, CC0; `assets/wear_textures.json`): streaks from the top edge, mud from
-  the ground up, rust patches where the material is metal, four mosses, grease at hand height, boot marks, soot.
+  the ground up, rust patches where the material is metal, four mosses (not where hands and boots keep rubbing), grease at hand height, boot marks, soot.
 - Slow noise picks among four scans of each kind, so no two stretches of wall match.
 - Materials are shared with guns and animals, so only marked meshes wear: custom primitive data 35
   (`WetnessShared::MarkBasePiece`). **A new kind of building mesh must be marked** where its component is made.

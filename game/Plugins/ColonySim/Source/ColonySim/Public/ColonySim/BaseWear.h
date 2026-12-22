@@ -53,7 +53,7 @@ struct COLONY_API BaseWearNumbers {
     float stainPerRainDay = 0.18f;       // a day of thunderstorm rain (rainRate 1)
     float damagedStainFactor = 1.0f;     // a building at no hit points stains this much faster again
     float wetMemoryDays = 4.0f;          // how long the damp of a wet spell lingers
-    float dampPerWetShare = 2.5f;        // share of the time it rained x this = how damp the shade is, at most 1
+    float dampPerWetShare = 4.0f;        // share of the time it rained x this = how damp the shade is, at most 1
     float mossPerDay = 0.022f;
     float mossDiesPerDay = 0.004f;
     float mossMinC = 5.0f;               // no growth under this, full growth from mossFullC
@@ -66,15 +66,15 @@ struct COLONY_API BaseWearNumbers {
     float treeShade = 0.2f;              // more with a tree within 2 cells
     float waterShade = 0.3f;             // more with water, marsh or mud within 3 cells
     float shadeVary = 0.12f;             // and up to this either way by cell, so no two walls match
-    float floorTread = 0.0005f;          // one step on a laid floor
+    float floorTread = 0.00015f;          // one step on a laid floor
     float groundTread = 0.03f;           // one step on soft ground (adds, up to 1), grown back over groundRegrowDays
     float groundRegrowDays = 6.0f;
-    float doorTouch = 0.0012f;           // one pass through a door, on the door
-    float jambTouch = 0.0008f;           // and on what stands beside it
-    float passTouch = 0.0002f;           // one pass by a wall or a piece of furniture
-    float workTouch = 0.00015f;          // a game minute of work at a bench, on the bench and the floor before it
+    float doorTouch = 0.0003f;           // one pass through a door, on the door
+    float jambTouch = 0.0002f;           // and on what stands beside it
+    float passTouch = 0.00005f;           // one pass by a wall or a piece of furniture
+    float workTouch = 0.00006f;          // a game minute of work at a bench, on the bench and the floor before it
     float fireSoot = 0.02f;              // a game minute beside a fire of size 1; the floor under it twice that
-    float flameSootPerHour = 0.004f;     // beside a lit torch, campfire, stove...: towards the def's cap (`soot`)
+    float flameSootPerHour = 0.008f;     // beside a lit torch, campfire, stove...: towards the def's cap (`soot`)
     float sootWashPerRainDay = 0.5f;     // rain on a face under the open sky
     float cleanTouch = 0.9f;             // what a cleaner's pass leaves of scuffs and soot on what stands beside
     float cleanSoot = 0.6f;

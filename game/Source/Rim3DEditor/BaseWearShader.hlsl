@@ -60,6 +60,7 @@ float wearStain = max(saturate(wearMarks.r) * wearOut, wearRoof);
 float wearMoss = max(saturate(wearMarks.g) * max(wearOut, 0.15), wearRoof * wearRoof * 0.55);
 float wearTouch = saturate(wearMarks.b);
 float wearSoot = saturate(wearMarks.a);
+wearMoss *= 1.0 - 0.85 * wearTouch;  // nothing grows where hands and boots keep rubbing
 if (wearStain + wearMoss + wearTouch + wearSoot + wearFloor + wearFloorSoot < 0.004) { return Base; }
 
 // Across and down the face, metres; how blurred the scans may be at this distance.
