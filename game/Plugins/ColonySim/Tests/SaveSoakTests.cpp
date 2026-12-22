@@ -8,6 +8,9 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -182,4 +185,30 @@ TEST_CASE("Save: a save made at any moment of a battle opens again and is the sa
             saveSoakFork(sim, i % 6 == 5 ? 20 : 0, "a battle", saveSoakNothing);
         }
     }
+}
+
+TEST_CASE("Save: a pawn at death's door when the game is saved dies in the next step of the loaded game too, not silently on loading") {
+    // Everybody whose poisoning had just become deadly was dead in the loaded game with no message, no body looked after and
+    // nobody told (soak, temperate 384 seed 5 day 7: a dozen animals under toxic fallout; and a colonist, seed 6 day 5).
+    SimSettings settings{7, 64, 0, 0, true};
+    Sim sim(settings, saveSoakDefs());
+    const Entity pawn = sim.things().spawn("Human", CellPos{20, 20, 0});
+    sim.jobs().addWorker(pawn);
+    sim.stepMany(3);
+    Health& health = sim.things().registry().get<Health>(pawn);
+    health.environment.push_back(EnvironmentHediff{sim.defs().idOf("Hediffs", "ToxicBuildup"), 1.01f});
+    health.dirty = true;
+    SaveLoadResult loaded = loadSim(saveSim(sim), saveSoakDefs());
+    CHECK_MESSAGE(loaded.error.empty(), loaded.error);
+    if (loaded.sim == nullptr) {
+        return;
+    }
+    CHECK_FALSE(loaded.sim->things().registry().get<Health>(pawn).dead);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    for (Sim* each : {&sim, loaded.sim.get()}) {
+        each->step();
+        CHECK(each->things().registry().get<Health>(pawn).dead);
+        CHECK(std::any_of(each->events().begin(), each->events().end(), [&](const Event& e) { return e.type == EventType::PawnDied && e.thing == pawn; }));
+    }
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
 }

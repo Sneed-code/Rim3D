@@ -515,6 +515,31 @@ TEST_CASE("Medicine: a patient on its feet stands still while the doctor works o
     CHECK(medRunUntil(sim, log, 3000, [&] { return sim.things().spawned(steel) && medCell(sim, steel).x <= 3; }));
 }
 
+TEST_CASE("Medicine: a doctor whose hands barely work tends slowly, but not for half a day") {
+    // At 2% it took eleven hours, and the patient stood still for it, too hungry to stand (soak, tropical swamp 256 seed 6 day 3).
+    Sim sim = medSim();
+    const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{12, 10, 0});
+    sim.step();
+    // Bruise after bruise on both arms, until they hardly do anything.
+    for (int i = 0; i < 60 && sim.health().capacityValue(doctor, "Manipulation") >= 0.04f; ++i) {
+        medHit(sim, doctor, "Blunt", 1.0f, "left arm");
+        medHit(sim, doctor, "Blunt", 1.0f, "right arm");
+    }
+    medHit(sim, patient, "Cut", 10.0f, "right arm");
+    sim.step();
+    const float hands = sim.health().capacityValue(doctor, "Manipulation");
+    CAPTURE(hands);
+    MED_REQUIRE((hands > 0.0f && hands < 0.04f));
+    MedLog log;
+    const Job& job = sim.things().registry().get<Worker>(doctor).job;
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return job.type == JobType::TendPatient && job.thing == patient && job.progress > 0.0f; }));
+    const float before = job.progress;
+    sim.stepMany(100);
+    CHECK(job.type == JobType::TendPatient);
+    CHECK(job.progress - before >= 6.9f);  // a tenth of full speed, less for the dark
+}
+
 TEST_CASE("Medicine: with no hospital bed the downed go to an ordinary free bed, and a hospital bed is not slept in") {
     Sim sim = medSim();
     const Entity ordinary = sim.things().spawn("Bed", CellPos{20, 20, 0});

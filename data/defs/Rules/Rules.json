@@ -497,6 +497,7 @@
     "tendQualityRandomFactor": [0.75, 1.25],
     "tendQualityNoMedicineFactor": 0.7,
     "tendWorkSeconds": 864,
+    "tendSpeedMin": 0.1,
     "tendXp": 500,
     "selfTendQualityFactor": 0.7,
     "careHerbalMaxPotency": 0.6,
@@ -519,7 +520,7 @@
     "diseaseOnsetMtbDays": { "Flu": 50, "Plague": 80, "Malaria": 80, "SleepingSickness": 80, "GutWorms": 80, "MuscleParasites": 80 },
     "foodPoisoningChancePerMeal": { "default": 0.0, "dirtyKitchen": 0.02, "rotten": 0.25 },
     "bodyTemperatureC": { "normal": 37.0, "hypothermiaBelow": 35.0, "heatstrokeAbove": 37.5 },
-    "unverified": ["tendQualityNoMedicineFactor", "tendWorkSeconds", "tendXp", "selfTendQualityFactor", "surgeryFailDeathChanceFactor", "diseaseOnsetMtbDays", "foodPoisoningChancePerMeal", "bodyTemperatureC"],
+    "unverified": ["tendQualityNoMedicineFactor", "tendWorkSeconds", "tendSpeedMin", "tendXp", "selfTendQualityFactor", "surgeryFailDeathChanceFactor", "diseaseOnsetMtbDays", "foodPoisoningChancePerMeal", "bodyTemperatureC"],
     "ours": ["immunityGainPerDayMultiplierWhenTended", "foodPoisoningChancePerMeal.dirtyKitchen", "careHerbalMaxPotency", "careNormalMaxPotency", "infection", "diseaseUpdateSeconds", "surgeryNoMedicineFactor", "surgeryMedicinePotencyWeight", "surgeryBotchHpFraction", "surgeryXp", "surgeryMaxOperations", "artificialLimbs"]
   },
   {"defName": "MentalBreakRules", "source": "RimWorld", "meanDaysBetweenBreaks": {"Minor": 4.0, "Major": 1.5, "Extreme": 0.5}, "moodCurve": [[0, 0.1], [0.5, 0.5], [1, 1]], "moodCurveNote": "x is mood / threshold level, y multiplies the mean days between breaks (lower mood, shorter wait)", "catharsisThought": "Catharsis", "minHoursBetweenBreaks": 24, "recoveryMoodMargin": 0.1, "restOnlyWhenAwake": true, "unverified": ["meanDaysBetweenBreaks", "moodCurve", "minHoursBetweenBreaks", "recoveryMoodMargin"], "ours": ["restOnlyWhenAwake"]},

@@ -507,7 +507,9 @@ void FighterSystem::standDown(Entity pawn) {
         if (f->mode == FightMode::Rescue) {
             endRescue(pawn, *f, false);
         }
-        stop(pawn, *f);
+        if (!f->onJob) {  // the player's job for it goes on, and the walk is that job's
+            stop(pawn, *f);
+        }
         reg.remove<Fighter>(pawn);
         if (melee_ != nullptr) {
             melee_->setAiFocus(pawn, kNoEntity);
