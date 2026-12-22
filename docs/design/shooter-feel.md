@@ -1,5 +1,21 @@
 # Shooter feel: recoil, shake, blur, explosions, dodge roll
 
+## Sustained fire (2026-12-14)
+
+The player's kick list repeats its final entry. Several automatic weapons used to repeat an opening kick for
+the rest of the store and reach the ten-degree cap. The machine pistol, heavy SMG, assault, hellcat and charge
+rifles and heavy charge blaster now have smaller later entries that settle around the centre horizontally.
+The assault rifle keeps its first three kicks. The LMG uses the tenth of a degree its notes specified. The heavy
+blaster builds less spread over its 72 shots. The minigun still has no kick list. Its motor and barrels spin up
+as before and its model shudders without lifting. The first shot still uses the original accuracy calculation.
+
+The pump shotgun stays RimWorld's single 18-damage blast (one projectile, so armour works as in RimWorld); only the
+chain shotgun splits its load into pellets. The slow camera recovery stays. The tech
+shotgun still narrows its own cone with charge. All cones use the sim's seeded random stream.
+
+[Cooldown bursts](aiming.md) govern the store and cadence. The original accuracy bands, burst counts,
+warmup, cooldown and shooting skill rules are unchanged. The earlier P2 notes below describe the initial version.
+
 Research note, 2026-10-25. The sim half (gun kick and dodge roll) is built by P2, see "Built (P2)" at the end; the Unreal half (shake, blur, camera blend, animation, effects) is U21. The rest says what exists, what to use and what to watch for.
 Fit with the rules: the sim decides what happens, Unreal shows it.
 

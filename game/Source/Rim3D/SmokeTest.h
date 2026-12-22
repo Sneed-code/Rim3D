@@ -84,6 +84,11 @@ private:
 		/** Seconds into the measuring at which the screenshot is taken; under 0: a second in (or earlier in a short
 		 *  phase). For a phase whose result only shows late (the dismember phase: after the pieces have landed). */
 		float ScreenshotAt = -1.0f;
+		/** The no-pop rule (docs/design/body-motion.md, sneed 2026-12-14: "fluid motion, no resets ... make a rule that
+		 *  forces this"): every frame of the measuring, the controlled colonist's drawn hips, head and feet are checked
+		 *  for a one-frame pop (FSmokePopMeter::Allowed), in every smoke test; a pop fails the phase. A phase that moves
+		 *  the body on purpose (a test teleport, a ragdoll shot) turns it off with the reason in PopGuardOff. */
+		FString PopGuardOff;
 	};
 
 	struct FFrameSample
@@ -183,6 +188,13 @@ private:
 	TArray<TSharedPtr<FJsonValue>> Results;
 	/** Extra numbers a phase's Verify reports; written into that phase's result, then cleared. */
 	TMap<FString, double> PhaseNumbers;
+	/** The no-pop rule's meter for the controlled colonist (FPhase::PopGuardOff), per phase. */
+	TSharedPtr<struct FSmokePopMeter> PopGuard;
+	TSharedPtr<struct FSmokeReactionMeter> ReactionMeter;
+	FVector PopGuardActorLast = FVector::ZeroVector;
+	bool bPopGuardActorKnown = false;
+	void PopGuardFrame(float DeltaTime);
+	void PopGuardVerify();
 	TArray<FString> Notes;
 	TArray<FString> Errors;
 	double StartSeconds = 0.0;

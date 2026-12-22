@@ -13,13 +13,20 @@ draws it. A bug in these pictures cannot change a fight. The one way the player 
 command (`MeleeCommand`, `SwitchWeaponCommand`), like any pawn. `Weapons.Draw 0` turns the weapons and the
 swings off; `Fight.Effects 0` turns the blood and sparks off.
 
-## No human melee animations yet
+## Captured attacks (2026-12-14)
 
-The project has no human swing, block or dodge animation (the A-series art has only animal attacks). So
-a swing is **procedural**: a short track of key poses for the weapon and the body, played over the time the
-sim gives it. The mannequin's arms do not move (the weapon floats beside the hand, as the gun did in
-[fights.md](fights.md)); the body leans, twists and lunges, and the weapon swings. When real animation
-packs arrive, the timing here (below) is what they have to be cut to.
+The pose system below remains the fallback. An attack montage ends at the end of its selected window, even
+when the file holds several blows. Releasing a string or cancelling freezes the outgoing sample while it fades,
+so a second cut cannot start by itself. An impale holds until the sim resumes it. A change between walking legs
+and full-body motion crossfades at the same clip time. Only a replacement on the same layer gets the instant
+restart used to preserve pelvis set-back. Walking legs can lock their feet during the added advance.
+
+See [souls combat](souls-combat.md) for the takes and [smoke tests](smoke-tests.md) for the recorder.
+
+## Original fallback
+
+Before the human clips arrived, the swing used a short track of key poses for the weapon and the body,
+played over the time the sim gave it. The following describes that fallback.
 
 ## The swing, timed to the sim
 
@@ -44,14 +51,13 @@ of a second.
 
 | Sim says (`MeleeHit.message`) | On screen |
 | --- | --- |
-| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player, **hit-stop** |
-| `deflected` | sparks, a small flinch, a short hit-stop |
-| `blocked` | sparks where the blow met the weapon, the blocker staggers, a longer hit-stop |
+| `hit` | blood spray and wound decals at the sim's hit point, the struck pawn flinches (the U11 lean, stronger for more damage), the hit marker flashes for the player |
+| `deflected` | sparks, a small flinch |
+| `blocked` | sparks where the blow met the weapon, the blocker gives ground |
 | `dodged`, `missed` | nothing (a miss that hit a building makes chips and sparks) |
 
-**Hit-stop**: for 0.05 s plus 0.004 s a point of damage (0.12 s at most; 0.04 s deflected, 0.08 s blocked)
-of *real* time both pawns freeze: the swing clock, the animation and the flinch hold, and then go on. It does
-not stop the sim, and it is skipped while the game is paused.
+Normal hits, blocks and deflections leave both animations running. Only the execution keeps its
+0.192 s picture hold. The sim times the riposte hold separately.
 
 ## Blocks and dodges
 
@@ -110,9 +116,10 @@ protagonist:
 6. `swing_windup`: an enemy one metre ahead; the swing key picks it as the target; the game stops near the top
    of the wind-up: the blade is above 135 cm and the body leans back.
 7. `swing_blow`: the game stops just after the hit moment: the blade is low and forward, the body leans forward,
-   hit-stop is on both pawns, there is blood and the struck pawn flinched.
+   there is blood and the struck pawn flinched. Neither pawn has a hit-stop. Then `swing_follow` lets the same
+   attack play through recovery and checks the montage against its expected end.
 8. `swing_flow`: nine seconds of swings at normal speed: every blow is on the picture within 2.5 steps of the
-   sim's hit moment, every hit has a hit-stop, blood and a flinch, the body bends 20 degrees or more.
+   sim's hit moment, every hit has blood and a flinch without a hit-stop, the body bends 20 degrees or more.
 9. `block`: the right mouse button: the blade is across the chest (y near 0, turned 90 degrees) and the sim
    reported the raised weapon.
 10. `duel`: two fighters with a club and a gladius (Melee 20) swing, sidestep and block at three times speed for

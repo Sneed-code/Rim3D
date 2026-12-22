@@ -463,7 +463,7 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
 	{
 		*OutDeepest = 0.0;
 	}
-	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("spine_05")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
+	if (!Mesh || Shape.Num() == 0 || !HdHas(Mesh, TEXT("spine_01")) || !HdHas(Mesh, TEXT("upperarm_l")) ||
 		!HdHas(Mesh, TEXT("upperarm_r")))
 	{
 		return 0.0;
@@ -482,7 +482,8 @@ double HoldDraw::BodyClearance(const USkeletalMeshComponent* Mesh, const FTransf
 		return 0.0;
 	}
 	TArray<colony::arm::Capsule> Body;
-	const FVector Bottom = HdBone(Mesh, TEXT("spine_01")), Top = HdBone(Mesh, TEXT("spine_05"));
+	const FVector Bottom = HdBone(Mesh, TEXT("spine_01"));
+	const FVector Top = HdHas(Mesh, TEXT("spine_05")) ? HdBone(Mesh, TEXT("spine_05")) : (ShoulderL + ShoulderR) * 0.5;
 	Body.Add(colony::arm::Capsule{colony::arm::V3{Bottom.X, Bottom.Y, Bottom.Z}, colony::arm::V3{Top.X, Top.Y, Top.Z}, 0.42 * Spread});
 	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
 	const double Mass = Anim ? FMath::Clamp(static_cast<double>(Anim->GetBreastMass()), 0.2, 3.0) : 1.0;
@@ -595,7 +596,9 @@ bool HoldDraw::PinHands(const USkeletalMeshComponent* Mesh, const colony::Weapon
 	Out.WeaponInHand = WeaponScaled.GetRelativeTransform(Out.MainHand);
 	Out.bOff = false;
 	FTransform OffInGrip;
-	if (Points.bOff && HandInGrip(Mesh, !bRight, false, 0.0f, OffInGrip))
+	// The two gauntlets are a mirrored pair. Both palms face forward in the sleeves.
+	const bool bSleeves = Hold.styleName == "Hold_Magnet";
+	if (Points.bOff && HandInGrip(Mesh, !bRight, bSleeves, 0.0f, OffInGrip))
 	{
 		const FQuat Turn = FRotator(Hold.offPitch, Hold.offYaw, Hold.offRoll).Quaternion();
 		const FTransform OffGrip = FTransform(Turn, Points.Off * Size) * W;
@@ -863,7 +866,7 @@ float HoldDraw::DrawnArmClip(const USkeletalMeshComponent* Mesh, bool bRight, co
 }
 
 void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHold& Hold, const FPinned& Pinned, uint8 Space, FName Anchor, float MainAlpha,
-						   float OffAlpha, const FMakeHumanShape* Shape, const FVector* OffElbowWorld)
+						   float OffAlpha, const FMakeHumanShape* Shape, const FVector* OffElbowWorld, float TuckWeight)
 {
 	UMakeHumanAnimInstance* Anim = Mesh ? Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
 	if (!Anim)
@@ -898,6 +901,7 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	Main.Anchor = Anchor;
 	Main.Target = MainCS;
 	Main.bRotation = true;
+	Main.bWeaponGrip = true;
 	Main.bCurl = true;
 	if (Shape && Shape->Num() > 0)
 	{
@@ -930,17 +934,19 @@ void HoldDraw::ApplyPinned(USkeletalMeshComponent* Mesh, const colony::WeaponHol
 	FMakeHumanHandGoal Off;
 	Off.Alpha = Pinned.bOff ? FMath::Clamp(OffAlpha, 0.0f, 1.0f) : 0.0f;
 	Off.bRotation = true;
+	Off.bWeaponGrip = true;
 	Off.bCurl = true;
 	// Wrapped round the fore-end or shaft (a front hand left open under it read as resting on an open palm, PC 2026-11-20).
 	Off.CurlWrap = 1.3f;
+	Off.bFixedGrip = Hold.hasSupport || Hold.offRollFree >= 0.0f;
 	if (OffElbowWorld)
 	{
 		// The other elbow tucked in where it is asked (a long gun carried under the arm: sneed 2026-12-03, "the left arm,
 		// elbow in"), still swung round the gun if that line would put the forearm through it.
-		Off.bElbowPoint = true;
+		Off.TuckWeight = FMath::Clamp(TuckWeight, 0.0f, 1.0f);
 		Off.ElbowPoint = Mesh->GetComponentTransform().InverseTransformPosition(*OffElbowWorld);
 	}
-	if (Main.Alpha >= 0.5f)
+	if (Main.Alpha >= 0.5f || (Main.Alpha > 0.0f && Main.Alpha >= Off.Alpha))
 	{
 		// The weapon is at its place: the other hand goes to its own grip there, not after the main hand (whose turn
 		// the wrist limits may have held back), so it stays on the fore-end.

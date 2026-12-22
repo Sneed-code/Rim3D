@@ -100,7 +100,8 @@ try the left mouse button, R, C, Z and E once.
 - **Sounds.** None yet (nothing in Stage 1 has sound).
 - **Decals on the ground are flat**, round and one colour; wounds don't change with the hurt body part,
   and bodies don't show their wounds after the decal cap.
-- **Hit reactions** are a lean, not an animation; pawns hit while walking keep walking.
+- **Hit reactions** add a bend at the waist and a kick to the struck part. A partial upper-body clip can
+  play over walking legs, and an active swing keeps playing underneath the bend and kick.
 - **Dead pawns** stay as ragdolls for as long as the sim keeps them; corpse removal is a later task.
 - **MetaHuman ragdolls** go through the leader pose (the hidden mannequin simulates); strand hair and
   clothes follow it but have not been looked at closely.
