@@ -23,6 +23,9 @@ for f in range(0, 64, 5):
     c = jet[f // 8 * 256:f // 8 * 256 + 256, f % 8 * 256:f % 8 * 256 + 256].astype(np.float32) / 255
     h, w = c[..., :1], c[..., 1:2]
     rgb = w ** 1.5 * np.array([1.0, .30, .05]) * 1.3 + h * np.array([1.0, .62, .25]) * 1.2 + h ** 3 * np.array([.6, .8, .8])
+    u_, v_ = np.linspace(-1, 1, 256)[None, :], np.linspace(0, 1, 256)[:, None]          # round at the root and sides, so no edge of the card shows
+    rgb = rgb * (np.clip((1.0 - v_ - .9 * u_ ** 2) / .10, 0, 1) * np.clip((1 - np.abs(u_)) / .3, 0, 1))[..., None]
+    rgb = 1 - np.exp(-rgb * np.array([3.4, 2.4, 1.7]))
     FLASH.append(Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)))
     y = np.linspace(-1, 1, 128)[:, None]
     m = np.clip(1.25 - np.hypot(y, y.T) * 1.25, 0, 1) ** 1.3
@@ -60,6 +63,8 @@ def flash(img, at, to, length, seed, power):
     c = Image.new("RGB", (L * 2, L * 2))
     c.paste(s, (L - s.width // 2, 0))                                                   # nozzle in the middle, fire going up
     c = c.rotate(-a - 90, Image.BILINEAR)
+    k = .12 * L / max(1e-3, math.hypot(to[0] - at[0], to[1] - at[1]))                   # the root sits back in the barrel
+    at = (at[0] - (to[0] - at[0]) * k, at[1] - (to[1] - at[1]) * k)
     add(img, c, at[0] - L, at[1] - L)
     g = Image.new("L", (64, 64))
     ImageDraw.Draw(g).ellipse((14, 14, 50, 50), fill=int(150 * power))
@@ -126,7 +131,7 @@ for folder, dump in SCENES:
                          m * big * (1.0 + 1.6 * math.sqrt(s["age"])) * r.uniform(.8, 1.3), .55 * (1 - s["age"] / life) ** 1.5, (118, 114, 110), int(r.integers(99)))
             hot = .15 if big > 3 else .06
             if s["age"] < hot:
-                flash(img, s["at"], s["to"], m * big * 2.6, s["seed"], 1 - .5 * s["age"] / hot)
+                flash(img, s["at"], s["to"], m * big * (3.4 if big > 3 else 2.8), s["seed"], 1 - .5 * s["age"] / hot)
             if s["a"][2] > 1 and s["b"][2] > 1 and s["age"] < 2:
                 w = max(1, round(m * .12 * big ** .5)) if s["age"] < .3 else 1
                 g = Image.new("RGB", img.size)
