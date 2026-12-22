@@ -926,6 +926,10 @@ bool FMakeHumanSeatNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBon
 void FMakeHumanSeatNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
 {
 	Pelvis.Initialize(RequiredBones);
+	for (FBoneReference& Bone : Spine)
+	{
+		Bone.Initialize(RequiredBones);
+	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		Thigh[Side].Initialize(RequiredBones);
@@ -952,13 +956,57 @@ void FMakeHumanSeatNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		CalfT[Side] = Output.Pose.GetComponentSpaceTransform(CalfIndex[Side]);
 		FootT[Side] = Output.Pose.GetComponentSpaceTransform(FootIndex[Side]);
 	}
-	// The hips onto the saddle: the whole body moves with the pelvis (only moved, not turned, so every child keeps its
-	// place relative to it and moves by the same amount).
+	// The hips onto the saddle: the whole body moves with the pelvis. Turned to shoot, the hips stay with the seat and the
+	// back takes the turn, a share a joint, so the chest and arms above it only move.
 	const FVector HipMid = (ThighT[0].GetLocation() + ThighT[1].GetLocation()) * 0.5;
 	const FVector Delta = Hip + SeatUp * HipAboveCm - HipMid;
 	FTransform PelvisT = Output.Pose.GetComponentSpaceTransform(PelvisIndex);
-	PelvisT.AddToTranslation(Delta);
+	const FVector ChestFlat = (Chest - SeatUp * FVector::DotProduct(Chest, SeatUp)).GetSafeNormal(UE_SMALL_NUMBER, SeatForward);
+	const double HipTurn = FMath::Atan2(FVector::DotProduct(FVector::CrossProduct(ChestFlat, SeatForward), SeatUp), FVector::DotProduct(ChestFlat, SeatForward));
+	const FQuat HipQuat(SeatUp, HipTurn);
+	const FVector OldPelvis = PelvisT.GetLocation();
+	PelvisT.SetLocation(HipMid + HipQuat.RotateVector(OldPelvis - HipMid) + Delta);
+	PelvisT.SetRotation((HipQuat * PelvisT.GetRotation()).GetNormalized());
 	OutBoneTransforms.Add(FBoneTransform(PelvisIndex, PelvisT));
+	if (FMath::Abs(HipTurn) > 0.01)
+	{
+		int32 Joints = 0;
+		for (const FBoneReference& Bone : Spine)
+		{
+			Joints += Bone.IsValidToEvaluate(Bones) ? 1 : 0;
+		}
+		FVector OldParent = OldPelvis;
+		FVector NewParent = PelvisT.GetLocation();
+		FQuat ParentQuat = HipQuat;
+		int32 Joint = 0;
+		for (const FBoneReference& Bone : Spine)
+		{
+			if (!Bone.IsValidToEvaluate(Bones))
+			{
+				continue;
+			}
+			++Joint;
+			const FCompactPoseBoneIndex Index = Bone.GetCompactPoseIndex(Bones);
+			FTransform T = Output.Pose.GetComponentSpaceTransform(Index);
+			const FVector Old = T.GetLocation();
+			const FQuat Turn(SeatUp, HipTurn * (1.0 - static_cast<double>(Joint) / static_cast<double>(Joints)));
+			T.SetLocation(NewParent + ParentQuat.RotateVector(Old - OldParent));
+			T.SetRotation((Turn * T.GetRotation()).GetNormalized());
+			OutBoneTransforms.Add(FBoneTransform(Index, T));
+			OldParent = Old;
+			NewParent = T.GetLocation();
+			ParentQuat = Turn;
+		}
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// The legs turn with the hips (then bend onto the pads below).
+		for (FTransform* T : {&ThighT[Side], &CalfT[Side], &FootT[Side]})
+		{
+			T->SetLocation(HipMid + HipQuat.RotateVector(T->GetLocation() - HipMid));
+			T->SetRotation((HipQuat * T->GetRotation()).GetNormalized());
+		}
+	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const FVector Root = ThighT[Side].GetLocation() + Delta;
@@ -1951,6 +1999,15 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 	{
 		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
 		Seat.Pelvis.BoneName = TEXT("pelvis");
+		Seat.Spine.Reset();
+		for (int32 Joint = 1; Joint <= 5; ++Joint)
+		{
+			const FName Name(*FString::Printf(TEXT("spine_%02d"), Joint));
+			if (Ref.FindBoneIndex(Name) != INDEX_NONE)
+			{
+				Seat.Spine.Emplace_GetRef().BoneName = Name;
+			}
+		}
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
@@ -2050,7 +2107,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			Seat.Feet[1] = C.InverseTransformPosition(MakeHuman->SeatFoot[1]);
 			Seat.Forward = C.InverseTransformVectorNoScale(MakeHuman->SeatForward).GetSafeNormal();
 			Seat.Up = C.InverseTransformVectorNoScale(MakeHuman->SeatUp).GetSafeNormal();
-			for (int32 Side = 0; Side < 2; ++Side)
+			const AActor* SeatOwner = SeatBody->GetOwner();
+			Seat.Chest = SeatOwner ? C.InverseTransformVectorNoScale(SeatOwner->GetActorForwardVector()).GetSafeNormal() : Seat.Forward;
+			for (int32 Side = 0; Side < 2 && MakeHuman->bSeatHands; ++Side)
 			{
 				FMakeHumanHandGoal Grip;
 				Grip.Alpha = 1.0f;

@@ -162,6 +162,40 @@ void USimAnimalSubsystem::LoadArtTable()
 			Entry->TryGetNumberField(TEXT("gallopCm"), Gallop);
 			const FName ModelName(*Entry->GetStringField(TEXT("model")));
 			ImportLooks.Add(ModelName, FVector3f(YawValue, Walk, Gallop));
+			{
+				FSimAnimalModel Ride;
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotFrom"), Speed))
+				{
+					Ride.TrotFrom = static_cast<float>(Speed);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("trotCm"), Speed))
+				{
+					Ride.TrotClipSpeed = FMath::Max(static_cast<float>(Speed), 10.0f);
+				}
+				if (double Speed = 0.0; Entry->TryGetNumberField(TEXT("gallopFrom"), Speed))
+				{
+					Ride.GallopFrom = static_cast<float>(Speed);
+				}
+				if (const TSharedPtr<FJsonObject>* Rider = nullptr; Entry->TryGetObjectField(TEXT("rider"), Rider))
+				{
+					const auto Point = [Rider](const TCHAR* Key, FVector& Into)
+					{
+						const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+						if (!(*Rider)->TryGetArrayField(Key, Values) || Values->Num() != 3)
+						{
+							return false;
+						}
+						Into = FVector((*Values)[0]->AsNumber(), (*Values)[1]->AsNumber(), (*Values)[2]->AsNumber());
+						return true;
+					};
+					Ride.bRideSeat = Point(TEXT("seatM"), Ride.RideSeatM) && Point(TEXT("footM"), Ride.RideFootM) && Point(TEXT("handM"), Ride.RideHandM);
+					if (FString Bone; (*Rider)->TryGetStringField(TEXT("bone"), Bone))
+					{
+						Ride.RideBone = FName(*Bone);
+					}
+				}
+				ImportRides.Add(ModelName, Ride);
+			}
 			if (FString Fit; Entry->TryGetStringField(TEXT("fit"), Fit) && Fit == TEXT("pose"))
 			{
 				FitFromPose.Add(ModelName);
@@ -406,6 +440,17 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.YawOffset = Looks->X;
 			Model.WalkClipSpeed = FMath::Max(Looks->Y, 10.0f);
 			Model.GallopClipSpeed = FMath::Max(Looks->Z, 10.0f);
+		}
+		if (const FSimAnimalModel* Ride = ImportRides.Find(ModelName))
+		{
+			Model.bRideSeat = Ride->bRideSeat;
+			Model.RideBone = Ride->RideBone;
+			Model.RideSeatM = Ride->RideSeatM;
+			Model.RideFootM = Ride->RideFootM;
+			Model.RideHandM = Ride->RideHandM;
+			Model.TrotFrom = Ride->TrotFrom;
+			Model.TrotClipSpeed = Ride->TrotClipSpeed;
+			Model.GallopFrom = Ride->GallopFrom;
 		}
 		if (const FSimMachineRig* Rig = Rigs.Find(ModelName))
 		{

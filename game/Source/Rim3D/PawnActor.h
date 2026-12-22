@@ -954,6 +954,8 @@ private:
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames
 	 *  starts and stops turning smoothly; and how fast it turns (degrees a second). */
 	float DrawnYaw = 0.0f;
+	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
+	float RideTwist = 0.0f;
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

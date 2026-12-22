@@ -34,8 +34,8 @@ struct Mover;
 // animal systems, until it gets off. A vehicle is the other way round: the machine drives (AircraftSystem::drive), its
 // driver's route only steers it, and those aboard are kept on their seats.
 //
-// Unreal does not include this header: it reads `mount`, `mountedBy`, `riding` and `seat` from the snapshot and sends
-// RideCommand, PilotCommand and ShootCommand.
+// Unreal reads `mount`, `mountedBy`, `riding`, `rideSeat` and `twist` from the snapshot, asks here only what a pawn may do
+// (canRide, shootsOwnGun, inArc), and sends RideCommand, PilotCommand and ShootCommand.
 
 // On a pawn that rides an animal or a ground vehicle. Every field is saved.
 struct Rider {

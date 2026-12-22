@@ -386,8 +386,13 @@ bool FighterSystem::rideAway(Entity pawn, Fighter& f) {
         }
         return true;
     }
-    if (f.walk == 2 && !mover.gaveUp && rideFightLeft(mover, pos.x, pos.y) > 6.0f) {
-        return true;
+    // On its way out already, or a way out is being looked for (never the old way in).
+    const bool out = f.hasSpot && (static_cast<float>(f.spot.x) + 0.5f - pos.x) * ax + (static_cast<float>(f.spot.y) + 0.5f - pos.y) * ay > 0.0f;
+    if (out) {
+        rideRoute(pawn, f);
+        if (f.walk == 1 || (f.walk == 2 && !mover.gaveUp && rideFightLeft(mover, pos.x, pos.y) > 6.0f)) {
+            return true;
+        }
     }
     if (f.walk == 1) {
         pathfinder_.cancel(f.path);
@@ -418,6 +423,24 @@ bool FighterSystem::rideAway(Entity pawn, Fighter& f) {
             mover.walkTo(pos.x, pos.y, std::vector<CellPos>{cell});
             return true;
         }
+    }
+    // Nothing straight: the pathfinder's way to somewhere on that side.
+    for (const float bend : kBends) {
+        float s = 0.0f;
+        float c = 1.0f;
+        rideSinCos(bend, s, c);
+        const float far = riding_->rules().breakAway;
+        const CellPos cell = rideFightCell(std::clamp(pos.x + (ax * c - ay * s) * far, 1.0f, w), std::clamp(pos.y + (ax * s + ay * c) * far, 1.0f, h));
+        if (rideFightDist(static_cast<float>(cell.x), static_cast<float>(cell.y), pos.x, pos.y) < 8.0f || !riding_->openCell(cell) ||
+            !map_.regions().canReach(cellOf(pos), cell)) {
+            continue;
+        }
+        f.hasSpot = true;
+        f.spot = cell;
+        f.fireCell = cell;
+        f.path = pathfinder_.request(cellOf(pos), cell);
+        f.walk = 1;
+        return true;
     }
     return false;
 }

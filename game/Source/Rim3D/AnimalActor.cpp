@@ -23,6 +23,7 @@
 #include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
+#include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
@@ -31,6 +32,7 @@
 #include "ColonySim/Sim.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Snapshot.h"
 
 namespace
@@ -43,8 +45,6 @@ namespace
 	constexpr float AnimalTurnSpeed = 15.0f;
 	// Farther than this in one frame is a jump (spawn, load), not a walk.
 	constexpr float AnimalTeleportDistance = 300.0f;
-	// Above this speed (cm/s) an animal gallops instead of walking.
-	constexpr float AnimalGallopSpeed = 280.0f;
 	// Moving slower than this (cm/s) counts as standing.
 	constexpr float AnimalStandingSpeed = 8.0f;
 	// Mid-distance animals update their pose this often (seconds).
@@ -306,6 +306,7 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Shoot: Clip = OneShotClip ? OneShotClip.Get() : (Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get()); bLoop = false; break;
 			case ESimAnimalPose::Hit: Clip = OneShotClip ? OneShotClip.Get() : (Model.Hit ? Model.Hit.Get() : Model.Idle.Get()); bLoop = false; break;
 			case ESimAnimalPose::Stunned: Clip = ExtraClip(TEXT("Stunned")) ? ExtraClip(TEXT("Stunned")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Trot: Clip = ExtraClip(TEXT("Trot")) ? ExtraClip(TEXT("Trot")) : Model.Walk.Get(); break;
 			case ESimAnimalPose::Rest: Clip = ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Sleep: Clip = ExtraClip(TEXT("Sleep")) ? ExtraClip(TEXT("Sleep")) : ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Alert: Clip = ExtraClip(TEXT("Idle_Alert")) ? ExtraClip(TEXT("Idle_Alert")) : Model.Idle.Get(); break;
@@ -357,7 +358,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
 	const float Moving = Velocity.Size2D();
 
-	if (Moving > AnimalTurnSpeed)
+	if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
+	{
+		// Under a rider: exactly the way the sim has it point, as the rider reckons it too (RideDraw::MountYaw).
+		Yaw = RideDraw::MountYaw(Now, Before, Alpha);
+	}
+	else if (Moving > AnimalTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, AnimalTurnRate * DeltaTime * FMath::Max(Speed, 1));
@@ -475,6 +481,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	if (!PoseCentre.IsNearlyZero() && !bBodyOnSide)
 	{
 		Body->SetRelativeLocation(BodyOffset(FRotator(0.0, Model.YawOffset, 0.0).Quaternion()));
+	}
+
+	if (Now.mountedBy != colony::kNoEntity)
+	{
+		UpdateRideBack(DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
+	else
+	{
+		bRideBackSet = false;
 	}
 
 	// Animation runs at the game's speed and stops while paused.
@@ -691,9 +706,13 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
-	else if (Moving > AnimalGallopSpeed)
+	else if (Moving > Model.GallopFrom)
 	{
 		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+	}
+	else if (Model.TrotFrom > 0.0f && Moving > Model.TrotFrom && ExtraClip(TEXT("Trot")))
+	{
+		SetPose(ESimAnimalPose::Trot, FMath::Clamp(Moving / (Model.TrotClipSpeed * DrawScale), 0.5f, 2.0f));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
@@ -732,6 +751,74 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Idle, 1.0f);
 	}
+}
+
+void ASimAnimalActor::UpdateRideBack(float GameDelta)
+{
+	FTransform Move = FTransform::Identity;
+	const USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
+	const int32 Bone = Mesh && !Model.RideBone.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.RideBone) : INDEX_NONE;
+	if (Bone != INDEX_NONE)
+	{
+		FTransform Rest = FTransform::Identity;
+		const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+		for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+		{
+			Rest = Rest * Ref.GetRefBonePose()[I];
+		}
+		// Both in the actor's space at the drawn size, so the move between them is one.
+		const FTransform Drawn = Body->GetRelativeTransform();
+		const FTransform Now = Body->GetSocketTransform(Model.RideBone, RTS_Component) * Drawn;
+		Rest = Rest * Drawn;
+		// How the back has turned and moved, without scale.
+		const FQuat Turn = (Now.GetRotation() * Rest.GetRotation().Inverse()).GetNormalized();
+		Move = FTransform(Turn, Now.GetLocation() - Turn.RotateVector(Rest.GetLocation()));
+	}
+	if (!bRideBackSet)
+	{
+		RideBack = Move;
+		bRideBackSet = true;
+		return;
+	}
+	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
+	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
+	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const
+{
+	const colony::ThingView* Now = Bridge.GetCurrentSnapshot().find(Thing);
+	FVector Location;
+	if (!bPlaced || !Now || Now->mountedBy == colony::kNoEntity || !Bridge.GetDefs() || !Bridge.GetBlendedLocation(Thing, Location))
+	{
+		return false;
+	}
+	const colony::ThingView* Before = Bridge.GetPreviousSnapshot().find(Thing);
+	Location.Z += SwimLiftCm;
+	FVector Seat = Model.RideSeatM * 100.0;
+	FVector Foot = Model.RideFootM * 100.0;
+	FVector Hand = Model.RideHandM * 100.0;
+	double Size = DrawScale;
+	if (!Model.bRideSeat)
+	{
+		// No anchors for this model: astride the middle of its back at the def's height, feet hanging, hands at the neck.
+		Seat = FVector(0.0, 0.0, Bridge.GetDefs()->get(Now->def).number("riding.seatHeight", 1.5) * 100.0);
+		Foot = Seat + FVector(8.0, 36.0, -64.0);
+		Hand = Seat + FVector(42.0, 9.0, 20.0);
+		Size = Now->animalLook.scale;
+	}
+	const FTransform Place(FRotator(0.0, RideDraw::MountYaw(*Now, Before, Bridge.GetBlendAlpha()), 0.0), Location);
+	const auto At = [&](const FVector& P, double Side)
+	{
+		return Place.TransformPosition(RideBack.TransformPosition(FVector(P.X, P.Y * Side, P.Z) * Size));
+	};
+	Out.Frame = FTransform(Place.GetRotation() * RideBack.GetRotation(), At(Seat, 1.0));
+	Out.Hip = At(Seat, 1.0);
+	Out.FootL = At(Foot, -1.0);
+	Out.FootR = At(Foot, 1.0);
+	Out.HandL = At(Hand, -1.0);
+	Out.HandR = At(Hand, 1.0);
+	return true;
 }
 
 UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)

@@ -33,6 +33,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponHolster.h"
@@ -940,6 +941,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	// swinging, reloading or switching, or is the player's own; otherwise it rides in its holster, so a colonist
 	// at work has free hands. Carrying a body on the back always holsters it.
 	// Riding a drone, too: the hands are on its grips and its own gun fires (sneed 2026-12-03).
+	// On a horse, or a seat it may shoot from, the gun comes out to fight (riding.md).
 	// The free hand (J) holsters it too (sneed 2026-12-07: "when i use j i holster weapon so its not messing up the movement").
 	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
 	// Climbing (a wall's face, a ladder, a parkour climb or hang) puts it away too (sneed 2026-12-09: "when you climb you
@@ -948,7 +950,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;
-	const bool bCarrying = View.carryingPawn != colony::kNoEntity || View.riding != 0 || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
+	const bool bCarrying = View.carryingPawn != colony::kNoEntity || (RideDraw::Rides(View) && !(Bridge && RideDraw::HasGunUp(*GetWorld(), *Bridge, View))) || (FreeHand && FreeHand->IsOnFor(&Actor)) || bClimbing;
 	const bool bReady = !bCarrying && (GWeaponHolsterIdle.GetValueOnGameThread() == 0 || View.drafted || View.fighting || View.blocking ||
 		View.shieldUp || bControlled || View.reloading || Incoming >= 0 || Actor.IsInMotionClip() || Actor.GetSwing().IsActive());
 	Pawn.Ready = FMath::FInterpConstantTo(Pawn.Ready, bReady ? 1.0f : 0.0f, FrameDelta, WeaponReadyRate);
@@ -2204,7 +2206,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	float HoldAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
-	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.riding == 0 && colony::holdFor(Defs, View.weapon, Hold))
+	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && (!RideDraw::Rides(View) || RideDraw::HasGunUp(*GetWorld(), *Bridge, View)) && colony::holdFor(Defs, View.weapon, Hold))
 	{
 		const bool bShieldArm = HasShieldOnArm(View);
 		const bool bGun = IsGun(View.weapon);

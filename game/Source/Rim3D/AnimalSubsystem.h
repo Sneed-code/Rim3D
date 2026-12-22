@@ -92,6 +92,18 @@ struct FSimAnimalModel
 	/** How far the walk and gallop clips go per second at scale 1, in cm (`walkCm`, `gallopCm`). */
 	float WalkClipSpeed = 140.0f;
 	float GallopClipSpeed = 450.0f;
+	/** How its rider sits (`rider` in the art table's imports, docs/design/riding.md), in metres at the model's own size, x
+	 *  ahead, y right, z up from between its feet: the seat, a foot and a hand on the right side (the left mirrored), and
+	 *  the bone of its back the seat moves with. Unset: a seat at the def's `riding.seatHeight` that doesn't bob. */
+	bool bRideSeat = false;
+	FName RideBone;
+	FVector RideSeatM = FVector::ZeroVector;
+	FVector RideFootM = FVector::ZeroVector;
+	FVector RideHandM = FVector::ZeroVector;
+	/** Speeds (cm/s) it breaks into a trot (a `Trot` clip, `trotFrom`, `trotCm`) and a gallop (`gallopFrom`). */
+	float TrotFrom = 0.0f;
+	float TrotClipSpeed = 300.0f;
+	float GallopFrom = 280.0f;
 	/** False when the model has no death clip: a dead one lies still on its side. */
 	bool bHasDeath = true;
 	/** A war machine's procedural rig (`rig` in the art table's imports; MachineRig.h), unset for the rest. */
@@ -181,6 +193,8 @@ private:
 	TSet<FName> FitFromPose;
 	/** Imports with `"recentre": true`. */
 	TSet<FName> Recentred;
+	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
+	TMap<FName, FSimAnimalModel> ImportRides;
 	/** `sizeFix` by model. */
 	TMap<FName, float> SizeFixes;
 	/** Models already in Unreal's format (Fab packs): `assets` (mesh and clip object paths by role) and `parts`. */

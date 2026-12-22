@@ -43,6 +43,7 @@
 // Human and Steel and the WorkTypes def Hauling, which data/defs provides. Its pawns haul items
 // scattered over the map to a stockpile zone in the middle through the job system (C1).
 #include "ColonyScenario.h"
+#include "MountedBattle.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
@@ -125,6 +126,7 @@ struct Options {
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
+    int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
     double budget = 0.0;   // --budget MS: --perf fails if the average step costs more
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
@@ -195,6 +197,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.scenario = argv[++i];
         } else if (std::strcmp(arg, "--perf") == 0) {
             out.perf = true;
+        } else if (std::strcmp(arg, "--mounted-battle") == 0 && hasValue) {
+            out.mountedBattle = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--budget") == 0 && hasValue) {
             out.budget = std::atof(argv[++i]);
         } else if (std::strcmp(arg, "--world") == 0 && hasValue) {
@@ -277,7 +281,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -740,6 +744,15 @@ int main(int argc, char** argv) {
     // The raid soak (F7): firefights and raids over many seeds, from --seed on.
     if (options.raidSoak > 0) {
         return raidsoak::run(options.seed, options.raidSoak, defs, options.verbose);
+    }
+
+    // Large battles on horses and wheels (riding.md).
+    if (options.mountedBattle > 0) {
+        if (!defs) {
+            std::fprintf(stderr, "--mounted-battle needs the game's defs\n");
+            return 2;
+        }
+        return mountedbattle::run(options.seed, options.sizeGiven ? options.size : 256, options.mountedBattle, 1500, defs);
     }
 
     // The sim cost check (S9): 1 km, one game day, unless the options say.

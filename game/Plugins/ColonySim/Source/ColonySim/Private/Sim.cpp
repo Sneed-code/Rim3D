@@ -1712,6 +1712,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             return;
         }
         if (actor != kNoEntity && std::holds_alternative<ShootCommand>(command) && riding_->shootsOwnGun(actor)) {
+            const ShootCommand& shot = std::get<ShootCommand>(command);
+            if (shot.target == kNoEntity && !riding_->inArc(actor, shot.x, shot.y)) {
+                commandFailed(id, "riding: that is further round than it can turn");
+                return;
+            }
             // From the saddle, or a seat whose hands are free: its own gun (riding.md).
         } else if (actor != kNoEntity && riding_->onAnimal(actor)) {
             commandFailed(id, "riding: get off first");

@@ -31,6 +31,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "SimPicking.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
@@ -478,8 +479,16 @@ void UProtagonistSubsystem::OnBeforeStep()
 	// sprint key boosts; the mouse only looks round until right mouse is held, which steers the nose to the view and
 	// tips it up or down with it (that is the aim); let go, it levels out and keeps the heading. Left mouse: its minigun
 	// along the nose (the crosshair is drawn on that line).
-	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && Rider->riding != 0)
+	if (const colony::ThingView* Rider = Bridge->GetCurrentSnapshot().find(Controlled); Rider && RideDraw::Rides(*Rider))
 	{
+		// No jump or push kept for when it gets off. On a horse W is the way the view looks and the horse comes round to it;
+		// in a machine it is along the nose.
+		(void)Body->TakeJumpRequest();
+		(void)Body->TakePushIntent();
+		if (Rider->riding != 0 && Rider->rideSeat > 0)
+		{
+			return;  // riding along: someone else drives (riding.md)
+		}
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 		colony::PilotCommand Pilot;
 		Pilot.pawn = Controlled;
@@ -507,7 +516,8 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Pilot.up = (IsDown(PC, ERim3DAction::FlyUp) ? 1.0f : 0.0f) - (IsDown(PC, ERim3DAction::FlyDown) ? 1.0f : 0.0f);
 			Pilot.boost = IsDown(PC, ERim3DAction::Sprint);
 			Pilot.fire = IsDown(PC, ERim3DAction::Attack);
-			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock);
+			// Where the rider shoots its own gun, right mouse aims that instead.
+			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock) && !RideDraw::HasGunUp(*GetWorld(), *Bridge, *Rider);
 			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
 			Pilot.steerPitch = Body->GetPitch();
 		}
@@ -858,7 +868,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || View->riding != 0,
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
 			View->hang.on || View->cover.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets

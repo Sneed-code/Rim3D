@@ -42,6 +42,7 @@
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
+#include "RideDraw.h"
 #include "AircraftSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
@@ -575,20 +576,24 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	// Riding a drone (sneed 2026-12-03, aircraft.md "The seat"): astride its saddle, turned and tipped with it, feet on its
 	// pads and hands on its grips, from the machine's own frame this frame so the body never lags behind it.
 	UMakeHumanAnimInstance* SeatAnim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	// On a horse or in any seat of a vehicle the same (riding.md): there it may shoot its own gun, its chest turned to the
+	// target over hips and legs that stay in the seat.
 	UAircraftSubsystem::FRiderSeat Seat;
-	const UAircraftSubsystem* Air = Now.riding != 0 && !bRagdoll ? GetWorld()->GetSubsystem<UAircraftSubsystem>() : nullptr;
-	if (Air && Air->GetRiderSeat(Thing, Seat))
+	if (RideDraw::Rides(Now) && !bRagdoll && RideDraw::GetSeat(*GetWorld(), Bridge, Now, Seat))
 	{
 		const FVector SeatUp = Seat.Frame.GetUnitAxis(EAxis::Z);
 		const FVector SeatForward = Seat.Frame.GetUnitAxis(EAxis::X);
+		const float SeatYaw = static_cast<float>(Seat.Frame.Rotator().Yaw);
+		const float WantTwist = RideDraw::WantedTwist(*GetWorld(), Bridge, Now, SeatYaw);
+		RideTwist = bTeleported ? WantTwist : FMath::FInterpTo(RideTwist, WantTwist, DeltaTime * FMath::Max(Speed, 1), 9.0f);
 		// The actor stands where a standing body's hips would be over the saddle; the seat node brings the hips down.
 		const float BodyCm = Bridge.GetSim() ? Bridge.GetSim()->bodyHeightM(Thing) * 100.0f : 175.0f;
-		SetActorLocationAndRotation(Seat.Hip - SeatUp * (0.5 * BodyCm), Seat.Frame.GetRotation());
-		Yaw = DrawnYaw = static_cast<float>(Seat.Frame.Rotator().Yaw);
+		SetActorLocationAndRotation(Seat.Hip - SeatUp * (0.5 * BodyCm), FQuat(SeatUp, FMath::DegreesToRadians(RideTwist)) * Seat.Frame.GetRotation());
+		Yaw = DrawnYaw = FRotator::NormalizeAxis(SeatYaw + RideTwist);
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp);
+			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now));
 		}
 	}
 	else
@@ -596,6 +601,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		if (SeatAnim && SeatAnim->IsSeated())
 		{
 			SeatAnim->SetSeat(false);
+			RideTwist = 0.0f;
 		}
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}

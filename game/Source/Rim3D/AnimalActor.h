@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
+#include "AircraftSubsystem.h"
 #include "AnimalSubsystem.h"
 #include "MachineWreck.h"
 
@@ -31,7 +32,8 @@ enum class ESimAnimalPose : uint8
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
 	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
-	Rest     // an animal lying about (its Rest clip, else the idle)
+	Rest,    // an animal lying about (its Rest clip, else the idle)
+	Trot     // between a walk and a gallop (models with a Trot clip)
 };
 
 /**
@@ -59,6 +61,9 @@ public:
 	ESimAnimalDetail GetDetail() const { return Detail; }
 	ESimAnimalPose GetPose() const { return Pose; }
 	USkeletalMeshComponent* GetBody() const { return Body; }
+	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
+	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
+	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
@@ -108,6 +113,11 @@ private:
 	ESimAnimalDetail Detail = ESimAnimalDetail::Near;
 	ESimAnimalPose Pose = ESimAnimalPose::Idle;
 	bool bPlaced = false;
+	/** Its back's move from where the skeleton rests (actor space), a little smoothed so a change of clip doesn't jolt its
+	 *  rider. */
+	FTransform RideBack = FTransform::Identity;
+	bool bRideBackSet = false;
+	void UpdateRideBack(float GameDelta);
 	bool bPoseSet = false;
 	float ArtScale = 1.0f;
 	float DrawScale = 1.0f;
