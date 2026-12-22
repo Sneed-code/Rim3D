@@ -26,7 +26,56 @@ the list with each clip's use is `Mocap/README.md`. The videos are never in Git.
 4. **Game.** Each clip is registered in `assets/animations.json` (`fbx` = `game/Saved/Mocap/<Name>/<Name>.fbx`),
    retargeted onto the mannequin by MakeHumanArt `-Clips` like the other mocap.
 
-## Where the clips play (planned hook-up)
+## In the game
+
+Which clip plays for what is data: `data/defs/Motions/Motions.json` (one def per everyday motion) and
+`data/defs/MotionTakes/MotionTakes.json` (every clip those use: asset, length, loop; written by
+`tools/mocap/game_prep.py --register`, never by hand).
+
+- **The sim picks and places** (`WorkMotions.h`, `SimMotions.cpp`, only for drawing: not saved, no random numbers, read by
+  nothing in the sim). When a pawn stands still at its work, on a seat, in bed, in a talk or in a mental break,
+  `Sim::addMotions` finds its motion (`MotionBook`, lowest `order` first) and works out where the body goes: up to the
+  bench and turned to it, over the chair the way the chair looks, along its own place in the bed with the head on the
+  pillow, two who talk face to face about the middle between them. The result is `Snapshot::motions` and
+  `ThingView::motion`.
+- **Nothing plays** for a pawn that is moving, hurt and down, drafted, fighting, in cover, climbing, swimming, riding,
+  carried or stunned: it leaves the clip that very step and the clip fades out over its `fadeOut`. The body the player
+  drives plays clips but is never moved or turned.
+- **Unreal shows it.** `ASimPawnActor::UpdateMotionCue` runs one `colony::MotionTrack` per pawn: entry clip, main clip,
+  exit clip, each starting where the last left off. Work with a tool goes through `UWorkToolSubsystem` (`"work": true`).
+  A clip whose asset is missing falls back to the motion the game had before. Console: `Work.Mocap 0` turns the work
+  clips off.
+- **Cost:** one lookup per pawn per snapshot, one short struct per pawn that plays something. No extra tick, no extra
+  components, except the broom and shovel in the hand.
+
+Fields of a motion: `jobs`, `activities` (recreation), `breaks`, `talks` say when; `at` limits it to buildings;
+`bed`/`seated`/`high`/`rising`/`low`/`tight`/`self` narrow it; `enter`, `clip`, `exit`, `partner` are the takes; `from`,
+`to`, `rate`, `once`, `fadeIn`, `fadeOut` how they play; `forward` steps up to the bench; `sideways` is where a bed clip
+stands beside the bed (no room there: `tight`, the plain sleeping pose); `apart`, `leadTurn`, `partnerTurn` place a pair.
+
+### Clips cut for the game
+
+`tools/mocap/game_prep.py` (Blender) cuts and re-centres cleaned clips: `BedLieDown`, `BedGetUp`, `BedGetUpB`,
+`FloorGetUp`, `SitDown`, `StandUp`, and one file per person of a pair about its own spot (`PairChitchatB`,
+`PairArgumentB`, `PairProposalB`, `PairHugA`, `PairHugB`). The hug is also brought closer (`closer`): tracking had kept
+the two 65 cm apart. **Every clip must carry the body mesh**: MakeHumanArt imports it as a skeletal mesh and reads the
+rest pose off it.
+
+### Getting up
+
+A sleeper in a bed now gets up before it walks off: `LayDown` has a third step, Rise, of `rest.riseSeconds` (Rules.json,
+150 game seconds, 5 s at 1x). Skipped from the bare ground, with fire near, when hunger woke it and for the player's own
+sleep.
+
+### Not played by anything yet
+
+PushUps, Squats, shower, fishing, sofa and TV, HaulCrate, HuntStalk, HuntKneelShoot, HarvestPick, LimpWalk, Cower,
+Surrender, Vomit, DrunkStagger, Guitar, CommsConsole, Quench, Sculpt, PairBrawl, PairArrest, PairHelpUp,
+PairRescueCarry, PairKiss, PairCuddle, PairHoldHandsWalk, PairSitOnBed, PairSitBedEdge, and PairSlowDance (the partner
+spins: a tracking error). Horses and vehicles belong to the riding branch (7n9xzd). HandOver (feeding a patient or
+prisoner) is still being made.
+
+## Where the clips play (first plan; the defs above are what is true)
 
 | Sim state | Clips |
 |---|---|
