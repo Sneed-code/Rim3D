@@ -651,6 +651,38 @@ TEST_CASE("Fire: a drafted fighter and an animal that are alight run about too, 
     CHECK(cellOf(f.reg().get<Position>(fighter)) == still);
 }
 
+TEST_CASE("Fire: a large fire hurries the weather on and brings rain") {
+    // Wildfires burned for days: nothing told the weather (soak, seed 5 day 2). Rain is 15 times likelier, weather a quarter as long.
+    int rain[2] = {0, 0};
+    int64_t took[2] = {0, 0};
+    for (const size_t alight : {size_t{0}, size_t{1}}) {
+        FireFixture f;
+        Weather& weather = f.sim.weather();
+        weather.force("Clear", 0.0);
+        weather.setFireDanger([alight] { return alight != 0 ? 90.0 : 89.0; });
+        const int64_t from = f.sim.time().seconds;
+        int64_t since = weather.weatherStartedAt();
+        int turns = 0;
+        for (int64_t t = from + 1; turns < 60; ++t) {
+            weather.step(t);
+            if (weather.weatherStartedAt() != since) {
+                since = weather.weatherStartedAt();
+                ++turns;
+                rain[alight] += f.sim.defs().get(weather.current()).number("rainRate", 0.0) > 0.1 ? 1 : 0;
+            }
+        }
+        took[alight] = since - from;
+    }
+    INFO(rain[0], " and ", rain[1], " of 60 were rain, in ", took[0] / 3600, " and ", took[1] / 3600, " hours");
+    CHECK(rain[1] > rain[0]);
+    CHECK(took[1] * 2 < took[0]);
+
+    FireFixture f;
+    CHECK(f.fire().danger() == doctest::Approx(0.0));
+    f.fire().ignite(CellPos{20, 20, 0}, 0.4f, true);
+    CHECK(f.fire().danger() == doctest::Approx(0.9));
+}
+
 TEST_CASE("Fire: a firefoam popper puts out every fire and burning pawn round it, and is used up") {
     FireFixture f;
     const CellPos at{30, 30, 0};

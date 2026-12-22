@@ -253,6 +253,15 @@ bool Fire::foamAt(CellPos c) const {
     return false;
 }
 
+double Fire::danger() const {
+    double sum = 0.0;
+    for (const auto& [index, fire] : fires_) {
+        (void)index;
+        sum += 0.5 + static_cast<double>(fire.size);
+    }
+    return sum;
+}
+
 bool Fire::wetAt(CellPos c) const {
     if (foamAt(c)) {
         return true;  // firefoam lying there: nothing catches

@@ -2,3 +2,8 @@
 
 - A cold colonist went to warm up in a temple with its guards still in it, again and again. Nobody goes to warm up or cool
   down in a guarded place that hasn't been cleared.
+
+Only on fznncp-empire (needs the new weather code of the land group):
+- Wildfires burned for days because nothing told the weather. Fires of danger 90 or more now make rain 15 times likelier and
+  the weather change four times sooner, as on the RimWorld wiki.
+- A rider who catches fire jumps off, and a burning horse throws its rider.
