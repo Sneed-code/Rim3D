@@ -1995,7 +1995,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     std::map<std::string, int> builtBy;
     int unfinished = 0;
     for (const ThingView& t : snapshot.things) {
-        if (t.category != ThingCategory::Building || t.unowned) {
+        if (t.category != ThingCategory::Building || t.unowned) {  // a place to explore's walls are nobody's
             continue;
         }
         if (t.stage == ConstructionStage::Built) {

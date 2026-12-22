@@ -49,8 +49,8 @@ map's terrain is made again from the seed on loading and buildings would not fit
 - **Somebody within `activateM`**: the first time, the loot is put out and a letter says what they see; every time, the
   guards are at their posts. Beyond `deactivateM`, guards who noticed nothing are put away again (no cost for places
   nobody visits).
-- **Loot** (`SiteStock`) and the buildings (`Unowned`) are nobody's: forbidden, not colony wealth, not used by
-  colonists by themselves, until something is moved.
+- **Loot** (`SiteStock`) and the buildings (`Unowned`) are nobody's: forbidden, not colony wealth, not the home
+  area, and colonists don't store things, sleep, sit or work there by themselves. Items become the colony's when moved.
 - **Traps** (`Rigged`) are hidden from the player's people and spring for them, for `trapDamageFactor` of a new trap's
   damage. Within `spotM` and in sight, each look has `spotChance` of finding one; a found trap is walked round. The snapshot leaves out traps nobody has found, so the game does not draw them.
 - **Turrets** run on the place's own generator: wreck that and they stop.
@@ -80,3 +80,4 @@ Events reach the colony's sim whichever map it happens on, with `message` = key 
 
 - Unreal draws the buildings and items with the models they already have. There is no marker for a known site on the
   minimap or world map.
+- There is no way to claim a place: its shelves, beds and chairs stay nobody's until taken down.
