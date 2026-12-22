@@ -102,8 +102,7 @@ void UBuildSiteSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
-	const UGameInstance* Game = World ? World->GetGameInstance() : nullptr;
-	const USimSubsystem* Sim = Game ? Game->GetSubsystem<USimSubsystem>() : nullptr;
+	const USimSubsystem* Sim = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
 	const UBuildingSubsystem* Buildings = World ? World->GetSubsystem<UBuildingSubsystem>() : nullptr;
 	if (!Sim || !Sim->GetSim() || !Buildings || !Buildings->IsBuilt() || GBuildSitesEnable.GetValueOnGameThread() == 0 || !LoadPieces())
 	{
@@ -142,7 +141,7 @@ void UBuildSiteSubsystem::Tick(float DeltaTime)
 
 void UBuildSiteSubsystem::ReadSites(double Now)
 {
-	const USimSubsystem* Sim = GetWorld()->GetGameInstance()->GetSubsystem<USimSubsystem>();
+	const USimSubsystem* Sim = GetWorld()->GetSubsystem<USimSubsystem>();
 	const UBuildingSubsystem* Buildings = GetWorld()->GetSubsystem<UBuildingSubsystem>();
 	const colony::Sim& Core = *Sim->GetSim();
 	const colony::Map& Map = Core.map();
@@ -263,7 +262,7 @@ void UBuildSiteSubsystem::ReadSites(double Now)
 
 void UBuildSiteSubsystem::Draw(double Now)
 {
-	const USimSubsystem* Sim = GetWorld()->GetGameInstance()->GetSubsystem<USimSubsystem>();
+	const USimSubsystem* Sim = GetWorld()->GetSubsystem<USimSubsystem>();
 	const colony::Map& Map = Sim->GetSim()->map();
 	const auto AgeStep = [Now](const FSite& Site) { return FMath::FloorToInt32((Now - Site.DoneAt) / BuildSiteFadeSeconds * BuildSiteFadeSteps); };
 	uint64 Signature = 1;
