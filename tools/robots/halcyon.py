@@ -7,7 +7,7 @@ RX, RY, RZ, RR = -0.05, 0.60, 0.62, 0.285
 
 def build():
     M = Model("Drone_Halcyon")
-    M.palette = {"shell": dict(PALETTE["shell"], tint=(126, 129, 130), rough=0.38), "frame": dict(PALETTE["frame"], tint=(32, 34, 38), rough=0.40), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(75, 170, 185))}
+    M.palette = {"shell": dict(PALETTE["shell"], scan="PaintedMetal004", tile=0.62, tint=(104, 109, 111), detail=1.0, rough=0.46, rvar=1.0, bump=0.0001), "frame": dict(PALETTE["frame"], tint=(32, 34, 38), rough=0.40), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(75, 170, 185))}
     b = M.part("Body")
     # ---- body: a kingfisher's skull and back, in ceramic over a dark frame ----
     hull = loft([(-0.78, 0.020, 0.655, 0.690, 2.2), (-0.62, 0.060, 0.620, 0.715, 2.6), (-0.34, 0.135, 0.565, 0.750, 3.0), (-0.05, 0.175, 0.535, 0.770, 3.2), (0.22, 0.160, 0.530, 0.765, 3.0), (0.44, 0.115, 0.540, 0.730, 2.8), (0.62, 0.060, 0.560, 0.675, 2.5), (0.74, 0.022, 0.580, 0.625, 2.2)], 44, 3, sub=5)
@@ -27,6 +27,21 @@ def build():
         b.add(w, T(RX, 0.135 * s, 0.650) @ R("z", 90 * s) @ R("y", 8.5), "shell")
         b.add(cyl(0.042, 0.03, 0.004, 40), T(RX, 0.345 * s * 0.985, RZ) @ AX["y"], "alloy")
         b.tube([(RX - 0.07, 0.16 * s, 0.70), (RX - 0.09, 0.23 * s, 0.69), (RX - 0.06, 0.30 * s, 0.655), (RX - 0.03, 0.335 * s, 0.64)], 0.008, "cable", 12, ribs=0.008)
+        # service panels let into the flanks, a cooling grille behind the shoulder, sensor pits, grab lugs
+        for x, w, y, a in ((-0.21, 0.115, 0.1695, 7), (0.255, 0.085, 0.1530, -14)):
+            m = T(x, y * s, 0.705) @ R("z", a * s) @ R("x", -14 * s)
+            b.add(box((w, 0.007, 0.058), 0.003, 2), m, "frame")
+            b.add(box((w - 0.010, 0.010, 0.048), 0.002, 2), m, "shell")
+            b.bolts([tuple(m @ Vector((dx * (w / 2 - 0.012), 0.0045 * s, dz * 0.017))) for dx in (-1, 1) for dz in (-1, 1)], 0.0036, 0.003, rot=R("x", -90 * s))
+        for i in range(7):
+            b.add(box((0.006, 0.014, 0.046), 0.001, 1), T(-0.425 - 0.014 * i, (0.119 - 0.0052 * i) * s, 0.672) @ R("z", 20 * s) @ R("y", 18), "alloy")
+        b.add(box((0.120, 0.006, 0.058), 0.003, 1), T(-0.468, 0.099 * s, 0.672) @ R("z", 20 * s), "gun")
+        for x, y in ((0.36, 0.121), (-0.02, 0.1635)):
+            b.add(lathe([(0.009, 0), (0.009, 0.004), (0.006, 0.005), (0.005, 0.001), (0, 0.001)], 20), T(x, y * s, 0.600) @ AX["y" if s > 0 else "-y"], "gun")
+        b.tube([(-0.54, 0.060 * s, 0.722), (-0.545, 0.066 * s, 0.742), (-0.585, 0.058 * s, 0.742), (-0.59, 0.050 * s, 0.722)], 0.004, "steel", 8)
+    b.box((0.050, 0.036, 0.016), (0.300, 0, 0.768), "frame", 0.004)
+    b.tube([(0.300, 0.008, 0.772), (0.285, 0.010, 0.86)], 0.0022, "gun", 8)
+    b.lathe([(0, 0), (0.022, 0), (0.024, 0.006), (0.018, 0.016), (0, 0.019)], (0.225, 0, 0.768), "z", "polymer", 32)
     # brow over the eyes, cheek intakes, beak seam
     for s in (-1, 1):
         b.add(prism([(-0.13, -0.010), (0.12, -0.014), (0.16, 0.002), (0.10, 0.016), (-0.13, 0.022)], 0.020, 0.005, 3), T(0.47, 0.096 * s, 0.702) @ R("z", -14 * s) @ R("x", 26 * s), "frame")
@@ -37,8 +52,8 @@ def build():
         b.add(cut(box((0.12, 0.018, 0.040), 0.006, 2), [moved(box((0.012, 0.05, 0.05), 0.002, 1), T(-0.04 + 0.02 * i, 0, 0) @ R("y", 25)) for i in range(5)]), T(0.34, 0.142 * s, 0.600) @ R("z", -11 * s) @ R("x", 12 * s), "frame")
     b.add(cyl(0.004, 0.10, 0.001, 12), T(0.77, 0, 0.602) @ AX["x"], "alloy")
     # landing claws, folded flush in flight
-    g = M.part("Gear", (-0.02, 0, 0.55), gear=1)
-    for x, y in ((0.24, 0.10), (0.24, -0.10), (-0.36, 0.0)):
+    for n, x, y in (("GearL", 0.24, 0.10), ("GearR", 0.24, -0.10), ("GearB", -0.36, 0.0)):
+        g = M.part(n, (x, y, 0.552), gear=1)
         s = 1 if y > 0 else (-1 if y < 0 else 0)
         kx = 0.05 if x > 0 else -0.10
         g.tube([(x, y, 0.560), (x + kx * 0.5, y + 0.05 * s, 0.38), (x + kx, y + 0.085 * s, 0.045)], 0.010, "alloy", 14)
@@ -56,6 +71,16 @@ def build():
         m = T(RX, RY, RZ) @ R("z", 60 * i + 30)
         r.add(prism([(-0.024, 0.078), (0.036, 0.054), (0.041, 0.010), (0.028, -0.05), (0.022, -0.05), (0.033, 0.010), (0.029, 0.048), (-0.024, 0.071)], 0.030, 0.002, 1), m @ T(RR, 0, 0), "frame")
         r.bolts([tuple(m @ Vector((RR - 0.002, 0, 0.080)))], 0.005, 0.004)
+    for i in range(6):  # between the clamps: a hatch with its screws, or a slotted vent
+        m = T(RX, RY, RZ) @ R("z", 60 * i) @ T(RR + 0.026, 0, -0.010) @ R("y", 6)
+        if i % 2:
+            r.add(box((0.010, 0.070, 0.044), 0.003, 2), m, "frame")
+            r.add(box((0.013, 0.062, 0.036), 0.002, 2), m, "shell")
+            r.bolts([tuple(m @ Vector((0.0065, dy * 0.024, dz * 0.011))) for dy in (-1, 1) for dz in (-1, 1)], 0.0032, 0.003, rot=R("z", 60 * i) @ R("y", 90))
+        else:
+            for k in range(5):
+                r.add(box((0.014, 0.005, 0.040), 0.001, 1), m @ T(0, (k - 2) * 0.012, 0) @ R("x", 18), "gun")
+    r.tube([(RX + (RR + 0.004) * math.cos(a), RY + (RR + 0.004) * math.sin(a), RZ + 0.078) for a in np.linspace(-1.4, 1.2, 22)], 0.0042, "cable", 8)
     r.add(cyl(0.036, 0.05, 0.004, 40), T(RX, RY - RR - 0.050 + 0.020, RZ) @ AX["y"], "frame")
     r.add(prism([(-0.075, -0.035), (0.075, -0.035), (0.055, 0.04), (-0.055, 0.04)], 0.055, 0.010, 3), T(RX, RY - RR - 0.020, RZ), "frame")
     M.like("RingR", "RingL", MIRROR, (RX, -RY, RZ), tilt=1)
@@ -94,10 +119,11 @@ def build():
     for x in (-0.28, 0.03):
         p.bolts([(x, 0.115, 0.769)], 0.0045, 0.004, rot=R("x", -28))
     M.like("PlateR", "PlateL", MIRROR, (-0.15, -0.11, 0.75), shed=0.4)
-    M.lift, M.dirt, M.chips = -0.017, 0.4, -0.08
-    M.seams = [("Body", 0, v) for v in (-0.46, 0.30, 0.42)] + [("Body", 2, 0.60)] + [("RingL", 1, RY), ("RingL", 0, RX)]
-    M.seam = 0.0011
+    M.lift, M.dirt, M.chips = -0.017, 0.85, 0.02
+    M.seams = [("Body", 0, v) for v in (-0.62, -0.46, -0.14, 0.12, 0.30, 0.42, 0.60)] + [("Body", 2, 0.60), ("Body", 2, 0.735)] + \
+        [("RingL", 1, RY + v) for v in (-0.16, 0, 0.16)] + [("RingL", 0, RX + v) for v in (-0.16, 0, 0.16)] + [("RingL", 2, RZ - 0.036)] + [("Gun", 0, 0.02), ("Gun", 0, 0.20), ("VaneL", 2, 0.80)]
+    M.seam, M.rivets = 0.0011, 0.022
     M.muzzles = [("Barrel", (0.635, 0, 0.470))]
     M.fx = {"smoke": [(-0.3, 0, 0.75)], "spark": [(RX, 0.34, RZ), (RX, -0.34, RZ), (0.1, 0, 0.55)], "fire": [(-0.2, 0, 0.74)]}
-    M.decals = []
+    M.decals = [("H-05", "Body", (-0.03, 0.17, 0.715), "y", 0.045), ("H-05", "Body", (-0.03, -0.17, 0.715), "-y", 0.045)]
     return M

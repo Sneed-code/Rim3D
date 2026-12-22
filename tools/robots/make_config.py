@@ -22,7 +22,7 @@ NUMBERS = {   # what can't be read off the mesh
     "Robot_Picket": {"trackPitchM": 0.065},
     "Robot_Akrite": {"energy": True},
     "Drone_Magpie": {"rpm": 5200},
-    "Drone_Halcyon": {"ringDegrees": 24, "gearLiftM": 0.28, "energy": True},
+    "Drone_Halcyon": {"ringDegrees": 24, "gearDegrees": -84, "energy": True},
     "Drone_Buzzard": {"rpm": 1500, "ringDegrees": 30},
 }
 ROLES = (("track", None), ("recoil", "recoil"), ("barrels", "barrels"), ("spin", "spin"), ("tilt", "tilt"), ("gear", "gear"), ("leg", "leg"),
@@ -116,13 +116,13 @@ for name, module in MACHINES.items():
     art.append({"def": name, "credit": "Claude Opus 5.6 (our own model; scanned surfaces from ambientCG and Poly Haven, CC0)", "art": {
         "name": name, "fbx": raw + "_Game.fbx", "combine": True, "slotTextureDir": f"assets/raw/codex/{name}", "normalOpenGL": True, "nanite": True, "partNanite": True,
         "partFbx": [f"{raw}_{n}_Game.fbx" for n in M.parts if n != "Body"],
-        "extraTextures": [f"assets/raw/codex/{name}/T_{name}_{m}{w}.png" for w in ("_Damaged", "_Burnt") for m in ("BaseColor", "ORM", "Normal")]}})
+        "extraTextures": [f"assets/raw/codex/{name}/T_{name}_{m}{w}.png" for w in ("_Damaged", "_Burnt") for m in ("BaseColor", "ORM", "Normal") if (w, m) != ("_Burnt", "Normal")]}})
     print("ROBOTCONFIG", name, len(parts), "parts,", M.tris(), "triangles, size", [round(float(q), 2) for q in every.max(0) - every.min(0)])
 
 (ROOT / "assets/robots.json").write_text(json.dumps({"comment": "Made by tools/robots/make_config.py from the models; read by RobotSubsystem. Metres: [ahead, left, up].", "robots": robots}, indent=1) + "\n", encoding="utf-8")
 (ROOT / "assets/robots_art.json").write_text(json.dumps({
     "comment": "Guard robots and gun drones (docs/design/robots.md), made by tools/robots/make_config.py.",
-    "prep": {n: {"kind": "building", "keepOrigin": True, "copyFiles": ["T_*_Damaged.png", "T_*_Burnt.png"], "parts": [f"{n}_{p['name']}" for p in r["parts"] if p["name"] != "Body"]} for n, r in robots.items()},
+    "prep": {n: {"kind": "building", "keepOrigin": True, "copyFiles": ["T_*_Damaged.png", "T_*_Burnt.png"], "parts": [p["name"] for p in r["parts"] if p["name"] != "Body"]} for n, r in robots.items()},
     "buildings": art}, indent=1) + "\n", encoding="utf-8")
 p = ROOT / "data/defs/Solids/Solids.json"
 lines = [s.rstrip(",") for s in p.read_text(encoding="utf-8").strip().splitlines()[1:-1] if s.strip()]

@@ -44,6 +44,8 @@ def linear(o):
                     for c in bag.fcurves:
                         for k in c.keyframe_points:
                             k.interpolation = "CONSTANT" if c.data_path.startswith(("hide", "scale", "energy")) else "LINEAR"
+                            if k.interpolation == "CONSTANT":
+                                k.co.x -= .3      # switched between two pictures, never inside one's shutter time
 
 
 def pose(o, m, f, last={}):
@@ -449,7 +451,7 @@ def film(mid_, name):
             elif r == "tilt":
                 t = about(pv, noseup(-cfg.get("ringDegrees", 0) * m["tilt"] - side * turning * 5 + (1.1 * math.sin(step / 30 * 2.3 + i) if m["spin"] > .5 else 0)))
             elif r == "gear":
-                t = Matrix.Translation((0, 0, cfg.get("gearLiftM", 0) * (1 - m["gear"])))
+                t = about(pv, noseup(cfg.get("gearDegrees", 0) * (1 - m["gear"])))
             elif r == "track":
                 q = (runR if side > 0 else runL) / cfg["trackPitchM"]
                 draw = int(math.floor((q - math.floor(q)) * 4 + .5)) & 3 == int(amt)
@@ -496,6 +498,7 @@ def film(mid_, name):
                 pose(h, world @ TURN.inverted() @ Matrix.Translation(pivot), f)
                 if step == 0:
                     o.parent = h
+                    o.matrix_parent_inverse = Matrix.Identity(4)
                     inner = Matrix.Translation(-pivot) @ rest[n]
                     o.location, o.rotation_mode = inner.translation, "XYZ"
                     if inner.translation.length > 1e-4:     # the mesh keeps the machine's frame: turn it about the pivot
@@ -607,6 +610,7 @@ for i in range(min(most, 14)):
                 for c in bag.fcurves:
                     for k in c.keyframe_points:
                         k.interpolation = "CONSTANT"
+                        k.co.x -= .3
 
 # ---- the camera ----
 cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))

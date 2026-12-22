@@ -530,6 +530,13 @@ def prep(src_root, name, entry):
     show_all()
     bpy.context.view_layer.update()  # matrix_world is stale until then
     FRAME[0] = mathutils.Matrix.Identity(4)
+    # "copyFiles": files beside the GLB copied as they are (a robot's damaged and burnt maps, GunArt "extraTextures").
+    if entry.get("copyFiles"):
+        import glob as globs
+        os.makedirs(os.path.join(OUT, name), exist_ok=True)
+        for pattern in entry["copyFiles"]:
+            for f in globs.glob(os.path.join(src_root, src_name, pattern)):
+                shutil.copyfile(f, os.path.join(OUT, name, os.path.basename(f)))
     parts = entry.get("parts", [])
     sampled, rest, bake = sample_actions(parts, int(entry.get("animSubframes", 1))) if parts else ({}, {}, {})
     drop = set(entry.get("drop", []))

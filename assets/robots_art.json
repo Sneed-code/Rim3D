@@ -4,121 +4,123 @@
   "Robot_Picket": {
    "kind": "building",
    "keepOrigin": true,
-   "parts": [
-    "Robot_Picket_TrackL0",
-    "Robot_Picket_TrackR0",
-    "Robot_Picket_TrackL1",
-    "Robot_Picket_TrackR1",
-    "Robot_Picket_TrackL2",
-    "Robot_Picket_TrackR2",
-    "Robot_Picket_TrackL3",
-    "Robot_Picket_TrackR3",
-    "Robot_Picket_SkirtL",
-    "Robot_Picket_SkirtR",
-    "Robot_Picket_Turret",
-    "Robot_Picket_AmmoBox",
-    "Robot_Picket_Gun",
-    "Robot_Picket_Barrel",
-    "Robot_Picket_Antenna"
-   ],
    "copyFiles": [
     "T_*_Damaged.png",
     "T_*_Burnt.png"
+   ],
+   "parts": [
+    "TrackL0",
+    "TrackR0",
+    "TrackL1",
+    "TrackR1",
+    "TrackL2",
+    "TrackR2",
+    "TrackL3",
+    "TrackR3",
+    "SkirtL",
+    "SkirtR",
+    "Turret",
+    "AmmoBox",
+    "Gun",
+    "Barrel",
+    "Antenna"
    ]
   },
   "Robot_Akrite": {
    "kind": "building",
    "keepOrigin": true,
-   "parts": [
-    "Robot_Akrite_LegFL",
-    "Robot_Akrite_WheelFL",
-    "Robot_Akrite_LegFR",
-    "Robot_Akrite_WheelFR",
-    "Robot_Akrite_LegBL",
-    "Robot_Akrite_WheelBL",
-    "Robot_Akrite_LegBR",
-    "Robot_Akrite_WheelBR",
-    "Robot_Akrite_Turret",
-    "Robot_Akrite_Gun",
-    "Robot_Akrite_BarrelL",
-    "Robot_Akrite_BarrelR",
-    "Robot_Akrite_FinL",
-    "Robot_Akrite_FinR",
-    "Robot_Akrite_PlateL",
-    "Robot_Akrite_PlateR"
-   ],
    "copyFiles": [
     "T_*_Damaged.png",
     "T_*_Burnt.png"
+   ],
+   "parts": [
+    "LegFL",
+    "WheelFL",
+    "LegFR",
+    "WheelFR",
+    "LegBL",
+    "WheelBL",
+    "LegBR",
+    "WheelBR",
+    "Turret",
+    "Gun",
+    "BarrelL",
+    "BarrelR",
+    "FinL",
+    "FinR",
+    "PlateL",
+    "PlateR"
    ]
   },
   "Drone_Magpie": {
    "kind": "building",
    "keepOrigin": true,
-   "parts": [
-    "Drone_Magpie_ArmFL",
-    "Drone_Magpie_ArmFR",
-    "Drone_Magpie_ArmBL",
-    "Drone_Magpie_ArmBR",
-    "Drone_Magpie_RotorFL",
-    "Drone_Magpie_RotorFR",
-    "Drone_Magpie_RotorBL",
-    "Drone_Magpie_RotorBR",
-    "Drone_Magpie_Turret",
-    "Drone_Magpie_Gun",
-    "Drone_Magpie_Barrel",
-    "Drone_Magpie_Sensor"
-   ],
    "copyFiles": [
     "T_*_Damaged.png",
     "T_*_Burnt.png"
+   ],
+   "parts": [
+    "ArmFL",
+    "ArmFR",
+    "ArmBL",
+    "ArmBR",
+    "RotorFL",
+    "RotorFR",
+    "RotorBL",
+    "RotorBR",
+    "Turret",
+    "Gun",
+    "Barrel",
+    "Sensor"
    ]
   },
   "Drone_Halcyon": {
    "kind": "building",
    "keepOrigin": true,
-   "parts": [
-    "Drone_Halcyon_Gear",
-    "Drone_Halcyon_RingL",
-    "Drone_Halcyon_RingR",
-    "Drone_Halcyon_VaneL",
-    "Drone_Halcyon_VaneR",
-    "Drone_Halcyon_Turret",
-    "Drone_Halcyon_Gun",
-    "Drone_Halcyon_Barrel",
-    "Drone_Halcyon_PlateL",
-    "Drone_Halcyon_PlateR"
-   ],
    "copyFiles": [
     "T_*_Damaged.png",
     "T_*_Burnt.png"
+   ],
+   "parts": [
+    "GearL",
+    "GearR",
+    "GearB",
+    "RingL",
+    "RingR",
+    "VaneL",
+    "VaneR",
+    "Turret",
+    "Gun",
+    "Barrel",
+    "PlateL",
+    "PlateR"
    ]
   },
   "Drone_Buzzard": {
    "kind": "building",
    "keepOrigin": true,
-   "parts": [
-    "Drone_Buzzard_GearL",
-    "Drone_Buzzard_GearR",
-    "Drone_Buzzard_DuctFL",
-    "Drone_Buzzard_FanFL",
-    "Drone_Buzzard_DuctFR",
-    "Drone_Buzzard_FanFR",
-    "Drone_Buzzard_DuctBL",
-    "Drone_Buzzard_FanBL",
-    "Drone_Buzzard_DuctBR",
-    "Drone_Buzzard_FanBR",
-    "Drone_Buzzard_Turret",
-    "Drone_Buzzard_Gun",
-    "Drone_Buzzard_Barrels",
-    "Drone_Buzzard_PodL",
-    "Drone_Buzzard_PodR",
-    "Drone_Buzzard_CowlL",
-    "Drone_Buzzard_CowlR"
-   ],
    "copyFiles": [
     "T_*_Damaged.png",
     "T_*_Burnt.png"
+   ],
+   "parts": [
+    "GearL",
+    "GearR",
+    "DuctFL",
+    "FanFL",
+    "DuctFR",
+    "FanFR",
+    "DuctBL",
+    "FanBL",
+    "DuctBR",
+    "FanBR",
+    "Turret",
+    "Gun",
+    "Barrels",
+    "PodL",
+    "PodR",
+    "CowlL",
+    "CowlR"
    ]
   }
  },
@@ -132,6 +134,8 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Robot_Picket",
     "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
     "partFbx": [
      "assets/raw/codex/Robot_Picket/Robot_Picket_TrackL0_Game.fbx",
      "assets/raw/codex/Robot_Picket/Robot_Picket_TrackR0_Game.fbx",
@@ -154,11 +158,8 @@
      "assets/raw/codex/Robot_Picket/T_Robot_Picket_ORM_Damaged.png",
      "assets/raw/codex/Robot_Picket/T_Robot_Picket_Normal_Damaged.png",
      "assets/raw/codex/Robot_Picket/T_Robot_Picket_BaseColor_Burnt.png",
-     "assets/raw/codex/Robot_Picket/T_Robot_Picket_ORM_Burnt.png",
-     "assets/raw/codex/Robot_Picket/T_Robot_Picket_Normal_Burnt.png"
-    ],
-    "nanite": true,
-    "partNanite": true
+     "assets/raw/codex/Robot_Picket/T_Robot_Picket_ORM_Burnt.png"
+    ]
    }
   },
   {
@@ -170,6 +171,8 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Robot_Akrite",
     "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
     "partFbx": [
      "assets/raw/codex/Robot_Akrite/Robot_Akrite_LegFL_Game.fbx",
      "assets/raw/codex/Robot_Akrite/Robot_Akrite_WheelFL_Game.fbx",
@@ -193,11 +196,8 @@
      "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_ORM_Damaged.png",
      "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_Normal_Damaged.png",
      "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_BaseColor_Burnt.png",
-     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_ORM_Burnt.png",
-     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_Normal_Burnt.png"
-    ],
-    "nanite": true,
-    "partNanite": true
+     "assets/raw/codex/Robot_Akrite/T_Robot_Akrite_ORM_Burnt.png"
+    ]
    }
   },
   {
@@ -209,6 +209,8 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Drone_Magpie",
     "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
     "partFbx": [
      "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmFL_Game.fbx",
      "assets/raw/codex/Drone_Magpie/Drone_Magpie_ArmFR_Game.fbx",
@@ -228,11 +230,8 @@
      "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_ORM_Damaged.png",
      "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_Normal_Damaged.png",
      "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_BaseColor_Burnt.png",
-     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_ORM_Burnt.png",
-     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_Normal_Burnt.png"
-    ],
-    "nanite": true,
-    "partNanite": true
+     "assets/raw/codex/Drone_Magpie/T_Drone_Magpie_ORM_Burnt.png"
+    ]
    }
   },
   {
@@ -244,8 +243,12 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Drone_Halcyon",
     "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
     "partFbx": [
-     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_Gear_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearL_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearR_Game.fbx",
+     "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_GearB_Game.fbx",
      "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_RingL_Game.fbx",
      "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_RingR_Game.fbx",
      "assets/raw/codex/Drone_Halcyon/Drone_Halcyon_VaneL_Game.fbx",
@@ -261,11 +264,8 @@
      "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_ORM_Damaged.png",
      "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_Normal_Damaged.png",
      "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_BaseColor_Burnt.png",
-     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_ORM_Burnt.png",
-     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_Normal_Burnt.png"
-    ],
-    "nanite": true,
-    "partNanite": true
+     "assets/raw/codex/Drone_Halcyon/T_Drone_Halcyon_ORM_Burnt.png"
+    ]
    }
   },
   {
@@ -277,6 +277,8 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Drone_Buzzard",
     "normalOpenGL": true,
+    "nanite": true,
+    "partNanite": true,
     "partFbx": [
      "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_GearL_Game.fbx",
      "assets/raw/codex/Drone_Buzzard/Drone_Buzzard_GearR_Game.fbx",
@@ -301,11 +303,8 @@
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Damaged.png",
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_Normal_Damaged.png",
      "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_BaseColor_Burnt.png",
-     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Burnt.png",
-     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_Normal_Burnt.png"
-    ],
-    "nanite": true,
-    "partNanite": true
+     "assets/raw/codex/Drone_Buzzard/T_Drone_Buzzard_ORM_Burnt.png"
+    ]
    }
   }
  ]
