@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/RepairInfo.h"
 #include "ColonySim/Snapshot.h"
 
 #include <string>
@@ -29,6 +30,7 @@ struct FCpCanvas;
 enum class ECharacterPage : uint8
 {
 	Gear,
+	Workshop,
 	Health,
 	Skills,
 	Talents,
@@ -41,6 +43,9 @@ struct FCharacterProfileStats
 	int32 PageFrames[static_cast<int32>(ECharacterPage::Count)] = {};
 	/** Rows, boxes and cards drawn in the last frame of the page that is open. */
 	int32 WornRows = 0;
+	/** Workshop: pieces listed and part cards drawn. */
+	int32 WorkshopRows = 0;
+	int32 PartCards = 0;
 	int32 BagCells = 0;
 	int32 ZoneCards = 0;
 	int32 SkillCards = 0;
@@ -59,11 +64,12 @@ struct FCharacterProfileStats
  *
  * - Gear: the character itself (a photo double that breathes, drag to turn it), worn pieces, weapons, the bag, what lies
  *   within reach. Health: the body zone by zone, wounds, capacities. Skills: the twelve, out of 20. Talents: the tree.
+ *   Workshop: mending gear and fitting upgrade parts to guns.
  * - The level and its bar at the top are the talent XP: a level is a talent point (docs/design/talents.md).
  * - Opened by the Character tab (right of Blueprint), P (ERim3DAction::CharacterProfile), I while you are the main
  *   character, or the Gear and Health tabs of the main character's own box in the overseer view.
  *
- * Console: Profile.Open [gear|health|skills|talents], Profile.Close, Profile.UI 0|1.
+ * Console: Profile.Open [gear|workshop|health|skills|talents], Profile.Close, Profile.UI 0|1.
  */
 UCLASS()
 class RIM3D_API UCharacterProfileSubsystem : public UTickableWorldSubsystem
@@ -88,6 +94,12 @@ public:
 	bool BuyTalent(const FString& Talent);
 	/** InventoryCommand for the main character: Take, Drop, DropAll, Wear, Stow, TakeOff. */
 	bool SendInventory(const char* Action, colony::Entity Item, int32 Count = 0);
+	/** Workshop: opens that page on a piece of gear. */
+	void ShowInWorkshop(colony::Entity Item);
+	/** Marks a piece for repair, or takes the mark off. `bPutDown`: the character lays it on the ground first (worn, held or in the bag). */
+	bool OrderRepair(colony::Entity Item, bool bRepair, bool bPutDown);
+	/** Orders an upgrade part (a Things defName) fitted to a gun, or cancels the gun's order. `bPutDown` as above. */
+	bool OrderFit(colony::Entity Gun, const FString& Part, bool bFit, bool bPutDown);
 	/** Whether the live picture shows the character now. */
 	bool HasPortrait() const { return bPortraitReady; }
 
@@ -107,6 +119,10 @@ private:
 	void DrawScreen(USimSubsystem& Bridge);
 	void DrawHeader(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const FString& Name);
 	void DrawGear(const FCpCanvas& C, const colony::Sim& Sim, const colony::Snapshot& Snap, const colony::ThingView& View);
+	/** Repairs and upgrade parts (CharacterProfileWorkshop.cpp, docs/design/workshop-screen.md). */
+	void DrawWorkshop(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
+	void DrawWorkshopRepair(const FCpCanvas& C, const colony::Sim& Sim, const colony::GearEntry& Entry, float Left, float Top, float Wide);
+	void DrawWorkshopParts(const FCpCanvas& C, const colony::Sim& Sim, const colony::GearEntry& Entry, float Left, float Top, float Wide);
 	void DrawHealth(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
 	void DrawSkills(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
 	void DrawTalents(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents);
@@ -131,6 +147,13 @@ private:
 	int32 SpeedBefore = 1;
 	uint64 EscFrame = 0;
 	FCharacterProfileStats Stats;
+
+	/** The piece picked on the Workshop page, and what the sim says about the gear, asked again after every sim second. */
+	colony::Entity WorkshopItem = colony::kNoEntity;
+	int64 WorkshopAsked = -1;
+	std::vector<colony::GearEntry> WorkshopGear;
+	colony::RepairOutlook WorkshopRepair;
+	std::vector<colony::FitOutlook> WorkshopParts;
 
 	float PortraitYaw = 0.0f;
 	bool bPortraitReady = false;

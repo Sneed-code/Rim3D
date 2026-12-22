@@ -291,7 +291,7 @@ void USmokeTestSubsystem::BuildHudPhases()
 	};
 	Phases.Add(MoveTemp(Info));
 
-	// 5. The manager windows from the Assign tab: Outfits, Areas (with one area made and painted), Medical, Prisoners.
+	// 5. The manager windows from the Assign tab: Outfits, Areas (with one area made and painted), Medical, Prisoners, Drugs.
 	const struct
 	{
 		const TCHAR* Name;
@@ -301,6 +301,7 @@ void USmokeTestSubsystem::BuildHudPhases()
 		{TEXT("hud_areas"), EHudScreen::Areas},
 		{TEXT("hud_medical"), EHudScreen::Medical},
 		{TEXT("hud_prisoners"), EHudScreen::Prisoners},
+		{TEXT("hud_drugs"), EHudScreen::Drugs},
 	};
 	for (const auto& Entry : Screens)
 	{

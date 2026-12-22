@@ -58,6 +58,7 @@ enum class EHudScreen : uint8
 	Areas,
 	Medical,
 	Prisoners,
+	Drugs,
 };
 
 /** What the overseer's screen drew (smoke test `hud`). */
@@ -125,6 +126,10 @@ public:
 
 	// ---- Manager windows (Outfits, Areas, Medical, Prisoners) ----------------------------------
 	void OpenScreen(EHudScreen Screen) { OpenedScreen = Screen; }
+	/** The Drugs window on one colonist (docs/design/workshop-screen.md "Drug policies"). */
+	void OpenDrugs(colony::Entity Pawn);
+	/** Gives a colonist another one's drug policy, with that one's own changes. */
+	bool CopyDrugPolicy(colony::Entity From, colony::Entity To);
 	EHudScreen GetOpenScreen() const { return OpenedScreen; }
 
 	// ---- The main menu (new colony, load, settings, quit) ------------------------------------
@@ -260,6 +265,7 @@ private:
 	void DrawAreasScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMedicalScreen(USimSubsystem& Bridge, float Scale);
 	void DrawPrisonersScreen(USimSubsystem& Bridge, float Scale);
+	void DrawDrugsScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMainMenu(USimSubsystem& Bridge);
 	/** Sends the narrator and difficulty picked in the main menu once the new sim runs. */
 	void SendPendingNarrator(USimSubsystem& Bridge);
@@ -355,6 +361,7 @@ private:
 	char NewName[32] = {};
 	uint32 AreaPicked = 0;
 	colony::Entity PatientPicked = colony::kNoEntity;
+	colony::Entity DrugPawnPicked = colony::kNoEntity;
 
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;

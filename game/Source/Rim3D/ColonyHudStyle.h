@@ -229,7 +229,7 @@ namespace ColonyHud
 			{"##HudHover", 220.0f},
 			{"##HudInfo", 760.0f},
 			{"##HudSettings", 745.0f},
-			{"##HudAssign", 1100.0f},
+			{"##HudAssign", 1170.0f},
 			{"##HudAnimals", 1420.0f},
 			{"##HudWildlife", 820.0f},
 			{"##HudMechs", 620.0f},
@@ -239,6 +239,7 @@ namespace ColonyHud
 			{"##HudAreas", 760.0f},
 			{"##HudMedical", 1150.0f},
 			{"##HudPrisoners", 980.0f},
+			{"##HudDrugs", 1400.0f},
 			{"##BuildNav", 250.0f},
 			{"##FactionsWindow", 760.0f},
 		};

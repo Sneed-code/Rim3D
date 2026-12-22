@@ -473,6 +473,27 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 				Event.thing, !Event.message.empty());
 			break;
 		}
+		case colony::EventType::GearRepaired:
+		case colony::EventType::WeaponUpgraded:
+		{
+			// The Workshop page's orders (docs/design/workshop-screen.md); `target` is the piece.
+			const colony::Thing* Piece = Sim.things().exists(Event.target) ? Sim.things().registry().try_get<colony::Thing>(Event.target) : nullptr;
+			if (!bColonist || !Piece)
+			{
+				break;
+			}
+			const FString Gear = PCapital(Sim.defs().get(Piece->def).label());
+			if (Event.type == colony::EventType::GearRepaired)
+			{
+				AddAlert(TEXT("Gear repaired"), TEXT("GearRepaired"), FString::Printf(TEXT("%s mended: %s."), *NameOf(Event.thing), *Gear), 3, Event.target);
+			}
+			else
+			{
+				AddAlert(TEXT("Gun upgraded"), TEXT("GunUpgraded"), FString::Printf(TEXT("%s: %s fitted by %s."), *Gear,
+					UTF8_TO_TCHAR(Sim.defs().get(Event.def).label().c_str()), *NameOf(Event.thing)), 3, Event.target);
+			}
+			break;
+		}
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:
@@ -598,6 +619,40 @@ bool UPanelsSubsystem::ChangeBill(colony::Entity Building, uint32 BillId, colony
 	return true;
 }
 
+bool UPanelsSubsystem::SetBillOptions(colony::Entity Building, const colony::BillView& Bill)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (Building == colony::kNoEntity || Bill.id == 0 || !Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	colony::SetBillOptionsCommand Command;
+	Command.building = Building;
+	Command.bill = Bill.id;
+	Command.skillMin = Bill.skillMin;
+	Command.skillMax = Bill.skillMax;
+	Command.radius = Bill.radius;
+	Command.storeZone = Bill.storeZone;
+	Command.countZone = Bill.countZone;
+	Command.unpauseAt = Bill.unpauseAt;
+	for (const colony::DefId Item : Bill.disallowed)
+	{
+		Command.disallowed.push_back(Bridge->GetSim()->defs().get(Item).defName());
+	}
+	Submit(std::move(Command));
+	return true;
+}
+
+bool UPanelsSubsystem::MoveBill(colony::Entity Building, uint32 BillId, int32 Index)
+{
+	if (Building == colony::kNoEntity || BillId == 0 || Index < 0)
+	{
+		return false;
+	}
+	Submit(colony::MoveBillCommand{Building, BillId, Index});
+	return true;
+}
+
 bool UPanelsSubsystem::AssignBed(colony::Entity Bed, colony::Entity Pawn)
 {
 	if (Bed == colony::kNoEntity)
@@ -704,7 +759,8 @@ void UPanelsSubsystem::DrawPanels(USimSubsystem& Bridge)
 				}
 				else
 				{
-					DrawBillsPanel(Bridge, *View, Left, Top, Scale);
+					const colony::ThingView Bench = *View;  // (a click while paused rewrites the snapshot under it)
+					DrawBillsPanel(Bridge, Bench, Left, Top, Scale);
 				}
 			}
 		}
@@ -954,26 +1010,30 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 		NewRecipe = 0;
 		NewMode = 0;
 		NewCount = 1;
+		DetailsBill = 0;
 	}
 	NewRecipe = FMath::Clamp(NewRecipe, 0, static_cast<int32>(Usable.size()) - 1);
 
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Left, Viewport->Pos.y + Top), ImGuiCond_Always, ImVec2(0.0f, 0.0f));
 	ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * Scale, 0.0f), ImVec2(560.0f * Scale, FMath::Max(200.0f * Scale, Viewport->Size.y - Top - 330.0f * Scale)));
+	float PanelRight = Left;
 	if (ImGui::Begin("##PanelsBills", nullptr, PanelFlags() & ~ImGuiWindowFlags_NoScrollbar))
 	{
 		++Stats.BillPanelFrames;
 		PText(FString::Printf(TEXT("%s: bills"), *PCapital(Defs.get(View.def).label())));
 		PTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), TEXT("Tried from the top; the first one that can be done is."));
 		ImGui::Separator();
-		const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+		// A copy: a click while the game is paused steps the sim and rewrites the snapshot.
+		const std::vector<colony::BillView>& AllBills = Bridge.GetCurrentSnapshot().bills;
+		const std::vector<colony::BillView> List(AllBills.begin() + View.firstBill, AllBills.begin() + View.firstBill + View.billCount);
 		if (View.billCount == 0)
 		{
 			PText(TEXT("No bills yet."));
 		}
 		for (uint32 Index = 0; Index < View.billCount; ++Index)
 		{
-			const colony::BillView Bill = Snapshot.bills[View.firstBill + Index];
+			const colony::BillView& Bill = List[Index];
 			const colony::Recipe* Recipe = Bills.recipe(Bill.recipe);
 			ImGui::PushID(static_cast<int>(Bill.id));
 			FString Title = Recipe ? PCapital(Recipe->label.empty() ? Recipe->defName : Recipe->label) : FString(TEXT("(unknown recipe)"));
@@ -990,6 +1050,11 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			const ImVec4 TitleColor = bDone ? ImVec4(0.95f, 0.3f, 0.25f, 1.0f) : Bill.suspended ? ImVec4(0.6f, 0.6f, 0.6f, 1.0f) : ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
 			PTextColored(TitleColor, FString::Printf(TEXT("%u. %s"), Index + 1, *Title));
 			FString HowLong;
+			int Stock = 0;
+			if (Recipe)
+			{
+				Bills.stockFor(*Recipe, Stock, Bill.countZone);
+			}
 			switch (Bill.mode)
 			{
 				case colony::BillMode::Count:
@@ -997,7 +1062,12 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 					                : FString::Printf(TEXT("%d more time%s"), Bill.count, Bill.count == 1 ? TEXT("") : TEXT("s"));
 					break;
 				case colony::BillMode::UntilHave:
-					HowLong = FString::Printf(TEXT("until %d on the map (%d now)"), Bill.count, Recipe && !Recipe->products.empty() ? Bills.stockOf(Recipe->products[0].item) : 0);
+					HowLong = FString::Printf(TEXT("until %d %s (%d now)"), Bill.count,
+						Bill.countZone != 0 ? *FString::Printf(TEXT("in stockpile zone %u"), Bill.countZone) : TEXT("on the map"), Stock);
+					if (Bill.satisfied)
+					{
+						HowLong += FString::Printf(TEXT(", waits for under %d"), Bill.unpauseAt);
+					}
 					break;
 				default: HowLong = TEXT("forever"); break;
 			}
@@ -1010,7 +1080,7 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 
 			// Mode, count, pause, remove.
 			int ModeIndex = static_cast<int>(Bill.mode);
-			ImGui::SetNextItemWidth(190.0f * Scale);
+			ImGui::SetNextItemWidth(215.0f * Scale);
 			if (ImGui::BeginCombo("##Mode", BillModeWord(Bill.mode)))
 			{
 				for (int32 ModeOption = 0; ModeOption < 3; ++ModeOption)
@@ -1053,8 +1123,28 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			{
 				ChangeBill(View.id, Bill.id, Bill.mode, FMath::Max(Bill.count, 1), !Bill.suspended);
 			}
+			// On a line of their own: its place in the list, and its details in a window beside this one.
+			ImGui::BeginDisabled(Index == 0);
+			if (ColonyHud::Button(TEXT("Up")))
+			{
+				MoveBill(View.id, Bill.id, static_cast<int32>(Index) - 1);
+			}
+			ImGui::EndDisabled();
 			ImGui::SameLine();
-			if (ImGui::SmallButton("Remove"))
+			ImGui::BeginDisabled(Index + 1 == View.billCount);
+			if (ColonyHud::Button(TEXT("Down")))
+			{
+				MoveBill(View.id, Bill.id, static_cast<int32>(Index) + 1);
+			}
+			ImGui::EndDisabled();
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Details"), DetailsBill == Bill.id))
+			{
+				DetailsBill = DetailsBill == Bill.id ? 0 : Bill.id;
+			}
+			ColonyHud::Tip(TEXT("Who may do it, from how far the ingredients come, where the products go, and which ingredients it may use"));
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Remove")))
 			{
 				RemoveBill(View.id, Bill.id);
 			}
@@ -1140,7 +1230,25 @@ void UPanelsSubsystem::DrawBillsPanel(USimSubsystem& Bridge, const colony::Thing
 			ImGui::PopStyleColor();
 		}
 	}
+	PanelRight = ImGui::GetWindowPos().x + ImGui::GetWindowSize().x - Viewport->Pos.x;
 	ImGui::End();
+
+	// The details of the bill picked, beside the panel. (A click above steps the sim, so the bill is looked up afresh.)
+	const colony::Snapshot& Now = Bridge.GetCurrentSnapshot();
+	const colony::ThingView* Bench = DetailsBill != 0 ? Now.find(View.id) : nullptr;
+	bool bFound = false;
+	for (uint32 Index = 0; Bench && !bFound && Index < Bench->billCount; ++Index)
+	{
+		if (Now.bills[Bench->firstBill + Index].id == DetailsBill)
+		{
+			bFound = true;
+			const colony::ThingView BenchCopy = *Bench;
+			const colony::BillView BillCopy = Now.bills[Bench->firstBill + Index];
+			DrawBillDetails(Bridge, BenchCopy, BillCopy, PanelRight, Top, Scale);
+			break;
+		}
+	}
+	DetailsBill = bFound ? DetailsBill : 0;
 }
 
 void UPanelsSubsystem::DrawThermostatPanel(USimSubsystem& Bridge, const colony::ThingView& View, float Left, float Top, float Scale)

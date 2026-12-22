@@ -17,6 +17,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Repair.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
@@ -31,6 +32,7 @@ namespace
 	{
 		colony::Entity Me = colony::kNoEntity;
 		colony::Entity Vest = colony::kNoEntity;
+		colony::Entity Revolver = colony::kNoEntity;
 		int64 SecondsAtOpen = 0;
 		bool bCursor = false;
 		bool bKeysHeld = false;
@@ -86,7 +88,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			return;
 		}
 		const colony::CellPos Here{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
-		for (const char* Def : {"Steel", "MedicineIndustrial", "MealSimple", "Apparel_FlakVest", "Apparel_SimpleHelmet", "Gun_Revolver", "WoodLog"})
+		for (const char* Def : {"Steel", "MedicineIndustrial", "MealSimple", "Apparel_FlakVest", "Apparel_SimpleHelmet", "Gun_Revolver", "WoodLog", "WeaponPart_Scope"})
 		{
 			B->Submit(colony::SpawnThingCommand{Def, Here, std::string(Def) == "Steel" ? 25 : 1});
 		}
@@ -139,9 +141,13 @@ void USmokeTestSubsystem::BuildProfilePhases()
 						{
 							State->Vest = Thing.id;
 						}
-						if (Def != "WoodLog")
+						if (Def == "Gun_Revolver")
 						{
-							Lying.Add(Thing.id);  // (the wood stays, for Within reach)
+							State->Revolver = Thing.id;
+						}
+						if (Def != "WoodLog" && Def != "WeaponPart_Scope")
+						{
+							Lying.Add(Thing.id);  // (the wood stays, for Within reach, and the scope for the bench)
 						}
 					}
 				}
@@ -158,6 +164,12 @@ void USmokeTestSubsystem::BuildProfilePhases()
 				Screen->BuyTalent(TEXT("SteadyAim"));
 			}
 			Screen->OpenPage(Page);
+			if (Page == ECharacterPage::Workshop)
+			{
+				// Out of the bag and onto the ground, with a scope ordered for it, all while paused.
+				Screen->ShowInWorkshop(State->Revolver);
+				Screen->OrderFit(State->Revolver, TEXT("WeaponPart_Scope"), true, true);
+			}
 		};
 		Phase.OnFrame = [=, this]()
 		{
@@ -210,6 +222,20 @@ void USmokeTestSubsystem::BuildProfilePhases()
 				if (!Screen->HasPortrait())
 				{
 					Fail(TEXT("profile_gear: the picture of the character was never taken"));
+				}
+			}
+			else if (Page == ECharacterPage::Workshop)
+			{
+				PhaseNumbers.Add(TEXT("workshopRows"), Seen.WorkshopRows);
+				PhaseNumbers.Add(TEXT("partCards"), Seen.PartCards);
+				if (Seen.WorkshopRows == 0 || Seen.PartCards == 0)
+				{
+					Fail(FString::Printf(TEXT("profile_workshop: %d pieces of gear and %d upgrade parts drawn"), Seen.WorkshopRows, Seen.PartCards));
+				}
+				const colony::Things& Things = B->GetSim()->things();
+				if (!Things.exists(State->Revolver) || !Things.spawned(State->Revolver) || !Things.registry().all_of<colony::FitOrder>(State->Revolver))
+				{
+					Fail(TEXT("profile_workshop: the revolver was not put down with a scope ordered for it"));
 				}
 			}
 			else if (Page == ECharacterPage::Health && Seen.ZoneCards != 6)

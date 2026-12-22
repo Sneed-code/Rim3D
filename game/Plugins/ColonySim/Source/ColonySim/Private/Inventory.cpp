@@ -261,6 +261,18 @@ void Sim::applyInventoryCommand(const InventoryCommand& command, uint64_t id) {
         return;
     }
 
+    // The Workshop page (docs/design/workshop-screen.md): whatever the pawn has on it, a worn piece, a weapon in hand or on
+    // the body or a thing in the bag, straight onto the ground where it stands, so the bench can have it.
+    if (command.action == "PutDown") {
+        const Gear* gear = reg.try_get<Gear>(pawn);
+        const bool worn = gear != nullptr && std::find(gear->apparel.begin(), gear->apparel.end(), command.item) != gear->apparel.end();
+        std::string error;
+        if (worn ? !apparel_->takeOff(pawn, command.item, error) : !combat_->unequip(pawn, command.item)) {
+            commandFailed(id, error.empty() ? std::string("that pawn doesn't have that on it") : error);
+        }
+        return;
+    }
+
     // Dual wielding (sneed 2026-12-08): a one-handed melee weapon in the bag or on the belt into the left hand, or out of it.
     if (command.action == "OffHand" || command.action == "OffHandClear") {
         if (command.action == "OffHand" && health_->incapacitated(pawn)) {
@@ -274,7 +286,7 @@ void Sim::applyInventoryCommand(const InventoryCommand& command, uint64_t id) {
         return;
     }
 
-    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll, Wear, Stow, TakeOff, OffHand, OffHandClear)");
+    commandFailed(id, "no inventory action '" + command.action + "' (Take, Drop, DropAll, Wear, Stow, TakeOff, PutDown, OffHand, OffHandClear)");
 }
 
 }  // namespace colony

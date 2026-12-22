@@ -4,7 +4,8 @@ sneed, 2026-12-22: "when you look at your main character it opens up like cyberp
 it manages everything from wear inventory etc." The idea of the layout is from there; the look is our own Canopy (sneed
 picked it over a neon, a paper-file and a white version the same day), so it matches every other window.
 
-Code: `CharacterProfileSubsystem.{h,cpp}` (the pages), `CharacterProfilePortrait.cpp` (the live picture). Smoke: `profile`
+Code: `CharacterProfileSubsystem.{h,cpp}` (the pages), `CharacterProfileCanvas.h` (drawing
+helpers), `CharacterProfileWorkshop.cpp` (the Workshop page), `CharacterProfilePortrait.cpp` (the live picture). Smoke: `profile`
 (`SmokeTestProfile.cpp`). Icon of the tab: `assets/ui/icons/tab_character.png`, put together from our own painted helmet and
 flak jacket icons.
 
@@ -14,7 +15,7 @@ flak jacket icons.
 - **P** (`ERim3DAction::CharacterProfile`, rebindable; not in the gun range, where P calls a drone), or **I** as the main
   character. Colonists keep the small inventory box.
 - The Gear and Health tabs of the main character's own box in the overseer view.
-- Console: `Profile.Open [gear|health|skills|talents]`, `Profile.Close`, `Profile.UI 0|1`.
+- Console: `Profile.Open [gear|workshop|health|skills|talents]`, `Profile.Close`, `Profile.UI 0|1`.
 
 Opening pauses the game, frees the mouse and blocks the walking keys. Closing (P, Esc, the button) gives back the speed it
 had. Things done on the screen happen at once: a command is sent and the sim takes one step while paused.
@@ -26,6 +27,7 @@ Everything is laid out on a 1920 x 1080 page scaled to the screen (`FCpCanvas`) 
 - **Gear**: worn pieces by body part, the character itself (drag to turn), health, food, blood and protection, the three
   weapons, the bag (six across, five rows, more scrolls) and what lies within 2 m. Drag between them, or click. A weapon put in hand from the bag leaves one of another slot carried (a rifle goes on the
   back when the pistol comes up); one of the same slot still drops what it replaces (`ApparelSystem::wearFromBag`).
+- **Workshop**: repair and upgrades for your gear and the colony's ([workshop-screen.md](workshop-screen.md)).
 - **Health**: the body zone by zone, wounds, capacities, which medicine is allowed, self-tending.
 - **Skills**: the twelve skills out of 20. The main character starts with 0 in all of them.
 - **Talents**: one panel for each of the four trees, side by side (`talents.md`). A tree that grows wider than two branches or

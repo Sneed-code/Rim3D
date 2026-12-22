@@ -12,6 +12,7 @@
 
 #include <imgui.h>
 
+#include "CharacterProfileCanvas.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
 #include "GunRangeSubsystem.h"
@@ -43,88 +44,6 @@
 #include <string>
 #include <vector>
 
-/** The 1920 x 1080 page on the screen: positions, text and boxes in its units. */
-struct FCpCanvas
-{
-	ImDrawList* Draw = nullptr;
-	ImVec2 Origin;
-	float S = 1.0f;
-
-	ImVec2 At(float X, float Y) const { return ImVec2(Origin.x + X * S, Origin.y + Y * S); }
-
-	/** Text at a size in page pixels. `Align` 0 left, 0.5 centred, 1 right of X; wrapped at `Wrap` if above 0. Returns its height. */
-	float Text(float X, float Y, float Size, const ImVec4& Color, const FString& Value, float Align = 0.0f, float Wrap = 0.0f) const
-	{
-		const FTCHARToUTF8 Utf8(*Value);
-		ImFont* Font = ImGui::GetFont();
-		const ImVec2 Room = Font->CalcTextSizeA(Size * S, FLT_MAX, Wrap * S, Utf8.Get(), Utf8.Get() + Utf8.Length());
-		const ImVec2 Corner = At(X, Y);
-		Draw->AddText(Font, Size * S, ImVec2(Corner.x - Room.x * Align, Corner.y), ImGui::GetColorU32(Color), Utf8.Get(), Utf8.Get() + Utf8.Length(), Wrap * S);
-		return Room.y / S;
-	}
-
-	/** The widest text that fits `Room` page pixels: cut with "..." when it is longer. */
-	FString Fit(const FString& Value, float Size, float Room) const
-	{
-		ImFont* Font = ImGui::GetFont();
-		const auto Wide = [&](const FString& Part)
-		{
-			const FTCHARToUTF8 Utf8(*Part);
-			return Font->CalcTextSizeA(Size * S, FLT_MAX, 0.0f, Utf8.Get(), Utf8.Get() + Utf8.Length()).x / S;
-		};
-		if (Wide(Value) <= Room)
-		{
-			return Value;
-		}
-		FString Cut = Value;
-		while (Cut.Len() > 1 && Wide(Cut + TEXT("...")) > Room)
-		{
-			Cut.LeftChopInline(1);
-		}
-		return Cut.TrimEnd() + TEXT("...");
-	}
-
-	void Fill(float X, float Y, float W, float H, const ImVec4& Color, float Round = 0.0f) const
-	{
-		Draw->AddRectFilled(At(X, Y), At(X + W, Y + H), ImGui::GetColorU32(Color), Round * S);
-	}
-
-	void Edge(float X, float Y, float W, float H, const ImVec4& Color, float Thick = 1.0f, float Round = 0.0f) const
-	{
-		Draw->AddRect(At(X, Y), At(X + W, Y + H), ImGui::GetColorU32(Color), Round * S, FMath::Max(1.0f, Thick * S));
-	}
-
-	/** A bar with a share filled. */
-	void Bar(float X, float Y, float W, float H, float Share, const ImVec4& Color) const
-	{
-		Fill(X, Y, W, H, ImVec4(0.0f, 0.0f, 0.0f, 0.55f), H * 0.5f);
-		const float Part = FMath::Clamp(Share, 0.0f, 1.0f);
-		if (Part > 0.0f)
-		{
-			Fill(X, Y, FMath::Max(H, W * Part), H, Color, H * 0.5f);
-		}
-	}
-
-	/** A panel: dark glass, a thin jade edge, brighter along the top. */
-	void Panel(float X, float Y, float W, float H) const
-	{
-		Fill(X, Y, W, H, ImVec4(0.030f, 0.050f, 0.043f, 0.80f));
-		Edge(X, Y, W, H, ColonyHud::Border());
-		Fill(X, Y, 44.0f, 3.0f, ColonyHud::Accent());
-	}
-
-	void Heading(float X, float Y, const FString& Value) const { Text(X, Y, 22.0f, ColonyHud::Accent(), Value.ToUpper()); }
-
-	void Icon(UTexture* Picture, float X, float Y, float Size, bool bDim = false) const
-	{
-		if (Picture)
-		{
-			const uint32 Tint = bDim ? IM_COL32(120, 125, 122, 150) : IM_COL32(255, 255, 255, 255);
-			Draw->AddImage(ImTextureRef(Picture), At(X, Y), At(X + Size, Y + Size), ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), Tint);
-		}
-	}
-};
-
 namespace
 {
 	TAutoConsoleVariable<int32> GCpShowUi(
@@ -136,7 +55,7 @@ namespace
 	}
 
 	FAutoConsoleCommandWithWorldAndArgs GCpOpenCommand(
-		TEXT("Profile.Open"), TEXT("Profile.Open [gear|health|skills|talents] opens the main character's profile on that page."),
+		TEXT("Profile.Open"), TEXT("Profile.Open [gear|workshop|health|skills|talents] opens the main character's profile on that page."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UCharacterProfileSubsystem* Profile = CpOf(World))
@@ -166,70 +85,6 @@ namespace
 	/** Within this many metres a lying item shows under Within reach (the sim's reach for Take is 2 m). */
 	constexpr float CpReachMetres = 2.0f;
 	constexpr int32 CpGlowAlpha = 20;  // the page's jade glow at mid-height, out of 255
-
-	/** The bones of the page. */
-	constexpr float CpTop = 140.0f;
-	constexpr float CpBottom = 1012.0f;
-	constexpr float CpLeft = 52.0f;
-	constexpr float CpRight = 1868.0f;
-
-	ImVec4 CpBoxBg() { return ImVec4(0.050f, 0.080f, 0.070f, 0.92f); }
-	ImVec4 CpPage() { return ImVec4(0.040f, 0.070f, 0.060f, 1.0f); }
-
-	FString CpCap(const std::string& Value)
-	{
-		FString Out = UTF8_TO_TCHAR(Value.c_str());
-		if (!Out.IsEmpty())
-		{
-			Out[0] = FChar::ToUpper(Out[0]);
-		}
-		return Out;
-	}
-
-	FString CpLabel(const colony::Sim& Sim, colony::DefId Def)
-	{
-		return Def.valid() ? CpCap(Sim.defs().get(Def).label()) : FString();
-	}
-
-	FString CpQuality(int32 Quality)
-	{
-		static const TCHAR* const Names[] = {TEXT("Awful"), TEXT("Poor"), TEXT("Normal"), TEXT("Good"), TEXT("Excellent"), TEXT("Masterwork"), TEXT("Legendary")};
-		return Quality >= 0 && Quality < UE_ARRAY_COUNT(Names) ? FString(Names[Quality]) : FString();
-	}
-
-	ImVec4 CpShareColor(float Share)
-	{
-		return Share >= 0.75f ? ColonyHud::Good() : Share >= 0.4f ? ColonyHud::Ember() : ColonyHud::Bad();
-	}
-
-	struct FCpClick
-	{
-		bool bHovered = false;
-		bool bLeft = false;
-		bool bRight = false;
-	};
-
-	/** An invisible button over a rectangle of the page. */
-	FCpClick CpPress(const FCpCanvas& C, const char* Id, float X, float Y, float W, float H)
-	{
-		FCpClick Out;
-		ImGui::SetCursorScreenPos(C.At(X, Y));
-		ImGui::InvisibleButton(Id, ImVec2(W * C.S, H * C.S), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
-		Out.bHovered = ImGui::IsItemHovered();
-		Out.bLeft = ImGui::IsItemClicked(ImGuiMouseButton_Left);
-		Out.bRight = ImGui::IsItemClicked(ImGuiMouseButton_Right);
-		return Out;
-	}
-
-	/** A button drawn on the page: lit when it can be pressed. */
-	bool CpButton(const FCpCanvas& C, const char* Id, float X, float Y, float W, float H, const FString& Label, bool bEnabled = true, float Size = 20.0f)
-	{
-		const FCpClick Click = CpPress(C, Id, X, Y, W, H);
-		C.Fill(X, Y, W, H, !bEnabled ? ColonyHud::Locked() : Click.bHovered ? ColonyHud::AccentHover() : ColonyHud::AccentDark());
-		C.Edge(X, Y, W, H, bEnabled ? ColonyHud::Accent() : ColonyHud::ButtonBorder());
-		C.Text(X + W * 0.5f, Y + (H - Size) * 0.5f - 1.0f, Size, bEnabled ? ColonyHud::TextMain() : ColonyHud::TextFaint(), Label, 0.5f);
-		return bEnabled && Click.bLeft;
-	}
 
 	/** A box with a thing's picture and its count, like the old inventory window's. */
 	FCpClick CpItemBox(const FCpCanvas& C, UWorld* World, const colony::Sim& Sim, const char* Id, colony::DefId Def, int32 Count, int32 Quality, float X, float Y, float Size)
@@ -291,17 +146,6 @@ namespace
 			ImGui::EndDragDropTarget();
 		}
 		return bDropped;
-	}
-
-	void CpTip(const FString& Title, const FString& Body)
-	{
-		ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 18.0f, 0.0f));
-		ImGui::BeginTooltip();
-		ColonyHud::TextColored(ColonyHud::Accent(), Title);
-		ImGui::PushTextWrapPos(0.0f);
-		ImGui::TextUnformatted(TCHAR_TO_UTF8(*Body));
-		ImGui::PopTextWrapPos();
-		ImGui::EndTooltip();
 	}
 
 	const TCHAR* CpSkillIcon(const std::string& Skill)
@@ -445,6 +289,7 @@ const TCHAR* UCharacterProfileSubsystem::PageName(ECharacterPage InPage)
 		case ECharacterPage::Health: return TEXT("Health");
 		case ECharacterPage::Skills: return TEXT("Skills");
 		case ECharacterPage::Talents: return TEXT("Talents");
+		case ECharacterPage::Workshop: return TEXT("Workshop");
 		default: return TEXT("");
 	}
 }
@@ -487,6 +332,7 @@ void UCharacterProfileSubsystem::SetOpen(bool bInOpen)
 		SpeedBefore = Bridge->GetSpeed();
 		Bridge->SetSpeed(0);
 		PortraitYaw = 0.0f;
+		WorkshopAsked = -1;
 		bOpen = true;
 		return;
 	}
@@ -751,6 +597,7 @@ void UCharacterProfileSubsystem::DrawScreen(USimSubsystem& Bridge)
 		switch (Page)
 		{
 			case ECharacterPage::Gear: DrawGear(C, Sim, Snap, *View); break;
+			case ECharacterPage::Workshop: DrawWorkshop(C, Sim, *View); break;
 			case ECharacterPage::Health: DrawHealth(C, Sim, *View); break;
 			case ECharacterPage::Skills: DrawSkills(C, Sim, *View); break;
 			case ECharacterPage::Talents: DrawTalents(C, Sim, Talents); break;
@@ -793,7 +640,7 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 
 	// The pages.
 	const float TabWide = 176.0f;
-	const float TabsLeft = 960.0f - TabWide * 2.0f + 40.0f;
+	const float TabsLeft = 1000.0f - TabWide * static_cast<float>(ECharacterPage::Count) * 0.5f;
 	for (int32 Index = 0; Index < static_cast<int32>(ECharacterPage::Count); ++Index)
 	{
 		const ECharacterPage Which = static_cast<ECharacterPage>(Index);
@@ -915,6 +762,9 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		const float Y = RowsTop + Index * (RowHigh + RowGap);
 		const float W = 310.0f;
 		ImGui::PushID(1000 + Index);
+		// A worn-down piece has a way to the bench: pressed before the row, so the click is its own.
+		const bool bWornDown = Row.Piece && FMath::Min(Row.Piece->durability, Row.Piece->hitPointShare) < 0.995f && RowHigh >= 74.0f;
+		const FCpClick Mend = bWornDown ? CpPress(C, "##mend", X + W - 76.0f, Y + RowHigh - 34.0f, 68.0f, 27.0f) : FCpClick();
 		const FCpClick Click = CpPress(C, "##worn", X, Y, W, RowHigh);
 		if (Row.Piece)
 		{
@@ -947,6 +797,14 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		{
 			C.Text(TextX, TextTop + 48.0f, 19.0f, Row.Piece->durability < 0.3f ? ColonyHud::Bad() : ColonyHud::TextDim(),
 				FString::Printf(TEXT("%s, %.0f%%"), *CpQuality(Row.Piece->quality), Row.Piece->durability * 100.0f));
+		}
+		if (bWornDown)
+		{
+			CpSmallButton(C, Mend, X + W - 76.0f, Y + RowHigh - 34.0f, 68.0f, 27.0f, TEXT("Repair"));
+			if (Mend.bLeft)
+			{
+				ShowInWorkshop(Row.Piece->item);
+			}
 		}
 		if (Click.bHovered)
 		{
@@ -1010,6 +868,7 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		const colony::DefId Def = View.carried[Slot];
 		const bool bInHands = Def.valid() && Def.value == View.weapon.value;
 		ImGui::PushID(2000 + Slot);
+		const FCpClick Bench = Def.valid() ? CpPress(C, "##bench", X + W - 70.0f, Y + 34.0f, 62.0f, 27.0f) : FCpClick();
 		const FCpClick Click = CpPress(C, "##weapon", X, Y, W, H);
 		if (CpDrop("CP_BAG", Dropped))
 		{
@@ -1030,6 +889,15 @@ void UCharacterProfileSubsystem::DrawGear(const FCpCanvas& C, const colony::Sim&
 		}
 		C.Icon(ItemIconTile::Get(World, Def), X + (W - 100.0f) * 0.5f, Y + 26.0f, 100.0f);
 		C.Text(X + 12.0f, Y + H - 34.0f, 21.0f, ItemTooltip::QualityColor(View.carriedQuality[Slot]), C.Fit(CpLabel(Sim, Def), 21.0f, W - 24.0f));
+		CpSmallButton(C, Bench, X + W - 70.0f, Y + 34.0f, 62.0f, 27.0f, TEXT("Bench"));
+		if (Bench.bHovered)
+		{
+			CpTip(TEXT("Workshop"), TEXT("Have it repaired, or an upgrade part fitted to a gun."));
+		}
+		if (Bench.bLeft)
+		{
+			ShowInWorkshop(View.carriedItem[Slot]);
+		}
 		if (Click.bHovered)
 		{
 			ItemTooltip::Show(World, Sim, View.carriedItem[Slot], TEXT("Right click: into the bag"), WeaponSlots[Slot]);
