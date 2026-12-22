@@ -775,8 +775,8 @@ void Sim::startScenario() {
 }
 
 // Whoever joins later wears what the first colonists do (makeScenarioColonist): what the scenario's pawn kind wears, else its
-// `colonistApparel`, and something warm in the cold. From the day the kind held the list everybody who joined came naked, and
-// froze in the first cold night (soak, 384 seed 12 day 3).
+// `colonistApparel`. From the day the kind held the list everybody who joined came naked, and froze in the first cold night
+// (soak, 384 seed 12 day 3).
 void Sim::dressJoiner(Entity pawn, uint64_t seed) {
     const Def* scenario = defs_->find("Scenarios", settings_.scenario);
     if (scenario == nullptr) {
@@ -802,9 +802,6 @@ void Sim::dressJoiner(Entity pawn, uint64_t seed) {
         if (item != kNoEntity && !apparel_->putOn(pawn, item, why)) {
             things_->destroy(item);
         }
-    }
-    if (!nudist) {
-        dressForCold(pawn);  // they walked here through this weather, as raiders and traders do
     }
 }
 
