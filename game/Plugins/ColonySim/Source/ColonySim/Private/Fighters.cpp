@@ -112,6 +112,7 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     const auto num = [&](const char* key, float& out) { out = static_cast<float>(def->number(key, out)); };
     const auto whole = [&](const char* key, int& out) { out = static_cast<int>(def->integer(key, out)); };
     whole("planEvery", r.planEvery);
+    whole("plansAtOnce", r.plansAtOnce);
     num("searchRadius", r.searchRadius);
     num("draftLeash", r.draftLeash);
     num("holdRadius", r.holdRadius);
@@ -211,6 +212,7 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     r.raidersHoldForFriends = def->flag("profiles.raiders.holdsForFriends", r.raidersHoldForFriends);
     r.throwEvery = std::max(1, r.throwEvery);
     r.planEvery = std::max(1, r.planEvery);
+    r.plansAtOnce = std::max(1, r.plansAtOnce);
     r.threats = std::clamp(r.threats, 1, kFightMaxThreats);
     r.refine = std::max(1, r.refine);
 }
@@ -654,6 +656,7 @@ void FighterSystem::step() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    spreadPlans();
     for (const Entity pawn : order_) {
         Fighter& f = reg.get<Fighter>(pawn);
         // Walked out past the map's edge or back (outland.md): that system walks it; it fights again once home.
@@ -701,10 +704,9 @@ void FighterSystem::step() {
             continue;
         }
         // Hand to hand, a new enemy swinging at it is answered at once, not at the next plan (lock-on.md).
-        if (now() < f.nextPlan && f.mode == FightMode::Fight && attackedByOther(pawn, f)) {
-            f.nextPlan = now();
-        }
-        if (now() >= f.nextPlan) {
+        const bool waits = awaitsPath(f);
+        const bool attacked = (now() < f.nextPlan || waits) && f.mode == FightMode::Fight && attackedByOther(pawn, f);
+        if (now() >= f.nextPlan ? !waits || attacked : attacked) {
             f.nextPlan = now() + rules_.planEvery;
             plan(pawn, f);
         }
@@ -712,6 +714,30 @@ void FighterSystem::step() {
         considerThrow(pawn, f);
         act(pawn, f);
         aiFocus(pawn, f);
+    }
+}
+
+void FighterSystem::spreadPlans() {
+    // Always room for everyone to plan in time, with some to spare.
+    const size_t most = std::max(static_cast<size_t>(rules_.plansAtOnce), order_.size() * 3 / (2 * static_cast<size_t>(rules_.planEvery)) + 1);
+    if (order_.size() <= most) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    due_.clear();
+    const auto fighters = reg.view<Fighter>();
+    for (const Entity pawn : order_) {
+        const Fighter& f = fighters.get<Fighter>(pawn);
+        if (now() >= f.nextPlan && now() >= f.dodgeUntil && !awaitsPath(f) && !health_.incapacitated(pawn)) {
+            due_.emplace_back(f.nextPlan, pawn);
+        }
+    }
+    if (due_.size() <= most) {
+        return;
+    }
+    std::sort(due_.begin(), due_.end());
+    for (size_t i = most; i < due_.size(); ++i) {
+        fighters.get<Fighter>(due_[i].second).nextPlan = now() + static_cast<int64_t>(i / most);
     }
 }
 
@@ -2002,6 +2028,9 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         }
         mover.walkTo(pos.x, pos.y, std::move(route));
         f.walk = 2;
+        if (now() >= f.nextPlan && f.mode == FightMode::Fight) {
+            f.nextPlan = now() + rules_.planEvery / 2;  // its plan waited for this path (awaitsPath): it goes a little way first
+        }
         combat_.setStance(pawn, Stance::Standing);
         return;
     }

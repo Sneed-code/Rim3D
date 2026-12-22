@@ -63,14 +63,17 @@ float slopeSpeedFactor(float slope) {
     return kMoveSlopeFactors[i] + (kMoveSlopeFactors[i + 1] - kMoveSlopeFactors[i]) * f;
 }
 
-float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int level) {
+namespace {
+
+// groundSpeedFactor with the water's depth already known on the ground level (walkSpeedFactor needs it as well).
+float moveGroundFactor(const Map& map, float x, float y, float bodyHeightM, int level, float depth) {
     const CellPos cell{std::clamp(static_cast<int>(std::floor(x)), 0, map.width() - 1),
                        std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), 0};
     const Terrain t = map.terrain(cell);
     if (level != 0) {
         // Upper storeys: a flooded floor slows like any water (docs/design/flood.md).
         const Terrain own = map.terrain(CellPos{cell.x, cell.y, level});
-        const WaterBand upper = waterBandFor(map.waterDepthAt(x, y, level), bodyHeightM);
+        const WaterBand upper = waterBandFor(depth, bodyHeightM);
         return upper >= WaterBand::Waist ? std::min(terrainSpeedFactor(own), waterSpeedFactor(upper)) : terrainSpeedFactor(own);
     }
     if (map.hasDeck(cell)) {
@@ -78,7 +81,7 @@ float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int
     }
     // Water by its depth against the body (docs/design/water.md): shallow water's cost to the waist,
     // chest-deep water's beyond, then swimming. Marsh and mud keep their own cost until the water is deeper.
-    const WaterBand band = waterBandFor(map.waterDepthAt(x, y, 0), bodyHeightM);
+    const WaterBand band = waterBandFor(depth, bodyHeightM);
     if (t == Terrain::Water || t == Terrain::ShallowWater) {
         return waterSpeedFactor(band == WaterBand::Dry ? WaterBand::Ankle : band);
     }
@@ -86,11 +89,18 @@ float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int
     return band >= WaterBand::Waist ? std::min(own, waterSpeedFactor(band)) : own;
 }
 
+}  // namespace
+
+float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int level) {
+    return moveGroundFactor(map, x, y, bodyHeightM, level, map.waterDepthAt(x, y, level));
+}
+
 float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM, int level) {
     const float rise = map.heightAt(x + dirX * 0.5f, y + dirY * 0.5f) - map.heightAt(x - dirX * 0.5f, y - dirY * 0.5f);
     // A swimmer floats: the bottom's slope does not slow it.
-    const float ground = groundSpeedFactor(map, x, y, bodyHeightM, level);
-    if (level == 0 && waterBandFor(map.waterDepthAt(x, y, 0), bodyHeightM) == WaterBand::Swimming) {
+    const float depth = map.waterDepthAt(x, y, level);
+    const float ground = moveGroundFactor(map, x, y, bodyHeightM, level, depth);
+    if (level == 0 && waterBandFor(depth, bodyHeightM) == WaterBand::Swimming) {
         return ground;
     }
     return ground * slopeSpeedFactor(rise);

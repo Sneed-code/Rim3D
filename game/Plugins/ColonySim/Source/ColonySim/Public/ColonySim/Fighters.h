@@ -179,6 +179,7 @@ COLONY_API Entity rescuerOf(const entt::registry& reg, Entity pawn);
 // cover-seeking AI to copy).
 struct FighterRules {
     int planEvery = 15;             // game seconds between re-plans (half a real second at 1x)
+    int plansAtOnce = 32;           // in a crowd, at most about this many of them re-plan in one step; the others wait a step or two
     float searchRadius = 10.0f;     // metres around the pawn it looks for a spot
     float draftLeash = 10.0f;       // a drafted colonist with no move order stays this close to where it was drafted
     float holdRadius = 2.0f;        // and this close to a move order's cell
@@ -549,6 +550,14 @@ private:
     std::vector<int32_t> slotOf_;
     void clearPawns();
     void indexPawns();
+    // More fighters due to plan this step than `plansAtOnce` (an army given one order, a side that saw a friend fall):
+    // the ones due longest go now, the others over the next steps. It also keeps them apart from then on.
+    void spreadPlans();
+    // It asked for the way to its spot and hasn't had it yet: it waits for it before it thinks again. In a crowd the way
+    // takes longer to come than a plan, and a fighter that changed its mind each time went to the back of the queue for
+    // ever and never moved (a commanded army stood about, 2026-12-22).
+    static bool awaitsPath(const Fighter& f) { return f.mode == FightMode::Fight && f.walk == 1; }
+    std::vector<std::pair<int64_t, Entity>> due_;  // its scratch
     std::vector<Candidate> candidates_;
     std::vector<CellPos> friendSpots_;   // scratch for one plan
     mutable std::vector<Entity> lineNear_;  // friendInLine's scratch: the pawns near enough a line for its traces

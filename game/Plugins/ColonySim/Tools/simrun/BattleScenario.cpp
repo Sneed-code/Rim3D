@@ -126,7 +126,7 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
     Fight sum;
     double peak = 0.0;
     int wins[2] = {0, 0};
-    std::printf("seed  steps  avg ms  peak s  p99 ms  worst ms (system)        plans avg/most  standing   downs  shots  cover%%  shot%%  suppress/flank/push%%  back%%  stuck  hash\n");
+    std::printf("seed  steps  avg ms  peak s  p99 ms  worst ms (system)        plans avg/most  standing   downs  shots  cover%%  shot%%  suppress/flank/push%%  back%%  stuck  path wait avg/most  hash\n");
     for (int k = 0; k < seeds; ++k) {
         const uint64_t seed = firstSeed + static_cast<uint64_t>(k);
         SimSettings settings;
@@ -221,13 +221,15 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
         std::vector<float> sorted = stepMs;
         std::sort(sorted.begin(), sorted.end());
         const double p99 = sorted.empty() ? 0.0 : static_cast<double>(sorted[sorted.size() * 99 / 100]);
-        std::printf("%4llu %6lld %7.2f %7.2f %7.2f %9.2f (%-12s)     %5.1f/%-4d %4d v %-4d %6d %6d %6.1f %6.1f     %5.1f/%4.1f/%4.1f     %5.1f %6d  %016llx\n",
+        const PathStats& paths = sim.pathfinder().stats();
+        std::printf("%4llu %6lld %7.2f %7.2f %7.2f %9.2f (%-12s)     %5.1f/%-4d %4d v %-4d %6d %6d %6.1f %6.1f     %5.1f/%4.1f/%4.1f     %5.1f %6d     %5.1f/%-5u  %016llx\n",
                     static_cast<unsigned long long>(seed), static_cast<long long>(fight.steps),
                     stepMs.empty() ? 0.0 : total / static_cast<double>(stepMs.size()), dearestSecond(stepMs), p99, static_cast<double>(worst), worstSystem.c_str(),
                     static_cast<double>(plans) / static_cast<double>(fight.steps), static_cast<int>(mostPlans),
                     fight.standing[0], fight.standing[1], fight.downs, fight.shots, percent(fight.covered, fight.gunmen),
                     percent(fight.canFire, fight.gunmen), percent(fight.roles[1], fight.samples), percent(fight.roles[2], fight.samples),
                     percent(fight.roles[3], fight.samples), percent(fight.fallingBack, fight.samples), fight.stuck,
+                    static_cast<double>(paths.waitedSteps) / static_cast<double>(std::max<uint64_t>(1, paths.searches)), paths.maxWaitSteps,
                     static_cast<unsigned long long>(sim.stateHash()));
         std::fflush(stdout);
         peak = std::max(peak, dearestSecond(stepMs));

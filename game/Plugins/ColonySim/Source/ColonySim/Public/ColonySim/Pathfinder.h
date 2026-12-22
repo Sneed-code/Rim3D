@@ -67,6 +67,7 @@ struct PathStats {
     uint64_t cellsExpanded = 0;
     uint64_t maxWorkInStep = 0;     // most work `update` did in one step
     uint32_t maxQueue = 0;          // most requests waiting at once
+    uint64_t waitedSteps = 0;       // `update` calls all the finished requests waited, together
     uint32_t maxWaitSteps = 0;      // most `update` calls a request waited for its answer
 };
 
@@ -95,6 +96,11 @@ public:
     // Work per step when the sim doesn't say otherwise: regions plus cells expanded. Measured at
     // 1 to 1.5 ms in the cloud (docs/design/pathfinding.md); sneed's PC should be faster.
     static constexpr int kDefaultBudget = 3000;
+    // A long queue (a big battle, where hundreds of fighters change places) gets more work a step, up to kCrowdMost times
+    // the budget: one more budget for every kCrowdQueue requests waiting (docs/design/big-battles.md).
+    static constexpr size_t kCrowdQueue = 16;
+    static constexpr size_t kCrowdMost = 5;
+    int crowdBudget(int budget) const { return budget * static_cast<int>(1 + (queue_.size() / kCrowdQueue < kCrowdMost - 1 ? queue_.size() / kCrowdQueue : kCrowdMost - 1)); }
     // RimWorld's 8 ticks a point of avoid grid over the 13 ticks of a cardinal step.
     static constexpr float kDefaultDangerCost = 8.0f / 13.0f;
 

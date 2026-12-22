@@ -169,6 +169,7 @@ void Pathfinder::finish(uint32_t slot, bool found) {
     if (found) {
         buildPath(r.path);
     }
+    stats_.waitedSteps += updates_ - r.askedAt;
     stats_.maxWaitSteps = std::max(stats_.maxWaitSteps, static_cast<uint32_t>(updates_ - r.askedAt));
 }
 
