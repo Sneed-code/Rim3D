@@ -134,7 +134,7 @@ public:
         for (const auto [patient, colonist, needs, pos] : reg.view<const Colonist, const Needs, const Position>().each()) {
             (void)colonist;
             if (patient != pawn && pos.level == at.level && needs.food < jobs.prisoners()->rules().feedBelow &&
-                jobs.feedablePatient(patient)) {
+                jobs.feedablePatient(patient) && !jobs.tooRiskyToReach(pawn, patient)) {
                 out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, prisonDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         }
