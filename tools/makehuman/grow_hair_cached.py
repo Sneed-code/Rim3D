@@ -64,7 +64,12 @@ def main():
     t0 = time.time()
     verts, tris, head, neck, keys, arms, bone_of = grow_hair.load_body(body_path, joints)
     geometry = hair_keys.geometry_key(verts, tris, head, neck, arms, bone_of, grow_hair.LAST_EYES)
-    code = hair_keys.sha(*(hair_keys.file_sha(os.path.join(HERE, f)) for f in ("grow_hair.py", "mh_hair_import.py")))
+    # Every module of ours grow_hair.py loaded (mh_hair_import.py, and any it imports later, such as a hair check).
+    ours = sorted({os.path.abspath(m.__file__) for m in list(sys.modules.values())
+                   if getattr(m, "__file__", None) and os.path.dirname(os.path.abspath(m.__file__)) == HERE}
+                  - {os.path.abspath(__file__), os.path.join(HERE, "hair_keys.py")})
+    code = hair_keys.sha(*(os.path.basename(f) + ":" + hair_keys.file_sha(f) for f in ours))
+    log("grown by", ", ".join(os.path.basename(f) for f in ours))
     mh_shared = {}
     if os.path.isdir(mh_dir):
         for f in sorted(os.listdir(mh_dir)):
