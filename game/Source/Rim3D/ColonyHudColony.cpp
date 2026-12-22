@@ -167,13 +167,13 @@ namespace
 
 void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 {
-	colony::Sim& Sim = *Bridge.GetSim();
+	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::DepartmentSystem& Departments = Sim.departments();
 	// The report walks the whole colony, so it is made once a second, and at once after an order.
 	const double Now = ImGui::GetTime();
 	if (!ColonyReportNow.IsValid() || Now - ColonyReportAt > 1.0 || ColonyReportGeneration != ContentGeneration)
 	{
-		ColonyReportNow = MakeShared<colony::ColonyReport>(colony::colonyReport(Sim));
+		ColonyReportNow = MakeShared<colony::ColonyReport>(colony::colonyReport(const_cast<colony::Sim&>(Sim)));  // it asks the job system to look for work, and changes nothing
 		ColonyReportAt = Now;
 		ColonyReportGeneration = ContentGeneration;
 	}
@@ -744,7 +744,8 @@ void UColonyHudSubsystem::DrawStockPage(const colony::Sim& Sim, float Scale)
 		ColonyTabHeader(TEXT("For every 10 people"), TEXT("The amount grows with the colony"));
 		ColonyTabHeader(TEXT("How it goes"), TEXT("A department with a good head looks at its stock more often"));
 		ColonyTabHeader(TEXT(""), TEXT(""));
-		for (const colony::StockOrder& Order : Stock.orders())
+		const std::vector<colony::StockOrder> Orders = Stock.orders();  // a copy: Remove takes one out at once while the game is paused
+		for (const colony::StockOrder& Order : Orders)
 		{
 			ImGui::PushID(static_cast<int32>(Order.id));
 			ImGui::TableNextRow();
