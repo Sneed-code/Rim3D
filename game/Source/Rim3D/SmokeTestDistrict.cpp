@@ -12,6 +12,7 @@ namespace
 {
 	// Well over the test map, so that its ground and plants are out of the picture.
 	const FVector DistrictSmokeOrigin(12500.0, 12500.0, 40000.0);
+	constexpr double DistrictSmokeReach = 272.0; // as on the city's own map of 384 m: half its diagonal
 }
 
 void USmokeTestSubsystem::BuildDistrictPhases()
@@ -45,7 +46,7 @@ void USmokeTestSubsystem::BuildDistrictPhases()
 		{
 			Sky->SetHourOverride(18.6f);
 		}
-		if (!District()->Show(TEXT("harbourside"), DistrictSmokeOrigin, 3))
+		if (!District()->Show(TEXT("harbourside"), DistrictSmokeOrigin, 3, DistrictSmokeReach))
 		{
 			Fail(TEXT("district_setup: the scene did not load"));
 		}
@@ -73,7 +74,7 @@ void USmokeTestSubsystem::BuildDistrictPhases()
 		Look.MeasureSeconds = 5.0f;
 		Look.Setup = [=, this]()
 		{
-			if (!District()->Show(TEXT("harbourside"), DistrictSmokeOrigin, Setting))
+			if (!District()->Show(TEXT("harbourside"), DistrictSmokeOrigin, Setting, DistrictSmokeReach))
 			{
 				Fail(TEXT("district: the scene did not load"));
 				return;

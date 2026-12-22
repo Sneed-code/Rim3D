@@ -1,5 +1,6 @@
 // What each graphics setting shows of a district. Low keeps every building, landmark and place and drops what only fills
 // them; Ultra shows all. The same pieces stay on every setting: a higher setting adds, it never swaps.
+#include <cmath>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -69,13 +70,17 @@ bool stays(float seed, float share) {
 
 float viewDistance(const std::string& mesh, Quality quality) { return tierOf(mesh).see[static_cast<int>(quality)]; }
 
-void applyDetail(Output& out, Quality quality) {
+void applyDetail(Output& out, Quality quality, Vec2 focus, double reach) {
     const int q = static_cast<int>(quality);
     for (auto it = out.pieces.begin(); it != out.pieces.end();) {
         const float share = tierOf(it->first).share[q];
         std::vector<Instance>& list = it->second;
         if (share < 1.0f) {
             std::erase_if(list, [&](const Instance& i) { return !stays(i.seed, share); });
+        }
+        const double see = tierOf(it->first).see[q];
+        if (reach > 0.0 && see > 0.0) {
+            std::erase_if(list, [&](const Instance& i) { return std::hypot(i.x - focus.x, i.y - focus.y) > reach + see; });
         }
         it = list.empty() ? out.pieces.erase(it) : std::next(it);
     }

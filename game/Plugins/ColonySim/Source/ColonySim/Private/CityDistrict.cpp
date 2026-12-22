@@ -277,7 +277,8 @@ void spreadSpires(Input& in) {
         for (int round = 0; round < 60; ++round) {
             for (std::size_t i = 0; i < sky.size(); ++i) {
                 Spire& s = sky[i];
-                double pull = 0.15 * ((i == tallest ? 9.0 : s.home) - s.angle);
+                // The next one towards the ringway comes out from behind it.
+                double pull = 0.15 * ((i == tallest ? 9.0 : i + 1 == tallest ? std::max(s.home, -2.0) : s.home) - s.angle);
                 for (std::size_t k = 0; k < sky.size(); ++k) {
                     const double gap = s.angle - sky[k].angle;
                     if (k != i && std::fabs(gap) < 7.5) {

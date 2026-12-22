@@ -331,12 +331,15 @@ def clock_tower(m, cx, cy, z0):
 
 # ---- towers -----------------------------------------------------------------------------------------------------------
 
-# Share of the height: how wide the shaft is, how far the feet spread, where the ribs part, how the top ends.
+# Share of the height: how wide the shaft is, how far the feet spread, where the ribs part, how the top ends. The feet stand
+# on a stepped building BASE of the height tall: from a square, roofs hide the bottom quarter of anything beyond them, and
+# the sweep of the feet is what makes these towers.
+BASE = .22
 TOWERS = [
-    dict(ribs=10, shaft=.118, foot=.400, part=.60, head=.72, crown="broken", horns=0, lean=.08, width=.90, open=3),
-    dict(ribs=8, shaft=.090, foot=.370, part=.66, head=.66, crown="broken", horns=3, lean=-.16, width=.88, open=2),
-    dict(ribs=10, shaft=.122, foot=.290, part=.50, head=.68, crown="broken", horns=0, lean=.12, width=.90, open=3),
-    dict(ribs=8, shaft=.092, foot=.260, part=.60, head=.74, crown="shelf", horns=0, lean=.24, width=.88, open=2),
+    dict(ribs=10, shaft=.096, foot=.225, part=.66, head=.76, crown="broken", horns=0, lean=.08, width=.90, open=3),
+    dict(ribs=8, shaft=.070, foot=.205, part=.70, head=.72, crown="broken", horns=3, lean=-.16, width=.88, open=2),
+    dict(ribs=10, shaft=.100, foot=.190, part=.60, head=.74, crown="broken", horns=0, lean=.12, width=.90, open=3),
+    dict(ribs=8, shaft=.074, foot=.180, part=.64, head=.78, crown="shelf", horns=0, lean=.24, width=.88, open=2),
 ]
 
 
@@ -358,21 +361,25 @@ def tower(kind):
     ends[tall] = min(.97, t["head"] + .11)  # one rib still stands almost to the top
     ends[(tall + 1) % N] = t["head"] + .07
 
+    def spread(z):
+        """1 where the feet stand, 0 where the ribs close up into the shaft."""
+        return min(1.0, max(0.0, 1 - (z - BASE) / (part - BASE)))
+
     def rad(z):
-        k = max(0.0, 1 - z / part)
-        rr = shaft + (foot - shaft) * (.4 * k ** 1.5 + .6 * k ** 3.2)
+        k = spread(z)
+        rr = shaft + (foot - shaft) * (.3 * k ** 1.5 + .7 * k ** 3.0)
         if t["crown"] == "shelf" and z > .5:
             rr += .55 * shaft * min(1.0, max(0, (z - .5) / .26)) ** 2.6
         return rr
 
     def frame(i, z):
-        a = phase + TAU * i / N + t["lean"] * max(0.0, 1 - z / part) ** 1.5
+        a = phase + TAU * i / N + t["lean"] * spread(z) ** 1.5
         return a, rad(z)
 
     def rib_pt(i, z, side, inset):
         """side -1..1 across the rib, inset metres behind its face; the face follows the shaft's curve higher up."""
         a, rr = frame(i, z)
-        narrow = 1 + .55 * max(0.0, 1 - z / part) ** .8
+        narrow = 1 + .22 * spread(z) ** .8
         off = side * hw * narrow * slim[i]
         bow = rr - math.sqrt(max(1.0, rr * rr - off * off))
         d = rr - bow - inset
@@ -380,15 +387,15 @@ def tower(kind):
 
     # Rib section: raised edges and a middle spine, sunk panels between them.
     section = [(-1, 13), (-1, 0), (-.78, -.6), (-.74, 2.6), (-.44, 2.6), (-.4, .2), (-.16, .2), (-.12, -2.0), (.12, -2.0), (.16, .2), (.4, .2), (.44, 2.6), (.74, 2.6), (.78, -.6), (1, 0), (1, 13)]
-    rows = 46
+    rows, foot_z = 40, BASE - .012
     for i in range(N):
         top = ends[i]
         for (s0, d0), (s1, d1) in zip(section, section[1:]):
-            m.grid(lambda u, v: rib_pt(i, v * top, s0 + (s1 - s0) * u, d0 + (d1 - d0) * u), 1, rows, "TOWERSHELL", smooth=False)
+            m.grid(lambda u, v: rib_pt(i, foot_z + v * (top - foot_z), s0 + (s1 - s0) * u, d0 + (d1 - d0) * u), 1, rows, "TOWERSHELL", smooth=False)
         m.face([rib_pt(i, top, s, d) for s, d in section], "TOWERSHELL")
         k = 0
         while k < 11:  # ledges and service slots break the long faces
-            z = r.uniform(.08, top - .03)
+            z = r.uniform(BASE + .04, top - .03)
             c = r.uniform(-.6, .6)
             w = r.uniform(.05, .2)
             q = [rib_pt(i, z + dz, c + dw, -.25) for dz, dw in ((0, -w), (0, w), (.004 + .02 * (k % 3 == 0), w), (.004 + .02 * (k % 3 == 0), -w))]
@@ -403,10 +410,10 @@ def tower(kind):
             m.bar((*p0[:2], top * H), (p0[0] + r.uniform(-1, 1), p0[1] + r.uniform(-1, 1), top * H + hh + r.uniform(3, 9)), .22, "TOWERFRAME")
     # Lit floors in the gaps; below the parting they step out in terraces.
     storey, seg = 3.8, 96
-    for k in range(int(H * (t["head"] - .02) / storey)):
+    for k in range(int(H * BASE / storey), int(H * (t["head"] - .02) / storey)):
         z = k * storey
         # The floors stay well inside the ribs at the foot, so the legs stand free like buttresses.
-        rr = min(rad(z / H) - 8.5, shaft * (1.0 + .7 * max(0.0, 1 - z / H / (part * .6)) ** 1.6) - 5.0)
+        rr = min(rad(z / H) - 8.5, shaft * (1.0 + .7 * max(0.0, spread(z / H) * 1.6 - .6) ** 1.6) - 5.0)
         a0 = [TAU * q / seg + phase for q in range(seg + 1)]
         ro = rr + (2.8 if k % 5 == 0 else .9)
         for q in range(seg):
@@ -419,7 +426,7 @@ def tower(kind):
     for q in range(0, 24):  # mullion piers up the shaft
         a = phase + TAU * q / 24
         rr = shaft - 8.0
-        m.box(rr * math.cos(a) - .7, rr * math.cos(a) + .7, rr * math.sin(a) - .7, rr * math.sin(a) + .7, H * part * .5, H * t["head"], "TOWERSHELL", skip="+z-z")
+        m.box(rr * math.cos(a) - .7, rr * math.cos(a) + .7, rr * math.sin(a) - .7, rr * math.sin(a) + .7, H * (BASE + .2), H * t["head"], "TOWERSHELL", skip="+z-z")
     crown(m, r, H, shaft, t, ends, phase, rib_pt)
     if t["horns"]:
         for q in range(t["horns"]):
@@ -438,15 +445,34 @@ def tower(kind):
             m.face([(out[0] * c[0][0], out[0] * c[0][1], z), (out[1] * c[1][0], out[1] * c[1][1], z), (out[1] * c[1][0], out[1] * c[1][1], z + 3), (out[0] * c[0][0], out[0] * c[0][1], z + 3)], "TOWERSHELL")
             m.face([(rr * .9 * c[0][0], rr * .9 * c[0][1], z - 16), (rr * .9 * c[1][0], rr * .9 * c[1][1], z - 16), (out[1] * c[1][0], out[1] * c[1][1], z), (out[0] * c[0][0], out[0] * c[0][1], z)], "TOWERSHELL")
     greens(m, r, H, shaft, foot, t, ends, rib_pt)
-    for lvl in range(3):  # terraces that carry the feet, their edges lit
-        rr = foot * (1.16 - .13 * lvl)
-        lathe(m, 0, 0, 7.5 * lvl, [(rr, 0), (rr, 1.2), (rr - 1.5, 1.2), (rr - 1.5, 5.4), (rr + .6, 5.4), (rr + .6, 7.2), (rr - 14, 7.5)], "PODIUM", 72)
-        for q in range(150):
-            if r.random() < .5:
-                a, w = TAU * q / 150, TAU * r.uniform(.2, .42) / 150
-                e = [((rr - 1.35) * math.cos(a + k * w), (rr - 1.35) * math.sin(a + k * w)) for k in (-1, 1)]
-                m.face([(*e[0], 7.5 * lvl + 1.7), (*e[1], 7.5 * lvl + 1.7), (*e[1], 7.5 * lvl + 4.4), (*e[0], 7.5 * lvl + 4.4)], "TERRACEGLOW")
+    podium(m, r, foot, H * BASE, storey)
     return m
+
+
+def podium(m, r, foot, height, storey):
+    """The building the feet stand on: steps of lit floors, each a little smaller, with deep slab edges, piers and gardens."""
+    cuts = [0, .34 + r.uniform(-.05, .05), .52 + r.uniform(-.04, .04), .80 + r.uniform(-.04, .04), 1]  # tall and short steps by turns
+    back = [1.42, 1.33, 1.21, 1.13]
+    for lvl in range(4):
+        rr, z, each = foot * back[lvl], cuts[lvl] * height, (cuts[lvl + 1] - cuts[lvl]) * height
+        lathe(m, 0, 0, z, [(rr, 0), (rr, 1.4), (rr - 3.0, 1.4), (rr - 3.0, each - 2.6), (rr + .8, each - 2.2), (rr + .8, each + .9), (rr - .4, each + .9), (rr - .4, each - .3), (rr - foot * .11, each)], "PODIUM", 72)
+        for q in range(72):
+            a0, a1 = TAU * q / 72, TAU * (q + 1) / 72
+            wide, floors = TAU * rr / 72 / 2.6, (each - 4.2) / storey
+            g = rr - 2.4
+            m.face([(g * math.cos(a0), g * math.sin(a0), z + 1.5), (g * math.cos(a1), g * math.sin(a1), z + 1.5), (g * math.cos(a1), g * math.sin(a1), z + each - 2.6),
+                    (g * math.cos(a0), g * math.sin(a0), z + each - 2.6)], "TOWERGLASS", uv=[(q * wide, lvl * 9), ((q + 1) * wide, lvl * 9), ((q + 1) * wide, lvl * 9 + floors), (q * wide, lvl * 9 + floors)])
+            if q % 2 == lvl % 2:  # piers between the bays
+                c, s, half = math.cos(a0), math.sin(a0), 1.1
+                p = [(rr * c - half * s, rr * s + half * c), ((rr - 3) * c - half * s, (rr - 3) * s + half * c), ((rr - 3) * c + half * s, (rr - 3) * s - half * c), (rr * c + half * s, rr * s - half * c)]
+                m.face([(*p[3], z + 1.4), (*p[0], z + 1.4), (*p[0], z + each - 2.2), (*p[3], z + each - 2.2)], "TOWERSHELL")
+                m.face([(*p[0], z + 1.4), (*p[1], z + 1.4), (*p[1], z + each - 2.2), (*p[0], z + each - 2.2)], "TOWERSHELL")
+                m.face([(*p[2], z + 1.4), (*p[3], z + 1.4), (*p[3], z + each - 2.2), (*p[2], z + each - 2.2)], "TOWERSHELL")
+            if r.random() < .5:  # strips of light along the terrace behind the parapet
+                w = TAU * r.uniform(.2, .42) / 72
+                k = rr - foot * .11 + .3
+                e = [(k * math.cos(a0 + d * w), k * math.sin(a0 + d * w)) for d in (-1, 1)]
+                m.face([(*e[0], z + each + .3), (*e[1], z + each + .3), (*e[1], z + each + 3.0), (*e[0], z + each + 3.0)], "TERRACEGLOW")
 
 
 def crown(m, r, H, shaft, t, ends, phase, rib_pt):
@@ -563,5 +589,5 @@ def greens(m, r, H, shaft, foot, t, ends, rib_pt):
     for _ in range(110):  # gardens on the terraces
         a = r.uniform(0, TAU)
         lvl = r.randrange(3)
-        d = foot * (1.14 - .13 * lvl) - r.uniform(0, 5)
-        bush(d * math.cos(a), d * math.sin(a), 7.5 * lvl + 7, r.uniform(1.4, 3.6))
+        d = foot * (1.40, 1.31, 1.19)[lvl] - r.uniform(0, 4)
+        bush(d * math.cos(a), d * math.sin(a), H * BASE * (.34, .52, .80)[lvl] + 1, r.uniform(1.4, 3.6))

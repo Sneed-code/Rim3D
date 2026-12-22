@@ -491,6 +491,11 @@ def tarp(seed):
                 x -= side * k * .1
         return x, y, z
     torn = [(r.uniform(.05, .95), r.uniform(0, .05), r.uniform(.01, .035)) for _ in range(6)]
+    for k in range(1, 12):  # cord ends still tied in the eyelets
+        if r.random() < .6:
+            x, y, z = fn((k - .5) / 12, .01)
+            ends = r.uniform(.06, .3)
+            m.tube([(x, y - .012, z), (x + r.uniform(-.02, .02), y - .03, z - ends * .5), (x + r.uniform(-.04, .04), y - .02, z - ends)], .0045, "ROPE", 4)
     m.grid(fn, 110, 90, "TARP", keep=lambda u, v: not any(abs(u - a) < c * (1 - v / .09) for a, _, c in torn if v < .08))
     return m
 

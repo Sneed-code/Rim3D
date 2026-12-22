@@ -99,7 +99,7 @@ void UDistrictSubsystem::FollowMap()
 	}
 	// The scene's focus is the middle of the map (colony::stampCity).
 	const float Middle = Viewed->map().width() * 0.5f;
-	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality);
+	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality, Middle * UE_DOUBLE_SQRT_2);
 	CityTile = Tile;  // after Show, which forgets them; also when it failed, so that it isn't tried every frame
 	CityQuality = Quality;
 }
@@ -148,7 +148,7 @@ UInstancedStaticMeshComponent* UDistrictSubsystem::AddKind(UStaticMesh* Mesh, fl
 	return Component;
 }
 
-bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality)
+bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach)
 {
 	namespace district = colony::district;
 	Hide();
@@ -172,7 +172,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	district::Output Out = district::build(In, Rules, Seed);
 	district::placeHighway(Json, Seed, Out);
 	const district::Quality Detail = static_cast<district::Quality>(FMath::Clamp(Quality, 0, 3));
-	district::applyDetail(Out, Detail);
+	district::applyDetail(Out, Detail, Rules.focus, Reach);
 	Stats.RulesMs = (FPlatformTime::Seconds() - Start) * 1000.0;
 
 	Stage = GetWorld()->SpawnActor<AActor>();
@@ -206,7 +206,9 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 			Data.Append({I.seed, I.style, I.lit});
 		}
 		const bool bAir = Base == TEXT("DX_Steam") || Base == TEXT("DX_VentSteam") || Base == TEXT("DX_MistBank") || Base == TEXT("DX_LightTrail");
-		UInstancedStaticMeshComponent* const Component = AddKind(Mesh, district::viewDistance(Key, Detail) * 100.0f, !bAir, Where, Data);
+		const float See = district::viewDistance(Key, Detail);
+		const bool bTrifle = Quality < 2 && See > 0.0f && See <= 40.0f; // bowls and baskets cast no shadow on the lower settings
+		UInstancedStaticMeshComponent* const Component = AddKind(Mesh, See * 100.0f, !bAir && !bTrifle, Where, Data);
 		const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
 		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
 		{

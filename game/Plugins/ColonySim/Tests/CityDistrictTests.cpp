@@ -294,6 +294,18 @@ TEST_CASE("a lower graphics setting only takes filling away") {
         all += list.size();
     }
     CHECK(before == all);  // ultra shows everything
+    // With a map's reach, only what could never be seen from it goes.
+    Output o = built();
+    applyDetail(o, Quality::Ultra, {}, 272.0);
+    std::size_t left = 0;
+    for (const auto& [mesh, list] : o.pieces) {
+        left += list.size();
+        const double see = viewDistance(mesh, Quality::Ultra);
+        for (const Instance& i : list) {
+            CHECK((see == 0.0 || std::hypot(i.x, i.y) <= 272.0 + see));
+        }
+    }
+    CHECK(left <= all);
     CHECK(viewDistance("DX_Tower0", Quality::Low) == 0.0f);
     CHECK(viewDistance("wooden_bowl_01", Quality::Low) < viewDistance("wooden_bowl_01", Quality::Ultra));
 }

@@ -29,7 +29,8 @@ Expect 5 to 8 rounds. The first two bring most of the likeness (layout, scale, l
 | Spires | 400 to 560 m, 1.0 to 1.8 km away, never closer than 7 degrees to each other as seen from a square |
 | Spire storey | 3.55 m; 130 storeys make 460 m |
 | Spire body | 6 or 7 broad pale ribs, dark lit floors showing between them (ribs cover about 70 % of the shaft) |
-| Spire flare | radius = shaft + (foot - shaft) x (0.55 k^1.5 + 0.45 k^3.2), k = 1 at the ground, 0 at 66 % of the height; foot is 3 x the shaft |
+| Spire flare | radius = shaft + (foot - shaft) x (0.3 k^1.5 + 0.7 k^3), k = 1 at 22 % of the height, 0 at 60 to 70 %; foot is 2 to 3 x the shaft |
+| Spire base | the lowest 22 % is a stepped, lit building of four uneven steps that the feet stand on |
 | Spire head | ribs end at different heights, a broken steel frame stands above them, vines hang from every edge |
 | Raised road | 18 m wide, underside about 13 m up, cross beams every 2 m, deep in the middle and thin at the edge |
 | Road pier | blunt slab 3 x 4.5 m that opens like a hand into the full road width over its top 4 m |
@@ -59,8 +60,11 @@ Recipe for any hard surface (`materials.py`, `stained_concrete` is the full exam
 6. Dirt or moss from the ground up, its edge broken by noise. Dust on top faces.
 7. Roughness from the scan, lower where it is wet.
 
-Wet paving: flagstones of 1.1 x 0.7 m, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
+Wet paving: flagstones of 0.72 x 0.46 m, joints 1.3 cm that wander by 2 to 3 cm (ruler-straight joints look like tiles), grit and moss in them, a few cracks, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
 weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor.
+Tarpaulins: straight sewn pieces (a third in another colour), dark seams, pale cracked fold lines every 54 cm but faint, soft creases, a stitched
+hem with brass eyelets and cord ends, mould specks. Random crackle cells look like reptile skin; use lines of a smooth noise instead.
+
 What finally gave the golden streaks: dark stones (albedo about 0.4 of the dry scan), many puddles a hand to a metre wide instead of a few
 big ones, each stone tilted a degree or two at random, a fine ripple outside the puddles only, and lamps LOW over the square (strings of
 bulbs wound round palm trunks 20 to 35 m in front of the camera). High lamps alone never do it. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
@@ -111,6 +115,8 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 
 - Many wide ribs, nearly touching, and a foot that sweeps out only in the lower 60 %. Few thin ribs look like a lighthouse.
 - Ribs get wider towards the ground. Lit floors show only in the two or three gaps. The broken frame on top is as wide as the shaft.
+- From a square, roofs hide everything under 8 degrees, which is the bottom quarter to third of a tower 1 km away. Moving the tower nearer
+  doesn't help (it only gets taller). Put its feet on a building a fifth of its height tall instead: then the sweep shows from everywhere.
 - Keep the houses between square and towers under about 8 degrees above the eye, or they hide the sweeping feet.
 - Housing between square and towers must be grey and pale. Brick-red plaster scans turn it into a dark wall.
 
@@ -140,7 +146,9 @@ only adds.
 | Real lamps near the camera (the rest only glow) | 16 | 48 | 128 | 320 |
 
 Models: four detail levels at 100, 45, 18 and 6 % of the triangles, used from 1, 0.45, 0.18 and 0.06 of the screen's height;
-solid pieces of more than 300 triangles use Nanite instead and need only the first.
+solid pieces of more than 300 triangles use Nanite instead and need only the first. Also a hard limit of 20,000, 5,000 and 800 triangles
+for the second, third and fourth (six times that for what is over 60 m): 6 % of a 77,000-triangle roof tank, eight thousand times over, cost
+more than all the towers. `cost.py` works out triangles, pieces and draws per setting without the game; run it after every round.
 
 ## 7. Checklist before showing a picture
 
@@ -161,12 +169,14 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
    materials by slot name only. Look at it with `piece_view.py`.
 2. A new surface is one line in `materials.py`. `export_kit.py --materials` writes its numbers to
    `data/city/district_materials.json`, and the Unreal materials are made from those same numbers.
+   A special look in the preview (stones, tarpaulins, lamps) must also be written into the masters in `DistrictArtCommandlet.cpp`, same round.
 3. `export_kit.py` makes the four detail levels, measures the solid shape (at most 12 convex parts of 24 corners, soft things
    and everything above 2.6 m left out) and adds the piece to `data/city/district_pieces.json`.
 4. Ready-made props with their own pictures go through `export_borrowed.py` the same way.
 5. Place it in `CityDistrictDress.cpp` or `CityDistrictRingway.cpp`, give it a line in `CityDistrictDetail.cpp` (a piece
    without one counts as small clutter and vanishes at 18 m on Low), and add a test when it must keep clear of something.
-6. The art step `district-art` and the smoke test `district` do the rest on the PC.
+   Models must carry their materials' names (`export_materials="EXPORT"`, never "PLACEHOLDER"); the exporter and the import both check.
+6. `pack.py` lists and packs what the PC needs. The art step `district-art` and the smoke test `district` do the rest on the PC.
 
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).

@@ -102,6 +102,17 @@ class Nodes:
         n.inputs["Roughness"].default_value = rough
         return n.outputs["Fac"] if "Fac" in n.outputs else n.outputs[0]
 
+    def wobble(self, vec, scale, by):
+        """A vector that wanders up to `by` metres either way."""
+        t = self.new("ShaderNodeTexNoise", noise_dimensions="3D")
+        self.link(vec, t.inputs["Vector"])
+        t.inputs["Scale"].default_value = scale
+        t.inputs["Detail"].default_value = 2.0
+        v = self.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        self.link(t.outputs["Color"], v.inputs[0])
+        v.inputs[1].default_value, v.inputs[2].default_value = (2 * by, 2 * by, 0), (-by, -by, 0)
+        return v.outputs[0]
+
     def ramp(self, f, lo, hi, a=0.0, b=1.0):
         n = self.new("ShaderNodeMapRange", clamp=True)
         self.set(n.inputs[0], f)
@@ -316,14 +327,27 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
     joint = None
     if slabs:  # flagstones: each its own shade and its own slight tilt, so reflections break up from stone to stone
         bt = n.new("ShaderNodeTexBrick", offset=.5)
-        n.link(p, bt.inputs["Vector"])
-        for k, v in (("Scale", 1.0), ("Mortar Size", .02), ("Mortar Smooth", .35), ("Brick Width", slabs[0]), ("Row Height", slabs[1]), ("Bias", 0.0)):
+        # Worn edges: the joint wanders a finger's width and corners are knocked off.
+        worn = n.mix(1.0, n.wobble(p, 2.6, .034), n.wobble(p, 13.0, .017), "ADD")
+        warp = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(p, warp.inputs[0])
+        n.link(worn, warp.inputs[1])
+        n.link(warp.outputs[0], bt.inputs["Vector"])
+        for k, v in (("Scale", 1.0), ("Mortar Size", .013), ("Mortar Smooth", .55), ("Brick Width", slabs[0]), ("Row Height", slabs[1]), ("Bias", 0.0)):
             bt.inputs[k].default_value = v
         n.set(bt.inputs["Color1"], (.62, .62, .62))
         n.set(bt.inputs["Color2"], (1.3, 1.26, 1.2))
         n.set(bt.inputs["Mortar"], (.1, .09, .08))
         col = n.mix(1.0, col, bt.outputs["Color"], "MULTIPLY")
-        joint = n.math("SUBTRACT", 1.0, bt.outputs["Fac"])
+        joint = bt.outputs["Fac"]
+        # Here and there a stone has cracked right through.
+        vor = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+        n.link(n.scale(warp.outputs[0], (.9, .9, .9)), vor.inputs["Vector"])
+        crack = n.math("MULTIPLY", n.ramp(vor.outputs["Distance"], .0, .006, 1.0, 0.0), n.ramp(n.noise(p, .55, 3, .6), .63, .66))
+        joint = n.math("MAXIMUM", joint, n.math("MULTIPLY", crack, .7))
+        # Grit and moss sit in the joints.
+        fill = n.mix(n.ramp(n.noise(p, .9, 4, .65), .47, .6), (.045, .04, .034), (.05, .062, .02))
+        col = n.mix(n.math("MULTIPLY", joint, .85), col, fill)
     # Puddles fill the low spots of the scan first.
     pools = n.noise(p, .34, 4, .55)
     if slabs:  # many small ones, a hand to a metre wide, in the hollows between the stones
@@ -355,7 +379,7 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
         b.inputs["Distance"].default_value = .035
         n.link(n.math("SUBTRACT", 1.0, n.math("MULTIPLY", puddle, .62)), b.inputs["Strength"])
         n.link(ripple, b.inputs["Normal"])
-        edge = n.bump(joint, 1.0, .05, b.outputs[0])
+        edge = n.bump(n.math("SUBTRACT", 1.0, joint), 1.0, .035, b.outputs[0])
         n.bsdf(col, rough, normal=edge, spec=.6)
         return
     n.bsdf(col, rough, normal=b.outputs[0], spec=.55)
@@ -370,19 +394,26 @@ def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
     col = n.mix(1.0, col, vc.outputs[0], "MULTIPLY")
     if tarp:
-        v = n.new("ShaderNodeTexVoronoi", distance="CHEBYCHEV")
-        n.link(n.scale(uv.outputs[0], (3.0, 2.3, 1)), v.inputs["Vector"])
-        v.inputs["Scale"].default_value = 1.0
-        v.inputs["Randomness"].default_value = .7
-        n.link(n.attr("seed"), v.inputs["W"]) if "W" in v.inputs and v.voronoi_dimensions == "4D" else None
+        # Sewn together from what was at hand: straight pieces, a third of them in another colour.
+        sheet = n.scale(uv.outputs[0], (3.24, 3.2, 1))  # metres on the sheet
+        warp = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(sheet, warp.inputs[0])
+        n.link(n.wobble(sheet, 1.7, .03), warp.inputs[1])
+        at = n.new("ShaderNodeSeparateXYZ")
+        n.link(warp.outputs[0], at.inputs[0])
+        cut = [n.math("ADD", n.math("DIVIDE", at.outputs[k], size), n.math("ADD", n.attr("seed"), .31 - .14 * k)) for k, size in enumerate((1.08, 1.4))]
+        which = n.new("ShaderNodeCombineXYZ")
+        for k in (0, 1):
+            n.link(n.math("FLOOR", cut[k]), which.inputs[k])
+        n.link(n.math("FLOOR", n.math("MULTIPLY", n.attr("seed"), 97.0)), which.inputs[2])
+        toss = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        n.link(which.outputs[0], toss.inputs["Vector"])
         sep = n.new("ShaderNodeSeparateColor")
-        n.link(v.outputs["Color"], sep.inputs[0])
-        patch = n.math("GREATER_THAN", sep.outputs[0], .5)
+        n.link(toss.outputs["Color"], sep.inputs[0])
         other = n.mix(n.math("GREATER_THAN", sep.outputs[1], .5), n.mix(n.math("GREATER_THAN", sep.outputs[2], .5), (.05, .13, .32), (.55, .34, .07)), n.mix(n.math("GREATER_THAN", sep.outputs[2], .5), (.4, .06, .04), (.2, .2, .19)))
-        col = n.mix(n.math("MULTIPLY", patch, .8), col, other)
-        ve = n.new("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
-        n.link(n.scale(uv.outputs[0], (3.0, 2.3, 1)), ve.inputs["Vector"])
-        ve.inputs["Randomness"].default_value = .7
+        col = n.mix(n.math("MULTIPLY", n.math("GREATER_THAN", sep.outputs[0], .66), .8), col, other)
+        rims = [n.math("MULTIPLY", n.math("SUBTRACT", .5, n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", cut[k]), .5))), size) for k, size in enumerate((1.08, 1.4))]
+        seam = n.ramp(n.math("MINIMUM", *rims), .004, .014, 1.0, 0.0)
     else:
         stripe = n.new("ShaderNodeTexWave", bands_direction="Y")
         n.link(n.scale(uv.outputs[0], (1, 5.5, 1)), stripe.inputs["Vector"])
@@ -392,10 +423,31 @@ def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
     stain = n.ramp(n.noise(p, 2.4, 6, .68), .42, .72)
     col = n.mix(n.math("MULTIPLY", stain, .75 if tarp else .35), col, (.2, .15, .1), "MULTIPLY")
     col = n.hue(col, .015, .2)
+    if tarp:
+        # A sheet that has been folded, patched and hung in the rain for years: seams, fold lines, a stitched hem with eyelets.
+        fold = n.math("MAXIMUM", *(n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", n.math("DIVIDE", at.outputs[k], .54)), .5)), .0, .03, 1.0, 0.0) for k in (0, 1)))
+        crease = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", n.noise(warp.outputs[0], 3.4, 2, .5), .5)), .0, .05, 1.0, 0.0)
+        side = n.new("ShaderNodeSeparateXYZ")
+        n.link(sheet, side.inputs[0])
+        rim = n.math("MINIMUM", n.math("MINIMUM", side.outputs[0], n.math("SUBTRACT", 3.24, side.outputs[0])), n.math("MINIMUM", side.outputs[1], n.math("SUBTRACT", 3.2, side.outputs[1])))
+        hem = n.ramp(rim, .055, .06, 1.0, 0.0)
+        along = n.math("SUBTRACT", n.math("FRACT", n.math("DIVIDE", side.outputs[0], .27)), .5)
+        ring = n.math("SQRT", n.math("ADD", n.math("POWER", n.math("MULTIPLY", along, .27), 2), n.math("POWER", n.math("SUBTRACT", side.outputs[1], .03), 2)))
+        eyelet, hole = n.ramp(ring, .014, .016, 1.0, 0.0), n.ramp(ring, .007, .009, 1.0, 0.0)
+        stitch = n.math("MULTIPLY", n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", rim, .05)), .002, .004, 1.0, 0.0), n.math("GREATER_THAN", n.math("FRACT", n.math("MULTIPLY", n.math("ADD", side.outputs[0], side.outputs[1]), 45.0)), .4))
+        col = n.mix(n.math("MULTIPLY", n.math("MAXIMUM", fold, n.math("MULTIPLY", crease, .25)), n.math("MULTIPLY", n.ramp(n.noise(p, 5.0, 4, .7), .44, .62), .32)), col, (.5, .46, .4))  # the colour has cracked off along the folds
+        col = n.mix(n.math("MULTIPLY", seam, .7), col, (.04, .035, .03))
+        mould = n.math("MULTIPLY", n.ramp(n.noise(p, 26.0, 3, .7), .6, .68), n.ramp(n.noise(p, 1.6, 3), .45, .62))
+        col = n.mix(n.math("MULTIPLY", mould, .75), col, (.03, .032, .02))
+        col = n.mix(n.math("MULTIPLY", hem, .45), col, (.1, .085, .065))
+        col = n.mix(n.math("MULTIPLY", stitch, .8), col, (.6, .55, .45))
+        col = n.mix(hole, n.mix(eyelet, col, (.42, .3, .13)), (.01, .01, .01))
     wr = n.ramp(n.noise(p, 3.0, 4), .4, .65, .22, .55) if tarp else rough
     nm = n.bump(lum(n, weave), .5, .004)
     if tarp:
         nm = n.bump(n.noise(p, 7.0, 5, .6), .35, .02, nm)
+        nm = n.bump(n.math("ADD", n.math("MULTIPLY", crease, .5), fold), .7, .012, nm)
+        nm = n.bump(n.math("ADD", n.math("ADD", hem, eyelet), seam), .8, .006, nm)
     s = n.bsdf(col, wr, normal=nm, spec=.5 if tarp else .2, finish=False)
     tr = n.new("ShaderNodeBsdfTranslucent")
     n.set(tr.inputs["Color"], n.mix(1.0, col, (1.6, 1.35, 1.1), "MULTIPLY"))
@@ -891,7 +943,7 @@ def build_all(night=1.0, wet=.6):
     stained_concrete("CONCDARK", "concrete_layers_02", "concrete_wall_008", .9, (.5, .46, .4), fine=6.0)
     glow("TERRACEGLOW", (1, .66, .36), 1.6 * e)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
-    ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(.86, .56))
+    ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(.72, .46))
     ground("ASPHALT", "worn_asphalt", 4.5, wet, "asphalt_02", dark=.6)
     ground("YARD", "cracked_concrete_wall", 4.0, wet * .7, "dirty_concrete")
     cloth("CLOTH", CLOTHS)

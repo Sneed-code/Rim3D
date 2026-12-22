@@ -1,6 +1,7 @@
 // Runs the city district rules (ColonySim/CityDistrict.h) on one or more layout tiles.
 // district --tile C4.json [--tile C3.json ...] [--highway hw.json] --focus X,Y [--radius 170] [--seed N] [--detail low|medium|high|ultra] --out placement.json
 //          [--fronts frontages.json]
+// district --scene data/city/scenes/harbourside.json --detail high --reach 272 --out placement.json   exactly what the game draws, highway and all
 // Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
 #include <cmath>
 #include <cstdio>
@@ -41,6 +42,8 @@ int main(int argc, char** argv) {
     std::string outPath;
     std::string frontsPath;
     std::string text;
+    std::string scene;
+    double reach = 0.0;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         const char* const v = argv[i + 1];
@@ -52,6 +55,12 @@ int main(int argc, char** argv) {
             if (!load(v, text) || !readHighway(text, in)) {
                 return 1;
             }
+        } else if (a == "--scene") {
+            if (!load(v, scene) || !readScene(scene, in, rules, seed)) {
+                return 1;
+            }
+        } else if (a == "--reach") {
+            reach = std::atof(v);
         } else if (a == "--focus") {
             const char* const comma = std::strchr(v, ',');
             rules.focus = {std::atof(v), comma ? std::atof(comma + 1) : 0.0};
@@ -82,13 +91,18 @@ int main(int argc, char** argv) {
         return 1;
     }
     Output o = build(in, rules, seed);
-    applyDetail(o, quality);
+    if (!scene.empty()) {
+        placeHighway(scene, seed, o);
+    }
+    applyDetail(o, quality, rules.focus, reach);
     json j;
     j["seed"] = seed;
+    j["lamps"] = lightBudget(quality);
     j["focus"] = {rules.focus.x, rules.focus.y};
     std::size_t count = 0;
     for (const auto& [mesh, list] : o.pieces) {
         json& a = j["pieces"][mesh] = json::array();
+        j["see"][mesh] = viewDistance(mesh, quality);
         for (const Instance& p : list) {
             a.push_back({r3(p.x), r3(p.y), r3(p.z), r3(p.yaw), r3(p.pitch), r3(p.roll), r3(p.sx), r3(p.sy), r3(p.sz), r3(p.seed), p.style, r3(p.lit)});
         }

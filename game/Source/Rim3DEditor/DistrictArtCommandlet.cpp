@@ -413,11 +413,48 @@ namespace
 		"c = lerp(c, c * float3(0.42, 0.36, 0.28), dirt * Grime);\n"
 		"float r = saturate(rough * RoughScale * (1.0 - 0.4 * drip * Drips));\n"
 		// Flagstones and what the rain left on them.
-		"float2 grid = p.xy / float2(0.86, 0.56); grid.x += 0.5 * frac(floor(grid.y) * 0.5) * 2.0;\n"
-		"float2 e = min(frac(grid), 1.0 - frac(grid)) * float2(0.86, 0.56);\n"
-		"float joint = (1.0 - smoothstep(0.008, 0.02, min(e.x, e.y))) * Slabs;\n"
+		// Worn edges: the joint wanders a finger's width and corners are knocked off; here and there a stone has cracked through.
+		"float2 stone = float2(0.72, 0.46);\n"
+		"float2 wander = (float2(Noise.Value(p * 2.6), Noise.Value(p * 2.6 + 5.0)) - 0.5) * 0.068 + (float2(Noise.Value(p * 13.0), Noise.Value(p * 13.0 + 5.0)) - 0.5) * 0.034;\n"
+		"float2 grid = (p.xy + wander * Slabs) / stone; grid.x += frac(floor(grid.y) * 0.5);\n"
+		"float2 e = min(frac(grid), 1.0 - frac(grid)) * stone;\n"
+		"float joint = (1.0 - smoothstep(0.004, 0.015, min(e.x, e.y))) * Slabs;\n"
+		"float crack = (1.0 - smoothstep(0.0, 0.02, abs(Noise.Value(p * 1.15 + float3(wander, 0) * 3.0) - 0.5))) * smoothstep(0.63, 0.66, Noise.Rough(p * 0.55 + 17.0));\n"
+		"joint = max(joint, crack * 0.7 * Slabs);\n"
 		"c *= lerp(1.0, 0.62 + 0.68 * Noise.Hash(float3(floor(grid), 5.0)), Slabs);\n"
-		"c = lerp(c, c * 0.15, joint);\n"
+		"c = lerp(c, lerp(float3(0.045, 0.04, 0.034), float3(0.05, 0.062, 0.02), smoothstep(0.47, 0.6, Noise.Rough(p * 0.9))), joint * 0.85);\n"
+		// An old tarpaulin: seams between its patches, cracked fold lines, crumples, a stitched hem with eyelets, mould.
+		"if (Sheet > 0.5) {\n"
+		"  float2 m = UV * float2(3.24, 3.2);\n"
+		"  float2 bend = m + (float2(Noise.Value(float3(m * 1.7, 1.0)), Noise.Value(float3(m * 1.7, 6.0))) - 0.5) * 0.06;\n"
+		"  float2 f = abs(frac(bend / 0.54) - 0.5);\n"
+		"  float fold = 1.0 - smoothstep(0.0, 0.03, min(f.x, f.y));\n"
+		"  float crease = 1.0 - smoothstep(0.0, 0.07, abs(Noise.Value(float3(bend * 4.6, 2.0)) - 0.5));\n"
+		"  float2 cut = bend / float2(1.08, 1.4) + float2(0.31, 0.17) + Seed; float2 piece = floor(cut);\n"
+		"  float2 edge = min(frac(cut), 1.0 - frac(cut)) * float2(1.08, 1.4);\n"
+		"  float other = Noise.Hash(float3(piece, floor(Seed * 97.0)));\n"
+		"  if (other > 0.66) { c = lerp(c, paints[(int)fmod(floor(other * 191.0), max(Colours, 1.0))] * (0.55 + 0.9 * dot(scan, 0.333)) * Vertex.rgb, 0.8); }\n"
+		"  float flaked = smoothstep(0.44, 0.62, Noise.Rough(p * 5.0)) * 0.32;\n"
+		"  c = lerp(c, float3(0.5, 0.46, 0.4), max(fold, crease * 0.25) * flaked);\n"
+		"  float seam = 1.0 - smoothstep(0.004, 0.014, min(edge.x, edge.y));\n"
+		"  c = lerp(c, float3(0.04, 0.035, 0.03), seam * 0.7);\n"
+		"  float stain = smoothstep(0.42, 0.72, Noise.Rough(p * 2.4));\n"
+		"  c = lerp(c, c * float3(0.2, 0.15, 0.1), stain * 0.75);\n"
+		"  float mould = smoothstep(0.6, 0.68, Noise.Rough(p * 26.0)) * smoothstep(0.45, 0.62, Noise.Rough(p * 1.6));\n"
+		"  c = lerp(c, float3(0.03, 0.032, 0.02), mould * 0.75);\n"
+		"  float rim = min(min(m.x, 3.24 - m.x), min(m.y, 3.2 - m.y));\n"
+		"  c = lerp(c, float3(0.1, 0.085, 0.065), (1.0 - smoothstep(0.055, 0.06, rim)) * 0.45);\n"
+		"  float stitch = (1.0 - smoothstep(0.002, 0.004, abs(rim - 0.05))) * step(0.4, frac((m.x + m.y) * 45.0));\n"
+		"  c = lerp(c, float3(0.6, 0.55, 0.45), stitch * 0.8);\n"
+		"  float ring = length(float2((frac(m.x / 0.27) - 0.5) * 0.27, m.y - 0.03));\n"
+		"  c = lerp(c, float3(0.42, 0.3, 0.13), 1.0 - smoothstep(0.014, 0.016, ring));\n"
+		"  c = lerp(c, 0.01, 1.0 - smoothstep(0.007, 0.009, ring));\n"
+		"  r = lerp(0.22, 0.55, smoothstep(0.4, 0.65, Noise.Rough(p * 3.0)));\n"
+		// Height to slope: how fast the folds and creases change across the sheet, turned back into the world by the surface itself.
+		"  float height = (fold + crease * 0.5) * 0.004 + (seam - Noise.Rough(p * 7.0)) * 0.004;\n"
+		"  float3 px = ddx(p); float3 py = ddy(p); float3 rx = cross(py, n); float3 ry = cross(n, px); float det = dot(px, rx);\n"
+		"  bent = normalize(abs(det) * bent - sign(det) * (ddx(height) * rx + ddy(height) * ry) * 0.8 + n * 1e-9);\n"
+		"}\n"
 		"float flat_ = smoothstep(0.7, 0.95, n.z);\n"
 		"float wet = Wet * flat_;\n"
 		// Between flagstones the pools are small and many; each stone lies a degree or two off level, so a lamp's streak jumps from one to the next.
@@ -429,7 +466,7 @@ namespace
 		"bent = lerp(bent, n + float3(Noise.Value(p * 3.2) - 0.5, Noise.Value(p * 3.2 + 9.0) - 0.5, 0) * 0.03, puddle * 0.85);\n"
 		"OutRough = r;\n"
 		"OutMetal = saturate(Metal * (1.0 - worn) * (1.0 - drip * Drips * 0.6));\n"
-		"OutNormal = normalize(bent);\n"
+		"OutNormal = normalize(bent) * Parameters.TwoSidedSign;\n" // cloth is seen from below too
 		"return saturate(c);\n");
 
 	UMaterial* DistrictArtSurface(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
@@ -467,6 +504,8 @@ namespace
 		Code.Scalar(TEXT("Moss"), 0.0f);
 		Code.Scalar(TEXT("Grime"), 0.5f);
 		Code.Scalar(TEXT("Slabs"), 0.0f);
+		Code.Scalar(TEXT("Sheet"), 0.0f);
+		Code.Add(TEXT("UV"), DistrictArtNode<UMaterialExpressionTextureCoordinate>(Material, -1000, Code.Row));
 		Code.Scalar(TEXT("Wet"), 0.0f);
 		Code.Scalar(TEXT("GroundZ"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
@@ -870,6 +909,12 @@ namespace
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);
 			const bool bGround = Kind == TEXT("ground");
 			Set(TEXT("Wet"), bGround ? DistrictArtNumberField(Row, TEXT("wet"), 0.6f) : 0.0f);
+			if (Kind == TEXT("cloth"))
+			{
+				Out->BasePropertyOverrides.bOverride_TwoSided = true; // roofs of cloth are seen from below
+				Out->BasePropertyOverrides.TwoSided = true;
+			}
+			Set(TEXT("Sheet"), Slot == TEXT("TARP") ? 1.0f : 0.0f);
 			Set(TEXT("Slabs"), Row.HasTypedField<EJson::Array>(TEXT("slabs")) ? 1.0f : 0.0f);
 		}
 		const TArray<TSharedPtr<FJsonValue>>* Palette = nullptr;

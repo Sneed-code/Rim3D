@@ -23,6 +23,7 @@ import kit  # noqa: E402
 import materials  # noqa: E402
 
 LEVELS = (1.0, .45, .18, .06)          # share of the triangles
+CAPS = (None, 20000, 5000, 800)         # and never more triangles than this; six times that for what is over 60 m
 SCREEN = (1.0, .45, .18, .06)          # used from this share of the screen's height, as in the plant library
 SOFT = {"LEAF", "CANOPY", "TOWERLEAF", "CLOTH", "TARP", "AWNING", "STEAM", "MISTBANK", "FLAME", "CABLE", "ROPE", "TASSEL", "GLOW", "TRAILWHITE",
         "TRAILRED", "TRAILBLUE", "GOODS", "FISH", "ICE"}
@@ -101,8 +102,12 @@ def solids(me):
     return [[round(c, 2) for p in pts for c in p] for _, pts in parts]
 
 
-def level(ob, share):
-    """A copy with about this share of the triangles; hard parts keep their outline, small parts go first."""
+def level(ob, k):
+    """Detail level k: a copy with about its share of the triangles; hard parts keep their outline, small parts go first."""
+    share = LEVELS[k]
+    want = share * len(ob.data.loop_triangles)
+    if CAPS[k]:
+        want = min(want, CAPS[k] * (6 if max(ob.dimensions) > 60 else 1))
     me = ob.data.copy()
     bm = bmesh.new()
     bm.from_mesh(me)
@@ -134,10 +139,9 @@ def level(ob, share):
     bm.free()
     out = bpy.data.objects.new(ob.name, me)
     bpy.context.scene.collection.objects.link(out)
-    want = share * len(ob.data.loop_triangles)
     if left > want * 1.05 and left > 60:
         mod = out.modifiers.new("d", "DECIMATE")
-        mod.ratio = max(.02, want / left)
+        mod.ratio = max(.002, want / left)
         dg = bpy.context.evaluated_depsgraph_get()
         small = bpy.data.meshes.new_from_object(out.evaluated_get(dg))
         out.modifiers.clear()
@@ -226,8 +230,8 @@ def main():
         bpy.context.view_layer.update()
         ob.data.calc_loop_triangles()
         tris = []
-        for i, share in enumerate(LEVELS):
-            low = level(ob, share)
+        for i in range(len(LEVELS)):
+            low = level(ob, i)
             low.data.calc_loop_triangles()
             tris.append(len(low.data.loop_triangles))
             export(low, os.path.join(a.out, "%s_LOD%d.glb" % (name, i)))

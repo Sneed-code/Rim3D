@@ -36,6 +36,9 @@ props, `people/`) and scans from `$RIM3D_SCANS`. None of these are in Git.
     python3 get_scans.py --out SCANS
     python3 scene.py --tile ... --highway hw.json --focus 2810,3610 --out data/city/scenes/harbourside.json
 
-KIT, BORROWED and SCANS go to `Rim3D_Codex/CityDistrict/kit`, `borrowed` and `scans` on the PC (about 0.9 GB). The art step
+    python3 pack.py --kit KIT --borrowed BORROWED --scans SCANS --out PACK      packs for the PC, lists data/city/district_files.json
+    python3 cost.py --tool build/district --scene ... --borrowed BORROWED/borrowed.json      triangles, pieces, draws per setting
+
+`pack.py --unpack` puts them into `Rim3D_Codex/CityDistrict/kit`, `borrowed` and `scans` on the PC (0.9 GB; `docs/setup/district-pc-test.md`). The art step
 `district-art` turns them into Unreal models and materials, `UDistrictSubsystem` draws a scene, and the smoke test `district`
 (Debug > City district) photographs it on all four graphics settings.

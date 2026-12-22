@@ -516,13 +516,14 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
-      "name": "district-art",
+      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
       "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
-      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json"],
+      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
       "raw": ["{codex}/CityDistrict"],
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/District"],
-      "run": [{"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
+      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
+              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
     },
     {
       "name": "wet-look",

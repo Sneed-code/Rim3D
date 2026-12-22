@@ -46,7 +46,7 @@ class RIM3D_API UDistrictSubsystem : public UTickableWorldSubsystem
 
 public:
 	/** Builds the scene with its focus at Origin (world cm). Quality 0..3; whatever was drawn before goes first. */
-	bool Show(const FString& Scene, const FVector& Origin, int32 Quality);
+	bool Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach = 0.0);
 	void Hide();
 	const FDistrictStats& GetStats() const { return Stats; }
 

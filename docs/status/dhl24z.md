@@ -26,6 +26,9 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
 - sneed 2026-12-22: the empire is spacer, not medieval, so no crowns. Out of shop names, a shop icon, a street mark, one street and the
   district "Crown Centre" (now Concord Core). The count's palace is planned as Concord Governance
   (`city-buildings.md`); the layout tools still call its plot `Palace`.
+- Last look pass: spires stand on lit stepped buildings so their sweeping feet show, tarpaulin roofs with seams, folds and hems, smaller stones
+  with worn joints. Far versions capped, pieces nobody can get near left out: triangles halved on High and Ultra.
+- **Ready for its first PC test: `docs/setup/district-pc-test.md`** (order, pack, cost, what only Unreal can prove).
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.

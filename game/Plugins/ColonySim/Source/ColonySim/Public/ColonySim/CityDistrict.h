@@ -194,7 +194,9 @@ COLONY_API bool placeHighway(const std::string& json, std::uint64_t seed, Output
 
 enum class Quality { Low, Medium, High, Ultra };
 // Takes away what a graphics setting does not show. Structure always stays; the same seed always loses the same pieces.
-COLONY_API void applyDetail(Output& out, Quality quality);
+// Drops what a setting does not show. With a reach (metres from the focus that a player can stand), also what nobody could ever
+// come close enough to see.
+COLONY_API void applyDetail(Output& out, Quality quality, Vec2 focus = {}, double reach = 0.0);
 // How far a piece is drawn, in metres; 0 = as far as one can see.
 COLONY_API float viewDistance(const std::string& mesh, Quality quality);
 // Real lights near the player; the rest only glow.

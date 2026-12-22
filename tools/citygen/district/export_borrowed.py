@@ -115,8 +115,8 @@ def main():
             if slot not in out["materials"]:
                 out["materials"][slot] = look(m, folder)
         tris = []
-        for i, share in enumerate(export_kit.LEVELS):
-            low = export_kit.level(ob, share)
+        for i in range(len(export_kit.LEVELS)):
+            low = export_kit.level(ob, i)
             low.data.calc_loop_triangles()
             tris.append(len(low.data.loop_triangles))
             export_kit.export(low, os.path.join(a.out, "%s_LOD%d.glb" % (name, i)))
