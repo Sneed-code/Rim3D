@@ -392,7 +392,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
         if (wp.variant == 2) {
             return;  // bricked up
         }
-        float x, y;
+        float x = 0.0f, y = 0.0f;
         sb.facePoint(face, along, fr, x, y);
         const float zs = kSrStorey * static_cast<float>(k) + 0.9f;
         if (sillLook < 2) {
@@ -413,7 +413,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
             const bool balc = balconyCol[static_cast<size_t>(i - 1)] && fr == 0 &&
                               b.pieces[static_cast<size_t>(widx)].variant != 2;
             if (balc) {
-                float x, y;
+                float x = 0.0f, y = 0.0f;
                 sb.facePoint(Face::Front, along, fr, x, y);
                 sb.add(Part::Balcony, cagedBalconies ? 1 : 0, Face::Front, k, x, y, kSrStorey * static_cast<float>(k), widx,
                        b.trimTint);
@@ -485,7 +485,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
         sb.add(Part::ParapetCorner, 0, Face::Left, s, 0.5f, fd - 0.5f, roofZ, -1, topTint);
     } else {
         // Eaves gutter along the back with an outlet at one end and a downpipe to the yard.
-        float x, y;
+        float x = 0.0f, y = 0.0f;
         for (int i = 1; i <= w - 2; ++i) {
             sb.facePoint(Face::Back, static_cast<float>(i) + 0.5f, 0, x, y);
             sb.add(Part::Gutter, 0, Face::Back, s, x, y, roofZ, wallAt[static_cast<size_t>(s - 1)].cells[2][static_cast<size_t>(i)], 0);
@@ -499,7 +499,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
     }
     // Front rainwater: a hopper through the parapet and a downpipe beside the corner the stair is not at.
     if (b.setback == 0) {
-        float x, y;
+        float x = 0.0f, y = 0.0f;
         sb.facePoint(Face::Front, stairLeft ? fw - 0.9f : 0.9f, 0, x, y);
         sb.add(Part::GutterOutlet, 0, Face::Front, s, x, y, roofZ, -1, 0);
         sb.add(Part::DownpipeShoe, 0, Face::Front, 0, x, y, 0.0f, -1, b.trimTint);
@@ -512,7 +512,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
     Rng clu = srStream(seed, kSrClutter);
     // Sign bands over every shop cell (one look per shop), blade signs at some shops' ends.
     {
-        float x, y;
+        float x = 0.0f, y = 0.0f;
         int lastShop = -1;
         int bandLook = 0;
         bool bandMissing = false;
@@ -551,7 +551,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
                 }
                 const Piece wp = b.pieces[static_cast<size_t>(idx)];
                 const float along = face == 0 ? static_cast<float>(i) + 0.5f : fw - (static_cast<float>(i) + 0.5f);
-                float x, y;
+                float x = 0.0f, y = 0.0f;
                 sb.facePoint(f, along, fr, x, y);
                 if (wp.part == Part::Wall && srChance(clu, face == 0 ? 0.35f : 0.5f)) {
                     sb.add(Part::AC, srChance(clu, 0.3f + 0.5f * g) ? 1 : 0, f, k, x, y,
@@ -564,7 +564,7 @@ Building generate(const Lot& lotIn, uint64_t seed, float grimeBias) {
     }
     // Cables: a bundle along the front at the first-floor line, dropping to a meter bank by the stair door.
     if (s > 1) {
-        float x, y;
+        float x = 0.0f, y = 0.0f;
         for (int i = 0; i < w; ++i) {
             sb.facePoint(Face::Front, static_cast<float>(i) + 0.5f, 0, x, y);
             sb.add(Part::CableRun, 0, Face::Front, 1, x, y - 0.12f, kSrStorey + 0.15f, -1, 0);
