@@ -32,3 +32,11 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
 - Hair smoke timeout 540 -> 840 s (last run 515 s).
 - Low ponytail (16% face cover standing still in test 3) is now a stiff rope like the braid, via the new
   assets/hair_physics.json (read only by the hair-grooms step: no regrow). Wind cap (100 cm/s) is still untested on the PC.
+
+## 2026-12-22: pre-flight before its slot
+
+- Main merged (640, 647, 667, 718, 720, 721). art_steps: 720's cached per-style hair-grow plus this PR's check_hair
+  input, --python-exit-code and the hair-check step (all hair regrows once, ~1 h, on 667's new bodies).
+- Smokes it triggers: load (reliable), newgame (reliable; timeout 480 -> 660 s, it took 440), hair (61 of 64 phases
+  passed in test 3; timeout 840 s). Hair checks are frame-rate safe: face cover is a median, the spin filter is per
+  second, hitches only drop airflow, never reset.
