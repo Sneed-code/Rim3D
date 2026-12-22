@@ -76,7 +76,8 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 14 | Butchering a kill where it lies | a crouch | FieldButcher |
 | 15 | Getting on and off a horse (asked for by the riding work) | nothing | MountHorse, DismountHorse |
 | 16 | Training an animal (points at the floor, palm up for stay, two pats) | OfferFeed | TrainAnimal |
-| 17 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+| 17 | Handing food or a thing over (`FeedPawn`, giving) | nothing | HandOver |
+| 18 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
 
 Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
 kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin
