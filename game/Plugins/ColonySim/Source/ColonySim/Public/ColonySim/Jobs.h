@@ -19,6 +19,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -1078,6 +1079,7 @@ private:
     void reserve(Entity pawn, const Job& job);
     void gatherBeside(Entity pawn, Job& job, Entity carried);
     void release(Entity pawn, const Job& job);
+    Entity claimantOf(const TargetKey& key, Entity leaving, Entity newcomer, int64_t newcomerStartedAt) const;
     void jobEvent(Entity pawn, const Job& job, bool started, const std::string& message);
     void pawnDid(Entity pawn, PawnAction action, Entity target);
 
@@ -1230,6 +1232,7 @@ private:
     SkillRules skillRules_;
     int manipulationIndex_ = -1;  // position of the Manipulation capacity in Health::capacities, or -1
     std::map<TargetKey, Entity> reservations_;  // follows from the jobs; rebuilt on load
+    std::set<TargetKey> contested_;             // targets that more than one job was on at once; rebuilt on load
     int64_t idleSeconds_ = 0;
     int64_t avoidSeconds_ = 0;
     int maxRepaths_ = 0;

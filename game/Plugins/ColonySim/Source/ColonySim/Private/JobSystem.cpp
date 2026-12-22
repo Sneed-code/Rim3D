@@ -892,7 +892,11 @@ void JobSystem::reserve(Entity pawn, const Job& job) {
     TargetKey keys[kMaxReservations];
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
-        reservations_[keys[i]] = pawn;
+        const auto [it, fresh] = reservations_.emplace(keys[i], pawn);
+        if (!fresh && it->second != pawn) {
+            contested_.insert(keys[i]);
+            it->second = claimantOf(keys[i], kNoEntity, pawn, job.startedAt);
+        }
     }
 }
 
@@ -901,10 +905,45 @@ void JobSystem::release(Entity pawn, const Job& job) {
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
         const auto it = reservations_.find(keys[i]);
-        if (it != reservations_.end() && it->second == pawn) {
+        if (it == reservations_.end() || it->second != pawn) {
+            continue;
+        }
+        // Another job on the same target gets the reservation back, as it would in a loaded game: without this a patient's bed
+        // was free for the taking once somebody else's job had passed over it (the soak runs, 100 people, seed 7 day 2).
+        const Entity next = contested_.count(keys[i]) != 0 ? claimantOf(keys[i], pawn, kNoEntity, 0) : kNoEntity;
+        if (next != kNoEntity) {
+            it->second = next;
+        } else {
             reservations_.erase(it);
+            contested_.erase(keys[i]);
         }
     }
+}
+
+// Who holds a target that more than one job is on: the job that started last, of two in the same second the later pawn. The
+// same rule as after a load. `newcomer` is about to start a job on it, `leaving` is letting go of it.
+Entity JobSystem::claimantOf(const TargetKey& key, Entity leaving, Entity newcomer, int64_t newcomerStartedAt) const {
+    Entity best = newcomer;
+    int64_t bestAt = newcomerStartedAt;
+    for (const auto [pawn, worker] : things_.registry().view<const Worker>().each()) {
+        if (pawn == leaving || pawn == newcomer) {
+            continue;
+        }
+        const int64_t at = worker.job.startedAt;
+        if (best != kNoEntity && (at < bestAt || (at == bestAt && pawn < best))) {
+            continue;
+        }
+        TargetKey held[kMaxReservations];
+        const int n = reservationsOf(worker.job, held);
+        for (int i = 0; i < n; ++i) {
+            if (!(held[i] < key) && !(key < held[i])) {
+                best = pawn;
+                bestAt = at;
+                break;
+            }
+        }
+    }
+    return best;
 }
 
 // A target in deadly heat is left alone (RimWorld's Danger.Deadly: more than 80 degrees past the pawn's safe range). Without
@@ -3239,6 +3278,7 @@ void JobSystem::forget(Entity thing) {
 bool JobSystem::afterLoad(std::string& error) {
     entt::registry& reg = things_.registry();
     reservations_.clear();
+    contested_.clear();
     std::vector<Entity> workers;
     for (const Entity pawn : reg.view<Worker>()) {
         workers.push_back(pawn);
@@ -3252,6 +3292,9 @@ bool JobSystem::afterLoad(std::string& error) {
             // Two jobs on one target can happen in play (reserve() lets the later one take over), so a file with
             // two is not a bad file: the job that started later keeps the reservation, as it did.
             const auto placed = reservations_.emplace(held[i], pawn);
+            if (!placed.second && placed.first->second != pawn) {
+                contested_.insert(held[i]);
+            }
             if (!placed.second && reg.get<Worker>(placed.first->second).job.startedAt <= job.startedAt) {
                 placed.first->second = pawn;
             }

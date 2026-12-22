@@ -1024,9 +1024,11 @@ public:
             return;
         }
         const Entity under = jobs.bedUnder(pawn);
-        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under))) {
-            // Already on a bed that will do: rest there.
-            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, cellOf(reg.get<Position>(pawn))});
+        const CellPos here = cellOf(reg.get<Position>(pawn));
+        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under)) && !jobs.bedOccupied(here, pawn) &&
+            !jobs.reservedByOther(JobTarget{kNoEntity, here}, pawn)) {
+            // Already on a bed that will do: rest there. Not on top of whoever lies in it (it may only be walking over it).
+            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, here});
             return;
         }
         Entity bed = kNoEntity;
