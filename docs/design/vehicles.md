@@ -39,4 +39,6 @@ Test: `Tests/Batch19Tests.cpp`.
 
 ## Not done
 
-- Bumps and jumps (it follows the ground), skids, passengers, carrying cargo, fuel, AI riders.
+- Bumps and jumps (it follows the ground), skids, carrying cargo, fuel.
+
+Passengers, AI drivers and shooting from vehicles: [riding.md](riding.md).

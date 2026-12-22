@@ -11,6 +11,7 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
 
@@ -876,6 +877,34 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** Climbing onto a horse, a motorcycle or into a vehicle, and off again (riding.md "Getting on and off"): a mocap clip held
+	 *  at the sim's moment, its way from where the pawn stood to the seat (or back) stretched to fit. `SeatHip` is the saddle's
+	 *  top, the frame the mount's. Says where the body stands and how much of the seat's own pose it is in (0 to 1). False:
+	 *  no clip, or not climbing. */
+	bool UpdateRideClimb(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location,
+		const FTransform& SeatFrame, const FVector& SeatHip, const FVector& SeatFoot, FVector& OutAt, float& OutYaw, float& OutSeated);
+	void PlayRideClimbClip(UAnimSequence* Clip);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RideClimbClip;
+	TWeakObjectPtr<class UAnimMontage> RideClimbMontage;
+	FVector RideClimbHips = FVector::ZeroVector;  // cm, world: the clip's hips off its root as last drawn (they fade with it)
+	float RideClimbYaw = 0.0f;                    // the way it faced as it began
+	int8 RideClimbShown = 0;
+	int32 RideClimbsPlayed = 0;
+	/** The seat it last sat on: getting off starts from there. Hip, feet and hands as UAircraftSubsystem::FRiderSeat. */
+	struct FLastSeat
+	{
+		bool bSet = false;
+		FTransform Frame;
+		FVector Hip = FVector::ZeroVector;
+		FVector Foot[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		FVector Hand[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	};
+	FLastSeat LastSeat;
+public:
+	/** Climbs on and off drawn with their clips so far, for smoke tests. */
+	int32 GetRideClimbsPlayed() const { return RideClimbsPlayed; }
+private:
 	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
 	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
 	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */
@@ -884,6 +913,16 @@ private:
 	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
 	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
 	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	/** The motion-capture clips of everyday life (docs/design/mocap-clips.md "In the game"): asks this pawn's MotionTrack which
+	 *  clip to show for the snapshot's motion, shows it at that moment and puts the body where the sim says (up to the
+	 *  bench, over the chair, along the bed). False when none is on: the older motions go on. */
+	bool UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
+	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	colony::MotionTrack MotionTrack;
+	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
+	uint32 MotionShown = 0;        // the track's serial the slot shows
+	float MoveLoopBlendOut = 0.25f;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> MoveLoopClip;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
@@ -904,6 +943,8 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
+	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);
@@ -970,6 +1011,8 @@ private:
 	/** The facing drawn (degrees): Yaw, through a damped spring, so a body the sim turns 30 degrees in a few frames
 	 *  starts and stops turning smoothly; and how fast it turns (degrees a second). */
 	float DrawnYaw = 0.0f;
+	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
+	float RideTwist = 0.0f;
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

@@ -1,0 +1,4186 @@
+{
+  "schemaVersion": 2,
+  "source": "Poly Haven (105 CC0 sets verified in ref/polyhaven_index.json), Quixel Megascans via Fab (48 4K sets verified in review/megascans_city.json, Fab Standard License Personal), ambientCG (4 CC0 sets for tactile paving and road lines), plus 1 procedural sacrificial thermoplastic paint mask.",
+  "swap": "Shares the exact loader schema of ref/terrain/terrain_textures.json: set any layer's \"source\" to \"local\" and place <layer>_color.jpg|png and <layer>_normal.jpg|png (DirectX normals) in game/Content/ThirdParty/StreetTextures/, then run the StreetMaterials/TerrainMaterials commandlet. Nothing else changes.",
+  "fields": "source: polyhaven, megascans, ambientcg, local, asset, or procedural. id: asset id on that source. tileMetres: metres per repeat. roughness: dry roughness (0 shiny to 1 matt). wetRoughness: rain-slick roughness. wetDarken: porous diffuse darkening fraction under monsoon rain.",
+  "layers": {
+    "asphalt_fresh_01": {
+      "source": "polyhaven",
+      "id": "clean_asphalt",
+      "tileMetres": 2.1,
+      "roughness": 0.72,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/clean_asphalt"
+    },
+    "asphalt_road_01": {
+      "source": "polyhaven",
+      "id": "asphalt_01",
+      "tileMetres": 2.1,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_01"
+    },
+    "asphalt_road_02": {
+      "source": "polyhaven",
+      "id": "asphalt_02",
+      "tileMetres": 3.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_02"
+    },
+    "asphalt_road_03": {
+      "source": "polyhaven",
+      "id": "asphalt_03",
+      "tileMetres": 2.05,
+      "roughness": 0.82,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_03"
+    },
+    "asphalt_road_04": {
+      "source": "polyhaven",
+      "id": "asphalt_04",
+      "tileMetres": 4.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_04"
+    },
+    "asphalt_road_05": {
+      "source": "polyhaven",
+      "id": "asphalt_05",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_05"
+    },
+    "asphalt_road_06": {
+      "source": "polyhaven",
+      "id": "asphalt_06",
+      "tileMetres": 3.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_06"
+    },
+    "asphalt_road_07": {
+      "source": "polyhaven",
+      "id": "asphalt_07",
+      "tileMetres": 2.5,
+      "roughness": 0.77,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_07"
+    },
+    "asphalt_worn_01": {
+      "source": "polyhaven",
+      "id": "worn_asphalt",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_asphalt"
+    },
+    "asphalt_pit_01": {
+      "source": "polyhaven",
+      "id": "asphalt_pit_lane",
+      "tileMetres": 2.0,
+      "roughness": 0.75,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_pit_lane"
+    },
+    "asphalt_floor_01": {
+      "source": "polyhaven",
+      "id": "asphalt_floor",
+      "tileMetres": 2.35,
+      "roughness": 0.74,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_floor"
+    },
+    "asphalt_track_01": {
+      "source": "polyhaven",
+      "id": "asphalt_track",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/asphalt_track"
+    },
+    "asphalt_cracked_01": {
+      "source": "polyhaven",
+      "id": "road_damaged",
+      "tileMetres": 2.2,
+      "roughness": 0.86,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/road_damaged"
+    },
+    "asphalt_cracked_02": {
+      "source": "polyhaven",
+      "id": "road_damaged_2",
+      "tileMetres": 2.2,
+      "roughness": 0.87,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/road_damaged_2"
+    },
+    "asphalt_patched_01": {
+      "source": "polyhaven",
+      "id": "road_damaged_clean",
+      "tileMetres": 2.2,
+      "roughness": 0.83,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/road_damaged_clean"
+    },
+    "asphalt_cobble_patch": {
+      "source": "polyhaven",
+      "id": "cobblestone_embedded_asphalt",
+      "tileMetres": 1.9,
+      "roughness": 0.85,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_embedded_asphalt"
+    },
+    "asphalt_tar_gravel": {
+      "source": "polyhaven",
+      "id": "tarred_gravel",
+      "tileMetres": 2.2,
+      "roughness": 0.88,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/tarred_gravel"
+    },
+    "asphalt_bitumen_patch": {
+      "source": "polyhaven",
+      "id": "bitumen",
+      "tileMetres": 4.0,
+      "roughness": 0.68,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/bitumen"
+    },
+    "concrete_slab_01": {
+      "source": "polyhaven",
+      "id": "concrete_floor",
+      "tileMetres": 2.1,
+      "roughness": 0.78,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor"
+    },
+    "concrete_slab_02": {
+      "source": "polyhaven",
+      "id": "concrete_floor_01",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_01"
+    },
+    "concrete_slab_03": {
+      "source": "polyhaven",
+      "id": "concrete_floor_02",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_02"
+    },
+    "concrete_slab_04": {
+      "source": "polyhaven",
+      "id": "concrete_floor_03",
+      "tileMetres": 2.5,
+      "roughness": 0.79,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_03"
+    },
+    "concrete_slab_worn_01": {
+      "source": "polyhaven",
+      "id": "concrete_floor_worn_001",
+      "tileMetres": 3.0,
+      "roughness": 0.83,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_worn_001"
+    },
+    "concrete_slab_worn_02": {
+      "source": "polyhaven",
+      "id": "concrete_floor_worn_02",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_worn_02"
+    },
+    "concrete_brushed_01": {
+      "source": "polyhaven",
+      "id": "brushed_concrete",
+      "tileMetres": 2.5,
+      "roughness": 0.76,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.29,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete"
+    },
+    "concrete_brushed_02": {
+      "source": "polyhaven",
+      "id": "brushed_concrete_2",
+      "tileMetres": 2.5,
+      "roughness": 0.78,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete_2"
+    },
+    "concrete_brushed_03": {
+      "source": "polyhaven",
+      "id": "brushed_concrete_03",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brushed_concrete_03"
+    },
+    "concrete_smooth_01": {
+      "source": "polyhaven",
+      "id": "smooth_concrete_floor",
+      "tileMetres": 2.0,
+      "roughness": 0.72,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/smooth_concrete_floor"
+    },
+    "deck_concrete_01": {
+      "source": "polyhaven",
+      "id": "hangar_concrete_floor",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/hangar_concrete_floor"
+    },
+    "deck_concrete_02": {
+      "source": "polyhaven",
+      "id": "anti_slip_concrete",
+      "tileMetres": 2.5,
+      "roughness": 0.82,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/anti_slip_concrete"
+    },
+    "deck_concrete_damaged_01": {
+      "source": "polyhaven",
+      "id": "concrete_floor_damaged_01",
+      "tileMetres": 4.0,
+      "roughness": 0.86,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_damaged_01"
+    },
+    "deck_concrete_damaged_02": {
+      "source": "polyhaven",
+      "id": "damaged_concrete_floor",
+      "tileMetres": 3.5,
+      "roughness": 0.85,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_concrete_floor"
+    },
+    "deck_concrete_damaged_03": {
+      "source": "polyhaven",
+      "id": "damaged_concrete_floor_02",
+      "tileMetres": 3.5,
+      "roughness": 0.87,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_concrete_floor_02"
+    },
+    "deck_concrete_cracked_01": {
+      "source": "polyhaven",
+      "id": "cracked_concrete",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cracked_concrete"
+    },
+    "deck_concrete_cracked_02": {
+      "source": "polyhaven",
+      "id": "cracked_concrete_02",
+      "tileMetres": 2.2,
+      "roughness": 0.86,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cracked_concrete_02"
+    },
+    "deck_concrete_moss": {
+      "source": "polyhaven",
+      "id": "concrete_moss",
+      "tileMetres": 3.0,
+      "roughness": 0.88,
+      "wetRoughness": 0.18,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_moss"
+    },
+    "paver_01": {
+      "source": "polyhaven",
+      "id": "pavement_01",
+      "tileMetres": 1.5,
+      "roughness": 0.78,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_01"
+    },
+    "paver_02": {
+      "source": "polyhaven",
+      "id": "pavement_02",
+      "tileMetres": 2.1,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_02"
+    },
+    "paver_03": {
+      "source": "polyhaven",
+      "id": "pavement_03",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_03"
+    },
+    "paver_04": {
+      "source": "polyhaven",
+      "id": "pavement_04",
+      "tileMetres": 3.1,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_04"
+    },
+    "paver_05": {
+      "source": "polyhaven",
+      "id": "pavement_05",
+      "tileMetres": 3.4,
+      "roughness": 0.8,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_05"
+    },
+    "paver_06": {
+      "source": "polyhaven",
+      "id": "pavement_06",
+      "tileMetres": 1.8,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/pavement_06"
+    },
+    "paver_concrete_01": {
+      "source": "polyhaven",
+      "id": "concrete_pavement",
+      "tileMetres": 1.8,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavement"
+    },
+    "paver_concrete_02": {
+      "source": "polyhaven",
+      "id": "concrete_pavement_02",
+      "tileMetres": 1.8,
+      "roughness": 0.8,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavement_02"
+    },
+    "paver_concrete_03": {
+      "source": "polyhaven",
+      "id": "concrete_pavers",
+      "tileMetres": 1.9,
+      "roughness": 0.81,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_pavers"
+    },
+    "paver_interlock_01": {
+      "source": "polyhaven",
+      "id": "interlocking_concrete_pavers",
+      "tileMetres": 1.8,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/interlocking_concrete_pavers"
+    },
+    "herringbone_01": {
+      "source": "polyhaven",
+      "id": "herringbone_pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/herringbone_pavement"
+    },
+    "herringbone_02": {
+      "source": "polyhaven",
+      "id": "herringbone_pavement_02",
+      "tileMetres": 2.5,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/herringbone_pavement_02"
+    },
+    "herringbone_03": {
+      "source": "polyhaven",
+      "id": "herringbone_pavement_03",
+      "tileMetres": 2.4,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/herringbone_pavement_03"
+    },
+    "herringbone_tile_01": {
+      "source": "polyhaven",
+      "id": "herringbone_concrete_tile",
+      "tileMetres": 1.8,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/herringbone_concrete_tile"
+    },
+    "brick_paver_01": {
+      "source": "polyhaven",
+      "id": "brick_pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.83,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_pavement"
+    },
+    "brick_paver_02": {
+      "source": "polyhaven",
+      "id": "brick_pavement_02",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_pavement_02"
+    },
+    "brick_paver_moss": {
+      "source": "polyhaven",
+      "id": "brick_moss_001",
+      "tileMetres": 2.24,
+      "roughness": 0.86,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_moss_001"
+    },
+    "paver_worn_pattern": {
+      "source": "polyhaven",
+      "id": "worn_patterned_pavers",
+      "tileMetres": 1.95,
+      "roughness": 0.84,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_patterned_pavers"
+    },
+    "cobble_01": {
+      "source": "polyhaven",
+      "id": "cobblestone_01",
+      "tileMetres": 2.4,
+      "roughness": 0.76,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_01"
+    },
+    "cobble_02": {
+      "source": "polyhaven",
+      "id": "cobblestone_02",
+      "tileMetres": 1.8,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_02"
+    },
+    "cobble_03": {
+      "source": "polyhaven",
+      "id": "cobblestone_03",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_03"
+    },
+    "cobble_04": {
+      "source": "polyhaven",
+      "id": "cobblestone_04",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_04"
+    },
+    "cobble_05": {
+      "source": "polyhaven",
+      "id": "cobblestone_05",
+      "tileMetres": 2.4,
+      "roughness": 0.8,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_05"
+    },
+    "cobble_floor_01": {
+      "source": "polyhaven",
+      "id": "cobblestone_floor_01",
+      "tileMetres": 2.0,
+      "roughness": 0.75,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_floor_01"
+    },
+    "cobble_floor_02": {
+      "source": "polyhaven",
+      "id": "cobblestone_floor_02",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_floor_02"
+    },
+    "cobble_floor_05": {
+      "source": "polyhaven",
+      "id": "cobblestone_floor_05",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_floor_05"
+    },
+    "cobble_pavement_01": {
+      "source": "polyhaven",
+      "id": "cobblestone_pavement",
+      "tileMetres": 2.5,
+      "roughness": 0.79,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cobblestone_pavement"
+    },
+    "cobble_mossy_01": {
+      "source": "polyhaven",
+      "id": "mossy_cobblestone",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mossy_cobblestone"
+    },
+    "granite_plaza_01": {
+      "source": "polyhaven",
+      "id": "granite_tile",
+      "tileMetres": 2.3,
+      "roughness": 0.68,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/granite_tile"
+    },
+    "granite_plaza_02": {
+      "source": "polyhaven",
+      "id": "granite_tile_02",
+      "tileMetres": 1.9,
+      "roughness": 0.7,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/granite_tile_02"
+    },
+    "granite_plaza_03": {
+      "source": "polyhaven",
+      "id": "granite_tile_03",
+      "tileMetres": 1.8,
+      "roughness": 0.72,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/granite_tile_03"
+    },
+    "granite_plaza_04": {
+      "source": "polyhaven",
+      "id": "granite_tile_04",
+      "tileMetres": 2.0,
+      "roughness": 0.69,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.3,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/granite_tile_04"
+    },
+    "slate_plaza_01": {
+      "source": "polyhaven",
+      "id": "slate_floor",
+      "tileMetres": 2.3,
+      "roughness": 0.72,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/slate_floor"
+    },
+    "slate_plaza_02": {
+      "source": "polyhaven",
+      "id": "slate_floor_02",
+      "tileMetres": 2.0,
+      "roughness": 0.74,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/slate_floor_02"
+    },
+    "terrazzo_01": {
+      "source": "polyhaven",
+      "id": "terrazzo_tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.62,
+      "wetRoughness": 0.07,
+      "wetDarken": 0.25,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/terrazzo_tiles"
+    },
+    "marble_civic_01": {
+      "source": "polyhaven",
+      "id": "marble_tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.56,
+      "wetRoughness": 0.06,
+      "wetDarken": 0.22,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_tiles"
+    },
+    "marble_mosaic_01": {
+      "source": "polyhaven",
+      "id": "marble_mosaic_tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.6,
+      "wetRoughness": 0.07,
+      "wetDarken": 0.24,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_mosaic_tiles"
+    },
+    "stone_flag_01": {
+      "source": "polyhaven",
+      "id": "slab_tiles",
+      "tileMetres": 2.4,
+      "roughness": 0.74,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/slab_tiles"
+    },
+    "quay_seaworn_01": {
+      "source": "polyhaven",
+      "id": "seaworn_stone_tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/seaworn_stone_tiles"
+    },
+    "quay_seaworn_02": {
+      "source": "polyhaven",
+      "id": "seaworn_sandstone_brick",
+      "tileMetres": 1.7,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/seaworn_sandstone_brick"
+    },
+    "quay_coral_01": {
+      "source": "polyhaven",
+      "id": "coral_stone_wall",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coral_stone_wall"
+    },
+    "quay_sandstone_01": {
+      "source": "polyhaven",
+      "id": "sandstone_blocks_04",
+      "tileMetres": 3.0,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/sandstone_blocks_04"
+    },
+    "quay_volcanic_01": {
+      "source": "polyhaven",
+      "id": "volcanic_rock_tiles",
+      "tileMetres": 1.8,
+      "roughness": 0.75,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/volcanic_rock_tiles"
+    },
+    "quay_monastery_01": {
+      "source": "polyhaven",
+      "id": "monastery_stone_floor",
+      "tileMetres": 1.8,
+      "roughness": 0.79,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/monastery_stone_floor"
+    },
+    "kerb_granite_01": {
+      "source": "polyhaven",
+      "id": "granite_wall",
+      "tileMetres": 1.9,
+      "roughness": 0.74,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/granite_wall"
+    },
+    "kerb_concrete_01": {
+      "source": "polyhaven",
+      "id": "rough_concrete",
+      "tileMetres": 1.5,
+      "roughness": 0.82,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.33,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rough_concrete"
+    },
+    "kerb_concrete_02": {
+      "source": "polyhaven",
+      "id": "concrete_layers",
+      "tileMetres": 1.5,
+      "roughness": 0.8,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_layers"
+    },
+    "kerb_concrete_03": {
+      "source": "polyhaven",
+      "id": "concrete_layers_02",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.32,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_layers_02"
+    },
+    "kerb_chipped_01": {
+      "source": "polyhaven",
+      "id": "chipped_concrete",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/chipped_concrete"
+    },
+    "kerb_slab_01": {
+      "source": "polyhaven",
+      "id": "concrete_slab_wall",
+      "tileMetres": 2.3,
+      "roughness": 0.79,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.31,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_slab_wall"
+    },
+    "gutter_channel_01": {
+      "source": "polyhaven",
+      "id": "gravel_concrete",
+      "tileMetres": 2.1,
+      "roughness": 0.82,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/gravel_concrete"
+    },
+    "gutter_channel_02": {
+      "source": "polyhaven",
+      "id": "gravel_embedded_concrete",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/gravel_embedded_concrete"
+    },
+    "gutter_scuffed_01": {
+      "source": "polyhaven",
+      "id": "scuffed_cement",
+      "tileMetres": 1.6,
+      "roughness": 0.8,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/scuffed_cement"
+    },
+    "grate_rusty_01": {
+      "source": "polyhaven",
+      "id": "metal_grate_rusty",
+      "tileMetres": 1.0,
+      "roughness": 0.62,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.22,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_grate_rusty"
+    },
+    "grate_grid_01": {
+      "source": "polyhaven",
+      "id": "rusty_metal_grid",
+      "tileMetres": 1.2,
+      "roughness": 0.64,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.22,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rusty_metal_grid"
+    },
+    "manhole_plate_01": {
+      "source": "polyhaven",
+      "id": "metal_plate_02",
+      "tileMetres": 1.2,
+      "roughness": 0.55,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.2,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/metal_plate_02"
+    },
+    "boardwalk_deck_01": {
+      "source": "polyhaven",
+      "id": "wood_floor_deck",
+      "tileMetres": 1.8,
+      "roughness": 0.78,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wood_floor_deck"
+    },
+    "boardwalk_worn_01": {
+      "source": "polyhaven",
+      "id": "wood_floor_worn",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wood_floor_worn"
+    },
+    "boardwalk_weathered_01": {
+      "source": "polyhaven",
+      "id": "weathered_planks",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/weathered_planks"
+    },
+    "boardwalk_brown_01": {
+      "source": "polyhaven",
+      "id": "weathered_brown_planks",
+      "tileMetres": 1.8,
+      "roughness": 0.83,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/weathered_brown_planks"
+    },
+    "boardwalk_old_01": {
+      "source": "polyhaven",
+      "id": "old_planks_02",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "wetRoughness": 0.17,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/old_planks_02"
+    },
+    "boardwalk_dark_01": {
+      "source": "polyhaven",
+      "id": "dark_wooden_planks",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_wooden_planks"
+    },
+    "track_gravel_01": {
+      "source": "polyhaven",
+      "id": "gravel_road",
+      "tileMetres": 2.0,
+      "roughness": 0.89,
+      "wetRoughness": 0.24,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/gravel_road"
+    },
+    "track_gravel_02": {
+      "source": "polyhaven",
+      "id": "gravel_floor",
+      "tileMetres": 2.2,
+      "roughness": 0.9,
+      "wetRoughness": 0.25,
+      "wetDarken": 0.34,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/gravel_floor"
+    },
+    "track_dirt_01": {
+      "source": "polyhaven",
+      "id": "stony_dirt_path",
+      "tileMetres": 2.2,
+      "roughness": 0.91,
+      "wetRoughness": 0.26,
+      "wetDarken": 0.35,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/stony_dirt_path"
+    },
+    "track_muddy_01": {
+      "source": "polyhaven",
+      "id": "muddy_tracks",
+      "tileMetres": 2.2,
+      "roughness": 0.7,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.36,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/muddy_tracks"
+    },
+    "tactile_antiskid_01": {
+      "source": "polyhaven",
+      "id": "anti_skid_tiles",
+      "tileMetres": 1.8,
+      "roughness": 0.76,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/anti_skid_tiles"
+    },
+    "tactile_dashed_01": {
+      "source": "polyhaven",
+      "id": "dashed_anti_skid_tiles",
+      "tileMetres": 1.8,
+      "roughness": 0.77,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.26,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dashed_anti_skid_tiles"
+    },
+    "tactile_studs_01": {
+      "source": "ambientcg",
+      "id": "TactilePaving001",
+      "tileMetres": 1.2,
+      "roughness": 0.75,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.25,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=TactilePaving001_2K-JPG.zip",
+      "note": "ambientCG CC0 tactile blister paving; validate archive on cloud fetch"
+    },
+    "tactile_ribs_01": {
+      "source": "ambientcg",
+      "id": "TactilePaving004",
+      "tileMetres": 1.2,
+      "roughness": 0.76,
+      "wetRoughness": 0.15,
+      "wetDarken": 0.25,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=TactilePaving004_2K-JPG.zip",
+      "note": "ambientCG CC0 tactile directional ribs; validate archive on cloud fetch"
+    },
+    "marking_dashed_white": {
+      "source": "ambientcg",
+      "id": "RoadLines011",
+      "tileMetres": 3.0,
+      "roughness": 0.58,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.18,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=RoadLines011_2K-JPG.zip",
+      "note": "ambientCG CC0 dashed white road line; validate archive on cloud fetch"
+    },
+    "marking_double_yellow": {
+      "source": "ambientcg",
+      "id": "RoadLines030A",
+      "tileMetres": 3.0,
+      "roughness": 0.6,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.18,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=RoadLines030A_2K-JPG.zip",
+      "note": "ambientCG CC0 double yellow centre line; validate archive on cloud fetch"
+    },
+    "marking_brick_zebra": {
+      "source": "polyhaven",
+      "id": "brick_crosswalk",
+      "tileMetres": 1.9,
+      "roughness": 0.78,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.28,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_crosswalk"
+    },
+    "marking_thermoplastic_worn": {
+      "source": "procedural",
+      "id": "proc_thermoplastic_paint_wear",
+      "tileMetres": 2.0,
+      "roughness": 0.55,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.15,
+      "maps": [
+        "Diffuse",
+        "Rough",
+        "Alpha"
+      ],
+      "licence": "ours",
+      "note": "Procedural sacrificial 3 mm thermoplastic paint chipped by wheel-track wear (no photo scan covers custom lane/stop-bar/zebra wear masks)"
+    },
+    "ms_asphalt_fresh": {
+      "source": "megascans",
+      "id": "sfrofg0a",
+      "name": "Asphalt Fresh",
+      "tileMetres": 2.2,
+      "roughness": 0.72,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#24211D",
+      "path": "Megascans/urban_surface/asphalt_fresh_sfrofg0a_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_road_01": {
+      "source": "megascans",
+      "id": "rh0ribp0",
+      "name": "Road Asphalt",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#34302B",
+      "path": "Megascans/urban_surface/road_asphalt_rh0ribp0_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_road_02": {
+      "source": "megascans",
+      "id": "rltw3fp0",
+      "name": "Asphalt Road",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#51483D",
+      "path": "Megascans/urban_surface/asphalt_road_rltw3fp0_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_road_03": {
+      "source": "megascans",
+      "id": "rltw3lp0",
+      "name": "Asphalt Road",
+      "tileMetres": 2.0,
+      "roughness": 0.81,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#50463B",
+      "path": "Megascans/urban_surface/asphalt_road_rltw3lp0_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_fine_01": {
+      "source": "megascans",
+      "id": "tiggcjdo",
+      "name": "Asphalt Road",
+      "tileMetres": 2.2,
+      "roughness": 0.75,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/asphalt_road_tiggcjdo_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_fine_02": {
+      "source": "megascans",
+      "id": "tigkfb3o",
+      "name": "Asphalt Road",
+      "tileMetres": 2.2,
+      "roughness": 0.76,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/asphalt_road_tigkfb3o_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_dark": {
+      "source": "megascans",
+      "id": "sk0mci2c",
+      "name": "Asphalt",
+      "tileMetres": 2.4,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#342D25",
+      "path": "Megascans/urban_surface/asphalt_sk0mci2c_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_dried_01": {
+      "source": "megascans",
+      "id": "tjmnbdmcw",
+      "name": "Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/asphalt_tjmnbdmcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_dried_02": {
+      "source": "megascans",
+      "id": "tkdhffqaw",
+      "name": "Dried Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#474541",
+      "path": "Megascans/urban_surface/dried_asphalt_tkdhffqaw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_striped": {
+      "source": "megascans",
+      "id": "ufoidcskw",
+      "name": "Striped Asphalt",
+      "tileMetres": 2.5,
+      "roughness": 0.77,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/striped_asphalt_ufoidcskw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_01": {
+      "source": "megascans",
+      "id": "sivodcfa",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.84,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#4D4741",
+      "path": "Megascans/urban_surface/cracked_asphalt_sivodcfa_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_02": {
+      "source": "megascans",
+      "id": "tjmgfelew",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.85,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_tjmgfelew_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_03": {
+      "source": "megascans",
+      "id": "tlomaeady",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.85,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_tlomaeady_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_04": {
+      "source": "megascans",
+      "id": "ugemahdkw",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.4,
+      "roughness": 0.84,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_ugemahdkw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_05": {
+      "source": "megascans",
+      "id": "vi4hcfo",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_vi4hcfo_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_06": {
+      "source": "megascans",
+      "id": "viucdag",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.85,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_viucdag_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_asphalt_cracked_07": {
+      "source": "megascans",
+      "id": "vizbcj2",
+      "name": "Cracked Asphalt",
+      "tileMetres": 2.2,
+      "roughness": 0.86,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.36,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/cracked_asphalt_vizbcj2_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_airfield": {
+      "source": "megascans",
+      "id": "tlpmfakl",
+      "name": "Airfield Concrete Floor",
+      "tileMetres": 2.5,
+      "roughness": 0.78,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.3,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/airfield_concrete_floor_tlpmfakl_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_floor_01": {
+      "source": "megascans",
+      "id": "tixmdgdcw",
+      "name": "Concrete Floor",
+      "tileMetres": 2.2,
+      "roughness": 0.79,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_floor_tixmdgdcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_floor_02": {
+      "source": "megascans",
+      "id": "tk4lcgjcw",
+      "name": "Concrete Floor",
+      "tileMetres": 2.2,
+      "roughness": 0.73,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.29,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_floor_tk4lcgjcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_floor_dirty": {
+      "source": "megascans",
+      "id": "tk4lecig",
+      "name": "Concrete Floor",
+      "tileMetres": 2.2,
+      "roughness": 0.83,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_floor_tk4lecig_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_rough_01": {
+      "source": "megascans",
+      "id": "ucenbgdg",
+      "name": "Concrete Floor",
+      "tileMetres": 2.2,
+      "roughness": 0.81,
+      "wetRoughness": 0.13,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_floor_ucenbgdg_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_pave_01": {
+      "source": "megascans",
+      "id": "wjvnbdv",
+      "name": "Concrete Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_pavement_wjvnbdv_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_pave_02": {
+      "source": "megascans",
+      "id": "wjwjcis",
+      "name": "Concrete Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_pavement_wjwjcis_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_pave_03": {
+      "source": "megascans",
+      "id": "wjwlai1",
+      "name": "Concrete Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.32,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_pavement_wjwlai1_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_pave_04": {
+      "source": "megascans",
+      "id": "wlrvaf3",
+      "name": "Concrete Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.3,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/concrete_pavement_wlrvaf3_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_concrete_dirty_01": {
+      "source": "megascans",
+      "id": "vj1tcjr",
+      "name": "Dirty Concrete Floor",
+      "tileMetres": 2.2,
+      "roughness": 0.84,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/dirty_concrete_floor_vj1tcjr_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_sidewalk_dirty": {
+      "source": "megascans",
+      "id": "ugxjcdpn",
+      "name": "Dirty Sidewalk Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/dirty_sidewalk_tiles_ugxjcdpn_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_sidewalk_tiles_01": {
+      "source": "megascans",
+      "id": "rk5pegp",
+      "name": "Sidewalk Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.32,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#51493D",
+      "path": "Megascans/urban_surface/sidewalk_tiles_rk5pegp_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_sidewalk_tiles_02": {
+      "source": "megascans",
+      "id": "ugznfawo",
+      "name": "Sidewalk Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/sidewalk_tiles_ugznfawo_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_paving_square_01": {
+      "source": "megascans",
+      "id": "ucgmbjbo",
+      "name": "Square Paving Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/square_paving_tiles_ucgmbjbo_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_pavement_worn_01": {
+      "source": "megascans",
+      "id": "uddhdb1fw",
+      "name": "Worn Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.82,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/worn_pavement_uddhdb1fw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_granite_slabs_01": {
+      "source": "megascans",
+      "id": "tdimeaxs",
+      "name": "Granite Paving Slabs",
+      "tileMetres": 2.2,
+      "roughness": 0.7,
+      "wetRoughness": 0.08,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#535553",
+      "path": "Megascans/urban_surface/granite_paving_slabs_tdimeaxs_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_shale_slabs_01": {
+      "source": "megascans",
+      "id": "tfvnfgus",
+      "name": "Shale Paving Slabs",
+      "tileMetres": 2.2,
+      "roughness": 0.74,
+      "wetRoughness": 0.09,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#666157",
+      "path": "Megascans/urban_surface/shale_paving_slabs_tfvnfgus_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_paving_stone_01": {
+      "source": "megascans",
+      "id": "tg1ncdwn",
+      "name": "Paving Stone",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#4B3F37",
+      "path": "Megascans/urban_surface/paving_stone_tg1ncdwn_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_paving_stone_02": {
+      "source": "megascans",
+      "id": "tgvnebfaw",
+      "name": "Paving Stone",
+      "tileMetres": 2.0,
+      "roughness": 0.79,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#5B5048",
+      "path": "Megascans/urban_surface/paving_stone_tgvnebfaw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_paving_stone_03": {
+      "source": "megascans",
+      "id": "tg2kbegg",
+      "name": "Paving Stone",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.31,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#A39B90",
+      "path": "Megascans/urban_surface/paving_stone_tg2kbegg_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_stone_pavement_01": {
+      "source": "megascans",
+      "id": "uizjbdpew",
+      "name": "Stone Pavement",
+      "tileMetres": 2.0,
+      "roughness": 0.77,
+      "wetRoughness": 0.1,
+      "wetDarken": 0.32,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/stone_pavement_uizjbdpew_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_ground_pavement_01": {
+      "source": "megascans",
+      "id": "tgluefvaw",
+      "name": "Ground Pavement",
+      "tileMetres": 2.2,
+      "roughness": 0.8,
+      "wetRoughness": 0.11,
+      "wetDarken": 0.33,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#6C6254",
+      "path": "Megascans/urban_surface/ground_pavement_tgluefvaw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_tactile_paving_01": {
+      "source": "megascans",
+      "id": "umsncfxcw",
+      "name": "Tactile Paving Tiles",
+      "tileMetres": 1.2,
+      "roughness": 0.76,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.28,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/tactile_paving_tiles_umsncfxcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_marking_line_01": {
+      "source": "megascans",
+      "id": "vh2neie",
+      "name": "Road Marking Line",
+      "tileMetres": 2.0,
+      "roughness": 0.68,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.16,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/urban_surface/road_marking_line_vh2neie_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_marking_road_01": {
+      "source": "megascans",
+      "id": "rj3qrcp2",
+      "name": "Road Marking",
+      "tileMetres": 1.5,
+      "roughness": 0.7,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.16,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#8D8478",
+      "path": "Megascans/urban_surface/road_marking_rj3qrcp2_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_marking_road_02": {
+      "source": "megascans",
+      "id": "rj3rnap2",
+      "name": "Road Marking",
+      "tileMetres": 1.5,
+      "roughness": 0.7,
+      "wetRoughness": 0.16,
+      "wetDarken": 0.16,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#8D847A",
+      "path": "Megascans/urban_surface/road_marking_rj3rnap2_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_marking_damaged_01": {
+      "source": "megascans",
+      "id": "sblqjrp2",
+      "name": "Damaged Road Marking",
+      "tileMetres": 1.5,
+      "roughness": 0.74,
+      "wetRoughness": 0.18,
+      "wetDarken": 0.18,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#575149",
+      "path": "Megascans/urban_surface/damaged_road_marking_sblqjrp2_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_manhole_round_01": {
+      "source": "megascans",
+      "id": "ueyofbkcw",
+      "name": "Round Manhole Cover",
+      "tileMetres": 1.0,
+      "roughness": 0.6,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.24,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/decal/round_manhole_cover_ueyofbkcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_manhole_round_02": {
+      "source": "megascans",
+      "id": "uh4jedeg",
+      "name": "Round Manhole Cover",
+      "tileMetres": 1.0,
+      "roughness": 0.62,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.25,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/decal/round_manhole_cover_uh4jedeg_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_manhole_square_01": {
+      "source": "megascans",
+      "id": "ue4obgrcw",
+      "name": "Square Manhole Cover",
+      "tileMetres": 1.0,
+      "roughness": 0.62,
+      "wetRoughness": 0.12,
+      "wetDarken": 0.25,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/decal/square_manhole_cover_ue4obgrcw_4k/",
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ms_manhole_worn_01": {
+      "source": "megascans",
+      "id": "ugznfgfg",
+      "name": "Worn Manhole Cover",
+      "tileMetres": 1.0,
+      "roughness": 0.66,
+      "wetRoughness": 0.14,
+      "wetDarken": 0.26,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "averageColor": "#000000",
+      "path": "Megascans/decal/worn_manhole_cover_ugznfgfg_4k/",
+      "licence": "Fab Standard License (Personal)"
+    }
+  },
+  "variantGroups": {
+    "asphalt_carriageway": {
+      "layers": [
+        "asphalt_fresh_01",
+        "asphalt_road_01",
+        "asphalt_road_02",
+        "asphalt_road_03",
+        "asphalt_road_04",
+        "asphalt_road_06",
+        "asphalt_road_07",
+        "asphalt_pit_01",
+        "ms_asphalt_fresh",
+        "ms_asphalt_road_01",
+        "ms_asphalt_road_02",
+        "ms_asphalt_road_03",
+        "ms_asphalt_fine_01",
+        "ms_asphalt_fine_02",
+        "ms_asphalt_dark",
+        "ms_asphalt_dried_01",
+        "ms_asphalt_dried_02",
+        "ms_asphalt_striped"
+      ],
+      "patchSpanM": 20.0,
+      "detailSpanM": 8.0,
+      "bias": "traffic_and_wet"
+    },
+    "asphalt_damaged": {
+      "layers": [
+        "asphalt_cracked_01",
+        "asphalt_cracked_02",
+        "asphalt_patched_01",
+        "asphalt_bitumen_patch",
+        "asphalt_worn_01",
+        "asphalt_road_05",
+        "asphalt_floor_01",
+        "asphalt_track_01",
+        "ms_asphalt_cracked_01",
+        "ms_asphalt_cracked_02",
+        "ms_asphalt_cracked_03",
+        "ms_asphalt_cracked_04",
+        "ms_asphalt_cracked_05",
+        "ms_asphalt_cracked_06",
+        "ms_asphalt_cracked_07"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.5,
+      "bias": "wear_and_heavy_load"
+    },
+    "concrete_slab": {
+      "layers": [
+        "concrete_slab_01",
+        "concrete_slab_02",
+        "concrete_slab_03",
+        "concrete_slab_04",
+        "concrete_slab_worn_01",
+        "concrete_slab_worn_02",
+        "concrete_brushed_01",
+        "concrete_brushed_02",
+        "concrete_brushed_03",
+        "concrete_smooth_01",
+        "ms_concrete_floor_01",
+        "ms_concrete_floor_02",
+        "ms_concrete_rough_01",
+        "ms_concrete_pave_01",
+        "ms_concrete_pave_02",
+        "ms_concrete_pave_03",
+        "ms_concrete_pave_04"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.5,
+      "bias": "foot_traffic_and_wet"
+    },
+    "concrete_aged_deck": {
+      "layers": [
+        "deck_concrete_01",
+        "deck_concrete_02",
+        "deck_concrete_damaged_01",
+        "deck_concrete_damaged_02",
+        "deck_concrete_damaged_03",
+        "deck_concrete_cracked_01",
+        "deck_concrete_cracked_02",
+        "ms_concrete_airfield",
+        "ms_concrete_floor_dirty",
+        "ms_concrete_dirty_01"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 7.0,
+      "bias": "runoff_and_bridge_deck"
+    },
+    "pavement_pavers": {
+      "layers": [
+        "paver_01",
+        "paver_02",
+        "paver_03",
+        "paver_04",
+        "paver_05",
+        "paver_06",
+        "paver_concrete_01",
+        "paver_concrete_02",
+        "paver_concrete_03",
+        "paver_interlock_01",
+        "ms_sidewalk_tiles_01",
+        "ms_sidewalk_tiles_02",
+        "ms_sidewalk_dirty",
+        "ms_paving_square_01",
+        "ms_pavement_worn_01"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "district_and_wet"
+    },
+    "pavement_herringbone_brick": {
+      "layers": [
+        "herringbone_01",
+        "herringbone_02",
+        "herringbone_03",
+        "herringbone_tile_01",
+        "brick_paver_01",
+        "brick_paver_02",
+        "brick_paver_moss",
+        "paver_worn_pattern"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.5,
+      "bias": "market_and_harbour"
+    },
+    "cobbles_market": {
+      "layers": [
+        "cobble_01",
+        "cobble_02",
+        "cobble_03",
+        "cobble_04",
+        "cobble_05",
+        "cobble_floor_01",
+        "cobble_floor_02",
+        "cobble_floor_05",
+        "cobble_pavement_01",
+        "cobble_mossy_01",
+        "ms_paving_stone_01",
+        "ms_paving_stone_02",
+        "ms_stone_pavement_01"
+      ],
+      "patchSpanM": 15.0,
+      "detailSpanM": 6.0,
+      "bias": "wet_and_market_traffic"
+    },
+    "stone_plaza_terrazzo": {
+      "layers": [
+        "granite_plaza_01",
+        "granite_plaza_02",
+        "granite_plaza_03",
+        "granite_plaza_04",
+        "slate_plaza_01",
+        "slate_plaza_02",
+        "terrazzo_01",
+        "marble_civic_01",
+        "marble_mosaic_01",
+        "stone_flag_01",
+        "ms_granite_slabs_01",
+        "ms_shale_slabs_01",
+        "ms_paving_stone_03",
+        "ms_ground_pavement_01"
+      ],
+      "patchSpanM": 20.0,
+      "detailSpanM": 8.0,
+      "bias": "civic_and_wet"
+    },
+    "quay_harbour_stone": {
+      "layers": [
+        "quay_seaworn_01",
+        "quay_seaworn_02",
+        "quay_coral_01",
+        "quay_sandstone_01",
+        "quay_volcanic_01",
+        "quay_monastery_01"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "salt_and_wet"
+    },
+    "kerb_stone_concrete": {
+      "layers": [
+        "kerb_granite_01",
+        "kerb_concrete_01",
+        "kerb_concrete_02",
+        "kerb_concrete_03",
+        "kerb_chipped_01",
+        "kerb_slab_01"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.0,
+      "bias": "edge_wear_and_moss"
+    },
+    "gutter_drain_grate": {
+      "layers": [
+        "gutter_channel_01",
+        "gutter_channel_02",
+        "gutter_scuffed_01",
+        "manhole_plate_01",
+        "ms_manhole_round_01",
+        "ms_manhole_round_02",
+        "ms_manhole_square_01",
+        "ms_manhole_worn_01"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "runoff_and_silt"
+    },
+    "boardwalk_timber": {
+      "layers": [
+        "boardwalk_deck_01",
+        "boardwalk_worn_01",
+        "boardwalk_weathered_01",
+        "boardwalk_brown_01",
+        "boardwalk_old_01",
+        "boardwalk_dark_01"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.5,
+      "bias": "salt_and_damp"
+    },
+    "gravel_track": {
+      "layers": [
+        "track_gravel_01",
+        "track_gravel_02",
+        "track_dirt_01",
+        "track_muddy_01",
+        "asphalt_cobble_patch",
+        "asphalt_tar_gravel",
+        "deck_concrete_moss"
+      ],
+      "patchSpanM": 18.0,
+      "detailSpanM": 7.0,
+      "bias": "wet_and_rut"
+    },
+    "tactile_crossing": {
+      "layers": [
+        "tactile_antiskid_01",
+        "tactile_dashed_01",
+        "tactile_studs_01",
+        "tactile_ribs_01",
+        "ms_tactile_paving_01"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.0,
+      "bias": "crossing_and_drop_kerb"
+    },
+    "lane_markings": {
+      "layers": [
+        "marking_dashed_white",
+        "marking_double_yellow",
+        "marking_brick_zebra",
+        "marking_thermoplastic_worn",
+        "ms_marking_line_01",
+        "ms_marking_road_01",
+        "ms_marking_road_02",
+        "ms_marking_damaged_01"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "traffic_wear"
+    },
+    "gutter_industrial_grate": {
+      "layers": [
+        "grate_rusty_01",
+        "grate_grid_01",
+        "manhole_plate_01",
+        "ms_manhole_worn_01"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.0,
+      "bias": "Industrial and harbour rusty drainage grates"
+    }
+  },
+  "variantPools": {
+    "note": "Mirrors ref/terrain/terrain_textures.json variantPools so Unreal shares one texture-array loader: blends variantGroups in ~18 m world patches into one colour + one normal texture array.",
+    "patchMetres": 18,
+    "carriageway_asphalt": [
+      "asphalt_carriageway",
+      "asphalt_damaged"
+    ],
+    "carriageway_concrete": [
+      "concrete_slab",
+      "concrete_aged_deck"
+    ],
+    "carriageway_cobbles": [
+      "cobbles_market",
+      "quay_harbour_stone"
+    ],
+    "carriageway_gravel": [
+      "gravel_track"
+    ],
+    "pavement_slabs": [
+      "concrete_slab",
+      "stone_plaza_terrazzo"
+    ],
+    "pavement_pavers": [
+      "pavement_pavers",
+      "pavement_herringbone_brick"
+    ],
+    "pavement_market": [
+      "cobbles_market",
+      "pavement_herringbone_brick",
+      "stone_plaza_terrazzo"
+    ],
+    "pavement_quay": [
+      "quay_harbour_stone",
+      "concrete_aged_deck"
+    ],
+    "pavement_boardwalk": [
+      "boardwalk_timber"
+    ],
+    "kerb": [
+      "kerb_stone_concrete"
+    ],
+    "gutter": [
+      "gutter_drain_grate"
+    ],
+    "crossing": [
+      "tactile_crossing",
+      "lane_markings"
+    ],
+    "gutterIndustrial": [
+      "gutter_industrial_grate"
+    ]
+  },
+  "wetness": {
+    "rainDiffuseDarkenMax": 0.35,
+    "puddleRoughness": 0.06,
+    "wetStoneRoughness": 0.1,
+    "coveredWetFloor": 0.08,
+    "microNormalScaleM": 0.4,
+    "porosityByGroup": {
+      "asphalt_carriageway": 0.9,
+      "asphalt_damaged": 0.95,
+      "concrete_slab": 0.85,
+      "concrete_aged_deck": 0.9,
+      "pavement_pavers": 0.88,
+      "pavement_herringbone_brick": 0.92,
+      "cobbles_market": 0.86,
+      "stone_plaza_terrazzo": 0.72,
+      "quay_harbour_stone": 0.92,
+      "kerb_stone_concrete": 0.85,
+      "gutter_drain_grate": 0.75,
+      "boardwalk_timber": 0.95,
+      "gravel_track": 0.9,
+      "tactile_crossing": 0.7,
+      "lane_markings": 0.45
+    }
+  },
+  "roadKinds": [
+    {
+      "defName": "Track",
+      "label": "track",
+      "type": "kind",
+      "source": "ours (PR 647 kept; extended for Thalassa)",
+      "width": 4,
+      "lanes": 1,
+      "shoulder": 0,
+      "pavement": 1.5,
+      "cornerRadius": 3,
+      "speedKmh": 30,
+      "kerbs": false,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surface": "Gravel",
+      "pavementSurface": "",
+      "description": "A 4 m single-lane track both ways share, no kerbs or markings: gravel, dirt or broken asphalt edges.",
+      "surfaceLayers": {
+        "carriageway": [
+          "gravel_track",
+          "asphalt_damaged"
+        ],
+        "laneMarkings": "none",
+        "kerb": "none",
+        "gutter": "none",
+        "pavement": [
+          "gravel_track"
+        ],
+        "crossing": "none",
+        "kerbHeightM": 0.0,
+        "wetnessBase": 0.65,
+        "wearBase": 0.75
+      }
+    },
+    {
+      "defName": "Street",
+      "label": "street",
+      "type": "kind",
+      "source": "ours (PR 647 kept; extended for Thalassa)",
+      "width": 7,
+      "lanes": 2,
+      "shoulder": 0,
+      "pavement": 2,
+      "cornerRadius": 4,
+      "speedKmh": 40,
+      "kerbs": true,
+      "autoCrossings": true,
+      "centreLine": "dashed",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surface": "Asphalt",
+      "pavementSurface": "Slabs",
+      "description": "A 7 m two-lane city street with kerbs and 2 m pavements.",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway",
+          "asphalt_damaged"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "pavement_pavers",
+          "concrete_slab"
+        ],
+        "crossing": "tactile_crossing",
+        "kerbHeightM": 0.15,
+        "wetnessBase": 0.8,
+        "wearBase": 0.55
+      }
+    },
+    {
+      "defName": "Road",
+      "label": "road",
+      "type": "kind",
+      "source": "ours (PR 647 kept; extended for Thalassa)",
+      "width": 10,
+      "lanes": 2,
+      "shoulder": 1.5,
+      "pavement": 2.5,
+      "cornerRadius": 6,
+      "speedKmh": 60,
+      "kerbs": true,
+      "autoCrossings": true,
+      "centreLine": "dashed",
+      "laneLine": "none",
+      "edgeLine": "solid",
+      "surface": "Asphalt",
+      "pavementSurface": "Slabs",
+      "description": "A 10 m two-lane road with 1.5 m shoulders behind solid edge lines, kerbs and 2.5 m pavements.",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway",
+          "asphalt_damaged"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_slab",
+          "pavement_pavers"
+        ],
+        "crossing": "tactile_crossing",
+        "kerbHeightM": 0.15,
+        "wetnessBase": 0.82,
+        "wearBase": 0.62
+      }
+    },
+    {
+      "defName": "Avenue",
+      "label": "avenue",
+      "type": "kind",
+      "source": "ours (PR 647 kept; extended for Thalassa)",
+      "width": 14,
+      "lanes": 4,
+      "shoulder": 0,
+      "pavement": 3,
+      "cornerRadius": 8,
+      "speedKmh": 60,
+      "kerbs": true,
+      "autoCrossings": true,
+      "centreLine": "double",
+      "laneLine": "dashed",
+      "edgeLine": "none",
+      "surface": "Asphalt",
+      "pavementSurface": "Slabs",
+      "description": "A 14 m four-lane avenue, double yellow centre line, kerbs and 3 m pavements.",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "stone_plaza_terrazzo",
+          "pavement_pavers"
+        ],
+        "crossing": "tactile_crossing",
+        "kerbHeightM": 0.15,
+        "wetnessBase": 0.85,
+        "wearBase": 0.45
+      }
+    },
+    {
+      "defName": "Footpath",
+      "label": "footpath",
+      "type": "kind",
+      "source": "ours (PR 647 kept; extended for Thalassa)",
+      "width": 2,
+      "lanes": 0,
+      "shoulder": 0,
+      "pavement": 0,
+      "cornerRadius": 1,
+      "speedKmh": 0,
+      "kerbs": false,
+      "footpath": true,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surface": "Slabs",
+      "pavementSurface": "",
+      "description": "A 2 m paved footpath, no traffic.",
+      "surfaceLayers": {
+        "carriageway": [
+          "pavement_pavers",
+          "cobbles_market"
+        ],
+        "laneMarkings": "none",
+        "kerb": "none",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "pavement_pavers",
+          "concrete_slab"
+        ],
+        "crossing": "tactile_crossing",
+        "kerbHeightM": 0.0,
+        "wetnessBase": 0.78,
+        "wearBase": 0.48
+      }
+    },
+    {
+      "defName": "Asphalt",
+      "label": "asphalt",
+      "type": "surface",
+      "floor": "RoadAsphalt",
+      "look": "Asphalt",
+      "pavement": false,
+      "variantGroups": [
+        "asphalt_carriageway",
+        "asphalt_damaged"
+      ]
+    },
+    {
+      "defName": "Concrete",
+      "label": "concrete",
+      "type": "surface",
+      "floor": "Concrete",
+      "look": "Concrete",
+      "pavement": false,
+      "variantGroups": [
+        "concrete_slab",
+        "concrete_aged_deck"
+      ]
+    },
+    {
+      "defName": "Cobbles",
+      "label": "cobbles",
+      "type": "surface",
+      "floor": "Flagstone",
+      "stuff": "BlocksGranite",
+      "look": "Cobbles",
+      "pavement": false,
+      "variantGroups": [
+        "cobbles_market",
+        "quay_harbour_stone"
+      ]
+    },
+    {
+      "defName": "Gravel",
+      "label": "gravel",
+      "type": "surface",
+      "floor": "RoadGravel",
+      "look": "Gravel",
+      "pavement": false,
+      "variantGroups": [
+        "gravel_track"
+      ]
+    },
+    {
+      "defName": "Slabs",
+      "label": "paving slabs",
+      "type": "surface",
+      "floor": "PavedTile",
+      "look": "Slabs",
+      "pavement": true,
+      "variantGroups": [
+        "concrete_slab",
+        "stone_plaza_terrazzo"
+      ]
+    },
+    {
+      "defName": "Pavers",
+      "label": "block pavers",
+      "type": "surface",
+      "floor": "PavedTile",
+      "look": "Pavers",
+      "pavement": true,
+      "variantGroups": [
+        "pavement_pavers",
+        "pavement_herringbone_brick"
+      ]
+    },
+    {
+      "defName": "ConcretePath",
+      "label": "poured concrete",
+      "type": "surface",
+      "floor": "Concrete",
+      "look": "ConcretePath",
+      "pavement": true,
+      "variantGroups": [
+        "concrete_slab",
+        "concrete_aged_deck"
+      ]
+    },
+    {
+      "defName": "CobblePath",
+      "label": "cobbled pavement",
+      "type": "surface",
+      "floor": "Flagstone",
+      "stuff": "BlocksGranite",
+      "look": "CobblePath",
+      "pavement": true,
+      "variantGroups": [
+        "cobbles_market",
+        "pavement_herringbone_brick"
+      ]
+    }
+  ],
+  "citygenRoadKinds": {
+    "Boulevard": {
+      "mapsToRoadKind": "Avenue",
+      "totalWidthM": 20.0,
+      "carriagewayM": 10.0,
+      "gutterM": 0.5,
+      "kerbM": 0.35,
+      "pavementEachM": 4.15,
+      "kerbs": true,
+      "kerbHeightM": 0.15,
+      "autoCrossings": true,
+      "centreLine": "double",
+      "laneLine": "dashed",
+      "edgeLine": "solid",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "stone_plaza_terrazzo",
+          "pavement_pavers"
+        ],
+        "crossing": "tactile_crossing",
+        "wetnessBase": 0.86,
+        "wearBase": 0.48
+      }
+    },
+    "Street": {
+      "mapsToRoadKind": "Street",
+      "totalWidthM": 12.0,
+      "carriagewayM": 7.0,
+      "gutterM": 0.4,
+      "kerbM": 0.2,
+      "pavementEachM": 1.9,
+      "kerbs": true,
+      "kerbHeightM": 0.15,
+      "autoCrossings": true,
+      "centreLine": "dashed",
+      "laneLine": "none",
+      "edgeLine": "solid",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway",
+          "asphalt_damaged"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "pavement_pavers",
+          "concrete_slab"
+        ],
+        "crossing": "tactile_crossing",
+        "wetnessBase": 0.8,
+        "wearBase": 0.55
+      }
+    },
+    "Lane": {
+      "mapsToRoadKind": "Track",
+      "totalWidthM": 8.0,
+      "carriagewayM": 4.0,
+      "gutterM": 0.3,
+      "kerbM": 0.15,
+      "pavementEachM": 1.55,
+      "kerbs": true,
+      "kerbHeightM": 0.1,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_damaged",
+          "asphalt_carriageway"
+        ],
+        "laneMarkings": "none",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "pavement_herringbone_brick",
+          "pavement_pavers",
+          "cobbles_market"
+        ],
+        "crossing": "tactile_crossing",
+        "wetnessBase": 0.88,
+        "wearBase": 0.72
+      }
+    },
+    "Boardwalk": {
+      "mapsToRoadKind": "Footpath",
+      "totalWidthM": 4.0,
+      "carriagewayM": 0.0,
+      "gutterM": 0.0,
+      "kerbM": 0.0,
+      "pavementEachM": 2.0,
+      "kerbs": false,
+      "kerbHeightM": 0.0,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "boardwalk_timber"
+        ],
+        "laneMarkings": "none",
+        "kerb": "none",
+        "gutter": "none",
+        "pavement": [
+          "boardwalk_timber"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.9,
+        "wearBase": 0.8
+      }
+    },
+    "Expressway": {
+      "mapsToRoadKind": "Avenue",
+      "elevated": true,
+      "totalWidthM": 24.0,
+      "carriagewayM": 20.0,
+      "gutterM": 0.5,
+      "kerbM": 0.5,
+      "pavementEachM": 1.0,
+      "kerbs": true,
+      "kerbHeightM": 0.2,
+      "autoCrossings": false,
+      "centreLine": "double",
+      "laneLine": "dashed",
+      "edgeLine": "solid",
+      "surfaceLayers": {
+        "carriageway": [
+          "asphalt_carriageway",
+          "concrete_aged_deck"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_aged_deck"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.84,
+        "wearBase": 0.65
+      }
+    },
+    "Ramp": {
+      "mapsToRoadKind": "Road",
+      "elevated": true,
+      "totalWidthM": 12.0,
+      "carriagewayM": 9.0,
+      "gutterM": 0.5,
+      "kerbM": 0.35,
+      "pavementEachM": 0.65,
+      "kerbs": true,
+      "kerbHeightM": 0.15,
+      "autoCrossings": false,
+      "centreLine": "dashed",
+      "laneLine": "none",
+      "edgeLine": "solid",
+      "surfaceLayers": {
+        "carriageway": [
+          "concrete_aged_deck",
+          "asphalt_carriageway"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_aged_deck"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.84,
+        "wearBase": 0.68
+      }
+    },
+    "Maglev": {
+      "mapsToRoadKind": "Avenue",
+      "elevated": true,
+      "totalWidthM": 10.0,
+      "carriagewayM": 8.0,
+      "gutterM": 0.0,
+      "kerbM": 0.5,
+      "pavementEachM": 0.5,
+      "kerbs": true,
+      "kerbHeightM": 0.2,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "concrete_aged_deck"
+        ],
+        "laneMarkings": "none",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_slab"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.72,
+        "wearBase": 0.4
+      }
+    },
+    "Bank": {
+      "mapsToRoadKind": "Footpath",
+      "totalWidthM": 8.0,
+      "carriagewayM": 0.0,
+      "gutterM": 0.5,
+      "kerbM": 0.4,
+      "pavementEachM": 3.1,
+      "kerbs": true,
+      "kerbHeightM": 0.15,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "quay_harbour_stone"
+        ],
+        "laneMarkings": "none",
+        "kerb": "quay_harbour_stone",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "quay_harbour_stone",
+          "stone_plaza_terrazzo"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.92,
+        "wearBase": 0.6
+      }
+    },
+    "Barrier": {
+      "mapsToRoadKind": "Road",
+      "totalWidthM": 18.0,
+      "carriagewayM": 14.0,
+      "gutterM": 0.5,
+      "kerbM": 0.5,
+      "pavementEachM": 1.0,
+      "kerbs": true,
+      "kerbHeightM": 0.2,
+      "autoCrossings": false,
+      "centreLine": "double",
+      "laneLine": "none",
+      "edgeLine": "solid",
+      "surfaceLayers": {
+        "carriageway": [
+          "concrete_aged_deck",
+          "asphalt_carriageway"
+        ],
+        "laneMarkings": "lane_markings",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_aged_deck"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.9,
+        "wearBase": 0.58
+      }
+    },
+    "Wall": {
+      "mapsToRoadKind": "Footpath",
+      "totalWidthM": 6.0,
+      "carriagewayM": 0.0,
+      "gutterM": 0.0,
+      "kerbM": 0.4,
+      "pavementEachM": 2.6,
+      "kerbs": false,
+      "kerbHeightM": 0.0,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "concrete_aged_deck"
+        ],
+        "laneMarkings": "none",
+        "kerb": "kerb_stone_concrete",
+        "gutter": "gutter_drain_grate",
+        "pavement": [
+          "concrete_aged_deck"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.78,
+        "wearBase": 0.55
+      }
+    },
+    "Cable": {
+      "mapsToRoadKind": "Footpath",
+      "elevated": true,
+      "totalWidthM": 4.0,
+      "carriagewayM": 0.0,
+      "gutterM": 0.0,
+      "kerbM": 0.0,
+      "pavementEachM": 2.0,
+      "kerbs": false,
+      "kerbHeightM": 0.0,
+      "autoCrossings": false,
+      "centreLine": "none",
+      "laneLine": "none",
+      "edgeLine": "none",
+      "surfaceLayers": {
+        "carriageway": [
+          "concrete_slab"
+        ],
+        "laneMarkings": "none",
+        "kerb": "none",
+        "gutter": "none",
+        "pavement": [
+          "concrete_slab"
+        ],
+        "crossing": "none",
+        "wetnessBase": 0.7,
+        "wearBase": 0.35
+      }
+    }
+  },
+  "districtOverrides": {
+    "CC": {
+      "label": "Concord Core / Concord Core",
+      "carriageway": [
+        "asphalt_carriageway"
+      ],
+      "pavement": [
+        "stone_plaza_terrazzo",
+        "pavement_pavers",
+        "concrete_slab"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.05,
+      "wearMult": 0.85,
+      "puddleBias": 0.55,
+      "note": "Grand dark granite and slate plazas, honed terrazzo under monolithic towers, crisp kerbs catching amber rain sheen (A2_core_street)."
+    },
+    "PA": {
+      "label": "Palatine / Palace Court",
+      "carriageway": [
+        "stone_plaza_terrazzo",
+        "asphalt_carriageway"
+      ],
+      "pavement": [
+        "stone_plaza_terrazzo"
+      ],
+      "kerb": "stone_plaza_terrazzo",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 0.9,
+      "wearMult": 0.25,
+      "puddleBias": 0.25,
+      "note": "Scrubbed marble, granite and mosaic ceremonial stone; near-zero potholes or litter."
+    },
+    "HA": {
+      "label": "Harbourside & Night Market",
+      "carriageway": [
+        "asphalt_carriageway",
+        "asphalt_damaged"
+      ],
+      "pavement": [
+        "cobbles_market",
+        "pavement_herringbone_brick",
+        "pavement_pavers"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.2,
+      "wearMult": 1.25,
+      "puddleBias": 0.85,
+      "note": "Rain-slicked uneven cobbles, patched asphalt, mossy brick pavers and deep mirror puddles catching neon/lantern colour (A3_night_market)."
+    },
+    "ST": {
+      "label": "Residential Stacks",
+      "carriageway": [
+        "asphalt_carriageway",
+        "asphalt_damaged"
+      ],
+      "pavement": [
+        "concrete_slab",
+        "pavement_pavers"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.05,
+      "wearMult": 1.05,
+      "puddleBias": 0.65,
+      "note": "Cast concrete aprons, worn concrete pavers, foot-polished paths and frequent utility cut repairs."
+    },
+    "FU": {
+      "label": "Furnace / Industrial",
+      "carriageway": [
+        "asphalt_damaged",
+        "concrete_aged_deck"
+      ],
+      "pavement": [
+        "concrete_aged_deck",
+        "concrete_slab"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_industrial_grate",
+      "wetnessMult": 1.1,
+      "wearMult": 1.4,
+      "puddleBias": 0.78,
+      "note": "Cracked heavy-haulage concrete, oil-stained tarred asphalt, rusted grates and chipped kerbs."
+    },
+    "NA": {
+      "label": "Naval / Harbour Quay",
+      "carriageway": [
+        "concrete_aged_deck",
+        "asphalt_damaged"
+      ],
+      "pavement": [
+        "quay_harbour_stone",
+        "concrete_aged_deck"
+      ],
+      "kerb": "quay_harbour_stone",
+      "gutter": "gutter_industrial_grate",
+      "wetnessMult": 1.25,
+      "wearMult": 1.15,
+      "puddleBias": 0.8,
+      "note": "Seaworn granite and sandstone quay stone, salt-crusted concrete yards and steel drain covers."
+    },
+    "HG": {
+      "label": "Highgarden",
+      "carriageway": [
+        "asphalt_carriageway"
+      ],
+      "pavement": [
+        "pavement_pavers",
+        "stone_plaza_terrazzo",
+        "concrete_slab"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 0.95,
+      "wearMult": 0.45,
+      "puddleBias": 0.35,
+      "note": "Well-maintained residential garden avenues with clean interlocking pavers and granite kerbs."
+    },
+    "DC": {
+      "label": "Drowned Coast",
+      "carriageway": [
+        "boardwalk_timber",
+        "quay_harbour_stone"
+      ],
+      "pavement": [
+        "boardwalk_timber",
+        "quay_harbour_stone"
+      ],
+      "kerb": "boardwalk_timber",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.35,
+      "wearMult": 1.45,
+      "puddleBias": 0.95,
+      "note": "Sodden salt-bleached boardwalk timber, mossy sea stone and tidal runoff puddles."
+    },
+    "GB": {
+      "label": "Greenbelt",
+      "carriageway": [
+        "gravel_track",
+        "asphalt_damaged"
+      ],
+      "pavement": [
+        "gravel_track",
+        "pavement_herringbone_brick"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.1,
+      "wearMult": 1.1,
+      "puddleBias": 0.75,
+      "note": "Rural gravel lanes, muddy wheel ruts, tarred road remnants and mossy brick paths."
+    },
+    "Market": {
+      "label": "Market / Night Market Sub-zone",
+      "carriageway": [
+        "asphalt_damaged",
+        "cobbles_market"
+      ],
+      "pavement": [
+        "cobbles_market",
+        "pavement_herringbone_brick",
+        "stone_plaza_terrazzo"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 1.3,
+      "wearMult": 1.2,
+      "puddleBias": 0.92,
+      "note": "Activated automatically within 35 m of NightMarket, FishMarket, Bazaar or BoatMarket plots."
+    },
+    "UnderBridge": {
+      "label": "Under-Viaduct Sub-zone",
+      "carriageway": [
+        "asphalt_damaged",
+        "asphalt_carriageway"
+      ],
+      "pavement": [
+        "concrete_slab",
+        "pavement_pavers",
+        "concrete_aged_deck"
+      ],
+      "kerb": "kerb_stone_concrete",
+      "gutter": "gutter_drain_grate",
+      "wetnessMult": 0.85,
+      "wearMult": 1.3,
+      "puddleBias": 0.7,
+      "note": "Activated beneath elevated Expressway, Ramp and Maglev decks; dry sheltered centre with wet drip-line puddles."
+    }
+  }
+}

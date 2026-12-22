@@ -323,6 +323,10 @@ public:
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // Cells nobody runs to for shelter, whatever roof they have (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
+    // Riding (riding.md): puts some of a new assault's raiders on mounts (raiders, faction, points, squad), and takes what a
+    // raider rides off the map with it.
+    void setMounts(std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts) { mounts_ = std::move(mounts); }
+    void setLeaves(std::function<void(Entity)> leaves) { leaves_ = std::move(leaves); }
     // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
     void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -503,6 +507,8 @@ private:
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;
+    std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;
+    std::function<void(Entity)> leaves_;
     std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;

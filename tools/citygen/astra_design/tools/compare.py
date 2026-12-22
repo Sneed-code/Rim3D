@@ -18,7 +18,7 @@ if pas in ['tiles','final']:
  if pas=='final':
   renders=['previews/'+n+'.png' for n in ['city','B3_street','market']]
   sheet([[ref[i],renders[i]] for i in (0,2)],'previews/concept_vs_render.jpg',1104)
- sheet([['previews/'+n+'_'+l+'.png' for n in ['B3','C3','C4']] for l in ['day','night']],'previews/tiles_side_by_side.jpg',864,[['B3   /   Palatine Gate','C3   /   Crown Centre','C4   /   Harbourside'],['B3   /   Night','C3   /   Night','C4   /   Night']])
+ sheet([['previews/'+n+'_'+l+'.png' for n in ['B3','C3','C4']] for l in ['day','night']],'previews/tiles_side_by_side.jpg',864,[['B3   /   Palatine Gate','C3   /   Concord Core','C4   /   Harbourside'],['B3   /   Night','C3   /   Night','C4   /   Night']])
 else:
  rows=[]
  for f,n in zip(ref,['city','core','market']):

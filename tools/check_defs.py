@@ -177,6 +177,15 @@ REFERENCES = [
     ("Rules", "sandbagStuff", "Things"),
     ("Rules", "barricadeStuff", "Things"),
     ("Rules", "ruinStuff", "Things"),
+    ("Motions", "clip", "MotionTakes"),
+    ("Motions", "enter", "MotionTakes"),
+    ("Motions", "exit", "MotionTakes"),
+    ("Motions", "partner", "MotionTakes"),
+    ("Motions", "at[]", "Things"),
+    ("Motions", "activities[]", "RecreationActivities"),
+    ("Motions", "talks[]", "Interactions"),
+    ("Motions", "breaks[]", "MentalBreaks"),
+    ("Motions", "variants[]", "Motions"),
 ]
 
 # Kinds whose defs may carry "researchPrerequisite" (a project name or a list of them). Every project
@@ -188,9 +197,13 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 def mech_sound_cues():
     """Cues assets/mech_sounds.json names (tools/astra_mechs/wire_mechs.py): played by the war machines' actors."""
     path = Path(__file__).resolve().parents[1] / "assets" / "mech_sounds.json"
-    if not path.exists():
-        return set()
     names = set()
+    art = path.with_name("animal_art.json")  # and the living animals' roars and calls, timed to their clips (`sounds`)
+    if art.exists():
+        for entry in json.loads(art.read_text(encoding="utf-8"))["imports"]:
+            names.update(e["cue"] for e in entry.get("sounds", []))
+    if not path.exists():
+        return names
     for model in json.loads(path.read_text(encoding="utf-8"))["models"].values():
         names.update(model["states"].values())
         names.update(e["cue"] for e in model["events"])

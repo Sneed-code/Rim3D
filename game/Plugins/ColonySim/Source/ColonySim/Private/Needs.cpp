@@ -97,6 +97,7 @@ NeedRules NeedRules::read(const DefDatabase& defs) {
     r.fallAsleepBelow = needsFloat(*def, "rest.fallAsleepBelow", r.fallAsleepBelow);
     r.wakeAt = needsFloat(*def, "rest.wakeAt", r.wakeAt);
     r.wakeOutsideSleepAt = needsFloat(*def, "rest.wakeOutsideSleepAt", r.wakeOutsideSleepAt);
+    r.riseSeconds = needsFloat(*def, "rest.riseSeconds", r.riseSeconds);
     r.sleepThroughNight = def->flag("rest.sleepThroughNight", r.sleepThroughNight);
     r.napBelow = needsFloat(*def, "rest.napBelow", r.restDrowsyBelow);
     r.napBelowWork = needsFloat(*def, "rest.napBelowWork", r.restTiredBelow);

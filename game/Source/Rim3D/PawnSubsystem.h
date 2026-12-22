@@ -8,6 +8,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
 
 class UMaterialInstanceDynamic;
 
@@ -246,6 +247,10 @@ public:
 	float GetWalkLoopSpeed() const { return WalkLoopSpeed; }
 	float GetRunLoopSpeed() const { return RunLoopSpeed; }
 	UAnimSequence* GetActionAnimation(colony::PawnAction Action) const;
+	/** The everyday motions (data/defs/Motions, docs/design/mocap-clips.md "In the game"), read once from the defs. */
+	const colony::MotionBook& GetMotionBook();
+	/** One of the book's clips, loaded the first time it is asked for; null (told once) if it isn't on this machine. */
+	UAnimSequence* GetMotionClip(int32 Take);
 	UClass* GetMetaHumanClass() const { return MetaHumanClass; }
 
 	/** Looks assets from the PawnLooks commandlet (docs/design/looks.md); null if it hasn't been run. */
@@ -279,6 +284,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	colony::MotionBook MotionBook;
+	const colony::DefDatabase* MotionBookDefs = nullptr;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<UAnimSequence>> MotionClips;  // by take; null: tried and missing
 	void LoadAssets();
 	void OnSimEvent(const colony::Event& Event);
 	void AssignDetail(const FVector& CameraLocation);

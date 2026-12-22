@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/AnimalLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
@@ -144,6 +145,26 @@ struct ThingView {
     HangView hang;
     // Riding a flying machine (docs/design/aircraft.md): its id (0 none); x, y and z are its seat, posture Sit.
     uint32_t riding = 0;
+    // Riding (docs/design/riding.md). A rider: the animal under it (`mount`) or the ground vehicle (`riding`) and its
+    // `rideSeat` there (0 the wheel); z is the seat, posture Sit, facingX/Y the way the mount points, `twist` how far its body is turned
+    // from that to shoot (radians, left positive), `rideWind` the animal's gallop left (0 to 1). An animal under a rider:
+    // who that is (`mountedBy`).
+    Entity mount = kNoEntity;
+    Entity mountedBy = kNoEntity;
+    uint8_t rideSeat = 0;
+    float twist = 0.0f;
+    float rideWind = 1.0f;
+    // Getting on (`climbing` 1: the mount as above, the pawn's own place already the seat) or off (-1: it stands beside
+    // `climbMount` or `climbCraft`, whose seat `rideSeat` it left): `climbShare` 0 to 1 of the way through, `climbSide`
+    // which side of the mount (1 its left, -1 its right), getting on also where it stood. An animal with a saddle on: `tacked`.
+    int8_t climbing = 0;
+    int8_t climbSide = 1;
+    float climbShare = 0.0f;
+    float climbFromX = 0.0f;
+    float climbFromY = 0.0f;
+    Entity climbMount = kNoEntity;
+    uint32_t climbCraft = 0;
+    bool tacked = false;
     // A worn jump pack's fuel (aircraft.md "Jump pack"): 0 to 1 of a full tank, -1 without one; `jumpPackJumps` the
     // leaps left in it.
     float jumpPackFuel = -1.0f;
@@ -423,9 +444,10 @@ struct ThingView {
     int lifeStage = -1;
     float bodySize = 0.0f;
     // Animals in fights (docs/design/animal-fights.md): 0 calm, 1 hunting a pawn, 2 avenging a hurt, 3 manhunter;
-    // `animalMode` is the AnimalMode number (running, chasing, fighting, eating a kill are the last five).
+    // `animalMode` is the AnimalMode number (Flee to Seized are fights; GoToWater, Drink, Rest, Alert, Stalk after them).
     int animalTemper = 0;
     int animalMode = 0;
+    AnimalLook animalLook;  // its own size, build and colours (docs/design/animal-ways.md "Looks"); plain for other things
     // Animals and husbandry (docs/design/husbandry.md): marked to be tamed (wild) or slaughtered (tame), the animal zone it
     // stays in (0 none), and the tricks it has learned and that are wanted, a bit per Trainable (Obedience 1, Release 2,
     // Rescue 4, Haul 8). A tame animal's `faction` is the player's.
@@ -583,6 +605,8 @@ struct ThingView {
     // In a bunk bed (`building.bunk`): which bunk, 0 the bottom; the sleeper is drawn over the bunk's middle at the
     // def's `visual.sleepHeights[bunkTier]` (docs/design/storage-buildings.md, Bunks).
     uint8_t bunkTier = 0;
+    int32_t motion = -1;  // the everyday motion it plays: an index into Snapshot::motions, -1 for none (mocap-clips.md)
+    bool motionTool = false;  // that motion holds a thing of its own, no work tool (a fishing rod, a ukulele)
     float pain = 0.0f;
     DefId talkDef;
     Entity talkWith = kNoEntity;
@@ -609,6 +633,21 @@ struct ThingView {
     DefId magnetHeld;
     int magnetHeldCount = 0;
     float magnetHeldKg = 0.0f;
+};
+
+// An everyday motion (docs/design/mocap-clips.md "In the game"): which one, and where the body goes while it plays. Only
+// for drawing: the pawn's own position (ThingView::x, y) is where the sim has it.
+struct MotionView {
+    DefId def;                // Motions def
+    Entity with = kNoEntity;  // the other one of a pair
+    uint8_t side = 0;         // MotionSide: 0 alone, 1 the one who leads, 2 the other
+    bool placed = false;      // x, y and the facing hold (never for the pawn the player drives)
+    float x = 0.0f;           // map metres
+    float y = 0.0f;
+    float faceX = 0.0f;       // unit; 0, 0 keeps the way it stands
+    float faceY = 0.0f;
+    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0)
+    float sync = -1.0f;       // the sim's own clock for it, real seconds at 1x since it began (a pair's, a body being lifted); -1 none
 };
 
 // One piece of worn apparel (Unreal draws each layer on the pawn, torn by `hitPointShare`).
@@ -1292,6 +1331,7 @@ struct Snapshot {
     std::vector<ProjectileView> projectiles;  // sorted by id
     std::vector<BurrowView> burrows;          // burrowers under the ground (off the map), sorted by id
     std::vector<PawnLooksView> looks;      // see ThingView::looks
+    std::vector<MotionView> motions;       // see ThingView::motion
     std::vector<WoundView> wounds;         // see ThingView::firstWound
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet
     std::vector<ResearchView> research;    // every project, in def order

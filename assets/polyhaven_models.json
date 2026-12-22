@@ -12,6 +12,23 @@
     {"name": "GrandfatherClock", "id": "vintage_grandfather_clock_01"},
     {"name": "WallClock", "id": "wall_clock"},
     {"name": "WallMirror", "id": "ornate_mirror_01"},
+    {
+      "name": "Tool_Broom",
+      "id": "wooden_broom",
+      "handle": {
+        "gripFromTop": 0.12,
+        "scale": 1.12
+      }
+    },
+    {
+      "name": "Tool_Ukulele",
+      "id": "Ukulele_01",
+      "neck": {
+        "strumUp": 0.13,
+        "stringsOut": 0.024,
+        "scale": 1.7
+      }
+    },
     {"name": "Scree_Stone_A", "id": "rock_09"},
     {"name": "Scree_Stone_B", "id": "stone_01"},
     {"name": "Ridge_Rock_A", "id": "rock_07"},

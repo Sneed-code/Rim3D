@@ -305,11 +305,61 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/leopard_glb.py", "--"]}]
     },
     {
+      "name": "animal-wild-prep",
+      "what": "Clean the free animal models into GLBs with one body, real size and every movement (assets/raw/sketchfab/rim3d-animals-3)",
+      "inputs": ["tools/animals/wild_prep.py", "assets/animal_art.json"],
+      "after": ["animal-glb-join"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/sketchfab/rim3d-animals-3/clean"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/wild_prep.py", "--"]}]
+    },
+    {
+      "name": "animal-body",
+      "what": "Write out the body of the animals that only Unreal has (the elephant), so Blender can fit a saddle on it",
+      "inputs": ["game/Source/Rim3DEditor/AnimalBodyCommandlet.cpp"],
+      "raw": ["game/Content/AfricanAnimalsPack/Elephant/Meshes"],
+      "makes": ["game/Saved/AnimalBodies/Elephant.json"],
+      "run": [{"commandlet": "AnimalBody", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "animal-coat", "cacheDirs": ["assets/raw/coat"],
+      "what": "Clean the horse's coat, give it short hair and a new mane and tail (docs/design/animals.md)",
+      "inputs": ["tools/animals/coat.py", "assets/animal_art.json"],
+      "after": ["animal-wild-prep"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/coat/AkhalTekeCoat.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/coat.py", "--", "AkhalTeke"]}]
+    },
+    {
+      "name": "animal-tack", "cacheDirs": ["assets/raw/tack"],
+      "what": "Make the saddles, bridles, reins and harness for the horse, the camel, the elephant, the utahraptor and the T-rex (docs/design/riding.md)",
+      "inputs": ["tools/animals/tack.py", "assets/animal_art.json"],
+      "after": ["animal-wild-prep", "animal-coat", "animal-body"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/tack/AkhalTeke_Tack.glb", "assets/raw/tack/Camel_Tack.glb", "assets/raw/tack/Elephant_Tack.glb",
+                "assets/raw/tack/Utahraptor_Tack.glb", "assets/raw/tack/TRex_Tack.glb"],
+      "run": [
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "AkhalTeke"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Camel"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Elephant"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Utahraptor"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "TRex"]}
+      ]
+    },
+    {
+      "name": "animal-pet-prep",
+      "what": "Give the free dogs and cats one skeleton and all their movements (assets/raw/sketchfab/rim3d-animals-3/pets)",
+      "inputs": ["tools/animals/pet_prep.py", "tools/animals/pet_rigs.json", "assets/animal_art.json"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/sketchfab/rim3d-animals-3/clean-pets"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/pet_prep.py", "--"]}]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["animal-glb-join", "codex-models", "cobra-bake", "leopard-glb"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "after": ["animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -655,6 +705,25 @@
               {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
               {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
+    },
+    {
+      "name": "district-art", "cacheDirs": ["game/Content/Rim3D/Generated/District"],
+      "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
+      "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json", "data/city/district_files.json", "tools/citygen/district/pack.py"],
+      "raw": ["{codex}/CityDistrict"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/District"],
+      "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
+              {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
+    },
+    {
+      "name": "imperial-art",
+      "what": "The imperial cruiser: hull pieces, guns, rooms and engine fire with their worn metal materials",
+      "inputs": ["data/ships/imperial_cruiser.json"],
+      "raw": ["{codex}/ImperialShip"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Imperial"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ImperialShip", "-nullrhi"]}]
     },
     {
       "name": "building-detail",

@@ -22,7 +22,7 @@ has to use 100 pieces (do what's necessary for quality) ... the aesthetic is key
   brands, no readable words except small generic stencils and numbers. Concept art in `reference/concepts/A*.png`
   (mood and era mix: follow it). `concepts/claude_shoprow_SR6_quality_bar.jpg` shows the asset quality expected of
   every piece.
-- **Your street:** one city block's street of Harbourside or the Crown Centre edge (your pick, say why): a road with
+- **Your street:** one city block's street of Harbourside or the Concord Core edge (your pick, say why): a road with
   its lanes, kerbs, gutters, drains, manholes, crossings and markings; pavements with their paving, street lights,
   power and telecom poles or ducts, signs, bins, trees in pits or planters, bollards, stalls; the buildings along both
   sides of the street, including **one big skyrise / mega tower** (Thalassa's super towers are 12-60 storeys; your

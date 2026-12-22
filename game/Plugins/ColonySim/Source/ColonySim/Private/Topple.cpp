@@ -317,6 +317,9 @@ bool ToppleSystem::push(Entity building, float dirX, float dirY, float joules, u
 }
 
 bool ToppleSystem::bump(Entity building, float dirX, float dirY, float massKg, float speed, uint64_t step) {
+    if (!things_.registry().valid(building)) {
+        return false;  // a city's wall (CityGround.h): no thing of the game
+    }
     const float joules = 0.5f * massKg * speed * speed * static_cast<float>(numbers_.shoveShare);
     return push(building, dirX, dirY, joules, step, static_cast<float>(numbers_.bodyPushHeightM));
 }
@@ -369,7 +372,7 @@ void ToppleSystem::blast(float x, float y, int level, float radius, float damage
     near.erase(std::unique(near.begin(), near.end()), near.end());
     const entt::registry& reg = things_.registry();
     for (const Entity building : near) {
-        if (!reg.all_of<Position>(building)) {
+        if (!reg.valid(building) || !reg.all_of<Position>(building)) {
             continue;
         }
         const Position& pos = reg.get<Position>(building);

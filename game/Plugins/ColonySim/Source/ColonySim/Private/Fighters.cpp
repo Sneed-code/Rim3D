@@ -30,6 +30,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Resonance.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
 
@@ -614,6 +615,9 @@ void FighterSystem::step() {
         if (h != nullptr && h->dead) {
             continue;  // the dead are nobody's concern
         }
+        if (reg.all_of<Mount>(e)) {
+            continue;  // a horse under its rider: the rider is the one to fight, and stands just where it does
+        }
         PawnInfo p;
         p.pawn = e;
         p.faction = sideOf(e);  // an ally of the player fights on its side
@@ -707,11 +711,14 @@ void FighterSystem::step() {
             continue;
         }
         // Thrown to the ground by a blast, stunned, or winding up a power (X2): nothing until it is over.
-        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod>(pawn)) {  // or patching a wound, or still in its landing pod
+        if (reg.any_of<KnockedDown, Stunned, Casting, Patching, InPod, GotOff>(pawn)) {  // or patching a wound, still in its landing pod, or climbing down from a horse
             if (f.walk != 0) {
                 stop(pawn, f);
             }
             continue;
+        }
+        if (reg.all_of<Rider>(pawn) && rideStep(pawn, f)) {
+            continue;  // from the saddle, the wheel or a seat (riding.md)
         }
         if (pouncing(pawn)) {
             continue;  // in the air of a pounce: pounceStep carries it, and it strikes as it lands

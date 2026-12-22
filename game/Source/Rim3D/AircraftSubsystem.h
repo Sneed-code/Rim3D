@@ -61,7 +61,8 @@ public:
 	 * Where a rider sits (sneed 2026-12-03, aircraft.md "The seat"): the machine's frame this frame (the same blend the
 	 * machine is drawn with, so the body never lags it) and, in the world, the hip joint's spot over the saddle, the foot
 	 * pads and the hand grips. Any machine with a seat has them (assets/aircraft.json `rider`, else from the def's seat),
-	 * and the body is fitted to them whatever its size (UMakeHumanAnimInstance::SetSeat). False if it isn't riding.
+	 * and the body is fitted to them whatever its size (UMakeHumanAnimInstance::SetSeat). A passenger sits on its own seat
+	 * (riding.md). False if it isn't riding.
 	 */
 	struct FRiderSeat
 	{
@@ -73,7 +74,7 @@ public:
 		FVector HandR = FVector::ZeroVector;
 	};
 	bool GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) const;
-	/** The ridden machine's gun line this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
+	/** The ridden machine's own gun line, for whoever works it (false where the rider shoots its own gun): this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
 
 private:

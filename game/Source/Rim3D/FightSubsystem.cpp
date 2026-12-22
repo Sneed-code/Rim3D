@@ -50,6 +50,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "RideDraw.h"
 #include "SimSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponDrawSubsystem.h"
@@ -66,10 +67,12 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
 #include <algorithm>
+#include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogFights, Log, All);
 
@@ -3716,6 +3719,10 @@ bool UFightSubsystem::Fire(float ChargeSeconds)
 	bTurnShotPending = false;
 	TurnToShootLeft = 0.0f;
 	const FVector Sim = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+	if (RideDraw::Rides(*View) && !Bridge->GetSim()->riding().inArc(Pawn, static_cast<float>(Sim.X), static_cast<float>(Sim.Y)))
+	{
+		return false;  // further round than a rider can turn (riding.md)
+	}
 	colony::ShootCommand Shot{Pawn, colony::kNoEntity, static_cast<float>(Sim.X), static_cast<float>(Sim.Y), static_cast<float>(Sim.Z), true};
 	Shot.aimPawn = Drawn.pawn;
 	Shot.aimPart = Drawn.part;
@@ -3888,7 +3895,7 @@ void UFightSubsystem::UpdatePlayerInput()
 	if (const USimSubsystem* RideBridge = BridgeSource.Get(); RideBridge && RideBridge->GetSim())
 	{
 		const colony::ThingView* Rider = RideBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
-		if (Rider && Rider->riding != 0)
+		if (Rider && Rider->riding != 0 && !RideDraw::HasGunUp(*GetWorld(), *RideBridge, *Rider))
 		{
 			return;  // riding a drone: its minigun takes the mouse, Z/X fly it and E gets off (UProtagonistSubsystem, aircraft.md)
 		}
@@ -4005,6 +4012,16 @@ void UFightSubsystem::UpdatePlayerInput()
 	if (WasPressed(PC, ERim3DAction::Patch))
 	{
 		Patch();
+	}
+	// In the saddle or a seat (riding.md) there is no crouching, cover, rolling or throwing.
+	if (const USimSubsystem* SeatBridge = BridgeSource.Get())
+	{
+		const colony::ThingView* Seated = SeatBridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+		if (Seated && RideDraw::Rides(*Seated))
+		{
+			bAimingGrenade = false;
+			return;
+		}
 	}
 	if (WasPressed(PC, ERim3DAction::Crouch))
 	{
@@ -4408,18 +4425,55 @@ void UFightSubsystem::DrawHud()
 	const bool bBleeding = View && View->patchZone < 0 && !View->downed && !View->dead && Sim.health().worstBleedingZone(Pawn) >= 0;
 	const bool bGunBox = View && !Protagonist->IsBuildUiOpen() && (bGun || bMeleeWeapon || EquipMessageSeconds > 0.0f || View->grenades > 0 || View->patchZone >= 0 || bBleeding || !Slots.IsEmpty());
 	// Riding a drone: its keys instead of the gun's (sneed 2026-12-03, aircraft.md).
-	const bool bRiding = View && View->riding != 0;
-	if (bRiding && !Protagonist->IsBuildUiOpen())
+	// On a horse, or in a seat where it shoots its own gun, the gun's box stays and the riding keys go above it (riding.md).
+	const bool bRides = View && RideDraw::Rides(*View);
+	const bool bRiding = bRides && !RideDraw::HasGunUp(*GetWorld(), *Bridge, *View);
+	const bool bMachineGun = bRides && View->riding != 0 && View->rideSeat == 0 && !Sim.riding().shootsOwnGun(View->id);
+	if (bRides && !Protagonist->IsBuildUiOpen())
 	{
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		const float RideLift = bRiding || !bGunBox ? 0.0f : 90.0f * Scale;  // over the gun's box
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
 		{
 			const auto KeyOf = [](ERim3DAction Action) { return Rim3DKeys::GetKeyLabel(Action); };
-			ImGui::TextUnformatted("skyrider minigun");
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
-				*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
-			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+			if (!bMachineGun)
+			{
+				const colony::DefDatabase& RideDefs = *Bridge->GetDefs();
+				std::string Name = "vehicle";
+				if (const colony::ThingView* Beast = View->mount != colony::kNoEntity ? Bridge->GetCurrentSnapshot().find(View->mount) : nullptr)
+				{
+					Name = RideDefs.get(Beast->def).label();
+				}
+				for (const colony::AircraftView& Air : Bridge->GetCurrentSnapshot().aircraft)
+				{
+					if (View->riding != 0 && Air.id == View->riding)
+					{
+						Name = RideDefs.get(Air.def).label();
+					}
+				}
+				ImGui::TextUnformatted(Name.c_str());
+				if (View->riding != 0 && View->rideSeat > 0)
+				{
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("riding along   %s get off"), *KeyOf(ERim3DAction::Dismount))));
+				}
+				else
+				{
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("WASD %s   %s %s   %s get off"), View->mount != colony::kNoEntity ? TEXT("ride") : TEXT("drive"),
+						*KeyOf(ERim3DAction::Sprint), View->mount != colony::kNoEntity ? TEXT("gallop") : TEXT("boost"), *KeyOf(ERim3DAction::Dismount))));
+				}
+				if (View->mount != colony::kNoEntity)
+				{
+					ImGui::ProgressBar(View->rideWind, ImVec2(160.0f * Scale, 6.0f * Scale), "");  // its breath for a gallop
+				}
+			}
+			else
+			{
+				ImGui::TextUnformatted("skyrider minigun");
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   hold right mouse: steer and aim   WASD move   %s up   %s down"),
+					*KeyOf(ERim3DAction::FlyUp), *KeyOf(ERim3DAction::FlyDown))));
+				ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s boost   %s get off"), *KeyOf(ERim3DAction::Sprint), *KeyOf(ERim3DAction::Dismount))));
+			}
 		}
 		ImGui::End();
 	}

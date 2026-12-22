@@ -554,7 +554,10 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	if (T.settlement != colony::kNoSettlement)
 	{
 		const colony::WorldSettlement& S = World->settlements()[static_cast<size_t>(T.settlement)];
-		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(S.name.c_str()), *Words(S.faction),
+		const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+		const colony::Sim* const Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+		const std::string Name = Colony && Colony->world() == World ? Colony->placeName(Tile) : S.name;  // the big city has its own name
+		Lines.Add(FString::Printf(TEXT("Settlement: %s (%s)%s"), UTF8_TO_TCHAR(Name.c_str()), *Words(S.faction),
 			IsRazed(Tile) ? TEXT(", ruins: your colony took it") : TEXT("")));
 	}
 	return Lines;

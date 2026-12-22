@@ -1,0 +1,14 @@
+[
+ {
+  "defName": "CityRules",
+  "source": "ours (docs/design/city-districts.md: Thalassa, a vassal city of the Concord on a tropical coast)",
+  "scene": "harbourside",
+  "name": "Thalassa",
+  "faction": "Concord",
+  "biomes": ["TropicalRainforest", "TropicalSwamp"],
+  "mapSize": 384,
+  "people": 60,
+  "ours": ["scene", "name", "faction", "biomes", "mapSize", "people"],
+  "notes": "One town of every world is the big city: the best fit on the coast. Its map is a district of the city generator (data/city/scenes), and `people` is how many of its people are living pawns."
+ }
+]

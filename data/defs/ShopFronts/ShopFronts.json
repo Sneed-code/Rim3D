@@ -86,7 +86,7 @@
  { "defName": "DistrictPA", "parent": "StreetDistrictBase", "code": "PA", "label": "the Palatine",
    "shopShare": 0.3, "graffitiPer10m": 0.02, "pieceChance": 0, "buffShare": 0.95, "posterPer10m": 0.05, "stickerPer10m": 0.02,
    "noticeShare": 0.9, "wealth": 1.0, "secondarySignChance": 0.2, "crews": [] },
- { "defName": "DistrictCC", "parent": "StreetDistrictBase", "code": "CC", "label": "Crown Centre",
+ { "defName": "DistrictCC", "parent": "StreetDistrictBase", "code": "CC", "label": "Concord Core",
    "shopShare": 0.85, "graffitiPer10m": 0.35, "pieceChance": 0.01, "buffShare": 0.6, "posterPer10m": 0.4, "stickerPer10m": 0.6,
    "noticeShare": 0.45, "wealth": 0.8, "closedAtNightShare": 0.4, "upperSignChance": 0.4, "crews": ["GILT", "RINGWAY"] },
  { "defName": "DistrictHA", "parent": "StreetDistrictBase", "code": "HA", "label": "Harbourside",

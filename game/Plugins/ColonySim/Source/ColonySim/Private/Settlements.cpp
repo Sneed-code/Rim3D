@@ -2,6 +2,7 @@
 // map gets the faction's base (walled rooms round a yard, furniture, a wall round it for industrial factions) and its
 // people (TradeSystem::startSettlement): a trader to deal with, guards and villagers, or defenders if the faction is
 // the colony's enemy. Built once; the map keeps it like anything else on it.
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Farmland.h"
@@ -142,6 +143,10 @@ bool Sim::buildSettlement(std::string& error) {
     if (faction == nullptr) {
         error = "no Factions def '" + home.faction + "'";
         return false;
+    }
+    if (city_) {  // the town stands already; only its people come, to the crowd places round the square
+        uint32_t stay = 0;
+        return trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
     }
     // One of the world's towns (towns step 4, docs/design/town-ai.md): its layout, on the most open ground.
     if (const std::string layoutName = townLayoutOf(world_->tile(tile).settlement); !layoutName.empty()) {

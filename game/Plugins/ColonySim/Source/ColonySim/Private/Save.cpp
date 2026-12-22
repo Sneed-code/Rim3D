@@ -9,6 +9,7 @@
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/Aircraft.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Breeding.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
@@ -534,6 +535,11 @@ struct SaveEntity {
     std::optional<Binder> binder;           // section "binders" (binders.md)
     std::optional<MachineMind> machineMind;  // section "binders"
     std::optional<ExtraGenes> extraGenes;   // section "facilities"
+    std::optional<Rider> rider;             // section "riding" (riding.md)
+    std::optional<Mount> mount;             // section "riding"
+    std::optional<MountUp> mountUp;         // section "riding"
+    std::optional<GotOff> gotOff;           // section "riding"
+    std::optional<Saddled> saddled;         // section "riding"
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
@@ -781,6 +787,7 @@ struct SaveData {
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
+    RidingSaved riding;                // section "riding" (docs/design/riding.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     DevOptions dev;                    // in the same section
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
@@ -1247,6 +1254,14 @@ void saveFlightCommand(Ar& ar, Type& c) {
             ar.value("tile", c.tile);
             ar.value("map", c.map);
         }
+    } else if constexpr (std::is_same_v<Type, RideCommand>) {
+        ar.value("action", c.action);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(RideAction::AutoTrips), "the save file has a bad riding command");
+        ar.value("pawn", c.pawn);
+        ar.value("mount", c.mount);
+        ar.value("craft", c.craft);
+        ar.value("seat", c.seat);
+        ar.value("on", c.on);
     } else {
         static_assert(std::is_same_v<Type, PilotCommand>, "save every flight command here");
         ar.value("pawn", c.pawn);
@@ -1270,7 +1285,8 @@ void saveFlightCommand(Ar& ar, Type& c) {
 // Second half of the command chain, split out because MSVC stops at 127 nested else-if blocks (C1061).
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand>) {
+    if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand> ||
+                  std::is_same_v<Type, RideCommand>) {
         saveFlightCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
@@ -2696,7 +2712,16 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("burrowAfter", a.burrowAfter);
         ar.require(static_cast<int>(a.burrow) <= static_cast<int>(BurrowPhase::Emerge), "the save file has a bad burrow phase");
     }
-    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Seized), "the save file has a bad animal mode");
+    if (ar.sectionVersion() >= 4) {  // animal ways (animal-ways.md)
+        ar.value("drinkAt", a.drinkAt);
+        ar.value("alertAfter", a.alertAfter);
+        ar.value("fleeX", a.fleeX);
+        ar.value("fleeY", a.fleeY);
+        ar.value("fleeLegs", a.fleeLegs);
+        ar.value("bodyShare", a.bodyShare);
+        ar.require(a.bodyShare > 0.0f && a.bodyShare <= 100.0f, "the save file has a bad share of hit points for an animal");
+    }
+    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Petted), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
 
@@ -2733,6 +2758,10 @@ void saveCarePart(Ar& ar, AnimalCare& c) {
     ar.require(static_cast<int>(c.pathMode) <= static_cast<int>(AnimalMode::EatItem), "the save file has a bad animal path mode");
     if (ar.sectionVersion() >= 4) {  // animal beds
         ar.value("bed", c.bed);
+    }
+    if (ar.sectionVersion() >= 5) {  // animals won over meal by meal
+        ar.value("meals", c.meals);
+        ar.require(c.meals >= 0, "the save file has a bad number of meals for an animal");
     }
 }
 
@@ -4634,7 +4663,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("earthTargets", d.earth.targetCm, [&](int32_t& cm) { ar.value(nullptr, cm); });
         }
     });
-    ar.section("animals", 3, [&] {
+    ar.section("animals", 4, [&] {
         ar.value("wildAnimals", d.wildAnimals);
         ar.value("populated", d.animals.populated);
         ar.value("percent", d.animals.percent);
@@ -4654,10 +4683,18 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("meals", d.animals.stats.meals);
             ar.value("scares", d.animals.stats.scares);
         }
+        if (ar.sectionVersion() >= 4) {  // animal ways
+            ar.value("drinks", d.animals.stats.drinks);
+            ar.value("alerts", d.animals.stats.alerts);
+            ar.value("shied", d.animals.stats.shied);
+            ar.value("stalks", d.animals.stats.stalks);
+            ar.value("packHunts", d.animals.stats.packHunts);
+            ar.value("fireFlights", d.animals.stats.fireFlights);
+        }
         ar.require(d.wildAnimals >= 0 && d.animals.percent >= 0, "the save file has a bad wild animal density");
         saveParts(ar, "animal", e, &SaveEntity::animal, [&](Animal& a) { saveAnimalPart(ar, a); });
     });
-    ar.section("husbandry", 4, [&] {
+    ar.section("husbandry", 5, [&] {
         ar.value("nextZone", d.husbandry.nextZone);
         ar.list("zones", d.husbandry.zones, [&](AnimalZone& z) {
             ar.value("id", z.id);
@@ -5397,6 +5434,61 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hasPost", m.hasPost);
             ar.group("post", [&] { saveCell(ar, m.post); });
         });
+    });
+    ar.section("riding", 2, [&] {  // riders, their mounts and those on the way to one (docs/design/riding.md)
+        ar.value("trips", d.riding.trips);
+        ar.value("playersCraft", d.riding.playersCraft);
+        saveParts(ar, "riders", e, &SaveEntity::rider, [&](Rider& r) {
+            ar.value("mount", r.mount);
+            ar.value("craft", r.craft);
+            ar.value("seat", r.seat);
+            ar.value("headX", r.headX);
+            ar.value("headY", r.headY);
+            ar.value("pace", r.pace);
+            ar.value("lift", r.lift);
+            ar.value("aim", r.aim);
+            ar.value("wind", r.wind);
+            ar.value("blown", r.blown);
+            ar.value("trip", r.trip);
+            ar.value("way", r.way);
+            ar.value("idle", r.idle);
+            ar.value("stuck", r.stuck);
+            ar.value("backing", r.backing);
+            ar.value("fx", r.fx);
+            ar.value("fy", r.fy);
+            ar.value("boost", r.boost);
+            ar.value("inputAt", r.inputAt);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("boarding", r.boarding);
+                ar.value("boardSteps", r.boardSteps);
+                ar.value("side", r.side);
+                ar.value("fromX", r.fromX);
+                ar.value("fromY", r.fromY);
+                ar.require(std::isfinite(r.fromX) && std::isfinite(r.fromY) && r.boarding >= 0 && r.boarding <= r.boardSteps, "the save file has a bad rider");
+            }
+            ar.require(std::isfinite(r.headX) && std::isfinite(r.headY) && std::isfinite(r.pace) && r.pace >= 0.0f && std::isfinite(r.lift) &&
+                           std::isfinite(r.aim) && std::isfinite(r.wind) && std::isfinite(r.fx) && std::isfinite(r.fy),
+                       "the save file has a bad rider");
+        });
+        saveParts(ar, "mounts", e, &SaveEntity::mount, [&](Mount& m) { ar.value("rider", m.rider); });
+        saveParts(ar, "mountUps", e, &SaveEntity::mountUp, [&](MountUp& m) {
+            ar.value("mount", m.mount);
+            ar.value("craft", m.craft);
+            ar.value("seat", m.seat);
+            ar.value("trip", m.trip);
+            ar.value("until", m.until);
+        });
+        if (ar.sectionVersion() >= 2) {
+            saveParts(ar, "gettingOff", e, &SaveEntity::gotOff, [&](GotOff& g) {
+                ar.value("mount", g.mount);
+                ar.value("craft", g.craft);
+                ar.value("seat", g.seat);
+                ar.value("side", g.side);
+                ar.value("left", g.left);
+                ar.value("steps", g.steps);
+            });
+            saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
+        }
     });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
@@ -6337,6 +6429,21 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const JumpPackFuel* fuel = reg.try_get<JumpPackFuel>(e)) {
         out.jumpPackFuel = *fuel;
     }
+    if (const Rider* rider = reg.try_get<Rider>(e)) {
+        out.rider = *rider;
+    }
+    if (const Mount* mount = reg.try_get<Mount>(e)) {
+        out.mount = *mount;
+    }
+    if (const MountUp* mountUp = reg.try_get<MountUp>(e)) {
+        out.mountUp = *mountUp;
+    }
+    if (const GotOff* gotOff = reg.try_get<GotOff>(e)) {
+        out.gotOff = *gotOff;
+    }
+    if (reg.all_of<Saddled>(e)) {
+        out.saddled = Saddled{};
+    }
     if (const Perch* perch = reg.try_get<Perch>(e)) {
         out.perch = *perch;
     }
@@ -6989,6 +7096,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.animal) {
         reg.emplace<Animal>(entity, *e.animal);
+        // A young one is as frail as it was, before the loaded health is worked out.
+        if (Health* body = reg.try_get<Health>(entity)) {
+            body->stageHp = e.animal->bodyShare;
+        }
     }
     if (e.operations) {
         Operations operations;
@@ -7113,6 +7224,21 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.extraGenes) {
         reg.emplace_or_replace<ExtraGenes>(entity, *e.extraGenes);
+    }
+    if (e.rider) {
+        reg.emplace<Rider>(entity, *e.rider);
+    }
+    if (e.mount) {
+        reg.emplace<Mount>(entity, *e.mount);
+    }
+    if (e.mountUp) {
+        reg.emplace<MountUp>(entity, *e.mountUp);
+    }
+    if (e.gotOff) {
+        reg.emplace<GotOff>(entity, *e.gotOff);
+    }
+    if (e.saddled) {
+        reg.emplace<Saddled>(entity);
     }
     if (e.perch) {
         reg.emplace<Perch>(entity, *e.perch);
@@ -7601,6 +7727,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.stockOrders.push_back(std::move(s));
     }
     d.landing = sim.landing_->saved();
+    d.riding = sim.riding_->saved();
     d.aircraft = sim.aircraft_->saved();
     d.mechOrder = sim.facilities_->mechOrder();
     d.severed = sim.health_->severedSaved();
@@ -8209,6 +8336,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     sim.facilities_->restoreMechOrder(d.mechOrder);
+    sim.riding_->restore(d.riding);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }

@@ -1,4 +1,6 @@
 #include "AnimalActor.h"
+#include "ColonySim/AnimalLook.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
 #include "ColonySim/Sound.h"
 #include "SoundSubsystem.h"
@@ -18,8 +20,10 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
+#include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
@@ -28,20 +32,19 @@
 #include "ColonySim/Sim.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Snapshot.h"
 
 namespace
 {
 	// How fast an animal turns to face where it walks, degrees per second at 1x.
 	constexpr float AnimalTurnRate = 360.0f;
+	// How fast a standing one turns to look at something.
+	constexpr float AnimalLookRate = 140.0f;
 	// Slower than this (cm/s) an animal keeps facing the way it faced.
 	constexpr float AnimalTurnSpeed = 15.0f;
 	// Farther than this in one frame is a jump (spawn, load), not a walk.
 	constexpr float AnimalTeleportDistance = 300.0f;
-	// Above this speed (cm/s) an animal gallops instead of walking.
-	constexpr float AnimalGallopSpeed = 280.0f;
-	// Share of its adult size an animal is drawn at by life stage (baby, juvenile, adult).
-	constexpr float AnimalStageScale[3] = {0.5f, 0.75f, 1.0f};
 	// Moving slower than this (cm/s) counts as standing.
 	constexpr float AnimalStandingSpeed = 8.0f;
 	// Mid-distance animals update their pose this often (seconds).
@@ -88,7 +91,23 @@ namespace
 	constexpr float WreckLimpTwistDeg = 45.0f;
 	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
 	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
+	constexpr double TackSwitchCm[] = {900.0, 3500.0};  // a saddle in full, then with fewer triangles, then with very few
+	constexpr double TackReinsCm = 5000.0;             // reins are thinner than a pixel beyond this
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
+	// A living animal moving faster than this (cm/s) drops what it was doing on the spot (AnimalPoseYields).
+	constexpr float AnimalYieldSpeed = 100.0f;
+
+	/** Down on the ground, or on its way there. */
+	bool AnimalPoseLies(ESimAnimalPose At)
+	{
+		return At == ESimAnimalPose::Sleep || At == ESimAnimalPose::Rest || At == ESimAnimalPose::LieDown;
+	}
+
+	/** Moments played once on the spot. */
+	bool AnimalPoseYields(ESimAnimalPose At)
+	{
+		return At == ESimAnimalPose::Hit || At == ESimAnimalPose::Roar || At == ESimAnimalPose::Look || At == ESimAnimalPose::LieDown || At == ESimAnimalPose::WakeUp;
+	}
 }
 
 ASimAnimalActor::ASimAnimalActor()
@@ -308,6 +327,16 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Shoot: Clip = OneShotClip ? OneShotClip.Get() : (Model.Shoot ? Model.Shoot.Get() : Model.Idle.Get()); bLoop = false; break;
 			case ESimAnimalPose::Hit: Clip = OneShotClip ? OneShotClip.Get() : (Model.Hit ? Model.Hit.Get() : Model.Idle.Get()); bLoop = false; break;
 			case ESimAnimalPose::Stunned: Clip = ExtraClip(TEXT("Stunned")) ? ExtraClip(TEXT("Stunned")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Trot: Clip = ExtraClip(TEXT("Trot")) ? ExtraClip(TEXT("Trot")) : Model.Walk.Get(); break;
+			case ESimAnimalPose::Rest: Clip = ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Sit: Clip = ExtraClip(TEXT("Sit")) ? ExtraClip(TEXT("Sit")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Petted: Clip = ExtraClip(TEXT("Petted")) ? ExtraClip(TEXT("Petted")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Sleep: Clip = ExtraClip(TEXT("Sleep")) ? ExtraClip(TEXT("Sleep")) : ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::LieDown:
+			case ESimAnimalPose::WakeUp:
+			case ESimAnimalPose::Roar:
+			case ESimAnimalPose::Look: Clip = OneShotClip ? OneShotClip.Get() : Model.Idle.Get(); bLoop = false; break;
+			case ESimAnimalPose::Drink: Clip = ExtraClip(TEXT("Drink")) ? ExtraClip(TEXT("Drink")) : Model.Eat.Get(); break;
 			case ESimAnimalPose::Alert: Clip = ExtraClip(TEXT("Idle_Alert")) ? ExtraClip(TEXT("Idle_Alert")) : Model.Idle.Get(); break;
 			default: break;
 		}
@@ -319,6 +348,7 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			}
 		}
 		const bool bWasPlaced = bPoseSet;
+		const bool bWasLying = bPoseSet && Model.Extra.Contains(TEXT("LieDown")) && AnimalPoseLies(Pose);
 		const bool bLieDown = NewPose == ESimAnimalPose::Dead && !Model.bHasDeath;
 		if (bLieDown || (bPoseSet && Pose == ESimAnimalPose::Dead))
 		{
@@ -329,12 +359,12 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 		bPoseSet = true;
 		Single->SetAnimationAsset(Clip, bLoop);
 		Single->SetPlaying(!bLieDown);
-		if (NewPose == ESimAnimalPose::Dead && !bWasPlaced && Clip)
+		if (NewPose == ESimAnimalPose::Dead && (!bWasPlaced || bWasLying) && Clip)
 		{
-			// It was already dead when we first saw it (a load): lie where it fell.
+			// It was already dead when we first saw it (a load), or it died lying down: it lies there, it doesn't get up to fall.
 			Single->SetPosition(Clip->GetPlayLength(), false);
 		}
-		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || NewPose == ESimAnimalPose::Hit)
+		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || AnimalPoseYields(NewPose))
 		{
 			Single->SetPosition(0.0f, false);
 		}
@@ -344,7 +374,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			Single->SetPosition(FMath::FRand() * Clip->GetPlayLength(), false);
 		}
 	}
-	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep ? 0.15f : PlayRate);
+	// A real sleeping clip breathes at its own pace; a borrowed one is slowed down until it looks like sleep.
+	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep && !ExtraClip(TEXT("Sleep")) ? 0.15f : PlayRate);
 }
 
 void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
@@ -364,7 +395,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	const FVector Velocity(Vx * colony::kStepsPerRealSecondAt1x * 100.0f, Vy * colony::kStepsPerRealSecondAt1x * 100.0f, 0.0f);
 	const float Moving = Velocity.Size2D();
 
-	if (Moving > AnimalTurnSpeed)
+	if (Now.mountedBy != colony::kNoEntity && !Now.dead && !Now.downed)
+	{
+		// Under a rider: exactly the way the sim has it point, as the rider reckons it too (RideDraw::MountYaw).
+		Yaw = RideDraw::MountYaw(Now, Before, Alpha);
+	}
+	else if (Moving > AnimalTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, AnimalTurnRate * DeltaTime * FMath::Max(Speed, 1));
@@ -372,6 +408,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (bTeleported && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		Yaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+	}
+	// An animal with its head up (or drinking, roaring, biting) turns on the spot to what the sim has it face.
+	else if (Now.lifeStage >= 0 && !Now.dead && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f &&
+		(Now.animalMode == static_cast<int>(colony::AnimalMode::Alert) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink) ||
+			Now.animalMode == static_cast<int>(colony::AnimalMode::Roar) || Now.animalMode == static_cast<int>(colony::AnimalMode::Fight) ||
+			Now.animalMode == static_cast<int>(colony::AnimalMode::Petted)))
+	{
+		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
+		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
 	}
 	// A war machine standing to fight turns its whole body round to face its target (or the way the sim faces it), at a
 	// heavy pace, its legs walking it round (below), instead of only its turret.
@@ -423,6 +468,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		TintChitin(Bridge, Now);
 	}
+	if (InsectState == 0 && Now.lifeStage >= 0)
+	{
+		TintCoat(Now.animalLook);
+	}
 	// The remnant seraph's magnetic field while the sim says it is up (docs/design/monsters.md "Seraph"): a shimmering
 	// bubble round its middle (the Codex field effect; nothing without its art).
 	if (Now.magField && Bridge.GetDefs() && Now.def.valid())
@@ -462,13 +511,30 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	SetActorLocationAndRotation(Location, FRotator(JoltAngle.X, Yaw, JoltAngle.Y));
 
 	// A war machine (no life stage) is drawn full size.
-	const int32 Stage = Now.lifeStage < 0 ? 2 : FMath::Clamp(Now.lifeStage, 0, 2);
-	DrawScale = ArtScale * AnimalStageScale[Stage];
+	if (Now.lifeStage < 0)
+	{
+		DrawScale = ArtScale;
+	}
+	else if (!Now.dead || !bPoseSet)
+	{
+		// Its own size: it grows day by day, males and females differ (docs/design/animal-ways.md "Looks"). A dead one keeps the size it had.
+		DrawScale = ArtScale * Now.animalLook.scale;
+	}
 	Body->SetRelativeScale3D(FVector(DrawScale));
 	if (!PoseCentre.IsNearlyZero() && !bBodyOnSide)
 	{
 		Body->SetRelativeLocation(BodyOffset(FRotator(0.0, Model.YawOffset, 0.0).Quaternion()));
 	}
+
+	if (Now.mountedBy != colony::kNoEntity)
+	{
+		UpdateRideBack(DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
+	else
+	{
+		bRideBackSet = false;
+	}
+	UpdateTack(Bridge, Now);
 
 	// Animation runs at the game's speed and stops while paused.
 	Body->GlobalAnimRateScale = static_cast<float>(Speed);
@@ -563,6 +629,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 
+	if (Now.lifeStage >= 0)
+	{
+		UpdateAnimalMoments(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		if (Speed > 0 && !Model.Sounds.IsEmpty() && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
+		{
+			UpdateClipSounds();  // its roar comes as its jaws open
+		}
+	}
+
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
 	// again), a flinch as a blow lands; each plays once over whatever the body was doing, then the usual pose comes back.
 	UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance();
@@ -583,7 +658,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		// The reaper's pounce: its leap plays as it springs (the sim carries the body), and its strike as it lands.
 		const bool bPounce = Model.Charge && Now.pouncing && !Before->pouncing;
 		// Struck: a flinch, unless it is striking, leaping or shooting (a machine doesn't stop its blow for a scratch).
-		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f;
+		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f &&
+			!(Now.lifeStage >= 0 && AnimalPoseLies(Pose));  // one hit in its sleep gets up, it doesn't flinch standing
 		if (bPounce)
 		{
 			StrikeAtClip = -1.0f;
@@ -618,7 +694,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			StrikeAtClip = -1.0f;
 			PlayOneShot(Model.Shoot, ESimAnimalPose::Shoot);
 		}
-		else if (bHurt && !(bOneShot && Pose != ESimAnimalPose::Hit) && Now.meleePhase != colony::MeleePhase::Windup)
+		else if (bHurt && !(bOneShot && Pose != ESimAnimalPose::Hit && Pose != ESimAnimalPose::Look) && Now.meleePhase != colony::MeleePhase::Windup)
 		{
 			StrikeAtClip = -1.0f;
 			++Flinches;
@@ -650,7 +726,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		UpdateWorker(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}
-	if (bOneShot && Single && !Now.dead && !Now.downed)
+	if (bOneShot && Single && !Now.dead && (!Now.downed || (Now.lifeStage >= 0 && Pose == ESimAnimalPose::LieDown)))
 	{
 		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
 		const float Length = Playing ? Playing->GetPlayLength() : 0.0f;
@@ -687,7 +763,11 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
 	}
-	else if (Now.asleep)
+	else if (Now.downed && !ExtraClip(TEXT("Sleep")) && !ExtraClip(TEXT("Rest")))
+	{
+		SetPose(ESimAnimalPose::Dead, 1.0f);  // an animal too hurt to stand, with no clip of lying: down like a dead one
+	}
+	else if (Now.asleep || Now.downed)
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
@@ -695,6 +775,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		BodyRole = CarryRole(Now, TEXT("Run_Carry"));
 		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
+	}
+	else if (Model.TrotFrom > 0.0f && Moving > Model.TrotFrom && ExtraClip(TEXT("Trot")))
+	{
+		SetPose(ESimAnimalPose::Trot, FMath::Clamp(Moving / (Model.TrotClipSpeed * DrawScale), 0.5f, 2.0f));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
@@ -704,6 +788,29 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (TurnLeftDeg > MachineTurnShuffleDeg)
 	{
 		SetPose(ESimAnimalPose::Walk, 0.55f);  // a machine turning on the spot steps round
+	}
+	else if (Now.lifeStage >= 0 && (Now.animalMode == static_cast<int>(colony::AnimalMode::Eat) || Now.animalMode == static_cast<int>(colony::AnimalMode::EatItem) ||
+		Now.animalMode == static_cast<int>(colony::AnimalMode::Gorge) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink)))
+	{
+		// Head down: grazing, at a kill, drinking.
+		SetPose(Now.animalMode == static_cast<int>(colony::AnimalMode::Drink) ? ESimAnimalPose::Drink : ESimAnimalPose::Eat, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Alert))
+	{
+		SetPose(ESimAnimalPose::Alert, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Rest))
+	{
+		SetPose(ESimAnimalPose::Rest, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Petted))
+	{
+		SetPose(ESimAnimalPose::Petted, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Idle) && ExtraClip(TEXT("Sit")) &&
+		!Now.fighting && !Now.downed && Now.meleePhase == colony::MeleePhase::Ready && PetSits(DeltaTime * static_cast<float>(FMath::Max(Speed, 1))))
+	{
+		SetPose(ESimAnimalPose::Sit, 1.0f);  // a dog or cat with nothing to do sits down for a while
 	}
 	else if (Before && Now.food > Before->food + 1.0e-5f)
 	{
@@ -727,6 +834,129 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		BodyRole = CarryRole(Now, TEXT("Idle_Carry"));
 		SetPose(ESimAnimalPose::Idle, 1.0f);
 	}
+}
+
+void ASimAnimalActor::UpdateRideBack(float GameDelta)
+{
+	FTransform Move = FTransform::Identity;
+	const USkeletalMesh* Mesh = Body->GetSkeletalMeshAsset();
+	const int32 Bone = Mesh && !Model.RideBone.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.RideBone) : INDEX_NONE;
+	if (Bone != INDEX_NONE)
+	{
+		FTransform Rest = FTransform::Identity;
+		const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+		for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+		{
+			Rest = Rest * Ref.GetRefBonePose()[I];
+		}
+		// Both in the actor's space at the drawn size, so the move between them is one.
+		const FTransform Drawn = Body->GetRelativeTransform();
+		const FTransform Now = Body->GetSocketTransform(Model.RideBone, RTS_Component) * Drawn;
+		Rest = Rest * Drawn;
+		// How the back has turned and moved, without scale.
+		const FQuat Turn = (Now.GetRotation() * Rest.GetRotation().Inverse()).GetNormalized();
+		Move = FTransform(Turn, Now.GetLocation() - Turn.RotateVector(Rest.GetLocation()));
+	}
+	if (!bRideBackSet)
+	{
+		RideBack = Move;
+		bRideBackSet = true;
+		return;
+	}
+	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
+	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
+	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+void ASimAnimalActor::WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece)
+{
+	if (!Part)
+	{
+		if (!Piece)
+		{
+			return;
+		}
+		Part = NewObject<USkeletalMeshComponent>(this, PartName);
+		Part->SetupAttachment(Body);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCanEverAffectNavigation(false);
+		Part->bUseAttachParentBound = true;
+		Part->SetSkeletalMesh(Piece);
+		Part->RegisterComponent();
+		Part->SetLeaderPoseComponent(Body);
+		return;
+	}
+	if (Piece && Part->GetSkeletalMeshAsset() != Piece)
+	{
+		Part->SetSkeletalMesh(Piece);
+		Part->SetLeaderPoseComponent(Body, true);  // its bones are found again by name for the new mesh
+	}
+	if (Part->IsVisible() != (Piece != nullptr))
+	{
+		Part->SetVisibility(Piece != nullptr);
+	}
+}
+
+void ASimAnimalActor::UpdateTack(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	const bool bWorn = Model.Tack[0] && (Now.tacked || Now.mountedBy != colony::kNoEntity) && Detail != ESimAnimalDetail::Hidden;
+	if (!bWorn)
+	{
+		WearTack(TackPart, TEXT("Tack"), nullptr);
+		WearTack(ReinsPart, TEXT("Reins"), nullptr);
+		return;
+	}
+	// Nearer or further with a little slack, so it doesn't flicker between two at the edge.
+	while (TackLevel < 2 && TackDistance > TackSwitchCm[TackLevel] * 1.08)
+	{
+		++TackLevel;
+	}
+	while (TackLevel > 0 && TackDistance < TackSwitchCm[TackLevel - 1] * 0.92)
+	{
+		--TackLevel;
+	}
+	WearTack(TackPart, TEXT("Tack"), Model.Tack[TackLevel] ? Model.Tack[TackLevel].Get() : Model.Tack[0].Get());
+	// The reins: in its rider's hands, or let lie on its neck by one that climbs on or off or has both hands on a gun.
+	const colony::ThingView* Rider = Now.mountedBy != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Now.mountedBy) : nullptr;
+	const bool bHeld = Rider && Rider->climbing == 0 && !Rider->downed && !Rider->dead && GetWorld() && !RideDraw::HasGunUp(*GetWorld(), Bridge, *Rider);
+	WearTack(ReinsPart, TEXT("Reins"), TackDistance > TackReinsCm ? nullptr : bHeld ? Model.ReinsHeld.Get() : Model.ReinsRest.Get());
+}
+
+bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const
+{
+	const colony::ThingView* Now = Bridge.GetCurrentSnapshot().find(Thing);
+	FVector Location;
+	if (!bPlaced || !Now || Now->mountedBy == colony::kNoEntity || !Bridge.GetDefs() || !Bridge.GetBlendedLocation(Thing, Location))
+	{
+		return false;
+	}
+	const colony::ThingView* Before = Bridge.GetPreviousSnapshot().find(Thing);
+	Location.Z += SwimLiftCm;
+	FVector Seat = Model.RideSeatM * 100.0;
+	FVector Foot = Model.RideFootM * 100.0;
+	FVector Hand = Model.RideHandM * 100.0;
+	double Size = DrawScale;
+	if (!Model.bRideSeat)
+	{
+		// No anchors for this model: astride the middle of its back at the def's height, feet hanging, hands at the neck.
+		Seat = FVector(0.0, 0.0, Bridge.GetDefs()->get(Now->def).number("riding.seatHeight", 1.5) * 100.0);
+		Foot = Seat + FVector(8.0, 36.0, -64.0);
+		Hand = Seat + FVector(42.0, 9.0, 20.0);
+		Size = Now->animalLook.scale;
+	}
+	const FTransform Place(FRotator(0.0, RideDraw::MountYaw(*Now, Before, Bridge.GetBlendAlpha()), 0.0), Location);
+	const auto At = [&](const FVector& P, double Side)
+	{
+		return Place.TransformPosition(RideBack.TransformPosition(FVector(P.X, P.Y * Side, P.Z) * Size));
+	};
+	Out.Frame = FTransform(Place.GetRotation() * RideBack.GetRotation(), At(Seat, 1.0));
+	Out.Hip = At(Seat, 1.0);
+	Out.FootL = At(Foot, -1.0);
+	Out.FootR = At(Foot, 1.0);
+	Out.HandL = At(Hand, -1.0);
+	Out.HandR = At(Hand, 1.0);
+	return true;
 }
 
 UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)
@@ -1263,6 +1493,77 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 		{
 			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), ChitinColour);
 		}
+	}
+}
+
+void ASimAnimalActor::TintCoat(const colony::AnimalLook& Look)
+{
+	if (!Body)
+	{
+		return;
+	}
+	if (!bCoatTried)
+	{
+		bCoatTried = true;
+		TArray<USkeletalMeshComponent*> Meshes;
+		GetComponents(Meshes);
+		for (USkeletalMeshComponent* Mesh : Meshes)
+		{
+			const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
+			for (int32 I = 0; I < Slots.Num(); ++I)
+			{
+				const UMaterialInterface* Material = Mesh->GetMaterial(I);
+				if (!Material)
+				{
+					continue;
+				}
+				const FString SlotText = Slots[I].ToString() + TEXT(" ") + Material->GetName();
+				bool bCoat = true;
+				for (const TCHAR* Bare : {TEXT("Eye"), TEXT("Teeth"), TEXT("Tooth"), TEXT("Tongue"), TEXT("Mouth"), TEXT("Gum"), TEXT("Claw"),
+					TEXT("Hoof"), TEXT("Horn"), TEXT("Antler"), TEXT("Tusk"), TEXT("Beak"), TEXT("Cornea"), TEXT("Lash")})
+				{
+					bCoat = bCoat && !SlotText.Contains(Bare);
+				}
+				if (!bCoat)
+				{
+					continue;
+				}
+				// The glTF importer's colour parameter first, then the names other packs use.
+				for (const TCHAR* Param : {TEXT("BaseColorFactor"), TEXT("BaseColorTint"), TEXT("Tint"), TEXT("Color")})
+				{
+					FLinearColor Had;
+					if (!Material->GetVectorParameterValue(FHashedMaterialParameterInfo(FName(Param)), Had))
+					{
+						continue;
+					}
+					if (UMaterialInstanceDynamic* Own = Mesh->CreateDynamicMaterialInstance(I))
+					{
+						CoatMaterials.Add(Own);
+						CoatHad.Add(Had);
+						CoatParams.Add(FName(Param));
+					}
+					break;
+				}
+			}
+		}
+	}
+	if (CoatMaterials.IsEmpty())
+	{
+		return;
+	}
+	// Greying: the tint drifts to a pale neutral of about the same brightness.
+	const float Luma = 0.3f * Look.r + 0.59f * Look.g + 0.11f * Look.b;
+	const float Pale = Luma + 0.25f;
+	const FLinearColor Wanted(FMath::Lerp(Look.r, Pale, Look.grey), FMath::Lerp(Look.g, Pale, Look.grey), FMath::Lerp(Look.b, Pale, Look.grey), 1.0f);
+	if (Wanted.Equals(CoatTint, 0.01f))
+	{
+		return;
+	}
+	CoatTint = Wanted;
+	for (int32 I = 0; I < CoatMaterials.Num(); ++I)
+	{
+		const FLinearColor& Had = CoatHad[I];
+		CoatMaterials[I]->SetVectorParameterValue(CoatParams[I], FLinearColor(Had.R * Wanted.R, Had.G * Wanted.G, Had.B * Wanted.B, Had.A));
 	}
 }
 
@@ -1914,6 +2215,23 @@ void ASimAnimalActor::StopCarcassRagdoll()
 	}
 }
 
+bool ASimAnimalActor::PetSits(float Seconds)
+{
+	if (Pose != ESimAnimalPose::Sit && Pose != ESimAnimalPose::Idle)
+	{
+		// It just came to a stop (or woke, or was petted): it stands first.
+		bPetSitting = false;
+		PetSitLeft = FMath::FRandRange(1.5f, 5.0f);
+	}
+	PetSitLeft -= Seconds;
+	if (PetSitLeft <= 0.0f)
+	{
+		bPetSitting = !bPetSitting;
+		PetSitLeft = bPetSitting ? FMath::FRandRange(8.0f, 25.0f) : FMath::FRandRange(4.0f, 12.0f);
+	}
+	return bPetSitting;
+}
+
 UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 {
 	const TObjectPtr<UAnimSequence>* Found = Model.Extra.Find(FName(ClipRole));
@@ -1923,7 +2241,51 @@ UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 float ASimAnimalActor::GallopFrom() const
 {
 	// A worker machine changes from its walk to its run half way between the two; the rest at a fixed speed.
-	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : AnimalGallopSpeed;
+	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : Model.GallopFrom;
+}
+
+void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta)
+{
+	if (GameDelta <= 0.0f || Model.Extra.IsEmpty() || !bPoseSet || Now.dead || Now.meleePhase == colony::MeleePhase::Windup)
+	{
+		return;
+	}
+	const auto InMode = [&Now](colony::AnimalMode Mode) { return Now.animalMode == static_cast<int>(Mode); };
+	if (bOneShot && ((AnimalPoseYields(Pose) && Moving > AnimalYieldSpeed) || (Pose == ESimAnimalPose::Look && !InMode(colony::AnimalMode::Idle))))
+	{
+		bOneShot = false;  // off it goes: a roar, a flinch or getting up doesn't slide along the ground
+		return;
+	}
+	if (Moving > AnimalStandingSpeed)
+	{
+		return;
+	}
+	const bool bLies = Now.asleep || Now.downed || InMode(colony::AnimalMode::Rest);
+	if (bLies != AnimalPoseLies(Pose) && ExtraClip(TEXT("LieDown")) && ExtraClip(TEXT("WakeUp")))
+	{
+		PlayRole(bLies ? TEXT("LieDown") : TEXT("WakeUp"), bLies ? ESimAnimalPose::LieDown : ESimAnimalPose::WakeUp);
+		return;
+	}
+	if (InMode(colony::AnimalMode::Roar) && Before && Before->animalMode != Now.animalMode)
+	{
+		PlayRole(TEXT("Roar"), ESimAnimalPose::Roar);
+		return;
+	}
+	// Standing about with nobody on its back: now and then it sniffs the ground or calls.
+	if (Pose != ESimAnimalPose::Idle || !InMode(colony::AnimalMode::Idle) || Now.mountedBy != colony::kNoEntity || Now.fightTarget != colony::kNoEntity)
+	{
+		return;
+	}
+	LookIn -= GameDelta;
+	if (LookIn <= 0.0f)
+	{
+		const bool bFirst = LookIn < 0.0f && LookIn + GameDelta <= 0.0f;  // just placed: not the whole herd at once
+		LookIn = FMath::FRandRange(12.0f, 40.0f);
+		if (!bFirst && !PlayRole(FMath::RandBool() ? TEXT("Sniff") : TEXT("Call"), ESimAnimalPose::Look))
+		{
+			LookIn = 1000.0f;  // a model with neither
+		}
+	}
 }
 
 bool ASimAnimalActor::PlayRole(const TCHAR* ClipRole, ESimAnimalPose As)

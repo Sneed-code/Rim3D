@@ -20,6 +20,7 @@
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <limits>
 #include <cstdint>
@@ -42,6 +43,7 @@ class Gas;
 class Flood;
 class ApparelSystem;
 class Construction;
+struct CityGround;
 class DefDatabase;
 class ArtillerySystem;
 class DefenseSystem;
@@ -110,6 +112,7 @@ class Facilities;
 class BinderSystem;
 class SpecialWork;
 class AircraftSystem;
+class RidingSystem;
 class QuestSystem;
 class ShipSystem;
 class CaravanSystem;
@@ -647,6 +650,10 @@ public:
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
+    // Riding animals and ground vehicles (docs/design/riding.md).
+    RidingSystem& riding() { return *riding_; }
+    const RidingSystem& riding() const { return *riding_; }
+
     // Taming, training, animal zones and pens (docs/design/husbandry.md).
     Husbandry& husbandry() { return *husbandry_; }
     // Fire, burning pawns, burnt ground and the home area (docs/design/fire.md).
@@ -755,6 +762,8 @@ public:
     bool changeSiteGuards(const std::string& key, float factor);
     // Quests that use the world (Errands.h).
     const ErrandSystem& errands() const { return *errands_; }
+    // The city district this map is the ground of (CityGround.h); null on every other map.
+    const CityGround* city() const { return city_.get(); }
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
@@ -916,6 +925,11 @@ private:
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
     // Transport pods (PodArrivals.cpp): PodCommand, and landing the flights that came down this step.
+    void applyRideCommand(const RideCommand& command, uint64_t id);  // SimRiding.cpp
+    // The mounts and vehicles a raid brings (its faction's `raidMounts`).
+    void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
+    void setUpRiding();
+    void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
@@ -965,7 +979,11 @@ private:
     void giveGenes(Entity pawn);
 
     SimSettings settings_;
+    // What everyday motion each pawn plays and where its body goes meanwhile (SimMotions.cpp), into a finished snapshot.
+    void addMotions(Snapshot& out) const;
+
     std::shared_ptr<const DefDatabase> defs_;
+    MotionBook motionBook_;  // read from the defs, never saved
     // The world, its start tile's site and the biome come before the map: the map's seed is the site's.
     std::unique_ptr<World> world_;
     uint64_t worldHash_ = 0;
@@ -1050,6 +1068,7 @@ private:
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
+    std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
@@ -1096,6 +1115,7 @@ private:
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
+    std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats

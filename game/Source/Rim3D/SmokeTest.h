@@ -43,9 +43,11 @@ namespace colony { class Map; }
  * perf (G3: the 1 km performance colony at 3x with rain, a fire and a 40-pirate raid; frame, GPU and sim cost).
  * sound (V20: the cues and their files, the voice budget, walls muffling, footsteps, loops, ambience, weather, music, the mixer).
  * aircraft (aircraft.md: the gunship lifting off, patrolling and landing, riding the skyrider, a jump pack burst with flames).
+ * riding (riding.md: galloping, shooting to the side from the saddle, getting off, horses and vehicles in a battle).
  * shuttle (the landing zone tool and overlay, a visitors' shuttle flying in, swinging its engines down, landing with flames, dust and leaning grass, door opening).
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
+ * district (one realistic city district from the concept art's viewpoint at Low, Medium, High and Ultra; pictures and frame times).
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
@@ -114,6 +116,7 @@ private:
 	void BuildTradePhases();        // SmokeTestTrade.cpp
 	void BuildShuttlePhases();      // SmokeTestShuttle.cpp
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
+	void BuildRidingPhases();       // SmokeTestRiding.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
 	void BuildBindersPhases();      // SmokeTestBinders.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
@@ -141,6 +144,7 @@ private:
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
+	void BuildImperialPhases();     // SmokeTestImperial.cpp (the imperial cruiser: looks, engines, guns, parts shot off, rooms)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildProfilePhases();      // SmokeTestProfile.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
@@ -170,6 +174,7 @@ private:
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
+	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();

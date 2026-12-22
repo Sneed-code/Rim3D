@@ -52,7 +52,7 @@ TEST_CASE("narrator data: incidents have a category, chance and earliest day") {
     CHECK(raid->text("category") == "ThreatBig");
     CHECK(raid->number("baseChance") > 0);
     for (const char* name : {"ManhunterPack", "Infestation", "Disease_Flu", "Disease_Plague", "ColdSnap", "HeatWave", "Eclipse",
-                             "Aurora", "WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame",
+                             "Aurora", "WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame", "StrayPet",
                              "TraderCaravanArrival", "VisitorGroup", "OrbitalTraderArrival", "PrisonBreak", "ShortCircuit",
                              "SolarFlare", "ToxicFallout", "Blight"}) {
         const Def* d = db.find("Incidents", name);

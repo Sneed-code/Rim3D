@@ -402,6 +402,7 @@ bool DefDatabase::loadDirectory(const std::string& dataRoot, DefDatabase& out, s
     const size_t before = errors.size();
     std::vector<std::string> buildErrors;
     const bool built = build(sources, tuningText, out, buildErrors);
+    out.dataRoot_ = dataRoot;
     errors.insert(errors.end(), buildErrors.begin(), buildErrors.end());
     return built && errors.size() == before;
 }

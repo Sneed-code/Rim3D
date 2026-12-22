@@ -103,3 +103,5 @@ cues/Amb_CaveDrip/3.wav | water dripping in a cave (with echo added by its autho
 cues/Amb_CaveDrip/4.wav | water dripping in a cave (with echo added by its author) (34.85 to 41.5 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
 cues/Amb_CaveDrip/5.wav | water dripping in a cave (with echo added by its author) (41.92 to 48.5 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
 cues/Amb_CaveDrip/6.wav | water dripping in a cave (with echo added by its author) (49.42 to 51.85 s) | Sclolex | CC0 1.0 | https://freesound.org/people/Sclolex/sounds/177958/
+== Imperial ship (IS_*) ==
+cues/IS_Shot_*/, cues/IS_Reload/, cues/IS_Turret_Turn/, cues/IS_Engine_Loop/ | layered from recordings and synthesis by tools/imperial/make_sounds.py | freesound.org sound numbers: howitzer 486030, boom 853281, artillery 441373, howshot 161343, autocannon 854186, motor 325808, thunder 744722, energy 369516, diesel 850572 | CC0 | https://freesound.org

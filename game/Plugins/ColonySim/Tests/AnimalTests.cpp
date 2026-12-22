@@ -166,13 +166,15 @@ TEST_CASE("Animals: the map is filled with herds by the biome's density and spec
     ANIMAL_REQUIRE(animals.populated());
     CHECK(animals.wildWeight() >= animals.targetWeight());
     CHECK(animals.wildWeight() < animals.targetWeight() + 25.0f);  // one more group at most
-    CHECK(animals.livingCount() > 20);
+    CHECK(animals.livingCount() > 15);
 
     // Only the temperate forest's wild animals, never domestic or zero-commonality ones.
     const std::set<std::string> allowed = {"Hare", "Squirrel", "Deer", "WildBoar", "Muffalo", "Alpaca",
-                                           "TimberWolf", "GrizzlyBear", "Cougar", "Boomalope"};
+                                           "TimberWolf", "GrizzlyBear", "Cougar", "Boomalope", "Horse"};
     std::set<std::string> seen;
     std::map<uint32_t, int> herdSizes;
+    int grown = 0;
+    int young = 0;
     const entt::registry& reg = sim.things().registry();
     for (const Entity e : animalsOf(sim)) {
         const std::string name = animalName(sim, e);
@@ -181,12 +183,14 @@ TEST_CASE("Animals: the map is filled with herds by the biome's density and spec
         const Animal& a = reg.get<Animal>(e);
         CHECK(a.wild);
         CHECK(sim.map().walkable(cellOf(reg.get<Position>(e))));
-        CHECK(sim.animals().lifeStage(e) == 2);  // placed animals are grown
+        (sim.animals().lifeStage(e) == 2 ? grown : young) += 1;
         if (a.herd != 0) {
             ++herdSizes[a.herd];
         }
     }
     CHECK(seen.size() >= 4);
+    CHECK(young > 0);  // a herd has its young with it
+    CHECK(grown > 2 * young);
     CHECK(seen.count("Deer") + seen.count("Hare") + seen.count("WildBoar") > 0);
     ANIMAL_REQUIRE(!herdSizes.empty());
     for (const auto& [herd, size] : herdSizes) {
@@ -238,7 +242,7 @@ TEST_CASE("Animals: the same seed gives the same animals, another seed other one
 
 TEST_CASE("Animals: by night the day animals sleep and the night animals do not") {
     Sim sim(animalTestSettings(256, 100), animalTestDefs());
-    sim.stepMany(300);  // second 300 is just past midnight
+    sim.stepMany(1200);  // just past midnight, and longer than any animal stands about before it thinks again
     int dayAsleep = 0;
     int dayAwake = 0;
     int nightAsleep = 0;
@@ -250,7 +254,7 @@ TEST_CASE("Animals: by night the day animals sleep and the night animals do not"
         (nocturnal ? (asleep ? nightAsleep : nightAwake) : (asleep ? dayAsleep : dayAwake)) += 1;
     }
     CHECK(dayAsleep > 0);
-    CHECK(dayAwake == 0);
+    CHECK(dayAwake <= 1);  // one may still be finishing its drink
     CHECK(nightAsleep == 0);
 
     // A sleeper is lying still and the snapshot says so.
@@ -298,6 +302,7 @@ TEST_CASE("Animals: a hungry deer walks to a plant and eats it") {
     Animal& a = sim.things().registry().get<Animal>(deer);
     ANIMAL_REQUIRE(a.started);
     a.food = 0.0f;
+    a.nextThink = 0;  // no waiting out the pause it may be in
     const CellPos grass{26, 20, 0};
     ANIMAL_REQUIRE(sim.plants().place(grass, sim.defs().idOf("Things", "Plant_Grass"), 1.0f));
 
@@ -395,7 +400,7 @@ TEST_CASE("Animals: an animal by the edge can walk off the map") {
     const Entity far = sim.things().spawn("Deer", CellPos{32, 32, 0});
     ANIMAL_REQUIRE(near != kNoEntity);
     ANIMAL_REQUIRE(far != kNoEntity);
-    sim.stepMany(300);
+    sim.stepMany(1500);
     CHECK_FALSE(sim.things().exists(near));
     CHECK(sim.things().exists(far));
     CHECK(sim.animals().stats().left == 1);

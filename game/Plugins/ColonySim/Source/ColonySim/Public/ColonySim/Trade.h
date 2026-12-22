@@ -247,6 +247,10 @@ public:
                     std::string& error);
     const Visit* find(uint32_t id) const;
     const TradeState& state() const { return state_; }
+    // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
+    // them again when it is made. Empty: a settlement's people walk about at random.
+    static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used
+    void setCrowdPlaces(std::vector<CellPos> places) { crowdPlaces_ = std::move(places); }
     // The people of a faction's settlement (docs/design/settlements.md), made with its map: `residents` pawns around `spot`, who
     // walk within `range` cells of it for good. A faction at peace with the colony has a trader of one of its `traders.base`
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
@@ -376,6 +380,7 @@ private:
     const GameTime& time_;
     Rng& rng_;
     uint64_t seed_;
+    std::vector<CellPos> crowdPlaces_;
     TradeRules rules_;
     TradeState state_;
     const TalentSystem* talents_ = nullptr;

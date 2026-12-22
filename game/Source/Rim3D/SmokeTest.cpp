@@ -198,6 +198,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildShuttlePhases();
 	}
+	else if (TestName == TEXT("riding"))
+	{
+		BuildRidingPhases();
+	}
 	else if (TestName == TEXT("aircraft"))
 	{
 		BuildAircraftPhases();
@@ -266,6 +270,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildMountainPhases();
 	}
+	else if (TestName == TEXT("district"))
+	{
+		BuildDistrictPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
@@ -329,6 +337,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("carry"))
 	{
 		BuildCarryPhases();
+	}
+	else if (TestName == TEXT("imperial"))
+	{
+		BuildImperialPhases();
 	}
 	else if (TestName == TEXT("inventory"))
 	{
