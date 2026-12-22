@@ -604,6 +604,9 @@ void DrugSystem::step(int64_t now) {
         if (!things_.exists(pawn) || !health_.tracks(pawn) || things_.registry().get<Health>(pawn).dead) {
             continue;
         }
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         // Highs fade; a drunk pawn who sobers up has a hangover.
         for (const DrugKind& k : kinds_) {
             const float s = severity(pawn, k.high);
