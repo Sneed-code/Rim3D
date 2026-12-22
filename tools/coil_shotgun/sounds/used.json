@@ -1,0 +1,196 @@
+{
+ "freesound/186937.mp3": [
+  "Charge",
+  "HoldLoop",
+  "Overcharge",
+  "OverchargeLoop"
+ ],
+ "freesound/266106.mp3": [
+  "Charge",
+  "Dry",
+  "HoldLoop",
+  "Overcharge",
+  "OverchargeLoop",
+  "Shot_Full"
+ ],
+ "freesound/362975.mp3": [
+  "Charge",
+  "Dry",
+  "HoldLoop",
+  "Overcharge",
+  "OverchargeLoop",
+  "Shot_Full"
+ ],
+ "freesound/210878.mp3": [
+  "Charge",
+  "Dry",
+  "HoldLoop",
+  "Overcharge",
+  "OverchargeLoop",
+  "Shot_Full"
+ ],
+ "oga-firearms/Prepared SFX Library/Model 12/K_22P.wav": [
+  "CellIn",
+  "CellOut",
+  "Charge",
+  "Prime",
+  "Shot_Full",
+  "Shot_Low",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_003.ogg": [
+  "CellIn",
+  "CellOut",
+  "Charge",
+  "Shot_Low",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_003.ogg": [
+  "CellIn",
+  "Charge",
+  "Prime",
+  "Shot_Low",
+  "Vent"
+ ],
+ "freesound/160421.mp3": [
+  "CellIn",
+  "Charge",
+  "Prime",
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_000.ogg": [
+  "CellIn",
+  "CellOut",
+  "Charge",
+  "Prime",
+  "Shot_Full",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_001.ogg": [
+  "CellOut",
+  "Charge",
+  "Shot_Full",
+  "Shot_Low",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_001.ogg": [
+  "CellIn",
+  "Charge",
+  "Prime",
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_002.ogg": [
+  "CellOut",
+  "Charge",
+  "Prime",
+  "Vent"
+ ],
+ "oga-firearms/Prepared SFX Library/Tikka/W_24P.wav": [
+  "Charge",
+  "Dry",
+  "Vent"
+ ],
+ "oga-firearms/Prepared SFX Library/Model 12/K_17P.wav": [
+  "CellIn",
+  "CellOut",
+  "Charge",
+  "Dry",
+  "Prime",
+  "Shot_Full",
+  "Shot_Low",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_000.ogg": [
+  "Charge",
+  "Prime",
+  "Shot_Low",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_004.ogg": [
+  "CellOut",
+  "Charge",
+  "Prime",
+  "Shot_Full",
+  "Shot_Low",
+  "Vent"
+ ],
+ "freesound/79577.mp3": [
+  "CellOut",
+  "Overcharge",
+  "OverchargeLoop",
+  "Shot_Full",
+  "Vent"
+ ],
+ "oga-firearms/Prepared SFX Library/Mosin Nagant/M_26P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Nova/O_17P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Mossberg/N_26P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/SKS/U_19P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "freesound/621003.mp3": [
+  "Shot_Full"
+ ],
+ "freesound/441373.mp3": [
+  "Shot_Full"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_002.ogg": [
+  "CellIn",
+  "Prime",
+  "Shot_Full",
+  "Vent"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_004.ogg": [
+  "CellIn",
+  "Prime",
+  "Shot_Full"
+ ],
+ "cues/Gun_Switch/1.wav": [
+  "CellOut"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_000.ogg": [
+  "CellOut"
+ ],
+ "cues/Gun_Switch/2.wav": [
+  "CellIn",
+  "CellOut"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_001.ogg": [
+  "CellOut"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_002.ogg": [
+  "CellOut"
+ ],
+ "kenney-impact/Audio/impactPlate_light_000.ogg": [
+  "CellIn"
+ ],
+ "kenney-impact/Audio/impactPlate_light_001.ogg": [
+  "CellIn"
+ ],
+ "cues/Gun_Switch/0.wav": [
+  "CellIn"
+ ],
+ "kenney-impact/Audio/impactPlate_light_002.ogg": [
+  "CellIn"
+ ],
+ "kenney-impact/Audio/impactWood_medium_000.ogg": [
+  "Dry"
+ ],
+ "kenney-impact/Audio/impactWood_medium_001.ogg": [
+  "Dry"
+ ],
+ "kenney-impact/Audio/impactWood_medium_002.ogg": [
+  "Dry"
+ ]
+}
