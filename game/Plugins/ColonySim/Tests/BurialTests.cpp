@@ -75,7 +75,7 @@ struct BurFixture {
     Entity person(CellPos cell, const char* name, bool worker = true) {
         const Entity pawn = sim.things().spawn("Human", cell);
         if (worker) {
-            sim.jobs().addWorker(pawn, {}, false);
+            sim.jobs().addWorker(pawn);
         }
         Colonist c;
         c.firstName = name;
@@ -87,7 +87,8 @@ struct BurFixture {
             sim.submit(SetScheduleCommand{pawn, h, ScheduleKind::Work});
         }
         sim.step();
-        if (Social* social = reg().try_get<Social>(pawn)) {
+        {
+            Social* social = &reg().get_or_emplace<Social>(pawn);
             social->nextTalk = sim.time().seconds + 100 * kSecondsPerDay;
         }
         return pawn;
@@ -99,8 +100,8 @@ struct BurFixture {
         return pawn;
     }
     void likes(Entity a, Entity b) {
-        reg().get<Social>(a).memories.push_back(OpinionMemory{b, "test", 70.0f, sim.time().seconds + 100 * kSecondsPerDay});
-        reg().get<Social>(b).memories.push_back(OpinionMemory{a, "test", 70.0f, sim.time().seconds + 100 * kSecondsPerDay});
+        reg().get_or_emplace<Social>(a).memories.push_back(OpinionMemory{b, "test", 70.0f, sim.time().seconds + 100 * kSecondsPerDay});
+        reg().get_or_emplace<Social>(b).memories.push_back(OpinionMemory{a, "test", 70.0f, sim.time().seconds + 100 * kSecondsPerDay});
     }
     Entity building(const char* name, CellPos cell) {
         const Entity e = sim.things().spawn(name, cell);
@@ -186,8 +187,8 @@ TEST_CASE("Burials: a widow is remembered as one who cares, though the marriage 
     BurFixture f;
     const Entity dead = f.person(CellPos{20, 20, 0}, "Mara", false);
     const Entity mate = f.person(CellPos{22, 20, 0}, "Tomas", false);
-    f.reg().get<Social>(dead).bonds.push_back(Bond{BondKind::Spouse, mate, 0});
-    f.reg().get<Social>(mate).bonds.push_back(Bond{BondKind::Spouse, dead, 0});
+    f.reg().get_or_emplace<Social>(dead).bonds.push_back(Bond{BondKind::Spouse, mate, 0});
+    f.reg().get_or_emplace<Social>(mate).bonds.push_back(Bond{BondKind::Spouse, dead, 0});
     f.kill(dead);
     BUR_REQUIRE(f.reg().all_of<DeathRecord>(dead));
     const DeathRecord& record = f.reg().get<DeathRecord>(dead);

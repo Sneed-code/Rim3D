@@ -4767,9 +4767,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("order", m.order);
             ar.require(m.order <= BodyOrder::Leave, "the save file has a bad order for a body");
         });
-        saveParts(ar, "deaths", e, &SaveEntity::deathRecord, [&](DeathRecord& d) {
-            ar.value("at", d.at);
-            mourners(d.mourners);
+        saveParts(ar, "deaths", e, &SaveEntity::deathRecord, [&](DeathRecord& record) {
+            ar.value("at", record.at);
+            mourners(record.mourners);
         });
     });
     ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
