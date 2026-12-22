@@ -79,6 +79,10 @@ struct SitePlan {
 // Empty `rooms` only if the kind's def has no usable layout.
 COLONY_API SitePlan makeSitePlan(const DefDatabase& defs, const Def& kind, uint64_t seed);
 
+// For every cell of a plan, 1 where the sky is above: one can walk there from outside without a door, so no roof goes over it
+// (docs/design/rooms.md: only enclosed rooms are roofed).
+COLONY_API std::vector<uint8_t> siteOpenSky(const SitePlan& plan);
+
 // Whether the plan keeps its promise; `why` says what is wrong.
 COLONY_API bool sitePlanSound(const SitePlan& plan, std::string& why);
 

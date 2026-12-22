@@ -68,6 +68,7 @@ public:
             return false;
         }
         ageProps();
+        lamps();
         out = std::move(plan_);
         return true;
     }
@@ -776,6 +777,66 @@ private:
         }
     }
 
+    // Lamps under the ceilings, one to about every `every` metres each way, some of them dead; over free floor only. By
+    // their own numbers too, and after everything else, so they change nothing about the rest of the plan.
+    void lamps() {
+        const std::string lit = kind_.text("lamps.thing");
+        if (lit.empty()) {
+            return;
+        }
+        const std::string dead = kind_.text("lamps.dead", lit);
+        const double deadShare = kind_.number("lamps.deadChance");
+        const float every = std::max(1.0f, static_cast<float>(kind_.number("lamps.every", 5.0)));
+        const std::vector<uint8_t> sky = siteOpenSky(plan_);
+        std::vector<uint8_t> full(plan_.cells.size(), 0);
+        for (const SiteProp& p : plan_.props) {
+            for (int y = p.cell.y; y < p.cell.y + p.sizeY; ++y) {
+                for (int x = p.cell.x; x < p.cell.x + p.sizeX; ++x) {
+                    full[idx(x, y)] = 1;
+                }
+            }
+        }
+        for (const std::vector<CellPos>* list : {&plan_.posts, &plan_.clues, &plan_.deep}) {
+            for (const CellPos& c : *list) {
+                full[idx(c.x, c.y)] = 1;
+            }
+        }
+        for (const SiteLootSpot& l : plan_.loot) {
+            full[idx(l.cell.x, l.cell.y)] = 1;
+        }
+        for (const SiteRoom& r : plan_.rooms) {
+            const int nx = std::max(1, static_cast<int>(std::lround(static_cast<float>(r.rect.sizeX) / every)));
+            const int ny = std::max(1, static_cast<int>(std::lround(static_cast<float>(r.rect.sizeY) / every)));
+            for (int j = 0; j < ny; ++j) {
+                for (int i = 0; i < nx; ++i) {
+                    const int wantX = r.rect.minX + r.rect.sizeX * (2 * i + 1) / (2 * nx);
+                    const int wantY = r.rect.minY + r.rect.sizeY * (2 * j + 1) / (2 * ny);
+                    CellPos best{-1, -1, 0};
+                    int bestFar = 1000;
+                    for (int y = wantY - 1; y <= wantY + 1; ++y) {
+                        for (int x = wantX - 1; x <= wantX + 1; ++x) {
+                            const int away = std::abs(x - wantX) + std::abs(y - wantY);
+                            if (away < bestFar && plan_.at(x, y) == SiteCell::Floor && sky[idx(x, y)] == 0 && full[idx(x, y)] == 0) {
+                                best = CellPos{x, y, 0};
+                                bestFar = away;
+                            }
+                        }
+                    }
+                    if (best.x < 0) {
+                        continue;
+                    }
+                    Rng own(splitMix64(seed_ ^ 0x6C616D70ULL ^ (static_cast<uint64_t>(idx(best.x, best.y)) << 20)));
+                    SiteProp p;
+                    p.def = static_cast<double>(own.unit()) < deadShare ? dead : lit;
+                    p.cell = best;
+                    p.rot = r.rect.sizeX >= r.rect.sizeY ? Rot4::North : Rot4::East;  // its length along the room
+                    full[idx(best.x, best.y)] = 1;
+                    plan_.props.push_back(p);
+                }
+            }
+        }
+    }
+
     void place(const SiteRoom& r, SiteProp& p, const std::string& where) {
         struct Option {
             CellPos cell;
@@ -1133,6 +1194,38 @@ private:
 };
 
 }  // namespace
+
+std::vector<uint8_t> siteOpenSky(const SitePlan& plan) {
+    std::vector<uint8_t> sky(plan.cells.size(), 0);
+    std::vector<CellPos> queue;
+    const auto reach = [&](int x, int y) {
+        const SiteCell c = plan.at(x, y);
+        if (x < 0 || y < 0 || x >= plan.width || y >= plan.height || c == SiteCell::Wall || c == SiteCell::Door) {
+            return;
+        }
+        uint8_t& there = sky[static_cast<size_t>(y * plan.width + x)];
+        if (there == 0) {
+            there = 1;
+            queue.push_back(CellPos{x, y, 0});
+        }
+    };
+    for (int y = 0; y < plan.height; ++y) {
+        for (int x = 0; x < plan.width; ++x) {
+            const SiteCell c = plan.at(x, y);
+            const bool edge = x == 0 || y == 0 || x == plan.width - 1 || y == plan.height - 1;
+            if (c == SiteCell::Outside || (edge && c != SiteCell::Wall && c != SiteCell::Door)) {
+                reach(x, y);
+            }
+        }
+    }
+    for (size_t at = 0; at < queue.size(); ++at) {
+        const CellPos from = queue[at];
+        for (int d = 0; d < 4; ++d) {
+            reach(from.x + kSiteGenStepX[d], from.y + kSiteGenStepY[d]);
+        }
+    }
+    return sky;
+}
 
 bool sitePlanSound(const SitePlan& plan, std::string& why) {
     const size_t n = plan.cells.size();
