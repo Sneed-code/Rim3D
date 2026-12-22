@@ -1620,7 +1620,9 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
         }
     }
 
-    if (!health.dead && cause != DeathCause::None) {
+    // Not while a save loads: whoever was about to die dies in the next step, as in the game that was saved, with its message,
+    // its body and its mourners.
+    if (!health.dead && cause != DeathCause::None && !restoring_) {
         die(pawn, health, cause, announce, wasDownedAwake);
     }
     if (!health.dead) {
