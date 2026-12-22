@@ -969,6 +969,8 @@ private:
 
     // Gives a new pawn its looks if it is humanlike (its def names no other intelligence).
     Entity makeJoiner(CellPos cell, uint64_t seed);
+    // Dresses a colonist who joins later as the scenario's first ones are, and for the cold (nudists excepted).
+    void dressJoiner(Entity pawn, uint64_t seed);
     // Somebody a quest is about (Errands.h): a joiner with this name, marked QuestGuest.
     Entity makeQuestGuest(CellPos cell, const GuestInfo& who);
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
