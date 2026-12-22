@@ -277,6 +277,14 @@ void Fire::mark(int index, bool alight) {
 }
 
 void Fire::layerFrom(const FireSaved& saved) {
+    // Loading sets it before the path queue and comes by again with the fires: the same fires are no change, which would
+    // start a half-done search again.
+    const auto marked = [&](const FireRecord& r) {
+        return r.cell >= 0 && static_cast<size_t>(r.cell) < layer_.cells.size() && (layer_.cells[static_cast<size_t>(r.cell)] & FireLayer::kAlight) != 0;
+    };
+    if (layer_.alight == saved.fires.size() && std::all_of(saved.fires.begin(), saved.fires.end(), marked)) {
+        return;
+    }
     std::fill(layer_.cells.begin(), layer_.cells.end(), uint8_t{0});
     layer_.alight = 0;
     ++layer_.changes;

@@ -700,6 +700,32 @@ TEST_CASE("Fire: people walk round a fire when there is a way round, straightene
     CHECK(path.size() == 20);
 }
 
+TEST_CASE("Fire: a path search half done while something burns comes back the same after a load") {
+    FireFixture f;
+    f.fire().ignite(CellPos{30, 30, 0}, 0.5f, true);
+    const PathTicket ticket = f.sim.pathfinder().request(CellPos{5, 30, 0}, CellPos{60, 30, 0});
+    CHECK(ticket.valid());
+    f.sim.pathfinder().update(20);
+    CHECK(f.sim.pathfinder().saveState().activeWork > 0);
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    bool ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->stateHash() == f.sim.stateHash());
+    // Another fire: the search counts as not begun, in the game that goes on as in the one that is loaded.
+    f.fire().ignite(CellPos{31, 30, 0}, 0.5f, true);
+    CHECK(f.sim.pathfinder().saveState().activeWork == 0);
+    loaded = loadSim(saveSim(f.sim), fireDefs());
+    ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->stateHash() == f.sim.stateHash());
+    f.run(30);
+    for (int i = 0; i < 30; ++i) {
+        loaded.sim->step();
+    }
+    CHECK(loaded.sim->pathfinder().status(ticket) == f.sim.pathfinder().status(ticket));
+    CHECK(loaded.sim->pathfinder().status(ticket) == PathStatus::Found);
+}
+
 TEST_CASE("Fire: a large fire hurries the weather on and brings rain") {
     // Wildfires burned for days: nothing told the weather (soak, seed 5 day 2). Rain is 15 times likelier, weather a quarter as long.
     int rain[2] = {0, 0};
