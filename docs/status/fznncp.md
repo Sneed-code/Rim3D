@@ -46,7 +46,7 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 21. Two foals that set off after their mother in the same second asked for their ways in another order after a load, so the
    loaded game drifted off.
 22. Doctors walked one after another to people lying beside an insect brood 250 m from home, and were mauled too: 60 of 100 people died
-   in five days. As in RimWorld nobody goes to the downed by themselves with an enemy (or a brood mound) within 40 m; an order still works.
+   in five days. As in RimWorld nobody goes to rescue, treat or feed the downed by themselves with an enemy (or a brood mound) within 40 m; an order still works.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
