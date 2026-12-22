@@ -785,6 +785,22 @@ TEST_CASE("Raids: a colonist too hungry to stand at its post leaves the alarm to
     r.x = a.x + 6.0f;
     CHECK_FALSE(sim->raids().excusedToEat(hungry));
     job.type = before;
+    // Behind a wall it isn't seen and may eat; but one running for shelter runs on until it is there.
+    const CellPos at = cellOf(a);
+    for (int dy = -2; dy <= 2; ++dy) {
+        sim->plants().remove(CellPos{at.x + 3, at.y + dy, 0});
+        sim->things().spawn("Wall", CellPos{at.x + 3, at.y + dy, 0});
+    }
+    CHECK(sim->raids().excusedToEat(hungry));
+    Fighter& runner = reg.get<Fighter>(hungry);
+    const Fighter defender = runner;
+    runner.mode = FightMode::Shelter;
+    runner.hasGoal = true;
+    runner.goal = CellPos{at.x - 20, at.y, 0};
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    runner.goal = at;
+    CHECK(sim->raids().excusedToEat(hungry));
+    runner = defender;
     r = away;  // far off again: let off to eat
     CHECK(sim->raids().excusedToEat(hungry));
 }
