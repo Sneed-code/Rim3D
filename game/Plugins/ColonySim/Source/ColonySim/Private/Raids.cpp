@@ -2147,8 +2147,27 @@ void RaidSystem::thinkAlarm() {
     if (!state_.alarm) {
         return;
     }
+    // Guards of some old place who were roused stay about it: only the colonists near them are called up, not the colony. One
+    // colonist down inside a temple 180 m off, in the guards' sight, had 98 of 123 people stand on the line at home for a day
+    // while the sick lay untended (soak, 384 seed 7 day 1). Guards who follow somebody home are near the people there.
+    const std::vector<Entity>& danger = spotted.empty() ? hostiles : spotted;
+    const bool guardsOnly = !state_.manual && !danger.empty() &&
+                            std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.all_of<SitePost>(e); });
+    const auto farFrom = [&](Entity pawn) {
+        const Position& at = reg.get<Position>(pawn);
+        return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
+            const Position& p = reg.get<Position>(e);
+            return raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+        });
+    };
     for (const Entity pawn : ours) {
         if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
+            continue;
+        }
+        if (guardsOnly && farFrom(pawn)) {
+            if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
+                fighters_.standDown(pawn);
+            }
             continue;
         }
         if (const Worker* w = reg.try_get<Worker>(pawn); w != nullptr && w->job.type == JobType::BedRest && reg.try_get<Fighter>(pawn) == nullptr) {

@@ -521,6 +521,63 @@ TEST_CASE("sites: guards stand at their posts while somebody is near, and are pu
     }
 }
 
+TEST_CASE("sites: guards roused at their old place call up the people near them, not the colony") {
+    // One colonist in the sight of a far temple's guards kept nearly the whole colony on its line for a day (soak, 384 seed 7 day 1).
+    Sim sim(siteTestSettings(5), siteTestDefs());
+    SiteAsk ask = siteTestAsk("Bunker", "Remnant");
+    ask.points = 400.0f;
+    std::string error;
+    const bool made = sim.askSite(ask, error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    const Site* site = siteTestFind(sim, ask.key);
+    SITE_REQUIRE(site != nullptr);
+    entt::registry& reg = sim.things().registry();
+    const CellPos near{site->rect.minX < 128 ? site->rect.minX + site->rect.sizeX + 30 : site->rect.minX - 30, site->rect.minY + site->rect.sizeY / 2, 0};
+    const CellPos away{site->rect.minX < 128 ? 250 : 5, site->rect.minY < 128 ? 250 : 5, 0};
+    const Entity scout = siteTestPerson(sim, near);
+    const Entity home = siteTestPerson(sim, CellPos{128, 128, 0});
+    SITE_REQUIRE(home != kNoEntity);
+    sim.jobs().addWorker(scout, {});
+    sim.jobs().addWorker(home, {});
+    siteTestHold(sim, scout, near, 6);
+    SITE_REQUIRE(!site->guardList.empty());
+    const Entity guard = site->guardList.front().pawn;
+    SITE_REQUIRE(reg.valid(guard));
+    // The guard has seen somebody and stands 12 m from the scout; nobody gets hurt meanwhile.
+    const CellPos post{near.x, near.y + 12, 0};
+    const auto stand = [&](CellPos homeAt, int steps) {
+        for (int i = 0; i < steps; ++i) {
+            for (const Entity e : {scout, home}) {
+                reg.get<Health>(e) = Health{};
+                sim.health().refresh(e);
+            }
+            reg.get_or_emplace<Fighter>(guard).alert = Alert::Alerted;
+            siteTestMove(sim, guard, post);
+            siteTestMove(sim, scout, near);
+            siteTestMove(sim, home, homeAt);
+            sim.step();
+        }
+    };
+    const auto called = [&](Entity e) {
+        const Fighter* f = reg.try_get<Fighter>(e);
+        return f != nullptr && f->defending;
+    };
+    stand(away, 60);
+    CHECK(sim.raids().state().alarm);
+    CHECK(called(scout));
+    CHECK_FALSE(called(home));
+    // One that comes near the colony's people is their business.
+    stand(CellPos{near.x, near.y - 20, 0}, 60);
+    CHECK(called(home));
+    stand(away, 60);
+    CHECK_FALSE(called(home));
+    // And when the player sounds the alarm, everybody comes.
+    sim.submit(SoundAlarmCommand{true});
+    stand(away, 60);
+    CHECK(called(home));
+}
+
 TEST_CASE("sites: hidden traps catch whoever does not see them, and those who look long enough do") {
     int traps = 0;
     int sprung = 0;
