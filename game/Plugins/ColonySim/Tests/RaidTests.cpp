@@ -7,12 +7,14 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Monsters.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -308,6 +310,53 @@ TEST_CASE("Raids: Shelter never goes into a room with a brood mound in it") {
     CHECK(std::hypot(at.x - mound.x, at.y - mound.y) >= 19.0f);
     const bool inTheMoundsRoom = sim->rooms().indoors(cellOf(at)) && sim->rooms().roomOf(cellOf(at)) == sim->rooms().roomOf(inside);
     CHECK_FALSE(inTheMoundsRoom);
+}
+
+TEST_CASE("Raids: nobody shelters in a burning house, and whoever is in one gets out") {
+    // At an alarm a hundred people ran into the nearest house while it was on fire (498 C), stood there and died of
+    // heatstroke (soak, temperate forest 384 seed 7 day 1).
+    auto sim = raidTestSim(31, 128);
+    const std::vector<Entity> colonists = raidTestColonists(*sim);
+    RAID_REQUIRE(colonists.size() == 6);
+    const entt::registry& reg = sim->things().registry();
+    const Position home = reg.get<Position>(colonists[0]);
+    const int x0 = static_cast<int>(home.x) + 8;
+    const int y0 = static_cast<int>(home.y) - 3;
+    for (int y = y0 - 1; y < y0 + 8; ++y) {
+        for (int x = x0 - 3; x < x0 + 8; ++x) {
+            sim->plants().remove(CellPos{x, y, 0});  // a tree by the door would hold them up
+        }
+    }
+    for (int y = y0; y < y0 + 7; ++y) {
+        for (int x = x0; x < x0 + 7; ++x) {
+            if (x == x0 || x == x0 + 6 || y == y0 || y == y0 + 6) {
+                sim->things().spawn(x == x0 && y == y0 + 3 ? "Door" : "Wall", CellPos{x, y, 0});
+            }
+        }
+    }
+    sim->rooms().setInstantRoofs(true);
+    sim->rooms().update();
+    const CellPos inside{x0 + 3, y0 + 3, 0};
+    RAID_REQUIRE(sim->rooms().indoors(inside));
+    const Entity shelterer = colonists[1];
+    sim->submit(SetDefenseRoleCommand{shelterer, static_cast<uint8_t>(DefenseRole::Shelter), false, CellPos{}});
+    sim->submit(SoundAlarmCommand{true});
+    sim->stepMany(400);
+    RAID_REQUIRE(reg.valid(shelterer) && reg.all_of<Fighter>(shelterer));
+    CHECK(reg.get<Fighter>(shelterer).mode == FightMode::Shelter);
+    CHECK(sim->rooms().indoors(cellOf(reg.get<Position>(shelterer))));
+    // The house burns: the room is kept at oven heat.
+    const auto burn = [&](int64_t steps) {
+        for (int64_t i = 0; i < steps; ++i) {
+            sim->temperature().addHeat(inside, 1.0e6, 1.0, 400.0f);
+            sim->step();
+        }
+    };
+    burn(300);
+    CHECK_FALSE(sim->rooms().indoors(cellOf(reg.get<Position>(shelterer))));
+    burn(600);  // and doesn't go back in
+    CHECK_FALSE(sim->rooms().indoors(cellOf(reg.get<Position>(shelterer))));
+    CHECK(sim->health().environmentSeverity(shelterer, sim->defs().idOf("Hediffs", "Heatstroke")) < 0.5f);
 }
 
 TEST_CASE("Raids: a sheltering colonist moves on when an enemy comes close and can see it") {

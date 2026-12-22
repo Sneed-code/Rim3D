@@ -646,6 +646,8 @@ public:
     // own town for a town's worker.
     bool townBlocks(Entity pawn, CellPos cell) const;
     bool canReach(CellPos from, CellPos to) const;
+    // Is the target somewhere a fire has made too hot for this pawn to go for a job of its own?
+    bool tooHotToWork(Entity pawn, const JobTarget& target) const;
 
     // Gathering (GatherJobs.cpp, docs/design/mining.md). Whether a pawn can use its hands for
     // mining and cutting: its Manipulation capacity is above 0.

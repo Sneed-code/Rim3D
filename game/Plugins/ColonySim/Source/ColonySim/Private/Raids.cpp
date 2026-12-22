@@ -2382,7 +2382,16 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
             // It keeps its shelter while no enemy is shooting at it and none within shelterDanger can see it. In the year run
             // raiders walked through the base to an unarmed colonist waiting in the open where it had first fled, and shot it
             // there (colony-scenario.md "Eighth pass"): now it moves on, as a fleeing RimWorld colonist keeps fleeing: to a
-            // safe roofed cell if there is one, else straight away from the enemy after it.
+            // safe roofed cell if there is one, else straight away from the enemy after it. It also leaves a shelter that burns.
+            if (tooHot_ && (tooHot_(pawn, cellOf(pos)) || (f->hasGoal && tooHot_(pawn, f->goal)))) {
+                const CellPos out = shelterCell(pawn);
+                if (!f->hasGoal || out != f->goal) {
+                    f->hasGoal = true;
+                    f->goal = out;
+                    fighters_.replan(pawn);
+                }
+                return;
+            }
             bool chased = false;
             float fromX = 0.0f;
             float fromY = 0.0f;
@@ -2591,19 +2600,26 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
     if (state_.hasShelter && rooms_.indoors(state_.shelter)) {
         if (const Room* room = rooms_.roomOf(state_.shelter)) {
             for (const CellPos& c : rooms_.cellsOf(*room)) {
-                if (isFree(c) && regions.canReach(here, c)) {
+                if (isFree(c) && !(tooHot_ && tooHot_(pawn, c)) && regions.canReach(here, c)) {
                     return c;
                 }
             }
         }
     }
-    // Breadth first from the pawn for the nearest roofed cell.
+    // Breadth first from the pawn for the nearest roofed cell that isn't burning hot; `cool` is the way out of one that is.
+    const bool roasting = tooHot_ && tooHot_(pawn, here);
+    bool hasCool = false;
+    CellPos cool;
     std::vector<CellPos> open{here};
     std::set<int> seen{map_.index(here)};
     for (size_t head = 0; head < open.size() && open.size() < static_cast<size_t>(rules_.shelterSearch); ++head) {
         const CellPos c = open[head];
-        if (isFree(c) && rooms_.indoors(c) && !(unsafe_ && unsafe_(c))) {
+        if (isFree(c) && rooms_.indoors(c) && !(unsafe_ && unsafe_(c)) && !(tooHot_ && tooHot_(pawn, c))) {
             return c;
+        }
+        if (roasting && !hasCool && isFree(c) && !tooHot_(pawn, c)) {
+            hasCool = true;
+            cool = c;
         }
         const CellPos around[4] = {{c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
         for (const CellPos& n : around) {
@@ -2611,6 +2627,9 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
                 open.push_back(n);
             }
         }
+    }
+    if (hasCool) {
+        return cool;
     }
     // No safe roofed cell: away from the nearest danger if one is close, else from the threat.
     float awayX = state_.threatX;
