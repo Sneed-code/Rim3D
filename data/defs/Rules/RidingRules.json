@@ -12,7 +12,7 @@
     "hurtSpeed": 4.0,
     "circleShare": 0.55, "circleMin": 10, "circleMax": 26, "circleStride": 12, "approachShare": 0.85, "breakAway": 24, "meleeOff": 9,
     "bodyRadius": 0.55, "craftRadius": 1.1,
-    "trips": true, "tripMin": 60, "tripNear": 14, "tripOff": 4, "tripEvery": 45, "tripWaitSeconds": 1800, "idleSteps": 90,
+    "trips": true, "tripMin": 90, "tripNear": 14, "tripOff": 4, "tripEvery": 45, "tripWaitSeconds": 1800, "idleSteps": 90,
     "craftOnSteps": 75, "craftOffSteps": 63, "offSpeed": 2.0,
     "ours": ["everything"]
   }

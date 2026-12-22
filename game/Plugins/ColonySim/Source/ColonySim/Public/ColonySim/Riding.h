@@ -147,7 +147,7 @@ struct RidingRules {
     float craftRadius = 1.1f;    // and a vehicle
     // Riding to far jobs.
     bool trips = true;
-    float tripMin = 60.0f;       // metres of clear way ahead that make it worth it...
+    float tripMin = 90.0f;       // metres of clear way ahead that make it worth it...
     float tripNear = 14.0f;      // ...with a mount this near
     float tripOff = 4.0f;        // gets off this near the end
     int tripEvery = 45;          // steps between looks

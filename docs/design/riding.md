@@ -24,7 +24,7 @@ player's reins, getting on and off, trips), `FighterRiding.cpp` (fighting from t
 - **A vehicle drives itself** (`AircraftSystem::drive`) and the driver's path only steers it. Passengers are carried.
 - **Falling.** The horse shot from under a rider, the rider downed, a crash or a roll: the rider is put on the ground beside
   it, hurt above `hurtSpeed`.
-- **Trips.** Colonists ride or drive by themselves to a job over `tripMin` (60 m) away when something is near
+- **Trips.** Colonists ride or drive by themselves to a job over `tripMin` (90 m) away when something is near
   (`tripNear`), and get off by the job. `RideAction::AutoTrips` turns that off.
 - **Raids.** A faction's `raidMounts` says which share comes mounted: horses for pirates, outlanders and clans; motorcycles
   and buggies for pirates and outlanders in raids of 900 points and up.

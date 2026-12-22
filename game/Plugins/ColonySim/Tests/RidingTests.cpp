@@ -216,6 +216,9 @@ TEST_CASE("riding: the player rides with PilotCommand and shoots from the saddle
     rideTestRide(*sim, pawn, horse);
     sim->step();
     RIDE_REQUIRE(sim->riding().onAnimal(pawn));
+    for (int i = 0; i < 200 && sim->riding().boarding(pawn); ++i) {
+        sim->step();
+    }
     PilotCommand reins;
     reins.pawn = pawn;
     reins.fx = 1.0f;
@@ -260,6 +263,126 @@ TEST_CASE("riding: the player rides with PilotCommand and shoots from the saddle
     sim->submit(DodgeRollCommand{pawn, 1.0f, 0.0f});
     sim->step();
     CHECK_FALSE(rideTestFailed(*sim).empty());
+}
+
+TEST_CASE("riding: getting on and off takes a moment, during which neither goes anywhere") {
+    auto sim = rideTestSim(5, 96);
+    const Entity pawn = rideTestPawn(*sim, 40, 41, "Gun_AssaultRifle");
+    const Entity horse = rideTestAnimal(*sim, "Horse", 40, 40);
+    sim->submit(ControlPawnCommand{pawn});
+    sim->step();
+    entt::registry& reg = sim->things().registry();
+    reg.get<Posture>(horse).facingX = 1.0f;  // north of a horse that looks east: its left
+    reg.get<Posture>(horse).facingY = 0.0f;
+    const Position stood = reg.get<Position>(horse);
+    CHECK_FALSE(reg.all_of<Saddled>(horse));
+    std::string why;
+    RIDE_REQUIRE(sim->riding().mount(pawn, horse, true, why));
+    CHECK(sim->riding().boarding(pawn));
+    CHECK(reg.all_of<Saddled>(horse));
+    const int steps = sim->riding().spec(reg.get<Thing>(horse).def)->onSteps;
+    float before = -1.0f;
+    Snapshot shown;
+    for (int i = 0; i < steps - 1; ++i) {
+        PilotCommand reins;
+        reins.pawn = pawn;
+        reins.fx = 1.0f;
+        sim->submit(reins);
+        ShootCommand shoot;
+        shoot.pawn = pawn;
+        shoot.x = 60.0f;
+        shoot.y = 40.0f;
+        shoot.player = true;
+        sim->submit(shoot);
+        sim->step();
+        for (const Event& e : sim->events()) {
+            CHECK(e.type != EventType::ShotFired);
+        }
+        sim->writeSnapshot(shown);
+        const ThingView* view = shown.find(pawn);
+        RIDE_REQUIRE(view != nullptr);
+        CHECK(view->climbing == 1);
+        CHECK(view->climbSide == 1);
+        CHECK(view->climbShare > before);
+        CHECK(view->climbShare <= 1.0f);
+        before = view->climbShare;
+        if (i == steps / 2) {
+            SaveLoadResult loaded = loadSim(saveSim(*sim), rideTestDefs());
+            RIDE_REQUIRE(loaded.sim != nullptr);
+            CHECK(loaded.sim->riding().boarding(pawn));
+            CHECK(loaded.sim->stateHash() == sim->stateHash());
+        }
+    }
+    CHECK(rideTestDist(*sim, pawn, horse) < 0.01f);
+    CHECK(std::fabs(reg.get<Position>(horse).x - stood.x) < 0.01f);
+    CHECK(shown.find(horse)->tacked);
+    sim->step();
+    sim->step();
+    CHECK_FALSE(sim->riding().boarding(pawn));
+    sim->writeSnapshot(shown);
+    CHECK(shown.find(pawn)->climbing == 0);
+    // Down again: beside the horse at once in the sim, drawn climbing down, and neither walks off meanwhile.
+    RIDE_REQUIRE(sim->riding().dismount(pawn, why));
+    CHECK(sim->riding().gettingOff(pawn));
+    const Position down = reg.get<Position>(pawn);
+    for (int i = 0; i < 20; ++i) {
+        DirectMoveCommand walk;
+        walk.pawn = pawn;
+        walk.x = down.x + 1.0f;
+        walk.y = down.y;
+        sim->submit(walk);
+        sim->step();
+    }
+    sim->writeSnapshot(shown);
+    const ThingView* off = shown.find(pawn);
+    RIDE_REQUIRE(off != nullptr);
+    CHECK(off->climbing == -1);
+    CHECK(off->climbMount == horse);
+    CHECK(off->mount == kNoEntity);
+    CHECK(std::fabs(reg.get<Position>(pawn).x - down.x) < 0.01f);
+    CHECK(std::fabs(reg.get<Position>(horse).x - stood.x) < 0.01f);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), rideTestDefs());
+    RIDE_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->riding().gettingOff(pawn));
+    CHECK(loaded.sim->things().registry().all_of<Saddled>(horse));
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    for (int i = 0; i < 60; ++i) {
+        sim->step();
+    }
+    CHECK_FALSE(sim->riding().gettingOff(pawn));
+}
+
+TEST_CASE("riding: a driver waits until its passenger is in, and hops off a moving machine") {
+    auto sim = rideTestSim(6, 128);
+    const uint32_t buggy = rideTestCraft(*sim, "Vehicle_Buggy", 40.5f, 60.5f);
+    const Entity driver = rideTestPawn(*sim, 40, 62);
+    const Entity mate = rideTestPawn(*sim, 40, 58);
+    std::string why;
+    RIDE_REQUIRE(sim->riding().mountCraft(driver, buggy, 0, true, why));
+    CHECK(sim->things().registry().get<Rider>(driver).side == 1);
+    RIDE_REQUIRE(sim->riding().mountCraft(mate, buggy, 1, true, why));
+    CHECK(sim->things().registry().get<Rider>(mate).side == -1);
+    for (int i = 0; i < 200 && (sim->riding().boarding(driver) || sim->riding().boarding(mate)); ++i) {
+        PilotCommand wheel;
+        wheel.pawn = driver;
+        wheel.fx = 1.0f;
+        if (sim->riding().boarding(driver)) {
+            sim->submit(wheel);
+        }
+        sim->step();
+        CHECK(std::fabs(sim->aircraft().find(buggy)->x - 40.5f) < 0.2f);
+    }
+    CHECK_FALSE(sim->riding().boarding(driver));
+    for (int i = 0; i < 90; ++i) {
+        PilotCommand wheel;
+        wheel.pawn = driver;
+        wheel.fx = 1.0f;
+        sim->submit(wheel);
+        sim->step();
+    }
+    CHECK(sim->aircraft().find(buggy)->vx > 3.0f);
+    RIDE_REQUIRE(sim->riding().dismount(mate, why));
+    CHECK_FALSE(sim->riding().gettingOff(mate));
 }
 
 TEST_CASE("riding: a horse doesn't go through walls") {
@@ -460,7 +583,7 @@ TEST_CASE("riding: a colonist with a far job takes the horse beside its way, and
     CHECK(rode);
     CHECK_FALSE(sim->riding().onAnimal(pawn));
     CHECK(rideTestDist(*sim, pawn, steel) < 3.0f);
-    CHECK(steps < 700);  // 26 s on foot, and this way goes round by the horse
+    CHECK(steps < 780);  // 26 s on foot; climbing on and off takes 4 of these
     CHECK(rideTestDist(*sim, pawn, horse) < 12.0f);
 }
 
