@@ -326,6 +326,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildInventoryPhases();
 	}
+	else if (TestName == TEXT("profile"))
+	{
+		BuildProfilePhases();
+	}
 	else if (TestName == TEXT("parkour"))
 	{
 		BuildParkourPhases();

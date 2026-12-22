@@ -41,7 +41,8 @@ Driven by the calls the buttons make, on the Crashlanded start (paused).
 3. `panels_schedule`: a click changes hour 10 and a right click undoes it, three evening hours are Joy for the picture, hour 24 is refused. The Schedule tab drew.
 4. `panels_colonist`: a colonist is cut; the panel drew, the health report has the injury and the log says they were hurt.
 5. `panels_bills`: a stove is placed; three bills are added (a number of times, until have, forever), the first is paused, the second changed to
-   "5 times", the third removed; the sim agrees with each; the bills panel drew.
+   "5 times", the third removed; one gets a least skill and a search radius and moves to the top; the sim agrees with each; the
+   bills panel and its details window ([workshop-screen.md](workshop-screen.md)) drew.
 6. `panels_log`: a bill on a colonist is refused by the sim and the log says "Refused"; the open log drew.
 
 Screenshots are in `game/Saved/Smoke/panels/`. Not covered (needs a person): the mouse itself, the combo boxes, and layout at 4K.

@@ -17,7 +17,8 @@ Unreal opens the pawn's inventory with **I** (later, a PC task).
 
 `InventoryCommand` moves items: `Take` puts an item lying within reach (2 cells) into the bag, all of the stack or
 `count` of it, as much as fits under the weight limit; `Drop` drops `count` (0 for all) of a bag item where the
-pawn stands; `DropAll` empties the bag. Colonists don't fill their bags by themselves yet (RimWorld's "take to
+pawn stands; `DropAll` empties the bag; `PutDown` lays one worn, held, slung or bagged piece at
+its feet (the Workshop page uses it: a crafter only works on gear that lies on the map). Colonists don't fill their bags by themselves yet (RimWorld's "take to
 inventory" for drugs and meals is a later task).
 
 ## Weight
@@ -74,6 +75,7 @@ def, stack count, the weight it has for this pawn). The worn apparel (`Snapshot:
 
 ## The window (Unreal, sneed 2026-11-30)
 
+For the main character **I** opens the full-screen profile instead (`character-profile.md`).
 `UInventoryPanelSubsystem` (ImGui), opened and closed with **I** (Esc closes it too) for the steered protagonist or the
 colonist selected in the overseer view:
 

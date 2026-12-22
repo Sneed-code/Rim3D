@@ -35,6 +35,7 @@
 
 #include <imgui.h>
 
+#include "CharacterProfileSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "HudLayout.h"
@@ -102,7 +103,7 @@ namespace
 		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Character); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -440,6 +441,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::Inventory: return TEXT("Storage");  // sneed 2026-11-25: was "Inventory"; the enum and the icon name keep the old word
 		case EHudTab::Blueprint: return TEXT("Blueprint");
 		case EHudTab::Colony: return TEXT("Colony");
+		case EHudTab::Character: return TEXT("Character");
 		default: return TEXT("");
 	}
 }
@@ -474,6 +476,10 @@ EHudTab UColonyHudSubsystem::GetOpenTab() const
 	{
 		return EHudTab::World;
 	}
+	if (const UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>(); Profile && Profile->IsOpen())
+	{
+		return EHudTab::Character;
+	}
 	return OwnTab;
 }
 
@@ -499,6 +505,10 @@ void UColonyHudSubsystem::CloseTabs()
 	if (UWorldScreenSubsystem* WorldScreen = World->GetSubsystem<UWorldScreenSubsystem>(); WorldScreen && WorldScreen->IsOpen())
 	{
 		WorldScreen->SetOpen(false);
+	}
+	if (UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>(); Profile && Profile->IsOpen())
+	{
+		Profile->SetOpen(false);
 	}
 	OwnTab = EHudTab::None;
 }
@@ -536,6 +546,12 @@ void UColonyHudSubsystem::OpenTab(EHudTab Tab)
 			if (UWorldScreenSubsystem* WorldScreen = World->GetSubsystem<UWorldScreenSubsystem>())
 			{
 				WorldScreen->SetOpen(true);
+			}
+			break;
+		case EHudTab::Character:
+			if (UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>())
+			{
+				Profile->SetOpen(true);
 			}
 			break;
 		case EHudTab::None:
@@ -1131,6 +1147,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
 				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
+				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
 				default: break;
 			}
 			ImGui::SameLine();
@@ -1206,6 +1223,10 @@ void UColonyHudSubsystem::SetGameMenuOpen(bool bOpen)
 	USimSubsystem* Bridge = GetBridge();
 	if (bOpen)
 	{
+		if (UCharacterProfileSubsystem* Profile = GetWorld() ? GetWorld()->GetSubsystem<UCharacterProfileSubsystem>() : nullptr)
+		{
+			Profile->SetOpen(false);  // (first: it gives back the speed the menu is about to remember)
+		}
 		// Paused while it is open; the speed it had (pause too) comes back when it closes.
 		GameMenuSpeedBefore = Bridge ? Bridge->GetSpeed() : 1;
 		if (Bridge)

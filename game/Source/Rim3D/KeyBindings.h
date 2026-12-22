@@ -63,6 +63,7 @@ enum class ERim3DAction : uint8
 	PowersWindow,    // Caps Lock: resonance powers and machines (PowersPanelSubsystem)
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
+	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
 	Count
 };
 

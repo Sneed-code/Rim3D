@@ -5,6 +5,7 @@
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
 
@@ -1852,6 +1853,9 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     if (health.fireTaken != 1.0f && model_->defs.get(damageType).text("mix.sub") == "Fire") {
         amount *= health.fireTaken;
     }
+    if (talents_ != nullptr) {
+        amount *= static_cast<float>(talents_->statFactor(pawn, "damageTaken"));
+    }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
     // lands on the artificial part, which a sturdy one shrugs part of off (addedPart.damageFactor).
@@ -3117,7 +3121,8 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                 const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
                 const int64_t delay = static_cast<int64_t>(model_->healDelaySeconds * model_->stepsPerRealSecond);
                 const float keep =
-                    std::max(0.0f, 1.0f - model_->healPerSecond * health.healBoost * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f));
+                    std::max(0.0f, 1.0f - model_->healPerSecond * health.healBoost * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f) *
+                                              (talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "healSpeed")) : 1.0f));
                 bool healedAny = false;
                 for (size_t i = 0; i < health.injuries.size();) {
                     Injury& injury = health.injuries[i];

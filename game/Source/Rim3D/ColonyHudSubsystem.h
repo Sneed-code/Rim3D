@@ -49,6 +49,8 @@ enum class EHudTab : uint8
 	Blueprint,
 	/** Departments, stock targets and what is short, idle or stuck (docs/design/departments.md). Shows from eight people on. */
 	Colony,
+	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
+	Character,
 	Count
 };
 
@@ -60,6 +62,7 @@ enum class EHudScreen : uint8
 	Areas,
 	Medical,
 	Prisoners,
+	Drugs,
 };
 
 /** What the overseer's screen drew (smoke test `hud`). */
@@ -80,7 +83,7 @@ struct FHudStats
 /**
  * The overseer's screen layout (docs/design/ui-layout.md), ImGui:
  *
- * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint;
+ * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint, Character;
  *   at the far right the speed buttons, Factions (F10 opens the game menu, which holds Tutorial and Keys). A click opens a tab's window above the bar,
  *   a second click closes it; the open tab stays lit. Build, Work, Schedule, Quests and World are drawn by the subsystems
  *   that already had them (Orders, Panels, QuestPanel, WorldScreen); this one opens and closes them and draws the rest.
@@ -127,6 +130,10 @@ public:
 
 	// ---- Manager windows (Outfits, Areas, Medical, Prisoners) ----------------------------------
 	void OpenScreen(EHudScreen Screen) { OpenedScreen = Screen; }
+	/** The Drugs window on one colonist (docs/design/workshop-screen.md "Drug policies"). */
+	void OpenDrugs(colony::Entity Pawn);
+	/** Gives a colonist another one's drug policy, with that one's own changes. */
+	bool CopyDrugPolicy(colony::Entity From, colony::Entity To);
 	EHudScreen GetOpenScreen() const { return OpenedScreen; }
 
 	// ---- The main menu (new colony, load, settings, quit) ------------------------------------
@@ -262,6 +269,7 @@ private:
 	void DrawAreasScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMedicalScreen(USimSubsystem& Bridge, float Scale);
 	void DrawPrisonersScreen(USimSubsystem& Bridge, float Scale);
+	void DrawDrugsScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMainMenu(USimSubsystem& Bridge);
 	/** Sends the narrator and difficulty picked in the main menu once the new sim runs. */
 	void SendPendingNarrator(USimSubsystem& Bridge);
@@ -371,6 +379,7 @@ private:
 	char NewName[32] = {};
 	uint32 AreaPicked = 0;
 	colony::Entity PatientPicked = colony::kNoEntity;
+	colony::Entity DrugPawnPicked = colony::kNoEntity;
 
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;

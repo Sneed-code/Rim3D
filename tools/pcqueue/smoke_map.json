@@ -10,6 +10,7 @@
     {"paths": ["game/Source/Rim3D/*Protagonist*", "game/Source/Rim3D/*SmokeTestJump*"], "smokes": ["jump"]},
     {"paths": ["game/Source/Rim3D/*PawnAnim*", "game/Source/Rim3D/*MakeHumanAnim*", "game/Source/Rim3D/*SmokeTestMotion*", "data/motion/*", "data/defs/MotionClips/*", "assets/motion_clips.json", "tools/makehuman/*clips*"], "smokes": ["motion"]},
     {"paths": ["game/Source/Rim3D/*Carry*"], "smokes": ["carry"]},
+    {"paths": ["game/Source/Rim3D/*CharacterProfile*", "game/Source/Rim3D/SmokeTestProfile*"], "smokes": ["profile"]},
     {"paths": ["game/Source/Rim3D/*Animal*"], "smokes": ["animals"]},
     {"paths": ["game/Source/Rim3D/*Building*", "game/Source/Rim3D/*PitchedRoof*", "game/Source/Rim3D/*PlantBreak*"], "smokes": ["buildings"]},
     {"paths": ["game/Source/Rim3D/*WallHole*", "game/Plugins/ColonySim/Source/*WallFracture*", "game/Plugins/ColonySim/Source/*Holes*", "game/Source/Rim3D/SmokeTestHoles*"], "smokes": ["holes"]},

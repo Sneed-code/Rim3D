@@ -792,6 +792,7 @@ private:
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
     std::function<void(Entity)> beforeDestroy_;

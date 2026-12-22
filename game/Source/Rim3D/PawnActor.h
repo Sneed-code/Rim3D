@@ -106,6 +106,8 @@ public:
 	/** Puts the character screen's look (PawnLooks::creator text, docs/design/new-game.md) on the MakeHuman body once it
 	 *  is on, and again whenever the text changes or the body is remade. Call every frame with the pawn's text. */
 	void ApplyCreatorLook(const FString& Text);
+	/** The look text ApplyCreatorLook last put on the body (empty until the MakeHuman body is on; the mugshot copy takes it). */
+	const FString& GetAppliedCreatorLook() const { return AppliedCreatorLook; }
 	/** The character screen's turntable (docs/design/new-game.md): turns the drawn body this many degrees past its
 	 *  facing, cosmetic only. The body really turns, so soft tissue and hair swing as it spins. 0 to stop. */
 	void SetPreviewSpin(float Degrees) { PreviewSpin = Degrees; }
