@@ -16,10 +16,18 @@ generators, and the generators wired into the sim. Detail: `docs/design/procgen.
 
 ## Checked and open (2026-12-22)
 
-- All 2,194 sim tests pass in the cloud (3 needed a correction and were re-run alone). `check_defs.py` and `uecheck.py`
+- All 2,195 sim tests and all simrun checks pass in the cloud, the highway tests too (11). `check_defs.py` and `uecheck.py`
   pass. A 1 km jungle map with ruins and caves takes about 3 s to make, 512 m about 1 s.
 - `SimSettings::ruins = false` makes a map without ruins, for tests that count things: ruins hold loot.
+- The colony (seeds 3, 7) and house (42, 7) play-throughs pass. They found two faults, both fixed: colonists fetched jelly
+  from living hives and died there (hive jelly and ruin loot now start forbidden, as in RimWorld), and they cleaned far
+  caves (cleaning is only for the home area, and hives and ruins never make home area).
+- **Plants:** the plant library (branch `claude/project-thread-zpm2gg`, `docs/design/plant-library.md`) covers the forest's
+  roots, logs, lianas, epiphytes and moss. Once both branches are in main, let `UProcDressSubsystem` ask
+  `colony::PlantLibrary::pick` for those groups instead of looking for a mesh by name.
+- **Known flaws in the pictures:** a ramp's barrier end sticks into the street under the stacked interchange; open sand by
+  the bamboo river looks bare.
 - **Open:** compile and look at it in Unreal; an art step that imports the scanned pieces the rules name; the city generator
-  has to take the highways; better trees for kapok, mangrove, tree fern (existing meshes stand in, the plant library thread
-  makes them).
+  has to take the highways; better trees for kapok, mangrove, tree fern (existing meshes stand in, the plant library
+  has them).
 - No PR until the coordinator says the line is clear. Merge main first.

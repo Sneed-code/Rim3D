@@ -2557,6 +2557,12 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
         out.decals.push_back(std::move(dec));
     };
 
+    // A pier can straddle a street, so what belongs at its foot must not land in the lanes.
+    const auto inStreet = [&](double x, double y) {
+        const HwGenStreetHit sh = hwGenQueryStreets(Vec2{x, y}, input.streets);
+        return sh.hit && sh.clearanceToEdgeM < 0.3;
+    };
+
     // 5a. Pier drainage downspouts, storm inlets, weathering stains/rust/graffiti, and tropical overgrowth!
     for (std::size_t rIdx = 0U; rIdx < out.resolvedRoutes.size(); ++rIdx) {
         const auto &piers = routePiers[rIdx];
@@ -2576,10 +2582,12 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 const double dx = pr.x + 1.55 * fwd.x;
                 const double dy = pr.y + 1.55 * fwd.y;
                 const double dgZ = input.terrain.sample(dx, dy);
-                addPropChecked("HW_DrainDownspout", rt.id, rt.district, "Drainage", pr.pieceIndex,
-                               dx, dy, dgZ, dgZ, pr.yawDeg, false, soffitZ + 5.0);
-                addPropChecked("UR_Inlet", rt.id, rt.district, "Drainage", pr.pieceIndex,
-                               dx + 0.6 * fwd.x, dy + 0.6 * fwd.y, dgZ, dgZ, pr.yawDeg, false, soffitZ);
+                if (!inStreet(dx, dy)) {
+                    addPropChecked("HW_DrainDownspout", rt.id, rt.district, "Drainage", pr.pieceIndex,
+                                   dx, dy, dgZ, dgZ, pr.yawDeg, false, soffitZ + 5.0);
+                    addPropChecked("UR_Inlet", rt.id, rt.district, "Drainage", pr.pieceIndex,
+                                   dx + 0.6 * fwd.x, dy + 0.6 * fwd.y, dgZ, dgZ, pr.yawDeg, false, soffitZ);
+                }
             }
 
             // Leak runoff, rust streak, concrete crack & graffiti decals on aged piers!
@@ -2611,9 +2619,12 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 const double vgZ = input.terrain.sample(vx, vy);
                 addPropChecked("MsHangingVine", rt.id, rt.district, "Overgrowth", pr.pieceIndex,
                                vx, vy, std::max(vgZ, soffitZ - 2.9), vgZ, pr.yawDeg, false, soffitZ + 0.2);
-                addPropChecked("MsLeatherFern", rt.id, rt.district, "Overgrowth", pr.pieceIndex,
-                               pr.x - 2.1 * leftN.x, pr.y - 2.1 * leftN.y, vgZ, vgZ,
-                               static_cast<double>(udRng.below(360U)), false, soffitZ);
+                const double fernYaw = static_cast<double>(udRng.below(360U));
+                const Vec2 fern{pr.x - 2.1 * leftN.x, pr.y - 2.1 * leftN.y};
+                if (!inStreet(fern.x, fern.y)) {
+                    addPropChecked("MsLeatherFern", rt.id, rt.district, "Overgrowth", pr.pieceIndex,
+                                   fern.x, fern.y, vgZ, vgZ, fernYaw, false, soffitZ);
+                }
             }
 
             // 5b. Under-deck bays between pier pIdx and pier pIdx + 1!
