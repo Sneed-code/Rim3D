@@ -2630,6 +2630,32 @@ void JobSystem::dropCarried(Entity pawn) {
         return;
     }
     const CellPos at = cellOf(reg.get<Position>(pawn));
+    // A load of several stacks (gatherBeside) goes down as that many piles, each on the nearest cell that takes it whole:
+    // in one piece no cell had room for it, and it lay there as one pile above the stack limit.
+    const DefId def = reg.get<Thing>(thing).def;
+    const int limit = stackLimit(def);
+    while (reg.all_of<StackCount>(thing) && reg.get<StackCount>(thing).count > limit) {
+        const Entity part = things_.splitOff(thing, limit);
+        if (part == kNoEntity) {
+            break;
+        }
+        CellPos to = at;
+        bool found = false;
+        for (int r = 0; r <= kJobsDropRadius && !found; ++r) {
+            for (int y = at.y - r; y <= at.y + r && !found; ++y) {
+                for (int x = at.x - r; x <= at.x + r && !found; ++x) {
+                    const CellPos c{x, y, at.level};
+                    if ((std::abs(x - at.x) == r || std::abs(y - at.y) == r) && map_.inBounds(c) && roomFor(def, c) >= limit &&
+                        !reservedByOther(JobTarget{kNoEntity, c}, pawn)) {
+                        to = c;
+                        found = true;
+                    }
+                }
+            }
+        }
+        things_.spawnAt(part, to);
+        pawnDid(pawn, PawnAction::PutDown, part);
+    }
     // The nearest cell, ring by ring, with room for all of it and no other pawn's claim.
     for (int r = 0; r <= kJobsDropRadius; ++r) {
         for (int y = at.y - r; y <= at.y + r; ++y) {

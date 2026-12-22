@@ -719,6 +719,21 @@ TEST_CASE("Raids: a colonist too hungry to stand at its post leaves the alarm to
     r.y = a.y;
     reg.get<Needs>(hungry).food = 0.05f;
     CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    // On its way to a meal already, an enemy 16 m off that isn't aiming at it doesn't call it back (a hungry Medic 20 m from
+    // a mad hare turned round every few seconds and never ate); one that aims at it does, and so does one close by.
+    r.x = a.x + 16.0f;
+    reg.get<Fighter>(raiders[0]).target = kNoEntity;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    Job& job = reg.get<Worker>(hungry).job;
+    const JobType before = job.type;
+    job.type = JobType::Ingest;
+    CHECK(sim->raids().excusedToEat(hungry));
+    reg.get<Fighter>(raiders[0]).target = hungry;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    reg.get<Fighter>(raiders[0]).target = kNoEntity;
+    r.x = a.x + 6.0f;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    job.type = before;
     r = away;  // far off again: let off to eat
     CHECK(sim->raids().excusedToEat(hungry));
 }

@@ -32,6 +32,9 @@ namespace colony {
 
 namespace {
 
+// The part of keepWorkingRadius within which an enemy that isn't aiming at it still stops a hungry colonist's meal.
+constexpr float kRaidsEatingRadius = 0.6f;
+
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
 float raidDist(float ax, float ay, float bx, float by) {
@@ -2123,6 +2126,10 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     if (at == nullptr) {
         return true;
     }
+    // One already on its way to a meal goes on unless the enemy is much closer (or aims at it): with a single distance a
+    // hungry Medic 20 m from a mad hare was let off and called back every few seconds, 600 times an hour, and never ate.
+    const Worker* worker = reg.try_get<Worker>(pawn);
+    const bool eating = worker != nullptr && worker->job.type == JobType::Ingest;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
@@ -2132,7 +2139,10 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
         if (const Fighter* theirs = reg.try_get<Fighter>(other); theirs != nullptr && theirs->mode == FightMode::Flee) {
             continue;
         }
-        if (raidDist(p.x, p.y, at->x, at->y) <= rules_.keepWorkingRadius &&
+        const Fighter* aiming = reg.try_get<Fighter>(other);
+        const float radius = eating && !(aiming != nullptr && aiming->target == pawn) ? rules_.keepWorkingRadius * kRaidsEatingRadius
+                                                                                      : rules_.keepWorkingRadius;
+        if (raidDist(p.x, p.y, at->x, at->y) <= radius &&
             map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing})) {
             return false;
         }

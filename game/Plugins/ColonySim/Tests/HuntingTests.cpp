@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
 #include "FuelTestHelper.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
@@ -874,4 +875,25 @@ TEST_CASE("Field butchering: animals can't be taken prisoner by a drafted coloni
         refused = refused || (e.type == EventType::CommandFailed && e.message.find("animals") != std::string::npos);
     }
     CHECK(refused);
+}
+
+TEST_CASE("Hunting: after a fight is over a hunter holds fire no differently from the same game loaded") {
+    // Found by the soak runs: the fighters' list of who stands where was kept from the last fight, so a hunter held fire at
+    // animals standing in the line, while the same game loaded from a save (with no list) shot.
+    HuntFixture f;
+    const Entity hunter = f.addColonist(CellPos{10, 30, 0}, 5, true);
+    const Entity near = f.animal("Deer", CellPos{20, 30, 0});
+    const Entity far = f.animal("Deer", CellPos{26, 30, 0});
+    f.sim.submit(DraftCommand{hunter, true});
+    f.sim.stepMany(3);
+    f.sim.submit(DraftCommand{hunter, false});
+    f.sim.stepMany(3);
+    HUNT_REQUIRE(!f.reg().all_of<Fighter>(hunter));
+    // In one row, the near one in the line to the far one (a question about where they stand: no step runs).
+    const Position& h = f.reg().get<Position>(hunter);
+    f.reg().get<Position>(near) = Position{h.x + 8.0f, h.y, 0};
+    f.reg().get<Position>(far) = Position{h.x + 16.0f, h.y, 0};
+    const SaveLoadResult loaded = loadSim(saveSim(f.sim), huntDefs());
+    HUNT_REQUIRE(loaded.sim != nullptr);
+    CHECK(f.sim.fighters().friendInLineNow(hunter, far) == loaded.sim->fighters().friendInLineNow(hunter, far));
 }
