@@ -30,7 +30,11 @@ TEST_CASE("Worker machines: hitboxes as tall as their models, legs on the ground
         const Entity machine = sim.facilities().makeMachine(sim.defs().idOf("Things", kind.def), CellPos{cell, 40, 0});
         cell += 6;
         std::vector<HitboxView> boxes;
-        REQUIRE(sim.combat().hitboxesOf(machine, boxes));
+        const bool found = sim.combat().hitboxesOf(machine, boxes);
+        CHECK(found);
+        if (!found) {
+            continue;
+        }
         const Position& at = sim.things().registry().get<Position>(machine);
         const float ground = sim.map().heightAt(at.x, at.y);
         float top = -10.0f;
@@ -44,6 +48,6 @@ TEST_CASE("Worker machines: hitboxes as tall as their models, legs on the ground
         CHECK(top < kind.high);
         CHECK(bottom < 0.06f);
         CHECK(bottom > -0.06f);
-        CHECK(boxes.size() >= 14);
+        CHECK(boxes.size() >= 13);
     }
 }

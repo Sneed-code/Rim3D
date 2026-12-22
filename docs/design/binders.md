@@ -61,8 +61,7 @@ speed below (RimWorld's numbers).
   off its work: it stands guard, follows, moves and fights like a war machine. "Work" (`machine:all`) or undrafting sends it back.
 - Under 5% energy it goes to a free recharger by itself, then back to work. At 0% it shuts down.
 - Out of control it stops working.
-- **Models needed:** hauler, builder, farmhand and sweeper borrow the trooper's model, scaled (`stand_in` in
-  `assets/animal_art.json`), so their work shows no tool of their own. The breacher has its own model but no mining animation.
+- Models, working motions and sounds: [worker-mechs.md](worker-mechs.md).
 - With a fitting body from the growth vat in storage the gestator takes half the time ([facilities.md](facilities.md)).
 - Not made: RimWorld's fabricor (crafting) and paramedic (doctoring).
 
