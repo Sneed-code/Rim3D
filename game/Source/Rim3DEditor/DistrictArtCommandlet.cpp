@@ -187,8 +187,14 @@ namespace
 			}
 			const bool bUV = Attributes->HasField(TEXT("TEXCOORD_0")) && DistrictArtViewOf(*Root, File, Binary, Attributes->GetIntegerField(TEXT("TEXCOORD_0")), UV);
 			const bool bColour = Attributes->HasField(TEXT("COLOR_0")) && DistrictArtViewOf(*Root, File, Binary, Attributes->GetIntegerField(TEXT("COLOR_0")), Colour);
+			int32 Slot = INDEX_NONE;
+			if (!Primitive->TryGetNumberField(TEXT("material"), Slot) || !Materials.IsValidIndex(Slot))
+			{
+				UE_LOG(LogDistrictArt, Error, TEXT("A part of the model has no material name: export the kit again"));
+				return false;
+			}
 			FDistrictArtPart& Part = Parts.AddDefaulted_GetRef();
-			Part.Material = Primitive->GetIntegerField(TEXT("material"));
+			Part.Material = Slot;
 			for (int32 I = 0; I < Position.Count; ++I)
 			{
 				Part.Positions.Emplace(DistrictArtNumber(File, Position, I, 0), DistrictArtNumber(File, Position, I, 1), DistrictArtNumber(File, Position, I, 2));

@@ -150,8 +150,18 @@ def export(ob, path):
     for o in bpy.context.view_layer.objects:
         o.select_set(o is ob)
     bpy.context.view_layer.objects.active = ob
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_materials="PLACEHOLDER", export_apply=False,
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_materials="EXPORT", export_image_format="NONE", export_apply=False,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=True)
+    # The game finds materials by slot name, so a file without them would come in blank.
+    with open(path, "rb") as f:
+        head = f.read(20)
+        doc = json.loads(f.read(int.from_bytes(head[12:16], "little")))
+    names = [m.get("name") for m in doc.get("materials", [])]
+    want = {m.name for m in ob.data.materials}
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            if prim.get("material") is None or names[prim["material"]] not in want:
+                raise RuntimeError("%s: a part without its material's name" % path)
 
 
 def material_table():
