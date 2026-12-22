@@ -517,6 +517,7 @@ struct SaveEntity {
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
+    std::optional<BlastPunted> punted;      // section "punted"
     std::optional<SaveApparel> apparel;     // section "apparel" (format 20 on)
     std::optional<RecoilKick> kick;         // section "feel"
     std::optional<DodgeRoll> roll;          // section "feel"
@@ -555,7 +556,6 @@ struct SaveEntity {
     std::optional<SaveCasting> casting;         // section "resonance"
     std::optional<Stunned> stunned;             // section "resonance"
     std::optional<Patching> patching;           // section "patch" (body-health.md part B)
-    std::optional<BlastPunted> blastPunted;     // section "patch" version 2
     std::optional<ResonanceEffects> resonanceFx;  // section "resonance"
     std::optional<Prisoner> prisoner;       // section "prisoners" (C22)
     std::optional<PrisonBed> prisonBed;     // section "prisoners" (C22)
@@ -3320,6 +3320,12 @@ void saveStaggeredPart(Ar& ar, Staggered& s) {
 }
 
 template <typename Ar>
+void savePuntedPart(Ar& ar, BlastPunted& p) {
+    ar.value("stepsLeft", p.stepsLeft);
+    ar.require(p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible rest after a blast");
+}
+
+template <typename Ar>
 void savePoisePart(Ar& ar, Poise& p) {
     ar.value("immuneLeft", p.immuneLeft);
     ar.value("staggerWait", p.staggerWait);
@@ -4533,6 +4539,9 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "poise", e, &SaveEntity::poise, [&](Poise& p) { savePoisePart(ar, p); });
         }
     });
+    ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
+        saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
+    });
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
     });
@@ -4927,19 +4936,13 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "stunned", e, &SaveEntity::stunned, [&](Stunned& s) { ar.value("stepsLeft", s.stepsLeft); });
         saveParts(ar, "effects", e, &SaveEntity::resonanceFx, [&](ResonanceEffects& fx) { saveResonanceFxPart(ar, fx); });
     });
-    ar.section("patch", 2, [&] {
+    ar.section("patch", 1, [&] {
         saveParts(ar, "patching", e, &SaveEntity::patching, [&](Patching& p) {
             ar.value("zone", p.zone);
             ar.value("stepsLeft", p.stepsLeft);
             ar.value("player", p.player);
             ar.require(p.zone >= 0 && p.zone < 64 && p.stepsLeft >= 0 && p.stepsLeft < 100000, "the save file has an impossible patch");
         });
-        if (ar.sectionVersion() >= 2) {  // a crawler thrown by a blast lies still for a moment
-            saveParts(ar, "blastPunted", e, &SaveEntity::blastPunted, [&](BlastPunted& b) {
-                ar.value("stepsLeft", b.stepsLeft);
-                ar.require(b.stepsLeft >= 0 && b.stepsLeft < 100000, "the save file has an impossible blast rest");
-            });
-        }
     });
     ar.section("prisoners", 4, [&] {
         saveParts(ar, "prisoner", e, &SaveEntity::prisoner, [&](Prisoner& p) {
@@ -6295,9 +6298,6 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Patching* p = reg.try_get<Patching>(e)) {
         out.patching = *p;
     }
-    if (const BlastPunted* b = reg.try_get<BlastPunted>(e)) {
-        out.blastPunted = *b;
-    }
     if (const ResonanceEffects* fx = reg.try_get<ResonanceEffects>(e)) {
         out.resonanceFx = *fx;
     }
@@ -6373,6 +6373,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         out.staggered = *st;
+    }
+    if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
+        out.punted = *punted;
     }
     if (const Poise* poise = reg.try_get<Poise>(e)) {
         out.poise = *poise;
@@ -6883,6 +6886,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.staggered) {
         reg.emplace<Staggered>(entity, *e.staggered);
     }
+    if (e.punted) {
+        reg.emplace<BlastPunted>(entity, *e.punted);
+    }
     if (e.poise) {
         reg.emplace<Poise>(entity, *e.poise);
     }
@@ -7188,9 +7194,6 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.patching) {
         reg.emplace<Patching>(entity, *e.patching);
-    }
-    if (e.blastPunted) {
-        reg.emplace<BlastPunted>(entity, *e.blastPunted);
     }
     if (e.resonanceFx) {
         reg.emplace<ResonanceEffects>(entity, *e.resonanceFx);
