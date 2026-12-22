@@ -46,13 +46,6 @@ namespace
 	};
 	constexpr int32 GfxResolutionStepCount = UE_ARRAY_COUNT(GfxResolutionSteps);
 
-	// The settings the Settings window keeps, with the console variable each one lives in.
-	const TCHAR* const GfxSavedVariables[] = {
-		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
-		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
-	};
-
 	// The tropical sky's parts (docs/design/tropical-sky.md): each Off, Low or High.
 	struct FGfxSkyPart
 	{
@@ -64,6 +57,13 @@ namespace
 		{"Storm clouds", TEXT("Sky.Storms"), "towering storms you see coming, lit by their lightning; Off is the plain clouds"},
 		{"Light through trees", TEXT("Sky.LightShafts"), "sun shafts under the jungle canopy (needs overall quality High)"},
 		{"Mist and haze", TEXT("Sky.Mist"), "morning mist and steam after rain; almost free"},
+	};
+
+	// The settings the Settings window keeps, with the console variable each one lives in.
+	const TCHAR* const GfxSavedVariables[] = {
+		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
+		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -336,26 +336,6 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
-	// The gas giant (sneed 2026-12-07): this world as a giant planet's moon; on or off at once, no reload.
-	{
-		bool bGiant = GfxGetInt(TEXT("Sky.GasGiant"), 0) != 0;
-		if (ImGui::Checkbox("Gas giant in the sky (this world is its moon: it lights the night)##Gfx", &bGiant))
-		{
-			GfxSetInt(TEXT("Sky.GasGiant"), bGiant ? 1 : 0);
-			bChanged = true;
-		}
-	}
-
-	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
-	{
-		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
-		if (ImGui::Checkbox("Light in pitch-black rooms (a soft glow around you when a roofed room has no light)##Gfx", &bDark))
-		{
-			GfxSetInt(TEXT("Look.DarkSight"), bDark ? 1 : 0);
-			bChanged = true;
-		}
-	}
-
 	for (const FGfxSkyPart& SkyPart : GfxSkyParts)
 	{
 		int32 SkyLevel = FMath::Clamp(GfxGetInt(SkyPart.Variable, 2), 0, 2);
@@ -377,16 +357,36 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The gas giant (sneed 2026-12-07): this world as a giant planet's moon; on or off at once, no reload.
+	{
+		bool bGiant = GfxGetInt(TEXT("Sky.GasGiant"), 0) != 0;
+		if (ImGui::Checkbox("Gas giant in the sky (this world is its moon: it lights the night)##Gfx", &bGiant))
+		{
+			GfxSetInt(TEXT("Sky.GasGiant"), bGiant ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
+	// Dark sight (sneed 2026-12-09): a soft light over you in a pitch-black room, so you are never blind.
+	{
+		bool bDark = GfxGetInt(TEXT("Look.DarkSight"), 1) != 0;
+		if (ImGui::Checkbox("Light in pitch-black rooms (a soft glow around you when a roofed room has no light)##Gfx", &bDark))
+		{
+			GfxSetInt(TEXT("Look.DarkSight"), bDark ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
-		for (const FGfxSkyPart& SkyPart : GfxSkyParts)
-		{
-			GfxSetInt(SkyPart.Variable, 2);
-		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxResolution.AsVariable()->Set(-1, ECVF_SetByCode);
+		for (const FGfxSkyPart& SkyPart : GfxSkyParts)
+		{
+			GfxSetInt(SkyPart.Variable, 2);
+		}
 		GGfxFrameGeneration.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxRayReconstruction.AsVariable()->Set(0, ECVF_SetByCode);
 		bChanged = true;
