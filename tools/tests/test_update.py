@@ -515,6 +515,26 @@ class ConsolePythonTest(unittest.TestCase):
             os.remove(Path(tmp) / "python.exe")
             self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
 
+
+class ArtCacheWhole(unittest.TestCase):
+    """A step that rebuilds only the part of its output that changed (hair-grow) caches all of it."""
+
+    def test_a_part_rebuilding_step_keeps_all_its_files(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root, cache = Path(tmp.name) / "repo", Path(tmp.name) / "cache"
+        out = root / "out" / "hair"
+        out.mkdir(parents=True)
+        (out / "old.abc").write_text("grown earlier", encoding="utf-8")
+        before = update.cache_listing({"cacheDirs": ["out/hair"]}, root)
+        (out / "new.abc").write_text("grown now", encoding="utf-8")
+        part = {"name": "p", "cacheDirs": ["out/hair"]}
+        self.assertEqual(update.cache_store(part, "k", before, root, cache), 1)
+        self.assertEqual(update.cache_store(dict(part, name="w", cacheWhole=True), "k", before, root, cache), 2)
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("cacheWhole"))  # it grows only the styles that changed
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -696,18 +716,6 @@ class ArtCache(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)  # not run again
         self.assertEqual((self.root / "out" / "hair" / "groom.abc").read_text(encoding="utf-8"), "strands")
         self.assertEqual(stamps["hair"]["done"], "hair-v1")
-
-    def test_a_part_rebuilding_step_keeps_all_its_files(self):
-        out = self.root / "out" / "hair"
-        out.mkdir(parents=True)
-        (out / "old.abc").write_text("grown earlier", encoding="utf-8")
-        before = update.cache_listing({"cacheDirs": ["out/hair"]}, self.root)
-        (out / "new.abc").write_text("grown now", encoding="utf-8")
-        part = {"name": "p", "cacheDirs": ["out/hair"]}
-        self.assertEqual(update.cache_store(part, "k", before, self.root, self.cache), 1)
-        self.assertEqual(update.cache_store(dict(part, name="w", cacheWhole=True), "k", before, self.root, self.cache), 2)
-        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
-        self.assertTrue(hair.get("cacheWhole"))  # it grows only the styles that changed
 
     def test_key_follows_the_steps_before(self):
         steps = [{"name": "bodies", "run": [{"python": ["b.py"]}]},
