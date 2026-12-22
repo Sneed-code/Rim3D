@@ -438,7 +438,9 @@ TEST_CASE("Terrain rules: generation, mining at a chunk seam, and a full rebuild
     a.refresh(m);
     const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     a.refresh(m);
+    const auto fullStart = std::chrono::steady_clock::now();
     b.build(m, r, s.seed);
+    const auto full = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - fullStart).count();
     int rebuilt = 0;
     for (int y = 0; y < a.chunksY(); ++y) {
         for (int x = 0; x < a.chunksX(); ++x) {
@@ -452,7 +454,8 @@ TEST_CASE("Terrain rules: generation, mining at a chunk seam, and a full rebuild
         }
     }
     CHECK(rebuilt >= 2);
-    CHECK(elapsed < 8 * rebuilt);
+    // 8 ms a chunk, or on a slow or busy machine a small part of what the whole map takes there.
+    CHECK(elapsed < std::max(8.0 * rebuilt, full / 5));
     CHECK(terrainRulesHash(a, m) == terrainRulesHash(b, m));
 }
 
