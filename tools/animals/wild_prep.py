@@ -10,6 +10,7 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     and shades the thinned skin as the full one
   - it is turned to face the same way (`turn`, degrees), stood on the ground over its origin, and scaled to `lengthM`
     metres, nose to tail, with every node's scale at 1
+  - `rebind` true makes its idle pose the bind pose, for a file whose own bind pose lies far off
   - each clip in `clips` is played and written again on the clean skeleton, by its role (Idle, Walk ...): a clip's name,
     or {"from": name, "frames": [first, last], "slow": times slower, "pingpong": true} for a piece of one
     A clip may also be made from another: "graze" {"neck": [bones, the head last], "to": 0.1} bows the neck until the
@@ -557,7 +558,6 @@ def prepare(entry):
     # What each clip does to the skin, then the size, the turn and the place, from how it stands in its idle.
     def drives(frame):
         return {n: frame[i] @ unbind[n] for i, n in enumerate(names)}
-
     coords = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
     body.data.vertices.foreach_get("co", coords)
     coords = coords.reshape(-1, 3)
@@ -591,6 +591,23 @@ def prepare(entry):
     fix = Matrix.Scale(scale, 4) @ Matrix.Translation(-middle) @ turn
 
     # The bind pose is moved the same way, and every clip follows it.
+    if prep.get("rebind"):
+        # The file's own bind pose is nowhere near the animal (the camel's is 160 m up): it stands in its idle instead.
+        still = clips["Idle"][0]
+        body.data.vertices.foreach_set("co", posed(still).astype(np.float32).ravel())
+        body.data.update()
+        if body.data.has_custom_normals:
+            bpy.context.view_layer.objects.active = body
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bpy.ops.object.select_all(action="DESELECT")
+        arm.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        for i, n in enumerate(names):
+            at, turned_by, _ = still[i].decompose()
+            arm.data.edit_bones[n].matrix = Matrix.Translation(at) @ turned_by.to_matrix().to_4x4()
+        bpy.ops.object.mode_set(mode="OBJECT")
+        unbind = {n: still[i].inverted_safe() for i, n in enumerate(names)}
     body.data.transform(fix)
     arm.data.transform(fix)
     fixed_rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}
