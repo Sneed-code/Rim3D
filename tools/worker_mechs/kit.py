@@ -341,7 +341,7 @@ class Model:
             col.objects.link(o)
             o.pass_index = i + 1
             if not p.like:
-                me.set_sharp_from_angle(angle=math.radians(42))
+                me.set_sharp_from_angle(angle=math.radians(180 if getattr(self, "smooth", False) else 42))
                 md = o.modifiers.new("wn", "WEIGHTED_NORMAL")
                 md.keep_sharp = True
                 bpy.context.view_layer.objects.active = o

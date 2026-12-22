@@ -5,7 +5,7 @@ Unreal Engine 5.8 (realistic look, like a modern AAA survival shooter; NOT styli
 Setting: a tropical frontier world in the year 6650; tech is a mix of rugged industrial and worn spacer
 gear built and repaired by colonists. Everything should look used: scuffs, chipped paint, dirt in
 crevices, sun-faded paint, light rust on steel, finger grease on handles. Original design (do not copy any
-existing game's art or any trademark/logo). No text except small generic stencils/warning stripes.
+existing game's art or any trademark/logo). No text except small generic stencils; NO warning stripes or other safety colours (sneed).
 
 Work only inside the current folder. Use Blender 5.x from the command line (`blender -b --factory-startup
 -P <script>.py`; find blender.exe under C:\Program Files\Blender Foundation\ if it is not on PATH) and Python
