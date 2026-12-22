@@ -23,12 +23,13 @@
 
 using namespace colony;
 
-#define SURVIVAL_REQUIRE(...)  \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define SURVIVAL_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool survivalOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(survivalOk, #__VA_ARGS__);                \
+        if (!survivalOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {

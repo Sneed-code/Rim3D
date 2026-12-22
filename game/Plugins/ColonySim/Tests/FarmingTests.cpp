@@ -23,12 +23,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define FARMING_REQUIRE(...)   \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define FARMING_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool farmingOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(farmingOk, #__VA_ARGS__);                \
+        if (!farmingOk) {                                      \
+            return;                                            \
+        }                                                      \
     } while (0)
 
 namespace {

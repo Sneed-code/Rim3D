@@ -21,12 +21,13 @@
 
 using namespace colony;
 
-#define FLOOD_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define FLOOD_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool floodOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(floodOk, #__VA_ARGS__);                \
+        if (!floodOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

@@ -12,6 +12,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -21,12 +22,14 @@ using namespace colony;
 
 // Earthworks, ground fit and the stuck watchdog (docs/design/earthworks.md).
 
-#define EARTH_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define EARTH_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool earthOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(earthOk);                                      \
+        if (!earthOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -290,8 +293,12 @@ TEST_CASE("Stuck: a pawn walking into a wall for 10 s walks through it for 3 s")
         phased = reg.get<Mover>(pawn).phaseSteps > 0;
     }
     CHECK(phased);
-    sim.stepMany(60);
-    CHECK(reg.get<Position>(pawn).x > 11.5f);
+    float furthest = 0.0f;  // drafted, it walks back to its post afterwards
+    for (int i = 0; i < 60; ++i) {
+        sim.step();
+        furthest = std::max(furthest, reg.get<Position>(pawn).x);
+    }
+    CHECK(furthest > 11.5f);
 }
 
 TEST_CASE("Stuck: the unstuck order puts a pawn on the nearest clear spot") {

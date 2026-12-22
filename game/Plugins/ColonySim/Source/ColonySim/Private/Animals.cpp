@@ -1059,7 +1059,8 @@ void AnimalSystem::think(Entity e) {
         }
         a.mode = AnimalMode::Idle;
     }
-    const bool sleepy = sleepNow(kind, a, now) && a.mode != AnimalMode::Eat;
+    const bool goingRound = a.temper == AnimalTemper::Manhunter && now < a.huntAfter;  // on its way to an enemy (goRound)
+    const bool sleepy = sleepNow(kind, a, now) && a.mode != AnimalMode::Eat && !goingRound;
     if ((sleepy && !hurt) || (hurt && tame)) {
         if (tame && !inBed && walkToBed(e, a, kind, now)) {
             return;

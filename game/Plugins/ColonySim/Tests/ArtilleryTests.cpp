@@ -28,9 +28,14 @@
 
 using namespace colony;
 
-#define ARTY_REQUIRE(cond) \
-    CHECK((cond));         \
-    if (!(cond)) return
+#define ARTY_REQUIRE(cond)                           \
+    do {                                             \
+        const bool artyOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(artyOk, #cond);                \
+        if (!artyOk) {                               \
+            return;                                  \
+        }                                            \
+    } while (0)
 
 namespace {
 

@@ -17,12 +17,13 @@
 #include <string>
 #include <vector>
 
-#define RIVERKIT_REQUIRE(...)  \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define RIVERKIT_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool riverkitOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(riverkitOk, #__VA_ARGS__);                \
+        if (!riverkitOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {

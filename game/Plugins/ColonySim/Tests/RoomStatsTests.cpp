@@ -26,12 +26,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define RS_REQUIRE(...)        \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define RS_REQUIRE(...)                                   \
+    do {                                                  \
+        const bool rsOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(rsOk, #__VA_ARGS__);                \
+        if (!rsOk) {                                      \
+            return;                                       \
+        }                                                 \
     } while (0)
 
 namespace {
@@ -356,6 +357,23 @@ TEST_CASE("Cleaning: a colonist cleans indoor filth a layer at a time, and leave
     CHECK_FALSE(sim.filth().has(CellPos{12, 12, 0}));
 }
 
+TEST_CASE("Cleaning: nobody tries to clean what a wall was built over") {
+    // A colonist kept trying the dirt under the walls of its own house: 200 000 failed jobs in one soak run.
+    Sim sim = rsSim();
+    CHECK(sim.filth().add(CellPos{10, 13, 0}, "Dirt", 1));
+    rsRing(sim, 10, 10, 16, 16);
+    CHECK(sim.filth().has(CellPos{10, 13, 0}));
+    rsColonist(sim, CellPos{12, 13, 0});
+    int started = 0;
+    for (int i = 0; i < 600; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            started += e.type == EventType::JobStarted && e.job == JobType::CleanFilth ? 1 : 0;
+        }
+    }
+    CHECK(started == 0);
+}
+
 TEST_CASE("Beauty need: a colonist starts at what it sees, and filth drags it down slowly") {
     Sim sim = rsSim();
     rsRing(sim, 10, 10, 16, 16);
@@ -464,6 +482,28 @@ TEST_CASE("Room thoughts: a bedroom's impressiveness, cleanliness and space come
         CHECK(t.def != "Space");
         CHECK(t.def != "Filthy");
     }
+}
+
+TEST_CASE("Room thoughts: a wall lost elsewhere doesn't show a colonist another room's stats, not even for a moment") {
+    // The rooms get new ids whenever one opens or closes, and a loaded game may number them its own way.
+    Sim sim = rsSim();
+    rsRing(sim, 30, 30, 34, 34);
+    rsRing(sim, 20, 30, 27, 37);
+    const Entity pawn = rsColonist(sim, CellPos{32, 32, 0});
+    sim.step();
+    RoomRole role = RoomRole::None;
+    double before = 0.0;
+    RS_REQUIRE(sim.roomStats().conditionValue(pawn, "roomSpace", before, role));
+    const RoomId id = sim.rooms().roomAt(CellPos{32, 32, 0});
+    // The next room loses a wall; the stats' own turn in the step has not come yet.
+    sim.things().destroy(sim.map().buildingAt(CellPos{24, 30, 0}));
+    RS_REQUIRE(sim.rooms().roomAt(CellPos{32, 32, 0}) != id);  // what makes this a test
+    double now = 0.0;
+    RS_REQUIRE(sim.roomStats().conditionValue(pawn, "roomSpace", now, role));
+    CHECK(now == doctest::Approx(before));
+    const RoomStatValues* stats = sim.roomStats().statsAt(CellPos{32, 32, 0});
+    RS_REQUIRE(stats != nullptr);
+    CHECK(stats->space == doctest::Approx(before));
 }
 
 TEST_CASE("Room stats: floors, filth and needs survive a save, and the loaded game agrees step for step") {

@@ -29,12 +29,14 @@
 
 using namespace colony;
 
-#define GLASS_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GLASS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool glassOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(glassOk);                                      \
+        if (!glassOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -197,7 +199,12 @@ TEST_CASE("Glass houses: a broken pane breaches the house, calls the builders, a
     HitPoints& hp = sim->things().registry().get<HitPoints>(wall);
     const int full = hp.max;
     GLASS_REQUIRE(sim->combat().breakWindow(wall, 20.5f, 23.5f, 1.5f));
-    sim->step();  // the step hands the WindowBroken event over
+    // In a game the pane breaks within a step, which hands the event over at its end; here it broke between two.
+    Event broken;
+    broken.type = EventType::WindowBroken;
+    broken.thing = wall;
+    sim->glassHouses().noteEvents({broken}, 0);
+    sim->step();
     CHECK(sim->things().registry().get<Window>(wall).broken);
     CHECK(hp.current == full - static_cast<int>(std::lround(0.2 * full)));  // the builders' repair is the re-glazing
     sim->stepMany(40);
