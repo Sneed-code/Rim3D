@@ -29,12 +29,14 @@
 
 using namespace colony;
 
-#define GLASS_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GLASS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool glassOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(glassOk);                                      \
+        if (!glassOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

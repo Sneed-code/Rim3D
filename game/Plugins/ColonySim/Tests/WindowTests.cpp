@@ -27,12 +27,14 @@
 
 using namespace colony;
 
-#define WINDOW_REQUIRE(...)    \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define WINDOW_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool windowOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(windowOk);                                      \
+        if (!windowOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

@@ -19,12 +19,14 @@
 
 using namespace colony;
 
-#define MWT_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MWT_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool mwtOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(mwtOk);                                      \
+        if (!mwtOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 // War machines' domes, EMP and hacking (sneed 2026-12-15, docs/design/mech-warfare.md).

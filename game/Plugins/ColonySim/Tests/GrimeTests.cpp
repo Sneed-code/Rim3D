@@ -23,12 +23,14 @@ using namespace colony;
 
 // Dirt and blood on bodies, clothes and weapons (docs/design/grime.md).
 
-#define GRIME_REQUIRE(...)    \
-    do {                      \
-        CHECK(__VA_ARGS__);   \
-        if (!(__VA_ARGS__)) { \
-            return;           \
-        }                     \
+#define GRIME_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool grimeOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(grimeOk);                                      \
+        if (!grimeOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

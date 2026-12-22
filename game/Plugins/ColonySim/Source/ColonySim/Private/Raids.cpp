@@ -688,6 +688,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 giveGear(pawn, cell, wear.thing, wear.stuff);
             }
         }
+        if (coldDresser_) {
+            coldDresser_(pawn);
+        }
         giveDefaultShield(pawn, cell, faction);
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = strategy != RaidStrategy::Siege;

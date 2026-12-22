@@ -302,6 +302,8 @@ public:
     }
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
+    // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
+    void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
     void setTraitPoints(int points) { traitPoints_ = points; }
     // A bullet or blow hurt `victim` (CombatSystem's hurt hook): a routed raider caught by its attacker fights back.
@@ -473,6 +475,7 @@ private:
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, uint64_t, bool)> looks_;
+    std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;
     std::vector<std::pair<Entity, Entity>> underFire_;  // (colonist, attacker) hurt this step; emptied by takeFire

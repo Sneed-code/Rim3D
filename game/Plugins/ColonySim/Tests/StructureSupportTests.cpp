@@ -28,7 +28,8 @@ using namespace colony;
 #define STRUCT_REQUIRE(...)                                   \
     do {                                                      \
         const bool structOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(structOk, #__VA_ARGS__);                \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(structOk);                                      \
         if (!structOk) {                                      \
             return;                                           \
         }                                                     \

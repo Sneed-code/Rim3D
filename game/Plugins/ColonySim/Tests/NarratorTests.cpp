@@ -21,12 +21,14 @@
 
 using namespace colony;
 
-#define NARRATOR_REQUIRE(...)  \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define NARRATOR_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool narratorOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                     \
+        CHECK(narratorOk);                                      \
+        if (!narratorOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {

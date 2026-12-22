@@ -17,12 +17,14 @@ using namespace colony;
 
 // Level ground for structures (docs/design/levelling.md).
 
-#define LEVEL_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define LEVEL_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool levelOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(levelOk);                                      \
+        if (!levelOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

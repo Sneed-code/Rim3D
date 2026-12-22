@@ -27,12 +27,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define HUSB_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define HUSB_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool husbOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(husbOk);                                      \
+        if (!husbOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

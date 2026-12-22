@@ -24,13 +24,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
 // The condition is read once: some have side effects (fitting a part), and a second call would give another answer.
-#define SURG_REQUIRE(...)                                 \
-    do {                                                  \
-        const bool surgOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(surgOk_, #__VA_ARGS__);             \
-        if (!surgOk_) {                                   \
-            return;                                       \
-        }                                                 \
+#define SURG_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool surgOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(surgOk);                                      \
+        if (!surgOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

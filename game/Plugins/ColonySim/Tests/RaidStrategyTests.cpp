@@ -25,12 +25,14 @@
 
 using namespace colony;
 
-#define STRAT_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define STRAT_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool stratOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(stratOk);                                      \
+        if (!stratOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 // These tests check docs/design/raid-strategies.md (task F12).

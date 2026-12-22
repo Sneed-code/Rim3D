@@ -26,12 +26,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure. The expression is
 // evaluated twice, so it must have no effects.
-#define TRD_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TRD_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool trdOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(trdOk);                                      \
+        if (!trdOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

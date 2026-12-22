@@ -4,6 +4,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -11,6 +12,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trade.h"
 
 #include <doctest.h>
 
@@ -21,12 +23,14 @@
 
 using namespace colony;
 
-#define COLDARMS_REQUIRE(...)  \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define COLDARMS_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool coldarmsOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                     \
+        CHECK(coldarmsOk);                                      \
+        if (!coldarmsOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {
@@ -180,4 +184,38 @@ TEST_CASE("Weapons: an equip order takes a loose gun from a colonist that is onl
     sim->stepMany(300);
     CHECK(sim->combat().weaponIn(walker, WeaponSlot::Primary) == kNoEntity);
     CHECK(sim->things().registry().get<Gear>(player).weapon == rifle);
+}
+
+TEST_CASE("Cold: raiders and visitors come dressed for the weather") {
+    // In the soak runs sixteen visitors froze to death in the tundra in shirt and trousers.
+    for (const float outdoor : {-20.0f, -35.0f, 21.0f}) {
+        auto sim = coldArmsSim(outdoor);
+        coldArmsColonist(*sim, 32, 32);
+        uint32_t id = 0;
+        std::string error;
+        const bool visiting = sim->trade().startVisit("FrayCompact", VisitKind::Visitors, "", 3, id, error);
+        INFO(error);
+        COLDARMS_REQUIRE(visiting);
+        sim->submit(StartRaidCommand{"Pirate", 150.0f, 0});
+        sim->step();
+        const entt::registry& reg = sim->things().registry();
+        int guests = 0;
+        int warm = 0;
+        for (const auto [pawn, person, gear] : reg.view<const Colonist, const Gear>().each()) {
+            if (sim->fighters().factionOf(pawn) == kPlayerFaction) {
+                continue;
+            }
+            ++guests;
+            float min = 0.0f;
+            float max = 0.0f;
+            CHECK(sim->temperature().safeRange(pawn, min, max));
+            CHECK(min <= outdoor);
+            for (const Entity worn : gear.apparel) {
+                warm += sim->defs().get(reg.get<Thing>(worn).def).defName() == "Apparel_Parka" ? 1 : 0;
+                CHECK(reg.get<EquippedBy>(worn).pawn == pawn);
+            }
+        }
+        CHECK(guests >= 3);
+        CHECK((warm > 0) == (outdoor < 0.0f));
+    }
 }

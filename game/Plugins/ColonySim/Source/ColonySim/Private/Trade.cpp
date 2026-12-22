@@ -527,6 +527,9 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
             }
         }
     }
+    if (coldDresser_) {
+        coldDresser_(pawn);
+    }
     // Walking as a fighter in the Flee mode: it never looks for enemies or shoots, it only goes to its goal. A settlement's
     // defender fights, from a post in its base.
     Fighter& f = fighters_.enlist(pawn, defending ? "defending" : "visiting");

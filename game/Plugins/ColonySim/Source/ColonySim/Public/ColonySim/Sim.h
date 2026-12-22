@@ -462,6 +462,8 @@ public:
     float outdoorTemperature() const;
     // The open air's temperature at any game second, ignoring the override (for tests and previews).
     float outdoorTemperatureAt(int64_t gameSeconds) const;
+    // A warm coat and hat on a pawn that just arrived, if it would freeze here in the next two days without.
+    void dressForCold(Entity pawn);
     // The temperature under rock: the biome's mean over the year.
     float groundTemperature() const;
     // Fixes the outdoor temperature (and so the ground's) for tests and `simrun --outdoor`. Not saved:

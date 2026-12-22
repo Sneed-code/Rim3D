@@ -26,13 +26,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
 // The condition is worked out once, so it can spawn things.
-#define LEVELS_REQUIRE(...)                                 \
-    do {                                                    \
+#define LEVELS_REQUIRE(...)                                   \
+    do {                                                      \
         const bool levelsOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(levelsOk, #__VA_ARGS__);              \
-        if (!levelsOk) {                                    \
-            return;                                         \
-        }                                                   \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(levelsOk);                                      \
+        if (!levelsOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

@@ -21,12 +21,14 @@ using namespace colony;
 
 // Earthworks, ground fit and the stuck watchdog (docs/design/earthworks.md).
 
-#define EARTH_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define EARTH_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool earthOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(earthOk);                                      \
+        if (!earthOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

@@ -21,12 +21,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define SHIP_REQUIRE(...)      \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define SHIP_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool shipOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(shipOk);                                      \
+        if (!shipOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

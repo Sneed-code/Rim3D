@@ -29,12 +29,14 @@ using namespace colony;
 
 // These tests check docs/design/weapons.md (task P1).
 
-#define WEAP_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define WEAP_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool weapOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(weapOk);                                      \
+        if (!weapOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

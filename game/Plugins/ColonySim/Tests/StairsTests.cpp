@@ -36,7 +36,8 @@ using namespace colony;
 #define STAIRS_REQUIRE(...)                                   \
     do {                                                      \
         const bool stairsOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(stairsOk, #__VA_ARGS__);                \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(stairsOk);                                      \
         if (!stairsOk) {                                      \
             return;                                           \
         }                                                     \
