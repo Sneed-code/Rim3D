@@ -561,6 +561,8 @@ public:
     // (FieldCareRules.rescueEnemyRadius, RimWorld's GenAI.EnemyIsNear). A medic on duty in an alarm has its own rules
     // (FieldCare::dutyAllows), and an order of the player's is carried out all the same.
     bool tooRiskyToReach(Entity pawn, Entity patient) const;
+    // Whether a place is away from home with an enemy near it (Sim: RaidSystem::farFromHomeInDanger): nobody takes work there by themselves.
+    void setFarDanger(std::function<bool(float, float)> farDanger) { farDanger_ = std::move(farDanger); }
     void setDangerNear(std::function<bool(float, float)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
@@ -790,7 +792,8 @@ private:
     void collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found);
     bool thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out);
     // Tries the candidates (nearest first) and makes the first job that works out.
-    bool pickCandidate(Entity pawn, Job& out, int dutyWork);
+    bool pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered = false);
+    bool workInFarDanger(Entity pawn, const WorkCandidate& c) const;
     // A Medic or Firefighter on duty (FieldCareJobs.cpp) instead of the think list: its duty's work on safe targets,
     // else StandBy at its place behind the line; a job it had that isn't its duty ends.
     void dutyStep(Entity pawn, int dutyWork);
@@ -1066,6 +1069,7 @@ private:
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(float, float)> dangerNear_;
+    std::function<bool(float, float)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;

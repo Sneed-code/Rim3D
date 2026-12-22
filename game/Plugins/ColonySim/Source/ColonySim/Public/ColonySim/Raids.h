@@ -310,6 +310,8 @@ public:
     // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
     // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
     bool dangerNear(float x, float y, float radius);
+    // The same for a place away from home: further than `sightRange` from the middle of the colony (known since its first alarm).
+    bool farFromHomeInDanger(float x, float y, float radius);
     void forgetDangers() { dangersKnown_ = false; }
     // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
     void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }

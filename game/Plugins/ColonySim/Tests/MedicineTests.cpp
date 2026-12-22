@@ -432,6 +432,53 @@ TEST_CASE("Medicine: nobody walks to the downed beside a brood mound, and they d
     CHECK(medRunUntil(sim, log, 200, went));
 }
 
+TEST_CASE("Medicine: nobody fetches things lying beside an enemy far from home, unless ordered or once it is gone") {
+    // A colony of 100 went 140 m, one after another, for the bodies and bows in front of a temple's guards (soak, 384 seed 7 day 1).
+    Sim sim(SimSettings{7, 192, 0, 0, true}, medDefs());
+    sim.things().spawn("Bed", CellPos{22, 22, 0});
+    const Entity pawn = sim.things().spawn("Human", CellPos{20, 20, 0});
+    sim.jobs().addWorker(pawn);
+    for (int h = 0; h < 24; ++h) {
+        sim.submit(SetScheduleCommand{pawn, h, ScheduleKind::Work});
+    }
+    sim.submit(CreateStockpileCommand{CellRect{24, 24, 4, 4, 0}});
+    // The colony knows where its middle is since its first alarm.
+    sim.submit(SoundAlarmCommand{true});
+    sim.step();
+    sim.submit(SoundAlarmCommand{false});
+    sim.step();
+    const Entity mound = sim.things().spawn("Hive", CellPos{140, 100, 0});
+    const Entity far = sim.things().spawn("Steel", CellPos{130, 100, 0}, 10);
+    const Entity near = sim.things().spawn("Steel", CellPos{40, 20, 0}, 10);
+    const bool made = mound != kNoEntity && far != kNoEntity && near != kNoEntity;
+    CHECK(made);
+    if (!made) {
+        return;
+    }
+    const auto fetches = [&](Entity item, int steps) {
+        for (int i = 0; i < steps; ++i) {
+            sim.step();
+            const Job& job = sim.things().registry().get<Worker>(pawn).job;
+            if (job.type == JobType::HaulToCell && job.thing == item) {
+                return true;
+            }
+        }
+        return false;
+    };
+    CHECK(fetches(near, 60));
+    CHECK_FALSE(fetches(far, 600));
+
+    // The player's order is carried out all the same.
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{130, 100, 0}, {}});
+    CHECK(fetches(far, 10));
+    sim.jobs().interrupt(pawn, "test");
+    sim.things().registry().remove<ForcedWork>(pawn);
+    CHECK_FALSE(fetches(far, 120));
+
+    sim.things().destroy(mound);
+    CHECK(fetches(far, 200));
+}
+
 TEST_CASE("Medicine: without medicine, or when the patient wants none, the doctor tends by hand") {
     for (const char* care : {"Best", "NoMedicine"}) {
         Sim sim = medSim();
