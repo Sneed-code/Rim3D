@@ -2147,7 +2147,8 @@ void saveMoverPart(Ar& ar, Mover& m, const std::optional<Position>& position) {
     uint64_t next = m.next;
     ar.value("next", next);
     m.next = static_cast<size_t>(next);
-    ar.require(m.next <= m.path.size(), "the save file has a pawn walking past the end of its path");
+    // (`next` may lie past the end: a path cleared under a walking pawn leaves it there, which means arrived. Refusing it
+    // made saves from the middle of a battle that never loaded again.)
     if (ar.version() >= 3) {
         ar.value("vx", m.vx);
         ar.value("vy", m.vy);
@@ -2786,7 +2787,8 @@ void saveMotionPart(Ar& ar, SaveMotion& sm) {
         ar.value("pushRight", m.pushRight);
         ar.value("upperWhileShift", m.upperWhileShift);
     }
-    ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate > 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
+    // (Rate 0: a charged blow held drawn back, or a body on a blade.)
+    ar.require(std::isfinite(m.pushRight) && std::isfinite(m.time) && std::isfinite(m.rate) && m.rate >= 0.0f && std::isfinite(m.faceX) && std::isfinite(m.faceY) &&
                    std::isfinite(m.scale) && std::isfinite(m.doneF) && std::isfinite(m.doneR) && std::isfinite(m.doneYaw) &&
                    std::isfinite(m.pushMetres) && m.pushSteps >= 0 && m.pushFrom >= 0 && m.pushTo >= m.pushFrom && std::isfinite(m.lost),
                "the save file has a bad body motion");
