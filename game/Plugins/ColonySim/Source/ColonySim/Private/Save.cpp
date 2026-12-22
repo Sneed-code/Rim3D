@@ -26,6 +26,7 @@
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Binders.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Farming.h"
@@ -512,6 +513,8 @@ struct SaveEntity {
     std::optional<InsideFacility> insideFacility;  // section "facilities"
     std::optional<LyingDead> lyingDead;     // section "facilities"
     std::optional<ColonyMech> colonyMech;   // section "facilities"
+    std::optional<Binder> binder;           // section "binders" (binders.md)
+    std::optional<MachineMind> machineMind;  // section "binders"
     std::optional<ExtraGenes> extraGenes;   // section "facilities"
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
@@ -1551,6 +1554,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
+                                            std::is_same_v<Type, SpecialOrderCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1618,6 +1622,10 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
+    } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.text("action", c.action);
+        ar.value("target", c.target);
     } else if constexpr (std::is_same_v<Type, FacilityCommand>) {
         ar.value("building", c.building);
         ar.text("action", c.action);
@@ -2188,7 +2196,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::CarryToFacility, "the save file has a bad job");
+    ar.require(job.type <= JobType::Special, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -2892,7 +2900,10 @@ void saveResonanceFxPart(Ar& ar, ResonanceEffects& fx) {
     ar.value("painFactor", fx.painFactor);
     ar.value("burdenSteps", fx.burdenSteps);
     ar.value("movingMax", fx.movingMax);
-    ar.require(fx.numbSteps >= 0 && fx.burdenSteps >= 0, "the save file has a resonance effect with negative time");
+    if (ar.sectionVersion() >= 2) {
+        ar.value("frenzySteps", fx.frenzySteps);
+    }
+    ar.require(fx.numbSteps >= 0 && fx.burdenSteps >= 0 && fx.frenzySteps >= 0, "the save file has a resonance effect with negative time");
 }
 
 template <typename Ar>
@@ -4428,7 +4439,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("steps", r.steps);
         });
     });
-    ar.section("resonance", 1, [&] {
+    ar.section("resonance", 2, [&] {
         saveParts(ar, "attunement", e, &SaveEntity::attunement, [&](SaveAttunement& a) { saveAttunementPart(ar, a); });
         saveParts(ar, "casting", e, &SaveEntity::casting, [&](SaveCasting& c) { saveCastingPart(ar, c); });
         saveParts(ar, "stunned", e, &SaveEntity::stunned, [&](Stunned& s) { ar.value("stepsLeft", s.stepsLeft); });
@@ -4765,6 +4776,18 @@ void saveSections(Ar& ar, SaveData& d) {
         });
         saveParts(ar, "genes", e, &SaveEntity::extraGenes, [&](ExtraGenes& g) {
             ar.list("genes", g.genes, [&](std::string& gene) { ar.text(nullptr, gene); });
+        });
+    });
+    ar.section("binders", 1, [&] {  // who commands the colony's machines (docs/design/binders.md)
+        saveParts(ar, "links", e, &SaveEntity::binder, [&](Binder&) {});
+        saveParts(ar, "minds", e, &SaveEntity::machineMind, [&](MachineMind& m) {
+            ar.value("own", m.own);
+            ar.require(m.own <= static_cast<uint8_t>(MechOrder::Recharge) + 1, "the save file has a bad machine order");
+            ar.value("since", m.since);
+            ar.value("lostAt", m.lostAt);
+            ar.value("wasCharging", m.wasCharging);
+            ar.value("hasPost", m.hasPost);
+            ar.group("post", [&] { saveCell(ar, m.post); });
         });
     });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
@@ -5454,6 +5477,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const LyingDead* lying = reg.try_get<LyingDead>(e)) {
         out.lyingDead = *lying;
+    }
+    if (reg.all_of<Binder>(e)) {
+        out.binder = Binder{};
+    }
+    if (const MachineMind* mind = reg.try_get<MachineMind>(e)) {
+        out.machineMind = *mind;
     }
     if (const ColonyMech* machine = reg.try_get<ColonyMech>(e)) {
         out.colonyMech = *machine;
@@ -6310,6 +6339,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.lyingDead) {
         reg.emplace<LyingDead>(entity, *e.lyingDead);
+    }
+    if (e.binder) {
+        reg.emplace<Binder>(entity);
+    }
+    if (e.machineMind) {
+        reg.emplace<MachineMind>(entity, *e.machineMind);
     }
     if (e.colonyMech) {
         reg.emplace<ColonyMech>(entity, *e.colonyMech);

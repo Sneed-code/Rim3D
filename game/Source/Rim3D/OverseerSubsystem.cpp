@@ -31,6 +31,7 @@
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SimPicking.h"
@@ -473,7 +474,8 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 		if (View.category == colony::ThingCategory::Pawn)
 		{
 			const bool bPerson = Sim.looksOf(View.id) != nullptr || Sim.colonistOf(View.id) != nullptr;
-			Group = bPerson ? (Sim.colonistOf(View.id) && View.faction == 1 && !View.dead ? 0 : 1) : 2;
+			Group = bPerson ? (Sim.colonistOf(View.id) && View.faction == 1 && !View.dead ? 0 : 1)
+				: PowersPanel::IsColonyMachine(Sim, View.id) ? 0 : 2;  // your machines come along with your colonists
 			if (View.dead)
 			{
 				Group = 3;  // bodies are things
@@ -1291,6 +1293,11 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 							{
 								const colony::PathPointView& End = Snapshot.waypoints[View->firstWaypoint + View->waypointCount - 1];
 								OverseerText(FString::Printf(TEXT("Heading to cell %d, %d"), FMath::FloorToInt32(End.x), FMath::FloorToInt32(End.y)));
+							}
+							if (PowersPanel::IsColonyMachine(Sim, View->id))
+							{
+								OverseerText(FString::Printf(TEXT("Your machine: right click to send it or set it on an enemy. %s for its orders"),
+									*Rim3DKeys::GetKeyLabel(ERim3DAction::PowersWindow)));
 							}
 							if (Sim.colonistOf(View->id))
 							{

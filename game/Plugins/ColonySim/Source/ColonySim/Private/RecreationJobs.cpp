@@ -3,6 +3,7 @@
 #include "ColonySim/Areas.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/SpecialWork.h"
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Map.h"
@@ -380,6 +381,9 @@ JobSystem::StepResult JobSystem::play(Entity pawn, Job& job, std::string& why) {
         if (facilities_ != nullptr) {
             factor *= facilities_->recreationFactor(job.thing, pawn);
             facilities_->recreated(job.thing, pawn, false);
+        }
+        if (special_ != nullptr && defs_.get(job.activity).flag("meditates")) {
+            special_->sat(pawn);  // the attuned gain focus on a plain meditation spot too (resonance.md)
         }
     }
     // Tolerance to the kind grows by two thirds of the joy gained (wiki "Recreation").

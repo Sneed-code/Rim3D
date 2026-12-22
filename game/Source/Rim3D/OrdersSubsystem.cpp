@@ -35,6 +35,7 @@
 #include "BlueprintSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -2489,7 +2490,9 @@ void UOrdersSubsystem::SelectedColonists(const USimSubsystem& Bridge, TArray<con
 	for (const colony::Entity Thing : Things)
 	{
 		const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Thing);
-		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead && Bridge.GetSim()->colonistOf(View->id))
+		// The colony's machines take move and attack orders like drafted colonists (docs/design/binders.md).
+		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead &&
+			(Bridge.GetSim()->colonistOf(View->id) || PowersPanel::IsColonyMachine(*Bridge.GetSim(), View->id)))
 		{
 			Out.Add(View);
 		}
@@ -2500,7 +2503,7 @@ bool UOrdersSubsystem::SetDraft(colony::Entity Pawn, bool bDraft)
 {
 	USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
-	if (!View || View->drafted == bDraft)
+	if (!View || View->drafted == bDraft || (Bridge->GetSim() && PowersPanel::IsColonyMachine(*Bridge->GetSim(), Pawn)))  // machines are always on duty
 	{
 		return false;
 	}

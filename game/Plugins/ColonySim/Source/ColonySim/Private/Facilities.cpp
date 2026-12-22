@@ -766,21 +766,7 @@ bool Facilities::command(Entity building, const std::string& action, Entity pawn
         return true;
     }
     if (facStartsWith(action, "machines:")) {
-        const std::string order = action.substr(9);
-        for (const MechOrder o : {MechOrder::Guard, MechOrder::Follow, MechOrder::Recharge}) {
-            if (order == mechOrderName(o)) {
-                order_ = o;
-            }
-        }
-        if (order_ == MechOrder::Guard && links_.fighters != nullptr) {
-            for (const Entity m : machines()) {
-                std::string ignored;
-                if (things_.spawned(m)) {
-                    links_.fighters->orderMove(m, cellOf(reg.get<Position>(m)), ignored);  // hold where it stands
-                }
-            }
-        }
-        return true;
+        return orderMachines(action.substr(9));
     }
     if (facStartsWith(action, "relic:")) {
         const DefId item = defs_.idOf("Things", action.substr(6));
@@ -1238,7 +1224,8 @@ int Facilities::bandwidth() const {
         any = any || kind == FacilityKind::Gestator || kind == FacilityKind::BandNode || kind == FacilityKind::Recharger;
         total += kind == FacilityKind::BandNode && runs(b) ? static_cast<int>(num(b, "bandwidth", 1.0)) : 0;
     }
-    return any || total > 0 ? total + 6 : 0;  // a mechanitor's own 6 in RimWorld; ours needs no implant
+    // A mechanitor's own 6 in RimWorld; ours needs no implant for the first 6, and every binder adds more.
+    return (any || total > 0 ? total + 6 : 0) + (links_.binderBandwidth ? links_.binderBandwidth() : 0);
 }
 
 int Facilities::bandwidthUsed() const {
@@ -1276,7 +1263,7 @@ bool Facilities::canGrow(Entity gestator, const Recipe& recipe, std::string* why
         return no("it is growing a machine");
     }
     const int cost = std::max(1, static_cast<int>(defs_.get(recipe.mech).integer("race.bandwidth", 1)));
-    return bandwidthUsed() + cost <= bandwidth() ? true : no("not enough bandwidth: build a band node");
+    return bandwidthUsed() + cost <= bandwidth() ? true : no("not enough bandwidth: build a band node or link a binder");
 }
 
 bool Facilities::grow(Entity gestator, const Recipe& recipe, std::string& error) {
@@ -1315,6 +1302,32 @@ Entity Facilities::makeMachine(DefId def, CellPos cell) {
     return mech;
 }
 
+bool Facilities::orderMachines(const std::string& order) {
+    const entt::registry& reg = things_.registry();
+    bool known = false;
+    for (const MechOrder o : {MechOrder::Guard, MechOrder::Follow, MechOrder::Recharge}) {
+        if (order == mechOrderName(o)) {
+            order_ = o;
+            known = true;
+        }
+    }
+    if (!known) {
+        return false;
+    }
+    if (links_.orderedAll) {
+        links_.orderedAll();
+    }
+    if (order_ == MechOrder::Guard && links_.fighters != nullptr) {
+        for (const Entity m : machines()) {
+            std::string ignored;
+            if (things_.spawned(m)) {
+                links_.fighters->orderMove(m, cellOf(reg.get<Position>(m)), ignored);  // hold where it stands
+            }
+        }
+    }
+    return true;
+}
+
 // The colony's machines: their energy, their chargers, and where the standing order sends them.
 void Facilities::stepMachines(int64_t now) {
     entt::registry& reg = things_.registry();
@@ -1330,13 +1343,15 @@ void Facilities::stepMachines(int64_t now) {
     }
     std::sort(chargers.begin(), chargers.end());
     std::vector<Entity> taken;
-    const Entity leader = order_ == MechOrder::Follow && links_.leader ? links_.leader() : kNoEntity;
+    const Entity colonyLeader = links_.leader ? links_.leader() : kNoEntity;
     int place = 0;
     for (const Entity m : all) {
         if (!things_.spawned(m)) {
             continue;
         }
         ColonyMech& c = reg.get<ColonyMech>(m);
+        const MechOrder order = links_.orderFor ? links_.orderFor(m, order_, colonyLeader) : order_;
+        const Entity leader = order == MechOrder::Follow ? colonyLeader : kNoEntity;
         if (c.dormant) {
             // Shut down: a trickle of its own until it can move again.
             c.energy = std::min(1.0f, c.energy + static_cast<float>(0.01 / kFacDay));
@@ -1358,7 +1373,7 @@ void Facilities::stepMachines(int64_t now) {
             fighter = reg.try_get<Fighter>(m);
         }
         // The charger it is at, or the nearest free one.
-        const bool wants = c.charging || c.energy <= 0.05f || order_ == MechOrder::Recharge;
+        const bool wants = c.charging || c.energy <= 0.05f || order == MechOrder::Recharge;
         Entity charger = kNoEntity;
         float near = 0.0f;
         if (wants && c.energy < 1.0f) {

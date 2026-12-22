@@ -1,4 +1,6 @@
 #include "ColonySim/Fighters.h"
+
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/Outland.h"
 
@@ -104,6 +106,7 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     num("searchRadius", r.searchRadius);
     num("draftLeash", r.draftLeash);
     num("holdRadius", r.holdRadius);
+    num("machineLeash", r.machineLeash);
     num("sightRange", r.sightRange);
     whole("memorySeconds", r.memorySeconds);
     whole("threats", r.threats);
@@ -385,7 +388,7 @@ bool FighterSystem::orderMove(Entity pawn, CellPos cell, std::string& error) {
     }
     f->forcedBuilding = kNoEntity;
     f->anchor = cell;
-    f->leash = rules_.holdRadius;
+    f->leash = reg.all_of<ColonyMech>(pawn) ? rules_.machineLeash : rules_.holdRadius;
     f->moveOrdered = true;
     f->nextPlan = now();
     return true;
@@ -1347,7 +1350,8 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // The combat profile (real-time-combat.md): colonists hold with the others whether the alarm called them up or the
     // player drafted them; an attack order still sends them.
     const bool disciplined =
-        f.defending || (self.faction == kPlayerFaction ? rules_.colonistsHoldForFriends : rules_.raidersHoldForFriends);
+        !reg.all_of<ColonyMech>(pawn) &&  // a machine of the colony waits for nobody (docs/design/binders.md)
+        (f.defending || (self.faction == kPlayerFaction ? rules_.colonistsHoldForFriends : rules_.raidersHoldForFriends));
     // A fighter fresh from a swing at the enemy follows it when it runs (sneed: "they move if enemies flee").
     // Pushing (team play), it doesn't wait: the target is hurt, backing off, quiet or a friend is at it.
     const bool lies = disciplined && f.role != TeamRole::Push && f.forcedTarget != f.target && targetInfo != nullptr && targetInfo->able &&

@@ -90,6 +90,8 @@ class TradeSystem;
 class LandingSystem;
 class StarPortSystem;
 class Facilities;
+class BinderSystem;
+class SpecialWork;
 class AircraftSystem;
 class QuestSystem;
 class ShipSystem;
@@ -558,6 +560,10 @@ public:
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
     Facilities& facilities() { return *facilities_; }
+    BinderSystem& binders() { return *binders_; }  // docs/design/binders.md
+    const BinderSystem& binders() const { return *binders_; }
+    SpecialWork& special() { return *special_; }
+    const SpecialWork& special() const { return *special_; }
     const Facilities& facilities() const { return *facilities_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
@@ -660,6 +666,9 @@ public:
 private:
     float pawnMoveFactor(Entity pawn) const;  // see Sim.cpp
     void wireFacilities();
+    void wireBinders();  // SimBinders.cpp
+    bool orderSpecial(const Command& command, uint64_t id);  // SpecialOrderCommand, and orders to machines; true when it is dealt with
+    void viewBinders(Snapshot& out) const;
     // After movement: sprinters spend stamina (GaitRules sprintStaminaPerSecond), and a sprint that ends starts the
     // breather (docs/design/gait.md).
     void gaitStep();
@@ -850,6 +859,8 @@ private:
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
+    std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
+    std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items
     std::unique_ptr<Facilities> facilities_;  // graves, pods, the machine workshop (docs/design/facilities.md)
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids

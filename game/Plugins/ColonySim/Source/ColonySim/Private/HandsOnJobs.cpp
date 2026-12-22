@@ -1,6 +1,7 @@
 // Hands-on work (task U10, docs/design/handson.md): the player's colonist does the sim's own jobs
 // (mine, chop, pick, build, deliver, pick up) in place, while the player holds the interact key.
 #include "ColonySim/Jobs.h"
+#include "ColonySim/SpecialWork.h"
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
@@ -488,6 +489,12 @@ float JobSystem::jobProgress(Entity pawn) const {
         case JobType::ButcherField:
             if (husbandry_ != nullptr) {
                 fraction = static_cast<double>(job.progress) / std::max(0.1, husbandry_->rules().fieldButcherSeconds);
+            }
+            break;
+        case JobType::Special:
+            if (special_ != nullptr) {
+                const float needed = special_->needed(static_cast<SpecialKind>(job.bill), job.thing);
+                fraction = needed > 0.0f ? static_cast<double>(job.progress / needed) : 0.0;
             }
             break;
         default: break;

@@ -33,9 +33,9 @@ EXCEPTIONS = {
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
-    "Apparel_PsychicFoilHelmet": NOT_SIMULATED, "Apparel_ArmorHelmetMechCommander": NOT_SIMULATED,
+    "Apparel_PsychicFoilHelmet": NOT_SIMULATED,
     "Apparel_Bandolier": NOT_SIMULATED, "Apparel_PackBroadshield": NOT_SIMULATED, "Apparel_Gunlink": NOT_SIMULATED,
-    "Apparel_VisageMask": NOT_SIMULATED, "Apparel_AirwireHeadset": NOT_SIMULATED, "Apparel_Crown": NOT_SIMULATED,
+    "Apparel_VisageMask": NOT_SIMULATED, "Apparel_Crown": NOT_SIMULATED,
     "HemogenPack": NOT_SIMULATED, "OrbitalTargeterPowerBeam": NOT_SIMULATED, "PsychicShockLance": NOT_SIMULATED,
     "PsychicInsanityLance": NOT_SIMULATED, "PsychicAnimalPulser": NOT_SIMULATED, "Book": NOT_SIMULATED,
     "TechprofSubpersonaCore": NOT_SIMULATED, "Neurotrainer": NOT_SIMULATED, "MechSerumHealer": NOT_SIMULATED,
@@ -148,6 +148,7 @@ def grow(kinds, found):
             give((thing.get("plant") or {}).get("harvestedThingDef"))
             give((thing.get("mineable") or {}).get("dropDef"))
             give((thing.get("building") or {}).get("mealDef"))
+            give((thing.get("facility") or {}).get("makes"))
             race = thing.get("race") or {}
             give([race.get(k) for k in ("meatDef", "leatherDef", "core") if race.get(k)])
             for product in ("milk", "wool"):

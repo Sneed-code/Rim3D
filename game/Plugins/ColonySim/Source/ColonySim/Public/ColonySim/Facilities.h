@@ -141,12 +141,22 @@ struct FacilityLinks {
     std::vector<Event>* events = nullptr;
     std::function<void(Entity)> remakeGenes;      // works a person's genes out again
     std::function<Entity()> leader;               // whom following machines follow
+    // Binders (Binders.h): what they add to the bandwidth, and each machine's own order. Null: none, and the colony's.
+    std::function<int()> binderBandwidth;
+    std::function<MechOrder(Entity machine, MechOrder colony, Entity leader)> orderFor;
+    std::function<void()> orderedAll;             // an order to every machine was given
 };
 
 class COLONY_API Facilities {
 public:
     Facilities(Things& things, Map& map, HealthSystem& health, JobSystem& jobs, const DefDatabase& defs, const GameTime& time);
     void setLinks(FacilityLinks links) { links_ = std::move(links); }
+    void setBinders(std::function<int()> bandwidth, std::function<MechOrder(Entity, MechOrder, Entity)> orderFor,
+                    std::function<void()> orderedAll) {
+        links_.binderBandwidth = std::move(bandwidth);
+        links_.orderFor = std::move(orderFor);
+        links_.orderedAll = std::move(orderedAll);
+    }
 
     const FacilitySpec& specOf(DefId def) const;
     FacilityKind kindOf(Entity building) const;
@@ -205,26 +215,29 @@ public:
     bool canGrow(Entity gestator, const Recipe& recipe, std::string* why = nullptr) const;
     bool grow(Entity gestator, const Recipe& recipe, std::string& error);
     MechOrder mechOrder() const { return order_; }
+    bool orderMachines(const std::string& order);  // "guard", "follow" or "recharge", to all of them
     void restoreMechOrder(MechOrder order) { order_ = order; }
     std::vector<Entity> machines() const;  // alive, by id
     Entity makeMachine(DefId def, CellPos cell);  // a friendly machine of the colony
+
+    // ---- Shared with Binders
+    std::string nameOf(Entity thing) const;
+    int stored(DefId item) const;              // on stockpiles and shelves, not reserved
+    bool takeStored(DefId item, int count);
+    void note(Entity building, Entity who, const std::string& text) const;  // tells the player
 
     void hashThing(Entity e, StateHasher& h) const;
 
 private:
     bool runs(Entity building) const;
     double num(Entity building, const char* field, double fallback) const;
-    std::string nameOf(Entity thing) const;
     std::string labelOf(const std::string& kind, const std::string& defName) const;
     bool isPerson(Entity pawn) const;
     float metres(Entity a, Entity b) const;
     bool holdsPeople(FacilityKind kind) const;
     double unit(Entity e, uint64_t salt) const;
-    void note(Entity building, Entity who, const std::string& text) const;
     bool standCell(Entity building, CellPos from, CellPos& out) const;
     bool drop(DefId item, int count, CellPos around) const;
-    int stored(DefId item) const;
-    bool takeStored(DefId item, int count);
     bool loaderPays(Entity building, bool take, std::string* why);
     bool payNeeds(const std::vector<std::pair<DefId, int>>& needs, std::string* why) const;
     std::vector<std::pair<DefId, int>> cycleCosts(Entity building, const std::string& mode) const;

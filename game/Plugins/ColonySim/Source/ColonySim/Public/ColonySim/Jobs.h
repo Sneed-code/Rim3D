@@ -204,6 +204,7 @@ struct HandsOnTarget {
 class ApparelSystem;
 class BillSystem;
 class Facilities;
+class SpecialWork;
 class Breeding;
 class CombatSystem;
 class TemperatureSystem;
@@ -563,6 +564,9 @@ public:
     // Graves, pods, instruments and the rest (FacilityJobs.cpp, docs/design/facilities.md); without it nobody buries the dead.
     void setFacilities(Facilities* facilities) { facilities_ = facilities; }
     Facilities* facilities() const { return facilities_; }
+    // Resonance and binder work (SpecialWork.h); startSpecial starts a Special job it has already looked over.
+    void setSpecial(SpecialWork* special) { special_ = special; }
+    bool startSpecial(Entity pawn, Job job, std::string& error);
     // A player order: walk to this building and use it (get in, charge up, speak). Prisoners can be sent too.
     bool orderUse(Entity pawn, Entity building, std::string& error);
     TransportPodSystem* pods() const { return pods_; }
@@ -865,6 +869,10 @@ private:
     // Facilities (FacilityJobs.cpp). UseFacility: `site` the building, `cell` where the pawn stands. CarryToFacility: `thing` the
     // body or helpless person, `site` the building, `cell` beside it.
     bool thinkFacility(Entity pawn, Job& out);
+    // Special jobs (SpecialWork.cpp): `bill` a SpecialKind, `thing` the item or machine, `site` where it meditates.
+    bool thinkSpecial(Entity pawn, Job& out);
+    bool failCheckSpecial(Entity pawn, Job& job, std::string& why);
+    StepResult specialWork(Entity pawn, Job& job, std::string& why);
     bool failCheckFacility(Entity pawn, Job& job, std::string& why);
     StepResult facilityUse(Entity pawn, Job& job, std::string& why);
     StepResult facilityPut(Entity pawn, Job& job, std::string& why);
@@ -1143,6 +1151,7 @@ private:
     ToppleSystem* topple_ = nullptr;
     TransportPodSystem* pods_ = nullptr;
     Facilities* facilities_ = nullptr;
+    SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
     DrugSystem* drugs_ = nullptr;

@@ -197,6 +197,7 @@ void ResonanceSystem::meditate(Entity pawn, float perDay) {
     a->focus = std::min(1.0f, a->focus + (perDay + fades) / static_cast<float>(kSecondsPerDay));
 }
 
+// Frenzied: see Fighters.cpp, which counts it as the wild side.
 bool ResonanceSystem::frenzied(const entt::registry& reg, Entity pawn) {
     const ResonanceEffects* fx = reg.valid(pawn) ? reg.try_get<ResonanceEffects>(pawn) : nullptr;
     return fx != nullptr && fx->frenzySteps > 0;
@@ -456,7 +457,7 @@ bool ResonanceSystem::cast(Entity pawn, DefId powerId, Entity target, CellPos ce
     }
     Casting& c = reg.emplace_or_replace<Casting>(pawn);
     c.power = powerId;
-    c.target = target == kNoEntity ? pawn : target;
+    c.target = target == kNoEntity || p->onCell() ? pawn : target;
     c.cell = cell;
     c.stepsLeft = p->warmup;
     c.player = player;
@@ -474,13 +475,14 @@ bool ResonanceSystem::cast(Entity pawn, DefId powerId, Entity target, CellPos ce
     if (reg.all_of<Fighter>(pawn)) {
         fighters_.replan(pawn);
     }
-    if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr && c.target != pawn) {
+    if (Posture* posture = reg.try_get<Posture>(pawn); posture != nullptr && (c.target != pawn || p->onCell())) {
         const Position& at = reg.get<Position>(pawn);
-        const Position& to = reg.get<Position>(c.target);
-        const float d = resoDist(at.x, at.y, to.x, to.y);
+        const float tx = p->onCell() ? static_cast<float>(cell.x) + 0.5f : reg.get<Position>(c.target).x;
+        const float ty = p->onCell() ? static_cast<float>(cell.y) + 0.5f : reg.get<Position>(c.target).y;
+        const float d = resoDist(at.x, at.y, tx, ty);
         if (d > 0.01f) {
-            posture->facingX = (to.x - at.x) / d;
-            posture->facingY = (to.y - at.y) / d;
+            posture->facingX = (tx - at.x) / d;
+            posture->facingY = (ty - at.y) / d;
         }
     }
     if (events_ != nullptr) {
