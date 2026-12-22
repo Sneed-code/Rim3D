@@ -117,7 +117,8 @@ struct HusbandryRules {
     // Small game is a small target: the shooting distance shrinks with the animal's size against a standing man's (the height
     // of the point shooters aim at), to this power. 0 keeps the same distance for every animal (ours).
     double huntSizeExponent = 1.0;
-    double huntMaxSeconds = 900.0;     // a hunt that has not killed its target in this long is given up
+    double huntMaxSeconds = 900.0;     // a hunt without a hit for this long, from the first chance of a shot, is given up
+    double huntReachSeconds = 7200.0;  // ... and one that never got near enough for a shot, after this long (ours)
     double huntAvoidManhunterChance = 0.1;  // hunters skip animals that turn manhunter when hurt at this chance or more (ours)
     double huntRepathSeconds = 3.0;    // a hunter walking at a moving animal looks for a new path this often
     double butcherEfficiencyBase = 0.75;

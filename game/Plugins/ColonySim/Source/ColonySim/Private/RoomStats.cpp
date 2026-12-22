@@ -489,6 +489,7 @@ void RoomStats::refresh() {
     }
     built_ = true;
     seenVersion_ = now;
+    seenRebuilds_ = rooms_.rebuilds();
     const std::vector<Room>& rooms = rooms_.rooms();
     stats_.assign(rooms.size(), RoomStatValues{});
     hasStats_.assign(rooms.size(), 0);
@@ -506,7 +507,13 @@ const RoomStatValues* RoomStats::statsOf(RoomId room) const {
 
 const RoomStatValues* RoomStats::statsAt(CellPos c) {
     const RoomId room = rooms_.roomAt(c);
-    return room == kNoRoom ? nullptr : statsOf(room);
+    if (room == kNoRoom) {
+        return nullptr;
+    }
+    if (rooms_.rebuilds() != seenRebuilds_) {
+        refresh();  // a wall went up or came down this step: the rooms have new ids, which would pick another room's stats
+    }
+    return statsOf(room);
 }
 
 void RoomStats::step(int64_t now) {
@@ -585,7 +592,7 @@ bool RoomStats::conditionValue(Entity pawn, const std::string& condition, double
     if (room == nullptr || !room->enclosed() || room->outdoors()) {
         return false;
     }
-    const RoomStatValues* stats = statsOf(room->id);
+    const RoomStatValues* stats = statsAt(cellOf(*pos));
     if (stats == nullptr) {
         return false;
     }

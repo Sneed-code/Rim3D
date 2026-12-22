@@ -25,6 +25,7 @@
     "huntMinRange": 3,
     "huntSizeExponent": 1.0,
     "huntMaxSeconds": 900,
+    "huntReachSeconds": 7200,
     "huntRepathSeconds": 3,
     "huntAvoidManhunterChance": 0.1,
     "butcherEfficiencyBase": 0.75,
@@ -49,6 +50,6 @@
                    "trainables", "tameXp", "trainXp", "slaughterXp", "butcherXp"],
     "ours": ["feedSeconds", "skillChanceBase", "skillChancePerLevel", "handReach", "holdRadius", "starveDays", "handFeedBelow",
              "workMinFood", "homeRadius", "itemRadius", "feedXp", "repathSeconds", "dietFoods", "huntRangeShare", "huntMinRange", "huntSizeExponent",
-             "huntMaxSeconds", "huntRepathSeconds", "huntAvoidManhunterChance", "fieldButcher", "fieldButcherSeconds"]
+             "huntMaxSeconds", "huntReachSeconds", "huntRepathSeconds", "huntAvoidManhunterChance", "fieldButcher", "fieldButcherSeconds"]
   }
 ]

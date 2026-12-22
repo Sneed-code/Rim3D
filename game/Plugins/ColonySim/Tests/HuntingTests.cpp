@@ -53,10 +53,10 @@ std::shared_ptr<const DefDatabase> huntDefs() {
     return defs;
 }
 
-SimSettings huntSettings(uint64_t seed) {
+SimSettings huntSettings(uint64_t seed, int size = 64) {
     SimSettings s;
     s.seed = seed;
-    s.mapSize = 64;
+    s.mapSize = size;
     s.wildAnimals = 0;
     s.flatMap = true;
     s.checkpointEvery = 0;
@@ -68,7 +68,7 @@ struct HuntFixture {
     Entity colonist = kNoEntity;
 
     // `field`: butchering in the field (the game's default since 2026-12-10); the older tests carry corpses home instead.
-    explicit HuntFixture(uint64_t seed = 5, bool field = false) : sim(huntSettings(seed), huntDefs()) {
+    explicit HuntFixture(uint64_t seed = 5, bool field = false, int size = 64) : sim(huntSettings(seed, size), huntDefs()) {
         sim.husbandry().setFieldButcher(field);
         for (int y = 0; y < sim.map().height(); ++y) {
             for (int x = 0; x < sim.map().width(); ++x) {
@@ -687,6 +687,34 @@ TEST_CASE("Hunting: a hunt that keeps hitting a deer goes on past the time limit
     // given-up hunt, as the hare test allows for one in eight.
     CHECK(killed >= 7);
     CHECK(gaveUp <= 3);
+}
+
+TEST_CASE("Hunting: the walk to a far animal doesn't use up the hunter's 15 minutes") {
+    // 140 m at a walk take longer than that: half the hunts of a year run ended before the first shot.
+    int givenUpUnshot = 0;
+    int shotAt = 0;
+    for (uint64_t seed = 1; seed <= 4; ++seed) {
+        HuntFixture f(seed, false, 112);
+        const Entity hunter = f.addColonist(CellPos{3, 3, 0}, 8, false);
+        f.sim.combat().equip(hunter, f.sim.things().make(f.def("Gun_Revolver")));
+        const Entity deer = f.animal("Deer", CellPos{104, 104, 0});
+        HUNT_REQUIRE(deer != kNoEntity);
+        std::string error;
+        HUNT_REQUIRE(f.hu().markHunt(deer, true, error));
+        bool shot = false;
+        f.runUntil(2 * kSecondsPerHour, [&] {
+            const Shooter* gun = f.reg().try_get<Shooter>(hunter);
+            shot = shot || (gun != nullptr && gun->phase != ShotPhase::Ready);
+            for (const Event& e : f.sim.events()) {
+                const bool failed = e.type == EventType::JobEnded && e.job == JobType::Hunt && e.message.rfind("failed", 0) == 0;
+                givenUpUnshot += failed && !shot ? 1 : 0;
+            }
+            return shot;
+        });
+        shotAt += shot ? 1 : 0;
+    }
+    CHECK(givenUpUnshot == 0);
+    CHECK(shotAt == 4);
 }
 
 // ---- Butchering in the field (sneed 2026-12-10, docs/design/hunting.md "Butchering in the field") -------------------

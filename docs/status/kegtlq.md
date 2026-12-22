@@ -30,6 +30,10 @@ project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biom
 17. A mad animal with a wall or tree between it and its target stood still for a day in sight of the base and kept the alarm
     on (temperate 256 seed 15 day 13, a squirrel). It goes round now, so mad animals are a little more dangerous.
 18. A colonist halfway over a turret dropped its job, "no way there" (tropical swamp 384 seed 6 day 7).
+19. Half of all hunts ended before the first shot: the 15 minutes a hunter gets ran out on the walk there (cold bog 256 seed 29,
+    in 30 days). They count from the first chance of a shot now; same save, 27 kills before, 41 after; the whole game again, 93 given up before, 20 after.
+20. When a wall went up or fell, colonists indoors felt another room's comfort for a moment, and a loaded game a different one
+    (rainforest `--start CrashlandedRainforest` 384 seed 18 day 43).
 
 123 test files ran their `*_REQUIRE` condition twice, which silently ended some tests: now once. That uncovered number 11,
 the visited-town saves and twelve out-of-date tests, all corrected.
@@ -40,13 +44,15 @@ the visited-town saves and twelve out-of-date tests, all corrected.
 **Left, not bugs we can prove or not ours to change:**
 - Heatstroke and hypothermia grow 0.08 a day per degree and go 0.9 a day; RimWorld's are probably about 0.065 and at least
   1.5, but the wiki gives no numbers. A 58 C heat wave kills a colony without coolers (arid 512 seed 7 day 18).
-- Hunters give up on half their hunts after 15 minutes without a hit (boreal 384 seed 3); animals run and hares are small.
 - The scripted player: hunts only within 50 m, so tundra 256 seed 4 starved on day 45 with 21 caribou on the map; leaves
-  sites without steel; a sick colonist gets up to work; raids wipe it out now and then (desert 384 seed 2 day 46 to 54).
+  sites without steel or wood (rainforest 256 seed 16 day 12, 384 seed 18 day 20); a sick colonist gets up to work; raids wipe it out now and then (desert 384 seed 2 day 46 to 54).
 - `diseaseOnsetMtbDays` in the medicine rules is not used. Mechanites, organ decay and animals' diseases are not in the game;
   their share of the outbreaks doesn't come.
-- Cold bog seed 10 and extreme desert seed 12 find no start tile.
+- A 51 C heat wave killed two in the rainforest too (256 seed 16 day 72), again with no coolers: no wood left to build them.
+- Some worlds have no start tile of a biome: cold bog seeds 10 and 20, extreme desert seeds 12 and 21 to 160.
 
-**PAUSED (usage).** Next: finish the full unit run on the last commit (first 15 of 36 blocks were green) and the other 41 ctest checks
-(green one alarm fix earlier, not since the mad animal fix), read the long games still going (rainforest 256 seed 16, 1024 seed 17,
-384 seed 18; temperate 256 seed 15), then report the ranked list. The animals' temperatures (9fcbe7f) go as their own fast-lane PR.
+**Checks on the last commit:** all 2 141 unit tests and the other 41 checks pass.
+
+**The save fixes alone (number 1)** are PR 722 (branch `claude/save-fixes-kegtlq`, on top of main, all checks green
+there): main still refused both kinds of save on 2026-12-22. Merge that first; this branch then merges without conflict in meaning.
+The animals' temperatures (9fcbe7f) go as their own fast-lane PR.

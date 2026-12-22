@@ -484,6 +484,28 @@ TEST_CASE("Room thoughts: a bedroom's impressiveness, cleanliness and space come
     }
 }
 
+TEST_CASE("Room thoughts: a wall lost elsewhere doesn't show a colonist another room's stats, not even for a moment") {
+    // The rooms get new ids whenever one opens or closes, and a loaded game may number them its own way.
+    Sim sim = rsSim();
+    rsRing(sim, 30, 30, 34, 34);
+    rsRing(sim, 20, 30, 27, 37);
+    const Entity pawn = rsColonist(sim, CellPos{32, 32, 0});
+    sim.step();
+    RoomRole role = RoomRole::None;
+    double before = 0.0;
+    RS_REQUIRE(sim.roomStats().conditionValue(pawn, "roomSpace", before, role));
+    const RoomId id = sim.rooms().roomAt(CellPos{32, 32, 0});
+    // The next room loses a wall; the stats' own turn in the step has not come yet.
+    sim.things().destroy(sim.map().buildingAt(CellPos{24, 30, 0}));
+    RS_REQUIRE(sim.rooms().roomAt(CellPos{32, 32, 0}) != id);  // what makes this a test
+    double now = 0.0;
+    RS_REQUIRE(sim.roomStats().conditionValue(pawn, "roomSpace", now, role));
+    CHECK(now == doctest::Approx(before));
+    const RoomStatValues* stats = sim.roomStats().statsAt(CellPos{32, 32, 0});
+    RS_REQUIRE(stats != nullptr);
+    CHECK(stats->space == doctest::Approx(before));
+}
+
 TEST_CASE("Room stats: floors, filth and needs survive a save, and the loaded game agrees step for step") {
     Sim sim = rsSim();
     rsRing(sim, 10, 10, 16, 16);
