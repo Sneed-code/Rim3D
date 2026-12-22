@@ -599,6 +599,9 @@ COLONY_API const char* propGroupName(PropGroup group);
 COLONY_API const char* attachModeName(AttachMode mode);
 
 // JSON loaders (no exceptions)
+// From the text of the rule and prop defs (data/defs/Rules/ForestRules.json holds both), or from files with them in.
+COLONY_API bool loadForestRulesFromText(const std::string& rulesText, const std::string& propsText,
+                                        ForestRules& outRules, std::string& outError);
 COLONY_API bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
                                 ForestRules& outRules, std::string& outError);
 

@@ -27,6 +27,7 @@
 namespace colony {
 
 class TerrainDress;
+class Procgen;
 struct TerrainRules;
 class AnimalSystem;
 class Breeding;
@@ -300,6 +301,9 @@ public:
     // before the first step). Clamped to 48 to 120.
     void setDayMinutes(int minutes);
     const TerrainDress& terrainDress() const;
+    // The caves, ruins and forest the map generators made, and their cosmetic pieces (docs/design/procgen.md). Null when
+    // this map has none.
+    const Procgen* procgen() const { return procgen_.get(); }
     void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
@@ -782,6 +786,7 @@ private:
     uint64_t worldHash_ = 0;
     std::optional<WorldSite> site_;
     std::string biome_;
+    std::unique_ptr<Procgen> procgen_;
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
     std::unique_ptr<TerrainDress> terrainDress_;

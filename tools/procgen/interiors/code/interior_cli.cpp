@@ -1,4 +1,4 @@
-#include "InteriorGen.h"
+#include "ColonySim/InteriorGen.h"
 
 #include <chrono>
 #include <cstdint>
@@ -31,7 +31,7 @@ bool interiorGenCliParseSize(const char* str, int& w, int& d) {
 void interiorGenCliUsage() {
     std::fprintf(stderr,
                  "Usage: interior_cli --out <out.json> [options]\n"
-                 "  --data <dir>         Data directory (default: ../data)\n"
+                 "  --data <dir>         Folder of interior_textures.json (default: ../data)\n"
                  "  --type <name>        Building type (default: family_house)\n"
                  "  --size <WxD>         Footprint cells, e.g. 14x12 (default: type default)\n"
                  "  --storeys <1..4>     Walkable storeys (default: type default)\n"
@@ -125,7 +125,7 @@ int main(int argc, char** argv) {
     }
 
     colony::interiors::RuleDatabase db;
-    if (!db.loadFromDirectory(dataDir)) {
+    if (!db.loadFromFiles("../../../../data/defs/Rules/InteriorRules.json", dataDir + "/interior_textures.json")) {
         std::fprintf(stderr, "Error loading rules: %s\n", db.error.c_str());
         return 1;
     }

@@ -1,4 +1,4 @@
-#include "RuinGen.h"
+#include "ColonySim/RuinGen.h"
 
 #include "ColonySim/Random.h"
 
@@ -79,9 +79,9 @@ void ruinCliPrintUsage() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string rulesPath = "../data/RuinRules.json";
+    std::string rulesPath = "../../../../data/defs/Rules/RuinRules.json";
     std::string texturesPath = "../data/ruin_textures.json";
-    std::string propsPath = "../data/ruin_props.json";
+    std::string propsPath = "../../../../data/defs/Rules/RuinRules.json";
     std::string outPath = "ruin_out.json";
     std::string mode = "map";
     std::string eraStr;

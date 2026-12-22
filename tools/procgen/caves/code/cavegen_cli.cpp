@@ -1,4 +1,4 @@
-#include "CaveGen.h"
+#include "ColonySim/CaveGen.h"
 
 #include "ColonySim/Random.h"
 
@@ -549,8 +549,8 @@ int main(int argc, char** argv) {
     std::string scenario = "karst_mountain";
     std::string dressJsonPath;
     int size = 128;
-    std::string rulesPath = "../data/CaveRules.json";
-    std::string propsPath = "../data/cave_props.json";
+    std::string rulesPath = "../../../../data/defs/Rules/CaveRules.json";
+    std::string propsPath = "../../../../data/defs/Rules/CaveRules.json";
 
     if (argc >= 5 && std::strcmp(argv[3], "--dress-json") == 0) {
         dressJsonPath = argv[4];

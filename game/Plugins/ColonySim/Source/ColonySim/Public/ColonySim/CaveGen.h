@@ -578,6 +578,9 @@ struct COLONY_API CaveOutput {
 };
 
 // Load rules & prop registry from JSON files (no exceptions; returns false with error message on failure).
+// The text form takes the rule and prop defs (data/defs/Rules/CaveRules.json holds both).
+COLONY_API bool loadCaveRulesFromText(const std::string& rulesText, const std::string& propsText,
+                                      CaveRules& outRules, std::string* outError = nullptr);
 COLONY_API bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
                               CaveRules& outRules, std::string* outError = nullptr);
 

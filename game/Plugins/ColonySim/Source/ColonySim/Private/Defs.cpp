@@ -160,6 +160,14 @@ double Def::numberAt(const char* path, size_t i, double fallback) const {
     return e.is_number() ? e.get<double>() : fallback;
 }
 
+std::string Def::json(const char* path) const {
+    if (!data_) {
+        return std::string();
+    }
+    const Json* j = *path == '\0' ? &data_->json : defsFindPath(data_->json, path);
+    return j != nullptr ? j->dump() : std::string();
+}
+
 namespace {
 
 // Content hash of a database with no defs and no tuning values (see DefDatabase::build).

@@ -568,6 +568,13 @@ COLONY_API const char* wallOpeningName(WallOpeningKind opening);
 COLONY_API const char* holeSeedKindName(HoleSeedKind kind);
 
 // Load rules, textures, and props from JSON files (no exceptions; returns false on error).
+// The text form takes the rule and prop defs (data/defs/Rules/RuinRules.json holds both); the textures are only for the
+// surface names in previews and may be empty.
+COLONY_API bool loadRulesFromText(const std::string& rulesText,
+                                  const std::string& texturesText,
+                                  const std::string& propsText,
+                                  RuinRules& outRules,
+                                  std::string* outError = nullptr);
 COLONY_API bool loadRules(const std::string& rulesPath,
                           const std::string& texturesPath,
                           const std::string& propsPath,

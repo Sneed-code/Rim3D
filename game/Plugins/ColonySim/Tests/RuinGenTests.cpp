@@ -1,7 +1,7 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#include "doctest.h"
+// Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include <doctest.h>
 
-#include "RuinGen.h"
+#include "ColonySim/RuinGen.h"
 #include "ColonySim/Random.h"
 
 #include <chrono>
@@ -23,7 +23,7 @@ RuinRules ruinTestLoadRules() {
     RuinRules rules{};
     std::string err;
     const bool ok =
-        loadRules("../data/RuinRules.json", "../data/ruin_textures.json", "../data/ruin_props.json", rules, &err);
+        loadRules(COLONY_DATA_DIR "/defs/Rules/RuinRules.json", COLONY_DATA_DIR "/../tools/procgen/ruins/data/ruin_textures.json", COLONY_DATA_DIR "/defs/Rules/RuinRules.json", rules, &err);
     REQUIRE_MESSAGE(ok, err);
     return rules;
 }
@@ -250,7 +250,7 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
 
 }  // namespace
 
-TEST_CASE("Determinism: identical seed yields byte-identical JSON; different seed differs") {
+TEST_CASE("Ruins: Determinism: identical seed yields byte-identical JSON; different seed differs") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(256, 256, 777ULL, true);
 
@@ -263,7 +263,7 @@ TEST_CASE("Determinism: identical seed yields byte-identical JSON; different see
     REQUIRE(toJson(p1) != toJson(p3));
 }
 
-TEST_CASE("All 11 archetypes (including TenementShell) generate valid, grounded, non-overlapping, walkable sites") {
+TEST_CASE("Ruins: All 11 archetypes (including TenementShell) generate valid, grounded, non-overlapping, walkable sites") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(72, 72, 101ULL, false);
 
@@ -283,7 +283,7 @@ TEST_CASE("All 11 archetypes (including TenementShell) generate valid, grounded,
     }
 }
 
-TEST_CASE("Legacy MapFeatures compatibility: AncientWall ~68% standing rate") {
+TEST_CASE("Ruins: Legacy MapFeatures compatibility: AncientWall ~68% standing rate") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(48, 48, 202ULL, false);
 
@@ -312,7 +312,7 @@ TEST_CASE("Legacy MapFeatures compatibility: AncientWall ~68% standing rate") {
     REQUIRE(ratio < 0.90f);
 }
 
-TEST_CASE("Colony house: coherent wall runs, window openings, gable ends, rubble cones, hole seeds, tropical overgrowth") {
+TEST_CASE("Ruins: Colony house: coherent wall runs, window openings, gable ends, rubble cones, hole seeds, tropical overgrowth") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(48, 48, 303ULL, false);
 
@@ -391,7 +391,7 @@ TEST_CASE("Colony house: coherent wall runs, window openings, gable ends, rubble
             (nonCornerHeightSum / static_cast<float>(nonCornerCount)));
 }
 
-TEST_CASE("Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker & IndustrialYard upper floors, stairs, hanging slabs") {
+TEST_CASE("Ruins: Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker & IndustrialYard upper floors, stairs, hanging slabs") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(64, 64, 505ULL, false);
 
@@ -462,7 +462,7 @@ TEST_CASE("Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker & Indu
     REQUIRE(multiInds >= 4);
 }
 
-TEST_CASE("Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sections, snapped entry trees, thinning debris") {
+TEST_CASE("Ruins: Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sections, snapped entry trees, thinning debris") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(64, 64, 404ULL, false);
 
@@ -505,7 +505,7 @@ TEST_CASE("Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sections, sna
     REQUIRE(site.props_.size() >= 24);
 }
 
-TEST_CASE("Battlefield: zigzag trench, foxholes, sandbags, barbed wire, crater clusters, burnt vehicle, casings, bunker, age overgrowth") {
+TEST_CASE("Ruins: Battlefield: zigzag trench, foxholes, sandbags, barbed wire, crater clusters, burnt vehicle, casings, bunker, age overgrowth") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(64, 64, 606ULL, false);
 
@@ -554,7 +554,7 @@ TEST_CASE("Battlefield: zigzag trench, foxholes, sandbags, barbed wire, crater c
     REQUIRE(oldVeg > youngVeg + 12);
 }
 
-TEST_CASE("Variety: different seeds produce distinct shapes, sizes, orientations, and states per archetype") {
+TEST_CASE("Ruins: Variety: different seeds produce distinct shapes, sizes, orientations, and states per archetype") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(64, 64, 707ULL, false);
 
@@ -580,7 +580,7 @@ TEST_CASE("Variety: different seeds produce distinct shapes, sizes, orientations
     REQUIRE(houseSizes.size() >= 4);
 }
 
-TEST_CASE("Texture variety: no single variant exceeds 25% share over a large area") {
+TEST_CASE("Ruins: Texture variety: no single variant exceeds 25% share over a large area") {
     const RuinRules rules = ruinTestLoadRules();
     const std::vector<std::string> groups = {
         "weathered_concrete", "broken_plaster", "rusted_metal", "scorched_paint", "mossy_stone", "cracked_tiles"};
@@ -605,7 +605,7 @@ TEST_CASE("Texture variety: no single variant exceeds 25% share over a large are
     }
 }
 
-TEST_CASE("Full 512x512 map scatter: placement safety, spacing, variety, and performance budget") {
+TEST_CASE("Ruins: Full 512x512 map scatter: placement safety, spacing, variety, and performance budget") {
     const RuinRules rules = ruinTestLoadRules();
     const TerrainGrid grid = ruinTestMakeGrid(512, 512, 512ULL, true);
 

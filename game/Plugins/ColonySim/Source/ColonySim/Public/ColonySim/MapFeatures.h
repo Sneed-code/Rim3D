@@ -6,7 +6,9 @@
 
 namespace colony {
 
+class Floors;
 class Map;
+class Procgen;
 class Things;
 
 struct MapFeatureCounts {
@@ -19,6 +21,7 @@ struct MapFeatureCounts {
 // and gaps to walk through) and steam geysers (docs/design/mapgen.md). Uses its own random stream
 // from `seed`, so the rest of the sim's randomness is untouched. Needs the AncientWall and
 // SteamGeyser defs; without them nothing is placed. Maps under 256 m get none.
-COLONY_API MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed);
+COLONY_API MapFeatureCounts placeMapFeatures(Map& map, Things& things, uint64_t seed, const Procgen* ruinsBy = nullptr,
+                                               const Floors* floors = nullptr);
 
 }  // namespace colony

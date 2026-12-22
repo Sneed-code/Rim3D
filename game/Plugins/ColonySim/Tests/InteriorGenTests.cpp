@@ -1,8 +1,7 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS
-#include "doctest.h"
+// Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include <doctest.h>
 
-#include "InteriorGen.h"
+#include "ColonySim/InteriorGen.h"
 
 #include <array>
 #include <chrono>
@@ -22,7 +21,7 @@ using namespace colony::interiors;
 const RuleDatabase& interiorGenTestDb() {
     static RuleDatabase db;
     if (!db.loaded) {
-        const bool ok = db.loadFromDirectory("../data");
+        const bool ok = db.loadFromFiles(COLONY_DATA_DIR "/defs/Rules/InteriorRules.json", COLONY_DATA_DIR "/../tools/procgen/interiors/data/interior_textures.json");
         REQUIRE_MESSAGE(ok, db.error.c_str());
     }
     return db;
@@ -244,7 +243,7 @@ void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPla
 
 }  // namespace
 
-TEST_CASE("Determinism: identical seed produces byte-identical JSON") {
+TEST_CASE("Interiors: Determinism: identical seed produces byte-identical JSON") {
     const RuleDatabase& db = interiorGenTestDb();
     FootprintSpec spec{};
     spec.seed = 123456789ULL;
@@ -264,7 +263,7 @@ TEST_CASE("Determinism: identical seed produces byte-identical JSON") {
     CHECK(toJsonString(a, db) == toJsonString(b, db));
 }
 
-TEST_CASE("All 20 building types satisfy reachability, clearance, support, and ID invariants") {
+TEST_CASE("Interiors: All 20 building types satisfy reachability, clearance, support, and ID invariants") {
     const RuleDatabase& db = interiorGenTestDb();
     std::vector<std::string> allTypes;
     for (auto it = db.rules["buildingTypes"].begin(); it != db.rules["buildingTypes"].end(); ++it) {
@@ -302,7 +301,7 @@ TEST_CASE("All 20 building types satisfy reachability, clearance, support, and I
     }
 }
 
-TEST_CASE("Wealth, state, era, and faction variants affect stats, filth, stock, and TC_18 usage") {
+TEST_CASE("Interiors: Wealth, state, era, and faction variants affect stats, filth, stock, and TC_18 usage") {
     const RuleDatabase& db = interiorGenTestDb();
 
     auto avgImp = [](const InteriorPlan& p) {
@@ -382,7 +381,7 @@ TEST_CASE("Wealth, state, era, and faction variants affect stats, filth, stock, 
     CHECK(seenTC18.count("TC_BenchSeat") == 1);
 }
 
-TEST_CASE("Non-rectangular L-shaped cellMask footprint fills cleanly with full reachability") {
+TEST_CASE("Interiors: Non-rectangular L-shaped cellMask footprint fills cleanly with full reachability") {
     const RuleDatabase& db = interiorGenTestDb();
     FootprintSpec spec{};
     spec.seed = 909;
@@ -405,7 +404,7 @@ TEST_CASE("Non-rectangular L-shaped cellMask footprint fills cleanly with full r
     }
 }
 
-TEST_CASE("Texture variety: no single scan exceeds 25% share across a large multi-building area") {
+TEST_CASE("Interiors: Texture variety: no single scan exceeds 25% share across a large multi-building area") {
     const RuleDatabase& db = interiorGenTestDb();
     std::map<std::string, int> floorCounts;
     std::map<std::string, int> wallCounts;
@@ -440,9 +439,9 @@ TEST_CASE("Texture variety: no single scan exceeds 25% share across a large mult
     CHECK(wallShare <= 0.25);
 }
 
-TEST_CASE("Thalassa astra_tcr plot integration: fills real plots from thalassa.json") {
+TEST_CASE("Interiors: Thalassa astra_tcr plot integration: fills real plots from thalassa.json") {
     const RuleDatabase& db = interiorGenTestDb();
-    const std::string thPath = "../../../citygen/astra_design/data/cities/thalassa.json";
+    const std::string thPath = COLONY_DATA_DIR "/../tools/citygen/astra_design/data/cities/thalassa.json";
     std::ifstream ifs(thPath);
     REQUIRE_MESSAGE(ifs.is_open(), "Could not open Thalassa layout JSON");
     const Json th = Json::parse(ifs, nullptr, false);
@@ -471,7 +470,7 @@ TEST_CASE("Thalassa astra_tcr plot integration: fills real plots from thalassa.j
     std::printf("Thalassa integration: filled and verified %zu distinct real plots cleanly.\n", plotIds.size());
 }
 
-TEST_CASE("Performance budget: 200 buildings generated well within budget") {
+TEST_CASE("Interiors: Performance budget: 200 buildings generated well within budget") {
     const RuleDatabase& db = interiorGenTestDb();
     std::vector<std::string> types;
     for (auto it = db.rules["buildingTypes"].begin(); it != db.rules["buildingTypes"].end(); ++it) {
@@ -499,7 +498,7 @@ TEST_CASE("Performance budget: 200 buildings generated well within budget") {
     CHECK(ms < 5000.0);
 }
 
-TEST_CASE("Homes follow a real plan: day rooms at the street, bedrooms at the back, one wet corner") {
+TEST_CASE("Interiors: Homes follow a real plan: day rooms at the street, bedrooms at the back, one wet corner") {
     const RuleDatabase& db = interiorGenTestDb();
     std::set<std::string> shapes;
     int halls = 0;
@@ -548,7 +547,7 @@ TEST_CASE("Homes follow a real plan: day rooms at the street, bedrooms at the ba
     CHECK(shapes.size() >= 35);
 }
 
-TEST_CASE("Kitchens and baths carry every fixture, and the mirror hangs over the basin") {
+TEST_CASE("Interiors: Kitchens and baths carry every fixture, and the mirror hangs over the basin") {
     const RuleDatabase& db = interiorGenTestDb();
     int kitchens = 0, fullKitchens = 0, baths = 0, fullBaths = 0, mirrors = 0, mirrorsRight = 0, bonded = 0;
     for (uint64_t s = 1; s <= 60; ++s) {
@@ -599,7 +598,7 @@ TEST_CASE("Kitchens and baths carry every fixture, and the mirror hangs over the
     CHECK(mirrorsRight == mirrors);
 }
 
-TEST_CASE("States read at a glance") {
+TEST_CASE("Interiors: States read at a glance") {
     const RuleDatabase& db = interiorGenTestDb();
     const auto count = [&](BuildingState st) {
         std::array<int, 4> n{};  // toppled, ransacked, plants, lit lamps
@@ -630,7 +629,7 @@ TEST_CASE("States read at a glance") {
     CHECK(gone[3] == 0);
 }
 
-TEST_CASE("Every room has light points inside it with a sane colour and output") {
+TEST_CASE("Interiors: Every room has light points inside it with a sane colour and output") {
     const RuleDatabase& db = interiorGenTestDb();
     for (auto it = db.rules["buildingTypes"].begin(); it != db.rules["buildingTypes"].end(); ++it) {
         FootprintSpec sp{};
@@ -653,7 +652,7 @@ TEST_CASE("Every room has light points inside it with a sane colour and output")
     }
 }
 
-TEST_CASE("Ruin damage opens breaches, clears furniture around them and brings rubble in") {
+TEST_CASE("Interiors: Ruin damage opens breaches, clears furniture around them and brings rubble in") {
     const RuleDatabase& db = interiorGenTestDb();
     FootprintSpec sp{};
     sp.seed = 21;
@@ -687,7 +686,7 @@ TEST_CASE("Ruin damage opens breaches, clears furniture around them and brings r
     CHECK(open > 0.3f);
 }
 
-TEST_CASE("Setback towers use their own mask per level; landmarks split into joined wings") {
+TEST_CASE("Interiors: Setback towers use their own mask per level; landmarks split into joined wings") {
     const RuleDatabase& db = interiorGenTestDb();
     FootprintSpec sp{};
     sp.seed = 9;
@@ -727,7 +726,7 @@ TEST_CASE("Setback towers use their own mask per level; landmarks split into joi
     CHECK(seeds.size() == 6);
 }
 
-TEST_CASE("Dining tables get a set of chairs, not a single one") {
+TEST_CASE("Interiors: Dining tables get a set of chairs, not a single one") {
     const RuleDatabase& db = interiorGenTestDb();
     int tables = 0;
     int chairs = 0;

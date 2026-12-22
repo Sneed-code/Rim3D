@@ -1,14 +1,13 @@
-#include "ForestGen.h"
+#include "ColonySim/ForestGen.h"
 
 #include "ColonySim/Random.h"
-#include "nlohmann/json.hpp"
+#include "ProcgenJson.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <fstream>
 #include <limits>
 #include <numbers>
 #include <sstream>
@@ -742,19 +741,25 @@ int ForestRules::findPropId(const std::string& kind) const {
 
 bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
                      ForestRules& outRules, std::string& outError) {
+    std::string rulesText;
+    std::string propsText;
+    if (!procgen::readFile(rulesPath, rulesText) || !procgen::readFile(propsPath, propsText)) {
+        outError = "Cannot open forest rules: " + rulesPath + " or " + propsPath;
+        return false;
+    }
+    return loadForestRulesFromText(rulesText, propsText, outRules, outError);
+}
+
+bool loadForestRulesFromText(const std::string& rulesText, const std::string& propsText,
+                             ForestRules& outRules, std::string& outError) {
     outRules = ForestRules{};
     outError.clear();
 
-    // 1. Load forest_props.json
+    // 1. The props
     {
-        std::ifstream pf(propsPath);
-        if (!pf.is_open()) {
-            outError = "Cannot open props file: " + propsPath;
-            return false;
-        }
-        const ForestGenJson pj = ForestGenJson::parse(pf, nullptr, false);
+        const ForestGenJson pj = procgen::parseDef(propsText, "ForestProps");
         if (pj.is_discarded() || !pj.is_object() || !pj.contains("props") || !pj["props"].is_array()) {
-            outError = "Invalid props JSON: " + propsPath;
+            outError = "Invalid ForestProps";
             return false;
         }
         for (const auto& entry : pj["props"]) {
@@ -781,15 +786,10 @@ bool loadForestRules(const std::string& rulesPath, const std::string& propsPath,
         }
     }
 
-    // 2. Load ForestRules.json
-    std::ifstream rf(rulesPath);
-    if (!rf.is_open()) {
-        outError = "Cannot open rules file: " + rulesPath;
-        return false;
-    }
-    const ForestGenJson rj = ForestGenJson::parse(rf, nullptr, false);
+    // 2. The rules
+    const ForestGenJson rj = procgen::parseDef(rulesText, "ForestRules");
     if (rj.is_discarded() || !rj.is_object()) {
-        outError = "Invalid rules JSON: " + rulesPath;
+        outError = "Invalid ForestRules";
         return false;
     }
 

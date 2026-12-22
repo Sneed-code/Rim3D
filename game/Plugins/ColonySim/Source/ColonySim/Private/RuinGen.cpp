@@ -1,11 +1,8 @@
-#include "RuinGen.h"
+#include "ColonySim/RuinGen.h"
 
 #include "ColonySim/Random.h"
 
-#ifndef JSON_NOEXCEPTION
-#define JSON_NOEXCEPTION 1
-#endif
-#include <nlohmann/json.hpp>
+#include "ProcgenJson.h"
 
 #include <algorithm>
 #include <array>
@@ -72,26 +69,6 @@ std::string ruinGenReadString(const Json& obj, const char* key, const std::strin
         return obj[key].get<std::string>();
     }
     return fallback;
-}
-
-bool ruinGenReadJsonFile(const std::string& path, Json& out, std::string* outError) {
-    std::ifstream ifs(path, std::ios::in | std::ios::binary);
-    if (!ifs.is_open()) {
-        if (outError != nullptr) {
-            *outError = "Failed to open JSON file: " + path;
-        }
-        return false;
-    }
-    std::ostringstream oss;
-    oss << ifs.rdbuf();
-    out = Json::parse(oss.str(), nullptr, false);
-    if (out.is_discarded()) {
-        if (outError != nullptr) {
-            *outError = "Failed to parse JSON file: " + path;
-        }
-        return false;
-    }
-    return true;
 }
 
 DamagedMaterialFlag ruinGenParseDamagedFlag(const std::string& s) {
@@ -4027,17 +4004,31 @@ bool loadRules(const std::string& rulesPath,
                const std::string& propsPath,
                RuinRules& outRules,
                std::string* outError) {
+    std::string rulesText;
+    std::string texturesText;
+    std::string propsText;
+    if (!procgen::readFile(rulesPath, rulesText) || !procgen::readFile(texturesPath, texturesText) || !procgen::readFile(propsPath, propsText)) {
+        if (outError != nullptr) {
+            *outError = "Cannot open ruin rules: " + rulesPath + ", " + texturesPath + " or " + propsPath;
+        }
+        return false;
+    }
+    return loadRulesFromText(rulesText, texturesText, propsText, outRules, outError);
+}
+
+bool loadRulesFromText(const std::string& rulesText,
+                       const std::string& texturesText,
+                       const std::string& propsText,
+                       RuinRules& outRules,
+                       std::string* outError) {
     outRules = RuinRules{};
-    Json rJson;
-    Json tJson;
-    Json pJson;
-    if (!ruinGenReadJsonFile(rulesPath, rJson, outError)) {
-        return false;
-    }
-    if (!ruinGenReadJsonFile(texturesPath, tJson, outError)) {
-        return false;
-    }
-    if (!ruinGenReadJsonFile(propsPath, pJson, outError)) {
+    const Json rJson = procgen::parseDef(rulesText, "RuinRules");
+    const Json tJson = texturesText.empty() ? Json::object() : procgen::parseDef(texturesText, "RuinTextures");
+    const Json pJson = procgen::parseDef(propsText, "RuinProps");
+    if (rJson.is_discarded() || tJson.is_discarded() || pJson.is_discarded()) {
+        if (outError != nullptr) {
+            *outError = "Invalid ruin rules";
+        }
         return false;
     }
 
@@ -4430,7 +4421,7 @@ bool loadRules(const std::string& rulesPath,
     }
 
     outRules.valid_ = !outRules.archetypes_.empty() && !outRules.materials_.empty() && !outRules.eras_.empty() &&
-                      !outRules.props_.empty() && !outRules.textureGroups_.empty();
+                      !outRules.props_.empty() && (texturesText.empty() || !outRules.textureGroups_.empty());
     if (!outRules.valid_ && outError != nullptr) {
         *outError = "Loaded ruin rules/textures/props JSON is incomplete.";
     }

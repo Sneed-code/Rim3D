@@ -1,6 +1,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
+#include "ColonySim/Procgen.h"
 
 #include "ColonySim/Genes.h"
 
@@ -7305,6 +7306,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.refreshTerrainDress();  // catch up with restored mining and earthworks
+    if (sim.procgen_) {
+        sim.procgen_->dress().refreshAll(sim.map_, *sim.plants_, *sim.floors_);
+    }
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
     sim.events_.clear();
     return true;

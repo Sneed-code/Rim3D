@@ -1,4 +1,4 @@
-#include "ForestGen.h"
+#include "ColonySim/ForestGen.h"
 
 #include <cerrno>
 #include <cstdint>

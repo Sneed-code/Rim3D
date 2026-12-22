@@ -1025,11 +1025,24 @@ void Map::setFence(CellPos c, int kind) {
     }
 }
 
+void Map::setStandingSolid(CellPos c, float radius) {
+    if (c.level != 0 || !inBounds(c) || radius <= 0.0f) {
+        return;
+    }
+    standing_[index(c)] = static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L));
+    setTrunk(c, 0.0f);
+}
+
 bool Map::setTrunk(CellPos c, float radius) {
     if (c.level != 0 || !inBounds(c)) {
         return false;
     }
-    const uint8_t cm = radius > 0.0f ? static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L)) : uint8_t{0};
+    uint8_t cm = radius > 0.0f ? static_cast<uint8_t>(std::clamp(std::lround(radius * 100.0f), 1L, 255L)) : uint8_t{0};
+    if (!standing_.empty()) {
+        if (const auto it = standing_.find(index(c)); it != standing_.end()) {
+            cm = std::max(cm, it->second);
+        }
+    }
     if (trunk_.empty()) {
         if (cm == 0) {
             return false;

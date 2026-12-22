@@ -22,6 +22,10 @@
 #include <vector>
 
 #include "ColonySim/Api.h"
+// The sim builds without exceptions, so the JSON library must not throw.
+#ifndef JSON_NOEXCEPTION
+#define JSON_NOEXCEPTION
+#endif
 #include <nlohmann/json.hpp>
 
 namespace colony {
@@ -279,7 +283,11 @@ struct COLONY_API RuleDatabase {
     bool loaded = false;
     std::string error;
 
-    bool loadFromDirectory(const std::string& dataDir);
+    // From the text of the rule and prop defs (data/defs/Rules/InteriorRules.json holds both). The textures only name
+    // the surfaces of a preview; the sim passes none.
+    bool loadFromText(const std::string& rulesText, const std::string& propsText, const std::string& texturesText);
+    // The same from files (the command line tool and tests).
+    bool loadFromFiles(const std::string& rulesPath, const std::string& texturesPath);
 };
 
 // Enum string conversions

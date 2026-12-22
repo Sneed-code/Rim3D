@@ -1,7 +1,6 @@
-#include "CaveGen.h"
+#include "ColonySim/CaveGen.h"
 
-#define JSON_NOEXCEPTION
-#include <nlohmann/json.hpp>
+#include "ProcgenJson.h"
 
 #include "ColonySim/Random.h"
 
@@ -3217,6 +3216,19 @@ int CaveRules::findPropIndex(const std::string& kind) const {
 
 bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
                    CaveRules& outRules, std::string* outError) {
+    std::string rulesText;
+    std::string propsText;
+    if (!procgen::readFile(rulesPath, rulesText) || !procgen::readFile(propsPath, propsText)) {
+        if (outError != nullptr) {
+            *outError = "Cannot open cave rules: " + rulesPath + " or " + propsPath;
+        }
+        return false;
+    }
+    return loadCaveRulesFromText(rulesText, propsText, outRules, outError);
+}
+
+bool loadCaveRulesFromText(const std::string& rulesText, const std::string& propsText,
+                           CaveRules& outRules, std::string* outError) {
     auto fail = [&](const std::string& msg) {
         if (outError != nullptr) {
             *outError = msg;
@@ -3224,15 +3236,10 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
         return false;
     };
 
-    std::ifstream rf(rulesPath);
-    if (!rf.is_open()) {
-        return fail("Cannot open rules JSON: " + rulesPath);
+    const nlohmann::json doc = procgen::parseDef(rulesText, "CaveRules");
+    if (doc.is_discarded() || !doc.is_object()) {
+        return fail("Invalid CaveRules");
     }
-    const nlohmann::json rRoot = nlohmann::json::parse(rf, nullptr, false);
-    if (rRoot.is_discarded() || !rRoot.is_array() || rRoot.empty() || !rRoot[0].is_object()) {
-        return fail("Invalid CaveRules JSON format in: " + rulesPath);
-    }
-    const nlohmann::json& doc = rRoot[0];
     CaveRules r{};
 
     if (!doc.contains("rimworldBaseline") || !doc.contains("karst") || !doc.contains("mines") ||
@@ -3517,13 +3524,9 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
     }
 
     // Load props registry
-    std::ifstream pf(propsPath);
-    if (!pf.is_open()) {
-        return fail("Cannot open props JSON: " + propsPath);
-    }
-    const nlohmann::json pRoot = nlohmann::json::parse(pf, nullptr, false);
+    const nlohmann::json pRoot = procgen::parseDef(propsText, "CaveProps");
     if (pRoot.is_discarded() || !pRoot.is_object() || !pRoot.contains("props") || !pRoot["props"].is_array()) {
-        return fail("Invalid cave_props.json format in: " + propsPath);
+        return fail("Invalid cave_props.json format");
     }
     for (const auto& item : pRoot["props"]) {
         if (!item.is_object() || !item.contains("kind")) {
@@ -3548,7 +3551,7 @@ bool loadCaveRules(const std::string& rulesPath, const std::string& propsPath,
         r.props_.push_back(pd);
     }
     if (r.props_.empty()) {
-        return fail("No props loaded from: " + propsPath);
+        return fail("No props loaded");
     }
 
     outRules = std::move(r);

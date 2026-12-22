@@ -1,6 +1,11 @@
+# The generator itself lives in the game's sim plugin; this folder keeps its command line tool and tests.
+ROOT := $(abspath ../../../..)
+SIM := $(ROOT)/game/Plugins/ColonySim/Source/ColonySim
+GEN := $(SIM)/Private
+HDR := $(SIM)/Public/ColonySim
 CXX ?= g++
-SIM_INC = /home/user/rim3d/game/Plugins/ColonySim/Source/ColonySim/Public
-TP_INC = /home/user/rim3d/game/Plugins/ColonySim/ThirdParty
+SIM_INC = $(ROOT)/game/Plugins/ColonySim/Source/ColonySim/Public
+TP_INC = $(ROOT)/game/Plugins/ColonySim/ThirdParty
 
 CXXFLAGS = -std=c++20 -O2 -fno-exceptions -fno-rtti \
            -Wall -Wextra -Wpedantic -Werror -Wshadow \
@@ -14,19 +19,13 @@ TEST_CXXFLAGS = -std=c++20 -O2 -fno-rtti \
 
 .PHONY: all clean test
 
-all: ruin_cli ruin_tests
+all: ruin_cli
 
-RuinGen.o: RuinGen.cpp RuinGen.h
-	$(CXX) $(CXXFLAGS) -c RuinGen.cpp -o RuinGen.o
+RuinGen.o: $(GEN)/RuinGen.cpp $(HDR)/RuinGen.h
+	$(CXX) $(CXXFLAGS) -c $(GEN)/RuinGen.cpp -o RuinGen.o
 
 ruin_cli: RuinGen.o ruin_cli.cpp
 	$(CXX) $(CXXFLAGS) RuinGen.o ruin_cli.cpp -o ruin_cli
 
-ruin_tests: RuinGen.o tests.cpp
-	$(CXX) $(CXXFLAGS) -DDOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS RuinGen.o tests.cpp -o ruin_tests
-
-test: ruin_tests
-	./ruin_tests
-
 clean:
-	rm -f RuinGen.o ruin_cli ruin_tests
+	rm -f RuinGen.o ruin_cli

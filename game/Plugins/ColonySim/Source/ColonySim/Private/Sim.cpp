@@ -1,6 +1,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
+#include "ColonySim/Procgen.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Landings.h"
@@ -246,6 +247,8 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
     return map;
 }
 
+constexpr int kSimDressChunksAStep = 32;  // of the generators' pieces: a 1 km map is looked over in a second
+
 std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules) {
     auto dress = std::make_unique<TerrainDress>();
     dress->build(map, rules, map.seed());
@@ -284,6 +287,9 @@ private:
 
 void Sim::refreshTerrainDress() {
     terrainDress_->refresh(map_);
+    if (procgen_) {
+        procgen_->dress().refreshSome(map_, *plants_, *floors_, kSimDressChunksAStep);
+    }
 }
 
 const TerrainDress& Sim::terrainDress() const {
@@ -295,10 +301,23 @@ Sim::Sim(const SimSettings& settings) : Sim(settings, nullptr) {}
 Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     : Sim(settings, std::move(defs), EmptyStart{}) {
     if (!settings_.flatMap) {
-        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL));
-        if (site_) {
-            // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
-            placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+        const auto roads = [this] {
+            if (site_) {
+                // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
+                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+            }
+        };
+        const bool ruins = procgen_ != nullptr && procgen_->ruins();
+        if (ruins) {
+            roads();  // first, so no wall of a ruin is left standing in one
+            procgen_->buildRuins(map_, *things_, *plants_, *floors_, *upperFloors_, *loot_);
+        }
+        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
+        if (!ruins) {
+            roads();
+        }
+        if (procgen_) {
+            procgen_->placeHives(map_, *things_);
         }
     }
     // A scenario may land at an hour of the morning (Crash Landed: 7:00, by daylight) instead of midnight. Only the
@@ -319,6 +338,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     lights_->update();
     roomStats_->refresh();
     refreshTerrainDress();
+    if (procgen_) {
+        procgen_->dress().refreshAll(map_, *plants_, *floors_);
+    }
     weather_->startAt(time_.seconds);  // again, in case the scenario moved the calendar (a morning landing)
 }
 
@@ -347,6 +369,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       time_(),
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
+    if (!settings_.flatMap) {
+        // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
+        auto made = std::make_unique<Procgen>(*defs_, map_.seed());
+        if (made->shapeLand(map_, *mineables_, *plants_, *terrainDress_, biome_)) {
+            procgen_ = std::move(made);
+            groundHash_ = map_.contentHash();
+        }
+    }
     time_.seconds = settings_.startSecond;
     time_.steps = settings_.startSecond;
     time_.dayMinutes = std::clamp(settings_.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
@@ -379,6 +409,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setWeather(weather_.get());
     combat_->setPlants(plants_.get());
     plants_->attachTrunks(&map_);  // trunks are solid: walkers steer round them, paths avoid them
+    if (procgen_) {
+        procgen_->placeSolids(map_);
+    }
     construction_ = std::make_unique<Construction>(map_, *things_, *plants_, *defs_, rng_, events_);
     needs_ = std::make_unique<NeedsSystem>(*things_, *health_, *defs_);
     mood_ = std::make_unique<MoodSystem>(*things_, *needs_, *defs_);

@@ -312,8 +312,8 @@ for p in J["plants"]:
             A.place(loops[r.randrange(3)], (x, y, z + r.uniform(4, 9)), r.uniform(0, 360), r.uniform(0.7, 1.2))
 
 # ---- dressing props --------------------------------------------------------------------------------------------
-PR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "forest_props.json")
-cat = json.load(open(PR))
+PR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data", "defs", "Rules", "ForestRules.json")
+cat = next(d for d in json.load(open(PR)) if d["defName"] == "ForestProps")
 cat = {q["kind"]: q for q in (cat["props"] if isinstance(cat, dict) else cat)}
 LOG = dict(moss=0.5, val=0.8)
 cache = {}

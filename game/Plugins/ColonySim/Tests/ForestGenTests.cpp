@@ -1,8 +1,7 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS
-#include "doctest.h"
+// Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include <doctest.h>
 
-#include "ForestGen.h"
+#include "ColonySim/ForestGen.h"
 #include "nlohmann/json.hpp"
 
 #include <algorithm>
@@ -17,11 +16,10 @@
 
 namespace {
 
-const char* kTestRulesPath = "../data/ForestRules.json";
-const char* kTestPropsPath = "../data/forest_props.json";
-const char* kTestPlantsPath = "../data/forest_plants.json";
-const char* kTestTexturesPath = "../data/forest_textures.json";
-const char* kGamePlantsPath = "/home/user/rim3d/data/defs/Things/Plants.json";
+const char* kTestRulesPath = COLONY_DATA_DIR "/defs/Rules/ForestRules.json";
+const char* kTestPropsPath = COLONY_DATA_DIR "/defs/Rules/ForestRules.json";
+const char* kTestTexturesPath = COLONY_DATA_DIR "/../tools/procgen/forests/data/forest_textures.json";
+const char* kGamePlantsPath = COLONY_DATA_DIR "/defs/Things/Plants.json";
 
 colony::forest::ForestRules loadTestRules() {
     colony::forest::ForestRules rules{};
@@ -53,7 +51,7 @@ float testSampleHeight(const colony::forest::ForestMapInput& input, float wx, fl
 
 }  // namespace
 
-TEST_CASE("Determinism: identical seed produces byte-identical output") {
+TEST_CASE("Forest: Determinism: identical seed produces byte-identical output") {
     const auto rules = loadTestRules();
     const auto mapA = colony::forest::makeScenarioMap("rainforest_gap", 128, 128, 1337);
     const auto mapB = colony::forest::makeScenarioMap("rainforest_gap", 128, 128, 1337);
@@ -75,7 +73,7 @@ TEST_CASE("Determinism: identical seed produces byte-identical output") {
     REQUIRE(resA.chunks != resC.chunks);
 }
 
-TEST_CASE("Manifest integrity: every emitted plant, prop, and texture ID exists in JSON") {
+TEST_CASE("Forest: Manifest integrity: every emitted plant, prop, and texture ID exists in JSON") {
     const auto rules = loadTestRules();
 
     // Load game Plants.json + forest_plants.json
@@ -91,15 +89,6 @@ TEST_CASE("Manifest integrity: every emitted plant, prop, and texture ID exists 
             }
         }
     }
-    {
-        std::ifstream ff(kTestPlantsPath);
-        REQUIRE(ff.is_open());
-        const auto fj = nlohmann::json::parse(ff, nullptr, false);
-        REQUIRE(!fj.is_discarded());
-        for (const auto& item : fj["newPlantDefs"]) {
-            validPlants.insert(item["defName"].get<std::string>());
-        }
-    }
 
     // Load forest_props.json
     std::unordered_set<std::string> validProps;
@@ -108,7 +97,7 @@ TEST_CASE("Manifest integrity: every emitted plant, prop, and texture ID exists 
         REQUIRE(pf.is_open());
         const auto pj = nlohmann::json::parse(pf, nullptr, false);
         REQUIRE(!pj.is_discarded());
-        for (const auto& item : pj["props"]) {
+        for (const auto& item : pj[1]["props"]) {
             validProps.insert(item["kind"].get<std::string>());
         }
     }
@@ -161,7 +150,7 @@ TEST_CASE("Manifest integrity: every emitted plant, prop, and texture ID exists 
     }
 }
 
-TEST_CASE("Support & No Overlaps: grounded plants, supported attachments, non-overlapping trunks") {
+TEST_CASE("Forest: Support & No Overlaps: grounded plants, supported attachments, non-overlapping trunks") {
     const auto rules = loadTestRules();
     const std::vector<std::string> scenarios = {"rainforest_gap", "mangrove_coast", "cloud_forest_range",
                                                 "bamboo_river"};
@@ -229,7 +218,7 @@ TEST_CASE("Support & No Overlaps: grounded plants, supported attachments, non-ov
     }
 }
 
-TEST_CASE("Clearances & Walkability: paths and footprints stay clear and connected") {
+TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and connected") {
     const auto rules = loadTestRules();
     const auto mapIn = colony::forest::makeScenarioMap("full_1km", 256, 256, 2026);
     const auto res = colony::forest::generateForest(mapIn, rules);
@@ -324,7 +313,7 @@ TEST_CASE("Clearances & Walkability: paths and footprints stay clear and connect
     REQUIRE(reached);
 }
 
-TEST_CASE("Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge, bamboo, gaps, and edges") {
+TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge, bamboo, gaps, and edges") {
     const auto rules = loadTestRules();
 
     // 1. Mangrove & Palm coast
@@ -415,7 +404,7 @@ TEST_CASE("Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge, bamboo
     }
 }
 
-TEST_CASE("Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with no single variant > 25%") {
+TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with no single variant > 25%") {
     const auto rules = loadTestRules();
     const auto map1km = colony::forest::makeScenarioMap("full_1km", 1024, 1024, 6650);
     const auto res = colony::forest::generateForest(map1km, rules);
@@ -500,7 +489,7 @@ TEST_CASE("Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with no sing
     REQUIRE(maxPlantShare <= 0.25);
 }
 
-TEST_CASE("Mountain shape: trees get shorter with height, lean downwind and stop at the tree line") {
+TEST_CASE("Forest: Mountain shape: trees get shorter with height, lean downwind and stop at the tree line") {
     const auto rules = loadTestRules();
     auto mapIn = colony::forest::makeScenarioMap("cloud_forest_range", 192, 192, 7);
     // A plain ramp, so height is the only thing that changes.
@@ -537,7 +526,7 @@ TEST_CASE("Mountain shape: trees get shorter with height, lean downwind and stop
     CHECK(above == 0);
 }
 
-TEST_CASE("Forests stay walkable: trunks block only a small share of every stand") {
+TEST_CASE("Forest: Forests stay walkable: trunks block only a small share of every stand") {
     const auto rules = loadTestRules();
     std::printf("Trunk-blocked cells per stand (RimWorld plant density: rainforest 0.90, about 1 cell in 8 a tree):\n");
     for (const char* name : {"rainforest_gap", "mangrove_coast", "cloud_forest_range", "bamboo_river"}) {
@@ -551,7 +540,7 @@ TEST_CASE("Forests stay walkable: trunks block only a small share of every stand
     }
 }
 
-TEST_CASE("Mangroves stand in roots and reeds, not in shade plants") {
+TEST_CASE("Forest: Mangroves stand in roots and reeds, not in shade plants") {
     const auto rules = loadTestRules();
     const auto mapIn = colony::forest::makeScenarioMap("mangrove_coast", 160, 160, 42);
     const auto res = colony::forest::generateForest(mapIn, rules);

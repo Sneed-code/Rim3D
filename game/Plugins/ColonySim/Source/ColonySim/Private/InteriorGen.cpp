@@ -1,12 +1,13 @@
-#include "InteriorGen.h"
+#include "ColonySim/InteriorGen.h"
 
 #include "ColonySim/Random.h"
+
+#include "ProcgenJson.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <fstream>
 #include <limits>
 #include <map>
 #include <queue>
@@ -54,20 +55,6 @@ float interiorGenClampF(float v, float lo, float hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
-}
-
-bool interiorGenReadJsonFile(const std::string& path, Json& out, std::string& err) {
-    std::ifstream ifs(path);
-    if (!ifs.is_open()) {
-        err = "Failed to open JSON file: " + path;
-        return false;
-    }
-    out = Json::parse(ifs, nullptr, false);
-    if (out.is_discarded()) {
-        err = "Failed to parse JSON file: " + path;
-        return false;
-    }
-    return true;
 }
 
 int interiorGenWealthRank(const std::string& w) {
@@ -2540,19 +2527,31 @@ void interiorGenPassLights(const RuleDatabase& db, InteriorPlan& plan) {
 
 }  // namespace
 
-bool RuleDatabase::loadFromDirectory(const std::string& dataDir) {
+bool RuleDatabase::loadFromText(const std::string& rulesText, const std::string& propsText, const std::string& texturesText) {
     loaded = false;
     error.clear();
-    if (!interiorGenReadJsonFile(dataDir + "/InteriorRules.json", rules, error)) return false;
-    if (!interiorGenReadJsonFile(dataDir + "/interior_props.json", props, error)) return false;
-    if (!interiorGenReadJsonFile(dataDir + "/interior_textures.json", textures, error)) return false;
-    if (!rules.contains("buildingTypes") || !rules.contains("roomTypes") ||
-        !props.contains("props") || !textures.contains("variantGroups")) {
-        error = "Missing required top-level keys in interior rule JSON files.";
+    rules = procgen::parseDef(rulesText, "InteriorRules");
+    props = procgen::parseDef(propsText, "InteriorProps");
+    textures = texturesText.empty() ? Json{{"variantGroups", Json::object()}, {"variantPools", Json::object()}}
+                                    : procgen::parseDef(texturesText, "InteriorTextures");
+    if (!rules.is_object() || !props.is_object() || !textures.is_object() || !rules.contains("buildingTypes") ||
+        !rules.contains("roomTypes") || !props.contains("props") || !textures.contains("variantGroups")) {
+        error = "Invalid interior rules";
         return false;
     }
     loaded = true;
     return true;
+}
+
+bool RuleDatabase::loadFromFiles(const std::string& rulesPath, const std::string& texturesPath) {
+    std::string rulesText;
+    std::string texturesText;
+    if (!procgen::readFile(rulesPath, rulesText) || !procgen::readFile(texturesPath, texturesText)) {
+        loaded = false;
+        error = "Cannot open interior rules: " + rulesPath + " or " + texturesPath;
+        return false;
+    }
+    return loadFromText(rulesText, rulesText, texturesText);
 }
 
 const char* wealthName(WealthTier w) {

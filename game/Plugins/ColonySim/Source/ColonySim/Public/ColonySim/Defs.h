@@ -49,6 +49,9 @@ public:
     // Text of the i-th array element / number of the i-th array element.
     std::string textAt(const char* path, size_t i, const std::string& fallback = std::string()) const;
     double numberAt(const char* path, size_t i, double fallback = 0.0) const;
+    // The JSON text of a field (of the whole def for an empty path); empty if absent. For the map generators, whose
+    // rule files are big enough to be read by their own parser (docs/design/procgen.md).
+    std::string json(const char* path = "") const;
 
 private:
     friend class DefDatabase;

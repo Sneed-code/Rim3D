@@ -1,10 +1,9 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
+// Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
 #include <doctest.h>
 
-#define JSON_NOEXCEPTION
 #include <nlohmann/json.hpp>
 
-#include "CaveGen.h"
+#include "ColonySim/CaveGen.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -22,9 +21,9 @@ namespace {
 
 using namespace colony::caves;
 
-const char* kCaveTestRulesPath = "../data/CaveRules.json";
-const char* kCaveTestPropsPath = "../data/cave_props.json";
-const char* kCaveTestTexturesPath = "../data/cave_textures.json";
+const char* kCaveTestRulesPath = COLONY_DATA_DIR "/defs/Rules/CaveRules.json";
+const char* kCaveTestPropsPath = COLONY_DATA_DIR "/defs/Rules/CaveRules.json";
+const char* kCaveTestTexturesPath = COLONY_DATA_DIR "/../tools/procgen/caves/data/cave_textures.json";
 
 float caveTestHash(uint64_t seed, int x, int y) {
     uint64_t h = colony::splitMix64(seed);
@@ -333,7 +332,7 @@ void caveTestAssertInvariants(const CaveMapInput& in, const CaveOutput& out, con
 
 }  // namespace
 
-TEST_CASE("JSON integrity: every rule, prop, and texture ID exists") {
+TEST_CASE("Caves: JSON integrity: every rule, prop, and texture ID exists") {
     CaveRules rules;
     std::string err;
     REQUIRE_MESSAGE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules, &err), err);
@@ -373,7 +372,7 @@ TEST_CASE("JSON integrity: every rule, prop, and texture ID exists") {
     }
 }
 
-TEST_CASE("Determinism: same seed produces byte-identical JSON and state") {
+TEST_CASE("Caves: Determinism: same seed produces byte-identical JSON and state") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -398,7 +397,7 @@ TEST_CASE("Determinism: same seed produces byte-identical JSON and state") {
     CHECK(outDiff.pieces_ != outA.pieces_);
 }
 
-TEST_CASE("Karst mountain, rivers, waterfalls, roof support, clearances & grounding") {
+TEST_CASE("Caves: Karst mountain, rivers, waterfalls, roof support, clearances & grounding") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -433,7 +432,7 @@ TEST_CASE("Karst mountain, rivers, waterfalls, roof support, clearances & ground
     CHECK(cornerCount >= 6);
 }
 
-TEST_CASE("Mines (abandoned & working), timber sets at 1.5 m, rails, carts, headframes & quarries") {
+TEST_CASE("Caves: Mines (abandoned & working), timber sets at 1.5 m, rails, carts, headframes & quarries") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -497,7 +496,7 @@ TEST_CASE("Mines (abandoned & working), timber sets at 1.5 m, rails, carts, head
     CHECK(sawVentShaft);
 }
 
-TEST_CASE("simrun --dress-json loader reads real terrain export format cleanly") {
+TEST_CASE("Caves: simrun --dress-json loader reads real terrain export format cleanly") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -525,7 +524,7 @@ TEST_CASE("simrun --dress-json loader reads real terrain export format cleanly")
     dj["pieces"] = nlohmann::json::array();
     dj["falls"] = nlohmann::json::array({{655.0, 726.0, 0.0, -1.0, 30.0, 13.2, 3.0}});
 
-    const std::string tmpPath = "../previews/_test_dress_export.json";
+    const std::string tmpPath = "_cave_test_dress_export.json";
     {
         std::ofstream ofs(tmpPath);
         REQUIRE(ofs.is_open());
@@ -544,7 +543,7 @@ TEST_CASE("simrun --dress-json loader reads real terrain export format cleanly")
     std::remove(tmpPath.c_str());
 }
 
-TEST_CASE("Coastal sea caves & cenotes") {
+TEST_CASE("Caves: Coastal sea caves & cenotes") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -564,7 +563,7 @@ TEST_CASE("Coastal sea caves & cenotes") {
     CHECK(hasCenote);
 }
 
-TEST_CASE("Texture variety: no single scan exceeds 25% over a large cave area") {
+TEST_CASE("Caves: Texture variety: no single scan exceeds 25% over a large cave area") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -598,7 +597,7 @@ TEST_CASE("Texture variety: no single scan exceeds 25% over a large cave area") 
     CHECK(checkedGroups >= 2);
 }
 
-TEST_CASE("Player mining reuse: dressMinedCell exposes ore glints and updates chunks deterministically") {
+TEST_CASE("Caves: Player mining reuse: dressMinedCell exposes ore glints and updates chunks deterministically") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
@@ -636,7 +635,7 @@ TEST_CASE("Player mining reuse: dressMinedCell exposes ore glints and updates ch
     CHECK(liveA.chunkVersion(targetX / kCaveChunkM, targetY / kCaveChunkM) > verBefore);
 }
 
-TEST_CASE("Performance and instance budget benchmark (256x256 tropical mountain)") {
+TEST_CASE("Caves: Performance and instance budget benchmark (256x256 tropical mountain)") {
     CaveRules rules;
     REQUIRE(loadCaveRules(kCaveTestRulesPath, kCaveTestPropsPath, rules));
 
