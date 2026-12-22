@@ -46,17 +46,16 @@ Poly Haven skies (CC0, previews only).
 
 ## No safety colours (sneed)
 
-The growth vat's yellow and black stripes are painted over with its own worn steel (`tools/lab_grave/unstripe.py`; colour, bumps and
-shine sheets only, the shape is untouched). The new file is in the project files, `qkc8rh/models/GrowthVat/GrowthVat.glb`, and
-**replaces** `Rim3D_Codex\GrowthVat\GrowthVat.glb` on the PC. The model brief `tools/codex_assets/_common.md` no longer allows stripes.
+24 lab buildings had yellow and black stripes, warning signs or safety yellow panels; all are repainted by `tools/lab_grave/unstripe.py`.
+Narrow yellow takes the dark paint beside it, broad yellow (drums, hoppers, panels) becomes a dull paint; scratches, chips and rust stay.
+Only the colour and shine sheets change, checked byte for byte: shape, parts, bumps and glow are the same.
 
-Still striped, files only on the PC (off on 12-22), so not repainted:
-
-- Seen in their pictures: MultiAnalyzer, BiosculpterPod (step), NeuralSupercharger, MechGestator, SubcoreEncoder.
-- Not seen, no picture in the cloud, brief asked for stripes: HoldingPlatform, ToxifierGenerator.
-- Not seen, no picture in the cloud: MechRecharger, GeneAssembler, GeneExtractor, SubcoreSoftscanner, SubcoreRipscanner, MechBooster,
-  GeneBank, CryptosleepCasket, SerumCentrifuge, OxygenPump, OrbitalScanner, BandNode, WastepackAtomizer, SleepAccelerator, VacBarrier,
-  ShipLandingBeacon, Autobong.
-- Clean in their pictures: DrugLab, SimpleResearchBench, HiTechResearchBench.
-
-To do one: fetch its GLB, measure the striped patches on its colour sheet, add a line to PATCHES in `unstripe.py`, run it, look at it.
+- Repainted: Autobong, BandNode, BiosculpterPod, CryptosleepCasket, GeneAssembler, GeneBank, GeneExtractor, GrowthVat, HoldingPlatform,
+  MechBooster, MechGestator, MechRecharger, MultiAnalyzer, NeuralSupercharger, OrbitalScanner, OxygenPump, SerumCentrifuge,
+  ShipLandingBeacon, SubcoreEncoder, SubcoreRipscanner, SubcoreSoftscanner, ToxifierGenerator, VacBarrier, WastepackAtomizer.
+- Clean already: DrugLab, SimpleResearchBench, HiTechResearchBench (by their pictures), SleepAccelerator.
+- Left on purpose: lamps and screens, serum in vials, copper and orange cables, the red arm of the ripscanner, red stop buttons.
+- The new files are `<Name>_NoStripes.glb`, to lie beside the old `<Name>.glb` in `Rim3D_Codex\<Name>\`. `"file"` in `assets/codex_art.json`
+  (prep) names them; `codex_prep.py` uses the old file while the new one is missing.
+- The model brief `tools/codex_assets/_common.md` no longer allows stripes. Buildings outside the lab were not looked at.
+- See many models at once: `python3 tools/lab_grave/turntable.py -- <out> 20 <glb>...`.
