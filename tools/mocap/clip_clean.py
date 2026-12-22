@@ -185,7 +185,8 @@ def mocapHold(arm, first, n, plan, hold):
       climbing up:  {"bone", "from"}: the foot stays where it is at "from", to the end.
       getting down: {"bone", "to", "height", "land"}: the foot stays "height" metres up until "to", then the body comes
                     down and is back on the solver's floor at "land".
-      "rise": [t0, t1, metres]: raised this much more between t0 and t1 (a higher saddle than the video's)."""
+      "shift": [t0, t1, x, y, z]: moved this much more, eased in between t0 and t1 (a higher saddle than the video's,
+                    or landing further from the horse)."""
     scene = bpy.context.scene
     bone = next(pb for pb in arm.pose.bones if pb.name.endswith(hold["bone"]))
     foot = []
@@ -206,9 +207,9 @@ def mocapHold(arm, first, n, plan, hold):
                 w = min(1.0, (i - k) / FPS / max(1e-6, hold["land"] - hold["to"]))
                 move = move * (1.0 - w * w)
             moves.append(move)
-    if "rise" in hold:
-        t0, t1, metres = hold["rise"]
-        moves = [m + Vector((0.0, 0.0, metres * mocapEase(i / FPS, t0, t1))) for i, m in enumerate(moves)]
+    if "shift" in hold:
+        t0, t1, *by = hold["shift"]
+        moves = [m + Vector(by) * mocapEase(i / FPS, t0, t1) for i, m in enumerate(moves)]
     return moves
 
 
