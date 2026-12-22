@@ -317,23 +317,33 @@ bool Pathfinder::loadState(PathSavedState state, std::string& error) {
     phase_ = Phase::Idle;
     activeWork_ = 0;
 
-    // Redo the half-done search: the same request, map and amount of work give the same state.
     if (state.activeWork > 0) {
         const Request& front = requests_[queue_.front()];
-        if (!map_.inBounds(front.start) || !map_.inBounds(front.goal) || !beginSearch(front.start, front.goal, front.avoid)) {
+        if (!map_.inBounds(front.start) || !map_.inBounds(front.goal)) {
             error = "the save has a path search the map can't have";
             return false;
         }
-        int64_t work = 0;
-        if (runSearch(work, state.activeWork) != Outcome::Running || work != state.activeWork) {
-            // Something it pays for changed while it ran (a tree grew a little): it starts again.
-            phase_ = Phase::Idle;
-            work = 0;
-        }
-        activeWork_ = work;
     }
+    redoWork_ = state.activeWork;
     stats_ = PathStats{};
     return true;
+}
+
+void Pathfinder::redoSearch() {
+    // The same request, map and amount of work give the same state.
+    const int64_t wanted = redoWork_;
+    redoWork_ = 0;
+    if (wanted <= 0 || queue_.empty()) {
+        return;
+    }
+    const Request& front = requests_[queue_.front()];
+    int64_t work = 0;
+    if (beginSearch(front.start, front.goal, front.avoid) && runSearch(work, wanted) == Outcome::Running && work == wanted) {
+        activeWork_ = work;
+    } else {
+        phase_ = Phase::Idle;  // something it pays for changed while it ran (a tree grew a little): it starts again
+    }
+    stats_ = PathStats{};
 }
 
 bool Pathfinder::findPath(CellPos start, CellPos goal, std::vector<CellPos>& out, FactionId avoid) {
