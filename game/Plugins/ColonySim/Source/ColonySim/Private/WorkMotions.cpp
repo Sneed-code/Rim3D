@@ -76,7 +76,8 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.exit = book.takeOf(def.text("exit"));
         m.partner = book.takeOf(def.text("partner"));
         m.pose = def.flag("pose");
-        if (m.main < 0 && m.enter < 0 && !m.pose && def.count("variants") == 0) {
+        m.older = def.flag("older");
+        if (m.main < 0 && m.enter < 0 && !m.pose && !m.older && def.count("variants") == 0) {
             continue;  // its clip is not there
         }
         m.once = def.flag("once");
@@ -105,10 +106,15 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.activities = motionIds(defs, def, "activities", "RecreationActivities");
         m.talks = motionIds(defs, def, "talks", "Interactions");
         m.breaks = motionIds(defs, def, "breaks", "MentalBreaks");
+        m.hediffs = motionIds(defs, def, "hediffs", "Hediffs");
+        m.fromSeverity = static_cast<float>(def.number("fromSeverity", 0.0));
+        m.every = static_cast<int>(def.integer("every", 0));
+        m.when = def.text("when");
         // A list that names nothing this game has must not turn into "any".
         if ((m.at.empty() && def.count("at") > 0) || (m.activities.empty() && def.count("activities") > 0) ||
             (m.talks.empty() && def.count("talks") > 0) || (m.breaks.empty() && def.count("breaks") > 0) ||
-            (m.jobs.empty() && def.count("jobs") > 0)) {
+            (m.jobs.empty() && def.count("jobs") > 0) ||
+            (m.hediffs.empty() && def.count("hediffs") > 0)) {
             continue;
         }
         m.seated = motionTri(def, "seated");
@@ -118,6 +124,7 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.self = motionTri(def, "self");
         m.low = motionTri(def, "low");
         m.tight = motionTri(def, "tight");
+        m.talking = motionTri(def, "talking");
         m.sideways = static_cast<float>(def.number("sideways", 0.0));
         book.motions.push_back(std::move(m));
     }
@@ -176,7 +183,7 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
         }
         if (!motionHas(m.at, ask.at) || !motionHas(m.activities, ask.activity) || !motionIs(m.seated, ask.seated) || !motionIs(m.bed, ask.bed) ||
             !motionIs(m.high, ask.high) || !motionIs(m.self, ask.self) || !motionIs(m.low, ask.low) ||
-            !motionIs(m.tight, ask.tight)) {
+            !motionIs(m.tight, ask.tight) || !motionIs(m.talking, ask.talking)) {
             continue;
         }
         if (!m.variants.empty()) {
@@ -184,6 +191,15 @@ const WorkMotion* MotionBook::solo(const MotionAsk& ask) const {
             return pick == 0 ? &m : &motions[static_cast<size_t>(m.variants[pick - 1])];
         }
         return &m;
+    }
+    return nullptr;
+}
+
+const WorkMotion* MotionBook::during(const char* when) const {
+    for (const WorkMotion& m : motions) {
+        if (m.main >= 0 && m.when == when) {
+            return &m;
+        }
     }
     return nullptr;
 }
@@ -295,6 +311,10 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
     const float span = std::max(0.1f, end - from);
     const bool seamless = mainTake >= 0 && book.takes[static_cast<size_t>(mainTake)].loop && from <= 0.0f && end >= length(mainTake) - 0.001f;
 
+    const bool synced = syncSeconds >= 0.0f;
+    const float t = std::max(0.0f, syncSeconds) * wanted->rate;
+    const float syncAt = seamless ? std::fmod(t, span) : from + std::min(t, span);  // once, then held: the talk is over by then
+
     if (def_ != wanted->def) {
         // Sitting or lying down is played once, by a pawn seen coming to it; one already sitting (a new motion on the
         // same seat) or first drawn at its work goes straight in.
@@ -305,7 +325,7 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         if (wanted->enter >= 0 && !first && !settled) {
             start(Part::Enter, wanted->enter, 0.0f, wanted->fadeIn);
         } else if (mainTake >= 0) {
-            start(Part::Main, mainTake, from, first ? 0.0f : wanted->fadeIn);
+            start(Part::Main, mainTake, synced ? syncAt : from, first ? 0.0f : wanted->fadeIn);
         } else {
             start(Part::Main, -1, 0.0f, wanted->fadeIn);
         }
@@ -316,16 +336,15 @@ MotionTrack::Frame MotionTrack::step(const MotionBook& book, const WorkMotion* w
         // Into the main clip a moment before the end, so the blend runs over the last of the movement.
         const float blend = mainTake < 0 ? std::min(0.8f, length(frame_.take) * 0.25f) : std::min(0.25f, length(frame_.take) * 0.25f);
         if (frame_.time >= length(frame_.take) - blend) {
-            start(Part::Main, mainTake, from, blend);
+            start(Part::Main, mainTake, synced ? syncAt : from, blend);
         }
         return frame_;
     }
     if (mainTake < 0) {
         return frame_;
     }
-    if (syncSeconds >= 0.0f && side != MotionSide::Solo) {
-        const float t = syncSeconds * wanted->rate;
-        frame_.time = seamless ? std::fmod(t, span) : from + std::min(t, span);  // once, then held: the talk is over by then
+    if (synced) {
+        frame_.time = syncAt;
         return frame_;
     }
     frame_.time += dt * wanted->rate;

@@ -5,7 +5,7 @@ tools/codex_prep.py reads like a Codex model. Runs on sneed's PC (needs the netw
   python tools/polyhaven_models.py <Rim3D_Codex folder> [name ...]
 
 For each model: <folder>/<name>/src/<id>_2k.gltf (+ textures), then <folder>/<name>/<name>.glb (Blender import/export,
-textures embedded; a "handle" turns a tool to lie in the fist) and <name>/preview_34.png, a quick look. Models already done (the .glb exists) are skipped.
+textures embedded; a "handle" turns a tool to lie in the fist, a "neck" an instrument) and <name>/preview_34.png, a quick look. Models already done (the .glb exists) are skipped.
 """
 import json, os, shutil, subprocess, sys, urllib.request
 from pathlib import Path
@@ -46,7 +46,7 @@ def blender_exe():
 
 CONVERT = r'''
 import bpy, sys, math, mathutils
-gltf, glb, png, handle = sys.argv[sys.argv.index("--") + 1:]
+gltf, glb, png, handle, neck = sys.argv[sys.argv.index("--") + 1:]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=gltf)
 if handle:
@@ -59,6 +59,15 @@ if handle:
         o.data = o.data.copy()
         o.data.transform(place @ o.matrix_world)
     for o in tool:
+        o.parent = None
+        o.matrix_world = mathutils.Matrix.Identity(4)
+if neck:
+    # An instrument standing on its end, strings to -Y: where it is strummed at the origin, the neck along +X, the strings to +Z.
+    up, front, scale = (float(v) for v in neck.split(","))
+    place = mathutils.Matrix.Scale(scale, 4) @ mathutils.Matrix(((0, 0, 1, 0), (-1, 0, 0, 0), (0, -1, 0, 0), (0, 0, 0, 1))) @ mathutils.Matrix.Translation((0, front, -up))
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        o.data = o.data.copy()
+        o.data.transform(place @ o.matrix_world)
         o.parent = None
         o.matrix_world = mathutils.Matrix.Identity(4)
 bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB")
@@ -101,7 +110,8 @@ def main():
         gltf = download(m["id"], folder / "src", m.get("res", "2k"))
         subprocess.run([blender, "-b", "--factory-startup", "-P", str(script), "--", str(gltf), str(glb),
                         str(folder / "preview_34.png"),
-                        ",".join(str(m["handle"][k]) for k in ("gripFromTop", "scale")) if "handle" in m else ""], check=True)
+                        ",".join(str(m["handle"][k]) for k in ("gripFromTop", "scale")) if "handle" in m else "",
+                        ",".join(str(m["neck"][k]) for k in ("strumUp", "stringsOut", "scale")) if "neck" in m else ""], check=True)
         (folder / "README.md").write_text(f"Poly Haven '{m['id']}' (CC0, https://polyhaven.com/a/{m['id']}), 2k glTF, "
                                           f"converted by tools/polyhaven_models.py.\n")
     print("polyhaven done")

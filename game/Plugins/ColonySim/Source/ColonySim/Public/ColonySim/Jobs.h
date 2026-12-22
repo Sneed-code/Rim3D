@@ -410,6 +410,8 @@ public:
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed
     // when there is a free slot in it, and two colonists who are not partners never share a bed (docs/design/lovin.md).
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }
+    // Whether the colony is in trouble now (the sim answers: a raid alarm, a fire at home): nobody lingers getting out of bed.
+    void setEmergency(std::function<bool()> emergency) { emergency_ = std::move(emergency); }
     // Harems (docs/design/lovin.md): called before a pawn finds its bed (the beds swap for tonight's turn), and which free
     // beds a pawn picks first whatever the distance (a harem woman: the beds in her man's room).
     void setBeforeFindBed(std::function<void(Entity)> before) { beforeFindBed_ = std::move(before); }
@@ -806,6 +808,7 @@ private:
     bool makeRecreationJob(Entity pawn, Job& out, float playUntil);
     bool recreationSpot(Entity pawn, const RecreationActivity& activity, Job& out);
     bool strollCell(Entity pawn, CellPos& out, bool wander);
+    bool fishingCell(Entity pawn, CellPos& out);
     bool isOutdoorsCell(CellPos cell) const;
     int recreationUsers(Entity building, Entity except) const;
     bool failCheckRecreate(Entity pawn, Job& job, std::string& why);
@@ -1033,6 +1036,7 @@ private:
     std::function<bool(Entity)> animalGate_;
     std::function<bool(Entity)> pauseGate_;
     std::function<Entity(Entity)> partnerOf_;
+    std::function<bool()> emergency_;
     std::function<void(Entity)> beforeFindBed_;
     std::function<bool(Entity, Entity)> bedPreferred_;
     InspirationSystem* inspirations_ = nullptr;

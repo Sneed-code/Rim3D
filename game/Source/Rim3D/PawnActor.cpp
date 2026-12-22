@@ -5016,7 +5016,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && !Now.drafted && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -5235,7 +5235,7 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 		Wanted = nullptr;  // UWorkToolSubsystem's, with the tool in the fist
 	}
 	// Up and off, called to arms, hurt or thrown: out of the clip by a blend, no getting up played.
-	const bool bMustLeave = !bMayPlay || GroundSpeed >= PawnActionMaxSpeed || Now.drafted || Now.fighting || Now.motionClip.valid() ||
+	const bool bMustLeave = !bMayPlay || GroundSpeed >= PawnActionMaxSpeed || (Now.drafted && !Now.sheltering) || Now.fighting || Now.motionClip.valid() ||
 		WorkLoopClip.IsValid();
 	const uint32 Before = MotionTrack.now().serial;
 	const colony::MotionTrack::Frame Frame = MotionTrack.step(Book, Wanted, View ? static_cast<colony::MotionSide>(View->side) : colony::MotionSide::Solo,

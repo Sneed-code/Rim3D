@@ -1434,6 +1434,55 @@
       "loop": false,
       "comment": "Video mocap (omni_76_hand_over, 8.5 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
       "source": "project files Mocap/clean/HandOver/HandOver.fbx"
+    },
+    {
+      "name": "SofaSit",
+      "fbx": "game/Saved/Mocap/SofaSit/SofaSit.fbx",
+      "loop": true,
+      "comment": "Sits back at ease, hands in the lap, shifting a little. Cut by tools/mocap/game_prep.py from PairSitOnBed 1.2-2.0 s, PairSitOnBed 2.0-1.2 s backwards.",
+      "source": "project files Mocap/clean/SofaSit/SofaSit.fbx"
+    },
+    {
+      "name": "SofaWatch",
+      "fbx": "game/Saved/Mocap/SofaWatch/SofaWatch.fbx",
+      "loop": true,
+      "comment": "Watches television: sits at ease, then leans in with the remote. Cut by tools/mocap/game_prep.py from PairSitOnBed 1.2-2.0 s, PairSitOnBed 2.0-1.2 s backwards, WatchTv 0.0-1.4 s.",
+      "source": "project files Mocap/clean/SofaWatch/SofaWatch.fbx"
+    },
+    {
+      "name": "ResearchLong",
+      "fbx": "game/Saved/Mocap/ResearchLong/ResearchLong.fbx",
+      "loop": true,
+      "comment": "Works at a desk and now and then stretches. Cut by tools/mocap/game_prep.py from ResearchDesk 0.0-end s, ResearchDesk 0.0-end s, ResearchDesk 0.0-end s, StretchAtDesk 0.0-end s.",
+      "source": "project files Mocap/clean/ResearchLong/ResearchLong.fbx"
+    },
+    {
+      "name": "SewLong",
+      "fbx": "game/Saved/Mocap/SewLong/SewLong.fbx",
+      "loop": true,
+      "comment": "Sews and now and then holds the cloth up to look at it. Cut by tools/mocap/game_prep.py from SewCloth 0.0-end s, SewCloth 0.0-end s, SewCloth 0.0-end s, HoldUpCloth 0.0-end s.",
+      "source": "project files Mocap/clean/SewLong/SewLong.fbx"
+    },
+    {
+      "name": "SmithLong",
+      "fbx": "game/Saved/Mocap/SmithLong/SmithLong.fbx",
+      "loop": true,
+      "comment": "Hammers at the anvil and now and then cools the metal. Cut by tools/mocap/game_prep.py from SmithAnvil 0.0-end s, SmithAnvil 0.0-end s, SmithAnvil 0.0-end s, Quench 0.0-end s.",
+      "source": "project files Mocap/clean/SmithLong/SmithLong.fbx"
+    },
+    {
+      "name": "LiftWounded",
+      "fbx": "game/Saved/Mocap/LiftWounded/LiftWounded.fbx",
+      "loop": false,
+      "comment": "Down on a knee beside the wounded, takes hold and stands up with them. Cut by tools/mocap/game_prep.py from PairRescueCarry 1.9-5.6 s.",
+      "source": "project files Mocap/clean/LiftWounded/LiftWounded.fbx"
+    },
+    {
+      "name": "PairCuddleB",
+      "fbx": "game/Saved/Mocap/PairCuddleB/PairCuddleB.fbx",
+      "loop": true,
+      "comment": "One of the pair PairCuddle, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairCuddlePartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairCuddleB/PairCuddleB.fbx"
     }
   ],
   "sets": [

@@ -135,6 +135,10 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 	{
 		return EWork::None;
 	}
+	if (View.motionTool)
+	{
+		return EWork::Held;
+	}
 	if (View.felling)
 	{
 		return EWork::Fell;
@@ -280,6 +284,7 @@ UStaticMesh* UWorkToolSubsystem::ToolMesh(const colony::ThingView& View, EWork W
 		case EWork::Dig:
 		case EWork::Sweep:
 		case EWork::None:
+		case EWork::Held:
 		case EWork::HandTool:
 			return nullptr;
 		default:
@@ -400,6 +405,63 @@ UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& 
 	return Mesh;
 }
 
+bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::ThingView& View, UStaticMesh*& OutMesh, FTransform& Fist)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	const USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(Actor);
+	if (!Bridge || !Pawns || !Mesh || View.motion < 0)
+	{
+		return false;
+	}
+	const std::vector<colony::MotionView>& Motions = Bridge->GetCurrentSnapshot().motions;
+	const colony::MotionView* At = static_cast<size_t>(View.motion) < Motions.size() ? &Motions[static_cast<size_t>(View.motion)] : nullptr;
+	const colony::WorkMotion* Motion = At ? Pawns->GetMotionBook().find(At->def) : nullptr;
+	if (!Motion || Actor.GetMotionTrack().playing() != Motion->def || !Actor.GetMotionTrack().atMain() || !Pawns->GetMotionClip(Motion->main))
+	{
+		return false;
+	}
+	float TipCm = 0.0f;
+	OutMesh = MotionToolMesh(Motion->tool, TipCm);
+	FTransform Other;
+	if (!OutMesh || !HoldDraw::BladeFrame(Mesh, true, Fist) || !HoldDraw::BladeFrame(Mesh, false, Other))
+	{
+		return false;
+	}
+	const colony::Def* Tools = Bridge->GetDefs() ? Bridge->GetDefs()->find("Rules", "WorkTools") : nullptr;
+	const std::string Name = "motionTools." + Motion->tool;
+	const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
+	const FVector Grip = Fist.GetLocation();
+	if (Tools && Tools->text((Name + ".hold").c_str()) == "across")
+	{
+		// An instrument: strummed at the right hand, its neck to the left one, the strings out from the body.
+		const FVector Neck = (Other.GetLocation() - Grip).GetSafeNormal();
+		if (Neck.IsNearlyZero())
+		{
+			return false;
+		}
+		Fist = FTransform(FRotationMatrix::MakeFromXZ(Neck, Forward + FVector(0.0, 0.0, 0.25)).ToQuat(), Grip);
+		return true;
+	}
+	// A rod, out over the water at a slant; tipped up or down so that the float on its line lies on the water. The model's
+	// line hangs straight down when the rod is at `slant`.
+	const float Slant = Tools ? static_cast<float>(Tools->number((Name + ".slant").c_str(), 30.0)) : 30.0f;
+	const float LineCm = Tools ? static_cast<float>(Tools->number((Name + ".lineM").c_str(), 0.0)) * 100.0f : 0.0f;
+	const double WaterZ = Mesh->GetComponentLocation().Z + static_cast<double>(At->seatM) * 100.0;
+	float Low = Slant - 18.0f;
+	float High = Slant + 18.0f;
+	for (int32 Step = 0; Step < 10; ++Step)
+	{
+		const float Mid = (Low + High) * 0.5f;
+		const double FloatZ = Grip.Z + TipCm * FMath::Sin(FMath::DegreesToRadians(Mid)) - LineCm * FMath::Cos(FMath::DegreesToRadians(Mid - Slant));
+		(FloatZ < WaterZ ? Low : High) = Mid;
+	}
+	const float Pitch = FMath::DegreesToRadians((Low + High) * 0.5f);
+	const FVector Along = Forward * FMath::Cos(Pitch) + FVector(0.0, 0.0, FMath::Sin(Pitch));
+	Fist = FTransform(FRotationMatrix::MakeFromXZ(Along, FVector::UpVector).ToQuat(), Grip);
+	return true;
+}
+
 const colony::WorkMotion* UWorkToolSubsystem::MotionFor(const colony::ThingView& View, EWork Work, UAnimSequence*& Clip)
 {
 	Clip = nullptr;
@@ -510,7 +572,7 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			}
 			// The tool in the right fist, the handle out of it the way a blade is held.
 			bool bFlip = false;
-			UStaticMesh* ToolShape = ToolMesh(View, Work, bFlip);
+			UStaticMesh* ToolShape = Work == EWork::Held ? nullptr : ToolMesh(View, Work, bFlip);
 			float TipCm = 0.0f;
 			if (Motion && !Motion->tool.empty())
 			{
@@ -519,7 +581,14 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			}
 			USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(*Actor);
 			FTransform Fist;
-			if (!ToolShape || !Mesh || !HoldDraw::BladeFrame(Mesh, true, Fist))
+			if (Work == EWork::Held)
+			{
+				if (!Mesh || !PlaceHeld(*Actor, View, ToolShape, Fist))
+				{
+					continue;
+				}
+			}
+			else if (!ToolShape || !Mesh || !HoldDraw::BladeFrame(Mesh, true, Fist))
 			{
 				continue;
 			}
@@ -553,8 +622,9 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			{
 				Slot->SetStaticMesh(ToolShape);
 			}
-			const FRotator Turn(GWorkAxePitch.GetValueOnGameThread(), GWorkAxeYaw.GetValueOnGameThread(),
-				GWorkAxeRoll.GetValueOnGameThread() + (bFlip ? 180.0f : 0.0f));
+			const FRotator Turn = Work == EWork::Held ? FRotator::ZeroRotator
+				: FRotator(GWorkAxePitch.GetValueOnGameThread(), GWorkAxeYaw.GetValueOnGameThread(),
+					GWorkAxeRoll.GetValueOnGameThread() + (bFlip ? 180.0f : 0.0f));
 			FTransform World = FTransform(Turn) * FTransform(Fist.GetRotation(), Fist.GetLocation());
 			World.SetScale3D(FVector::OneVector);
 			Slot->SetWorldTransform(World);
@@ -738,7 +808,7 @@ void UWorkToolSubsystem::EndWelder(FWeldKit& Kit)
 void UWorkToolSubsystem::KickUpDust(ASimPawnActor& Actor, EWork Work, bool bWelding, double Now)
 {
 	// Building, digging and mining throw up dust at the work in front of the pawn every second or so (sneed 2026-12-07).
-	if (Work == EWork::Fell || Work == EWork::HandTool || Work == EWork::Sweep || Work == EWork::None)
+	if (Work == EWork::Fell || Work == EWork::HandTool || Work == EWork::Held || Work == EWork::Sweep || Work == EWork::None)
 	{
 		return;
 	}

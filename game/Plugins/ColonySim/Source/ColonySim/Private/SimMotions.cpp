@@ -2,10 +2,13 @@
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
 #include "ColonySim/Grid.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/PawnCarry.h"
+#include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
@@ -25,14 +28,27 @@ constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this ma
 constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
 constexpr float kMotionSeatM = 0.45f;       // a seat without `visual.seatHeight`: a chair's usual height
 constexpr float kMotionBedM = 0.45f;        // a bed without `visual.sleepHeight`: its mattress's height (as Unreal's PawnSleepLiftCm)
+constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts over: whole loops of its 6.1667 s clip
 constexpr float kMotionStill = 1.0e-4f;     // metres per step
 
-// Fit to play an everyday motion: on its feet or in bed, and nothing more pressing under way.
-bool motionFree(const ThingView& v) {
-    return !v.dead && !v.downed && !v.knockedDown && !v.drafted && v.fightTarget == kNoEntity && !v.fighting && !v.cover.on && !v.hang.on &&
+// Its body is its own: on its feet or in bed, standing still, and no fight, climb, swim or hurt under way.
+bool motionAble(const ThingView& v) {
+    return !v.dead && !v.downed && !v.knockedDown && v.fightTarget == kNoEntity && !v.fighting && !v.cover.on && !v.hang.on &&
            !v.wallClimb && v.climb <= 0.0f && v.traverse.kind == TraverseKind::None && v.rollPhase == 0 && v.riding == 0 && !v.swimming &&
-           v.carriedBy == kNoEntity && v.carryingPawn == kNoEntity && !v.motionClip.valid() && !v.lovin && v.stunnedFor <= 0 &&
+           v.carriedBy == kNoEntity && !v.motionClip.valid() && !v.lovin && v.stunnedFor <= 0 &&
            std::fabs(v.vx) < kMotionStill && std::fabs(v.vy) < kMotionStill;
+}
+
+// Fit to play an everyday motion: that, not called up and with nobody on its back.
+bool motionFree(const ThingView& v) { return motionAble(v) && !v.drafted && v.carryingPawn == kNoEntity; }
+
+// How much it has of a drug's high, a hangover or a disease, whichever a motion asks about.
+float motionSeverity(const HealthSystem& health, Entity pawn, const std::vector<DefId>& hediffs) {
+    float most = 0.0f;
+    for (const DefId id : hediffs) {
+        most = std::max({most, health.environmentSeverity(pawn, id), health.diseaseSeverity(pawn, id)});
+    }
+    return most;
 }
 
 void motionFace(MotionView& out, float dx, float dy) {
@@ -67,15 +83,42 @@ void Sim::addMotions(Snapshot& out) const {
         const auto it = std::lower_bound(out.things.begin(), out.things.end(), e, [](const ThingView& v, Entity value) { return v.id < value; });
         return it != out.things.end() && it->id == e ? &*it : nullptr;
     };
-    const auto add = [&out](ThingView& v, const MotionView& motion) {
+    const auto add = [&out, this](ThingView& v, const MotionView& motionView) {
         v.motion = static_cast<int32_t>(out.motions.size());
-        out.motions.push_back(motion);
+        const WorkMotion* motion = motionBook_.find(motionView.def);
+        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty();
+        out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
 
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {
         ThingView* v = viewOf(entity);
-        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionFree(*v)) {
+        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionAble(*v)) {
+            continue;
+        }
+        if (v->carryingPawn != kNoEntity) {
+            // Getting a body up onto the back, or down off it: the one clip, forwards or backwards, as far as the sim is.
+            const bool lifting = v->carryPhase == static_cast<uint8_t>(CarryPhase::Lift);
+            const WorkMotion* carry = lifting || v->carryPhase == static_cast<uint8_t>(CarryPhase::Lay) ? motionBook_.during("carrying") : nullptr;
+            if (carry != nullptr && !v->drafted) {
+                const float end = carry->to > 0.0f ? carry->to : motionBook_.takes[static_cast<size_t>(carry->main)].seconds;
+                const float share = std::clamp(v->carryShare, 0.0f, 1.0f);
+                MotionView m;
+                m.def = carry->def;
+                m.sync = (lifting ? share : 1.0f - share) * (end - carry->from) / carry->rate;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (v->sheltering && !v->weapon.valid() && !reg.all_of<PlayerControl>(entity)) {
+            if (const WorkMotion* cower = motionBook_.during("sheltering")) {
+                MotionView m;
+                m.def = cower->def;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (!motionFree(*v)) {
             continue;
         }
         const Job& job = worker.job;
@@ -127,8 +170,104 @@ void Sim::addMotions(Snapshot& out) const {
                 continue;
             }
         }
-        if (!working && !rising && !v->mentalBreak.valid()) {
+        const bool idle = job.type == JobType::Wait && !v->mentalBreak.valid() && v->talkWith == kNoEntity && !played;
+        if (!working && !rising && !idle && !v->mentalBreak.valid()) {
             continue;
+        }
+
+        // Two who are together, side by side on one couch: close, facing the way it does.
+        if (working && !played && job.type == JobType::Recreate && v->partner != kNoEntity) {
+            const Worker* otherWorker = reg.valid(v->partner) ? reg.try_get<Worker>(v->partner) : nullptr;
+            ThingView* o = otherWorker != nullptr && looksOf(v->partner) != nullptr ? viewOf(v->partner) : nullptr;
+            const WorkMotion* couple = motionBook_.during("couple");
+            const CellPos mine = cellOf(reg.get<Position>(entity));
+            if (couple != nullptr && o != nullptr && o->motion < 0 && motionFree(*o) && otherWorker->job.type == JobType::Recreate &&
+                jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id) && o->level == v->level) {
+                const CellPos theirs = cellOf(reg.get<Position>(o->id));
+                const Entity couch = map_.inBounds(mine) ? map_.buildingAt(mine) : kNoEntity;
+                const Footprint* f = couch != kNoEntity && map_.inBounds(theirs) && theirs != mine && map_.buildingAt(theirs) == couch
+                                         ? reg.try_get<Footprint>(couch)
+                                         : nullptr;
+                const Def* seat = f != nullptr ? &defs_->get(defOf(couch)) : nullptr;
+                if (seat != nullptr && seat->flag("building.isSittable")) {
+                    const auto placeOf = [&](CellPos c, float& x, float& y) {
+                        float lx = 0.0f;
+                        float ly = 0.0f;
+                        footprintLocal(f->rect(), f->sizeX, f->sizeY, f->rotation, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, lx, ly);
+                        footprintPoint(f->rect(), f->sizeX, f->sizeY, f->rotation, lx, static_cast<float>(f->sizeY) * 0.5f, x, y);
+                    };
+                    float vx = 0.0f;
+                    float vy = 0.0f;
+                    float ox = 0.0f;
+                    float oy = 0.0f;
+                    placeOf(mine, vx, vy);
+                    placeOf(theirs, ox, oy);
+                    float fx = 0.0f;
+                    float fy = 0.0f;
+                    motionAlong(*f, 1.0f, fx, fy);
+                    const float height = (bodyHeightM(v->id) + bodyHeightM(o->id)) * 0.5f / motionBook_.bodyHeightM;
+                    // Whichever way round the clip's two look out from the couch.
+                    ThingView* lead = v;
+                    ThingView* partner = o;
+                    PairPlace place = placePair(*couple, vx, vy, ox, oy, height, kMotionPairStep);
+                    if (place.leadFaceX * fx + place.leadFaceY * fy < 0.0f) {
+                        lead = o;
+                        partner = v;
+                        place = placePair(*couple, ox, oy, vx, vy, height, kMotionPairStep);
+                    }
+                    if (place.ok) {
+                        MotionView a;
+                        a.def = couple->def;
+                        a.with = partner->id;
+                        a.side = static_cast<uint8_t>(MotionSide::Lead);
+                        a.placed = true;
+                        a.x = place.leadX;
+                        a.y = place.leadY;
+                        a.faceX = place.leadFaceX;
+                        a.faceY = place.leadFaceY;
+                        a.seatM = static_cast<float>(seat->number("visual.seatHeight", static_cast<double>(kMotionSeatM)));
+                        a.sync = static_cast<float>(time_.steps % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+                        MotionView b = a;
+                        b.with = lead->id;
+                        b.side = static_cast<uint8_t>(MotionSide::Partner);
+                        b.x = place.partnerX;
+                        b.y = place.partnerY;
+                        b.faceX = place.partnerFaceX;
+                        b.faceY = place.partnerFaceY;
+                        add(*lead, a);
+                        add(*partner, b);
+                        continue;
+                    }
+                }
+            }
+        }
+
+        // Standing about with too much drink or bad food in it: swaying, or sick now and then.
+        if (idle) {
+            const WorkMotion* ill = nullptr;
+            for (const WorkMotion& w : motionBook_.motions) {
+                if (w.hediffs.empty() || w.main < 0 || motionSeverity(*health_, entity, w.hediffs) < std::max(0.001f, w.fromSeverity)) {
+                    continue;
+                }
+                if (w.every > 0) {
+                    const int64_t at = (time_.steps + static_cast<int64_t>((static_cast<uint32_t>(entity) * 2654435761u) >> 12)) % w.every;
+                    const float seconds = motionBook_.takes[static_cast<size_t>(w.main)].seconds / w.rate;
+                    if (at >= static_cast<int64_t>(seconds * static_cast<float>(kStepsPerRealSecondAt1x))) {
+                        continue;
+                    }
+                }
+                ill = &w;
+                break;
+            }
+            if (ill != nullptr) {
+                MotionView m;
+                m.def = ill->def;
+                add(*v, m);
+                continue;
+            }
+            if (!working) {
+                continue;
+            }
         }
 
         MotionAsk ask;
@@ -138,6 +277,7 @@ void Sim::addMotions(Snapshot& out) const {
         ask.mentalBreak = v->mentalBreak;
         ask.activity = job.type == JobType::Recreate ? job.activity : DefId{};
         ask.high = v->workHigh;
+        ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
         ask.who = static_cast<uint32_t>(entity);
         MotionView m;
         m.x = v->x;
@@ -200,6 +340,11 @@ void Sim::addMotions(Snapshot& out) const {
             footprintPoint(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, lx, static_cast<float>(underAt->sizeY) * 0.5f, m.x, m.y);
             motionAlong(*underAt, 1.0f, m.faceX, m.faceY);
             if (underDef->flag("visual.seatAnyWay")) {
+                if (target != kNoEntity && target != under && reg.all_of<Footprint>(target)) {
+                    const CellRect r = reg.get<Footprint>(target).rect();  // what it watches, unless a table is beside it
+                    motionFace(m, static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f - v->x,
+                               static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f - v->y);
+                }
                 for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
                     const Dir8Step st = dir8Step(dir);
                     const CellPos c{here.x + st.dx, here.y + st.dy, here.level};
@@ -232,6 +377,15 @@ void Sim::addMotions(Snapshot& out) const {
             } else if (job.cell.level == here.level && job.type != JobType::Wait) {
                 tx = static_cast<float>(job.cell.x) + 0.5f;
                 ty = static_cast<float>(job.cell.y) + 0.5f;
+            }
+            int castX = 0;
+            int castY = 0;
+            if (ask.activity.valid() && defs_->get(ask.activity).flag("waterside") && fishingWay(map_, here, castX, castY)) {
+                const CellPos water{here.x + castX * 2, here.y + castY * 2, here.level};
+                const float feet = map_.hasDeck(here) ? map_.deckHeight(here) : map_.heightAt(v->x, v->y, here.level);
+                tx = v->x + static_cast<float>(castX);
+                ty = v->y + static_cast<float>(castY);
+                m.seatM = map_.waterSurface(water) - feet;
             }
             motionFace(m, tx - v->x, ty - v->y);
             m.placed = true;

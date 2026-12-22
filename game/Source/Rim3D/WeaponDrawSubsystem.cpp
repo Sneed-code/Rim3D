@@ -2291,6 +2291,12 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	// A body on the back: bent forward under it (docs/design/weapon-hold.md, "Carrying a body").
 	// Deep over the lift and the lay, a steady lean between (pawn-carry.md).
 	float Bend = UBodyCarrySubsystem::CarrierBend(View);
+	if (View.carryingPawn != colony::kNoEntity && View.motion >= 0 && Actor.GetMotionTrack().atMain())
+	{
+		// The captured lift bends the body itself: only the lean under the weight goes on top, more the higher the load is.
+		const float Up = View.carryPhase == 1 ? View.carryShare : 1.0f - View.carryShare;
+		Bend *= FMath::SmoothStep(0.55f, 1.0f, Up);
+	}
 	// Through a finisher: bent over the body on the ground, most at the blow (sneed 2026-11-20).
 	const std::vector<colony::MeleeFinisher>& Finishers = Bridge->GetSim() ? Bridge->GetSim()->melee().rules().finishers : std::vector<colony::MeleeFinisher>{};
 	if (View.meleeFinisher != 0 && static_cast<size_t>(View.meleeFinisher) <= Finishers.size() && !View.downed && Bridge->GetSim() &&

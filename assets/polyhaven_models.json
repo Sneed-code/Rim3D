@@ -52,6 +52,15 @@
         "gripFromTop": 0.12,
         "scale": 1.12
       }
+    },
+    {
+      "name": "Tool_Ukulele",
+      "id": "Ukulele_01",
+      "neck": {
+        "strumUp": 0.13,
+        "stringsOut": 0.024,
+        "scale": 1.7
+      }
     }
   ]
 }

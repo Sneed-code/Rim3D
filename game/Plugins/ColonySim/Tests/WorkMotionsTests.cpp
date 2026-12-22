@@ -1,10 +1,14 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
@@ -402,5 +406,200 @@ TEST_CASE("Getting up: a rested sleeper sits up and stands before it leaves its 
             CHECK(rising <= 1);
         }
         CHECK(reg.get<Health>(pawn).rest == RestKind::Ground);
+    }
+}
+
+TEST_CASE("Getting up: an alarm or a fire at home gets a sleeper out of bed at once, half up or not") {
+    auto sim = motionSim();
+    const Entity bed = sim->things().spawn("Bed", CellPos{20, 20, 0});
+    entt::registry& reg = sim->things().registry();
+    const Entity pawn = motionPawn(*sim, CellPos{20, 20, 0});
+    sim->step();
+    reg.get_or_emplace<Bed>(bed).owners.push_back(pawn);
+    const auto startRising = [&] {
+        Needs& needs = reg.get_or_emplace<Needs>(pawn);
+        needs.food = 1.0f;
+        needs.rest = 1.0f;
+        Job& job = motionJobOf(*sim, pawn, JobType::LayDown, kLayDownLieStep + 1);
+        job.thing = bed;
+        job.cell = CellPos{20, 20, 0};
+        job.until = 1;
+    };
+    startRising();
+    sim->stepMany(20);
+    CHECK(jobIsRising(reg.get<Worker>(pawn).job));
+    sim->submit(SoundAlarmCommand{true});
+    sim->stepMany(3);
+    CHECK(sim->raids().state().alarm);
+    CHECK_FALSE(jobIsRising(reg.get<Worker>(pawn).job));
+
+    // The same for whoever isn't called up (a medic, one who ignores alarms): the job itself asks.
+    auto calm = motionSim();
+    const Entity cot = calm->things().spawn("Bed", CellPos{20, 20, 0});
+    const Entity medic = motionPawn(*calm, CellPos{20, 20, 0});
+    calm->step();
+    entt::registry& own = calm->things().registry();
+    own.get_or_emplace<Bed>(cot).owners.push_back(medic);
+    own.get_or_emplace<Needs>(medic).food = 1.0f;
+    bool trouble = false;
+    calm->jobs().setEmergency([&trouble] { return trouble; });
+    Job& job = motionJobOf(*calm, medic, JobType::LayDown, kLayDownLieStep + 1);
+    job.thing = cot;
+    job.cell = CellPos{20, 20, 0};
+    job.until = 1;
+    calm->stepMany(20);
+    CHECK(jobIsRising(own.get<Worker>(medic).job));
+    trouble = true;
+    calm->stepMany(2);
+    CHECK_FALSE(jobIsRising(own.get<Worker>(medic).job));
+
+    // A fire at home, far from the bed: nobody stretches first. One out in the wild doesn't hurry anyone.
+    for (const bool atHome : {false, true}) {
+        auto night = motionSim();
+        const Entity bunk = night->things().spawn("Bed", CellPos{20, 20, 0});
+        const Entity sleeper = motionPawn(*night, CellPos{20, 20, 0});
+        night->step();
+        entt::registry& theirs = night->things().registry();
+        theirs.get_or_emplace<Bed>(bunk).owners.push_back(sleeper);
+        theirs.get_or_emplace<Needs>(sleeper).food = 1.0f;
+        night->fire().setHome(CellRect{40, 40, 5, 5, 0}, true);
+        CHECK(night->fire().ignite(atHome ? CellPos{42, 42, 0} : CellPos{55, 55, 0}, 1.0f, true));
+        Job& up = motionJobOf(*night, sleeper, JobType::LayDown, kLayDownLieStep + 1);
+        up.thing = bunk;
+        up.cell = CellPos{20, 20, 0};
+        up.until = 1;
+        night->stepMany(20);
+        CHECK(jobIsRising(theirs.get<Worker>(sleeper).job) != atHome);
+    }
+}
+
+TEST_CASE("Everyday motions: too much to drink sways, bad food comes up now and then, both only while idle") {
+    auto sim = motionSim();
+    const Entity pawn = motionPawn(*sim, CellPos{20, 20, 0});
+    sim->step();
+    Snapshot snap;
+    motionJobOf(*sim, pawn, JobType::Wait);
+    sim->writeSnapshot(snap);
+    CHECK(motionOf(snap, pawn) == nullptr);
+    const DefId beer = motionDefs()->idOf("Hediffs", "BeerHigh");
+    MOTION_REQUIRE(sim->health().setEnvironmentSeverity(pawn, beer, 0.3f));
+    sim->writeSnapshot(snap);
+    CHECK(motionOf(snap, pawn) == nullptr);  // only tipsy
+    sim->health().setEnvironmentSeverity(pawn, beer, 0.5f);
+    sim->writeSnapshot(snap);
+    CHECK(motionName(motionOf(snap, pawn)) == "Drunk");
+    motionJobOf(*sim, pawn, JobType::Ingest);
+    sim->writeSnapshot(snap);
+    CHECK(motionName(motionOf(snap, pawn)) == "EatOnFeet");
+
+    sim->health().setEnvironmentSeverity(pawn, beer, 0.0f);
+    sim->health().setEnvironmentSeverity(pawn, motionDefs()->idOf("Hediffs", "Hangover"), 1.0f);
+    int sick = 0;
+    for (int i = 0; i < 2700; i += 10) {
+        motionJobOf(*sim, pawn, JobType::Wait);
+        sim->writeSnapshot(snap);
+        sick += motionName(motionOf(snap, pawn)) == "BeingSick" ? 1 : 0;
+        sim->stepMany(10);
+        sim->health().setEnvironmentSeverity(pawn, motionDefs()->idOf("Hediffs", "Hangover"), 1.0f);
+    }
+    CHECK(sick >= 24);  // about 9 seconds of a minute and a half
+    CHECK(sick <= 30);
+}
+
+TEST_CASE("Everyday motions: a body goes up on the back forwards and down backwards, as far as the lift is") {
+    const MotionBook& book = motionTestBook();
+    const WorkMotion* lift = book.during("carrying");
+    MOTION_REQUIRE(lift != nullptr);
+    MotionTrack track;
+    track.step(book, nullptr, MotionSide::Solo, 0.03f, false);
+    CHECK(track.step(book, lift, MotionSide::Solo, 0.03f, false, 0.0f).time == doctest::Approx(lift->from));
+    CHECK(track.step(book, lift, MotionSide::Solo, 0.03f, false, 1.0f).time == doctest::Approx(lift->from + 1.0f));
+    const float end = book.takes[static_cast<size_t>(lift->main)].seconds;
+    CHECK(track.step(book, lift, MotionSide::Solo, 0.03f, false, 99.0f).time == doctest::Approx(end));
+    MotionTrack lay;
+    lay.step(book, nullptr, MotionSide::Solo, 0.03f, false);
+    CHECK(lay.step(book, lift, MotionSide::Solo, 0.03f, false, 99.0f).time == doctest::Approx(end));  // laying starts upright
+    CHECK(lay.atMain());
+}
+
+TEST_CASE("Everyday motions: two who are together sit close on their couch, facing out from it") {
+    for (const Rot4 rot : {Rot4::North, Rot4::East, Rot4::South, Rot4::West}) {
+        auto sim = motionSim();
+        const Entity couch = sim->things().spawn("Couch", CellPos{20, 20, 0}, 1, rot);
+        const CellRect rect = sim->things().registry().get<Footprint>(couch).rect();
+        const Entity a = motionPawn(*sim, CellPos{rect.minX, rect.minY, 0});
+        const Entity b = motionPawn(*sim, CellPos{rect.minX + rect.sizeX - 1, rect.minY + rect.sizeY - 1, 0});
+        for (const Entity e : {a, b}) {
+            Job& job = motionJobOf(*sim, e, JobType::Recreate);
+            job.activity = motionDefs()->idOf("RecreationActivities", "SocialRelax");
+            job.thing = job.chair = couch;
+        }
+        Snapshot snap;
+        sim->writeSnapshot(snap);
+        CHECK(motionName(motionOf(snap, a)) == "SitBack");
+        sim->things().registry().get_or_emplace<Social>(a).bonds.push_back(Bond{BondKind::Lover, b, 0});
+        sim->things().registry().get_or_emplace<Social>(b).bonds.push_back(Bond{BondKind::Lover, a, 0});
+        sim->writeSnapshot(snap);
+        const MotionView* ma = motionOf(snap, a);
+        const MotionView* mb = motionOf(snap, b);
+        MOTION_REQUIRE(ma != nullptr && mb != nullptr);
+        CHECK(motionName(ma) == "Cuddle");
+        CHECK(motionName(mb) == "Cuddle");
+        CHECK(ma->sync == mb->sync);
+        CHECK(ma->side != mb->side);
+        const float wantX[] = {0.0f, -1.0f, 0.0f, 1.0f};
+        const float wantY[] = {1.0f, 0.0f, -1.0f, 0.0f};
+        for (const MotionView* m : {ma, mb}) {
+            CHECK(m->faceX * wantX[static_cast<int>(rot)] + m->faceY * wantY[static_cast<int>(rot)] > 0.9f);
+            CHECK(m->seatM == doctest::Approx(0.41f));
+        }
+        CHECK(std::hypot(ma->x - mb->x, ma->y - mb->y) < 0.8f);
+    }
+}
+
+TEST_CASE("Everyday motions: a seat keeps its sitter through a talk, with no getting up in between") {
+    const MotionBook& book = motionTestBook();
+    const WorkMotion* sit = motionNamed("SitBack");
+    const WorkMotion* talk = motionNamed("SeatedTalk");
+    MOTION_REQUIRE(sit != nullptr && talk != nullptr);
+    MotionTrack track;
+    track.step(book, sit, MotionSide::Solo, 0.03f, false);
+    CHECK(track.atMain());
+    CHECK(track.step(book, talk, MotionSide::Solo, 0.03f, false).take == -1);  // the older gestures
+    const MotionTrack::Frame back = track.step(book, sit, MotionSide::Solo, 0.03f, false);
+    CHECK(back.part == MotionTrack::Part::Main);
+    CHECK(back.take == sit->main);
+    CHECK(track.step(book, nullptr, MotionSide::Solo, 0.03f, false).part == MotionTrack::Part::Exit);
+}
+
+TEST_CASE("Everyday motions: the angler faces the water, the rod in its hands and the float on the surface") {
+    auto sim = motionSim();
+    for (int y = 10; y < 30; ++y) {
+        for (int x = 23; x < 32; ++x) {
+            const_cast<Map&>(sim->map()).setTerrain(CellPos{x, y, 0}, Terrain::Water);
+        }
+    }
+    int dx = 0;
+    int dy = 0;
+    CHECK_FALSE(fishingWay(sim->map(), CellPos{20, 20, 0}, dx, dy));
+    MOTION_REQUIRE(fishingWay(sim->map(), CellPos{22, 20, 0}, dx, dy));
+    CHECK(dx == 1);
+    CHECK(dy == 0);
+    CHECK_FALSE(fishingWay(sim->map(), CellPos{25, 20, 0}, dx, dy));  // in the lake
+    const Entity pawn = motionPawn(*sim, CellPos{22, 20, 0});
+    Job& job = motionJobOf(*sim, pawn, JobType::Recreate);
+    job.activity = motionDefs()->idOf("RecreationActivities", "Fishing");
+    job.cell = CellPos{22, 20, 0};
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    const MotionView* m = motionOf(snap, pawn);
+    MOTION_REQUIRE(m != nullptr);
+    CHECK(motionName(m) == "Fish");
+    CHECK(m->faceX == doctest::Approx(1.0f));
+    CHECK(std::isfinite(m->seatM));
+    for (const ThingView& v : snap.things) {
+        if (v.id == pawn) {
+            CHECK(v.motionTool);
+        }
     }
 }

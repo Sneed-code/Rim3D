@@ -3595,6 +3595,12 @@
   "Tool_Broom": {
    "kind": "gun"
   },
+  "Tool_FishingRod": {
+   "kind": "gun"
+  },
+  "Tool_Ukulele": {
+   "kind": "gun"
+  },
   "Tool_Shovel": {
    "kind": "gun",
    "from": "ToolkitTools_Field",
@@ -12632,6 +12638,28 @@
     "fbx": "assets/raw/codex/Tool_Broom/Tool_Broom_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Tool_Broom",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "Tool_Ukulele",
+    "fbx": "assets/raw/codex/Tool_Ukulele/Tool_Ukulele_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Ukulele",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Our own model (tools/fishing_rod.py), textures Poly Haven and ambientCG (CC0)",
+   "art": {
+    "name": "Tool_FishingRod",
+    "fbx": "assets/raw/codex/Tool_FishingRod/Tool_FishingRod_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_FishingRod",
     "normalOpenGL": true
    }
   },

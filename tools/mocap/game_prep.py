@@ -16,21 +16,36 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FPS = 30
-# parts: (clip, from, to, reversed), blended over `blend` seconds, each turned and moved to carry on from the one before.
+# parts: (clip, from, to, reversed[, slower: this many times as long]), blended over `blend` seconds, each turned and moved to carry on from the one before.
 # scoot: (metres to the left, from, to seconds): moved that far over the bed while the legs swing, so it stands clear of it.
 # closer: (metres forward, in from, to, out from, to seconds): the tracking kept the two of a hug apart, so each steps in more.
 # head: turned so the head points to +Y at the "start" or the "end"; turn: degrees more. origin: where the hips are at (0, 0).
+# along: metres towards +Y (the head of a bed: the toes stay clear of its foot board). close: a loop made of parts, its end
+# blended into its beginning.
 CLIPS = {
     "BedLieDown": {"parts": [("LieDownInBed", 0.0, 6.2, False)], "head": "end", "origin": "end", "scoot": (-0.25, 1.1, 2.1),
                    "comment": "Into bed: stands at the bed's side (on its right), sits, swings its legs up, lies down."},
     "BedGetUp": {"parts": [("WakeUpStretch", 0.4, 4.6, False), ("GetUpFromBed", 1.9, 3.3, False)], "head": "start", "origin": "start",
-                 "scoot": (0.3, 1.0, 1.8), "comment": "Wakes, sits up on the bed's edge, stretches and stands up on its left."},
+                 "scoot": (0.3, 1.0, 1.8), "along": 0.07, "comment": "Wakes, sits up on the bed's edge, stretches and stands up on its left."},
     "BedGetUpB": {"parts": [("WakeUpRubEyes", 0.0, 4.0, False), ("GetUpFromBed", 1.9, 3.3, False)], "head": "start", "origin": "start",
-                  "scoot": (0.3, 1.1, 2.0), "comment": "Wakes, sits up on the bed's edge, rubs its eyes and stands up on its left."},
+                  "scoot": (0.3, 1.1, 2.0), "along": 0.07, "comment": "Wakes, sits up on the bed's edge, rubs its eyes and stands up on its left."},
     "FloorGetUp": {"parts": [("GetUpFromBed", 0.0, 3.3, False)], "head": "start", "origin": "start",
                    "comment": "Gets up off a bedroll or the ground."},
     "SitDown": {"parts": [("SitToEat", 1.5, 2.5, False)], "origin": "end", "comment": "Sits down on a chair behind it."},
     "StandUp": {"parts": [("SitToEat", 1.5, 2.5, True)], "origin": "start", "comment": "Gets up from a chair (the sitting down, backwards)."},
+    "SofaSit": {"parts": [("PairSitOnBed", 1.2, 2.0, False, 5), ("PairSitOnBed", 2.0, 1.2, True, 5)], "origin": "start", "loop": True, "close": True,
+                "comment": "Sits back at ease, hands in the lap, shifting a little."},
+    "SofaWatch": {"parts": [("PairSitOnBed", 1.2, 2.0, False, 5), ("PairSitOnBed", 2.0, 1.2, True, 5), ("WatchTv", 0.0, 1.4, False, 1.6)],
+                  "origin": "start", "loop": True, "close": True, "comment": "Watches television: sits at ease, then leans in with the remote."},
+    "ResearchLong": {"parts": [("ResearchDesk", 0.0, None, False)] * 3 + [("StretchAtDesk", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
+                     "comment": "Works at a desk and now and then stretches."},
+    "SewLong": {"parts": [("SewCloth", 0.0, None, False)] * 3 + [("HoldUpCloth", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
+                "comment": "Sews and now and then holds the cloth up to look at it."},
+    "SmithLong": {"parts": [("SmithAnvil", 0.0, None, False)] * 3 + [("Quench", 0.0, None, False)], "origin": "start", "loop": True, "close": True,
+                  "comment": "Hammers at the anvil and now and then cools the metal."},
+    "LiftWounded": {"parts": [("PairRescueCarry", 1.9, 5.6, False)], "origin": "end", "along": -0.15,
+                    "comment": "Down on a knee beside the wounded, takes hold and stands up with them."},
+    "PairCuddleB": {"parts": [("PairCuddlePartner", 0.0, None, False)], "own": True, "pair": "PairCuddle", "loop": True},
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
     "PairProposalB": {"parts": [("PairProposalPartner", 0.0, None, False)], "own": True, "pair": "PairProposal"},
@@ -39,7 +54,7 @@ CLIPS = {
     "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
                  "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
 }
-PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4)}
+PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4), "PairCuddle": (0.0, None)}
 BLEND = 0.35
 
 
@@ -87,6 +102,19 @@ def main_blender(src, out, names):
         s = Vector((shift[0], shift[1], 0.0))
         return [((q @ p + s, q @ r), rot, {k: q @ v + s for k, v in m.items()}) for (p, r), rot, m in frames]
 
+    def between(x, y, t):
+        (p0, r0), q0, m0 = x
+        (p1, r1), q1, m1 = y
+        return ((p0.lerp(p1, t), r0.slerp(r1, t)), {k: q0[k].slerp(q1[k], t) for k in q0}, {k: m0[k].lerp(m1[k], t) for k in m0})
+
+    def stretched(part, times):
+        out = []
+        for i in range(int(round((len(part) - 1) * times)) + 1):
+            at = min(i / times, len(part) - 1)
+            j = min(int(at), len(part) - 2)
+            out.append(between(part[j], part[j + 1], at - j))
+        return out
+
     def pair_frame(pair):
         """Of a pair as captured: where each stands and faces at the start (means), so either can stand on its own spot."""
         a, b = PAIRS[pair]
@@ -108,7 +136,7 @@ def main_blender(src, out, names):
         if names and name not in names:
             continue
         frames = []
-        for clip, a, b, back in spec["parts"]:
+        for clip, a, b, back, *slower in spec["parts"]:
             root, rots, marks = sample(clip)
             lo, hi = (a, b) if not back else (min(a, b), max(a, b))
             i0 = int(round(lo * FPS))
@@ -116,6 +144,8 @@ def main_blender(src, out, names):
             part = list(zip(root[i0:i1], rots[i0:i1], marks[i0:i1]))
             if back:
                 part.reverse()
+            if slower:
+                part = stretched(part, slower[0])
             if frames:
                 n = int(BLEND * FPS)
                 if not spec.get("own"):  # carries on from where the last part ended
@@ -127,13 +157,27 @@ def main_blender(src, out, names):
                 for i in range(n):
                     t = (i + 1) / (n + 1)
                     t = t * t * (3 - 2 * t)
-                    (p0, r0), q0, m0 = frames[len(frames) - n + i]
-                    (p1, r1), q1, m1 = part[i]
-                    mixed.append(((p0.lerp(p1, t), r0.slerp(r1, t)), {k: q0[k].slerp(q1[k], t) for k in q0},
-                                  {k: m0[k].lerp(m1[k], t) for k in m0}))
+                    mixed.append(between(frames[len(frames) - n + i], part[i], t))
                 frames = frames[:-n] + mixed + part[n:]
             else:
                 frames = part
+        if spec.get("close"):
+            n = int(BLEND * FPS)
+            head = moved(frames[:n], yaw(frames[-n][2]) - yaw(frames[0][2]), (0, 0))
+            d = frames[-n][2]["Hips"] - head[0][2]["Hips"]
+            head = moved(head, 0.0, (d.x, d.y))
+            smooth = lambda t: t * t * (3 - 2 * t)
+            frames = frames[n:-n] + [between(frames[len(frames) - n + i], head[i], smooth((i + 1) / (n + 1))) for i in range(n)]
+            # What the turns and steps of its parts add up to, spread over the whole loop.
+            a, z = frames[0][2], frames[-1][2]
+            turn, off = yaw(z) - yaw(a), z["Hips"] - a["Hips"]
+            centre = a["Hips"].copy()
+            even = []
+            for i, frame in enumerate(frames):
+                t = i / (len(frames) - 1)
+                f = moved([frame], 0.0, (-centre.x - off.x * t, -centre.y - off.y * t))
+                even += moved(moved(f, -turn * t, (0, 0)), 0.0, (centre.x, centre.y))
+            frames = even
         if spec.get("own"):
             pair = spec["pair"]
             (la, lyaw), (pa, pyaw) = pair_frame(pair)
@@ -160,6 +204,8 @@ def main_blender(src, out, names):
                 t = t * t * (3 - 2 * t)
                 shifted += moved([frame], 0.0, (far * (1.0 - t if spec["origin"] == "end" else t), 0.0))
             frames = shifted
+        if spec.get("along"):
+            frames = moved(frames, 0.0, (0.0, spec["along"]))
         if spec.get("closer"):
             far, a, b, c, d = spec["closer"]
             shifted = []
@@ -214,7 +260,7 @@ def register(out):
     rows = {c["name"]: c for c in anims["clips"]}
     for name, info in report["clips"].items():
         spec = CLIPS[name]
-        cuts = ", ".join(f"{c} {a}-{b if b is not None else 'end'} s{' backwards' if back else ''}" for c, a, b, back in spec["parts"])
+        cuts = ", ".join(f"{c} {a}-{b if b is not None else 'end'} s{' backwards' if back else ''}" for c, a, b, back, *_ in spec["parts"])
         text = spec.get("comment") or f"One of the pair {spec['pair']}, about its own spot and facing."
         row = {"name": name, "fbx": f"game/Saved/Mocap/{name}/{name}.fbx", "loop": info["loop"],
                "comment": f"{text} Cut by tools/mocap/game_prep.py from {cuts}.", "source": f"project files Mocap/clean/{name}/{name}.fbx"}

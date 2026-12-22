@@ -71,6 +71,16 @@ struct WorkMotion {
     int low = -1;                   // 1 only on a bedroll (or the ground), 0 only on a bed one sits down on
     int tight = -1;                 // 0 only where there is room to stand at `sideways`, 1 only where there is none
     float sideways = 0.0f;          // the clip begins or ends standing this far beside a bed's middle, metres to the body's left
+    int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
+    // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
+    // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch). Empty: none.
+    std::string when;
+    // Or by what it has in it, while it stands idle: one of these Hediffs at `fromSeverity` or more. `every` above 0: only
+    // once in that many game seconds (being sick), each pawn at its own moment.
+    std::vector<DefId> hediffs;
+    float fromSeverity = 0.0f;
+    int every = 0;
+    bool older = false;             // no clip of its own: Unreal's older motions play on, but the pawn keeps its seat
     std::vector<int> variants;      // other motions that do as well: one is taken by pawn
 };
 
@@ -88,6 +98,7 @@ struct MotionAsk {
     bool self = false;
     bool low = false;
     bool tight = false;
+    bool talking = false;
     uint32_t who = 0;       // picks among variants
 };
 
@@ -102,6 +113,8 @@ struct COLONY_API MotionBook {
     const WorkMotion* find(DefId def) const;
     // The first motion that fits, or null: Unreal goes on with what it played before.
     const WorkMotion* solo(const MotionAsk& ask) const;
+    // The motion for a state (WorkMotion::when), or null.
+    const WorkMotion* during(const char* when) const;
     // The two-person motion for a talk, or null.
     const WorkMotion* pair(DefId talk) const;
 };
@@ -134,8 +147,11 @@ public:
     };
 
     // `wanted` null: no motion now. `mustLeave`: the pawn walks, fights, was hurt or is otherwise needed, so it leaves the
-    // clip at once by a blend and plays no getting up. `syncSeconds` 0 or more: the shared clock of a pair.
+    // clip at once by a blend and plays no getting up. `syncSeconds` 0 or more: the moment is the sim's (a pair's shared clock,
+    // how far a body is up on the back).
     Frame step(const MotionBook& book, const WorkMotion* wanted, MotionSide side, float dt, bool mustLeave, float syncSeconds = -1.0f);
+    // At the motion itself, neither sitting down to it nor getting up from it (what it holds is in its hands).
+    bool atMain() const { return frame_.part == Part::Main; }
     void reset();
     const Frame& now() const { return frame_; }
     DefId playing() const { return def_; }

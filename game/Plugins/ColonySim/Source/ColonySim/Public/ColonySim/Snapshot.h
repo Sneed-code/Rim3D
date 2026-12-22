@@ -580,6 +580,7 @@ struct ThingView {
     // def's `visual.sleepHeights[bunkTier]` (docs/design/storage-buildings.md, Bunks).
     uint8_t bunkTier = 0;
     int32_t motion = -1;  // the everyday motion it plays: an index into Snapshot::motions, -1 for none (mocap-clips.md)
+    bool motionTool = false;  // that motion holds a thing of its own, no work tool (a fishing rod, a ukulele)
     float pain = 0.0f;
     DefId talkDef;
     Entity talkWith = kNoEntity;
@@ -619,8 +620,8 @@ struct MotionView {
     float y = 0.0f;
     float faceX = 0.0f;       // unit; 0, 0 keeps the way it stands
     float faceY = 0.0f;
-    float seatM = 0.0f;       // the seat's or mattress's height over the floor
-    float sync = -1.0f;       // a pair's shared clock, real seconds at 1x since it began; -1 alone
+    float seatM = 0.0f;       // the seat's or mattress's height over the floor; fishing: the water's over the feet (below 0)
+    float sync = -1.0f;       // the sim's own clock for it, real seconds at 1x since it began (a pair's, a body being lifted); -1 none
 };
 
 // One piece of worn apparel (Unreal draws each layer on the pawn, torn by `hitPointShare`).

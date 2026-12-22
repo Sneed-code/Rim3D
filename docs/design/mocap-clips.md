@@ -46,7 +46,7 @@ Which clip plays for what is data: `data/defs/Motions/Motions.json` (one def per
   A clip whose asset is missing falls back to the motion the game had before. Console: `Work.Mocap 0` turns the work
   clips off.
 - **Cost:** one lookup per pawn per snapshot, one short struct per pawn that plays something. No extra tick, no extra
-  components, except the broom and shovel in the hand.
+  components, except what is in the hand.
 
 Fields of a motion: `jobs`, `activities` (recreation), `breaks`, `talks` say when; `at` limits it to buildings;
 `bed`/`seated`/`high`/`rising`/`low`/`tight`/`self` narrow it; `enter`, `clip`, `exit`, `partner` are the takes; `from`,
@@ -57,22 +57,48 @@ stands beside the bed (no room there: `tight`, the plain sleeping pose); `apart`
 
 `tools/mocap/game_prep.py` (Blender) cuts and re-centres cleaned clips: `BedLieDown`, `BedGetUp`, `BedGetUpB`,
 `FloorGetUp`, `SitDown`, `StandUp`, and one file per person of a pair about its own spot (`PairChitchatB`,
-`PairArgumentB`, `PairProposalB`, `PairHugA`, `PairHugB`). The hug is also brought closer (`closer`): tracking had kept
+`PairArgumentB`, `PairProposalB`, `PairHugA`, `PairHugB`, `PairCuddleB`). It also joins two clips into one: `ResearchLong`,
+`SewLong`, `SmithLong` (now and then a stretch, the cloth held up, hot metal cooled), `SofaSit`, `SofaWatch` and
+`LiftWounded`. The hug is also brought closer (`closer`): tracking had kept
 the two 65 cm apart. **Every clip must carry the body mesh**: MakeHumanArt imports it as a skeletal mesh and reads the
 rest pose off it.
 
 ### Getting up
 
 A sleeper in a bed now gets up before it walks off: `LayDown` has a third step, Rise, of `rest.riseSeconds` (Rules.json,
-150 game seconds, 5 s at 1x). Skipped from the bare ground, with fire near, when hunger woke it and for the player's own
-sleep.
+150 game seconds, 5 s at 1x). Skipped from the bare ground, when hunger woke it and for the player's own sleep. **A raid
+alarm, a fire at home or a fire near the bed ends it that very second**, also half way up, for everybody, medics and those
+who ignore alarms too (`JobSystem::setEmergency`). The clips start 7 cm further up the bed, so the toes stay inside it.
 
-### Not played by anything yet
+### Things only a motion holds
 
-PushUps, Squats, shower, fishing, sofa and TV, HaulCrate, HuntStalk, HuntKneelShoot, HarvestPick, LimpWalk, Cower,
-Surrender, Vomit, DrunkStagger, Guitar, CommsConsole, Quench, Sculpt, PairBrawl, PairArrest, PairHelpUp,
-PairRescueCarry, PairKiss, PairCuddle, PairHoldHandsWalk, PairSitOnBed, PairSitBedEdge, and PairSlowDance (the partner
-spins: a tracking error). Horses and vehicles belong to the riding branch (7n9xzd).
+A motion with a `tool` but no `work` holds a thing of its own (`ThingView::motionTool`): the fishing rod and the ukulele.
+`UWorkToolSubsystem::PlaceHeld` puts it in the hands while the main clip runs, as `Rules/WorkTools.json` `motionTools.<Name>`
+says: `hold` "across" is an instrument (strummed at the right hand, neck to the left one), "ahead" a rod (out at `slant`
+degrees, tipped up to 18 degrees either way so the float, `lineM` under the tip, lies on the water; the sim gives the
+water's height as `MotionView::seatM`). Models: `tools/fishing_rod.py` (ours, scanned textures) and Poly Haven's
+Ukulele_01 (`assets/polyhaven_models.json`, `neck`).
+
+### What a pawn is in, or has in it
+
+- `"when": "carrying"`: LiftWounded, driven by the sim's lift (`MotionView::sync` from `carryShare`), backwards when the
+  body is laid down. The old bend of the back only adds the last lean.
+- `"when": "sheltering"`: Cower, the unarmed once they stand in their alarm shelter (they count as drafted: this one motion
+  is let through).
+- `"when": "couple"`: PairCuddle, spouses or lovers side by side on one couch in their free time.
+- `hediffs` + `fromSeverity` (+ `every`): idle and drunk sways (alcohol from 0.4, "drunk"); food poisoning or a pounding
+  hangover is sick for 9 s about every minute and a half. Only to look at: vomiting as a job is not built.
+- `talking` + `older`: chatting on a chair keeps the Mixamo gestures; between talks SofaSit.
+
+### Not used, and why
+
+- Walking clips (LimpWalk, SadSlump, HuntStalk, HaulCrate, PairHoldHandsWalk): the game's own walk keeps the feet on the
+  ground at any speed and limps by itself.
+- Nothing in the game to play them for: Shower, FireExtinguisher, CommsConsole, Surrender, PairArrest, PairComfort, Sculpt,
+  PairSitBedEdge, PairSitOnBed.
+- The game has a better one: PairKiss, PairBrawl (real punches), PairHelpUp (getting up by itself), HuntKneelShoot (the gun
+  hold owns the hands). PairSlowDance has a tracking error (the partner spins).
+- Horses, vehicles, cockpit and mech clips belong to 7n9xzd and ttf5kw.
 
 ## Where the clips play (first plan; the defs above are what is true)
 
