@@ -1840,6 +1840,9 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
     if (backpedal(pawn, f)) {
         return;  // backing off from one rushing in hand to hand, shooting as it goes
     }
+    if (shootMachine(pawn, f, phase)) {
+        return;  // a guard robot or a drone nearer than the enemy it is after (robots.md)
+    }
 
     // Walking to the spot: upright, not shooting.
     if (f.walk == 1) {
@@ -2004,6 +2007,38 @@ bool FighterSystem::fireAt(Entity pawn, const PawnInfo& target) {
     float aim = 0.0f;
     combat_.shotHeights(target.pawn, target.stance, muzzle, aim);
     return combat_.shoot(pawn, kNoEntity, target.x, target.y, map_.heightAt(target.x, target.y) + aim, false);
+}
+
+// A guard robot or gun drone of the other side in range and in sight, nearer than the enemy it is after (or with none to
+// shoot): it stops where it is and shoots that. Its blades and bare hands leave machines alone.
+bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
+    if (!machines_ || phase != ShotPhase::Ready || (now() + static_cast<int64_t>(entt::to_integral(pawn))) % 6 != 0 || panicked(pawn, f)) {
+        return false;
+    }
+    const float range = weaponRange(pawn);
+    if (range <= 0.0f || !shootsTurrets(pawn)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
+    const Position pos = reg.get<Position>(pawn);
+    float reach = range;
+    if (const PawnInfo* target = info(f.target); target != nullptr && target->able && f.canFire) {
+        reach = std::min(reach, fightDist(pos.x, pos.y, target->x, target->y));
+    }
+    FighterMachine machine;
+    if (pos.level != 0 || !machines_(factionOf(pawn), pos.x, pos.y, reach, machine)) {
+        return false;
+    }
+    ++sightChecks_;
+    if (machine.height < 3.0f && !map_.cover().lineOfSight(Viewpoint{pos.x, pos.y, pos.level, Stance::Standing},
+                                                           Viewpoint{machine.x, machine.y, 0, Stance::Standing})) {
+        return false;
+    }
+    stop(pawn, f);
+    f.hasSpot = false;
+    f.nextPlan = std::max(f.nextPlan, now() + 6);
+    combat_.setStance(pawn, Stance::Standing);
+    return combat_.shoot(pawn, kNoEntity, machine.x, machine.y, machine.z, false);
 }
 
 // A shot into smoke (docs/design/gas.md "Smoke screens"): at the spot the target was last seen, off by up to kFightBlindMissM

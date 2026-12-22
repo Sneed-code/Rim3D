@@ -43,9 +43,9 @@
       "gunPitchMin": -18,
       "gunPitchMax": 45,
       "muzzles": [
-        0.62,
+        0.74,
         0,
-        1.0
+        0.806
       ],
       "hitSpheres": [
         0.35,
@@ -220,9 +220,9 @@
       "gunPitchMin": -85,
       "gunPitchMax": 15,
       "muzzles": [
-        0.42,
+        0.435,
         0,
-        0.2
+        0.19
       ],
       "hitSpheres": [
         0,
