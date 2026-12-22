@@ -190,7 +190,7 @@ namespace
 		Code.ReplaceInline(TEXT("struct CloudFns\n{\n"),
 			TEXT("struct CloudFns\n{\n\tfloat4 NoiseAt(Texture3D Noise, SamplerState NoiseSampler, float3 uvw) { return Texture3DSampleLevel(Noise, NoiseSampler, uvw, 0.0); }\n"),
 			ESearchCase::CaseSensitive);
-		return Code + TEXT("CloudFns F;\nfloat3 P = float3(WSDemote(W).xy - Centre.xy, Up) * 0.00001;\n") + Call;
+		return Code + TEXT("CloudFns F;\nfloat3 P = float3(W.xy - Centre.xy, Up) * 0.00001;\n") + Call;
 	}
 
 	UMaterialExpressionVectorParameter* SkyVector(UMaterial* Material, const TCHAR* Name, const FLinearColor& Value, int32 Y)
