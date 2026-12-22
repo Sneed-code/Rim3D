@@ -1,0 +1,2174 @@
+{
+  "version": 1,
+  "source": "Poly Haven (CC0) and Quixel Megascans (Fab Personal, local PC cache) interior architectural scans. Reuses existing floor_wood/floor_tile/floor_carpet/floor_sterile/floor_smooth surfaces in assets/stuff_textures.json and extends them into multi-scan variantGroups and variantPools matching assets/terrain_textures.json.",
+  "fields": "layers: verified photo-scanned PBR sets. variantGroups: 8-10 scans blended across rooms/patches so no single scan exceeds 25% of a building. variantPools: logical material pools consumed by colony::interiors and Unreal SurfaceMaterials.",
+  "layers": {
+    "wp_beige_01": {
+      "source": "polyhaven",
+      "id": "beige_wall_001",
+      "name": "Beige Wall 001",
+      "tileMetres": 3.0,
+      "roughness": 0.78,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/beige_wall_001"
+    },
+    "wp_beige_02": {
+      "source": "polyhaven",
+      "id": "beige_wall_002",
+      "name": "Beige Wall 002",
+      "tileMetres": 3.0,
+      "roughness": 0.78,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/beige_wall_002"
+    },
+    "wp_white_02": {
+      "source": "polyhaven",
+      "id": "white_plaster_02",
+      "name": "White Plaster 02",
+      "tileMetres": 1.0,
+      "roughness": 0.74,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/white_plaster_02"
+    },
+    "wp_stucco_01": {
+      "source": "polyhaven",
+      "id": "white_stucco",
+      "name": "White Stucco",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/white_stucco"
+    },
+    "wp_stucco_02": {
+      "source": "polyhaven",
+      "id": "white_stucco_02",
+      "name": "White Stucco 02",
+      "tileMetres": 1.8,
+      "roughness": 0.78,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/white_stucco_02"
+    },
+    "wp_plaster_01": {
+      "source": "polyhaven",
+      "id": "plastered_wall",
+      "name": "Plastered Wall",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plastered_wall"
+    },
+    "wp_plaster_02": {
+      "source": "polyhaven",
+      "id": "plastered_wall_02",
+      "name": "Plastered Wall 02",
+      "tileMetres": 2.23,
+      "roughness": 0.76,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plastered_wall_02"
+    },
+    "wp_painted_01": {
+      "source": "polyhaven",
+      "id": "painted_plaster_wall",
+      "name": "Painted Plaster Wall",
+      "tileMetres": 2.0,
+      "roughness": 0.72,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/painted_plaster_wall"
+    },
+    "wp_ms_plaster_01": {
+      "source": "megascans",
+      "id": "th0mecug",
+      "name": "Plaster Wall",
+      "path": "Megascans/urban_surface/plaster_wall_th0mecug_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wp_ms_plaster_02": {
+      "source": "megascans",
+      "id": "uffmfgilw",
+      "name": "Plaster Wall",
+      "path": "Megascans/urban_surface/plaster_wall_uffmfgilw_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.78,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ww_grey_02": {
+      "source": "polyhaven",
+      "id": "grey_plaster_02",
+      "name": "Grey Plaster 02",
+      "tileMetres": 1.0,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/grey_plaster_02"
+    },
+    "ww_grey_03": {
+      "source": "polyhaven",
+      "id": "grey_plaster_03",
+      "name": "Grey Plaster 03",
+      "tileMetres": 1.0,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/grey_plaster_03"
+    },
+    "ww_blue_weath": {
+      "source": "polyhaven",
+      "id": "blue_plaster_weathered",
+      "name": "Blue Plaster Weathered",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/blue_plaster_weathered"
+    },
+    "ww_red_weath": {
+      "source": "polyhaven",
+      "id": "red_plaster_weathered",
+      "name": "Red Plaster Weathered",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_plaster_weathered"
+    },
+    "ww_peeling": {
+      "source": "polyhaven",
+      "id": "peeling_painted_wall",
+      "name": "Peeling Painted Wall",
+      "tileMetres": 1.8,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/peeling_painted_wall"
+    },
+    "ww_damaged": {
+      "source": "polyhaven",
+      "id": "damaged_plaster",
+      "name": "Damaged Plaster",
+      "tileMetres": 1.85,
+      "roughness": 0.9,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_plaster"
+    },
+    "ww_cracked": {
+      "source": "polyhaven",
+      "id": "worn_cracked_plaster",
+      "name": "Worn Cracked Plaster",
+      "tileMetres": 1.8,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_cracked_plaster"
+    },
+    "ww_mossy": {
+      "source": "polyhaven",
+      "id": "worn_mossy_plasterwall",
+      "name": "Worn Mossy Plasterwall",
+      "tileMetres": 1.8,
+      "roughness": 0.9,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_mossy_plasterwall"
+    },
+    "ww_ms_old_01": {
+      "source": "megascans",
+      "id": "tigkfgqew",
+      "name": "Old Plaster Wall",
+      "path": "Megascans/urban_surface/old_plaster_wall_tigkfgqew_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "ww_ms_dmg_01": {
+      "source": "megascans",
+      "id": "ti1meiwew",
+      "name": "Damaged Plaster Wall",
+      "path": "Megascans/urban_surface/damaged_plaster_wall_ti1meiwew_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.9,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wc_001": {
+      "source": "polyhaven",
+      "id": "concrete_wall_001",
+      "name": "Concrete Wall 001",
+      "tileMetres": 1.5,
+      "roughness": 0.82,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_001"
+    },
+    "wc_003": {
+      "source": "polyhaven",
+      "id": "concrete_wall_003",
+      "name": "Concrete Wall 003",
+      "tileMetres": 3.0,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_003"
+    },
+    "wc_004": {
+      "source": "polyhaven",
+      "id": "concrete_wall_004",
+      "name": "Concrete Wall 004",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_004"
+    },
+    "wc_006": {
+      "source": "polyhaven",
+      "id": "concrete_wall_006",
+      "name": "Concrete Wall 006",
+      "tileMetres": 2.0,
+      "roughness": 0.85,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_006"
+    },
+    "wc_008": {
+      "source": "polyhaven",
+      "id": "concrete_wall_008",
+      "name": "Concrete Wall 008",
+      "tileMetres": 2.71,
+      "roughness": 0.82,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_wall_008"
+    },
+    "wc_block_01": {
+      "source": "polyhaven",
+      "id": "concrete_block_wall",
+      "name": "Concrete Block Wall",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_block_wall"
+    },
+    "wc_slab_01": {
+      "source": "polyhaven",
+      "id": "concrete_slab_wall",
+      "name": "Concrete Slab Wall",
+      "tileMetres": 2.3,
+      "roughness": 0.78,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_slab_wall"
+    },
+    "wc_cracked": {
+      "source": "polyhaven",
+      "id": "cracked_concrete_wall",
+      "name": "Cracked Concrete Wall",
+      "tileMetres": 1.0,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/cracked_concrete_wall"
+    },
+    "wc_ms_precast": {
+      "source": "megascans",
+      "id": "vdqhbg0",
+      "name": "Precast Concrete Wall",
+      "path": "Megascans/urban_surface/precast_concrete_wall_vdqhbg0_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.8,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Diffuse",
+        "Displacement",
+        "Gloss",
+        "Metalness",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wc_ms_stained": {
+      "source": "megascans",
+      "id": "vcrhdja",
+      "name": "Stained Concrete Wall",
+      "path": "Megascans/urban_surface/stained_concrete_wall_vcrhdja_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.86,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wb_001": {
+      "source": "polyhaven",
+      "id": "brick_wall_001",
+      "name": "Brick Wall 001",
+      "tileMetres": 3.0,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_001"
+    },
+    "wb_003": {
+      "source": "polyhaven",
+      "id": "brick_wall_003",
+      "name": "Brick Wall 003",
+      "tileMetres": 4.0,
+      "roughness": 0.85,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_003"
+    },
+    "wb_005": {
+      "source": "polyhaven",
+      "id": "brick_wall_005",
+      "name": "Brick Wall 005",
+      "tileMetres": 1.44,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_005"
+    },
+    "wb_02": {
+      "source": "polyhaven",
+      "id": "brick_wall_02",
+      "name": "Brick Wall 02",
+      "tileMetres": 2.0,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_02"
+    },
+    "wb_04": {
+      "source": "polyhaven",
+      "id": "brick_wall_04",
+      "name": "Brick Wall 04",
+      "tileMetres": 1.39,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_04"
+    },
+    "wb_07": {
+      "source": "polyhaven",
+      "id": "brick_wall_07",
+      "name": "Brick Wall 07",
+      "tileMetres": 1.7,
+      "roughness": 0.85,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brick_wall_07"
+    },
+    "wb_plaster_01": {
+      "source": "polyhaven",
+      "id": "plaster_brick_01",
+      "name": "Plaster Brick 01",
+      "tileMetres": 2.7,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plaster_brick_01"
+    },
+    "wb_plaster_02": {
+      "source": "polyhaven",
+      "id": "rough_plaster_brick",
+      "name": "Rough Plaster Brick",
+      "tileMetres": 1.5,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rough_plaster_brick"
+    },
+    "wt_white_long": {
+      "source": "polyhaven",
+      "id": "long_white_tiles",
+      "name": "Long White Tiles",
+      "tileMetres": 1.27,
+      "roughness": 0.28,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/long_white_tiles"
+    },
+    "wt_square_02": {
+      "source": "polyhaven",
+      "id": "square_tiles_02",
+      "name": "Square Tiles 02",
+      "tileMetres": 2.4,
+      "roughness": 0.32,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/square_tiles_02"
+    },
+    "wt_square_03": {
+      "source": "polyhaven",
+      "id": "square_tiles_03",
+      "name": "Square Tiles 03",
+      "tileMetres": 2.0,
+      "roughness": 0.34,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/square_tiles_03"
+    },
+    "wt_interior": {
+      "source": "polyhaven",
+      "id": "interior_tiles",
+      "name": "Interior Tiles",
+      "tileMetres": 1.9,
+      "roughness": 0.3,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/interior_tiles"
+    },
+    "wt_floor_02": {
+      "source": "polyhaven",
+      "id": "floor_tiles_02",
+      "name": "Floor Tiles 02",
+      "tileMetres": 4.0,
+      "roughness": 0.38,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_02"
+    },
+    "wt_floor_06": {
+      "source": "polyhaven",
+      "id": "floor_tiles_06",
+      "name": "Floor Tiles 06",
+      "tileMetres": 3.0,
+      "roughness": 0.36,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_06"
+    },
+    "wt_dirty": {
+      "source": "polyhaven",
+      "id": "dirty_tiles",
+      "name": "Dirty Tiles",
+      "tileMetres": 2.26,
+      "roughness": 0.52,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dirty_tiles"
+    },
+    "wt_ms_tiles": {
+      "source": "megascans",
+      "id": "pgpi2ep0",
+      "name": "Tiles",
+      "path": "Megascans/urban_surface/tiles_pgpi2ep0_4k/",
+      "tileMetres": 0.75,
+      "roughness": 0.34,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "wpn_oak_01": {
+      "source": "polyhaven",
+      "id": "oak_veneer_01",
+      "name": "Oak Veneer 01",
+      "tileMetres": 1.83,
+      "roughness": 0.48,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/oak_veneer_01"
+    },
+    "wpn_oak_02": {
+      "source": "polyhaven",
+      "id": "oak_veneer_02",
+      "name": "Oak Veneer 02",
+      "tileMetres": 1.0,
+      "roughness": 0.5,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/oak_veneer_02"
+    },
+    "wpn_oak_03": {
+      "source": "polyhaven",
+      "id": "oak_veneer_03",
+      "name": "Oak Veneer 03",
+      "tileMetres": 1.0,
+      "roughness": 0.48,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/oak_veneer_03"
+    },
+    "wpn_mocha": {
+      "source": "polyhaven",
+      "id": "mocha_oak_veneer",
+      "name": "Mocha Oak Veneer",
+      "tileMetres": 1.0,
+      "roughness": 0.46,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mocha_oak_veneer"
+    },
+    "wpn_red_oak": {
+      "source": "polyhaven",
+      "id": "red_oak_veneer",
+      "name": "Red Oak Veneer",
+      "tileMetres": 1.0,
+      "roughness": 0.45,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_oak_veneer"
+    },
+    "wpn_rosewood": {
+      "source": "polyhaven",
+      "id": "rosewood_veneer1",
+      "name": "Rosewood Veneer1",
+      "tileMetres": 2.43,
+      "roughness": 0.42,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rosewood_veneer1"
+    },
+    "wpn_bamboo_01": {
+      "source": "polyhaven",
+      "id": "bamboo_wall",
+      "name": "Bamboo Wall",
+      "tileMetres": 2.0,
+      "roughness": 0.65,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/bamboo_wall"
+    },
+    "wpn_plywood": {
+      "source": "polyhaven",
+      "id": "plywood",
+      "name": "Plywood",
+      "tileMetres": 0.5,
+      "roughness": 0.72,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plywood"
+    },
+    "fw_base": {
+      "source": "polyhaven",
+      "id": "wood_floor",
+      "name": "Wood Floor",
+      "tileMetres": 1.7,
+      "roughness": 0.55,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wood_floor"
+    },
+    "fw_worn": {
+      "source": "polyhaven",
+      "id": "wood_floor_worn",
+      "name": "Wood Floor Worn",
+      "tileMetres": 2.0,
+      "roughness": 0.68,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wood_floor_worn"
+    },
+    "fw_old": {
+      "source": "polyhaven",
+      "id": "old_wood_floor",
+      "name": "Old Wood Floor",
+      "tileMetres": 3.0,
+      "roughness": 0.74,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/old_wood_floor"
+    },
+    "fw_plank_01": {
+      "source": "polyhaven",
+      "id": "plank_flooring",
+      "name": "Plank Flooring",
+      "tileMetres": 1.34,
+      "roughness": 0.56,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plank_flooring"
+    },
+    "fw_plank_02": {
+      "source": "polyhaven",
+      "id": "plank_flooring_02",
+      "name": "Plank Flooring 02",
+      "tileMetres": 1.98,
+      "roughness": 0.58,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plank_flooring_02"
+    },
+    "fw_plank_03": {
+      "source": "polyhaven",
+      "id": "plank_flooring_03",
+      "name": "Plank Flooring 03",
+      "tileMetres": 2.25,
+      "roughness": 0.6,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plank_flooring_03"
+    },
+    "fw_plank_04": {
+      "source": "polyhaven",
+      "id": "plank_flooring_04",
+      "name": "Plank Flooring 04",
+      "tileMetres": 2.0,
+      "roughness": 0.54,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/plank_flooring_04"
+    },
+    "fw_embedded": {
+      "source": "polyhaven",
+      "id": "embedded_plank_flooring",
+      "name": "Embedded Plank Flooring",
+      "tileMetres": 2.03,
+      "roughness": 0.62,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/embedded_plank_flooring"
+    },
+    "fw_dark": {
+      "source": "polyhaven",
+      "id": "dark_wooden_planks",
+      "name": "Dark Wooden Planks",
+      "tileMetres": 2.0,
+      "roughness": 0.58,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_wooden_planks"
+    },
+    "fp_herringbone": {
+      "source": "polyhaven",
+      "id": "herringbone_parquet",
+      "name": "Herringbone Parquet",
+      "tileMetres": 3.4,
+      "roughness": 0.42,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/herringbone_parquet"
+    },
+    "fp_diagonal": {
+      "source": "polyhaven",
+      "id": "diagonal_parquet",
+      "name": "Diagonal Parquet",
+      "tileMetres": 2.36,
+      "roughness": 0.44,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/diagonal_parquet"
+    },
+    "fp_rectangular": {
+      "source": "polyhaven",
+      "id": "rectangular_parquet",
+      "name": "Rectangular Parquet",
+      "tileMetres": 2.25,
+      "roughness": 0.46,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rectangular_parquet"
+    },
+    "fp_laminate_01": {
+      "source": "polyhaven",
+      "id": "laminate_floor",
+      "name": "Laminate Floor",
+      "tileMetres": 2.0,
+      "roughness": 0.4,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/laminate_floor"
+    },
+    "fp_laminate_02": {
+      "source": "polyhaven",
+      "id": "laminate_floor_02",
+      "name": "Laminate Floor 02",
+      "tileMetres": 1.7,
+      "roughness": 0.42,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/laminate_floor_02"
+    },
+    "fp_laminate_03": {
+      "source": "polyhaven",
+      "id": "laminate_floor_03",
+      "name": "Laminate Floor 03",
+      "tileMetres": 2.08,
+      "roughness": 0.44,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/laminate_floor_03"
+    },
+    "fp_oak_04": {
+      "source": "polyhaven",
+      "id": "oak_veneer_04",
+      "name": "Oak Veneer 04",
+      "tileMetres": 1.0,
+      "roughness": 0.42,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/oak_veneer_04"
+    },
+    "fp_rosewood_02": {
+      "source": "polyhaven",
+      "id": "rosewood_veneer_02",
+      "name": "Rosewood Veneer 02",
+      "tileMetres": 1.0,
+      "roughness": 0.38,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rosewood_veneer_02"
+    },
+    "ft_02": {
+      "source": "polyhaven",
+      "id": "floor_tiles_02",
+      "name": "Floor Tiles 02",
+      "tileMetres": 4.0,
+      "roughness": 0.42,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_02"
+    },
+    "ft_04": {
+      "source": "polyhaven",
+      "id": "floor_tiles_04",
+      "name": "Floor Tiles 04",
+      "tileMetres": 4.0,
+      "roughness": 0.46,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_04"
+    },
+    "ft_06": {
+      "source": "polyhaven",
+      "id": "floor_tiles_06",
+      "name": "Floor Tiles 06",
+      "tileMetres": 3.0,
+      "roughness": 0.4,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_06"
+    },
+    "ft_08": {
+      "source": "polyhaven",
+      "id": "floor_tiles_08",
+      "name": "Floor Tiles 08",
+      "tileMetres": 1.5,
+      "roughness": 0.44,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_08"
+    },
+    "ft_09": {
+      "source": "polyhaven",
+      "id": "floor_tiles_09",
+      "name": "Floor Tiles 09",
+      "tileMetres": 2.0,
+      "roughness": 0.48,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floor_tiles_09"
+    },
+    "ft_blue_01": {
+      "source": "polyhaven",
+      "id": "blue_floor_tiles_01",
+      "name": "Blue Floor Tiles 01",
+      "tileMetres": 2.0,
+      "roughness": 0.46,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/blue_floor_tiles_01"
+    },
+    "ft_terracotta": {
+      "source": "polyhaven",
+      "id": "terracotta_floor_tiles",
+      "name": "Terracotta Floor Tiles",
+      "tileMetres": 2.08,
+      "roughness": 0.58,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/terracotta_floor_tiles"
+    },
+    "ft_worn": {
+      "source": "polyhaven",
+      "id": "worn_tile_floor",
+      "name": "Worn Tile Floor",
+      "tileMetres": 2.0,
+      "roughness": 0.64,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/worn_tile_floor"
+    },
+    "fm_marble_01": {
+      "source": "polyhaven",
+      "id": "marble_01",
+      "name": "Marble 01",
+      "tileMetres": 1.5,
+      "roughness": 0.25,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_01"
+    },
+    "fm_marble_tiles": {
+      "source": "polyhaven",
+      "id": "marble_tiles",
+      "name": "Marble Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.28,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_tiles"
+    },
+    "fm_marble_mosaic": {
+      "source": "polyhaven",
+      "id": "marble_mosaic_tiles",
+      "name": "Marble Mosaic Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.3,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/marble_mosaic_tiles"
+    },
+    "fm_terrazzo": {
+      "source": "polyhaven",
+      "id": "terrazzo_tiles",
+      "name": "Terrazzo Tiles",
+      "tileMetres": 2.0,
+      "roughness": 0.32,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/terrazzo_tiles"
+    },
+    "fm_old_mosaic": {
+      "source": "polyhaven",
+      "id": "old_mosaic_floor",
+      "name": "Old Mosaic Floor",
+      "tileMetres": 2.0,
+      "roughness": 0.46,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/old_mosaic_floor"
+    },
+    "fm_stone_01": {
+      "source": "polyhaven",
+      "id": "stone_tiles",
+      "name": "Stone Tiles",
+      "tileMetres": 3.17,
+      "roughness": 0.55,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/stone_tiles"
+    },
+    "fm_stone_02": {
+      "source": "polyhaven",
+      "id": "stone_tiles_02",
+      "name": "Stone Tiles 02",
+      "tileMetres": 2.0,
+      "roughness": 0.58,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/stone_tiles_02"
+    },
+    "fm_slate_01": {
+      "source": "polyhaven",
+      "id": "slate_floor",
+      "name": "Slate Floor",
+      "tileMetres": 2.29,
+      "roughness": 0.5,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/slate_floor"
+    },
+    "fm_ms_giallo": {
+      "source": "megascans",
+      "id": "wj0jbjxv",
+      "name": "Rainforest Giallo Marble",
+      "path": "Megascans/ground/rainforest_giallo_marble_wj0jbjxv_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.24,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "fc_dirty": {
+      "source": "polyhaven",
+      "id": "dirty_carpet",
+      "name": "Dirty Carpet",
+      "tileMetres": 0.6,
+      "roughness": 0.92,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dirty_carpet"
+    },
+    "fc_pattern_05": {
+      "source": "polyhaven",
+      "id": "fabric_pattern_05",
+      "name": "Fabric Pattern 05",
+      "tileMetres": 0.5,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/fabric_pattern_05"
+    },
+    "fc_pattern_07": {
+      "source": "polyhaven",
+      "id": "fabric_pattern_07",
+      "name": "Fabric Pattern 07",
+      "tileMetres": 0.4,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/fabric_pattern_07"
+    },
+    "fc_floral": {
+      "source": "polyhaven",
+      "id": "floral_jacquard",
+      "name": "Floral Jacquard",
+      "tileMetres": 0.4,
+      "roughness": 0.84,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/floral_jacquard"
+    },
+    "fc_quatrefoil": {
+      "source": "polyhaven",
+      "id": "quatrefoil_jacquard_fabric",
+      "name": "Quatrefoil Jacquard Fabric",
+      "tileMetres": 0.4,
+      "roughness": 0.82,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/quatrefoil_jacquard_fabric"
+    },
+    "fc_herringbone": {
+      "source": "polyhaven",
+      "id": "poly_wool_herringbone",
+      "name": "Poly Wool Herringbone",
+      "tileMetres": 0.4,
+      "roughness": 0.86,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/poly_wool_herringbone"
+    },
+    "fc_boucle": {
+      "source": "polyhaven",
+      "id": "wool_boucle",
+      "name": "Wool Boucle",
+      "tileMetres": 0.4,
+      "roughness": 0.9,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/wool_boucle"
+    },
+    "fc_velvet": {
+      "source": "polyhaven",
+      "id": "velour_velvet",
+      "name": "Velour Velvet",
+      "tileMetres": 0.4,
+      "roughness": 0.78,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/velour_velvet"
+    },
+    "fn_base": {
+      "source": "polyhaven",
+      "id": "concrete_floor",
+      "name": "Concrete Floor",
+      "tileMetres": 2.08,
+      "roughness": 0.72,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor"
+    },
+    "fn_01": {
+      "source": "polyhaven",
+      "id": "concrete_floor_01",
+      "name": "Concrete Floor 01",
+      "tileMetres": 2.0,
+      "roughness": 0.68,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_01"
+    },
+    "fn_02": {
+      "source": "polyhaven",
+      "id": "concrete_floor_02",
+      "name": "Concrete Floor 02",
+      "tileMetres": 2.0,
+      "roughness": 0.76,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_02"
+    },
+    "fn_painted": {
+      "source": "polyhaven",
+      "id": "concrete_floor_painted",
+      "name": "Concrete Floor Painted",
+      "tileMetres": 2.0,
+      "roughness": 0.58,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_painted"
+    },
+    "fn_worn_01": {
+      "source": "polyhaven",
+      "id": "concrete_floor_worn_001",
+      "name": "Concrete Floor Worn 001",
+      "tileMetres": 3.0,
+      "roughness": 0.8,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_worn_001"
+    },
+    "fn_worn_02": {
+      "source": "polyhaven",
+      "id": "concrete_floor_worn_02",
+      "name": "Concrete Floor Worn 02",
+      "tileMetres": 2.0,
+      "roughness": 0.82,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/concrete_floor_worn_02"
+    },
+    "fn_hangar": {
+      "source": "polyhaven",
+      "id": "hangar_concrete_floor",
+      "name": "Hangar Concrete Floor",
+      "tileMetres": 2.0,
+      "roughness": 0.66,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/hangar_concrete_floor"
+    },
+    "fn_damaged": {
+      "source": "polyhaven",
+      "id": "damaged_concrete_floor",
+      "name": "Damaged Concrete Floor",
+      "tileMetres": 4.0,
+      "roughness": 0.88,
+      "resolution": "2k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damaged_concrete_floor"
+    },
+    "fn_ms_dirty": {
+      "source": "megascans",
+      "id": "vj1tcjr",
+      "name": "Dirty Concrete Floor",
+      "path": "Megascans/urban_surface/dirty_concrete_floor_vj1tcjr_4k/",
+      "tileMetres": 2.5,
+      "roughness": 0.82,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "fn_ms_dusty": {
+      "source": "megascans",
+      "id": "wckscdz",
+      "name": "Dusty Concrete Floor",
+      "path": "Megascans/urban_surface/dusty_concrete_floor_wckscdz_4k/",
+      "tileMetres": 2.5,
+      "roughness": 0.84,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    }
+  },
+  "variantGroups": {
+    "wall_paint_clean": {
+      "layers": [
+        "wp_beige_01",
+        "wp_beige_02",
+        "wp_white_02",
+        "wp_stucco_01",
+        "wp_stucco_02",
+        "wp_plaster_01",
+        "wp_plaster_02",
+        "wp_painted_01",
+        "wp_ms_plaster_01",
+        "wp_ms_plaster_02"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "wealth_and_room"
+    },
+    "wall_plaster_worn": {
+      "layers": [
+        "ww_grey_02",
+        "ww_grey_03",
+        "ww_blue_weath",
+        "ww_red_weath",
+        "ww_peeling",
+        "ww_damaged",
+        "ww_cracked",
+        "ww_mossy",
+        "ww_ms_old_01",
+        "ww_ms_dmg_01"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.5,
+      "bias": "grime_and_age"
+    },
+    "wall_concrete_raw": {
+      "layers": [
+        "wc_001",
+        "wc_003",
+        "wc_004",
+        "wc_006",
+        "wc_008",
+        "wc_block_01",
+        "wc_slab_01",
+        "wc_cracked",
+        "wc_ms_precast",
+        "wc_ms_stained"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "age_and_moisture"
+    },
+    "wall_brick_interior": {
+      "layers": [
+        "wb_001",
+        "wb_003",
+        "wb_005",
+        "wb_02",
+        "wb_04",
+        "wb_07",
+        "wb_plaster_01",
+        "wb_plaster_02"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.5,
+      "bias": "age_and_grime"
+    },
+    "wall_tile_wet": {
+      "layers": [
+        "wt_white_long",
+        "wt_square_02",
+        "wt_square_03",
+        "wt_interior",
+        "wt_floor_02",
+        "wt_floor_06",
+        "wt_dirty",
+        "wt_ms_tiles"
+      ],
+      "patchSpanM": 10.0,
+      "detailSpanM": 4.0,
+      "bias": "cleanliness"
+    },
+    "wall_wood_panel": {
+      "layers": [
+        "wpn_oak_01",
+        "wpn_oak_02",
+        "wpn_oak_03",
+        "wpn_mocha",
+        "wpn_red_oak",
+        "wpn_rosewood",
+        "wpn_bamboo_01",
+        "wpn_plywood"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.5,
+      "bias": "wealth_and_faction"
+    },
+    "floor_wood_plank": {
+      "layers": [
+        "fw_base",
+        "fw_worn",
+        "fw_old",
+        "fw_plank_01",
+        "fw_plank_02",
+        "fw_plank_03",
+        "fw_plank_04",
+        "fw_embedded",
+        "fw_dark"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "traffic_and_wear"
+    },
+    "floor_wood_parquet": {
+      "layers": [
+        "fp_herringbone",
+        "fp_diagonal",
+        "fp_rectangular",
+        "fp_laminate_01",
+        "fp_laminate_02",
+        "fp_laminate_03",
+        "fp_oak_04",
+        "fp_rosewood_02"
+      ],
+      "patchSpanM": 14.0,
+      "detailSpanM": 5.0,
+      "bias": "wealth"
+    },
+    "floor_tile_ceramic": {
+      "layers": [
+        "ft_02",
+        "ft_04",
+        "ft_06",
+        "ft_08",
+        "ft_09",
+        "ft_blue_01",
+        "ft_terracotta",
+        "ft_worn"
+      ],
+      "patchSpanM": 12.0,
+      "detailSpanM": 4.5,
+      "bias": "traffic_and_wet"
+    },
+    "floor_tile_stone_marble": {
+      "layers": [
+        "fm_marble_01",
+        "fm_marble_tiles",
+        "fm_marble_mosaic",
+        "fm_terrazzo",
+        "fm_old_mosaic",
+        "fm_stone_01",
+        "fm_stone_02",
+        "fm_slate_01",
+        "fm_ms_giallo"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.0,
+      "bias": "wealth_and_era"
+    },
+    "floor_carpet_woven": {
+      "layers": [
+        "fc_dirty",
+        "fc_pattern_05",
+        "fc_pattern_07",
+        "fc_floral",
+        "fc_quatrefoil",
+        "fc_herringbone",
+        "fc_boucle",
+        "fc_velvet"
+      ],
+      "patchSpanM": 10.0,
+      "detailSpanM": 4.0,
+      "bias": "wealth_and_wear"
+    },
+    "floor_concrete_industrial": {
+      "layers": [
+        "fn_base",
+        "fn_01",
+        "fn_02",
+        "fn_painted",
+        "fn_worn_01",
+        "fn_worn_02",
+        "fn_hangar",
+        "fn_damaged",
+        "fn_ms_dirty",
+        "fn_ms_dusty"
+      ],
+      "patchSpanM": 16.0,
+      "detailSpanM": 6.0,
+      "bias": "wear_and_oil"
+    }
+  },
+  "wearDecals": {
+    "crack_01": {
+      "source": "megascans",
+      "id": "seznlkg",
+      "name": "Concrete Crack",
+      "path": "Megascans/decal/concrete_crack_seznlkg_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.88,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "crack_02": {
+      "source": "megascans",
+      "id": "sfelnxg",
+      "name": "Concrete Crack",
+      "path": "Megascans/decal/concrete_crack_sfelnxg_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.88,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "crack_ind": {
+      "source": "megascans",
+      "id": "sf2moag",
+      "name": "Industrial Decal Concrete Crack 01",
+      "path": "Megascans/decal/industrial_decal_concrete_crack_01_sf2moag_4k/",
+      "tileMetres": 1.8,
+      "roughness": 0.88,
+      "resolution": "2K",
+      "maps": [
+        "AO",
+        "Basecolor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "leak_01": {
+      "source": "megascans",
+      "id": "tdlodebc",
+      "name": "Industrial Decal Leak 02",
+      "path": "Megascans/decal/industrial_decal_leak_02_tdlodebc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.55,
+      "resolution": "4K",
+      "maps": [
+        "Basecolor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "leak_02": {
+      "source": "megascans",
+      "id": "skkvdgfc",
+      "name": "Industrial Decal Leak 18",
+      "path": "Megascans/decal/industrial_decal_leak_18_skkvdgfc_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.55,
+      "resolution": "4K",
+      "maps": [
+        "Basecolor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "leak_tile": {
+      "source": "megascans",
+      "id": "tc1fdi2c",
+      "name": "Tileable Leakage",
+      "path": "Megascans/decal/tileable_leakage_tc1fdi2c_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.6,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "blood_stain": {
+      "source": "megascans",
+      "id": "sg3bdgoc",
+      "name": "Blood Stain",
+      "path": "Megascans/decal/blood_stain_sg3bdgoc_4k/",
+      "tileMetres": 1.2,
+      "roughness": 0.35,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Cavity",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "graffiti_01": {
+      "source": "megascans",
+      "id": "vcqhadvl",
+      "name": "Graffiti Tag",
+      "path": "Megascans/decal/graffiti_tag_vcqhadvl_4k/",
+      "tileMetres": 2.0,
+      "roughness": 0.75,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "graffiti_02": {
+      "source": "megascans",
+      "id": "vlrvefxc",
+      "name": "Graffiti",
+      "path": "Megascans/decal/graffiti_vlrvefxc_4k/",
+      "tileMetres": 2.2,
+      "roughness": 0.75,
+      "resolution": "4K",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Specular"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    },
+    "paper_trash": {
+      "source": "megascans",
+      "id": "pfbwcop2",
+      "name": "Paper Trash",
+      "path": "Megascans/urban_prop/paper_trash_pfbwcop2_4k/",
+      "tileMetres": 1.5,
+      "roughness": 0.85,
+      "resolution": "4K",
+      "maps": [
+        "AO",
+        "BaseColor",
+        "Bump",
+        "Cavity",
+        "Displacement",
+        "Gloss",
+        "Normal",
+        "Opacity",
+        "Roughness",
+        "Specular",
+        "Translucency"
+      ],
+      "licence": "Fab Standard License (Personal)"
+    }
+  },
+  "variantPools": {
+    "patchMetres": 12,
+    "wall_clean": [
+      "wall_paint_clean"
+    ],
+    "wall_worn": [
+      "wall_plaster_worn",
+      "wall_brick_interior"
+    ],
+    "wall_wet": [
+      "wall_tile_wet"
+    ],
+    "wall_industrial": [
+      "wall_concrete_raw",
+      "wall_brick_interior"
+    ],
+    "wall_luxury": [
+      "wall_wood_panel",
+      "wall_paint_clean"
+    ],
+    "floor_wood": [
+      "floor_wood_plank"
+    ],
+    "floor_parquet": [
+      "floor_wood_parquet"
+    ],
+    "floor_tile": [
+      "floor_tile_ceramic"
+    ],
+    "floor_luxury": [
+      "floor_tile_stone_marble"
+    ],
+    "floor_carpet": [
+      "floor_carpet_woven"
+    ],
+    "floor_concrete": [
+      "floor_concrete_industrial"
+    ],
+    "floor_ruin": [
+      "floor_concrete_industrial",
+      "floor_tile_ceramic"
+    ]
+  }
+}

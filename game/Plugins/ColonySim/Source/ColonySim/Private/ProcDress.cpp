@@ -1,0 +1,104 @@
+#include "ColonySim/ProcDress.h"
+
+#include "ColonySim/Floors.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace colony {
+
+void ProcDress::start(int width, int height) {
+    width_ = width;
+    height_ = height;
+    nx_ = (width + kChunk - 1) / kChunk;
+    ny_ = (height + kChunk - 1) / kChunk;
+    next_ = 0;
+    chunks_.assign(static_cast<size_t>(nx_) * static_cast<size_t>(ny_), Chunk{});
+    names_.clear();
+    paths_.clear();
+}
+
+uint16_t ProcDress::kind(const std::string& name, const std::string& meshPath) {
+    const auto it = std::find(names_.begin(), names_.end(), name);
+    if (it != names_.end()) {
+        return static_cast<uint16_t>(it - names_.begin());
+    }
+    names_.push_back(name);
+    paths_.push_back(meshPath);
+    return static_cast<uint16_t>(names_.size() - 1);
+}
+
+void ProcDress::add(const ProcPiece& piece) {
+    const int x = static_cast<int>(std::floor(piece.x));
+    const int y = static_cast<int>(std::floor(piece.y));
+    if (x < 0 || y < 0 || x >= width_ || y >= height_) {
+        return;
+    }
+    chunks_[slot(x / kChunk, y / kChunk)].all.push_back(piece);
+}
+
+void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, const Floors& floors) {
+    if (chunk.all.empty()) {
+        return;
+    }
+    const bool first = chunk.version == 0;
+    chunk.hidden.resize(chunk.all.size(), 0);
+    bool changed = first;
+    for (size_t i = 0; i < chunk.all.size(); ++i) {
+        const ProcPiece& p = chunk.all[i];
+        const CellPos own{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
+        bool hide = false;
+        switch (p.hold) {
+            case ProcPiece::Hold::Ground: hide = map.buildingAt(own) != kNoEntity || floors.at(own).valid(); break;
+            case ProcPiece::Hold::Tree: hide = !plants.isTree(map.cellAt(p.holder)); break;
+            case ProcPiece::Hold::Building: hide = map.buildingAt(map.cellAt(p.holder)) == kNoEntity; break;
+            case ProcPiece::Hold::Fixed: hide = map.buildingAt(own) != kNoEntity; break;
+        }
+        if ((chunk.hidden[i] != 0) != hide) {
+            chunk.hidden[i] = hide ? 1 : 0;
+            changed = true;
+        }
+    }
+    if (!changed) {
+        return;
+    }
+    chunk.shown.clear();
+    for (size_t i = 0; i < chunk.all.size(); ++i) {
+        if (chunk.hidden[i] == 0) {
+            chunk.shown.push_back(chunk.all[i]);
+        }
+    }
+    ++chunk.version;
+}
+
+void ProcDress::refreshAll(const Map& map, const Plants& plants, const Floors& floors) {
+    refreshSome(map, plants, floors, static_cast<int>(chunks_.size()));
+}
+
+void ProcDress::refreshSome(const Map& map, const Plants& plants, const Floors& floors, int chunks) {
+    const int n = std::min(chunks, static_cast<int>(chunks_.size()));
+    for (int i = 0; i < n; ++i) {
+        refresh(chunks_[next_], map, plants, floors);
+        next_ = (next_ + 1) % chunks_.size();
+    }
+}
+
+size_t ProcDress::pieceCount() const {
+    size_t n = 0;
+    for (const Chunk& c : chunks_) {
+        n += c.all.size();
+    }
+    return n;
+}
+
+size_t ProcDress::shownCount() const {
+    size_t n = 0;
+    for (const Chunk& c : chunks_) {
+        n += c.shown.size();
+    }
+    return n;
+}
+
+}  // namespace colony

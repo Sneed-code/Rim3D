@@ -1,0 +1,366 @@
+[
+ {
+  "defName": "Plant_TreeKapok",
+  "parent": "TreeBase",
+  "label": "kapok emergent tree",
+  "source": "ours, scaled from RimWorld Plant_TreeTeak baseline",
+  "visual": {
+   "meshes": [
+    "/Game/Rim3D/Generated/Trees/island_tree_01/island_tree_01/StaticMeshes/island_tree_01.island_tree_01",
+    "/Game/Rim3D/Generated/Trees/island_tree_02/island_tree_02/StaticMeshes/island_tree_02.island_tree_02"
+   ],
+   "fitHeight": 17.5,
+   "stem": {
+    "shape": "cylinder",
+    "radius": 0.55,
+    "height": 11.5,
+    "color": [
+     0.38,
+     0.34,
+     0.28
+    ]
+   },
+   "crown": {
+    "shape": "sphere",
+    "radius": 5.2,
+    "height": 5.8,
+    "lift": 11.0,
+    "color": [
+     0.12,
+     0.31,
+     0.11
+    ]
+   },
+   "cullDistance": 2200
+  },
+  "stats": {
+   "maxHitPoints": 280,
+   "flammability": 0.7,
+   "beautyOutdoors": 4,
+   "nutrition": 2.5
+  },
+  "plant": {
+   "sowable": false,
+   "growDays": 42,
+   "harvestWork": 2800,
+   "harvestYield": 65,
+   "fertilityMin": 0.9,
+   "fertilitySensitivity": 0.6,
+   "lifespanDaysPerGrowDays": 11
+  }
+ },
+ {
+  "defName": "Plant_TreeMangrove",
+  "parent": "TreeBase",
+  "label": "mangrove tree",
+  "source": "ours, RimWorld Plant_TreeWillow baseline",
+  "visual": {
+   "meshes": [
+    "/Game/Rim3D/Generated/Trees/island_tree_02/island_tree_02/StaticMeshes/island_tree_02.island_tree_02",
+    "/Game/Rim3D/Generated/Trees/tree_small_02/tree_small_02/StaticMeshes/tree_small_02.tree_small_02"
+   ],
+   "fitHeight": 5.6,
+   "stem": {
+    "shape": "cylinder",
+    "radius": 0.22,
+    "height": 2.2,
+    "color": [
+     0.31,
+     0.24,
+     0.17
+    ]
+   },
+   "crown": {
+    "shape": "sphere",
+    "radius": 2.1,
+    "height": 2.6,
+    "lift": 1.9,
+    "color": [
+     0.14,
+     0.36,
+     0.15
+    ]
+   },
+   "cullDistance": 1500
+  },
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.6,
+   "beautyOutdoors": 2,
+   "nutrition": 1.5
+  },
+  "plant": {
+   "sowable": false,
+   "growDays": 20,
+   "harvestWork": 1400,
+   "harvestYield": 32,
+   "fertilityMin": 0.0,
+   "fertilitySensitivity": 0.3
+  }
+ },
+ {
+  "defName": "Plant_TreeCloudLaurel",
+  "parent": "TreeBase",
+  "label": "cloud laurel tree",
+  "source": "ours, RimWorld Plant_TreeOak / Plant_TreePine baseline",
+  "visual": {
+   "meshes": [
+    "/Game/Rim3D/Generated/Trees/island_tree_01/island_tree_01/StaticMeshes/island_tree_01.island_tree_01",
+    "/Game/Rim3D/Generated/Trees/tree_small_02/tree_small_02/StaticMeshes/tree_small_02.tree_small_02"
+   ],
+   "fitHeight": 6.4,
+   "stem": {
+    "shape": "cylinder",
+    "radius": 0.3,
+    "height": 2.6,
+    "color": [
+     0.27,
+     0.25,
+     0.19
+    ]
+   },
+   "crown": {
+    "shape": "sphere",
+    "radius": 2.3,
+    "height": 2.9,
+    "lift": 2.1,
+    "color": [
+     0.13,
+     0.32,
+     0.16
+    ]
+   },
+   "cullDistance": 1500
+  },
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.7,
+   "beautyOutdoors": 3,
+   "nutrition": 1.8
+  },
+  "plant": {
+   "sowable": false,
+   "growDays": 26,
+   "harvestWork": 1850,
+   "harvestYield": 42,
+   "fertilityMin": 0.5,
+   "fertilitySensitivity": 0.4
+  }
+ },
+ {
+  "defName": "Plant_TreeFern",
+  "parent": "PlantBase",
+  "label": "tree fern",
+  "source": "ours, RimWorld Plant_Bush / Plant_Bamboo baseline",
+  "passability": "PassThroughOnly",
+  "pathCost": 30,
+  "fillPercent": 0.25,
+  "visual": {
+   "meshes": [
+    "/Game/Megascans/3D_Plants/AlexandraPalm/SM_AlexandraPalm_01.SM_AlexandraPalm_01",
+    "/Game/Megascans/3D_Plants/AlexandraPalm/SM_AlexandraPalm_03.SM_AlexandraPalm_03"
+   ],
+   "fitHeight": 3.2,
+   "windDistance": 80,
+   "stem": {
+    "shape": "cylinder",
+    "radius": 0.13,
+    "height": 2.3,
+    "color": [
+     0.24,
+     0.17,
+     0.12
+    ]
+   },
+   "crown": {
+    "shape": "sphere",
+    "radius": 1.35,
+    "height": 0.9,
+    "lift": 2.1,
+    "color": [
+     0.18,
+     0.44,
+     0.14
+    ]
+   },
+   "cullDistance": 900
+  },
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.9,
+   "beautyOutdoors": 2,
+   "nutrition": 0.8
+  },
+  "plant": {
+   "isTree": false,
+   "growDays": 10,
+   "harvestWork": 450,
+   "harvestYield": 12,
+   "harvestedThingDef": "WoodLog",
+   "harvestTag": "Wood",
+   "fertilityMin": 0.5,
+   "fertilitySensitivity": 0.5
+  }
+ },
+ {
+  "defName": "Plant_Alocasia",
+  "parent": "PlantBase",
+  "label": "alocasia",
+  "source": "RimWorld wiki (TropicalRainforest wild plant)",
+  "pathCost": 14,
+  "fillPercent": 0.2,
+  "visual": {
+   "meshes": [
+    "/Game/Megascans/3D_Plants/Taro/SM_Taro_01.SM_Taro_01",
+    "/Game/Megascans/3D_Plants/Taro/SM_Taro_06.SM_Taro_06",
+    "/Game/Megascans/3D_Plants/Taro/SM_Taro_03.SM_Taro_03"
+   ],
+   "fitHeight": 1.25,
+   "windDistance": 60,
+   "crown": {
+    "shape": "sphere",
+    "radius": 0.65,
+    "height": 1.1,
+    "lift": 0.05,
+    "color": [
+     0.16,
+     0.42,
+     0.14
+    ]
+   },
+   "cullDistance": 320
+  },
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 1.0,
+   "beautyOutdoors": 2,
+   "nutrition": 0.5
+  },
+  "plant": {
+   "growDays": 5,
+   "harvestWork": 144,
+   "fertilityMin": 0.5,
+   "fertilitySensitivity": 0.6
+  }
+ },
+ {
+  "defName": "Plant_Fern",
+  "parent": "PlantBase",
+  "label": "tropical fern",
+  "source": "ours, RimWorld Plant_Brambles / Plant_TallGrass baseline",
+  "pathCost": 14,
+  "fillPercent": 0.15,
+  "visual": {
+   "meshes": [
+    "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01.SM_BostonFern_01",
+    "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_02.SM_SilverLadyFern_02",
+    "/Game/Megascans/3D_Plants/Fern/SM_Fern_01.SM_Fern_01",
+    "/Game/Megascans/3D_Plants/Fern/SM_Fern_04.SM_Fern_04"
+   ],
+   "fitHeight": 0.65,
+   "windDistance": 50,
+   "crown": {
+    "shape": "sphere",
+    "radius": 0.48,
+    "height": 0.58,
+    "lift": 0.03,
+    "color": [
+     0.18,
+     0.46,
+     0.15
+    ]
+   },
+   "cullDistance": 220
+  },
+  "stats": {
+   "maxHitPoints": 90,
+   "flammability": 1.0,
+   "beautyOutdoors": 1,
+   "nutrition": 0.4
+  },
+  "plant": {
+   "growDays": 3,
+   "harvestWork": 86.4,
+   "fertilityMin": 0.4,
+   "fertilitySensitivity": 0.6
+  }
+ },
+ {
+  "defName": "Plant_Chokevine",
+  "parent": "PlantBase",
+  "label": "chokevine",
+  "source": "RimWorld wiki (TropicalSwamp / TemperateSwamp wild plant)",
+  "pathCost": 30,
+  "fillPercent": 0.25,
+  "visual": {
+   "meshes": [
+    "/Game/Megascans/3D_Plants/ArrowheadPlant/SM_ArrowheadPlant_01.SM_ArrowheadPlant_01"
+   ],
+   "fitHeight": 1.1,
+   "windDistance": 55,
+   "crown": {
+    "shape": "sphere",
+    "radius": 0.62,
+    "height": 0.92,
+    "lift": 0.04,
+    "color": [
+     0.19,
+     0.34,
+     0.12
+    ]
+   },
+   "cullDistance": 320
+  },
+  "stats": {
+   "maxHitPoints": 105,
+   "flammability": 1.0,
+   "beautyOutdoors": -1,
+   "nutrition": 0.4
+  },
+  "plant": {
+   "growDays": 6,
+   "harvestWork": 216,
+   "fertilityMin": 0.4,
+   "fertilitySensitivity": 0.5
+  }
+ },
+ {
+  "defName": "Plant_SwampReed",
+  "parent": "PlantBase",
+  "label": "swamp reed",
+  "source": "ours, RimWorld Plant_TallGrass baseline",
+  "pathCost": 14,
+  "fillPercent": 0.15,
+  "visual": {
+   "meshes": [
+    "/Game/Megascans/3D_Plants/KikuyuGrass/SM_KikuyuGrass_08.SM_KikuyuGrass_08",
+    "/Game/Megascans/3D_Plants/KikuyuGrass/SM_KikuyuGrass_11.SM_KikuyuGrass_11"
+   ],
+   "fitHeight": 1.15,
+   "windDistance": 50,
+   "crown": {
+    "shape": "cone",
+    "radius": 0.38,
+    "height": 1.05,
+    "color": [
+     0.26,
+     0.44,
+     0.18
+    ]
+   },
+   "cullDistance": 200
+  },
+  "stats": {
+   "maxHitPoints": 85,
+   "flammability": 1.1,
+   "beautyOutdoors": 1,
+   "nutrition": 0.4
+  },
+  "plant": {
+   "growDays": 3,
+   "harvestWork": 86.4,
+   "fertilityMin": 0.0,
+   "fertilitySensitivity": 0.4
+  }
+ }
+]

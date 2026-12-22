@@ -24,9 +24,24 @@
    {"kind": "Workshop", "weight": 1, "things": ["CraftingSpot", "TailorBenchHand", "Stool", "TorchLamp"]},
    {"kind": "Storage", "weight": 1, "things": ["Dresser", "Dresser", "EndTable"]}
   ],
+  "houses": [
+   {"type": "family_house", "weight": 3},
+   {"type": "workshop", "weight": 2},
+   {"type": "bar_noodle", "weight": 1.5},
+   {"type": "shop_general", "weight": 1},
+   {"type": "tenement_flat", "weight": 2}
+  ],
+  "houseStandIns": {
+   "FT_P_Bunk": "Bed",
+   "FT_P_Locker": "ShelfSmall",
+   "CT_P_Gondola": "Shelf",
+   "CT_P_DisplayFridge": "Shelf",
+   "BarStool": "Stool",
+   "KitchenCounter": "EndTable"
+  },
   "yard": ["Campfire"],
   "unverified": ["baseSize"],
-  "ours": ["residents", "blocks", "roomChance", "wallStuff", "furnitureStuff", "perimeterTechLevels", "rooms", "yard"],
-  "notes": "RimWorld makes a settlement's base 34 to 38 cells a side (GenStep_Settlement, recalled) out of rooms its base generator cuts at random (barracks, dining rooms, kitchens, storerooms), walls of a stuff its tech level allows and an edge defense for industrial and spacer factions, and fills it with defenders worth 1150 to 1600 raid points. Ours is simpler: the base is cut into blocks x blocks, the middle block is the yard where the trader stands, each other block is a walled room by roomChance with its door toward the yard, the room kind by weight, beds along two walls of a barracks, the other things put inside in order; industrial and spacer bases get a wall round them with a gap in the middle of each side. Residents are a count, not points (about 8 to 12 pawns: RimWorld's 1150-1600 points over a gunner's ~130)."
+  "ours": ["residents", "blocks", "roomChance", "wallStuff", "furnitureStuff", "perimeterTechLevels", "rooms", "houses", "houseStandIns", "yard"],
+  "notes": "RimWorld makes a settlement's base 34 to 38 cells a side (GenStep_Settlement, recalled) out of rooms its base generator cuts at random (barracks, dining rooms, kitchens, storerooms), walls of a stuff its tech level allows and an edge defense for industrial and spacer factions, and fills it with defenders worth 1150 to 1600 raid points. Ours is simpler: the base is cut into blocks x blocks, the middle block is the yard where the trader stands, each other block is a walled room by roomChance with its door toward the yard, the room kind by weight, beds along two walls of a barracks, the other things put inside in order; industrial and spacer bases get a wall round them with a gap in the middle of each side. Factions with a wall get four houses round the yard instead (houses, by weight, the first always a barracks), planned room by room by the interior generator (docs/design/procgen.md). Residents are a count, not points (about 8 to 12 pawns: RimWorld's 1150-1600 points over a gunner's ~130)."
  }
 ]

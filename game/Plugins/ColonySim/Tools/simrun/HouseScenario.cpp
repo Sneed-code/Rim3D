@@ -206,6 +206,7 @@ bool houseWritePng(Sim& sim, const Snapshot& snapshot, CellPos origin, int level
 int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDatabase> defs, bool verbose,
         const std::string& pngBase) {
     SimSettings settings{seed, mapSize, 0, 0};
+    settings.ruins = false;  // the walls, doors and beds that stand are counted at the end
     settings.scenario = "Crashlanded";
     Sim sim(settings, defs);
     if (!sim.setupErrors().empty()) {

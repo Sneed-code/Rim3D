@@ -165,6 +165,10 @@ public:
     // walls alone. False, and nothing changed, if a cell is off the map.
     bool restoreThinRoofs(const std::vector<CellPos>& cells);
 
+    // What is left of a ruin's roof (map generation): a thin roof over each cell that has none and can hold one up.
+    // Returns the cells roofed.
+    int addThinRoofs(const std::vector<CellPos>& cells);
+
     // ---- Roof areas (docs/design/roofs.md "Roof areas") --------------------------------------
     // Marks the rectangle's cells (None takes the marks off). Returns the cells that changed.
     int paintRoofArea(CellRect rect, RoofMark mark);

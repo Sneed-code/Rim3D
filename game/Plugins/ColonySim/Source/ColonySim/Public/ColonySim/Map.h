@@ -12,6 +12,7 @@
 #include <limits>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <unordered_set>
 #include <vector>
@@ -271,6 +272,9 @@ public:
     // A trunk stands at plantSpot(cell) with its radius in metres (0 clears the cell; kept to the centimetre).
     // True if the stored radius changed.
     bool setTrunk(CellPos c, float radius);
+    // A solid that is not a plant (a wreck, a cave column) standing where plants put trunks: the cell's trunk is never
+    // thinner than this. Set once when the map is made (Procgen::placeSolids).
+    void setStandingSolid(CellPos c, float radius);
     bool hasTrunk(CellPos c) const {
         return c.level == 0 && !trunk_.empty() && inBounds(c) && trunk_[static_cast<size_t>(index(c))] != 0;
     }
@@ -669,6 +673,7 @@ private:
     void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
     void noteTerrain(CellPos c);
     std::vector<uint8_t> runoff_;
+    std::map<int, uint8_t> standing_;  // cells with a standing solid, its radius in centimetres
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;
     void carveRivers();

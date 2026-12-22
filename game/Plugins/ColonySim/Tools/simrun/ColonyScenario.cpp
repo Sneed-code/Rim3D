@@ -329,6 +329,7 @@ void printIllness(const Sim& sim, Entity pawn, const char* prefix) {
 int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDatabase> defs, bool verbose, bool year, const std::string& narrator,
         const std::string& start, const SoakOptions& soak) {
     SimSettings settings{seed, mapSize, 0, 0};
+    settings.ruins = false;  // the walls, doors and beds that stand are counted at the end
     settings.scenario = start.empty() ? "Crashlanded" : start;
     // A start with a biome of its own (the tropical CrashlandedRainforest) lands on a world tile of that biome.
     const Def* startDef = defs->find("Scenarios", settings.scenario);
@@ -2255,7 +2256,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     size_t homeFilth = 0;
     for (int y = origin.y - 15; y < origin.y + kRoomHeight + 15; ++y) {
         for (int x = origin.x - 15; x < origin.x + kRoomWidth + 15; ++x) {
-            if (year && sim.map().inBounds(CellPos{x, y, 0})) {
+            if (sim.map().inBounds(CellPos{x, y, 0})) {
                 for (const FilthPile& pile : sim.filth().at(CellPos{x, y, 0})) {
                     homeFilth += static_cast<size_t>(pile.thickness);
                 }
@@ -2264,8 +2265,8 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     }
     // Three days: 12 sat at the edge of the spread between runs (0 to 14 layers on seeds 1, 3, 5, 7 and 42 with and without
     // level ground, 2026-11-13), so a change that only moved the timeline flipped it; 20 still catches nobody cleaning.
-    if (year ? homeFilth > 60 : sim.filth().totalLayers() > 20) {
-        planCheck("%zu layers of filth lie about (cleaned %llu): nobody keeps up with the dirt", year ? homeFilth : sim.filth().totalLayers(),
+    if (homeFilth > (year ? 60u : 20u)) {  // at home: insects foul their caves too, and nobody is to clean those
+        planCheck("%zu layers of filth lie about (cleaned %llu): nobody keeps up with the dirt", homeFilth,
              static_cast<unsigned long long>(cleaned));
     }
     if (roomStat == nullptr) {

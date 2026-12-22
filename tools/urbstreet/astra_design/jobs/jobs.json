@@ -1,0 +1,42 @@
+[
+  {
+    "job": "UR_1",
+    "needsLibrary": false
+  },
+  {
+    "job": "UR_2",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_3",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_4",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_5",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_6",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_7",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_8",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_9",
+    "needsLibrary": true
+  },
+  {
+    "job": "UR_10",
+    "needsLibrary": true
+  }
+]

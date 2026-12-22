@@ -4,6 +4,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Monsters.h"
 #include "ColonySim/Raids.h"
@@ -215,8 +216,16 @@ TEST_CASE("Monsters: a destroyed mound leaves 30 jelly, and a mound takes no mor
     const Entity hive = sim->monsters().spawnHive(CellPos{60, 60, 0});
     MONSTER_REQUIRE(hive != kNoEntity);
     sim->stepMany(kSecondsPerDay * 4);
+    CHECK_FALSE(sim->fire().home(CellPos{61, 60, 0}));  // no home area round a mound, so nobody cleans or repairs there
     CHECK(monsterJelly(*sim) <= 60);  // 40 cap plus at most one batch that came in as the cap was checked
     CHECK(monsterJelly(*sim) >= 20);
+    // Forbidden till the player says otherwise, as in RimWorld, so no cook walks into the nest for it.
+    const DefId jelly = sim->defs().idOf("Things", "InsectJelly");
+    for (const auto [e, thing, stack] : sim->things().registry().view<const Thing, const StackCount>().each()) {
+        if (thing.def == jelly && sim->things().spawned(e)) {
+            CHECK(sim->things().registry().all_of<Forbidden>(e));
+        }
+    }
     const int before = monsterJelly(*sim);
     sim->submit(ExplodeCommand{60.5f, 60.5f, 1.9f, 400.0f, "Bomb", 0.1f, ""});  // a blast kills it inside a step
     sim->stepMany(3);

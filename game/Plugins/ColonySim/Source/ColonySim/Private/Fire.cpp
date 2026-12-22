@@ -490,6 +490,7 @@ void Fire::step(int64_t now, size_t from) {
         homeStarted_ = true;
         if (autoHome_) {
             for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
+                // A ruin or a hive somewhere on the map is not home: nobody is to clean it or fight its fires.
                 if (thing.category == ThingCategory::Building && !reg.all_of<Unowned>(e)) {
                     stampHome(footprint.origin, numbers_.autoHomeRadius);
                 }

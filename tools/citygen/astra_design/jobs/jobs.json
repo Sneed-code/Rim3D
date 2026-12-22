@@ -1,0 +1,100 @@
+[
+  {
+    "job": "TC_1",
+    "needs": []
+  },
+  {
+    "job": "TC_2",
+    "needs": [
+      "TC_1"
+    ]
+  },
+  {
+    "job": "TC_3",
+    "needs": [
+      "TC_1"
+    ]
+  },
+  {
+    "job": "TC_4",
+    "needs": []
+  },
+  {
+    "job": "TC_5",
+    "needs": [
+      "TC_4"
+    ]
+  },
+  {
+    "job": "TC_6",
+    "needs": [
+      "TC_4"
+    ]
+  },
+  {
+    "job": "TC_7",
+    "needs": []
+  },
+  {
+    "job": "TC_8",
+    "needs": [
+      "TC_7"
+    ]
+  },
+  {
+    "job": "TC_9",
+    "needs": [
+      "TC_7"
+    ]
+  },
+  {
+    "job": "TC_10",
+    "needs": [
+      "TC_7"
+    ]
+  },
+  {
+    "job": "TC_11",
+    "needs": []
+  },
+  {
+    "job": "TC_12",
+    "needs": [
+      "TC_7"
+    ]
+  },
+  {
+    "job": "TC_13",
+    "needs": []
+  },
+  {
+    "job": "TC_14",
+    "needs": []
+  },
+  {
+    "job": "TC_15",
+    "needs": []
+  },
+  {
+    "job": "TC_16",
+    "needs": [
+      "TC_7"
+    ]
+  },
+  {
+    "job": "TC_17",
+    "needs": [
+      "TC_11"
+    ]
+  },
+  {
+    "job": "TC_18",
+    "needs": [
+      "TC_15"
+    ]
+  },
+  {
+    "job": "TC_19",
+    "needs": []
+  }
+]

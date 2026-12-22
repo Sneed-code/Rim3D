@@ -140,6 +140,9 @@ namespace
 		"  damp = gs.a * pOn;\n"
 		"}\n");
 
+	// A shader may use 16 samplers and the engine's own passes need some of them. The four layers keep their own; the mud,
+	// the water and the variant arrays share the world textures' wrapping sampler (Material.Wrap_WorldGroupSettings: the
+	// same texture group, so the same filtering), and the state and the height use the view's.
 	const TCHAR* const TerrColorCode = TEXT(
 		"float2 uvG2 = float2(uvG.x * 0.21 - uvG.y * 0.12, uvG.x * 0.12 + uvG.y * 0.21);\n"
 		"float3 grassC = lerp(Texture2DSample(GrassC, GrassCSampler, uvG).rgb, Texture2DSample(GrassC, GrassCSampler, uvG2).rgb, 0.4);\n"
@@ -148,8 +151,8 @@ namespace
 		"float3 rockC = tw.x * Texture2DSample(RockC, RockCSampler, rockX).rgb + tw.y * Texture2DSample(RockC, RockCSampler, rockY).rgb + tw.z * Texture2DSample(RockC, RockCSampler, rockZ).rgb;\n"
 		// Variant patches replace the layer's own texture where their slot is not 0 (see TerrCommon).
 		"#define TERR_VARC(base, uv, d, i) \\\n"
-		"  [branch] if (vsa[i] > 0.5) base += vwa * (VarC.SampleGrad(VarCSampler, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).rgb - base); \\\n"
-		"  [branch] if (vsb[i] > 0.5) base += vwb * (VarC.SampleGrad(VarCSampler, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).rgb - base);\n"
+		"  [branch] if (vsa[i] > 0.5) base += vwa * (VarC.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).rgb - base); \\\n"
+		"  [branch] if (vsb[i] > 0.5) base += vwb * (VarC.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).rgb - base);\n"
 		"[branch] if (grass > 0.01) { TERR_VARC(grassC, uvG, vdG, 0) }\n"
 		"[branch] if (sand > 0.01) { TERR_VARC(sandC, uvS, vdS, 1) }\n"
 		"[branch] if (gravel > 0.01) { TERR_VARC(gravelC, uvV, vdV, 2) }\n"
@@ -170,7 +173,7 @@ namespace
 		// Mud: the scanned mud layer where the ground is mud or worn into a track, darker and glossier wet than other soil.
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
-		"  float3 mudC = Texture2DSampleGrad(MudC, MudCSampler, uvMp, dM.xy, dM.zw).rgb * lerp(0.85, 1.1, patch);\n"
+		"  float3 mudC = Texture2DSampleGrad(MudC, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).rgb * lerp(0.85, 1.1, patch);\n"
 		"  land = lerp(land, mudC, mudMask);\n"
 		"  rough = lerp(rough, RoughMud, mudMask);\n"
 		"}\n"
@@ -196,8 +199,8 @@ namespace
 		// Each texture's bumps are added to the surface's own normal, along the directions its projection runs.
 		// Variant patches (see TerrCommon): the same slots as the colour, on the same blend.
 		"#define TERR_VARN(base, uv, d, i) \\\n"
-		"  [branch] if (vsa[i] > 0.5) base += vwa * ((VarN.SampleGrad(VarNSampler, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base); \\\n"
-		"  [branch] if (vsb[i] > 0.5) base += vwb * ((VarN.SampleGrad(VarNSampler, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base);\n"
+		"  [branch] if (vsa[i] > 0.5) base += vwa * ((VarN.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsa[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base); \\\n"
+		"  [branch] if (vsb[i] > 0.5) base += vwb * ((VarN.SampleGrad(Material.Wrap_WorldGroupSettings, float3(uv, vStart[i] + vsb[i]), d.xy, d.zw).xy * 2.0 - 1.0) - base);\n"
 		"[branch] if (grass > 0.01) { TERR_VARN(nGrass, uvG, vdG, 0) }\n"
 		"[branch] if (sand > 0.01) { TERR_VARN(nSand, uvS, vdS, 1) }\n"
 		"[branch] if (gravel > 0.01) { TERR_VARN(nGravel, uvV, vdV, 2) }\n"
@@ -210,7 +213,7 @@ namespace
 		"bump += rock * (tw.x * float3(0.0, nRx.x, nRx.y) + tw.y * float3(nRy.x, 0.0, nRy.y) + tw.z * float3(nRz.x, nRz.y, 0.0));\n"
 		"[branch] if (mudMask > 0.001)\n"
 		"{\n"
-		"  float2 nMud = Texture2DSampleGrad(MudN, MudNSampler, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
+		"  float2 nMud = Texture2DSampleGrad(MudN, Material.Wrap_WorldGroupSettings, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
 		"  bump = lerp(bump, float3(nMud * MudBump, 0.0), mudMask);\n"
 		"}\n"
 		"bump *= (1.0 - water) * (1.0 - VCA) * (1.0 - puddle);\n"
@@ -231,8 +234,8 @@ namespace
 		"  }\n"
 		"  bump += float3(ring * 0.5 * puddle, 0.0);\n"
 		"}\n"
-		"float2 w1 = Texture2DSample(WaterN, WaterNSampler, P.xy / 260.0 + float2(0.013, 0.007) * T).xy * 2.0 - 1.0;\n"
-		"float2 w2 = Texture2DSample(WaterN, WaterNSampler, P.yx / 410.0 - float2(0.009, 0.011) * T).xy * 2.0 - 1.0;\n"
+		"float2 w1 = Texture2DSample(WaterN, Material.Wrap_WorldGroupSettings, P.xy / 260.0 + float2(0.013, 0.007) * T).xy * 2.0 - 1.0;\n"
+		"float2 w2 = Texture2DSample(WaterN, Material.Wrap_WorldGroupSettings, P.yx / 410.0 - float2(0.009, 0.011) * T).xy * 2.0 - 1.0;\n"
 		"bump += water * (1.0 - VCA) * float3((w1 + w2) * WaterRipple, 0.0);\n"
 		"return normalize(n + bump);\n");
 

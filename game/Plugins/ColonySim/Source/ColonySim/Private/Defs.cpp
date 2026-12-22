@@ -137,10 +137,6 @@ size_t Def::count(const char* path) const {
     return (j != nullptr && (j->is_array() || j->is_object())) ? j->size() : 0;
 }
 
-std::string Def::json() const {
-    return data_ ? data_->json.dump() : std::string("{}");
-}
-
 std::vector<std::string> Def::keys(const char* path) const {
     std::vector<std::string> out;
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;
@@ -162,6 +158,14 @@ double Def::numberAt(const char* path, size_t i, double fallback) const {
     if (j == nullptr || !j->is_array() || i >= j->size()) return fallback;
     const Json& e = (*j)[i];
     return e.is_number() ? e.get<double>() : fallback;
+}
+
+std::string Def::json(const char* path) const {
+    if (!data_) {
+        return std::string();
+    }
+    const Json* j = *path == '\0' ? &data_->json : defsFindPath(data_->json, path);
+    return j != nullptr ? j->dump() : std::string();
 }
 
 namespace {
