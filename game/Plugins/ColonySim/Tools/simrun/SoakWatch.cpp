@@ -21,6 +21,10 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#ifdef COLONY_HASH_TRACE
+#include "ColonySim/Hash.h"
+#include <execinfo.h>
+#endif
 #include <fstream>
 
 namespace soakwatch {
@@ -28,6 +32,44 @@ namespace soakwatch {
 using namespace colony;
 
 namespace {
+
+// Built with COLONY_HASH_TRACE: prints where in the code the state hash of the two games first goes apart.
+#ifdef COLONY_HASH_TRACE
+void soakTraceStack(uint64_t value) {
+    void* frames[24];
+    const int n = backtrace(frames, 24);
+    std::fprintf(stderr, "  hash adds %llu (as int %lld) at:", static_cast<unsigned long long>(value), static_cast<long long>(value));
+    for (int i = 0; i < n; ++i) {
+        std::fprintf(stderr, " %p", frames[i]);
+    }
+    std::fprintf(stderr, "\n");
+}
+void soakTraceHash(const Sim& a, const Sim& b) {
+    std::vector<uint64_t> ta;
+    std::vector<uint64_t> tb;
+    (void)b.stateHash();  // what is worked out once (the world, the ground) is done before the lists are compared
+    StateHasher::trace = &ta;
+    (void)a.stateHash();
+    StateHasher::trace = &tb;
+    (void)b.stateHash();
+    size_t at = 0;
+    while (at < ta.size() && at < tb.size() && ta[at] == tb[at]) {
+        ++at;
+    }
+    std::fprintf(stderr, "  hash goes apart at %zu of %zu and %zu\n", at, ta.size(), tb.size());
+    StateHasher::traceStop = at;
+    StateHasher::traceHook = soakTraceStack;
+    for (const Sim* s : {&a, &b}) {
+        ta.clear();
+        StateHasher::trace = &ta;
+        (void)s->stateHash();
+    }
+    StateHasher::trace = nullptr;
+    StateHasher::traceHook = nullptr;
+}
+#else
+void soakTraceHash(const Sim&, const Sim&) {}
+#endif
 
 std::string say(const char* format, ...) {
     char text[400];
@@ -195,7 +237,8 @@ void SoakWatch::runCopy(Sim& sim) {
         }
         if (loaded.sim->stateHash() != sim.stateHash()) {
             issue(sim, "save differs right after loading", "state hash");
-            if (!dumpBase_.empty() && saveTroubles_ == 0) {
+            soakTraceHash(sim, *loaded.sim);
+            if (!dumpBase_.empty()) {
                 std::ofstream(dumpBase_ + ".load.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".load.b.json") << saveToJson(*loaded.sim);
             }
@@ -213,6 +256,9 @@ void SoakWatch::runCopy(Sim& sim) {
 void SoakWatch::events(const Sim& sim) {
     const entt::registry& reg = sim.things().registry();
     for (const Event& e : sim.events()) {
+        if (e.type == EventType::JobEnded) {
+            pawns_[e.thing].lastEnd = std::string(jobTypeName(e.job)) + ": " + e.message;
+        }
         if (e.type == EventType::JobStarted) {
             Pawn& p = pawns_[e.thing];
             ++p.jobsThisHour;
@@ -370,7 +416,7 @@ void SoakWatch::hour(Sim& sim) {
                 }
             }
             issue(sim, say("%s keeps restarting %s", sideOf(sim, it->first), jobTypeName(static_cast<JobType>(kind))),
-                  say("%u: %d jobs in an hour, %d of them that", idOf(it->first), p.jobsThisHour, most));
+                  say("%u: %d jobs in an hour, %d of them that; the last to end was %s", idOf(it->first), p.jobsThisHour, most, p.lastEnd.c_str()));
         }
         p.jobsThisHour = 0;
         p.jobKinds.clear();
