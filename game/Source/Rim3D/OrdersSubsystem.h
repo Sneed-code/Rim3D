@@ -77,6 +77,8 @@ enum class EOrderTool : uint8
 	BlueprintArea,
 	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */
 	BlueprintPaste,
+	/** A click: picks a place or a thing for UDefensePanelSubsystem (where a mortar aims, a defender's post, the shelter). */
+	PanelPick,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */

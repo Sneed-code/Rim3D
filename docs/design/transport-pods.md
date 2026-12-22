@@ -1,8 +1,8 @@
 # Transport pods
 
-RimWorld's one-way drop pods, unlocked by the `TransportPod` research project. Sim only: Unreal builds
-the two buildings from the Misc tab, reads `Snapshot::podGroups` and `podFlights` and sends `PodCommand`;
-the loading window and the world-map targeting are U tasks for later. Code in `TransportPods.h` /
+RimWorld's one-way drop pods, unlocked by the `TransportPod` research project. Unreal builds the two buildings from the
+Misc tab, reads `Snapshot::podGroups` and `podFlights` and sends `PodCommand` from the trip window on the world map
+([travel-screen.md](travel-screen.md)). Code in `TransportPods.h` /
 `TransportPods.cpp` (loading, launching, flying), `PodArrivals.cpp` (the sim's side: the command and where
 pods come down) and `PodJobs.cpp` (the LoadPod job). Numbers in `data/defs/Rules/TransportPodRules.json`
 and the two Things defs in `data/defs/Things/BuildingsTransport.json`. Tests `Tests/PodTests.cpp`.
@@ -86,8 +86,7 @@ rebuilt from it. `PodCommand` is saved by name ("Pod") in the `commands` section
 
 ## Not yet (in BACKLOG.md)
 
-The Unreal side (a loading window, picking a tile on the world map in range, drawing pods taking off
-and coming down), loading downed colonists, prisoners and animals, the gear a colonist wears counting
+Drawing pods taking off and coming down, sending pods from another map than the colony's, loading downed colonists, prisoners and animals, the gear a colonist wears counting
 as mass, choosing counts of a stack instead of whole stacks, pods dropping onto a caravan to join it,
 pods landing on a settlement as an attack, the launcher's fill level setting, landing under a thick roof
 being refused (pods come down on any walkable cell now).

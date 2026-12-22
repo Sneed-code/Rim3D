@@ -240,6 +240,7 @@ namespace ColonyHud
 			{"##HudMedical", 1150.0f},
 			{"##HudPrisoners", 980.0f},
 			{"##BuildNav", 250.0f},
+			{"##HudDefence", 900.0f},
 			{"##FactionsWindow", 760.0f},
 		};
 		for (const FHeld& Held : Widths)

@@ -2,6 +2,7 @@
 // settings, quit), docs/design/ui-layout.md "Screens". They read the sim and send its commands, like the tabs.
 
 #include "ColonyHudSubsystem.h"
+#include "DefensePanelSubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -168,6 +169,13 @@ void UColonyHudSubsystem::DrawScreen(USimSubsystem& Bridge, float Scale)
 		case EHudScreen::Areas: DrawAreasScreen(Bridge, Scale); break;
 		case EHudScreen::Medical: DrawMedicalScreen(Bridge, Scale); break;
 		case EHudScreen::Prisoners: DrawPrisonersScreen(Bridge, Scale); break;
+		case EHudScreen::Defence:
+			++Stats.ScreenFrames;
+			if (UDefensePanelSubsystem* Defence = GetWorld()->GetSubsystem<UDefensePanelSubsystem>(); Defence && !Defence->DrawWindow(Bridge, Scale))
+			{
+				OpenedScreen = EHudScreen::None;
+			}
+			break;
 		default: break;
 	}
 	// Closed with its Close button (or Esc): back to the Assign tab it came from.

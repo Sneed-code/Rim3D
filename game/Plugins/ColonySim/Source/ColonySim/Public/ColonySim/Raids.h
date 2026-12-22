@@ -36,9 +36,9 @@ struct GameTime;
 // routed raiders run off the map. The colony answers with the alarm: when a colonist spots an enemy
 // (or the player sounds it), every colonist does what its defense role says.
 //
-// Unreal does not include this header: it reads `alarm`, `squads`, `defenseRole` and the fighter
-// fields from the snapshot, and sends StartRaidCommand, SoundAlarmCommand, SetDefenseRoleCommand
-// and MarkShelterCommand.
+// Unreal reads `alarm`, `squads`, `defenseRole` and the fighter fields from the snapshot and sends StartRaidCommand,
+// SoundAlarmCommand, SetDefenseRoleCommand and MarkShelterCommand; only the Defence window (DefensePanelSubsystem.cpp)
+// includes this header, for checkRole, checkShelter and the plans.
 
 // What a colonist does when the alarm sounds (game design doc, "Defense plans replace drafting").
 enum class DefenseRole : uint8_t {
@@ -380,6 +380,9 @@ public:
     // A Faction id for a Factions def: the same def always gets the same id.
     FactionId factionId(const std::string& faction);
     DefenseRole roleOf(Entity pawn) const;
+    // The same checks as setRole and markShelter, changing nothing: what the defence window shows.
+    bool checkRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) const;
+    bool checkShelter(CellPos cell, std::string& error) const;
     // Too hungry to answer the alarm (`RaidRules::alarmEatBelow`): it is let off to eat, unless an enemy that can see it is
     // within `keepWorkingRadius`.
     bool excusedToEat(Entity pawn) const;

@@ -149,6 +149,10 @@ bleed out because nobody rescues or tends them yet. F7 measures and tunes this o
 How a raid comes (walking in, drop pods, at night) and what it goes for (the colony, a wall to dig
 through, loose items, downed colonists) is F12's: [raid-strategies.md](raid-strategies.md).
 
+## On screen
+
+Roles, posts and the shelter room are set in the Defence window (Assign tab): [defence-screen.md](defence-screen.md).
+
 ## Not done yet
 
 - The narrator sending raids by itself, raid warnings and other strategies (siege, sappers, drop

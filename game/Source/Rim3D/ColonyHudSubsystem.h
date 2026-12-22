@@ -58,6 +58,8 @@ enum class EHudScreen : uint8
 	Areas,
 	Medical,
 	Prisoners,
+	/** Who does what when the alarm sounds (UDefensePanelSubsystem draws it). */
+	Defence,
 };
 
 /** What the overseer's screen drew (smoke test `hud`). */

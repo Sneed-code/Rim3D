@@ -113,12 +113,21 @@ public:
     // on the map and the colonists named, no more than their mass capacity together (pawns count their own mass).
     bool load(const std::vector<Entity>& pods, const std::vector<Entity>& pawns, const std::vector<Entity>& items, int& id,
               std::string& error);
+    // The same checks as `load`, changing nothing; `g` gets the group it would make.
+    bool checkLoad(const std::vector<Entity>& pods, const std::vector<Entity>& pawns, const std::vector<Entity>& items, PodGroup& g,
+                   std::string& error) const;
+    // Whether a colonist can ride in a pod now, with the reason when not.
+    bool canBoard(Entity pawn, std::string& error) const;
     // Gives the loading up: what is in the pods comes out beside them.
     bool cancel(int id, std::string& error);
     // Launches a group toward `tile` (-1: this map, which needs no world). The sim has checked the
     // arrival fits the place (Sim::launchPods); this checks the launchers, the fuel and the range,
     // burns the fuel, uses the pods up and puts the load in the air. Passengers not in yet stay.
     bool launch(int id, int tile, PodArrival arrival, CellPos cell, std::string& error);
+    // The same checks as `launch`, changing nothing; `launchers` gets the launchers that would burn `fuel` each.
+    bool checkLaunch(int id, int tile, std::vector<Entity>& launchers, double& fuel, std::string& error) const;
+    // Game seconds a flight of `tiles` takes.
+    double flightSeconds(int tiles) const;
 
     // ---- What the player sees before launching. ----
     // The launcher that fuels a pod (a finished pod launcher touching it along an edge; each launcher
@@ -164,7 +173,6 @@ private:
     PodGroup* findMut(int id);
     bool isPod(Entity thing) const;
     bool isLauncher(Entity thing) const;
-    bool canBoard(Entity pawn, std::string& error) const;
     double massOfThing(Entity thing) const;
     int groupOfPod(Entity pod) const;
     void stepGroup(PodGroup& g);

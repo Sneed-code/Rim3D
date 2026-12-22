@@ -12,6 +12,7 @@
 
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
+#include "TravelPanelSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
@@ -502,9 +503,9 @@ const colony::World* UWorldScreenSubsystem::GetShownWorld() const
 {
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::World* Shown = nullptr;
-	if (!bPreview && Bridge && Bridge->GetSim())
+	if (!bPreview && Bridge && Bridge->GetColonySim())
 	{
-		Shown = Bridge->GetSim()->world();
+		Shown = Bridge->GetColonySim()->world();  // the colony's, also while another map is looked at
 	}
 	else if (Preview)
 	{
@@ -967,6 +968,8 @@ bool UWorldScreenSubsystem::StartHere()
 	bPreview = false;
 	Preview.reset();
 	SimGeneration = Bridge->GetSimGeneration();
+	ShownColony = Bridge->GetColonySim();
+	ShownViewedTile = Bridge->GetViewedTile();
 	bOpen = false;
 	++Stats.ColoniesStarted;
 	if (bNewGame)
@@ -987,15 +990,22 @@ void UWorldScreenSubsystem::Tick(float DeltaTime)
 	}
 	if (SimGeneration != Bridge->GetSimGeneration())
 	{
-		// The sim was replaced (new start, load): show its world, or a preview of the same seed without one.
 		SimGeneration = Bridge->GetSimGeneration();
-		const colony::World* SimWorld = Bridge->GetSim()->world();
-		bPreview = !SimWorld || SimWorld->empty();
-		Preview.reset();
-		Selected = SimWorld ? SimWorld->startTile() : -1;
-		if (bPreview)
+		const bool bOnlyLooking = !bPreview && Bridge->GetColonySim() == ShownColony && Bridge->GetViewedTile() != ShownViewedTile;
+		ShownColony = Bridge->GetColonySim();
+		ShownViewedTile = Bridge->GetViewedTile();
+		if (!bOnlyLooking)
 		{
-			MakeWorld(static_cast<int32>(Bridge->GetStartOptions().Seed & 0x7fffffff));
+			// The sim was replaced (new start, load): show its world, or a preview of the same seed without one. (Looking at
+			// another map of the same colony, UTravelPanelSubsystem::LookAt, leaves the world as it is.)
+			const colony::World* SimWorld = Bridge->GetColonySim() ? Bridge->GetColonySim()->world() : nullptr;
+			bPreview = !SimWorld || SimWorld->empty();
+			Preview.reset();
+			Selected = SimWorld ? SimWorld->startTile() : -1;
+			if (bPreview)
+			{
+				MakeWorld(static_cast<int32>(Bridge->GetStartOptions().Seed & 0x7fffffff));
+			}
 		}
 	}
 	else if (bPreview && !Preview && Bridge->GetDefs())
@@ -1344,6 +1354,11 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				Draw->AddPolyline(Corners, 6, IM_COL32(0, 0, 0, 170), 4.5f * Stroke, ImDrawFlags_Closed);
 				Draw->AddPolyline(Corners, 6, IM_COL32(150, 255, 214, 255), 2.5f * Stroke, ImDrawFlags_Closed);
 			}
+			UTravelPanelSubsystem* Travel = !bNewGame && !bPreview ? GetWorld()->GetSubsystem<UTravelPanelSubsystem>() : nullptr;
+			if (Travel)
+			{
+				Travel->DrawOnMap(FTravelMapView{World, Left, Top, TileSize, Scale});
+			}
 			Draw->PopClipRect();
 
 			if (Hover >= 0)
@@ -1356,6 +1371,7 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 			// The facts of the picked tile, and the button that starts a colony on it.
 			ImGui::SetCursorScreenPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - PanelWidth, Origin.y));
 			ImGui::BeginChild("##facts", ImVec2(PanelWidth - Margin, MapH), ImGuiChildFlags_Borders);
+			ImGui::PushTextWrapPos(0.0f);  // long lines ran off the panel's edge
 			if (Selected < 0)
 			{
 				ImGui::TextUnformatted("Click a tile to see what is there.");
@@ -1368,7 +1384,22 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 				ImGui::Separator();
 				const FString Why = WhyNotStart(Selected);
-				if (Why.IsEmpty())
+				if (Travel)
+				{
+					// A running game: trips come first, starting over is folded away.
+					Travel->DrawSection(Selected, Scale);
+					ImGui::Separator();
+					if (Why.IsEmpty() && Selected != World->startTile() && ImGui::TreeNode("Start a new colony here"))
+					{
+						ImGui::TextWrapped("This ends the game you are playing and starts a new one on this tile.");
+						if (ImGui::Button("Start colony here"))
+						{
+							StartHere();
+						}
+						ImGui::TreePop();
+					}
+				}
+				else if (Why.IsEmpty())
 				{
 					if (ImGui::Button(bNewGame ? "Land here" : "Start colony here"))
 					{
@@ -1392,7 +1423,12 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				ImGui::TextUnformatted("Yellow hexagon: the colony's tile.");
 			}
 			ImGui::TextColored(ColonyHud::TextDim(), "Mouse wheel zooms, drag to move the map.");
+			ImGui::PopTextWrapPos();
 			ImGui::EndChild();
+			if (Travel)
+			{
+				Travel->DrawPlanner(Selected, FVector2D(ViewMin.x, ViewMin.y), FVector2D(ViewMax.x, ViewMax.y), Scale);
+			}
 		}
 	}
 	ImGui::End();
