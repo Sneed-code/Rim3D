@@ -90,6 +90,22 @@ TStatId UEntryFxSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(UEntryFxSubsystem, STATGROUP_Tickables);
 }
 
+void UEntryFxSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+	UEntryFxSubsystem* This = CastChecked<UEntryFxSubsystem>(InThis);
+	for (FBody& Entry : This->Bodies)
+	{
+		Collector.AddReferencedObjects(Entry.Layers);
+		Collector.AddReferencedObjects(Entry.LayerMids);
+		Collector.AddReferencedObject(Entry.HullMid);
+		Collector.AddReferencedObject(Entry.OldOverlay);
+		Collector.AddReferencedObject(Entry.Light);
+		Collector.AddReferencedObject(Entry.Trail);
+		Collector.AddReferencedObject(Entry.TrailMid);
+	}
+	Super::AddReferencedObjects(InThis, Collector);
+}
+
 void UEntryFxSubsystem::Deinitialize()
 {
 	for (FBody& Entry : Bodies)
@@ -520,6 +536,10 @@ void UEntryFxSubsystem::StepBody(FBody& Entry, float DeltaTime, const FVector& E
 		for (int32 Index = 0; Index < Entry.LayerMids.Num(); ++Index)
 		{
 			UMaterialInstanceDynamic* Mid = Entry.LayerMids[Index];
+			if (!Mid)
+			{
+				continue;
+			}
 			Mid->SetVectorParameterValue(TEXT("Flow"), EntryVector(FlowLocal));
 			Mid->SetVectorParameterValue(TEXT("Nose"), EntryVector(NoseLocal));
 			Mid->SetVectorParameterValue(TEXT("Centre"), EntryVector(CentreLocal));

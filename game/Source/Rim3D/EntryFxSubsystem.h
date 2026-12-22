@@ -46,6 +46,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual void Deinitialize() override;
+	/** The bodies' parts and materials: plain structs, so the garbage collector is told of them here. */
+	static void AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector);
 
 	/** True when the materials are there and Entry.Fx is on. */
 	bool IsReady();
@@ -126,10 +128,14 @@ private:
 	void StepBody(FBody& Entry, float DeltaTime, const FVector& Eye);
 	void DrawTrail(FBody& Entry, const FVector& Eye, float Across);
 
+	UPROPERTY()
 	TObjectPtr<AActor> Holder;
 	TArray<FBody> Bodies;
+	UPROPERTY()
 	TObjectPtr<UMaterialInterface> SheathMaterial;
+	UPROPERTY()
 	TObjectPtr<UMaterialInterface> HullMaterial;
+	UPROPERTY()
 	TObjectPtr<UMaterialInterface> TrailMaterial;
 	bool bArtTried = false;
 	bool bRulesRead = false;
