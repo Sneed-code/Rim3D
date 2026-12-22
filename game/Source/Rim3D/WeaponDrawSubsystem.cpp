@@ -109,6 +109,17 @@ namespace
 	constexpr double WeaponReadyFrontCm = 24.0;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
+	// ...but never further than this from the joints themselves (cm): the walk's bob is within it, and a body thrown back
+	// by a hit takes its gun with it instead of reeling out from behind it (PC runs 2026-12-22: the shoulder 15 cm back,
+	// the arm through the stock, the hands 5 to 19 cm off their grips).
+	constexpr double WeaponDrawSteadyMost = 5.0;
+	// How far an aimed gun leads the body round to the crosshair (degrees), until the body, which turns after the view, has
+	// caught up. One hand reaches far round. A two-handed gun turned further to the left than this goes through the left
+	// arm (every long gun does, 3 to 8 cm deep at 30 degrees; PC runs 2026-12-22, the view whipping round after someone at
+	// arm's length), and further to the right takes the fore grip out of the left hand's reach.
+	constexpr double WeaponAimLeadOneHand = 60.0;
+	constexpr double WeaponAimLeadLeft = 12.0;
+	constexpr double WeaponAimLeadRight = 28.0;
 	/** A bow's lean with the aim: how quickly it follows (per second, exponential, so it never jerks) and how far (degrees). */
 	constexpr float WeaponBowPitchRate = 9.0f;
 	constexpr float WeaponBowPitchUpMost = 60.0f;
@@ -1618,6 +1629,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const float Follow = Pawn.bSteadyValid && Pawn.AimBlend > 0.01f ? 1.0f - FMath::Exp(-WeaponDrawSteadyRate * FrameDelta) : 1.0f;
 		Pawn.SteadyHead = FMath::Lerp(Pawn.SteadyHead, HeadLocal, static_cast<double>(Follow));
 		Pawn.SteadyShoulder = FMath::Lerp(Pawn.SteadyShoulder, ShoulderLocal, static_cast<double>(Follow));
+		const double SteadyMost = WeaponDrawSteadyMost * Actor.GetBodyScale();
+		Pawn.SteadyHead = HeadLocal + (Pawn.SteadyHead - HeadLocal).GetClampedToMaxSize(SteadyMost);
+		Pawn.SteadyShoulder = ShoulderLocal + (Pawn.SteadyShoulder - ShoulderLocal).GetClampedToMaxSize(SteadyMost);
 		Pawn.bSteadyValid = true;
 		const double Steady = MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
 		Head = FMath::Lerp(Head, ActorFrame.TransformPosition(Pawn.SteadyHead), Steady);
@@ -1629,8 +1643,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	const FQuat Facing = FRotationMatrix::MakeFromXZ(Actor.GetActorForwardVector(), Actor.GetActorUpVector()).ToQuat();
 	// Third person, aiming (sneed 2026-11-20: "the weapon doesn't move with my cursor to aim, and arms"): an aimed place on
-	// the head is turned to look straight at what the crosshair is on (yaw and pitch, at most 60 degrees round from
-	// the body, which turns after the view), so the gun's sight line and both arms follow the cursor.
+	// the head is turned to look straight at what the crosshair is on (yaw and pitch, at most WeaponAimLead* degrees round
+	// from the body, which turns after the view), so the gun's sight line and both arms follow the cursor.
 	FVector CrosshairPoint = FVector::ZeroVector;
 	bool bCrosshair = false;
 	if (bGun && Body && !Body->IsFirstPerson() && Pawn.AimBlend > 0.01f)
@@ -1646,10 +1660,11 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
 		const FVector Flat = Dir.GetSafeNormal2D();
 		const double Yaw = FMath::Atan2(FVector::CrossProduct(Forward, Flat).Z, FVector::DotProduct(Forward, Flat));
-		const double Most = FMath::DegreesToRadians(60.0);
-		if (FMath::Abs(Yaw) > Most)
+		const double MostLeft = FMath::DegreesToRadians(Hold.hands == 2 ? WeaponAimLeadLeft : WeaponAimLeadOneHand);
+		const double MostRight = FMath::DegreesToRadians(Hold.hands == 2 ? WeaponAimLeadRight : WeaponAimLeadOneHand);
+		if (Yaw < -MostLeft || Yaw > MostRight)
 		{
-			const FVector Turned = Forward.RotateAngleAxisRad(FMath::Sign(Yaw) * Most, FVector::UpVector);
+			const FVector Turned = Forward.RotateAngleAxisRad(Yaw < 0.0 ? -MostLeft : MostRight, FVector::UpVector);
 			Dir = (Turned * Dir.Size2D() + FVector(0.0, 0.0, Dir.Z)).GetSafeNormal();
 		}
 		Dir.Z = FMath::Clamp(Dir.Z, -0.94, 0.94);

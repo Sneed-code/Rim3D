@@ -279,7 +279,11 @@ touch-down, at any frame rate. Now:
 - A landing on the move keeps its last 0.3 s instead of being cut off before the knees fold.
 - The landing clip starts one frame earlier in itself: the mesh ticks after the actor and plays the new clip on by that
   same frame, so the knees used to give a frame before the ground was there (fall and fold in one frame, 469 cm/s).
-- The take-off clip blends in over 0.08 s from standing, 0.16 s out of a stride (the feet crossed in a few frames).
+- The take-off starts on the foot the body is on. There is a clip for each foot; of both, over their first 0.2 s, the
+  moment whose feet lie nearest to the drawn feet is taken (`PawnJumpStartFor`), and it blends in over 0.08 s from
+  standing, 0.2 s out of a stride. Always the left foot's clip from its start (as before 2026-12-22) made the legs swap
+  over in the air at about half of all strides: a foot 45 cm off its line in one frame on the PC. The landing stays the
+  left foot's clip: the right one sinks too late.
 
 Smoke `jump` measures the feet against the ground and every joint's speed, each step counted against the frame that made
 it: hips at most 4.5 m/s, no joint off its line by more than the clips' own hardest step (`SmokePopMeter.h`), and at least

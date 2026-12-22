@@ -1002,10 +1002,83 @@ namespace
 		return FMath::Min(L, R);
 	}
 	constexpr float PawnJumpLandBlendOut = 0.3f;
-	/** The take-off clip blends in over this (seconds): standing at once, out of a stride slower, or the legs cross from
-	 *  the stride to the push off in a few frames (a foot 13 cm off its line in one frame, PC run 2026-12-22). */
+	/** The take-off clip blends in over this (seconds): standing at once, out of a stride slower (it starts where the
+	 *  stride is, PawnJumpStartFor, so nothing waits for it). */
 	constexpr float PawnJumpStartBlendStand = 0.08f;
-	constexpr float PawnJumpStartBlendStride = 0.16f;
+	constexpr float PawnJumpStartBlendStride = 0.2f;
+	/** The take-off clip may start this far into itself (seconds) to meet the stride. */
+	constexpr float PawnJumpStartLatest = 0.2f;
+	constexpr float PawnJumpStartStep = 1.0f / 60.0f;
+
+	/** Both feet from the hips (cm, component space, left then right) at each PawnJumpStartStep of a take-off clip's first
+	 *  PawnJumpStartLatest seconds, read off its bones once and kept. */
+	const TArray<TPair<FVector, FVector>>& PawnJumpStartFeet(const UAnimSequence& Clip)
+	{
+		static TMap<TWeakObjectPtr<const UAnimSequence>, TArray<TPair<FVector, FVector>>> Known;
+		if (const TArray<TPair<FVector, FVector>>* Found = Known.Find(&Clip))
+		{
+			return *Found;
+		}
+		TArray<TPair<FVector, FVector>> Feet;
+		if (const USkeleton* Skeleton = Clip.GetSkeleton())
+		{
+			const FReferenceSkeleton& Ref = Skeleton->GetReferenceSkeleton();
+			const int32 FootL = Ref.FindBoneIndex(TEXT("foot_l"));
+			const int32 FootR = Ref.FindBoneIndex(TEXT("foot_r"));
+			const int32 Pelvis = Ref.FindBoneIndex(TEXT("pelvis"));
+			if (FootL != INDEX_NONE && FootR != INDEX_NONE && Pelvis != INDEX_NONE)
+			{
+				const int32 Count = FMath::RoundToInt32(PawnJumpStartLatest / PawnJumpStartStep) + 1;
+				for (int32 I = 0; I < Count; ++I)
+				{
+					const double T = FMath::Min(static_cast<double>(I) * PawnJumpStartStep, static_cast<double>(Clip.GetPlayLength()));
+					const FVector Hips = PawnTraverseDrawnBone(Clip, Pelvis, T);
+					Feet.Emplace(PawnTraverseDrawnBone(Clip, FootL, T) - Hips, PawnTraverseDrawnBone(Clip, FootR, T) - Hips);
+				}
+			}
+		}
+		return Known.Add(&Clip, MoveTemp(Feet));
+	}
+
+	/** The take-off clip for this pace, and how far into it to start (OutFrom, seconds). Out of a stride it is the left- or
+	 *  the right-footed one, whichever has its feet closest to where the body's are now. Until 2026-12-22 it was always the
+	 *  left-footed one from its start: at half of all strides the legs then swapped over in 0.1 s (a foot 45 cm off its line
+	 *  in one 40 ms frame, PC run). */
+	UAnimSequence* PawnJumpStartFor(const USkeletalMeshComponent* Mesh, float Speed, float& OutFrom)
+	{
+		OutFrom = 0.0f;
+		const TCHAR* const Gait = PawnJumpGait(Speed);
+		UAnimSequence* Best = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Start_%s_Lfoot"), Gait));
+		if (Speed < 60.0f || !Best || !Mesh || Mesh->GetBoneIndex(TEXT("pelvis")) == INDEX_NONE || Mesh->GetBoneIndex(TEXT("foot_l")) == INDEX_NONE ||
+			Mesh->GetBoneIndex(TEXT("foot_r")) == INDEX_NONE)
+		{
+			return Best;
+		}
+		const FVector Hips = Mesh->GetSocketTransform(TEXT("pelvis"), RTS_Component).GetLocation();
+		const FVector Left = Mesh->GetSocketTransform(TEXT("foot_l"), RTS_Component).GetLocation() - Hips;
+		const FVector Right = Mesh->GetSocketTransform(TEXT("foot_r"), RTS_Component).GetLocation() - Hips;
+		UAnimSequence* const Clips[] = {Best, PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Start_%s_Rfoot"), Gait))};
+		double Closest = TNumericLimits<double>::Max();
+		for (UAnimSequence* Clip : Clips)
+		{
+			if (!Clip)
+			{
+				continue;
+			}
+			const TArray<TPair<FVector, FVector>>& Feet = PawnJumpStartFeet(*Clip);
+			for (int32 I = 0; I < Feet.Num(); ++I)
+			{
+				const double Off = FVector::DistSquared(Feet[I].Key, Left) + FVector::DistSquared(Feet[I].Value, Right);
+				if (Off < Closest)
+				{
+					Closest = Off;
+					Best = Clip;
+					OutFrom = static_cast<float>(I) * PawnJumpStartStep;
+				}
+			}
+		}
+		return Best;
+	}
 
 	/** How long before the ground this landing clip starts: PawnJumpLandLead, less if its fold comes sooner. */
 	float PawnJumpLeadOf(float Fold)
@@ -1037,21 +1110,27 @@ bool ASimPawnActor::StartJump()
 	JumpFootStart = PawnJumpLowerFoot(Body);  // the lower foot, before the take-off clip moves it
 	JumpFeetShift = 0.0;
 	JumpSinceDown = 0.0f;
-	if (UAnimSequence* Start = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Start_%s_Lfoot"), PawnJumpGait(JumpSpeed))))
+	float StartFrom = 0.0f;
+	FString StartName = TEXT("none");
+	if (UAnimSequence* Start = PawnJumpStartFor(Body, JumpSpeed, StartFrom))
 	{
 		if (Anim->PlaySlotAnimationAsDynamicMontage(Start, FAnimSlotGroup::DefaultSlotName,
-				JumpSpeed < 60.0f ? PawnJumpStartBlendStand : PawnJumpStartBlendStride, 0.15f))
+				JumpSpeed < 60.0f ? PawnJumpStartBlendStand : PawnJumpStartBlendStride, 0.15f, 1.0f, 1, -1.0f, StartFrom))
 		{
-			JumpStartLength = Start->GetPlayLength();
+			StartName = Start->GetName();
+			JumpStartLength = Start->GetPlayLength() - StartFrom;
 			// The body goes up when the clip's feet push off, not while they are still on the ground (it floated up off
-			// planted feet). At most 0.25 s: Space should still feel at once.
-			JumpLiftDelay = FMath::Min(0.25f, PawnJumpTakeOff(Start));
+			// planted feet). At most 0.25 s: Space should still feel at once. The left-footed clip's own push off for both
+			// (the right-footed walk's heels hardly rise, which reads as none), less what is skipped of the clip.
+			const UAnimSequence* Timed = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Start_%s_Lfoot"), PawnJumpGait(JumpSpeed)));
+			JumpLiftDelay = FMath::Max(0.0f, FMath::Min(0.25f, PawnJumpTakeOff(Timed)) - StartFrom);
 		}
 	}
 	// The landing for the pace it jumped at, picked now so its touch-down can be lined up with the ground.
 	JumpLandClip = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Land_%s_Light_Lfoot"), PawnJumpGait(JumpSpeed)));
 	SetJumpLanding();
-	LastJumpTiming = FString::Printf(TEXT("lift after %.3f s, flight %.3f s, landing %s touching down %.3f s in, feet standing %.1f cm up"), JumpLiftDelay,
+	LastJumpTiming = FString::Printf(TEXT("take-off %s from %.3f s, lift after %.3f s, flight %.3f s, landing %s touching down %.3f s in, feet standing %.1f cm up"),
+		*StartName, StartFrom, JumpLiftDelay,
 		kJumpSeconds * FMath::Sqrt(JumpFactor), JumpLandClip.IsValid() ? *JumpLandClip->GetName() : TEXT("none"), JumpLandFold, JumpFootGround);
 	ActionEndSeconds = 0.0;
 	++JumpsPlayed;

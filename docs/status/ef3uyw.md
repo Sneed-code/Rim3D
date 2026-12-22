@@ -27,12 +27,23 @@ sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had nev
 
 - **gunrange** (1170 of 16353 hand-frames with an arm in the gun, 371 off the grip): real holds. The first search had the
   wrong left hand place for guns with a real model. 16 guns and the magnet gauntlets re-fitted, `offHand` in
-  `assets/guns.json` included (so the art step `gun-art` runs once, under a minute). Predicted now: about 0.5% (limit 2%), none off the
-  grip. The smoke's note counts the bad frames per gun.
+  `assets/guns.json` included (so the art step `gun-art` runs once, under a minute). The smoke's note counts the bad
+  frames per gun.
 - **jump** (hips 469 cm/s for one frame, a foot 13 cm off its line): the landing clip ran one frame ahead of the body, and
   the take-off clip blended in too fast out of a stride (`PawnActor.cpp`).
 - **parkour** (never vaulted): the test before it kept running to the map's edge, where the sandbags stood. It stops
   after the wall now.
+
+## Second PC test (2026-12-22, 10:37pm): parkour passes; jump and gunrange each failed on one thing
+
+- **jump** (`jump_run`, a foot 45 cm off its line in one frame): the take-off always played the left foot's clip from its
+  start, so at half of all strides the legs swapped over in the air. Old behaviour, in main too. Now the clip and the
+  moment in it are picked by where the feet are. Model over 160 jumps a gait at 25 to 80 fps: none over the limit.
+- **gunrange** (319 of 8370 hand-frames, limit 167): a target had come to arm's length and hit the player, so the view
+  whipped round and the aimed gun swung up to 60 degrees off the body, through the left arm (also in main, and what took
+  the left hand 5 to 19 cm off the launchers). Lead limited, and the gun follows a body that is thrown back. The Hellcat
+  and charge rifles' holds were on a knife's edge: nine guns re-fitted with room to spare, the hand lower on the grip.
+  Detail: `weapon-hold.md` "Arms clear of the gun".
 
 **PC proof still needed:** all of it was worked out in the cloud (a model of the arm solver that matches the PC's own
 numbers for 13 guns, and the jump clips' own bones). Only the PC's smokes `jump`, `parkour`, `gunrange -GunRangeScript`,
