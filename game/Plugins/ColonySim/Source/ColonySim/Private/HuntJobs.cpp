@@ -489,6 +489,7 @@ JobSystem::StepResult JobSystem::butcherFinish(Entity pawn, Job& job, std::strin
     const Entity corpse = job.thing;
     if (recipe->cremate) {
         // Ash: no meat, no leather, no butcher's memory.
+        combat_->dropGear(corpse);  // stripped first, as in RimWorld
         things_.destroy(corpse);
         const bool burntLast = bills_->iterationDone(job.site, job.bill);
         Event burnt;
@@ -505,6 +506,7 @@ JobSystem::StepResult JobSystem::butcherFinish(Entity pawn, Job& job, std::strin
     const DefId animalDef = reg.get<Thing>(corpse).def;
     const Husbandry::ButcherYield yield = husbandry_->butcherYield(corpse, butcherEfficiency(pawn));
     // The corpse is gone for good; the meat and leather lie by the pawn, where haulers find them.
+    combat_->dropGear(corpse);  // stripped first, as in RimWorld
     things_.destroy(corpse);
     if (yield.meatCount > 0) {
         dropNewItems(pawn, yield.meat, yield.meatCount, nullptr, nullptr, bill->storeZone);
@@ -572,6 +574,7 @@ JobSystem::StepResult JobSystem::fieldButcherFinish(Entity pawn, Job& job, std::
     const CellPos where = cellOf(reg.get<Position>(corpse));
     const Husbandry::ButcherYield yield = husbandry_->butcherYield(corpse, butcherEfficiency(pawn));
     forget(corpse);
+    combat_->dropGear(corpse);  // stripped first, as in RimWorld
     things_.destroy(corpse);
     if (yield.meatCount > 0) {
         bagNewItems(pawn, yield.meat, yield.meatCount);

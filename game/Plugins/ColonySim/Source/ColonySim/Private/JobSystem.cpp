@@ -1399,6 +1399,7 @@ void JobSystem::step() {
         order_.push_back(pawn);
     }
     std::sort(order_.begin(), order_.end());
+    freeBedsOfTheDead();
     markEarthTrees();  // trees in the way of earthworks are marked to be cut (EarthJobs.cpp)
 
     // The think list, in order. Later tasks put theirs in place: emergencies first (downed, on

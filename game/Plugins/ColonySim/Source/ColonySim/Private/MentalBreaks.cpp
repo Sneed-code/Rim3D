@@ -1224,6 +1224,8 @@ void MentalBreakSystem::leaveColony(Entity pawn, MentalBreaker& b) {
     }
     if (const Gear* gear = reg.try_get<Gear>(pawn)) {
         belongings.insert(belongings.end(), gear->apparel.begin(), gear->apparel.end());
+        belongings.insert(belongings.end(), gear->stowed.begin(), gear->stowed.end());
+        belongings.insert(belongings.end(), gear->inventory.begin(), gear->inventory.end());
         if (gear->weapon != kNoEntity) {
             belongings.push_back(gear->weapon);
         }

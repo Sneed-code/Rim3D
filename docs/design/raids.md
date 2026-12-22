@@ -96,6 +96,10 @@ empty) is a Shelter, not a Defender, like RimWorld's default of fleeing when una
 wolf with its fists (found by the year run, `colony-scenario.md`). The moment it carries a weapon it defends.
 A colonist the player gave a plan (`SetDefenseRoleCommand`) does what the plan says, armed or not.
 
+**Out of sight for hours.** An alarm nobody sounded by hand also ends when no enemy has been seen for 2 game hours
+(`alarmUnseenHours`, ours); it sounds again as soon as one is. Three mad monkeys that stood in a far corner of the map kept
+a colony at its posts for a day, until it dropped from exhaustion (soak run, tropical swamp seed 6, day 13).
+
 The alarm **stops by itself** when no enemy is left on the map that can still fight (all dead, downed
 or fleeing), and everyone it called up goes back to work. One the player sounded
 (`SoundAlarmCommand{true}`) stays on until the player stops it; stopping it while enemies are about

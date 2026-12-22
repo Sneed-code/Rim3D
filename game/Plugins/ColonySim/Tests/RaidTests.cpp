@@ -738,6 +738,43 @@ TEST_CASE("Raids: a colonist too hungry to stand at its post leaves the alarm to
     CHECK(sim->raids().excusedToEat(hungry));
 }
 
+TEST_CASE("Raids: an alarm with no enemy seen for hours ends, so nobody stands guard until it drops") {
+    // Three mad monkeys that stood in a far corner kept a colony at its posts for a day, until it dropped.
+    auto sim = raidTestSim(21, 160);
+    const std::vector<Entity> colonists = raidTestColonists(*sim);
+    RAID_REQUIRE(colonists.size() == 6);
+    entt::registry& reg = sim->things().registry();
+    sim->submit(StartRaidCommand{"Pirate", 40.0f, 3});
+    sim->step();
+    const std::vector<Entity> raiders = raidTestRaiders(*sim);
+    RAID_REQUIRE(!raiders.empty());
+    const Position& a = reg.get<Position>(colonists[0]);
+    for (const Entity raider : raiders) {
+        reg.get<Position>(raider).x = a.x + 8.0f;
+        reg.get<Position>(raider).y = a.y;
+    }
+    for (int i = 0; i < 60 && !sim->raids().state().alarm; ++i) {
+        sim->step();
+    }
+    RAID_REQUIRE(sim->raids().state().alarm);
+    // They keep to a corner nobody can see from then on.
+    const int64_t from = sim->time().seconds;
+    while (sim->raids().state().alarm && sim->time().seconds < from + 4 * kSecondsPerHour) {
+        for (const Entity raider : raiders) {
+            if (reg.valid(raider)) {
+                reg.get<Position>(raider).x = 1.5f;
+                reg.get<Position>(raider).y = 1.5f;
+            }
+        }
+        sim->step();
+    }
+    CHECK_FALSE(sim->raids().state().alarm);
+    CHECK(sim->time().seconds >= from + kSecondsPerHour);  // not at the first moment they are out of sight
+    for (const Entity c : colonists) {
+        CHECK_FALSE((reg.valid(c) && reg.all_of<Fighter>(c) && reg.get<Fighter>(c).defending));
+    }
+}
+
 TEST_CASE("Raids: a colonist resting in bed to get over an illness stays in bed when the alarm sounds") {
     // Found by the year run (docs/design/colony-scenario.md "Ninth pass"): a raid two days after plague and malaria
     // called the sick out of bed, and they died fighting at a fraction of their strength. A player leaves them undrafted.

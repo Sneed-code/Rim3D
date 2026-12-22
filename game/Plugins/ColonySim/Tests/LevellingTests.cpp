@@ -185,6 +185,27 @@ TEST_CASE("Levelling: saved and loaded, the ground and the bases come back") {
     (void)hash;
 }
 
+TEST_CASE("Levelling: loading doesn't plan a room's floor anew where furniture has levelled its own spot") {
+    std::unique_ptr<Sim> owned = levellingSim(0.08f);
+    Sim& sim = *owned;
+    for (int y = 10; y <= 16; ++y) {
+        for (int x = 10; x <= 16; ++x) {
+            if (x == 10 || x == 16 || y == 10 || y == 16) {
+                LEVEL_REQUIRE(sim.things().spawn("Wall", CellPos{x, y, 0}, 1) != kNoEntity);
+            }
+        }
+    }
+    sim.step();
+    const float room = sim.map().levelBase(CellPos{13, 13, 0});
+    sim.editMap().levelCells({CellPos{13, 13, 0}}, room - 1.5f);
+    const Map::LevelState before = sim.map().levelState();
+    const SaveLoadResult loaded = loadSim(saveSim(sim), levellingDefs());
+    LEVEL_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->map().levelBase(CellPos{13, 13, 0}) == room - 1.5f);
+    CHECK(loaded.sim->map().levelState().cellBaseCm == before.cellBaseCm);
+    CHECK(loaded.sim->map().levelHash() == sim.map().levelHash());
+}
+
 TEST_CASE("Levelling: nothing levelled leaves the state hash as it was") {
     Sim a(SimSettings{5, 48, 0, 0, true}, levellingDefs());
     CHECK_FALSE(a.map().anyLevelled());

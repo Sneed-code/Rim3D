@@ -609,6 +609,19 @@ JobSystem::StepResult JobSystem::eat(Entity pawn, Job& job, std::string&) {
 
 // ---- Sleeping ---------------------------------------------------------------------------------
 
+// The dead, and pawns gone for good, own no bed: the next one who needs it may have it.
+void JobSystem::freeBedsOfTheDead() {
+    const entt::registry& reg = things_.registry();
+    for (const auto [bed, owned] : things_.registry().view<Bed>().each()) {
+        owned.owners.erase(std::remove_if(owned.owners.begin(), owned.owners.end(),
+                                          [&](Entity owner) {
+                                              const Health* health = reg.valid(owner) ? reg.try_get<Health>(owner) : nullptr;
+                                              return !reg.valid(owner) || (health != nullptr && health->dead);
+                                          }),
+                           owned.owners.end());
+    }
+}
+
 Entity JobSystem::bedOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     for (const auto [bed, owners] : reg.view<const Bed>().each()) {

@@ -108,6 +108,7 @@ void raidReadRules(const DefDatabase& defs, RaidRules& r) {
     num("retargetDistance", r.retargetDistance);
     whole("edgeDepth", r.edgeDepth);
     whole("alarmThinkEvery", r.alarmThinkEvery);
+    num("alarmUnseenHours", r.alarmUnseenHours);
     num("sightRange", r.sightRange);
     num("keepWorkingRadius", r.keepWorkingRadius);
     num("defenseLine", r.defenseLine);
@@ -1762,6 +1763,18 @@ void RaidSystem::stepStrategies() {
                     dropLoot(m);
                     continue;
                 }
+                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot)) {
+                    // It came round and struggles free (RimWorld's kidnap ends once the captive isn't down). Carried on,
+                    // it would walk its own way against the raider's and the two would stay on the map for good.
+                    dropLoot(m);
+                    if (Fighter* captor = reg.try_get<Fighter>(m); captor != nullptr && squad.state != SquadState::Rout) {
+                        captor->mode = FightMode::Fight;  // nothing to run off with any more: it fights on with the rest
+                        captor->hasGoal = false;
+                        fighters_.replan(m);
+                    }
+                    squad.nextThink = now();
+                    continue;
+                }
                 const Position& p = reg.get<Position>(m);
                 if (things_.spawned(r->loot) && reg.all_of<Kidnapped>(r->loot)) {
                     Position& v = reg.get<Position>(r->loot);
@@ -2089,6 +2102,11 @@ void RaidSystem::thinkAlarm() {
         if (!state_.alarm && !state_.suppressed) {
             setAlarm(true, "enemies spotted");
         }
+    } else if (state_.alarm && !state_.manual &&
+               static_cast<double>(now() - state_.threatSeenAt) >= static_cast<double>(rules_.alarmUnseenHours) * static_cast<double>(kSecondsPerHour)) {
+        // Nobody has seen an enemy for hours: back to work, food and bed, and the alarm sounds again when one shows up. In
+        // the soak runs three mad monkeys that never came near kept a colony at its posts for a day, until it dropped.
+        setAlarm(false, "no enemy seen for a while");
     }
     if (!state_.alarm) {
         return;

@@ -402,6 +402,8 @@ public:
     bool assignBed(Entity bed, Entity pawn, std::string& error);
     // The bed a pawn owns, or kNoEntity.
     Entity bedOf(Entity pawn) const;
+    // Every step: takes the dead and the gone off the beds they owned.
+    void freeBedsOfTheDead();
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed
     // when there is a free slot in it, and two colonists who are not partners never share a bed (docs/design/lovin.md).
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }

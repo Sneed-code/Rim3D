@@ -373,6 +373,29 @@ TEST_CASE("Needs: bed ownership by command: assign, take over, unassign, full an
     CHECK(sim.things().registry().get<Worker>(a).job.thing == bed1);
 }
 
+TEST_CASE("Needs: a dead colonist's bed is free for the next one, and a game with a gone owner still loads") {
+    Sim sim = needsSim();
+    const Entity bed = needsSpawn(sim, "Bed", CellPos{10, 10, 0});
+    const Entity first = needsPawn(sim, CellPos{5, 5, 0});
+    const Entity second = needsPawn(sim, CellPos{8, 8, 0});
+    std::string error;
+    CHECK(sim.jobs().assignBed(bed, first, error));
+    sim.step();
+    CHECK(sim.jobs().bedOf(first) == bed);
+    sim.things().registry().emplace_or_replace<Health>(first).dead = true;
+    sim.step();
+    CHECK(sim.jobs().bedOf(first) == kNoEntity);
+    CHECK(sim.jobs().assignBed(bed, second, error));
+    // Gone in the very moment of the save, before the job system had its turn.
+    sim.things().destroy(second);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), needsTestDefs());
+    INFO(loaded.error);
+    CHECK(loaded.sim != nullptr);
+    if (loaded.sim != nullptr) {
+        CHECK(loaded.sim->things().registry().get<Bed>(bed).owners.empty());
+    }
+}
+
 TEST_CASE("Needs: the schedule: Work hours keep a drowsy pawn at work, Joy hours stop work, bad hours fail") {
     Sim sim = needsSim();
     const Entity pawn = needsPawn(sim, CellPos{5, 5, 0});

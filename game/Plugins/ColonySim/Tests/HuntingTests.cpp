@@ -601,6 +601,10 @@ TEST_CASE("Cremating: the crematorium burns a corpse to nothing, with no meat an
     const Entity deer = f.animal("Deer", CellPos{18, 14, 0});
     HUNT_REQUIRE(oven != kNoEntity && deer != kNoEntity);
     f.kill(deer);
+    // Whatever the corpse still wears or carries is taken off it first and left on the floor.
+    const Entity rifle = f.sim.things().make(f.def("Gun_BoltActionRifle"));
+    f.reg().emplace_or_replace<Gear>(deer).inventory.push_back(rifle);
+    f.reg().emplace<EquippedBy>(rifle, EquippedBy{deer});
     f.sim.submit(AddBillCommand{oven, "CremateCorpse", BillMode::Count, 1});
     f.sim.step();
     CHECK_FALSE(f.sawEvent(EventType::CommandFailed));
@@ -615,6 +619,9 @@ TEST_CASE("Cremating: the crematorium burns a corpse to nothing, with no meat an
     CHECK_FALSE(butchered);
     CHECK(f.onMap("Meat_Deer") == 0);
     CHECK(f.onMap("Leather_Plain") == 0);
+    HUNT_REQUIRE(f.reg().valid(rifle));
+    CHECK(f.sim.things().spawned(rifle));
+    CHECK_FALSE(f.reg().all_of<EquippedBy>(rifle));
 }
 
 TEST_CASE("Hunting: a hunter with a revolver brings a hare down") {

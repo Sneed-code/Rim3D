@@ -225,6 +225,7 @@ struct RaidRules {
     float retargetDistance = 8.0f; // the squad's target moves only when the nearest colonist is this far from it
     int edgeDepth = 2;             // cells in from the map edge a raid walks in at
     int alarmThinkEvery = 15;      // game seconds between alarm checks
+    float alarmUnseenHours = 2.0f;  // an alarm nobody sounded by hand ends when no enemy has been seen for this long
     float sightRange = 60.0f;      // a colonist spots an enemy this close with a line of sight
     float keepWorkingRadius = 20.0f;
     float defenseLine = 15.0f;     // a Defender with no spot holds this far from home toward the threat
