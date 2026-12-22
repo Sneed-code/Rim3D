@@ -1210,6 +1210,10 @@ UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, i
 	UInstancedStaticMeshComponent* Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
 	Component->SetStaticMesh(Mesh);
 	Component->SetMobility(EComponentMobility::Movable);
+	if (!bGhost && !bItem)
+	{
+		WetnessShared::MarkBasePiece(Component);
+	}
 	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// A model with its measured shape (the SolidShapes art step, docs/design/solids.md): solid to loose things in the world's
 	// physics (ragdolls, wrecks, thrown and dropped things), as the sim's solid layer is to walkers. Nothing else: traces for
@@ -2752,6 +2756,7 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 			const int64 LookKey = Pair.Key;
 			Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
 			Component->SetStaticMesh(FloorMeshes.FindRef(LookKey));
+			WetnessShared::MarkBasePiece(Component);
 			Component->SetMobility(EComponentMobility::Movable);
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Component->SetCanEverAffectNavigation(false);

@@ -33,6 +33,7 @@
 #include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Gas.h"
@@ -402,6 +403,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roads_ = std::make_unique<Roads>(map_, *defs_);
     pathfinder_.setGroundCosts(&roads_->walkCostLayer());
     filth_ = std::make_unique<Filth>(map_, *things_, *floors_, *defs_, settings.seed);
+    baseWear_ = std::make_unique<BaseWear>(map_, *things_, *floors_, *defs_, settings.seed);
     grime_ = std::make_unique<Grime>(map_, *things_, *floors_, *filth_, *defs_);
     grime_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     roomStats_ = std::make_unique<RoomStats>(map_, *things_, *rooms_, *floors_, *filth_, *plants_, *defs_);
@@ -550,6 +552,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return genes->effects.shootingAccuracy * (sunlit(pawn, genes->effects) ? genes->effects.sunShootingAccuracy : 1.0f);
     });
     jobs_->setFilth(filth_.get());
+    jobs_->setBaseWear(baseWear_.get());
     jobs_->setApparel(apparel_.get());
     jobs_->setSpoilage(spoilage_.get());
     crafting_ = std::make_unique<CraftingSystem>(*things_, *apparel_, *zones_, *defs_, settings.seed);
@@ -560,6 +563,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fire_ = std::make_unique<Fire>(map_, *things_, *plants_, *floors_, *filth_, *rooms_, *temperature_, *health_, *weather_, *defs_,
                                    settings.seed);
     fire_->setEventLog(&events_);
+    baseWear_->setFlames(fire_.get(), &jobs_->fuel());
     // Fire-resistant skin (a gene's flammability factor) keeps a pawn from catching fire.
     fire_->setPawnFactor([this](Entity pawn) {
         const PawnGenes* genes = genesOf(pawn);
@@ -3944,6 +3948,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (calendar) {
         { SimLap lap(profile_, "filth"); filth_->step(time_.seconds); }
         { SimLap lap(profile_, "grime"); grime_->step(time_.seconds, events_, weather_->effects().rainRate); }
+        { SimLap lap(profile_, "baseWear"); baseWear_->step(time_.seconds, weather_->effects().rainRate, temperature_->outdoor()); }
         { SimLap lap(profile_, "roomStats"); roomStats_->step(time_.seconds); }
         { SimLap lap(profile_, "temperature"); temperature_->step(time_.seconds); }
         // From the weather as it is now, not left over from the last step: a loaded game has not had a last step.
@@ -5758,6 +5763,7 @@ uint64_t Sim::stateHash() const {
     roads_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
+    baseWear_->hashState(h);
     roomStats_->hashState(h);
     animals_->hashState(h);
     husbandry_->hashState(h);

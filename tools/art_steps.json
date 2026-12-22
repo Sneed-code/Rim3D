@@ -25,6 +25,13 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "wear-textures",
+      "what": "Download the moss, rust, leaks and grime that bases age with",
+      "inputs": ["tools/wear_textures.py", "assets/wear_textures.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/wear_textures.py"]}]
+    },
+    {
       "name": "prop-detail",
       "what": "Download the scratches, grime, chips and rust every machine and piece of furniture shares (ambientCG, CC0)",
       "inputs": ["tools/prop_detail.py"],
@@ -568,10 +575,12 @@
     },
     {
       "name": "wet-look",
-      "what": "Rain makes everything wet (after any material is remade)",
+      "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
+                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "wear-textures"],
+      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
     },

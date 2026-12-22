@@ -11,6 +11,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "TextureResource.h"
 
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
@@ -113,8 +114,8 @@ void UGroundSurfaceSubsystem::LoadTuning()
 	T.microCellM = GroundJsonNumber(J, TEXT("microCellM"), T.microCellM);
 	T.rutDepthM = GroundJsonNumber(J, TEXT("rutDepthM"), T.rutDepthM);
 	T.evaporateMmPerHour = GroundJsonNumber(J, TEXT("evaporateMmPerHour"), T.evaporateMmPerHour);
-	T.stepWear = GroundJsonNumber(J, TEXT("stepWear"), T.stepWear);
-	T.regrowDays = GroundJsonNumber(J, TEXT("regrowDays"), T.regrowDays);
+	// Paths belong to the sim (BaseWear: saved, and shared with worn floors), which also grows them back over.
+	T.regrowDays = 0.0f;
 	const TSharedPtr<FJsonObject>* Soak = nullptr;
 	if (J->TryGetObjectField(TEXT("soakMmPerHour"), Soak) && Soak)
 	{
@@ -143,7 +144,6 @@ void UGroundSurfaceSubsystem::Rebuild()
 	BuiltSim = Sim;
 	const colony::Map& Map = Sim->map();
 	Surface.resetFrom(Map, &Sim->floors(), Sim->seed() ^ 0x67A0D5EEDULL);
-	LastCell.Reset();
 	LastGameSeconds = -1.0;
 	PendingGameSeconds = 0.0f;
 	SinceUpdate = 1.0e6f;
@@ -171,51 +171,14 @@ void UGroundSurfaceSubsystem::Rebuild()
 	Texels.SetNumZeroed(W * H * 4);
 }
 
-void UGroundSurfaceSubsystem::RecordSteps()
+void UGroundSurfaceSubsystem::ReadPaths(const colony::Sim& Sim)
 {
-	const USimSubsystem* Source = Bridge.Get();
-	if (!Source || GroundLevel(GGroundTracks) == 0)
+	if (GroundLevel(GGroundTracks) == 0)
 	{
-		LastCell.Reset();
 		return;
 	}
-	TSet<uint32> Seen;
-	for (const colony::ThingView& View : Source->GetCurrentSnapshot().things)
-	{
-		if (View.category != colony::ThingCategory::Pawn || View.dead || View.downed || View.level != 0 || View.outside ||
-			View.riding != 0 || View.climb > 0.0f)
-		{
-			continue;
-		}
-		const int32 X = FMath::FloorToInt32(View.x);
-		const int32 Y = FMath::FloorToInt32(View.y);
-		if (!Surface.inside(X, Y))
-		{
-			continue;
-		}
-		const uint32 Id = static_cast<uint32>(entt::to_integral(View.id));
-		const uint32 Packed = (static_cast<uint32>(X) << 16) | static_cast<uint32>(Y & 0xFFFF);
-		Seen.Add(Id);
-		uint32* Last = LastCell.Find(Id);
-		if (!Last)
-		{
-			LastCell.Add(Id, Packed);
-			continue;
-		}
-		if (*Last != Packed)
-		{
-			*Last = Packed;
-			Surface.footstep(View.x, View.y);
-			++Steps;
-		}
-	}
-	for (auto It = LastCell.CreateIterator(); It; ++It)
-	{
-		if (!Seen.Contains(It.Key()))
-		{
-			It.RemoveCurrent();
-		}
-	}
+	Sim.baseWear().writePaths(Paths);
+	Surface.setWear(Paths);
 }
 
 void UGroundSurfaceSubsystem::Update(float GameSeconds)
@@ -227,6 +190,7 @@ void UGroundSurfaceSubsystem::Update(float GameSeconds)
 		return;
 	}
 	const double Start = FPlatformTime::Seconds();
+	ReadPaths(*Sim);
 	const colony::Map& Map = Sim->map();
 	const colony::Floors* Floors = &Sim->floors();
 	const float RainOverride = GGroundRain.GetValueOnGameThread();
@@ -338,7 +302,6 @@ void UGroundSurfaceSubsystem::Tick(float DeltaTime)
 	}
 	PendingGameSeconds += static_cast<float>(FMath::Clamp(Seconds - LastGameSeconds, 0.0, 7200.0)) * FMath::Max(GGroundSpeed.GetValueOnGameThread(), 0.0f);
 	LastGameSeconds = Seconds;
-	RecordSteps();
 
 	const bool bOn = GroundLevel(GGroundPuddles) > 0 || GroundLevel(GGroundTracks) > 0;
 	SinceUpdate += DeltaTime;
@@ -355,7 +318,7 @@ void UGroundSurfaceSubsystem::Tick(float DeltaTime)
 
 FString UGroundSurfaceSubsystem::Describe() const
 {
-	return FString::Printf(TEXT("%dx%d cells, %d with water, %d worn, %d steps, %d updates (last %.2f ms), %d uploads, detail %d puddles %d tracks %d, texture %s"),
-		Surface.width(), Surface.height(), Surface.wetCells(), Surface.wornCells(), Steps, Updates, LastStepMs, Uploads,
+	return FString::Printf(TEXT("%dx%d cells, %d with water, %d worn, %d updates (last %.2f ms), %d uploads, detail %d puddles %d tracks %d, texture %s"),
+		Surface.width(), Surface.height(), Surface.wetCells(), Surface.wornCells(), Updates, LastStepMs, Uploads,
 		GetDetailLevel(), GetPuddleLevel(), GetTrackLevel(), StateTexture ? TEXT("ready") : TEXT("none"));
 }

@@ -1,0 +1,17 @@
+{
+  "_about": "Scanned dirt for the wear on bases (docs/design/base-wear.md), all CC0 from ambientCG. tools/wear_textures.py packs them into three stacks the WetLook commandlet imports as texture arrays. layers: colour with the scan's height in alpha, in this order (the material counts on it: moss 0-3, rust 4-9, earth 10-11). masks: four grey masks a layer, each 'scan:map', '-' in front turns it upside down (white on black): layers 0-1 streaks running down from an edge, 2 long drips, 3 splashes and growth creeping up from the ground, 4-5 blotches of grime, 6 handling marks, 7 scratches.",
+  "_bumps": "bumps: a scan's normal in R and G, how dull it is in B and how dark in A, each around the middle grey: three a kind, two fine and one broad: wood 0-2, stone 3-5, metal 6-8, plaster and the rest 9-11, then moss 12 and rust 13. New builds have the first twelve from the start.",
+  "size": 1024,
+  "bumps": ["Wood048", "Wood066", "Wood049", "Rock030", "Concrete044D", "Rock023", "Metal009", "Metal038", "Metal017", "PaintedPlaster017", "Plaster001", "Concrete034", "Moss002", "Rust005"],
+  "layers": ["Moss001", "Moss002", "Moss003", "Moss004", "Rust003", "Rust005", "Rust006", "Rust007", "Rust008", "Rust009", "Ground048", "Ground054"],
+  "masks": [
+    ["Leaking001:Opacity", "Leaking003:Opacity", "Leaking004:Opacity", "Leaking005:Opacity"],
+    ["Leaking002:Opacity", "Leaking001:Opacity:mirror", "Leaking004:Opacity:mirror", "Leaking003:Opacity:mirror"],
+    ["-Leaking019B:Color", "-Leaking012B:Color", "-Leaking018B:Color", "Smear003:Color"],
+    ["Leaking007:Opacity", "Leaking008:Opacity", "Leaking009:Opacity", "Rust001:Opacity"],
+    ["SurfaceImperfections015:Opacity", "SurfaceImperfections008:Opacity", "SurfaceImperfections001:Opacity", "SurfaceImperfections003:Opacity"],
+    ["SurfaceImperfections012:Opacity", "SurfaceImperfections013:Opacity", "-Rust003:Displacement", "-Rust004:Displacement"],
+    ["Fingerprints002:Opacity", "Smear007:Opacity", "Smear002:Color", "Smear005:Opacity"],
+    ["Scratches002:Opacity", "Scratches003:Opacity", "Scratches001:Opacity", "Scratches005:Opacity"]
+  ]
+}

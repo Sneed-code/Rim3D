@@ -181,7 +181,7 @@ void GroundSurface::stepRows(int rowBegin, int rowEnd, float seconds, float rain
     const float hours = seconds / 3600.0f;
     const float rainMm = std::max(rainRate, 0.0f) * tuning_.rainMmPerHour * hours;
     const float evaporateMm = tuning_.evaporateMmPerHour * std::clamp(temperatureC / 25.0f, 0.0f, 2.0f) * hours;
-    const float regrow = tuning_.regrowDays > 0.0f ? seconds / (tuning_.regrowDays * 86400.0f) : 1.0f;
+    const float regrow = tuning_.regrowDays > 0.0f ? seconds / (tuning_.regrowDays * 86400.0f) : 0.0f;
     const float maxHollowMm = std::max(tuning_.maxHollowM * 1000.0f, 1.0f);
     for (int y = rowBegin; y < rowEnd; ++y) {
         int wet = 0;
@@ -216,6 +216,27 @@ void GroundSurface::stepRows(int rowBegin, int rowEnd, float seconds, float rain
             }
         }
         rowWet_[static_cast<size_t>(y)] = wet;
+        rowWorn_[static_cast<size_t>(y)] = worn;
+    }
+}
+
+void GroundSurface::setWear(const std::vector<float>& wear) {
+    if (wear.size() != wear_.size()) {
+        return;
+    }
+    for (int y = 0; y < height_; ++y) {
+        int worn = 0;
+        for (int x = 0; x < width_; ++x) {
+            const int i = index(x, y);
+            const size_t at = static_cast<size_t>(i);
+            const bool soft = kind_[at] != SurfaceKind::None && kind_[at] != SurfaceKind::Hard;
+            const float now = soft && wear[at] > kGroundWornMin ? std::min(wear[at], 1.0f) : 0.0f;
+            if (now != wear_[at]) {
+                wear_[at] = now;
+                updateCapacity(i);
+            }
+            worn += now > 0.0f ? 1 : 0;
+        }
         rowWorn_[static_cast<size_t>(y)] = worn;
     }
 }

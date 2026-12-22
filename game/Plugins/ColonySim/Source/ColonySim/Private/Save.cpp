@@ -42,6 +42,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
 #include "ColonySim/Filth.h"
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Gas.h"
@@ -772,6 +773,7 @@ struct SaveData {
     };
     std::vector<SavedStockOrder> stockOrders;  // section "departments"
     uint32_t nextStockOrder = 1;
+    BaseWearState baseWear;            // section "baseWear": how the base has aged (docs/design/base-wear.md)
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
@@ -5467,6 +5469,30 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("lastLevel", g.lastLevel);
         });
     });
+    ar.section("baseWear", 1, [&] {  // stains, moss, scuffs, soot and paths (docs/design/base-wear.md)
+        ar.value("wetSpell", d.baseWear.wetSpell);
+        ar.list("pieces", d.baseWear.pieces, [&](BaseWearState::Piece& p) {
+            ar.value("at", p.key);
+            ar.value("thing", p.marks.thing);
+            ar.value("stain", p.marks.stain);
+            ar.value("moss", p.marks.moss);
+            ar.value("touch", p.marks.touch);
+            ar.value("soot", p.marks.soot);
+        });
+        ar.list("ground", d.baseWear.ground, [&](BaseWearState::Ground& g) {
+            ar.value("at", g.key);
+            ar.value("tread", g.wear.tread);
+            ar.value("soot", g.wear.soot);
+        });
+        ar.list("roofs", d.baseWear.roofs, [&](BaseWearState::RoofAge& r) {
+            ar.value("at", r.key);
+            ar.value("age", r.age);
+        });
+        ar.list("walkers", d.baseWear.walkers, [&](BaseWearState::Walker& w) {
+            ar.value("pawn", w.pawn);
+            ar.value("at", w.key);
+        });
+    });
     ar.section("windows", 1, [&] {  // windows in walls (docs/design/windows.md); the wall's footprint keeps its height
         saveParts(ar, "window", e, &SaveEntity::window, [&](Window& w) { ar.value("broken", w.broken); });
     });
@@ -7481,6 +7507,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.mechOrder = sim.facilities_->mechOrder();
     d.severed = sim.health_->severedSaved();
     d.grime = sim.grime_->state();
+    d.baseWear = sim.baseWear_->state();
     {
         const DeepResourcesSaved deep = sim.deepResources_->saved();
         std::unordered_map<uint32_t, uint32_t> indexOf;
@@ -8056,7 +8083,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
     }
-    if (!sim.grime_->restore(d.grime, error)) {
+    if (!sim.grime_->restore(d.grime, error) || !sim.baseWear_->restore(d.baseWear, error)) {
         return false;
     }
     if (!sim.landing_->restore(d.landing, error)) {

@@ -510,6 +510,7 @@ void UPitchedRoofSubsystem::Rebuild()
 		{
 			Mesh = NewObject<UProceduralMeshComponent>(DrawActor);
 			Mesh->bUseAsyncCooking = false;
+			WetnessShared::MarkBasePiece(Mesh);
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Mesh->SetCanEverAffectNavigation(false);
 			Mesh->bAffectDistanceFieldLighting = false;

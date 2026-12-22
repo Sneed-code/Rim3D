@@ -188,7 +188,7 @@ roughness and metalness:
 | --- | --- | --- |
 | Wood | wood | Poly Haven wood_planks (brown planks; sneed 2026-11-25: ambientCG's WoodSiding008, grey weathered boards, read as sandstone) |
 | Granite, limestone, sandstone, slate, marble blocks | granite, limestone, sandstone, slate, marble | Bricks089, Bricks083, Bricks100, Bricks066, Marble012 |
-| Steel | steel | MetalPlates013 (rusty plates) |
+| Steel | steel | MetalPlates014 (clean scratched plates; the weather adds the rust, [base-wear.md](base-wear.md)) |
 | Plasteel, uranium | plasteel, uranium | MetalPlates004 (clean panels; uranium tinted green-grey) |
 
 The `SurfaceMaterials` commandlet makes `M_Surface` and one `MI_Surface_<surface>` per surface in

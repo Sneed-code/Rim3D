@@ -19,6 +19,7 @@
 #include "IsmDiff.h"
 #include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
+#include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -625,6 +626,7 @@ UInstancedStaticMeshComponent* UWallKitSubsystem::MakePieces(UStaticMesh* Mesh)
 	UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
 	Comp->SetStaticMesh(Mesh);
 	Comp->SetMobility(EComponentMobility::Movable);
+	WetnessShared::MarkBasePiece(Comp);
 	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	// Pieces with their simple box (GunArt "boxCollision"): solid to loose things in the world's physics only, as
 	// UBuildingSubsystem's measured models are (ragdolls, wrecks, thrown things, wall chunks of other walls).

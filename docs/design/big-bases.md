@@ -52,3 +52,5 @@ leaking or dark patches along walls (`WallKits.LightProxies 0` to compare), grey
 
 For any layer drawn from lists of transforms, keep one `FIsmDiff` beside each instanced component and call `Apply` with the
 whole new list. Never use it on a component whose instances are moved by index.
+
+How bases age, drawn without touching a single piece: [base-wear.md](base-wear.md).

@@ -2,16 +2,18 @@
 // puts up the same base every time (colony::setUpBigBase: 100 furnished, lit rooms, about 1,500 walls of six stuffs), and
 // the same shots of it are measured twice in one run: `before` with the big-base work switched off, `after` with it on.
 // Then a wall between two rooms comes out and goes back over and over, as in a fight or a rebuild, and what each change
-// costs is measured. The numbers are in the result file (Saved/Smoke/bigbase.json) and a table of them in its notes. It
+// costs is measured, and at the end the base ages (base-wear.md). The numbers are in the result file (Saved/Smoke/bigbase.json) and a table of them in its notes. It
 // fails only on what is drawn (walls missing, changes that leave something behind), never on frame rates.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
 
+#include "BaseWearSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "SimSubsystem.h"
 #include "WallKitSubsystem.h"
 
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/BigBase.h"
 #include "ColonySim/Sim.h"
 
@@ -60,7 +62,7 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 {
 	const TSharedRef<FBigBaseSmokeState> State = MakeShared<FBigBaseSmokeState>();
 	State->Spec.corner = colony::CellPos{40, 45, 0};
-	TimeoutSeconds = FMath::Max(TimeoutSeconds, 480.0);
+	TimeoutSeconds = FMath::Max(TimeoutSeconds, 540.0);
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto SimOf = [=, this]() { USimSubsystem* B = Bridge(); return B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr; };
 	const auto Drawn = [this]() { return GetWorld()->GetSubsystem<UBuildingSubsystem>(); };
@@ -317,5 +319,58 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 			}
 		};
 		Phases.Add(MoveTemp(Edits));
+	}
+
+	// The same base ageing (docs/design/base-wear.md): without any detail or wear, as new, after a season and after a year of
+	// tropical weather, aged by the sim's own rules. The pictures show it, the frame rates what it costs.
+	struct FBigBaseAge
+	{
+		const TCHAR* Name;
+		int32 Days;
+		float Setting;
+		float Detail;
+	};
+	const FBigBaseAge Ages[] = {
+		{TEXT("plain"), 0, 0.0f, 0.0f}, {TEXT("new"), 0, 0.0f, 2.0f}, {TEXT("season"), 15, 2.0f, 2.0f}, {TEXT("year"), 45, 2.0f, 2.0f}};
+	for (const FBigBaseAge& Age : Ages)
+	{
+		FPhase P;
+		P.Name = FString::Printf(TEXT("bigbase_wear_%s"), Age.Name);
+		P.WarmupSeconds = 6.0f;
+		P.MeasureSeconds = 4.0f;
+		P.Setup = [=, this]()
+		{
+			colony::Sim* Sim = SimOf();
+			if (!Sim)
+			{
+				Fail(TEXT("bigbase: no sim to age the base in"));
+				return;
+			}
+			BigBaseSmokeSet(TEXT("Gfx.BaseWear"), Age.Setting);
+			BigBaseSmokeSet(TEXT("Gfx.SurfaceDetail"), Age.Detail);
+			BigBaseSmokeSet(TEXT("Terrain.Roofs"), 1.0f);
+			for (int32 Hour = 0; Hour < Age.Days * 24; ++Hour)
+			{
+				Sim->baseWear().hour(Hour % 3 == 0 ? 0.6f : 0.0f, 28.0f);
+			}
+			Remember();
+			Look(FVector(-5.0, -4.5, 1.7), FVector(6.0, 1.5, 1.6));
+		};
+		P.Verify = [=, this]()
+		{
+			PutNumbers();
+			const UBaseWearSubsystem* Wear = GetWorld()->GetSubsystem<UBaseWearSubsystem>();
+			if (!Wear)
+			{
+				Fail(TEXT("bigbase: no wear subsystem"));
+				return;
+			}
+			Notes.Add(FString::Printf(TEXT("bigbase wear %s: %s"), Age.Name, *Wear->Describe()));
+			if (Age.Detail > 0.0f && (!Wear->IsReady() || Wear->GetUploads() == 0))
+			{
+				Fail(FString::Printf(TEXT("bigbase wear %s: nothing was sent to the materials (%s)"), Age.Name, *Wear->Describe()));
+			}
+		};
+		Phases.Add(MoveTemp(P));
 	}
 }
