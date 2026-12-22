@@ -74,6 +74,7 @@ def, stack count, the weight it has for this pawn). The worn apparel (`Snapshot:
 
 ## The window (Unreal, sneed 2026-11-30)
 
+For the main character **I** opens the full-screen profile instead (`character-profile.md`).
 `UInventoryPanelSubsystem` (ImGui), opened and closed with **I** (Esc closes it too) for the steered protagonist or the
 colonist selected in the overseer view:
 

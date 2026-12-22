@@ -1364,7 +1364,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
         shooter->speedFactor = 1.0f;
     }
-    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge;
+    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
@@ -1937,7 +1937,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     }
     const float accuracyFactor =
         weather_ != nullptr ? weather_->accuracyAt(CellPos{static_cast<int>(std::floor(pos.x)), static_cast<int>(std::floor(pos.y)), pos.level}) : 1.0f;
-    float steady = talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "aimSpread")) : 1.0f;
+    float steady = talentFactor(pawn, "aimSpread");
     if (inspirations_ != nullptr) {
         steady *= inspirations_->statFactor(pawn, "aimSpread");
     }
@@ -1998,7 +1998,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     if (shot != kNoEntity && s.player) {
         reg.get<Projectile>(shot).drawn = s.drawn;
     }
-    const float skillFactor = std::max(0.0f, 1.0f - model_->recoilSkillReduction * static_cast<float>(skill));
+    const float skillFactor = std::max(0.0f, 1.0f - model_->recoilSkillReduction * static_cast<float>(skill)) * talentFactor(pawn, "recoil");
     s.recoil += gun->recoil * skillFactor;
     if (kicks) {
         RecoilKick& kick = reg.get_or_emplace<RecoilKick>(pawn);
@@ -2049,7 +2049,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         return;
     }
     const int cooldown = static_cast<int>(std::lround(
-        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) *
+        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
         (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f)));
     s.phase = cooldown > 0 ? ShotPhase::Cooling : ShotPhase::Ready;
     s.stepsLeft = cooldown;
@@ -2061,7 +2061,7 @@ bool CombatSystem::cooldownBursts() const {
 
 int CombatSystem::refillSteps(Entity pawn, int cooldown) const {
     return std::max(1, static_cast<int>(std::lround(
-                           static_cast<float>(cooldown) * attackTimeFactor(pawn) *
+                           static_cast<float>(cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
                            (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f))));
 }
 
@@ -2106,7 +2106,7 @@ void CombatSystem::startReload(Entity pawn, Shooter& s, Entity weapon, int extra
     CombatModel::Gun moddedGun;
     const CombatModel::Gun& gun = *combatGunOf(*model_, reg, weapon, moddedGun);
     const float factor = combatBySkill(model_->reloadFactor, shootingSkill(pawn)) *
-                         (talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "reloadTime")) : 1.0f) *
+                         talentFactor(pawn, "reloadTime") *
                          attackTimeFactor(pawn);
     s.phase = ShotPhase::Reloading;
     s.shotsLeft = 0;
@@ -3359,7 +3359,12 @@ bool CombatSystem::knockDown(Entity pawn, const HitFrom& from, float push, int s
 float CombatSystem::traitMeleeDamage(Entity pawn) const {
     // Wimp's trait factor and the lineage's (Orcoid +10%, docs/design/races.md).
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
-    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f);
+    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f) *
+           talentFactor(pawn, "meleeDamage");
+}
+
+float CombatSystem::talentFactor(Entity pawn, const char* stat) const {
+    return talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, stat)) : 1.0f;
 }
 
 int CombatSystem::poiseImmuneFor(Entity pawn) const {
@@ -3421,7 +3426,9 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
     return pick;
 }
 
-ExplosionResult CombatSystem::explode(const Explosion& ex) {
+ExplosionResult CombatSystem::explode(const Explosion& given) {
+    Explosion ex = given;
+    ex.damage *= talentFactor(given.instigator, "blastDamage");  // the thrower's or shooter's talents
     ExplosionResult result;
     entt::registry& reg = things_.registry();
     if (burstHook_ && ex.radius > 0.0f) {
