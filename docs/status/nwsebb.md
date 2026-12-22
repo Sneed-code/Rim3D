@@ -9,6 +9,12 @@ Code: `Burials.h/.cpp`, `BurialJobs.cpp`, hooks in `Facilities`, `PawnCarry`, `S
 **Not checked:** no test has been run yet. The last build stopped on a shadowed name in `PawnCarry.cpp` (renamed since,
 not rebuilt), so the library has never compiled in full.
 
+**Design change from sneed, 2026-12-22 (do this first):** "this is going to be an issue with large numbers. enemy
+deaths dont matter, or graves." Reading: burials, funerals and grief are only for your own people. Dead enemies make no
+moods, messages, death records, burial jobs or graves by default, and cost almost nothing when hundreds die at once.
+Their bodies go away cheaply (rot or clearing), never one job per body. Check mass graves and pyres against this (only
+on the player's order, or drop them for enemies), and add a test with a few hundred enemy bodies that measures step cost.
+
 **Next, in order**
 1. Build everything, run the new cases (`Burials*`), fix. `Tests/JobTests.cpp:97`: Hauling now has 9 givers, not 8.
    Check the cremation case in `HuntingTests.cpp` and "only a downed person can be lifted" in `PawnCarryTests.cpp`.
