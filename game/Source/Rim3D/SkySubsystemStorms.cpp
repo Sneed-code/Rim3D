@@ -373,7 +373,7 @@ void USkySubsystem::UpdateStormLightning(float RealDelta)
 	{
 		Lightning->SetVisibility(bOn);
 	}
-	const FLinearColor FlashTint(0.78f, 0.86f, 1.0f);
+	const FLinearColor FlashTint(0.62f, 0.74f, 1.0f);
 	if (bOn)
 	{
 		Lightning->SetIntensity(FlashIntensity);

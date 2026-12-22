@@ -153,7 +153,7 @@ TEXT(R"HLSL(
 	{
 		float3 To = float3(P.x - Flash.x, P.y - Flash.y, (P.z - Flash.z) * 0.8);
 		float Far = dot(To, To) / max(Flash.w * Flash.w, 0.01);
-		return exp(-Far * 2.2) + 0.12 * exp(-Far * 0.35);
+		return exp(-Far * 2.2) + 0.05 * exp(-Far * 0.35);
 	}
 };
 )HLSL");

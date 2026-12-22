@@ -230,7 +230,7 @@ int main(int argc, char** argv)
 						const float aloft = saturate((h - 0.3f) / 6);
 						const float3 around = ambient * (0.32f + 0.68f * aloft) * (0.9f) + ground * (1 - aloft);
 						float3 source = (sun * direct + around * CloudFns().Open(P, LA, HA, CA, Edge, Travel, Drift)) * 0.98f;
-						if (flashL > 0) { CloudFns F; source = source + float3(0.78f, 0.86f, 1.0f) * (flashL * F.Glow(P, Flash)); }
+						if (flashL > 0) { CloudFns F; source = source + float3(0.62f, 0.74f, 1.0f) * (flashL * F.Glow(P, Flash)); }
 						const float stepT = exp3(-ext * dt);
 						light = light + source * (through * (1 - stepT));
 						depth += t * through * (1 - stepT);

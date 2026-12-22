@@ -62,7 +62,7 @@ def scenes(kinds):
         "arrives": ("The storm arrives: its dark base and the rain under it", dict(front, edge=[-1000, 8, 1.5, 1.6], sun=[40, 70, 60000], view=[90, 13, 90], fog=[0.008, 0.08],
                                                           sunThroughCloud=0.12, fogAmbient=0.3, veil=[520, 540, 590]), 12.3),
         "night": ("Night: lightning inside the storm, 10 km away", dict(front, edge=[-1000, 8, 8, 2], sun=[40, 230, 0.5], view=[90, 16, 85], flash=[1.5, 11, 4.2, 2.6],
-                                                              flashLum=1.2 * 2 ** -1.0 * 2.5, night=[0.002, 0.003, 0.006]), -1.0),
+                                                              flashLum=1.2 * 2 ** -1.0 * 2.5, night=[0.004, 0.006, 0.012], landLight=0.3), -1.0),
         "dawn": ("Dawn: low mist, the sky clear above it", dict(quiet, sun=[7, 60, 60000], view=[90, 13, 80], fog=[0.034, 0.24], mist=[0.18, 1.0]), 11.9),
         "after": ("After the storm: it moves off and the land steams", dict(leaveA=storm[0], leaveB=storm[1], hereA=fair[0], hereB=fair[1], edge=[-9, 2, 1000, 8],
                                                                   travel=[0, 1, 1, 1], sun=[22, 262, 80000], view=[90, 14, 85], fog=[0.024, 0.24], mist=[0.05, 1.0]), 13.2),
@@ -110,6 +110,7 @@ def draw(exe, work, out, name, scene, size, frames, land):
         overhead = rgb[: size[1] // 2].reshape(-1, 3).mean(axis=0)
         height = math.radians(args["sun"][0])
         fell = overhead * math.pi * 0.7 + np.array([1.0, 0.93, 0.82]) * args["sun"][2] * math.sin(height) * 0.75 * args.get("sunThroughCloud", 1)
+        fell = fell * args.get("landLight", 1)
         lit = seen * fell
         # The air between: most over the far trees.
         reach = np.clip(1 - np.abs(np.minimum(up, 0)) / 0.12, 0, 1)[..., None] * (args.get("mist", [0])[0] * 1.8 + args.get("fog", [0.006])[0] * 4 + 0.03)
