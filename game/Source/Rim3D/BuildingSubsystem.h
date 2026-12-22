@@ -275,6 +275,9 @@ private:
 		bool bTurnEastWest = false;
 		/** The hinge's place across the wall (the building's own y, cm; visual.doorLeaf.hingeY). */
 		float HingeYCm = 0.0f;
+		/** A leaf that tilts up and in about its top edge (visual.doorLeaf.motion "tilt"): that edge's height (hingeZ, cm);
+		 *  0 for the other motions. */
+		float TiltCm = 0.0f;
 		int32 MaxPieces = 1;
 		float LayerCm = 10.0f;
 		int32 StackLimit = 1;
@@ -376,6 +379,7 @@ private:
 		bool bHinged = false;
 		float HingeYCm = 0.0f;
 		float HingeCm = 0.0f;
+		float TiltCm = 0.0f;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */
