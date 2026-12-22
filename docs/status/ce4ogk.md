@@ -24,6 +24,6 @@ What had to change to make them work together:
 
 The Unreal side (squad panel, assault strip, town scene) has only passed uecheck, never the PC compile.
 
-**Paused 2026-12-22 (saving usage).** Squads and assaults together went past MSVC's 128 nested blocks; `AssaultCommand` now sits
-outside the long chains (Replay, Bridge, Sim), and **new commands must go there too**. At 69cdcd5 all Linux tests pass; the
-Windows jobs of GitHub run 50933032693 hadn't finished. Left to do: read that run's result, then send sneed the group list.
+**Windows limit.** Squads and assaults together went past MSVC's 128 nested blocks; `AssaultCommand` now sits outside the long
+chains (Replay, Bridge, Sim), and **new commands must go there too**. All Linux and Windows jobs pass at 69cdcd5 (GitHub run
+50933032693).
