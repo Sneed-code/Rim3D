@@ -18,8 +18,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 7. (story branch) A colony with no houses ran for shelter into the nearest ruin at every alarm, guards and traps or not.
 8. Somebody whose hands barely work (7%) beat a fire slower than it grew, and stood at it for hours. The beat is the same for
    everybody now, as in RimWorld.
-9. After a load, a cruise missile from afar came down on somebody else and a scared herd ran another way: both went through
-   people or animals in the order they lay in memory. The missile sorts them now, and each animal has its own dice.
+9. After a load, a cruise missile from afar came down on somebody else: it picked from the colonists in the order they lay in
+   memory. They are sorted now.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

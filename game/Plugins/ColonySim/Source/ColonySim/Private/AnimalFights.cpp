@@ -150,9 +150,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
             }
             const Kind* mk = kindOf(mate);
             if (mk != nullptr && ma.started && !mk->predator) {
-                // Its own dice: the mates come in no fixed order (another one after a load).
-                Rng mateRng = fightRngFor(seed_, mate, now);
-                startFlee(mate, ma, *mk, ax, ay, mateRng);
+                startFlee(mate, ma, *mk, ax, ay, rng);
             }
         }
     }
