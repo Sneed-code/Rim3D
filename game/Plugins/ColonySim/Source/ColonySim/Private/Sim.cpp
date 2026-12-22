@@ -608,6 +608,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     husbandry_->setTameAttackHook([this](Entity handler, Entity) { tameRunners_.push_back(handler); });
     jobs_->setAnimalWorkGate([this](Entity animal) { return animals_->mayWork(animal); });
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
+    // Hotter than the pawn can stand, and much hotter than outside: in a heat wave every house is hot, and still a shelter.
+    raids_->setTooHot([this](Entity pawn, CellPos cell) {
+        float low = 0.0f;
+        float high = 0.0f;
+        const float t = temperature_->temperatureAt(cell);
+        return temperature_->safeRange(pawn, low, high) && t > high && t > temperature_->outdoor() + temperature_->numbers().safeMarginC;
+    });
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
     raids_->setEventLog(&events_);
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
