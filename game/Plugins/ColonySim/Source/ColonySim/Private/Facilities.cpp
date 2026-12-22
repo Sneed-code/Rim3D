@@ -64,12 +64,27 @@ constexpr FacilityKindName kFacKinds[] = {
     {"GeneExtractor", FacilityKind::GeneExtractor}, {"GeneBank", FacilityKind::GeneBank},
     {"GeneAssembler", FacilityKind::GeneAssembler}, {"AirPump", FacilityKind::AirPump},
     {"SiteScanner", FacilityKind::SiteScanner}, {"Beacon", FacilityKind::Beacon},
+    {"Passive", FacilityKind::Passive},
 };
 
 float facRectGap(const CellRect& a, const CellRect& b) {
     const int dx = std::max({0, a.minX - (b.minX + b.sizeX - 1), b.minX - (a.minX + a.sizeX - 1)});
     const int dy = std::max({0, a.minY - (b.minY + b.sizeY - 1), b.minY - (a.minY + a.sizeY - 1)});
     return a.level == b.level ? static_cast<float>(std::max(dx, dy)) : 1.0e6f;
+}
+
+// Which entry of `facility.cycles` a building runs: only a biosculpter pod lets the player choose one.
+std::string facCycle(FacilityKind kind, const std::string& mode) {
+    switch (kind) {
+        case FacilityKind::GeneAssembler:
+            return "implant";
+        case FacilityKind::GeneExtractor:
+            return "extract";
+        case FacilityKind::Subcore:
+            return "scan";
+        default:
+            return mode;
+    }
 }
 
 std::string facDuration(double seconds) {
@@ -301,7 +316,7 @@ bool Facilities::payNeeds(const std::vector<std::pair<DefId, int>>& needs, std::
 
 bool Facilities::loaderPays(Entity building, bool take, std::string* why) {
     const Facility& f = things_.registry().get<Facility>(building);
-    const std::string cycle = kindOf(building) == FacilityKind::GeneAssembler ? std::string("implant") : f.mode;
+    const std::string cycle = facCycle(kindOf(building), f.mode);
     const auto needs = cycleCosts(building, cycle);
     if (!payNeeds(needs, why)) {
         return false;
@@ -474,7 +489,7 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
             links_.mood->remember(p, "FriendEntombed", time_.seconds);
         }
     } else if (holdsPeople(kind) && kind != FacilityKind::Stasis) {
-        const std::string cycle = kind == FacilityKind::GeneAssembler ? std::string("implant") : f.mode;
+        const std::string cycle = facCycle(kind, f.mode);
         f.needed = kFacHour * num(building, ("cycles." + cycle + ".hours").c_str(), 24.0);
     }
     if (kind == FacilityKind::Burial) {
@@ -611,7 +626,7 @@ bool Facilities::canUse(Entity building, Entity pawn, std::string& why) const {
                 why = "still sick from the last scan";
                 return false;
             }
-            return payNeeds(cycleCosts(building, f.mode), &why);
+            return payNeeds(cycleCosts(building, facCycle(FacilityKind::Subcore, f.mode)), &why);
         case FacilityKind::GeneExtractor: {
             if (severity(pawn, "GenesRegrowing") > 0.0f) {
                 why = "their genes are still growing back";
@@ -1549,6 +1564,8 @@ void Facilities::stepBuildings(int64_t now) {
                         f.progress = 0.0;
                         if (links_.quests != nullptr && links_.quests->offerRandom(id, error)) {
                             note(b, kNoEntity, "The orbital scanner picked up a signal: a new quest.");
+                        } else {
+                            f.progress = kFacDay * num(b, "scanDays", 6.0) - kFacHour;  // no quest fits now: it listens on
                         }
                     }
                 }
@@ -1724,7 +1741,7 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     }
     const bool on = runs(building);
     const auto left = [&](double total) { return facDuration(total - f.progress); };
-    if (kind != FacilityKind::Lectern && f.needed > 0.0 && !on) {
+    if (kind != FacilityKind::Lectern && kind != FacilityKind::Beacon && !on) {
         out.push_back("Stopped: no power.");
     }
     switch (kind) {
@@ -1851,7 +1868,7 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
         const bool needsMode = (kind == FacilityKind::Biosculpter || kind == FacilityKind::GeneAssembler) && f.mode.empty();
         std::string blocked = needsMode ? (kind == FacilityKind::Biosculpter ? "choose a cycle first" : "choose a gene from the banks first") : noPower;
         if (blocked.empty() && kind != FacilityKind::Stasis) {
-            payNeeds(cycleCosts(building, kind == FacilityKind::GeneAssembler ? std::string("implant") : f.mode), &blocked);
+            payNeeds(cycleCosts(building, facCycle(kind, f.mode)), &blocked);
         }
         add("enter", "Send someone in", true, false, blocked);
         return out;

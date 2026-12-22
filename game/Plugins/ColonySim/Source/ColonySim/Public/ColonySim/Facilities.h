@@ -67,6 +67,7 @@ enum class FacilityKind : uint8_t {
     AirPump,
     SiteScanner,
     Beacon,
+    Passive,      // does its work through another system (fuel, bills, gas): only a line on the panel
 };
 
 struct FacilitySpec {
