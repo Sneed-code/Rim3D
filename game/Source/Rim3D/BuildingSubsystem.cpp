@@ -974,6 +974,13 @@ UMaterialInterface* UBuildingSubsystem::SurfaceOf(colony::DefId Stuff)
 	return Material;
 }
 
+UMaterialInterface* UBuildingSubsystem::GetWallSurface(colony::DefId Def, colony::DefId Stuff)
+{
+	// An old wall of a place to explore has a face of its own (visual.surface on the wall); any other wall its stuff's.
+	const bool bOwn = Def.valid() && BuiltSim && BuiltSim->defs().get(Def).has("visual.link") && BuiltSim->defs().get(Def).has("visual.surface");
+	return SurfaceOf(bOwn ? Def : Stuff);
+}
+
 int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link, int32 Window, bool bKit)
 {
 	const FDefLook* DefLook = LookOfDef(Def);
@@ -996,7 +1003,7 @@ int32 UBuildingSubsystem::GetLook(colony::DefId Def, colony::DefId Stuff, int32 
 	{
 		StuffColor = VisualMesh::ReadColor(BuiltSim->defs().get(Stuff), "visual.color", StuffColor);
 	}
-	UMaterialInterface* Surface = SurfaceOf(Stuff);
+	UMaterialInterface* Surface = GetWallSurface(Def, Stuff);
 	TArray<VisualMesh::FPart> LinkParts;
 	TArray<VisualMesh::FPart> GlassParts;
 	if (Link >= 0 && DefLook->bCable)

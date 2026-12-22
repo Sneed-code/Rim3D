@@ -25,6 +25,14 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "prop-detail",
+      "what": "Download the scratches, grime, chips and rust every machine and piece of furniture shares (ambientCG, CC0)",
+      "inputs": ["tools/prop_detail.py"],
+      "needs": ["internet"],
+      "makes": ["assets/raw/prop_detail/T_PropWear.png", "assets/raw/prop_detail/T_PropGrain.png"],
+      "run": [{"python": ["tools/prop_detail.py"]}]
+    },
+    {
       "name": "live-fire",
       "what": "Live 3D fire: copies of Unreal's Niagara Fluids fire simulations, tuned for the game",
       "inputs": ["assets/live_fire.json"],
@@ -456,8 +464,8 @@
     {
       "name": "codex-art",
       "what": "Codex buildings, items and weapons",
-      "inputs": ["assets/codex_art.json"],
-      "after": ["codex-models"],
+      "inputs": ["assets/codex_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
+      "after": ["codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
@@ -473,8 +481,8 @@
     {
       "name": "power-art",
       "what": "Solar panel and wind turbine",
-      "inputs": ["assets/power_art.json"],
-      "after": ["power-models"],
+      "inputs": ["assets/power_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
+      "after": ["power-models", "prop-detail"],
       "raw": ["assets/raw/power"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/power_art.json", "-nullrhi"]}]

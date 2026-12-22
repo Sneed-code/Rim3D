@@ -153,6 +153,8 @@ public:
 	/** The wall's boxes as drawn (cm, its own frame), and its stuff's look: its surface (null: SolidMaterial with the colour). */
 	void GetWallParts(const FHoleWall& Wall, TArray<VisualMesh::FPart>& OutParts);
 	UMaterialInterface* GetStuffSurface(colony::DefId Stuff) { return SurfaceOf(Stuff); }
+	/** The surface of a wall of this def and stuff: the def's own (visual.surface) before the stuff's. */
+	UMaterialInterface* GetWallSurface(colony::DefId Def, colony::DefId Stuff);
 	UMaterialInterface* GetSolidMaterial() const { return SolidMaterial; }
 	FLinearColor GetStuffColor(colony::DefId Stuff) const;
 	/** Walls UWallHoleSubsystem draws itself (their whole mesh is left out here); redraws the chunks that changed. */
@@ -405,7 +407,7 @@ private:
 	 */
 	/** `bKit`: a kit wall's look (UWallKitSubsystem draws what is made of its stuff; only a window's frame and glass stay). */
 	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0, bool bKit = false);
-	/** The surface material of a stuff (its visual.surface, made by the SurfaceMaterials commandlet); null for none. */
+	/** The surface material of a stuff or a wall def (its visual.surface, made by the SurfaceMaterials commandlet); null for none. */
 	UMaterialInterface* SurfaceOf(colony::DefId Stuff);
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<int32>& ThingIndexes, const colony::Snapshot& Snapshot);
 	/** Hides the chunks of the levels above the highest one shown (ULevelsSubsystem), and shows the rest. */

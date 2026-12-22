@@ -15,6 +15,7 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -161,6 +162,10 @@ std::string TravelSystem::threat() const {
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
         if (faction.id == kPlayerFaction || !things_.spawned(pawn) || reg.all_of<Prisoner>(pawn) || reg.all_of<Animal>(pawn)) {
             continue;
+        }
+        const Fighter* fighter = reg.try_get<Fighter>(pawn);
+        if (fighter != nullptr && fighter->alert != Alert::Alerted && reg.all_of<SitePost>(pawn)) {
+            continue;  // a guard of some old place at its post, unaware of anybody
         }
         const Health* health = reg.try_get<Health>(pawn);
         if (health == nullptr || !health->dead) {

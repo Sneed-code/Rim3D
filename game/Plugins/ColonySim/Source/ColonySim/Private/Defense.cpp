@@ -231,11 +231,11 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     return hit.kind == ProjectileHitKind::None;
 }
 
-Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height) const {
+Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const {
     Entity best = kNoEntity;
     float bestDistance = range + 1.0f;
     for (const PawnInfo& p : pawns_) {
-        if (!p.able || p.animal || p.faction == kPlayerFaction || p.level != pos.level) {
+        if (!p.able || p.animal || p.faction == side || p.level != pos.level) {
             continue;
         }
         const float d = defenseDistance(pos.x, pos.y, p.x, p.y);
@@ -270,7 +270,8 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
     if (info == nullptr) {
         return;
     }
-    if (!power_.running(building)) {
+    const Rigged* rig = reg.try_get<Rigged>(building);
+    if (rig != nullptr ? rig->source == kNoEntity || !things_.spawned(rig->source) || things_.holed(rig->source) : !power_.running(building)) {
         defenseTurretIdle(turret);  // no power: it forgets its target, and the burst it was on
         return;
     }
@@ -298,7 +299,7 @@ void DefenseSystem::stepTurret(Entity building, Turret& turret, Rng& rng) {
             if (!hasAmmo()) {
                 return;
             }
-            const Entity target = pickTarget(pos, gun.range, gun.minRange, info->muzzleHeight);
+            const Entity target = pickTarget(pos, gun.range, gun.minRange, info->muzzleHeight, rig != nullptr ? rig->side : kPlayerFaction);
             if (target == kNoEntity) {
                 return;
             }
@@ -392,6 +393,11 @@ bool DefenseSystem::knows(Entity pawn, Entity trap) const {
         return false;
     }
     const FactionId faction = factionOf(pawn);
+    if (const Rigged* rig = reg.try_get<Rigged>(trap)) {
+        // Somebody else's trap: the player's people know it once it is spotted, and no animal is fool enough.
+        return faction == kPlayerFaction ? rig->spotted || reg.all_of<Animal>(pawn)
+                                         : std::binary_search(t->known.begin(), t->known.end(), faction);
+    }
     return faction == kPlayerFaction || std::binary_search(t->known.begin(), t->known.end(), faction);
 }
 
@@ -539,7 +545,7 @@ bool DefenseSystem::needsRearm(Entity trap) const {
     }
     const Trap* t = reg.try_get<Trap>(trap);
     const DefenseModel::TrapInfo* info = model_->trap(reg.get<Thing>(trap).def);
-    return t != nullptr && t->sprung && info != nullptr && info->rearmable;
+    return t != nullptr && !reg.all_of<Rigged>(trap) && t->sprung && info != nullptr && info->rearmable;
 }
 
 float DefenseSystem::rearmSeconds(Entity trap) const {
@@ -593,6 +599,11 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
     armedAt_ = -1;
     ++sprung_;
     learn(t, factionOf(victim));  // whoever walked onto it, its whole side knows where it was
+    float strength = 1.0f;
+    if (Rigged* rig = reg.try_get<Rigged>(trap)) {
+        rig->spotted = rig->spotted || factionOf(victim) == kPlayerFaction;
+        strength = rig->damageFactor;
+    }
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::TrapSprung;
@@ -615,7 +626,7 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
             ex.z = map_.heightAt(pos.x, pos.y);
             ex.level = pos.level;
             ex.radius = blast->radius;
-            ex.damage = blast->damage;
+            ex.damage = blast->damage * strength;
             ex.damageType = blast->damageType;
             ex.penetration = blast->penetration;
             ex.source = kNoEntity;
@@ -632,7 +643,7 @@ void DefenseSystem::spring(Entity trap, Entity victim, Rng& rng) {
         return;
     }
     // A spike trap: a few stabs on parts that health picks, the total anywhere from 70% to 130%.
-    const float total = info->damage * (info->damageLow + (info->damageHigh - info->damageLow) * rng.unit());
+    const float total = strength * info->damage * (info->damageLow + (info->damageHigh - info->damageLow) * rng.unit());
     const float each = total / static_cast<float>(info->hits);
     for (int i = 0; i < info->hits; ++i) {
         const Health* h = reg.try_get<Health>(victim);
@@ -828,6 +839,12 @@ void DefenseSystem::hashThing(Entity e, StateHasher& h) const {
         for (const FactionId f : t->known) {
             h.add(f);
         }
+    }
+    if (const Rigged* rig = reg.try_get<Rigged>(e)) {
+        h.add(uint64_t{0x7269});
+        h.add(rig->side);
+        h.add(entt::to_integral(rig->source));
+        h.add(rig->spotted);
     }
 }
 

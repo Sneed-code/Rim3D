@@ -1,5 +1,7 @@
 #include "GunArtCommandlet.h"
 
+#include "PropMaterials.h"
+
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
 #include "Dom/JsonObject.h"
@@ -344,6 +346,28 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 	// The only objects kept from one model to the next: the memory clean-up below must not free them.
 	const TStrongObjectPtr<UMaterial> KeepMaster(Master);
 	const TStrongObjectPtr<UMaterial> KeepGlowMaster(GlowMaster);
+	// Furniture, machines and litter get their own masters: scanned wear, glass, mesh, liquid (docs/design/prop-surfaces.md).
+	// Without the wear sheets (tools/prop_detail.py) they are drawn with M_GunPBR as before.
+	TArray<TStrongObjectPtr<UMaterial>> PropMasters;
+	if (Root->HasField(TEXT("buildings")))
+	{
+		PropMaterials::FTextures Tex;
+		Tex.White = GunArtDefaultTexture(TEXT("/Engine/EngineResources/WhiteSquareTexture"));
+		Tex.Black = GunArtDefaultTexture(TEXT("/Engine/EngineResources/Black"));
+		Tex.FlatNormal = GunArtDefaultTexture(TEXT("/Engine/EngineMaterials/DefaultNormal"));
+		Tex.MaskWhite = GunArtMaskTexture(TEXT("T_GunMaskWhite"), 255);
+		Tex.Wear = GunArtTexture(Tools, GunArtResolve(TEXT("assets/raw/prop_detail/T_PropWear.png")), GunArtRoot, false, true);
+		Tex.Grain = GunArtTexture(Tools, GunArtResolve(TEXT("assets/raw/prop_detail/T_PropGrain.png")), GunArtRoot, false, true);
+		for (int32 Look = 0; Look < static_cast<int32>(PropMaterials::ELook::Count); ++Look)
+		{
+			UMaterial* Prop = PropMaterials::Make(Tools, GunArtRoot, static_cast<PropMaterials::ELook>(Look), Tex);
+			if (Prop)
+			{
+				GunArtSave(Prop);
+			}
+			PropMasters.Emplace(Prop);
+		}
+	}
 	int32 ModelsDone = 0;
 	int32 Failed = Master ? 0 : 1;
 	TArray<TPair<TSharedPtr<FJsonValue>, const TCHAR*>> Entries;
@@ -532,20 +556,20 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		// "sharedMaterialDir" (the vehicle workshop kit): its slots' textures and instances live once in that folder and are
 		// shared by every piece naming the same material, made the first time this run meets them.
 		FString MatDest = Dest;
-		const auto MakeInstance = [&](const TSharedPtr<FJsonObject>& Tex, const FString& MiName) -> UMaterialInstanceConstant*
+		const auto MakeInstance = [&](const TSharedPtr<FJsonObject>& Tex, const FString& MiName, UMaterial* Parent) -> UMaterialInstanceConstant*
 		{
 			UMaterialInstanceConstant* Instance = LoadObject<UMaterialInstanceConstant>(nullptr, *(MatDest / MiName + TEXT(".") + MiName), nullptr, LOAD_NoWarn | LOAD_Quiet);
 			if (!Instance)
 			{
 				UMaterialInstanceConstantFactoryNew* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
-				Factory->InitialParent = Master;
+				Factory->InitialParent = Parent;
 				Instance = Cast<UMaterialInstanceConstant>(Tools.CreateAsset(MiName, MatDest, UMaterialInstanceConstant::StaticClass(), Factory));
 			}
 			if (!Instance)
 			{
 				return nullptr;
 			}
-			Instance->SetParentEditorOnly(Master);
+			Instance->SetParentEditorOnly(Parent);
 			const bool bFlipGreen = Tex->HasField(TEXT("normalOpenGL")) && Tex->GetBoolField(TEXT("normalOpenGL"));
 			const auto Map = [&](const TCHAR* Key, const TCHAR* Param, bool bNormal, bool bLinear)
 			{
@@ -593,7 +617,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		const TSharedPtr<FJsonObject>* TexPtr = nullptr;
 		if (Master && Art->TryGetObjectField(TEXT("textures"), TexPtr))
 		{
-			if (UMaterialInstanceConstant* Instance = MakeInstance(*TexPtr, TEXT("MI_") + Name))
+			if (UMaterialInstanceConstant* Instance = MakeInstance(*TexPtr, TEXT("MI_") + Name, Master))
 			{
 				for (UStaticMesh* Mesh : Meshes)
 				{
@@ -613,7 +637,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				{
 					continue;
 				}
-				if (UMaterialInstanceConstant* Instance = MakeInstance(*SetPtr, TEXT("MI_") + Name + TEXT("_") + Match))
+				if (UMaterialInstanceConstant* Instance = MakeInstance(*SetPtr, TEXT("MI_") + Name + TEXT("_") + Match, Master))
 				{
 					for (UStaticMesh* Mesh : Meshes)
 					{
@@ -644,8 +668,27 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				{
 					const FString SlotName = Mesh->GetStaticMaterials()[Slot].ImportedMaterialSlotName.ToString();
 					const FString Stem = SlotDir / (TEXT("T_") + SlotName + TEXT("_"));
+					// What the model says this slot is (T_<slot>_Look.txt, tools/codex_prep.py): glass, mesh, liquid, a flat mark.
+					// Solid parts get the scanned wear when they have an ORM map; the kits' Nanite pieces stay as they are.
+					FString LookWord;
+					FFileHelper::LoadFileToString(LookWord, *(Stem + TEXT("Look.txt")), FFileHelper::EHashOptions::None, FILEREAD_Silent);
+					const PropMaterials::ELook Look = PropMaterials::LookFrom(LookWord);
+					bool bKit = false;
+					Art->TryGetBoolField(TEXT("nanite"), bKit);
+					// Not on what moves by itself (guns, items, door leaves): the wear lies still in the world and would slide.
+					const TSharedPtr<FJsonObject>* PrepList = nullptr;
+					const TSharedPtr<FJsonObject>* PrepEntry = nullptr;
+					FString PrepKind;
+					const bool bStands = Root->TryGetObjectField(TEXT("prep"), PrepList) && (*PrepList)->TryGetObjectField(Name, PrepEntry) &&
+						(*PrepEntry)->TryGetStringField(TEXT("kind"), PrepKind) && PrepKind == TEXT("building");
+					UMaterial* SlotMaster = Master;
+					if (PropMasters.IsValidIndex(static_cast<int32>(Look)) && PropMasters[static_cast<int32>(Look)].IsValid() && !bKit &&
+						(Look != PropMaterials::ELook::Solid || (bStands && FPaths::FileExists(Stem + TEXT("ORM.png")))))
+					{
+						SlotMaster = PropMasters[static_cast<int32>(Look)].Get();
+					}
 					// A projectile's light (batch 17): the `<Name>_Glow` slot gets M_GunGlow with only its emissive map.
-					if (GlowMaster && SlotName.EndsWith(TEXT("_Glow")) && FPaths::FileExists(Stem + TEXT("Emissive.png")))
+					if (GlowMaster && Look != PropMaterials::ELook::Fluid && SlotName.EndsWith(TEXT("_Glow")) && FPaths::FileExists(Stem + TEXT("Emissive.png")))
 					{
 						const FString GlowMi = TEXT("MI_") + SlotName;
 						UMaterialInstanceConstant* GlowInstance = LoadObject<UMaterialInstanceConstant>(nullptr, *(Dest / GlowMi + TEXT(".") + GlowMi), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -701,7 +744,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Set->SetNumberField(TEXT("emissiveStrength"), Glow);
 					}
-					if (UMaterialInstanceConstant* Instance = MakeInstance(Set, TEXT("MI_") + SlotName))
+					if (UMaterialInstanceConstant* Instance = MakeInstance(Set, TEXT("MI_") + SlotName, SlotMaster))
 					{
 						Mesh->SetMaterial(Slot, Instance);
 						if (bShared)

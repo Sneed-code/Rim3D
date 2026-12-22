@@ -1,0 +1,220 @@
+[
+ {
+  "defName": "SX_RackOpen",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_RackOpen/SM_SX_RackOpen.SM_SX_RackOpen"
+  },
+  "parent": "BuildingBase",
+  "label": "opened server rack",
+  "description": "A rack cabinet with its mesh door gone, machines pulled half out and patch cables hanging to the floor. Somebody was looking for something.",
+  "source": "ours (docs/design/explore-sites.md): the server rack as old places have it",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 50,
+   "ComponentIndustrial": 3
+  },
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0.5,
+   "beauty": -4,
+   "mass": 160
+  },
+  "mapFeature": true,
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the server racks of a generated place (SiteKinds \"worn\")."
+ },
+ {
+  "defName": "SX_RackGutted",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_RackGutted/SM_SX_RackGutted.SM_SX_RackGutted"
+  },
+  "parent": "BuildingBase",
+  "label": "gutted server rack",
+  "description": "The frame of a server rack. Whoever was here took the machines worth taking and left the cables where they fell.",
+  "source": "ours (docs/design/explore-sites.md): the server rack as old places have it",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 35,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 110,
+   "flammability": 0.5,
+   "beauty": -4,
+   "mass": 80
+  },
+  "mapFeature": true,
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the server racks of a generated place (SiteKinds \"worn\")."
+ },
+ {
+  "defName": "SX_VatDry",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_VatDry/SM_SX_VatDry.SM_SX_VatDry"
+  },
+  "parent": "BuildingBase",
+  "label": "dry growth vat",
+  "description": "A growth vat with a hole in its glass. What was in it has dried to a brown crust at the bottom.",
+  "source": "ours (docs/design/explore-sites.md): the growth vat as old places have it",
+  "size": [
+   1,
+   2
+  ],
+  "costs": {
+   "Steel": 90,
+   "ComponentIndustrial": 2
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 250,
+   "flammability": 0.5,
+   "beauty": -4,
+   "mass": 28
+  },
+  "mapFeature": true,
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the growth vats of a generated place (SiteKinds \"worn\")."
+ },
+ {
+  "defName": "SX_PewOld",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_PewOld/SM_SX_PewOld.SM_SX_PewOld"
+  },
+  "parent": "BuildingBase",
+  "label": "old pew",
+  "description": "A pew grey with damp, some of its back boards gone or hanging. Nobody has sat here for a long time.",
+  "source": "ours (docs/design/explore-sites.md): the pew as old places have it",
+  "size": [
+   3,
+   1
+  ],
+  "costs": {
+   "WoodLog": 30
+  },
+  "mapFeature": true,
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0,
+   "beauty": -3,
+   "mass": 15
+  },
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the furniture of a generated place (SiteKinds \"worn\"). Nobody can sleep, sit or store anything in it."
+ },
+ {
+  "defName": "SX_BedOld",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_BedOld/SM_SX_BedOld.SM_SX_BedOld"
+  },
+  "parent": "BuildingBase",
+  "label": "rotten bed",
+  "description": "A bed left made. The mattress is brown with damp and the varnish has come off the frame in strips.",
+  "source": "ours (docs/design/explore-sites.md): the bed as old places have it",
+  "size": [
+   1,
+   2
+  ],
+  "costs": {
+   "WoodLog": 18
+  },
+  "mapFeature": true,
+  "passability": "Standable",
+  "stats": {
+   "maxHitPoints": 70,
+   "flammability": 1.0,
+   "beauty": -3,
+   "mass": 15
+  },
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the furniture of a generated place (SiteKinds \"worn\"). Nobody can sleep, sit or store anything in it."
+ },
+ {
+  "defName": "SX_DresserOld",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_DresserOld/SM_SX_DresserOld.SM_SX_DresserOld"
+  },
+  "parent": "BuildingBase",
+  "label": "old dresser",
+  "description": "A dresser gone grey, one drawer left open. Whoever packed did it in a hurry.",
+  "source": "ours (docs/design/explore-sites.md): the dresser as old places have it",
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "WoodLog": 20
+  },
+  "mapFeature": true,
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0,
+   "beauty": -3,
+   "mass": 15
+  },
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the furniture of a generated place (SiteKinds \"worn\"). Nobody can sleep, sit or store anything in it."
+ },
+ {
+  "defName": "SX_EndTableOld",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/SX_EndTableOld/SM_SX_EndTableOld.SM_SX_EndTableOld"
+  },
+  "parent": "BuildingBase",
+  "label": "old end table",
+  "description": "A small table with its varnish peeling. What was on it is still on it.",
+  "source": "ours (docs/design/explore-sites.md): the endtable as old places have it",
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 10
+  },
+  "mapFeature": true,
+  "passability": "Standable",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 1.0,
+   "beauty": -3,
+   "mass": 15
+  },
+  "ours": [
+   "costs: what taking it apart is worth",
+   "stats"
+  ],
+  "note": "Not built by anyone; stands in for some of the furniture of a generated place (SiteKinds \"worn\"). Nobody can sleep, sit or store anything in it."
+ }
+]

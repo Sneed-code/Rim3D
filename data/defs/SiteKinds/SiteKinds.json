@@ -1,0 +1,443 @@
+[
+ {
+  "defName": "Bunker",
+  "label": "old bunker",
+  "layout": "Bunker",
+  "weight": 3,
+  "found": "The ground here has been dug out and roofed with old concrete. There is a blast door, and it is not quite shut.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.35, "every": 5},
+  "materials": [
+   {"wall": "ST_WallConcrete", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "Wall", "wallStuff": "BlocksSlate", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallConcretePainted", "door": "Door", "doorStuff": "Steel"}
+  ],
+  "stuff": "Steel",
+  "floor": "SX_OldConcrete",
+  "breachChance": 0.4,
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"], "Bed": ["SX_BedOld"], "Dresser": ["SX_DresserOld"], "EndTable": ["SX_EndTableOld"]},
+  "wornChance": 0.85,
+  "clues": [4, 5],
+  "posts": 14,
+  "guards": {"Pirate": 4, "Remnant": 3, "Chitinid": 2, "None": 2},
+  "traps": {"count": [2, 5], "things": ["TrapSpike", "TrapSpike", "TrapIEDExplosive"]},
+  "sideRooms": {"must": ["barracks", "power", "armoury"], "may": ["barracks", "mess", "stores", "medbay", "stores", "office"]},
+  "roles": {
+   "airlock": {"trapWeight": 0, "props": [{"thing": "Sandbags", "place": "corner", "count": [1, 1], "chance": 0.5, "stuff": "Cloth"}], "loot": []},
+   "corridor": {
+    "trapWeight": 2,
+    "props": [
+     {"things": ["Barricade", "Sandbags"], "place": "free", "count": [1, 2], "chance": 0.7, "stuff": "Steel"},
+     {"things": ["SP_P_CrateSmall", "ChunkSlagSteel"], "place": "wall", "count": [1, 3]}
+    ],
+    "loot": []
+   },
+   "barracks": {
+    "props": [
+     {"thing": "Bed", "place": "wall", "count": [3, 5]},
+     {"thing": "EndTable", "place": "wall", "count": [1, 2]},
+     {"thing": "Dresser", "place": "wall", "count": [1, 2]},
+     {"thing": "Stool", "place": "free", "count": [0, 1]}
+    ],
+    "loot": [{"table": "SitePersonal", "chance": 0.8}]
+   },
+   "mess": {
+    "props": [
+     {"things": ["Table2x4", "Table1x2"], "place": "centre", "count": [1, 1]},
+     {"thing": "DiningChair", "place": "free", "count": [2, 4]},
+     {"thing": "ElectricStove", "place": "wall", "count": [1, 1]},
+     {"thing": "ShelfSmall", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteFood", "chance": 1}]
+   },
+   "stores": {
+    "props": [
+     {"thing": "Shelf", "place": "wall", "count": [2, 4]},
+     {"things": ["SP_P_CrateLarge", "SP_P_CrateSmall", "WS_P_Crate"], "place": "wall", "count": [2, 4]}
+    ],
+    "loot": [{"table": "SiteStores", "chance": 1}, {"table": "SiteFood", "chance": 0.4}]
+   },
+   "medbay": {
+    "floor": "SX_OldTile",
+    "props": [
+     {"thing": "HospitalBed", "place": "wall", "count": [1, 3]},
+     {"thing": "VitalsMonitor", "place": "wall", "count": [1, 1], "chance": 0.7},
+     {"thing": "ShelfSmall", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 1}]
+   },
+   "office": {
+    "props": [
+     {"thing": "DeskComputer", "place": "centre", "count": [1, 1]},
+     {"thing": "Bookcase", "place": "wall", "count": [1, 2], "stuff": "WoodLog"},
+     {"thing": "DiningChair", "place": "free", "count": [1, 1]},
+     {"thing": "ToolCabinet", "place": "wall", "count": [1, 1], "chance": 0.5}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
+   "armoury": {
+    "props": [
+     {"thing": "ShelfSmall", "place": "wall", "count": [2, 4]},
+     {"thing": "WS_P_Crate", "place": "wall", "count": [1, 3]},
+     {"thing": "MachiningTable", "place": "wall", "count": [1, 1], "chance": 0.4}
+    ],
+    "loot": [{"table": "SiteArms", "chance": 1}, {"table": "SiteArms", "chance": 0.35}]
+   },
+   "power": {
+    "floor": "SX_OldConcrete",
+    "props": [
+     {"thing": "ChemfuelGenerator", "place": "wall", "count": [1, 1], "source": true},
+     {"thing": "Battery", "place": "wall", "count": [2, 3]},
+     {"thing": "ToolCabinet", "place": "wall", "count": [1, 1], "chance": 0.7},
+     {"thing": "ChemfuelTankSmall", "place": "corner", "count": [1, 1], "chance": 0.6}
+    ],
+    "loot": [{"table": "SiteStores", "chance": 0.6}]
+   },
+   "command": {
+    "trapWeight": 2,
+    "props": [
+     {"thing": "CommsConsole", "place": "end", "count": [1, 1]},
+     {"thing": "DeskComputer", "place": "wall", "count": [1, 2]},
+     {"thing": "ServerRack", "place": "wall", "count": [1, 2]},
+     {"thing": "Turret_Mini", "place": "corner", "count": [1, 1], "turret": true}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
+   "vault": {
+    "trapWeight": 1.5,
+    "props": [
+     {"thing": "Turret_Mini", "place": "corner", "count": [1, 1], "chance": 0.6, "turret": true},
+     {"thing": "CryptosleepCasket", "place": "wall", "count": [0, 3]},
+     {"things": ["SP_P_CrateLarge", "WS_P_Crate"], "place": "wall", "count": [2, 4]},
+     {"thing": "ServerRack", "place": "wall", "count": [0, 2]}
+    ],
+    "loot": [{"table": "SiteVault", "chance": 1}, {"table": "SiteStores", "chance": 0.6}, {"table": "SiteArms", "chance": 0.4}]
+   }
+  },
+  "outside": [{"thing": "Sandbags", "stuff": "Cloth", "count": [2, 6]}, {"thing": "ChunkSlagSteel", "count": [1, 4]}],
+  "source": "ours (docs/design/explore-sites.md)"
+ },
+ {
+  "defName": "HiddenLab",
+  "label": "hidden laboratory",
+  "layout": "Lab",
+  "weight": 2,
+  "found": "There is a door here, in the hill, where nobody would put a door unless they meant it not to be found.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.3, "every": 5},
+  "materials": [
+   {"wall": "ST_WallPeeling", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallConcretePainted", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallPeeling", "door": "Door", "doorStuff": "Steel"}
+  ],
+  "stuff": "Steel",
+  "floor": "SX_OldTile",
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"], "Bed": ["SX_BedOld"], "Dresser": ["SX_DresserOld"], "EndTable": ["SX_EndTableOld"]},
+  "wornChance": 0.45,
+  "clues": [4, 5],
+  "posts": 16,
+  "guards": {"Remnant": 5, "Chitinid": 3, "None": 2},
+  "traps": {"count": [1, 3], "things": ["TrapSpike", "TrapIEDIncendiary"]},
+  "sideRooms": {"must": ["lab", "lab", "servers", "power"], "may": ["lab", "genetics", "quarters", "medbay", "stores", "office", "drugs"]},
+  "roles": {
+   "airlock": {"trapWeight": 0, "props": [{"thing": "SP_P_GasBottles", "place": "corner", "count": [1, 1]}], "loot": []},
+   "corridor": {
+    "trapWeight": 2,
+    "props": [
+     {"things": ["SP_P_GasBottles", "SP_P_CrateSmall", "ChunkSlagSteel"], "place": "wall", "count": [2, 5]},
+     {"thing": "StandingLamp", "place": "wall", "count": [1, 3]}
+    ],
+    "loot": []
+   },
+   "lab": {
+    "props": [
+     {"things": ["HiTechResearchBench", "SimpleResearchBench"], "place": "wall", "count": [1, 1]},
+     {"thing": "MultiAnalyzer", "place": "wall", "count": [1, 1], "chance": 0.6},
+     {"thing": "Stool", "place": "free", "count": [1, 2]},
+     {"thing": "ShelfSmall", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 0.8}, {"table": "SiteMedical", "chance": 0.3}]
+   },
+   "servers": {
+    "props": [{"thing": "ServerRack", "place": "wall", "count": [4, 8]}, {"thing": "DeskComputer", "place": "wall", "count": [1, 1]}],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
+   "genetics": {
+    "props": [
+     {"thing": "GeneBank", "place": "wall", "count": [2, 3]},
+     {"thing": "GrowthVat", "place": "wall", "count": [1, 3]},
+     {"thing": "DeskComputer", "place": "wall", "count": [1, 1], "chance": 0.6},
+     {"thing": "ServerRack", "place": "wall", "count": [1, 1], "late": true}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 1}]
+   },
+   "drugs": {
+    "props": [
+     {"thing": "DrugLab", "place": "wall", "count": [1, 1]},
+     {"thing": "ShelfSmall", "place": "wall", "count": [1, 3]},
+     {"thing": "SP_P_GasBottles", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 1}, {"table": "SiteMedical", "chance": 0.4}]
+   },
+   "quarters": {
+    "props": [
+     {"thing": "Bed", "place": "wall", "count": [2, 3]},
+     {"thing": "Dresser", "place": "wall", "count": [1, 2]},
+     {"thing": "Bookcase", "place": "wall", "count": [1, 1], "stuff": "WoodLog"}
+    ],
+    "loot": [{"table": "SitePersonal", "chance": 1}]
+   },
+   "medbay": {
+    "props": [
+     {"thing": "HospitalBed", "place": "wall", "count": [1, 3]},
+     {"thing": "VitalsMonitor", "place": "wall", "count": [1, 2]},
+     {"thing": "BiosculpterPod", "place": "wall", "count": [1, 1], "chance": 0.4}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 1}]
+   },
+   "stores": {
+    "floor": "SX_OldConcrete",
+    "props": [
+     {"thing": "Shelf", "place": "wall", "count": [2, 3]},
+     {"things": ["SP_P_CrateLarge", "SP_P_CrateSmall", "WS_P_Crate"], "place": "wall", "count": [2, 4]}
+    ],
+    "loot": [{"table": "SiteStores", "chance": 1}]
+   },
+   "office": {
+    "props": [
+     {"thing": "DeskComputer", "place": "centre", "count": [1, 1]},
+     {"thing": "Bookcase", "place": "wall", "count": [1, 2], "stuff": "WoodLog"},
+     {"thing": "DiningChair", "place": "free", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
+   "power": {
+    "floor": "SX_OldConcrete",
+    "props": [
+     {"thing": "VanometricPowerCell", "place": "wall", "count": [1, 1], "source": true},
+     {"thing": "Battery", "place": "wall", "count": [1, 3]},
+     {"thing": "ToolCabinet", "place": "wall", "count": [1, 1], "chance": 0.7}
+    ],
+    "loot": [{"table": "SiteStores", "chance": 0.6}]
+   },
+   "holding": {
+    "trapWeight": 1.5,
+    "props": [
+     {"thing": "HoldingPlatform", "place": "centre", "count": [1, 1]},
+     {"things": ["CryptosleepCasket", "GrowthVat"], "place": "wall", "count": [1, 3]},
+     {"thing": "VitalsMonitor", "place": "wall", "count": [1, 1]},
+     {"thing": "Turret_Mini", "place": "corner", "count": [1, 1], "turret": true}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 0.6}]
+   },
+   "vault": {
+    "trapWeight": 1.5,
+    "props": [
+     {"thing": "SubcoreSoftscanner", "place": "end", "count": [1, 1], "chance": 0.5},
+     {"thing": "ServerRack", "place": "wall", "count": [1, 3]},
+     {"thing": "DeskComputer", "place": "wall", "count": [1, 1]},
+     {"thing": "SP_P_CrateLarge", "place": "wall", "count": [1, 3]}
+    ],
+    "loot": [{"table": "SiteVault", "chance": 1}, {"table": "SitePapers", "chance": 1}, {"table": "SiteVault", "chance": 0.3}]
+   }
+  },
+  "source": "ours (docs/design/explore-sites.md)"
+ },
+ {
+  "defName": "CrashedShip",
+  "label": "crashed ship",
+  "layout": "Ship",
+  "weight": 3,
+  "found": "A ship came down here, a long time before you or a short one. It broke its back when it hit, and it is lying open.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.4, "every": 5},
+  "materials": [
+   {"wall": "ST_WallShip", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallShipPainted", "door": "Door", "doorStuff": "Steel"}
+  ],
+  "stuff": "Steel",
+  "floor": "SX_OldDeck",
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"], "Bed": ["SX_BedOld"], "Dresser": ["SX_DresserOld"], "EndTable": ["SX_EndTableOld"]},
+  "wornChance": 0.6,
+  "clues": [4, 5],
+  "posts": 12,
+  "guards": {"Pirate": 4, "Remnant": 3, "Chitinid": 1, "None": 3},
+  "traps": {"count": [0, 3], "things": ["TrapSpike", "TrapIEDExplosive"]},
+  "sideRooms": {"must": ["hold", "cryo"], "may": ["quarters", "mess", "medbay", "hold", "quarters"]},
+  "roles": {
+   "drive": {
+    "props": [
+     {"thing": "ShipEngine", "place": "end", "count": [1, 1]},
+     {"thing": "ThrusterLarge", "place": "wall", "count": [1, 2]},
+     {"thing": "ChemfuelTankSmall", "place": "corner", "count": [1, 1], "chance": 0.7}
+    ],
+    "loot": [{"table": "SiteParts", "chance": 1}]
+   },
+   "engineering": {
+    "props": [
+     {"thing": "ChemfuelGenerator", "place": "wall", "count": [1, 1], "source": true},
+     {"thing": "ToolCabinet", "place": "wall", "count": [1, 2]},
+     {"thing": "OxygenPump", "place": "wall", "count": [1, 2]},
+     {"thing": "Battery", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteParts", "chance": 0.8}]
+   },
+   "hold": {
+    "trapWeight": 2,
+    "props": [
+     {"things": ["SP_P_CrateLarge", "SP_P_CrateSmall", "WS_P_Crate"], "place": "wall", "count": [4, 8]},
+     {"things": ["SP_P_CrateLarge", "ChunkSlagSteel"], "place": "free", "count": [1, 3]}
+    ],
+    "loot": [{"table": "SiteStores", "chance": 1}, {"table": "SiteFood", "chance": 0.6}, {"table": "SiteArms", "chance": 0.25}]
+   },
+   "cryo": {
+    "props": [{"thing": "ShipCryptosleepCasket", "place": "wall", "count": [4, 7]}, {"thing": "VitalsMonitor", "place": "wall", "count": [1, 1]}],
+    "loot": [{"table": "SitePersonal", "chance": 1}, {"table": "SiteMedical", "chance": 0.4}]
+   },
+   "quarters": {
+    "props": [
+     {"thing": "Bed", "place": "wall", "count": [2, 4]},
+     {"thing": "Dresser", "place": "wall", "count": [1, 2]},
+     {"thing": "EndTable", "place": "wall", "count": [0, 2]}
+    ],
+    "loot": [{"table": "SitePersonal", "chance": 1}, {"table": "SitePapers", "chance": 0.4}]
+   },
+   "mess": {
+    "props": [
+     {"things": ["Table2x2", "Table1x2"], "place": "centre", "count": [1, 1]},
+     {"thing": "Stool", "place": "free", "count": [2, 4]},
+     {"thing": "ElectricStove", "place": "wall", "count": [1, 1]}
+    ],
+    "loot": [{"table": "SiteFood", "chance": 1}]
+   },
+   "medbay": {
+    "floor": "SX_OldDeck",
+    "props": [
+     {"thing": "HospitalBed", "place": "wall", "count": [1, 2]},
+     {"thing": "VitalsMonitor", "place": "wall", "count": [1, 1]},
+     {"thing": "ShelfSmall", "place": "wall", "count": [1, 1]}
+    ],
+    "loot": [{"table": "SiteMedical", "chance": 1}]
+   },
+   "bridge": {
+    "props": [
+     {"thing": "PilotConsole", "place": "end", "count": [1, 1]},
+     {"thing": "ShipComputerCore", "place": "wall", "count": [1, 1], "chance": 0.7},
+     {"thing": "ServerRack", "place": "wall", "count": [0, 2]},
+     {"thing": "DiningChair", "place": "free", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteVault", "chance": 1}, {"table": "SitePapers", "chance": 1}]
+   }
+  },
+  "outside": [
+   {"thing": "ShipChunk", "count": [2, 5]},
+   {"thing": "ChunkSlagSteel", "count": [5, 12]},
+   {"thing": "ThrusterLarge", "count": [0, 1]},
+   {"thing": "SP_P_CrateSmall", "count": [0, 3]}
+  ],
+  "source": "ours (docs/design/explore-sites.md)"
+ },
+ {
+  "defName": "Temple",
+  "label": "forgotten temple",
+  "layout": "Temple",
+  "weight": 2,
+  "found": "Cut stone, under the roots. Somebody built this to last, and then stopped coming.",
+  "materials": [
+   {"wall": "ST_WallMossStone", "door": "Door", "doorStuff": "WoodLog"},
+   {"wall": "ST_WallOldBlocks", "door": "Door", "doorStuff": "WoodLog"},
+   {"wall": "Wall", "wallStuff": "BlocksGranite", "door": "Door", "doorStuff": "BlocksGranite"},
+   {"wall": "Wall", "wallStuff": "BlocksMarble", "door": "Door", "doorStuff": "BlocksMarble"},
+   {"wall": "Wall", "wallStuff": "BlocksSlate", "door": "Door", "doorStuff": "WoodLog"}
+  ],
+  "stuff": "BlocksGranite",
+  "floor": "Flagstone",
+  "worn": {"Pew": ["SX_PewOld"], "Dresser": ["SX_DresserOld"], "EndTable": ["SX_EndTableOld"]},
+  "wornChance": 1.0,
+  "brokenWall": 0.32,
+  "wornWall": 0.06,
+  "clues": [4, 5],
+  "posts": 14,
+  "guards": {"ClanSavage": 4, "Chitinid": 2, "Remnant": 1, "None": 4},
+  "traps": {"count": [3, 6], "things": ["TrapSpike"]},
+  "sideRooms": {"must": ["shrine"], "may": ["cells", "shrine", "scriptorium", "ossuary", "stores"]},
+  "roles": {
+   "court": {
+    "trapWeight": 0.5,
+    "props": [
+     {"thing": "Column", "place": "rows", "count": [1, 1]},
+     {"things": ["SculptureLarge", "Brazier"], "place": "pair", "count": [1, 1]},
+     {"thing": "Skullspike", "place": "free", "count": [0, 3]}
+    ],
+    "loot": []
+   },
+   "hall": {
+    "trapWeight": 2,
+    "props": [
+     {"thing": "Pew", "place": "rows", "count": [1, 1], "stuff": "WoodLog"},
+     {"thing": "Column", "place": "pair", "count": [1, 1], "chance": 0.4},
+     {"things": ["Brazier", "DarklightBrazier"], "place": "pair", "count": [1, 1]}
+    ],
+    "loot": []
+   },
+   "shrine": {
+    "props": [
+     {"thing": "AltarSmall", "place": "end", "count": [1, 1]},
+     {"thing": "TorchLamp", "place": "wall", "count": [1, 2]},
+     {"thing": "SculptureSmall", "place": "wall", "count": [1, 1], "chance": 0.6}
+    ],
+    "loot": [{"table": "SiteOffering", "chance": 0.8}]
+   },
+   "cells": {
+    "props": [
+     {"thing": "Bedroll", "place": "wall", "count": [2, 3], "stuff": "Cloth"},
+     {"thing": "Stool", "place": "free", "count": [0, 1], "stuff": "WoodLog"},
+     {"thing": "EndTable", "place": "wall", "count": [1, 1], "stuff": "WoodLog"}
+    ],
+    "loot": [{"table": "SitePersonal", "chance": 1}]
+   },
+   "scriptorium": {
+    "props": [
+     {"thing": "Lectern", "place": "centre", "count": [1, 1]},
+     {"thing": "Bookcase", "place": "wall", "count": [2, 3], "stuff": "WoodLog"},
+     {"thing": "Stool", "place": "free", "count": [1, 1], "stuff": "WoodLog"}
+    ],
+    "loot": [{"table": "SitePapers", "chance": 1}]
+   },
+   "ossuary": {
+    "props": [{"thing": "Sarcophagus", "place": "wall", "count": [2, 3]}, {"thing": "Skullspike", "place": "wall", "count": [1, 2]}],
+    "loot": [{"table": "SiteOffering", "chance": 0.7}]
+   },
+   "stores": {
+    "props": [{"thing": "Shelf", "place": "wall", "count": [1, 2], "stuff": "WoodLog"}, {"thing": "SP_P_CrateSmall", "place": "wall", "count": [1, 3]}],
+    "loot": [{"table": "SiteFood", "chance": 1}]
+   },
+   "vestry": {
+    "props": [
+     {"thing": "Dresser", "place": "wall", "count": [1, 2], "stuff": "WoodLog"},
+     {"thing": "Bookcase", "place": "wall", "count": [1, 1], "stuff": "WoodLog"},
+     {"thing": "Table1x2", "place": "wall", "count": [1, 1], "stuff": "WoodLog"}
+    ],
+    "loot": [{"table": "SitePersonal", "chance": 1}, {"table": "SitePapers", "chance": 0.5}]
+   },
+   "sanctum": {
+    "trapWeight": 2,
+    "props": [
+     {"thing": "Reliquary", "place": "end", "count": [1, 1]},
+     {"things": ["Brazier", "DarklightBrazier"], "place": "pair", "count": [1, 1]},
+     {"thing": "SculptureLarge", "place": "wall", "count": [0, 2]},
+     {"thing": "Lectern", "place": "centre", "count": [1, 1], "chance": 0.5}
+    ],
+    "loot": [{"table": "SiteOffering", "chance": 1}]
+   },
+   "vault": {
+    "trapWeight": 1.5,
+    "props": [
+     {"thing": "Sarcophagus", "place": "end", "count": [1, 1]},
+     {"thing": "SculptureSmall", "place": "corner", "count": [0, 2]},
+     {"thing": "TorchLamp", "place": "wall", "count": [1, 2]}
+    ],
+    "loot": [{"table": "SiteVault", "chance": 1}, {"table": "SiteOffering", "chance": 1}]
+   }
+  },
+  "outside": [{"thing": "ChunkGranite", "count": [3, 8]}, {"thing": "Column", "count": [0, 3]}],
+  "source": "ours (docs/design/explore-sites.md)"
+ }
+]

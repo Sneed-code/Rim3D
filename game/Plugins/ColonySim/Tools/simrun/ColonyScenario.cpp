@@ -1829,7 +1829,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             Entity craftingSpot = kNoEntity;
             std::vector<Entity> beds;
             for (const ThingView& t : snapshot.things) {
-                if (t.category != ThingCategory::Building || t.stage != ConstructionStage::Built) {
+                if (t.category != ThingCategory::Building || t.unowned || t.stage != ConstructionStage::Built) {
                     continue;
                 }
                 const std::string& name = defs->get(t.def).defName();
@@ -1851,7 +1851,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             }
             if (year) {
                 for (const ThingView& t : snapshot.things) {
-                    if (billedButcher != t.id && t.category == ThingCategory::Building && t.stage == ConstructionStage::Built &&
+                    if (billedButcher != t.id && t.category == ThingCategory::Building && !t.unowned && t.stage == ConstructionStage::Built &&
                         defs->get(t.def).defName() == "ButcherTable") {
                         order(AddBillCommand{t.id, "ButcherCorpse", BillMode::Forever, 1});
                         // Only corpses within 40 m: with no limit the butcher walks across the map to a wolf's kill. People stay
@@ -2036,7 +2036,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     std::map<std::string, int> builtBy;
     int unfinished = 0;
     for (const ThingView& t : snapshot.things) {
-        if (t.category != ThingCategory::Building) {
+        if (t.category != ThingCategory::Building || t.unowned) {  // a place to explore's walls are nobody's
             continue;
         }
         if (t.stage == ConstructionStage::Built) {

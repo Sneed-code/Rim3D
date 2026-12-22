@@ -1114,6 +1114,18 @@ struct BinderView {
     std::vector<Entity> binders;        // people with a binder link, by id
     std::vector<MachineView> machines;  // by id
 };
+// A place to explore the player knows of (docs/design/explore-sites.md): one of theirs has been near it.
+struct SiteView {
+    std::string key;    // the quest's that asked for it, or empty
+    std::string kind;   // SiteKinds
+    std::string label;
+    CellRect rect;
+    CellPos entrance;   // the cell outside the way in
+    bool entered = false;
+    bool cleared = false;
+    int clues = 0;                  // how many records lie there
+    std::vector<std::string> read;  // what those read so far say, in the order of the way in
+};
 
 struct Snapshot {
     BinderView binders;
@@ -1126,6 +1138,7 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<SiteView> sites;    // places to explore found on this map
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
     std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
     std::vector<BillView> bills;           // the work buildings' bills, see ThingView

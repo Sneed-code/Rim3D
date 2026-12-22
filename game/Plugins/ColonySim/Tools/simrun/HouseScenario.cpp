@@ -317,7 +317,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         sim.writeSnapshot(snapshot);
         out.clear();
         for (const ThingView& t : snapshot.things) {
-            if (t.category != ThingCategory::Building) {
+            if (t.category != ThingCategory::Building || t.unowned) {  // a place to explore is nobody's
                 continue;
             }
             Count& c = out[{defs->get(t.def).defName(), t.level}];
