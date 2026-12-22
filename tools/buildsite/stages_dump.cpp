@@ -1,3 +1,5 @@
+// The picture of the stages (scene.py): where everything stands, from the game's own rules, as JSON.
+//   c++ -std=c++20 -I<plugin>/Source/ColonySim/Public -isystem <plugin>/ThirdParty stages_dump.cpp libcolonysim.a -o dump
 #include <cstdio>
 #include <vector>
 #include "ColonySim/BuildStages.h"
@@ -29,12 +31,8 @@ int main() {
                 }
             }
         }
-        bs::Subject m; m.kind = bs::Kind::Steel; m.shape = bs::Shape::Block; m.sizeX = 3; m.sizeY = 2; m.height = 2.6f; m.ownFrame = true; m.machine = true; m.seed = 5; m.freeSides = 15;
+        bs::Subject m; m.kind = bs::Kind::Steel; m.shape = bs::Shape::Block; m.sizeX = 3; m.sizeY = 2; m.height = 2.6f; m.ownFrame = false; m.machine = true; m.seed = 5; m.freeSides = 15;
         site("machine", c, 0, 0, c == 3 ? bs::leftovers(m, 0.1f) : bs::dress(m, look));
-        for (int x = 0; x < 3; ++x) for (int y = 0; y < 3; ++y) {
-            bs::Subject r; r.kind = bs::Kind::Steel; r.shape = bs::Shape::Slab; r.height = 0.38f; r.foot = 3.1f; r.ownFrame = true; r.seed = 3u + x + 5u * y;
-            site("roof", c, x - 1.0f, y - 1.0f, c == 3 ? bs::leftovers(r, 0.1f) : bs::dress(r, look));
-        }
     }
     printf("]\n");
 }

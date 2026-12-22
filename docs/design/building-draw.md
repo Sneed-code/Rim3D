@@ -16,10 +16,9 @@ sim doesn't know about, so a load always draws the right picture.
 - **Finished buildings** are meshes made from the def's `visual.parts`, coloured by the stuff they are
   made of (steel grey, wood brown; a stuff def's `visual.color`).
 - **Blueprints** are see-through blue ghosts of the whole building.
-- **Frames** (some materials delivered, work under way) are a solid, part-built stage inside the ghost
-  of the whole: the building's mesh squashed to a fraction of its height, from 10% with nothing
-  delivered up to the full height as the work is done (a quarter of the height comes from the
-  materials delivered, three quarters from the work). Heights come in ten steps.
+- **Frames** (some materials delivered, work under way) go through the stages of [build-stages.md](build-stages.md) inside
+  the ghost of the whole: the bare frame, then the finished model closing over it from the bottom up, with stakes, material
+  piles and scaffolding round it. A building being taken apart shows the same backwards.
 - **Doors** are a fixed frame plus a leaf that slides sideways into the wall as the sim's door opens
   (`ThingView::doorOpen`, blended between the last two snapshots), and slides back when it shuts. Which
   way the leaf runs comes from the walls beside the door; with none it follows the door's facing.
@@ -248,7 +247,7 @@ signature, so breaking a pane rebuilds one chunk.
 - Real art beyond A1's placeholders; steel and the other resources are still boxes (L8).
 - Stockpile zone markings (the cells' tint). The items show where a stockpile is for now.
 - Beds don't show who owns them; stoves don't show a flame; doors have no sound or frame animation.
-- Ghosts and frames are one blue and one height rule for every def.
+- Ghosts are one blue for every def.
 - Sub-snapshot motion for carried or moving things; those belong to the pawn actors.
 
 ## Upscalers (DLSS and later)

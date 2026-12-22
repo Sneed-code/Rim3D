@@ -235,6 +235,18 @@ TEST_CASE("Build stages: a kit wall is laid studs first, then boards from the bo
                 CHECK((p.kind == Kind::Stud || p.kind == Kind::Plate || p.kind == Kind::Post || p.kind == Kind::Rail));
             }
         }
+        if (style == Style::Steel) {
+            // Half way the sheets have risen half way.
+            int sheets = 0;
+            for (const Piece& p : laidSoFar(all, 0.5f * (1.0f + stages::kFrameShare))) {
+                if (p.kind == Kind::Sheet1 || p.kind == Kind::Sheet2 || p.kind == Kind::Sheet3) {
+                    ++sheets;
+                    CHECK(p.box.centre.z - p.box.half.z == doctest::Approx(0.0f).epsilon(0.05));
+                    CHECK(p.box.centre.z + p.box.half.z == doctest::Approx(1.5f).epsilon(0.05));
+                }
+            }
+            CHECK(sheets > 0);
+        }
         if (style == Style::Plank || style == Style::Masonry) {
             float top = 0.0f;
             for (const Piece& p : laidSoFar(all, 0.6f)) {

@@ -624,7 +624,9 @@ bool UBuildingSubsystem::GetSiteLook(const colony::ThingView& View, float& OutFo
 		OutFootCm = static_cast<float>(Bounds.Min.Z * Look->ArtScale + Look->ArtAtCm.Z);
 		OutTopCm = static_cast<float>(Bounds.Max.Z * Look->ArtScale + Look->ArtAtCm.Z);
 	}
-	bOutOwnFrame = Look->FrameMesh != nullptr || KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
+	// A model whose own frame is only its skids or feet gets the site's posts and rails too.
+	const bool bRealFrame = Look->FrameMesh && Look->FrameMesh->GetBoundingBox().Max.Z * Look->ArtScale + Look->ArtAtCm.Z - OutFootCm > 0.45 * (OutTopCm - OutFootCm);
+	bOutOwnFrame = bRealFrame || KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
 	return true;
 }
 

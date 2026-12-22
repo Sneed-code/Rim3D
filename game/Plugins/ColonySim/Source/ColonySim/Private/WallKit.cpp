@@ -754,12 +754,17 @@ std::vector<Piece> laidSoFar(const std::vector<Piece>& pieces, float share) {
         float foot;
         int index;
     };
+    // Sheets reach from foot to top, one or two to a cell: they rise with the work instead (strips riveted on one by one).
+    const auto isSheet = [](Kind kind) { return kind == Kind::Sheet1 || kind == Kind::Sheet2 || kind == Kind::Sheet3; };
     std::vector<Turn> order;
     int counts[3] = {0, 0, 0};
     for (size_t i = 0; i < pieces.size(); ++i) {
         const Piece& p = pieces[i];
         if (p.attach >= 0) {
             continue;  // goes on with what it lies behind
+        }
+        if (isSheet(p.kind)) {
+            continue;
         }
         int turn = 1;
         switch (p.kind) {
@@ -789,6 +794,12 @@ std::vector<Piece> laidSoFar(const std::vector<Piece>& pieces, float share) {
     for (size_t i = 0; i < std::min(standing, order.size()); ++i) {
         up[static_cast<size_t>(order[i].index)] = true;
     }
+    const float risen = framed < 1.0f ? std::clamp((share - framed) / (1.0f - framed), 0.0f, 1.0f) : 0.0f;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        if (risen > 0.0f && isSheet(pieces[i].kind)) {
+            up[i] = true;
+        }
+    }
     // Kept in the order laid out, with each fill pointing at its block's new place.
     std::vector<int> place(pieces.size(), -1);
     int kept = 0;
@@ -805,6 +816,12 @@ std::vector<Piece> laidSoFar(const std::vector<Piece>& pieces, float share) {
             continue;
         }
         out.push_back(pieces[i]);
+        if (isSheet(pieces[i].kind)) {
+            wallfx::Box& box = out.back().box;
+            const float foot = box.centre.z - box.half.z;
+            box.half.z *= risen;
+            box.centre.z = foot + box.half.z;
+        }
         if (pieces[i].attach >= 0) {
             out.back().attach = static_cast<int16_t>(place[static_cast<size_t>(pieces[i].attach)]);
         }

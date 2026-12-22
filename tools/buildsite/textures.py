@@ -18,7 +18,7 @@ N = 2048
 
 
 def timber():
-    """Fresh sawn softwood: grain along u, saw marks across it, boot dirt and a few knots."""
+    """Fresh sawn softwood: grain along u, saw marks across it, a trace of boot dirt and a few knots (new: age comes on top, by rules)."""
     W = H = 1.0
     col = tone(fit(ph("oak_wood_planks", "diff"), N, N, 1.0, W, H), rgb(186, 152, 108), 0.95)
     band = np.random.default_rng(7).uniform(0.86, 1.10, 16).astype(np.float32)
@@ -27,7 +27,7 @@ def timber():
     saw = 0.5 + 0.5 * np.sin(np.arange(N) / N * 2 * np.pi * 170 + 3 * clouds(N, N, 21, (4, 8), 2.0))
     col = col * (1 - 0.05 * saw)[..., None]
     dirt = smooth(clouds(N, N, 22, (6, 12, 24, 48, 96)), 0.55, 0.95)
-    col = mix(col, tone(fit(ph("brown_mud_leaves_01", "diff"), N, N, 1.0, W, H), rgb(92, 74, 56), 0.6), dirt * 0.42)
+    col = mix(col, tone(fit(ph("brown_mud_leaves_01", "diff"), N, N, 1.0, W, H), rgb(92, 74, 56), 0.6), dirt * 0.14)
     save("BS_Timber", col, 0.62 + 0.25 * grain + 0.08 * dirt, 0.0, 0.0004 * grain + 0.00015 * saw, W, H, ao=np.ones((N, N), np.float32))
 
 

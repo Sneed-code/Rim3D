@@ -67,7 +67,8 @@ belongs to exactly one cell, so the walls of a long run together give one unbrok
 their boxes (it still draws a window's frame and glass). `UWallKitSubsystem` lays them again when the buildings change
 and draws every piece as an instance of its modelled mesh (scaled from the nominal size to the laid size), grouped in
 16-cell chunks per mesh, cut at the shown level. FBX import turns Blender -Y into Unreal +Y, so pieces get +180 degrees
-yaw (`WallKitImportYaw`). Pieces with a simple box block ragdolls, wrecks and thrown things. Console `WallKits.Enable 0`
+yaw (`WallKitImportYaw`). Pieces with a simple box block ragdolls, wrecks and thrown things. A wall being built or taken apart is laid as far as its work has got
+(`laidSoFar`, [build-stages.md](build-stages.md)). Console `WallKits.Enable 0`
 draws every wall the old way.
 
 ## Holes (with `wall-holes.md`)

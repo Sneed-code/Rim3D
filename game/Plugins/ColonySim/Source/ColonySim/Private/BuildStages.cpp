@@ -322,7 +322,7 @@ std::vector<Placed> dress(const Subject& subject, const Look& look) {
             out.push_back(p);
         }
     }
-    if (look.frame > 0.0f && !(subject.ownFrame && subject.shape == Shape::Wall)) {
+    if (look.frame > 0.0f && !(subject.ownFrame && (subject.shape == Shape::Wall || subject.shape == Shape::Slab))) {
         stagesFrame(yard, look.frame);
     }
     if (look.stage == Stage::Marked) {
