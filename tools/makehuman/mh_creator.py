@@ -232,6 +232,12 @@ def main():
         for name, change in sided.items():
             morphs[name] = {"path": morph_file(morphs[change["from"]]), "side": change["side"]}
         cfg["morphs"] = morphs
+        # The MetaHuman head mesh body beside the base (mh_headtopo.py): its head prepared from the DNA file here (system
+        # Python), welded on in the base's own Blender build.
+        if base.get("mhHeadTopology"):
+            sys.path.insert(0, HERE)
+            import mh_headtopo
+            cfg["mh_head_topology"] = mh_headtopo.ensure(base["mhHeadTopology"])
         run(cfg, work, base["name"])
         # The 4K skin beside it, for the creator's switch (skin_4k.py).
         folder = os.path.join(REPO, "game", "Saved", "MakeHuman", base["name"])

@@ -58,6 +58,10 @@ Entity stagesSpawn(Sim& sim, const std::string& def, CellPos cell, int count = 1
 
 // A frame with everything delivered but no work done.
 Entity stagesFrame(Sim& sim, const std::string& def, const std::string& stuff, CellPos cell) {
+    if (def == "RoboticsFacility") {
+        sim.submit(UnlockResearchCommand{"RoboticsBasic"});
+        sim.step();
+    }
     sim.submit(PlaceBlueprintCommand{def, stuff, cell, Rot4::North});
     sim.step();
     const Entity site = sim.construction().siteAt(cell);
@@ -254,12 +258,15 @@ TEST_CASE("Builder spots: one builder at a wall, more at a big machine, each at 
     }
     const Entity wall = stagesFrame(sim, "Wall", "WoodLog", CellPos{12, 30, 0});
     STAGES_REQUIRE(wall != kNoEntity);
-    for (int i = 0; i < 5; ++i) {
-        sim.step();
-    }
+    // Once the first has taken it, the others look for work too and leave it to that one.
     int atWall = 0;
-    for (const Entity p : pawns) {
-        atWall += stagesJob(sim, p).type == JobType::BuildFrame && stagesJob(sim, p).thing == wall ? 1 : 0;
+    for (int i = 0; i < 400 && sim.construction().siteAt(CellPos{12, 30, 0}) != kNoEntity; ++i) {
+        sim.step();
+        int now = 0;
+        for (const Entity p : pawns) {
+            now += stagesJob(sim, p).type == JobType::BuildFrame && stagesJob(sim, p).thing == wall ? 1 : 0;
+        }
+        atWall = std::max(atWall, now);
     }
     CHECK(atWall == 1);
 
