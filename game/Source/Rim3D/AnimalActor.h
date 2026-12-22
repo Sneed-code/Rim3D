@@ -31,7 +31,9 @@ enum class ESimAnimalPose : uint8
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
 	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
-	Rest     // an animal lying about (its Rest clip, else the idle)
+	Rest,    // an animal lying about (its Rest clip, else the idle)
+	Sit,     // a tame dog or cat sitting (its Sit clip, else the idle)
+	Petted   // enjoying a stroke (its Petted clip, else the idle)
 };
 
 /**
@@ -139,6 +141,10 @@ private:
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
+	/** Whether a dog or cat standing idle is sitting just now: it stands a while, sits longer, and gets up again. */
+	bool PetSits(float Seconds);
+	float PetSitLeft = 0.0f;
+	bool bPetSitting = false;
 	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
 	void PlayCueAt(const FString& Cue, FName Bone);

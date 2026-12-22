@@ -45,6 +45,7 @@ NatureEvents::NatureEvents(NarratorSystem& narrator, RaidSystem& raids, const De
     narrator_.setWorker("ResourcePodCrash", [this](IncidentFiring& f) { return cargoPod(f); });
     narrator_.setWorker("HerdMigration", [this](IncidentFiring& f) { return herd(f); });
     narrator_.setWorker("AnimalSelfTame", [this](IncidentFiring& f) { return animalJoins(f); });
+    narrator_.setWorker("StrayPet", [this](IncidentFiring& f) { return strayPet(f); });
     for (const char* name : {"ColdSnap", "HeatWave", "Eclipse", "Aurora"}) {
         narrator_.setWorker(name, [this](IncidentFiring& f) { return spell(f); });
     }
@@ -278,6 +279,29 @@ bool NatureEvents::animalJoins(IncidentFiring& f) {
     f.hasCell = true;
     f.cell = cellOf(things_.registry().get<Position>(best));
     f.text = "A wild " + defs_.get(thing.def).label() + " has taken to the colony and joined it.";
+    return true;
+}
+
+bool NatureEvents::strayPet(IncidentFiring& f) {
+    const Def* def = defs_.find("Incidents", f.incident);
+    const size_t kinds = def != nullptr ? def->count("pets") : 0;
+    if (kinds == 0) {
+        return false;
+    }
+    const std::string pet = def->textAt("pets", rng_.below(static_cast<uint32_t>(kinds)));
+    CellPos entry;
+    const std::vector<Entity> placed = animals_.arrive(pet, 1, 24, entry);
+    if (placed.empty() || !husbandry_.joinColony(placed.front())) {
+        f.error = "no stray could come in";
+        return false;
+    }
+    // Its home is the colony, not the map edge it came in at.
+    if (AnimalCare* care = husbandry_.careFor(placed.front())) {
+        care->home = colonyMiddle();
+    }
+    f.hasCell = true;
+    f.cell = entry;
+    f.text = "A stray " + defs_.get(things_.registry().get<Thing>(placed.front()).def).label() + " has followed the smell of cooking and joined the colony.";
     return true;
 }
 

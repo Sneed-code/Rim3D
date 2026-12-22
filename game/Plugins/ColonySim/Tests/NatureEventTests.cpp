@@ -19,6 +19,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -186,6 +187,25 @@ TEST_CASE("Nature events: a herd comes in from the edge, and an animal joins the
     NATURE_REQUIRE(natureFire(*sim, "AnimalSelfTame", &letter));
     CHECK(sim->husbandry().stats().tamed == tamedBefore + 1);
     CHECK(letter.find("joined") != std::string::npos);
+}
+
+TEST_CASE("Nature events: a stray dog or cat comes in from the edge, joins and calls the colony home") {
+    auto sim = natureTestSim();
+    const uint64_t tamedBefore = sim->husbandry().stats().tamed;
+    std::string letter;
+    NATURE_REQUIRE(natureFire(*sim, "StrayPet", &letter));
+    CHECK(sim->husbandry().stats().tamed == tamedBefore + 1);
+    CHECK(letter.find("stray") != std::string::npos);
+    int pets = 0;
+    for (const auto [e, thing, animal, care] : sim->things().registry().view<const Thing, const Animal, const AnimalCare>().each()) {
+        (void)e;
+        if (!animal.wild && sim->defs().get(thing.def).number("race.nuzzleMtbHours") > 0.0) {
+            ++pets;
+            // Home is the middle of the colony, well away from the map edge it came in at.
+            CHECK(std::min({care.home.x, care.home.y, sim->map().width() - care.home.x, sim->map().height() - care.home.y}) > 10);
+        }
+    }
+    CHECK(pets == 1);
 }
 
 TEST_CASE("Nature events: berries and healroot sprout") {

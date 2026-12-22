@@ -2572,7 +2572,7 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("bodyShare", a.bodyShare);
         ar.require(a.bodyShare > 0.0f && a.bodyShare <= 100.0f, "the save file has a bad share of hit points for an animal");
     }
-    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Stalk), "the save file has a bad animal mode");
+    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Petted), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
 

@@ -491,6 +491,8 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
             }
             return false;
         case AnimalMode::Stalk: return stalkStep(e, a, kind, now);
+        case AnimalMode::Nuzzle:
+        case AnimalMode::Petted: return nuzzleStep(e, a, kind, now);
         case AnimalMode::Chase:
         case AnimalMode::Fight: return chaseStep(e, a, kind, now);
         case AnimalMode::Feast:

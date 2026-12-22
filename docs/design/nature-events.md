@@ -15,6 +15,7 @@ the letter's text. `FireIncidentCommand` makes any of them happen at once.
 | `ResourcePodCrash` | One of `contents` (steel, silver, wood, components, herbal medicine, cloth, by weight) falls in stacks round an open spot 10 to 40 m out. |
 | `HerdMigration` | 8 to 16 adults of one plant-eating, non-biting wild animal of the biome come in from an edge and stay 24 to 72 hours before they may leave again. **They graze and wander about; a march across the whole map is not done.** |
 | `AnimalSelfTame` | The wild animal nearest the colony that is calm, adult, not a predator and not too wild (`maxWildness` 0.8) becomes tame at once (an `AnimalTamed` event, home where it stands). |
+| `StrayPet` | Ours: a tame dog or cat (`pets`, one picked at random) comes in from the map edge and joins; its home is the middle of the colony. |
 | `ColdSnap`, `HeatWave` | The outdoor temperature changes by `temperatureOffset` (-20, +17) for `durationDays` (2 to 5). Rooms follow through E2 as usual. |
 | `Eclipse` | The sun's glow is multiplied by `skyFactor` (0.15) for `durationHours` (6 to 12). Solar power, light and plants see it. |
 | `Aurora` | Open ground never gets darker than `nightGlow` (0.4) for `durationHours` (6 to 12). Only the light on open ground: solar power is not helped. |

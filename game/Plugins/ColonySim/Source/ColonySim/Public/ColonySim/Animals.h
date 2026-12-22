@@ -72,7 +72,10 @@ enum class AnimalMode : uint8_t {
     Drink,     // drinking there until `until`
     Rest,      // fed and at ease, standing or lying about until `until`
     Alert,     // head up, facing what it heard or saw, until `until`
-    Stalk      // a predator creeping up on `enemy`, before the chase
+    Stalk,     // a predator creeping up on `enemy`, before the chase
+    // 20 is kept for the riding branch's Roar.
+    Nuzzle = 21, // a tame animal on its way to a person it likes (`enemy`, no enemy at all) to be petted
+    Petted = 22  // beside that person, being petted, until `until`
 };
 
 // A burrowing creature's way through the ground (the tunnel wyrm, docs/design/monsters.md "Burrowers"). Saved as a
@@ -192,6 +195,9 @@ struct AnimalRules {
     float trotBeyond = 20.0f;      // metres: a longer way than this is trotted (wanderSpeed)
     float starvingBelow = 0.2f;    // share of its food capacity under which it trots to its food
     float youngShare = 0.25f;      // of a herd's members after the second, the share that are young
+    int nuzzleRange = 40;          // metres a tame animal goes to a person to be petted
+    int nuzzleWalkSeconds = 900;   // it gives up when it has not caught up with them by then
+    int pettedSeconds = 150;       // how long it is petted
     int drinkEvery = 36000;        // game seconds between drinks, about
     int drinkSeconds = 240;
     int drinkRadius = 45;          // cells it looks for water within
@@ -413,6 +419,7 @@ private:
         double lifeExpectancyDays = 0.0;
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
+        double nuzzleHours = 0.0;    // `race.nuzzleMtbHours`: hours between its visits to people to be petted, on average; 0 never
         // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
         // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.
@@ -497,6 +504,10 @@ private:
     void callHerd(Entity leader, const Animal& a);
     void herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;
     void notice();
+    Entity nuzzleFriend(Entity e) const;
+    bool walkToFriend(Entity e, Animal& a, const Kind& kind);
+    bool startNuzzle(Entity e, Animal& a, const Kind& kind, Rng& rng);
+    bool nuzzleStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool stalkStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     void callPack(Entity e, const Animal& a, const Kind& kind, Entity prey, int64_t until);
     int packSize(Entity e, const Animal& a) const;

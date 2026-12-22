@@ -248,10 +248,18 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/wild_prep.py", "--"]}]
     },
     {
+      "name": "animal-pet-prep",
+      "what": "Give the free dogs and cats one skeleton and all their movements (assets/raw/sketchfab/rim3d-animals-3/pets)",
+      "inputs": ["tools/animals/pet_prep.py", "tools/animals/pet_rigs.json", "assets/animal_art.json"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/sketchfab/rim3d-animals-3/clean-pets"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/pet_prep.py", "--"]}]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["animal-glb-join", "animal-wild-prep", "codex-models", "cobra-bake", "leopard-glb"],
+      "after": ["animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },

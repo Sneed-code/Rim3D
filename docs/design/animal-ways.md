@@ -35,6 +35,18 @@ changes for one animal except with age:
 Unreal multiplies the coat into the material's base colour (not eyes, teeth, horns). Imported glTF and Fab materials
 have such a colour; packs with their own material (elephant, rhino, lion) may ignore it.
 
+## Being petted
+
+RimWorld's nuzzling. A tame dog or cat (`race.nuzzleMtbHours`, 12 hours on average, RimWorld's number) that is fed and has
+nothing better to do walks to the nearest colonist within `nuzzleRange` (40 m, as far as it strays from home) who is awake, on their feet and not drafted
+(`AnimalMode::Nuzzle`), stands by them and is petted for `pettedSeconds` (`Petted`), and gives up after `nuzzleWalkSeconds`.
+The person gets the thought "nuzzled" (+4 for a day), psychopaths don't. RimWorld lets three of them stack; our memories
+keep one of each kind and start its day over, so more visits only make it last. Event `AnimalNuzzled`. Mode 20 is kept free
+for the riding branch's Roar. The person has no petting movement yet; only the animal shows it.
+
+**Where pets come from**: traders don't sell animals yet and nobody lands with one, so the event `StrayPet` (ours) now and
+then sends a tame dog or cat in from the map edge, whose home is the middle of the colony.
+
 ## Models
 
 `assets/animal_art.json` lists each model, its maker, `licence` and `shareable`. `python tools/animals/licences.py`
@@ -47,7 +59,7 @@ movements are made there from the model's own bones: grazing (the neck bows unti
 for the rat, anteater, ostrich and green lizard, the walk. The polar bear is the brown bear recoloured (its own free
 model has no skeleton). It prints the walking speeds for `walkCm` and `gallopCm`.
 
-Still stand-ins (`stand_in`): muffalo, yak and musk ox (one buffalo), husky (small wolf), cougar (lioness), squirrel
+Still stand-ins (`stand_in`): muffalo, yak and musk ox (one buffalo), cougar (lioness), squirrel
 (small rat), caribou (elk), gazelle (small sable antelope), sheep (bighorn), chicken (guinea fowl), cassowary (dark
 ostrich), iguana (green anole). Turned down: the free donkey (its 117 clips look copied from a paid pack), the ostrich
 ripped from another game, sheep with broken feet, cartoon squirrel and hare, Komodo and Sketchfab polar bear (no bones).
@@ -55,3 +67,25 @@ ripped from another game, sheep with broken feet, cartoon squirrel and hare, Kom
 New wild animals: alligator (RimWorld's numbers), giant anteater, honey badger, warthog, pheasant (ours); the tortoise is
 back now that it has a model. Frogs, geckos, turtle, toucan, lovebirds, butterfly and snake are downloaded for later
 background life.
+
+## Dogs and cats
+
+| Animal | Model | Fur |
+|---|---|---|
+| Husky | HuskyDog: the German shepherd's body, its coat painted by `pet_prep.py` | hair strands |
+| German shepherd (ours) | GermanShepherd | hair strands, the best one |
+| Labrador retriever (RimWorld's numbers) | Labrador | smooth, painted |
+| Shiba inu (ours) | ShibaDog | painted, a bit round |
+| Cat | TabbyCat, GreyTabbyCat or TuxedoCat (`variants`), one body in three coats | photo-like, no strands |
+
+`tools/animals/pet_prep.py` (art step `animal-pet-prep`, entries with a `pet` block) puts one 35-bone skeleton in every body
+and carries the same hand-made movements over: Idle, Walk, Gallop, Sit, Rest, Sleep, Eating, Attack, Death, Petted.
+`tools/animals/pet_rigs.json` says which bone is which joint, so another dog or cat needs one entry there and one in
+`animal_art.json`. The movements are FeralMotion's free Labrador (Fab Standard License; its AI-made body is not used), the
+curled sleep is the shepherd's own, and being petted, eating and the cat's swipe are made in the script. Cats use the dog's
+walk and run.
+
+In the game an idle pet with a `Sit` clip sits down for a while and gets up again (cosmetic, `PetSits` in AnimalActor.cpp).
+
+Turned down: the hairless sphynx cat we had (marked AI-made), a husky that looks AI-made, a pit bull and a black and
+white cat whose skin tears when they sit, a ragged long-haired cat, a plastic-looking malamute, a border collie with no bones.

@@ -1,11 +1,16 @@
 #include "ColonySim/Animals.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
 
@@ -25,6 +30,7 @@ namespace {
 constexpr int kWaysWalkCheck = 5;       // steps between looks at an animal on its way to water
 constexpr int kWaysFireBlock = 8;       // flames are gathered into squares of this many metres
 constexpr float kWaysCallRange = 30.0f; // metres a leader's herd hears it move off within
+constexpr float kWaysPetReach = 1.6f;   // metres between an animal and the one who pets it
 constexpr int kWaysPackMost = 5;        // no more of a pack than this count towards bigger prey
 
 float waysDist2(float ax, float ay, float bx, float by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
@@ -58,7 +64,9 @@ bool waysAtEase(AnimalMode mode) {
         case AnimalMode::GoToWater:
         case AnimalMode::Drink:
         case AnimalMode::Rest:
-        case AnimalMode::Alert: return true;
+        case AnimalMode::Alert:
+        case AnimalMode::Nuzzle:
+        case AnimalMode::Petted: return true;
         default: return false;
     }
 }
@@ -233,6 +241,118 @@ void AnimalSystem::herdPlace(Entity e, const Kind& kind, const Animal& a, float&
     const float r = rules_.herdRadius * wide * (young ? 0.45f * far : 0.35f + 0.65f * far);
     dx = std::cos(angle) * r;
     dy = std::sin(angle) * r;
+}
+
+// ---- Being petted --------------------------------------------------------------------------------
+
+// The nearest colonist within reach who is up, about and not under orders to fight.
+Entity AnimalSystem::nuzzleFriend(Entity e) const {
+    const entt::registry& reg = things_.registry();
+    const Position& pos = reg.get<Position>(e);
+    const float range = static_cast<float>(rules_.nuzzleRange);
+    Entity best = kNoEntity;
+    float bestD = range * range;
+    for (const auto [other, person, op] : reg.view<const Colonist, const Position>().each()) {
+        (void)person;
+        const float d = waysDist2(pos.x, pos.y, op.x, op.y);
+        if (op.level != pos.level || d > bestD || (d == bestD && best != kNoEntity && best < other) || !waysAble(reg, other) ||
+            !things_.spawned(other) || reg.all_of<Prisoner>(other)) {
+            continue;
+        }
+        const Faction* side = reg.try_get<Faction>(other);
+        const Fighter* fighter = reg.try_get<Fighter>(other);
+        const Worker* worker = reg.try_get<Worker>(other);
+        if ((side != nullptr && side->id != kPlayerFaction) || (fighter != nullptr && fighter->drafted) ||
+            (worker != nullptr && jobIsLyingDown(worker->job))) {
+            continue;
+        }
+        best = other;
+        bestD = d;
+    }
+    return best;
+}
+
+bool AnimalSystem::walkToFriend(Entity e, Animal& a, const Kind& kind) {
+    const CellPos there = cellOf(things_.registry().get<Position>(a.enemy));
+    const AnimalCare* care = husbandry_ != nullptr ? husbandry_->care(e) : nullptr;
+    const auto beside = [&](CellPos c) {
+        return std::max(std::abs(c.x - there.x), std::abs(c.y - there.y)) == 1 && map_.walkable(c) && tamedMayStand(care, c);
+    };
+    std::vector<CellPos> route;
+    if (!searchNear(e, rules_.nuzzleRange + 2, beside, route)) {
+        return false;
+    }
+    walkRoute(e, a, kind, std::move(route), kind.topSpeed * rules_.wanderSpeed, AnimalMode::Nuzzle);
+    a.nextThink = time_.seconds + kWaysWalkCheck;
+    return true;
+}
+
+bool AnimalSystem::startNuzzle(Entity e, Animal& a, const Kind& kind, Rng& rng) {
+    if (kind.nuzzleHours <= 0.0 || a.feeding || a.temper != AnimalTemper::Calm) {
+        return false;
+    }
+    // It decides about once an idle spell, so the visits come out `nuzzleHours` apart.
+    const double spell = 0.5 * static_cast<double>(rules_.idleMin + rules_.idleMax);
+    if (static_cast<double>(rng.unit()) >= spell / (kind.nuzzleHours * static_cast<double>(kSecondsPerHour))) {
+        return false;
+    }
+    const Entity who = nuzzleFriend(e);
+    if (who == kNoEntity) {
+        return false;
+    }
+    a.enemy = who;
+    a.until = time_.seconds + rules_.nuzzleWalkSeconds;
+    if (!walkToFriend(e, a, kind)) {
+        a.enemy = kNoEntity;
+        return false;
+    }
+    return true;
+}
+
+bool AnimalSystem::nuzzleStep(Entity e, Animal& a, const Kind& kind, int64_t now) {
+    entt::registry& reg = things_.registry();
+    Mover& mover = reg.get<Mover>(e);
+    const Entity who = a.enemy;
+    const bool there = who != kNoEntity && reg.valid(who) && reg.all_of<Position>(who) && things_.spawned(who) && waysAble(reg, who) &&
+                       reg.get<Position>(who).level == reg.get<Position>(e).level;
+    if (there && now < a.until) {
+        const Position& p = reg.get<Position>(e);
+        const Position& q = reg.get<Position>(who);
+        const float d2 = waysDist2(p.x, p.y, q.x, q.y);
+        if (a.mode == AnimalMode::Petted) {
+            // It stays while its friend does.
+            if (d2 <= 4.0f * kWaysPetReach * kWaysPetReach) {
+                faceToward(e, q.x, q.y);
+                a.nextThink = std::min(a.until, now + kWaysWalkCheck);
+                return true;
+            }
+        } else if (d2 <= kWaysPetReach * kWaysPetReach) {
+            waysStop(mover);
+            faceToward(e, q.x, q.y);
+            a.mode = AnimalMode::Petted;
+            a.until = now + rules_.pettedSeconds;
+            a.nextThink = now + kWaysWalkCheck;
+            if (events_ != nullptr) {
+                Event event;
+                event.type = EventType::AnimalNuzzled;
+                event.thing = e;
+                event.target = who;
+                event.cell = cellOf(p);
+                events_->push_back(std::move(event));
+            }
+            return true;
+        } else if (!mover.gaveUp && !mover.arrived()) {
+            a.nextThink = now + kWaysWalkCheck;
+            return true;
+        } else if (!mover.gaveUp && walkToFriend(e, a, kind)) {
+            return true;  // they moved on: after them
+        }
+    }
+    waysStop(mover);
+    mover.gaveUp = false;
+    a.enemy = kNoEntity;
+    a.mode = AnimalMode::Idle;
+    return false;
 }
 
 // ---- People, predators, noise ----------------------------------------------------------------------
