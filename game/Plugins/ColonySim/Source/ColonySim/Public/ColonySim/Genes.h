@@ -64,7 +64,8 @@ struct PawnGenes {
 
 // Makes the genes of a lineage. Fails (and fills `out` as far as it got) with the reason in
 // `error` for an unknown lineage or gene; a game without the Genes or Rules defs has no effects.
-COLONY_API bool makeGenes(const DefDatabase& defs, const std::string& lineage, PawnGenes& out, std::string& error);
+COLONY_API bool makeGenes(const DefDatabase& defs, const std::string& lineage, PawnGenes& out, std::string& error,
+                          const std::vector<std::string>& extra = {});  // `extra`: genes got later (Facilities.h)
 
 // Any stat a gene def names: (base + offsets) * factors. A stat no gene names gives `base`.
 COLONY_API float geneStat(const PawnGenes& genes, const char* stat, float base);

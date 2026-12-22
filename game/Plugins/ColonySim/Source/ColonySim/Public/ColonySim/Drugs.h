@@ -212,6 +212,8 @@ public:
     // The pawn takes one dose of the drug (the item is not touched). Applies the high, tolerance, the addiction
     // roll, the need, rest, recreation and overdose; sends the events. False if the pawn cannot, or the def is
     // no drug.
+    // Smoke in the air (an autobong): `high` more of the drug's high, up to the whole of it, with no dose taken.
+    void breathe(Entity pawn, DefId drug, float high);
     bool takeDose(Entity pawn, DefId drug, int64_t now);
 
     // ---- Stepping -----------------------------------------------------------------------------------

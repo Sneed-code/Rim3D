@@ -506,6 +506,15 @@ void DrugSystem::searchFailed(Entity pawn, int64_t now) {
     }
 }
 
+void DrugSystem::breathe(Entity pawn, DefId drug, float high) {
+    const DrugKind* kind = kindOf(drug);
+    if (kind == nullptr || !eligible(pawn)) {
+        return;
+    }
+    ensureDrugState(pawn);  // so that the high wears off
+    setSeverity(pawn, kind->high, std::min(kind->highSeverity, severity(pawn, kind->high) + high));
+}
+
 bool DrugSystem::takeDose(Entity pawn, DefId drug, int64_t now) {
     const DrugKind* kind = kindOf(drug);
     if (kind == nullptr || !eligible(pawn)) {

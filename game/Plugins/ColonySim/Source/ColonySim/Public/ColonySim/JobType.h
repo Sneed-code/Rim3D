@@ -66,6 +66,8 @@ enum class JobType : uint8_t {
     UprightBuilding,   // walk beside a knocked-over building marked Upright and stand it up (docs/design/solids.md)
     ButcherField,      // walk up to a dead animal and cut it up where it lies, meat and leather into the bag (docs/design/hunting.md)
     UnloadBag,         // take meat or leather out of the bag and put it in a stockpile (docs/design/hunting.md)
+    UseFacility,       // walk to a pod, supercharger, scanner or lectern and use it (docs/design/facilities.md)
+    CarryToFacility,   // carry a body to a grave or cage, or a downed person to a pod (docs/design/facilities.md)
 };
 
 COLONY_API const char* jobTypeName(JobType type);

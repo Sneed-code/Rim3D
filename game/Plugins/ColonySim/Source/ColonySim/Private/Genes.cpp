@@ -51,7 +51,8 @@ float genesHungerRate(const Def& rules, float metabolism) {
 
 }  // namespace
 
-bool makeGenes(const DefDatabase& defs, const std::string& lineage, PawnGenes& out, std::string& error) {
+bool makeGenes(const DefDatabase& defs, const std::string& lineage, PawnGenes& out, std::string& error,
+               const std::vector<std::string>& extra) {
     out = PawnGenes{};
     const Def* lineageDef = defs.find("Lineages", lineage);
     if (lineageDef == nullptr) {
@@ -60,8 +61,9 @@ bool makeGenes(const DefDatabase& defs, const std::string& lineage, PawnGenes& o
     }
     out.metabolicEfficiency = static_cast<float>(lineageDef->number("metabolicEfficiency", 0.0));
     bool ok = true;
-    for (size_t i = 0; i < lineageDef->count("genes"); ++i) {
-        const std::string name = lineageDef->textAt("genes", i);
+    for (size_t i = 0; i < lineageDef->count("genes") + extra.size(); ++i) {
+        const size_t own = lineageDef->count("genes");
+        const std::string name = i < own ? lineageDef->textAt("genes", i) : extra[i - own];
         const Def* gene = defs.find("Genes", name);
         if (gene == nullptr) {
             error = "lineage '" + lineage + "': no Genes def '" + name + "'";

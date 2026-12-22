@@ -149,20 +149,29 @@ bool LandingSystem::findSite(float nearX, float nearY, CellPos& origin, Rot4& ro
         return false;
     }
     constexpr Rot4 kRots[4] = {Rot4::North, Rot4::East, Rot4::South, Rot4::West};
-    if (!zone_.empty()) {
+    // The painted zone, else the square the landing beacons frame.
+    std::set<int> zone = zone_;
+    if (zone.empty() && beaconCells_) {
+        for (const CellPos& c : beaconCells_()) {
+            if (map_.onGround(c)) {
+                zone.insert(map_.index(c));
+            }
+        }
+    }
+    if (!zone.empty()) {
         // The zone's middle, then every corner in it whose whole footprint lies in the zone; the one nearest the middle.
         double sx = 0.0;
         double sy = 0.0;
-        for (const int index : zone_) {
+        for (const int index : zone) {
             const CellPos c = map_.cellAt(index);
             sx += c.x + 0.5;
             sy += c.y + 0.5;
         }
-        const double mx = sx / static_cast<double>(zone_.size());
-        const double my = sy / static_cast<double>(zone_.size());
+        const double mx = sx / static_cast<double>(zone.size());
+        const double my = sy / static_cast<double>(zone.size());
         double best = std::numeric_limits<double>::max();
         bool found = false;
-        for (const int index : zone_) {
+        for (const int index : zone) {
             const CellPos c = map_.cellAt(index);
             for (const Rot4 r : kRots) {
                 // North and South (East and West) cover the same cells; they differ in which side the door is on.
@@ -170,7 +179,7 @@ bool LandingSystem::findSite(float nearX, float nearY, CellPos& origin, Rot4& ro
                 bool inside = true;
                 for (int y = rect.minY; y < rect.minY + rect.sizeY && inside; ++y) {
                     for (int x = rect.minX; x < rect.minX + rect.sizeX && inside; ++x) {
-                        inside = inZone(CellPos{x, y, 0});
+                        inside = map_.onGround(CellPos{x, y, 0}) && zone.count(map_.index(CellPos{x, y, 0})) > 0;
                     }
                 }
                 if (!inside) {

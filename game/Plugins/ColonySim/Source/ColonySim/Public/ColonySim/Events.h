@@ -223,6 +223,8 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
+    FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
 };
 
 // What stopped a projectile (ProjectileHit).
