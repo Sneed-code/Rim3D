@@ -862,8 +862,9 @@ JobSystem::StepResult JobSystem::lie(Entity pawn, Job& job, std::string&) {
     if (!sleepHour && needs.rest >= rules_.wakeOutsideSleepAt) {
         return StepResult::Next;
     }
-    // A pawn that is starving wakes to eat, if there is something to eat.
-    if (needs.food < rules_.foodRavenousBelow && now() >= needs.foodSearchAfter) {
+    // A pawn that is starving wakes to eat, if there is something to eat. Not a prisoner: it only eats what a warden brings, and
+    // got up and lay down again every two seconds all night (the soak runs, swamp 256 seed 6 day 5).
+    if (needs.food < rules_.foodRavenousBelow && now() >= needs.foodSearchAfter && !reg.all_of<Prisoner>(pawn)) {
         Job food;
         if (findFood(pawn, food, false)) {
             return StepResult::Next;

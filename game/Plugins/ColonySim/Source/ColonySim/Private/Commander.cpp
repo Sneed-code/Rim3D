@@ -555,6 +555,7 @@ bool CommanderSystem::begin(Army army, std::string& error) {
         split(army, style, near ? 0 : chooseBearing(army, from));
         army.phase = near ? ArmyPhase::Fight : ArmyPhase::FormUp;
         army.probed = near || std::none_of(army.groups.begin(), army.groups.end(), [](const ArmyGroup& g) { return g.job == ArmyJob::Scout; });
+        look(army);  // the reserve waits behind the main group: where that stands, not what the last army looked like
         for (size_t i = 0; i < army.groups.size(); ++i) {
             const ArmyJob job = army.groups[i].job;
             if (job == ArmyJob::Reserve) {
