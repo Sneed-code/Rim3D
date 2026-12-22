@@ -1287,6 +1287,15 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 					{
 						case colony::ThingCategory::Pawn:
 						{
+							if (View->dead)
+							{
+								// Bury, burn or leave this body (docs/design/burials.md); nothing for animals and machines.
+								if (Extra.Num() == 0)
+								{
+									FacilityPanel::Draw(Bridge, View->id, Scale);
+								}
+								break;
+							}
 							const float Speed = std::sqrt(View->vx * View->vx + View->vy * View->vy);
 							OverseerText(FString::Printf(TEXT("Moving at %.1f m/s"), Speed));
 							if (View->waypointCount > 0)

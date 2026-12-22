@@ -14,6 +14,7 @@
 
 namespace colony {
 
+class Burials;
 class CombatSystem;
 class DefDatabase;
 class DrugSystem;
@@ -67,6 +68,8 @@ enum class FacilityKind : uint8_t {
     AirPump,
     SiteScanner,
     Beacon,
+    Vat,          // growth vat: grows machine bodies for the gestators
+    Platform,     // holding platform: a chained brood insect, bled for its ichor
     Passive,      // does its work through another system (fuel, bills, gas): only a line on the panel
 };
 
@@ -85,12 +88,13 @@ struct Facility {
     double progress = 0.0;      // game seconds of powered work done
     double needed = 0.0;        // and how many the running job takes; 0 when idle
     int64_t unpowered = 0;      // game seconds in a row a running pod had no power
-    std::string mode;           // the chosen cycle, gene or relic, or the machine being grown (a def name)
-    bool autoUse = true;        // the supercharger: colonists use it by themselves
+    std::string mode;           // the chosen cycle, gene, relic or body, or the machine being grown (a def name)
+    bool autoUse = true;        // the supercharger: colonists use it by themselves; the vat: grows one after another
     std::vector<std::string> genes;  // GeneBank: the Genes defs it stores
 };
 
-// On a pawn or body inside a building. Rebuilds nothing: it is saved as it is.
+// On a pawn or body inside a building, or chained on a holding platform (that one stays on the map). Rebuilds nothing: it
+// is saved as it is.
 struct InsideFacility {
     Entity building = kNoEntity;
     CellPos cell;  // where it comes out if the building is gone
@@ -139,6 +143,7 @@ struct FacilityLinks {
     PrisonerSystem* prisoners = nullptr;
     FighterSystem* fighters = nullptr;
     CombatSystem* combat = nullptr;
+    Burials* burials = nullptr;               // graves in full (Burials.h); without it they only hold a body
     std::vector<Event>* events = nullptr;
     std::function<void(Entity)> remakeGenes;      // works a person's genes out again
     std::function<Entity()> leader;               // whom following machines follow
@@ -176,7 +181,11 @@ public:
     bool isBody(Entity pawn) const;        // a dead person (not an animal, not a machine)
     bool isColonist(Entity pawn) const;    // a living person of our own side (slaves too), not a prisoner or visitor
     bool strangerBody(Entity pawn) const;  // of another side, or a prisoner
+    std::string shortName(Entity pawn) const { return nameOf(pawn); }
     // Where a hauler should take this body or helpless person, or kNoEntity; the nearest free place that fits best.
+    // An empty cage waits for a stranger's body. Only one is ever offered (the nearest), however many lie about.
+    bool cageWaits() const;
+    bool forCage(Entity body) const;
     Entity placeFor(Entity body, Entity hauler, CellPos& stand) const;
     // Whether `building` still takes `who` (a hauler is on the way).
     bool takes(Entity building, Entity who, std::string* why = nullptr) const;
@@ -220,6 +229,7 @@ public:
     void restoreMechOrder(MechOrder order) { order_ = order; }
     std::vector<Entity> machines() const;  // alive, by id
     Entity makeMachine(DefId def, CellPos cell);  // a friendly machine of the colony
+    DefId bodyFor(DefId machine) const;           // the vat-grown body that fits it (MechBodyLight...)
     bool worksAt(Entity machine) const;           // a worker machine (race.worker): it works instead of standing guard
     void letGo(Entity machine);                   // no longer the colony's
 
@@ -238,6 +248,14 @@ private:
     bool isPerson(Entity pawn) const;
     float metres(Entity a, Entity b) const;
     bool holdsPeople(FacilityKind kind) const;
+    bool canChain(Entity building, Entity creature, std::string& why) const;
+    void chain(Entity platform, Entity creature);
+    void unchain(Entity platform, Facility& f);
+    void stepPlatform(Entity platform, Facility& f, int64_t now);
+    void stepVat(Entity vat, Facility& f, int64_t now);
+    double ichorPerDay(Entity platform, Entity creature) const;
+    double escapeDays(Entity platform) const;
+    int onMap(DefId item) const;
     double unit(Entity e, uint64_t salt) const;
     bool standCell(Entity building, CellPos from, CellPos& out) const;
     bool drop(DefId item, int count, CellPos around) const;

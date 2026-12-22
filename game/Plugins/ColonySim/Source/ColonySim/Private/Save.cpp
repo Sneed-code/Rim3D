@@ -26,6 +26,7 @@
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Binders.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Power.h"
@@ -511,6 +512,9 @@ struct SaveEntity {
     std::optional<JumpPackFuel> jumpPackFuel;  // section "jumpPacks" (aircraft.md)
     std::optional<Facility> facility;       // section "facilities" (facilities.md)
     std::optional<InsideFacility> insideFacility;  // section "facilities"
+    std::optional<Grave> grave;             // section "burials" (burials.md)
+    std::optional<BodyMark> bodyMark;       // section "burials"
+    std::optional<DeathRecord> deathRecord;  // section "burials"
     std::optional<LyingDead> lyingDead;     // section "facilities"
     std::optional<ColonyMech> colonyMech;   // section "facilities"
     std::optional<Binder> binder;           // section "binders" (binders.md)
@@ -4738,6 +4742,47 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         ar.list("gifts", d.godMode.gifts, [&](Entity& gift) { ar.value(nullptr, gift); });
     });
+    ar.section("burials", 1, [&] {  // graves, funerals, what to do with a body (docs/design/burials.md)
+        const auto mourners = [&](std::vector<Mourner>& all) {
+            ar.list("mourners", all, [&](Mourner& m) {
+                ar.value("who", m.who);
+                ar.value("tie", m.tie);
+                ar.require(m.tie <= MournTie::Spouse, "the save file has a bad mourner");
+            });
+        };
+        saveParts(ar, "graves", e, &SaveEntity::grave, [&](Grave& g) {
+            ar.value("reservedFor", g.reservedFor);
+            ar.value("closed", g.closed);
+            ar.value("wantClose", g.wantClose);
+            ar.value("wantOpen", g.wantOpen);
+            ar.value("burning", g.burning);
+            ar.value("work", g.work);
+            ar.value("funeral", g.funeral);
+            ar.value("outcome", g.outcome);
+            ar.value("funeralAt", g.funeralAt);
+            ar.require(g.funeral <= FuneralState::Missed && g.outcome <= FuneralOutcome::Heartwarming &&
+                           std::isfinite(g.work) && g.work >= 0.0,
+                       "the save file has a bad grave");
+            ar.list("dead", g.dead, [&](BuriedPerson& who) {
+                ar.text("name", who.name);
+                ar.value("age", who.age);
+                ar.value("own", who.own);
+                ar.value("died", who.died);
+                ar.value("buried", who.buried);
+                ar.text("cause", who.cause);
+                mourners(who.mourners);
+                ar.list("missedBy", who.missedBy, [&](std::string& name) { ar.text(nullptr, name); });
+            });
+        });
+        saveParts(ar, "marks", e, &SaveEntity::bodyMark, [&](BodyMark& m) {
+            ar.value("order", m.order);
+            ar.require(m.order <= BodyOrder::Leave, "the save file has a bad order for a body");
+        });
+        saveParts(ar, "deaths", e, &SaveEntity::deathRecord, [&](DeathRecord& record) {
+            ar.value("at", record.at);
+            mourners(record.mourners);
+        });
+    });
     ar.section("jumpPacks", 1, [&] {  // a worn or lying jump pack's fuel (docs/design/aircraft.md)
         saveParts(ar, "fuel", e, &SaveEntity::jumpPackFuel, [&](JumpPackFuel& f) {
             ar.value("fuel", f.fuel);
@@ -5474,6 +5519,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const InsideFacility* inside = reg.try_get<InsideFacility>(e)) {
         out.insideFacility = *inside;
+    }
+    if (const Grave* grave = reg.try_get<Grave>(e)) {
+        out.grave = *grave;
+    }
+    if (const BodyMark* mark = reg.try_get<BodyMark>(e)) {
+        out.bodyMark = *mark;
+    }
+    if (const DeathRecord* death = reg.try_get<DeathRecord>(e)) {
+        out.deathRecord = *death;
     }
     if (const LyingDead* lying = reg.try_get<LyingDead>(e)) {
         out.lyingDead = *lying;
@@ -6336,6 +6390,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.insideFacility) {
         reg.emplace<InsideFacility>(entity, *e.insideFacility);
+    }
+    if (e.grave) {
+        reg.emplace<Grave>(entity, *e.grave);
+    }
+    if (e.bodyMark) {
+        reg.emplace<BodyMark>(entity, *e.bodyMark);
+    }
+    if (e.deathRecord) {
+        reg.emplace<DeathRecord>(entity, *e.deathRecord);
     }
     if (e.lyingDead) {
         reg.emplace<LyingDead>(entity, *e.lyingDead);

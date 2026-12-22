@@ -21,6 +21,7 @@
 #include "ColonySim/Designations.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Binders.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/SpecialWork.h"
@@ -791,6 +792,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     coverTaker_->setRules(coverRulesFrom(*defs_));
     // Lugging a downed pawn by hand (sneed 2026-12-01, pawn-carry.md); the AI's rescues and captures take its lift and lay times.
     pawnCarrier_ = std::make_unique<PawnCarrier>(*things_, *health_, *jobs_);
+    pawnCarrier_->setBury([this](Entity pawn, Entity body) {
+        const Entity grave = burials_->graveInReach(pawn, body);
+        std::string ignored;
+        return grave != kNoEntity && facilities_->putIn(grave, body, ignored);
+    });
     pawnCarrier_->setRules(pawnCarryRulesFrom(*defs_));
     pawnCarrier_->setPrisoners(prisoners_.get());
     pawnCarrier_->setOwnSide([this](Entity pawn) {
@@ -1365,6 +1371,22 @@ void Sim::wireFacilities() {
     links.fighters = fighters_.get();
     links.combat = combat_.get();
     links.events = &events_;
+    burials_ = std::make_unique<Burials>(*things_, map_, *health_, *jobs_, *facilities_, *defs_, time_);
+    links.burials = burials_.get();
+    BurialLinks burying;
+    burying.social = social_.get();
+    burying.mood = mood_.get();
+    burying.fuel = &jobs_->fuel();
+    burying.events = &events_;
+    burying.strip = [this](Entity body) { apparel_->strip(body); };
+    burying.ash = [this](CellPos cell, int layers) { filth_->add(cell, "Ash", layers); };
+    burying.clear = [this](Entity body) { raids_->removeForGood(body); };
+    burying.danger = [this]() {
+        const auto fighters = things_->registry().view<const Fighter, const Position>();
+        return std::any_of(fighters.begin(), fighters.end(), [this](Entity e) { return killSideOf(e) == KillSide::Enemy && !health_->incapacitated(e); });
+    };
+    burials_->setLinks(std::move(burying));
+    social_->setBurials(burials_.get());
     links.remakeGenes = [this](Entity pawn) { giveGenes(pawn); };
     links.leader = [this]() -> Entity {
         // Whoever the player walks, else the main character.
@@ -1384,6 +1406,7 @@ void Sim::wireFacilities() {
     };
     facilities_->setLinks(std::move(links));
     jobs_->setFacilities(facilities_.get());
+    jobs_->setBurials(burials_.get());
     needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
     needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
                           [this](Entity bed) { return facilities_->sleepHunger(bed); });
@@ -3573,6 +3596,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "mood"); mood_->step(time_.seconds, events_); }
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
         { SimLap lap(profile_, "facilities"); facilities_->step(); binders_->step(); }  // graves, pods, the machine workshop
+        { SimLap lap(profile_, "burials"); burials_->step(); }  // funerals and pyres
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     { SimLap lap(profile_, "outland"); outland_->step(); }
@@ -4394,6 +4418,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
             } else if (!view.wallClimb) {  // on a wall it faces the wall
                 view.facingX = posture->facingX;
                 view.facingY = posture->facingY;
+            }
+            if (const Worker* guest = reg.try_get<Worker>(entity); guest != nullptr && guest->job.type == JobType::Funeral &&
+                                                                    things_->spawned(guest->job.thing) &&
+                                                                    cellOf(reg.get<Position>(entity)) == guest->job.cell) {
+                const Position& graveAt = reg.get<Position>(guest->job.thing);
+                const float gx = graveAt.x - view.x;
+                const float gy = graveAt.y - view.y;
+                const float gd = std::hypot(gx, gy);
+                if (gd > 0.1f) {
+                    view.atGraveside = true;
+                    view.facingX = gx / gd;
+                    view.facingY = gy / gd;
+                }
             }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
@@ -5588,6 +5625,7 @@ uint64_t Sim::stateHash() const {
         artillery_->hashThing(e, h);
         resonance_->hashThing(e, h);
         facilities_->hashThing(e, h);
+        burials_->hashThing(e, h);
         binders_->hashThing(e, h);
         patches_->hashThing(e, h);
         apparel_->hashThing(e, h);
@@ -5778,7 +5816,8 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     }
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
-           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn);
+           pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) *
+           (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }
 
 bool Sim::pawnSprinting(Entity pawn) const {

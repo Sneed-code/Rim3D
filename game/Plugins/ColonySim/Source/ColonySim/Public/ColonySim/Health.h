@@ -194,6 +194,13 @@ struct Health {
     float pain = 0.0f;
     float workSpeedFactor = 1.0f;  // product of the stages' `workSpeed` of its environment hediffs (drug highs)
     float hungerFactor = 1.0f;     // likewise `hunger`: how much faster its food falls
+    float meleeFactor = 1.0f;      // `meleeDamage`: times its blows' damage (serums, docs/design/facilities.md)
+    float moveBoost = 1.0f;        // `moveSpeed`: times its walking speed
+    float damageTaken = 1.0f;      // `incomingDamage`: times the damage it takes
+    float fireTaken = 1.0f;        // `fireDamage`: and times that again for fire
+    float healBoost = 1.0f;        // `healing`: times how fast its wounds close
+    bool calmed = false;           // `calm`: no thoughts, a fixed good mood
+    bool chained = false;          // `chained`: held on a holding platform, down whatever its wounds
     float bleedPerDay = 0.0f;    // total bleed rate, blood loss per day
     float movingFactor = 1.0f;   // the Moving capacity, 0 while downed or dead; scales walking speed
     std::vector<float> capacities;  // by position in the Capacities defs (by id)

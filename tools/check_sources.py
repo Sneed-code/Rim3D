@@ -10,7 +10,6 @@ nothing, is an error too, so the list stays true. docs/design/sources.md.
 
 NOT_SIMULATED = "its use is not simulated yet, so nothing gives it"
 LIFT_SHIP = "part of the lift ship, whose flight is not simulated yet (docs/design/star-port.md)"
-HIVE_CODE = "made by the hive's code (Hives.cpp)"
 SURGERY = "comes out of a body in surgery (SurgeryJobs)"
 FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
 QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
@@ -18,7 +17,6 @@ NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
 
 EXCEPTIONS = {
-    "InsectJelly": HIVE_CODE,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
     "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
     "LiftCore": LIFT_SHIP, "LiftPanel": LIFT_SHIP, "BlocksVoidstone": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
@@ -29,6 +27,7 @@ EXCEPTIONS = {
     "MegascreenTelevision": QUEST_ONLY, "InfiniteChemreactor": QUEST_ONLY, "PsychicEmanator": QUEST_ONLY,
     "Ladder": "the wall ladder took its place; kept for old saves",
     "FloorPlan": "a floor being laid, not a building",
+    "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
     "DamagedPod": "the crash start puts one down for each colonist",
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
@@ -92,6 +91,8 @@ def world_sources(kinds):
             found.add(name)
         insects.update((thing.get("hive") or {}).get("insects") or [])
     found |= insects
+    if insects:
+        found.add("InsectJelly")  # the hives make it (Hives.cpp)
     for trader in kinds.get("TraderKinds", {}).values():
         for line in trader.get("stock", []):
             if (line.get("count") or [1, 1])[-1] >= 1:
@@ -149,6 +150,7 @@ def grow(kinds, found):
             give((thing.get("mineable") or {}).get("dropDef"))
             give((thing.get("building") or {}).get("mealDef"))
             give((thing.get("facility") or {}).get("makes"))
+            give([made for made in (thing.get("facility") or {}).get("cycles") or {} if made in things])  # the growth vat
             race = thing.get("race") or {}
             give([race.get(k) for k in ("meatDef", "leatherDef", "core") if race.get(k)])
             for product in ("milk", "wool"):

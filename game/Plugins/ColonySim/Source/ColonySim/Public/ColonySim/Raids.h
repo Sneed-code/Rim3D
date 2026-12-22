@@ -375,6 +375,8 @@ public:
 
     // A pawn walks off the map for good (its gear goes with it): a PawnLeftMap event, then it is destroyed.
     void leaveMap(Entity pawn);
+    // Takes a pawn off the map with all it has, without a word.
+    void removeForGood(Entity pawn);
     // Call before a thing is destroyed: it leaves its squad.
     void forget(Entity thing);
     // A Faction id for a Factions def: the same def always gets the same id.
@@ -436,7 +438,6 @@ private:
     bool findBreach(const Squad& squad, CellPos from, CellPos& wall, CellPos& approach) const;
     bool blockedFromColony(CellPos from, CellPos target) const;
     bool colonyWalledOff();
-    void removeForGood(Entity pawn);
     void leaveAtEdge(Squad& squad);
     void thinkAlarm();
     void thinkAdaptation();

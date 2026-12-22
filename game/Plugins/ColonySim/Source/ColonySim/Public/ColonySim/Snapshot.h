@@ -285,6 +285,7 @@ struct ThingView {
     // in their hands (invalid if none) and steps until it can start a new shot (0: ready).
     // Downed pawns lie prone (docs/design/combat.md).
     Stance stance = Stance::Standing;
+    bool atGraveside = false;  // at a funeral, in its place: facingX/Y point at the grave (docs/design/burials.md)
     float facingX = 1.0f;
     float facingY = 0.0f;
     DefId weapon;

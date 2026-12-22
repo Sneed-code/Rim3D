@@ -242,6 +242,7 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::CleanFilth:
         case JobType::Hunt:
         case JobType::HaulCorpse:
+        case JobType::GraveWork:
         case JobType::CarryToFacility:
             return true;
         default:

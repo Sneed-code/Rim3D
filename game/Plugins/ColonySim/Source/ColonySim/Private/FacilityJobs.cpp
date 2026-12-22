@@ -1,5 +1,6 @@
 // The jobs at graves, pods, the supercharger and the lectern (docs/design/facilities.md): people walking to use one, and
 // haulers carrying the dead to a grave or a helpless person to a pod.
+#include "ColonySim/Burials.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -40,8 +41,26 @@ public:
                 out.push_back(WorkCandidate{JobTarget{who, CellPos{}}, facJobDistSq(at, pos), 0, 0, false, CellPos{}});
             }
         };
+        // Our own dead and those the player gave an order for. Of all the strangers lying about after a battle only the
+        // nearest is looked at, and only for an empty cage (burials.md: enemies are not buried).
+        const bool cage = fac->cageWaits();
+        Entity nearest = kNoEntity;
+        float nearestDist = 0.0f;
         for (const Entity body : reg.view<const LyingDead, const Position>()) {
-            offer(body);
+            if (!fac->strangerBody(body) || reg.all_of<BodyMark>(body)) {
+                offer(body);
+                continue;
+            }
+            if (cage && fac->forCage(body)) {
+                const float dist = facJobDistSq(at, reg.get<Position>(body));
+                if (nearest == kNoEntity || dist < nearestDist || (dist == nearestDist && body < nearest)) {
+                    nearest = body;
+                    nearestDist = dist;
+                }
+            }
+        }
+        if (nearest != kNoEntity) {
+            offer(nearest);
         }
         for (const auto [building, facility] : reg.view<const Facility>().each()) {
             if (facility.wanted != kNoEntity && jobs.things().spawned(facility.wanted)) {
