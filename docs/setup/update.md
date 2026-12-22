@@ -118,6 +118,23 @@ Blender step `cacheDirs` too (the folders it writes into; only files it changed 
 the part of its output whose inputs changed (hair-grow) also needs `"cacheWhole": true`: it keeps every file in its
 `cacheDirs`, because the part it wrote here alone would leave a copy that is further behind with old files under new keys.
 
+### Only what changed (2026-12-22)
+
+Three slow Blender steps now skip work whose inputs haven't changed, even when update.py runs them:
+- **hair-grow** grows only the styles whose key changed (`grow_keys.json`, tools/makehuman/hair_keys.py).
+- **garments-fit and stumps-fit** fit a creator base again only when its key changed (tools/makehuman/fit_keys.py).
+  The key covers the base's settings from creator.json, the garment and limb lists, the limb models, and every repo
+  file the fit read last time (fit_trace.py records them). Their keys sit in `Garments/fit_keys.json` and
+  `Garments/Stump_keys.json`; the log says `unchanged since the last fit, kept`. A change to creator-bodies that the
+  clothes don't read (a skin texture, the MetaHuman-layout bases) no longer refits every garment. `--all` fits every
+  base again.
+
+All three set `cacheWhole` and are written only after a step finishes. A missing output file means the work is done again.
+
+**hair-grow's two bases run side by side** (`"runsSideBySide": true`). This happens only when free RAM covers both
+(6 GB each, `runGB`) above the 4 GB reserve; otherwise they run one after the other. One hair run peaked at 3.8 GB.
+`RIM3D_SIDE_BY_SIDE=off` turns it off.
+
 ## Stopping an update part way
 
 Closing the window or pressing Ctrl+C during an art step leaves that step half done (the MakeHuman import, for

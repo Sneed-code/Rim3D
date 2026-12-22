@@ -325,7 +325,8 @@ def raw_listing(folders, root=ROOT, only=None):
     return rows
 
 
-def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
+def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
+    """blobs: {path: blob id} in place of today's, for files the step lists (a step's fingerprint before a change)."""
     patterns = list(step.get("inputs", []))
     for command in step.get("run", []):
         if "commandlet" in command:
@@ -334,7 +335,9 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
         patterns += commandlet_sources(step["commandletSource"], source_dirs, root)
     h = hashlib.sha256()
     h.update(json.dumps(step.get("run"), sort_keys=True).encode())
-    for path, blob in sorted(git_blobs(sorted(set(patterns)), root).items()):
+    found = git_blobs(sorted(set(patterns)), root)
+    found.update({k: v for k, v in (blobs or {}).items() if k in found})
+    for path, blob in sorted(found.items()):
         h.update(f"{path} {blob}\n".encode())
     for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
         h.update((row + "\n").encode())
@@ -1012,8 +1015,51 @@ def free_ram_gb():
         return None
 
 
+# A step with "runsSideBySide" (hair-grow: one Blender per creator base) starts its runs together when RAM has room for
+# all of them, each "runGB" (default SIDE_BY_SIDE_GB), above RAM_RESERVE_GB; otherwise one after another, as before.
+# RIM3D_SIDE_BY_SIDE=off turns it off. One hair-grow run peaked at 3.8 GB (2026-12-22, a 60,000-strand long style).
+SIDE_BY_SIDE_GB = 6.0
+
+
+def side_by_side(step, free=None):
+    if not step.get("runsSideBySide") or len(step.get("run", [])) < 2:
+        return False
+    if os.environ.get("RIM3D_SIDE_BY_SIDE", "").lower() == "off":
+        return False
+    free = free_ram_gb() if free is None else free
+    if free is None:
+        return False
+    return free - RAM_RESERVE_GB >= float(step.get("runGB", SIDE_BY_SIDE_GB)) * len(step["run"])
+
+
+def _run_one_command(name, i, command, engine, blender):
+    """(code, log) of one of a step's runs."""
+    log = STATE_DIR / "logs" / f"{name}{'' if i == 0 else '-' + str(i + 1)}.log"
+    if STOPPING.is_set():
+        return None, log
+    if "commandlet" in command:
+        return run_unreal_logged(command_line(command, engine, blender), log), log
+    return run_logged(command_line(command, engine, blender), log), log
+
+
 def _run_step_commands(step, engine, blender, results):
     name = step["name"]
+    if side_by_side(step):
+        say(f"  {name}: its {len(step['run'])} runs side by side (RAM has room; RIM3D_SIDE_BY_SIDE=off stops this)")
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(len(step["run"])) as pool:
+                done = list(pool.map(lambda ic: _run_one_command(name, ic[0], ic[1], engine, blender),
+                                     enumerate(step["run"])))
+        except Exception as e:  # noqa: BLE001 - a step that can't start fails; the others carry on
+            results.put((name, "failed", f"could not run: {e}"))
+            return
+        if STOPPING.is_set() or any(code is None or code in INTERRUPTED_CODES for code, _ in done):
+            results.put((name, "interrupted", next((log for code, log in done if code != 0), done[0][1])))
+            return
+        failed = [log for code, log in done if code != 0]
+        results.put((name, "failed", failed[0]) if failed else (name, "ok", None))
+        return
     try:
         for i, command in enumerate(step["run"]):
             log = STATE_DIR / "logs" / f"{name}{'' if i == 0 else '-' + str(i + 1)}.log"
