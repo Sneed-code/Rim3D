@@ -831,3 +831,63 @@ class NightPause(unittest.TestCase):
         self.assertTrue(update.pause_due(self.at(3, 0)))
         self.assertFalse(update.pause_due(self.at(9, 0)))
         self.assertEqual(update.PAUSE_EXIT, 75)
+
+
+class RunsSideBySide(unittest.TestCase):
+    """A step's runs side by side ("runsSideBySide": hair-grow's two bases) when RAM has room, else one by one."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.free = 64.0
+        for name, value in (("STATE_DIR", Path(self.dir.name)), ("STAMPS_FILE", Path(self.dir.name) / "stamps.json"),
+                            ("fingerprint", lambda step, *a, **k: step["name"] + "-fp"),
+                            ("free_ram_gb", lambda: self.free), ("run_logged", self.fake_run)):
+            old = getattr(update, name)
+            setattr(update, name, value)
+            self.addCleanup(setattr, update, name, old)
+        self.env = os.environ.pop("RIM3D_SIDE_BY_SIDE", None)
+        self.addCleanup(lambda: os.environ.update({"RIM3D_SIDE_BY_SIDE": self.env}) if self.env else
+                        os.environ.pop("RIM3D_SIDE_BY_SIDE", None))
+        self.lock = __import__("threading").Lock()
+        self.live, self.top, self.fail = 0, 0, set()
+
+    def fake_run(self, cmd, log, cwd=None):
+        with self.lock:
+            self.live += 1
+            self.top = max(self.top, self.live)
+        __import__("time").sleep(0.3)
+        with self.lock:
+            self.live -= 1
+        return 1 if Path(log).stem in self.fail else 0
+
+    def run_hair(self):
+        step = {"name": "hair", "runsSideBySide": True, "run": [{"blender": ["f"]}, {"blender": ["m"]}]}
+        stamps = {}
+        code = update.run_steps([step], stamps, {}, [(step, "run", "first run here")], "", "", [], set(), 4)
+        return code, stamps
+
+    def test_side_by_side_with_room(self):
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 2)
+
+    def test_one_by_one_when_ram_is_low_or_switched_off(self):
+        self.free = update.RAM_RESERVE_GB + 2 * update.SIDE_BY_SIDE_GB - 0.5
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 1)
+        self.free = 64.0
+        os.environ["RIM3D_SIDE_BY_SIDE"] = "off"
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 1)
+
+    def test_a_failed_run_fails_the_step(self):
+        self.fail = {"hair-2"}
+        code, stamps = self.run_hair()
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("done", stamps.get("hair", {}))
+        self.assertEqual(self.top, 2)
+
+    def test_hair_grow_runs_its_bases_side_by_side(self):
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("runsSideBySide"))
+        self.assertEqual(len(hair["run"]), 2)

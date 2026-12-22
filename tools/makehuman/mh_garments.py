@@ -5,7 +5,8 @@
 # Like mh_creator.py, a morph is the difference between the base and a variant build with one slider changed, but only
 # the sliders that change the body's shape are built (face expressions, horns, tails and pubic hair do not move clothes).
 # The bodies themselves are not exported again. Then: UnrealEditor-Cmd game\Rim3D.uproject -run=MakeHumanArt -Garments
-#   python tools/makehuman/mh_garments.py [base name ...]
+# A base whose fit inputs are unchanged since its last fit is kept as it is (fit_keys.py; --all fits every base again).
+#   python tools/makehuman/mh_garments.py [--all] [base name ...]
 #   python tools/makehuman/mh_garments.py --cover-only [base name ...]   only the skin-under-clothes cover (cover.png and
 #       cover.json), from one Blender run per base without the morph variants: for trying cover changes quickly
 import copy
@@ -13,12 +14,15 @@ import json
 import os
 import shutil
 import sys
+import subprocess
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
-from mh_creator import merge, run, run_many  # noqa: E402
+import fit_keys  # noqa: E402
+from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
@@ -57,9 +61,92 @@ def limbs_config():
     return {"limbs": limbs, "limb_ref_glb": ref_glb, "limb_ref_json": os.path.join(HERE, "limb_reference.json")} if limbs and ref_glb else {}
 
 
+def run(cfg, work, label, script=None, skip=None):
+    """One Blender build (mh_export.py, or script), through fit_trace.py: <work>/<label>.read.json lists the repo files
+    it read."""
+    path = os.path.join(work, label + ".json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=1)
+    started = time.time()
+    cmd = [BLENDER, "-b", "-noaudio", "--python", os.path.join(HERE, "fit_trace.py"), "--", path,
+           script or os.path.join(HERE, "mh_export.py"), os.path.join(work, label + ".read.json")] + ([skip] if skip else [])
+    result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [l for l in result.stdout.splitlines() if l.startswith("[mh_export]") and ("morph" in l or "done" in l or "vertices" in l
+                                                                                      or "stump" in l or "exported" in l)]
+    print(f"  {label}: exit {result.returncode}, {time.time() - started:.0f} s", *(["\n    " + l for l in lines]), flush=True)
+    if result.returncode != 0:
+        print(result.stdout[-3000:], result.stderr[-3000:])
+        raise SystemExit(f"{label} failed")
+
+
+def run_many(items):
+    """items: [(cfg, work, label[, script, skip])]. Runs them side by side (worker_count) and fails if any failed."""
+    n = worker_count(len(items))
+    print(f"  {len(items)} Blender runs, {n} at once", flush=True)
+    if n <= 1:
+        for it in items:
+            run(*it)
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(n) as pool:
+        for f in [pool.submit(run, *it) for it in items]:
+            f.result()
+
+
+def read_by(work, labels):
+    """Every repo file the runs read (their .read.json files), None if one is missing."""
+    out = set()
+    for label in labels:
+        try:
+            with open(os.path.join(work, label + ".read.json"), encoding="utf-8") as f:
+                out.update(json.load(f))
+        except (OSError, ValueError):
+            return None
+    return sorted(out)
+
+
+def fit_settings(cfg, todo, extra_files=()):
+    """The part of a base's build settings its fit is made from: no paths of this copy or its work folder."""
+    here = ("out", "garments_out", "dump_vertices", "morphs", "limbs", "limb_ref_glb", "limb_ref_json")
+    keep = {k: v for k, v in cfg.items() if k not in here}
+    morphs = {label: {k: v for k, v in variant.items() if k not in here} for variant, _, label in todo}
+    limbs = [{k: v for k, v in limb.items() if k != "glb"} for limb in cfg.get("limbs", [])]
+    return {"cfg": keep, "morphs": morphs, "limbs": limbs,
+            "files": fit_keys.file_stats([l["glb"] for l in cfg.get("limbs", [])]
+                                         + ([cfg["limb_ref_glb"]] if cfg.get("limb_ref_glb") else []) + list(extra_files))}
+
+
+def keep_or_fit(kind, name, folder, settings, fit, every=False):
+    """Fits a base again (fit() returns the repo files its runs read) unless its key is unchanged and its files are all
+    there; then writes its key. Returns True when it fitted."""
+    keys_path = os.path.join(folder, fit_keys.KEYS_FILE[kind])
+    keys = fit_keys.load_keys(keys_path)
+    entry = keys.get(name)
+    key, _ = fit_keys.base_key(kind, settings, entry.get("read") if entry else None)
+    if not every and fit_keys.fresh(entry, key, folder):
+        print(f"{kind} of {name}: unchanged since the last fit, kept", flush=True)
+        return False
+    files_now = fit_keys.outputs(kind, folder)
+    if not every and not entry and files_now:
+        stamps = os.path.join(REPO, "game", "Saved", "ArtSteps", "stamps.json")
+        if fit_keys.may_adopt(kind, stamps, fit_keys.legacy_fingerprint(kind)):
+            keys[name] = {"key": key, "read": None, "files": files_now}
+            fit_keys.save_keys(keys_path, keys)
+            print(f"{kind} of {name}: the fit here was made from today's inputs (last {fit_keys.STEP[kind]}): kept, "
+                  "key written", flush=True)
+            return False
+    read = fit()
+    key, _ = fit_keys.base_key(kind, settings, read)
+    keys = fit_keys.load_keys(keys_path)
+    keys[name] = {"key": key, "read": read, "files": fit_keys.outputs(kind, folder)}
+    fit_keys.save_keys(keys_path, keys)
+    return True
+
+
 def main():
     cover_only = "--cover-only" in sys.argv[1:]
-    only = [a for a in sys.argv[1:] if a != "--cover-only"]
+    every = "--all" in sys.argv[1:]
+    only = [a for a in sys.argv[1:] if a not in ("--cover-only", "--all")]
     creator = json.load(open(os.path.join(HERE, "creator.json"), encoding="utf-8"))
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_garments.json"), encoding="utf-8"))
     for base in creator["bases"]:
@@ -92,15 +179,25 @@ def main():
             variant["dump_vertices"] = os.path.join(work, morph + ".npz")
             todo.append((variant, work, morph))
             morphs[morph] = variant["dump_vertices"]
-        run_many(todo)
-        cfg["morphs"] = morphs
-        run(cfg, work, name)
         if cover_only:
+            run_many(todo)
+            cfg["morphs"] = morphs
+            run(cfg, work, name)
             for f in ("cover.png", "cover.json"):
                 shutil.copy2(os.path.join(cfg["garments_out"], f), os.path.join(garments_dir, f))
             print("cover of", name, "in", garments_dir)
             continue
-        print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))
+
+        def fit(cfg=cfg, todo=todo, morphs=morphs, work=work, name=name):
+            run_many([it + (None, cfg["garments_out"]) for it in todo])
+            cfg["morphs"] = morphs
+            run(cfg, work, name, None, cfg["garments_out"])
+            print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))
+            return read_by(work, [label for _, _, label in todo] + [name])
+
+        os.makedirs(garments_dir, exist_ok=True)
+        keep_or_fit("garments", name, garments_dir, fit_settings(cfg, todo), fit, every)
+        shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":

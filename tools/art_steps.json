@@ -81,10 +81,11 @@
     {
       "name": "garments-fit",
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
-      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
+                 "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
               "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
       "after": ["creator-bodies"],
@@ -99,7 +100,7 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-Hair", "-nullrhi"]}]
     },
     {
-      "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"], "cacheWhole": true,
+      "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
       "what": "Grow the strand hair on the creator's bodies in Blender",
       "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
       "after": ["creator-bodies", "metahuman-hair-export"],
@@ -316,9 +317,9 @@
     },
     {
       "name": "stumps-fit",
-      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"],
+      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"], "cacheWhole": true,
       "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
-      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py"],
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
