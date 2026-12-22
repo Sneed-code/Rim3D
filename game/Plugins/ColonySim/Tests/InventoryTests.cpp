@@ -124,9 +124,10 @@ TEST_CASE("Inventory: miners carry mined things lighter, farmers crops and wood,
     // Mining 20 and Melee 20: 0.5 x 0.8 of a granite chunk; Melee alone lightens medicine.
     CHECK(jobs.massFor(fighter, granite) == doctest::Approx(25.0 * 0.5 * 0.8));
     CHECK(jobs.massFor(fighter, medicine) == doctest::Approx(0.5 * 0.8));
-    // A miner hauls two chunks where a novice hauls one... and none ever fewer than one.
+    // A miner hauls more chunks than a novice: lighter ones, and 40 kg more room at Mining 20 (sneed 2026-12-15).
     CHECK(jobs.carryLimit(novice, granite) == 2);
-    CHECK(jobs.carryLimit(miner, granite) == 4);
+    CHECK(jobs.carryCapacity(miner) == doctest::Approx(jobs.carryCapacity(novice) + 40.0));
+    CHECK(jobs.carryLimit(miner, granite) == static_cast<int>((jobs.carryCapacity(miner) - jobs.gearMass(miner)) / 12.5 + 1e-9));
 }
 
 TEST_CASE("Inventory: Take puts items in the bag up to the weight limit, Drop and DropAll put them down") {

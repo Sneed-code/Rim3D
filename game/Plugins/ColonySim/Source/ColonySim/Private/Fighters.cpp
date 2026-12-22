@@ -763,7 +763,24 @@ bool FighterSystem::fleeResponse(FightResponse response) {
 }
 
 bool FighterSystem::panicked(Entity pawn, const Fighter& f) const {
-    return melee_ != nullptr && now() < f.cowerUntil && fleeResponse(melee_->responseOf(pawn));
+    return (now() < f.panicUntil) || (melee_ != nullptr && now() < f.cowerUntil && fleeResponse(melee_->responseOf(pawn)));
+}
+
+void FighterSystem::runAway(Entity pawn, float seconds) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !things_.spawned(pawn) || health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn)) {
+        return;
+    }
+    const bool fresh = !reg.all_of<Fighter>(pawn);
+    Fighter& f = enlist(pawn, "running from an animal");
+    if (fresh) {
+        f.defending = true;
+        f.leash = 0.0f;
+    }
+    const int64_t until = now() + static_cast<int64_t>(std::lround(seconds * 30.0f));
+    f.panicUntil = std::max(f.panicUntil, until);
+    f.cowerUntil = std::max(f.cowerUntil, until);
+    f.nextPlan = now();
 }
 
 FightResponse FighterSystem::responseOf(Entity pawn) const {
@@ -3171,6 +3188,9 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(f->fallingBack);
         if (f->cowerUntil > 0) {
             h.add(f->cowerUntil);
+        }
+        if (f->panicUntil > 0) {
+            h.add(f->panicUntil);
         }
         h.add(f->nextPlan);
         h.add(static_cast<int>(f->walk));
