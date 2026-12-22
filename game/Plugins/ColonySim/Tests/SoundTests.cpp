@@ -894,6 +894,34 @@ TEST_CASE("sound: a machine struck rings like steel, by what struck it (sneed 20
     CHECK(has(cues(shot), "Impact_Steel"));
 }
 
+TEST_CASE("sound: street props ring and break with their own sounds (sneed 2026-12-15)") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    // A bullet on a street light's pole rings like a pole, not a wall.
+    Event hit;
+    hit.type = EventType::ProjectileHit;
+    hit.def = db.idOf("Projectiles", "Bullet_AssaultRifle");
+    hit.hit = ProjectileHitKind::Building;
+    hit.struckDef = db.idOf("Things", "StreetStreetLightSingle");
+    CHECK(hit.struckDef.valid());
+    CHECK(soundImpactCue(db, hit) == "Impact_Pole");
+    // A plain wall keeps its stuff's sound.
+    hit.struckDef = db.idOf("Things", "Wall");
+    hit.struckStuff = db.idOf("Things", "BlocksGranite");
+    CHECK(soundImpactCue(db, hit) == "Impact_Stone");
+    // Wrecked, the lamp head bursts where it stood; a wall wrecked adds nothing of its own.
+    Event wreck;
+    wreck.type = EventType::BuildingWrecked;
+    wreck.def = db.idOf("Things", "StreetStreetLightSingle");
+    wreck.x = 10.0f;
+    wreck.y = 12.0f;
+    const auto plays = soundTestPlay(db, wreck);
+    CHECK(plays.size() == 1);
+    CHECK((!plays.empty() && plays[0].cue == "Lamp_Break"));
+    wreck.def = db.idOf("Things", "Wall");
+    CHECK(soundTestPlay(db, wreck).empty());
+}
+
 TEST_CASE("sound: steel walls ring, tear and crash with their own sounds") {
     DefDatabase db;
     if (!soundTestLoad(db)) { CHECK(false); return; }
