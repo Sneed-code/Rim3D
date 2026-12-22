@@ -968,9 +968,22 @@ void CaravanSystem::enterMap(Caravan& c) {
     Caravan facing = c;
     facing.destination = c.cameFrom != c.tile ? c.cameFrom : -1;
     CellPos centre{map_.width() / 2, map_.height() / 2, 0};
-    // The middle of the map (or any walkable cell near it) is what the entry must reach.
-    for (int r = 0; r < 64 && !map_.walkable(centre); ++r) {
-        centre.x = std::min(map_.width() - 1, centre.x + 1);
+    // The middle of the map (or the walkable cell nearest it: a mountain may stand there) is what the entry must reach.
+    if (!map_.walkable(centre)) {
+        const CellPos middle = centre;
+        bool found = false;
+        for (int ring = 1; ring <= std::max(map_.width(), map_.height()) / 2 && !found; ++ring) {
+            for (int dy = -ring; dy <= ring && !found; ++dy) {
+                const int step = std::abs(dy) == ring ? 1 : 2 * ring;  // the ring's own cells only
+                for (int dx = -ring; dx <= ring && !found; dx += step) {
+                    const CellPos near{middle.x + dx, middle.y + dy, 0};
+                    if (map_.inBounds(near) && map_.walkable(near)) {
+                        centre = near;
+                        found = true;
+                    }
+                }
+            }
+        }
     }
     const CellPos entry = exitCell(facing, centre);
     const CellPos at = entry.x >= 0 ? entry : centre;

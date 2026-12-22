@@ -4,9 +4,12 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "CreatorPeople.h"
+
+#include <vector>
 
 #include "ColonyHudSubsystem.generated.h"
 
@@ -207,6 +210,11 @@ public:
 	// ---- Work groups (the Work tab) -----------------------------------------------------------
 	/** Puts a colonist in a work group (SetWorkGroupCommand); an empty name takes it out. */
 	bool SetWorkGroup(colony::Entity Pawn, const FString& Group);
+	/** Auto assign for one person, and taking back the last one (DepartmentCommand). */
+	void AutoAssignOne(colony::Entity Pawn);
+	void UndoAutoAssign();
+	/** The auto assign page, drawn inside the open window. */
+	void DrawAutoAssign(const colony::Sim& Sim, float Scale);
 
 	// ---- State for tests ----------------------------------------------------------------------
 	const FHudStats& GetStats() const { return Stats; }
@@ -354,6 +362,10 @@ private:
 	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
 	int32 ColonyPage = 0;
 	uint32 DepartmentPicked = 0;
+	std::vector<colony::AssignChange> AssignPlan;  // who auto assign would change, looked at once a second
+	double AssignPlanAt = -10.0;
+	int32 AssignPlanGeneration = -1;
+	bool bAssignByHandToo = false;
 	TSharedPtr<colony::ColonyReport> ColonyReportNow;
 	double ColonyReportAt = 0.0;
 	int32 ColonyReportGeneration = -1;

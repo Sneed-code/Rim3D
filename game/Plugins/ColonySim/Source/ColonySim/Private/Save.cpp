@@ -1517,7 +1517,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.text("text", c.text);
             ar.value("value", c.value);
             ar.value("value2", c.value2);
-            ar.require(static_cast<int>(c.action) <= static_cast<int>(DepartmentAction::OrderPause), "the save file has a bad department command");
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(DepartmentAction::Ratio), "the save file has a bad department command");
         } else if constexpr (std::is_same_v<Type, RoadCommand>) {
             ar.value("action", c.action);
             ar.text("kind", c.kind);
@@ -4077,6 +4077,30 @@ void saveDepartmentsSection(Ar& ar, SaveData& d) {
         ar.value("department", m.second.department);
         ar.value("shift", m.second.shift);
         ar.value("own", m.second.own);
+        ar.text("first", m.second.first);
+        ar.text("second", m.second.second);
+    });
+    ar.value("assignNew", all.assignNew);
+    ar.value("knowsPeople", all.knowsPeople);
+    ar.list("ratios", all.ratios, [&](std::pair<std::string, int>& r) {
+        ar.text("role", r.first);
+        ar.value("percent", r.second);
+        ar.require(r.second >= 0 && r.second <= 10000, "the save file has a bad role ratio");
+    });
+    ar.list("known", all.known, [&](Entity& e) { ar.value(nullptr, e); });
+    ar.list("byHand", all.byHand, [&](Entity& e) { ar.value(nullptr, e); });
+    ar.list("undo", all.undo, [&](AssignUndo& u) {
+        ar.value("pawn", u.pawn);
+        ar.list("before", u.before, [&](uint8_t& p) { ar.value(nullptr, p); });
+        ar.list("after", u.after, [&](uint8_t& p) { ar.value(nullptr, p); });
+        ar.require(u.before.size() == u.after.size(), "the save file has a bad auto assign undo");
+        ar.value("departmentBefore", u.departmentBefore);
+        ar.value("department", u.department);
+        ar.value("shift", u.shift);
+        ar.value("own", u.own);
+        ar.text("first", u.first);
+        ar.text("second", u.second);
+        ar.value("byHand", u.byHand);
     });
     ar.value("nextStockOrder", d.nextStockOrder);
     ar.list("stockOrders", d.stockOrders, [&](SaveData::SavedStockOrder& s) {
@@ -7219,9 +7243,15 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         sim.construction_->restoreDeferredPlans(std::move(plans));
     }
-    for (const SaveEntity& e : d.entities) {
-        if (e.position && !things.relink(static_cast<Entity>(e.id))) {
-            error = "the save has a building that no longer fits on the map";
+    // From the ground up: an upper storey's wall stands on the wall under it, which may be the younger of the two.
+    for (int level = 0; level < sim.map_.levels(); ++level) {
+        for (const SaveEntity& e : d.entities) {
+            if (!e.position || cellOf(*e.position).level != level || things.relink(static_cast<Entity>(e.id))) {
+                continue;
+            }
+            const CellPos at = cellOf(*e.position);
+            error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
+                    std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
             return false;
         }
     }
