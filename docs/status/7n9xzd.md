@@ -38,3 +38,5 @@ art steps `animal-body` and `animal-tack` (Blender, about 5 minutes an animal, c
 
 - from project files `Mocap/clean/`: MountHorse, DismountHorse, MountBike, DismountBike, MountQuad, DismountQuad, EnterBuggy, ExitBuggy
 - from project files `7n9xzd/clips/`: the same eight names with `Mirror`
+
+The same rows in `assets/animations.json` also come with the mocap branches (`sqqub6`, `58ea81`): keep one of each at the merge.
