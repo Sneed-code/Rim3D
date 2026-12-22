@@ -69,6 +69,15 @@ struct Trap {
     std::vector<FactionId> known;      // enemy sides that know where it is (sorted)
 };
 
+// On a trap or turret of a place to explore (docs/design/explore-sites.md): not the colony's but `side`'s, so the player's
+// people spring the trap until one of them has spotted it, and the turret shoots at them. Every field is saved and hashed.
+struct Rigged {
+    FactionId side = 0;
+    Entity source = kNoEntity;  // a turret's own power: it runs while this machine stands (none: it is dead)
+    float damageFactor = 1.0f;  // of what the trap does
+    bool spotted = false;       // the player's people know where it is
+};
+
 // The numbers in the DefenseRules def (with these values when the def is missing).
 struct COLONY_API DefenseNumbers {
     int scanEvery = 10;           // steps between a turret's looks for a target (staggered by building id)
@@ -188,7 +197,7 @@ private:
     void collectPawns();
     const std::vector<ArmedTrap>& armedTraps() const;
     void stepTurret(Entity building, Turret& turret, Rng& rng);
-    Entity pickTarget(const Position& pos, float range, float minRange, float height) const;
+    Entity pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const;
     bool canSee(const Position& pos, float height, Entity target, float range) const;
     void stepTraps(Rng& rng);
     void spring(Entity trap, Entity victim, Rng& rng);

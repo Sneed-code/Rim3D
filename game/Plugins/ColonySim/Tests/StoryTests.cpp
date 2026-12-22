@@ -8,8 +8,10 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
@@ -18,8 +20,10 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -286,6 +290,78 @@ TEST_CASE("story: what was read before its chapter still counts, and a refused p
     wreck.cluesRead = {"Log_LongMercy_Beacon", "Log_LongMercy_Captain", "Log_LongMercy_Manifest"};
     storyRun(*sim, 25);
     CHECK(sim->quests().storyDone("Story_LongMercy"));
+}
+
+TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the far half on the world") {
+    for (const uint64_t seed : {uint64_t{42}, uint64_t{7}, uint64_t{1234}}) {
+        CAPTURE(seed);
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 512;
+        settings.scenario = "CrashLanded";
+        settings.world.enabled = true;
+        Sim sim(settings, storyDefs());
+        STORY_REQUIRE(sim.setupErrors().empty());
+        // There before the first second, outside the landing and inside a short walk.
+        const std::optional<SiteStatus> wreck = sim.siteByKey("story.long_mercy");
+        STORY_REQUIRE(wreck.has_value());
+        CHECK(wreck->mapExists);
+        CHECK(wreck->kind == "CrashedShip");
+        const float far = std::hypot(wreck->x - 256.0f, wreck->y - 256.0f);
+        CHECK(far > 90.0f);
+        CHECK(far < 260.0f);
+        storyRun(sim, 1);
+        Snapshot snapshot;
+        sim.writeSnapshot(snapshot);
+        STORY_REQUIRE(snapshot.storyPlaces.size() == 1);
+        CHECK(snapshot.storyPlaces[0].home);
+        CHECK(snapshot.storyPlaces[0].tile == sim.world()->startTile());
+        STORY_REQUIRE(storyAdvance(sim));
+        storyRun(sim, 2);
+        STORY_REQUIRE(sim.quests().storyQuest() != nullptr);
+        CHECK(sim.quests().storyQuest()->kind == "Story_LongMercy");
+
+        // She can walk there, and reads each page where it lies.
+        const Entity her = storyMainCharacter(sim);
+        const auto& sites = sim.sites().sites();
+        const auto site = std::find_if(sites.begin(), sites.end(), [](const Site& s) { return s.key == "story.long_mercy"; });
+        STORY_REQUIRE(her != kNoEntity && site != sites.end());
+        STORY_REQUIRE(site->clues.size() >= 3);
+        const std::vector<SiteClue> clues = site->clues;
+        storyRun(sim, 120);  // out of the pod
+        CHECK(sim.regions().canReach(CellPos{256, 256, 0}, site->entrance));
+        for (const SiteClue& clue : clues) {
+            CHECK(sim.regions().canReach(site->entrance, clue.cell));
+            for (int i = 0; i < 12; ++i) {
+                Position& at = sim.things().registry().get<Position>(her);
+                at.x = static_cast<float>(clue.cell.x) + 0.5f;
+                at.y = static_cast<float>(clue.cell.y) + 0.5f;
+                sim.step();
+            }
+        }
+        storyRun(sim, 12);
+        CHECK(sim.quests().storyDone("Story_LongMercy"));
+        CHECK(storyHasLog(sim, "Log_LongMercy_Beacon"));
+
+        // The far half: another tile, a few steps off, whose map is not made before somebody goes.
+        const std::optional<SiteStatus> deck = sim.siteByKey("story.cold_deck");
+        STORY_REQUIRE(deck.has_value());
+        CHECK_FALSE(deck->mapExists);
+        CHECK(deck->tile >= 0);
+        CHECK(deck->tile != sim.world()->startTile());
+        sim.writeSnapshot(snapshot);
+        const auto view = std::find_if(snapshot.quests.begin(), snapshot.quests.end(), [](const QuestView& q) { return q.chapter == 3; });
+        STORY_REQUIRE(view != snapshot.quests.end());
+        CHECK(view->siteTile == deck->tile);
+        CHECK_FALSE(view->siteHome);
+
+        // All of it kept.
+        const SaveLoadResult loaded = loadSim(saveSim(sim), storyDefs());
+        INFO(loaded.error);
+        STORY_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        CHECK(loaded.sim->quests().storyDone("Story_LongMercy"));
+    }
 }
 
 TEST_CASE("story: the scouts can really be sent, by the story alone") {

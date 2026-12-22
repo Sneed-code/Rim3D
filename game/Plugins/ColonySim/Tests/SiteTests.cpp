@@ -1,0 +1,615 @@
+#include "ColonySim/Animals.h"
+#include "ColonySim/Caravans.h"
+#include "ColonySim/Colonist.h"
+#include "ColonySim/Construction.h"
+#include "ColonySim/Defense.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
+#include "ColonySim/Loot.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Pathfinder.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/Save.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/SiteGen.h"
+#include "ColonySim/Sites.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/World.h"
+
+#include <doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+// No exceptions here, so doctest's own REQUIRE is not to be had: note it and leave the test.
+#define SITE_REQUIRE(...)       \
+    do {                        \
+        const bool ok = static_cast<bool>(__VA_ARGS__); \
+        CHECK(ok);              \
+        if (!ok) {              \
+            return;             \
+        }                       \
+    } while (false)
+
+using namespace colony;
+
+// Places to explore (docs/design/explore-sites.md): crashed ships, bunkers, temples and hidden labs.
+
+namespace {
+
+std::shared_ptr<const DefDatabase> siteTestDefs() {
+    static std::shared_ptr<const DefDatabase> db;
+    if (db == nullptr) {
+        auto loaded = std::make_shared<DefDatabase>();
+        std::vector<std::string> errors;
+        DefDatabase::loadDirectory(COLONY_DATA_DIR, *loaded, errors);
+        db = loaded;
+    }
+    return db;
+}
+
+const char* const kSiteTestKinds[4] = {"Bunker", "HiddenLab", "CrashedShip", "Temple"};
+
+SimSettings siteTestSettings(uint64_t seed, int size = 256) {
+    SimSettings s;
+    s.seed = seed;
+    s.mapSize = size;
+    return s;
+}
+
+SiteAsk siteTestAsk(const std::string& kind, const std::string& guards = "None") {
+    SiteAsk ask;
+    ask.key = "test." + kind;
+    ask.kind = kind;
+    ask.guards = guards;
+    ask.minDistanceM = 50.0f;
+    ask.maxDistanceM = 110.0f;
+    ask.items.push_back(SiteAsk::Item{"box", "SleeperShard", 1});
+    ask.clues.push_back(SiteAsk::Clue{"first", "A note", "Read me first."});
+    ask.clues.push_back(SiteAsk::Clue{"last", "Another", "Read me last."});
+    return ask;
+}
+
+const Site* siteTestFind(const Sim& sim, const std::string& key) {
+    for (const Site& s : sim.sites().sites()) {
+        if (s.key == key) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+Entity siteTestPerson(Sim& sim, CellPos cell) {
+    const Entity pawn = sim.things().spawn("Human", cell);
+    Colonist who;
+    std::string error;
+    CHECK(generateColonist(sim.defs(), 7, false, who, error));
+    sim.things().registry().emplace<Colonist>(pawn, std::move(who));
+    return pawn;
+}
+
+void siteTestMove(Sim& sim, Entity pawn, CellPos cell) {
+    Position& p = sim.things().registry().get<Position>(pawn);
+    p.x = static_cast<float>(cell.x) + 0.5f;
+    p.y = static_cast<float>(cell.y) + 0.5f;
+    p.level = cell.level;
+}
+
+// Steps the sim with the pawn held where it is (nobody has told it to stay).
+void siteTestHold(Sim& sim, Entity pawn, CellPos cell, int steps) {
+    for (int i = 0; i < steps; ++i) {
+        siteTestMove(sim, pawn, cell);
+        sim.step();
+    }
+}
+
+int siteTestEvents(const Sim& sim, EventType type, const std::string& message) {
+    return static_cast<int>(std::count_if(sim.events().begin(), sim.events().end(), [&](const Event& e) { return e.type == type && e.message == message; }));
+}
+
+int siteTestStanding(const Sim& sim) {
+    const auto posts = sim.things().registry().view<const SitePost>();
+    return static_cast<int>(std::distance(posts.begin(), posts.end()));
+}
+
+}  // namespace
+
+TEST_CASE("sites: the defs name only things there are") {
+    const DefDatabase& defs = *siteTestDefs();
+    SITE_REQUIRE(defs.idsOfKind("SiteKinds").size() == 4);
+    const auto thing = [&](const std::string& name) {
+        INFO(name);
+        CHECK(defs.idOf("Things", name).valid());
+    };
+    for (const DefId id : defs.idsOfKind("SiteKinds")) {
+        const Def& k = defs.get(id);
+        INFO(k.defName());
+        for (size_t i = 0; i < k.count("traps.things"); ++i) {
+            thing(k.textAt("traps.things", i));
+        }
+        for (size_t i = 0; i < k.count("outside"); ++i) {
+            thing(k.text(("outside." + std::to_string(i) + ".thing").c_str()));
+        }
+        std::set<std::string> wanted;
+        for (const char* list : {"sideRooms.must", "sideRooms.may"}) {
+            for (size_t i = 0; i < k.count(list); ++i) {
+                wanted.insert(k.textAt(list, i));
+            }
+        }
+        for (const std::string& role : wanted) {
+            INFO(role);
+            CHECK(k.has(("roles." + role).c_str()));
+        }
+        for (const std::string& role : k.keys("roles")) {
+            for (size_t i = 0; i < k.count(("roles." + role + ".props").c_str()); ++i) {
+                const std::string at = "roles." + role + ".props." + std::to_string(i);
+                if (k.has((at + ".thing").c_str())) {
+                    thing(k.text((at + ".thing").c_str()));
+                }
+                for (size_t t = 0; t < k.count((at + ".things").c_str()); ++t) {
+                    thing(k.textAt((at + ".things").c_str(), t));
+                }
+            }
+            for (size_t i = 0; i < k.count(("roles." + role + ".loot").c_str()); ++i) {
+                CHECK(defs.find("LootTables", k.text(("roles." + role + ".loot." + std::to_string(i) + ".table").c_str())) != nullptr);
+            }
+        }
+        for (const std::string& guards : k.keys("guards")) {
+            INFO(guards);
+            // Whoever may guard it, there is a tale to go with them.
+            CHECK((guards == "None" || defs.find("Factions", guards) != nullptr));
+            bool told = false;
+            for (const DefId t : defs.idsOfKind("SiteTales")) {
+                const Def& tale = defs.get(t);
+                bool fits = tale.count("guards") == 0;
+                for (size_t i = 0; i < tale.count("guards"); ++i) {
+                    fits = fits || tale.textAt("guards", i) == guards;
+                }
+                told = told || (fits && tale.text("site") == k.defName());
+            }
+            CHECK(told);
+        }
+    }
+    const Def* rules = defs.find("Rules", "SiteRules");
+    SITE_REQUIRE(rules != nullptr);
+    thing(rules->text("record"));
+    for (const char* list : {"machines", "insects"}) {
+        for (size_t i = 0; i < rules->count(list); ++i) {
+            thing(rules->textAt(list, i));
+        }
+    }
+    for (const std::string& side : rules->keys("people")) {
+        CHECK(defs.find("Factions", side) != nullptr);
+        for (size_t i = 0; i < rules->count(("people." + side).c_str()); ++i) {
+            CHECK(defs.find("PawnKinds", rules->textAt(("people." + side).c_str(), i)) != nullptr);
+        }
+    }
+}
+
+TEST_CASE("sites: a thousand plans, every one can be walked into, all through, and out again") {
+    const DefDatabase& defs = *siteTestDefs();
+    for (const char* name : kSiteTestKinds) {
+        const Def* kind = defs.find("SiteKinds", name);
+        SITE_REQUIRE(kind != nullptr);
+        std::set<std::string> shapes;
+        std::map<std::string, int> roles;
+        int traps = 0;
+        int loot = 0;
+        for (uint64_t seed = 0; seed < 250; ++seed) {
+            INFO(std::string(name));
+            CAPTURE(seed);
+            const SitePlan plan = makeSitePlan(defs, *kind, seed);
+            SITE_REQUIRE(!plan.rooms.empty());
+            std::string why;
+            const bool sound = sitePlanSound(plan, why);
+            INFO(why);
+            SITE_REQUIRE(sound);
+            CHECK(plan.rooms.size() >= 5);
+            CHECK(plan.props.size() >= 12);
+            CHECK(plan.clues.size() >= 3);
+            CHECK(plan.loot.size() >= 2);
+            CHECK(plan.posts.size() >= 3);
+            // The deepest room is the last, and what a quest hides lies in it.
+            for (const CellPos& c : plan.deep) {
+                const CellRect& r = plan.rooms.back().rect;
+                CHECK((c.x >= r.minX && c.y >= r.minY && c.x < r.minX + r.sizeX && c.y < r.minY + r.sizeY));
+            }
+            std::string shape = std::to_string(plan.width) + "x" + std::to_string(plan.height);
+            for (const SiteRoom& r : plan.rooms) {
+                shape += "/" + r.role + std::to_string(r.rect.minX) + "," + std::to_string(r.rect.minY);
+                ++roles[r.role];
+            }
+            shapes.insert(shape);
+            for (const SiteProp& p : plan.props) {
+                traps += p.trap ? 1 : 0;
+            }
+            loot += static_cast<int>(plan.loot.size());
+            // The same seed draws the same plan.
+            const SitePlan again = makeSitePlan(defs, *kind, seed);
+            SITE_REQUIRE(again.cells == plan.cells);
+            SITE_REQUIRE(again.props.size() == plan.props.size());
+        }
+        MESSAGE(std::string(name) << ": " << shapes.size() << " different layouts of 250, " << roles.size() << " kinds of room, " << traps << " traps, " << loot
+                     << " caches");
+        CHECK(shapes.size() >= 245);
+        CHECK(roles.size() >= 7);
+        CHECK(traps > 100);
+    }
+}
+
+TEST_CASE("sites: on many maps, in and out on foot, all the loot within reach, and the same after a load") {
+    int placed = 0;
+    int dug = 0;
+    int items = 0;
+    for (uint64_t seed = 1; seed <= 24; ++seed) {
+        const std::string kind = kSiteTestKinds[seed % 4];
+        CAPTURE(seed);
+        CAPTURE(kind);
+        SimSettings settings = siteTestSettings(seed * 977);
+        settings.world.enabled = seed % 2 == 0;  // half on real world tiles: hills, rivers, coasts
+        if (settings.world.enabled) {
+            settings.scenario = "Crashlanded";
+        }
+        Sim sim(settings, siteTestDefs());
+        SITE_REQUIRE(sim.setupErrors().empty());
+        std::string error;
+        SiteAsk ask = siteTestAsk(kind);
+        ask.tile = sim.world() != nullptr ? sim.world()->startTile() : -1;
+        const bool made = sim.askSite(ask, error);
+        INFO(error);
+        SITE_REQUIRE(made);
+        ++placed;
+        const Site* site = siteTestFind(sim, "test." + kind);
+        SITE_REQUIRE(site != nullptr);
+        Map& map = sim.mapRules();
+        Regions& regions = map.regions();
+        dug += map.roof(site->deep) == Roof::Thick ? 1 : 0;
+        CHECK(sim.sites().blocked(site->deep.x, site->deep.y));
+
+        // From the open land near the map's middle or edge to the way in.
+        SITE_REQUIRE(map.walkable(site->entrance));
+        std::map<uint32_t, int> groups;
+        for (int y = 2; y < map.height(); y += 7) {
+            for (int x = 2; x < map.width(); x += 7) {
+                if (map.walkable(CellPos{x, y, 0})) {
+                    ++groups[regions.groupAt(CellPos{x, y, 0})];
+                }
+            }
+        }
+        const auto big = std::max_element(groups.begin(), groups.end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+        CHECK(regions.groupAt(site->entrance) == big->first);
+
+        // Somebody comes: the loot is put out, and all of it can be walked to and back from.
+        const Entity pawn = siteTestPerson(sim, site->entrance);
+        siteTestHold(sim, pawn, site->entrance, 6);
+        site = siteTestFind(sim, "test." + kind);
+        SITE_REQUIRE(site->stocked);
+        const entt::registry& reg = sim.things().registry();
+        int stock = 0;
+        for (const auto [e, tag, pos] : reg.view<const SiteStock, const Position>().each()) {
+            ++stock;
+            CHECK(regions.canReach(site->entrance, cellOf(pos)));
+            CHECK(regions.canReach(cellOf(pos), site->entrance));
+            CHECK(map.buildingAt(cellOf(pos)) == kNoEntity);
+        }
+        items += stock;
+        CHECK(stock >= 2);
+        for (const SiteClue& c : site->clues) {
+            CHECK(regions.canReach(site->entrance, c.cell));
+        }
+        for (const CellPos& c : site->posts) {
+            CHECK(regions.canReach(site->entrance, c));
+        }
+
+        // Kept in a save, to the last trap.
+        SaveLoadResult loaded = loadSim(saveSim(sim), siteTestDefs());
+        INFO(loaded.error);
+        Sim* back = loaded.sim.get();
+        SITE_REQUIRE(back != nullptr);
+        CHECK(back->stateHash() == sim.stateHash());
+        for (int i = 0; i < 60; ++i) {
+            sim.step();
+            back->step();
+        }
+        CHECK(back->stateHash() == sim.stateHash());
+    }
+    MESSAGE(placed << " sites, " << dug << " dug into rock, " << items << " stacks of loot");
+    CHECK(dug >= 1);
+}
+
+TEST_CASE("sites: somebody walks through one: entered, clues read, the find taken, cleared") {
+    Sim sim(siteTestSettings(11), siteTestDefs());
+    std::string error;
+    const SiteAsk ask = siteTestAsk("CrashedShip");
+    const bool made = sim.askSite(ask, error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    // Asking again is no second ship.
+    CHECK(sim.askSite(ask, error));
+    CHECK(std::count_if(sim.sites().sites().begin(), sim.sites().sites().end(), [&](const Site& s) { return s.key == ask.key; }) == 1);
+    CHECK(!sim.siteByKey("no such key").has_value());
+    std::optional<SiteStatus> now = sim.siteByKey(ask.key);
+    SITE_REQUIRE(now.has_value());
+    CHECK(now->mapExists);
+    CHECK(now->radiusM > 10.0f);
+    CHECK(!now->entered);
+    const float far = std::hypot(now->x - 128.0f, now->y - 128.0f);
+    CHECK(far > 40.0f);
+
+    const Site* site = siteTestFind(sim, ask.key);
+    SITE_REQUIRE(site != nullptr);
+    CHECK(!site->stocked);  // nothing is put out before somebody comes
+    const float wealth = sim.raids().colonyWealth();
+    const Entity pawn = siteTestPerson(sim, site->entrance);
+    siteTestHold(sim, pawn, site->entrance, 6);
+    CHECK(site->stocked);
+    // What lies in there is nobody's yet; the walker themselves is worth something, not the loot.
+    const float stocked = sim.raids().colonyWealth();
+    siteTestHold(sim, pawn, site->entrance, 6);
+    CHECK(sim.raids().colonyWealth() == doctest::Approx(stocked).epsilon(0.01));
+    CHECK(stocked >= wealth);
+
+    std::map<std::string, int> seen;
+    const auto stand = [&](CellPos cell) {
+        for (int i = 0; i < 6; ++i) {
+            siteTestMove(sim, pawn, cell);
+            sim.step();
+            seen["entered"] += siteTestEvents(sim, EventType::SiteEntered, ask.key);
+            seen["first"] += siteTestEvents(sim, EventType::SiteClueRead, ask.key + "/first");
+            seen["last"] += siteTestEvents(sim, EventType::SiteClueRead, ask.key + "/last");
+            seen["box"] += siteTestEvents(sim, EventType::SiteItemTaken, ask.key + "/box");
+            seen["cleared"] += siteTestEvents(sim, EventType::SiteCleared, ask.key);
+        }
+    };
+    const std::vector<SiteClue> clues = site->clues;
+    for (const SiteClue& c : clues) {
+        stand(c.cell);
+    }
+    CHECK(seen["entered"] == 1);
+    CHECK(seen["first"] == 1);
+    CHECK(seen["last"] == 1);
+    CHECK(seen["box"] == 0);
+    stand(site->deep);
+    CHECK(seen["cleared"] == 1);
+    // The find: burnt with nobody by it turns up again, carried off it is taken.
+    CellPos box = site->items.front().cell;
+    siteTestMove(sim, pawn, site->entrance);
+    sim.things().destroy(site->items.front().item);
+    siteTestHold(sim, pawn, site->entrance, 6);
+    CHECK(!site->items.front().taken);
+    const Entity item = site->items.front().item;
+    SITE_REQUIRE(sim.things().registry().valid(item));
+    siteTestMove(sim, item, CellPos{box.x + 40, box.y, 0});
+    stand(box);
+    CHECK(seen["box"] == 1);
+    now = sim.siteByKey(ask.key);
+    CHECK(now->entered);
+    CHECK(now->cleared);
+    CHECK(now->cluesRead.size() == 2);
+    CHECK(now->itemsTaken == std::vector<std::string>{"box"});
+}
+
+TEST_CASE("sites: guards stand at their posts while somebody is near, and are put away when nobody is") {
+    for (const char* guards : {"Remnant", "Pirate", "Chitinid"}) {
+        INFO(std::string(guards));
+        Sim sim(siteTestSettings(5), siteTestDefs());
+        SiteAsk ask = siteTestAsk("Bunker", guards);
+        ask.points = 400.0f;
+        std::string error;
+        const bool made = sim.askSite(ask, error);
+        INFO(error);
+        SITE_REQUIRE(made);
+        const Site* site = siteTestFind(sim, ask.key);
+        SITE_REQUIRE(site != nullptr);
+        CHECK(site->guards == guards);
+        const Entity pawn = siteTestPerson(sim, CellPos{128, 128, 0});
+        // 30 m off the sheet: near enough to wake it, too far for anybody in there to see.
+        const CellPos near{site->rect.minX < 128 ? site->rect.minX + site->rect.sizeX + 30 : site->rect.minX - 30, site->rect.minY + site->rect.sizeY / 2, 0};
+        const CellPos away{site->rect.minX < 128 ? 250 : 5, site->rect.minY < 128 ? 250 : 5, 0};
+        siteTestHold(sim, pawn, near, 6);
+        const int there = static_cast<int>(site->guardList.size());
+        CHECK(there >= 1);
+        Regions& regions = sim.regions();
+        for (const SiteGuard& g : site->guardList) {
+            INFO(g.kind);
+            CHECK(!g.gone);
+            CHECK(regions.canReach(site->entrance, g.cell));
+        }
+        if (std::string(guards) != "Chitinid") {
+            CHECK(siteTestStanding(sim) == there);
+            siteTestHold(sim, pawn, away, 11);
+            CHECK(!site->awake);
+            CHECK(siteTestStanding(sim) == 0);
+            siteTestHold(sim, pawn, near, 6);
+            CHECK(siteTestStanding(sim) == there);
+        }
+        // With the guards dead and the deepest room seen, the place is cleared, and not before.
+        siteTestHold(sim, pawn, near, 1);
+        CHECK(!site->cleared);
+        const std::vector<SiteGuard> list = site->guardList;
+        for (const SiteGuard& g : list) {
+            sim.things().destroy(g.pawn);
+        }
+        siteTestHold(sim, pawn, site->deep, 6);
+        CHECK(site->cleared);
+    }
+}
+
+TEST_CASE("sites: hidden traps catch whoever does not see them, and those who look long enough do") {
+    int traps = 0;
+    int sprung = 0;
+    int spotted = 0;
+    for (uint64_t seed = 1; seed <= 6; ++seed) {
+        for (const bool look : {false, true}) {
+            Sim sim(siteTestSettings(seed), siteTestDefs());
+            std::string error;
+            const SiteAsk ask = siteTestAsk("Temple");
+            SITE_REQUIRE(sim.askSite(ask, error));
+            const Site* site = siteTestFind(sim, ask.key);
+            const Entity pawn = siteTestPerson(sim, site->entrance);
+            const entt::registry& reg = sim.things().registry();
+            Entity trap = kNoEntity;
+            for (const auto [e, rig, t, pos] : reg.view<const Rigged, const Trap, const Position>().each()) {
+                trap = trap == kNoEntity || e < trap ? e : trap;
+            }
+            if (trap == kNoEntity) {
+                continue;
+            }
+            ++traps;
+            const CellPos cell = cellOf(reg.get<Position>(trap));
+            if (look) {
+                // Two metres off, in the open: seen before long.
+                CellPos beside = cell;
+                for (const CellPos c : {CellPos{cell.x + 2, cell.y, 0}, CellPos{cell.x - 2, cell.y, 0}, CellPos{cell.x, cell.y + 2, 0}, CellPos{cell.x, cell.y - 2, 0}}) {
+                    if (sim.map().walkable(c) && sim.map().walkable(CellPos{(c.x + cell.x) / 2, (c.y + cell.y) / 2, 0})) {
+                        beside = c;
+                    }
+                }
+                siteTestHold(sim, pawn, beside, 300);
+                spotted += reg.valid(trap) && reg.get<Rigged>(trap).spotted ? 1 : 0;
+            } else {
+                for (int i = 0; i < 40 && !(!reg.valid(trap) || reg.get<Trap>(trap).sprung); ++i) {
+                    siteTestMove(sim, pawn, CellPos{cell.x, cell.y - 1, 0});
+                    sim.step();
+                    siteTestMove(sim, pawn, cell);
+                    sim.step();
+                }
+                sprung += !reg.valid(trap) || reg.get<Trap>(trap).sprung ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE(traps << " traps, " << sprung << " sprung, " << spotted << " spotted");
+    CHECK(traps >= 4);
+    CHECK(sprung >= 2);
+    CHECK(spotted >= 1);
+}
+
+TEST_CASE("sites: a big home map has one of its own from the start; one asked for elsewhere waits on its tile") {
+    SimSettings settings = siteTestSettings(77, 384);
+    settings.scenario = "Crashlanded";
+    settings.world.enabled = true;
+    Sim sim(settings, siteTestDefs());
+    CHECK(sim.setupErrors().empty());
+    MESSAGE("own sites on the home map: " << sim.sites().sites().size());
+    std::string error;
+    SiteAsk ask = siteTestAsk("CrashedShip", "Remnant");
+    ask.key = "story.cold_deck";
+    const bool made = sim.askSite(ask, error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    const std::optional<SiteStatus> there = sim.siteByKey(ask.key);
+    SITE_REQUIRE(there.has_value());
+    CHECK(there->tile >= 0);
+    CHECK(there->tile != sim.world()->startTile());
+    CHECK(!there->mapExists);
+    // A wrong ask says what is wrong with it.
+    ask.key = "bad";
+    ask.kind = "Castle";
+    CHECK(!sim.askSite(ask, error));
+    CHECK(!error.empty());
+    // The promise is kept in a save.
+    SaveLoadResult loaded = loadSim(saveSim(sim), siteTestDefs());
+    INFO(loaded.error);
+    SITE_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->siteByKey("story.cold_deck")->tile == there->tile);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
+TEST_CASE("sites: a caravan finds the asked place on the next tile, and the colony hears of what happens there") {
+    SimSettings settings = siteTestSettings(42, 64);
+    settings.scenario = "Crashlanded";
+    settings.world.enabled = true;
+    Sim sim(settings, siteTestDefs());
+    const World& world = *sim.world();
+    int tile = -1;
+    for (int d = 0; d < 8 && tile < 0; ++d) {
+        const int n = world.neighbour(world.startTile(), d);
+        if (n >= 0 && world.canVisit(n) && world.tile(n).settlement == kNoSettlement && !sim.caravans().findPath(world.startTile(), n, 0).empty()) {
+            tile = n;
+        }
+    }
+    SITE_REQUIRE(tile >= 0);
+    SiteAsk ask = siteTestAsk("Bunker");
+    ask.tile = tile;
+    std::string error;
+    const bool made = sim.askSite(ask, error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    CaravanCommand form;
+    form.action = "Form";
+    form.tile = tile;
+    Entity meals = kNoEntity;
+    int most = 0;
+    for (const auto [e, thing, pos, stack] : sim.things().registry().view<const Thing, const Position, const StackCount>().each()) {
+        (void)pos;
+        if (sim.defs().get(thing.def).defName() == "MealSurvivalPack" && stack.count > most) {
+            most = stack.count;
+            meals = e;
+        }
+    }
+    form.items = {meals};
+    for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+        (void)pos;
+        if (!c.protagonist && form.pawns.size() < 2) {
+            form.pawns.push_back(e);
+        }
+    }
+    sim.submit(form);
+    for (int i = 0; i < 3 * kSecondsPerDay && sim.otherMap(tile) == nullptr; ++i) {
+        sim.step();
+        if (!sim.caravans().caravans().empty() &&
+            std::any_of(sim.events().begin(), sim.events().end(), [](const Event& e) { return e.type == EventType::CaravanArrived; })) {
+            CaravanCommand visit;
+            visit.action = "Visit";
+            visit.caravan = sim.caravans().caravans().front().id;
+            sim.submit(visit);
+        }
+    }
+    Sim* map = sim.otherMap(tile);
+    SITE_REQUIRE(map != nullptr);
+    std::optional<SiteStatus> there = sim.siteByKey(ask.key);
+    CHECK(there->mapExists);
+    const Site* site = siteTestFind(*map, ask.key);
+    SITE_REQUIRE(site != nullptr);
+    Entity visitor = kNoEntity;
+    for (const auto [e, c, pos] : map->things().registry().view<const Colonist, const Position>().each()) {
+        (void)c;
+        (void)pos;
+        visitor = visitor == kNoEntity || e < visitor ? e : visitor;
+    }
+    SITE_REQUIRE(visitor != kNoEntity);
+    // They walk in over the land outside the map first.
+    for (int i = 0; i < 1200 && !map->map().walkable(cellOf(map->things().registry().get<Position>(visitor))); ++i) {
+        sim.step();
+    }
+    CHECK(map->regions().canReach(cellOf(map->things().registry().get<Position>(visitor)), site->entrance));
+    int entered = 0;
+    int read = 0;
+    const std::vector<SiteClue> clues = site->clues;
+    for (const SiteClue& c : clues) {
+        for (int i = 0; i < 40; ++i) {
+            siteTestMove(*map, visitor, c.cell);
+            sim.step();
+            entered += siteTestEvents(sim, EventType::SiteEntered, ask.key);
+            read += siteTestEvents(sim, EventType::SiteClueRead, ask.key + "/first");
+        }
+    }
+    CHECK(entered == 1);
+    CHECK(read == 1);
+    there = sim.siteByKey(ask.key);
+    CHECK(there->entered);
+    CHECK(there->cluesRead.size() == 2);
+    SaveLoadResult loaded = loadSim(saveSim(sim), siteTestDefs());
+    INFO(loaded.error);
+    SITE_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->siteByKey(ask.key)->cluesRead.size() == 2);
+}

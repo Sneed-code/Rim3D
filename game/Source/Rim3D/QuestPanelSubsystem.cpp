@@ -628,6 +628,10 @@ void UQuestPanelSubsystem::MarkPlaces()
 
 FString UQuestPanelSubsystem::WhereIs(const USimSubsystem& Bridge, const colony::QuestView& Chapter) const
 {
+	if (Chapter.siteHome && Bridge.GetViewedTile() >= 0)
+	{
+		return TEXT("near your colony");
+	}
 	if (Chapter.siteHome)
 	{
 		const APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -665,7 +669,7 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 			QpText(FString::Printf(TEXT("%s: %s"), *QpCapital(Chapter->siteName), *WhereIs(Bridge, *Chapter)));
 			UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
 			AOverseerPawn* Pawn = Overseer ? Overseer->GetOverseerPawn() : nullptr;
-			if (Chapter->siteHome && Pawn)
+			if (Chapter->siteHome && Pawn && Bridge.GetViewedTile() < 0)
 			{
 				ImGui::SameLine();
 				if (ImGui::SmallButton("Show it"))
@@ -724,9 +728,9 @@ void UQuestPanelSubsystem::DrawLogBook(USimSubsystem& Bridge, float Scale)
 void UQuestPanelSubsystem::DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale)
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (!Chapter.siteHome || !PC || !PC->PlayerCameraManager)
+	if (!Chapter.siteHome || Bridge.GetViewedTile() >= 0 || !PC || !PC->PlayerCameraManager)
 	{
-		return;
+		return;  // off the home map there is nothing to point at
 	}
 	const FVector Place = Bridge.SimToWorld(Chapter.siteX, Chapter.siteY, 0) + FVector(0.0, 0.0, 700.0);
 	const double Far = FVector::Dist2D(PC->PlayerCameraManager->GetCameraLocation(), Place) / 100.0;

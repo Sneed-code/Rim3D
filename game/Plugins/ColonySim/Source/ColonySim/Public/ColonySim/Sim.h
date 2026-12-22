@@ -13,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
@@ -281,6 +282,8 @@ public:
 
     // Fills `out` with what Unreal draws, reusing its memory.
     void writeSnapshot(Snapshot& out) const;
+    // Only the quests and the story: they are the colony's, also while another map is the one looked at.
+    void writeQuests(Snapshot& out) const;
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
     bool magFieldUp(Entity pawn) const;
@@ -616,6 +619,15 @@ public:
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
 
+    // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
+    SiteSystem& sites() { return *sites_; }
+    const SiteSystem& sites() const { return *sites_; }
+    // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
+    // is made. Asking again with the same key changes nothing and succeeds. Works from the start of the game on.
+    bool askSite(const SiteAsk& ask, std::string& error);
+    // What has become of it; empty if nobody asked with that key.
+    std::optional<SiteStatus> siteByKey(const std::string& key) const;
+
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
     const std::vector<Entity>& haulers() const { return haulers_; }
@@ -694,6 +706,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 
     struct EmptyStart {};
@@ -731,6 +744,9 @@ private:
     // Steps every other map once, then takes over the caravans that left them.
     void stepOtherMaps();
     void takeCaravanFrom(OtherMap& map, int caravan);
+    // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
+    void buildAskedSites(int tile, Sim& map);
+    void relaySiteEvents(const Sim& map);
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
     // Transport pods (PodArrivals.cpp): PodCommand, and landing the flights that came down this step.
@@ -888,6 +904,7 @@ private:
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
+    std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
     GodModeState godMode_;

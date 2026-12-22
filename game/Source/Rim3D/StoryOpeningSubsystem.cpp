@@ -412,9 +412,9 @@ void UStoryOpeningSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	UWorld* World = GetWorld();
 	USimSubsystem* Bridge = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
-	if (!Bridge || !Bridge->GetSim() || Bridge->IsTitleBackdrop())
+	if (!Bridge || !Bridge->GetSim() || Bridge->IsTitleBackdrop() || Bridge->GetViewedTile() >= 0)
 	{
-		return;
+		return;  // it belongs to the home map
 	}
 	if (SeenGeneration != Bridge->GetSimGeneration())
 	{

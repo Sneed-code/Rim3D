@@ -46,7 +46,7 @@ Chapters 2 and 3 each open two talents inside the four trees (`story` on a Talen
 | `Read` | every one of `clues` has been read there |
 | `Clear` | the place's guards are beaten |
 
-- `sites` are the places it needs, asked of the site system by `key` (`QuestSystem::setSites`): on the home map between two
+- `sites` are the places it needs, asked of the site system ([explore-sites.md](explore-sites.md), `Sim::askSite`) by `key`: on the home map between two
   distances, or on the world between two hop counts. `fromStart` ones are made with the new game. One that is refused is asked
   for again every hour. What is read at a place before its chapter still counts.
 - `logs` are given at its start, `doneLogs` at its end, `then` starts raids that follow (their size is `points`, or
@@ -55,7 +55,8 @@ Chapters 2 and 3 each open two talents inside the four trees (`story` on a Talen
 
 Commands (`QuestCommand`): `readLog`; for tests `beginStory`, `advanceStory`. Events `StoryStepDone`, `StoryLogFound`, and
 `Letter` when a chapter begins and ends. Snapshot: `QuestView` (`story`, `chapter`, `steps`, `site...`), `storyPlaces`,
-`storyLogs`. Save section `quests` 2.
+`storyLogs`. Save section `quests` 2. While you look at another map the quests shown are still the colony's (`Sim::writeQuests`), and
+a chapter finished out there pays its XP to the main character wherever she is.
 
 ## On screen
 

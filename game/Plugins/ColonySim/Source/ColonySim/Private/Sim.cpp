@@ -6,6 +6,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -293,6 +294,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     placeStockpileAndThings();
     if (!settings_.scenario.empty()) {
         startScenario();
+    }
+    if (!settings_.world.visit) {
+        sites_->placeOwn();  // after the landing and what the story put down; a visited tile's come with makeOtherMap
     }
     animals_->populate(settings_.wildAnimals);  // after the colonists, so no herd starts on top of them
     rooms_->noteBedOwners();
@@ -700,9 +704,59 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                 return;
             }
         }
+        // She may be off on another map (the far places of the story).
+        for (OtherMap& map : otherMaps_) {
+            for (const auto [pawn, colonist] : map.sim->things_->registry().view<const Colonist>().each()) {
+                if (colonist.protagonist) {
+                    std::string error;
+                    map.sim->talents_->addXp(pawn, amount, map.sim->events_, error);
+                    return;
+                }
+            }
+        }
     });
     // Talents she only remembers once a chapter of the story is done (the def's `story`).
     talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
+    // The story's places are the site system's (Sites.h): the home map's tile, or one some hops away.
+    quests_->setSites(
+        [this](const StorySiteAsk& want, std::string& error) {
+            SiteAsk ask;
+            ask.key = want.key;
+            ask.kind = want.kind;
+            ask.tile = want.home && world_ != nullptr ? world_->startTile() : -1;
+            ask.minHops = want.minHops;
+            ask.maxHops = want.maxHops;
+            ask.points = want.threatPoints;
+            ask.guards = want.guards;
+            if (want.home) {
+                ask.minDistanceM = want.minDistance;
+                ask.maxDistanceM = want.maxDistance;
+            }
+            for (const StorySiteAsk::Item& item : want.items) {
+                ask.items.push_back(SiteAsk::Item{item.id, item.thing, item.count});
+            }
+            for (const StorySiteAsk::Clue& clue : want.clues) {
+                ask.clues.push_back(SiteAsk::Clue{clue.id, clue.title, clue.text});
+            }
+            return askSite(ask, error);
+        },
+        [this](const std::string& key, StorySiteState& out) {
+            const std::optional<SiteStatus> status = siteByKey(key);
+            if (!status) {
+                return false;
+            }
+            out.tile = status->tile;
+            out.placed = status->mapExists;
+            out.x = status->x;
+            out.y = status->y;
+            out.radius = status->radiusM;
+            out.home = world_ == nullptr || status->tile == world_->startTile();
+            out.entered = status->entered;
+            out.cleared = status->cleared;
+            out.cluesRead = status->cluesRead;
+            out.itemsTaken = status->itemsTaken;
+            return true;
+        });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
@@ -919,6 +973,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
+    sites_ = std::make_unique<SiteSystem>(*this);
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
@@ -3638,6 +3693,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
+    { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
@@ -3694,6 +3750,50 @@ void Sim::pruneDesignations() {
         Event changed;
         changed.type = EventType::DesignationsChanged;
         events_.push_back(std::move(changed));
+    }
+}
+
+void Sim::writeQuests(Snapshot& out) const {
+    out.quests.clear();
+    for (const Quest& quest : quests_->state().quests) {
+        QuestView view;
+        view.id = quest.id;
+        view.kind = quest.kind;
+        const Def* questDef = defs_->find("Quests", quest.kind);
+        view.label = questDef != nullptr ? questDef->label() : quest.kind;
+        view.state = static_cast<uint8_t>(quest.state);
+        view.expiresAt = quest.expiresAt;
+        view.deadline = quest.deadline;
+        view.people = quest.count;
+        view.points = quest.points;
+        for (const Quest::Reward& reward : quest.rewards) {
+            view.rewards.emplace_back(reward.thing, reward.count);
+        }
+        if (questDef != nullptr && questDef->flag("story")) {
+            view.story = true;
+            view.chapter = static_cast<int>(questDef->integer("chapter", 0));
+            for (StoryStepView& step : quests_->storySteps(quest)) {
+                view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
+            }
+            StorySiteState site;
+            if (quests_->storySite(quest, site, view.siteName)) {
+                view.siteTile = site.tile;
+                view.siteHome = site.home && site.placed;
+                view.siteX = site.x;
+                view.siteY = site.y;
+                view.siteRadius = site.radius;
+            }
+        }
+        out.quests.push_back(std::move(view));
+    }
+    out.storyPlaces.clear();
+    for (const QuestSystem::StoryPlace& place : quests_->storyPlaces()) {
+        out.storyPlaces.push_back(StoryPlaceView{place.key, place.label, place.state.tile, place.state.home && place.state.placed,
+                                                 place.state.entered, place.state.x, place.state.y, place.state.radius});
+    }
+    out.storyLogs.clear();
+    for (const FoundLog& log : quests_->state().logs) {
+        out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
     }
 }
 
@@ -4833,47 +4933,29 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
-    out.quests.clear();
-    for (const Quest& quest : quests_->state().quests) {
-        QuestView view;
-        view.id = quest.id;
-        view.kind = quest.kind;
-        const Def* questDef = defs_->find("Quests", quest.kind);
-        view.label = questDef != nullptr ? questDef->label() : quest.kind;
-        view.state = static_cast<uint8_t>(quest.state);
-        view.expiresAt = quest.expiresAt;
-        view.deadline = quest.deadline;
-        view.people = quest.count;
-        view.points = quest.points;
-        for (const Quest::Reward& reward : quest.rewards) {
-            view.rewards.emplace_back(reward.thing, reward.count);
+    out.sites.clear();
+    for (const Site& site : sites_->sites()) {
+        if (!site.stocked) {
+            continue;  // nobody has been near it: the player doesn't know of it
         }
-        if (questDef != nullptr && questDef->flag("story")) {
-            view.story = true;
-            view.chapter = static_cast<int>(questDef->integer("chapter", 0));
-            for (StoryStepView& step : quests_->storySteps(quest)) {
-                view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.have, step.need});
-            }
-            StorySiteState site;
-            if (quests_->storySite(quest, site, view.siteName)) {
-                view.siteTile = site.tile;
-                view.siteHome = site.home && site.placed;
-                view.siteX = site.x;
-                view.siteY = site.y;
-                view.siteRadius = site.radius;
+        SiteView view;
+        view.key = site.key;
+        view.kind = site.kind;
+        const Def* siteDef = defs_->find("SiteKinds", site.kind);
+        view.label = siteDef != nullptr ? siteDef->label() : site.kind;
+        view.rect = site.rect;
+        view.entrance = site.entrance;
+        view.entered = site.entered;
+        view.cleared = site.cleared;
+        view.clues = static_cast<int>(site.clues.size());
+        for (const SiteClue& clue : site.clues) {
+            if (clue.read) {
+                view.read.push_back(clue.title.empty() ? clue.text : clue.title + ". " + clue.text);
             }
         }
-        out.quests.push_back(std::move(view));
+        out.sites.push_back(std::move(view));
     }
-    out.storyPlaces.clear();
-    for (const QuestSystem::StoryPlace& place : quests_->storyPlaces()) {
-        out.storyPlaces.push_back(StoryPlaceView{place.key, place.label, place.state.tile, place.state.home && place.state.placed,
-                                                 place.state.entered, place.state.x, place.state.y, place.state.radius});
-    }
-    out.storyLogs.clear();
-    for (const FoundLog& log : quests_->state().logs) {
-        out.storyLogs.push_back(StoryLogView{log.name, log.at, log.read});
-    }
+    writeQuests(out);
 
     out.rooms.clear();
     for (const Room& room : rooms_->rooms()) {
@@ -5099,6 +5181,7 @@ uint64_t Sim::stateHash() const {
     caravans_->hashState(h);
     outland_->hashState(h);
     pods_->hashState(h);
+    sites_->hashState(h);
     hashOtherMaps(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
     for (const ShuttleTrip& t : shuttleTrips_) {
@@ -5385,6 +5468,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<CoreTaken>(e)) {
             h.add(static_cast<uint64_t>(0x436f7265ULL));
+        }
+        if (reg.any_of<SiteStock, SitePost>(e)) {
+            h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);

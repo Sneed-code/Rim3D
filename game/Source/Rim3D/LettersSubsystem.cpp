@@ -118,6 +118,17 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;
 	}
+	// A page of the main story comes up in the quest window's own way (UQuestPanelSubsystem): not twice.
+	if (Event.def.valid() && Sim->defs().get(Event.def).defName() == "SiteRecord")
+	{
+		for (const colony::DefId Log : Sim->defs().idsOfKind("StoryLogs"))
+		{
+			if (Event.message.find(Sim->defs().get(Log).text("text")) != std::string::npos)
+			{
+				return;
+			}
+		}
+	}
 	FLetter Letter;
 	Letter.Title = Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
 	Letter.Text = UTF8_TO_TCHAR(Event.message.c_str());

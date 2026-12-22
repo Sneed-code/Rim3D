@@ -764,7 +764,7 @@ public:
         reg.view<const Thing, const Footprint, const Position>().each(
             [&](Entity bench, const Thing& thing, const Footprint&, const Position& pos) {
                 const ResearchBenchInfo* info = research->benchInfo(thing.def);
-                if (info == nullptr || pos.level != at.level || reg.all_of<ConstructionSite>(bench) ||
+                if (info == nullptr || pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(bench) ||
                     reg.all_of<MarkedForDeconstruct>(bench) || !research->benchCanWork(*info) ||
                     !jobs.buildingRuns(bench)) {
                     return;
@@ -1177,7 +1177,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Fuel, const Footprint, const Position>().each(
             [&](Entity building, const Fuel&, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || reg.all_of<ConstructionSite>(building) ||
+                if (pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(building) ||
                     reg.all_of<MarkedForDeconstruct>(building) || !jobs.fuel().wantsFuel(building) ||
                     jobs.deliveryReservedByOther(building, pawn)) {
                     return;

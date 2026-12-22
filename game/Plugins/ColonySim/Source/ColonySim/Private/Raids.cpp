@@ -1,4 +1,5 @@
 #include "ColonySim/Raids.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
@@ -19,6 +20,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
 
@@ -283,9 +285,12 @@ float RaidSystem::colonyWealth(float buildingFactor) const {
             if (by != nullptr ? fighters_.factionOf(by->pawn) != kPlayerFaction : !reg.all_of<Position>(e)) {
                 continue;
             }
+            if (reg.all_of<SiteStock>(e)) {
+                continue;  // still lying in the place to explore it belongs to
+            }
             const StackCount* stack = reg.try_get<StackCount>(e);
             items += static_cast<double>(value) * (stack != nullptr ? stack->count : 1);
-        } else if (thing.category == ThingCategory::Building && reg.all_of<Position>(e)) {
+        } else if (thing.category == ThingCategory::Building && reg.all_of<Position>(e) && !reg.all_of<Unowned>(e)) {
             buildings += value;
         } else if (thing.category == ThingCategory::Pawn && things_.spawned(e) && fighters_.factionOf(e) == kPlayerFaction) {
             // Colonists and tame animals count for their own value too (T1, wiki "Raid points").
@@ -1961,7 +1966,7 @@ bool RaidSystem::colonyMiddle(float& x, float& y) const {
     for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
         if (thing.category == ThingCategory::Building && reg.all_of<Footprint>(e)) {
             const Def& def = defs_.get(thing.def);
-            if (!def.flag("mapFeature") && !def.has("hive")) {
+            if (!def.flag("mapFeature") && !def.has("hive") && !reg.all_of<Unowned>(e)) {
                 buildings.push_back(e);
             }
         } else if (reg.all_of<Colonist>(e) && fighters_.factionOf(e) == kPlayerFaction) {
@@ -2024,8 +2029,8 @@ void RaidSystem::thinkAlarm() {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);
-        if (f != nullptr && f->mode == FightMode::Flee) {
-            continue;
+        if (f != nullptr && (f->mode == FightMode::Flee || (f->alert != Alert::Alerted && reg.all_of<SitePost>(pawn)))) {
+            continue;  // running, or a guard of some old place at its post, no danger to the colony until it is roused
         }
         hostiles.push_back(pawn);
     }

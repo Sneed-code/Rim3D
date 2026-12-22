@@ -3,5 +3,6 @@ wreck of the *Long Mercy* on the home map and read what the crew left; 3 travel 
 book, experience for each chapter, two talents opened by each of chapters 2 and 3, and the Vigil's scouts after chapter 2.
 The quest window shows the chapter, its steps and the log book; walking you see the open steps, a marker over the wreck and
 the page you just found. The opening: after the landing film the ship goes down burning in the distance, then pieces of it keep
-falling for a few minutes, each crash heard late. Contains branch c8ivgi (character profile). **The wreck itself needs the
-places branch (80c2db)**: until that is in, chapter 2 has no place to go to. **Not yet compiled or played in Unreal.**
+falling for a few minutes, each crash heard late. Contains branches c8ivgi (character profile) and
+80c2db (places to explore: the wreck is one of its crashed ships); marks the far half on the travel map when branch 6ul6be is in
+too, and burns with branch n2t2mo's entry heating when that is. **Not yet compiled or played in Unreal.**

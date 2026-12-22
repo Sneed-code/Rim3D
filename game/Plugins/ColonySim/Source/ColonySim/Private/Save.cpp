@@ -44,6 +44,7 @@
 #include "ColonySim/Holes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/DeepResources.h"
@@ -553,6 +554,9 @@ struct SaveEntity {
     std::optional<BuildingHoles> holes;          // section "holes" (wall-holes.md): where it was struck, for its holes
     std::optional<SaveForcedWork> forcedWork;    // section "workHere" (docs/design/jobs.md "Work here")
     std::optional<SaveMark> unowned;             // section "owners": not the colony's building
+    std::optional<SiteStock> siteStock;          // section "sites": loot of a place to explore, not taken yet
+    std::optional<SaveMark> sitePost;            // section "sites": one of its guards
+    std::optional<Rigged> rigged;                // section "sites": its traps and turrets
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
     std::optional<MagnetFlung> magnetFlung;      // section "magnet": a flung thing in the air (it comes down on load)
@@ -757,6 +761,7 @@ struct SaveData {
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
+    SiteState sites;                   // section "sites": places to explore (docs/design/explore-sites.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -3736,6 +3741,85 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
     }
 }
 
+// Places to explore (docs/design/explore-sites.md): those on the map, and what quests asked for on any.
+template <typename Ar>
+void saveSites(Ar& ar, SiteState& state) {
+    ar.list("ground", state.ground, [&](SiteGround& g) {
+        saveCell(ar, g.cell);
+        ar.value("terrain", g.terrain);
+    });
+    ar.list("sites", state.sites, [&](Site& s) {
+        ar.text("key", s.key);
+        ar.text("kind", s.kind);
+        ar.text("tale", s.tale);
+        ar.text("guards", s.guards);
+        ar.value("seed", s.seed);
+        ar.group("rect", [&] { saveRect(ar, s.rect); });
+        ar.group("entrance", [&] { saveCell(ar, s.entrance); });
+        ar.group("deep", [&] { saveCell(ar, s.deep); });
+        ar.value("points", s.points);
+        ar.value("stocked", s.stocked);
+        ar.value("awake", s.awake);
+        ar.value("manned", s.manned);
+        ar.value("entered", s.entered);
+        ar.value("reached", s.reached);
+        ar.value("cleared", s.cleared);
+        ar.list("rooms", s.rooms, [&](SiteRoomInfo& r) {
+            ar.text("role", r.role);
+            ar.group("rect", [&] { saveRect(ar, r.rect); });
+        });
+        ar.list("posts", s.posts, [&](CellPos& c) { saveCell(ar, c); });
+        ar.list("guardList", s.guardList, [&](SiteGuard& g) {
+            ar.text("kind", g.kind);
+            ar.group("cell", [&] { saveCell(ar, g.cell); });
+            ar.value("pawn", g.pawn);
+            ar.value("gone", g.gone);
+        });
+        ar.list("loot", s.loot, [&](SiteLoot& l) {
+            ar.text("table", l.table);
+            ar.group("cell", [&] { saveCell(ar, l.cell); });
+        });
+        ar.list("items", s.items, [&](SiteItem& i) {
+            ar.text("id", i.id);
+            ar.text("thing", i.thing);
+            ar.value("count", i.count);
+            ar.group("cell", [&] { saveCell(ar, i.cell); });
+            ar.value("item", i.item);
+            ar.value("taken", i.taken);
+        });
+        ar.list("clues", s.clues, [&](SiteClue& c) {
+            ar.text("id", c.id);
+            ar.text("title", c.title);
+            ar.text("text", c.text);
+            ar.group("cell", [&] { saveCell(ar, c.cell); });
+            ar.value("read", c.read);
+        });
+    });
+    ar.list("asked", state.asked, [&](SitePromise& p) {
+        ar.text("key", p.ask.key);
+        ar.text("kind", p.ask.kind);
+        ar.value("askTile", p.ask.tile);
+        ar.value("minHops", p.ask.minHops);
+        ar.value("maxHops", p.ask.maxHops);
+        ar.value("points", p.ask.points);
+        ar.text("guards", p.ask.guards);
+        ar.value("minDistanceM", p.ask.minDistanceM);
+        ar.value("maxDistanceM", p.ask.maxDistanceM);
+        ar.list("items", p.ask.items, [&](SiteAsk::Item& i) {
+            ar.text("id", i.id);
+            ar.text("thing", i.thing);
+            ar.value("count", i.count);
+        });
+        ar.list("clues", p.ask.clues, [&](SiteAsk::Clue& c) {
+            ar.text("id", c.id);
+            ar.text("title", c.title);
+            ar.text("text", c.text);
+        });
+        ar.value("tile", p.tile);
+        ar.value("built", p.built);
+    });
+}
+
 template <typename Ar>
 void saveRaids(Ar& ar, RaidState& r) {
     ar.list("factions", r.factions, [&](std::string& f) { ar.text(nullptr, f); });
@@ -4909,6 +4993,17 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("owners", 1, [&] {  // buildings that aren't the colony's (wreckage, ruins, siege works)
         saveParts(ar, "unowned", e, &SaveEntity::unowned, [&](SaveMark&) {});
     });
+    ar.section("sites", 1, [&] {  // places to explore (docs/design/explore-sites.md)
+        saveSites(ar, d.sites);
+        saveParts(ar, "siteStock", e, &SaveEntity::siteStock, [&](SiteStock& s) { saveCell(ar, s.at); });
+        saveParts(ar, "sitePost", e, &SaveEntity::sitePost, [&](SaveMark&) {});
+        saveParts(ar, "rigged", e, &SaveEntity::rigged, [&](Rigged& r) {
+            ar.value("side", r.side);
+            ar.value("source", r.source);
+            ar.value("damageFactor", r.damageFactor);
+            ar.value("spotted", r.spotted);
+        });
+    });
     ar.section("marks", 1, [&] {  // the player's forbid and haul marks on things (sneed 2026-12-06)
         saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
         saveParts(ar, "haulMarked", e, &SaveEntity::haulMarked, [&](SaveMark&) {});
@@ -5241,6 +5336,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (reg.all_of<Unowned>(e)) {
         out.unowned = SaveMark{};
+    }
+    if (const SiteStock* stock = reg.try_get<SiteStock>(e)) {
+        out.siteStock = *stock;
+    }
+    if (reg.all_of<SitePost>(e)) {
+        out.sitePost = SaveMark{};
+    }
+    if (const Rigged* rig = reg.try_get<Rigged>(e)) {
+        out.rigged = *rig;
     }
     if (reg.all_of<CoreTaken>(e)) {
         out.coreTaken = SaveMark{};
@@ -5769,6 +5873,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.unowned) {
         reg.emplace<Unowned>(entity);
+    }
+    if (e.siteStock) {
+        reg.emplace<SiteStock>(entity, *e.siteStock);
+    }
+    if (e.sitePost) {
+        reg.emplace<SitePost>(entity);
+    }
+    if (e.rigged) {
+        reg.emplace<Rigged>(entity, *e.rigged);
     }
     if (e.coreTaken) {
         reg.emplace<CoreTaken>(entity);
@@ -6742,6 +6855,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.raids = sim.raids_->state();
     d.quests = sim.quests_->state();
+    d.sites = sim.sites_->state();
     d.spoilageState = sim.spoilage_->state();
     d.craftingState = sim.crafting_->state();
     d.trade = sim.trade_->state();
@@ -6850,6 +6964,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.health_->refreshAll();
+    if (!sim.sites_->restoreGround(d.sites, error)) {
+        return false;
+    }
     // Upper floors before the buildings that stand on them.
     for (const CellPos& c : d.upperFloors) {
         if (!sim.map_.setUpperFloor(c, true)) {
@@ -7096,9 +7213,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
+    if (!sim.sites_->restore(std::move(d.sites), error)) {
+        return false;
+    }
     sim.apparel_->restoreOutfits(std::move(d.outfits), d.nextOutfitId);
     if (d.hasWeather) {
         WeatherState state;
