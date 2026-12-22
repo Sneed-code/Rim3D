@@ -1,6 +1,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
@@ -126,9 +127,31 @@ TEST_CASE("Nature events: a wanderer walks in from the edge and joins") {
     NATURE_REQUIRE(natureFire(*sim, "WandererJoin", &letter));
     CHECK(sim->raids().colonistCount() == before + 1);
     CHECK(letter.find("wanderer") != std::string::npos);
-    // Dressed like the rest, and given work by the job system (they walk about on their own).
+    // Dressed like the rest, and given work by the job system (they walk about on their own). Whoever joined came naked and
+    // froze in the first cold night (soak, 384 seed 12 day 3).
+    const entt::registry& reg = sim->things().registry();
+    const auto dressed = [&] {
+        int naked = 0;
+        for (const auto [e, colonist] : reg.view<const Colonist>().each()) {
+            const bool nudist = std::any_of(colonist.traits.begin(), colonist.traits.end(), [](const TraitRecord& t) { return t.def == "Nudist"; });
+            const Gear* gear = reg.try_get<Gear>(e);
+            naked += !nudist && (gear == nullptr || gear->apparel.size() < 2) ? 1 : 0;
+        }
+        return naked == 0;
+    };
+    CHECK(dressed());
+    // In the cold they come in something warm.
+    sim->setOutdoorOverride(-40.0f);
+    NATURE_REQUIRE(natureFire(*sim, "WandererJoin"));
+    CHECK(dressed());
+    int hats = 0;  // every garment is as warm as another (armour.md), so it is a hat on top of what they wear
+    for (const auto [e, thing] : reg.view<const Thing>().each()) {
+        hats += sim->defs().get(thing.def).defName() == "Apparel_Tuque" ? 1 : 0;
+    }
+    CHECK(hats == 1);
+    sim->setOutdoorOverride(std::nullopt);
     natureRun(*sim, 600);
-    CHECK(sim->raids().colonistCount() == before + 1);
+    CHECK(sim->raids().colonistCount() == before + 2);
 }
 
 TEST_CASE("Nature events: a crashed pod holds a hurt survivor who is downed") {

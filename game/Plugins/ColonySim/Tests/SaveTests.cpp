@@ -238,6 +238,35 @@ TEST_CASE("Save: path requests and a half-done path search come back the same") 
     CHECK(halfDone == 5);
 }
 
+TEST_CASE("Save: a save made right after a wall went up in front of a half-done path search loads") {
+    const auto defs = testDefs();
+    SimSettings settings = saveTestSettings();
+    settings.pathBudget = 15;
+    int halfDone = 0;
+    for (const int64_t from : {100, 1200, 2500}) {
+        Sim sim(settings, defs);
+        saveTestSession(sim, 0, from);
+        int64_t at = from;
+        do {
+            saveTestSession(sim, at, at + 1);
+            ++at;
+        } while (sim.pathfinder().saveState().activeWork == 0 && at < from + 500);
+        halfDone += sim.pathfinder().saveState().activeWork > 0 ? 1 : 0;
+        // The search began on another map than the one that is saved: a loaded game can't redo it, so it counts as not begun.
+        for (const PathSavedRequest& r : sim.pathfinder().saveState().requests) {
+            if (r.status == PathStatus::Queued) {
+                sim.editMap().setBuilding(CellPos{r.start.x + 1, r.start.y, r.start.level}, kNoEntity, Passage::Blocked);
+                sim.editMap().setBuilding(CellPos{r.start.x + 1, r.start.y, r.start.level}, kNoEntity, Passage::Open);
+            }
+        }
+        CHECK(sim.pathfinder().saveState().activeWork == 0);
+        const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+        SAVE_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+    CHECK(halfDone == 3);
+}
+
 TEST_CASE("Save: saving and loading again and again changes nothing") {
     const auto defs = testDefs();
     Sim original(saveTestSettings(), defs);

@@ -173,8 +173,8 @@ void Pathfinder::update(int budget) {
     ++updates_;
     Regions& regions = map_.regions();
     regions.update();
-    if (phase_ != Phase::Idle && regions.changeCount() != regionsChangeCount_) {
-        phase_ = Phase::Idle;  // its region ids are stale; start it again below
+    if (stale()) {
+        phase_ = Phase::Idle;  // start it again below
         activeWork_ = 0;
         ++stats_.restarts;
     }
@@ -235,8 +235,14 @@ void Pathfinder::hashState(StateHasher& h) const {
         h.add(slot);
     }
     // A half-done search is fully decided by its request, the map and the work done so far.
-    h.add(static_cast<int>(phase_));
-    h.add(activeWork_);
+    h.add(static_cast<int>(stale() ? Phase::Idle : phase_));
+    h.add(stale() ? int64_t{0} : activeWork_);
+}
+
+bool Pathfinder::stale() const {
+    // Its region ids or the shapes it goes round are not the ones it began with.
+    return phase_ != Phase::Idle &&
+           (map_.regions().changeCount() != regionsChangeCount_ || map_.solids().changes() != solidsChangeCount_);
 }
 
 PathSavedState Pathfinder::saveState() const {
@@ -248,7 +254,7 @@ PathSavedState Pathfinder::saveState() const {
     }
     out.freeSlots = freeSlots_;
     out.queue.assign(queue_.begin(), queue_.end());
-    out.activeWork = phase_ == Phase::Idle ? 0 : activeWork_;
+    out.activeWork = phase_ == Phase::Idle || stale() ? 0 : activeWork_;
     return out;
 }
 
@@ -313,9 +319,9 @@ bool Pathfinder::loadState(PathSavedState state, std::string& error) {
         }
         int64_t work = 0;
         if (runSearch(work, state.activeWork) != Outcome::Running || work != state.activeWork) {
-            error = "the save has a path search the map can't have";
+            // Something it pays for changed while it ran (a tree grew a little): it starts again.
             phase_ = Phase::Idle;
-            return false;
+            work = 0;
         }
         activeWork_ = work;
     }
@@ -369,6 +375,7 @@ bool Pathfinder::beginSearch(CellPos start, CellPos goal) {
         return false;
     }
     regionsChangeCount_ = regions.changeCount();
+    solidsChangeCount_ = map_.solids().changes();
     start_ = start;
     goal_ = goal;
     int levels = 1;
