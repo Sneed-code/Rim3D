@@ -86,7 +86,7 @@ private:
 	{
 		bool bShown = false;
 		FVector OffsetCm = FVector::ZeroVector;
-		FRotator Tilt = FRotator::ZeroRotator;
+		FQuat Tilt = FQuat::Identity;
 		float Push = 0.0f;   // the thrusters, 0 to 1
 		float Lift = 0.0f;   // how hard the engine's field presses the ground, 0 to 1
 	};

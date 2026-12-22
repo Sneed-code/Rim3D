@@ -490,7 +490,7 @@ USkyhullSubsystem::FPose USkyhullSubsystem::PoseOf(const colony::SkyhullFlight& 
 			Pose.bShown = T < SkyhullClimbSeconds;
 			const float Away = FMath::Max(0.0f, T - 5.0f);
 			Pose.OffsetCm = StandIn.Way * (450.0f * Away * Away) + FVector(0.0, 0.0, 90.0f * T * T);
-			Pose.Tilt = FRotationMatrix::MakeFromZ(FVector::UpVector + StandIn.Way * (0.10f * FMath::Min(Away / 3.0f, 1.0f))).Rotator();
+			Pose.Tilt = FQuat::FindBetweenVectors(FVector::UpVector, FVector::UpVector + StandIn.Way * (0.10f * FMath::Min(Away / 3.0f, 1.0f)));
 			Pose.Push = FMath::Clamp(0.45f + T * 0.08f, 0.0f, 1.0f);
 			Pose.Lift = FMath::Clamp(1.0f - Pose.OffsetCm.Z / 3000.0f, 0.0f, 1.0f);
 			break;
@@ -707,7 +707,7 @@ void USkyhullSubsystem::DrawFlight(USimSubsystem& Bridge, const colony::SkyhullF
 		Spot = FMath::Lerp(Corner, HoverAt, FMath::Clamp(Pose.OffsetCm.Z / SkyhullHoverCm, 0.0, 1.0));
 	}
 	// It tilts about the middle of its deck, not its corner.
-	const FQuat Tilt = Pose.Tilt.Quaternion();
+	const FQuat Tilt = Pose.Tilt;
 	const FVector Middle = Spot + StandIn.HalfCm + Pose.OffsetCm;
 	StandIn.Actor->SetActorLocationAndRotation(Middle - Tilt.RotateVector(StandIn.HalfCm), Tilt);
 	StandIn.Actor->SetActorHiddenInGame(!Pose.bShown);
