@@ -515,6 +515,22 @@ void FighterSystem::standDown(Entity pawn) {
     }
 }
 
+void FighterSystem::standDown() {
+    entt::registry& reg = things_.registry();
+    for (const auto [pawn, f] : reg.view<Fighter>().each()) {
+        f.known.clear();
+        f.target = f.forcedTarget;
+        f.canFire = false;
+        f.hasSuspect = false;
+        f.suspect = kNoEntity;
+        if (f.forcedTarget == kNoEntity && f.forcedBuilding == kNoEntity && !f.moveOrdered) {
+            stop(pawn, f);
+            f.hasSpot = false;
+        }
+        f.nextPlan = std::min(f.nextPlan, now());
+    }
+}
+
 void FighterSystem::replan(Entity pawn) {
     entt::registry& reg = things_.registry();
     if (Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr) {
@@ -552,7 +568,7 @@ void FighterSystem::step() {
         // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
         // Visitors and traders (C23) are nobody's target either.
         p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-                   reg.all_of<NobodysTarget>(e);
+                   reg.all_of<NobodysTarget>(e) || peace_;
         if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
             // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
             // others, its side, never saw it as an enemy (seed 42 of the year run).
@@ -1714,7 +1730,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     f.fallingBack = false;
     const CellPos at = cellOf(Position{self.x, self.y, self.level});
     const CellPos goal = f.hasGoal ? f.goal : at;
-    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= 3 && std::abs(c.y - goal.y) <= 3; };
+    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= kGoalSlack && std::abs(c.y - goal.y) <= kGoalSlack; };
     if (f.hasSpot && nearGoal(f.spot) && (f.walk != 0 || at == f.spot)) {
         return;
     }
@@ -1732,7 +1748,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     Regions& regions = map_.regions();
     bool found = false;
     CellPos best = goal;
-    for (int r = 0; r <= 3 && !found; ++r) {
+    for (int r = 0; r <= kGoalSlack && !found; ++r) {
         for (int dy = -r; dy <= r && !found; ++dy) {
             for (int dx = -r; dx <= r; ++dx) {
                 if (std::max(std::abs(dx), std::abs(dy)) != r) {

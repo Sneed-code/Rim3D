@@ -114,6 +114,8 @@ public:
     NarratorSystem& operator=(const NarratorSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // Says whether a Factions defName is the colony's enemy by goodwill (C23), so a faction that is not a permanent enemy but has
     // fallen to -75 or less can raid too. Without it only permanent enemies raid.
     void setHostileCheck(std::function<bool(const std::string&)> isHostile) { hostile_ = std::move(isHostile); }
@@ -217,6 +219,7 @@ private:
     Rng rng_;
     NarratorState state_;  // the random stream in it is only filled in by state()
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<bool(const std::string&)> hostile_;
 };
 

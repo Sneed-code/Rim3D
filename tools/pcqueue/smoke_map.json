@@ -2,6 +2,7 @@
   "about": "Which smoke tests a PR test runs (tools/prline/backlog.py, tools/pcqueue/prtest.py): those the job asks for, plus every rule whose paths (fnmatch globs on repo paths; on the PC they ignore case, so keep them specific) match a file the PR changed. Rules only look at game code (game/Source/Rim3D, the sim's Source), data/defs and a few assets/*.json: docs, tools, sim unit tests (CI runs those) and sounds/art never pick a smoke. Never map to a play mode: gunrange only with -GunRangeScript, battle only with -BattleMinutes, never creator, showcase or duel. 'full' is the nightly set on main. Add a rule when you add a smoke test. Why it is this narrow: docs/setup/pcqueue.md (smoke map).",
   "rules": [
     {"paths": ["game/Source/*", "game/Plugins/ColonySim/Source/*", "game/Config/*", "game/*.uproject"], "smokes": ["load"]},
+    {"paths": ["game/Source/Rim3D/*Road*", "game/Plugins/ColonySim/Source/*Roads*", "data/defs/Roads/*", "data/defs/Things/StreetProps.json"], "smokes": ["roads"]},
     {"paths": ["game/Source/Rim3D/*Melee*", "game/Source/Rim3D/*Fight*", "game/Source/Rim3D/*Finisher*", "game/Source/Rim3D/*Duel*", "data/defs/Things/Melee*"], "smokes": ["melee"]},
     {"paths": ["game/Source/Rim3D/*GunRange*", "game/Source/Rim3D/*Shooter*", "game/Source/Rim3D/*WeaponDraw*", "game/Source/Rim3D/*WeaponHolster*", "game/Source/Rim3D/*HoldDraw*", "game/Source/Rim3D/*GunView*", "data/defs/Things/Weapons*", "data/defs/HoldStyles/*", "assets/guns.json"], "smokes": ["gunrange -GunRangeScript"]},
     {"paths": ["game/Source/Rim3D/*Battle*"], "smokes": ["battle -BattleMinutes=3"]},
@@ -23,6 +24,7 @@
     {"paths": ["game/Source/Rim3D/*Aircraft*", "game/Source/Rim3D/*Shuttle*", "assets/aircraft.json", "assets/shuttle.json"], "smokes": ["aircraft"]},
     {"paths": ["game/Source/Rim3D/*Orders*", "game/Source/Rim3D/*Overseer*"], "smokes": ["orders"]},
     {"paths": ["game/Source/Rim3D/*ColonyHud*", "game/Source/Rim3D/*HudLayout*", "game/Source/Rim3D/*Panels*"], "smokes": ["hud"]},
+    {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*"], "smokes": ["devtravel"]},
     {"paths": ["game/Source/Rim3D/*Water*", "game/Source/Rim3D/*Flood*", "game/Plugins/ColonySim/Source/*Flood*", "game/Plugins/ColonySim/Source/*RiverKit*"], "smokes": ["water", "flood"]},
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},
     {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},

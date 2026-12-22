@@ -396,6 +396,10 @@ public:
     void restoreSevered(SeveredSaved saved) { severedPieces_ = std::move(saved); }
     // Whether the pawn sleeps (its zones heal twice as fast).
     void setAsleep(std::function<bool(Entity pawn)> asleep) { asleep_ = std::move(asleep); }
+    // Developer option "Can't be hurt" (docs/design/dev-travel.md): which pawns take no damage, sickness, blood loss or death.
+    void setSafe(std::function<bool(Entity pawn)> safe) { safe_ = std::move(safe); }
+    // Takes away a living pawn's wounds, blood loss, sicknesses and deadly conditions. Scars and lost or fitted parts stay.
+    void makeWell(Entity pawn);
     // Patching (part B): a zone's bleeding (0 none, 1 light, 2 moderate, 3 heavy), the zone that bleeds worst (-1 for
     // none), and patching it: tends its untended bleeding wounds and lost parts at `quality`, returns how many.
     int zoneBleedLevel(Entity pawn, int zone) const;
@@ -543,6 +547,7 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
+    std::function<bool(Entity)> safe_;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it

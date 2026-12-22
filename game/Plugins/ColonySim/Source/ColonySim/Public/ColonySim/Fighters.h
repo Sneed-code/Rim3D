@@ -106,6 +106,15 @@ struct Suicide {
     bool fired = false;  // it has gone off (so its death doesn't set it off again)
 };
 
+// How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
+inline constexpr int kGoalSlack = 3;
+
+// True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
+// edge, and in a crowd the later ones stop that far short of it.
+inline bool atMapEdge(CellPos c, int width, int height) {
+    return c.x <= kGoalSlack || c.y <= kGoalSlack || c.x >= width - 1 - kGoalSlack || c.y >= height - 1 - kGoalSlack;
+}
+
 // On a pawn that fights instead of working: a drafted colonist, a colonist the colony alarm called
 // up, or every pawn of another faction. The job system leaves it alone. Every field is saved.
 struct Fighter {
@@ -305,6 +314,10 @@ public:
     void runAway(Entity pawn, float seconds);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
+    // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and
+    // forget the enemies it knew (the player's own attack orders stay).
+    void setPeace(bool on) { peace_ = on; }
+    void standDown();
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -539,6 +552,7 @@ private:
     ExplosiveSystem* explosives_ = nullptr;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     uint64_t plans_ = 0;

@@ -97,6 +97,7 @@ class TransportPodSystem;
 struct PodCommand;
 struct PodFlight;
 class Rooms;
+class Roads;
 class TemperatureSystem;
 class SpoilageSystem;
 class LootSystem;
@@ -235,6 +236,22 @@ struct GodModeState {
     std::map<std::string, double> researchProgress;
     std::vector<Entity> gifts;
     static constexpr int kBuildSteps = 150;          // a plan builds itself in this many steps: 5 real seconds at 1x
+};
+
+// Developer options for looking round the world (docs/design/dev-travel.md, GodModeCommand). Kept by the colony's sim and
+// handed to every other map's.
+struct DevMap {
+    int tile = -1;
+    int64_t leftAt = -1;  // the step the main pawn left it by dev travel; -1 while it is there
+};
+struct DevOptions {
+    bool safe = false;   // the main pawn can't be hurt
+    bool peace = false;  // nobody turns hostile
+    int homeX = -1;      // the cell of the colony's map the main pawn left from, to come back to; -1 none
+    int homeY = -1;
+    std::vector<DevMap> maps;  // maps made only by dev travel: dropped a while after it leaves
+    static constexpr int kDropSteps = 300;  // 10 real seconds at 1x: long after Unreal has switched to the next map
+    bool any() const { return safe || peace || homeX >= 0 || !maps.empty(); }
 };
 
 struct OtherMap {
@@ -441,6 +458,9 @@ public:
     const Floors& floors() const { return *floors_; }
     Filth& filth() { return *filth_; }
     const Filth& filth() const { return *filth_; }
+    // Built city roads and pavements (docs/design/roads.md, RoadCommand).
+    Roads& roads() { return *roads_; }
+    const Roads& roads() const { return *roads_; }
     Grime& grime() { return *grime_; }
     const Grime& grime() const { return *grime_; }
     RoomStats& roomStats() { return *roomStats_; }
@@ -588,6 +608,8 @@ public:
     // God mode for testing (docs/design/god-mode.md).
     bool godMode() const { return godMode_.on; }
     const GodModeState& godModeState() const { return godMode_; }
+    // Developer options for looking round the world (docs/design/dev-travel.md).
+    const DevOptions& devOptions() const { return dev_; }
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -740,7 +762,17 @@ private:
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
+    // Roads (SimRoads.cpp): the command, planning a road's floors, and each step's blasts, relaid cells and scorch.
+    void applyRoadCommand(const RoadCommand& command, uint64_t id);
+    int planRoadFloors(int repairing = -1);  // `repairing`: a road whose craters are planned even with repair off
+    void stepRoads(size_t eventsFrom);
     void stepGodMode();
+    // Dev travel (DevTravel.cpp): the main pawn to a world tile at once, and the two safety switches on every map.
+    bool devTravel(int tile, std::string& error);
+    void setDevOptions(bool safe, bool peace);
+    void shareDevOptions();  // dev_'s switches to this sim's systems
+    void stepDevOptions();
+    void dropDevMaps();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -832,6 +864,8 @@ private:
     std::unique_ptr<FighterSystem> fighters_;  // after the job system
     std::unique_ptr<Floors> floors_;           // C17; filth and room stats read the floors
     std::unique_ptr<Filth> filth_;
+    std::unique_ptr<Roads> roads_;             // after the floors
+    uint64_t roadFloorsSeen_ = ~uint64_t{0};
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
     std::unique_ptr<AnimalSystem> animals_;
@@ -892,6 +926,7 @@ private:
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
     GodModeState godMode_;
+    DevOptions dev_;
 };
 
 }  // namespace colony

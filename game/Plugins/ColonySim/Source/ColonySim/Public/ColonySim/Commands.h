@@ -1418,7 +1418,11 @@ struct MapCommand {
 // was and the weapons god mode gave are gone, wherever they are. Make (only while on): one run of `recipe` (a Recipes
 // defName) at work building `building` comes out beside it at once, nothing used up. Fails for Make while off, or a
 // recipe the building can't make.
-enum class GodModeAction : uint8_t { On, Off, Make };
+// Looking round the world (docs/design/dev-travel.md), whether god mode is on or not, sent to the colony's sim: SafeOn / SafeOff
+// (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
+// the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
+// form.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;
@@ -1430,6 +1434,25 @@ struct GodModeCommand {
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
+};
+
+// Built roads (docs/design/roads.md, sneed 2026-12-15). Plan: a road of `kind` (a Roads kind defName: Track, Street,
+// Road, Avenue, Footpath) with `surface` and `pavement` (Roads surface defNames; empty: the kind's own; pavement "none":
+// no pavements) through `points` (map metres, x then y, at least two points; snapped to the grid); colonists lay its
+// floors (and bridges over water). Remove: `segment` taken away, its planned floors cancelled and its laid ones marked to
+// be taken up. Crossing: a zebra crossing on `segment` at (x, y). Repair: the segment's craters and badly cracked cells
+// are taken up and planned again. AutoRepair: `on` says whether craters are planned again by themselves (the default).
+enum class RoadAction : uint8_t { Plan, Remove, Crossing, Repair, AutoRepair };
+struct RoadCommand {
+    RoadAction action = RoadAction::Plan;
+    std::string kind;
+    std::string surface;
+    std::string pavement;
+    std::vector<float> points;
+    int segment = -1;
+    float x = 0.0f;
+    float y = 0.0f;
+    bool on = true;
 };
 
 // New commands go at the end: a save names a command by its place in this list.
@@ -1474,7 +1497,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand>;
+                             SetCombatOptionsCommand, RoadCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

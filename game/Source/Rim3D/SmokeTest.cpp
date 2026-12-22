@@ -262,6 +262,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildPowerPhases();
 	}
+	else if (TestName == TEXT("roads"))
+	{
+		BuildRoadsPhases();
+	}
 	else if (TestName == TEXT("glasshouse"))
 	{
 		BuildGlassHousePhases();
@@ -341,6 +345,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("shuttletrip"))
 	{
 		BuildShuttleTripPhases();
+	}
+	else if (TestName == TEXT("devtravel"))
+	{
+		BuildDevTravelPhases();
 	}
 	else if (TestName == TEXT("outland"))
 	{

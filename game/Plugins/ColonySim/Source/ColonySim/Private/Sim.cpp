@@ -33,6 +33,7 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Health.h"
@@ -377,6 +378,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
+    roads_ = std::make_unique<Roads>(map_, *defs_);
+    pathfinder_.setGroundCosts(&roads_->walkCostLayer());
     filth_ = std::make_unique<Filth>(map_, *things_, *floors_, *defs_, settings.seed);
     grime_ = std::make_unique<Grime>(map_, *things_, *floors_, *filth_, *defs_);
     grime_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
@@ -635,7 +638,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
-        if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
+        if (dev_.peace || !reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
             return false;
         }
         if (reg.any_of<Visitor, Prisoner>(pawn)) {
@@ -1841,6 +1844,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else {
             fighters_->beginJob(draftOrder->pawn);
         }
+        return;
+    }
+    if (const auto* road = std::get_if<RoadCommand>(&command)) {
+        applyRoadCommand(*road, id);
         return;
     }
     if (const auto* god = std::get_if<GodModeCommand>(&command)) {
@@ -3440,6 +3447,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         fighters_->runAway(handler, fighters_->rules().fleeResponseSeconds);
     }
     tameRunners_.clear();
+    stepDevOptions();
     stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
@@ -3566,6 +3574,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     construction_->stepDeferred();  // plans upstairs waiting for their floor (pre-made blueprints)
     { SimLap lap(profile_, "glassHouses"); glassHouses_->step(time_.steps); }  // glass houses: seals, roofs, irrigation (glass-houses.md)
     dropLostDecks();
+    { SimLap lap(profile_, "roads"); stepRoads(firstEvent); }  // blasts crater roads, relaid cells, scorch fades
     if (calendar) {
         SimLap lap(profile_, "power");
         power_->step(time_);
@@ -5013,6 +5022,16 @@ uint64_t Sim::stateHash() const {
             h.add(entt::to_integral(gift));
         }
     }
+    if (dev_.any()) {  // likewise only when used
+        h.add(dev_.safe);
+        h.add(dev_.peace);
+        h.add(dev_.homeX);
+        h.add(dev_.homeY);
+        for (const DevMap& m : dev_.maps) {
+            h.add(m.tile);
+            h.add(m.leftAt);
+        }
+    }
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);
     }
@@ -5052,6 +5071,7 @@ uint64_t Sim::stateHash() const {
     pathfinder_.hashState(h);
     zones_->hashState(h);
     floors_->hashState(h);
+    roads_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     roomStats_->hashState(h);
