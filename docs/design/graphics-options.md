@@ -26,6 +26,7 @@ options hold across maps).
 | Option | Variable | Values | Default |
 | --- | --- | --- | --- |
 | Quality | `Look.Quality` | Low, Medium, High, Epic (`docs/design/look.md`) | High |
+| Storm clouds, Light through trees, Mist and haze | `Sky.Storms`, `Sky.LightShafts`, `Sky.Mist` | Off, Low, High ([tropical-sky.md](tropical-sky.md)) | High |
 | Ray-traced light | `Gfx.RayTracing` | on, off (software Lumen) | on |
 | Upscaler | `Gfx.Upscaler` | TSR, DLSS (TSR when the plugin or card can't) | TSR (see "Cost") |
 | Render resolution | `Gfx.Resolution` | Native, Quality 67%, Balanced 58%, Performance 50%, Ultra performance 33% | Quality with DLSS, Native with TSR |
