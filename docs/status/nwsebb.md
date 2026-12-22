@@ -6,7 +6,8 @@ Sits on the idle-buildings branch (claude/project-thread-2v93nl, commit 08a90d6)
 visiting graves, moods for the bereaved only, mass graves, pyres, carrying the dead by hand, saving and loading.
 Code: `Burials.h/.cpp`, `BurialJobs.cpp`, hooks in `Facilities`, `PawnCarry`, `Social`, `Save`. Tests: `Tests/BurialTests.cpp`.
 
-**Not checked:** no test has been run yet. The sim library was only being compiled when this was paused.
+**Not checked:** no test has been run yet. The last build stopped on a shadowed name in `PawnCarry.cpp` (renamed since,
+not rebuilt), so the library has never compiled in full.
 
 **Next, in order**
 1. Build everything, run the new cases (`Burials*`), fix. `Tests/JobTests.cpp:97`: Hauling now has 9 givers, not 8.

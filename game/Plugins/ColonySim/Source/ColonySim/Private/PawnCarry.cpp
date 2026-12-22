@@ -404,11 +404,11 @@ void PawnCarrier::step() {
             c.phase = CarryPhase::Carry;
             follow(pawn, c);
         } else {
-            const Entity body = c.carried;
+            const Entity laid = c.carried;
             finishLay(pawn, c);
             drop(pawn);
-            if (bury_ && things_.spawned(body) && reg.get<Health>(body).dead) {
-                bury_(pawn, body);
+            if (bury_ && things_.spawned(laid) && reg.get<Health>(laid).dead) {
+                bury_(pawn, laid);
             }
         }
     }
