@@ -8,6 +8,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Snapshot.h"
 
+#include "IsmDiff.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/WallKit.h"
@@ -41,6 +42,18 @@ struct FBuildingStats
 	/** Chunks rebuilt since the sim last started, and the slowest one, in milliseconds. */
 	int64 ChunkRebuilds = 0;
 	double SlowestChunkMs = 0.0;
+	/** What the chunk rebuilds did to the instances (docs/design/big-bases.md): left alone, added, taken away. */
+	int64 InstancesKept = 0;
+	int64 InstancesAdded = 0;
+	int64 InstancesRemoved = 0;
+	/** Reads of a new snapshot, their time in all and the slowest, and how many had to work out every wall's neighbours. */
+	int64 Refreshes = 0;
+	double RefreshMs = 0.0;
+	double SlowestRefreshMs = 0.0;
+	int64 LinkScans = 0;
+	/** The rectangles the laid floors are drawn as, and their slowest redraw. */
+	int32 FloorPieces = 0;
+	double SlowestFloorMs = 0.0;
 	int32 FullBuilds = 0;
 };
 
@@ -100,6 +113,12 @@ public:
 	float GetDoorShown(colony::Entity Door) const;
 	/** The slide of the door's moving leaf from its closed place along its length, cm; 0 for no such door. */
 	float GetDoorLeafOffsetCm(colony::Entity Door) const;
+	/** A building being built or taken apart (docs/design/build-stages.md): the foot and top of its finished look over the
+	 *  footprint's foot (cm), and whether its bare frame is drawn already (a wall kit's studs, visual.frameMesh). False if
+	 *  the def has no picture. UBuildSiteSubsystem dresses the site by it. */
+	bool GetSiteLook(const colony::ThingView& View, float& OutFootCm, float& OutTopCm, bool& bOutOwnFrame) const;
+	/** How far a building's work looks: the share of it done, going back again while it is taken apart. */
+	static float WorkShown(const colony::ThingView& View);
 	/** How high a building or item of this def is drawn, in cm (0 if it has no picture), for picking. */
 	float GetDrawnHeightCm(colony::DefId Def) const;
 	/** Instance components that currently hold at least one instance and use the ghost material. */
@@ -176,6 +195,10 @@ public:
 		int32 OutsideY = 1;  // +1 east
 		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
 		FTransform Placed;
+		uint64 Signature = 0;  // changes when anything above or below does
+		/** How much of it is laid (docs/design/build-stages.md): 1 a finished wall, less while it is built or taken apart. */
+		float Grown = 1.0f;
+		uint64 PlaceSignature = 0;  // Signature without Grown
 	};
 	/** The kit walls as of the last snapshot, by entt id, and a count that changes whenever any of them does. */
 	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
@@ -190,6 +213,10 @@ private:
 	TSet<uint32> HoleDrawn;
 	TMap<uint32, FKitWall> KitWalls;
 	uint64 KitWallsSignature = 0;
+	/** A model's materials as their building-site twins, slot by slot (null: that slot stays as it is); empty for a model
+	 *  that has none, which is drawn squashed to its height instead. */
+	const TArray<UMaterialInterface*>& SiteMaterialsOf(UStaticMesh* Mesh);
+	TMap<UStaticMesh*, TArray<UMaterialInterface*>> SiteMaterials;
 	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
@@ -277,6 +304,9 @@ private:
 		bool bTurnEastWest = false;
 		/** The hinge's place across the wall (the building's own y, cm; visual.doorLeaf.hingeY). */
 		float HingeYCm = 0.0f;
+		/** A leaf that tilts up and in about its top edge (visual.doorLeaf.motion "tilt"): that edge's height (hingeZ, cm);
+		 *  0 for the other motions. */
+		float TiltCm = 0.0f;
 		int32 MaxPieces = 1;
 		float LayerCm = 10.0f;
 		int32 StackLimit = 1;
@@ -326,6 +356,9 @@ private:
 	struct FChunk
 	{
 		TMap<int32, UInstancedStaticMeshComponent*> Components;
+		/** What each component holds, to change only what differs; and for those with moving parts, their whole list's hash. */
+		TMap<int32, FIsmDiff> Diffs;
+		TMap<int32, uint64> IndexedHashes;
 		uint64 Signature = 0;
 		int32 Instances = 0;
 		TArray<colony::Entity> Doors;
@@ -378,6 +411,7 @@ private:
 		bool bHinged = false;
 		float HingeYCm = 0.0f;
 		float HingeCm = 0.0f;
+		float TiltCm = 0.0f;
 	};
 
 	/** A turning part (visual.rotor), for the animation. */
@@ -396,6 +430,8 @@ private:
 
 	void Teardown();
 	void RebuildAll();
+	/** The second half of Refresh: sorts the things into their chunks and rebuilds the ones that changed. */
+	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);
 	void ReadDefs(const colony::Sim& Sim);
 	const FDefLook* LookOfDef(colony::DefId Def) const;
 	/** The wall a cooler or vent (visual.wallFitting) sits in: the finished wall beside it along its line, else granite blocks. */
@@ -430,6 +466,7 @@ private:
 	UStaticMesh* FloorMeshOf(colony::DefId Floor, colony::DefId Stuff);
 	UPROPERTY()
 	TMap<int64, TObjectPtr<UInstancedStaticMeshComponent>> FloorComponents;
+	TMap<int64, FIsmDiff> FloorDiffs;
 	TMap<int64, UStaticMesh*> FloorMeshes;
 	uint64 BuiltFloorChanges = ~0ULL;
 	bool bBlueprintOutlines = false;
@@ -448,6 +485,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> KeepMaterials;
 
 	/** The stuffs' surface materials by stuff def (null where a stuff has none or it is not made yet). */
 	UPROPERTY()
@@ -469,6 +508,9 @@ private:
 	TArray<uint64> ScanSignatures;
 	/** Each snapshot thing's link neighbours (GetLook), -1 for a thing that does not link. */
 	TArray<int16> ScanLinks;
+	/** What ScanLinks and KitWalls were worked out from, and the refreshes since. */
+	uint64 LinkSignature = 0;
+	int32 RefreshesSinceLinks = 0;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 ShownTop = -1;

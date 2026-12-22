@@ -36,8 +36,8 @@ class ArtStepsFile(unittest.TestCase):
         # The steps PC builds needed by hand on 2026-11-21 are all there.
         for needed in ("hair-grow", "hair-grooms", "garments-fit", "makehuman-garments", "blood-art", "wet-look", "blast-art", "sounds", "gun-art", "codex-models", "creator-bodies"):
             self.assertIn(needed, names)
-        # WetLook goes over every material, so it comes last.
-        self.assertEqual(names[-1], "wet-look")
+        # WetLook goes over every material, so it comes last; BuildLook makes twins of what it left.
+        self.assertEqual(names[-2:], ["wet-look", "build-look"])
 
     def test_every_commandlet_exists(self):
         for step in update.load_steps():

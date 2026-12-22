@@ -1,0 +1,192 @@
+[
+  {
+    "defName": "MakeRobotPicket",
+    "parent": "SmithRecipeBase",
+    "label": "build picket robot",
+    "description": "Builds a tracked guard robot.",
+    "recipeUsers": [
+      "RoboticsFacility"
+    ],
+    "researchPrerequisite": "RoboticsBasic",
+    "workAmount": 21600.0,
+    "workSkillXp": 1880,
+    "minSkill": 6,
+    "ingredients": [
+      {
+        "items": [
+          "Steel"
+        ],
+        "count": 150
+      },
+      {
+        "items": [
+          "ComponentIndustrial"
+        ],
+        "count": 6
+      }
+    ],
+    "aircraft": "Robot_Picket",
+    "ours": [
+      "the whole recipe (sneed 2026-12-22, robots.md): RimWorld builds no guard robots; costs scaled from its mini-turret and autocannon turret"
+    ],
+    "doneSound": "SP_Fab_Done"
+  },
+  {
+    "defName": "MakeDroneMagpie",
+    "parent": "SmithRecipeBase",
+    "label": "build magpie drone",
+    "description": "Builds a small gun drone.",
+    "recipeUsers": [
+      "RoboticsFacility"
+    ],
+    "researchPrerequisite": "RoboticsBasic",
+    "workAmount": 9000.0,
+    "workSkillXp": 1250,
+    "minSkill": 5,
+    "ingredients": [
+      {
+        "items": [
+          "Steel"
+        ],
+        "count": 35
+      },
+      {
+        "items": [
+          "ComponentIndustrial"
+        ],
+        "count": 3
+      }
+    ],
+    "aircraft": "Drone_Magpie",
+    "ours": [
+      "the whole recipe (sneed 2026-12-22, robots.md): RimWorld builds no guard robots; costs scaled from its mini-turret and autocannon turret"
+    ],
+    "doneSound": "SP_Fab_Done"
+  },
+  {
+    "defName": "MakeDroneBuzzard",
+    "parent": "SmithRecipeBase",
+    "label": "build buzzard gunship drone",
+    "description": "Builds a crewless gunship.",
+    "recipeUsers": [
+      "RoboticsFacility"
+    ],
+    "researchPrerequisite": "RoboticsGunship",
+    "workAmount": 64800.0,
+    "workSkillXp": 4040,
+    "minSkill": 9,
+    "ingredients": [
+      {
+        "items": [
+          "Steel"
+        ],
+        "count": 360
+      },
+      {
+        "items": [
+          "Plasteel"
+        ],
+        "count": 70
+      },
+      {
+        "items": [
+          "ComponentIndustrial"
+        ],
+        "count": 16
+      },
+      {
+        "items": [
+          "Chemfuel"
+        ],
+        "count": 80
+      }
+    ],
+    "aircraft": "Drone_Buzzard",
+    "ours": [
+      "the whole recipe (sneed 2026-12-22, robots.md): RimWorld builds no guard robots; costs scaled from its mini-turret and autocannon turret"
+    ],
+    "doneSound": "SP_Fab_Done"
+  },
+  {
+    "defName": "MakeRobotAkrite",
+    "parent": "SmithRecipeBase",
+    "label": "build akrite robot",
+    "description": "Builds a wheeled guard robot with twin charge guns.",
+    "recipeUsers": [
+      "RoboticsFacility"
+    ],
+    "researchPrerequisite": "RoboticsSpacer",
+    "workAmount": 43200.0,
+    "workSkillXp": 2960,
+    "minSkill": 9,
+    "ingredients": [
+      {
+        "items": [
+          "Steel"
+        ],
+        "count": 120
+      },
+      {
+        "items": [
+          "Plasteel"
+        ],
+        "count": 90
+      },
+      {
+        "items": [
+          "ComponentIndustrial"
+        ],
+        "count": 6
+      },
+      {
+        "items": [
+          "ComponentSpacer"
+        ],
+        "count": 2
+      }
+    ],
+    "aircraft": "Robot_Akrite",
+    "ours": [
+      "the whole recipe (sneed 2026-12-22, robots.md): RimWorld builds no guard robots; costs scaled from its mini-turret and autocannon turret"
+    ],
+    "doneSound": "SP_Fab_Done"
+  },
+  {
+    "defName": "MakeDroneHalcyon",
+    "parent": "SmithRecipeBase",
+    "label": "build halcyon drone",
+    "description": "Builds a hunter drone with a charge lance.",
+    "recipeUsers": [
+      "RoboticsFacility"
+    ],
+    "researchPrerequisite": "RoboticsSpacer",
+    "workAmount": 32400.0,
+    "workSkillXp": 2420,
+    "minSkill": 9,
+    "ingredients": [
+      {
+        "items": [
+          "Plasteel"
+        ],
+        "count": 60
+      },
+      {
+        "items": [
+          "ComponentIndustrial"
+        ],
+        "count": 5
+      },
+      {
+        "items": [
+          "ComponentSpacer"
+        ],
+        "count": 2
+      }
+    ],
+    "aircraft": "Drone_Halcyon",
+    "ours": [
+      "the whole recipe (sneed 2026-12-22, robots.md): RimWorld builds no guard robots; costs scaled from its mini-turret and autocannon turret"
+    ],
+    "doneSound": "SP_Fab_Done"
+  }
+]

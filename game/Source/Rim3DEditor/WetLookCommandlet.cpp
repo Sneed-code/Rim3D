@@ -85,7 +85,7 @@ namespace
 	// pattern about 40 cm across, on the plane the face lies in, more of the cells cracked the more is lost), dark in the
 	// cracks, and the whole face a little greyer and dirtier.
 	const TCHAR* const WetLookDamageCode = TEXT(
-		"float d = saturate(D);\n"
+		"float d = D > 1.5 ? 0.0 : saturate(D);\n"  // over 1.5: a building site's number (BuildLookShared.h)
 		"if (d <= 0.02) { return Base; }\n"
 		"float3 n = abs(normalize(N));\n"
 		"float2 uv = (n.z > n.x && n.z > n.y) ? P.xy : (n.x > n.y ? P.yz : P.xz);\n"

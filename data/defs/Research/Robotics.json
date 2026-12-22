@@ -1,0 +1,154 @@
+[
+  {
+    "defName": "RoboticsBasic",
+    "label": "robotics",
+    "description": "Build a robotics facility and the first machines that guard on their own: a tracked gun robot and a small gun drone. They hold a post and shoot. They do no work.",
+    "techLevel": "Industrial",
+    "baseCost": 1200,
+    "prerequisites": [
+      "GunTurrets",
+      "Machining",
+      "Microelectronics"
+    ],
+    "benchTier": 1,
+    "unlocks": {
+      "Things": [
+        "RF_D_Bay",
+        "RF_D_Inner",
+        "RF_D_Main",
+        "RF_K_Deck_00",
+        "RF_K_Deck_01",
+        "RF_K_Deck_02",
+        "RF_K_Deck_10",
+        "RF_K_Deck_11",
+        "RF_K_Deck_12",
+        "RF_K_Deck_20",
+        "RF_K_Deck_21",
+        "RF_K_Deck_22",
+        "RF_K_Deck_30",
+        "RF_K_Deck_31",
+        "RF_K_Deck_32",
+        "RF_P_AirUnit",
+        "RF_P_BatteryCab",
+        "RF_P_Board",
+        "RF_P_Chair",
+        "RF_P_Console",
+        "RF_P_Crane",
+        "RF_P_Crates",
+        "RF_P_DroneRack",
+        "RF_P_ElecBench",
+        "RF_P_Fan",
+        "RF_P_Mast",
+        "RF_P_Mill",
+        "RF_P_Pallet",
+        "RF_P_PartsRack_A",
+        "RF_P_PartsRack_B",
+        "RF_P_Printer",
+        "RF_P_RainTank",
+        "RF_P_RobotBay",
+        "RF_P_Server",
+        "RF_P_Solar",
+        "RF_P_TestStand",
+        "RF_P_ToolCart",
+        "RF_P_ToolWall",
+        "RF_P_Turbine",
+        "RF_P_Workbench",
+        "RF_R_M4_EndL",
+        "RF_R_M4_EndR",
+        "RF_R_M4_Frame",
+        "RF_R_M4_Mid",
+        "RF_R_M5_EndL",
+        "RF_R_M5_EndR",
+        "RF_R_M5_Frame",
+        "RF_R_M5_Mid",
+        "RF_R_S0_EndL",
+        "RF_R_S0_EndR",
+        "RF_R_S0_Frame",
+        "RF_R_S0_Mid",
+        "RF_R_S1_EndL",
+        "RF_R_S1_EndR",
+        "RF_R_S1_Frame",
+        "RF_R_S1_Mid",
+        "RF_R_S2_EndL",
+        "RF_R_S2_EndR",
+        "RF_R_S2_Frame",
+        "RF_R_S2_Lamp",
+        "RF_R_S2_Mid",
+        "RF_R_S3_EndL",
+        "RF_R_S3_EndR",
+        "RF_R_S3_Frame",
+        "RF_R_S3_Mid",
+        "RF_R_S4_EndL",
+        "RF_R_S4_EndR",
+        "RF_R_S4_Frame",
+        "RF_R_S4_Mid",
+        "RF_R_S5_EndL",
+        "RF_R_S5_EndR",
+        "RF_R_S5_Frame",
+        "RF_R_S5_Mid",
+        "RF_W_Block_A",
+        "RF_W_Block_B",
+        "RF_W_Block_C",
+        "RF_W_Block_D",
+        "RF_W_Corner",
+        "RF_W_Glass",
+        "RF_W_Jamb",
+        "RF_W_Louvre_A",
+        "RF_W_Louvre_B",
+        "RF_W_Post",
+        "RF_W_Sign",
+        "RF_W_Window",
+        "RoboticsFacility"
+      ],
+      "Recipes": [
+        "MakeRobotPicket",
+        "MakeDroneMagpie"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  },
+  {
+    "defName": "RoboticsGunship",
+    "label": "gunship drones",
+    "description": "Build the buzzard, a crewless gunship with a rotary gun and rockets.",
+    "techLevel": "Industrial",
+    "baseCost": 2400,
+    "prerequisites": [
+      "RoboticsBasic",
+      "AutocannonTurret"
+    ],
+    "benchTier": 2,
+    "unlocks": {
+      "Recipes": [
+        "MakeDroneBuzzard"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  },
+  {
+    "defName": "RoboticsSpacer",
+    "label": "advanced robotics",
+    "description": "Build guard machines around charge weapons: the akrite on its wheeled legs and the halcyon on its lift rings.",
+    "techLevel": "Spacer",
+    "baseCost": 3500,
+    "prerequisites": [
+      "RoboticsBasic",
+      "PulseChargedMunitions"
+    ],
+    "benchTier": 2,
+    "requiredFacility": "MultiAnalyzer",
+    "unlocks": {
+      "Recipes": [
+        "MakeRobotAkrite",
+        "MakeDroneHalcyon"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  }
+]

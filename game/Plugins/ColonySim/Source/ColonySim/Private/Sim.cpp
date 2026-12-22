@@ -693,6 +693,34 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const FactionId flown = static_cast<FactionId>(faction);
         return fighters_->sideOf(pawn) != (fighters_->alliedWithPlayer(flown) ? kPlayerFaction : flown);
     });
+    // A robot's line to its target: a wall, a rock or a roof between holds its fire (robots.md). Near the ground pawns' own
+    // cover answers it; from the air, the highest thing under the line every metre and a half.
+    aircraft_->setMap(map_);
+    aircraft_->setSees([this](float x0, float y0, float z0, float x1, float y1, float z1) {
+        if (z0 - z1 < 2.5f) {
+            return map_.cover().lineOfSight(Viewpoint{x0, y0, 0, Stance::Standing}, Viewpoint{x1, y1, 0, Stance::Standing});
+        }
+        const float len = std::hypot(x1 - x0, y1 - y0);
+        const int n = std::min(48, static_cast<int>(len / 1.5f));
+        for (int i = 1; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(n);
+            int level = 0;
+            float top = 0.0f;
+            bool floor = true;
+            if (parkour_->surfaceBelow(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1.0e6f, level, top, floor) && top > z0 + (z1 - z0) * t + 0.3f) {
+                return false;
+            }
+        }
+        return true;
+    });
+    fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        HostileMachine machine;
+        if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
+            return false;
+        }
+        out = FighterMachine{machine.x, machine.y, machine.z, machine.height};
+        return true;
+    });
     aircraft_->setCanRide([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
         return reg.valid(pawn) && reg.all_of<Position>(pawn) && !health_->incapacitated(pawn);
@@ -4778,7 +4806,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 const Def& building = defs_->get(reg.get<Thing>(worker->job.thing).def);
                 view.workHigh = building.number("fillPercent", 0.0) >= 0.75 && view.jobProgress >= 0.5f;
                 const ConstructionSite* site = reg.try_get<ConstructionSite>(worker->job.thing);
-                view.welding = site != nullptr && simIsMetal(*defs_, site->stuff) &&
+                view.welding = site != nullptr && simIsMetal(*defs_, construction_->mainMaterial(building.id(), site->stuff)) &&
                                view.jobProgress >= static_cast<float>(jobs_->workToolRules().weldFrom);
             }
             if (view.atWork && worker->job.type == JobType::RepairBuilding && reg.valid(worker->job.thing)) {
@@ -5255,6 +5283,18 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                          [](const ThingView& view, Entity value) { return view.id < value; });
         if (it != out.things.end() && it->id == carrier.carryingPawn) {
             it->carriedBy = carrier.id;
+        }
+    }
+
+    // How far a building being taken down is (docs/design/build-stages.md), from the pawn at it.
+    for (const ThingView& builder : out.things) {
+        if (builder.job != JobType::Deconstruct || !builder.atWork || builder.jobTarget == kNoEntity) {
+            continue;
+        }
+        const auto it = std::lower_bound(out.things.begin(), out.things.end(), builder.jobTarget,
+                                         [](const ThingView& view, Entity value) { return view.id < value; });
+        if (it != out.things.end() && it->id == builder.jobTarget) {
+            it->takenDown = std::max(it->takenDown, builder.jobProgress);
         }
     }
 

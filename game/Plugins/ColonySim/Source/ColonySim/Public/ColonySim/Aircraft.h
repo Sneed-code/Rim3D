@@ -4,13 +4,17 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace colony {
+
+class Map;
 
 class CombatSystem;
 class DefDatabase;
@@ -50,6 +54,8 @@ enum class AircraftOrder : uint8_t {
     Return,  // fly back to the pad and land
     Depart,  // fly off the map along (cx, cy) (a unit way) at cruise height, the rider's hands off: a trip to another
              // tile (outland.md step 3); the sim takes it off the map once it is far enough out
+    Guard,   // a robot (robots.md): keep to its post (cx, cy), shoot what comes near; a drone takes off to do it, then
+             // comes back and sits down again
 };
 
 // The rider's hands this step (PilotCommand): the way to fly on the map (fx, fy; length 0 to 1 is the throttle), up or
@@ -98,6 +104,20 @@ struct AircraftSpec {
     // A ground vehicle with a `gun` (the technical): the rider's look turns the turret (up to `turretYawMax` either side)
     // and raises the gun (`gunPitchMin` to `gunPitchMax`); the trigger fires it along that aim.
     bool groundGun = false;
+    // A guard robot or gun drone (sneed 2026-12-22, robots.md): nobody rides it; it guards its post by itself, going at
+    // most `leash` metres from it. On the ground (`ground`) it turns on the spot like a tracked machine (`trackWidth`
+    // apart). In the air (`rotor`) it flies as a multirotor: it leans to push, up to `maxBank`, its body turning at
+    // `bodyRate` degrees a second, slowed by `drag` (1/s) and pushed about by the wind (`gust`, m/s2).
+    bool robot = false;
+    bool rotor = false;
+    bool tiltingFans = false;       // its fans or rings tilt (a tiltRate in the def), so the body leans less
+    float leash = 20.0f;
+    float trackWidth = 0.9f;
+    float turretRate = 120.0f;       // degrees a second
+    float clearRadius = 2.0f;        // how far round its middle it keeps clear of what is under it
+    float gust = 0.0f;
+    float drag = 0.3f;
+    float bodyRate = 120.0f;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -152,6 +172,7 @@ struct AircraftSpec {
     std::vector<float> rocketMuzzles;
     // Where bullets hit it: spheres in the body (forward, left, up, radius), metres.
     std::vector<float> hitSpheres;
+    float hitBound = 0.0f;           // the ball round all of them
     // The rider's seat over the skids (forward, left, up) and how near a pawn must stand to get on.
     float seat[3] = {0.0f, 0.0f, 0.95f};
     float mountReach = 3.0f;
@@ -217,6 +238,15 @@ struct AircraftSaved {
     std::vector<Aircraft> aircraft;
 };
 
+// An enemy machine for a fighter to shoot at (AircraftSystem::nearestHostile): where to aim, ahead of it if it moves.
+struct HostileMachine {
+    uint32_t id = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float height = 0.0f;  // over the ground
+};
+
 class COLONY_API AircraftSystem {
 public:
     AircraftSystem(Things& things, CombatSystem& combat, const DefDatabase& defs, Rng& rng);
@@ -230,6 +260,8 @@ public:
     }
     // Whether a pawn is an enemy of a side, alive, awake and worth shooting (Sim fills it in).
     void setEnemy(std::function<bool(uint32_t faction, Entity pawn)> enemy) { enemy_ = std::move(enemy); }
+    // Whether nothing blocks the line between two points (metres). Robots hold their fire at a wall. Unset: always clear.
+    void setSees(std::function<bool(float x0, float y0, float z0, float x1, float y1, float z1)> sees) { sees_ = std::move(sees); }
     // Whether a pawn can get on or keep riding (alive, awake, on the map).
     void setCanRide(std::function<bool(Entity pawn)> canRide) { canRide_ = std::move(canRide); }
     // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
@@ -247,6 +279,9 @@ public:
     bool spawn(DefId def, float x, float y, float yaw, uint32_t faction, uint32_t& id, std::string& error);
     // Gunship orders. Patrol starts it up if parked; Return brings it home; Hold parks it (lands where it is).
     bool order(uint32_t id, AircraftOrder order, float x, float y, std::string& error);
+    // A robot's post: where it stands and which way it faces (radians). A drone lands there.
+    void setMap(Map& map) { map_ = &map; }
+    bool guard(uint32_t id, float x, float y, float yaw, std::string& error);
     // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
     bool depart(uint32_t id, float wayX, float wayY, std::string& error);
     // A machine arriving from a trip: in the air at (x, y), cruise height, coming in to land at (padX, padY).
@@ -270,6 +305,9 @@ public:
     void damage(uint32_t id, float amount, Entity by);
     // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
     void repair(uint32_t id, float amount);
+
+    // The nearest robot of another side within `range` metres, up and working.
+    bool nearestHostile(uint32_t faction, float x, float y, float range, HostileMachine& out) const;
 
     // ---- Reading ----
     const std::vector<Aircraft>& all() const { return aircraft_; }
@@ -312,6 +350,24 @@ private:
     void throwRiderOff(Aircraft& a, float speed);
     void drive(Aircraft& a, const AircraftSpec& s, int64_t now);
     void overturn(Aircraft& a, float side);
+    // Robots and drones (AircraftRobots.cpp, robots.md).
+    struct EnemyList {
+        uint32_t faction;
+        int64_t step;  // when it was made: good for that step only
+        std::vector<Entity> pawns;
+    };
+    const std::vector<Entity>& enemiesOf(uint32_t faction);
+    void robotWatch(Aircraft& a, const AircraftSpec& s);
+    bool robotSees(const Aircraft& a, const AircraftSpec& s, Entity target) const;
+    void robotFight(Aircraft& a, const AircraftSpec& s, float share);
+    bool robotClear(const Aircraft& a, const AircraftSpec& s, float yaw, float far) const;
+    void robotRoll(Aircraft& a, const AircraftSpec& s);
+    void droneFly(Aircraft& a, const AircraftSpec& s);
+    void droneFall(Aircraft& a, const AircraftSpec& s);
+    void wreckSlide(Aircraft& a);
+    // The machines standing or rolling on the ground are solid to walkers, by their measured shape (Solids.json).
+    void robotSolids();
+    void blast(const Aircraft& a, const AircraftSpec& s, float penetration);
 
     Things& things_;
     CombatSystem& combat_;
@@ -322,6 +378,10 @@ private:
     float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
     std::function<bool(Entity)> canRide_;
+    std::function<bool(float, float, float, float, float, float)> sees_;
+    std::vector<EnemyList> enemyLists_;
+    Map* map_ = nullptr;
+    std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
     std::function<void(Entity, float, float)> dropRider_;
     std::function<void(Entity, float, float, float, float, float)> throwRider_;
     uint64_t rollovers_ = 0;

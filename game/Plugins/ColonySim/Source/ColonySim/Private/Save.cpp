@@ -1228,7 +1228,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
         ar.value("y", c.y);
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Travel), "the save file has a bad aircraft command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Guard), "the save file has a bad aircraft command");
         ar.text("def", c.def);
         ar.value("id", c.id);
         ar.value("pawn", c.pawn);
@@ -5339,7 +5339,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hp", a.hp);
             ar.value("rider", a.rider);
             ar.value("order", a.order);
-            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Depart), "the save file has a bad aircraft order");
+            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Guard), "the save file has a bad aircraft order");
             ar.value("cx", a.cx);
             ar.value("cy", a.cy);
             ar.value("padX", a.padX);

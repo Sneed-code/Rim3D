@@ -246,6 +246,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildWallsPhases();
 	}
+	else if (TestName == TEXT("bigbase"))
+	{
+		BuildBigBasePhases();
+	}
 	else if (TestName == TEXT("breakage"))
 	{
 		BuildBreakagePhases();

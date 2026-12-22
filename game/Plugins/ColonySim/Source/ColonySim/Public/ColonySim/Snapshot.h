@@ -220,6 +220,7 @@ struct ThingView {
     DefId stuff;
     DefId floor;  // a floor plan (Thing def FloorPlan): the Terrain floor def it lays
     float buildProgress = 0.0f;
+    float takenDown = 0.0f;  // a built building being taken down: the share of that work done, 0 to 1 (0 again if it is dropped)
     int materialsHave = 0;
     int materialsNeeded = 0;
     bool markedForDeconstruct = false;

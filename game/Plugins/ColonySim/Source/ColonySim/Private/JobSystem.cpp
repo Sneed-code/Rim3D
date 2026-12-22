@@ -640,6 +640,32 @@ bool JobSystem::deliveryReservedByOther(Entity site, Entity pawn) const {
     return it != reservations_.end() && it->second != pawn;
 }
 
+JobSystem::TargetKey JobSystem::builderKey(Entity frame, int place) {
+    return keyOf(JobTarget{frame, CellPos{}}, place > 0 ? static_cast<uint8_t>(kBuilderPurpose + place) : uint8_t{0});
+}
+
+int JobSystem::builderPlace(Entity frame, Entity pawn, std::vector<CellPos>* others) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* site = reg.valid(frame) ? reg.try_get<ConstructionSite>(frame) : nullptr;
+    if (site == nullptr) {
+        return -1;
+    }
+    int open = -1;
+    const int slots = construction_.builderSlots(site->rect());
+    for (int i = 0; i < slots; ++i) {
+        const auto it = reservations_.find(builderKey(frame, i));
+        if (it == reservations_.end() || it->second == pawn) {
+            open = open < 0 ? i : open;
+        } else if (others != nullptr) {
+            const Worker* worker = reg.valid(it->second) ? reg.try_get<Worker>(it->second) : nullptr;
+            if (worker != nullptr && worker->job.type == JobType::BuildFrame) {
+                others->push_back(worker->job.cell);
+            }
+        }
+    }
+    return open;
+}
+
 // What a job holds. Hauling: the item and the storage cell. Eating: the food and, if the pawn eats
 // in a chair, the chair's cell. Sleeping: the bed's cell (none for the ground). Delivering: the
 // item and the site (purpose 1, so the builder of the frame can hold it too). Building and taking
@@ -674,6 +700,8 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[1] = keyOf(JobTarget{job.site, CellPos{}}, 1);
             return 2;
         case JobType::BuildFrame:
+            out[0] = builderKey(job.thing, job.count);
+            return 1;
         case JobType::Deconstruct:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
@@ -1729,7 +1757,7 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
         std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
         const WorkCandidate c = candidates_.back();
         candidates_.pop_back();
-        if (reservedByOther(c.target, pawn) || avoiding(pawn, c.target)) {
+        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target)) {
             continue;
         }
         if (dutyWork >= 0 &&
@@ -2700,6 +2728,7 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
         }
         job.progress = 0.0f;
     }
+    const float before = site.workDone;
     site.workDone += constructionSpeed(pawn, skillName) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
     learnSkill(pawn, skillName, gather_.constructionXpPerSecond * gather_.constructionSpeed);
     if (site.workDone < site.workTotal) {
@@ -2708,7 +2737,33 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
             site.workDone = cap;
             return StepResult::Next;
         }
+        // Round a big part as it goes up: at each share of the work, whoever passes it walks to another side.
+        const CellRect round = site.rect();
+        const float shares = static_cast<float>(construction_.numbers().moveOnTimes + 1);
+        if (job.handsOn == 0 && round.sizeX * round.sizeY >= 4 &&
+            std::floor(before / site.workTotal * shares) < std::floor(site.workDone / site.workTotal * shares)) {
+            std::vector<CellPos> others;
+            CellPos next;
+            builderPlace(job.thing, pawn, &others);
+            if (construction_.buildCell(job.thing, job.cell, others, true, next)) {
+                job.cell = next;
+                job.step = 0;
+                job.walk = 0;
+                job.repaths = 0;
+            }
+        }
         return StepResult::Running;
+    }
+    // It is done: the others working on it look for something else.
+    std::vector<Entity> helpers;
+    reg.view<const Worker>().each([&](Entity other, const Worker& worker) {
+        if (other != pawn && worker.job.type == JobType::BuildFrame && worker.job.thing == job.thing) {
+            helpers.push_back(other);
+        }
+    });
+    std::sort(helpers.begin(), helpers.end());
+    for (const Entity other : helpers) {
+        endJob(other, JobEnd::Interrupted, "the others finished it");
     }
     if (site.floor.valid()) {
         // A floor plan: the frame becomes the floor on its cell (docs/design/construction.md "Floors").

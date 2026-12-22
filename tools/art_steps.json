@@ -173,6 +173,26 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
+      "name": "robot-models",
+      "what": "Turn the guard robots and gun drones Claude modelled into game files in Blender, and put their sounds in the game",
+      "inputs": ["tools/codex_prep.py", "tools/robots/install_sounds.py", "assets/robots_art.json", "data/defs/SoundCues/Robots.json"],
+      "raw": ["{codex}/_claude_robots"],
+      "needs": ["blender", "codex"],
+      "run": [
+        {"python": ["tools/robots/install_sounds.py", "{codex}/_claude_robots"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}/_claude_robots", "-List=assets/robots_art.json"]}
+      ]
+    },
+    {
+      "name": "robot-art",
+      "what": "Guard robots and gun drones",
+      "inputs": ["assets/robots_art.json"],
+      "after": ["robot-models"],
+      "raw": ["assets/raw/codex/Robot_Picket", "assets/raw/codex/Robot_Akrite", "assets/raw/codex/Drone_Magpie", "assets/raw/codex/Drone_Halcyon", "assets/raw/codex/Drone_Buzzard"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-nullrhi"]}]
+    },
+    {
       "name": "placeholder-art",
       "what": "Placeholder meshes",
       "inputs": ["assets/placeholder_art.json"],
@@ -538,6 +558,13 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
+      "name": "building-detail",
+      "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
+      "inputs": ["data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes"],
+      "run": [{"commandlet": "BuildingDetail", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "wet-look",
       "what": "Rain makes everything wet (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
@@ -545,6 +572,13 @@
                 "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "build-look",
+      "what": "Buildings close up piece by piece while they are built: a cut-away twin of every building material (docs/design/build-stages.md)",
+      "inputs": ["data/defs/Things/*.json"],
+      "after": ["wet-look", "building-detail"],
+      "run": [{"commandlet": "BuildLook", "args": ["-nullrhi"]}]
     }
   ]
 }

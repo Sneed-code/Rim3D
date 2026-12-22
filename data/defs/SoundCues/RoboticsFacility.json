@@ -1,0 +1,5 @@
+[
+  {"defName": "RF_Cell_Work", "label": "two robot arms building a machine: servos, a clamp, welding (made for Rim3D by Claude, tools/robotics/make_sounds.py: game/Content/Rim3D/Sounds/cues/RF_Cell_Work, one at random)", "loop": false, "volume": 0.38, "range": 35, "priority": 3, "tone": {"wave": "noise", "hz": 1200, "seconds": 2.0}},
+  {"defName": "RF_Mill_Loop", "label": "the milling machine cutting (made for Rim3D by Claude, tools/robotics/make_sounds.py: game/Content/Rim3D/Sounds/cues/RF_Mill_Loop, one at random)", "loop": true, "volume": 0.22, "range": 25, "priority": 3, "tone": {"wave": "sine", "hz": 200, "seconds": 1.0}},
+  {"defName": "RF_Printer_Loop", "label": "the metal printer running (made for Rim3D by Claude, tools/robotics/make_sounds.py: game/Content/Rim3D/Sounds/cues/RF_Printer_Loop, one at random)", "loop": true, "volume": 0.16, "range": 18, "priority": 3, "tone": {"wave": "noise", "hz": 400, "seconds": 1.0}}
+]

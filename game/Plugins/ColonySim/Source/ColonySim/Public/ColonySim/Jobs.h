@@ -60,7 +60,8 @@ struct Job {
                                // the construction jobs: where the pawn stands to work; Mine, CutPlant,
                                // HarvestPlant: the rock or plant's cell
     int count = 0;             // HaulToCell, Ingest, DeliverResources: how many to carry; WearApparel: 1 takes off
-                               // the worn piece in `thing`, 0 puts on the clothes lying there
+                               // the worn piece in `thing`, 0 puts on the clothes lying there; BuildFrame: the pawn's
+                               // place among the frame's builders (0 the first)
     Entity chair = kNoEntity;  // Ingest: the chair at a table it eats in, or none (it eats where the food lay)
     Entity site = kNoEntity;   // DeliverResources: the blueprint or frame it brings materials to; DoBill: the
                                // building that holds the bill; TameAnimal, TrainAnimal, SlaughterAnimal, FeedAnimal, GatherAnimal:
@@ -271,6 +272,7 @@ struct WorkCandidate {
     // job system checks the pawn can reach it instead of the target's own cell.
     bool hasReach = false;
     CellPos reach;
+    bool shared = false;  // several pawns may hold it (a big frame): the giver checked there is a place left
 };
 
 // Runs every Worker once per step: thinks for the ones without a job, runs the jobs of the rest.
@@ -611,6 +613,9 @@ public:
     bool reservedByOther(const JobTarget& target, Entity pawn) const;
     // A blueprint or frame that another pawn is bringing materials to: one deliverer at a time.
     bool deliveryReservedByOther(Entity site, Entity pawn) const;
+    // The lowest free place for `pawn` among the builders of a frame (Construction::builderSlots), or -1 when it is full;
+    // `others` gets the cells the other builders stand at or are walking to.
+    int builderPlace(Entity frame, Entity pawn, std::vector<CellPos>* others) const;
     // Clothes (docs/design/apparel.md): outfits, putting on and taking off, stripping. Null: pawns
     // don't change clothes and there is nothing to strip.
     void setApparel(ApparelSystem* apparel) { apparel_ = apparel; }
@@ -741,7 +746,8 @@ private:
     enum class StepResult : uint8_t { Running, Next, Failed, Repeat };
     enum class JobEnd : uint8_t { Done, Failed, Interrupted };
 
-    // `purpose` 1 is a delivery to a site; 0 is everything else.
+    // `purpose` 1 is a delivery to a site; kBuilderPurpose + n the builder in place n (1, 2, ...) at a big frame; 0 is
+    // everything else.
     struct TargetKey {
         uint32_t thing = 0xFFFFFFFFu;
         int x = 0;
@@ -757,6 +763,8 @@ private:
         }
     };
     static TargetKey keyOf(const JobTarget& target, uint8_t purpose = 0);
+    static constexpr int kBuilderPurpose = 8;
+    static TargetKey builderKey(Entity frame, int place);
     // What a job holds while it runs, which no other pawn's scanner takes. Hauling: its item and
     // cell. Eating: the food and the chair's cell. Sleeping: the bed's cell. A delivery: its item
     // and site. Building and taking down: the frame or the building. A bill: the building and every
