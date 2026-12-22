@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <string>
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Commands.h"
@@ -12,6 +13,7 @@
 class USimSubsystem;
 namespace colony
 {
+	class Sim;
 	struct Visit;
 }
 
@@ -109,9 +111,13 @@ public:
 	// ---- Attacking a settlement (docs/design/assault.md) ------------------------------------------
 	/** Attacks the settlement on the map being viewed (one at peace turns hostile). False if there is none to attack. */
 	bool AttackSettlement();
-	/** Asks an allied faction (a Factions defName) for military aid in the attack on the map at `Tile` (-1: the viewed map,
-	 *  else the first map under attack). False if no attack is on. The sim says why when it refuses. */
-	bool CallMilitaryAid(const FString& Faction, int32 Tile = -1);
+	/** Asks a faction (a Factions defName) for fighters on the map at `Tile` (-1: the colony), for goodwill or silver, a
+	 *  small, usual or large group (0 to 2; docs/design/allies.md). The sim says why when it refuses. */
+	bool AskForHelp(const FString& Faction, int32 Tile, bool bSilver, int32 Size);
+	/** Sends a faction's fighters on that map home. */
+	bool SendHelpHome(const FString& Faction, int32 Tile);
+	/** The map help is asked to: the tile of the attack on a settlement, or -1 for the colony. */
+	int32 GetHelpTile() const;
 	/** The tile of a map whose settlement the colony is attacking now: the viewed one first. -1 for none. */
 	int32 GetAssaultTile() const;
 
@@ -146,6 +152,9 @@ private:
 	colony::Entity Negotiator = colony::kNoEntity;
 	// The trader kind picked for each faction's caravan call (empty: any of theirs).
 	TMap<FString, FString> RequestKinds;
+	/** The group size chosen for each faction's fighters: 0 a few, 1 a group, 2 many. */
+	TMap<FString, int32> HelpSizes;
+	void DrawHelp(const colony::Sim& There, int32 Tile, const std::string& FactionName, float Scale);
 	TMap<FString, int32> Buy;
 	TMap<FString, int32> Sell;
 	TMap<FString, int32> Gift;

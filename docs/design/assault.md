@@ -55,13 +55,12 @@ Razed settlements send nobody.
 
 ## Allies
 
-`AssaultCommand{map, "allies", faction}` while the assault is on asks a faction allied to the colony (`Relation::Ally`) for
-military aid, once per assault: it costs `allyGoodwillCost` (31, RimWorld's, comms-console.md) and a group of
-`allyPoints` (500 to 800, ours) walks in `allyArriveHours` (1) later at the edge the colony attacked from.
-`AssaultArrived` ("allies: X").
+Factions that like the colony can be asked to join the attack, for goodwill or silver: `allies.md` has the prices, how they go home
+and what it costs when their people die. `AssaultCommand{map, "allies", faction}` is the same as asking an ally for a usual group. They
+walk in `allyArriveHours` (1) later at the edge the colony attacked from. `AssaultArrived` ("allies: X").
 
 Allies fight on the player's side: `FighterSystem::setAllies` (set every step from the factions' goodwill, plus factions
-called to this assault whatever their goodwill does after) makes `sideOf` the player's for their pawns, so fighters on both
+that sent people whatever their goodwill does after, short of war) makes `sideOf` the player's for their pawns, so fighters on both
 sides see them as the colony's, the colony's alarm doesn't count them as enemies, and an allied raid squad goes for the
 nearest pawn fighting the player instead of the colony's people. Not saved: it is made again each step.
 

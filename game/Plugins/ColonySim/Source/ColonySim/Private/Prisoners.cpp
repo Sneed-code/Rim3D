@@ -228,7 +228,7 @@ bool PrisonerSystem::capturable(Entity pawn) const {
     }
     const Health& health = reg.get<Health>(pawn);
     const FactionId side = fighters_.factionOf(pawn);
-    return health.downed && !health.dead && side != kPlayerFaction && side != kWildFaction && !things_.registry().all_of<Visitor>(pawn);
+    return health.downed && !health.dead && !fighters_.alliedWithPlayer(side) && side != kWildFaction && !things_.registry().all_of<Visitor>(pawn);
 }
 
 bool PrisonerSystem::cellEnclosed(CellPos cell) const {

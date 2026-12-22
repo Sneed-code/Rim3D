@@ -668,7 +668,7 @@ void CommanderSystem::adoptRaids() {
         const bool assaults = squad.strategy == RaidStrategy::Assault ||
                               (squad.strategy == RaidStrategy::Siege && squad.siege.stage == SiegeStage::Assault);
         if (!assaults || squad.started < rules_.raidMin || squad.state == SquadState::Rout || !squad.hasTarget || squad.hasBreach ||
-            commandsRaid(squad.id) || std::binary_search(state_.without.begin(), state_.without.end(), squad.side)) {
+            squad.standDown || commandsRaid(squad.id) || std::binary_search(state_.without.begin(), state_.without.end(), squad.side)) {
             continue;
         }
         Army army;

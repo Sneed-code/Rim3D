@@ -90,9 +90,7 @@ struct AssaultRules {
     float reinforceMinHours = 2.0f;
     float pointsPerDefender = 130.0f;  // a gunner's raid points (settlements.md)
     float reinforceStrength = 0.5f;    // a group is worth this share of the garrison's points
-    float allyGoodwillCost = 31.0f;    // military aid (comms-console.md)
-    float allyPoints[2] = {500.0f, 800.0f};
-    float allyArriveHours = 1.0f;
+    float allyArriveHours = 1.0f;      // those asked for help (allies.md)
     static AssaultRules read(const DefDatabase& defs);
 };
 

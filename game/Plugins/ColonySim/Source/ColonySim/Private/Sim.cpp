@@ -44,6 +44,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
+#include "ColonySim/Allies.h"
 #include "ColonySim/Commander.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
@@ -628,6 +629,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (raids_) {
             raids_->hurt(victim, attacker);
         }
+        if (allies_) {
+            allies_->hurt(victim, attacker);
+        }
     });
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
@@ -657,6 +661,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     trade_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     raids_->setTraitPoints(scenarioTraitPoints());
     trade_->setTraitPoints(scenarioTraitPoints());
+    allies_ = std::make_unique<AllySystem>(*things_, map_, *health_, *fighters_, *raids_, *commander_, *trade_, *defs_, time_, rng_);
+    allies_->setEventLog(&events_);
+    allies_->setHomeFinder([this](const std::string& faction, int& tiles, int& edge) { return nearestHome(faction, tiles, edge); });
     landing_ = std::make_unique<LandingSystem>(*things_, map_, *plants_, *defs_, time_, rng_);
     aircraft_ = std::make_unique<AircraftSystem>(*things_, *combat_, *defs_, rng_);
     // Flying machines (docs/design/aircraft.md): they keep over the highest ground, roof, wall top or rock top; they
@@ -946,7 +953,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     pawnCarrier_->setRules(pawnCarryRulesFrom(*defs_));
     pawnCarrier_->setPrisoners(prisoners_.get());
     pawnCarrier_->setOwnSide([this](Entity pawn) {
-        return fighters_->factionOf(pawn) == kPlayerFaction && !things_->registry().all_of<Prisoner>(pawn);
+        return fighters_->sideOf(pawn) == kPlayerFaction && !things_->registry().all_of<Prisoner>(pawn);
     });
     pawnCarrier_->setBusyCheck([this](Entity body) {
         const entt::registry& reg = things_->registry();
@@ -1012,6 +1019,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     defense_->setEventLog(&events_);
     defense_->setFuel(&jobs_->fuel());
     defense_->setAnimals(animals_.get());
+    defense_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
     defense_->setBeforeDestroy([this](Entity thing) {
         jobs_->forget(thing);
         raids_->forget(thing);
@@ -1027,6 +1035,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return pitchedRoofs_ != nullptr && pitchedRoofs_->coverAt(x, y, level, roofLevel, roofZ);
     });
     artillery_->setEventLog(&events_);
+    artillery_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
     artillery_->setFuel(&jobs_->fuel());
     raids_->setSiegeParts(construction_.get(), artillery_.get(), &jobs_->fuel());
     fieldCare_ = std::make_unique<FieldCare>(*things_, map_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_);
@@ -1036,6 +1045,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_->setBiome(biome_);
     letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
+    loot_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
     narrator_->setWorker("ResourcePodCrash", [this](IncidentFiring& f) {
         // Lands near the colony: the middle of the player's colonists, else of the map.
         float sx = 0.0f;
@@ -1706,7 +1716,7 @@ Sim::KillSide Sim::killSideOf(Entity pawn) const {
     }
     const Faction* faction = reg.try_get<Faction>(pawn);
     const FactionId side = faction != nullptr ? faction->id : kPlayerFaction;
-    if (side == kPlayerFaction) {
+    if (fighters_->alliedWithPlayer(side)) {
         return KillSide::Friendly;
     }
     if (const Animal* animal = reg.try_get<Animal>(pawn)) {
@@ -2389,6 +2399,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* ally = std::get_if<AllyCommand>(&command)) {
+        std::string why;
+        Sim* there = ally->map < 0 ? this : otherMap(ally->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->allyCommand(*ally, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* army = std::get_if<CommanderCommand>(&command)) {
         std::string why;
         bool ok = true;
@@ -3059,7 +3079,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 }
             }
         }
-    } else if (const auto* schedule = std::get_if<SetScheduleCommand>(&command)) {
+    }
+    // A command is one kind only, so a second chain runs just the same (MSVC's limit on nested else-ifs again).
+    if (const auto* schedule = std::get_if<SetScheduleCommand>(&command)) {
         if (!jobs_->setSchedule(schedule->pawn, schedule->hour, schedule->kind, error)) {
             commandFailed(id, error);
         } else {
@@ -3825,6 +3847,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
         { SimLap lap(profile_, "raids"); raids_->step(); }
         stepAssault();  // a settlement's defenders under attack (docs/design/assault.md): after the raids, before the fighters
+        { SimLap lap(profile_, "allies"); allies_->step(); }  // those who came to help (docs/design/allies.md)
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
     {
@@ -3996,6 +4019,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    allies_->settle(events_);  // how those who came to help were treated
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
@@ -5108,6 +5132,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (view.category == ThingCategory::Pawn) {
             view.faction = fighters_->factionOf(entity);
+            view.ally = view.faction != kPlayerFaction && fighters_->alliedWithPlayer(view.faction);
         }
         if (reg.all_of<Animal>(entity)) {
             view.lifeStage = animals_->lifeStage(entity);
@@ -5735,6 +5760,7 @@ uint64_t Sim::stateHash() const {
     raids_->hashState(h);
     squads_->hashState(h);
     commander_->hashState(h);
+    allies_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
