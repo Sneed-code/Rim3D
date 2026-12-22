@@ -712,7 +712,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setPrisoners(prisoners_.get());
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
-    quests_->setJoinMaker([this](CellPos cell, uint64_t seed) { return makeJoiner(cell, seed); });
+    // Whoever joins walked here through this weather, as raiders and traders do.
+    quests_->setJoinMaker([this](CellPos cell, uint64_t seed) {
+        const Entity pawn = makeJoiner(cell, seed);
+        dressForCold(pawn);
+        return pawn;
+    });
     quests_->setResearchDone([this](const std::string& project) { return research_->isDone(project); });
     // The main story (docs/design/story.md): the scenario names its first chapter.
     if (const Def* scenario = settings_.scenario.empty() ? nullptr : defs_->find("Scenarios", settings_.scenario)) {
@@ -1040,7 +1045,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     nature_ = std::make_unique<NatureEvents>(*narrator_, *raids_, *defs_, time_, map_, *things_, *plants_, *animals_, *husbandry_,
                                              *health_, settings.seed);
-    nature_->setColonistMaker([this](CellPos cell, uint64_t seed) { return joinColonist(cell, seed); });
+    nature_->setColonistMaker([this](CellPos cell, uint64_t seed) {
+        const Entity pawn = joinColonist(cell, seed);
+        dressForCold(pawn);
+        return pawn;
+    });
     weather_->setConditions([this](int64_t seconds) { return nature_->temperatureOffset(seconds); },
                             [this]() { return nature_->skyFactor(); });
     lights_->setSkyFloor([this]() { return nature_->skyFloor(); });
@@ -1441,8 +1450,8 @@ Entity Sim::makeJoiner(CellPos cell, uint64_t seed) {
     // Joiners can be of any race (GeneRules joinerLineageWeights); the player and the first colonists are human.
     giveLooks(pawn, seed, colonist.female, joinerLineage(seed));
     things_->registry().emplace<Colonist>(pawn, std::move(colonist));
-    giveNocturnalSchedule(pawn);
     dressJoiner(pawn, seed);
+    giveNocturnalSchedule(pawn);
     return pawn;
 }
 
@@ -3939,6 +3948,13 @@ void Sim::setOutdoorOverride(std::optional<float> celsius) {
 // RimWorld dresses raiders and visitors for the weather they walk into: until the coldest hour of the next two days is safe,
 // a warm coat, a hat and trousers of cloth where it wears nothing as warm. Armour stays on.
 void Sim::dressForCold(Entity pawn) {
+    if (pawn == kNoEntity) {
+        return;
+    }
+    if (const Colonist* who = things_->registry().try_get<Colonist>(pawn);
+        who != nullptr && std::any_of(who->traits.begin(), who->traits.end(), [](const TraitRecord& trait) { return trait.def == "Nudist"; })) {
+        return;
+    }
     float coldest = outdoorTemperature();
     if (!outdoorOverride_) {
         for (int64_t hour = 1; hour <= 48; ++hour) {
