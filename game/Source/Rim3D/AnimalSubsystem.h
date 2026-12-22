@@ -100,6 +100,11 @@ struct FSimAnimalModel
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
 	FVector RideHandM = FVector::ZeroVector;
+	/** Its saddle and harness (`tack` in the art table, tools/animals/tack.py), drawn on the body's pose: near, middling and
+	 *  far off, and the reins in the rider's hands or lying on the neck. Null for one without. */
+	TObjectPtr<USkeletalMesh> Tack[3];
+	TObjectPtr<USkeletalMesh> ReinsHeld;
+	TObjectPtr<USkeletalMesh> ReinsRest;
 	/** Speeds (cm/s) it breaks into a trot (a `Trot` clip, `trotFrom`, `trotCm`) and a gallop (`gallopFrom`). */
 	float TrotFrom = 0.0f;
 	float TrotClipSpeed = 300.0f;
@@ -181,6 +186,8 @@ private:
 	/** The model of that name, loaded on first use; null if it isn't imported (the log says so once). */
 	const FSimAnimalModel* LoadModel(FName ModelName);
 	void AssignDetail(const FVector& CameraLocation);
+	/** Its saddle, bridle and reins, and (for a model without `rider`) where the saddle says its rider sits. */
+	void LoadTack(const FString& Name, FSimAnimalModel& Model);
 
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimAnimalActor>> Animals;
@@ -195,6 +202,8 @@ private:
 	TSet<FName> Recentred;
 	/** `rider`, `trotFrom`, `trotCm` and `gallopFrom` by model (only those fields are set). */
 	TMap<FName, FSimAnimalModel> ImportRides;
+	/** Models with `tack`. */
+	TSet<FName> ImportTacks;
 	/** `sizeFix` by model. */
 	TMap<FName, float> SizeFixes;
 	/** Models already in Unreal's format (Fab packs): `assets` (mesh and clip object paths by role) and `parts`. */

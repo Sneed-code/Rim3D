@@ -88,6 +88,8 @@ namespace
 	constexpr float WreckLimpTwistDeg = 45.0f;
 	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
 	constexpr float CarcassFreezeAtLatest = 6.0f;      // a carcass still moving after this (s) is frozen as it lies
+	constexpr double TackSwitchCm[] = {900.0, 3500.0};  // a saddle in full, then with fewer triangles, then with very few
+	constexpr double TackReinsCm = 5000.0;             // reins are thinner than a pixel beyond this
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
 }
 
@@ -491,6 +493,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		bRideBackSet = false;
 	}
+	UpdateTack(Bridge, Now);
 
 	// Animation runs at the game's speed and stops while paused.
 	Body->GlobalAnimRateScale = static_cast<float>(Speed);
@@ -783,6 +786,61 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
 	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+void ASimAnimalActor::WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece)
+{
+	if (!Part)
+	{
+		if (!Piece)
+		{
+			return;
+		}
+		Part = NewObject<USkeletalMeshComponent>(this, PartName);
+		Part->SetupAttachment(Body);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetGenerateOverlapEvents(false);
+		Part->SetCanEverAffectNavigation(false);
+		Part->bUseAttachParentBound = true;
+		Part->SetSkeletalMesh(Piece);
+		Part->RegisterComponent();
+		Part->SetLeaderPoseComponent(Body);
+		return;
+	}
+	if (Piece && Part->GetSkeletalMeshAsset() != Piece)
+	{
+		Part->SetSkeletalMesh(Piece);
+		Part->SetLeaderPoseComponent(Body, true);  // its bones are found again by name for the new mesh
+	}
+	if (Part->IsVisible() != (Piece != nullptr))
+	{
+		Part->SetVisibility(Piece != nullptr);
+	}
+}
+
+void ASimAnimalActor::UpdateTack(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	const bool bWorn = Model.Tack[0] && (Now.tacked || Now.mountedBy != colony::kNoEntity) && Detail != ESimAnimalDetail::Hidden;
+	if (!bWorn)
+	{
+		WearTack(TackPart, TEXT("Tack"), nullptr);
+		WearTack(ReinsPart, TEXT("Reins"), nullptr);
+		return;
+	}
+	// Nearer or further with a little slack, so it doesn't flicker between two at the edge.
+	while (TackLevel < 2 && TackDistance > TackSwitchCm[TackLevel] * 1.08)
+	{
+		++TackLevel;
+	}
+	while (TackLevel > 0 && TackDistance < TackSwitchCm[TackLevel - 1] * 0.92)
+	{
+		--TackLevel;
+	}
+	WearTack(TackPart, TEXT("Tack"), Model.Tack[TackLevel] ? Model.Tack[TackLevel].Get() : Model.Tack[0].Get());
+	// The reins: in its rider's hands, or let lie on its neck by one that climbs on or off or has both hands on a gun.
+	const colony::ThingView* Rider = Now.mountedBy != colony::kNoEntity ? Bridge.GetCurrentSnapshot().find(Now.mountedBy) : nullptr;
+	const bool bHeld = Rider && Rider->climbing == 0 && !Rider->downed && !Rider->dead && GetWorld() && !RideDraw::HasGunUp(*GetWorld(), Bridge, *Rider);
+	WearTack(ReinsPart, TEXT("Reins"), TackDistance > TackReinsCm ? nullptr : bHeld ? Model.ReinsHeld.Get() : Model.ReinsRest.Get());
 }
 
 bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const

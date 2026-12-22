@@ -56,6 +56,11 @@ public:
 	void UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, float DeltaTime, int32 Speed);
 
 	void SetDetail(ESimAnimalDetail InDetail);
+	/** How far the camera is (cm), for how finely its saddle is drawn. */
+	void SetTackDistance(double DistanceCm) { TackDistance = DistanceCm; }
+	/** Its saddle and its reins now, null while it wears none (docs/design/riding.md "Tack"). */
+	USkeletalMeshComponent* GetTack() const { return TackPart; }
+	USkeletalMeshComponent* GetReins() const { return ReinsPart; }
 
 	colony::Entity GetThing() const { return Thing; }
 	ESimAnimalDetail GetDetail() const { return Detail; }
@@ -117,6 +122,17 @@ private:
 	 *  rider. */
 	FTransform RideBack = FTransform::Identity;
 	bool bRideBackSet = false;
+	/** Its saddle and bridle, and its reins: made when it is first saddled. */
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> ReinsPart;
+	double TackDistance = 0.0;
+	int32 TackLevel = 0;
+	/** Saddles and unsaddles it as the sim says, with the reins in its rider's hands or on its neck. */
+	void UpdateTack(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	/** Draws a piece of tack on the body's pose (none: takes it off). */
+	void WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece);
 	void UpdateRideBack(float GameDelta);
 	bool bPoseSet = false;
 	float ArtScale = 1.0f;

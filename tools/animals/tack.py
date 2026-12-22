@@ -4,9 +4,9 @@
 
 Builds the tack straight onto the animal's own body (rays find its skin), skins it to the animal's bones, bakes scanned
 leather, cloth, rope and metal (ambientCG and Poly Haven, CC0) with wear into one set of maps, and writes
-assets/raw/tack/<Model>_Tack.glb: the animal's skeleton with the mesh `Tack` (saddle and bridle), `Tack_ReinsHeld` (reins
-up in the rider's hands), `Tack_ReinsRest` (reins lying on the neck, both hands on a gun), and `Tack_Mid` and `Tack_Far`
-(the saddle with fewer triangles).
+assets/raw/tack/<Model>_<piece>.glb, each on the animal's skeleton: `Tack` (saddle and bridle, with the maps they all
+share), `Tack_ReinsHeld` (reins up in the rider's hands), `Tack_ReinsRest` (reins lying on the neck, both hands on a gun),
+and `Tack_Mid` and `Tack_Far` (the saddle with fewer triangles).
 What is worn and where is `tack` on the model's entry in assets/animal_art.json. Metres; the animal faces -Y, its left is +X.
 """
 import json
@@ -1595,10 +1595,16 @@ def main():
         bpy.data.actions.remove(a)
     for b in beast.arm.pose.bones:
         b.matrix_basis = Matrix()
-    out = os.path.join(folder, model + "_Tack.glb")
-    bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=False, export_yup=True, export_tangents=False,
-                              export_image_format="JPEG", export_image_quality=90)
-    print("TACK wrote", out, os.path.getsize(out))
+    # One file a piece, so the game's import never merges them; only the first one carries the pictures.
+    for o in objects:
+        first = o is objects[0]
+        for q in bpy.data.objects:
+            q.select_set(q is o or q is beast.arm)
+        out = os.path.join(folder, "%s_%s.glb" % (model, o.name))
+        bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, export_animations=False, export_yup=True,
+                                  export_tangents=False, export_materials="EXPORT" if first else "NONE",
+                                  export_image_format="JPEG", export_image_quality=90)
+        print("TACK wrote", out, os.path.getsize(out))
 
 
 main()

@@ -46,6 +46,9 @@ namespace
 		int32 SeatsMissing = 0;
 		float MostTwist = 0.0f;
 		int32 GunUp = 0;
+		int32 Climbs = 0;
+		int32 TackSeen = 0;
+		int32 ReinsSeen = 0;
 	};
 }
 
@@ -71,7 +74,7 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		const colony::ThingView* View = Bridge()->GetCurrentSnapshot().find(Who);
 		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 		const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(Who) : nullptr;
-		if (!View || !Actor || !RideDraw::Rides(*View))
+		if (!View || !Actor || !RideDraw::Rides(*View) || View->climbing != 0)
 		{
 			return;
 		}
@@ -88,6 +91,15 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		{
 			State->WorstGap = FMath::Max(State->WorstGap, FVector::Dist(Body->GetSocketLocation(TEXT("pelvis")), Seat.Hip));
 		}
+	};
+
+	// The saddle and the reins on the horse this frame.
+	const auto WatchTack = [this, State]()
+	{
+		const USimAnimalSubsystem* Beasts = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+		const ASimAnimalActor* Horse = Beasts ? Beasts->FindAnimal(State->Horse) : nullptr;
+		State->TackSeen += Horse && Horse->GetTack() && Horse->GetTack()->IsVisible() ? 1 : 0;
+		State->ReinsSeen += Horse && Horse->GetReins() && Horse->GetReins()->IsVisible() ? 1 : 0;
 	};
 
 	FPhase Setup;
@@ -164,6 +176,7 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		Bridge()->Submit(Reins);
 		State->TopSpeed = FMath::Max(State->TopSpeed, FVector2D(View->vx, View->vy).Size() * static_cast<float>(colony::kStepsPerRealSecondAt1x));
 		WatchSeat(State->Rider);
+		WatchTack();
 		Aim(State->Rider, 7.0f);
 	};
 	Setup.Verify = [=, this]()
@@ -176,6 +189,10 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		if (State->TopSpeed < 7.0f || State->SeatsSeen == 0)
 		{
 			Fail(FString::Printf(TEXT("riding_gallop: top speed %.1f m/s (wanted 7), %d frames in the saddle"), State->TopSpeed, State->SeatsSeen));
+		}
+		if (State->TackSeen == 0 || State->ReinsSeen == 0)
+		{
+			Fail(FString::Printf(TEXT("riding_gallop: saddle drawn in %d frames, reins in %d (art steps animal-tack and animal-art)"), State->TackSeen, State->ReinsSeen));
 		}
 		if (State->WorstGap > 35.0)
 		{
@@ -229,21 +246,56 @@ void USmokeTestSubsystem::BuildRidingPhases()
 	};
 	Phases.Add(MoveTemp(Shoot));
 
+	// Off the horse, and on again by itself: a clip each time (docs/design/riding.md "Getting on and off").
+	const auto Climbs = [this, State]()
+	{
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Actor = Pawns ? Pawns->FindPawn(State->Rider) : nullptr;
+		return Actor ? Actor->GetRideClimbsPlayed() : 0;
+	};
 	FPhase Down;
 	Down.Name = TEXT("riding_off");
-	Down.WarmupSeconds = 3.0f;
-	Down.MeasureSeconds = 0.5f;
-	Down.OnFrame = [=]() { Aim(State->Rider, 7.0f); };
+	Down.WarmupSeconds = 1.6f;
+	Down.MeasureSeconds = 7.0f;
+	Down.ScreenshotAt = 0.1f;
+	Down.OnFrame = [=]() { Aim(State->Rider, 9.0f); };
 	Down.Verify = [=, this]()
 	{
 		const colony::ThingView* View = Bridge()->GetCurrentSnapshot().find(State->Rider);
-		if (!View || RideDraw::Rides(*View))
+		if (!View || RideDraw::Rides(*View) || View->climbing != 0)
 		{
 			Fail(TEXT("riding_off: still on the horse"));
 		}
-		Bridge()->Submit(colony::ControlPawnCommand{});
+		State->Climbs = Climbs();
+		if (State->Climbs == 0)
+		{
+			Fail(TEXT("riding_off: got off without a clip (MountHorse, DismountHorse in assets/animations.json)"));
+		}
+		std::string Error;
+		if (!const_cast<colony::Sim*>(Bridge()->GetSim())->riding().mount(State->Rider, State->Horse, false, Error, true))
+		{
+			Fail(FString::Printf(TEXT("riding_on: could not get on: %hs"), Error.c_str()));
+		}
 	};
 	Phases.Add(MoveTemp(Down));
+
+	FPhase Up;
+	Up.Name = TEXT("riding_on");
+	Up.WarmupSeconds = 1.6f;
+	Up.MeasureSeconds = 9.0f;
+	Up.ScreenshotAt = 0.1f;
+	Up.OnFrame = [=]() { Aim(State->Rider, 9.0f); };
+	Up.Verify = [=, this]()
+	{
+		const colony::ThingView* View = Bridge()->GetCurrentSnapshot().find(State->Rider);
+		if (!View || !RideDraw::Rides(*View) || View->climbing != 0 || Climbs() <= State->Climbs)
+		{
+			Fail(FString::Printf(TEXT("riding_on: %s, %d clips played"), View && RideDraw::Rides(*View) ? TEXT("on the horse") : TEXT("not on the horse"), Climbs() - State->Climbs));
+		}
+		Notes.Add(FString::Printf(TEXT("riding_on: %d clips played getting off and on"), Climbs()));
+		Bridge()->Submit(colony::ControlPawnCommand{});
+	};
+	Phases.Add(MoveTemp(Up));
 
 	// Everyone by themselves: four on horses, a motorcycle and a buggy with a passenger each, against eight on foot.
 	FPhase Battle;
