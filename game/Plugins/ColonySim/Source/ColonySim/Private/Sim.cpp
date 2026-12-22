@@ -307,7 +307,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
                 placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
             }
         };
-        const bool ruins = procgen_ != nullptr && procgen_->ruins();
+        const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
         if (ruins) {
             roads();  // first, so no wall of a ruin is left standing in one
             procgen_->buildRuins(map_, *things_, *plants_, *floors_, *upperFloors_, *loot_);

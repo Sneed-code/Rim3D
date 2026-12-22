@@ -1,5 +1,13 @@
 # IN — Interiors (Neon Pass 1) Report
 
+## Second pass (Claude, 2026-12-22)
+
+- Rules: chairs stand round tables, every work place keeps a free cell, no picture hangs behind a bookcase, looted and
+  abandoned rooms are ransacked instead of only dirty.
+- `scene_real.py` renders a room at eye level with scanned furniture, floors and walls. Pieces with no free scan (toilet,
+  basin, fridge, counters) are modelled in the script. Wet rooms are tiled to chest height with plaster above.
+- The generator, its rules and tests now live in the game's sim: see `docs/design/procgen.md`.
+
 ## Files written (all under `/work/neon3/IN/out/`)
 - **Docs**: `out/DESIGN.md`, `out/NEW_PIECES.md`, `out/code/integration.md`, `out/REPORT.md`
 - **Data**: `out/data/InteriorRules.json`, `out/data/interior_textures.json`, `out/data/interior_props.json`, `out/data/InteriorNewDefs.json`

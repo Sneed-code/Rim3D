@@ -346,7 +346,7 @@ for p in P["pieces"]:
 
 # ---- street furniture under and on the deck ----------------------------------------------------------------------
 CLOTHS = [plain(f"cloth{i}", c, 0.8, 0, 0, 0.45) for i, c in enumerate(((0.45, 0.06, 0.04), (0.05, 0.16, 0.30), (0.50, 0.33, 0.06), (0.06, 0.24, 0.12), (0.55, 0.50, 0.42)))]
-PAPER = [plain(f"paper{i}", c, 0.7, 0, 5.0 if TIME != "day" else 0.0, 0.5) for i, c in enumerate(((1.0, 0.16, 0.04), (1.0, 0.42, 0.10), (1.0, 0.62, 0.28)))]
+PAPER = [plain(f"paper{i}", c, 0.7, 0, 0.9 if TIME != "day" else 0.0, 0.5) for i, c in enumerate(((1.0, 0.16, 0.04), (1.0, 0.42, 0.10), (1.0, 0.62, 0.28)))]
 FOOD = ["food_apple_01", "food_avocado_01", "food_lime_01", "food_lychee_01", "food_pomegranate_01", "food_kiwi_01"]
 
 
@@ -477,7 +477,7 @@ for q in P["props"]:
     elif n == "CT_P_BladeSign":
         c = r.choice(((1.0, 0.25, 0.12), (0.2, 0.75, 0.6), (1.0, 0.7, 0.25)))
         box((0.75, 0.16, 2.0), (0, 0, 1.0), DARK, 0, 0.02, h)
-        box((0.66, 0.18, 1.9), (0, 0, 1.0), plain(f"sign{c[0]}{c[1]}", c, 0.4, 0, 1.6 if TIME != "day" else 0), 0, 0.01, h)
+        box((0.66, 0.18, 1.9), (0, 0, 1.0), plain(f"sign{c[0]}{c[1]}", c, 0.4, 0, 0.6 if TIME != "day" else 0), 0, 0.01, h)
         for i in range(4):  # abstract glyph strokes, our own marks
             for _ in range(3):
                 box((r.uniform(0.08, 0.4), 0.2, 0.05) if r.random() < 0.6 else (0.05, 0.2, r.uniform(0.1, 0.3)), (r.uniform(-0.14, 0.14), 0, 0.3 + i * 0.46 + r.uniform(-0.1, 0.1)), plain("ink", (0.02, 0.015, 0.012), 0.5), 0, 0, h)
@@ -557,7 +557,7 @@ if fac:
     print("facade", tuple(round(v, 1) for v in fd), flush=True)
     side = Vector((-heading.y, heading.x, 0))
     skins = [A.solid_material(f"bld{i}", T(t), box=3.0, val=v, tint=c) for i, (t, v, c) in enumerate((("concrete_wall_003", .9, (1, .95, .85)), ("concrete_slab_wall", .8, (.9, .95, 1)), ("concrete_wall_006", 1, (1, .86, .72)), ("concrete_panels", .8, (1, 1, 1))))]
-    glow = plain("winlit", (1.0, 0.74, 0.42), 0.4, 0, 2.2 if TIME != "day" else 0)
+    glow = plain("winlit", (1.0, 0.74, 0.42), 0.4, 0, 0.5 if TIME != "day" else 0)
     glass = plain("windark", (0.02, 0.028, 0.035), 0.08)
     trim = plain("wintrim", (0.35, 0.34, 0.32), 0.6)
     roads = [(p["x"], p["y"], p["widthM"]) for p in P["pieces"] if p["kind"] in ("Deck", "Ramp", "ExpansionJoint")]
@@ -621,7 +621,9 @@ if fac:
     for _ in range(400):
         a, q = rr.uniform(-1.1, 1.1), rr.uniform(14, 130)
         v = EYE + (heading * math.cos(a) + side * math.sin(a)) * q
-        if any(math.hypot(v.x - x, v.y - y) < ww / 2 + 4 for x, y, ww in roads) or any(math.hypot(v.x - x, v.y - y) < r2 + 2 for x, y, r2 in done):
+        if any(math.hypot(v.x - x, v.y - y) < ww / 2 + 9 for x, y, ww in roads) or any(math.hypot(v.x - x, v.y - y) < r2 + 2 for x, y, r2 in done):
+            continue
+        if any((abs(v.x - s["points"][0][0]) if abs(s["points"][0][0] - s["points"][-1][0]) < 1 else abs(v.y - s["points"][0][1])) < s["widthM"] / 2 + 1.5 for s in P["streets"]):
             continue
         A.place(rr.choice(trees), (v.x, v.y, gz(v.x, v.y)), rr.uniform(0, 360), rr.uniform(0.35, 0.8))
         done.append((v.x, v.y, 5))

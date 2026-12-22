@@ -1,5 +1,13 @@
 # FJ — Forests & Jungle Beyond Ground Cover (Pass 1 Report)
 
+## Second pass (Claude, 2026-12-22)
+
+- `scene_real.py` renders the generator's own output at eye level with real scans (Megascans plants and floors, Poly Haven
+  trees and bark), in place of the coloured shapes of `preview.py`.
+- Reviewed against photos of lowland rainforest and fixed: layered undergrowth, buttresses and roots that meet the ground,
+  lianas hung between crowns, litter and dead leaves on trails, mist and light by stand.
+- The generator, its rules and tests now live in the game's sim: see `docs/design/procgen.md`.
+
 ## Deliverables (all under `/work/neon3/FJ/out/`)
 
 | File | Purpose |

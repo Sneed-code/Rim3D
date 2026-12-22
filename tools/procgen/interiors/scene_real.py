@@ -712,8 +712,8 @@ for o, _ in tops:
 # ---- damp stains and dust on the floor of dead buildings ---------------------------------------------------------
 # ---- light -----------------------------------------------------------------------------------------------------
 sun_dir = (0.42, 0.62, -0.62) if TIME == "day" else (0.8, 0.5, -0.2)
-s = A.setup_render(WIDTH, WIDTH * 9 // 16, SPP, "kloofendal_48d_partly_cloudy_puresky" if TIME == "day" else "belfast_sunset_puresky", 0.8 if TIME == "day" else 0.5)
-A.sun(sun_dir, 3.2 if TIME == "day" else 0.6, 0.8)
+s = A.setup_render(WIDTH, WIDTH * 9 // 16, SPP, "kloofendal_48d_partly_cloudy_puresky" if TIME == "day" else "belfast_sunset_puresky", 2.2 if TIME == "day" else 0.5)
+A.sun(sun_dir, 8.0 if TIME == "day" else 0.6, 0.8)
 # a jungle garden outside, so windows look onto something
 gm = A.solid_material("yard", A.maps_of(A.ms_dir("wdjkeed")), box=2.0)
 g = Quads("yard", gm)
@@ -724,7 +724,7 @@ if not TOP:
     big = A.ph_model("tree_small_02", split=False) + A.ph_model("jacaranda_tree", split=False)
     for i in range(150):
         side = R.randrange(4)
-        t, q = R.uniform(-4, max(W, D) + 4), R.uniform(1.6, 11)
+        t, q = R.uniform(-4, max(W, D) + 4), R.uniform(2.6, 12)
         x, y = ((t, -q), (t, D + q), (-q, t), (W + q, t))[side]
         if side == 0 and q < 3:
             continue
@@ -747,7 +747,7 @@ for l in P["lights"]:
         continue
     ld = bpy.data.lights.new("lamp", "POINT")
     ld.color = [0.45 * c + 0.55 for c in kelvin(l["kelvin"])]  # the camera's white balance sits near the lamps
-    ld.energy = l["lumens"] / 683 * 40  # watts of a 1/12-efficient lamp, close to the listed lumens in Cycles units
+    ld.energy = l["lumens"] / 683 * (22 if TIME == "day" else 40)  # watts of a 1/12-efficient lamp, close to the listed lumens in Cycles units
     ld.shadow_soft_size = 0.11
     o = bpy.data.objects.new("lamp", ld)
     o.location = (l["position"][0], l["position"][1], min(l["position"][2] - LEVEL * P["spec"]["storeyHeightM"], H - 0.62 - 0.12))
@@ -796,7 +796,7 @@ def pick_camera(kind, eye=1.45, lens=20):
                     d = Vector((px - e.x, py - e.y))
                     ang = abs((math.degrees(math.atan2(d.y, d.x)) - a + 180) % 360 - 180)
                     seen += (ang < 36 and d.length > 1.4)
-                v = far / 27 + 1.1 * seen - 6 * max(0, 1.0 - near)
+                v = far / 27 + 1.1 * seen - 6 * max(0, 1.7 - near)
                 if v > best[0]:
                     best = (v, (e.x, e.y, eye, e.x + math.cos(math.radians(a)) * 4, e.y + math.sin(math.radians(a)) * 4, eye - 0.5, lens))
     print("CAM", ",".join(f"{v:.2f}" for v in best[1]), flush=True)

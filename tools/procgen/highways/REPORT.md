@@ -1,5 +1,12 @@
 # HW — Highway Ramps & Elevated Roads Report (Neon Pass 1)
 
+## Second pass (Claude, 2026-12-22)
+
+- New `HighwayMesh`: decks, parapets and road paint are swept along the real curve, with correct banking, clean ramp merges
+  and flyovers that clear what they cross. Piers sit under their deck. Market stalls stand in rows with an aisle.
+- `scene_real.py` renders at eye level with scanned concrete, asphalt, trees and street furniture.
+- Not in the game yet: goes in together with the city generator.
+
 Procedural elevated-highway, flyover, interchange, ramp, and under-the-bridge life system (`colony::highways`, `hwGen` prefix) extending Thalassa's `astra_tcr` elevated layer (`CT_20`, `CT_21`, `TC_8`) and coordinating cleanly with `StreetDress`.
 
 ---

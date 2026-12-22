@@ -263,6 +263,15 @@ std::vector<RouteMesh> buildRouteMeshes(const HighwayOutput &output, const Highw
             if (onOther(l.x, l.y, l.z, 0.0, true) || onOther(g.x, g.y, g.z, 0.0, true)) f.drop = 0.02;
             frames.push_back(f);
         }
+        // Where a ramp still shares its surface with the other road it lies as flat as that road; it leans into its own curve
+        // over the next 30 m, or its inner edge would stand up through the road beside it.
+        for (std::size_t i = 0U; i < frames.size(); ++i) {
+            double away = 30.0;
+            for (const HwMeshFrame &m : frames) {
+                if (m.drop > 0.0) away = std::min(away, std::fabs(m.chainage - frames[i].chainage));
+            }
+            frames[i].bank *= away / 30.0;
+        }
         if (rt.closedLoop) {
             HwMeshFrame wrap = frames.front();
             wrap.chainage = frames.back().chainage +

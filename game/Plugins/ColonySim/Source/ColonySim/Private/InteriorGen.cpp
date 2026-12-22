@@ -1617,6 +1617,14 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                         if (placedCount >= targetCount) break;
                         const size_t gidx = static_cast<size_t>(interiorGenIdx(sl.fx, sl.fy, w));
                         if (wallDecorOcc[gidx]) continue;
+                        // No picture behind a bookcase.
+                        if (propId.rfind("Painting", 0) == 0 || propId == "WallMirror" || propId == "WallClock") {
+                            const bool hidden = std::any_of(plan.pieces.begin(), plan.pieces.end(), [&](const PlacedPiece& t) {
+                                return t.level == lv && t.mount == MountMode::Floor && t.sizeM.z > 1.2f && sl.fx >= t.cellX &&
+                                       sl.fx < t.cellX + t.footprintW && sl.fy >= t.cellY && sl.fy < t.cellY + t.footprintD;
+                            });
+                            if (hidden) continue;
+                        }
                         wallDecorOcc[gidx] = 1;
                         PlacedPiece p;
                         p.id = static_cast<int>(plan.pieces.size());
