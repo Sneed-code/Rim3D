@@ -3,6 +3,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fire.h"
@@ -711,8 +712,8 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
             !sharable(owners)) {
             continue;
         }
-        // Prison beds are for prisoners and nobody else.
-        if (reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
+        // Prison beds are for prisoners and nobody else, and nobody walks off to sleep in a ruin.
+        if (reg.all_of<Unowned>(candidate) || reg.all_of<PrisonBed>(candidate) != reg.all_of<Prisoner>(pawn)) {
             continue;
         }
         const CellRect rect = footprint.rect();

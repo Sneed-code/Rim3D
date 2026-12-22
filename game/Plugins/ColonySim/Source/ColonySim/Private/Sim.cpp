@@ -6,6 +6,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -293,6 +294,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     placeStockpileAndThings();
     if (!settings_.scenario.empty()) {
         startScenario();
+    }
+    if (!settings_.world.visit) {
+        sites_->placeOwn();  // after the landing and what the story put down; a visited tile's come with makeOtherMap
     }
     animals_->populate(settings_.wildAnimals);  // after the colonists, so no herd starts on top of them
     rooms_->noteBedOwners();
@@ -895,6 +899,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
+    sites_ = std::make_unique<SiteSystem>(*this);
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
@@ -3608,6 +3613,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
+    { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
@@ -4786,6 +4792,28 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
+    out.sites.clear();
+    for (const Site& site : sites_->sites()) {
+        if (!site.stocked) {
+            continue;  // nobody has been near it: the player doesn't know of it
+        }
+        SiteView view;
+        view.key = site.key;
+        view.kind = site.kind;
+        const Def* siteDef = defs_->find("SiteKinds", site.kind);
+        view.label = siteDef != nullptr ? siteDef->label() : site.kind;
+        view.rect = site.rect;
+        view.entrance = site.entrance;
+        view.entered = site.entered;
+        view.cleared = site.cleared;
+        view.clues = static_cast<int>(site.clues.size());
+        for (const SiteClue& clue : site.clues) {
+            if (clue.read) {
+                view.read.push_back(clue.title.empty() ? clue.text : clue.title + ". " + clue.text);
+            }
+        }
+        out.sites.push_back(std::move(view));
+    }
     out.quests.clear();
     for (const Quest& quest : quests_->state().quests) {
         QuestView view;
@@ -5028,6 +5056,7 @@ uint64_t Sim::stateHash() const {
     caravans_->hashState(h);
     outland_->hashState(h);
     pods_->hashState(h);
+    sites_->hashState(h);
     hashOtherMaps(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
     for (const ShuttleTrip& t : shuttleTrips_) {
@@ -5314,6 +5343,9 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<CoreTaken>(e)) {
             h.add(static_cast<uint64_t>(0x436f7265ULL));
+        }
+        if (reg.any_of<SiteStock, SitePost>(e)) {
+            h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }
         if (const ForcedWork* forced = reg.try_get<ForcedWork>(e)) {
             simHashCell(h, forced->anchor);

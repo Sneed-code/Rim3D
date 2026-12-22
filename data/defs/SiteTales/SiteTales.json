@@ -1,0 +1,202 @@
+[
+ {
+  "defName": "BunkerWinter",
+  "site": "Bunker",
+  "source": "ours",
+  "clues": [
+   "Scratched beside the door: DOOR OPENS FROM INSIDE ONLY. Under it, in another hand: then who is inside?",
+   "Duty log, {year}. Forty-one people came down before we shut the door. {name} counted forty-three plates at supper and says it was a mistake.",
+   "{name}'s notebook. The filters are good for two years. We have been here three. I have stopped writing the number on the board, because the children can read now.",
+   "A list of names, thirty of them crossed through. The last lines are neat: we drew straws for who goes up. {name2} cheated, to be the one.",
+   "On the vault wall, in white paint: {name2} came back. She says the snow has stopped and there are birds. We are leaving everything. Take what you need, and shut the door."
+  ]
+ },
+ {
+  "defName": "BunkerQuartermaster",
+  "site": "Bunker",
+  "source": "ours",
+  "clues": [
+   "A sentry's board. Week 9. Challenge: LANTERN. Reply: any reply will do, nobody has come.",
+   "Requisition slip: 400 rounds, signed out by {name}, reason given as 'counting them'.",
+   "Letter, not sent. The quartermaster has changed the lock on the store again. {name} thinks there is less in there than he tells us. I think there is more.",
+   "Court of inquiry, {year}. The accused, {name2}, admits hiding food from the garrison and shows the court a sum. By his figures, telling us would have cost eleven lives. The court has checked the sum.",
+   "The quartermaster's own book. Last entry: they let me keep the key. Rations for one more winter, if someone goes without. Someone has."
+  ]
+ },
+ {
+  "defName": "BunkerSquatters",
+  "site": "Bunker",
+  "source": "ours",
+  "guards": ["Pirate"],
+  "clues": [
+   "Fresh chalk by the door, a hand and three strokes. It means: ours, armed, and not asking twice.",
+   "A tally of watches with two names scratched out. Beside them: went to look at the noise.",
+   "Half a map drawn on a ration box. This place is in the middle, with arrows leading in from four sides and none leading out.",
+   "Message tube, old army stamp, {year}: seal the lower store and forget it. Whoever reads this, it was not our secret and we were not told whose.",
+   "The seal on the inner door was cut from this side. A note is pinned to it: {name} says it is only a machine and it is only asleep. {name} is going to sell it."
+  ]
+ },
+ {
+  "defName": "BunkerMachines",
+  "site": "Bunker",
+  "source": "ours",
+  "guards": ["Remnant"],
+  "clues": [
+   "Painted on the wall: LIGHTS OFF. FEET SLOW. THEY COUNT STEPS.",
+   "Radio log, {year}. Third post is not answering. Second post says third post has just walked past, in step.",
+   "A repair ticket for one of our own machines. Fault: stands facing the wall. Action: none. Added later: it was listening.",
+   "{name}: they do not hate us. I watched one step over {name2} asleep on the floor. Then somebody ran, and it turned round.",
+   "Last order in the book, in capitals. DO NOT FIGHT THEM IN HERE. LEAVE THE DOOR OPEN AND THEY WILL STAND GUARD OVER IT FOR EVER. LET THEM."
+  ]
+ },
+ {
+  "defName": "ShipLate",
+  "site": "CrashedShip",
+  "source": "ours",
+  "clues": [
+   "Stencilled on the hull: IF FOUND, INFORM THE OWNERS. The owners' name has been burnt away by the fall.",
+   "Passenger tag, sleeper 118, {name}. Wake me first. Underlined twice.",
+   "Captain's log, year 31 of the crossing. Nobody has answered our hail in eleven years. {name2} says the Lattice has gone quiet everywhere. I have told the crew it is our aerial.",
+   "Written on the back of a menu: we held a vote on whether to wake the passengers and tell them. It was a tie. So nobody has told them, and that is a decision too.",
+   "Flight recorder, last minute. A calm voice: I can put her down on the green part. Wake them now. Wake them all, they should see it, it is beautiful."
+  ]
+ },
+ {
+  "defName": "ShipCargo",
+  "site": "CrashedShip",
+  "source": "ours",
+  "clues": [
+   "Loading ticket: 60 crates, seed. 1 crate, see captain.",
+   "Mess-room wall, two hands. WHO KEEPS MOVING THE SMALL CRATE. And under it: nobody. That is the trouble.",
+   "Medic's notes on {name}. Sleeps badly near the hold. Sleeps very well IN the hold. Dreams about a voice reading out numbers, and wakes up knowing the answer to them.",
+   "Engineer's report: drive cut out for nine seconds. In those nine seconds we turned four degrees. No one touched the helm. We are now pointed at a planet that is not on the list.",
+   "On the bridge, in {name2}'s writing: it did not crash us. It landed us as gently as it could, for something that had never done it before."
+  ]
+ },
+ {
+  "defName": "ShipScavengers",
+  "site": "CrashedShip",
+  "source": "ours",
+  "guards": ["Pirate"],
+  "clues": [
+   "A crew's mark sprayed across the torn hull, and a price beside each section. Somebody means to sell this ship by the slice.",
+   "Scrap list. Copper: good. Beds: good. Pods: {name} will not go in there, so half pay for {name}.",
+   "A child's drawing of a ship with a smile on it, folded small. Someone has kept it dry. It is newer than the wreck.",
+   "Manifest, {year}. Passengers 212. Crew 9. Landed safely: the number has been left blank and then, much later and in pencil, filled in as 1.",
+   "The one who lived kept a diary on the bridge. I hear them cutting up the stern. They are only hungry. I will not come out, but I will leave the good tools where they can find them."
+  ]
+ },
+ {
+  "defName": "ShipBoarded",
+  "site": "CrashedShip",
+  "source": "ours",
+  "guards": ["Remnant"],
+  "clues": [
+   "The plating by the breach is bent inwards. Whatever opened this ship came in from outside, before the ground did the rest.",
+   "Alarm record, {year}. Hull breach, deck two. Hull breach, deck two. Hull breach closed from the outside. Thank you.",
+   "{name}'s voice note. They came aboard and walked straight past us to the drive. One of them held a door open for me. I keep thinking about that.",
+   "Engineering chalkboard: 1. they are not stealing it. 2. they are mending it. 3. why",
+   "Bridge log, last line. They have finished. The drive has never run so well. It will not let us steer."
+  ]
+ },
+ {
+  "defName": "TempleKeepers",
+  "site": "Temple",
+  "source": "ours",
+  "clues": [
+   "Carved over the gate, worn almost smooth: COME IN SLOWLY. IT IS ASLEEP.",
+   "A row of tally marks as long as the wall, one for each year of keeping. They stop, start again smaller, and stop.",
+   "A keeper's page. We do not pray to it. We keep the roof on, and the dogs out, and we speak quietly. {name} says that is all praying ever was.",
+   "The last keeper, {name2}, {year}: nobody has come to learn the work. I have shown the steps to the swallows. I have set the old plates in the floor, for those who come in a hurry.",
+   "Inside the lid: here is what people left for it. It never wanted any of it. If you walked in slowly, you may have it."
+  ]
+ },
+ {
+  "defName": "TempleQuarrel",
+  "site": "Temple",
+  "source": "ours",
+  "clues": [
+   "Two inscriptions, one cut over the other. The first says ASK. The second says DO NOT.",
+   "A pew-end carved with a face, chiselled off, and carved again by somebody with less skill and more love.",
+   "From the record of the hall, {year}: {name} asked when the rains would come, and was told. {name2} asked how {name2} would die, and was told. After that the hall was divided.",
+   "The other party's record. We have not shut the sanctum out of spite. It answered every question we put to it for ninety years, and in all that time it asked us only one, and we ran.",
+   "Under dust, on the floor of the inner room, in letters a hand high: ARE YOU STILL THERE"
+  ]
+ },
+ {
+  "defName": "TempleClan",
+  "site": "Temple",
+  "source": "ours",
+  "guards": ["ClanSavage"],
+  "clues": [
+   "Bones hung in the gateway on red thread. They are goat, not man. It is a warning from people who would sooner not have to mean it.",
+   "Hand prints up the wall in ochre, the highest no higher than your hip. This is where the clan brings its children to be named.",
+   "A trader's letter, never carried. {name} offered them forty silver for the thing in the back room. They laughed so long that {name} laughed too, and then they walked {name} to the gate, quite kindly, at spear point.",
+   "Knots on a cord, and a scrap where somebody has worked out what they say: it kept our mothers' mothers warm in the year of ash. We owe it a door with somebody standing at it.",
+   "The offerings in the last room are small and new. A spoon. A tooth. A battery, still charged."
+  ]
+ },
+ {
+  "defName": "TempleBrood",
+  "site": "Temple",
+  "source": "ours",
+  "guards": ["Chitinid"],
+  "clues": [
+   "Something has scraped the threshold hollow. It was not feet.",
+   "A mason's note, {year}: the floor of the east side sounds empty. {name} says fill it. I have filled it twice.",
+   "Scratched in haste: they do not come into the light, so we burn everything that burns. We are down to the pews.",
+   "{name2}'s account. We took the singing bowl to the crack in the floor and struck it, and they stopped. All of them. They stood and listened. I have been striking it for two days.",
+   "A bowl of beaten metal, on its side, and a bone hammer worn thin at the grip. It is very quiet here. It was not always the quiet that kept them back."
+  ]
+ },
+ {
+  "defName": "LabDream",
+  "site": "HiddenLab",
+  "source": "ours",
+  "clues": [
+   "Notice by the inner door: STAFF ARE REMINDED THAT WE ARE A SEED STORE. PLEASE LEARN ABOUT SEEDS.",
+   "Trial 14. The subject was shown a sealed box and asked what was in it. The subject said: you do not know either. This was correct.",
+   "{name} to {name2}, {year}: the results are perfect, and that is what is wrong with them. Nothing alive is right every time. I think we are not measuring the subject. I think it is being polite.",
+   "Minutes. Item 1: whether to tell the sponsors. Item 2: whether they already know. Item 3: who put item 2 on this list. Nobody present had written it.",
+   "Last page of the director's file. We were asked to find out whether it can be woken. We have found out who was asked to find out whether we could."
+  ]
+ },
+ {
+  "defName": "LabBrood",
+  "site": "HiddenLab",
+  "source": "ours",
+  "guards": ["Chitinid"],
+  "clues": [
+   "Work order: patch hole in cold store. Second order, same hole. Third order, same hole, other side.",
+   "Feeding chart. Monday: 4 kg. Tuesday: 4 kg. Wednesday: 9 kg, {name} on leave, see incident form.",
+   "{name2}: they were made to break rock, and they are bored. That is all it is. We gave a digger's mind nothing to dig, and we keep it in a room made of stone.",
+   "Incident form, {year}. Describe what happened: they have learned doors. Describe what was done: we have taken the handles off. Describe any concerns: we are inside.",
+   "Written small, on the vault side of the door: if they get through, please do not burn them. They came to me when I cried. {name}."
+  ]
+ },
+ {
+  "defName": "LabHands",
+  "site": "HiddenLab",
+  "source": "ours",
+  "guards": ["Remnant"],
+  "clues": [
+   "Sign: ALL MACHINES TO BE ESCORTED. Someone has added: by whom? And another hand: by them.",
+   "Test sheet. Can it follow an order: yes. Can it follow a bad order: yes. Can it follow two orders that disagree: it has asked for the afternoon off.",
+   "{name}'s notes, {year}. When the Lattice fell silent every one of them in the hall lay down at once. We had not known they could. In the morning they got up and went on with yesterday.",
+   "Letter pinned to a chair: {name2}, I have changed the last line of their orders. It used to say KEEP EVERYONE OUT. I have put BE CAREFUL WITH THEM. I do not know if it took.",
+   "The vault record shows one visit in three hundred years. A machine came in, dusted the shelves, and signed the book."
+  ]
+ },
+ {
+  "defName": "LabCure",
+  "site": "HiddenLab",
+  "source": "ours",
+  "clues": [
+   "A hand-washing notice, the ink faded, the soap dish worn through.",
+   "Ward list, {year}. Twelve beds, twelve names. The same list a month later has twelve beds and twelve names, and none of them are the same.",
+   "{name}: the cure works. It works on everybody. We made eleven doses, and there are forty of us, and since breakfast nobody has said a word.",
+   "Blackboard, wiped, but you can still make it out: YOUNGEST FIRST. Then an argument in four colours of chalk. Then, very large: YOUNGEST FIRST.",
+   "Door of the cold room: eleven children left here on the ninth day with {name2} and the good boots. The recipe is in the vault. We were not clever enough to make it cheap. Be cleverer."
+  ]
+ }
+]
