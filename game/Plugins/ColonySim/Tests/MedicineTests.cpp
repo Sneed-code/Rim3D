@@ -419,10 +419,14 @@ TEST_CASE("Medicine: nobody walks to the downed beside a brood mound, and they d
     medDownBleeding(sim, patient);
     sim.step();
     MED_REQUIRE(sim.health().urgentlyNeedsTending(patient));
+    sim.things().spawn("MealSurvivalPack", CellPos{14, 14, 0}, 5);
+    MED_REQUIRE(sim.things().registry().all_of<Needs>(patient));
+    sim.things().registry().emplace_or_replace<Colonist>(patient);
+    sim.things().registry().get<Needs>(patient).food = 0.05f;  // nor to feed it
     CHECK(sim.jobs().tooRiskyToReach(doctor, patient));
     CHECK_FALSE(sim.jobs().tooRiskyToReach(patient, patient));
     MedLog log;
-    const auto went = [&] { return log.job(JobType::TendPatient, doctor) != nullptr || log.job(JobType::Rescue, doctor) != nullptr; };
+    const auto went = [&] { return log.job(JobType::TendPatient, doctor) != nullptr || log.job(JobType::Rescue, doctor) != nullptr || log.job(JobType::FeedPatient, doctor) != nullptr; };
     CHECK_FALSE(medRunUntil(sim, log, 200, went));
     sim.things().destroy(mound);
     CHECK(medRunUntil(sim, log, 200, went));
