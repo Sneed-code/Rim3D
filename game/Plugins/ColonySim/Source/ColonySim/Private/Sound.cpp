@@ -615,11 +615,9 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 p.delay = 0.7f;
                 out.push_back(p);
             }
-            // A building with its own breaking sound (`visual.sound.wrecked`: a lamp head bursting, a shelter's glass, a
-            // hydrant), played at its middle; others stay with what the blast or blow already made.
-            const Def* wrecked = soundDef(db, e.def);
-            const std::string own = wrecked != nullptr ? soundSlot(*wrecked, "wrecked") : std::string();
-            if (!own.empty() && db.find("SoundCues", own) != nullptr) out.push_back(soundAt(own.c_str(), e.x, e.y, e.z));
+            // A street prop's own breaking sound (`visual.sound.wrecked`: a lamp head bursting, a shelter's glass, a
+            // hydrant), played at its middle.
+            if (const std::string own = soundSlot(*wrecked, "wrecked"); !own.empty() && db.find("SoundCues", own) != nullptr) out.push_back(soundAt(own.c_str(), e.x, e.y, e.z));
             break;
         }
         case EventType::ShieldBlocked:
