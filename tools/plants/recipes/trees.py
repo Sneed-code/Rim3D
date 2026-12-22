@@ -36,7 +36,9 @@ def tree(b, r, h, R, clear, rx, rz, atlas, spray, bark, pads=26, points=1100, pe
     h total height, R trunk radius above the flare, clear height of the first branches, rx/rz crown radius and half-depth, spray
     twig length, extra (atlas, share, tint) a second kind of twig. Returns trunk path, nodes, node radii.
     """
-    step = step or max(0.35, rx * 0.075)
+    # A full crown: the numbers in the recipes set its shape, these its density.
+    points, pads, per_tip, spray = int(points * 1.6), int(pads * 1.35), per_tip + 1, spray * 0.88
+    step = step or max(0.35, rx * 0.07)
     seed = r.random()
     rt, rc, rl, rf = (random.Random(seed + k) for k in range(4))
     th = max(h - rz * 1.15, clear * 1.12)
@@ -63,7 +65,7 @@ def tree(b, r, h, R, clear, rx, rz, atlas, spray, bark, pads=26, points=1100, pe
         c = centre - UP * rz * 0.7
         twigs(b, rf, nodes, parent, use, c, proto_twigs(b, atlas, rf, tint, droop), spray, per_tip, spread * spray, up=up, puff=0.5)
         if extra:
-            twigs(b, rf, nodes, parent, [t for t in use if rf.random() < extra[1]], c, proto_twigs(b, extra[0], rf, extra[2], droop, 1), spray, 1, spread * spray, up=up + 0.2, puff=0.6)
+            twigs(b, rf, nodes, parent, [t for t in use if rf.random() < extra[1]], c, proto_twigs(b, extra[0], rf, extra[2], droop, 1), spray, 3, spread * spray, up=up + 0.2, puff=0.6)
     return path, nodes, nr
 
 
@@ -92,10 +94,10 @@ def kapok(b, r, age):
     if age == "young":
         tree(b, r, 13, 0.16, 7, 3.4, 2.2, "s_kapok", 1.3, "thzleddu", pads=12, points=420, step=0.45, lobes=buttresses(r, 4, 0.25, 0.8))
         return
-    h, R, clear, rx, rz, reach, fin = {"grown": (42, 0.66, 25, 13, 5.2, 2.4, 4.2), "old": (50, 0.75, 29, 17, 6.0, 3.1, 5.4), "dying": (44, 0.7, 25, 13, 5.5, 2.4, 4.2),
+    h, R, clear, rx, rz, reach, fin = {"grown": (42, 0.66, 25, 14, 6.4, 3.4, 5.5), "old": (50, 0.75, 27, 18, 7.4, 4.4, 7.5), "dying": (44, 0.7, 25, 13, 5.5, 2.4, 4.2),
                                        "dead": (38, 0.68, 22, 10, 5.5, 2.4, 4.0)}[age]
     alive = age in ("grown", "old")
-    out = tree(b, r, h, R, clear, rx, rz, "s_kapok", 2.5, "thzleddu", pads=34, points=1700 if alive else 700, lobes=buttresses(r, 6, reach, fin), flat=0.75, step=0.95, wobble=0.10,
+    out = tree(b, r, h, R, clear, rx, rz, "s_kapok", 2.5, "thzleddu", pads=34, points=1700 if alive else 700, lobes=buttresses(r, 6, reach, fin, 0.075), flat=0.75, step=0.95, wobble=0.10,
                tint="dying" if age == "dying" else "", leafy={"dying": 0.35, "dead": 0}.get(age, 1), per_tip=3, r_tip=0.03, spread=0.6, droop=0.6)
     if alive:
         riders(b, r, out[1], out[2], 26, 0.9)
@@ -107,7 +109,7 @@ def hardwood(b, r, age):
     if age == "young":
         tree(b, r, 6.5, 0.055, 2.4, 1.6, 1.9, "s_broad", 0.95, "japanese_camphor_bark", pads=9, points=260, step=0.3)
         return
-    h, R, clear, rx, rz = {"grown": (22, 0.32, 11, 5.6, 4.6), "old": (28, 0.48, 14, 7.6, 5.6), "dying": (22, 0.36, 10, 5.2, 4.8), "dead": (19, 0.34, 9, 4.6, 5.0)}[age]
+    h, R, clear, rx, rz = {"grown": (22, 0.32, 8.5, 5.6, 6.0), "old": (28, 0.48, 11, 7.8, 7.4), "dying": (22, 0.36, 10, 5.2, 4.8), "dead": (19, 0.34, 9, 4.6, 5.0)}[age]
     k = r.randrange(3)
     bark = ("japanese_camphor_bark", "bark_brown_02", "bark_platanus")[k]
     out = tree(b, r, h * r.uniform(0.9, 1.05), R, clear, rx * r.uniform(0.9, 1.1), rz, "s_broaddead" if age == "dying" else ("s_broad", "s_narrow", "s_broad")[k], 1.55, bark + "m", pads=24,
@@ -182,7 +184,7 @@ def breadfruit(b, r, age):
 @recipe("SeaHibiscus", "young grown old dying", 2)
 def sea_hibiscus(b, r, age):
     """Leans and sprawls along beaches and creeks."""
-    h, R, clear, rx, rz = {"young": (2.2, 0.03, 0.6, 1.0, 0.8), "grown": (6.5, 0.14, 1.5, 4.2, 2.4), "old": (8.5, 0.22, 1.8, 6.0, 3.0), "dying": (6, 0.15, 1.5, 3.8, 2.4)}[age]
+    h, R, clear, rx, rz = {"young": (2.2, 0.03, 0.6, 1.0, 0.8), "grown": (6.5, 0.14, 1.2, 4.2, 3.0), "old": (8.5, 0.22, 1.4, 6.0, 3.8), "dying": (6, 0.15, 1.5, 3.8, 2.4)}[age]
     big, sick = h > 3, age == "dying"
     tree(b, r, h, R, clear, rx, rz, "s_hibiscus", 0.95 if big else 0.6, "bark_willow", pads=18 if big else 7, points=650 if big else 150, wobble=0.3, lean=0.35, step=0.35 if big else 0.2,
          tint="dying" if sick else "", leafy=0.6 if sick else 1)
@@ -215,13 +217,13 @@ def cecropia(b, r, age):
     for q, d in ends if age != "dead" else []:
         for i in range(11):
             f = i / 10
-            b.leaf("s_cecropia", r.randrange(6), q, unit(polar(i * GOLD, -0.1 + 1.25 * f) + d * 0.3), 1.05 * (1 - 0.35 * f) * (0.85 if age == "young" else 1), droop=0.9, fold=0.1, rows=6,
+            b.leaf("s_cecropia", r.randrange(6), q, unit(polar(i * GOLD, -0.1 + 1.25 * f) + d * 0.3), 1.3 * (1 - 0.35 * f) * (0.85 if age == "young" else 1), droop=0.9, fold=0.1, rows=6,
                    roll=r.uniform(-0.3, 0.3), tint="dying" if f < 0.12 else "", always=b.lod.n < 2)
 
 
 @recipe("Mangrove", "young grown old dying dead", 3)
 def mangrove(b, r, age):
-    h, R, rx, rz, roots = {"young": (1.6, 0.025, 0.6, 0.5, 4), "grown": (7, 0.11, 2.7, 2.0, 15), "old": (10.5, 0.17, 4.0, 2.8, 26), "dying": (7, 0.12, 2.5, 2.0, 15), "dead": (6, 0.11, 2.2, 1.9, 14)}[age]
+    h, R, rx, rz, roots = {"young": (1.6, 0.025, 0.6, 0.5, 4), "grown": (7, 0.11, 2.9, 3.0, 15), "old": (10.5, 0.17, 4.4, 4.4, 26), "dying": (7, 0.12, 2.5, 2.0, 15), "dead": (6, 0.11, 2.2, 1.9, 14)}[age]
     big, lift, sub = h > 3, h * 0.17, Builder(b.lod.n)
     trunk = tree(sub, r, h - lift, R, (h - lift) * 0.3, rx, rz, "s_mangrove" if age != "dead" else None, 0.85 if big else 0.5, "bark_willow", pads=16 if big else 5, points=560 if big else 90, wobble=0.16,
                  step=0.28 if big else 0.16, tint="dying" if age == "dying" else "", leafy=0.5 if age == "dying" else 1)[0]
@@ -244,7 +246,7 @@ def mangrove(b, r, age):
 @recipe("CloudLaurel", "young grown old dying dead", 3)
 def cloud_laurel(b, r, age):
     """Mossy and wind-bent, for the cloud forest and the tree line."""
-    h, R, clear, rx, rz = {"young": (2.2, 0.035, 0.7, 0.8, 0.7), "grown": (7.5, 0.17, 2.0, 3.2, 2.0), "old": (9.5, 0.28, 2.2, 4.6, 2.5), "dying": (7, 0.18, 2, 3, 2.0), "dead": (6, 0.17, 1.8, 2.6, 1.9)}[age]
+    h, R, clear, rx, rz = {"young": (2.2, 0.035, 0.7, 0.8, 0.7), "grown": (7.5, 0.17, 1.6, 3.2, 3.0), "old": (9.5, 0.28, 1.8, 4.6, 3.8), "dying": (7, 0.18, 2, 3, 2.0), "dead": (6, 0.17, 1.8, 2.6, 1.9)}[age]
     big, sick = h > 3, age == "dying"
     _, nodes, nr = tree(b, r, h, R, clear, rx, rz, "s_laurel" if age != "dead" else None, 0.85 if big else 0.5, "bark_willowm", pads=18 if big else 6, points=620 if big else 120, wobble=0.42, lean=0.25,
                         step=0.3 if big else 0.17, flat=0.6, tint="dying" if sick else "", leafy=0.5 if sick else 1, tropism=-0.02)

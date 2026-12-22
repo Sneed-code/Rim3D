@@ -37,6 +37,7 @@ class Atlas:
 
 
 ATLAS = None  # set by build.py
+STALK = ("qfxkv2", 3)  # a scanned aroid stalk, the usual leaf stalk
 
 
 def v3(*a):
@@ -121,7 +122,8 @@ class Builder:
                 path.append(p.copy())
                 d = unit(d - UP * sag / n)
             if L.n < 2 or pet_r > 0.012:
-                self.tube(path, np.linspace(pet_r * 1.35, pet_r * 0.8, n + 1), pet_piece or mat + "#stalk", 6, piece=pet_piece or (atlas, k))
+                stalk = pet_piece or STALK
+                self.tube(path, np.linspace(pet_r * 1.35, pet_r * 0.8, n + 1), "leaf:" + stalk[0] + (":" + tint if tint in ("dead", "dying") else ""), 6, piece=stalk)
         ref = UP if facing is None else np.asarray(facing, float)
         side = np.cross(d, ref)
         side = unit(side) if np.linalg.norm(side) > 0.05 else unit(np.cross(d, v3(1, 0.3, 0)))
@@ -228,18 +230,12 @@ class Builder:
                 f = 0.06 + 0.88 * min(1.0, i / (n - 1))
                 k = min(len(q["lo"]) - 1, int(f * len(q["lo"])))
                 w = (1 - np.abs(np.linspace(-1, 1, segs + 1))) * 0.5 + 0.25
-                if mat.endswith("#stalk"):  # only the leaf's own midrib to hand: use its strip near the stalk
-                    f, w = q.get("joint", 0) + 0.10 + 0.25 * i / (n - 1), None
-                    e = np.linspace(-0.004, 0.004, segs + 1)
-                else:
-                    e = q["lo"][k] + (q["hi"][k] - q["lo"][k]) * w
-                b, ax, sd = np.array(q["base"]), np.array(q["axis"]), np.array(q["side"])
-                uvs.append(b + ax * q["len"] * f + np.outer(e, sd))
+                e = q["lo"][k] + (q["hi"][k] - q["lo"][k]) * w
+                foot, ax, sd = np.array(q["base"]), np.array(q["axis"]), np.array(q["side"])
+                uvs.append(foot + ax * q["len"] * f + np.outer(e, sd))
             else:
                 uvs.append(np.stack([np.linspace(0, around, segs + 1), np.full(segs + 1, dist / uv_m)], -1))
-        if piece and isinstance(mat, tuple):
-            mat = "leaf:" + mat[0]
-        self.grid(np.array(rows), np.array(uvs), mat.replace("#stalk", ""))
+        self.grid(np.array(rows), np.array(uvs), mat)
         if cap:
             for end, o in ((0, 1), (n - 1, -1)):
                 c = path[end]
@@ -471,6 +467,7 @@ TINTS = {
     "young": (0.25, (1.7, 2.3, 0.7)),
     "red": (0.7, (2.6, 0.55, 0.42)),
     "orange": (0.75, (3.4, 1.35, 0.25)),
+    "deep": (0.6, (0.75, 1.1, 0.4)),
     "lichen": (0.8, (1.5, 1.75, 1.15)),
     "pink": (0.3, (2.6, 0.9, 1.2)),
 }

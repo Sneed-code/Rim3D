@@ -128,10 +128,10 @@ def rattan(b, r, age):
         b.tube(path, np.linspace(0.018, 0.009, 12), "leaf:sdjg0jh2", 7, piece=("sdjg0jh2", 1))
         for i in range(2, 12):
             for _ in range(1 if i < 6 else 2):
-                frond(b, r, path[i], polar(r.uniform(0, 6.28), r.uniform(0.1, 0.8)), r.uniform(0.9, 1.35) * (0.7 + 0.05 * h), 0.30, 16, 1.0, vee=0.15, thick=0.007)
+                frond(b, r, path[i], polar(r.uniform(0, 6.28), r.uniform(0.1, 0.8)), r.uniform(0.9, 1.35) * (0.7 + 0.05 * h), 0.42, 16, 1.0, vee=0.15, thick=0.007)
 
 
-FANS = [("semhdjrh2", 0), ("semhfc3h2", 0), ("qgrhh2", 0)]
+FANS = [("semhdjrh2", 0), ("semhfc3h2", 0)]
 FANS_DEAD = [("sdbej0h2", 0), ("qgwk32", 0), ("qgwk72", 0), ("khcix2", 0), ("khchy2", 0), ("qfahu2", 0)]
 
 
@@ -141,9 +141,9 @@ def along(path, z):
 
 @recipe("FountainFanPalm", "young grown old dying dead", 2)
 def fan_palm(b, r, age):
-    h, n, L, skirt = {"young": (0.2, 9, 0.75, 0), "grown": (6.5, 24, 1.15, 14), "old": (12, 26, 1.2, 34), "dying": (8, 9, 1.0, 26), "dead": (7, 0, 1.0, 12)}[age]
+    h, n, L, skirt = {"young": (0.2, 9, 0.75, 0), "grown": (6.5, 32, 1.35, 14), "old": (12, 36, 1.4, 34), "dying": (8, 9, 1.0, 26), "dead": (7, 0, 1.0, 12)}[age]
     path = trunk_path(r, h, 0.02, 14, lean=0.03)
-    b.tube(path, np.linspace(0.19, 0.14, 14) if h > 1 else 0.08, "bark:palm_tree_bark", 14, bump=0.03, rnd=r)
+    b.tube(path, np.linspace(0.19, 0.14, 14) if h > 1 else 0.08, "bark:palm_bark", 14, bump=0.03, rnd=r)
     turn = r.uniform(0, 6.28)
     for i in range(skirt):  # last years' leaves hang down round the trunk
         z = h - 0.1 - r.random() ** 1.5 * (0.6 + skirt * 0.045)
@@ -158,21 +158,21 @@ TFERN = [("pjah72", k) for k in range(4)] + [("pjaho2", k) for k in (0, 1, 3, 4)
 
 @recipe("TreeFern", "young grown old dying dead", 2)
 def tree_fern(b, r, age):
-    h, n, L, dead = {"young": (0.25, 9, 1.1, 0), "grown": (2.6, 19, 1.9, 7), "old": (5.0, 22, 2.1, 14), "dying": (3.4, 8, 1.5, 15), "dead": (3.2, 0, 1.2, 8)}[age]
+    h, n, L, dead = {"young": (0.25, 9, 1.1, 0), "grown": (2.6, 25, 1.9, 6), "old": (5.0, 30, 2.1, 12), "dying": (3.4, 8, 1.5, 15), "dead": (3.2, 0, 1.2, 8)}[age]
     path, R = trunk_path(r, h, 0.03, 12, lean=0.08), 0.07 + 0.012 * h
-    b.tube(path, R * (1 + 1.1 * np.exp(-np.clip(path[:, 2], 0, 9) / 0.35)), "bark:palm_tree_bark", 14, uv_m=0.5, bump=0.14, rnd=r)
+    b.tube(path, R * (1 + 1.1 * np.exp(-np.clip(path[:, 2], 0, 9) / 0.35)), "bark:bark_brown_02m", 14, uv_m=0.5, bump=0.14, rnd=r)
     top, turn = path[-1], r.uniform(0, 6.28)
     for i in range(int(h * 34)):  # stubs of old stalks
         q, a = along(path, r.uniform(0.2, max(0.21, h))), r.uniform(0, 6.28)
         if b.lod.n == 0:
-            b.tube([q + polar(a, 0) * R * 0.8, q + polar(a, 0.7) * (R + 0.09)], (0.016, 0.007), "bark:palm_tree_bark", 4)
+            b.tube([q + polar(a, 0) * R * 0.8, q + polar(a, 0.7) * (R + 0.09)], (0.016, 0.007), "bark:bark_brown_02m", 4)
     for i in range(dead):
         b.leaf(*r.choice(TFERN), top - UP * 0.08, polar(turn + i * GOLD, r.uniform(-1.25, -0.5)), L * r.uniform(0.6, 0.95), droop=0.8, fold=0.5, rows=7, tint="dead",
                petiole=0.15, pet_r=0.011, always=b.lod.n < 2)
     for i in range(n):
         f = i / max(1, n - 1)
         b.leaf(*r.choice(TFERN), top, polar(turn + i * GOLD, 0.12 + 1.05 * f), L * r.uniform(0.85, 1.1) * (1 - 0.3 * f), droop=r.uniform(1.0, 1.5), fold=0.18, rows=11,
-               petiole=0.22, pet_r=0.014, tint="young" if f > 0.85 else "", always=b.lod.n < 2, sag=0.1)
+               petiole=0.22, pet_r=0.014, tint="" if f > 0.85 else "deep", always=b.lod.n < 2, sag=0.1, width=1.15)
     for i in range(3 if n else 0):  # curled new fronds
         p, d, pts = top.copy(), polar(turn + i * 2.1, 1.35), []
         axis = unit(np.cross(d, UP))
@@ -181,4 +181,4 @@ def tree_fern(b, r, age):
             p = p + d * (0.055 if j < 6 else 0.03)
             if j > 5:
                 d = spin(d, axis, -0.75)
-        b.tube(pts, np.linspace(0.013, 0.006, 12), "bark:palm_tree_bark", 6)
+        b.tube(pts, np.linspace(0.013, 0.006, 12), "bark:bark_brown_02m", 6)

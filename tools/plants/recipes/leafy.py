@@ -13,18 +13,18 @@ BANANA = [("pgend2", k) for k in (1, 2, 3, 4, 5)] + [("pgfhf2", k) for k in rang
 def banana_stem(b, r, x, y, h, age, leaves, L):
     lean = polar(r.uniform(0, 6.28), 0) * r.uniform(0.02, 0.14) * h
     path = [v3(x, y, -0.15) + lean * f * f + UP * h * f for f in np.linspace(0, 1, 9)]
-    R = 0.055 + 0.028 * h
+    R = 0.06 + 0.036 * h
     stem = ("sdzxfgmh2", 9) if age != "dead" else ("sdvdbbuh2", 3)
     b.tube(path, np.linspace(R, R * 0.55, 9), "leaf:" + stem[0] + (":dead" if age == "dead" else ""), 12, piece=stem, bump=0.05, rnd=r)
     top, turn = path[-1], r.uniform(0, 6.28)
     for i in range(leaves):
         f = i / max(1, leaves - 1)  # 0 lowest and oldest, 1 the newest, still upright
-        d = polar(turn + i * GOLD, 0.35 + 0.95 * f + r.uniform(-0.1, 0.1))
+        d = polar(turn + i * GOLD, 0.6 + 0.8 * f + r.uniform(-0.1, 0.1))
         dry = age == "dead" or (age == "dying" and f < 0.7) or (age == "old" and f < 0.2)
         if dry:
             d = polar(turn + i * GOLD, r.uniform(-0.6, 0.15))
         b.leaf(*r.choice(BANANA), top - UP * 0.06 * (1 - f) * h, d, L * r.uniform(0.8, 1.08) * (0.85 + 0.2 * math.sin(f * 3)),
-               droop=1.5 if dry else r.uniform(1.2, 1.9), fold=1.1 if dry else 0.22, rows=11, petiole=0.16 * L, pet_r=0.018,
+               droop=1.5 if dry else r.uniform(0.9, 1.6), fold=1.1 if dry else 0.22, rows=11, petiole=0.16 * L, pet_r=0.018,
                tint="dead" if dry else "yellow" if age == "dying" else "", wave=0.05, roll=r.uniform(-0.25, 0.25), width=0.6 if dry else 1.0, always=True, sag=0.3)
 
 
@@ -35,7 +35,7 @@ def banana(b, r, age):
     for i in range({"grown": 2, "old": 4}.get(age, 1)):
         a, d = r.uniform(0, 6.28), 0 if i == 0 else r.uniform(0.35, 0.8)
         big = 1 if i == 0 else r.uniform(0.35, 0.8)
-        banana_stem(b, r, d * math.cos(a), d * math.sin(a), 2.5 * big, age if i == 0 else "grown", 9 if big > 0.6 else 6, 2.2 * (0.45 + 0.55 * big))
+        banana_stem(b, r, d * math.cos(a), d * math.sin(a), 2.5 * big, age if i == 0 else "grown", 9 if big > 0.6 else 6, 2.7 * (0.45 + 0.55 * big))
 
 
 @recipe("TravellersPalm", "young grown old", 1)
@@ -57,7 +57,7 @@ EAR_DEAD = [("qffkh2", k) for k in range(3)] + [("qgohr2", k) for k in range(3)]
 
 @recipe("GiantElephantEar", "young grown old dying dead", 2)
 def elephant_ear(b, r, age):
-    n, L, p, h = {"young": (4, 0.4, 0.35, 0), "grown": (8, 0.95, 1.0, 0.25), "old": (10, 1.15, 1.25, 0.75), "dying": (7, 0.9, 0.8, 0.4), "dead": (6, 0.75, 0.55, 0.35)}[age]
+    n, L, p, h = {"young": (5, 0.45, 0.4, 0), "grown": (10, 1.15, 1.0, 0.25), "old": (13, 1.4, 1.3, 0.75), "dying": (7, 0.9, 0.8, 0.4), "dead": (6, 0.75, 0.55, 0.35)}[age]
     if h:
         b.tube(trunk_path(r, h, 0.02, 6, z0=-0.1), np.linspace(0.085, 0.06, 6), "bark:palm_bark", 10, bump=0.08, rnd=r)
     rosette(b, r, v3(0, 0, h), n, EAR, L, p, (0.75, 1.35), droop=0.9, fold=0.12, dry=EAR_DEAD if age == "dead" else [("qgkgb2", 0)],
@@ -101,15 +101,15 @@ def climber(b, r, height, pieces, L, stem_r, spread, pet, dry, dry_share, hug=0.
         x += r.uniform(-1, 1) * spread * 0.18 - x * 0.1
         path.append(v3(x, -hug + math.sqrt(hug * hug - min(x * x, hug * hug * 0.9)) + stem_r, z))
         z += step
-    b.tube(path, np.linspace(stem_r, stem_r * 0.5, len(path)), "bark:palm_tree_bark", 6, bump=0.08, rnd=r)
+    b.tube(path, np.linspace(stem_r, stem_r * 0.5, len(path)), "bark:bark_brown_02", 6, bump=0.08, rnd=r)
     for i, q in enumerate(path[1:]):
         f = i / len(path)
-        for s in (-1, 1):
-            if r.random() > 0.82:
+        for s in (-1, 1, -1, 1, 0):
+            if r.random() > 0.8:
                 continue
-            out = unit(v3(s * r.uniform(0.3, 1.2) + q[0] * 2, r.uniform(0.5, 1.1), r.uniform(-0.1, 0.9)))
+            out = unit(v3(s * r.uniform(0.3, 1.5) + q[0] * 2, r.uniform(0.4, 1.1), r.uniform(-0.3, 1.0)))
             b.leaf(*r.choice(dry if r.random() < dry_share else pieces), q, out, L * r.uniform(0.7, 1.15) * (1 - 0.45 * f), droop=r.uniform(0.7, 1.4), fold=0.15,
-                   petiole=pet * r.uniform(0.6, 1.2), pet_r=0.006, facing=v3(0, 1, 0.7), rows=6, wave=0.03, always=b.lod.n < 2, roll=r.uniform(-0.3, 0.3))
+                   petiole=pet * r.uniform(0.5, 1.5), pet_r=0.006, facing=v3(0, 1, 0.7), rows=6, wave=0.03, always=b.lod.n < 2, roll=r.uniform(-0.3, 0.3))
 
 
 @recipe("ClimbingMonstera", "young grown old", 2, "TrunkSide")
@@ -225,7 +225,7 @@ def cordyline(b, r, age):
         hh = h * r.uniform(0.5, 1.0)
         path = trunk_path(r, hh, 0.02, 7, lean=0.2) + polar(a, 0) * d
         b.tube(path, 0.018 + 0.004 * hh, "bark:fever_tree_bark", 8, bump=0.05, rnd=r)
-        rosette(b, r, path[-1], 20, [("selns", k) for k in (16, 17, 18, 19, 20, 21, 24)], 0.52, 0, (-0.3, 1.4), droop=1.1, fold=0.35, rows=6,
+        rosette(b, r, path[-1], 32, [("selns", k) for k in (16, 17, 18, 19, 20, 21, 24)], 0.6, 0, (-0.3, 1.4), droop=1.1, fold=0.35, rows=6,
                 dry=[("selns", k) for k in (2, 3, 5)], dry_share=0.12, tint="red" if red else "", wave=0, always=b.lod.n < 1)
 
 
@@ -255,7 +255,7 @@ def culm(b, r, foot, h, R, lean_a, arch, state, twig, leafy=1.0):
             if r.random() > leafy:
                 continue
             a = i * 2.6 + k * 3.1 + r.uniform(-0.4, 0.4)
-            b.leaf("sdxdccih2", r.choice((1, 2)), pts[i], polar(a, r.uniform(0.2, 0.9)), twig * r.uniform(0.7, 1.2) * (1.15 - 0.4 * f), droop=r.uniform(0.6, 1.4),
+            b.leaf("s_bamboo", r.randrange(6), pts[i], polar(a, r.uniform(0.0, 0.8)), twig * r.uniform(0.7, 1.2) * (1.15 - 0.35 * f), droop=r.uniform(0.8, 1.6),
                    fold=0.15, rows=4, tint=state, roll=r.uniform(-0.5, 0.5))
 
 
@@ -269,17 +269,17 @@ def bamboo(b, r, age, h, R, n, spread, base_tint, arch):
         d = spread * math.sqrt((i + 0.3) / n) * r.uniform(0.8, 1.2)
         dry = age == "dead" or (age == "old" and r.random() < 0.2) or (age == "dying" and r.random() < 0.6)
         culm(b, r, polar(a, 0) * d - UP * 0.1, h * r.uniform(0.65, 1.05), R * r.uniform(0.75, 1.1), a + r.uniform(-0.5, 0.5), arch * r.uniform(0.5, 1.5),
-             "dead" if dry else base_tint, h * 0.075 + 0.35, 0.25 if dry else 1.0)
+             "dead" if dry else base_tint, h * 0.08 + 0.45, 0.25 if dry else 1.0)
 
 
 @recipe("GiantBamboo", "young grown old dying dead", 2)
 def giant_bamboo(b, r, age):
-    bamboo(b, r, age, 11.5, 0.052, 20, 1.0, "", 0.55)
+    bamboo(b, r, age, 11.5, 0.042, 28, 1.1, "", 0.75)
 
 
 @recipe("GoldenBamboo", "young grown old", 1)
 def golden_bamboo(b, r, age):
-    bamboo(b, r, age, 7.5, 0.032, 22, 0.8, "yellow", 0.7)
+    bamboo(b, r, age, 7.5, 0.026, 28, 0.8, "yellow", 0.7)
 
 
 @recipe("ThicketBamboo", "young grown old dead", 2)

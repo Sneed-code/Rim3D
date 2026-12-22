@@ -17,16 +17,17 @@ from scipy.ndimage import uniform_filter
 SIZE = 2048
 # name: leaf pieces to draw from, layout and shape. 6 sprays per sheet, 3 x 2, stalk at the bottom of each cell.
 SPRAYS = {
-    "broad": dict(leaves=[("rbtpo", k) for k in (0, 1, 2, 3, 4, 5, 9)], kind="twig", leaf=0.34, twigs=5, per=9),
+    "broad": dict(leaves=[("rbtpo", k) for k in (0, 1, 2, 3, 4, 5, 9)], kind="twig", leaf=0.34, twigs=5, per=9, tint=(1.45, 1.45, 1.25)),
     "broaddead": dict(leaves=[("rbtpo", k) for k in (6, 7, 8, 11, 12, 13, 15, 18)], kind="twig", leaf=0.31, twigs=5, per=5),
-    "narrow": dict(leaves=[("rbtpo", k) for k in (1, 3, 9)], kind="twig", leaf=0.27, twigs=7, per=12, thin=0.72),
-    "kapok": dict(leaves=[("rbtpo", k) for k in (1, 3, 9)], kind="palm", leaf=0.20, hands=9, fingers=7, thin=0.72),
-    "cecropia": dict(leaves=[("rbtpo", k) for k in (0, 1, 2)], kind="hand", leaf=0.50, fingers=10),
-    "mangrove": dict(leaves=[("sklku", k) for k in (3, 5, 6, 10, 11, 12, 13, 14, 23, 24, 28, 29, 30, 4)], kind="whorl", leaf=0.21, twigs=8, per=8),
-    "laurel": dict(leaves=[("sklku", k) for k in (3, 6, 10, 12, 14, 18, 27, 30)], kind="twig", leaf=0.17, twigs=9, per=13, thin=0.8),
-    "fig": dict(leaves=[("sdsifidh2", k) for k in (0, 1, 2, 3)], kind="whorl", leaf=0.36, twigs=4, per=6),
-    "hibiscus": dict(leaves=[("wildaawp2", k) for k in range(4)], kind="twig", leaf=0.24, twigs=5, per=5, tint=(1.5, 1.5, 1.3)),
+    "narrow": dict(leaves=[("rbtpo", k) for k in (1, 3, 9)], kind="twig", leaf=0.27, twigs=7, per=12, thin=0.72, tint=(1.5, 1.5, 1.2)),
+    "kapok": dict(leaves=[("rbtpo", k) for k in (1, 3, 9)], kind="palm", leaf=0.20, hands=9, fingers=7, thin=0.72, tint=(1.55, 1.5, 1.2)),
+    "cecropia": dict(leaves=[("rbtpo", k) for k in (0, 1, 2)], kind="hand", leaf=0.50, fingers=10, tint=(1.35, 1.35, 1.2)),
+    "mangrove": dict(leaves=[("sklku", k) for k in (3, 5, 6, 10, 11, 12, 13, 14, 23, 24, 28, 29, 30, 4)], kind="whorl", leaf=0.21, twigs=8, per=8, tint=(1.45, 1.35, 1.0)),
+    "laurel": dict(leaves=[("sklku", k) for k in (3, 6, 10, 12, 14, 18, 27, 30)], kind="twig", leaf=0.17, twigs=9, per=13, thin=0.8, tint=(1.6, 1.4, 1.0)),
+    "fig": dict(leaves=[("sdsifidh2", k) for k in (0, 1, 2, 3)], kind="whorl", leaf=0.36, twigs=4, per=6, tint=(1.05, 1.0, 1.0)),
+    "hibiscus": dict(leaves=[("wildaawp2", k) for k in range(4)], kind="twig", leaf=0.24, twigs=5, per=5, tint=(2.1, 2.1, 1.5)),
     "feather": dict(leaves=[("pjaj12", 0), ("pjaj12", 7), ("pjaj12", 13)], kind="twig", leaf=0.40, twigs=4, per=7, thin=0.85, tint=(0.95, 1.4, 0.6)),
+    "bamboo": dict(leaves=[("sdxdccih2", 1), ("sdxdccih2", 2)], kind="twig", leaf=0.42, twigs=7, per=5, tint=(0.8, 1.05, 0.55)),
     "blossom": dict(leaves=[("pgfgz2", k) for k in range(16)], kind="twig", leaf=0.15, twigs=8, per=14, extra=("pjaj12", 7)),
 }
 
