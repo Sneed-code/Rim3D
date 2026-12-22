@@ -277,6 +277,9 @@ touch-down, at any frame rate. Now:
 - `JumpFeetWanted` puts the drawn feet on the ground at touch-down (at most 60 cm of a leg still tucked) and lets go over
   0.25 s while the clip's own feet take over; the last pose's bones are corrected in the same frame (`OnBonesFinal`).
 - A landing on the move keeps its last 0.3 s instead of being cut off before the knees fold.
+- The landing clip starts one frame earlier in itself: the mesh ticks after the actor and plays the new clip on by that
+  same frame, so the knees used to give a frame before the ground was there (fall and fold in one frame, 469 cm/s).
+- The take-off clip blends in over 0.08 s from standing, 0.16 s out of a stride (the feet crossed in a few frames).
 
 Smoke `jump` measures the feet against the ground and every joint's speed, each step counted against the frame that made
 it: hips at most 4.5 m/s, no joint off its line by more than the clips' own hardest step (`SmokePopMeter.h`), and at least

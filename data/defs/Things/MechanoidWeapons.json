@@ -1,7 +1,7 @@
 [
  {
   "defName": "Gun_ChargeLance", "keepBurst": true,
-  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-8.1, -6, 3.9], "turn": [0, 0, 0]}, "ready": {"anchor": "Underarm", "at": [25, 2.4, -27], "under": [-8.8, 3.2, -15.1], "turn": [0, 0, 3.7]}}},
+  "charge": {"maxSeconds": 2, "forceSeconds": 4, "maxDamageFactor": 2}, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-11.5, -7.7, 13], "turn": [0, 1.5, 0]}, "ready": {"anchor": "Underarm", "at": [29.1, 1.8, -27.9], "under": [-7, -0.8, -14.1], "turn": [0, 0, -1.8]}}},
   "parent": "GunBase",
   "label": "charge lance",
   "source": "RimWorld wiki",
@@ -94,7 +94,7 @@
   }
  },
  {
-  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [32.9, 28, -21.9], "turn": [-39.3, -15.2, -14.5]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-6.5, 15.4, -4.3], "turn": [0, -1.5, 1.4]}}},
+  "defName": "Gun_HeavyChargeBlaster", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"ready": {"anchor": "Chest", "at": [10.4, 24.8, -11.3], "turn": [-29.5, -8.1, -0.8]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-6, 14, -0.9], "turn": [0, 0.7, 3.4]}}},
   "parent": "GunBase",
   "label": "heavy charge blaster",
   "source": "RimWorld wiki",

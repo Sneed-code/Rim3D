@@ -23,6 +23,17 @@ sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had nev
   30 frames). The gun range's Tab check is a note when nobody is alive within 20 m. The protagonist's skills start at 0
   now: the melee smoke's gladius still lands 6 blows in its 9 s (sim run, seed 42).
 
+## First PC test (2026-12-22 evening): it compiled, 8 of 11 smokes passed; the other three fixed
+
+- **gunrange** (1170 of 16353 hand-frames with an arm in the gun, 371 off the grip): real holds. The first search had the
+  wrong left hand place for guns with a real model. 16 guns and the magnet gauntlets re-fitted, `offHand` in
+  `assets/guns.json` included (so the art step `gun-art` runs once, under a minute). Predicted now: about 0.5% (limit 2%), none off the
+  grip. The smoke's note counts the bad frames per gun.
+- **jump** (hips 469 cm/s for one frame, a foot 13 cm off its line): the landing clip ran one frame ahead of the body, and
+  the take-off clip blended in too fast out of a stride (`PawnActor.cpp`).
+- **parkour** (never vaulted): the test before it kept running to the map's edge, where the sandbags stood. It stops
+  after the wall now.
+
 **PC proof still needed:** all of it was worked out in the cloud (a model of the arm solver that matches the PC's own
 numbers for 13 guns, and the jump clips' own bones). Only the PC's smokes `jump`, `parkour`, `gunrange -GunRangeScript`,
 `melee`, `aircraft` and `motion` show it in the game.

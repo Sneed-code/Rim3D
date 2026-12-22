@@ -319,6 +319,14 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   the right hip, muzzle down (they no longer fit under the arm); aimed, the heavy charge blaster is held out beside the
   arm and the needle gun with its butt against the ribs. Coming up to the aim (an eighth of a second) a gun may
   still brush the forearm for a frame or two; that is what the smoke's 2% is for.
+- **Sixteen of them again, with the real off hand (2026-12-22, second pass).** For a gun with a real model the game takes the
+  off hand, rake and grip from `assets/guns.json` (`offHand`, `rake`, `grip`), not from the def's `hold.off`: the first
+  search used the def's, so on the PC the left forearm ran through the tech shotgun, charge lance, Toxbomb launcher and
+  incinerator. The search now plays the smoke's own tour frame by frame (raise, burst with its recoil, lower) with the
+  guns.json numbers; it gave the PC's numbers for the old holds (1331 bad hand-frames against 1170) and moved both the
+  places and `offHand`. **When you move a hold, move `offHand` in guns.json, never `hold.off`.**
+- **Magnet gauntlets: arms nearly straight.** Their cuffs reach 36 cm back from the palm, past the elbow, so a bent elbow
+  goes through the cuff. Both places keep the arms straight along the gauntlets.
 
 ## Rocket launchers at rest (sneed, 2026-12-01)
 
