@@ -1,5 +1,5 @@
 // Smoke test `riding` (docs/design/riding.md): a colonist gallops on a horse, shoots off to its side with its legs still in the
-// saddle, and gets off; then riders, a motorcycle and a buggy with passengers against fighters on foot. Pictures of each at
+// saddle, and gets off; a utahraptor and a T-rex with somebody up; then riders, a motorcycle and a buggy with passengers against fighters on foot. Pictures of each at
 // noon; the numbers checked are the sim's and where the drawn hips are against the seat.
 #include "SmokeTest.h"
 
@@ -40,6 +40,7 @@ namespace
 		colony::Entity Horse = colony::kNoEntity;
 		colony::Entity Lead = colony::kNoEntity;
 		TArray<colony::Entity> Riders;
+		TArray<colony::Entity> Giants;  // a rider, its animal, a rider, its animal
 		float TopSpeed = 0.0f;
 		double WorstGap = 0.0;
 		int32 SeatsSeen = 0;
@@ -296,6 +297,63 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		Bridge()->Submit(colony::ControlPawnCommand{});
 	};
 	Phases.Add(MoveTemp(Up));
+
+	// A utahraptor and a T-rex, saddled, each with somebody up. Shorter than the 3 s after which an idle rider gets off.
+	FPhase Giants;
+	Giants.Name = TEXT("riding_giants");
+	Giants.WarmupSeconds = 1.5f;
+	Giants.MeasureSeconds = 0.8f;
+	Giants.ScreenshotAt = 0.3f;
+	Giants.Setup = [=, this]()
+	{
+		State->WorstGap = 0.0;
+		State->SeatsSeen = 0;
+		State->TackSeen = 0;
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		for (int32 I = 0; I < 2; ++I)
+		{
+			const colony::CellPos At{150 + I * 9, 120, 0};
+			const colony::Entity Pawn = Sim->things().spawn("Human", At);
+			const colony::Entity Beast = Sim->things().spawn(I == 0 ? "Utahraptor" : "TRex", At);
+			Bridge()->Submit(colony::SetFactionCommand{Pawn, 1});
+			std::string Error;
+			if (!Sim->riding().mount(Pawn, Beast, false, Error, true))
+			{
+				Fail(FString::Printf(TEXT("riding_giants: could not get on: %hs"), Error.c_str()));
+			}
+			State->Giants.Add(Pawn);
+			State->Giants.Add(Beast);
+		}
+	};
+	Giants.OnFrame = [=, this]()
+	{
+		const USimAnimalSubsystem* Beasts = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+		for (int32 I = 0; I + 1 < State->Giants.Num(); I += 2)
+		{
+			WatchSeat(State->Giants[I]);
+			const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(State->Giants[I + 1]) : nullptr;
+			State->TackSeen |= Beast && Beast->GetTack() && Beast->GetTack()->IsVisible() ? 1 << (I / 2) : 0;
+		}
+		if (State->Giants.Num() > 0)
+		{
+			Aim(State->Giants[0], 3.0f);
+		}
+	};
+	Giants.Verify = [=, this]()
+	{
+		if (State->SeatsSeen == 0 || State->TackSeen != 3 || State->WorstGap > 45.0)
+		{
+			Fail(FString::Printf(TEXT("riding_giants: %d seats drawn, saddles %d (3 is both), hips up to %.0f cm off"), State->SeatsSeen, State->TackSeen, State->WorstGap));
+		}
+		Notes.Add(FString::Printf(TEXT("riding_giants: %d seats drawn, hips up to %.0f cm off the seat"), State->SeatsSeen, State->WorstGap));
+		// Gone before the battle: they are not in it.
+		colony::Sim* Sim = const_cast<colony::Sim*>(Bridge()->GetSim());
+		for (const colony::Entity Gone : State->Giants)
+		{
+			Sim->things().destroy(Gone);
+		}
+	};
+	Phases.Add(MoveTemp(Giants));
 
 	// Everyone by themselves: four on horses, a motorcycle and a buggy with a passenger each, against eight on foot.
 	FPhase Battle;

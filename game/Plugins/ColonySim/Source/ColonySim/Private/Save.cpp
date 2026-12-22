@@ -2626,6 +2626,10 @@ void saveCarePart(Ar& ar, AnimalCare& c) {
     if (ar.sectionVersion() >= 4) {  // animal beds
         ar.value("bed", c.bed);
     }
+    if (ar.sectionVersion() >= 5) {  // animals won over meal by meal
+        ar.value("meals", c.meals);
+        ar.require(c.meals >= 0, "the save file has a bad number of meals for an animal");
+    }
 }
 
 template <typename Ar>
@@ -4153,7 +4157,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.require(d.wildAnimals >= 0 && d.animals.percent >= 0, "the save file has a bad wild animal density");
         saveParts(ar, "animal", e, &SaveEntity::animal, [&](Animal& a) { saveAnimalPart(ar, a); });
     });
-    ar.section("husbandry", 4, [&] {
+    ar.section("husbandry", 5, [&] {
         ar.value("nextZone", d.husbandry.nextZone);
         ar.list("zones", d.husbandry.zones, [&](AnimalZone& z) {
             ar.value("id", z.id);

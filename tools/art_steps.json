@@ -256,24 +256,36 @@
       "run": [{"commandlet": "AnimalBody", "args": ["-nullrhi"]}]
     },
     {
-      "name": "animal-tack", "cacheDirs": ["assets/raw/tack"],
-      "what": "Make the saddles, bridles, reins and harness for the horse, the camel and the elephant (docs/design/riding.md)",
-      "inputs": ["tools/animals/tack.py", "assets/animal_art.json"],
-      "after": ["animal-wild-prep", "animal-body"],
+      "name": "animal-coat", "cacheDirs": ["assets/raw/coat"],
+      "what": "Clean the horse's coat, give it short hair and a new mane and tail (docs/design/animals.md)",
+      "inputs": ["tools/animals/coat.py", "assets/animal_art.json"],
+      "after": ["animal-wild-prep"],
       "needs": ["blender"],
-      "makes": ["assets/raw/tack/AkhalTeke_Tack.glb", "assets/raw/tack/Camel_Tack.glb", "assets/raw/tack/Elephant_Tack.glb"],
+      "makes": ["assets/raw/coat/AkhalTekeCoat.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/coat.py", "--", "AkhalTeke"]}]
+    },
+    {
+      "name": "animal-tack", "cacheDirs": ["assets/raw/tack"],
+      "what": "Make the saddles, bridles, reins and harness for the horse, the camel, the elephant, the utahraptor and the T-rex (docs/design/riding.md)",
+      "inputs": ["tools/animals/tack.py", "assets/animal_art.json"],
+      "after": ["animal-wild-prep", "animal-coat", "animal-body"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/tack/AkhalTeke_Tack.glb", "assets/raw/tack/Camel_Tack.glb", "assets/raw/tack/Elephant_Tack.glb",
+                "assets/raw/tack/Utahraptor_Tack.glb", "assets/raw/tack/TRex_Tack.glb"],
       "run": [
         {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "AkhalTeke"]},
         {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Camel"]},
-        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Elephant"]}
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Elephant"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "Utahraptor"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/tack.py", "--", "TRex"]}
       ]
     },
     {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["animal-glb-join", "animal-wild-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-tack"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "after": ["animal-glb-join", "animal-wild-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {

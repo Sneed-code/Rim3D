@@ -79,6 +79,7 @@ struct AnimalCare {
     CellPos pathGoal;            // ... and where the path goes
     AnimalMode pathMode = AnimalMode::Wander;  // ... and what it does on arriving
     Entity bed = kNoEntity;      // the animal bed (sleeping spot, box or bed) it sleeps in; none: on the ground
+    int32_t meals = 0;           // meals a wild animal with `race.tameTrust` took from a handler without being won over
 };
 
 struct TrainableRule {
@@ -213,6 +214,9 @@ public:
     uint32_t wantedMask(Entity animal) const;
     // An attempt's chance for a handler of that Animals level: 0 to 1.
     double tameChance(int skill, Entity animal) const;
+    // Whether a handler of this level may try to tame it now. An animal that is won over meal by meal (`race.tameTrust`)
+    // takes one every `attemptIntervalSeconds`.
+    bool tameDue(int skill, Entity animal) const;
     double trainChance(int skill, Entity animal) const;
     // Nutrition a taming or training attempt feeds the animal.
     double feedNutrition(Entity animal) const;
@@ -299,6 +303,8 @@ private:
     struct Kind {
         int trainability = 0;
         double wildness = 0.0;
+        double trust = 0.0;  // `race.tameTrust`: added to the chance of the next try for every meal it took before
+        int tameSkill = 0;   // `race.tameSkill`: the lowest Animals level that may try
         int diet = 2;  // index into HusbandryRules::dietFoods
         float bodySize = 1.0f;
     };

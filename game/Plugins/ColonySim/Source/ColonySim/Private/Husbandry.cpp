@@ -152,6 +152,8 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
             Kind k;
             k.trainability = husbandryTrainabilityOf(def.text("race.trainability"));
             k.wildness = def.number("race.wildness", 0.5);
+            k.trust = def.number("race.tameTrust", 0.0);
+            k.tameSkill = static_cast<int>(def.integer("race.tameSkill", 0));
             k.diet = husbandryDietOf(def.text("race.diet"));
             k.bodySize = static_cast<float>(def.number("race.baseBodySize", 1.0));
             kindOfDef_[id.value] = static_cast<int>(kinds_.size());
@@ -495,7 +497,19 @@ double Husbandry::skillFactor(int skill) const {
 }
 
 double Husbandry::tameChance(int skill, Entity animal) const {
-    return std::clamp(skillFactor(skill) * (1.0 - wildness(animal)), 0.0, 1.0);
+    const Kind* k = kindOf(animal);
+    const AnimalCare* c = care(animal);
+    const double trust = k != nullptr && c != nullptr ? k->trust * static_cast<double>(c->meals) : 0.0;
+    return std::clamp(skillFactor(skill) * (1.0 - wildness(animal)) + trust, 0.0, 1.0);
+}
+
+bool Husbandry::tameDue(int skill, Entity animal) const {
+    const Kind* k = kindOf(animal);
+    if (k == nullptr || skill < k->tameSkill) {
+        return false;
+    }
+    const AnimalCare* c = care(animal);
+    return k->trust <= 0.0 || c == nullptr || c->meals == 0 || time_.seconds >= c->nextTrainAt;
 }
 
 double Husbandry::trainChance(int skill, Entity animal) const {
@@ -800,6 +814,10 @@ void Husbandry::becomeTame(Entity handler, Entity animal) {
         c->home = cellOf(*pos);
     }
     c->tamedAt = now;
+    if (c->meals > 0) {  // won over: from here on the clock is the training's
+        c->meals = 0;
+        c->nextTrainAt = now;
+    }
     ++saved_.stats.tamed;
     emit(EventType::AnimalTamed, animal, handler);
     emit(EventType::DesignationsChanged, animal, kNoEntity);
@@ -824,6 +842,11 @@ bool Husbandry::finishTame(Entity handler, Entity animal, int skill) {
         return true;
     }
     ++saved_.stats.tameFailed;
+    if (kindOf(animal)->trust > 0.0) {
+        AnimalCare* c = careFor(animal);
+        ++c->meals;
+        c->nextTrainAt = time_.seconds + static_cast<int64_t>(rules_.attemptIntervalSeconds);
+    }
     emit(EventType::AnimalAttemptFailed, animal, handler, "tame", static_cast<float>(chance));
     // Some animals attack the handler when a try fails (RimWorld's revenge chance on tame fail: wolves, bears, big cats).
     const double revenge = defs_.get(things_.registry().get<Thing>(animal).def).number("race.revengeOnTameFail", 0.0);
@@ -1070,6 +1093,9 @@ void Husbandry::hashThing(Entity e, StateHasher& h) const {
     }
     if (c->bed != kNoEntity) {  // only once it has a bed, so older recordings hash as before
         h.add(static_cast<uint32_t>(entt::to_integral(c->bed)));
+    }
+    if (c->meals != 0) {  // only once it took one, so older recordings hash as before
+        h.add(static_cast<int>(c->meals));
     }
     h.add(c->path.slot);
     h.add(c->path.serial);

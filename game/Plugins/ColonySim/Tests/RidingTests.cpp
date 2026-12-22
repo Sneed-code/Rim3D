@@ -116,6 +116,9 @@ TEST_CASE("riding: what can be ridden comes from the data") {
     CHECK(sim->riding().spec(sim->defs().idOf("Things", "Dromedary")) != nullptr);
     CHECK(sim->riding().spec(sim->defs().idOf("Things", "Elephant")) != nullptr);
     CHECK(sim->riding().spec(sim->defs().idOf("Things", "Cow")) == nullptr);
+    CHECK(sim->riding().spec(sim->defs().idOf("Things", "Utahraptor")) != nullptr);
+    CHECK(sim->riding().spec(sim->defs().idOf("Things", "TRex")) != nullptr);
+    CHECK(sim->riding().spec(sim->defs().idOf("Things", "Raptor")) == nullptr);  // 75 kg: too small to carry anyone
     CHECK(sim->aircraft().spec(sim->defs().idOf("Things", "Vehicle_Buggy"))->seats.size() == 3);
     CHECK(sim->aircraft().spec(sim->defs().idOf("Things", "Vehicle_Motorcycle"))->seats.size() == 3);
 }
@@ -609,6 +612,72 @@ TEST_CASE("riding: some raids come on horses, big ones on wheels, and they fight
     MESSAGE(mounted << " horses and " << wheels << " vehicles in 6 raids of 1500 points");
     CHECK(mounted > 3);
     CHECK(wheels > 0);
+}
+
+TEST_CASE("riding: a utahraptor and a T-rex are climbed and ridden, and their riders shoot") {
+    for (const char* def : {"Utahraptor", "TRex"}) {
+        CAPTURE(def);
+        auto sim = rideTestSim(5, 128);
+        const Entity pawn = rideTestPawn(*sim, 30, 41, "Gun_AssaultRifle");
+        sim->things().registry().emplace<Colonist>(pawn);
+        sim->jobs().addWorker(pawn);
+        const Entity beast = rideTestAnimal(*sim, def, 30, 40);
+        sim->submit(ControlPawnCommand{pawn});
+        sim->step();
+        std::string why;
+        RIDE_REQUIRE(sim->riding().mount(pawn, beast, true, why));
+        const RideSpec* spec = sim->riding().spec(sim->defs().idOf("Things", def));
+        CHECK(spec->onSteps > 75);  // longer than a horse: it is climbed
+        for (int i = 0; i < spec->onSteps + 2; ++i) {
+            sim->step();
+        }
+        CHECK_FALSE(sim->riding().boarding(pawn));
+        CHECK(rideLift(sim->things().registry(), pawn) > spec->seatHeight * 0.7f - 0.95f);
+        const float from = sim->things().registry().get<Position>(pawn).x;
+        int shots = 0;
+        for (int i = 0; i < 240; ++i) {
+            PilotCommand reins;
+            reins.pawn = pawn;
+            reins.fx = 1.0f;
+            sim->submit(reins);
+            if (i > 60 && i % 10 == 0) {
+                ShootCommand shoot;
+                shoot.pawn = pawn;
+                shoot.x = sim->things().registry().get<Position>(pawn).x + 25.0f;
+                shoot.y = 38.0f;
+                shoot.player = true;
+                sim->submit(shoot);
+            }
+            sim->step();
+            for (const Event& e : sim->events()) {
+                shots += e.type == EventType::ShotFired ? 1 : 0;
+            }
+        }
+        CHECK(sim->things().registry().get<Position>(pawn).x - from > 15.0f);
+        CHECK(rideTestDist(*sim, pawn, beast) < 0.01f);
+        CHECK(shots > 0);
+        CHECK(sim->riding().dismount(pawn, why));
+    }
+}
+
+TEST_CASE("riding: the savage clan sends some of its riders on utahraptors") {
+    int raptors = 0;
+    int horses = 0;
+    for (uint64_t seed = 1; seed <= 12; ++seed) {
+        auto sim = rideTestSim(seed, 128);
+        rideTestPawn(*sim, 64, 64, "Gun_AssaultRifle");
+        sim->submit(StartStrategyRaidCommand{"ClanSavage", 900.0f, 0, "Assault", -1.0f});
+        sim->step();
+        const entt::registry& reg = sim->things().registry();
+        for (const Entity e : reg.view<Mount>()) {
+            const std::string name = sim->defs().get(reg.get<Thing>(e).def).defName();
+            raptors += name == "Utahraptor" ? 1 : 0;
+            horses += name == "Horse" ? 1 : 0;
+        }
+    }
+    MESSAGE(raptors << " utahraptors and " << horses << " horses in 12 raids of 900 points");
+    CHECK(raptors > 0);
+    CHECK(horses > raptors);
 }
 
 TEST_CASE("riding: a mounted fight survives a save and a replay") {

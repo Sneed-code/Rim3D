@@ -10,11 +10,18 @@ player's reins, getting on and off, trips), `FighterRiding.cpp` (fighting from t
 
 ## What can be ridden
 
-- **Animals** with a `riding` block on their def: horse, dromedary, elephant. `seatHeight` is where the rider's hips are,
+- **Animals** with a `riding` block on their def: horse, dromedary, elephant, utahraptor, T-rex. `seatHeight` is where the rider's hips are,
   `reach` how close to stand. Only grown, healthy, tame animals of your own side, one rider each.
 - **Ground vehicles** (`vehicles.md`): the wheel, and the extra places in `aircraft.seats` (x ahead, y left, z up, metres):
   the motorcycle's pillion and the buggy's second seat.
 - Horses live wild in six biomes and are tamed like any other animal.
+- **Utahraptor** (ours): the raptor to ride. The 75 kg raptor is too small to carry anyone; this is the same model at a real
+  utahraptor's 5.2 m and 420 kg, green, a little faster than a horse. Rare in the tropical rainforest, wildness 0.85. A third of
+  the savage clan's mounted raiders come on one.
+- **T-rex**: the seat is 5 m up. Its wildness (0.99) alone makes taming all but impossible, so it is won over by food (ours):
+  the handler needs Animals 10 (`race.tameSkill`), it takes one meal every quarter of a day at most, and each meal it took
+  adds 2% to the next try (`race.tameTrust`). In the tests that is about nine meals, and it turns on the handler once or twice
+  on the way (`revengeOnTameFail` 0.2). The rule works for any animal with those two fields.
 
 ## How it works
 
@@ -55,11 +62,14 @@ model's own size: `seatM`, `footM`, `handM`, and the `bone`); without it the def
 
 The horse is the Akhal-Teke stallion by Animal Animator (CC BY 4.0, may be shared with credit). It came with a trot, a gallop
 and chewing; `tools/animals/wild_prep.py` makes its walk out of its own trot (`fourbeat`) and bows its neck to graze.
+`tools/animals/coat.py` (art step `animal-coat`) then gives it its coat: the dark smears of the original colour map go, short
+hair is drawn along the lie of the coat on a 4K map (0.9 mm a dot), and hair cards make a mane, a forelock and a tail. What goes
+where is `coat` on the model.
 
 ## Getting on and off
 
 It takes a moment (ours): a horse 75 steps on and 57 off, a dromedary 105 and 84, an
-elephant 150 and 120 (`mountSteps` and `dismountSteps` on the def), a vehicle `craftOnSteps` 75 and `craftOffSteps` 63. A step is a thirtieth of a second at 1x. Meanwhile the
+elephant 150 and 120, a utahraptor 84 and 60, a T-rex 180 and 150 (`mountSteps` and `dismountSteps` on the def), a vehicle `craftOnSteps` 75 and `craftOffSteps` 63. A step is a thirtieth of a second at 1x. Meanwhile the
 animal or vehicle stands still and the rider can't shoot. Someone shot on the way up is thrown. Jumping off faster than
 `offSpeed` (2 m/s) or being thrown off skips it.
 
@@ -75,7 +85,7 @@ misses the seat by is eased in over its middle. Clips (video motion capture, `as
 | animals, if the horse's are missing | MountQuad | DismountQuad |
 
 Each has a `...Mirror` twin (`tools/mocap/mirror_clip.py`) for the other side; a pawn gets on from the side it stands on. A
-seat over 1.9 m (dromedary, elephant) is climbed hand over hand first with the wall-climbing clip, then the swing over.
+seat over 1.9 m (dromedary, elephant, utahraptor, T-rex) is climbed hand over hand first with the wall-climbing clip, then the swing over.
 
 ## Tack
 
@@ -84,6 +94,8 @@ Blender straight onto each animal's own skin and hangs it on its bones:
 
 - **Horse**: stock saddle over a striped blanket, breast strap, girths, stirrups, bridle with a bit, leather reins.
 - **Dromedary**: wooden frame saddle over the hump, layered rugs with fringe, woven bags with tassels, halter, rope reins.
+- **Utahraptor**: the stock saddle, a halter over the snout and the reins, no bit.
+- **T-rex**: the elephant's pad, saddle and rope ladder, set on its shoulders. No reins.
 - **Elephant**: thick pad and rug, saddle, bags, a rope ladder on its left, foot loops, a rope round the neck. No reins.
 
 Surfaces are scans (ambientCG and Poly Haven, all CC0): leather, cloth, rope, wood, steel and brass, with wear at the edges,
@@ -119,3 +131,6 @@ measured: that needs the PC.
 - Horses can overlap a little in a crowd; vehicles are not stopped by trees.
 - Sight treats a rider as an ordinary standing pawn.
 - Horse colours: one bay coat (`animalLook` tints apply).
+- The mane doesn't move by itself: it follows the neck, so by the withers it stands off a little while the horse grazes.
+- The T-rex has no clip for eating or dying (none came with the model).
+- Nobody raids on a T-rex.

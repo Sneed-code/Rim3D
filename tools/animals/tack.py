@@ -727,7 +727,7 @@ def stock_saddle(beast, t, body, reins):
         p = c.at(ry - 0.03 * under, s2, 0.034 - 0.022 * ease(0.1, 0.5, under) + 0.020 * bump(i / 79, 0.5, 0.18))
         line.append(p)
         normals.append((p - c.at(ry - 0.03 * under, s2, -0.05)).normalized())
-    b.strap(line, normals, 0.042, 0.005, "strap", lambda p, i: mix({back: 1.0}, beast.weights(p), ease(1.28, 1.05, p.z)))
+    b.strap(line, normals, 0.042, 0.005, "strap", lambda p, i: mix({back: 1.0}, beast.weights(p), ease(*t.get("bellyZ", [1.28, 1.05]), p.z)))
     for i in (9, 70):
         b.buckle(line[i] + normals[i] * 0.006, normals[i], line[i + 1] - line[i - 1], 0.05, "brass", "skin")
     # Breast collar.
@@ -963,11 +963,17 @@ def measure(beast):
 def pad_saddle(beast, t, body, reins):
     """An elephant's: a rug, a thick stuffed pad roped on, a saddle on it with a grab bar, foot loops, a rope ladder up its
     left side, bags, and a rope to the root of the tail. Placed by the animal's own measures."""
-    fore, hind, mid, top, tail = measure(beast)
+    if "measure" in t:  # one that walks on two legs: where its shoulders and hips are, and the bones down its back
+        fore, hind, mid, top = (t["measure"][k] for k in ("fore", "hind", "mid", "top"))
+        tail = None
+        beast.trunk = set(t["measure"]["trunk"])
+    else:
+        fore, hind, mid, top, tail = measure(beast)
     span = hind - fore
     c = Barrel(beast, fore - 0.4 * span, hind + 0.35 * span, (0.0, mid), t.get("soft", 9), reach=1.7)
     b = Build(beast, "Tack")
-    y0, y1 = fore + 0.10 * span, fore + 0.82 * span
+    y0, y1 = (fore + k * span for k in t.get("rug", (0.10, 0.82)))
+    ground = t.get("ladder", 0.95 * top / 2.9)  # how low the ladder hangs
     seat_y = fore + t["seatAt"] * span
     at_seat = beast.weights(c.at(seat_y, 0.0))
     back = max({g: x for g, x in at_seat.items() if g in beast.trunk} or at_seat, key=at_seat.get)
@@ -1001,7 +1007,7 @@ def pad_saddle(beast, t, body, reins):
     def over(s):  # off the skin, over all of that, `s` metres round from the top
         s = abs(s)
         return 0.016 + 0.034 * (1 - ease(drop - 0.02, drop + 0.10, s)) + (thick + 0.002) * (1 - ease(half - 0.03, half + 0.07, s)) + 0.055 * (1 - ease(half * 0.62 - 0.03, half * 0.62 + 0.06, s))
-    for y in (fore + 0.27 * span, fore + 0.66 * span):
+    for y in (fore + k * span for k in t.get("girths", (0.27, 0.66))):
         line, normals = girth(b, c, y, 0.095, 0.008, "cinch", trunk, over)
         for side in (1, -1):
             s = drop + 0.05
@@ -1068,14 +1074,14 @@ def pad_saddle(beast, t, body, reins):
         for s in np.linspace(half * 0.35, half + 0.05, 8):
             pts.append(c.at(ly + q, s, over(s) + 0.022))
         far = pts[-1].x
-        for z in np.arange(pts[-1].z - 0.10, 0.95 * top / 2.9, -0.07):
+        for z in np.arange(pts[-1].z - 0.10, ground, -0.07):
             far = max(far, c.half(ly + q, z, 1) + 0.085)
             pts.append(Vector((far, ly + q, z)))
         line = smooth_line(pts, 0.03)
         ropes.append(line)
         b.tube(line, 0.011, "rope", trunk, sides=8)
         b.tube([line[-1] + Vector((0, 0, 0.02)), line[-1] - Vector((0, 0, 0.02)), line[-1] - Vector((0, 0, 0.05))], [0.012, 0.02, 0.012], "rope", trunk, sides=8)
-    for z in np.arange(1.02 * top / 2.9, c.at(ly, half, 0.1).z - 0.12, 0.30):
+    for z in np.arange(ground * 1.074, c.at(ly, half, 0.1).z - 0.12, 0.30):
         ends = [min(line, key=lambda p: abs(p.z - z) + (0 if p.x > half * 0.6 else 1)) for line in ropes]
         lead = (ends[1] - ends[0]).normalized() * 0.045
         b.tube([ends[0] - lead, ends[0], ends[0].lerp(ends[1], 0.5), ends[1], ends[1] + lead], [0.015, 0.018, 0.0195, 0.018, 0.015], "wood", trunk, sides=10)
@@ -1213,7 +1219,8 @@ def bridle(beast, b, t, reins=True):
         return Vector((x0 + side * p[0], p[1], p[2]))
     cheek = [corner] + [Vector(p) for p in h["cheek"]]
     path = [pt(p) for p in cheek] + [pt(h["poll"])] + [pt(p, -1) for p in cheek[::-1]]
-    line, normals = lay(beast, path, 0.010, 0.0035)
+    lift = h.get("lift", 0.0)  # further off a skin that is all bumps
+    line, normals = lay(beast, path, 0.010, 0.0035 + lift)
     w = h.get("strap", 0.020)
     b.strap(line, normals, w, 0.0042, "strap", bone)
     n = len(line)
@@ -1226,10 +1233,10 @@ def bridle(beast, b, t, reins=True):
         both = [pt(p) for p in half]
         if name == "nose":
             ring = both + [pt(p, -1) for p in half[::-1] if abs(p.x) > 1e-4]
-            l2, n2 = lay(beast, ring, 0.010, 0.0035 if name != "throat" else 0.01, closed=True)
+            l2, n2 = lay(beast, ring, 0.010, (0.0035 if name != "throat" else 0.01) + lift, closed=True)
             b.strap(l2, n2, w * wide, 0.0045, "strap", bone, closed=True)
         else:
-            l2, n2 = lay(beast, both + [pt(p, -1) for p in half[::-1] if abs(p.x) > 1e-4], 0.010, 0.004 if name == "brow" else 0.012)
+            l2, n2 = lay(beast, both + [pt(p, -1) for p in half[::-1] if abs(p.x) > 1e-4], 0.010, (0.004 if name == "brow" else 0.012) + lift)
             b.strap(l2, n2, w * wide, 0.004, "strap", bone)
         if name == "brow":
             for i in (3, len(l2) - 4):
@@ -1618,6 +1625,8 @@ def main():
     kind = {"stock": stock_saddle, "frame": frame_saddle, "pad": pad_saddle}[t["kind"]]
     main_ = kind(beast, t, body, True)
     builds = [main_] + (bridle(beast, main_, t) if "head" in t else [])
+    if t["kind"] == "stock":
+        print("TACK back under the seat", [round(v, 3) for v in body.at(t["seatY"], 0.0, 0.0)])
     if t["kind"] == "frame":
         print("TACK seat top", [round(v, 3) for v in body.at(sum(t["arches"]) / 2, 0.0, 0.105)])
     names = sorted({m for b in builds for m in b.mat})

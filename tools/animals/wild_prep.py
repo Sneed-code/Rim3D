@@ -21,6 +21,10 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     lands two by two, a walk one by one), and the back's bounce is cut to `calm` of the trot's. Bones are named by the end
     of their name.
   - a clip that carries the body forward is put back on the spot
+  - `middle` names a bone of the back to centre it on, sideways
+  - `round` 1 cuts every face of a coarse skin in four and rounds it
+  - `maps` {material: {"color": file, "normal": file, "rough": n}} gives materials their pictures where the file lost them,
+    and `texture` keeps bigger ones than 2048 px
   - `recolour` {"grey": 0..1, "gain": n, "tint": [r, g, b]} works on the colour map (the brown bear's into a polar bear)
 
 It prints how far each walk and run clip carries the feet a second: put those in `walkCm` and `gallopCm`.
@@ -80,7 +84,8 @@ def play(name):
         actions = [a for a in bpy.data.actions if a.name.endswith(name)]
     if not actions:
         raise SystemExit("no clip %r; it has %s" % (name, sorted(a.name for a in bpy.data.actions)))
-    action = min(actions, key=lambda a: len(a.name))
+    # A clip that comes twice, for the bones and for the skin's shape keys: the bones' one.
+    action = min(actions, key=lambda a: (not any(k.target_id_type == "OBJECT" for k in a.slots), len(a.name)))
     for obj in bpy.context.scene.objects:
         data = obj.animation_data
         if data is None:
@@ -146,11 +151,11 @@ def recolour(rules):
     say("recoloured", sorted(done))
 
 
-def tidy_materials():
+def tidy_materials(most=2048):
     for image in bpy.data.images:
-        if image.size[0] > 2048 or image.size[1] > 2048:
+        if max(image.size) > most:
             big = max(image.size)
-            image.scale(max(1, image.size[0] * 2048 // big), max(1, image.size[1] * 2048 // big))
+            image.scale(max(1, image.size[0] * most // big), max(1, image.size[1] * most // big))
             image.pack()
     for mat in bpy.data.materials:
         if mat.node_tree is None:
@@ -406,12 +411,43 @@ class Original:
         return mended
 
 
+def made_file(entry):
+    """The file this writes: the entry's own, or the one its coat is made from (tools/animals/coat.py)."""
+    return os.path.join(ROOT, entry.get("coat", {}).get("from") or entry["file"])
+
+
+def put_maps(maps):
+    """Plain materials with the pictures named in `maps`, by material: {"Body_Mat": {"color": file, "normal": file, "rough": n}}."""
+    for start, what in maps.items():
+        for mat in [m for m in bpy.data.materials if m.name.startswith(start)]:
+            mat.use_nodes = True
+            tree = mat.node_tree
+            tree.nodes.clear()
+            skin = tree.nodes.new("ShaderNodeBsdfPrincipled")
+            tree.links.new(skin.outputs[0], tree.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+            skin.inputs["Roughness"].default_value = float(what.get("rough", 0.7))
+            skin.inputs["Metallic"].default_value = 0.0
+            for role, socket in (("color", "Base Color"), ("normal", "Normal")):
+                if role not in what:
+                    continue
+                picture = tree.nodes.new("ShaderNodeTexImage")
+                picture.image = bpy.data.images.load(os.path.join(ROOT, what[role]), check_existing=True)
+                out = picture.outputs[0]
+                if role == "normal":
+                    picture.image.colorspace_settings.name = "Non-Color"
+                    bend = tree.nodes.new("ShaderNodeNormalMap")
+                    tree.links.new(out, bend.inputs["Color"])
+                    out = bend.outputs[0]
+                tree.links.new(out, skin.inputs[socket])
+
+
 def prepare(entry):
     prep = entry["prep"]
     model = entry["model"]
     source = os.path.join(ROOT, prep["from"])
-    out = os.path.join(ROOT, entry["file"])
+    out = made_file(entry)
     load(source)
+    put_maps(prep.get("maps", {}))
     scene = bpy.context.scene
     clear_tracks()
     drop = tuple(prep.get("drop", []))
@@ -553,6 +589,14 @@ def prepare(entry):
                     if normals[i].dot(face.normal) < 0.3:
                         normals[i] = face.normal.copy()
             body.data.normals_split_custom_set(normals)
+    if prep.get("round"):
+        # A coarse skin shows its corners against the sky: every face cut in four and rounded, weights and map with it.
+        part = body.modifiers.new("Round", "SUBSURF")
+        part.levels = part.render_levels = int(prep["round"])
+        bpy.ops.object.modifier_apply(modifier=part.name)
+        if body.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bpy.ops.object.shade_smooth()
     unbind = {n: (old_world @ old_rest[n]).inverted() for n in names}
 
     # What each clip does to the skin, then the size, the turn and the place, from how it stands in its idle.
@@ -588,6 +632,8 @@ def prepare(entry):
     size = high - low
     scale = float(prep["lengthM"]) / max(size[0], size[1])
     middle = Vector(((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, np.percentile(stand[:, 2], 0.3)))
+    if "middle" in prep:  # a bone that lies on its middle line, for one whose legs or tail lean to a side
+        middle.x = (turn @ old_world @ old_rest[prep["middle"]]).translation.x
     fix = Matrix.Scale(scale, 4) @ Matrix.Translation(-middle) @ turn
 
     # The bind pose is moved the same way, and every clip follows it.
@@ -673,7 +719,7 @@ def prepare(entry):
     body.parent = arm
     if "recolour" in prep:
         recolour(prep["recolour"])
-    tidy_materials()
+    tidy_materials(int(prep.get("texture", 2048)))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_animation_mode="NLA_TRACKS",
                               export_force_sampling=True, export_frame_range=False, export_image_format="JPEG", export_image_quality=88)
@@ -691,7 +737,7 @@ def main():
         if "prep" not in entry or (names and entry["model"] not in names):
             continue
         source = os.path.join(ROOT, entry["prep"]["from"])
-        out = os.path.join(ROOT, entry["file"])
+        out = made_file(entry)
         if not os.path.exists(source):
             say("MISSING", entry["model"], entry["prep"]["from"])
             failed.append(entry["model"])

@@ -26,6 +26,23 @@ until the coordinator says the line is clear.
 **Before the PC test**: the source `assets/raw/sketchfab/akhal-teke-stallion-rigged-animated-3d-model/source/
 Akhal_Teke_Horse_uv0.glb` must be in the tested folder (it is in `C:\Dev\Rim3D`), besides what `f103ru` asks for.
 
+**Better horse, utahraptor, T-rex** (same day): the horse has a clean 4K coat with short hair, and a real mane, forelock and tail
+(new art step `animal-coat`, Blender, about 6 minutes, cached). Two new animals to ride: the utahraptor (new def) and the T-rex,
+with saddles from `animal-tack`. The T-rex is tamed meal by meal ([riding.md](../design/riding.md) "What can be ridden").
+Save section `husbandry` is now version 5 (`meals`; old saves load): if another branch also takes 5, this one takes the next.
+`riding` smoke has a new part, `riding_giants`.
+
+**Raw files that must be in the tested folder** (all are in `C:\Dev\Rim3D`):
+
+- `assets/raw/sketchfab/akhal-teke-stallion-rigged-animated-3d-model/source/Akhal_Teke_Horse_uv0.glb`
+- `assets/raw/sketchfab/tyrannosaurus-rex-animated-science-based/source/Tirannosaurus_Rex_v5_Sketchfab.glb`
+- `assets/raw/fab/pbr-velociraptor-animated/source/RaptorSF/Raptor/`: `Raptor_Animated_FBX.fbx` and `Textures/` (Pattern A and
+  C, `Raptor_NormalDetailed.png`, `Other_Albedo.png`)
+
+The T-rex is now imported from the cleaned `rim3d-animals-3/clean/TRex.glb` (12 m, its eyes no longer white), so look at the wild
+one too. The utahraptor's clips are named as Blender 5.3 shortens the FBX's long names (`Raptor_Idl_4f1dc38`); another Blender may
+name them otherwise, then `animal-wild-prep` stops with the list of names it found.
+
 **Clashes to expect**: `Fighters.*` with `1xmd9u` and the squads group; `Commands.h`, `Bridge`, `Replay`, `Save`, `Sim.cpp` with
 every branch that adds a command; `AircraftSubsystem`, `WeaponDrawSubsystem`, `FightSubsystem`, `ProtagonistSubsystem` on the
 Unreal side with 638, 648 and 716.
