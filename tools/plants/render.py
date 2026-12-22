@@ -94,6 +94,10 @@ def material(name, atlas):
 
 def mesh(b, atlas, name="plant"):
     v, n, uv, f, m = b.arrays()
+    ok = (f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])
+    _, first = np.unique(np.sort(f, 1), axis=0, return_index=True)  # Blender crashes on the same triangle twice
+    ok[np.setdiff1d(np.arange(len(f)), first)] = False
+    f, m = f[ok], m[ok]
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(v))
     me.vertices.foreach_set("co", v.astype(np.float32).ravel())
@@ -106,7 +110,7 @@ def mesh(b, atlas, name="plant"):
     u.data.foreach_set("uv", uv[f.ravel()].astype(np.float32).ravel())
     for x in b.mats:
         me.materials.append(material(x, atlas))
-    me.update()
+    me.update(calc_edges=True)
     me.normals_split_custom_set_from_vertices(n.astype(np.float32))
     return me
 

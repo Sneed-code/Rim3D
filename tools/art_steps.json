@@ -185,6 +185,16 @@
       "run": [{"commandlet": "FoliageMaterials", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "plant-art",
+      "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plants.md)",
+      "inputs": ["data/defs/Rules/PlantModels.json"],
+      "raw": ["{codex}/PlantLibrary"],
+      "needs": ["codex"],
+      "after": ["foliage-materials"],
+      "makes": ["game/Content/Rim3D/Generated/Plants/Materials"],
+      "run": [{"commandlet": "PlantArt", "args": ["-src={codex}/PlantLibrary", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "sky-art",
       "what": "Night sky material",
       "after": ["night-sky"],

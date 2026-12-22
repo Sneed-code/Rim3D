@@ -431,7 +431,7 @@ def limbs(b, nodes, parent, r_tip, r_base, trunk_n, mat, rnd, segs=12, power=2.4
                 cur = c
             rr = rad[run].copy()
             rr[0] = min(rr[0], rr[1] * 1.2)
-            if rr[0] > least[b.lod.n]:
+            if rr[0] > least[b.lod.n] * min(1.0, r_base / 0.05):  # a sapling keeps its thin twigs
                 b.tube(nodes[run], rr, mat, min(segs, int(5 + rr[0] * 26)), uv_m, bump=bump, rnd=random.Random(k))
     return [i for i in range(n) if not kids[i]], rad, kids
 

@@ -1,6 +1,8 @@
 #include "ColonySim/PlantLibrary.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -69,6 +71,7 @@ PlantLibrary PlantLibrary::from(const DefDatabase& defs) {
     if (rules == nullptr || made == nullptr) return lib;
     lib.minFit_ = static_cast<float>(rules->number("minFit", lib.minFit_));
     lib.patchStrength_ = static_cast<float>(rules->number("patchStrength", lib.patchStrength_));
+    lib.keepOld_ = static_cast<float>(rules->number("keepOld", 0.0));
     const size_t count = rules->count("species");
     for (size_t i = 0; i < count; ++i) {
         const std::string at = "species." + std::to_string(i) + ".";
@@ -169,6 +172,200 @@ PlantPick PlantLibrary::pick(int draw, const PlantSite& site, float x, float y, 
     const std::vector<uint32_t>& own = *plantLibModels(species_[static_cast<size_t>(out.species)], age);
     out.model = static_cast<int>(own[static_cast<size_t>(splitMix64(cell ^ 0xA5A5ULL) % own.size())]);
     if (targetHeightM > 0.0f) out.scale = targetHeightM / models_[static_cast<size_t>(out.model)].heightM;
+    return out;
+}
+
+namespace {
+
+constexpr int kPlantSiteTile = 4;            // metres
+constexpr float kPlantSiteWaterReach = 22.0f;  // how far from open water the ground stays wetter
+constexpr float kPlantSiteSaltReach = 45.0f;   // how far the sea's salt carries
+constexpr float kPlantSiteCoolPerM = 0.3f;     // degrees lost per metre up: the game's hills stand for far higher ones
+constexpr int kPlantSiteSeaCells = 1500;       // still water smaller than this is a pond, even at the map's edge
+
+// Distance in metres from each tile to the nearest marked one, two sweeps (near enough for looks).
+std::vector<float> plantSiteDistance(const std::vector<uint8_t>& marked, int w, int h) {
+    std::vector<float> d(marked.size(), 1.0e6f);
+    const auto at = [w](int x, int y) { return static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x); };
+    for (size_t i = 0; i < marked.size(); ++i) {
+        if (marked[i] != 0) d[i] = 0.0f;
+    }
+    const float side = static_cast<float>(kPlantSiteTile);
+    const float slant = side * 1.4142f;
+    const auto pull = [&](int x, int y, int fx, int fy, float step) {
+        if (fx >= 0 && fy >= 0 && fx < w && fy < h) d[at(x, y)] = std::min(d[at(x, y)], d[at(fx, fy)] + step);
+    };
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            pull(x, y, x - 1, y, side);
+            pull(x, y, x, y - 1, side);
+            pull(x, y, x - 1, y - 1, slant);
+            pull(x, y, x + 1, y - 1, slant);
+        }
+    }
+    for (int y = h - 1; y >= 0; --y) {
+        for (int x = w - 1; x >= 0; --x) {
+            pull(x, y, x + 1, y, side);
+            pull(x, y, x, y + 1, side);
+            pull(x, y, x + 1, y + 1, slant);
+            pull(x, y, x - 1, y + 1, slant);
+        }
+    }
+    return d;
+}
+
+// Tiles of the sea: still water in one body with the map's edge.
+std::vector<uint8_t> plantSiteSea(const Map& map, int w, int h) {
+    std::vector<uint8_t> out(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
+    std::vector<uint8_t> seen(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0);
+    const auto still = [&](int x, int y) {
+        const CellPos c{x, y, 0};
+        const Terrain t = map.terrain(c);
+        return (t == Terrain::Water || t == Terrain::ShallowWater) && !map.flowing(c);
+    };
+    std::vector<int> body;
+    const auto flood = [&](int x0, int y0) {
+        const int first = map.index(CellPos{x0, y0, 0});
+        if (seen[static_cast<size_t>(first)] != 0 || !still(x0, y0)) return;
+        body.assign(1, first);
+        seen[static_cast<size_t>(first)] = 1;
+        for (size_t i = 0; i < body.size(); ++i) {
+            const CellPos c = map.cellAt(body[i]);
+            constexpr std::array<std::array<int, 2>, 4> kSteps = {{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+            for (const auto& step : kSteps) {
+                const CellPos n{c.x + step[0], c.y + step[1], 0};
+                if (!map.inBounds(n) || !still(n.x, n.y)) continue;
+                const int k = map.index(n);
+                if (seen[static_cast<size_t>(k)] != 0) continue;
+                seen[static_cast<size_t>(k)] = 1;
+                body.push_back(k);
+            }
+        }
+        if (body.size() < static_cast<size_t>(kPlantSiteSeaCells)) return;
+        for (const int k : body) {
+            const CellPos c = map.cellAt(k);
+            out[static_cast<size_t>(c.y / kPlantSiteTile) * static_cast<size_t>(w) + static_cast<size_t>(c.x / kPlantSiteTile)] = 1;
+        }
+    };
+    for (int x = 0; x < map.width(); ++x) {
+        flood(x, 0);
+        flood(x, map.height() - 1);
+    }
+    for (int y = 0; y < map.height(); ++y) {
+        flood(0, y);
+        flood(map.width() - 1, y);
+    }
+    return out;
+}
+
+float plantSiteClamp(float v) { return std::clamp(v, 0.0f, 1.0f); }
+
+}  // namespace
+
+PlantSites PlantSites::from(const Map& map, const Plants& plants, float tempC, float rainMm, bool coast) {
+    PlantSites s;
+    s.tempC_ = tempC;
+    s.rainMm_ = rainMm;
+    s.width_ = (map.width() + kPlantSiteTile - 1) / kPlantSiteTile;
+    s.height_ = (map.height() + kPlantSiteTile - 1) / kPlantSiteTile;
+    const int w = s.width_;
+    const int h = s.height_;
+    const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    s.tiles_.resize(count);
+    const float table = std::isnan(map.waterTable()) ? 0.0f : map.waterTable();
+    std::vector<uint8_t> water(count, 0);
+    std::vector<float> soak(count, 0.0f);   // marsh, mud and sand
+    std::vector<float> trees(count, 0.0f);
+    for (int ty = 0; ty < h; ++ty) {
+        for (int tx = 0; tx < w; ++tx) {
+            const size_t i = static_cast<size_t>(ty) * static_cast<size_t>(w) + static_cast<size_t>(tx);
+            int cells = 0;
+            int wetCells = 0;
+            for (int y = ty * kPlantSiteTile; y < std::min(map.height(), (ty + 1) * kPlantSiteTile); ++y) {
+                for (int x = tx * kPlantSiteTile; x < std::min(map.width(), (tx + 1) * kPlantSiteTile); ++x) {
+                    const CellPos c{x, y, 0};
+                    ++cells;
+                    switch (map.terrain(c)) {
+                        case Terrain::Water:
+                        case Terrain::ShallowWater: ++wetCells; break;
+                        case Terrain::Marsh: soak[i] += 0.5f; break;
+                        case Terrain::Mud: soak[i] += 0.4f; break;
+                        case Terrain::Sand: soak[i] -= 0.25f; break;
+                        case Terrain::Rock:
+                        case Terrain::RoughStone: soak[i] -= 0.2f; break;
+                        default: break;
+                    }
+                    if (plants.has(c) && plants.isTree(c)) trees[i] += plants.growth(c);
+                }
+            }
+            soak[i] /= static_cast<float>(cells);
+            water[i] = wetCells * 3 >= cells ? 1 : 0;
+            s.tiles_[i].altitudeM = map.heightAt((static_cast<float>(tx) + 0.5f) * kPlantSiteTile, (static_cast<float>(ty) + 0.5f) * kPlantSiteTile) - table;
+        }
+    }
+    const std::vector<float> toWater = plantSiteDistance(water, w, h);
+    const std::vector<float> toSea = coast ? plantSiteDistance(plantSiteSea(map, w, h), w, h) : std::vector<float>(count, 1.0e6f);
+    // Wetter the more it rains, by itself: 0.35 in a dry land to 0.6 under 4 m of rain a year.
+    const float base = 0.35f + 0.25f * plantSiteClamp((rainMm - 800.0f) / 3200.0f);
+    for (int ty = 0; ty < h; ++ty) {
+        for (int tx = 0; tx < w; ++tx) {
+            const size_t i = static_cast<size_t>(ty) * static_cast<size_t>(w) + static_cast<size_t>(tx);
+            Tile& t = s.tiles_[i];
+            // How it lies against the land 12 m round it (a hollow gathers water, a ridge sheds it), and the trees overhead.
+            float around = 0.0f;
+            float stems = 0.0f;
+            int near = 0;
+            int close = 0;
+            for (int dy = -3; dy <= 3; ++dy) {
+                for (int dx = -3; dx <= 3; ++dx) {
+                    const int x = tx + dx;
+                    const int y = ty + dy;
+                    if (x < 0 || y < 0 || x >= w || y >= h) continue;
+                    const size_t k = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
+                    around += s.tiles_[k].altitudeM;
+                    ++near;
+                    if (std::abs(dx) <= 1 && std::abs(dy) <= 1) {
+                        stems += trees[k];
+                        ++close;
+                    }
+                }
+            }
+            const float hollow = std::clamp(around / static_cast<float>(near) - t.altitudeM, -2.5f, 2.5f) * 0.12f;
+            const float bank = plantSiteClamp(1.0f - toWater[i] / kPlantSiteWaterReach) * plantSiteClamp(1.0f - std::max(t.altitudeM, 0.0f) / 4.0f);
+            t.wet = plantSiteClamp(base + hollow + soak[i] + (0.95f - base) * bank * bank);
+            t.shade = 0.95f * plantSiteClamp(stems / static_cast<float>(close) / 0.9f);  // nearly a tree every 16 m2 closes the canopy
+            t.salt = plantSiteClamp(1.0f - toSea[i] / kPlantSiteSaltReach) * plantSiteClamp(1.0f - std::max(t.altitudeM, 0.0f) / 9.0f);
+        }
+    }
+    return s;
+}
+
+const PlantSites::Tile& PlantSites::tile(int x, int y) const {
+    return tiles_[static_cast<size_t>(std::clamp(y, 0, height_ - 1)) * static_cast<size_t>(width_) + static_cast<size_t>(std::clamp(x, 0, width_ - 1))];
+}
+
+PlantSite PlantSites::at(float x, float y, float fertility) const {
+    PlantSite out;
+    out.fertility = fertility;
+    out.tempC = tempC_;
+    out.rainMm = rainMm_;
+    if (tiles_.empty()) return out;
+    const float gx = x / kPlantSiteTile - 0.5f;
+    const float gy = y / kPlantSiteTile - 0.5f;
+    const int ix = static_cast<int>(std::floor(gx));
+    const int iy = static_cast<int>(std::floor(gy));
+    const float u = gx - static_cast<float>(ix);
+    const float v = gy - static_cast<float>(iy);
+    const Tile& a = tile(ix, iy);
+    const Tile& b = tile(ix + 1, iy);
+    const Tile& c = tile(ix, iy + 1);
+    const Tile& d = tile(ix + 1, iy + 1);
+    const auto mix = [&](float Tile::*m) { return (a.*m * (1.0f - u) + b.*m * u) * (1.0f - v) + (c.*m * (1.0f - u) + d.*m * u) * v; };
+    out.wet = mix(&Tile::wet);
+    out.shade = mix(&Tile::shade);
+    out.salt = mix(&Tile::salt);
+    out.altitudeM = mix(&Tile::altitudeM);
+    out.tempC -= std::max(out.altitudeM, 0.0f) * kPlantSiteCoolPerM;
     return out;
 }
 

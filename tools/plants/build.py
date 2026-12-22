@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 
 import kit  # noqa: E402
 from recipes import RECIPES  # noqa: E402
-from scans import SCANS, SOLIDS  # noqa: E402
+from scans import LOW, SCANS, SOLIDS, WRAP  # noqa: E402
 
 MAX_LOD0 = 120000  # triangles; a scan above this starts at its next detail level
 
@@ -91,10 +91,16 @@ def seat(parts, attach):
     return np.array([c[0], lo[1] if attach == "TrunkSide" else c[1], lo[2]])
 
 
-def as_builder(parts, shift, mat, lod):
+def as_builder(parts, shift, mat, lod, wrap=0.0):
     b = kit.Builder(lod)
     for v, n, uv, f in parts:
-        b.add(v - shift, uv, f, mat, n)
+        v = v - shift
+        if wrap:
+            a, d = v[:, 0] / wrap, v[:, 1] + wrap
+            c, q = np.cos(a), np.sin(a)
+            v = np.stack([q * d, c * d - wrap, v[:, 2]], -1)
+            n = np.stack([n[:, 0] * c + n[:, 1] * q, n[:, 1] * c - n[:, 0] * q, n[:, 2]], -1)
+        b.add(v, uv, f, mat, n)
     return b
 
 
@@ -140,7 +146,9 @@ def scanned(job):
         if len(meshes[0][0][0]) < 20:
             continue
         shift = seat(meshes[0], attach)
-        models.append((np.concatenate([p[0] for p in meshes[0]])[:, 2].max() - shift[2], meshes, shift))
+        tall = np.concatenate([p[0] for p in meshes[0]])[:, 2].max() - shift[2]
+        if tall <= LOW.get(name, 1e9):
+            models.append((tall, meshes, shift))
     models.sort(key=lambda m: m[0])
     n = len(models)
     pick = {"young": models[: max(1, n // 3)], "grown": models[n // 3: max(n // 3 + 1, n - n // 4)], "old": models[-max(1, n // 4):]}
@@ -148,7 +156,7 @@ def scanned(job):
     for age in ages.split():
         tint = ":" + age if age in ("dying", "dead") and ages != "dead" else ""
         for i, (_, meshes, shift) in enumerate(pick[age]):
-            bs = [as_builder(m, shift, f"leaf:{sid}{tint}", k) for k, m in enumerate(meshes)]
+            bs = [as_builder(m, shift, f"leaf:{sid}{tint}", k, WRAP.get(name, 0)) for k, m in enumerate(meshes)]
             for k, b in enumerate(bs):
                 save(b, o.out, f"{name}_{age}_{i}", k)
             out.append((name, age, entry(f"{name}_{age}_{i}", bs)))

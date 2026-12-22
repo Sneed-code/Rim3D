@@ -1,7 +1,9 @@
 // The plant library (docs/design/plants.md): which model stands for a plant, by climate, soil and wetness.
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/PlantLibrary.h"
+#include "ColonySim/Plants.h"
 
 #include <doctest.h>
 
@@ -163,4 +165,39 @@ TEST_CASE("plant library: ages") {
     CHECK(plantAgeOf(1.0f, 0.8f, 1.0f, false) == PlantAge::Old);
     CHECK(plantAgeOf(1.0f, 0.3f, 0.2f, false) == PlantAge::Dying);
     CHECK(plantAgeOf(1.0f, 0.3f, 1.0f, true) == PlantAge::Dead);
+}
+
+TEST_CASE("plant sites: a creek bank is wetter, a grove shadier, a beach saltier and a hill cooler") {
+    MapSettings flat;
+    flat.width = 96;
+    flat.height = 96;
+    flat.flat = true;
+    Map map(flat);
+    for (int y = 0; y < 96; ++y) {
+        for (int x = 0; x < 96; ++x) map.setTerrain(CellPos{x, y, 0}, x < 40 ? Terrain::Water : Terrain::Soil);
+    }
+    Plants plants(map, plantLibDefs(), 5, "TropicalRainforest");
+    const DefId tree = plantLibDefs().idOf("Things", "Plant_TreeTeak");
+    CHECK(tree.valid());
+    if (!tree.valid()) return;
+    for (int y = 0; y < 96; ++y) {
+        for (int x = 0; x < 96; ++x) {
+            const CellPos c{x, y, 0};
+            if (plants.has(c)) plants.remove(c);
+            if (x >= 72 && y >= 48 && x % 3 == 0 && y % 3 == 0) plants.place(c, tree, 1.0f);
+        }
+    }
+    const PlantSites coast = PlantSites::from(map, plants, 26.0f, 2200.0f, true);
+    const PlantSites inland = PlantSites::from(map, plants, 26.0f, 2200.0f, false);
+    const PlantSite bank = coast.at(43.0f, 20.0f, 1.0f);
+    const PlantSite far = coast.at(90.0f, 20.0f, 1.0f);
+    const PlantSite grove = coast.at(86.0f, 80.0f, 1.0f);
+    CHECK(bank.wet > far.wet + 0.15f);
+    CHECK(bank.salt > 0.7f);
+    CHECK(far.salt < 0.1f);
+    CHECK(inland.at(43.0f, 20.0f, 1.0f).salt == 0.0f);
+    CHECK(grove.shade > 0.8f);
+    CHECK(far.shade < 0.1f);
+    CHECK(PlantSites().empty());
+    CHECK(PlantSites().at(1.0f, 1.0f, 0.7f).fertility == 0.7f);
 }

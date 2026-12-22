@@ -42,7 +42,8 @@ def tree(b, r, h, R, clear, rx, rz, atlas, spray, bark, pads=26, points=1100, pe
     seed = r.random()
     rt, rc, rl, rf = (random.Random(seed + k) for k in range(4))
     th = max(h - rz * 1.15, clear * 1.12)
-    path = trunk_path(rt, th, wobble, max(10, int(th / 0.9)), lean)
+    rings = max(10, int(th / 0.9))
+    path = trunk_path(rt, th, wobble * min(1, th / rings / 0.6), rings, lean)
     centre = path[-1] * v3(1, 1, 0) + UP * (h - rz)
     key = (seed, h, rx)
     if key not in GROWN:
@@ -228,6 +229,8 @@ def mangrove(b, r, age):
     trunk = tree(sub, r, h - lift, R, (h - lift) * 0.3, rx, rz, "s_mangrove" if age != "dead" else None, 0.85 if big else 0.5, "bark_willow", pads=16 if big else 5, points=560 if big else 90, wobble=0.16,
                  step=0.28 if big else 0.16, tint="dying" if age == "dying" else "", leafy=0.5 if age == "dying" else 1)[0]
     b.stamp(sub, [kit.matrix(v3(0, 0, lift), UP, 0, 1.0)])
+    foot = trunk[0] + UP * lift  # the trunk hangs on its stilts and ends in a point among them
+    b.tube([foot + UP * 0.02, foot - UP * lift * 0.12, foot - UP * lift * 0.3], (R * 1.5, R * 1.1, R * 0.15), "bark:bark_willow", 14)
     for i in range(roots):  # stilts spring from the trunk, arch over and down into the mud, some forking
         a, z = i * GOLD + r.uniform(-0.2, 0.2), lift + r.uniform(-0.05, 0.28) * h * 0.6
         reach = r.uniform(0.5, 1.25) * z * 0.95 + 0.1

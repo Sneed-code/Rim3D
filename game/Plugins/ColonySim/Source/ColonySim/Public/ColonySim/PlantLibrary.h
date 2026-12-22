@@ -12,6 +12,8 @@
 namespace colony {
 
 class DefDatabase;
+class Map;
+class Plants;
 
 // Which plant model stands for a game plant at one spot (docs/design/plants.md). The sim grows the same few plant defs as
 // ever; this only picks how one looks, from its climate, soil and wetness, so a creek bank, a dry ridge and a beach don't
@@ -88,6 +90,9 @@ public:
     const std::vector<PlantSpecies>& species() const { return species_; }
     const std::vector<PlantModel>& models() const { return models_; }
 
+    // Share of plants that keep the look they had before the library, so nothing the game had is lost.
+    float keepOld() const { return keepOld_; }
+
     // A draw is a name something in the world asks by: a plant def ("Plant_Bush") or a forest prop group ("Epiphyte").
     // -1 when no species answers to it.
     int drawIndex(const std::string& name) const;
@@ -113,6 +118,32 @@ private:
     std::vector<std::vector<Candidate>> draws_;
     float minFit_ = 0.02f;
     float patchStrength_ = 0.85f;
+    float keepOld_ = 0.0f;
+};
+
+// What every spot of a map is like, worked out once from the finished map on a grid of 4 m tiles: near water it is wet, a
+// ridge is dry, under trees it is shady, by the sea it is salty, and the hills are cooler.
+class COLONY_API PlantSites {
+public:
+    // tempC and rainMm are the world tile's yearly mean and rainfall; `coast`: still water that runs off the map is the sea.
+    static PlantSites from(const Map& map, const Plants& plants, float tempC, float rainMm, bool coast);
+    bool empty() const { return tiles_.empty(); }
+    // The spot at (x, y) metres on the ground, whose own soil has this fertility.
+    PlantSite at(float x, float y, float fertility) const;
+
+private:
+    struct Tile {
+        float wet = 0.5f;
+        float shade = 0.0f;
+        float salt = 0.0f;
+        float altitudeM = 0.0f;
+    };
+    const Tile& tile(int x, int y) const;
+    int width_ = 0;
+    int height_ = 0;
+    float tempC_ = 26.0f;
+    float rainMm_ = 2200.0f;
+    std::vector<Tile> tiles_;
 };
 
 // How old a plant looks. growth and the shares are 0..1: lifeShare is age over lifespan, health hit points over the most.

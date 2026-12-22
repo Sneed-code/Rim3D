@@ -14,11 +14,11 @@ SCANS = {
     "ArchingFern": ("rmasg", "Ground", ALL), "ShieldFern": ("sbsly", "Ground", ALL), "CreekReed": ("sjllx", "Ground", ALL),
     "GingerLily": ("ud5fffgja", "Ground", ALL), "TorchGinger": ("sgbmm", "Ground", ALL), "JungleGinger": ("sgbms", "Ground", ALL),
     "MatGrass": ("wiljearqx", "Ground", ALL), "LadyFern": ("wdvlditia", "Ground", ALL), "MangroveFern": ("tkytbjdia", "Ground", ALL),
-    "CreepingVine": ("sfqns", "TrunkSide", LIVE), "MoneyVine": ("uchmfdyia", "Ground", LIVE), "RubberBush": ("sklku", "Ground", LIVE),
+    "CreepingVine": ("sfqns", "Ground", LIVE), "MoneyVine": ("uchmfdyia", "Ground", LIVE), "RubberBush": ("sklku", "Ground", LIVE),
     "FloweringRubberBush": ("xffhfekia", "Ground", LIVE), "Taro": ("sjli7", "Ground", ALL), "ToadRush": ("vdtmcbeia", "Ground", ALL),
     "ForestPalm": ("rkqjj", "Ground", ALL), "TuftGrass": ("vczndjqja", "Ground", ALL), "SeedGrass": ("vlkhcbxia", "Ground", ALL),
-    "CutleafArum": ("siroz", "Ground", LIVE), "ZamiaPalm": ("ulrtcjsia", "Ground", ALL), "GroundIvy": ("rkeit", "Ground", LIVE),
-    "WallIvy": ("xfcnebhqx", "TrunkSide", LIVE), "DeadBrush": ("vdknafgha", "Ground", "dead"), "DeadScrub": ("vdknbbuha", "Ground", "dead"),
+    "CutleafArum": ("siroz", "Ground", LIVE), "ZamiaPalm": ("ulrtcjsia", "Ground", ALL), "GroundIvy": ("xfcnebhqx", "Ground", LIVE),
+    "WallIvy": ("rkeit", "TrunkSide", LIVE), "DeadBrush": ("vdknafgha", "Ground", "dead"), "DeadScrub": ("vdknbbuha", "Ground", "dead"),
     "LeafLitter": ("rbtpo", "Ground", "dead"), "BrownLitter": ("rbrka", "Ground", "dead"), "FineLitter": ("rbtnz", "Ground", "dead"),
 }
 # Solid scans with one detail level; the others are made by thinning the mesh.
@@ -27,3 +27,7 @@ SOLIDS = {
     "RottenChunk": ("ue4gfiuga", "Ground", "dead"), "FallenPalmTrunk": ("ue1ifg0fa", "Ground", "dead"), "FallenPalmTrunkPale": ("ufefdakga", "Ground", "dead"),
     "LogMushrooms": ("pdvv2", "LogTop", "grown"),
 }
+# Flat scans of wall climbers, wrapped round a trunk of this radius in metres so they hug it.
+WRAP = {"WallIvy": 0.4}
+# Strands scanned hanging, which can't lie on the ground: taller than this many metres is left out.
+LOW = {"GroundIvy": 0.4}

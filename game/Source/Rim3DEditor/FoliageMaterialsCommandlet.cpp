@@ -22,6 +22,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTransform.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -47,6 +48,7 @@ namespace
 	//    about that lean at its own pace (tall plants slower) and harder when a gust wave passes its foot;
 	// 2. branches bob: the further out from the trunk and the higher, the more (Branch), each part at its own phase;
 	// 3. leaves flutter: a small fast shiver on leaf materials (Leaf).
+	// Hang 1 turns it upside down for vines, held at their top (O) and swinging below it.
 	// P is the pixel's world position, O the plant's foot, T the time, Up the plant's local up in world space (its
 	// length is the instance's scale), H its height in cm unscaled. Returns the offset in world cm.
 	const TCHAR* const FolWindCode = TEXT(
@@ -55,7 +57,7 @@ namespace
 		"float2 dir = A.xy;\n"
 		"float2 side = float2(-dir.y, dir.x);\n"
 		"float Hc = max(H * max(length(Up), 0.01), 10.0);\n"
-		"float h = max(P.z - O.z, 0.0);\n"
+		"float h = max((P.z - O.z) * (1.0 - 2.0 * Hang), 0.0);\n"
 		"float hn = saturate(h / Hc);\n"
 		"float g = saturate(0.5 + 0.5 * sin(dot(O.xy, dir) * B.x - A.w + 0.8 * sin(dot(O.xy, side) * B.x * 0.37)));\n"
 		"g = g * g * g;\n"
@@ -68,7 +70,7 @@ namespace
 		"float d = length(lean);\n"
 		"float dmax = 0.8 * h;\n"
 		"if (d > dmax) { lean *= dmax / max(d, 0.001); d = dmax; }\n"
-		"float3 off = float3(lean, -d * d / max(2.0 * h, 1.0));\n"
+		"float3 off = float3(lean, (2.0 * Hang - 1.0) * d * d / max(2.0 * h, 1.0));\n"
 		"float rn = saturate(length(P.xy - O.xy) / (0.35 * Hc));\n"
 		"float bw = Branch * rn * sqrt(rn) * (0.3 + 0.7 * hn);\n"
 		"float bp = dot(P, float3(0.021, 0.017, 0.013)) + ph;\n"
@@ -221,6 +223,7 @@ namespace
 		FolInput(Wind, TEXT("Branch"), FolScalar(Material, TEXT("Branch"), 0.0f, Y + 480));
 		FolInput(Wind, TEXT("Leaf"), FolScalar(Material, TEXT("Leaf"), 1.0f, Y + 540));
 		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
+		FolInput(Wind, TEXT("Hang"), FolScalar(Material, TEXT("Hang"), 0.0f, Y + 660));
 		return Wind;
 	}
 
@@ -251,12 +254,19 @@ namespace
 
 		// Colour (times a tint) and opacity from the albedo's alpha (UseOpacity 0 for plants made without one).
 		auto* Surface = FolCustom(Material, TEXT("FoliageSurface"), CMOT_Float4, TEXT(
-			"float3 c = A.rgb * Tint;\n"
+			"float3 c = lerp(A.rgb, dot(A.rgb, float3(0.2126, 0.7152, 0.0722)) * DryColour.rgb, Dry) * Tint;\n"
 			"float o = lerp(1.0, A.a, UseOpacity);\n"
 			"return float4(c, o);\n"), 0);
 		FolInput(Surface, TEXT("A"), AlbedoNode, 5);  // RGBA
 		FolInput(Surface, TEXT("Tint"), FolScalar(Material, TEXT("Brightness"), 0.8f, 150));
 		FolInput(Surface, TEXT("UseOpacity"), FolScalar(Material, TEXT("UseOpacity"), 1.0f, 200));
+		// Withered, young or lichen-grey leaves (PlantArt): this share of the colour gives way to the dry colour times its brightness.
+		UMaterialExpression* Dry = FolScalar(Material, TEXT("Dry"), 0.0f, 210);
+		auto* DryColour = Cast<UMaterialExpressionVectorParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionVectorParameter::StaticClass(), -1000, 210));
+		DryColour->ParameterName = TEXT("Dry Colour");
+		DryColour->DefaultValue = FLinearColor::White;
+		FolInput(Surface, TEXT("Dry"), Dry);
+		FolInput(Surface, TEXT("DryColour"), DryColour);
 		auto* Rgb = Cast<UMaterialExpressionComponentMask>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionComponentMask::StaticClass(), 0, 0));
 		Rgb->R = Rgb->G = Rgb->B = 1;
 		Rgb->A = 0;
@@ -267,7 +277,13 @@ namespace
 		Alpha->Input.Connect(0, Surface);
 
 		// Light through the leaves: the translucency map times the albedo, a little.
-		auto* Through = FolCustom(Material, TEXT("FoliageThrough"), CMOT_Float3, TEXT("return T.rgb * A.rgb * Amount * (0.4 + 0.6 * ART.b);\n"), 900);
+		auto* Through = FolCustom(Material, TEXT("FoliageThrough"), CMOT_Float3, TEXT(
+			"float3 lum = float3(0.2126, 0.7152, 0.0722);\n"
+			"float3 t = lerp(T.rgb, dot(T.rgb, lum) * DryColour.rgb, Dry);\n"
+			"float3 a = lerp(A.rgb, dot(A.rgb, lum) * DryColour.rgb, Dry);\n"
+			"return t * a * Amount * (0.4 + 0.6 * ART.b);\n"), 900);
+		FolInput(Through, TEXT("Dry"), Dry);
+		FolInput(Through, TEXT("DryColour"), DryColour);
 		FolInput(Through, TEXT("T"), TransNode, 0);
 		FolInput(Through, TEXT("A"), AlbedoNode, 0);
 		FolInput(Through, TEXT("ART"), ArtNode, 0);
