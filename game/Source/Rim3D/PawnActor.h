@@ -781,6 +781,8 @@ private:
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
 	bool bMetaHumanShapes = false;    // SetMetaHumanShapes
+	bool bMetaHumanHeadMesh = false;  // SetMetaHumanHeadMesh
+	bool bAppliedHeadMesh = false;    // which body ApplyMakeHuman put on (the base's or its MetaHuman-head one)
 	bool bMetaHumanRig = false;       // SetMetaHumanRig
 	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
@@ -810,6 +812,11 @@ public:
 	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
 	void SetMetaHumanShapes(bool bOn);
 	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
+	/** The character screen's "MetaHuman mesh" tick box: the body with a real MetaHuman head mesh welded on at the neck
+	 *  (SK_MH_<base>MH, tools/makehuman/mh_headtopo.py) in place of the base's own, when it is imported; the same
+	 *  skeleton, morphs and materials, so everything else stays as it is. Changing it puts the body on afresh. */
+	void SetMetaHumanHeadMesh(bool bOn);
+	bool HasMetaHumanHeadMesh() const { return bMetaHumanHeadMesh; }
 	/** "Full MetaHuman face rig" (tick box, look value mhRig; docs/design/faces-mocap.md): MetaHuman's face controls,
 	 *  correctives, in-betweens and cross shapes (FPawnFaceMocapLibrary::ToMetaHumanRig) instead of the face shapes. */
 	void SetMetaHumanRig(bool bOn);

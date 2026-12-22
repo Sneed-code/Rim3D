@@ -21,6 +21,13 @@
     "floor_carpet":    {"source": "polyhaven", "id": "dirty_carpet", "tileMetres": 1.5, "tint": [1.7, 1.7, 1.7], "saturation": 0.0, "roughness": 1.2, "metallic": 0.0,
                        "why": "grey, so the fabric's colour tints it"},
     "floor_sterile":   {"source": "polyhaven", "id": "floor_tiles_02", "ids": ["floor_tiles_02", "concrete_tiles"], "tileMetres": 1.0, "tint": [1.9, 1.9, 1.95], "saturation": 0.0, "roughness": 0.6, "metallic": 0.0},
-    "floor_smooth":    {"source": "polyhaven", "id": "concrete_floor", "ids": ["concrete_floor", "brushed_concrete", "concrete_floor_02"], "tileMetres": 3.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.0, "roughness": 1.0, "metallic": 0.0}
+    "floor_concrete":  {"source": "polyhaven", "id": "concrete_floor_worn_001", "ids": ["concrete_floor_worn_001", "concrete_floor_painted", "concrete_floor_02"], "tileMetres": 4.0, "tint": [0.95, 0.95, 0.95], "saturation": 0.3, "roughness": 0.9, "metallic": 0.0,
+                       "why": "sneed 2026-12-13: the vehicle workshop's worn, oil-stained slab (Concrete floor)"},
+    "floor_smooth":    {"source": "polyhaven", "id": "concrete_floor", "ids": ["concrete_floor", "brushed_concrete", "concrete_floor_02"], "tileMetres": 3.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.0, "roughness": 1.0, "metallic": 0.0},
+    "road_asphalt":    {"source": "ambientcg", "id": "Road012A", "tileMetres": 6.0, "tint": [0.92, 0.92, 0.94], "saturation": 0.6, "roughness": 1.0, "metallic": 0.0,
+                       "why": "city roads (ktyar9): no painted lines, the game draws its own markings"},
+    "road_gravel":     {"source": "ambientcg", "id": "Gravel022", "tileMetres": 2.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.8, "roughness": 1.0, "metallic": 0.0},
+    "path_concrete":   {"source": "ambientcg", "id": "Concrete046", "tileMetres": 3.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.5, "roughness": 1.0, "metallic": 0.0},
+    "path_slabs":      {"source": "ambientcg", "id": "PavingStones144", "tileMetres": 2.0, "tint": [1.0, 1.0, 1.0], "saturation": 0.6, "roughness": 1.0, "metallic": 0.0}
   }
 }

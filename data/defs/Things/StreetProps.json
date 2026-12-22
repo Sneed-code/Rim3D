@@ -1,0 +1,2085 @@
+[
+ {
+  "defName": "StreetStreetLightSingle",
+  "parent": "BuildingBase",
+  "label": "street light",
+  "description": "A tall galvanised street light, one LED head on a swept arm over the road. Lights the street at night.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_StreetLight_Single/SM_RD_S_StreetLight_Single.SM_RD_S_StreetLight_Single",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Lamp_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 60,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 150,
+   "workToBuild": 2400.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 12.0,
+   "lift": 8.4,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  "power": {
+   "consumption": 60
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetStreetLightDouble",
+  "parent": "BuildingBase",
+  "label": "double street light",
+  "description": "A median street light with two arms, lighting both carriageways of an avenue.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_StreetLight_Double/SM_RD_S_StreetLight_Double.SM_RD_S_StreetLight_Double",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Lamp_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 90,
+   "ComponentIndustrial": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 180,
+   "workToBuild": 3200.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 14.0,
+   "lift": 9.4,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  "power": {
+   "consumption": 120
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetStreetLightOld",
+  "parent": "BuildingBase",
+  "label": "sodium street light",
+  "description": "An old street light with a cast iron base and a buzzing orange sodium lamp.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_StreetLight_Old/SM_RD_S_StreetLight_Old.SM_RD_S_StreetLight_Old",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Lamp_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 60,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 140,
+   "workToBuild": 2400.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 11.0,
+   "lift": 7.0,
+   "color": [
+    1.0,
+    0.62,
+    0.3
+   ]
+  },
+  "power": {
+   "consumption": 70
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetPedestrianLamp",
+  "parent": "BuildingBase",
+  "label": "pavement lamp",
+  "description": "A low lantern on a post for pavements, squares and footpaths.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_PedestrianLamp/SM_RD_S_PedestrianLamp.SM_RD_S_PedestrianLamp",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Lamp_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 30,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 90,
+   "workToBuild": 1200.0,
+   "flammability": 0.0,
+   "beauty": 1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 8.0,
+   "lift": 4.0,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  "power": {
+   "consumption": 30
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetTrafficSignalMast",
+  "parent": "BuildingBase",
+  "label": "traffic signal mast",
+  "description": "Traffic lights hung on a mast arm over a junction, with a camera on top.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_TrafficSignal_Mast/SM_RD_S_TrafficSignal_Mast.SM_RD_S_TrafficSignal_Mast",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Signal_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 120,
+   "ComponentIndustrial": 3
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 220,
+   "workToBuild": 4800.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "power": {
+   "consumption": 40
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetTrafficSignalPost",
+  "parent": "BuildingBase",
+  "label": "traffic signal post",
+  "description": "Traffic lights and a walk signal on a kerbside post, with a push button for walkers.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_TrafficSignal_Post/SM_RD_S_TrafficSignal_Post.SM_RD_S_TrafficSignal_Post",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Signal_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 40,
+   "ComponentIndustrial": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 1800.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "power": {
+   "consumption": 20
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetCCTVPole",
+  "parent": "BuildingBase",
+  "label": "camera pole",
+  "description": "A street camera on a pole, watching the crossing.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_CCTV_Pole/SM_RD_S_CCTV_Pole.SM_RD_S_CCTV_Pole",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 30,
+   "ComponentIndustrial": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 1600.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "power": {
+   "consumption": 10
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetBollardLight",
+  "parent": "BuildingBase",
+  "label": "lit bollard",
+  "description": "A steel bollard with a warm light in its top, along paths and plazas.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Bollard_Light/SM_RD_S_Bollard_Light.SM_RD_S_Bollard_Light",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_CastIron",
+    "wrecked": "Lamp_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 4.0,
+   "lift": 0.9,
+   "color": [
+    1.0,
+    0.86,
+    0.66
+   ]
+  },
+  "power": {
+   "consumption": 10
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetSignStop",
+  "parent": "BuildingBase",
+  "label": "stop sign",
+  "description": "A battered stop sign on a post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Stop/SM_RD_S_Sign_Stop.SM_RD_S_Sign_Stop",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignGiveWay",
+  "parent": "BuildingBase",
+  "label": "give way sign",
+  "description": "A give way triangle on a post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_GiveWay/SM_RD_S_Sign_GiveWay.SM_RD_S_Sign_GiveWay",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignSpeed",
+  "parent": "BuildingBase",
+  "label": "speed limit sign",
+  "description": "A 40 speed limit sign on a post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Speed/SM_RD_S_Sign_Speed.SM_RD_S_Sign_Speed",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignNoEntry",
+  "parent": "BuildingBase",
+  "label": "no entry sign",
+  "description": "A no entry sign on a post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_NoEntry/SM_RD_S_Sign_NoEntry.SM_RD_S_Sign_NoEntry",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignCrossing",
+  "parent": "BuildingBase",
+  "label": "crossing sign",
+  "description": "A lit pedestrian crossing sign on a post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Crossing/SM_RD_S_Sign_Crossing.SM_RD_S_Sign_Crossing",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 700.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignStreetName",
+  "parent": "BuildingBase",
+  "label": "street name sign",
+  "description": "Street name plates on a corner post.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_StreetName/SM_RD_S_Sign_StreetName.SM_RD_S_Sign_StreetName",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SignPlate",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetSignOverhead",
+  "parent": "BuildingBase",
+  "label": "overhead gantry sign",
+  "description": "A steel lattice gantry spanning the road with big direction boards.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Sign_Overhead/SM_RD_S_Sign_Overhead.SM_RD_S_Sign_Overhead",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "SheetSteel_Break"
+   }
+  },
+  "size": [
+   8,
+   1
+  ],
+  "costs": {
+   "Steel": 300,
+   "ComponentIndustrial": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 400,
+   "workToBuild": 7200.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetPoleUtility",
+  "parent": "BuildingBase",
+  "label": "utility pole",
+  "description": "A tall pole hung with cables, junction boxes and old posters.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Pole_Utility/SM_RD_S_Pole_Utility.SM_RD_S_Pole_Utility",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Pole_Fall"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 30,
+   "Steel": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 180,
+   "workToBuild": 2400.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBollardSteel",
+  "parent": "BuildingBase",
+  "label": "steel bollard",
+  "description": "A short steel post keeping cars off the pavement.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Bollard_Steel/SM_RD_S_Bollard_Steel.SM_RD_S_Bollard_Steel",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_CastIron"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 10
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 500.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBollardConcrete",
+  "parent": "BuildingBase",
+  "label": "concrete bollard",
+  "description": "A squat concrete bollard.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Bollard_Concrete/SM_RD_S_Bollard_Concrete.SM_RD_S_Bollard_Concrete",
+   "breakAs": "concrete",
+   "sound": {
+    "material": "Stone",
+    "hit": "Impact_Concrete",
+    "wrecked": "Concrete_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "BlocksGranite": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 160,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBarrierJersey",
+  "parent": "BuildingBase",
+  "label": "concrete road barrier",
+  "description": "A heavy concrete jersey barrier. Good cover, like sandbags.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Barrier_Jersey/SM_RD_S_Barrier_Jersey.SM_RD_S_Barrier_Jersey",
+   "breakAs": "concrete",
+   "sound": {
+    "material": "Stone",
+    "hit": "Impact_Concrete",
+    "wrecked": "Concrete_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "BlocksGranite": 40
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.75,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 300,
+   "workToBuild": 1600.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBarrierWater",
+  "parent": "BuildingBase",
+  "label": "water barrier",
+  "description": "A plastic barrier block filled with water, for roadworks.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Barrier_Water/SM_RD_S_Barrier_Water.SM_RD_S_Barrier_Water",
+   "breakAs": "plastic",
+   "sound": {
+    "material": "Wood",
+    "hit": "Impact_Plastic",
+    "wrecked": "Plastic_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 10
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 90,
+   "workToBuild": 500.0,
+   "flammability": 0.4,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBarrierWorks",
+  "parent": "BuildingBase",
+  "label": "roadworks barrier",
+  "description": "A striped roadworks barrier on feet, with a flashing amber lamp.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Barrier_Works/SM_RD_S_Barrier_Works.SM_RD_S_Barrier_Works",
+   "breakAs": "plastic",
+   "sound": {
+    "material": "Wood",
+    "hit": "Impact_Plastic",
+    "wrecked": "Plastic_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 70,
+   "workToBuild": 500.0,
+   "flammability": 0.4,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBarrierArm",
+  "parent": "BuildingBase",
+  "label": "boom barrier",
+  "description": "A striped barrier arm on its motor box, for a gate or a checkpoint.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Barrier_Arm/SM_RD_S_Barrier_Arm.SM_RD_S_Barrier_Arm",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Barrier_Arm",
+    "wrecked": "Pole_Bend"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 40,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 1600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetCone",
+  "parent": "BuildingBase",
+  "label": "traffic cone",
+  "description": "A scuffed orange traffic cone.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Cone/SM_RD_S_Cone.SM_RD_S_Cone",
+   "breakAs": "rubber",
+   "sound": {
+    "material": "Wood",
+    "hit": "Cone_Knock",
+    "wrecked": "Cone_Knock"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.1,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 30,
+   "workToBuild": 100.0,
+   "flammability": 0.4,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetFenceTemp",
+  "parent": "BuildingBase",
+  "label": "site fence",
+  "description": "A temporary mesh fence panel on concrete feet, hung with a contractor's banner.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_S_Fence_Temp/SM_RD_S_Fence_Temp.SM_RD_S_Fence_Temp",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "SheetSteel_Break"
+   }
+  },
+  "size": [
+   3,
+   1
+  ],
+  "costs": {
+   "Steel": 25
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.4,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBenchSteel",
+  "parent": "BuildingBase",
+  "label": "street bench",
+  "description": "A park bench of hardwood slats on cast steel legs.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bench_Steel/SM_RD_F_Bench_Steel.SM_RD_F_Bench_Steel",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Bench_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 30,
+   "WoodLog": 20
+  },
+  "passability": "Standable",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 1500.0,
+   "flammability": 0.0,
+   "beauty": 2,
+   "comfort": 0.5
+  },
+  "building": {
+   "solid": false,
+   "isSittable": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBenchConcrete",
+  "parent": "BuildingBase",
+  "label": "concrete bench",
+  "description": "A concrete block bench with a timber top.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bench_Concrete/SM_RD_F_Bench_Concrete.SM_RD_F_Bench_Concrete",
+   "breakAs": "concrete",
+   "sound": {
+    "material": "Stone",
+    "hit": "Impact_Concrete",
+    "wrecked": "Concrete_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "BlocksGranite": 30,
+   "WoodLog": 10
+  },
+  "passability": "Standable",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 200,
+   "workToBuild": 1500.0,
+   "flammability": 0.0,
+   "beauty": 1,
+   "comfort": 0.4
+  },
+  "building": {
+   "solid": false,
+   "isSittable": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBikeRack",
+  "parent": "BuildingBase",
+  "label": "bike rack",
+  "description": "Steel hoops for locking bikes, one old frame still chained up.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_BikeRack/SM_RD_F_BikeRack.SM_RD_F_BikeRack",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 25
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBinStreet",
+  "parent": "BuildingBase",
+  "label": "street bin",
+  "description": "A domed litter bin with an ashtray top.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bin_Street/SM_RD_F_Bin_Street.SM_RD_F_Bin_Street",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "SheetSteel_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBinRecycle",
+  "parent": "BuildingBase",
+  "label": "recycling bins",
+  "description": "Three bins for glass, cans and paper.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bin_Recycle/SM_RD_F_Bin_Recycle.SM_RD_F_Bin_Recycle",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "SheetSteel_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 30
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetDumpster",
+  "parent": "BuildingBase",
+  "label": "dumpster",
+  "description": "A wheeled steel dumpster with plastic lids, tagged and dented. Good cover.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Dumpster/SM_RD_F_Dumpster.SM_RD_F_Dumpster",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "SheetSteel_Break"
+   }
+  },
+  "size": [
+   2,
+   1
+  ],
+  "costs": {
+   "Steel": 80
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 250,
+   "workToBuild": 2000.0,
+   "flammability": 0.0,
+   "beauty": -3
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetHydrant",
+  "parent": "BuildingBase",
+  "label": "fire hydrant",
+  "description": "A cast iron fire hydrant on the kerb.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Hydrant/SM_RD_F_Hydrant.SM_RD_F_Hydrant",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_CastIron",
+    "wrecked": "Hydrant_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 25
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 150,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetBusShelter",
+  "parent": "BuildingBase",
+  "label": "bus shelter",
+  "description": "A glass bus shelter with a lit advert, an arrivals board and a bench.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_BusShelter/SM_RD_F_BusShelter.SM_RD_F_BusShelter",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Glass_Shelter_Break"
+   }
+  },
+  "size": [
+   4,
+   2
+  ],
+  "costs": {
+   "Steel": 120,
+   "ComponentIndustrial": 2
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 260,
+   "workToBuild": 4800.0,
+   "flammability": 0.0,
+   "beauty": 2
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "glower": {
+   "radius": 5.0,
+   "lift": 2.4,
+   "color": [
+    0.8,
+    0.9,
+    1.0
+   ]
+  },
+  "power": {
+   "consumption": 40
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetCabinetUtility",
+  "parent": "BuildingBase",
+  "label": "utility cabinet",
+  "description": "A green street cabinet of switchgear, covered in stickers.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Cabinet_Utility/SM_RD_F_Cabinet_Utility.SM_RD_F_Cabinet_Utility",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 40,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 150,
+   "workToBuild": 1200.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetTransformerBox",
+  "parent": "BuildingBase",
+  "label": "transformer box",
+  "description": "A fenced transformer on a concrete plinth, humming.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Transformer_Box/SM_RD_F_Transformer_Box.SM_RD_F_Transformer_Box",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Steel": 100,
+   "ComponentIndustrial": 3
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 300,
+   "workToBuild": 3600.0,
+   "flammability": 0.0,
+   "beauty": -2
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetKioskInfo",
+  "parent": "BuildingBase",
+  "label": "info kiosk",
+  "description": "A street map kiosk with a glowing screen.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Kiosk_Info/SM_RD_F_Kiosk_Info.SM_RD_F_Kiosk_Info",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 30,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 100,
+   "workToBuild": 1200.0,
+   "flammability": 0.0,
+   "beauty": 1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ],
+  "power": {
+   "consumption": 30
+  },
+  "researchPrerequisite": "Electricity"
+ },
+ {
+  "defName": "StreetParkingMeter",
+  "parent": "BuildingBase",
+  "label": "parking meter",
+  "description": "A pay-and-display parking meter.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_ParkingMeter/SM_RD_F_ParkingMeter.SM_RD_F_ParkingMeter",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15,
+   "ComponentIndustrial": 1
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.15,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetMailbox",
+  "parent": "BuildingBase",
+  "label": "post box",
+  "description": "A red street post box.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Mailbox/SM_RD_F_Mailbox.SM_RD_F_Mailbox",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_CastIron"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 30
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetVendingBox",
+  "parent": "BuildingBase",
+  "label": "newspaper box",
+  "description": "A coin-op newspaper box on the kerb.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Vending_Box/SM_RD_F_Vending_Box.SM_RD_F_Vending_Box",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Glass_Shelter_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 25
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 600.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetPlanterConcrete",
+  "parent": "BuildingBase",
+  "label": "concrete planter",
+  "description": "A big concrete planter with a scruffy shrub.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Planter_Concrete/SM_RD_F_Planter_Concrete.SM_RD_F_Planter_Concrete",
+   "breakAs": "concrete",
+   "sound": {
+    "material": "Stone",
+    "hit": "Impact_Concrete",
+    "wrecked": "Concrete_Break"
+   }
+  },
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "BlocksGranite": 40
+  },
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 250,
+   "workToBuild": 1600.0,
+   "flammability": 0.0,
+   "beauty": 3
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetTreeGuard",
+  "parent": "BuildingBase",
+  "label": "tree guard",
+  "description": "A steel cage round a young street tree.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Tree_Guard/SM_RD_F_Tree_Guard.SM_RD_F_Tree_Guard",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_Pole"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 15
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 500.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetPipeSteam",
+  "parent": "BuildingBase",
+  "label": "steam vent",
+  "description": "A striped steam pipe rising out of the pavement.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Pipe_Steam/SM_RD_F_Pipe_Steam.SM_RD_F_Pipe_Steam",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_CastIron"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 120,
+   "workToBuild": 800.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetPalletStack",
+  "parent": "BuildingBase",
+  "label": "pallet stack",
+  "description": "Wrapped goods stacked on a wooden pallet.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Pallet_Stack/SM_RD_F_Pallet_Stack.SM_RD_F_Pallet_Stack",
+   "breakAs": "wood",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "WoodLog": 20
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 400.0,
+   "flammability": 0.4,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetCratesMarket",
+  "parent": "BuildingBase",
+  "label": "market crates",
+  "description": "Stacked plastic market crates.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Crates_Market/SM_RD_F_Crates_Market.SM_RD_F_Crates_Market",
+   "breakAs": "plastic",
+   "sound": {
+    "material": "Wood",
+    "hit": "Impact_Plastic",
+    "wrecked": "Plastic_Break"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 10
+  },
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 60,
+   "workToBuild": 300.0,
+   "flammability": 0.4,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetTrashBags",
+  "parent": "BuildingBase",
+  "label": "trash bags",
+  "description": "Black bin bags piled on the kerb.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Trash_Bags/SM_RD_F_Trash_Bags.SM_RD_F_Trash_Bags",
+   "breakAs": "soft",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Cloth": 4
+  },
+  "passability": "Standable",
+  "fillPercent": 0.2,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 20,
+   "workToBuild": 100.0,
+   "flammability": 0.4,
+   "beauty": -4
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetLitterScatter",
+  "parent": "BuildingBase",
+  "label": "street litter",
+  "description": "Cans, wrappers and cigarette ends scattered on the ground.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Litter_Scatter/SM_RD_F_Litter_Scatter.SM_RD_F_Litter_Scatter",
+   "breakAs": "soft",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "size": [
+   2,
+   2
+  ],
+  "costs": {
+   "Cloth": 2
+  },
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 10,
+   "workToBuild": 60.0,
+   "flammability": 0.4,
+   "beauty": -5
+  },
+  "building": {
+   "solid": false
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetACUnitWall",
+  "parent": "BuildingBase",
+  "label": "wall air conditioner",
+  "description": "An outdoor air conditioner unit hung high on a wall. Needs a wall behind it.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_AC_Unit_Wall/SM_RD_F_AC_Unit_Wall.SM_RD_F_AC_Unit_Wall",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 30,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 1000.0,
+   "flammability": 0.0,
+   "beauty": -1
+  },
+  "building": {
+   "solid": false,
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ },
+ {
+  "defName": "StreetPayphoneWall",
+  "parent": "BuildingBase",
+  "label": "payphone",
+  "description": "A battered payphone on a wall. Needs a wall behind it.",
+  "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Payphone_Wall/SM_RD_F_Payphone_Wall.SM_RD_F_Payphone_Wall",
+   "breakAs": "metal",
+   "sound": {
+    "material": "Steel",
+    "hit": "Impact_SheetSteel",
+    "wrecked": "Electric_Sparks"
+   }
+  },
+  "size": [
+   1,
+   1
+  ],
+  "costs": {
+   "Steel": 25,
+   "ComponentIndustrial": 1
+  },
+  "passability": "Standable",
+  "fillPercent": 0.0,
+  "designationCategory": "Street",
+  "stats": {
+   "maxHitPoints": 80,
+   "workToBuild": 1000.0,
+   "flammability": 0.0,
+   "beauty": 0
+  },
+  "building": {
+   "solid": false,
+   "wallMounted": true
+  },
+  "ours": [
+   "costs",
+   "stats",
+   "glower",
+   "power",
+   "building.solid false until the model is measured on the PC (SolidShapes)"
+  ]
+ }
+]

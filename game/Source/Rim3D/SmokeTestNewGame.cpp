@@ -684,6 +684,115 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 			Phases.Add(MoveTemp(Phase));
 		}
 	}
+	// 3z. MetaHuman mesh tick box (sneed 2026-12-16: "a new one metahuman mesh body so i can tick and compare"): a woman
+	// (Ada's head) and a man (Taro's) close up from the front, three-quarter and side, so the viewer's light falls three
+	// ways, each first with our own head and then ticked. newgame_mhmesh_<woman|man>_<angle>_<ours|mh> side by side.
+	struct FMhMeshShot
+	{
+		const TCHAR* Name;
+		bool bFemale;
+		float Orbit;
+	};
+	static const FMhMeshShot MhMeshShots[] = {
+		{TEXT("woman_front"), true, 0.0f},
+		{TEXT("woman_three"), true, 40.0f},
+		{TEXT("woman_side"), true, 80.0f},
+		{TEXT("man_front"), false, 0.0f},
+		{TEXT("man_three"), false, 40.0f},
+		{TEXT("man_side"), false, 80.0f},
+	};
+	for (const FMhMeshShot& Shot : MhMeshShots)
+	{
+		for (int32 Mh = 0; Mh < 2; ++Mh)
+		{
+			FPhase Phase;
+			Phase.Name = FString::Printf(TEXT("newgame_mhmesh_%s_%s"), Shot.Name, Mh ? TEXT("mh") : TEXT("ours"));
+			Phase.WarmupSeconds = 3.0f;
+			Phase.MeasureSeconds = 0.3f;
+			const FString PhaseName = Phase.Name;
+			// What any frame of the phase saw (1: the body has the shape, 2: its weight as wanted), so a slow PC that
+			// swaps the body late in the phase still passes: the check never depends on the frame rate.
+			const TSharedRef<int32> MhMeshSeen = MakeShared<int32>(0);
+			Phase.Setup = [=, this]()
+			{
+				*MhMeshSeen = 0;
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				const colony::PawnLooks* Looks = People.empty() ? nullptr : Sim->things().registry().try_get<colony::PawnLooks>(People[0]);
+				CreatorPeople::FLook Look;
+				if (!Looks || !CreatorPeople::Decode(UTF8_TO_TCHAR(Looks->creator.c_str()), Look))
+				{
+					Fail(FString::Printf(TEXT("%s: your creator look did not read"), *PhaseName));
+					return;
+				}
+				if (State->YourLook.empty())
+				{
+					State->YourLook = Looks->creator;
+				}
+				Look.bFemale = Shot.bFemale;
+				Look.Values.Add(TEXT("mhEyes"), 1.0f);
+				Look.Values.Add(TEXT("mhMesh"), Mh ? 1.0f : 0.0f);
+				Hud()->SubmitPeopleLookForTest(People[0], 0, Look);
+				Hud()->SetPeopleDistanceForTest(60.0f);
+				Hud()->SetPeopleOrbitForTest(Shot.Orbit);
+				Hud()->SetPeopleExpressionForTest(0, false);
+			};
+			Phase.OnFrame = [=, this]()
+			{
+				const colony::Sim* Sim = Bridge()->GetSim();
+				const std::vector<colony::Entity> People = Sim ? Sim->startingColonistSlots() : std::vector<colony::Entity>();
+				ASimPawnActor* Actor = People.empty() ? nullptr : Pawns()->FindPawn(People[0]);
+				USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+				const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+				if (Asset && Asset->FindMorphTarget(TEXT("MetaHumanHead")) != nullptr)
+				{
+					const float Weight = Mesh->GetMorphTarget(TEXT("MetaHumanHead"));
+					*MhMeshSeen |= 1 | ((Mh ? Weight >= 0.99f : Weight <= 0.01f) ? 2 : 0);
+				}
+				// With the box ticked the pawn wears the MetaHuman-layout mesh (SK_MH_<base>MH, mh_headtopo.py); the
+				// MetaHuman body form (mh_bodyform.py) is on with it and off without.
+				if (Asset && Asset->GetName().EndsWith(TEXT("MH")))
+				{
+					*MhMeshSeen |= 4;
+				}
+				if (Asset && Asset->FindMorphTarget(TEXT("MetaHumanBody")) != nullptr)
+				{
+					const float BodyWeight = Mesh->GetMorphTarget(TEXT("MetaHumanBody"));
+					*MhMeshSeen |= 8 | ((Mh ? BodyWeight >= 0.99f : BodyWeight <= 0.01f) ? 16 : 0);
+				}
+			};
+			Phase.Verify = [=, this]()
+			{
+				const int32 Seen = *MhMeshSeen;
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: body has the MetaHuman head %d, weight as wanted %d"), *PhaseName,
+					(Seen & 1) ? 1 : 0, (Seen & 2) ? 1 : 0);
+				if (!(Seen & 1))
+				{
+					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanHead shape (creator-bodies step)"), *PhaseName));
+				}
+				else if (!(Seen & 2))
+				{
+					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
+				}
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: MetaHuman layout mesh %d, body form %d, its weight as wanted %d"), *PhaseName,
+					(Seen & 4) ? 1 : 0, (Seen & 8) ? 1 : 0, (Seen & 16) ? 1 : 0);
+				if (Mh && !(Seen & 4))
+				{
+					Fail(FString::Printf(TEXT("%s: the pawn should wear the MetaHuman-layout head mesh (creator-bodies + makehuman-bodies steps)"), *PhaseName));
+				}
+				if (!(Seen & 8))
+				{
+					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanBody shape (creator-bodies step)"), *PhaseName));
+				}
+				else if (!(Seen & 16))
+				{
+					Fail(FString::Printf(TEXT("%s: the MetaHuman body form should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
+				}
+				Hud()->SetPeopleOrbitForTest(0.0f);
+			};
+			Phases.Add(MoveTemp(Phase));
+		}
+	}
 	{
 		// Back to your own look and the usual distance for the pages after.
 		FPhase Back;
@@ -971,7 +1080,9 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 		else
 		{
 			// Staggered touchdowns (sneed 2026-12-10: "the shuttles landed at the same time"): no two pods within 0.5 s.
-			const TArray<float>& Down = Intro->GetTouchdowns();
+			// In film order (pods seen down in the same slow frame are listed in spawn order).
+			TArray<float> Down = Intro->GetTouchdowns();
+			Down.Sort();
 			FString List;
 			for (int32 I = 0; I < Down.Num(); ++I)
 			{

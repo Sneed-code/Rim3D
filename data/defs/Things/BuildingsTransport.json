@@ -1,6 +1,6 @@
 [
   {
-    "defName": "PodLauncher", "parent": "BuildingBase", "label": "pod launcher", "source": "RimWorld wiki",
+    "defName": "PodLauncher", "constructionSkillPrerequisite": 6, "parent": "BuildingBase", "label": "pod launcher", "source": "RimWorld wiki",
     "researchPrerequisite": "TransportPod",
     "size": [1, 2], "passability": "Impassable", "fillPercent": 0.75, "designationCategory": "Misc",
     "costs": { "Steel": 50, "ComponentIndustrial": 1 },
@@ -16,7 +16,7 @@
     "note": "Wiki-checked 2026-10-28: 50 steel + 1 component, 3000 ticks, 200 HP, 50% flammable, 1x2, impassable, cover 75%, holds 150 chemfuel. RimWorld lets the player set the fill level; ours refuels whenever it is not full."
   },
   {
-    "defName": "TransportPod", "parent": "BuildingBase", "label": "transport pod", "source": "RimWorld wiki",
+    "defName": "TransportPod", "constructionSkillPrerequisite": 6, "parent": "BuildingBase", "label": "transport pod", "source": "RimWorld wiki",
     "researchPrerequisite": "TransportPod",
     "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.5, "designationCategory": "Misc",
     "costs": { "Steel": 60, "ComponentIndustrial": 1 },

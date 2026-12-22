@@ -9,6 +9,7 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/PitchedRoofs.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/UpperFloors.h"
 
 #include <algorithm>
@@ -362,7 +363,16 @@ bool Construction::ceilingHolderAt(CellPos c) const {
         return true;
     }
     const Entity site = buildingSiteAt(c);
-    return site != kNoEntity && defs_.get(reg.get<Thing>(site).def).flag("building.holdsRoof");
+    if (site != kNoEntity && defs_.get(reg.get<Thing>(site).def).flag("building.holdsRoof")) {
+        return true;
+    }
+    // A wall upstairs still waiting for its floor (a pre-made blueprint's) holds the ceiling planned over it too.
+    for (const DeferredPlan& plan : deferred_) {
+        if (plan.cell == c && defs_.get(plan.def).flag("building.holdsRoof")) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool Construction::ceilingRingAt(CellPos c) const {
@@ -495,7 +505,18 @@ bool Construction::waitingForSupport(Entity site) const {
     if (stackedWall(def, s->origin)) {
         return !finishedWallAt(CellPos{s->origin.x, s->origin.y, s->origin.level - 1});  // bottom up, a storey at a time
     }
-    return upperFloors_ != nullptr && isUpperFloor(def) && !upperFloors_->supported(s->origin);
+    if (upperFloors_ == nullptr) {
+        return false;
+    }
+    if (isUpperFloor(def)) {
+        return !upperFloors_->supported(s->origin);
+    }
+    // A wall, column or door upstairs waits until it would be held (structure-support.md).
+    if (s->origin.level > 0 && def.valid() && defs_.get(def).flag("building.holdsRoof")) {
+        const Rooms& rooms = upperFloors_->rooms();
+        return rooms.plannedSpan(s->origin) > rooms.numbers().structureSpanCells;
+    }
+    return false;
 }
 
 bool Construction::isWallDef(DefId def) const {
@@ -589,6 +610,58 @@ bool Construction::wallTopPerch(CellPos target, CellPos stand, CellPos& perch) c
         }
     }
     return false;
+}
+
+bool Construction::ceilingComing(CellPos c) const {
+    if (c.level < 1 || !map_.inBounds(c)) {
+        return false;
+    }
+    if (map_.upperFloor(c)) {
+        return true;
+    }
+    const Entity plan = buildingSiteAt(c);
+    return plan != kNoEntity && isUpperFloor(things_.registry().get<Thing>(plan).def);
+}
+
+void Construction::stepDeferred() {
+    if (deferred_.empty()) {
+        return;
+    }
+    const uint64_t stamp = map_.upperFloorChanges() * 0x9E3779B97F4A7C15ull ^ siteChanges_;
+    if (stamp == deferredStamp_) {
+        return;
+    }
+    deferredStamp_ = stamp;
+    std::vector<DeferredPlan> keep;
+    std::vector<DeferredPlan> ready;
+    for (const DeferredPlan& plan : deferred_) {
+        const Def& d = defs_.get(plan.def);
+        const bool turned = plan.rot == Rot4::East || plan.rot == Rot4::West;
+        const int sx = std::max(1, static_cast<int>(d.numberAt("size", turned ? 1 : 0, 1.0)));
+        const int sy = std::max(1, static_cast<int>(d.numberAt("size", turned ? 0 : 1, 1.0)));
+        bool floored = true;
+        bool coming = true;
+        for (int y = plan.cell.y; y < plan.cell.y + sy; ++y) {
+            for (int x = plan.cell.x; x < plan.cell.x + sx; ++x) {
+                const CellPos c{x, y, plan.cell.level};
+                floored = floored && map_.upperFloor(c);
+                coming = coming && ceilingComing(c);
+            }
+        }
+        if (floored) {
+            ready.push_back(plan);
+        } else if (coming) {
+            keep.push_back(plan);
+        }  // else its ceiling plan was cancelled: so is it
+    }
+    if (keep.size() != deferred_.size()) {
+        ++siteChanges_;
+    }
+    deferred_ = std::move(keep);
+    for (const DeferredPlan& plan : ready) {
+        std::string error;
+        placeBlueprint(plan.def, plan.stuff, plan.cell, plan.rot, error);  // refused now: dropped
+    }
 }
 
 bool Construction::isFloorPlan(Entity site) const {
@@ -783,7 +856,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
         // Stairs and ladders need a free cell at their foot to step on from (sneed 2026-12-06: no stairs ending in a wall).
         for (const LevelLink& link : levelLinksOf(rect, rot, kNoEntity, 1.0f)) {
             const CellPos foot = link.low;
-            bool blocked = !map_.walkable(foot);
+            bool blocked = !map_.walkable(foot) && !(assumeFloors_ && !map_.upperFloor(foot) && ceilingComing(foot));
             if (const Entity planned = map_.inBounds(foot) ? buildingSiteAt(foot) : kNoEntity; planned != kNoEntity) {
                 const DefId what = things_.registry().get<Thing>(planned).def;
                 blocked = blocked || (!things_.registry().get<ConstructionSite>(planned).floor.valid() &&
@@ -827,8 +900,16 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 // A ceiling goes on walls (sneed 2026-12-07): a wall, column or door, built or planned, within reach below.
                 const std::function<bool(CellPos)> planned = [this](CellPos n) {
                     const Entity site = siteAt(n);
-                    return site != kNoEntity && !things_.registry().get<ConstructionSite>(site).floor.valid() &&
-                           defs_.get(things_.registry().get<Thing>(site).def).flag("building.holdsRoof");
+                    if (site != kNoEntity && !things_.registry().get<ConstructionSite>(site).floor.valid() &&
+                        defs_.get(things_.registry().get<Thing>(site).def).flag("building.holdsRoof")) {
+                        return true;
+                    }
+                    for (const DeferredPlan& plan : deferred_) {
+                        if (plan.cell == n && defs_.get(plan.def).flag("building.holdsRoof")) {
+                            return true;  // waiting for its floor (a pre-made blueprint's upstairs wall)
+                        }
+                    }
+                    return false;
                 };
                 if (!upperFloors_->supportedOrPlanned(c, planned)) {
                     return upperFloors_->supportText();
@@ -855,7 +936,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 if (!finishedWallAt(under) && !wallPlannedUnder) {
                     return "a wall's upper storey goes on a wall (" + constructionCellText(under) + " has none)";
                 }
-            } else if (!buildingFitsCell(map_, d, c)) {
+            } else if (!buildingFitsCell(map_, d, c) && !(assumeFloors_ && ceilingComing(c))) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
                                                              : "can't build on " + constructionCellText(c);
@@ -872,8 +953,9 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                     return "there is a building at " + constructionCellText(c);
                 }
             }
-            if (const Entity planned = buildingSiteAt(c); planned != kNoEntity) {
-                // A wall's blueprint or frame gives way to a door's plan, or to the same wall in another material.
+            if (const Entity planned = buildingSiteAt(c);
+                planned != kNoEntity && !(assumeFloors_ && isUpperFloor(things_.registry().get<Thing>(planned).def))) {
+                // (Deferring upstairs, the ceiling's own plan under it is no obstacle.) A wall's blueprint or frame gives way to a door's plan, or to the same wall in another material.
                 const entt::registry& reg = things_.registry();
                 const CellRect old = reg.get<ConstructionSite>(planned).rect();
                 const bool inside = old.minX >= rect.minX && old.minY >= rect.minY && old.minX + old.sizeX <= rect.minX + rect.sizeX &&
@@ -983,6 +1065,26 @@ Entity Construction::placeBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 r
         }
     }
     error = whyNotBlueprint(def, stuff, cell, rot);
+    if (!error.empty() && cell.level > 0 && !isUpperFloor(def) && upperFloors_ != nullptr && map_.inBounds(cell) &&
+        !map_.upperFloor(cell) && ceilingComing(cell)) {
+        // Upstairs where only the ceiling is planned yet: kept until the floor is laid (a pre-made blueprint's walls).
+        assumeFloors_ = true;
+        const std::string later = whyNotBlueprint(def, stuff, cell, rot);
+        assumeFloors_ = false;
+        if (later.empty()) {
+            for (const DeferredPlan& plan : deferred_) {
+                if (plan.cell == cell) {
+                    error = "something is already planned at " + constructionCellText(cell);
+                    return kNoEntity;
+                }
+            }
+            deferred_.push_back(DeferredPlan{def, stuff, cell, rot});
+            deferredStamp_ = ~uint64_t{0};
+            ++siteChanges_;  // what holds a ceiling up changed (ceilingHolderAt counts waiting walls)
+            error.clear();
+            return buildingSiteAt(cell);  // the ceiling's plan stands for it meanwhile
+        }
+    }
     if (!error.empty()) {
         return kNoEntity;
     }
@@ -1326,6 +1428,8 @@ Entity Construction::complete(Entity frame) {
             for (const MaterialCount& m : site.materials) {
                 dropNear(m.item, m.have, below);
             }
+        } else if (d.flag("building.floorStyle")) {
+            map_.setUpperFloorStyle(site.origin, def);  // its look: grating, roof sheet (the vehicle workshop)
         }
         return kNoEntity;
     }
@@ -1621,7 +1725,7 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
     return found;
 }
 
-float Construction::skillSpeed(Entity pawn, const char* skillName) const {
+int Construction::skillLevelOf(Entity pawn, const char* skillName) const {
     int level = numbers_.defaultSkillLevel;
     if (const Colonist* colonist = things_.registry().try_get<Colonist>(pawn)) {
         if (const SkillRecord* skill = colonist->skill(skillName)) {
@@ -1631,7 +1735,15 @@ float Construction::skillSpeed(Entity pawn, const char* skillName) const {
     if (const PawnGenes* genes = things_.registry().try_get<PawnGenes>(pawn)) {
         level = std::max(0, level + geneAptitude(*genes, skillName));
     }
-    return static_cast<float>(std::max(0.0, numbers_.skillSpeedBase + numbers_.skillSpeedPerLevel * level));
+    return level;
+}
+
+float Construction::skillSpeed(Entity pawn, const char* skillName) const {
+    return static_cast<float>(std::max(0.0, numbers_.skillSpeedBase + numbers_.skillSpeedPerLevel * skillLevelOf(pawn, skillName)));
+}
+
+int Construction::skillNeeded(DefId def) const {
+    return def.valid() ? static_cast<int>(defs_.get(def).integer("constructionSkillPrerequisite", 0)) : 0;
 }
 
 bool Construction::wallLike(CellPos c) const {
@@ -1802,11 +1914,13 @@ Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {
     };
     const bool northSouth = wallAt(cell.x, cell.y + 1) || wallAt(cell.x, cell.y - 1);
     const bool eastWest = wallAt(cell.x + 1, cell.y) || wallAt(cell.x - 1, cell.y);
+    // A door with an outside and an inside (the workshop's, `building.keepFacing`) keeps which way along that it faces.
+    const bool keep = defs_.get(def).flag("building.keepFacing");
     if (northSouth && !eastWest) {
-        return Rot4::East;
+        return keep && rot == Rot4::West ? Rot4::West : Rot4::East;
     }
     if (eastWest && !northSouth) {
-        return Rot4::North;
+        return keep && rot == Rot4::South ? Rot4::South : Rot4::North;
     }
     return rot;
 }

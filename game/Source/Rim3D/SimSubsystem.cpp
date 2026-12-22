@@ -28,6 +28,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
@@ -122,6 +123,35 @@ namespace
 		const float Low = FMath::Lerp(Corner(X0, Y0), Corner(X0 + 1, Y0), FX);
 		const float High = FMath::Lerp(Corner(X0, Y0 + 1), Corner(X0 + 1, Y0 + 1), FX);
 		return FMath::Lerp(Low, High, FY);
+	}
+
+	// How far a finished pavement stands over the ground at a point (docs/design/roads.md), between the cell middles so a
+	// walker steps up a kerb over half a metre rather than popping.
+	float SimBridgeRoadRaise(const colony::Sim& Core, float X, float Y)
+	{
+		const colony::Roads& Roads = Core.roads();
+		if (!Roads.any())
+		{
+			return 0.0f;
+		}
+		const float SX = X - 0.5f;
+		const float SY = Y - 0.5f;
+		const int32 X0 = FMath::FloorToInt32(SX);
+		const int32 Y0 = FMath::FloorToInt32(SY);
+		const float FX = SX - static_cast<float>(X0);
+		const float FY = SY - static_cast<float>(Y0);
+		const auto R = [&Roads](int32 CX, int32 CY) { return Roads.raiseAt(colony::CellPos{CX, CY, 0}); };
+		const float R00 = R(X0, Y0);
+		const float R10 = R(X0 + 1, Y0);
+		const float R01 = R(X0, Y0 + 1);
+		const float R11 = R(X0 + 1, Y0 + 1);
+		if (R00 == 0.0f && R10 == 0.0f && R01 == 0.0f && R11 == 0.0f)
+		{
+			return 0.0f;
+		}
+		// Sharpened towards the nearer cell, so the step is over the kerb, not spread across two cells.
+		const auto Sharp = [](float T) { return FMath::Clamp((T - 0.5f) * 2.0f + 0.5f, 0.0f, 1.0f); };
+		return FMath::Lerp(FMath::Lerp(R00, R10, Sharp(FX)), FMath::Lerp(R01, R11, Sharp(FX)), Sharp(FY));
 	}
 
 	FString SimBridgeDefaultDataRoot()
@@ -1248,7 +1278,7 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
-	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) : 0.0f;
+	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) + (Level == 0 ? SimBridgeRoadRaise(*ViewedSim(), X, Y) : 0.0f) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);
 }
 

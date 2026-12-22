@@ -428,6 +428,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		Options->StaticMeshImportData->ImportRotation = FRotator(RotationIn.X, RotationIn.Y, RotationIn.Z);
 		Options->StaticMeshImportData->ImportTranslation = OffsetIn;
 		TArray<UStaticMesh*> Meshes;
+		int32 BodyMeshes = 0;  // the meshes of the main file; the "partFbx" files' meshes come after them in Meshes
 		const auto RunImport = [&]()
 		{
 			UAssetImportTask* Task = NewObject<UAssetImportTask>();
@@ -463,6 +464,7 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 			Tools.ImportAssetTasks(Tasks);
 			Meshes.Reset();
+			BodyMeshes = 0;
 			for (UAssetImportTask* Done : Tasks)
 			{
 				for (UObject* Object : Done->GetObjects())
@@ -471,6 +473,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 					{
 						Meshes.Add(Mesh);
 					}
+				}
+				if (Done == Tasks[0])
+				{
+					BodyMeshes = Meshes.Num();
 				}
 			}
 		};
@@ -709,9 +715,10 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
 		if (FString(ListEntry.Value) == GunArtBuildingRoot)
 		{
-			if (Meshes.Num() != 1)
+			// Its part files (the Astra kits' break chunks, door leaves and bare frames) are meshes of their own beside it.
+			if (BodyMeshes != 1)
 			{
-				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, Meshes.Num());
+				UE_LOG(LogGunArt, Error, TEXT("%s: a building needs one combined mesh (\"combine\": true), got %d"), *Name, BodyMeshes);
 				++Failed;
 				continue;
 			}

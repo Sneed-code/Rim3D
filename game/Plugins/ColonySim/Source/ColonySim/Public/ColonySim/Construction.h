@@ -134,7 +134,8 @@ public:
     // A roof tile may be planned on `c` without a ceiling there yet: the ceiling is planned already, or could be.
     bool roofCeilingPlannable(CellPos c, DefId roofStuff) const;
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
-    // and don't build it until one is (sneed 2026-12-05).
+    // and don't build it until one is (sneed 2026-12-05). The same for a wall, column or door upstairs that would hang
+    // too far off the ones already standing (docs/design/structure-support.md).
     bool waitingForSupport(Entity site) const;
     // Walls up to three storeys (sneed 2026-12-13; docs/design/construction.md "Tall walls"): a wall planned on open air
     // right over a wall is that wall's next storey. It waits until the storey under it is finished, and is built by a
@@ -146,6 +147,20 @@ public:
     // The wall top a pawn standing at `stand` (its work cell) climbs onto to build or mend the stacked wall at
     // `target`: a finished storey beside it, or under it, whose column's foot is next to `stand`. False if none.
     bool wallTopPerch(CellPos target, CellPos stand, CellPos& perch) const;
+
+    // Plans upstairs waiting for their floor (the pre-made blueprints, docs/design/blueprints.md "Pre-made"): a building
+    // planned on an upper cell with no floor yet but a ceiling planned there is kept here and planned for real once every
+    // cell of it has its floor. Dropped when its ceiling plan goes, or it can't be planned when the floor is there.
+    struct DeferredPlan {
+        DefId def;
+        DefId stuff;
+        CellPos cell;
+        Rot4 rot = Rot4::North;
+    };
+    const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
+    // Once a step: plans the deferred ones whose floors were laid.
+    void stepDeferred();
     // A ceiling goes only on top of walls (sneed 2026-12-10: "ceilings can only be applied from the top of a wall"): the
     // cell under it (`below`) is a wall, column or door, built or planned, or lies inside a ring of them (rock counts).
     // Open ground, even next to a wall, is refused.
@@ -306,6 +321,12 @@ public:
     // Construction speed from the pawn's Construction skill (`skillSpeedBase` + `skillSpeedPerLevel`
     // x level); `defaultSkillLevel` if it has no skills.
     float skillSpeed(Entity pawn, const char* skillName = "Construction") const;
+    // The pawn's level in a skill (genes included); `defaultSkillLevel` if it has no skills.
+    int skillLevelOf(Entity pawn, const char* skillName = "Construction") const;
+    // The Construction level a building needs to be built (its def's `constructionSkillPrerequisite`, RimWorld's; 0 for
+    // the basic ones), and whether the pawn has it (sneed 2026-12-15).
+    int skillNeeded(DefId def) const;
+    bool skilledEnough(Entity pawn, DefId def) const { return skillLevelOf(pawn) >= skillNeeded(def); }
 
     // After loading a save: rebuilds the cell index from the sites. False, with `error`, if two
     // sites overlap or one stands where a building is.
@@ -353,6 +374,10 @@ private:
     std::vector<Event>& events_;
     ConstructionNumbers numbers_;
     UpperFloors* upperFloors_ = nullptr;
+    std::vector<DeferredPlan> deferred_;
+    uint64_t deferredStamp_ = ~uint64_t{0};
+    bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated

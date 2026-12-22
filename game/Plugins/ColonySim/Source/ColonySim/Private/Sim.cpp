@@ -33,6 +33,7 @@
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Health.h"
@@ -45,6 +46,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/StarPorts.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
@@ -376,6 +378,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
+    roads_ = std::make_unique<Roads>(map_, *defs_);
+    pathfinder_.setGroundCosts(&roads_->walkCostLayer());
     filth_ = std::make_unique<Filth>(map_, *things_, *floors_, *defs_, settings.seed);
     grime_ = std::make_unique<Grime>(map_, *things_, *floors_, *filth_, *defs_);
     grime_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
@@ -588,6 +592,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
     husbandry_->setHaulerHook([this](Entity animal, bool on) { jobs_->setAnimalHauler(animal, on); });
+    // A failed taming turned the animal on its handler: the handler runs (sneed 2026-12-15).
+    // The job that tried is still running when this is called, so the run starts after the jobs' step.
+    husbandry_->setTameAttackHook([this](Entity handler, Entity) { tameRunners_.push_back(handler); });
     jobs_->setAnimalWorkGate([this](Entity animal) { return animals_->mayWork(animal); });
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
@@ -622,6 +629,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
+    // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
+    starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe); });
+    jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
+        std::string why;
+        starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
+    });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
         if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
@@ -804,6 +818,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     roofCollapse_ = std::make_unique<RoofCollapse>(map_, *rooms_, *things_, *health_, *defs_);
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
+    roofCollapse_->setBeforeDestroy([this](Entity building) { noteWreck(building); });
     construction_->setUpperFloors(upperFloors_.get());
     jobs_->setUpperFloors(upperFloors_.get());
     pitchedRoofs_ = std::make_unique<PitchedRoofs>(map_, *things_, *construction_, *defs_, events_);
@@ -1829,6 +1844,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else {
             fighters_->beginJob(draftOrder->pawn);
         }
+        return;
+    }
+    if (const auto* road = std::get_if<RoadCommand>(&command)) {
+        applyRoadCommand(*road, id);
         return;
     }
     if (const auto* god = std::get_if<GodModeCommand>(&command)) {
@@ -3424,6 +3443,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         jobs_->fuel().step();  // fuel burns by the day
     }
     { SimLap lap(profile_, "jobs"); jobs_->step(); }
+    for (const Entity handler : tameRunners_) {
+        fighters_->runAway(handler, fighters_->rules().fleeResponseSeconds);
+    }
+    tameRunners_.clear();
     stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
@@ -3547,8 +3570,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     { SimLap lap(profile_, "roofCollapse"); roofCollapse_->step(rng_); }  // roofs and floors that lost their holders fall
     { SimLap lap(profile_, "pitchedRoofs"); pitchedRoofs_->step(time_.steps); }  // slanted roofs: collapse at 51%, gaps planned again
+    construction_->stepDeferred();  // plans upstairs waiting for their floor (pre-made blueprints)
     { SimLap lap(profile_, "glassHouses"); glassHouses_->step(time_.steps); }  // glass houses: seals, roofs, irrigation (glass-houses.md)
     dropLostDecks();
+    { SimLap lap(profile_, "roads"); stepRoads(firstEvent); }  // blasts crater roads, relaid cells, scorch fades
     if (calendar) {
         SimLap lap(profile_, "power");
         power_->step(time_);
@@ -4060,7 +4085,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.firstBill = static_cast<uint32_t>(out.bills.size());
             for (const Bill& bill : list->bills) {
                 out.bills.push_back(BillView{bill.id, bill.recipe, bill.mode, bill.count, bill.suspended, bill.skillMin, bill.skillMax,
-                                             bill.radius, bill.storeZone, bill.countZone, bill.unpauseAt, bill.satisfied, bill.disallowed});
+                                             bill.radius, bill.storeZone, bill.countZone, bill.unpauseAt, bill.satisfied, bill.disallowed,
+                                             bill.ordered});
             }
             view.billCount = static_cast<uint32_t>(out.bills.size()) - view.firstBill;
         }
@@ -5034,6 +5060,7 @@ uint64_t Sim::stateHash() const {
     pathfinder_.hashState(h);
     zones_->hashState(h);
     floors_->hashState(h);
+    roads_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     roomStats_->hashState(h);
@@ -5260,6 +5287,7 @@ uint64_t Sim::stateHash() const {
                 h.add(bill.recipe.value);
                 h.add(static_cast<int>(bill.mode));
                 h.add(bill.count);
+                h.add(bill.ordered);
                 h.add(bill.suspended);
                 h.add(bill.skillMin);
                 h.add(bill.skillMax);

@@ -318,6 +318,15 @@ def check_sound_cues(defs_by_kind):
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
                     used.add(cue)
+    # A recipe's finishing sound (doneSound: the star port's machines, Sound.cpp RecipeDone).
+    for name, (file, entry) in defs_by_kind.get("Recipes", {}).items():
+        cue = entry.get("doneSound")
+        if cue is None:
+            continue
+        if not isinstance(cue, str) or cue not in cues:
+            problems.append(f"{file}: Recipes '{name}' doneSound names unknown SoundCues def '{cue}'")
+        else:
+            used.add(cue)
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")

@@ -93,6 +93,7 @@ MoodSystem::MoodSystem(Things& things, const NeedsSystem& needs, const DefDataba
         thought.def = id;
         thought.offset = moodFloat(def, "moodOffset", 0.0f);
         thought.durationDays = def.number("durationDays", rules_.memoryDays);
+        thought.extendsDuration = def.flag("extendsDuration");
         thought.trigger = def.text("trigger");
         thought.need = def.text("situation.need");
         thought.band = def.text("situation.band");
@@ -429,7 +430,7 @@ void MoodSystem::addMemory(Mood& mood, const std::string& trigger, int64_t now) 
         // One of each: a second one starts the fading over.
         const auto it = std::find_if(mood.memories.begin(), mood.memories.end(), [&](const Memory& m) { return m.def == name; });
         if (it != mood.memories.end()) {
-            it->expires = expires;
+            it->expires = thought.extendsDuration ? std::max(it->expires, now) + (expires - now) : expires;
         } else {
             mood.memories.push_back(Memory{name, expires});
         }
