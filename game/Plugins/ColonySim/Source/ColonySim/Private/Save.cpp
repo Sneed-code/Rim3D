@@ -26,6 +26,7 @@
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/Disasters.h"
@@ -507,6 +508,11 @@ struct SaveEntity {
     std::optional<SaveMotion> motion;       // section "motion"
     std::optional<Traverse> traverse;       // section "parkour" (docs/design/parkour.md)
     std::optional<JumpPackFuel> jumpPackFuel;  // section "jumpPacks" (aircraft.md)
+    std::optional<Facility> facility;       // section "facilities" (facilities.md)
+    std::optional<InsideFacility> insideFacility;  // section "facilities"
+    std::optional<LyingDead> lyingDead;     // section "facilities"
+    std::optional<ColonyMech> colonyMech;   // section "facilities"
+    std::optional<ExtraGenes> extraGenes;   // section "facilities"
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
@@ -735,6 +741,7 @@ struct SaveData {
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
+    MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1543,7 +1550,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
-                                            std::is_same_v<Type, SetCombatOptionsCommand> ||
+                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1611,6 +1618,10 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
+    } else if constexpr (std::is_same_v<Type, FacilityCommand>) {
+        ar.value("building", c.building);
+        ar.text("action", c.action);
+        ar.value("pawn", c.pawn);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);
@@ -2177,7 +2188,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::UnloadBag, "the save file has a bad job");
+    ar.require(job.type <= JobType::CarryToFacility, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -4722,6 +4733,40 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
+    ar.section("facilities", 1, [&] {  // graves, pods, the machine workshop (docs/design/facilities.md)
+        ar.value("mechOrder", d.mechOrder);
+        ar.require(static_cast<int>(d.mechOrder) <= static_cast<int>(MechOrder::Recharge), "the save file has a bad machine order");
+        saveParts(ar, "buildings", e, &SaveEntity::facility, [&](Facility& f) {
+            ar.value("held", f.held);
+            ar.value("wanted", f.wanted);
+            ar.value("speaker", f.speaker);
+            ar.value("since", f.since);
+            ar.value("readyAt", f.readyAt);
+            ar.value("progress", f.progress);
+            ar.value("needed", f.needed);
+            ar.require(std::isfinite(f.progress) && std::isfinite(f.needed) && f.progress >= 0.0 && f.needed >= 0.0,
+                       "the save file has a bad building cycle");
+            ar.value("unpowered", f.unpowered);
+            ar.text("mode", f.mode);
+            ar.value("autoUse", f.autoUse);
+            ar.list("genes", f.genes, [&](std::string& gene) { ar.text(nullptr, gene); });
+        });
+        saveParts(ar, "inside", e, &SaveEntity::insideFacility, [&](InsideFacility& i) {
+            ar.value("building", i.building);
+            ar.group("cell", [&] { saveCell(ar, i.cell); });
+        });
+        saveParts(ar, "dead", e, &SaveEntity::lyingDead, [&](LyingDead& l) { ar.value("since", l.since); });
+        saveParts(ar, "machines", e, &SaveEntity::colonyMech, [&](ColonyMech& m) {
+            ar.value("energy", m.energy);
+            ar.require(m.energy >= 0.0f && m.energy <= 1.0f, "the save file has a bad machine");
+            ar.value("charging", m.charging);
+            ar.value("dormant", m.dormant);
+            ar.value("waste", m.waste);
+        });
+        saveParts(ar, "genes", e, &SaveEntity::extraGenes, [&](ExtraGenes& g) {
+            ar.list("genes", g.genes, [&](std::string& gene) { ar.text(nullptr, gene); });
+        });
+    });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
@@ -5401,6 +5446,21 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Kidnapped* kidnapped = reg.try_get<Kidnapped>(e)) {
         out.kidnapped = *kidnapped;
     }
+    if (const Facility* facility = reg.try_get<Facility>(e)) {
+        out.facility = *facility;
+    }
+    if (const InsideFacility* inside = reg.try_get<InsideFacility>(e)) {
+        out.insideFacility = *inside;
+    }
+    if (const LyingDead* lying = reg.try_get<LyingDead>(e)) {
+        out.lyingDead = *lying;
+    }
+    if (const ColonyMech* machine = reg.try_get<ColonyMech>(e)) {
+        out.colonyMech = *machine;
+    }
+    if (const ExtraGenes* extra = reg.try_get<ExtraGenes>(e)) {
+        out.extraGenes = *extra;
+    }
     if (const RecoilKick* kick = reg.try_get<RecoilKick>(e)) {
         out.kick = *kick;
     }
@@ -5821,6 +5881,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.looks) {
         reg.emplace<PawnLooks>(entity, std::move(*e.looks));
+        if (e.extraGenes) {
+            reg.emplace<ExtraGenes>(entity, *e.extraGenes);  // before its genes are made
+        }
         sim.giveGenes(entity);  // genes follow the lineage and are not saved (docs/design/genes.md)
     }
     if (e.mentalBreaker) {
@@ -6236,6 +6299,23 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.jumpPackFuel) {
         reg.emplace<JumpPackFuel>(entity, *e.jumpPackFuel);
+    }
+    if (e.facility) {
+        reg.emplace<Facility>(entity, *e.facility);
+    } else if (e.footprint && e.thing && sim.defs_->get(reg.get<Thing>(entity).def).has("facility")) {
+        reg.emplace<Facility>(entity);  // saved before the building did anything
+    }
+    if (e.insideFacility) {
+        reg.emplace<InsideFacility>(entity, *e.insideFacility);
+    }
+    if (e.lyingDead) {
+        reg.emplace<LyingDead>(entity, *e.lyingDead);
+    }
+    if (e.colonyMech) {
+        reg.emplace<ColonyMech>(entity, *e.colonyMech);
+    }
+    if (e.extraGenes) {
+        reg.emplace_or_replace<ExtraGenes>(entity, *e.extraGenes);
     }
     if (e.perch) {
         reg.emplace<Perch>(entity, *e.perch);
@@ -6698,6 +6778,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.areas = sim.areas_->saved();
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
+    d.mechOrder = sim.facilities_->mechOrder();
     d.severed = sim.health_->severedSaved();
     d.grime = sim.grime_->state();
     {
@@ -7232,6 +7313,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             godReg.emplace_or_replace<GodGift>(gift);
         }
     }
+    sim.facilities_->restoreMechOrder(d.mechOrder);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }

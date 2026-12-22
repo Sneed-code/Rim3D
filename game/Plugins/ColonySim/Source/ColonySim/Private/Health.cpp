@@ -2998,6 +2998,9 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
     constexpr float kSecondsPerDayF = static_cast<float>(kSecondsPerDay);
     for (const Entity pawn : active_) {
         Health& health = reg.get<Health>(pawn);
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         if (health.dirty) {
             recompute(pawn, health, true);
         }

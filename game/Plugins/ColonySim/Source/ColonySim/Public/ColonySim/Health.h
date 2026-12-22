@@ -437,6 +437,8 @@ public:
     // dirt raises it, clean floors lower it (MedicineRules.infection.cleanlinessSlope). Without it the factor is 1.
     void setCleanliness(std::function<float(Entity pawn)> cleanliness) { cleanliness_ = std::move(cleanliness); }
     // Added to a pawn's immunity gain speed while it rests in a hospital bed (a vitals monitor beside it: +0.02).
+    // People in a pod: nothing bleeds, heals or worsens in them (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
     void setImmunityBonus(std::function<float(Entity pawn)> bonus) { immunityBonus_ = std::move(bonus); }
     // Gives the pawn the disease (a Hediffs def of class Disease) at `severity` (below 0: the def's
     // `initialSeverity`). An infection needs the wound's `part`. False, and nothing changes, if the pawn has no
@@ -540,6 +542,7 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
+    std::function<bool(Entity)> paused_;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it

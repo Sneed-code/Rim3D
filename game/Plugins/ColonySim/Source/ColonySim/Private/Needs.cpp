@@ -191,6 +191,9 @@ void NeedsSystem::step() {
         if (health_.tracks(pawn) && reg.get<Health>(pawn).dead) {
             continue;
         }
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         Needs& needs = reg.get<Needs>(pawn);
 
         // Food falls slower the hungrier the pawn is (RimWorld's hunger bands).
@@ -204,6 +207,10 @@ void NeedsSystem::step() {
         perDay *= health_.foodRateFactor(pawn);  // gut worms
         perDay *= needsTraitStat(defs_, reg, pawn, "hungerRateMultiplier", 1.0f);
         perDay *= health_.hungerFactor(pawn);
+        if (const Worker* sleeper = reg.try_get<Worker>(pawn);
+            bedHunger_ && sleeper != nullptr && jobIsLyingDown(sleeper->job) && sleeper->job.thing != kNoEntity) {
+            perDay *= bedHunger_(sleeper->job.thing);
+        }
         switch (foodBandOf(rules_, needs.food)) {
             case FoodBand::Fed: perDay *= rules_.foodFallFactorFed; break;
             case FoodBand::Hungry: perDay *= rules_.foodFallFactorHungry; break;
@@ -226,7 +233,7 @@ void NeedsSystem::step() {
             // Quick sleeper: `restRateMultiplier` +0.5 rests half as fast again.
             const float restRate = std::max(0.0f, needsTraitStat(defs_, reg, pawn, "restRateMultiplier", 1.0f));
             const Entity bed = elsewhere ? kNoEntity : worker->job.thing;
-            needs.rest = std::min(1.0f, needs.rest + restGainPerDay(bed) * restRate * kPerSecond);
+            needs.rest = std::min(1.0f, needs.rest + restGainPerDay(bed) * restRate * (bedRest_ && bed != kNoEntity ? bedRest_(bed) : 1.0f) * kPerSecond);
         } else {
             float fall = 0.0f;
             switch (restBandOf(rules_, needs.rest)) {

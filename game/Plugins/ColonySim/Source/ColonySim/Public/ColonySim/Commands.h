@@ -1432,6 +1432,14 @@ struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
 };
 
+// What the player orders at a grave, pod, workshop or other building with an effect of its own (docs/design/facilities.md).
+// `action` is one of Facilities::actions(building); `pawn` who is sent, for the ones that need somebody.
+struct FacilityCommand {
+    Entity building = kNoEntity;
+    std::string action;
+    Entity pawn = kNoEntity;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1474,7 +1482,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand>;
+                             SetCombatOptionsCommand, FacilityCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

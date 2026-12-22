@@ -786,6 +786,9 @@ void PrisonerSystem::stepSlaves(int64_t seconds) {
                 break;
             }
         }
+        if (terror_) {
+            perDay *= terror_(pawn);
+        }
         slave.suppression = std::max(0.0f, slave.suppression - perDay * static_cast<float>(seconds) / static_cast<float>(kSecondsPerDay));
         slaves.push_back(pawn);
     }

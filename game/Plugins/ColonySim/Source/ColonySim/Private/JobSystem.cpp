@@ -115,7 +115,9 @@ enum class JobStepKind : uint8_t {
     FieldButcherWork,   // cut the corpse up where it lies (HuntJobs.cpp, hunting.md "Butchering in the field")
     FieldButcherFinish, // the meat and leather go into the bag (what doesn't fit drops) and the corpse is gone
     UnloadTake,         // take the job's stack out of the bag into the hands (HuntJobs.cpp)
-    UprightWork       // stand the knocked-over building up (RepairJobs.cpp, solids.md)
+    UprightWork,      // stand the knocked-over building up (RepairJobs.cpp, solids.md)
+    FacilityUse,      // step in, or use the building beside it (FacilityJobs.cpp)
+    FacilityPut       // put the carried body or person in
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -189,6 +191,9 @@ constexpr JobStepKind kJobsPartySteps[] = {JobStepKind::WalkToSpot, JobStepKind:
 constexpr JobStepKind kJobsHuntSteps[] = {JobStepKind::HuntWork};
 constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                 JobStepKind::DropCorpse};
+constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepKind::FacilityUse};
+constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
+                                                     JobStepKind::FacilityPut};
 constexpr JobStepKind kJobsButcherFieldSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::FieldButcherWork,
                                                   JobStepKind::FieldButcherFinish};
 // Two take steps so the carry is at kJobsHaulCarryStep, where retargetStorage sends a stack that no longer fits.
@@ -266,6 +271,8 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::MendWorn: return {kJobsMendWornSteps, static_cast<int>(std::size(kJobsMendWornSteps))};
         case JobType::Hunt: return {kJobsHuntSteps, static_cast<int>(std::size(kJobsHuntSteps))};
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
+        case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
+        case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
         case JobType::ButcherField: return {kJobsButcherFieldSteps, static_cast<int>(std::size(kJobsButcherFieldSteps))};
         case JobType::UnloadBag: return {kJobsUnloadBagSteps, static_cast<int>(std::size(kJobsUnloadBagSteps))};
@@ -378,6 +385,8 @@ const char* jobTypeName(JobType type) {
         case JobType::RepairLimb: return "RepairLimb";
         case JobType::ButcherField: return "ButcherField";
         case JobType::UnloadBag: return "UnloadBag";
+        case JobType::UseFacility: return "UseFacility";
+        case JobType::CarryToFacility: return "CarryToFacility";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -769,6 +778,10 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             out[1] = keyOf(JobTarget{kNoEntity, job.cell});
             return 2;
+        case JobType::UseFacility:
+            out[0] = keyOf(JobTarget{job.site, CellPos{}});
+            return 1;
+        case JobType::CarryToFacility:
         case JobType::Butcher:
             out[0] = keyOf(JobTarget{job.site, CellPos{}});
             out[1] = keyOf(JobTarget{job.thing, CellPos{}});
@@ -1405,7 +1418,7 @@ void JobSystem::step() {
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
     static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
-                                               &JobSystem::thinkSchedule, &JobSystem::thinkApparel,
+                                               &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility,
                                                &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkIdle};
 
     for (const Entity pawn : order_) {
@@ -1987,6 +2000,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::HaulCorpse) {
         return failCheckHaulCorpse(pawn, job, why);
     }
+    if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
+        return failCheckFacility(pawn, job, why);
+    }
     if (job.type == JobType::Butcher) {
         return failCheckButcher(pawn, job, why);
     }
@@ -2245,6 +2261,10 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return fieldButcherFinish(pawn, job, why);
         case JobStepKind::UnloadTake:
             return unloadTake(pawn, job, why);
+        case JobStepKind::FacilityUse:
+            return facilityUse(pawn, job, why);
+        case JobStepKind::FacilityPut:
+            return facilityPut(pawn, job, why);
         case JobStepKind::PartyWork:
             return partyWork(pawn, job, why);
     }

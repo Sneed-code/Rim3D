@@ -1,5 +1,6 @@
 // Mining, felling and picking (task C3, docs/design/mining.md): the jobs on designated rock and
 // plants, and the skill maths behind them.
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Bills.h"
@@ -225,7 +226,8 @@ void JobSystem::learnSkill(Entity pawn, const char* skill, double xp) {
             // Learners learn faster, and so does a lineage: baseline +20%, Orcoid -10% (docs/design/races.md).
             const PawnGenes* learnerGenes = things_.registry().try_get<PawnGenes>(pawn);
             const double geneLearn = learnerGenes != nullptr ? learnerGenes->effects.learning : 1.0;
-            learnSkillXp(skillRules_, record, (traits_ != nullptr ? xp * traits_->of(pawn).learningFactor : xp) * geneLearn);
+            learnSkillXp(skillRules_, record, (traits_ != nullptr ? xp * traits_->of(pawn).learningFactor : xp) * geneLearn *
+                                                        (facilities_ != nullptr ? static_cast<double>(facilities_->learningFactor(pawn)) : 1.0));
             return;
         }
     }
