@@ -350,10 +350,12 @@ TEST_CASE("errands: few rules make many quests, and no slot is left empty") {
     Sim sim(errandTestSettings(), errandTestDefs());
     ERRAND_REQUIRE(sim.setupErrors().empty());
     std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);  // a hostile town within reach
-    }
     ErrandSystem draws(sim);
+    for (const char* side : {"FreeHold", "ClanFierce", "ClanGentle"}) {
+        if (!draws.canOffer(*sim.defs().find("Quests", "Errand_BreakTown"))) {
+            sim.trade().adjustGoodwill(side, -100.0f, ignored);  // a hostile town within reach
+        }
+    }
     std::set<std::string> kinds;
     std::set<std::string> stories;
     std::set<std::string> offers;
@@ -433,6 +435,9 @@ TEST_CASE("errands: a rescue: into the place, home with whoever was held, and th
     map->submit(form);
     const size_t away = sim.caravans().caravans().size();
     for (int i = 0; i < kSecondsPerDay && sim.caravans().caravans().size() == away; ++i) {
+        if (i % 600 == 599 && map->caravans().caravans().empty()) {
+            map->submit(form);  // it had a breakdown on the way out: off again once that is over
+        }
         sim.step();  // it packs, walks off that map and is on the colony's world map
     }
     ERRAND_REQUIRE(!sim.caravans().caravans().empty());
