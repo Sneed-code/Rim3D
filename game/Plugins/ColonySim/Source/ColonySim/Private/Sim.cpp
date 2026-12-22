@@ -1082,6 +1082,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
     raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
+    jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,

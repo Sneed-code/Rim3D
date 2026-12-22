@@ -20,6 +20,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
 
@@ -433,6 +434,43 @@ TEST_CASE("sites: nobody runs for shelter into a place that hasn't been cleared"
         }
         sim.submit(SoundAlarmCommand{false});
         sim.step();
+        sim.things().destroy(pawn);
+    }
+}
+
+TEST_CASE("sites: nobody goes to warm up in a place that hasn't been cleared") {
+    // A cold colonist went back into a temple full of guards again and again, for its warmth (soak, 384 seed 7 day 1).
+    Sim sim(siteTestSettings(5), siteTestDefs());
+    std::string error;
+    const bool made = sim.askSite(siteTestAsk("Bunker"), error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    const Site* site = siteTestFind(sim, "test.Bunker");
+    SITE_REQUIRE(site != nullptr);
+    sim.setOutdoorOverride(-15.0f);
+    sim.step();  // finds the rooms
+    std::vector<RoomTemperature> warm;
+    for (const Room& room : sim.rooms().rooms()) {
+        if (room.enclosed() && !room.outdoors() && site->rect.contains(room.anchor)) {
+            warm.push_back(RoomTemperature{room.anchor, 21.0f});
+        }
+    }
+    SITE_REQUIRE(!warm.empty());
+    for (const bool cleared : {false, true}) {
+        INFO(cleared);
+        for (Site& s : sim.sites().sitesForQuests()) {
+            s.cleared = cleared;
+        }
+        const Entity pawn = siteTestPerson(sim, site->entrance);
+        sim.jobs().addWorker(pawn, {});
+        bool went = false;
+        for (int i = 0; i < 90; ++i) {
+            sim.temperature().restore(warm);
+            sim.step();
+            const Job& job = sim.things().registry().get<Worker>(pawn).job;
+            went = went || ((job.type == JobType::SeekShelter || job.type == JobType::SeekWarmth) && site->rect.contains(job.cell));
+        }
+        CHECK(went == cleared);
         sim.things().destroy(pawn);
     }
 }
