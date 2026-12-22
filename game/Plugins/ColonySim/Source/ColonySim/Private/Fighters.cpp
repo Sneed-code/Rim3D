@@ -2243,7 +2243,7 @@ bool FighterSystem::shootMachine(Entity pawn, Fighter& f, ShotPhase phase) {
         reach = std::min(reach, fightDist(pos.x, pos.y, target->x, target->y));
     }
     FighterMachine machine;
-    if (pos.level != 0 || !machines_(factionOf(pawn), pos.x, pos.y, reach, machine)) {
+    if (pos.level != 0 || !machines_(sideOf(pawn), pos.x, pos.y, reach, machine)) {
         return false;
     }
     ++sightChecks_;

@@ -1,0 +1,20 @@
+# Combined branch 4 of 5, bases: robotics facility, robots and drones, base wear, storms, jungle sounds (2026-12-22)
+
+In it: `hiry0r` (robotics facility, build stages; holds `pihk7g` big bases), `tzogm3` (guard robots, gun drones), `ce4ogk-looks`
+(entry effects `n2t2mo`, wet ground `lg7ley`, mech sounds `fyqkme`), `bff9x8` (base wear), `v0w131` (storms and sky), `w3hol8` (jungle
+sounds). Needs `war`.
+
+- **Files for the PC first** (project files): `hiry0r/kit` (`cat kit.tar.* | tar x`, then `tar x` of `buildsite.tar`) to `Rim3D_Codex`;
+  `tzogm3/models` and `tzogm3/sounds` to `Rim3D_Codex\_claude_robots`. New art steps: `robot-models`, `robot-art`, `wear-textures`
+  (downloads), `building-detail`, `build-look`; `fight-materials`, `terrain-textures`, `terrain-materials` and `wet-look` run again. The
+  last one patches every building material, so expect one long shader build.
+- **Smokes:** load, animals, buildings, holes, walls, bigbase, levels, fire, newgame, aircraft. **By hand: `sky`** (no rule picks it; it
+  proves puddles and the storm front), `starport`, `sound`.
+- **Merged on purpose:** two different "mud" pictures had one name; the scanned wet mud of `lg7ley` stayed. All saved graphics
+  options of the four branches are kept.
+- Not made: an automatic smoke for the robots and for the robotics facility's bay door.
+
+These combined branches replace the separate ones: open no PR from a branch named here. Each group holds the one before
+it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land` (all named
+`claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
+they are in. **Nothing here has been compiled or seen in Unreal.**
