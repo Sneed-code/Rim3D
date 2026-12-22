@@ -68,6 +68,16 @@ inline float levelDistSq(float dx, float dy, int levels) {
     return dx * dx + dy * dy + up * up;
 }
 
+// The rivers a map takes from the world map (docs/design/mapgen.md "Rivers from the world"): how big (RiverSize as a
+// number, 0 none) over each of its eight sides (World::kNeighbourDx/Dy order; y 0 is the north side), where along the
+// side each crosses (0..1), and the side the water leaves by (-1: no river).
+struct MapWorldRiver {
+    bool on = false;  // the map has these rivers and no others; off: rivers from the map's own seed
+    std::array<uint8_t, 8> size{};
+    std::array<float, 8> cross{};
+    int out = -1;
+};
+
 struct MapSettings {
     int width = 512;   // cells, 1 m each
     int height = 512;  // cells, 1 m each
@@ -79,6 +89,7 @@ struct MapSettings {
     // Share of a map of 192 m or more that lies in its hill areas; the rest is flat open ground
     // (sneed: about 15% on a flat tile, in a few big patches; docs/design/mapgen.md "Flat ground").
     float hills = 0.15f;
+    MapWorldRiver worldRiver{};
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -351,8 +362,8 @@ public:
     // it again the same way after a load.
     void setGeyser(CellPos c, bool present);
     // Moving water (ground level): water cells of a river. A watermill is built on these and nowhere
-    // else, and a moisture pump leaves them alone. Like geysers, map generation (S8) places them and
-    // they are not saved.
+    // else, and a moisture pump leaves them alone. The world's river (carveWorldRiver) marks its cells; the older
+    // rivers (carveRivers) never did, so that a pump's work in an old save stays as it was. Not saved, like geysers.
     void setFlowing(CellPos c, bool present);
     bool flowing(CellPos c) const {
         return c.level == 0 && inBounds(c) && !flowing_.empty() && flowing_[static_cast<size_t>(index(c))] != 0 &&
@@ -566,9 +577,10 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
-    void generate();
+    void generate(const MapWorldRiver& river);
     void generateFlatLand();
     void carveRivers();
+    void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();
 
     int width_;

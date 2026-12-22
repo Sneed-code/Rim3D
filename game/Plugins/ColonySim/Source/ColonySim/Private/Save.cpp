@@ -4575,7 +4575,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("endsAt", i.endsAt);
         });
     });
-    ar.section("world", 2, [&] {
+    ar.section("world", 3, [&] {
         ar.value("enabled", d.world.enabled);
         ar.value("seed", d.world.seed);
         ar.value("width", d.world.width);
@@ -4584,6 +4584,11 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("hash", d.worldHash);
         if (ar.sectionVersion() >= 2) {  // W5: another map's sim
             ar.value("visit", d.world.visit);
+        }
+        if (ar.sectionVersion() >= 3) {  // the planet generator
+            ar.value("generator", d.world.generator);
+        } else {
+            d.world.generator = World::kNoiseGenerator;
         }
     });
     ar.section("caravans", 1, [&] { saveCaravans(ar, d); });

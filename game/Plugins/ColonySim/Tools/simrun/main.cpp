@@ -21,7 +21,7 @@
 //   simrun --scenario year [--seed 42] [--days 60] [--narrator NAME] [--start CrashlandedRainforest]   (C25: the colony year with the narrator; docs/design/colony-scenario.md)
 //   simrun --scenario house [--seed 42] [--days 3] [--png house.png] [--verbose]   (the two-storey house, M4: builds, sleeps and hauls
 //                                     across two levels, writes house-level0.png and house-level1.png; docs/design/house-scenario.md)
-//   simrun --world world.png [--seed 42] [--world-size 120x60] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
+//   simrun --world world.png [--seed 42] [--world-size 120x60] [--world-scale 40] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
 //                                     the start tile's biome, climate and map seed; prints the tile; docs/design/world-map.md)
 //   simrun --seed 42 --on-world --start Crashlanded --caravan --days 8 --check   (a caravan, W4: two colonists take the
@@ -129,6 +129,7 @@ struct Options {
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
+    int worldScale = 16;   // --world-scale N: pixels a tile in --world's picture (the game's own has 40)
     bool onWorld = false;  // --on-world: play on a world (SimSettings::world); --world-tile N picks its start tile
     int worldTile = -1;
     bool caravan = false;  // --caravan: two colonists go to the nearest settlement and back (W4)
@@ -201,6 +202,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.worldPng = argv[++i];
         } else if (std::strcmp(arg, "--world-size") == 0 && hasValue) {
             std::sscanf(argv[++i], "%dx%d", &out.worldWidth, &out.worldHeight);
+        } else if (std::strcmp(arg, "--world-scale") == 0 && hasValue) {
+            out.worldScale = std::clamp(std::atoi(argv[++i]), 4, 64);
         } else if (std::strcmp(arg, "--on-world") == 0) {
             out.onWorld = true;
         } else if (std::strcmp(arg, "--world-tile") == 0 && hasValue) {
@@ -277,7 +280,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH] [--world-scale N]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -729,7 +732,7 @@ int main(int argc, char** argv) {
 
     // The world map: its own thing, no colony map.
     if (!options.worldPng.empty()) {
-        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.check, defs);
+        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.worldScale, options.check, defs);
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.

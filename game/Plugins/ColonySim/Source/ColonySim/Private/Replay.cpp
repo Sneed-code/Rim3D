@@ -2686,6 +2686,7 @@ std::string writeReplay(const Replay& replay) {
         world["width"] = s.world.width;
         world["height"] = s.world.height;
         world["startTile"] = s.world.startTile;
+        world["generator"] = s.world.generator;
         settings["world"] = world;
     }
 
@@ -2772,12 +2773,14 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
         }
         const std::string at = "settings.world";
         s.world.enabled = true;
+        s.world.generator = World::kNoiseGenerator;  // replays from before the planet generator do not say
         if (!r.integer(*world, "seed", s.world.seed, at) || !r.integer(*world, "width", s.world.width, at) ||
-            !r.integer(*world, "height", s.world.height, at) || !r.integer(*world, "startTile", s.world.startTile, at)) {
+            !r.integer(*world, "height", s.world.height, at) || !r.integer(*world, "startTile", s.world.startTile, at) ||
+            !r.integer(*world, "generator", s.world.generator, at)) {
             return false;
         }
         if (!worldSettingsValid(s.world)) {
-            return r.fail("settings.world: width 0 to 1000, height 0 to 500, startTile -1 or a tile of the world");
+            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 2, startTile -1 or a tile of the world");
         }
     }
 
