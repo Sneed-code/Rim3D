@@ -28,7 +28,8 @@ using namespace colony;
 #define CLIMB_REQUIRE(...)                                   \
     do {                                                     \
         const bool climbOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(climbOk, #__VA_ARGS__);                \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(climbOk);                                      \
         if (!climbOk) {                                      \
             return;                                          \
         }                                                    \

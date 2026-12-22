@@ -23,12 +23,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define GENES_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GENES_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool genesOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(genesOk, #__VA_ARGS__);                \
+        if (!genesOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

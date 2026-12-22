@@ -35,6 +35,10 @@ if it is ever set). At each check:
    rolls once: it happens with chance (check length / mean days), RimWorld's own MTB roll. Jinx rolls
    big threats this way too; Orrin and Maren leave them to the cycle. Diseases are rolled with the
    mean days divided by the difficulty's `diseaseFrequency` (Peaceful's 0.33: three times rarer).
+   Their mean days are the **biome's** (`Biomes.diseaseMtbDays`: 30 in a tropical swamp to 90 in the desert), and which one comes
+   goes by the biome's `diseases` (the wiki's table, percent; no malaria in the tundra). The kinds the game doesn't have yet
+   (mechanites, organ decay, animal flu and plague) keep their share of the outbreaks, which then don't come. Until 2026-12-22
+   the narrators' own 8 to 12 days were used, four to ten times too often. A biome without `diseases` still uses those.
 
 When a category comes up, one **incident** of it is picked by weight among those that can happen now:
 

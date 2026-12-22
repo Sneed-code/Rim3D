@@ -26,12 +26,14 @@
 
 using namespace colony;
 
-#define AIM_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define AIM_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool aimOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(aimOk);                                      \
+        if (!aimOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

@@ -25,12 +25,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define MINING_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MINING_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool miningOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(miningOk);                                      \
+        if (!miningOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {
@@ -796,4 +798,32 @@ TEST_CASE("Mining: a recorded session with designations replays to the same stat
     Sim replayed(parsed.settings, defs);
     playReplay(parsed, replayed, parsed.endStep);
     CHECK(replayed.stateHash() == original.stateHash());
+}
+
+TEST_CASE("Mining: a colonist vaulting over a turret on the way to its rock keeps the job") {
+    // Halfway over it is in the turret's cell, from where nothing can be walked to: the job was dropped with "it
+    // found no way there" (soak, tropical swamp 384 seed 6 day 7).
+    Sim sim(SimSettings{5, 32, 0, 0, true}, miningRealDefs());
+    const CellPos turret{12, 10, 0};
+    const CellPos rock{22, 10, 0};
+    CHECK(sim.things().spawn("Turret_Mini", turret) != kNoEntity);
+    miningPlaceRock(sim, rock);
+    const Entity pawn = miningColonist(sim, CellPos{3, 10, 0}, 10, 0);
+    sim.submit(DesignateCommand{CellRect{rock.x, rock.y, 1, 1, 0}, DesignationKind::Mine});
+    MiningLog log;
+    entt::registry& reg = sim.things().registry();
+    MINING_REQUIRE(miningRunUntil(sim, log, 2000, [&] { return reg.get<Position>(pawn).x > 11.0f; }));
+    MINING_REQUIRE(miningJob(sim, pawn) == JobType::Mine);
+
+    // The middle of the vault: over the turret, still on its way.
+    MINING_REQUIRE(!sim.map().walkable(turret));
+    reg.get<Position>(pawn).x = 12.5f;
+    reg.get<Position>(pawn).y = 10.5f;
+    sim.step();
+    CHECK(miningJob(sim, pawn) == JobType::Mine);
+
+    reg.get<Position>(pawn).x = 13.5f;
+    log.events.clear();
+    CHECK(miningRunUntil(sim, log, 4000, [&] { return !sim.mineables().has(rock); }));
+    CHECK(log.count(EventType::JobEnded) <= 1);
 }

@@ -29,12 +29,14 @@ using namespace colony;
 // docs/design/structure-damage.md: melee weapons hurt anything that can take damage (buildings, walls, trees); guns do
 // half to buildings and trees for now (sneed 2026-11-20); tree trunks stop bullets, blows and the player's body.
 
-#define STRUCT_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define STRUCT_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool structOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(structOk);                                      \
+        if (!structOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

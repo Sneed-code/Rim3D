@@ -114,6 +114,7 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
         rules_.huntMinRange = r->number("huntMinRange", rules_.huntMinRange);
         rules_.huntSizeExponent = r->number("huntSizeExponent", rules_.huntSizeExponent);
         rules_.huntMaxSeconds = r->number("huntMaxSeconds", rules_.huntMaxSeconds);
+        rules_.huntReachSeconds = r->number("huntReachSeconds", rules_.huntReachSeconds);
         rules_.huntAvoidManhunterChance = r->number("huntAvoidManhunterChance", rules_.huntAvoidManhunterChance);
         rules_.huntRepathSeconds = r->number("huntRepathSeconds", rules_.huntRepathSeconds);
         rules_.butcherEfficiencyBase = r->number("butcherEfficiencyBase", rules_.butcherEfficiencyBase);

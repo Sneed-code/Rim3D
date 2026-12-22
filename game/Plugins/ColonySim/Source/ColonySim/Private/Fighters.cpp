@@ -528,10 +528,14 @@ void FighterSystem::replan(Entity pawn) {
 
 void FighterSystem::step() {
     entt::registry& reg = things_.registry();
+    // The lists of this step, emptied also when nobody fights: friendInLineNow asks them for a hunter or a colonist defending
+    // itself, and an old list from the last fight made hunters hold fire at animals standing where a loaded game shot.
+    pawns_.clear();
+    incoming_.clear();
+    blasts_.clear();
     if (reg.view<Fighter>().empty()) {
         return;
     }
-    pawns_.clear();
     for (const auto [e, thing, pos, posture] : reg.view<const Thing, const Position, const Posture>().each()) {
         if (thing.category != ThingCategory::Pawn) {
             continue;

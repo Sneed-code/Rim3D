@@ -393,6 +393,32 @@ void Map::assignBases(const std::vector<CellPos>& cells, float base, bool plan) 
 }
 
 namespace {
+// The lowest corner of a footprint by the lie of the land: corners a structure beside it has already dug to its own base
+// don't count, or a wall built on up a hill cell by cell would never step up and be dug in ever deeper. With no other corner
+// left it is `lowest`.
+float mapNaturalLowest(const Map& map, CellRect rect, float lowest) {
+    float found = 1.0e9f;
+    for (int cy = rect.minY; cy <= rect.minY + rect.sizeY; ++cy) {
+        for (int cx = rect.minX; cx <= rect.minX + rect.sizeX; ++cx) {
+            if (!map.inBounds(CellPos{cx, cy, 0})) {
+                continue;
+            }
+            const float height = map.groundHeight(cx, cy);
+            bool dug = false;
+            for (int y = cy - 1; y <= cy && !dug; ++y) {
+                for (int x = cx - 1; x <= cx && !dug; ++x) {
+                    const CellPos c{x, y, 0};
+                    dug = map.inBounds(c) && !rect.contains(c) && map.levelBase(c) == height;  // NaN (not levelled) equals nothing
+                }
+            }
+            if (!dug) {
+                found = std::min(found, height);
+            }
+        }
+    }
+    return found < 1.0e9f ? found : lowest;
+}
+
 // The base for a footprint: its lowest corner snapped to the step, or a planned base beside it within the join.
 float mapChooseBase(const Map& map, CellRect rect, float natural) {
     const float snapped = std::round(natural / Map::kLevelStepM) * Map::kLevelStepM;
@@ -452,7 +478,7 @@ float Map::levelGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, natural);
+    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
     levelCells(cells, base);
     return base;
 }
@@ -475,7 +501,7 @@ float Map::planGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, natural);
+    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
     planCells(cells, base);
     return base;
 }

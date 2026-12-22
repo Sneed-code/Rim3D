@@ -373,6 +373,7 @@ private:
     void startFlee(Entity e, Animal& a, const Kind& kind, float fromX, float fromY, Rng& rng, float speedShare = 1.0f);
     void beginChase(Entity e, Animal& a, const Kind& kind, Entity enemy, AnimalTemper temper, int64_t chaseUntil);
     bool chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    void goRound(Entity e, Animal& a, const Kind& kind, int64_t now, Entity enemy);
     bool feastStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool startDive(Entity e, Animal& a, const Kind& kind, float enemyDistance, int64_t now);
     void burrowStep(Entity e, Animal& a, const Kind& kind, int64_t now);

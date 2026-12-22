@@ -2,6 +2,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Medicine.h"
@@ -25,12 +26,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define MED_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MED_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool medOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(medOk);                                      \
+        if (!medOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {
@@ -489,6 +492,27 @@ TEST_CASE("Medicine: a patient walking about in a mental break is not chased, an
     CHECK(log.type(EventType::PawnTended) == nullptr);
     sim.submit(EndMentalBreakCommand{patient});
     MED_REQUIRE(medRunUntil(sim, log, 4000, [&] { return log.type(EventType::PawnTended) != nullptr; }));
+}
+
+TEST_CASE("Medicine: a patient on its feet stands still while the doctor works on it, then goes on with what it was doing") {
+    Sim sim = medSim();
+    const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{14, 10, 0});
+    sim.things().registry().get_or_emplace<GearChoice>(patient).selfTend = false;
+    sim.jobs().zones().createStockpile(CellRect{2, 25, 2, 2, 0});
+    const Entity steel = sim.things().spawn("Steel", CellPos{28, 4, 0}, 5);
+    sim.step();
+    medHit(sim, patient, "Cut", 6.0f, "left arm");
+    const auto tending = [&] {
+        const Job& job = sim.things().registry().get<Worker>(doctor).job;
+        return job.type == JobType::TendPatient && job.walk == 2 && job.progress > 0.0f;
+    };
+    MedLog log;
+    MED_REQUIRE(medRunUntil(sim, log, 2000, tending));
+    sim.submit(OrderHaulCommand{patient, steel});
+    MED_REQUIRE(medRunUntil(sim, log, 3000, [&] { return log.type(EventType::PawnTended) != nullptr; }));
+    CHECK(sim.stats().repaths <= 1);  // caught up with and then done in one go
+    CHECK(medRunUntil(sim, log, 3000, [&] { return sim.things().spawned(steel) && medCell(sim, steel).x <= 3; }));
 }
 
 TEST_CASE("Medicine: with no hospital bed the downed go to an ordinary free bed, and a hospital bed is not slept in") {

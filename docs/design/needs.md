@@ -124,7 +124,9 @@ in it); with none free it sleeps on the ground. The bed's cell is reserved while
 `AssignBedCommand{bed, pawn}` gives a pawn a bed (taking it from its old one); pawn `kNoEntity`
 empties the bed. Destroying a bed ends the sleeper's job; it then looks again. Bed defs belong to
 C4: `building: {bed, sleepingSlots}`, `stats.bedRestEffectiveness`, and for the table `building:
-{isTable}`, for the chair `building: {isSittable}`.
+{isTable}`, for the chair `building: {isSittable}`. The dead own no bed: a bed is free
+again the moment its owner dies or is gone (`JobSystem::freeBedsOfTheDead`; before, colonists sick with malaria lay on the
+floor beside two dead ones' beds and died of it, soak run seed 5).
 
 ## In the think list
 

@@ -28,12 +28,13 @@ using namespace colony;
 
 // These tests check docs/design/stealth.md.
 
-#define STEALTH_REQUIRE(...)   \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define STEALTH_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool stealthOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(stealthOk, #__VA_ARGS__);                \
+        if (!stealthOk) {                                      \
+            return;                                            \
+        }                                                      \
     } while (0)
 
 namespace {

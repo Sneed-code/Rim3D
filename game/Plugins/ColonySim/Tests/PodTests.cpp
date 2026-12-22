@@ -28,13 +28,14 @@ using namespace colony;
 // Transport pods (docs/design/transport-pods.md).
 
 // Tests build without exceptions, so a failed must-have check ends the test case by returning.
-#define POD_REQUIRE(cond) \
-    do {                  \
-        CHECK((cond));    \
-        if (!(cond)) {    \
-            return;       \
-        }                 \
-    } while (false)
+#define POD_REQUIRE(cond)                           \
+    do {                                            \
+        const bool podOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(podOk, #cond);                \
+        if (!podOk) {                               \
+            return;                                 \
+        }                                           \
+    } while (0)
 
 namespace {
 

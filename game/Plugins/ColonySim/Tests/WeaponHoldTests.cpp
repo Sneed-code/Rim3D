@@ -23,12 +23,13 @@
 
 using namespace colony;
 
-#define HOLD_REQUIRE(...)      \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define HOLD_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool holdOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(holdOk, #__VA_ARGS__);                \
+        if (!holdOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

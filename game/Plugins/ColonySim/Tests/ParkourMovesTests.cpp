@@ -28,7 +28,8 @@ using namespace colony;
 #define MOVES_REQUIRE(...)                                   \
     do {                                                     \
         const bool movesOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(movesOk, #__VA_ARGS__);                \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(movesOk);                                      \
         if (!movesOk) {                                      \
             return;                                          \
         }                                                    \

@@ -459,6 +459,11 @@ JobSystem::StepResult JobSystem::goToTouch(Entity pawn, Job& job, std::string& w
     const CellPos from = cellOf(things_.registry().get<Position>(pawn));
     CellPos stand;
     if (!touchCell(from, job.cell, stand)) {
+        // Vaulting over a turret it is for a moment in a cell nobody can walk from: asked again on the far side.
+        const Mover& mover = things_.registry().get<Mover>(pawn);
+        if (job.walk == 2 && !map_.walkable(from) && !mover.arrived() && !mover.gaveUp) {
+            return StepResult::Running;
+        }
         why = "it found no way there";
         return StepResult::Failed;
     }
