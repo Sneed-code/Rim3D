@@ -8,8 +8,8 @@ Every number is an existing item's (RimWorld's), so nothing here needs its own b
 | Concord guard | marine | city guard | 100 | carbine (charge rifle) |
 | janissary trooper | recon | trooper | 100 | carbine |
 | janissary breaker | marine | breaker | 100 | plasma gun (incendiary launcher) |
-| janissary gunner | marine | gunner | 100 | machine gun (LMG) |
-| janissary assault | recon | assault | 100 | cleaver (axe) or drum shotgun (chain shotgun) |
+| janissary gunner | recon | gunner | 100 | machine gun (LMG) |
+| janissary assault | marine | assault | 100 | cleaver (axe) or drum shotgun (chain shotgun) |
 | Concord cataphract | cataphract | gunner, marksman, breacher, blade, captain (by helmet) | 150 | rotary cannon (minigun), coil rifle (charge lance), hammer (zeushammer), power sword (plasma sword) with tower shield, plasma gun |
 
 - Points are RimWorld's: janissary and champion 100, cataphract and stellic guard 150.

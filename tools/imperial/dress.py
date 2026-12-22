@@ -268,7 +268,7 @@ def part_info():
         INFO[m.group(1)] = dict(bone=g("bone"), bone2=g("bone2"), cloth=g("cloth"), skin="skin=1" in a, share=float(sh[1]) if sh else 0)
 
 
-def wear(rig, npz):
+def wear(rig, npz, fit=None):
     out = []
     for q in J.get("sets") or ("armour", "helmet"):
         f = os.path.join(J["out"], q)
@@ -286,6 +286,12 @@ def wear(rig, npz):
             o.parent = None
             o.data.transform(wm)
             o.matrix_world = Matrix()
+            if fit and n in fit.PARTS:
+                T3 = np.array(TURN.to_3x3())
+                v = np.empty(len(o.data.vertices) * 3)
+                o.data.vertices.foreach_get("co", v)
+                o.data.vertices.foreach_set("co", (fit.womens(v.reshape(-1, 3) @ T3) @ T3.T).ravel())
+                o.data.update()
             if i["cloth"] or i["skin"]:
                 weights_from_body(o, npz, i["cloth"] or "skin", 1)
             else:
@@ -345,7 +351,7 @@ def figure(q):
             OFF["thigh_" + s] = TURN.to_3x3() @ Vector((0, g * W_["leg"], 0))
         HAND[0] = W_["hand"]
         LONG[0] = W_["long"]
-        q["_scale"], q["_sole"] = W_["scale"], W_["sole"]
+        q["_scale"], q["_sole"] = W_["scale"] * (__import__("womens_fit").HEIGHT if q.get("fit") else 1), W_["sole"]
     rig, parts = load_body()
     npz = dict(np.load(J["npz"]))
     if LONG[0] != 1:
@@ -378,7 +384,7 @@ def figure(q):
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not any(main[v.index] in keep for v in f.verts)], context="FACES")
     bm.to_mesh(b.data)
     bm.free()
-    gear = wear(rig, npz)
+    gear = wear(rig, npz, __import__("womens_fit") if q.get("fit") else None)
     d = poses(q.get("pose", "stand"))
     held = []
     if q.get("hold"):  # both hands on a gun: where the trigger hand is, which way it points, what the other hand takes

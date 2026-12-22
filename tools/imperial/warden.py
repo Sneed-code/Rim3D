@@ -1,292 +1,362 @@
-"""Robot_Warden: the Concord's city guard robot (docs/design/imperial.md). x forward, y left, z up, metres, on the ground.
+"""Robot_Warden: the Concord's city guard robot in the look of its soldiers (sneed's pictures, 2026-12-22). x forward, y left, z up, metres, on the ground.
 
-A janissary cast in machine form: four wheel-legs under a low hull, an armoured trunk that turns at the waist, a fluted dome for a head with one
-lit eye slit, a coil gun for each arm. Part names and jobs are the ones URobotSubsystem already moves (docs/design/robots.md).
+An elite's trunk in worn ivory plate, turning at the waist of a low wheeled hull: four wheel-legs, a coil gun for each arm, a brush crest like the city
+guard's over a cluster of lenses. Part names, pivots and muzzles are the ones URobotSubsystem already moves (docs/design/robots.md).
 """
-from fit import *
-from janissary import PAL as JPAL, disc, rope, ellipse, boss
+import os
+os.environ["IMP_SUIT"] = "Cataphract"
+from relief import *
+import legion
+from legion import PAL as LPAL, fr, hose, lens, lit, slab
+from arsenal import LEFT, RIGHT, TOP, coil, ring
 
 LX, LY, HZ = .32, .25, .52          # leg hip
 WX, WY, WR = .60, .47, .185         # wheel middle, its radius
 WAIST, SHO, NECK = .70, 1.40, 1.60  # turning ring, gun shafts, neck
+GY = .430                           # gun middle, out from the centre
 
 
-class Prof:
-    """A body of ellipses: rows of (height, middle x, half depth, half width, corner power)."""
+class Into:
+    """Lets the suit's own makers draw into the robot: their part names and bones become ours."""
 
-    def __init__(self, rows):
-        self.r = np.array(rows, float)
+    def __init__(self, M, names):
+        self.M, self.names = M, names
 
-    def at(self, a, h, off=0.0):
-        r = self.r
-        cx, rx, ry, p = (float(np.interp(h, r[:, 0], r[:, i])) for i in (1, 2, 3, 4))
-        t = math.radians(a)
-        q = ellipse(t, rx + off, ry + off, p)
-        return np.array([cx + q * math.cos(t), q * math.sin(t), h])
+    def part(self, name, *a, **k):
+        return self.names[name]()
 
 
-def smooth_rows(rows, n=24):
-    r = np.array(rows, float)
-    h = np.linspace(r[0, 0], r[-1, 0], n)
-    q = np.stack([np.interp(h, r[:, 0], r[:, i]) for i in range(1, 5)], 1)
-    q = nd.gaussian_filter1d(q, 1.3, axis=0, mode="nearest")
-    return [(a, *b) for a, b in zip(h, q)]
+def hull(M):
+    b = M.part("Body")
+    H = Shell([(.36, 0, 0, .400, .205, 3.6), (.43, 0, 0, .465, .240, 3.6), (.52, 0, 0, .490, .258, 3.6), (.60, 0, 0, .470, .250, 3.6), (.66, 0, 0, .395, .215, 3.2)], smooth=.5)
+    H.tube(b, .36, .66, "frame", -.012, 72)
+    b.add(loft([(-.40, .19, .345, .40, 4), (.40, .19, .345, .40, 4)], 24, 4, sub=2), None, "gun")
+    # nose: a wedge plate with a crimson field, the star, two lamps in heavy rings
+    f = H.map(0, .52)
+    nose = [(0, -.110), (.110, -.110), (.185, -.070), (.215, .020), (.180, .098), (.060, .110), (0, .102)]
+    rel(b, bow(f, lambda x, y: .020 * np.exp(-(x / .06) ** 2)), chamfer(mirror(nose), .010), .016, "armour", bv=.006, back=.022, two=True, gw=.0034, gd=.003,
+        fields=[(mirror([(0, -.086), (.052, -.078), (.070, .020), (.052, .082), (0, .076)]), .0012, "shell")], rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.095, -.092), (.165, -.058), (.192, .016), (.160, .080), (.090, .092))], rr=.0055,
+        grooves=[[(s * .080, .108), (s * .098, .010), (s * .074, -.108)] for s in (-1, 1)])
+    emb(b, bow(f, lambda x, y: .020 * np.exp(-(x / .06) ** 2)), 0, .004, orbit(.044), .017, .006)
+    for s in (-1, 1):
+        q = Side(b, s)
+        m = on(f, .135, -.022, .010)
+        lens(q, m, .026, "lamp", "steel", .020)
+        for x, y in ((-.026, .026), (.026, .026)):
+            q.add(cyl(.0055, .010, .001, 6), m @ T(x, y + .006, .006), "steel", smooth=False)
+        # flank between the legs: plate, louvres, pipe
+        fk = H.map(90, .53)
+        rel(q, fk, chamfer([(-.150, -.092), (.150, -.092), (.172, -.020), (.150, .090), (-.150, .090), (-.172, -.020)], .012), .012, "armour", bv=.005, back=.018, two=True, rivets=.095, rin=.014, rr=.005, grooves=[[(-.165, .035), (.165, .035)]],
+            fields=[(aff.rotate(rect(-.090 + .030 * i, -.066, -.078 + .030 * i, .010), -14), -.009, "gun", .002) for i in range(7)])
+        hose(q, [(.17, .245, .430), (.10, .285, .395), (-.10, .285, .395), (-.17, .245, .430)], .014, "rubber", .011)
+        hose(q, [(.20, .22, .41), (.10, .262, .365), (-.10, .262, .365), (-.20, .22, .41)], .009, "cable", 0, "chrome")
+        for sx in (-1, 1):  # hip housings
+            m = T(LX * sx, .205, HZ) @ AX["y"]
+            q.add(lathe([(.100, -.05), (.104, .020), (.098, .034), (.080, .040), (.080, .062), (.074, .068), (0, .068)], 44), m, "gun")
+            for i in range(8):
+                a = math.radians(45 * i + 22)
+                q.add(cyl(.0075, .008, .0012, 6), m @ T(.090 * math.cos(a), .090 * math.sin(a), .036), "steel", smooth=False)
+    # tail: a plate of cooling slots, two exhausts, a tow eye
+    fb = H.map(180, .52)
+    rel(b, fb, chamfer(mirror([(0, -.100), (.150, -.100), (.200, -.030), (.170, .092), (0, .100)]), .012), .012, "armour", bv=.005, back=.016, rivets=.10, rin=.014, rr=.005, fields=[(rect(-.095, -.050 + .024 * i, .095, -.037 + .024 * i), -.009, "gun", .002) for i in range(6)])
+    for s in (-1, 1):
+        b.add(lathe([(.020, -.02), (.027, -.016), (.027, .050), (.023, .054), (.022, .010)], 28), on(fb, s * .150, -.060, .008), "chrome")
+    # deck: overlapping plates round the turning ring
+    D = lambda x, y: np.stack(np.broadcast_arrays(y, -x, .672 - .10 * np.clip(np.hypot(np.asarray(y) / 1.7, x) - .16, 0, 1) ** 1.2), -1)
+    D.k = 1
+    deck = Polygon([(.205 * math.cos(t) * (abs(math.cos(t)) + 1e-9) ** -.35, .385 * math.sin(t) * (abs(math.sin(t)) + 1e-9) ** -.35) for t in np.linspace(0, 2 * math.pi, 73)[:-1]])
+    rel(b, D, deck, .010, "armour", bv=.0045, back=.030, two=True, holes=[Point(0, 0).buffer(.192, 24)], rivets=.085, rin=.014, rr=.005, gw=.0032, gd=.0028, wall="gun",
+        grooves=[[(-.22, y), (.22, y)] for y in (-.235, .235)] + [[(s * .19, 0), (s * .23, 0)] for s in (-1, 1)], fields=[(rect(-.060, sg * .300 - .016 + .0, .060, sg * .300 + .016), .0008, "shell") for sg in (-1, 1)])
+    b.lathe([(.214, 0), (.214, .020), (.206, .028), (.190, .028), (.186, .018), (.150, .018), (.150, 0)], (0, 0, .668), "z", "steel", 64)
+    for i in range(18):
+        a = math.radians(20 * i)
+        b.add(cyl(.0072, .008, .0012, 6), T(.200 * math.cos(a), .200 * math.sin(a), .698), "gun", smooth=False)
+
+
+def leg(M):
+    l = M.part("LegFL", (LX, LY, HZ), leg=1, shed=0.0)
+    hip, axle = np.array((LX, .325, HZ)), np.array((WX, .365, WR))
+    d = axle - hip
+    L = float(np.linalg.norm(d))
+    d /= L
+    m = frame3(hip, d, (.75, 0, .66))
+    # the arm: a boxed steel girder, a ram on top, plates over it
+    A = Shell([(-.03, 0, 0, .066, .042, 4.5), (.06, 0, 0, .070, .046, 4.5), (.20, 0, 0, .058, .042, 4.5), (L - .02, 0, 0, .044, .040, 4.5), (L + .03, 0, 0, .040, .040, 3)], m, smooth=.5)
+    A.tube(l, -.03, L + .03, "gun", 0, 40)
+    K = Shell([(-.05, .020, 0, .072, .078, 2.6), (.08, .034, 0, .080, .084, 2.6), (.20, .030, 0, .074, .078, 2.6), (.33, .018, 0, .058, .066, 2.6)], m, smooth=.6)
+    f = K.map(0, .125)
+    h = math.pi / 2 * f.k
+    P = [(-h * 1.02, .070), (-h * .80, .138), (0, .152), (h * .80, .138), (h * 1.02, .070), (h * 1.00, -.140), (h * .55, -.172), (0, -.160), (-h * .55, -.172), (-h * 1.00, -.140)]  # y runs down the leg
+    P = [(-x, y) for x, y in P]
+    rel(l, f, chamfer(P, .010), .012, "armour", bv=.0048, back=.014, two=True, rivets=[(s * h * x, y) for s in (-1, 1) for x, y in ((.85, .055), (.92, -.05), (.80, -.130), (.62, .118))], rr=.005, gw=.0032, gd=.0028,
+        grooves=[[(s * h * .60, .15), (s * h * .52, .0), (s * h * .60, -.17)] for s in (-1, 1)])
+    # gold over the hip end, a crimson band
+    P = [(-h * 1.04, -.100), (-h * .5, -.128), (0, -.092), (h * .5, -.128), (h * 1.04, -.100), (h * 1.02, -.146), (h * .55, -.178), (0, -.166), (-h * .55, -.178), (-h * 1.02, -.146)]
+    rel(l, bow(f, lambda x, y: .010), chamfer(P, .006), .008, "brass", bv=.003, back=.010, two=True, rivets=[(s * h * x, -.135) for s in (-1, 1) for x in (.25, .85)], rr=.0045, rmat="brass")
+    rel(l, bow(f, lambda x, y: .006), [(-h * .46, .060), (h * .46, .060), (h * .46, .092), (-h * .46, .092)], .0075, "shell", bv=.002, back=.004)
+    for s in (-1, 1):  # rams beside the girder
+        a, b = np.array((0, s * .058, .05)), np.array((0, s * .054, L - .02))
+        pt = lambda q: tuple((m @ q.reshape(3, 1) + 0)[:3, 0]) if False else tuple((m @ np.append(q + (-.052, 0, 0), 1))[:3])
+        l.add(taper([pt(a), pt(a + (b - a) * .55)], .014, .014, 18), None, "steel")
+        l.add(taper([pt(a + (b - a) * .55), pt(b)], .0085, .0085, 14), None, "alloy")
+        l.add(taper([pt(a + (b - a) * .53), pt(a + (b - a) * .58)], .0170, .0170, 18), None, "gun")
+    hose(l, [tuple((m @ np.array((x, .066, z, 1)))[:3]) for x, z in ((.02, .00), (-.045, .10), (-.040, .24), (-.005, .33))], .0085, "cable", 0, "chrome")
+    hub(l, T(LX, .372, HZ) @ AX["y"], .062, .024)
+    l.add(cyl(.070, .070, .006, 40), T(LX, .336, HZ) @ AX["y"], "gun")
+    l.add(cyl(.052, .10, .006, 40), T(WX, .392, WR) @ AX["y"], "gun")
+    # mudguard: one bent plate on two stays, its rim turned in gold
+    q0 = WR + .030
+    def g(x, y):
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+        t = math.radians(82) + y / q0
+        q = q0 + .010 * (np.abs(y) / .19) ** 4 - .012 * (np.abs(x) / .085) ** 4
+        return np.stack([WX + q * np.cos(t), WY + x, WR + q * np.sin(t)], -1)
+    g.k = 1
+    P = mirror([(0, -.225), (.060, -.215), (.086, -.180), (.088, .140), (.066, .200), (0, .205)])
+    rel(l, g, chamfer(P, .010), .009, "armour", bv=.004, back=.010, two=True, trim=.016, triml=.003, trimclip=unary_union([rect(-.1, -.24, .1, -.186), rect(-.1, .172, .1, .24)]), rivets=[(s * .066, y) for s in (-1, 1) for y in (-.150, -.05, .05, .130)] + [(0, -.206), (0, .188)], rr=.0045, gw=.003, gd=.0026,
+        grooves=[[(-.088, -.02), (.088, -.02)]], fields=[(rect(-.030, .030, .030, .120), .0008, "shell")])
+    emb(l, g, 0, .075, orbit(.022), .0098, .0035)
+    for x, z in ((WX - .075, WR + .185), (WX + .07, WR + .190)):
+        l.add(taper([(WX, .398, WR + .03), (x, .400, z)], .011, .009, 12), None, "steel")
+        l.add(taper([(x, .396, z), (x, .440, z + .012)], .009, .009, 12), None, "steel")
+    w = M.part("WheelFL", (WX, WY, WR), "LegFL", wheel=1)
+    w.lathe([(WR - .008, -.064), (WR, -.050), (WR, .050), (WR - .008, .064), (WR - .034, .068), (WR - .040, .062), (WR - .040, -.062), (WR - .034, -.068), (WR - .008, -.064)], (WX, WY, WR), "y", "rubber", 72)
+    for i in range(26):  # deep blocks, two rows and shoulders
+        for s in (-1, 1):
+            w.add(box((.018, .050, .032), .003, 2), T(WX, WY + .030 * s, WR) @ R("y", i * 360 / 26 + (6.9 if s > 0 else 0)) @ T(WR - .004, 0, 0) @ R("x", 20 * s), "rubber")
+            w.add(box((.026, .012, .020), .003, 1), T(WX, WY + .063 * s, WR) @ R("y", i * 360 / 26 + (6.9 if s > 0 else 0)) @ T(WR - .020, 0, 0), "rubber")
+    w.lathe([(WR - .040, -.054), (WR - .040, .050), (WR - .050, .056), (WR - .058, .044), (WR - .062, .010), (.060, .002), (.056, .030), (0, .034)], (WX, WY, WR), "y", "steel", 60)
+    w.lathe([(WR - .040, -.054), (WR - .060, -.050), (WR - .062, -.010), (0, -.010)], (WX, WY, WR), "y", "gun", 60)
+    fw = plane(LEFT(WX, WY + .004, WR))
+    for i in range(6):
+        P = aff.rotate(Polygon(chamfer([(-.020, .058), (.020, .058), (.034, WR - .066), (-.034, WR - .066)], .006)), 60 * i, origin=(0, 0))
+        r_ = lambda x, y, a=math.radians(60 * i): (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a))
+        rel(w, fw, P, .016, "armour", bv=.004, back=.010, rivets=[r_(0, .072), r_(0, WR - .080)], rr=.0045)
+    hub(w, T(WX, WY + .030, WR) @ AX["y"], .054, .026, "steel")
+    for i in range(6):
+        a = math.radians(60 * i + 30)
+        w.add(cyl(.0085, .012, .0016, 6), T(WX + .072 * math.cos(a), WY + .010, WR + .072 * math.sin(a)) @ AX["y"], "steel", smooth=False)
+    for nm, q, sx, sy in (("FR", MIRROR, 1, -1), ("BL", S(-1, 1, 1), -1, 1), ("BR", S(-1, -1, 1), -1, -1)):
+        M.like("Leg" + nm, "LegFL", q, (LX * sx, LY * sy, HZ), leg=1)
+        M.like("Wheel" + nm, "WheelFL", q, (WX * sx, WY * sy, WR), "Leg" + nm, wheel=1)
+
+
+def trunk(M):
+    t = M.part("Turret", (0, 0, WAIST))
+    t.lathe([(0, 0), (.178, 0), (.182, .010), (.176, .026), (.120, .036), (.104, .070), (.104, .24), (.130, .28), (0, .28)], (0, 0, .694), "z", "gun", 56)
+    Shell([(.75, 0, 0, .108, .118, 2.1), (.86, 0, 0, .118, .130, 2.2), (.98, .005, 0, .150, .180, 2.4)]).tube(t, .755, .98, "rubber", 0, 48, ribs=7, amp=.010)
+    for s in (-1, 1):  # waist rams
+        for x in (-.100, .110):
+            t.add(taper([(x * 1.15, .120 * s, .716), (x * 1.12, .150 * s, .84)], .016, .016, 18), None, "steel")
+            t.add(taper([(x * 1.12, .150 * s, .83), (x * 1.12, .152 * s, .85)], .0195, .0195, 18), None, "gun")
+            t.add(taper([(x * 1.12, .150 * s, .84), (x, .178 * s, .97)], .0095, .0095, 14), None, "alloy")
+    C = Shell([(.93, .010, 0, .150, .185, 2.5), (1.02, .030, 0, .165, .205, 2.5), (1.12, .036, 0, .188, .228, 2.6), (1.24, .038, 0, .222, .256, 2.7), (1.35, .028, 0, .222, .258, 2.7), (1.43, .012, 0, .185, .234, 2.6), (1.50, .006, 0, .146, .183, 2.4)])
+    C.tube(t, .93, 1.49, "gun", -.014, 60)
+    f = C.map(0, 1.28)
+    # under plate with its arch, breastplate standing proud of it
+    arch = [(.085 * math.sin(math.radians(a)) * 2.0, -.150 + .150 * math.cos(math.radians(a))) for a in np.linspace(0, 82, 10)]
+    und = [(0, 0)] + arch[1:] + [(.200, -.150), (.262, -.105), (.300, -.030), (.270, .050), (0, .060)]
+    slit = [aff.translate(aff.rotate(rect(-.0068, -.030, .0068, .030), -32), s * (.205 + i * .024), -.062) for s in (-1, 1) for i in range(3)]
+    rel(t, C.map(0, 1.28, .006), chamfer(mirror(und), .010), .018, "armour", bv=.0065, fields=[(v, -.009, "gun", .002) for v in slit], back=.022, rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.268, -.085), (.190, -.136))], rr=.005)
+    half = [(0, .012), (.044, .012), (.070, -.006), (.170, -.022), (.236, .030), (.250, .085), (.214, .150), (.130, .192), (0, .186)]
+    rel(t, C.map(0, 1.28, .020), chamfer(mirror(half), .011), .024, "armour", bv=.0085, back=.034, two=True, gw=.0032, gd=.0028, grooves=[[(s * .250, .070), (s * .200, .060), (s * .166, -.020)] for s in (-1, 1)],
+        rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.030, .176), (.078, .177), (.122, .176), (.224, .040), (.180, -.006))] + [(0, .176)], rr=.0055, fields=[(rect(-.300, .040, -.098, .078), .0008, "shell")])
+    emb(t, f, 0, .108, orbit(.050), .044, .007)
+    emb(t, f, 0, .106, [Polygon([(0, .015), (.009, 0), (0, -.015), (-.009, 0)])], .050, .004, "shell")
+    for i in range(5):  # belly lames
+        z1 = 1.268 - .060 * i
+        hw = .190 - .008 * i
+        rel(t, C.map(0, z1 - .026, -.006 - .003 * i), chamfer([(-hw, -.020), (-hw * .55, -.031), (hw * .55, -.031), (hw, -.020), (hw * .96, .036), (-hw * .96, .036)], .007), .009, "armour" if i % 2 == 0 else "frame", bv=.0035, back=.014, rivets=[(-hw * .88, .002), (hw * .88, .002)], rr=.0045,
+            grooves=[[(s * hw * .5, -.03), (s * hw * .42, .036)] for s in (-1, 1)])
+    for s in (-1, 1):
+        q = Side(t, s)
+        for j, a in enumerate((62, 74, 86, 98)):
+            hose(q, [tuple(C.at(a + 4 * k_, z_, .012)) for k_, z_ in ((0, .965), (.8, 1.03), (.6, 1.11), (0, 1.185))], .011 if j != 1 else .015, "rubber" if j != 1 else "chrome", .009)
+        rel(q, C.map(98, 1.225), chamfer([(-.070, -.055), (.070, -.045), (.075, .060), (-.065, .050)], .010), .010, "frame", back=.014, rivets=.06, rin=.011)
+        # collar hoses into the chest
+        hose(q, [(.075, .135, 1.520), (.150, .165, 1.545), (.215, .160, 1.500), (.250, .145, 1.440)], .021, "rubber", .013)
+        # shoulder shafts
+        q.add(lathe([(.088, -.06), (.092, .030), (.084, .040), (.066, .040), (.066, .150), (0, .150)], 44), T(0, .270, SHO) @ AX["y"], "gun")
+    G = Shell([(1.42, .010, 0, .185, .215, 2.2), (1.50, .008, 0, .172, .180, 2.1), (1.60, .000, 0, .168, .168, 2.05)], smooth=.6)
+    kc = G.map(0, 1.51).k
+    top = lambda x: .042 - .020 * math.exp(-(x / .034) ** 4) + .050 * min(1, abs(x) / .45) ** 1.5
+    xs = np.linspace(-math.pi * kc * .985, math.pi * kc * .985, 61)
+    rel(t, G.map(0, 1.51), [(x, -.055 + .012 * math.cos(x / kc)) for x in xs] + [(x, top(x)) for x in xs[::-1]], .013, "armour", bv=.0045, back=.007, two=True, step=.014, rivets=[(x, -.038) for x in np.linspace(-.24, .24, 9)], rr=.0048,
+        fields=[(LineString([(x, top(x) - .010) for x in xs]).buffer(.010), .002, "brass")] + [(rect(-.005 + x, -.024, .005 + x, .018), -.008, "gun", .001) for x in (-.110, -.090, .090, .110)], grooves=[[(s * .145, -.05), (s * .135, .06)] for s in (-1, 1)])
+    t.add(lathe([(.060, 0), (.120, .004), (.172, .012), (.172, -.01), (.060, -.01)], 48), T(0, 0, 1.488), "rubber")
+    t.add(lathe([(.074, 0), (.080, .02), (.074, .04), (.080, .06), (.074, .08), (.080, .10), (.070, .12), (0, .12)], 40), T(0, 0, 1.488), "gun")
+    legion.pack(Into(M, {"Pack": lambda: t}), C, True)
+    # belt of pouches and a gold plate where the cloth hangs
+    B = Shell([(.90, .008, 0, .165, .200, 2.5), (.99, .012, 0, .178, .212, 2.5)])
+    kb = B.map(0, .945).k
+    rel(t, B.map(0, .945), rect(-math.pi * kb * .99, -.022, math.pi * kb * .99, .022), .008, "polymer", bv=.002, back=.006, two=True, grit=.4, rivets=[(x, 0) for x in np.linspace(-.5, .5, 13) if abs(x) > .09], rr=.004)
+    rel(t, B.map(0, .945, .007), chamfer([(-.055, -.040), (.055, -.040), (.055, .040), (-.055, .040)], .012), .010, "brass", bv=.0035, back=.006, rivets=[(a * .042, b * .027) for a in (-1, 1) for b in (-1, 1)], rr=.004, rmat="brass")
+    emb(t, B.map(0, .945, .007), 0, 0, sun(.030), .010, .004)
+    for a, w_ in ((52, .075), (90, .085), (-52, .075), (-90, .085), (128, .08), (-128, .08)):
+        pouch(t, on(B.map(a, .930), 0, 0, .006), w_, .085, .040)
+
+
+def pauldrons(M):
+    made = {}
+    def side(nm, s, shed):
+        def go():
+            if nm not in made:
+                made[nm] = M.part(nm, (0, .40 * s, SHO + .05), "Turret", shed=shed)
+            return made[nm]
+        return go
+    legion.shoulders(Into(M, {"PauldronL": side("PlateL", 1, .7), "PauldronR": side("PlateR", -1, .45)}), None, np.array((0.0, .20, 1.40)), True)
+
+
+def head(M):
+    h = M.part("Head", (0, 0, 1.62), "Turret", scan=1)
+    cz = 1.745
+    h.add(lathe([(.082, 0), (.088, .006), (.088, .024), (.076, .030), (0, .030)], 44), T(0, 0, 1.606), "steel")
+    J = Shell([(1.625, .010, 0, .108, .092, 2.8), (1.68, .018, 0, .142, .112, 3.0), (1.75, .014, 0, .150, .118, 3.0), (1.82, .000, 0, .138, .112, 2.8), (1.875, -.012, 0, .104, .088, 2.5), (1.900, -.016, 0, .060, .052, 2.2)], smooth=.7)
+    J.tube(h, 1.628, 1.896, "gun", -.010, 60)
+    h.add(ball(1, 24), T(-.014, 0, 1.850) @ S(.088, .078, .050), "gun")
+    # skull plates left and right of the crest, joined behind
+    for s in (-1, 1):
+        q = Side(h, s)
+        rel(q, J.map(78, 1.800), chamfer([(-.142, -.030), (.115, -.030), (.120, .060), (.060, .098), (-.060, .098), (-.128, .050)], .012), .011, "armour", bv=.0048, back=.014, two=True, rivets=[(-.120, .000), (.0, -.016), (.098, .0)], rr=.0045, grooves=[[(-.03, -.03), (-.02, .098)]])
+        hub(q, T(.020, .122, 1.735) @ AX["y"], .040, .020, "steel")
+        hose(q, [(.030, .128, 1.700), (.060, .132, 1.660), (.100, .100, 1.640), (.120, .070, 1.650)], .0135, "rubber", .010)
+    # the visor: a deep dark band, a big eye and two small ones, a slit window beside them
+    v = J.map(0, 1.752)
+    rel(h, v, chamfer([(-.150, -.030), (.150, -.030), (.156, .030), (-.156, .030)], .008), .004, "gun", bv=.002, back=.006, two=True, grit=.4)
+    m = on(v, -.052, .000, .004)
+    slab(h, m, chamfer([(-.052, -.031), (.034, -.031), (.042, -.010), (.042, .024), (-.044, .034), (-.056, .018)], .006), .020, "gun", bv=.004, back=.014, rivets=[(-.044, .024), (.028, -.022), (-.044, -.022)])
+    lens(h, m @ T(.008, .000, .020), .0225, "lamp", "steel", .024)
+    lens(h, m @ T(-.033, .016, .018), .0095, "lamp", "steel", .013)
+    lens(h, m @ T(-.033, -.013, .018), .0095, "lamp", "steel", .013)
+    m = on(v, .062, .000, .004)
+    slab(h, m, chamfer([(-.046, -.022), (.046, -.022), (.052, .018), (-.046, .022)], .006), .012, "steel", bv=.003, back=.008, fields=[(chamfer([(-.036, -.013), (.037, -.013), (.041, .010), (-.036, .013)], .004), -.007, "glass", .002)])
+    for i in range(3):
+        h.add(box((.058, .0042, .003), .0008, 1), m @ T(0, -.007 + .007 * i, .008), "lamp")
+    # brow in gold with the plaque, as the city guard has it
+    rel(h, J.map(0, 1.800, .002), chamfer(mirror([(0, -.022), (.050, -.014), (.110, -.022), (.175, -.022), (.180, .012), (.060, .026), (.030, .040), (0, .040)]), .005), .013, "brass", bv=.0042, back=.014, rivets=[(s * x, .002) for s in (-1, 1) for x in (.070, .110, .150)], rr=.0042, rmat="brass", trim=.006, triml=.002)
+    emb(h, J.map(0, 1.800, .002), 0, .010, orbit(.017), .013, .004, step=.004)
+    # jaw: a wedge with a grille
+    jf = bow(J.map(0, 1.672), lambda x, y: .034 * np.exp(-(np.asarray(x) / .050) ** 2))
+    rel(h, jf, chamfer(mirror([(0, -.050), (.060, -.044), (.128, -.018), (.146, .040), (.060, .046), (0, .036)]), .006), .012, "armour", bv=.0045, back=.018, two=True, fields=[(rect(-.026, -.034 + .0135 * i, .026, -.026 + .0135 * i), -.009, "gun", .0016) for i in range(5)],
+        rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.060, .030), (.120, .026), (.075, -.028))], rr=.0042, grooves=[[(s * .040, -.046), (s * .046, .040)] for s in (-1, 1)])
+    # a lamp and an aerial at the temples
+    m = fr(.080, .118, 1.812)
+    h.add(cyl(.024, .060, .003, 32), m @ T(0, 0, -.028), "gun")
+    lens(h, m @ T(0, 0, .002), .0175, "lamp", "steel", .010)
+    h.add(taper([(.010, .128, 1.810), (-.004, .134, 2.03)], .0032, .0018, 8), None, "gun")
+    h.add(ball(.005, 8), T(-.004, .134, 2.032), "steel")
+    m = fr(.080, -.118, 1.806)
+    h.add(box((.040, .032, .060), .005, 2), m @ T(0, 0, -.024), "gun")
+    lens(h, m @ T(-.007, 0, .004), .0085, "glow", "steel", .007)
+    lens(h, m @ T(.011, 0, .004), .0060, "glow", "steel", .006)
+    # crest: a riveted arch, a brush of stiff bristles in bands
+    aq = lambda t, r: (-.012 + r * 1.12 * math.cos(t), 1.790 + r * math.sin(t))
+    ts = [math.radians(a) for a in np.linspace(38, 178, 29)]
+    pl = [aq(t, .118) for t in ts] + [aq(t, .146) for t in ts[::-1]]
+    h.add(prism(pl, .034, .004, 2), None, "gun")
+    for s, F in ((1, LEFT), (-1, RIGHT)):
+        P = [(-x if s > 0 else x, z) for x, z in pl]
+        rv = [aq(math.radians(a), .133) for a in range(46, 175, 16)]
+        rel(h, plane(F(0, s * .017, 0)), P, .006, "brass", bv=.0024, back=.003, rivets=[(-x if s > 0 else x, z) for x, z in rv], rr=.0045, rmat="steel")
+    rg = np.random.default_rng(5)
+    for i in range(2600):
+        u = rg.random()
+        a = math.radians(lerp(40, 176, u))
+        y = rg.uniform(-.013, .013)
+        x0, z0 = aq(a, .140)
+        L = (.100 + .012 * math.sin(3.1 * u)) * rg.uniform(.88, 1.06)
+        t = a + rg.normal(0, .05) + .10
+        p = [(x0, y, z0), (x0 + L * .5 * math.cos(t), y * 1.35, z0 + L * .5 * math.sin(t)), (x0 + L * math.cos(t + .10), y * 2.0 + rg.normal(0, .003), z0 + L * math.sin(t + .10))]
+        h.add(taper(p, .0021, .0010, 3), None, "soot" if int(u * 7) % 2 else "fabric")
+
+
+def guns(M):
+    u = M.part("Gun", (0, 0, SHO), "Turret")
+    zz = SHO - .110
+    for s in (-1, 1):
+        y = GY * s
+        u.add(cyl(.074, .100, .006, 44), T(0, .400 * s, SHO) @ AX["y"], "gun")
+        u.add(loft([(-.075, .050, SHO - .150, SHO + .040, 4), (.02, .056, SHO - .195, SHO + .055, 4), (.14, .054, SHO - .200, SHO + .010, 4), (.20, .050, SHO - .195, SHO - .030, 4)], 28, 4, sub=3), T(0, y, 0), "gun")
+        u.add(loft([(.12, .050, zz - .078, zz + .070, 7), (.13, .056, zz - .084, zz + .076, 7), (.47, .056, zz - .084, zz + .076, 7), (.48, .050, zz - .078, zz + .070, 7)], 36, 7, sub=2), T(0, y, 0), "gun")
+        for q, F in ((1, LEFT), (-1, RIGHT)):
+            fx = (lambda g: aff.scale(g if hasattr(g, "buffer") else Polygon(g), -1, 1, origin=(0, 0))) if q > 0 else (lambda g: Polygon(g) if not hasattr(g, "buffer") else g)
+            pf = plane(F(0, y + q * .056, 0))
+            g_ = lambda pts: [(-a, b) for a, b in pts] if q > 0 else list(pts)
+            P = chamfer([(-.060, SHO - .130), (.030, SHO - .178), (.330, SHO - .178), (.350, SHO - .150), (.350, SHO - .070), (.310, SHO - .046), (.140, SHO - .046), (.090, SHO + .012), (-.050, SHO + .012)], .010)
+            win = rect(.165, zz - .030, .305, zz + .026)
+            rel(u, pf, fx(P), .013, "armour", bv=.0048, back=.010, fields=[(fx(win), -.009, "gun", .003)], rivets=g_([(-.040, SHO - .012), (-.040, SHO - .118), (.110, SHO - .160), (.330, SHO - .160), (.325, SHO - .066), (.075, SHO - .010)]), rr=.005, gw=.0032, gd=.0028, grooves=[g_([(.100, SHO - .178), (.130, SHO - .100), (.090, SHO + .012)])])
+            m = F(.235, y + q * .060, zz - .002)
+            for i in range(9):
+                u.add(box((.0095, .044, .005), .0014, 1), m @ T(-.056 + .014 * i, 0, .002), "glow")
+            slab(u, F(.408, y + q * .056, zz - .004), chamfer([(-.050, -.066), (.050, -.066), (.050, .060), (-.050, .060)], .008), .014, "steel", bv=.0045, back=.008, rivets=[(a * .038, b * .050) for a in (-1, 1) for b in (-1, 1)], rr=.005, fields=[(rect(-.030, -.034 + .022 * i, .030, -.024 + .022 * i), -.009, "gun", .002) for i in range(4)])
+            hub(u, F(0, y + q * .072, SHO - .040), .046, .016, "steel")
+        rel(u, plane(TOP(.300, y, zz + .076)), chamfer([(-.046, -.150), (.046, -.150), (.046, .150), (-.046, .150)], .010), .014, "gun", bv=.004, back=.010, rivets=.07, rin=.010, grooves=[[(-.046, 0), (.046, 0)]])
+        u.lathe([(0, 0), (.017, 0), (.019, .006), (.019, .070), (.026, .086), (.026, .118), (.022, .122), (.021, .112)], (.235, y, zz + .118), "x", "gun", 32)  # sight
+        u.lathe([(.021, .112), (.012, .118), (0, .119)], (.235, y, zz + .118), "x", "lamp", 28)
+        for x in (.265, .310):
+            u.box((.016, .024, .030), (x, y, zz + .100), "steel", .003)
+        # drum of cells under it
+        u.lathe([(0, 0), (.066, 0), (.074, .006), (.074, .024), (.062, .028), (.062, .086), (.074, .090), (.074, .108), (.066, .114), (0, .114)], (.130, y, zz - .135), "x", "steel", 48)
+        for i in range(14):
+            a = 2 * math.pi * i / 14
+            u.lathe([(0, .026), (.0098, .026), (.0098, .088), (0, .088)], (.130, y + .0640 * math.cos(a), zz - .135 + .0640 * math.sin(a)), "x", "brass", 14)
+        hose(u, [(.00, y - .02 * s, SHO - .190), (.02, y - .03 * s, SHO - .275), (.08, y - .02 * s, SHO - .295), (.130, y, SHO - .262)], .019, "rubber", .012)
+        u.tube([(-.07, y - .03 * s, SHO - .08), (-.11, y - .05 * s, SHO - .16), (-.07, y - .05 * s, SHO - .25), (.0, y - .04 * s, SHO - .26)], .010, "shell", 12)
+    c = M.part("BarrelL", (.46, GY, zz), "Gun", recoil=.035)
+    at = (GY, zz)
+    ring(c, .475, .062, .030, "steel", at, 44, .03)
+    coil(c, .505, .640, .044, 9, at)
+    for a in range(0, 360, 60):  # cage over the coil
+        t = math.radians(a + 30)
+        c.add(taper([(.490, GY + .053 * math.cos(t), zz + .053 * math.sin(t)), (.655, GY + .053 * math.cos(t), zz + .053 * math.sin(t))], .0075, .0075, 10), None, "gun")
+    ring(c, .640, .062, .026, "steel", at, 44, .02)
+    c.lathe([(.030, 0), (.030, .090), (.034, .094), (.034, .110), (.030, .114), (.030, .130)], (.664, *at), "x", "steel", 36)
+    SH = Shell([(0, 0, 0, .046, .046, 2), (.150, 0, 0, .046, .046, 2)], np.array(T(.785, *at) @ Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))), smooth=0)
+    pr = math.pi * .046
+    slots = [LineString([(pr * 2 * ((k + .5 * (r_ % 2) + .25) / 7 - .5), y - .0080), (pr * 2 * ((k + .5 * (r_ % 2) + .25) / 7 - .5), y + .0080)]).buffer(.0054, 6) for r_, y in enumerate((-.040, -.006, .028)) for k in range(7)]
+    rel(c, SH.map(180, .070), rect(-pr * .999, -.066, pr * .999, .066), .004, "chrome", bv=.0016, back=.004, two=True, holes=[g for g in slots if abs(g.centroid.x) < pr - .008], step=.008, grit=.6)
+    c.lathe([(.027, 0), (.027, .160)], (.780, *at), "x", "glass", 28)
+    c.lathe([(.047, 0), (.051, .003), (.051, .018), (.046, .026), (.036, .028), (.034, .032), (.034, .056), (.036, .059), (.036, .070), (.032, .076), (.022, .074), (.021, 0)], (.930, *at), "x", "steel", 40)
+    c.lathe([(0, .020), (.022, .020)], (.930, *at), "x", "glass", 24)
+    M.like("BarrelR", "BarrelL", MIRROR, (.46, -GY, zz), "Gun", recoil=.035)
+    return zz
+
+
+def cloths(M):
+    """Heavy crimson cloth, gold borders, torn hems: one down the back, one before the waist."""
+    line = lambda pts, w_=.0026: LineString(pts).buffer(w_, cap_style=2, join_style=2)
+    for nm, x0, face, z0, L, w_, seed in (("BannerBack", -.200, 180, .955, .30, .30, 3), ("BannerFront", .196, 0, .915, .235, .175, 7)):
+        p = M.part(nm, (x0, 0, z0), "Turret", sway=1)
+        rg = np.random.default_rng(seed)
+        m = np.array(fr(x0, 0, z0, face))
+        def f(x, y, m=m, seed=seed, L=L):
+            x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+            q = np.clip(-y / L, 0, 1)
+            z = .010 * q ** .7 * (np.sin(x * 46 + seed + np.sin(y * 7)) + .4 * np.sin(x * 101 + y * 6)) + .075 * q ** 1.4
+            return (np.stack([x, y, z, np.ones_like(x)], -1) @ m.T)[..., :3]
+        f.k = 1
+        h0, h1 = w_ / 2, w_ / 2 * 1.12
+        hem = [(lerp(-h1, h1, t), -L - .5 * (.010 * math.sin(t * 15 + seed) + rg.uniform(-.012, .010))) for t in np.linspace(0, 1, 22)]
+        side = unary_union([LineString([(s * h0, .02), (s * h1, -L - .08)]).buffer(.013) for s in (-1, 1)] + [LineString([(-h1, -L), (h1, -L)]).buffer(.012)])
+        rel(p, f, [(-h0, 0)] + hem + [(h0, 0)], .0024, "fabric", bv=.0008, trim=.4, trimclip=side, trimmat="mesh", triml=.0008, back=.0016, two=True, grit=0, step=.011, wall="fabric", holes=[Point(rg.uniform(-h0 * .6, h0 * .6), rg.uniform(-L * .9, -L * .5)).buffer(.005, 3) for _ in range(2)])
+        c = w_ * .20
+        emb(p, f, 0, 0, [line([(-c + .28 * c * i, -L + .062 - .008 * i), (0, -L + .062 + (c - .28 * c * i) * .9 - .008 * i), (c - .28 * c * i, -L + .062 - .008 * i), (0, -L + .062 - (c - .28 * c * i) * .9 - .008 * i), (-c + .28 * c * i, -L + .062 - .008 * i)]) for i in range(2)], .0024, .0014, "mesh", 0, .010)
+        emb(p, f, 0, -.095, orbit(.036 if face else .028), .0024, .0016, "mesh", 0, .008)
 
 
 def build():
     M = Model("Robot_Warden")
-    b = M.part("Body")
-    # ---- hull: a low dark tub with white plates standing off it, gold on every edge ----
-    b.add(loft([(-.44, .13, .42, .60, 4), (-.34, .20, .38, .64, 4), (0, .235, .36, .66, 4), (.34, .20, .38, .64, 4), (.44, .13, .42, .60, 4)], 36, 4, sub=3), None, "frame")
-    H = Prof(smooth_rows([(.40, 0, .43, .235, 2.8), (.50, 0, .475, .262, 2.8), (.60, 0, .455, .250, 2.8), (.66, 0, .39, .215, 2.8)]))
-    nose = patch(b, H, -47, 47, .415, lambda u: .640 + .012 * math.sin(math.pi * u), lambda a, h, u, v: .004 + .018 * math.exp(-(a / 13) ** 2), 26, 10, .006, edge=.010, lift=.0016, bead=.0036)
-    put(b, crown(.105, .006), nose.frame(.5, .30, .001))
-    for sg in (-1, 1):
-        lay(b, nose, rinceau(.150, .030, 2, .0030), nose.flat(.5 + sg * .29, .52))
-    tail = patch(b, H, 133, 227, .415, .640, .006, 20, 8, .006, edge=.010, lift=.0016, bead=.0036)
-    for i in range(7):
-        b.add(box((.22, .010, .010), .003, 2), tail.frame(.5, .20 + .10 * i, .004) @ R("x", 28), "frame")
-    for sg in (-1, 1):  # flank plates between the legs, with a grille and a scroll
-        fk = patch(b, H, 90 * sg - 24, 90 * sg + 24, .430, .640, .008, 16, 8, .006, edge=.010, lift=.0016, bead=.0036)
-        lay(b, fk, rinceau(.24, .030, 4, .0030), fk.flat(.5, .74))
-        for i in range(9):
-            b.add(box((.010, .075, .010), .003, 2), fk.frame(.14 + .09 * i, .34, .003) @ R("y", 25), "frame")
-    deck = sheet(b, lambda u, v: H.at(360 * u, .655 + .012 * v, -.012 - .150 * v), 64, 6, .004, "armour", closed=True, edge=.008, lift=.0014, bead=.003)
-    for i in range(24):
-        b.add(ball(.0045, 8, .6), deck.frame(i / 24, .5, .0004), "brass")
-    b.lathe([(.215, 0), (.215, .018), (.200, .028), (.150, .030), (.150, 0)], (0, 0, .665), "z", "steel", 56)
-    b.lathe([(.2155, .006), (.2195, .008), (.2195, .014), (.2155, .016)], (0, 0, .665), "z", "brass", 56)
-    for s in (-1, 1):
-        for sx in (-1, 1):
-            b.add(cyl(.078, .11, .010, 40), T(LX * sx, .235 * s, HZ) @ AX["y"], "frame")
-            b.add(lathe([(.078, -.02), (.086, -.012), (.086, .030), (.078, .038), (.078, -.02)], 40), T(LX * sx, .235 * s, HZ) @ AX["y" if s > 0 else "-y"], "brass")
-        b.tube([(.16, .22 * s, .42), (.20, .27 * s, .40), (.26, .29 * s, .43), (.30, .28 * s, .47)], .011, "cable", 10, ribs=.010)
-        b.tube([(-.16, .22 * s, .42), (-.20, .27 * s, .40), (-.26, .29 * s, .43), (-.30, .28 * s, .47)], .011, "cable", 10, ribs=.010)
-        # lamps low on the nose
-        m = T(.462, .085 * s, .455) @ R("z", 12 * s)
-        b.add(lathe([(.024, -.02), (.026, .004), (.022, .010), (.020, .003), (0, .002)], 28), m @ AX["x"], "brass")
-        b.add(lathe([(.020, .002), (.012, .007), (0, .009)], 28), m @ AX["x"], "lamp")
-    # ---- legs ----
-    l = M.part("LegFL", (LX, LY, HZ), leg=1, shed=0.0)
-    hip, axle = Vector((LX, .325, HZ)), Vector((WX, .365, WR))
-    d = axle - hip
-    L = math.hypot(d.x, d.z)
-    m = T(*hip) @ R("y", math.degrees(math.atan2(-d.z, d.x)))
-    l.add(cyl(.066, .085, .008, 40), T(LX, .320, HZ) @ AX["y"], "frame")
-    put(l, boss(.040, .016), T(LX, .372, HZ) @ AX["y"])
-    put(l, rope(.0385, .0024, 30), T(LX, .380, HZ) @ AX["y"])
-    l.add(cut(prism([(-.02, -.055), (.13, -.050), (L - .05, -.034), (L + .03, -.028), (L + .04, 0), (L + .03, .028), (L - .05, .036), (.16, .056), (-.02, .058), (-.06, 0)], .048, .008, 3),
-              [prism([(.10, -.024), (L - .11, -.016), (L - .11, .018), (.10, .028)], .2, .010, 2)]), m @ T(0, .010, 0), "frame")
-    # greave over the leg: a curved plate with a keel, scrollwork on it, a round knee boss
-    def greave(u, v):
-        a = math.radians(lerp(-88, 88, u))
-        x = lerp(-.035, L - .085, v)
-        q = .062 + .016 * math.sin(math.pi * v) + .008 * math.exp(-((u - .5) / .07) ** 2)
-        return tuple(m @ Vector((x, .010 + q * .92 * math.sin(a), .010 + q * math.cos(a))))
-    gs = sheet(l, lambda u, v: greave(1 - u, v), 22, 14, .004, edge=.008, lift=.0014, bead=.0032)
-    lay(l, gs, rinceau(L * .62, .030, 3, .0028), gs.flat(.30, .5, 90))
-    lay(l, gs, rinceau(L * .62, .030, 3, .0028), gs.flat(.70, .5, 90))
-    l.add(cyl(.013, L * .5, .003, 20), m @ T(L * .36, .010, .002) @ AX["x"], "steel")
-    l.add(cyl(.008, L * .45, .001, 16), m @ T(L * .66, .010, .001) @ AX["x"], "chrome")
-    l.add(cyl(.050, .10, .008, 36), T(WX, .400, WR) @ AX["y"], "frame")
-    def guard(u, v):  # mudguard, turned out at its ends like a boot's toe
-        t = math.radians(lerp(20, 138, u))
-        q = WR + .034 + .012 * (abs(2 * u - 1) ** 4)
-        return (WX + q * math.cos(t), WY + lerp(-.080, .080, v), WR + (q + .010 * (1 - (2 * v - 1) ** 2)) * math.sin(t))
-    gd = sheet(l, lambda u, v: guard(1 - u, v), 24, 6, .004, back="frame", edge=.007, lift=.0014, bead=.0030)
-    lay(l, gd, rinceau(.34, .034, 4, .0028), gd.flat(.5, .5))
-    l.add(prism([(0, .045), (.028, .045), (0, WR + .036), (-.045, WR + .032)], .014, .004, 2), T(WX - .02, .398, WR), "frame")
-    w = M.part("WheelFL", (WX, WY, WR), "LegFL", wheel=1)
-    w.lathe([(WR - .006, -.060), (WR, -.050), (WR, .050), (WR - .006, .060), (WR - .020, .060), (WR - .020, -.060), (WR - .006, -.060)], (WX, WY, WR), "y", "rubber", 64)
-    for i in range(32):
-        for s in (-1, 1):
-            w.add(box((.011, .052, .024), .002, 1), T(WX, WY + .027 * s, WR) @ R("y", i * 11.25 + (5.6 if s > 0 else 0)) @ T(WR - .0015, 0, 0) @ R("x", 24 * s), "rubber")
-    w.lathe([(WR - .020, -.052), (WR - .020, .052), (WR - .034, .056), (WR - .040, .044), (WR - .040, -.044), (WR - .034, -.056), (WR - .020, -.052)], (WX, WY, WR), "y", "steel", 56)
-    for i in range(8):  # sun-ray spokes
-        w.add(prism([(.030, -.011), (WR - .038, -.017), (WR - .038, .017), (.030, .011)], .030, .004, 2), T(WX, WY + .012, WR) @ R("y", 45 * i), "armour" if i % 2 else "frame")
-        w.add(taper([(.040, .029, 0), (WR - .046, .029, 0)], .0040, .0016, 6), T(WX, WY, WR) @ R("y", 45 * i), "brass")
-    w.lathe([(WR - .042, .030), (WR - .030, .040), (WR - .034, .046), (WR - .046, .036)], (WX, WY, WR), "y", "brass", 56)
-    put(w, boss(.040, .024), T(WX, WY + .028, WR) @ AX["y"])
-    for nm, q, sx, sy in (("FR", MIRROR, 1, -1), ("BL", S(-1, 1, 1), -1, 1), ("BR", S(-1, -1, 1), -1, -1)):
-        M.like("Leg" + nm, "LegFL", q, (LX * sx, LY * sy, HZ), leg=1)
-        M.like("Wheel" + nm, "WheelFL", q, (WX * sx, WY * sy, WR), "Leg" + nm, wheel=1)
-    # ---- trunk ----
-    t = M.part("Turret", (0, 0, WAIST))
-    t.lathe([(0, 0), (.165, 0), (.168, .014), (.150, .030), (.105, .040), (.092, .075), (.092, .20), (.110, .24), (0, .24)], (0, 0, .695), "z", "frame", 48)
-    for i in range(6):
-        t.lathe([(.094, 0), (.108, .006), (.108, .012), (.094, .018)], (0, 0, .772 + .021 * i), "z", "rubber", 44)
-    for s in (-1, 1):  # waist rams
-        for x in (-.075, .085):
-            t.add(taper([(x * 1.25, .118 * s, .725), (x * 1.15, .135 * s, .84)], .014, .014, 14), None, "steel")
-            t.add(taper([(x * 1.15, .135 * s, .84), (x, .150 * s, .955)], .008, .008, 12), None, "chrome")
-    C = Prof(smooth_rows([(.88, .000, .135, .165, 2.3), (.98, .005, .160, .200, 2.4), (1.12, .012, .192, .245, 2.5), (1.28, .015, .205, .275, 2.6), (1.40, .010, .195, .280, 2.6), (1.50, .000, .160, .235, 2.4), (1.57, -.005, .110, .130, 2.1)], 30))
-    sheet(t, lambda u, v: C.at(360 * u, lerp(.90, 1.565, v), -.016), 64, 24, .004, "frame", closed=True, edge=0, bead=0)
-    for i in range(4):  # lames of the belly
-        z1 = 1.075 - .046 * i
-        s = patch(t, C, -100, 100, z1 - .060, z1, lambda a, h, u, v, i=i: .004 + .0015 * i + .009 * (1 - v), 28, 4, .004, "frame" if i % 2 else "armour", edge=.006, lift=.0011, bead=.0028, sides=(1, 1, 1, 0))
-        for j in range(11):
-            t.add(ball(.0040, 8, .6), s.frame(.05 + .9 * j / 10, .5, .0004), "brass")
-    keel = lambda a, q=18: math.exp(-(a / q) ** 2)
-    front = patch(t, C, lambda v: -lerp(72, 60, v ** 2), lambda v: lerp(72, 60, v ** 2), lambda u: 1.055 + .055 * abs(2 * u - 1) ** 1.7, lambda u: 1.480 + .0 * u,
-                  lambda a, h, u, v: .014 + .026 * keel(a, 24) * (1 - .6 * v), 36, 20, .006, edge=.013, lift=.0018, bead=.0044)
-    dm = front.frame(.5, .60, 0)
-    nn = (Vector(dm.to_3x3() @ Vector((0, 0, 1))) + Vector((1.2, 0, 0))).normalized()
-    dm = T(*(dm.translation + Vector((.006, 0, 0)))) @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))) @ R("x", -math.degrees(math.asin(nn.z)))
-    put(t, [(bm, S(1.0, 1.0, 1.0) @ q, mt) for bm, q, mt in disc(.118)], dm)
-    lay(t, front, rinceau(.30, .026, 5, .0030), front.flat(.5, .13))
-    for sg in (-1, 1):
-        fl = front.flat(.5 + sg * .30, .86)
-        lay(t, front, flourish(.105, .0032), lambda x, y, fl=fl, sg=sg: fl(-sg * x + sg * .055, -y))
-        q = sheet(t, (lambda u, v, sg=sg: front.at(.5 + sg * lerp(.30, .45, u if sg > 0 else 1 - u), lerp(.24, .60, v), .004)), 8, 6, .004, "frame", edge=.005, edgemat="frame", lift=.0008, bead=0)
-        for i in range(5):
-            t.add(box((.062, .010, .007), .0022, 2), q.frame(.5, .16 + .17 * i, .002) @ R("x", 24), "armour")
-    for i in range(25):
-        u = .03 + .94 * i / 24
-        t.add(ball(.0034, 8, .6), front.frame(u, .035, .0016), "steel")
-    for sg in (-1, 1):  # ribs down the flanks, under the arms
-        for i in range(7):
-            q = [C.at(sg * a, 1.085 + .034 * i, -.008) for a in np.linspace(76, 108, 7)]
-            t.add(taper([tuple(k) for k in q], .0095, .0095, 8), None, "brass" if i in (0, 6) else "steel")
-    back = patch(t, C, 112, 248, 1.06, 1.48, .012, 28, 14, .006, edge=.012, lift=.0018, bead=.0042)
-    # reactor on the back: ribs, two gold flues, a lit seam
-    pm = back.frame(.5, .46, .0)
-    t.add(box((.25, .27, .10), .022, 3), pm @ T(0, 0, .035), "frame")
-    for i in range(9):
-        t.add(box((.20, .010, .030), .003, 1), pm @ T(0, -.105 + .026 * i, .085), "steel")
-    t.add(box((.012, .215, .012), .003, 2), pm @ T(.110, 0, .083), "glow")
-    t.add(box((.012, .215, .012), .003, 2), pm @ T(-.110, 0, .083), "glow")
-    for s in (-1, 1):
-        t.lathe([(.024, 0), (.026, .01), (.026, .20), (.031, .206), (.031, .220), (.026, .226), (.026, .250), (.021, .250), (.021, .18), (0, .18)], (-.250, .080 * s, 1.38), "z", "brass", 28)
-    # gorget and shoulder yokes
-    G = Prof([(1.44, -.002, .185, .245, 2.2), (1.52, -.004, .135, .165, 2.1), (1.60, -.006, .098, .104, 2.0)])
-    g = sheet(t, lambda u, v: G.at(360 * u, lerp(1.455, 1.59, v ** 1.2), .012), 60, 10, .005, closed=True, edge=.012, lift=.0018, bead=.0040)
-    lay(t, g, rinceau(.38, .022, 7, .0026), lambda x, y: ((x / .95) % 1.0, .48 + y / .15))
-    t.lathe([(.086, 0), (.086, .05), (0, .05)], (-.006, 0, 1.575), "z", "rubber", 36)
-    for s in (-1, 1):
-        t.add(cyl(.082, .11, .010, 40), T(.0, .300 * s, SHO) @ AX["y"], "frame")
-        t.add(lathe([(.082, 0), (.092, .006), (.092, .022), (.082, .028)], 40), T(0, .325 * s, SHO) @ AX["y" if s > 0 else "-y"], "brass")
-    # pauldrons stand on the trunk, over the arms
-    for s in (-1, 1):
-        k0 = M.part("PlateL" if s > 0 else "PlateR", (0, .40 * s, SHO + .05), "Turret", shed=.7 if s > 0 else .45) if s > 0 else None
-        if not k0:
-            continue
-        def dome(u, v):
-            a = math.radians(lerp(-112, 112, u))
-            h = lerp(-.085, .085, v)
-            tt = min(1, (h + .105) / .16)
-            q = .060 + .128 * math.sin(math.pi / 2 * tt) ** .75
-            return (q * 1.02 * math.sin(a), .345 + h * 1.15 + .012 * math.cos(a) * 0, SHO + .012 + q * math.cos(a) * 1.0)
-        f0 = Surf(dome)
-        ok = f0.n(.5, .5)[2] > 0
-        pd_ = sheet(k0, dome if ok else (lambda u, v: dome(1 - u, v)), 34, 16, .005, back="frame", edge=.012, lift=.0018, bead=.0044)
-        put(k0, [(lathe([(.044, -.004), (.044, .004), (.040, .008), (.036, .004), (0, .009)], 40), Matrix(), "brass")] + rope(.042, .0026, 36), pd_.frame(.5, .62, .003))
-        put(k0, crown(.046, .004), pd_.frame(.5, .62, .010) @ R("z", 0) @ T(0, -.013, 0))
-        for sg in (-1, 1):
-            lay(k0, pd_, rinceau(.150, .036, 3, .0032), pd_.flat(.5 + sg * .24, .56))
-        for i in range(2):
-            def lame(u, v, i=i):
-                a = math.radians(lerp(-104 + 6 * i, 104 - 6 * i, u))
-                h = .062 + .046 * i + .066 * v
-                q = .186 - .010 * i + .006 * v
-                return (q * 1.02 * math.sin(a), .345 + h * 1.15, SHO + .012 + q * math.cos(a))
-            s_ = sheet(k0, lame if ok else (lambda u, v, l_=lame: l_(1 - u, v)), 28, 5, .004, "frame" if i == 0 else "armour", back="frame", edge=.007, lift=.0012, bead=.0034, sides=(1, 1, 0, 1))
-            for j in range(9):
-                k0.add(ball(.0040, 8, .6), s_.frame(.08 + .84 * j / 8, .55, .0004), "brass")
-        k0.add(cyl(.020, .10, .003, 20), T(0, .355, SHO + .13), "steel")
-    M.like("PlateR", "PlateL", MIRROR, (0, -.40, SHO + .05), "Turret", shed=.45)
-    # ---- head: the janissary's dome with a dark face and one lit slit ----
-    h = M.part("Head", (0, 0, 1.62), "Turret", scan=1)
-    RX, RY = .150, .128
-    base, tip = 1.755, 1.985
-    def dome2(u, v):
-        a = 2 * math.pi * u
-        tt = v * .972
-        q = ellipse(a, RX, RY, 2.15) * ((1 - tt ** 2.1) ** .72 * (1 + .035 * math.sin(math.pi * min(1, tt * 1.6))) * (1 - .10 * tt))
-        fl = abs(math.sin(a * 9)) ** .7
-        q *= 1 - .055 * (1 - fl) * math.sin(math.pi * min(1, max(0, (tt - .10) / .85))) ** .6
-        return (q * math.cos(a), q * math.sin(a), base + (tip - base) * tt ** .92)
-    sheet(h, dome2, 126, 20, .004, closed=True, edge=0, bead=0)
-    bd = sheet(h, lambda u, v: (lambda a: (ellipse(a, RX + .006, RY + .006, 2.15) * math.cos(a), ellipse(a, RX + .006, RY + .006, 2.15) * math.sin(a), base - .008 + .042 * v))(2 * math.pi * u), 96, 4, .004, "frame", closed=True, edge=.006, lift=.0015, bead=.0030)
-    lay(h, bd, rinceau(.80, .0110, 28, .0017), lambda x, y: ((x / .885) % 1.0, .5 + y / .042))
-    h.add(lathe([(.022, -.012), (.025, -.004), (.018, .006), (.010, .014), (.014, .024), (.016, .030), (.012, .037), (.006, .045), (.0045, .066), (.0066, .071), (.0040, .079), (.001, .105), (0, .106)], 28), T(0, 0, tip - .010), "brass")
-    fm = bd.frame(0.0, .5, .003)
-    pts = [(-.038, -.020), (.038, -.020), (.043, .005), (.028, .038), (.012, .054), (0, .072), (-.012, .054), (-.028, .038), (-.043, .005)]
-    h.add(moved(prism(pts, .005, .0015, 2), R("x", -90)), fm @ T(0, .002, .003) @ R("x", -7), "brass")
-    put(h, crown(.058, .005), fm @ T(0, -.010, .007) @ R("x", -7))
-    def peak(u, v):
-        a = math.radians(lerp(-62, 62, u))
-        q = ellipse(a, RX + .004, RY + .004, 2.15) + (.052 * math.cos(a * 1.3) ** .8 + .006) * v
-        return (q * math.cos(a), q * math.sin(a), base + .004 - .022 * v ** 1.3)
-    sheet(h, lambda u, v: peak(1 - u, v), 24, 6, .004, back="frame", edge=.007, lift=.0012, bead=.0034, sides=(1, 1, 0, 1))
-    F = Prof(smooth_rows([(1.610, .020, .085, .080, 2.4), (1.66, .012, .122, .104, 2.5), (1.72, .004, .138, .116, 2.5), (1.77, 0, .140, .118, 2.4)]))
-    sheet(h, lambda u, v: F.at(360 * u, lerp(1.612, 1.762, v), -.010), 48, 10, .004, "rubber", closed=True, edge=0, bead=0)
-    mask = patch(h, F, -58, 58, lambda u: 1.618 + .020 * abs(2 * u - 1) ** 2, 1.700, lambda a, hh, u, v: .002 + .022 * math.exp(-(a / 20) ** 2) * (1 - .3 * v), 22, 8, .004, edge=.007, lift=.0012, bead=.0030)
-    for i in range(5):
-        for sg in (-1, 1):
-            h.add(box((.0052, .030, .006), .0016, 1), mask.frame(.5 + sg * (.05 + .055 * i), .42, .001), "frame")
-    sheet(h, lambda u, v: F.at(lerp(-54, 54, u), lerp(1.704, 1.742, v), -.002), 20, 3, .003, "glass", edge=0, bead=0)
-    sheet(h, lambda u, v: F.at(lerp(-34, 34, u), lerp(1.7175, 1.7285, v), .0016), 20, 2, .002, "glow", edge=0, edgemat="glow", bead=0)
-    for i in range(4):
-        def ng(u, v, i=i):
-            a = lerp(66 + 2 * i, 294 - 2 * i, u)
-            q = ellipse(math.radians(a), RX + .002, RY + .002, 2.15) + .004 + .0035 * i + .006 * (1 - v)
-            return (q * math.cos(math.radians(a)), q * math.sin(math.radians(a)), base + .006 - .036 * i - .046 * (1 - v))
-        s_ = sheet(h, ng, 34, 4, .004, "armour" if i % 2 == 0 else "frame", back="frame", edge=.005, lift=.0011, bead=.0028, sides=(1, 1, 1, 0))
-        for j in range(11):
-            h.add(ball(.0032, 7, .6), s_.frame(.04 + .92 * j / 10, .55, .0004), "brass")
-    for s in (-1, 1):
-        put(h, boss(.026, .014) + rope(.0250, .0020, 26), T(.045, .131 * s, 1.700) @ AX["y" if s > 0 else "-y"] @ R("y", 0))
-    # ---- arms: coil guns on a shaft through the shoulders ----
-    u_ = M.part("Gun", (0, 0, SHO), "Turret")
-    for s in (-1, 1):
-        y = .415 * s
-        u_.add(cyl(.060, .10, .008, 36), T(0, .385 * s, SHO) @ AX["y"], "frame")
-        u_.add(loft([(-.02, .040, SHO - .055, SHO + .045, 4), (.06, .042, SHO - .115, SHO + .015, 4), (.14, .045, SHO - .150, SHO - .035, 4), (.20, .045, SHO - .160, SHO - .050, 4)], 20, 4, sub=3), T(0, y, 0), "frame")
-        u_.add(prism([(.10, SHO - .175), (.46, SHO - .165), (.49, SHO - .150), (.49, SHO - .070), (.45, SHO - .048), (.16, SHO - .040), (.09, SHO - .075)], .076, .010, 3), T(0, y, 0), "frame")
-        for q in (-1, 1):
-            pl = [(.135, SHO - .160), (.400, SHO - .152), (.425, SHO - .135), (.405, SHO - .075), (.180, SHO - .062), (.125, SHO - .095)]
-            u_.add(prism(pl, .007, .002, 2), T(0, y + .0405 * q, 0), "armour")
-            u_.add(taper([(x, y + .0445 * q, z_) for x, z_ in pl + pl[:2]], .0022, .0022, 5), None, "brass")
-            sf = Surf(lambda a_, v, q=q: (.275 + (a_ - .5) * .24 * -q, y + .0442 * q, SHO - .110 + (v - .5) * .07))
-            lay(u_, sf, rinceau(.225, .024, 4, .0023), sf.flat(.5, .5), "brass", .0002, .8, 4)
-        for i in range(6):
-            u_.add(box((.011, .085, .020), .002, 1), T(.440 + 0 * i, y, SHO - .150 + .015 * i) @ S(1, 1, .4), "glow")
-        # an upper guard rail like the rifle's telescope mount
-        u_.lathe([(0, -.10), (.014, -.10), (.017, -.09), (.017, -.06), (.012, -.05), (.012, .06), (.019, .08), (.019, .11), (0, .105)], (.30, y, SHO - .005), "x", "gun", 24)
-        u_.lathe([(.0165, .106), (.010, .110), (0, .111)], (.30, y, SHO - .005), "x", "glass", 24)
-        for x in (.25, .35):
-            u_.box((.018, .018, .040), (x, y, SHO - .032), "brass", .003)
-        u_.tube([(.10, y - .045 * s, SHO - .14), (.06, y - .07 * s, SHO - .20), (.0, y - .10 * s, SHO - .19), (-.05, y - .11 * s, SHO - .10)], .012, "cable", 10, ribs=.011)
-    c = M.part("BarrelL", (.46, .415, SHO - .110), "Gun", recoil=.035)
-    zz = SHO - .110
-    c.add(moved(cyl(.0215, .46, .002, 8, .0175), R("z", 22.5)), T(.700, .415, zz) @ AX["x"], "chrome", smooth=False)
-    c.lathe([(.0215, 0), (.034, .003), (.034, .040), (.0215, .046)], (.475, .415, zz), "x", "brass", 32)
-    for x in (.60, .72):
-        c.lathe([(.020, 0), (.0275, .002), (.0275, .016), (.020, .018)], (x, .415, zz), "x", "brass", 28)
-    for i in range(5):
-        x = .800 + .024 * i
-        c.lathe([(.018, 0), (.0275, .001), (.029, .004), (.029, .011), (.0275, .014), (.018, .015)], (x, .415, zz), "x", "steel" if i % 2 else "brass", 30)
-        c.lathe([(.018, .0152), (.0225, .016), (.0225, .0230), (.018, .024)], (x, .415, zz), "x", "glow", 26)
-    c.lathe([(.0095, .045), (.0095, .078), (.023, .084), (.030, .078), (.0275, .066), (.021, .046), (.0195, .018), (.024, .008), (.024, -.002), (.018, -.004)], (.922, .415, zz), "x", "brass", 34)
-    M.like("BarrelR", "BarrelL", MIRROR, (.46, -.415, SHO - .110), "Gun", recoil=.035)
-    # ---- a blue banner down the back, and one before the waist ----
-    for nm, x0, a0, z0, L_, wd, lean in (("BannerBack", -.300, 180, 1.155, .53, .30, -.17), ("BannerFront", .182, 0, .985, .34, .17, .16)):
-        f = M.part(nm, (x0, 0, z0), "Turret", sway=1)
-        sg = 1 if a0 == 0 else -1
-        def ban(u, v):
-            y = (u - .5) * wd * (1 + .12 * (1 - v)) * sg
-            q = 1 - v
-            pt = .055 * (1 - abs(2 * u - 1)) * q
-            return (x0 + lean * q + .010 * math.sin(u * 14 + q * 3) * q * sg, y, z0 - L_ * q - pt)
-        s_ = sheet(f, ban, 18, 24, .004, "fabric", back="fabric", edge=.024, edgemat="shell", lift=.0008, bead=.0028, beadmat="shell")
-        put(f, crown(wd * .50, .005), s_.frame(.5, .42 if sg < 0 else .36, .002))
-        lay(f, s_, rinceau(L_ * .40, .036, 3, .0034), s_.flat(.5, .78, 90), "brass", .0012, .5, 4)
-        f.cyl(.0085, wd * 1.12, (x0, 0, z0 + .004), "y", "brass", .002, 16)
-        for q in (-1, 1):
-            f.add(ball(.014, 12), T(x0, wd * .58 * q, z0 + .004), "brass")
-    M.palette = dict(JPAL, armour=dict(JPAL["armour"], tile=.62), frame=dict(JPAL["frame"], tint=(78, 80, 84)), glow=dict(JPAL["glow"], tint=(120, 180, 235)))
-    M.info_mud, M.dirt, M.chips, M.edge_reach = .24, .55, -.05, .0024
+    hull(M)
+    leg(M)
+    trunk(M)
+    pauldrons(M)
+    head(M)
+    zz = guns(M)
+    cloths(M)
+    M.palette = dict(LPAL, chrome=dict(LPAL["chrome"], tint=(118, 84, 64)))
+    M.flake, M.grit = .40, 1.0
+    M.info_mud, M.dirt, M.chips, M.edge_reach = .24, .60, -.02, .0024
     M.lift = .003
-    M.muzzles = [("BarrelL", (1.006, .415, zz)), ("BarrelR", (1.006, -.415, zz))]
+    M.muzzles = [("BarrelL", (1.006, GY, zz)), ("BarrelR", (1.006, -GY, zz))]
     M.fx = {"smoke": [(-.25, .08, 1.62)], "spark": [(LX, .3, HZ), (-LX, -.3, HZ), (0, .1, 1.3)], "fire": [(-.25, 0, 1.4)]}
     return M
