@@ -1230,6 +1230,7 @@ void AircraftSystem::step(int64_t now) {
     for (const uint32_t id : gone) {
         remove(id);
     }
+    robotSolids();
 }
 
 // ---- Driving (ground vehicles) ------------------------------------------------------------------

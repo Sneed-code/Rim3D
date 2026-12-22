@@ -648,6 +648,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     // A robot's line to its target: a wall, a rock or a roof between holds its fire (robots.md). Near the ground pawns' own
     // cover answers it; from the air, the highest thing under the line every metre and a half.
+    aircraft_->setMap(map_);
     aircraft_->setSees([this](float x0, float y0, float z0, float x1, float y1, float z1) {
         if (z0 - z1 < 2.5f) {
             return map_.cover().lineOfSight(Viewpoint{x0, y0, 0, Stance::Standing}, Viewpoint{x1, y1, 0, Stance::Standing});

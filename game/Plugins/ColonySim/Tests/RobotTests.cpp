@@ -67,7 +67,10 @@ TEST_CASE("robots: every machine's def is whole, and they are never ridden") {
     for (const char* name : kRobotMachines) {
         CAPTURE(name);
         const AircraftSpec* s = sim->aircraft().spec(robotDefs()->idOf("Things", name));
-        REQUIRE(s != nullptr);
+        CHECK(s != nullptr);
+        if (!(s != nullptr)) {
+            return;
+        }
         CHECK(s->robot);
         CHECK(s->ground != s->rotor);
         CHECK(s->gun.valid());
@@ -88,7 +91,10 @@ TEST_CASE("robots: each one shoots an enemy that comes near its post, and leaves
             sim->step();
         }
         const Aircraft* a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         CHECK(a->shotsFired == 0);
         CHECK(a->target == kNoEntity);
         const Entity foe = robotFoe(*sim, 62, 60, nullptr);
@@ -96,7 +102,10 @@ TEST_CASE("robots: each one shoots an enemy that comes near its post, and leaves
             sim->step();
         }
         a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         CHECK(a->shotsFired > 0);
         CHECK(sim->health().incapacitated(foe));
         CHECK(!sim->health().incapacitated(friendly));
@@ -109,7 +118,10 @@ TEST_CASE("robots: a drone sits by its post, takes off for an enemy and comes ho
     for (int i = 0; i < 90; ++i) {
         sim->step();
     }
-    REQUIRE(sim->aircraft().find(id) != nullptr);
+    CHECK(sim->aircraft().find(id) != nullptr);
+    if (!(sim->aircraft().find(id) != nullptr)) {
+        return;
+    }
     CHECK(sim->aircraft().find(id)->phase == AircraftPhase::Parked);
     const Entity foe = robotFoe(*sim, 70, 58, nullptr);
     float highest = 0.0f;
@@ -117,7 +129,10 @@ TEST_CASE("robots: a drone sits by its post, takes off for an enemy and comes ho
     for (int i = 0; i < 2400; ++i) {
         sim->step();
         const Aircraft* a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         highest = std::max(highest, a->z - sim->map().heightAt(a->x, a->y));
         lean = std::max(lean, std::max(std::fabs(a->pitch), std::fabs(a->roll)));
     }
@@ -146,7 +161,10 @@ TEST_CASE("robots: a drone leans the way it speeds up, drifts wide of a turn and
     for (int i = 0; i < 1800; ++i) {
         sim->step();
         const Aircraft* a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         if (a->phase != AircraftPhase::Flying) {
             flown = false;
             continue;
@@ -192,7 +210,10 @@ TEST_CASE("robots: a raider with a gun shoots a robot, and enough of it makes a 
     }
     CHECK(least < full);
     sim->aircraft().damage(id, 1.0e5f, kNoEntity);
-    REQUIRE(sim->aircraft().find(id) != nullptr);
+    CHECK(sim->aircraft().find(id) != nullptr);
+    if (!(sim->aircraft().find(id) != nullptr)) {
+        return;
+    }
     CHECK(sim->aircraft().find(id)->phase == AircraftPhase::Wreck);
 }
 
@@ -212,7 +233,10 @@ TEST_CASE("robots: shot-down drones fall in different ways and end as wrecks on 
         }
         sim->aircraft().damage(id, 1.0e5f, kNoEntity);
         const Aircraft* a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         CHECK(a->phase == AircraftPhase::Crashing);
         seen[a->run] = true;
         for (int i = 0; i < 600 && a->phase == AircraftPhase::Crashing; ++i) {
@@ -224,7 +248,10 @@ TEST_CASE("robots: shot-down drones fall in different ways and end as wrecks on 
             sim->step();
         }
         a = sim->aircraft().find(id);
-        REQUIRE(a != nullptr);
+        CHECK(a != nullptr);
+        if (!(a != nullptr)) {
+            return;
+        }
         CHECK(std::hypot(a->vx, a->vy) < 0.01f);
         sim->aircraft().remove(id);
     }
@@ -250,7 +277,10 @@ TEST_CASE("robots: a ground robot goes to a new post round a wall and turns to f
         sim->step();
     }
     const Aircraft* a = sim->aircraft().find(id);
-    REQUIRE(a != nullptr);
+    CHECK(a != nullptr);
+    if (!(a != nullptr)) {
+        return;
+    }
     CHECK(std::hypot(a->x - 58.0f, a->y - 60.0f) < 1.5f);
     CHECK(std::fabs(a->yaw - 1.5f) < 0.1f);
 }
@@ -265,7 +295,10 @@ TEST_CASE("robots: a saved fight plays on the same") {
         sim->step();
     }
     SaveLoadResult loaded = loadSim(saveSim(*sim), robotDefs());
-    REQUIRE_MESSAGE(loaded.sim != nullptr, loaded.error);
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    if (!(loaded.sim != nullptr)) {
+        return;
+    }
     for (int i = 0; i < 300; ++i) {
         sim->step();
         loaded.sim->step();

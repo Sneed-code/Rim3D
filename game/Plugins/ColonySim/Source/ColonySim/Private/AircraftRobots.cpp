@@ -7,7 +7,9 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -225,14 +227,17 @@ bool AircraftSystem::robotClear(const Aircraft& a, const AircraftSpec& s, float 
     const float half = s.trackWidth * 0.5f;
     const float cx = std::cos(yaw);
     const float sx = std::sin(yaw);
-    for (const float side : {-half, half}) {
-        const float x = a.x + cx * far - sx * side;
-        const float y = a.y + sx * far + cx * side;
-        if (boundW_ > 0.0f && (x < 1.0f || y < 1.0f || x > boundW_ - 1.0f || y > boundH_ - 1.0f)) {
-            return false;
-        }
-        if (groundAt(x, y) - a.z > s.stepUp + far * 0.35f) {
-            return false;
+    // Every 0.8 m of the way, so a wall one cell thick isn't stepped over by the look.
+    for (float at = 0.8f; at < far + 0.1f; at += 0.8f) {
+        for (const float side : {-half, 0.0f, half}) {
+            const float x = a.x + cx * at - sx * side;
+            const float y = a.y + sx * at + cx * side;
+            if (boundW_ > 0.0f && (x < 1.0f || y < 1.0f || x > boundW_ - 1.0f || y > boundH_ - 1.0f)) {
+                return false;
+            }
+            if (groundAt(x, y) - a.z > s.stepUp + at * 0.35f) {
+                return false;
+            }
         }
     }
     return true;
@@ -282,13 +287,14 @@ void AircraftSystem::robotRoll(Aircraft& a, const AircraftSpec& s) {
         // The straight way, or the least turn off it that is clear, holding to the side it chose.
         const float straight = std::atan2(gy, gx);
         float way = straight;
-        if (!robotClear(a, s, straight, 1.6f)) {
+        if (!robotClear(a, s, straight, 1.6f + fast * 0.4f)) {
             const float side = a.run == 0 ? 1.0f : -1.0f;
             bool found = false;
-            for (int i = 1; i <= 4 && !found; ++i) {
-                for (const float sd : {side, -side}) {
-                    const float tryYaw = straight + sd * botRad(35.0f * static_cast<float>(i));
-                    if (!found && robotClear(a, s, tryYaw, 1.6f)) {
+            // All of the side it is going round by before the other, or it would turn back half way along a wall.
+            for (const float sd : {side, -side}) {
+                for (int i = 1; i <= 6 && !found; ++i) {
+                    const float tryYaw = straight + sd * botRad(25.0f * static_cast<float>(i));
+                    if (robotClear(a, s, tryYaw, 1.6f)) {
                         way = tryYaw;
                         found = true;
                         a.run = sd > 0.0f ? 0 : 1;
@@ -602,6 +608,63 @@ void AircraftSystem::wreckSlide(Aircraft& a) {
     a.x = x;
     a.y = y;
     a.z = g;
+}
+
+void AircraftSystem::robotSolids() {
+    if (map_ == nullptr) {
+        return;
+    }
+    // A key no building ever has: the solids are kept by entity, and these machines aren't entities.
+    const auto key = [](uint32_t id) { return static_cast<Entity>(0xFFEFFFFFu - (id & 0xFFFFu)); };
+    std::map<uint32_t, std::array<int, 4>> now;
+    for (const Aircraft& a : aircraft_) {
+        const AircraftSpec* s = spec(a.def);
+        if (s == nullptr || !s->robot ||
+            (!s->ground && a.phase != AircraftPhase::Parked && a.phase != AircraftPhase::Spooling && a.phase != AircraftPhase::Settling &&
+             a.phase != AircraftPhase::Wreck)) {
+            continue;
+        }
+        // In steps of 0.2 m and 10 degrees, so a rolling machine moves its shape a few times a second, not every step.
+        now[a.id] = {static_cast<int>(std::lround(a.x * 5.0f)), static_cast<int>(std::lround(a.y * 5.0f)),
+                     static_cast<int>(std::lround(botDeg(botAngleTo(0.0f, a.yaw)) / 10.0f)), static_cast<int>(a.def.value)};
+    }
+    for (const auto& [id, at] : solidAt_) {
+        if (now.find(id) == now.end()) {
+            map_->solids().clear(key(id), *map_);
+        }
+    }
+    for (const auto& [id, at] : now) {
+        if (const auto was = solidAt_.find(id); was != solidAt_.end() && was->second == at) {
+            continue;
+        }
+        const Def* shape = defs_.find("Solids", defs_.get(DefId{static_cast<decltype(DefId::value)>(at[3])}).defName());
+        if (shape == nullptr) {
+            continue;
+        }
+        const float yaw = botRad(static_cast<float>(at[2]) * 10.0f);
+        const float fx = std::cos(yaw);
+        const float fy = std::sin(yaw);
+        std::vector<SolidPlate> plates;
+        for (size_t h = 0, n = shape->count("hulls"); h < n; ++h) {
+            const std::string path = "hulls." + std::to_string(h);
+            std::vector<float> xyz;
+            for (size_t v = 0, m = shape->count(path.c_str()); v + 2 < m; v += 3) {
+                const float right = static_cast<float>(shape->numberAt(path.c_str(), v, 0.0));
+                const float ahead = static_cast<float>(shape->numberAt(path.c_str(), v + 1, 0.0));
+                xyz.push_back(static_cast<float>(at[0]) * 0.2f + fx * ahead + fy * right);
+                xyz.push_back(static_cast<float>(at[1]) * 0.2f + fy * ahead - fx * right);
+                xyz.push_back(static_cast<float>(shape->numberAt(path.c_str(), v + 2, 0.0)));
+            }
+            SolidPlate plate;
+            if (solidPlateFromPoints(xyz.data(), xyz.size() / 3, plate)) {
+                plate.building = key(id);
+                plate.piece = static_cast<uint16_t>(h);
+                plates.push_back(plate);
+            }
+        }
+        map_->solids().set(key(id), std::move(plates), *map_);
+    }
+    solidAt_ = std::move(now);
 }
 
 void AircraftSystem::blast(const Aircraft& a, const AircraftSpec& s, float penetration) {

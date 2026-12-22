@@ -2,7 +2,7 @@
 
 Run from the repo root (Blender 5.x, no window):
   blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]
-With no names it does every model listed in assets/codex_art.json ("prep").
+With no names it does every model listed in assets/codex_art.json ("prep"), or in the list given as -List=<file>.
 
 For each model it reads <Rim3D_Codex>/<Name>/<Name>.glb and writes assets/raw/codex/<Name>/ (not in Git):
   <Name>_Game.fbx        the mesh, Blender metres; Unreal's FBX import makes it cm and turns Blender -Y into Unreal +Y
@@ -759,8 +759,10 @@ def main():
     if not args:
         print("usage: blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]")
         return
+    config = next((os.path.join(ROOT, a[6:]) for a in args if a.startswith("-List=")), CONFIG)
+    args = [a for a in args if not a.startswith("-List=")]
     src, names = args[0], args[1:]
-    with open(CONFIG) as f:
+    with open(config) as f:
         table = json.load(f)["prep"]
     ok = 0
     for name in names or list(table):

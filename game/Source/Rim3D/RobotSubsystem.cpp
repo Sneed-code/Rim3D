@@ -27,6 +27,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Sound.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogRobotDraw, Log, All);
 
@@ -181,16 +182,6 @@ void URobotSubsystem::ReadConfig()
 		C->GearDegrees = static_cast<float>(RobotNum(J, TEXT("gearDegrees"), 0.0));
 		C->SizeM = static_cast<float>(RobotNum(J, TEXT("sizeM"), 1.0));
 		J->TryGetBoolField(TEXT("energy"), C->bEnergy);
-		const TSharedPtr<FJsonObject>* SoundNames = nullptr;
-		if (J->TryGetObjectField(TEXT("sounds"), SoundNames))
-		{
-			(*SoundNames)->TryGetStringField(TEXT("alert"), C->AlertCue);
-			(*SoundNames)->TryGetStringField(TEXT("hit"), C->HitCue);
-			(*SoundNames)->TryGetStringField(TEXT("spark"), C->SparkCue);
-			(*SoundNames)->TryGetStringField(TEXT("partOff"), C->PartOffCue);
-			(*SoundNames)->TryGetStringField(TEXT("fail"), C->FailCue);
-			(*SoundNames)->TryGetStringField(TEXT("crash"), C->CrashCue);
-		}
 		Configs.Add(Pair.Key, MoveTemp(C));
 	}
 }
@@ -219,8 +210,9 @@ void URobotSubsystem::MakeMeshes(FConfig& C)
 	}
 	for (int32 I = 0; I < C.Parts.Num(); ++I)
 	{
-		const FString Name = C.Parts[I].Name == TEXT("Body") ? C.Art : C.Art + TEXT("_") + C.Parts[I].Name;
-		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), RobotArtRoot, *Name, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// The body is SM_<Art>; each part's own file (partFbx in robots_art.json) lies beside it under its file's name.
+		const FString Name = C.Parts[I].Name == TEXT("Body") ? TEXT("SM_") + C.Art : C.Art + TEXT("_") + C.Parts[I].Name + TEXT("_Game");
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/%s.%s"), RobotArtRoot, *C.Art, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!Mesh)
 		{
 			++MissingArt;
@@ -501,6 +493,15 @@ void URobotSubsystem::Effects(FRobot& R, const colony::AircraftView& View, float
 	{
 		Play(C.AlertCue, Middle);
 	}
+	// The turret's motor, heard when it swings round fast.
+	const float Swing = FMath::Abs(FMath::FindDeltaAngleRadians(R.LastTurret, View.turretYaw));
+	R.LastTurret = View.turretYaw;
+	R.ServoQuiet = FMath::Max(0.0f, R.ServoQuiet - Delta);
+	if (Delta > 0.0f && Swing > 0.7f * Delta && R.ServoQuiet <= 0.0f && bNear && !bWreck && !bCrashing)
+	{
+		Play(C.ServoCue, Middle);
+		R.ServoQuiet = 0.45f;
+	}
 	R.bHadTarget = bTarget;
 	// Hit: sparks where it is struck, and what has had enough comes off.
 	R.HitQuiet = FMath::Max(0.0f, R.HitQuiet - Delta);
@@ -754,6 +755,15 @@ void URobotSubsystem::Tick(float DeltaTime)
 			if (!(*Config)->bMade)
 			{
 				MakeMeshes(**Config);
+				const colony::Def& Def = Sim->defs().get(View.def);
+				const auto Cue = [&Def](const char* Slot) { return FString(UTF8_TO_TCHAR(colony::soundSlot(Def, Slot).c_str())); };
+				(*Config)->AlertCue = Cue("alert");
+				(*Config)->ServoCue = Cue("servo");
+				(*Config)->HitCue = Cue("hit");
+				(*Config)->SparkCue = Cue("spark");
+				(*Config)->PartOffCue = Cue("partOff");
+				(*Config)->FailCue = Cue("fail");
+				(*Config)->CrashCue = Cue("crash");
 			}
 			R = &Robots.Add(View.id);
 			R->Config = Config->Get();

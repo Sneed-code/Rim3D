@@ -83,7 +83,8 @@ private:
 		float GearDegrees = 0.0f;
 		float SizeM = 1.0f;          // about how big: how large its flames, bursts and flashes are
 		bool bEnergy = false;        // a charge weapon: a blue-white flash, fins that open
-		FString AlertCue;
+		FString AlertCue;            // the def's visual.sound slots
+		FString ServoCue;
 		FString HitCue;
 		FString SparkCue;
 		FString PartOffCue;
@@ -121,6 +122,8 @@ private:
 		float SmokeDebt = 0.0f;
 		float BurnFor = 0.0f;
 		float HitQuiet = 0.0f;
+		float LastTurret = 0.0f;
+		float ServoQuiet = 0.0f;
 		TArray<FTransform> Placed; // every part's place this frame (the machine's frame to the world)
 	};
 	struct FPiece

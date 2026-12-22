@@ -4,13 +4,17 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
 namespace colony {
+
+class Map;
 
 class CombatSystem;
 class DefDatabase;
@@ -276,6 +280,7 @@ public:
     // Gunship orders. Patrol starts it up if parked; Return brings it home; Hold parks it (lands where it is).
     bool order(uint32_t id, AircraftOrder order, float x, float y, std::string& error);
     // A robot's post: where it stands and which way it faces (radians). A drone lands there.
+    void setMap(Map& map) { map_ = &map; }
     bool guard(uint32_t id, float x, float y, float yaw, std::string& error);
     // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
     bool depart(uint32_t id, float wayX, float wayY, std::string& error);
@@ -360,6 +365,8 @@ private:
     void droneFly(Aircraft& a, const AircraftSpec& s);
     void droneFall(Aircraft& a, const AircraftSpec& s);
     void wreckSlide(Aircraft& a);
+    // The machines standing or rolling on the ground are solid to walkers, by their measured shape (Solids.json).
+    void robotSolids();
     void blast(const Aircraft& a, const AircraftSpec& s, float penetration);
 
     Things& things_;
@@ -373,6 +380,8 @@ private:
     std::function<bool(Entity)> canRide_;
     std::function<bool(float, float, float, float, float, float)> sees_;
     std::vector<EnemyList> enemyLists_;
+    Map* map_ = nullptr;
+    std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
     std::function<void(Entity, float, float)> dropRider_;
     std::function<void(Entity, float, float, float, float, float)> throwRider_;
     uint64_t rollovers_ = 0;
