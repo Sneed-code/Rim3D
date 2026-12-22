@@ -83,6 +83,7 @@ class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
 class SquadSystem;
+class CommanderSystem;
 class FieldCare;
 class MonsterSystem;
 class Plants;
@@ -525,6 +526,8 @@ public:
     // The RTS command layer: squads, control groups, formations and squad goals (docs/design/squads.md).
     SquadSystem& squads() { return *squads_; }
     const SquadSystem& squads() const { return *squads_; }
+    CommanderSystem& commander() { return *commander_; }
+    const CommanderSystem& commander() const { return *commander_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -908,6 +911,7 @@ private:
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
+    std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids

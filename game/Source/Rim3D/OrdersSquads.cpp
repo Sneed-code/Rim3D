@@ -113,6 +113,31 @@ bool UOrdersSubsystem::OrderSquadSelected(colony::SquadGoal Goal, colony::CellPo
 	return true;
 }
 
+bool UOrdersSubsystem::OrderArmySelected(colony::CommanderAction Action, colony::CellPos Cell)
+{
+	USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !IsSquadCommandOn(*Bridge))
+	{
+		return false;
+	}
+	colony::CommanderCommand Command;
+	Command.action = Action;
+	Command.cell = Cell;
+	SelectedSquadPawns(*Bridge, Command.pawns);
+	if (Command.pawns.empty())
+	{
+		Say(TEXT("Select the colonists first"));
+		return false;
+	}
+	const int32 Count = static_cast<int32>(Command.pawns.size());
+	Submit(Command);
+	Say(Action == colony::CommanderAction::Stop	  ? FString(TEXT("The commander stands down"))
+		: Action == colony::CommanderAction::Defend ? FString::Printf(TEXT("A commander defends there with %d"), Count)
+												  : FString::Printf(TEXT("A commander leads %d in the attack"), Count));
+	FlushIfPaused();
+	return true;
+}
+
 bool UOrdersSubsystem::HandleSquadKey(const FKey& Key, bool bCtrl)
 {
 	USimSubsystem* Bridge = GetBridge();
@@ -202,6 +227,11 @@ bool UOrdersSubsystem::HandleSquadPick(const FVector2D& Screen)
 		return true;
 	}
 	SquadPick = EOrdersSquadPick::None;
+	if (Armed == EOrdersSquadPick::ArmyAttack || Armed == EOrdersSquadPick::ArmyDefend)
+	{
+		OrderArmySelected(Armed == EOrdersSquadPick::ArmyAttack ? colony::CommanderAction::Attack : colony::CommanderAction::Defend, Pick.Cell);
+		return true;
+	}
 	const colony::SquadGoal Goal = Armed == EOrdersSquadPick::Move ? colony::SquadGoal::Move
 		: Armed == EOrdersSquadPick::Hold						   ? colony::SquadGoal::Hold
 																   : colony::SquadGoal::AttackMove;
@@ -245,6 +275,20 @@ void UOrdersSubsystem::DrawSquadPanel(USimSubsystem& Bridge, float Scale)
 			if (View.id == Shared)
 			{
 				Squad = &View;
+			}
+		}
+	}
+
+	// The army one of them is in, if any.
+	const colony::ArmyView* Army = nullptr;
+	for (const colony::Entity Pawn : Pawns)
+	{
+		const colony::ThingView* View = Snap.find(Pawn);
+		for (const colony::ArmyView& Led : Snap.armies)
+		{
+			if (!Army && View && View->commandSquad != 0 && std::find(Led.squads.begin(), Led.squads.end(), View->commandSquad) != Led.squads.end())
+			{
+				Army = &Led;
 			}
 		}
 	}
@@ -308,6 +352,31 @@ void UOrdersSubsystem::DrawSquadPanel(USimSubsystem& Bridge, float Scale)
 			FlushIfPaused();
 		}
 		ColonyHud::Tip(TEXT("They leave the squad and stay drafted where they are"));
+		if (Army)
+		{
+			const TCHAR* const Doing = Army->phase == 0 ? TEXT("getting into place") : Army->phase == 2 ? TEXT("pulling out") : Army->stance == 1 ? TEXT("defending") : TEXT("attacking");
+			SqText(FString::Printf(TEXT("Commander: %s, %d of %d on their feet, %d groups (%d held back)"), Doing, Army->able, Army->started, Army->groups, Army->reserves));
+		}
+		if (ColonyHud::Button(TEXT("Commander: attack##sq"), SquadPick == EOrdersSquadPick::ArmyAttack))
+		{
+			Arm(EOrdersSquadPick::ArmyAttack, TEXT("Click what the commander should take (Esc drops it)"));
+		}
+		ColonyHud::Tip(TEXT("A commander leads them: it splits them into groups, picks the way in, keeps some back, sends help where it goes badly and pulls out if they are beaten"));
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Commander: defend##sq"), SquadPick == EOrdersSquadPick::ArmyDefend))
+		{
+			Arm(EOrdersSquadPick::ArmyDefend, TEXT("Click what the commander should defend (Esc drops it)"));
+		}
+		ColonyHud::Tip(TEXT("A commander holds a line round that place with a reserve behind it, and sends the reserve where it is needed"));
+		if (Army)
+		{
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("No commander##sq")))
+			{
+				OrderArmySelected(colony::CommanderAction::Stop, colony::CellPos{});
+			}
+			ColonyHud::Tip(TEXT("The commander stands down; everyone stays drafted where they are"));
+		}
 		SqText(TEXT("Formation:"));
 		for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(SqFormationNames)); ++Index)
 		{

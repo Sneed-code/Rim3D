@@ -76,6 +76,8 @@ struct CommandSquad {
     int able = 0;                 // members on their feet, at the last think
     int64_t nextThink = 0;
     std::vector<CellPos> slots;   // where each member belongs now (by member)
+    uint32_t army = 0;            // the army it is a group of (Commander.h), 0 for the player's own or a scene's
+    float against = 0.0f;         // in an army: the enemies its commander counts against it
 };
 
 // Everything the layer keeps between steps; saved as a whole (Save.cpp section "squads").
@@ -145,7 +147,17 @@ public:
     // Hold's middle; `facing`: Hold's way to face (toward that cell), else from where the squad stands to `cell`; `radius`:
     // Hold's area (0 for the rules'); `guard`: Guard's pawn or building; `spacing` 0 for the rules'.
     bool order(const std::vector<Entity>& pawns, SquadGoal goal, CellPos cell, bool hasFacing, CellPos facing, float radius,
-               Entity guard, Formation formation, float spacing, std::string& error);
+               Entity guard, Formation formation, float spacing, std::string& error, uint32_t army = 0);
+    // For the commander above the squads (Commander.h), whose orders name its `army`: they work with the layer off and
+    // leave raiders in their raid. releaseArmy lets go of all its squads (or hands them over as they are: `keep`); aim
+    // gives a squad a new place to go to or hold without stopping anyone; setRally is where it falls back to if it
+    // breaks; setAgainst how many enemies count against it.
+    void releaseArmy(uint32_t army, bool keep);
+    void aim(uint32_t id, CellPos cell);
+    void setRally(uint32_t id, float x, float y);
+    void setAgainst(uint32_t id, float enemies);
+    // `pawn` can take orders: an able fighter on the map; `side` is its side. The player's own are drafted by asking.
+    bool canCommand(Entity pawn, FactionId& side, std::string& error);
     // The squads of `pawns` take a new formation (and spacing, 0 keeping the rules').
     bool setFormation(const std::vector<Entity>& pawns, Formation formation, float spacing, std::string& error);
     // `pawns` leave their squads (a squad left with nobody is gone).
@@ -180,7 +192,6 @@ private:
     void letGo(Entity pawn);
     void removeFromSquads(Entity pawn);
     void dropEmpty();
-    bool canCommand(Entity pawn, FactionId& side, std::string& error);
     int64_t now() const;
 
     Things& things_;

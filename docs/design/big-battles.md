@@ -8,12 +8,14 @@ Everything here is ours; RimWorld has nothing like it. Related: `fighters.md`, `
 
 `simrun --battle 200 [--commanded] [--seed 42] [--seeds 4] [--steps 2400] [--budget MS]` fights the Debug battle
 (`battlefield.md`) with that many a side; the front, its cover and the gear dealt out grow with the numbers.
-`--commanded` makes the first side the player's, sent in with one squad attack-move. For each seed it prints:
+`--commanded` makes the first side the player's, sent in with one order. `--commander off|first|second|both` (default both) says
+which sides have a commander (`commander.md`), `--style NAME` picks how the ordered one attacks, `--orders` prints every order it gives.
+For each seed it prints:
 
 - the cost of a step: average, the dearest second (what a player feels), 99th percentile, worst and which system it was;
 - plans a step, average and most;
 - the fight: who is left standing, downs, shots, how often gunmen stood in cover and had a shot, the parts played, how many
-  were falling back, fighters stuck (walking for 5 s and getting nowhere), steps waited for a path;
+  were falling back, fighters stuck (walking for 5 s, getting nowhere, and not busy with a shot), steps waited for a path;
 - the state hash: the same hash before and after a speed-up proves that it changed no decision.
 
 ## Before and after (2026-12-22)
@@ -78,9 +80,48 @@ keep to their places as before.
 - All of it is decided by the sim's state (queue length, plan times, pawn ids), so saves, replays and two machines agree.
 - Anything a fighter does for every other pawn costs the square of the crowd: test distance first, look up after.
 
+## With a commander (2026-12-22, later the same day)
+
+Commanders (`commander.md`) against the table above's "new" build. Old and new run side by side, ms a step over 1800 steps on seeds 42 to 45.
+No order: both raids have a commander. By order: only the first side has one, where it used to have one squad attack-move. The box
+was faster than for the first table, so compare within a row only. Measured just before the map edge fix below, which only touches raiders already at the edge.
+
+| a side | sent in by order | average | 99th percentile | worst |
+|---|---|---|---|---|
+| 30 | no | 0.37 -> 0.41 | 1.1 -> 2.1 | 3.1 -> 3.7 |
+| 100 | no | 1.76 -> 2.14 | 4.4 -> 5.5 | 8.9 -> 11.1 |
+| 200 | no | 4.5 -> 5.4 | 9.8 -> 11.4 | 14.6 -> 15.8 |
+| 30 | yes | 0.49 -> 0.50 | 2.0 -> 1.7 | 3.2 -> 2.7 |
+| 100 | yes | 2.4 -> 2.5 | 5.2 -> 5.3 | 8.9 -> 10.3 |
+| 200 | yes | 5.4 -> 6.1 | 10.4 -> 11.3 | 25 -> 26 (three runs each: 17 to 25 -> 19 to 26) |
+
+So up to a fifth more on average, part of it from the fights themselves going another way. The squads the commander orders take 0.1 ms
+a step at 200 a side; its own thinking is too small to show in the bench's list.
+
+One raid with a commander against the same raid without, both ways round. Wins (standing more, draws left out), mean lost:
+
+| style | 60 a side, 32 battles: won-lost | own lost / enemy lost | 100 a side, 16 battles: won-lost | own lost / enemy lost |
+|---|---|---|---|---|
+| Hammer | 25-6 | 21.7 / 25.9 | 13-3 | 34.9 / 44.6 |
+| Pincer | 19-13 | 17.3 / 25.9 | 7-9 | 35.6 / 41.9 |
+| Hook | 23-9 | 19.5 / 26.8 | 10-6 | 36.6 / 43.1 |
+| Probe | 26-6 | 19.3 / 27.0 | 12-4 | 35.1 / 44.6 |
+| Feint | 25-7 | 20.5 / 25.0 | 13-2 | 34.4 / 44.8 |
+| Grind | 22-9 | 21.1 / 26.0 | 14-0 | 31.8 / 44.9 |
+
+Pincer is the weak one: at 100 a side it wins no more often than a raid without a commander, though it still kills more than it loses.
+Its three parts are easier to beat one at a time.
+
+**"Stuck" fighters.** Every one that was traced was finishing a long aimed shot with its next path waiting: the bench counted them wrongly,
+and that is fixed. One real part was left, runaways who stood up to 4 s to finish their shot; they now drop it and run. Four battles each,
+old build and old count against new: 12 -> 5 at 100 a side with no order, 12 -> 0 by order; at 200, 24 -> 8 and 19 -> 1.
+
+**Raids that never ended.** Beaten raiders run for one cell on the edge of the map. In a crowd the later ones stopped two or three cells
+short, which didn't count as gone, and stood there for ever. The two distances are now one number (`kGoalSlack`, `atMapEdge` in `Fighters.h`),
+for thieves and escaping prisoners too. `--start Crashlanded --armed --raid 2500 --days 2 --check` on seeds 43 and 44 failed before and passes now.
+
 ## Still open
 
-- About 5 fighters of an ordered 100 still end up walking on the spot.
 - Fighters far from any enemy think as often as those in the fight.
-- Raids and battle sides have no commander: nobody holds a reserve back or sends help to a flank that is losing.
 - Squads that hold or guard have no team parts.
+- The Pincer style at 100 a side (above).

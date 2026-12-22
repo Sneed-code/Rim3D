@@ -673,6 +673,21 @@ struct CommandSquadView {
     float faceY = 1.0f;
 };
 
+// An army under a commander (docs/design/commander.md): the player's own, never another side's (their plans are for the
+// player to find out). `stance` 0 attacking, 1 defending; `phase` 0 forming up, 1 fighting, 2 pulling out.
+struct ArmyView {
+    uint32_t id = 0;
+    uint8_t stance = 0;
+    uint8_t phase = 0;
+    std::string style;
+    CellPos objective;
+    int started = 0;
+    int able = 0;
+    int groups = 0;
+    int reserves = 0;             // groups held back
+    std::vector<uint32_t> squads;  // its groups' CommandSquadViews
+};
+
 // A thing in a trader's stock.
 struct StockView {
     std::string thing;  // Things defName
@@ -1198,7 +1213,8 @@ struct Snapshot {
     // The RTS command layer (docs/design/squads.md): on or off, its squads by id, and control groups 1 to 9 (index 0
     // unused), each the pawns bound to that number key.
     bool rtsOn = false;
-    std::vector<CommandSquadView> commandSquads;
+    std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
+    std::vector<ArmyView> armies;
     std::vector<std::vector<Entity>> controlGroups;
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony

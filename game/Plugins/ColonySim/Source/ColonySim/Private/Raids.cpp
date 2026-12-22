@@ -6,6 +6,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
@@ -1138,6 +1139,10 @@ void RaidSystem::thinkSquad(Squad& squad) {
 
     const bool changed = next != squad.state;
     squad.state = next;
+    if (next == SquadState::Rout && commander_ != nullptr) {
+        commander_->releaseRaid(squad.id);  // everyone runs for the edge: no more orders
+    }
+    const bool commanded = commander_ != nullptr && commander_->commandsRaid(squad.id);
     if (next != SquadState::Rout) {
         switch (squad.strategy) {
             case RaidStrategy::Sappers: thinkBreach(squad); break;
@@ -1178,6 +1183,9 @@ void RaidSystem::thinkSquad(Squad& squad) {
         }
         if (squad.strategy == RaidStrategy::Siege && squad.siege.stage != SiegeStage::Assault) {
             continue;  // thinkSiege gave it its orders
+        }
+        if (commanded && f->moveOrdered) {
+            continue;  // its commander gives the orders (docs/design/commander.md)
         }
         f->advances = next == SquadState::Advance;
         if (f->retreat != (next == SquadState::FallBack)) {
@@ -1311,13 +1319,22 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
             continue;  // a cornered raider fights on wherever it stands
         }
         const CellPos c = cellOf(reg.get<Position>(m));
-        if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+        if (atMapEdge(c, w, h)) {
             leaving.push_back(m);
         }
     }
     for (const Entity m : leaving) {
         squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
         leaveMap(m);
+    }
+}
+
+void RaidSystem::withdraw(uint32_t squad) {
+    for (Squad& s : state_.squads) {
+        if (s.id == squad && s.state != SquadState::Rout) {
+            s.giveUpAt = std::min(s.giveUpAt, now());
+            s.nextThink = now();
+        }
     }
 }
 
@@ -1785,7 +1802,7 @@ void RaidSystem::stepStrategies() {
                     v.level = p.level;
                 }
                 const CellPos c = cellOf(p);
-                if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+                if (atMapEdge(c, w, h)) {
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
                 }

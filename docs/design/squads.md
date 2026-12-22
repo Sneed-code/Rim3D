@@ -104,7 +104,8 @@ same plans and sight checks happen; old replays play the same):
   the exact per-pair check.
 - **Body size and "has clips"**: looked up once per race, not per pair per step.
 
-More speed since, armies that stood still, and squads on an attack-move now suppressing, flanking and pushing: `big-battles.md`.
+More speed since, armies that stood still, and squads on an attack-move now suppressing, flanking and pushing: `big-battles.md`. Above the squads, a commander for whole armies and raids:
+`commander.md`.
 
 Still open for thousands of pawns: far-away bodies with a cheaper brain (plan less often), and a spatial grid for sight.
 

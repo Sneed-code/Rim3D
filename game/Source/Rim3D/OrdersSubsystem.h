@@ -39,6 +39,8 @@ enum class EOrdersSquadPick : uint8
 	AttackMove,
 	Hold,
 	Guard,
+	ArmyAttack,	 // a commander takes them there (docs/design/commander.md)
+	ArmyDefend,
 };
 
 /** What the next click or drag of the left mouse button does (docs/design/orders.md). None: it selects, as before. */
@@ -442,6 +444,8 @@ private:
 	bool HandleSquadPick(const FVector2D& Screen);
 	/** The selected colonists become one squad with `Goal` (a colony::SquadGoal). */
 	bool OrderSquadSelected(colony::SquadGoal Goal, colony::CellPos Cell, colony::Entity Guard);
+	/** The selected colonists become one army under a commander, or (Stop) their armies end. */
+	bool OrderArmySelected(colony::CommanderAction Action, colony::CellPos Cell);
 	void SelectedSquadPawns(const USimSubsystem& Bridge, std::vector<colony::Entity>& Out) const;
 	EOrdersSquadPick SquadPick = EOrdersSquadPick::None;
 	colony::Formation SquadFormation = colony::Formation::Line;

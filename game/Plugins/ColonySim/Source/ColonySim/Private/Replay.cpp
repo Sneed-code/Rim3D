@@ -143,6 +143,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["faction"] = assault->faction;
         return j;
     }
+    if (const auto* army = std::get_if<CommanderCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(army->action);
+        ReplayOrderedJson pawns = ReplayOrderedJson::array();
+        for (const Entity e : army->pawns) {
+            pawns.push_back(entt::to_integral(e));
+        }
+        j["pawns"] = pawns;
+        j["cell"] = {army->cell.x, army->cell.y, army->cell.level};
+        j["style"] = army->style;
+        j["side"] = army->side;
+        return j;
+    }
     if (const auto* squad = std::get_if<SquadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(squad->action);
         ReplayOrderedJson pawns = ReplayOrderedJson::array();
@@ -829,7 +841,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, SquadCommand> || std::is_same_v<Type, AssaultCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, SquadCommand> || std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AssaultCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2623,6 +2635,23 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Commander") {
+            CommanderCommand c;
+            int action = 0;
+            const auto cell = j.find("cell");
+            if (!r.integer(j, "action", action, where) || !r.entities(j, "pawns", c.pawns, where) || !r.text(j, "style", c.style, where) ||
+                !r.integer(j, "side", c.side, where)) {
+                return false;
+            }
+            if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() || !(*cell)[1].is_number_integer() ||
+                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::RaidsOff)) {
+                return r.fail(where + " has a bad commander action or cell");
+            }
+            c.action = static_cast<CommanderAction>(action);
+            c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
             out.command = std::move(c);
             return true;
         }

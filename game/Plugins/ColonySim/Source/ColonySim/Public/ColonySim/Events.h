@@ -231,6 +231,8 @@ enum class EventType : uint8_t {
     AssaultArrived,   // a group walked in: `count` its pawns, `message` "reinforcements: <faction>" or "allies: <faction>"
     AssaultEnded,     // `message` the outcome: "taken" (razed on the world map), "repelled" or "withdrawn"; `count` the
                       // defenders it started with
+    ArmyOrder,        // a commander (docs/design/commander.md) gave its army an order: `squad` its raid (0 for none), `message` the
+                      // order in plain words ("sending in reserves"), `count` its fighters on their feet, `cell` where
 };
 
 // What stopped a projectile (ProjectileHit).

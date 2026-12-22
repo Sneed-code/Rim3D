@@ -146,6 +146,9 @@ struct Options {
     int battle = 0;      // --battle N: big battles of N a side, one per seed (docs/design/big-battles.md)
     int battleSeeds = 1;  // --seeds N: how many of them, from --seed on
     bool battleCommanded = false;  // --commanded: the first side is the player's, under one squad order
+    int battleCommanders = 3;  // --commander off|first|second|both: whose raid (or army) has a commander (docs/design/commander.md)
+    std::string battleStyle;   // --style NAME: how the first side's commander fights, with --commanded
+    bool battleOrders = false;  // --orders: print what the commanders say
     int battleSteps = 3600;  // --steps N: at most this long each
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
@@ -239,6 +242,13 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.battleSeeds = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--commanded") == 0) {
             out.battleCommanded = true;
+        } else if (std::strcmp(arg, "--commander") == 0 && hasValue) {
+            const std::string who = argv[++i];
+            out.battleCommanders = who == "off" ? 0 : who == "first" ? 1 : who == "second" ? 2 : 3;
+        } else if (std::strcmp(arg, "--style") == 0 && hasValue) {
+            out.battleStyle = argv[++i];
+        } else if (std::strcmp(arg, "--orders") == 0) {
+            out.battleOrders = true;
         } else if (std::strcmp(arg, "--steps") == 0 && hasValue) {
             out.battleSteps = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
@@ -290,7 +300,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -761,7 +771,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "--battle needs the game's defs\n");
             return 2;
         }
-        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleSteps, options.budget, defs);
+        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleCommanders, options.battleStyle, options.battleOrders, options.battleSteps, options.budget, defs);
     }
     if (options.perf) {
         if (!defs) {

@@ -1863,7 +1863,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     f.fallingBack = false;
     const CellPos at = cellOf(Position{self.x, self.y, self.level});
     const CellPos goal = f.hasGoal ? f.goal : at;
-    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= 3 && std::abs(c.y - goal.y) <= 3; };
+    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= kGoalSlack && std::abs(c.y - goal.y) <= kGoalSlack; };
     if (f.hasSpot && nearGoal(f.spot) && (f.walk != 0 || at == f.spot)) {
         return;
     }
@@ -1881,7 +1881,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     Regions& regions = map_.regions();
     bool found = false;
     CellPos best = goal;
-    for (int r = 0; r <= 3 && !found; ++r) {
+    for (int r = 0; r <= kGoalSlack && !found; ++r) {
         for (int dy = -r; dy <= r && !found; ++dy) {
             for (int dx = -r; dx <= r; ++dx) {
                 if (std::max(std::abs(dx), std::abs(dy)) != r) {
@@ -1993,7 +1993,10 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
             return;
         }
     }
-    if (phase == ShotPhase::Aiming || phase == ShotPhase::Firing) {
+    if (phase == ShotPhase::Aiming && f.walk == 1 && (f.mode == FightMode::Flee || f.retreat)) {
+        // Running for the edge, or its squad falls back: it doesn't stand there for seconds more to line up a shot.
+        combat_.cancelAim(pawn);
+    } else if (phase == ShotPhase::Aiming || phase == ShotPhase::Firing) {
         return;  // holds still and exposed until the burst is out, even if the plan has moved on
     }
     if (explosives_ != nullptr && explosives_->throwing(pawn)) {

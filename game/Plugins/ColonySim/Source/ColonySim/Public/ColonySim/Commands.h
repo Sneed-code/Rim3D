@@ -1462,6 +1462,19 @@ struct SquadCommand {
     int group = 0;
 };
 
+// A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
+// splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
+// way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
+// raids get a commander or don't, all of them or those of `side`.
+enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff };
+struct CommanderCommand {
+    CommanderAction action = CommanderAction::Attack;
+    std::vector<Entity> pawns;
+    CellPos cell;
+    std::string style;
+    uint32_t side = 0;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1504,7 +1517,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, SquadCommand>;
+                             SetCombatOptionsCommand, SquadCommand, CommanderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

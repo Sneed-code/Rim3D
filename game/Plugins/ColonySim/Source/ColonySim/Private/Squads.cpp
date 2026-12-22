@@ -254,12 +254,16 @@ void SquadSystem::layOut(CommandSquad& squad) {
 
 void SquadSystem::setEnabled(bool on) {
     if (!on) {
+        // The other sides' commanders keep theirs: only the player's layer goes off.
+        const auto goes = [](const CommandSquad& s) { return s.army == 0 || s.side == kPlayerFaction; };
         for (const CommandSquad& s : state_.squads) {
-            for (const Entity m : s.members) {
-                letGo(m);
+            if (goes(s)) {
+                for (const Entity m : s.members) {
+                    letGo(m);
+                }
             }
         }
-        state_.squads.clear();
+        state_.squads.erase(std::remove_if(state_.squads.begin(), state_.squads.end(), goes), state_.squads.end());
     }
     state_.enabled = on;
 }
@@ -340,6 +344,51 @@ void SquadSystem::disband(const std::vector<Entity>& pawns) {
     }
 }
 
+void SquadSystem::releaseArmy(uint32_t army, bool keep) {
+    for (CommandSquad& s : state_.squads) {
+        if (army == 0 || s.army != army) {
+            continue;
+        }
+        if (keep) {
+            s.army = 0;
+            s.against = 0.0f;
+            continue;
+        }
+        const std::vector<Entity> members = std::move(s.members);
+        s.members.clear();
+        for (const Entity m : members) {
+            letGo(m);
+        }
+    }
+    dropEmpty();
+}
+
+void SquadSystem::aim(uint32_t id, CellPos cell) {
+    CommandSquad* s = findMutable(id);
+    if (s == nullptr || !map_.walkable(cell) || (s->goal != SquadGoal::Move && s->goal != SquadGoal::AttackMove && s->goal != SquadGoal::Hold)) {
+        return;
+    }
+    s->target = cell;
+    if (s->goal == SquadGoal::Hold) {
+        s->centreX = squadCellCentre(cell.x);
+        s->centreY = squadCellCentre(cell.y);
+        s->level = cell.level;
+    }
+}
+
+void SquadSystem::setRally(uint32_t id, float x, float y) {
+    if (CommandSquad* s = findMutable(id)) {
+        s->rallyX = x;
+        s->rallyY = y;
+    }
+}
+
+void SquadSystem::setAgainst(uint32_t id, float enemies) {
+    if (CommandSquad* s = findMutable(id)) {
+        s->against = enemies;
+    }
+}
+
 bool SquadSystem::setGroup(int group, const std::vector<Entity>& pawns, std::string& error) {
     if (group < 1 || group > 9) {
         error = "control groups are 1 to 9";
@@ -373,8 +422,8 @@ bool SquadSystem::setFormation(const std::vector<Entity>& pawns, Formation forma
 }
 
 bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPos cell, bool hasFacing, CellPos facing, float radius,
-                        Entity guard, Formation formation, float spacing, std::string& error) {
-    if (!state_.enabled) {
+                        Entity guard, Formation formation, float spacing, std::string& error, uint32_t army) {
+    if (!state_.enabled && army == 0) {
         error = "squad command is off";
         return false;
     }
@@ -421,7 +470,7 @@ bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPo
         CommandSquad* s = findMutable(first);
         std::vector<Entity> had = s->members;
         std::sort(had.begin(), had.end());
-        if (had == members) {
+        if (had == members && s->army == army) {
             squad = s;
         }
     }
@@ -444,6 +493,7 @@ bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPo
         CommandSquad fresh;
         fresh.id = state_.nextId++;
         fresh.side = side;
+        fresh.army = army;
         fresh.members = members;
         fresh.rallyX = cx;
         fresh.rallyY = cy;
@@ -457,7 +507,7 @@ bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPo
     }
     // Pawns of another side leave whatever their own side had them do.
     for (const Entity m : members) {
-        if (Raider* raider = reg.try_get<Raider>(m)) {
+        if (Raider* raider = reg.try_get<Raider>(m); raider != nullptr && army == 0) {  // a raid's commander keeps it one raid
             raider->squad = 0;
         }
         Fighter& f = reg.get<Fighter>(m);
@@ -520,6 +570,10 @@ bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPo
             break;
         }
         case SquadGoal::FallBack:
+            if (army != 0) {
+                squad->rallyX = squadCellCentre(cell.x);
+                squad->rallyY = squadCellCentre(cell.y);
+            }
             squad->target = CellPos{static_cast<int>(std::floor(squad->rallyX)), static_cast<int>(std::floor(squad->rallyY)), level};
             squad->centreX = squad->rallyX;
             squad->centreY = squad->rallyY;
@@ -564,7 +618,7 @@ bool SquadSystem::order(const std::vector<Entity>& pawns, SquadGoal goal, CellPo
 // ---- Thinking ------------------------------------------------------------------------------
 
 void SquadSystem::step() {
-    if (!state_.enabled || state_.squads.empty()) {
+    if (state_.squads.empty()) {  // (off, only the other sides' commanders have any)
         return;
     }
     bool any = false;
@@ -641,7 +695,9 @@ void SquadSystem::think(CommandSquad& squad) {
     // Morale: attackers that are beaten go to ground, then fall back; defenders fall back to a second line.
     const float started = static_cast<float>(std::max(1, squad.started));
     const float lost = std::max(0.0f, (started - static_cast<float>(able)) / started);
-    const float ratio = able > 0 ? static_cast<float>(squad.enemies) / static_cast<float>(able) : 99.0f;
+    // Under a commander only its own share of the enemy counts, not all that its army is up against.
+    const float against = squad.army != 0 ? squad.against : static_cast<float>(squad.enemies);
+    const float ratio = able > 0 ? against / static_cast<float>(able) : 99.0f;
     const auto fallBack = [&](bool attacker) {
         squad.mood = SquadMood::FallingBack;
         squad.moodSince = now();
@@ -833,6 +889,10 @@ void SquadSystem::hashState(StateHasher& h) const {
         h.add(s.engaged);
         h.add(s.lastContact);
         h.add(s.nextThink);
+        if (s.army != 0) {
+            h.add(s.army);
+            h.add(s.against);
+        }
     }
     for (const std::vector<Entity>& g : state_.groups) {
         h.add(static_cast<uint64_t>(g.size()));

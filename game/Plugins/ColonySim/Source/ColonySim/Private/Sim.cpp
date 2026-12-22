@@ -36,6 +36,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
@@ -613,6 +614,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
     raids_->setEventLog(&events_);
     squads_ = std::make_unique<SquadSystem>(*things_, map_, *fighters_, *health_, *defs_, time_);
+    commander_ = std::make_unique<CommanderSystem>(*things_, map_, *fighters_, *health_, *squads_, *raids_, *defs_, time_, settings.seed);
+    commander_->setEventLog(&events_);
+    raids_->setCommander(commander_.get());
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
@@ -2123,6 +2127,21 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* army = std::get_if<CommanderCommand>(&command)) {
+        std::string why;
+        bool ok = true;
+        switch (army->action) {
+            case CommanderAction::Attack: ok = commander_->start(army->pawns, ArmyStance::Attack, army->cell, army->style, why); break;
+            case CommanderAction::Defend: ok = commander_->start(army->pawns, ArmyStance::Defend, army->cell, std::string(), why); break;
+            case CommanderAction::Stop: ok = commander_->stop(army->pawns, why); break;
+            case CommanderAction::RaidsOn: commander_->setRaids(true, army->side); break;
+            case CommanderAction::RaidsOff: commander_->setRaids(false, army->side); break;
+        }
+        if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
         return;
@@ -3518,6 +3537,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         talents_->awardJobXp(events_, eventsBefore, gained);
         events_.insert(events_.end(), gained.begin(), gained.end());
     }
+    { SimLap lap(profile_, "commander"); commander_->step(); }  // orders the squads of the armies under a commander
     { SimLap lap(profile_, "squads"); squads_->step(); }  // sets the squad members' places before they plan
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
     { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
@@ -4742,6 +4762,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
     out.rtsOn = squads_->enabled();
     out.commandSquads.clear();
     for (const CommandSquad& s : squads_->state().squads) {
+        if (s.army != 0 && s.side != kPlayerFaction) {
+            continue;  // what another side's commander is up to is for the player to find out
+        }
         CommandSquadView view;
         view.id = s.id;
         view.side = s.side;
@@ -4766,6 +4789,26 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 it->commandSquad = s.id;
             }
         }
+    }
+    out.armies.clear();
+    for (const Army& a : commander_->state().armies) {
+        if (a.side != kPlayerFaction) {
+            continue;
+        }
+        ArmyView view;
+        view.id = a.id;
+        view.stance = static_cast<uint8_t>(a.stance);
+        view.phase = static_cast<uint8_t>(a.phase);
+        view.style = a.style;
+        view.objective = a.objective;
+        view.started = a.started;
+        view.groups = static_cast<int>(a.groups.size());
+        for (const ArmyGroup& g : a.groups) {
+            view.reserves += g.task == ArmyTask::Wait ? 1 : 0;
+            view.squads.push_back(g.squad);
+        }
+        view.able = static_cast<int>(std::count_if(a.members.begin(), a.members.end(), [&](Entity m) { return things_->spawned(m) && !health_->incapacitated(m); }));
+        out.armies.push_back(std::move(view));
     }
     out.controlGroups.assign(squads_->state().groups.begin(), squads_->state().groups.end());
 
@@ -5116,6 +5159,7 @@ uint64_t Sim::stateHash() const {
     research_->hashState(h);
     raids_->hashState(h);
     squads_->hashState(h);
+    commander_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);

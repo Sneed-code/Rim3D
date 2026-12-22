@@ -2,6 +2,7 @@
 
 #include "ColonySim/Battlefield.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Events.h"
@@ -34,6 +35,8 @@ constexpr int kWarmUp = 30;        // the first steps, where everyone plans for 
 struct Fight {
     int64_t steps = 0;
     int standing[2] = {0, 0};
+    int left[2] = {0, 0};    // walked off the map
+    int fallen[2] = {0, 0};  // down, dead or gone without walking off
     int downs = 0;
     int shots = 0;
     int64_t gunmen = 0;      // samples of a gunman standing still with an enemy known
@@ -67,7 +70,11 @@ void look(Sim& sim, Fight& out, std::map<Entity, Seen>& seen) {
         ++out.samples;
         ++out.roles[static_cast<int>(f.role)];
         out.fallingBack += f.fallingBack ? 1 : 0;
-        if (f.walk == 0 || reg.any_of<KnockedDown, Staggered>(e)) {
+        // Standing to finish a shot or a burst before it goes on is no trouble (long guns take 3 s to aim, a minigun 5 s to
+        // empty): only one that isn't shooting counts as stuck.
+        const Shooter* gun = reg.try_get<Shooter>(e);
+        const bool shooting = gun != nullptr && (gun->phase == ShotPhase::Aiming || gun->phase == ShotPhase::Firing);
+        if (f.walk == 0 || shooting || reg.any_of<KnockedDown, Staggered>(e)) {
             seen.erase(e);
         } else {
             Seen& s = seen[e];
@@ -119,7 +126,7 @@ double dearestSecond(const std::vector<float>& stepMs) {
 
 }  // namespace
 
-int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps, double budgetMs, std::shared_ptr<const DefDatabase> defs) {
+int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int commanders, const std::string& style, bool orders, int maxSteps, double budgetMs, std::shared_ptr<const DefDatabase> defs) {
     using Clock = std::chrono::steady_clock;
     std::vector<float> all;
     StepProfile profile;
@@ -148,18 +155,35 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
                 }
             }
         }
+        // Whose raid has a commander (bit 1 the first side, bit 2 the second).
+        for (int side = 0; side < 2; ++side) {
+            if ((commanders & (1 << side)) == 0) {
+                CommanderCommand off;
+                off.action = CommanderAction::RaidsOff;
+                off.side = sim.raids().factionId(counts.factions[side]);
+                sim.submit(off);
+            }
+        }
         if (commanded) {
             // The west side is the player's: drafted colonists sent at the enemy in one attack-move (docs/design/squads.md).
             for (const Entity e : sides[0]) {
                 sim.submit(SetFactionCommand{e, kPlayerFaction});
             }
-            SquadCommand on;
-            on.action = SquadAction::Enable;
-            sim.submit(on);
-            SquadCommand go;
-            go.pawns = sides[0];
-            go.cell = counts.centre[1];
-            sim.submit(go);
+            if ((commanders & 1) != 0) {
+                CommanderCommand go;
+                go.pawns = sides[0];
+                go.cell = counts.centre[1];
+                go.style = style;
+                sim.submit(go);
+            } else {
+                SquadCommand on;
+                on.action = SquadAction::Enable;
+                sim.submit(on);
+                SquadCommand go;
+                go.pawns = sides[0];
+                go.cell = counts.centre[1];
+                sim.submit(go);
+            }
         }
         Fight fight;
         std::map<Entity, Seen> seen;
@@ -199,6 +223,14 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
                     return 2;
                 }
                 fight.downs += e.type == EventType::PawnDowned ? 1 : 0;
+                if (e.type == EventType::PawnLeftMap) {
+                    for (int side = 0; side < 2; ++side) {
+                        fight.left[side] += std::find(sides[side].begin(), sides[side].end(), e.thing) != sides[side].end() ? 1 : 0;
+                    }
+                }
+                if (orders && e.type == EventType::ArmyOrder) {
+                    std::printf("     %5.1f s  raid %u: %s (%d on their feet)\n", static_cast<double>(i) / 30.0, e.squad, e.message.c_str(), e.count);
+                }
             }
             fight.steps = i + 1;
             if (i % kSampleEvery == 0) {
@@ -214,6 +246,15 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
             }
         }
         sim.setProfile(nullptr);
+        for (int side = 0; side < 2; ++side) {
+            fight.fallen[side] = static_cast<int>(sides[side].size()) - fight.standing[side] - fight.left[side];
+            sum.fallen[side] += fight.fallen[side];
+        }
+        const CommanderSystem::Stats& orderStats = sim.commander().stats();
+        std::printf("     fallen %d v %d, left the map %d v %d; commander: %llu armies, helped %llu, committed %llu, rejoined %llu, pulled out %llu\n",
+                    fight.fallen[0], fight.fallen[1], fight.left[0], fight.left[1], static_cast<unsigned long long>(orderStats.armies),
+                    static_cast<unsigned long long>(orderStats.helped), static_cast<unsigned long long>(orderStats.committed),
+                    static_cast<unsigned long long>(orderStats.rejoined), static_cast<unsigned long long>(orderStats.pulledOut));
         double total = 0.0;
         for (const float v : stepMs) {
             total += v;
@@ -266,11 +307,11 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int maxSteps
     for (size_t i = 0; i < rows.size() && i < 10; ++i) {
         std::printf(" %s %.3f", rows[i].second, rows[i].first);
     }
-    std::printf("\n{\"battle\":{\"perSide\":%d,\"commanded\":%s,\"seeds\":%d,\"avgMs\":%.3f,\"peakSecondMs\":%.2f,\"p99Ms\":%.2f,\"worstMs\":%.2f,\"wins\":[%d,%d],\"meanSteps\":%.0f,"
+    std::printf("\n{\"battle\":{\"perSide\":%d,\"commanded\":%s,\"seeds\":%d,\"avgMs\":%.3f,\"peakSecondMs\":%.2f,\"p99Ms\":%.2f,\"worstMs\":%.2f,\"wins\":[%d,%d],\"fallen\":[%d,%d],\"meanSteps\":%.0f,"
                 "\"downs\":%d,\"shots\":%d,\"coverPercent\":%.1f,\"shotPercent\":%.1f,\"suppress\":%.1f,\"flank\":%.1f,\"push\":%.1f,"
                 "\"fallBack\":%.1f,\"stuck\":%d}}\n",
                 perSide, commanded ? "true" : "false", seeds, avg, peak, all.empty() ? 0.0 : static_cast<double>(all[all.size() * 99 / 100]),
-                all.empty() ? 0.0 : static_cast<double>(all.back()), wins[0], wins[1], static_cast<double>(sum.steps) / std::max(1, seeds),
+                all.empty() ? 0.0 : static_cast<double>(all.back()), wins[0], wins[1], sum.fallen[0], sum.fallen[1], static_cast<double>(sum.steps) / std::max(1, seeds),
                 sum.downs, sum.shots, percent(sum.covered, sum.gunmen), percent(sum.canFire, sum.gunmen), percent(sum.roles[1], sum.samples),
                 percent(sum.roles[2], sum.samples), percent(sum.roles[3], sum.samples), percent(sum.fallingBack, sum.samples), sum.stuck);
     if (budgetMs > 0.0 && avg > budgetMs) {

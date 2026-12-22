@@ -57,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
         return "Assault";
+    } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
+        return "Commander";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
         return "Squad";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
@@ -433,6 +435,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SlaveEmancipated: return "SlaveEmancipated";
         case EventType::RaidArrived: return "RaidArrived";
         case EventType::SquadChanged: return "SquadChanged";
+        case EventType::ArmyOrder: return "ArmyOrder";
         case EventType::AlarmChanged: return "AlarmChanged";
         case EventType::PawnLeftMap: return "PawnLeftMap";
         case EventType::DropPodLanded: return "DropPodLanded";
