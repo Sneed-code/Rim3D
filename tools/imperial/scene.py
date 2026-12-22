@@ -236,12 +236,10 @@ def put(me, m, name="x"):
     return o
 
 
-def gun(name, m, yaw=0.0, pitch=0.0, recoil=()):
-    if name not in CACHE:
-        CACHE[name] = {p: (k.mesh() if k.f else None, piv, par, k.tris()) for p, (k, piv, par) in ship.GUNS[name]().items()}
-    parts = CACHE[name]
+def gun_places(parts, m, yaw=0.0, pitch=0.0, recoil=()):
+    """World place of every part of a gun turned so. parts: {part: (.., pivot, parent, ..)}"""
     world = {}
-    for p, (me, piv, par, _) in parts.items():
+    for p, (_, piv, par, *_) in parts.items():
         w = (world[par] if par is not None else m) @ T(*piv)
         if p == "Yaw":
             w = w @ R(0, 0, yaw)
@@ -251,8 +249,16 @@ def gun(name, m, yaw=0.0, pitch=0.0, recoil=()):
             i = int(p[6:]) - 1
             w = w @ T(0, recoil[i] if i < len(recoil) else 0, 0)
         world[p] = w
+    return world
+
+
+def gun(name, m, yaw=0.0, pitch=0.0, recoil=(), tag=None):
+    if name not in CACHE:
+        CACHE[name] = {p: (k.mesh() if k.f else None, piv, par, k.tris()) for p, (k, piv, par) in ship.GUNS[name]().items()}
+    world = gun_places(CACHE[name], m, yaw, pitch, recoil)
+    for p, (me, *_) in CACHE[name].items():
         if me:
-            put(me, w, f"{name}_{p}")
+            put(me, world[p], f"{tag or name}|{p}")
     return world
 
 
@@ -274,7 +280,7 @@ def build(aim=None):
             y, p = (-20 if tag.endswith("Port") else 20), 3
         if tag.startswith("Shoulder"):
             y, p = (14 if tag.endswith("Port") else -14), 5
-        gun(n, m, y, p)
+        gun(n, m, y, p, tag=tag)
     return d
 
 
@@ -469,7 +475,7 @@ def match_camera(fit):
     return m, 2 * math.atan(1 / f)
 
 
-VIEWS = {"tower": ((52, 66, 40), (2, 104, 27), 42), "engines": ((74, 205, 26), (12, 172, 3), 48), "port": ((190, 60, 40), (0, 92, 4), 52), "stern": ((95, 300, 70), (6, 120, 4), 38), "under": ((120, -60, -75), (4, 85, 0), 44), "top": ((10, 60, 330), (0, 95, 0), 38),
+VIEWS = {"film1": ((37, 6, 27), (1, 52, 13), 50), "film2": ((56, 88, 26), (11, 115.5, 20), 44), "tower": ((52, 66, 40), (2, 104, 27), 42), "engines": ((74, 205, 26), (12, 172, 3), 48), "port": ((190, 60, 40), (0, 92, 4), 52), "stern": ((95, 300, 70), (6, 120, 4), 38), "under": ((120, -60, -75), (4, 85, 0), 44), "top": ((10, 60, 330), (0, 95, 0), 38),
          "hangar": ((40, 40, 8), (12, 55, 5), 50), "bridge": ((48, 62, 42), (2, 106, 25), 45), "bowside": ((62, -26, 22), (9, 22, 5), 48), "deck": ((22, -8, 30), (0, 48, 14), 55)}
 
 
@@ -665,6 +671,8 @@ def main():
     r.filepath = a.out
     if a.save:
         bpy.ops.wm.save_as_mainfile(filepath=a.save)
+    if a.save:
+        return
     bpy.ops.render.render(write_still=True)
     print("done", a.out, round(time.time() - t0), "s", flush=True)
 

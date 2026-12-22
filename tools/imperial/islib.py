@@ -94,6 +94,7 @@ class Kit:
         self.M = Matrix.Identity(4)
         self.rng = random.Random(seed or name)
         self.v, self.f, self.m, self.uv, self.col, self.sm, self.pl = [], [], [], [], [], [], []
+        self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
         self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
@@ -126,7 +127,7 @@ class Kit:
                 self.uv.append(uvs[k][::-1] if flip else uvs[k])
                 continue
             n = newell(P)
-            s = 1 / TILE.get(m, 6.0)
+            s = self.fine / TILE.get(m, 6.0)
             if abs(n.z) > .85:
                 self.uv.append([(p.x * s + uvo[0], p.y * s + uvo[1]) for p in P])
             else:

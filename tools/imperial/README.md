@@ -1,0 +1,17 @@
+# The imperial ship's scripts
+
+Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by script; models, sheets and films are not in Git.
+
+| Script | What it does |
+|---|---|
+| `islib.py`, `ornaments.py` | the kit: plates, pipes, windows, machinery; crowns, scrolls, sun shields, name boards |
+| `guns.py`, `ship.py`, `inside.py` | the guns, the outside, the rooms |
+| `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005 |
+| `make_detail.py` | the shared plate detail and wear sheets |
+| `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
+| `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |
+| `scene.py` | pictures of the outside; `--city` lays it at true size for the Thalassa views, `--save` keeps the .blend |
+| `inside.py <sheets> <out.png> --room hangar\|corridor\|bridge [--view 2]` | pictures of the rooms |
+| `film_dump.cpp`, `film.py`, `film_fx.py` | the film: the sim plays the fight, Blender draws what moves, fire and sound are laid on |
+
+Engine fire frames: `tools/fire_sim_preview.cpp` writes `jet.rgba`.

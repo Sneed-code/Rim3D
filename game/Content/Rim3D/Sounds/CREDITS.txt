@@ -42,3 +42,6 @@ cues/TechShotgun_*/, cues/Drone_*/, cues/Flame_Spray/, cues/Scorcher_Ignite/ (1-
 
 == Voice_TestSpeech (a line read aloud, for testing lip sync) ==
 cues/Voice_TestSpeech/1.wav | first 7.9 s of LibriSpeech utterance 5703-47212-0000 (a LibriVox volunteer reading a public-domain book) | LibriSpeech ASR corpus, V. Panayotov, G. Chen, D. Povey, S. Khudanpur | CC BY 4.0 | https://www.openslr.org/12  (file from https://github.com/librosa/data, audio/5703-47212-0000.ogg)
+
+== Imperial ship (IS_*) ==
+cues/IS_Shot_*/, cues/IS_Reload/, cues/IS_Turret_Turn/, cues/IS_Engine_Loop/ | layered from recordings and synthesis by tools/imperial/make_sounds.py | freesound.org sound numbers: howitzer 486030, boom 853281, artillery 441373, howshot 161343, autocannon 854186, motor 325808, thunder 744722, energy 369516, diesel 850572 | CC0 | https://freesound.org
