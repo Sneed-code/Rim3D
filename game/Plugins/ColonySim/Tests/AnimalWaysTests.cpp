@@ -1,12 +1,18 @@
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Breeding.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Husbandry.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mood.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -415,6 +421,98 @@ TEST_CASE("Animal ways: every animal looks like itself, always the same") {
     WAYS_REQUIRE(view != nullptr);
     CHECK(view->animalLook.scale == sim->animals().look(boar, view->sex == 1).scale);
     CHECK(view->animalLook.scale != 1.0f);
+}
+
+namespace {
+
+// A tame grown dog or cat that wants to be petted as soon as it may, and a colonist a few metres off.
+struct WaysPetScene {
+    std::unique_ptr<Sim> sim;
+    Entity pet = kNoEntity;
+    Entity person = kNoEntity;
+    int visits = 0;
+
+    explicit WaysPetScene(const char* kind) : sim(waysSim(10)) {
+        person = waysSpawn(*sim, "Human", 68, 60);
+        pet = waysSpawn(*sim, kind, 60, 60);
+        if (person == kNoEntity || pet == kNoEntity) {
+            return;
+        }
+        entt::registry& reg = sim->things().registry();
+        (void)reg.get_or_emplace<Colonist>(person);
+        sim->jobs().addWorker(person);
+        reg.emplace_or_replace<Faction>(person, Faction{kPlayerFaction});
+        reg.emplace_or_replace<Faction>(pet, Faction{kPlayerFaction});
+        Animal& a = reg.get<Animal>(pet);
+        a.wild = false;
+        a.bornAt = -400 * kSecondsPerDay;
+        AnimalCare* care = sim->husbandry().careFor(pet);
+        care->hasHome = true;
+        care->home = CellPos{60, 60, 0};
+    }
+    // Steps until the pet is in `mode`; both are kept fed.
+    bool runUntil(AnimalMode mode, int64_t most) {
+        for (int64_t i = 0; i < most; ++i) {
+            if (i % 600 == 0) {
+                sim->animals().addFood(pet, 50.0f);
+                Needs& needs = sim->things().registry().get<Needs>(person);
+                needs.food = 1.0f;
+                needs.rest = 1.0f;
+            }
+            sim->step();
+            for (const Event& e : sim->events()) {
+                visits += e.type == EventType::AnimalNuzzled ? 1 : 0;
+            }
+            if (waysAnimal(*sim, pet).mode == mode) {
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("Animal ways: a tame dog or cat comes to a colonist to be petted, and it cheers them up") {
+    for (const char* kind : {"Husky", "LabradorRetriever", "GermanShepherd", "ShibaInu", "Cat"}) {
+        CAPTURE(kind);
+        WaysPetScene s(kind);
+        WAYS_REQUIRE((s.pet != kNoEntity && s.person != kNoEntity));
+        WAYS_REQUIRE(s.runUntil(AnimalMode::Petted, 5 * kSecondsPerDay));
+        CHECK(s.visits == 1);
+        CHECK(waysApart(*s.sim, s.pet, s.person) < 1.7f);
+        CHECK(!s.sim->animals().hostile(s.pet));
+        const Mood& mood = s.sim->things().registry().get<Mood>(s.person);
+        CHECK(std::any_of(mood.memories.begin(), mood.memories.end(), [](const Memory& m) { return m.def == "Nuzzled"; }));
+        // It is over in a few minutes, and the animal goes back to its own ways.
+        WAYS_REQUIRE((s.runUntil(AnimalMode::Idle, 600) || s.runUntil(AnimalMode::Wander, 600)));
+        CHECK(waysAnimal(*s.sim, s.pet).enemy == kNoEntity);
+    }
+}
+
+TEST_CASE("Animal ways: a visit to be petted is saved, and cows and wild cats don't make one") {
+    WaysPetScene s("Husky");
+    WAYS_REQUIRE((s.pet != kNoEntity && s.person != kNoEntity));
+    for (const AnimalMode mode : {AnimalMode::Nuzzle, AnimalMode::Petted}) {
+        WAYS_REQUIRE(s.runUntil(mode, 5 * kSecondsPerDay));
+        SaveLoadResult loaded = loadSim(saveSim(*s.sim), waysDefs());
+        Sim* second = loaded.sim.get();
+        WAYS_REQUIRE(second != nullptr);
+        CHECK(waysAnimal(*second, s.pet).mode == mode);
+        CHECK(s.sim->stateHash() == second->stateHash());
+        for (int i = 0; i < 300; ++i) {
+            second->step();
+            s.sim->step();
+        }
+        CHECK(s.sim->stateHash() == second->stateHash());
+    }
+    WaysPetScene cow("Cow");
+    WAYS_REQUIRE((cow.pet != kNoEntity && cow.person != kNoEntity));
+    CHECK(!cow.runUntil(AnimalMode::Nuzzle, kSecondsPerDay));
+    WaysPetScene stray("Cat");
+    WAYS_REQUIRE((stray.pet != kNoEntity && stray.person != kNoEntity));
+    waysAnimal(*stray.sim, stray.pet).wild = true;
+    CHECK(!stray.runUntil(AnimalMode::Nuzzle, kSecondsPerDay));
 }
 
 TEST_CASE("Animal ways: a save in the middle of it all plays on the same") {

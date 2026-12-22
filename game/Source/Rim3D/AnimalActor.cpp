@@ -324,6 +324,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Stunned: Clip = ExtraClip(TEXT("Stunned")) ? ExtraClip(TEXT("Stunned")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Trot: Clip = ExtraClip(TEXT("Trot")) ? ExtraClip(TEXT("Trot")) : Model.Walk.Get(); break;
 			case ESimAnimalPose::Rest: Clip = ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Sit: Clip = ExtraClip(TEXT("Sit")) ? ExtraClip(TEXT("Sit")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::Petted: Clip = ExtraClip(TEXT("Petted")) ? ExtraClip(TEXT("Petted")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Sleep: Clip = ExtraClip(TEXT("Sleep")) ? ExtraClip(TEXT("Sleep")) : ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::LieDown:
 			case ESimAnimalPose::WakeUp:
@@ -360,8 +362,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			Single->SetPosition(FMath::FRand() * Clip->GetPlayLength(), false);
 		}
 	}
-	// A real sleep clip breathes at its own pace; an idle or a rest standing in for one is slowed right down.
-	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep && !Model.Extra.Contains(TEXT("Sleep")) ? 0.15f : PlayRate);
+	// A real sleeping clip breathes at its own pace; a borrowed one is slowed down until it looks like sleep.
+	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep && !ExtraClip(TEXT("Sleep")) ? 0.15f : PlayRate);
 }
 
 void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
@@ -398,7 +400,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	// An animal with its head up (or drinking, roaring, biting) turns on the spot to what the sim has it face.
 	else if (Now.lifeStage >= 0 && !Now.dead && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f &&
 		(Now.animalMode == static_cast<int>(colony::AnimalMode::Alert) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink) ||
-			Now.animalMode == static_cast<int>(colony::AnimalMode::Roar) || Now.animalMode == static_cast<int>(colony::AnimalMode::Fight)))
+			Now.animalMode == static_cast<int>(colony::AnimalMode::Roar) || Now.animalMode == static_cast<int>(colony::AnimalMode::Fight) ||
+			Now.animalMode == static_cast<int>(colony::AnimalMode::Petted)))
 	{
 		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
@@ -774,6 +777,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Rest))
 	{
 		SetPose(ESimAnimalPose::Rest, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Petted))
+	{
+		SetPose(ESimAnimalPose::Petted, 1.0f);
+	}
+	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Idle) && ExtraClip(TEXT("Sit")) &&
+		!Now.fighting && !Now.downed && Now.meleePhase == colony::MeleePhase::None && PetSits(DeltaTime * static_cast<float>(FMath::Max(Speed, 1))))
+	{
+		SetPose(ESimAnimalPose::Sit, 1.0f);  // a dog or cat with nothing to do sits down for a while
 	}
 	else if (Before && Now.food > Before->food + 1.0e-5f)
 	{
@@ -2170,6 +2182,23 @@ void ASimAnimalActor::StopCarcassRagdoll()
 		WreckFloor->DestroyComponent();
 		WreckFloor = nullptr;
 	}
+}
+
+bool ASimAnimalActor::PetSits(float Seconds)
+{
+	if (Pose != ESimAnimalPose::Sit && Pose != ESimAnimalPose::Idle)
+	{
+		// It just came to a stop (or woke, or was petted): it stands first.
+		bPetSitting = false;
+		PetSitLeft = FMath::FRandRange(1.5f, 5.0f);
+	}
+	PetSitLeft -= Seconds;
+	if (PetSitLeft <= 0.0f)
+	{
+		bPetSitting = !bPetSitting;
+		PetSitLeft = bPetSitting ? FMath::FRandRange(8.0f, 25.0f) : FMath::FRandRange(4.0f, 12.0f);
+	}
+	return bPetSitting;
 }
 
 UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const

@@ -167,6 +167,9 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         share("stalkSpeed", rules_.stalkSpeed);
         share("packRange", rules_.packRange);
         share("packPrey", rules_.packPrey);
+        whole("nuzzleRange", rules_.nuzzleRange);
+        whole("nuzzleWalkSeconds", rules_.nuzzleWalkSeconds);
+        whole("pettedSeconds", rules_.pettedSeconds);
         whole("drinkEvery", rules_.drinkEvery);
         whole("drinkSeconds", rules_.drinkSeconds);
         whole("drinkRadius", rules_.drinkRadius);
@@ -232,6 +235,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
         k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
+        k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
         if (def.has("burrow")) {
             k.burrower = true;
             k.diveSteps = std::max(1, static_cast<int>(def.number("burrow.diveSteps", k.diveSteps)));
