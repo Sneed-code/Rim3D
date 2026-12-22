@@ -300,8 +300,9 @@ TEST_CASE("Deep: a deep drill is only worked with deposit in reach, and a miner'
         for (int i = 0; i < 600 && deepItemCount(sim, "Steel") == 0; ++i) {
             sim.step();
         }
-        // RimWorld's yield curve: 60% at level 0, 100% at 8, 113% at 20. The cell loses the whole portion.
-        const int expected = level == 0 ? 27 : (level == 8 ? 45 : 51);
+        // Mining yield 1 + 2.5% a level (sneed 2026-12-15): 100% at level 0, 120% at 8, 150% at 20. The cell loses the
+        // whole portion.
+        const int expected = level == 0 ? 45 : (level == 8 ? 54 : 68);
         CHECK(deepItemCount(sim, "Steel") == expected);
         CHECK(sim.deepResources().totalUnits() == before - 45);
         CHECK(sim.deepResources().portions() == 1);

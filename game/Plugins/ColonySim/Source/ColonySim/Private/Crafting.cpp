@@ -31,6 +31,11 @@ CraftingSystem::CraftingSystem(Things& things, ApparelSystem& apparel, const Zon
             }
             chances_.push_back(std::move(row));
         }
+        // The best quality a skill level can make (sneed 2026-12-15): [level, quality] rows, from the lowest level up.
+        for (size_t i = 0; i < rules->count("qualityCapBySkill"); ++i) {
+            const std::string row = "qualityCapBySkill." + std::to_string(i);
+            caps_.emplace_back(static_cast<int>(rules->numberAt(row.c_str(), 0)), static_cast<int>(rules->numberAt(row.c_str(), 1)));
+        }
     }
     if (chances_.empty()) {
         chances_.push_back({0.0, 0.0, 1.0, 0.0, 0.0, 0.0});  // no table: everything is normal
@@ -54,7 +59,20 @@ int CraftingSystem::rollQuality(int skillLevel, int shift) {
             break;
         }
     }
-    return std::clamp(level + shift, 0, kQualityLevels - 1);
+    return std::clamp(level + shift, 0, qualityCap(skillLevel));
+}
+
+int CraftingSystem::qualityCap(int skillLevel) const {
+    int cap = kQualityLevels - 1;
+    if (!caps_.empty()) {
+        cap = 0;
+        for (const auto& [from, quality] : caps_) {
+            if (skillLevel >= from) {
+                cap = quality;
+            }
+        }
+    }
+    return std::clamp(cap, 0, kQualityLevels - 1);
 }
 
 bool CraftingSystem::hasQuality(DefId item) const {
