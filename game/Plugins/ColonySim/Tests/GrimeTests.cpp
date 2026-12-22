@@ -361,3 +361,19 @@ TEST_CASE("Filth: blood on the ground is gone 5 minutes 40 after it last landed,
     GRIME_REQUIRE(loaded.sim != nullptr);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
 }
+
+TEST_CASE("Filth: what drops in the first step after a load is as old as it would have been without") {
+    // A fire's ash fell in that step and its age was not known, so the loaded game drifted off (soak, 384 seed 12 day 1).
+    auto sim = grimeTestSim();
+    for (int i = 0; i < 3; ++i) {
+        sim->step();
+    }
+    SaveLoadResult loaded = loadSim(saveSim(*sim), grimeTestDefs());
+    GRIME_REQUIRE(loaded.sim != nullptr);
+    for (Sim* s : {sim.get(), loaded.sim.get()}) {
+        s->submit(AddFilthCommand{CellPos{14, 10, 0}, "Ash", 1});
+        s->step();
+        CHECK(!s->filth().at(CellPos{14, 10, 0}).empty());
+    }
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
