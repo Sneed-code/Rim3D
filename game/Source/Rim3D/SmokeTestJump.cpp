@@ -12,21 +12,25 @@
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SmokePopMeter.h"
 
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 namespace
 {
 	const FVector JumpSmokeOrigin(-1750000.0, 0.0, 0.0);
 
-	/** The most the hips may move up or down in one frame of Seconds after the landing (cm): 6 cm at 30 frames a second
-	 *  or faster, and the same speed (180 cm/s) over a longer frame. A busy PC runs the smoke at 8 to 15 frames a second,
-	 *  and an honest settle then covers more than 6 cm in one frame (the parkour smoke's pops had the same cause, 12-08). */
-	double JumpSmokeAllowedPelvisStep(double Seconds)
-	{
-		return FMath::Max(6.0, 180.0 * Seconds);
-	}
+	/** The fastest the hips may go up or down after a landing (cm/s). They reach the ground at 290 cm/s (a 45 cm jump) and
+	 *  the knees take that up over the next 0.1 to 0.2 s; the sample's own landings peak at 330 to 360. */
+	constexpr double JumpSmokeHipsFastest = 450.0;
+	/** The knees must have taken up half of the landing's sink this soon after the touchdown (s, plus one frame): the
+	 *  sample's do in 0.06 s. A landing clip played from the wrong moment stands on straight legs for 0.1 s and then drops
+	 *  (PC 2026-12-19: 0.12 s, then 20 cm in three frames). */
+	constexpr double JumpSmokeHalfSunkBy = 0.08;
 
 	struct FJumpSmokeState
 	{
@@ -44,8 +48,9 @@ namespace
 		double MinFootInAir = 1.0e9;    // below nought: the feet went into the ground
 		double MaxPelvisSpeedAfter = 0.0;  // the hips' fastest up or down in the 0.6 s after the touchdown (cm/s)
 		double MaxPelvisStepAfter = 0.0;   // their biggest one-frame move up or down then (cm)
-		double WorstPelvisShareAfter = 0.0;  // the worst of those against what its frame's length allowed (over 1: a glitch)
-		double WorstPelvisSecondsAfter = 0.0;  // that frame's length (s)
+		FSmokePopMeter Pops;               // hips, head and feet from the jump to a second after the touchdown
+		float LastDelta = 0.0f;            // the frame before's length (s)
+		TArray<FVector> HipsAfter;         // seconds after the touchdown, the hips over the ground (cm), the frame's length (s), for 0.6 s
 		double MaxHeight = 0.0;
 		double LastPelvisZ = 0.0;
 		bool bHavePelvis = false;
@@ -62,7 +67,8 @@ namespace
 			Age = 0.0f;
 			JumpAt = LandedAt = -1.0f;
 			FootAtTouchdown = MaxFootLastTenth = MaxPelvisSpeedAfter = MaxPelvisStepAfter = MaxHeight = 0.0;
-			WorstPelvisShareAfter = WorstPelvisSecondsAfter = 0.0;
+			Pops.Reset();
+			HipsAfter.Reset();
 			MinFootInAir = 1.0e9;
 			bHavePelvis = false;
 			LowAfter = 1.0e9;
@@ -101,6 +107,11 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			return;
 		}
 		const float Delta = GetWorld()->GetDeltaSeconds();
+		// This runs before the pawns move for the frame: what shows now was moved by the frame before, over its length. (The
+		// landing's picture makes a 90 ms frame; its move used to be held against the 9 ms frame after it, "37 cm in one
+		// frame" of an honest walk, PC 2026-12-19.)
+		const float Moved = State->LastDelta;
+		State->LastDelta = Delta;
 		State->Age += Delta;
 		const double Foot = LowerFoot(*A);
 		const double Pelvis = A->GetBody() ? A->GetBody()->GetSocketLocation(TEXT("pelvis")).Z : 0.0;
@@ -126,6 +137,14 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		}
 		const double Above = Foot - State->GroundZ;
 		const bool bJumping = A->IsJumping();
+		if (Moved > 0.05f || Moved <= 0.0f)
+		{
+			State->Pops.Break();
+		}
+		else if (!State->bLanded || State->Age - State->LandedAt <= 1.0f)
+		{
+			State->Pops.AddTimed(A->GetBody(), State->Age, Moved);
+		}
 		if (bJumping)
 		{
 			State->MaxHeight = FMath::Max(State->MaxHeight, static_cast<double>(A->GetJumpHeight()));
@@ -152,17 +171,12 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			}
 		}
 		State->bWasJumping = bJumping;
-		if (State->bLanded && State->Age - State->LandedAt <= 0.6f && State->bHavePelvis && Delta > 0.0f)
+		if (State->bLanded && State->Age - State->LandedAt <= 0.6f && State->bHavePelvis && Moved > 0.0f)
 		{
 			const double Step = FMath::Abs(Pelvis - State->LastPelvisZ);
 			State->MaxPelvisStepAfter = FMath::Max(State->MaxPelvisStepAfter, Step);
-			const double Share = Step / JumpSmokeAllowedPelvisStep(Delta);
-			if (Share > State->WorstPelvisShareAfter)
-			{
-				State->WorstPelvisShareAfter = Share;
-				State->WorstPelvisSecondsAfter = Delta;
-			}
-			State->MaxPelvisSpeedAfter = FMath::Max(State->MaxPelvisSpeedAfter, Step / Delta);
+			State->MaxPelvisSpeedAfter = FMath::Max(State->MaxPelvisSpeedAfter, Step / Moved);
+			State->HipsAfter.Add(FVector(State->Age - State->LandedAt, Pelvis - State->GroundZ, Moved));
 		}
 		if (State->bLanded && State->Age - State->LandedAt <= 1.6f)
 		{
@@ -197,6 +211,26 @@ void USmokeTestSubsystem::BuildJumpPhases()
 									   "lowest in the air %.1f cm; hips after: fastest %.0f cm/s, biggest frame %.1f cm, second dip %.1f cm"),
 			Name, A ? *A->GetLastJumpTiming() : TEXT("?"), State->MaxHeight, State->FootAtTouchdown, State->MaxFootLastTenth, State->MinFootInAir,
 			State->MaxPelvisSpeedAfter, State->MaxPelvisStepAfter, State->SecondDip));
+		// When the knees had taken up half of the sink after the touchdown.
+		double Lowest = State->HipsAfter.Num() > 0 ? State->HipsAfter[0].Y : 0.0;
+		for (const FVector& At : State->HipsAfter)
+		{
+			Lowest = FMath::Min(Lowest, At.Y);
+		}
+		const double Sink = State->HipsAfter.Num() > 0 ? State->HipsAfter[0].Y - Lowest : 0.0;
+		double HalfSunkAt = 0.0;
+		double LongestFrame = 0.0;  // on the way there
+		for (const FVector& At : State->HipsAfter)
+		{
+			LongestFrame = FMath::Max(LongestFrame, At.Z);
+			if (At.Y <= Lowest + 0.5 * Sink)
+			{
+				HalfSunkAt = At.X;
+				break;
+			}
+		}
+		Notes.Add(FString::Printf(TEXT("%s: the hips sink %.1f cm, half of it %.3f s after the touchdown (longest frame then %.0f ms); %s"), Name, Sink, HalfSunkAt,
+			LongestFrame * 1000.0, *State->Pops.Describe()));
 		// Only standing: walking and running hips bob with every stride anyway.
 		if (State->SecondDip > 3.0 && FCString::Strcmp(Name, TEXT("jump_stand")) == 0)
 		{
@@ -217,19 +251,21 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		{
 			Fail(FString::Printf(TEXT("%s: a foot went %.1f cm into the ground in the jump"), Name, -State->MinFootInAir));
 		}
-		// No snap after it (the glitch): the hips settle, they don't jump. Switch jumpSlowFrames off: the old flat 6 cm.
-		if (SmokeSwitch(TEXT("jumpSlowFrames")))
+		// The knees take the weight at once: a body that lands on straight legs and drops a moment later is the glitch.
+		if (Sink > 6.0 && HalfSunkAt > JumpSmokeHalfSunkBy + LongestFrame)
 		{
-			if (State->WorstPelvisShareAfter > 1.0)
-			{
-				Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one %.0f ms frame after the landing (a glitch; %.1f cm allowed)"), Name,
-					State->WorstPelvisShareAfter * JumpSmokeAllowedPelvisStep(State->WorstPelvisSecondsAfter), State->WorstPelvisSecondsAfter * 1000.0,
-					JumpSmokeAllowedPelvisStep(State->WorstPelvisSecondsAfter)));
-			}
+			Fail(FString::Printf(TEXT("%s: the body landed on straight legs and sank %.1f cm only %.2f s later (a second landing)"), Name, Sink, HalfSunkAt));
 		}
-		else if (State->MaxPelvisStepAfter > 6.0)
+		// No snap (the hips jumped, a foot jumped): nothing far off the line its own speed takes it, and no faster than a
+		// landing is. A flat 6 cm a frame, the check until 2026-12-22, is the landing's own speed at 50 frames a second.
+		if (State->Pops.Broken())
 		{
-			Fail(FString::Printf(TEXT("%s: the hips jumped %.1f cm in one frame after the landing (a glitch)"), Name, State->MaxPelvisStepAfter));
+			Fail(FString::Printf(TEXT("%s: %s jumped %.1f cm off its line in one frame at %.2f s (a glitch)"), Name, *State->Pops.WorstBone.ToString(),
+				State->Pops.WorstMiss, State->Pops.WorstAt));
+		}
+		if (State->MaxPelvisSpeedAfter > JumpSmokeHipsFastest)
+		{
+			Fail(FString::Printf(TEXT("%s: the hips went %.0f cm/s after the landing (a glitch; %.0f allowed)"), Name, State->MaxPelvisSpeedAfter, JumpSmokeHipsFastest));
 		}
 	};
 
@@ -264,6 +300,18 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		}
 		B->SetSpeed(1);
 		State->Me = P->FindProtagonist();
+		// The other colonists start in a ring round the protagonist: one stood in the run line and stopped the run and the
+		// sprint, which jumped standing (PC test 4 2026-12-12: both played the standing landing). The protagonist alone.
+		if (const colony::Sim* Sim = B->GetSim())
+		{
+			for (const auto [E, C] : Sim->things().registry().view<const colony::Colonist>().each())
+			{
+				if (!C.protagonist && E != State->Me)
+				{
+					B->Submit(colony::DestroyThingCommand{E});
+				}
+			}
+		}
 		B->StepOnce();
 		if (State->Me == colony::kNoEntity || !P->EnterDirectMode(State->Me))
 		{
@@ -296,8 +344,9 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		Jump.Name = Kind.Name;
 		Jump.WarmupSeconds = 0.1f;
 		Jump.MeasureSeconds = 4.0f;
-		// The picture just after the touchdown (the jump goes up 1.5 s in and lands about 0.65 s later).
-		Jump.ScreenshotAt = 2.2f;
+		// The picture once the landing is measured (the jump goes up 1.5 s in and lands 0.65 to 0.9 s later): taking it makes
+		// one frame of 90 to 280 ms, which hid the landing it was in the middle of.
+		Jump.ScreenshotAt = 3.1f;
 		const FJumpKind K = Kind;
 		Jump.Setup = [=, this]()
 		{

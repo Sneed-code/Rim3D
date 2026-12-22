@@ -304,6 +304,22 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   2.5 cm. Step 16 adds close pictures at the ready from the right side and the front left (`hold_<Gun>_3p_ready_side`,
   `_ready_front`); the close-ups are taken without the HUD.
 
+- **The gun and the arms are drawn from the same pose (2026-12-22).** The weapon is placed in `WeaponDrawSubsystem::Tick`,
+  before the frame's pose is made, on last frame's hand: attached to `hand_r`, it then moved a second time with that hand,
+  so a gun being raised ran one frame ahead of the arms (10 to 50 cm at 14 fps). `OnHandsFinal` now puts a pinned gun at
+  the solved main hand's goal once the mesh's bones are final. `GetDrawnGun` gives the gun as that pose drew it and
+  `UMakeHumanAnimInstance::GetSolvedAlpha` how much of its goal an arm took in it; the smoke measures with these two, so
+  the check is the same at any frame rate and has no slow-frame allowance.
+- **Seventeen big guns moved clear of the arms (2026-12-22).** With the frame lag out of the way the rest of the failures were
+  real: the stock or receiver of the big guns sat where the forearm or upper arm has to be. Their `hold.places` were
+  searched offline with the game's own solver (`ArmPose.cpp`), the guns' real shapes and the body's shoulder width,
+  over view turns of 12 degrees each way, for the least move that keeps both arms under 2.5 cm deep, with and without
+  the body pushing the gun out. An aimed gun is never turned off the line of its shot by more than 1.6 degrees; it is moved or
+  rolled instead. Most moved 1 to 10 cm. The big changes: the minigun and the heavy charge blaster rest out in front of
+  the right hip, muzzle down (they no longer fit under the arm); aimed, the heavy charge blaster is held out beside the
+  arm and the needle gun with its butt against the ribs. Coming up to the aim (an eighth of a second) a gun may
+  still brush the forearm for a frame or two; that is what the smoke's 2% is for.
+
 ## Rocket launchers at rest (sneed, 2026-12-01)
 
 sneed: "the rocket launcher was perfect, it was on top of the shoulder; now you made it like the rifles". The arm

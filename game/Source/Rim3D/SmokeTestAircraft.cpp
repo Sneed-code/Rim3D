@@ -401,8 +401,9 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 		{
 			return;
 		}
-		// After a few seconds on the ground (off the drone, the pack's model built), one burst 18 m along +x.
-		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && Me->jumpPackFuel >= 0.99f && FPlatformTime::Seconds() - State->JetStart >= 9.4)
+		// After a few seconds on the ground (off the drone, the pack's model built), one burst 18 m along +x: one only (it
+		// uses half a hundredth of the tank, so asked for down to 0.99 it leapt again and was in the air for the quad's turn).
+		if (Me->riding == 0 && Me->traverse.kind == colony::TraverseKind::None && Me->jumpPackFuel > 0.999f && FPlatformTime::Seconds() - State->JetStart >= 9.4)
 		{
 			Bridge()->Submit(colony::JetJumpCommand{State->Rider, Me->x + 18.0f, Me->y});
 		}
@@ -419,7 +420,8 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 	Jet.Verify = [=, this]()
 	{
 		const colony::ThingView* Me = Bridge()->GetCurrentSnapshot().find(State->Rider);
-		if (!Me || Me->jumpPackFuel < 0.0f || Me->jumpPackFuel > 0.97f)  // one burst of 20 a tank (sneed 2026-12-03)
+		// Fuel is air time since #586 (200 s a tank, sneed 2026-12-07): one 18 m burst uses about 1 s of it.
+		if (!Me || Me->jumpPackFuel < 0.0f || Me->jumpPackFuel > 0.999f)
 		{
 			Fail(FString::Printf(TEXT("aircraft_jet: no burst (tank %.2f full)"), Me ? Me->jumpPackFuel : -1.0f));
 		}
@@ -483,6 +485,15 @@ void USmokeTestSubsystem::BuildAircraftPhases()
 			return;
 		}
 		State->bQuadRode = State->bQuadRode || V->rider == State->Rider;
+		if (V->rider != State->Rider)
+		{
+			// Still coming down from the jump pack's leap (the sim refuses a mount mid-flight): ask again.
+			colony::AircraftCommand Mount;
+			Mount.action = colony::AircraftAction::Mount;
+			Mount.id = State->Quad;
+			Mount.pawn = State->Rider;
+			Bridge()->Submit(Mount);
+		}
 		State->QuadTopSpeed = FMath::Max(State->QuadTopSpeed, FMath::Sqrt(V->vx * V->vx + V->vy * V->vy));
 		float Angle = 0.0f;
 		if (Air()->GetPartAngle(State->Quad, TEXT("WheelBL"), Angle))

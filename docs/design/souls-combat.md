@@ -263,12 +263,25 @@ lunging attack is -6 poise." Numbers: `SoulsRules` `lunge*`, `kinds.Running` (po
 ## The jump's landing (sneed 2026-11-28)
 
 "Whenever I jump the landing is messed up, I float then it glitches." Unreal only (`ASimPawnActor::StartJump`,
-`AdvanceJump`, `StartJumpLanding`): the jump's clips are measured on the fly (`PawnJumpClipTime`, the foot bones): the body
-leaves the ground when the take-off clip's feet push off; the landing clip starts early enough (and at the right moment
-of itself) that its feet touch down exactly as the body reaches the ground (the fall loop's tucked feet were still up
-when the body landed, then snapped down); it plays out standing or briefly when moving, and its legs stay its own through
-the blend back out (the walk's foot locks grabbed the feet half way). Smoke `jump` measures the feet against the ground
-every frame (standing, walking, running, sprinting).
+`AdvanceJump`, `StartJumpLanding`): the jump's clips are measured on the fly from their foot and hip bones. The body
+leaves the ground when the take-off clip's feet push off, and the landing plays out standing or briefly when moving.
+
+**The hips never snap (2026-12-22).** The GASP jump clips fall 4.7 to 7.7 m on their root, which is locked and so never
+drawn. The old measuring read "the feet touch down" with that fall missing and started the landing clip a tenth of a
+second too late in itself, with the knees already deep: the hips dropped 6 to 9 cm (walking 37 cm) in one frame just after
+touch-down, at any frame rate. Now:
+
+- `PawnLandingOf(Clip)` finds the touch-down with the root's fall put back, and where in the clip the knees begin to fold.
+- The clip blends in over 0.15 s, begun 0.2 s before the ground (`PawnJumpLandLead`), so it reaches that fold as the feet
+  arrive.
+- `JumpFeetWanted` puts the drawn feet on the ground at touch-down (at most 60 cm of a leg still tucked) and lets go over
+  0.25 s while the clip's own feet take over; the last pose's bones are corrected in the same frame (`OnBonesFinal`).
+- A landing on the move keeps its last 0.3 s instead of being cut off before the knees fold.
+
+Smoke `jump` measures the feet against the ground and every joint's speed, each step counted against the frame that made
+it: hips at most 4.5 m/s, no joint off its line by more than the clips' own hardest step (`SmokePopMeter.h`), and at least
+0.08 s for the first half of the knees' fold.
+
 ## Combos, feet, jumps and gore (sneed 2026-11-28, third round)
 
 - **Combos for fast attacks**: "you attack and if you attack again you attack fast after, right after the breadth of

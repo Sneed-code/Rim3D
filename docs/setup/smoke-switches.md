@@ -15,9 +15,7 @@ strict check. A run with any switch off says so in its notes ("Smoke switches of
 
 | Switch | Smoke | On (new) | Off (old) |
 |---|---|---|---|
-| `jumpSlowFrames` | jump | hips may move 6 cm per frame at 30 fps or faster, the same 180 cm/s over a longer frame | flat 6 cm per frame |
 | `meleeSlowFrames` | melee | swing_blow: 0.13 s, plus how much the frame was longer than 30 fps; swing_flow: a late blow on a frame under 30 fps, late by no more than that frame's steps, is noted, not failed | flat 0.13 s; any late blow fails |
-| `gunrangeSlowFrames` | gunrange | arm-in-gun: on a frame under 30 fps where the arm was solved clear of the gun but the gun was drawn more than 2.5 cm from where it was solved (it moved since), the frame is counted as frame lag and noted, not failed | every such frame counts toward the 2% limit |
 | `fireChunkTiming` | fire | 50 ms per ground chunk, times how busy the PC was (phase mean frame over 50 ms, at least 1) | flat 50 ms |
 | `horizonBuildTiming` | horizon | 8 s first build, times how busy the PC was (phase mean frame over 33 ms, at least 1) | flat 8 s |
 | `levelsMorning` | levels | the clock runs on to 10:00 in one frame | 30 ms of steps a frame for 8.5 s |
@@ -31,6 +29,9 @@ Set-Content "$env:LOCALAPPDATA\Rim3D\SmokeSwitches.json" '{ "meleeSlowFrames": f
 ```
 
 To turn everything back on: `Remove-Item "$env:LOCALAPPDATA\Rim3D\SmokeSwitches.json"`.
+
+The jump and gunrange checks need no switch: `jump` measures speed (not centimetres per frame) with each frame's own
+length, and `gunrange` measures the arm and the gun in the same drawn pose, so neither depends on the frame rate.
 
 The mechs strike check got its own slow-frame allowance on `main` (0.1 s plus the longest frame, at most 0.1 s), so it
 has no switch here.

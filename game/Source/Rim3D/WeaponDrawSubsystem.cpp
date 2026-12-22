@@ -817,6 +817,13 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	{
 		LastGeneration = Bridge->GetSimGeneration();
 		Weapons.Reset();
+		for (auto It = FinalMeshes.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
 		LastOrderStep = -1;
 		bShieldWanted = false;
 		ShieldPawn = colony::kNoEntity;
@@ -1362,6 +1369,22 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
 		}
 		Component->SetWorldTransform(World);
+		// Set against the last pose's bones: on the hand, which moves in the pose still to come, a gun being raised ran one
+		// frame ahead of the arms. OnHandsFinal puts it where that pose holds it.
+		if (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone)
+		{
+			Pawn.FinalGun = Component;
+			Pawn.FinalGunInGoal = WeaponInHand;
+			Pawn.bFinalGunPlaced = bPinned && bAnyPinned && Hold.grip == colony::HoldGrip::Gun && Pawn.HandFree <= 0.0f && Pawn.ClipRide <= 0.0f;
+			Pawn.bFinalGunRight = Hold.hand != colony::HoldHand::Left;
+			Pawn.FinalGunFrame = GFrameCounter;
+			if (!FinalMeshes.Contains(Mesh))
+			{
+				Mesh->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(
+					this, &UWeaponDrawSubsystem::OnHandsFinal, TWeakObjectPtr<USkeletalMeshComponent>(Mesh)));
+			}
+			FinalMeshes.Add(Mesh, entt::to_integral(View.id));
+		}
 		// Holstered weapons hidden (sneed 2026-12-08): never on the character screen's people (a portrait: the guns are
 		// in their bags), and in play when Settings > Controls says so, yours and everyone else's apart.
 		// A stowed weapon dual wielded in the left hand is drawn there (UpdateOffHandWeapon), not on its holster.
@@ -2513,6 +2536,43 @@ UStaticMeshComponent* UWeaponDrawSubsystem::GetHandsComponent(colony::Entity Paw
 		}
 	}
 	return nullptr;
+}
+
+void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> Mesh)
+{
+	const uint32* Key = FinalMeshes.Find(Mesh);
+	FPawnWeapons* Found = Key && Mesh.IsValid() ? Weapons.Find(*Key) : nullptr;
+	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
+	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
+	{
+		return;
+	}
+	// On the hand's bone as this pose has it, or at the place the arms were solved to hold it.
+	FTransform World = Gun->GetRelativeTransform() * Mesh->GetSocketTransform(Gun->GetAttachSocketName(), RTS_World);
+	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
+	FTransform Goal;
+	float Reach = 0.0f;
+	if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
+	{
+		World = Found->FinalGunInGoal * Goal;
+		Gun->SetWorldTransform(World);
+	}
+	Found->FinalGunInMesh = World.GetRelativeTransform(Mesh->GetComponentTransform());
+	Found->FinalGunMesh = Mesh;
+	Found->FinalGunDrawn = Gun;
+}
+
+bool UWeaponDrawSubsystem::GetDrawnGun(colony::Entity Pawn, const UStaticMeshComponent*& OutGun, FTransform& OutWorld) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	// The last pose's: this frame's, or the one before when this frame's pose isn't made yet.
+	if (!Found || !Found->FinalGunDrawn.IsValid() || !Found->FinalGunMesh.IsValid() || Found->FinalGunFrame + 1 < GFrameCounter)
+	{
+		return false;
+	}
+	OutGun = Found->FinalGunDrawn.Get();
+	OutWorld = Found->FinalGunInMesh * Found->FinalGunMesh->GetComponentTransform();
+	return true;
 }
 
 UStaticMeshComponent* UWeaponDrawSubsystem::GetShieldComponent(colony::Entity Pawn) const

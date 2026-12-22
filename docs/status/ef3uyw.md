@@ -1,0 +1,26 @@
+# Jump, gun range, climbing, melee and aircraft smokes: the real causes fixed (2026-12-22)
+
+sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had never passed on the PC, and blocked 638 and
+644; `parkour`, `melee` (block, duel) and `aircraft` were added by the coordinator. Builds on `claude/project-thread-lzz56h`
+(= draft PR 706 + main), so **this PR replaces 706**. Causes read from the PC's saved logs, clips and gun models.
+
+- **Jump** (game bug, `PawnActor.cpp`): the landing clips were started about 0.1 s late in themselves, so the hips dropped
+  6 to 37 cm in one frame. Detail: `souls-combat.md` "The jump's landing". The check now measures speed, not cm a frame,
+  and also fails a landing that stands straight and then sinks (the old bug).
+- **Roll landing** (game bug): the placing let go in one frame at the end; now it fades with the clip.
+- **Climbing** (sim bug, `Parkour.cpp` `startDrop`): after a slow frame the body stuck on a wall's top. New unit test.
+- **Gun range** (game bugs): the gun ran one frame ahead of the hands (`WeaponDrawSubsystem::OnHandsFinal`), and the
+  stocks of 17 big guns sat inside the arm (`hold.places` in the gun defs). `weapon-hold.md` "Arms clear of the gun".
+  The check compares gun and arm of the same drawn pose; the slow-frame allowance from lzz56h is gone.
+- **Melee block and duel** (stale test): weapon guarding is off since sneed's 2026-12-02 wish; the test follows the game.
+- **Aircraft** (stale test): the war sky pack's tank is 200 s since #584; the fuel check and the burst fit that, and the
+  quad bike is asked for again if the rider was still busy.
+- Kept from 706/lzz56h: melee, fire, horizon and levels allowances for slow frames, the battle fps note
+  (`docs/setup/smoke-switches.md`). `jumpSlowFrames` and `gunrangeSlowFrames` are gone.
+
+**PC proof still needed:** all of it was worked out in the cloud (a model of the arm solver that matches the PC's own
+numbers for 13 guns, and the jump clips' own bones). Only the PC's smokes `jump`, `parkour`, `gunrange -GunRangeScript`,
+`melee`, `aircraft` and `motion` show it in the game.
+
+**For PR 638:** the parkour fails in its runs (foot 50 cm in the wall, a metre's snap on the top) come from its settle
+layer, not from main: patch and merge notes in `/mnt/project-files/ef3uyw/`.
