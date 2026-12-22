@@ -45,6 +45,10 @@ void Sim::applyDepartmentCommand(const DepartmentCommand& c, uint64_t id) {
         case DepartmentAction::OrderSet: ok = stock_->set(c.id, c.value, c.value2 != 0, error); break;
         case DepartmentAction::OrderRemove: ok = stock_->remove(c.id, error); break;
         case DepartmentAction::OrderPause: ok = stock_->setPaused(c.id, c.value != 0, error); break;
+        case DepartmentAction::AutoAssign: ok = d.autoAssign(c.pawn, c.value != 0, error); break;
+        case DepartmentAction::AutoUndo: ok = d.undoAssign(error); break;
+        case DepartmentAction::AutoNew: d.setAssignNew(c.value != 0); break;
+        case DepartmentAction::Ratio: ok = d.setRatio(c.text, c.value, error); break;
     }
     if (!ok) {
         commandFailed(id, error);
