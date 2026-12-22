@@ -597,7 +597,10 @@ for i in range(min(most, 14)):
         if i < len(r["p"]):
             x, y, z, vx, vy, vz = r["p"][i]
             v = Vector((vx, vy, vz))
-            o.location, o.rotation_euler, o.scale = (x, y, z), v.to_track_quat("Z", "Y").to_euler(), (1, 1, max(.4, min(1.6, v.length * .6)))
+            eye = max((c for c in J["cams"] if c["at"] <= step / EVERY), key=lambda c: c["at"])["pos"]
+            far = (Vector((x, y, z)) - Vector(eye)).length
+            thick = 0 if far < 7 else min(1.6, far / 25)     # one flying past the lens is only a pale smear
+            o.location, o.rotation_euler, o.scale = (x, y, z), v.to_track_quat("Z", "Y").to_euler(), (thick, thick, max(.4, min(1.6, v.length * .6)) if thick else 0)
             key(o, "location", step / EVERY)
             key(o, "rotation_euler", step / EVERY)
         else:
