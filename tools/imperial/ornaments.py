@@ -1,60 +1,34 @@
-"""Imperial ornaments: the crown, scrollwork, the sun medallion, name plates. The Empire's emblem lives here."""
+"""Imperial ornaments: the orbit star, scrollwork, the sun disc, name plates. The Empire's emblem lives here."""
 import math
 
 from islib import R, S, T, basis, inset, newell
 from mathutils import Vector
 
 
-def crown(k, w=6.0, depth=.42):
-    """The emblem: arched crown, half round, standing on the plane z = 0, up along y, w wide."""
-    s = w / 6.0
-    G = "IS_Gold"
-    with k.at(S(s, s, s * depth)):
-        def el(a, r, y):
-            return Vector((math.sin(a) * r, y, math.cos(a) * r))
-        N = 20
-        A = [-math.pi * .5 + math.pi * i / N for i in range(N + 1)]
-        # headband: two mouldings, a hollow with jewels between them, each point also sags like a circlet seen from above
-        def sag(a):
-            return -.42 * math.cos(a)
-        for r, y, t in ((2.42, .05, .2), (2.5, 1.05, .18), (2.36, .27, .08), (2.42, .82, .08)):
-            k.tube([el(a, r, y + sag(a)) for a in A], t, G, 8)
-        V, F = [], []
-        for a in A:
-            V += [el(a, 2.3, .0 + sag(a)), el(a, 2.4, 1.05 + sag(a))]
-        for i in range(N):
-            F.append((2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1))
-        k.add(V, F, G, .42, None, True)
-        for i in range(9):
-            a = math.radians(-76 + 19 * i)
-            c = el(a, 2.4, .54 + sag(a))
-            k.ball(c, .2 if i % 2 == 0 else .13, "IS_Bronze" if i % 2 == 0 else G, 10, (1.25 if i % 2 == 0 else 1, .8, .8))
-        # leaves standing on the band and the arches with their pearls
-        for i in range(5):
-            a = math.radians(-72 + 36 * i)
-            b = el(a, 2.5, 1.1 + sag(a))
-            for q in (-1, 0, 1):
-                k.tube([b, b + Vector((q * .20 * math.cos(a), .32, 0)), b + Vector((q * .40 * math.cos(a), .55 if q else .78, 0))], [.24, .24, .07], G, 7)
-            P = []
-            for j in range(13):
-                t = j / 12
-                r = 2.5 * (1 - t) ** .8 * (1 + 1.75 * t * (1 - t)) * (1 + .5 * math.sin(math.pi * t) * (.55 if i in (0, 4) else .35))
-                y = 1.45 + sag(a) * (1 - t) + 2.0 * math.sin(math.pi * .5 * min(1, t * 1.6)) - (.55 * max(0, t - .6) / .4)
-                P.append(Vector((math.sin(a) * r, y, math.cos(a) * r + .15)))
-            k.tube(P, .235, G, 8)
-            for j in range(1, 17):
-                t = j / 17 * 12
-                q = P[int(t)].lerp(P[min(12, int(t) + 1)], t - int(t))
-                out = Vector((q.x * .5, q.y - 1.6, 1.2)).normalized() if i in (0, 4) else Vector((0, .2, 1)).normalized()
-                k.ball(q + out * .22, .175, G, 8)
-        # orb and cross
-        c = Vector((0, 3.05, .3))
-        k.ball(c + Vector((0, .15, 0)), .36, G, 14)
-        k.tube([c + Vector((-.37, .15, .05)), c + Vector((0, .15, .4)), c + Vector((.37, .15, .05))], .06, G, 6)
-        for a in range(4):
-            with k.at(T(*(c + Vector((0, .98, .1)))) @ R(0, 0, 90 * a)):
-                k.prism([(-.07, .02), (.07, .02), (.21, .44), (-.21, .44)], -.09, .09, G, .03)
-        k.ball(c + Vector((0, .98, .2)), .1, G, 8)
+def orbit_star(k, r=1.0, depth=.16, mat="IS_Gold", back=None):
+    """The emblem (docs/design/imperial-style.md): a four-pointed star in an open ring with a small world on it; on z = 0, up y.
+    r is the ring's outer radius, depth how far the star's middle stands out as a share of r. back: a disc behind it."""
+    with k.at(S(r, r, r)):
+        if back:
+            k.cyl((0, 0, -.02), (0, 0, .03), 1.12, back, 40, ch=.02)
+        a0, a1 = math.radians(-90 + 32), math.radians(270 - 32)
+        n = 44
+        prof = [(1.0, 0), (1.0, depth * .42), (.965, depth * .6), (.875, depth * .6), (.84, depth * .42), (.84, 0)]
+        k.lathe(prof, mat, n, None, .5, False, a0, a1)
+        for a in (a0, a1):
+            c, s = math.cos(a), math.sin(a)
+            k.add([(q * c, q * s, z) for q, z in prof], [tuple(range(6)) if a == a0 else tuple(range(6))[::-1]], mat, .5)
+        tips, q = ((0, 1.30), (-.66, 0), (0, -1.55), (.66, 0)), .15
+        ins = ((-q, q), (-q, -q), (q, -q), (q, q))
+        V = [(0, 0, depth)]
+        for t, i in zip(tips, ins):
+            V += [(*t, depth * .3), (*i, depth * .3)]
+        F = [(0, 1 + i, 1 + (i + 1) % 8) for i in range(8)]
+        V += [(x, y, 0) for x, y, _ in V[1:]]
+        F += [(1 + i, 9 + i, 9 + (i + 1) % 8, 1 + (i + 1) % 8) for i in range(8)]
+        k.add(V, F, mat, .56, [.3] * 8 + [1.0] * 8)
+        w = math.radians(40)
+        k.ball((.92 * math.cos(w), .92 * math.sin(w), depth * .5), .15, mat, 14)
 
 
 def spiral(p, a, L, turns, r0, hand=1, n=22):
