@@ -156,6 +156,10 @@ SiteSystem::Rules SiteSystem::rules() const {
     return r;
 }
 
+bool SiteSystem::unsafe(CellPos cell) const {
+    return std::any_of(state_.sites.begin(), state_.sites.end(), [&](const Site& s) { return !s.cleared && !s.claimed && sitesIn(s.rect, cell); });
+}
+
 bool SiteSystem::blocked(int x, int y) const {
     for (const Site& s : state_.sites) {
         if (x >= s.rect.minX - kSitesStrip && y >= s.rect.minY - kSitesStrip && x < s.rect.minX + s.rect.sizeX + kSitesStrip &&

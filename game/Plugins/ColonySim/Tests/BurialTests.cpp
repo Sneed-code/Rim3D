@@ -11,6 +11,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
@@ -442,6 +443,26 @@ TEST_CASE("Burials: no funeral while enemies are about, and nobody is called by 
     CHECK(f.grave(grave)->funeral == FuneralState::Owed);
     CHECK(f.reg().get<Worker>(buddy).job.type != JobType::Funeral);
     CHECK_FALSE(f.funeralThought(buddy));
+}
+
+TEST_CASE("Burials: somebody in a mental break isn't called to a funeral until it is over") {
+    // They were given the job and never went, for as long as the break lasted (soak, tropical swamp 256 seed 6 day 3).
+    BurFixture f;
+    const Entity dead = f.person(CellPos{20, 20, 0}, "Mara", false);
+    const Entity buddy = f.person(CellPos{23, 20, 0}, "Tomas");
+    f.likes(dead, buddy);
+    const Entity grave = f.building("Grave", CellPos{26, 26, 0});
+    f.kill(dead);
+    BUR_REQUIRE(f.runUntil(3000, [&] { return f.grave(grave) != nullptr && f.grave(grave)->closed; }));
+    f.reg().get<Worker>(buddy).job = Job{};
+    f.sim.submit(StartMentalBreakCommand{buddy, "WanderSad"});
+    f.sim.step();
+    BUR_REQUIRE(f.sim.mentalBreaks().active(buddy));
+    CHECK_FALSE(f.sim.jobs().startFuneral(buddy, grave, CellPos{25, 25, 0}));
+    CHECK(f.reg().get<Worker>(buddy).job.type == JobType::None);
+    f.sim.submit(EndMentalBreakCommand{buddy});
+    f.sim.step();
+    CHECK(f.sim.jobs().startFuneral(buddy, grave, CellPos{25, 25, 0}));
 }
 
 TEST_CASE("Burials: a save in the middle of it all runs on the same, and so does a replay's order") {

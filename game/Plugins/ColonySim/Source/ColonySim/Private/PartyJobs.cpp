@@ -5,6 +5,7 @@
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Things.h"
@@ -22,6 +23,13 @@ bool JobSystem::startParty(Entity pawn, CellPos cell, int64_t until, float joyPe
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker>(pawn) || !things_.spawned(pawn)) {
         error = "that pawn can't go to a party";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
+        return false;
+    }
+    if (reg.all_of<Fighter>(pawn)) {
+        error = "that pawn is drafted or called up";
         return false;
     }
     if (reg.all_of<PlayerControl>(pawn)) {

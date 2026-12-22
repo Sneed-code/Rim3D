@@ -403,6 +403,40 @@ TEST_CASE("sites: somebody walks through one: entered, clues read, the find take
     CHECK(now->itemsTaken == std::vector<std::string>{"box"});
 }
 
+TEST_CASE("sites: nobody runs for shelter into a place that hasn't been cleared") {
+    // A colony with no houses yet ran into the nearest ruin at every alarm, and its guards shot them one by one (soak,
+    // 100 people, seed 7 day 1).
+    Sim sim(siteTestSettings(5), siteTestDefs());
+    std::string error;
+    const bool made = sim.askSite(siteTestAsk("Bunker"), error);
+    INFO(error);
+    SITE_REQUIRE(made);
+    const Site* site = siteTestFind(sim, "test.Bunker");
+    SITE_REQUIRE(site != nullptr);
+    entt::registry& reg = sim.things().registry();
+    for (const bool cleared : {false, true}) {
+        INFO(cleared);
+        for (Site& s : sim.sites().sitesForQuests()) {
+            s.cleared = cleared;
+        }
+        const Entity pawn = siteTestPerson(sim, site->entrance);
+        sim.jobs().addWorker(pawn, {});
+        sim.submit(SoundAlarmCommand{true});
+        for (int i = 0; i < 60 && !reg.all_of<Fighter>(pawn); ++i) {
+            sim.step();
+        }
+        const Fighter* f = reg.try_get<Fighter>(pawn);
+        CHECK(f != nullptr);
+        if (f != nullptr) {
+            CHECK(f->mode == FightMode::Shelter);
+            CHECK((site->rect.contains(f->goal) && sim.rooms().indoors(f->goal)) == cleared);  // cleared, its roof is as good as any
+        }
+        sim.submit(SoundAlarmCommand{false});
+        sim.step();
+        sim.things().destroy(pawn);
+    }
+}
+
 TEST_CASE("sites: guards stand at their posts while somebody is near, and are put away when nobody is") {
     for (const char* guards : {"Remnant", "Pirate", "Chitinid"}) {
         INFO(std::string(guards));

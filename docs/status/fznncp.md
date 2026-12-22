@@ -1,0 +1,23 @@
+# Colony bugs found by playing years with every new system (2026-12-22)
+
+Branches `claude/project-thread-fznncp` (on the packed group `mks6fz-colony`) and `claude/project-thread-fznncp-story` (one
+fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal code. Found with the soak tool
+(`docs/design/colony-scenario.md` "Soak watch") plus a made-up player who uses all the new systems and gives random orders.
+
+**Fixed, each with a test that fails on the old code:**
+1. Room ratings (impressiveness, space) missed about half of all walls put up or taken down, until something else changed.
+2. A crawler thrown by a blast lost its moment of rest when the game was saved and loaded (new save section "punted").
+3. An order to haul or take a drug, given to a drafted colonist or one the alarm had called up, was accepted and then nothing
+   happened until the alarm was over. It is carried out at once now.
+4. Somebody in a mental break, a fist fight, a prison or on its way off the map accepted jobs, parties and funerals and never
+   went. Orders are refused with the reason; parties and funerals call somebody else (`JobSystem::takesOrders`).
+5. A doctor whose hands barely work (2%) bandaged for eleven hours while the patient had to stand still. Tending goes at a
+   tenth of full speed at least (`MedicineRules.tendSpeedMin`; marked unverified, the wiki could not be opened from here).
+6. **Whoever was about to die when the game was saved was dead right after loading, with no message and no body looked after.**
+   They die in the next step now, as in the game that was saved.
+7. (story branch) A colony with no houses ran for shelter into the nearest ruin at every alarm, guards and traps or not.
+8. Somebody whose hands barely work (7%) beat a fire slower than it grew, and stood at it for hours. The beat is the same for
+   everybody now, as in RimWorld.
+
+**For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
+`FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
