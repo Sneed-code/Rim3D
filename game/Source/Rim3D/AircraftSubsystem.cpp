@@ -1018,6 +1018,7 @@ void UAircraftSubsystem::MakeSkeletal(FMachine& M)
 		if (UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
 			M.Clips.Add(Role, Clip);
+			Keep.AddUnique(Clip);  // FMachine is no UPROPERTY: without this the garbage collector frees idle clips
 		}
 		else
 		{
@@ -1235,10 +1236,18 @@ void UAircraftSubsystem::MakeSuit(FMachine& M)
 		if (UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
 			M.Clips.Add(Role, Clip);
+			Keep.AddUnique(Clip);  // FMachine is no UPROPERTY: without this the garbage collector frees idle clips
 		}
 	}
 	M.PawnEnter = C.PawnEnter.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *C.PawnEnter, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	M.PawnExit = C.PawnExit.IsEmpty() ? nullptr : LoadObject<UAnimSequence>(nullptr, *C.PawnExit, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	for (UAnimSequence* Pilot : {M.PawnEnter.Get(), M.PawnExit.Get()})
+	{
+		if (Pilot)
+		{
+			Keep.AddUnique(Pilot);
+		}
+	}
 	if (UStaticMesh* Mesh = C.WeaponMesh.IsEmpty() ? nullptr : LoadObject<UStaticMesh>(nullptr, *C.WeaponMesh, nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		M.Weapon = AircraftMeshComponent(M.Actor, M.Skel, Mesh);
