@@ -825,6 +825,7 @@ void AnimalSystem::begin(Entity e, Animal& a, const Kind& kind) {
         const float share = kind.stages[static_cast<size_t>(stageAt(kind, now - a.bornAt))].healthFactor;
         if (body->stageHp != share) {
             body->stageHp = share;
+            a.bodyShare = share;
             body->dirty = true;
         }
     }
@@ -1121,6 +1122,7 @@ void AnimalSystem::think(Entity e) {
         const float share = kind.stages[static_cast<size_t>(stageAt(kind, age))].healthFactor;
         if (body->stageHp != share) {
             body->stageHp = share;
+            a.bodyShare = share;
             body->dirty = true;
         }
     }

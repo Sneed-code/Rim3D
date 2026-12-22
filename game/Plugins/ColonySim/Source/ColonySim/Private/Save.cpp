@@ -2569,6 +2569,8 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("fleeX", a.fleeX);
         ar.value("fleeY", a.fleeY);
         ar.value("fleeLegs", a.fleeLegs);
+        ar.value("bodyShare", a.bodyShare);
+        ar.require(a.bodyShare > 0.0f && a.bodyShare <= 100.0f, "the save file has a bad share of hit points for an animal");
     }
     ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Stalk), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
@@ -6159,6 +6161,10 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.animal) {
         reg.emplace<Animal>(entity, *e.animal);
+        // A young one is as frail as it was, before the loaded health is worked out.
+        if (Health* body = reg.try_get<Health>(entity)) {
+            body->stageHp = e.animal->bodyShare;
+        }
     }
     if (e.operations) {
         Operations operations;

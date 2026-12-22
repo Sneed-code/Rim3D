@@ -125,6 +125,7 @@ struct Animal {
     float fleeX = 0.0f;        // what it runs from (metres), for the next leg of a long flight
     float fleeY = 0.0f;
     uint8_t fleeLegs = 0;      // legs left to run after this one
+    float bodyShare = 1.0f;    // the share of its adult hit points last given to its Health (`stageHp`), for the save
 };
 
 // When an animal is up and about.

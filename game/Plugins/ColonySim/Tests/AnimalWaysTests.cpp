@@ -433,3 +433,23 @@ TEST_CASE("Animal ways: a save in the middle of it all plays on the same") {
     second->stepMany(kSecondsPerHour);
     CHECK(first.stateHash() == second->stateHash());
 }
+
+TEST_CASE("Animal ways: a young animal is as frail after loading as it was before") {
+    SimSettings settings;
+    settings.seed = 11;
+    settings.mapSize = 384;
+    settings.wildAnimals = 100;
+    settings.checkpointEvery = 0;
+    Sim first(settings, waysDefs());
+    first.stepMany(120);  // every animal has looked up once
+    SaveLoadResult loaded = loadSim(saveSim(first), waysDefs());
+    WAYS_REQUIRE(loaded.sim != nullptr);
+    int frail = 0;
+    for (const auto [e, a, body] : first.things().registry().view<const Animal, const Health>().each()) {
+        const Health* same = loaded.sim->things().registry().try_get<Health>(e);
+        WAYS_REQUIRE(same != nullptr);
+        CHECK(same->stageHp == body.stageHp);
+        frail += body.stageHp < 1.0f ? 1 : 0;
+    }
+    CHECK(frail > 0);
+}
