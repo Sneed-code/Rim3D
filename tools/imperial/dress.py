@@ -338,7 +338,7 @@ def frame_from(p, fwd, up):
 
 def figure(q):
     if q.get("suit"):
-        J["sets"] = [f"{q['suit']}_{x}" for x in ("helmet" + q.get("head", ""), "torso", "limbs", "cloth")]
+        J["sets"] = [f"{q['suit']}_{x}" for x in ("helmet" + q.get("head", ""), "torso", "limbs", "cloth") if os.path.isdir(os.path.join(J["out"], f"{q['suit']}_{x}"))]
         W_ = json.load(open(os.path.join(J["out"], J["sets"][1], "parts.json")))["worn"]
         for s, g in (("l", 1), ("r", -1)):
             OFF["upperarm_" + s] = TURN.to_3x3() @ Vector((0, g * W_["arm"], 0))

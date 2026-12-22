@@ -36,6 +36,17 @@ PAL = {
     "soil": (74, 58, 42),
 }
 HEAD = ("Helmet", "Crest")
+# the janissaries of the second picture, built on the same two bodies of armour. heavy: the bulky one. head: goggles or a steel plate over the eyes.
+# swap: (parts by the start of their name, from, to); off: things of the parent suit it does without.
+FAMILY = {
+    "Breaker": dict(heavy=1, head="goggles", steel=0, stripe="shell", mask="armour", cans=1, sash=1, plates=1, cloth=("Tabard", "SkirtL", "SkirtR", "SkirtBack"), swap=[(("Vambrace",), "armour", "shell")], keep=("VambraceL",), arch=0),
+    "Trooper": dict(heavy=0, head="goggles", steel=1, stripe=None, mask="steel", cans=0, off=("Sash", "ThighNavy", "Wrap"), cloth=(), swap=[(("Thigh",), "frame", "armour"), (("UpperArm",), "frame", "carbon"), (("Greave", "Boot"), "frame", "gun"), (("Pack",), "frame", "armour")]),
+    "Assault": dict(heavy=1, head="plate", steel=1, stripe=None, mask="gun", cans=0, plates=1, missiles=1, cloth=(), swap=[(("Knee", "Greave", "Boot"), "armour", "shell")], arch=0),
+    "Gunner": dict(heavy=0, head="plate", steel=1, stripe="shell", mask="gun", cans=1, webbing=1, off=("Sash",), cloth=("Tabard", "SkirtL", "SkirtR", "SkirtBack"), rag=1,
+                   swap=[(("Chest", "Gorget", "Pauldron", "Vambrace", "Elbow", "Knee", "Greave", "Boot", "Harness", "Hand"), "armour", "shell"), (("Thigh", "UpperArm", "Pack"), "frame", "gun"), (("Greave", "Boot"), "frame", "gun")]),
+}
+FAM = FAMILY.get(SUIT, {})
+OFF = FAM.get("off", ())
 G_AT = [None]
 
 
@@ -69,7 +80,7 @@ def shape(rows, k=1.0, s=(1, 1)):
     return [(r[0], r[1] * s[0], r[2], r[3] * s[0], r[4] * s[1]) + tuple(r[5:]) for r in rows]
 
 
-ARM = 1.13 if SUIT == "Cataphract" else 1.05  # an elite's arms, against the body's own: the pictures' elbows stand clear of the chest
+ARM = 1.13 if SUIT == "Cataphract" or FAM.get("heavy") else 1.05  # an elite's arms, against the body's own: the pictures' elbows stand clear of the chest
 
 
 def long_arms(B, k):
@@ -104,7 +115,7 @@ def build():
     B = Body(BODY)
     M = Model(f"Concord{SUIT}")
     M.body, M.palette = B, PAL
-    cat = SUIT == "Cataphract"
+    cat = SUIT == "Cataphract" or bool(FAM.get("heavy"))
     long_arms(B, ARM)
     b = lambda n: B.bone(n)
     Sh, El, Wr, Hi, Kn, An = (np.array(b(n)) for n in ("upperarm_l", "lowerarm_l", "hand_l", "thigh_l", "calf_l", "foot_l"))
@@ -199,16 +210,32 @@ def build():
     shoulders(M, C, Sh, cat)
     if not cat:
         harness(M, C)
+    elif FAM.get("sash"):
+        sash_(M.part("Harness", (0, 0, 1.3), bone="spine_03"), C, .068, .056)
+    if FAM.get("webbing"):
+        webbing(M, C)
     belt(M, cat)
     arms(M, B, Sh, El, Wr, cat)
     legs(M, Hi, Kn, An, cat)
-    helmet(M, cat)
+    (family_helmet if FAM else helmet)(M, cat)
     if cat:
         g_ = 1.13
         for n_ in HEAD:
             if n_ in M.parts:
                 M.parts[n_].bm.transform(T(.030, 0, 1.545) @ S(g_, g_, g_) @ T(-.042, 0, -1.545))
     cloth(M, cat)
+    if FAM.get("missiles"):
+        missiles(M, C)
+    for names, a_, b_ in FAM.get("swap", ()):
+        for n_, q_ in M.parts.items():
+            if n_.startswith(names):
+                for f_ in q_.bm.faces:
+                    if f_.material_index in (MI[a_], MI[a_] + 100):
+                        f_.material_index += MI[b_] - MI[a_]
+    if FAM.get("stripe") and SUIT == "Breaker":  # the left arm stays ivory
+        for f_ in M.parts["VambraceL"].bm.faces:
+            if f_.material_index in (MI["shell"], MI["shell"] + 100):
+                f_.material_index += MI["armour"] - MI["shell"]
     u = M.part("Under", (0, 0, 1), skin=1)
     Fa = np.linalg.norm(El - Sh)
     skin_suit(u, B, dict(Sh=Sh, ax=(El - Sh) / Fa, L=Fa, Hi=Hi, Kn=Kn), 1.0)
@@ -220,10 +247,9 @@ def build():
     M.info_mud, M.dirt, M.chips, M.edge_reach, M.lift = .20, .95, .02, .0030, 0
     M.muzzles, M.fx, M.grit, M.flake = [], {}, 1.0, .40
     if cat:
-        M.decals = [("IV", "GreaveL", tuple(np.array(G_AT[0]) + (0, 0, -.02)), "x", .020), ("EXT-VENT", "Pack", (-.36, .0, 1.475), "-x", .012)]
+        M.decals = [("EXT-VENT", "Pack", (-.36, .0, 1.475), "-x", .012)]
     else:
-        M.decals = [("PLASTEEL", "GreaveL", tuple(np.array(G_AT[0]) + (.006, 0, .055)), "x", .010), ("COMP-IV", "GreaveL", tuple(np.array(G_AT[0]) + (.006, 0, .043)), "x", .010),
-                    ("EXT-02", "Gorget", tuple(np.array(Gg.at(8, 1.492, .008))), "x", .009), ("EXT-VENT", "ThighL", tuple(np.array(Hi) + (.115, .03, -.31)), "x", .009), ("C-117", "Chest", tuple(C.at(24, 1.36, .009)), "x", .010)]
+        M.decals = [("EXT-02", "Gorget", tuple(np.array(Gg.at(8, 1.492, .008))), "x", .009), ("EXT-VENT", "ThighL", tuple(np.array(Hi) + (.115, .03, -.31)), "x", .009), ("C-117", "Chest", tuple(C.at(24, 1.36, .009)), "x", .010)]
     M.worn = dict(scale=1.09 if cat else 1.0, sole=.055 if cat else .022, arm=.078 if cat else .030, leg=.078 if cat else .022, hand=1.36 if cat else 1.05, long=ARM)
     M.sets = {"helmet": [n for n in M.parts if n in HEAD], "cloth": [n for n in M.parts if M.parts[n].info.get("cloth")]}
     M.sets["limbs"] = [n for n in M.parts if n[:-1] in ("UpperArm", "Elbow", "Vambrace", "Hand", "Thigh", "Knee", "Greave", "Boot") or n.startswith("Fing")]
@@ -367,6 +393,78 @@ def shoulders(M, C, Sh, cat=True):
         p.add(box((.050, .09, .05), .010, 2), T(.180, .205, 1.392), "gun")
 
 
+def sash_(c, C, off, wd):
+    """Folded cloth over the right shoulder, down to the left hip."""
+    # sash: over the right shoulder, down to the left hip, folded cloth
+    ang = [(-155, 1.44), (-105, 1.482), (-60, 1.470), (-38, 1.40), (-22, 1.32), (2, 1.23), (30, 1.14), (52, 1.07), (70, 1.02)]
+    from scipy.interpolate import CubicSpline
+    t = np.arange(len(ang))
+    CS = CubicSpline(t, np.array([tuple(C.at(a, z_, off if i > 2 else off + .012)) for i, (a, z_) in enumerate(ang)]))
+    NS = CubicSpline(t, np.array([np.array(C.at(a, z_, .05)) - np.array(C.at(a, z_, 0)) if i > 2 else (0, 0, .05) for i, (a, z_) in enumerate(ang)]))
+    L = float(np.sum(np.linalg.norm(np.diff(CS(np.linspace(0, 8, 200)), axis=0), axis=1)))
+    def sash(x, y):
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+        q = np.clip(.5 - y / L, 0, 1) * 8
+        p, n = CS(q), NS(q)
+        n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+        d = CS(q, 1)
+        d /= np.linalg.norm(d, axis=-1, keepdims=True)
+        sd = np.cross(n, d)  # viewer's right when y runs up the sash
+        fold = .0055 * np.sin(x * 150 + np.sin(y * 9) * 1.3) + .003 * np.sin(x * 330 + y * 14)
+        return p + sd * x[..., None] * -1 + n * fold[..., None]
+    sash.k = 1
+    a, b_ = sash(0.01, 0.0), sash(-.01, 0.0)
+    f = sash if normal(sash, np.array(0.0), np.array(0.0)).dot(NS(4.0)) > 0 else (lambda x, y: sash(-np.asarray(x), y))
+    rel(c, f, [(-wd, -L / 2), (wd, -L / 2), (wd, L / 2), (-wd, L / 2)], .003, "fabric", bv=.001, trim=.006, trimmat="mesh", triml=.0008, back=.003, two=True, grit=0, step=.010)
+    y0 = L * .5 - L * (3.75 / 8)
+    emb(c, f, 0, y0 + .012, orbit(.026), .003, .0014, "mesh", 0, .008)
+
+
+def webbing(M, C):
+    """The machine gunner's load: two broad webbing straps, ammunition pouches in a row under the chest, one high on the right."""
+    c = M.part("Webbing", (0, 0, 1.3), bone="spine_03")
+    for s in (-1, 1):
+        q = Side(c, s)
+        ang = [(34, 1.10, .020), (31, 1.20, .024), (30, 1.300, .024), (31, 1.375, .024), (36, 1.425, .026), (55, 1.470, .030), (100, 1.484, .028), (138, 1.462, .022), (152, 1.40, .020)]
+        P = [tuple(C.at(a, z_, o)) for a, z_, o in ang]
+        N = [tuple(np.array(C.at(a, z_, o + .02)) - np.array(C.at(a, z_, o))) if i < 5 or i > 6 else (0, .3, 1) for i, (a, z_, o) in enumerate(ang)]
+        strap(q, P, N, .052, .007, "polymer")
+        buckle(q, on(C.map(30.5, 1.345), 0, 0, .031), .064, .046)
+        slab(q, on(C.map(30.5, 1.405), 0, 0, .031), chamfer([(-.024, -.018), (.024, -.018), (.024, .018), (-.024, .018)], .004), .006, "gun", bv=.002, back=.003, rivets=[(-.015, 0), (.015, 0)], rr=.0036)
+    A = list(range(-66, 67, 12))
+    strap(c, [tuple(C.at(a, 1.195, .020)) for a in A], [tuple(np.array(C.at(a, 1.195, .05)) - np.array(C.at(a, 1.195, 0))) for a in A], .044, .006, "polymer")
+    for a in (22, 38, 54, -52):
+        pouch(c, on(C.map(a, 1.185), 0, 0, .026), .054, .084, .036)
+    pouch(c, on(C.map(-31, 1.305), 0, 0, .031), .058, .092, .038)
+
+
+def missiles(M, C):
+    """Six short rockets in a box on the right shoulder, on a turning post."""
+    x0 = float(C.at(180, 1.32)[0])
+    p = M.part("Launcher", (x0 + .06, -.27, 1.80), bone="spine_03")
+    o = (x0 + .075, -.285, 1.862)
+    p.lathe([(.050, 0), (.050, .018), (.036, .024), (.030, .080), (.036, .086), (.036, .096), (0, .098)], (o[0], o[1], 1.690), "z", "gun", 36)
+    for s in (-1, 1):
+        p.box((.060, .016, .080), (o[0], o[1] + s * .050, 1.805), "gun", .005)
+        p.cyl(.017, .010, (o[0], o[1] + s * .060, 1.825), "y", "steel", .002, 24)
+    p.box((.215, .222, .142), (o[0] - .010, o[1], o[2]), "armour", .020, 2)
+    for s, F in ((1, LEFTF), (-1, RIGHTF)):
+        slab(p, F(o[0] - .010, o[1] + s * .111, o[2]), chamfer([(-.088, -.052), (.088, -.052), (.088, .052), (-.088, .052)], .014), .007, "armour", bv=.003, back=.004, rivets=.055, rin=.009, fields=[(rect(-.055, -.030 + .016 * i, .02, -.022 + .016 * i), -.005, "gun", .001) for i in range(4)])
+    m = fr(o[0] + .098, o[1], o[2])
+    slab(p, m, chamfer([(-.115, -.076), (.115, -.076), (.115, .076), (-.115, .076)], .022), .020, "gun", bv=.005, back=.030, rivets=[(a * .100, b * .058) for a in (-1, 1) for b in (-1, 1)], rr=.0048)
+    for i in range(3):
+        for j in range(2):
+            q = m @ T((i - 1) * .066, (j - .5) * .062, .020)
+            p.add(lathe([(.0235, -.004), (.0285, -.002), (.0285, .008), (.0250, .011), (.0235, .004)], 32), q, "steel")
+            p.add(lathe([(.0230, .002), (.0215, .008), (.0130, .017), (0, .020)], 28), q, "shell")
+            p.add(ball(.0036, 10, .7), q @ T(0, 0, .0200), "lamp")
+    slab(p, T(o[0] - .010, o[1], o[2] + .071), rect(-.070, -.080, .070, .080), .007, "armour", bv=.003, back=.004, rivets=.06, rin=.010, grooves=[[(-.07, 0), (.07, 0)]])
+    hose(p, [(o[0] - .110, o[1] + .03, o[2] - .04), (o[0] - .165, o[1] + .05, o[2] - .10), (o[0] - .140, o[1] + .09, 1.74), (o[0] - .09, o[1] + .14, 1.70)], .012, "rubber", .009)
+
+
+LEFTF, RIGHTF = (lambda x, y, z: T(x, y, z) @ Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))), (lambda x, y, z: T(x, y, z) @ Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
+
+
 def harness(M, C):
     """The guard's straps over the shoulders, the sash, the field link on the chest."""
     c = M.part("Harness", (0, 0, 1.3), bone="spine_03")
@@ -384,30 +482,8 @@ def harness(M, C):
         f2 = C.map(52, 1.466)
         slab(q, T(*np.array(C.at(56, 1.468, .026))) @ R("z", 0) @ R("x", -12) @ R("y", 16), chamfer([(-.030, -.024), (.030, -.024), (.030, .024), (-.030, .024)], .007), .007, "armour", rivets=[(-.02, 0), (.02, 0)], back=.006,
              fields=[(rect(-.010, .006, .010, .011), .0004, "shell", .0004)])
-    # sash: over the right shoulder, down to the left hip, folded cloth
-    ang = [(-155, 1.44), (-105, 1.482), (-60, 1.470), (-38, 1.40), (-22, 1.32), (2, 1.23), (30, 1.14), (52, 1.07), (70, 1.02)]
-    from scipy.interpolate import CubicSpline
-    t = np.arange(len(ang))
-    CS = CubicSpline(t, np.array([tuple(C.at(a, z_, .018 if i > 2 else .030)) for i, (a, z_) in enumerate(ang)]))
-    NS = CubicSpline(t, np.array([np.array(C.at(a, z_, .05)) - np.array(C.at(a, z_, 0)) if i > 2 else (0, 0, .05) for i, (a, z_) in enumerate(ang)]))
-    L = float(np.sum(np.linalg.norm(np.diff(CS(np.linspace(0, 8, 200)), axis=0), axis=1)))
-    def sash(x, y):
-        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-        q = np.clip(.5 - y / L, 0, 1) * 8
-        p, n = CS(q), NS(q)
-        n = n / np.linalg.norm(n, axis=-1, keepdims=True)
-        d = CS(q, 1)
-        d /= np.linalg.norm(d, axis=-1, keepdims=True)
-        sd = np.cross(n, d)  # viewer's right when y runs up the sash
-        fold = .0055 * np.sin(x * 150 + np.sin(y * 9) * 1.3) + .003 * np.sin(x * 330 + y * 14)
-        return p + sd * x[..., None] * -1 + n * fold[..., None]
-    sash.k = 1
-    a, b_ = sash(0.01, 0.0), sash(-.01, 0.0)
-    f = sash if normal(sash, np.array(0.0), np.array(0.0)).dot(NS(4.0)) > 0 else (lambda x, y: sash(-np.asarray(x), y))
-    wd = .038
-    rel(c, f, [(-wd, -L / 2), (wd, -L / 2), (wd, L / 2), (-wd, L / 2)], .003, "fabric", bv=.001, trim=.006, trimmat="mesh", triml=.0008, back=.003, two=True, grit=0, step=.010)
-    y0 = L * .5 - L * (3.75 / 8)
-    emb(c, f, 0, y0 + .012, orbit(.026), .003, .0014, "mesh", 0, .008)
+    if "Sash" not in OFF:
+        sash_(c, C, .018, .038)
     # field link: a T of machined valves with two cables, on the left of the chest
     f = C.map(24, 1.315)
     m = on(f, 0, 0, .012, 38)
@@ -438,7 +514,7 @@ def belt(M, cat):
     sheet(p, lambda u, v: W.at(360 * u, .962 + .046 * v, .004), 60, 3, .004, "polymer", closed=True, edge=.004, edgemat="polymer", lift=.001, bead=0)
     for i in range(26):
         p.add(ball(.0036, 8, .6), on(f, -L + 2 * L * i / 26, 0, .005), "steel")
-    if not cat:  # red wrap over the belt's top edge
+    if not cat and "Wrap" not in OFF:  # red wrap over the belt's top edge
         sheet(p, lambda u, v: W.at(360 * u, 1.004 + .034 * v, .010 + .006 * math.sin(v * 9 + u * 40) * math.sin(math.pi * v)), 60, 8, .004, "fabric", closed=True, edge=0, bead=0, edgemat="fabric")
     # buckle
     m = on(f, 0, 0, .007)
@@ -596,21 +672,27 @@ def legs(M, Hi, Kn, An, cat):
     for s in (-1, 1):
         hub(n, T(Kn[0] - .010, Kn[1] + s * .078 * k, Kn[2]) @ AX["y" if s > 0 else "-y"], .036 * k, .016)
     n.add(cyl(.066 * k, .150 * k, .006, 40), T(Kn[0] - .008, Kn[1], Kn[2]) @ AX["y"], "rubber")
-    if cat:
+    if cat and not FAM.get("plates"):
         e = ell((Kn[0] - .002, Kn[1], Kn[2] + .012), (.160, .138, .142), (1, 0, .05), (0, 0, 1))
         rel(n, e, Point(0, 0).buffer(.165, 14), .012, "armour", bv=.005, back=.014, two=True)
         e2 = ell((Kn[0] + .004, Kn[1], Kn[2] + .014), (.216, .178, .178), (1, 0, .05), (0, 0, 1))
         P = [(.192 * math.cos(math.radians(a)), .192 * math.sin(math.radians(a))) for a in np.linspace(10, 170, 21)] + [(.140 * math.cos(math.radians(a)), .140 * math.sin(math.radians(a))) for a in np.linspace(168, 12, 21)]
         rel(n, e2, P, .014, "brass", bv=.004, rivets=.045, rin=.012, back=.020, two=True, rr=.0045)
     else:
-        e = bow(ell((Kn[0] - .010, Kn[1], Kn[2] + .012), (.108, .092, .110), (1, 0, .05), (0, 0, 1)), lambda x, y: .010 * np.exp(-(x / .022) ** 2) * (1 + y * 5))
-        rel(n, e, chamfer([(-.056, .086), (-.086, .030), (-.076, -.060), (-.040, -.086), (.040, -.086), (.076, -.060), (.086, .030), (.056, .086)], .012), .010, "armour", bv=.0045, rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.048, .070), (.066, -.046), (.034, -.072))], back=.014, two=True,
-            grooves=[[(-.086, .03), (-.05, .012), (.05, .012), (.086, .03)], [(-.034, .086), (-.03, .060), (.03, .060), (.034, .086)]], fields=[(LineString([(-.056, .086), (.056, .086)]).buffer(.006), .0006, "shell", .0005)])
+        g = 1.48 if cat else 1.0
+        e = bow(ell((Kn[0] - .010, Kn[1], Kn[2] + .012), (.108 * g, .092 * g, .110 * g), (1, 0, .05), (0, 0, 1)), lambda x, y: .010 * np.exp(-(x / (.022 * g)) ** 2) * (1 + y * 5))
+        rel(n, e, chamfer([(a_ * g, b_ * g) for a_, b_ in [(-.056, .086), (-.086, .030), (-.076, -.060), (-.040, -.086), (.040, -.086), (.076, -.060), (.086, .030), (.056, .086)]], .012), .010 * (1.3 if cat else 1), "armour", bv=.0045, rivets=[(s * x * g, y * g) for s in (-1, 1) for x, y in ((.048, .070), (.066, -.046), (.034, -.072))], back=.014, two=True,
+            grooves=[[(a_ * g, b_ * g) for a_, b_ in l_] for l_ in [[(-.086, .03), (-.05, .012), (.05, .012), (.086, .03)], [(-.034, .086), (-.03, .060), (.03, .060), (.034, .086)]]], fields=[(LineString([(-.056 * g, .086 * g), (.056 * g, .086 * g)]).buffer(.006), .0006, "shell", .0005)] if not cat else [(rect(-.018, .020, .018, .030), -.006, "gun")])
+        if cat and SUIT == "Breaker":  # a gold lip over the plate
+            e2 = ell((Kn[0] + .002, Kn[1], Kn[2] + .014), (.108 * g + .012, .092 * g + .010, .110 * g + .012), (1, 0, .05), (0, 0, 1))
+            rel(n, e2, chamfer([(-.150, .060), (-.090, .148), (.090, .148), (.150, .060), (.120, .040), (.066, .112), (-.066, .112), (-.120, .040)], .008), .012, "brass", bv=.004, rivets=.055, rin=.014, back=.016, two=True, rr=.0048)
     M.like("KneeR", "KneeL", MIRROR, (Kn[0], -Kn[1], Kn[2]), bone="calf_r", bone2="thigh_r", share=.5)
     # greave
     mc = limb(An, Kn, (1, 0, 0))
     if cat:
         rows = [(-.03, .000, .002, .172, .158, 2.4), (.05, -.004, .002, .158, .146, 2.4), (.16, -.012, .004, .138, .132, 2.4), (.28, -.016, .006, .138, .134, 2.4), (.40, -.014, .004, .142, .138, 2.4)]
+        if FAM.get("plates"):  # less of a bell
+            rows = [(a_, b_, c_, d_ * f_, e_ * f_, p_) for (a_, b_, c_, d_, e_, p_), f_ in zip(rows, (.88, .90, .95, .97, .97))]
     else:
         rows = [(.00, -.012, .004, .070, .062, 2.5), (.08, -.014, .005, .073, .065, 2.6), (.20, -.022, .007, .084, .076, 2.6), (.31, -.024, .008, .094, .084, 2.6), (.42, -.018, .006, .090, .082, 2.4)]
     G = Shell(rows, mc)
@@ -650,7 +732,7 @@ def legs(M, Hi, Kn, An, cat):
             g.add(lathe([(.013, -.006), (.019, -.004), (.019, .004), (.013, .006)], 24), T(*G.at(100, z_, .024)) @ Matrix(limb(np.zeros(3), Kn - An, (1, 0, 0))), "brass")
         hose(g, [tuple(G.at(100, z_, o)) for z_, o in ((.19, .026), (.15, .030), (.11, .024), (.07, .014))], .0065, "cable", 0, "chrome")
     else:
-        for y0, up in ((.150, 1), (-.196, -1)):  # toothed gold bands at the knee and the ankle
+        for y0, up in ((.150, 1), (-.196, -1)) if not FAM.get("plates") else ():  # toothed gold bands at the knee and the ankle
             xs = np.linspace(-h * 1.10, h * 1.10, 5)
             top_ = [(x, y0 + up * (.030 if up > 0 else .010) * (1 if abs(x) > .02 else .2)) for x in np.linspace(-h * 1.10, h * 1.10, 9)]
             low_ = []
@@ -660,6 +742,10 @@ def legs(M, Hi, Kn, An, cat):
                 low_.append((x, y0 - up * (.020 + tooth)))
             rel(g, bow(key, lambda x, y: .010), Polygon(top_ + low_).buffer(0), .008, "brass", bv=.0028, rivets=[(x, y0) for x in np.linspace(-h, h, 9)], rr=.0042, rmat="brass", back=.010)
         rel(g, G.map(180, .20), chamfer([(-h * .85, .16), (-h * .9, -.205), (h * .9, -.205), (h * .85, .16)], .018), .012, "armour", back=.014, rivets=.10, two=True, fields=[(rect(-.045, .02 + .022 * i, .045, .032 + .022 * i), -.007, "gun") for i in range(4)])
+    if FAM.get("plates"):  # instead of the gold bands: a stepped collar, a badge, side vents
+        rel(g, bow(key, lambda x, y: .010), chamfer([(-h * 1.08, .172), (-h * 1.08, .085), (-h * .55, .050), (h * .55, .050), (h * 1.08, .085), (h * 1.08, .172), (h * .5, .190), (-h * .5, .190)], .010), .010, "armour", bv=.0042, back=.012, two=True, rivets=[(sg * x, y) for sg in (-1, 1) for x, y in ((h * .95, .110), (h * .45, .070), (h * .45, .170))], rr=.005)
+        rel(g, bow(key, lambda x, y: .0), chamfer([(-h * 1.08, -.200), (-h * .6, -.160), (h * .6, -.160), (h * 1.08, -.200), (h * 1.08, -.225), (h * .5, -.238), (-h * .5, -.238), (-h * 1.08, -.225)], .008), .020, "armour", bv=.0042, back=.012, two=True)
+        emb(g, key, 0, .005, [Polygon([(-.026, .018), (.026, .018), (.010, -.022), (-.010, -.022)])], .013, .004, "brass")
     M.like("GreaveR", "GreaveL", MIRROR, (Kn[0], -Kn[1], Kn[2]), bone="calf_r")
     boots(M, An, cat)
 
@@ -812,7 +898,7 @@ def helmet(M, cat):
             hose(d, [(.112, .078, cz - .102), (.085, .100, cz - .112), (.040, .108, cz - .096), (.012, .102, cz - .062)], .0125, "rubber", .009)
         return
     # ---- the guard ----
-    rel(h, J.map(0, .036, .005), chamfer([(-.150, -.036), (-.140, .032), (-.040, .042), (.040, .042), (.140, .032), (.150, -.036), (.105, -.012), (.045, -.006), (.012, -.020), (-.012, -.020), (-.045, -.006), (-.105, -.012)], .005), .010, "brass", bv=.0035, back=.012, trim=.006, triml=.002,
+    rel(h, J.map(0, .040, .004), chamfer([(-.150, -.034), (-.140, .014), (-.060, .020), (-.030, .044), (.030, .044), (.060, .020), (.140, .014), (.150, -.034), (.105, -.012), (.045, -.006), (.012, -.020), (-.012, -.020), (-.045, -.006), (-.105, -.012)], .005), .010, "brass", bv=.0035, back=.012, trim=.006, triml=.002,
         rivets=[(s * x, .014) for s in (-1, 1) for x in (.06, .095, .128)], rr=.0036)
     m = front(.170, .062, pitch=14)
     # the gold runs from the brow up over the skull to the crest's foot, a tall plaque on it
@@ -840,21 +926,7 @@ def helmet(M, cat):
     rel(h, f, chamfer([(.018, -.018), (.092, -.018), (.096, .014), (.020, .012)], .005), .004, "steel", bv=.0015, grit=0, fields=[(chamfer([(.024, -.013), (.086, -.013), (.089, .009), (.026, .007)], .004), -.002, "glass", .001)])
     for i in range(3):
         rel(h, f, [(.030, .002 - .006 * i), (.030 + .020 - .004 * i, .002 - .006 * i), (.050 - .004 * i, .0038 - .006 * i), (.030, .0038 - .006 * i)], .0032, "lamp", bv=.0004, grit=0)
-    # mask: ivory cheeks to a ridge, a black grille down the middle, breather cans and hoses
-    for s in (-1, 1):
-        d = Side(h, s)
-        rel(d, bow(J.map(26, -.072), lambda x, y: .042 * np.clip(1 - (x + .055) / .080, 0, 1)), chamfer([(-.040, .046), (-.034, -.046), (.020, -.040), (.052, .004), (.052, .046)], .006), .008, "armour", bv=.003, back=.024, rivets=[(.040, .030), (.012, -.028)], grooves=[[(-.036, .010), (.010, .0), (.052, .020)]])
-        mc = fr(.122, .068, cz - .094, 36, -10)
-        d.add(lathe([(0, -.024), (.024, -.024), (.027, -.016), (.027, .012), (.024, .018), (.019, .018), (.017, .010), (0, .010)], 30), mc, "steel")
-        d.add(lathe([(.0275, -.006), (.0295, -.004), (.0295, .004), (.0275, .006)], 30), mc, "gun")
-        for i in range(4):
-            d.add(box((.030, .003, .004), .0006, 1), mc @ T(0, -.0105 + .007 * i, .0115), "gun")
-        hose(d, [(.108, .080, cz - .104), (.078, .104, cz - .112), (.040, .112, cz - .092), (.018, .110, cz - .058), (.020, .104, cz - .035)], .0125, "rubber", .009)
-    h.add(loft([(.110, .030, cz - .122, cz - .034, 4), (.188, .025, cz - .118, cz - .034, 4), (.214, .018, cz - .108, cz - .046, 4)], 24, 4, sub=2), None, "gun")
-    mm = front(.216, -.075)
-    for i in range(7):
-        h.add(box((.034 - .001 * i, .0042, .012), .001, 1), mm @ T(0, .024 - .0085 * i, 0) @ R("x", 20), "steel")
-    slab(h, front(.190, -.038, pitch=35), chamfer([(-.022, -.016), (.022, -.016), (.012, .022), (-.012, .022)], .005), .008, "armour", back=.012)
+    lower_face(h, J, cx, cz, "armour", True)
     # lamp on the left, sensor on the right, aerial
     d = Side(h, 1)
     mm = front(.085, .052, .122)
@@ -909,6 +981,90 @@ def helmet(M, cat):
         c.add(taper([tuple(q_) for q_ in P], .0023, .0007, 3), None, "soot" if band else "fabric")
 
 
+def lower_face(h, J, cx, cz, ms, cans):
+    """The breather below the eyes."""
+    # the lower face: a wedge drawn out, a grille, cans with or without hoses
+    out_ = lambda x, y: .042 * np.clip((.022 - y) / .066, 0, 1) * np.clip((.064 - np.abs(x)) / .036, 0, 1) ** .9
+    F0 = bow(J.map(0, -.030), out_)
+    grille = Polygon([(-.012, -.026), (.012, -.026), (.020, -.080), (-.020, -.080)])
+    rel(h, F0, chamfer(mirror([(0, .012), (.014, .010), (.034, -.006), (.050, -.008), (.106, -.004), (.108, -.030), (.074, -.052), (.046, -.090), (.018, -.097), (0, -.097)]), .006), .008, ms, bv=.0035, back=.016, step=.007,
+        fields=[(grille.buffer(.0055, join_style=2), .0035, None, .002), (grille, -.010, "gun", .0015)] + [(aff.translate(aff.rotate(rect(-.0030, -.012, .0030, .012), sg * 24), sg * (.044 + .011 * q_), -.050 + .005 * q_), -.006, "gun", .0012) for sg in (-1, 1) for q_ in range(3)], rivets=[(sg * .094, -.018) for sg in (-1, 1)], rr=.0034, grooves=[[(sg * .030, -.016), (sg * .034, -.092)] for sg in (-1, 1)])
+    for i in range(6):
+        y = -.032 - .0088 * i
+        q_ = on(F0, 0, y, -.002)
+        h.add(box((.022 + .0022 * i, .0042, .008), .001, 1), q_, "steel")
+    for s in (-1, 1):
+        d = Side(h, s)
+        mc = fr(.122, .072, cz - .092, 42, -12)
+        d.add(lathe([(0, -.024), (.022, -.024), (.0255, -.018), (.0255, .008), (.0280, .010), (.0280, .016), (.0235, .021), (.018, .021), (.016, .013), (0, .013)], 32), mc, "steel" if ms != "armour" else "armour")
+        for i in range(4):
+            d.add(box((.026, .003, .004), .0006, 1), mc @ T(0, -.0095 + .0063 * i, .015), "gun")
+        if cans:
+            hose(d, [(.112, .080, cz - .104), (.082, .104, cz - .114), (.040, .112, cz - .096), (.012, .106, cz - .058)], .0130, "rubber", .009)
+        else:
+            d.add(loft([(-.020, .012, -.015, .015, 4), (.055, .014, -.018, .018, 4)], 20, 4, sub=2), T(.060, .092, cz - .078) @ R("z", -14), "gun")
+
+
+def family_helmet(M, cat):
+    """The janissaries' plain fighting helmet: ribbed skull, a lamp on the brow, goggles or a steel plate over the eyes, a breather."""
+    h = M.part("Helmet", (.045, 0, 1.64), bone="head")
+    cx, cz = .042, 1.660
+    up = ell((cx, 0, cz), (.128, .100, .122), (0, 0, 1), (1, 0, 0))
+    q = math.pi / 2 * up.k
+    ring_ = lambda r, a0, a1, n=30: [(r * math.sin(math.radians(a)), r * math.cos(math.radians(a))) for a in np.linspace(a0, a1, n)]
+    dome = Polygon(ring_(q * .84, -62, 62, 20) + ring_(q * 1.18, 68, 292, 44))
+    seams = [[(s * .030, .16), (s * .034, 0), (s * .030, -.19)] for s in (-1, 1)] + [[(s * .19, -.010), (s * .034, .004)] for s in (-1, 1)] + [[(s * .15, -.115), (s * .034, -.080)] for s in (-1, 1)]
+    rel(h, up, dome, .007, "armour", bv=.004, grooves=seams, gw=.0026, gd=.0022, back=.012, two=True, step=.010, rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.052, .10), (.10, .03), (.12, -.05), (.06, -.13))], rr=.0036)
+    J = Shell([(-.125, .046, 0, .076, .062, 2.3), (-.080, .052, 0, .098, .077, 2.3), (-.030, .050, 0, .116, .092, 2.3), (.030, .042, 0, .122, .096, 2.2), (.060, .042, 0, .120, .094, 2.2)], np.array(T(0, 0, cz)))
+    J.tube(h, -.120, .058, "gun", -.008, 52, 6)
+    front = lambda x, z_, y=0.0, yaw=0, pitch=0, roll=0: fr(x, y, cz + z_, yaw, pitch, roll)
+    ms = FAM["mask"]
+    for s in (-1, 1):
+        d = Side(h, s)
+        rel(d, J.map(74, -.045), chamfer([(-.052, .060), (-.060, -.030), (-.020, -.072), (.056, -.060), (.066, .062)], .010), .008, "armour", bv=.0035, back=.010, rivets=[(.050, -.045), (.052, .040)], grooves=[[(-.052, .012), (.01, .004), (.02, -.072)]])
+        rel(d, J.map(136, -.030), chamfer([(-.052, .070), (-.050, -.058), (.074, -.068), (.074, .070)], .008), .008, "armour", bv=.0035, back=.010, rivets=[(.02, -.05), (-.035, -.045)], fields=[(rect(-.026, -.030 + .015 * i, .030, -.022 + .015 * i), -.005, "gun") for i in range(3)])
+        em = T(cx - .012, .104, cz - .020) @ AX["y"]
+        d.add(lathe([(.042, -.02), (.045, -.002), (.042, .010), (.035, .012), (.033, .005), (.022, .005), (.020, .015), (0, .016)], 40), em, "steel")
+        d.add(box((.034, .006, .004), .001, 1), em @ T(0, 0, .016) @ R("z", 30), "gun")
+    # skull rib, its hood open to the front
+    rib = "steel" if FAM["steel"] else "shell"
+    if FAM["stripe"]:
+        side_ = [(-.052, .150), (.052, .150), (.050, -.02), (.040, -.175), (-.040, -.175), (-.050, -.02)] if cat else [(.034, .150), (.120, .080), (.150, -.02), (.110, -.15), (.034, -.175)]
+        rel(h, up, side_, .0085, "shell", bv=.002, back=.004)
+    rel(h, up, [(-.030, .124), (.030, .124), (.027, -.02), (.020, -.17), (-.020, -.17), (-.027, -.02)], .018, rib if cat or FAM["steel"] and SUIT != "Trooper" else "armour", bv=.0045, back=.006, rivets=[(sg * .018, y) for sg in (-1, 1) for y in (.0, -.09)], fields=[(rect(-.019, .110, .019, .1245), -.012, "gun", .001)])
+    # brow, with the lamp box on it
+    brow = [(0, -.016), (.040, -.018), (.084, -.010), (.124, -.018), (.134, .020), (.104, .052), (0, .058)]
+    rel(h, J.map(0, .030, .004), chamfer(mirror(brow), .005), .0115, "armour", bv=.0045, back=.014, rivets=[(sg * .098, .014) for sg in (-1, 1)], rr=.0046, grooves=[[(sg * .040, -.02), (sg * .034, .058)] for sg in (-1, 1)])
+    m = front(.172, .054, pitch=14)
+    slab(h, m, chamfer([(-.022, -.028), (.022, -.028), (.026, .008), (.018, .032), (-.018, .032), (-.026, .008)], .005), .013, "steel", bv=.003, back=.014, rivets=[(sg * .017, .020) for sg in (-1, 1)], rr=.003, fields=[(chamfer([(-.011, -.019), (.011, -.019), (.011, .012), (-.011, .012)], .003), -.005, "glass", .002)])
+    slab(h, m @ T(0, -.003, .007), rect(-.0075, -.011, .0075, .011), .004, "glow", bv=.001, grit=0, back=.002)
+    # eyes
+    if FAM["head"] == "goggles":
+        gog = chamfer(mirror([(0, -.012), (.016, -.014), (.030, -.030), (.086, -.030), (.112, -.016), (.114, .016), (.060, .020), (0, .014)]), .005)
+        rel(h, J.map(0, -.006, .001), gog, .011, "gun", bv=.0035, back=.010, step=.008, rivets=[(sg * .104, -.004) for sg in (-1, 1)], rr=.0032,
+            fields=[(chamfer(mirror([(0, -.004), (.018, -.006), (.034, -.022), (.082, -.022), (.098, -.012), (.099, .010), (.056, .013), (0, .007)]), .004), -.005, "glass", .003)])
+    else:
+        pl = chamfer(mirror([(0, -.040), (.050, -.036), (.090, -.026), (.140, -.026), (.146, .022), (.110, .030), (0, .030)]), .008)
+        rel(h, J.map(0, -.002, .010), pl, .012, "steel", bv=.0055, back=.020, two=True, rivets=[(sg * x, y) for sg in (-1, 1) for x, y in ((.126, .008), (.126, -.014), (.070, .020))], rr=.0042, gw=.0028, gd=.0026, grooves=[[(-.146, .000), (-.060, -.002), (-.030, -.040)], [(.146, .000), (.060, -.002), (.030, -.040)]],
+            fields=[(chamfer([(-.052, -.006), (.052, -.006), (.050, .004), (-.050, .004)], .002), -.007, "glass", .002)])
+        for x_, z_, r_ in ((.050, .010, .0085), (.058, -.016, .0062), (.074, -.010, .0062)):
+            q_ = on(J.map(0, -.002, .022), -x_ if False else x_, z_, .0)
+            lens(h, q_, r_, "glow" if r_ > .008 else "glass", "gun", .009)
+    lower_face(h, J, cx, cz, ms, FAM["cans"])
+    # lamps, sensor box, aerial
+    s = -1 if SUIT in ("Breaker", "Trooper") else 1
+    d = Side(h, s)
+    d.add(cyl(.0200, .048, .003, 30), front(.066, .062, .102), "gun")
+    lens(d, front(.090, .062, .102), .0135, "glow", "steel", .010)
+    d.add(box((.026, .020, .020), .004, 2), T(.056, .092, cz + .056), "steel")
+    d = Side(h, -s)
+    d.add(box((.048, .022, .036), .005, 2), T(.036, .110, cz + .040), "gun")
+    d.add(box((.018, .004, .012), .001, 1), T(.044, .122, cz + .042), "glow")
+    if not cat:
+        d.add(cyl(.0052, .036, .001, 14), T(.022, .114, cz + .072), "steel")
+        d.add(taper([(.022, .114, cz + .080), (.016, .118, cz + .215)], .0026, .0016, 8), None, "gun")
+
+
 def cloth(M, cat):
     """Heavy worn cloth: a tabard before, two skirts at the sides and one behind, gold borders, torn hems."""
     k = 1.30 if cat else 1.0
@@ -917,6 +1073,10 @@ def cloth(M, cat):
     W = Shell(shape([(zt - D - .04, .02, 0, .250, .285 if not cat else .330, 2.3), (zt - D * .5, .016, 0, .200, .235 if not cat else .280, 2.4), (zt, .014, 0, .150, .176, 2.5)], s=(k, k * .97)), smooth=1.5)
     rg = np.random.default_rng(3)
     def panel(name, a0, w_, L, off, seed, torn=1.0, amp=.010, badge=None, flare=1.25, fringe=False, mat="fabric", tr=.012):
+        if FAM and name not in FAM["cloth"]:
+            return
+        if FAM.get("rag") and name == "Tabard":
+            mat, badge, fringe, torn = "soot", None, False, 1.6
         p = M.part(name, (0, 0, .97), cloth=name.lower())
         f0 = W.map(a0, zt, 0, W.map(a0, zt).k)
         def f(x, y):
@@ -969,5 +1129,5 @@ def cloth(M, cat):
         panel("Tabard", -3, .150, D - .105, .020, 1.0, 1.0, .007, lambda p, f: scrolls(p, f, -D + .14, .05), 1.12, fringe=True)
         panel("Stole", 36, .078, D - .21, .032, 3.0, .2, .004, guardmark, 1.02, fringe=True, tr=.007)
         for s, n in ((1, "SkirtL"), (-1, "SkirtR")):
-            panel(n, s * 100, .200, D + .035, .034, 2.0 + s, 1.0, .012, lambda p, f: scrolls(p, f, -D + .04, .05), 1.45, tr=.013)
+            panel(n, s * 80, .240, D + .035, .030, 2.0 + s, 1.0, .012, lambda p, f: scrolls(p, f, -D + .04, .05), 1.45, tr=.013)
         panel("SkirtBack", 180, .230, D + .06, .020, 5.0, 1.2, .013, None, 1.35, tr=.013)
