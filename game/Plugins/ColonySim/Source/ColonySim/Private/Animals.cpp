@@ -163,6 +163,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         share("quietScare", rules_.quietScare);
         share("fireRadius", rules_.fireRadius);
         share("pounceRange", rules_.pounceRange);
+        share("roarBeyond", rules_.roarBeyond);
         share("stalkSpeed", rules_.stalkSpeed);
         share("packRange", rules_.packRange);
         share("packPrey", rules_.packPrey);
@@ -230,6 +231,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.domestic = def.flag("race.domestic");
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
+        k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
         if (def.has("burrow")) {
             k.burrower = true;
             k.diveSteps = std::max(1, static_cast<int>(def.number("burrow.diveSteps", k.diveSteps)));
@@ -711,7 +713,7 @@ void AnimalSystem::step() {
         }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||
-                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert;
+                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar;
         if (husbandry_ != nullptr) {
             const AnimalCare* care = reg.try_get<AnimalCare>(e);
             mover.hold = mover.hold || (care != nullptr && care->heldUntil > now);

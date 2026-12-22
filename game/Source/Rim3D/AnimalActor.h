@@ -33,7 +33,12 @@ enum class ESimAnimalPose : uint8
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
 	Alert,   // standing to fight, or an animal with its head up (the Idle_Alert loop, else the idle)
 	Rest,    // an animal lying about (its Rest clip, else the idle)
-	Trot     // between a walk and a gallop (models with a Trot clip)
+	Trot,    // between a walk and a gallop (models with a Trot clip)
+	LieDown, // an animal lying down to sleep or rest (models with a LieDown clip), played once
+	WakeUp,  // and getting up again (WakeUp), played once
+	Roar,    // roaring at what it is about to charge (Roar), played once
+	Look,    // standing about: sniffing the ground, calling (Sniff, Call), played once
+	Drink    // at the water (its Drink clip, else the eating one)
 };
 
 /**
@@ -162,6 +167,10 @@ private:
 	UAnimSequence* PickStrike(const colony::ThingView& Now, float& OutStrikeAt);
 	/** Plays a one-shot clip over the usual pose. */
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
+	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
+	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	/** Seconds until it next sniffs about or calls. */
+	float LookIn = 0.0f;
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
 	 *  once (false: none), a cue by its state key (aggro, reboot ...) at a bone or the body. */
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;

@@ -83,6 +83,7 @@
     "quietScare": 0.6,
     "fireRadius": 12,
     "pounceRange": 10,
+    "roarBeyond": 7,
     "stalkSpeed": 0.28,
     "stalkSteps": 1800,
     "sprintSteps": 450,
@@ -94,6 +95,6 @@
              "underTarget", "overTarget", "areaPerDensity", "groupSpread", "startClearRadius", "corpseDays", "startAgeMax",
              "scareRadius", "fleeDistance", "fleeSteps", "herdAlert", "manhunterChanceFlagged", "manhunterChancePredator",
              "manhunterChanceOther", "manhunterSteps", "revengeSteps", "manhunterSight", "chaseGiveUp", "huntChaseSteps", "preyFleeSpeed",
-             "huntCooldown", "huntLook", "predatorHungryBelow", "huntRadius", "preyMaxRatio", "loneRadius", "gorgeSteps", "seizedSteps", "strollPace", "trotBeyond", "starvingBelow", "youngShare", "drinkEvery", "drinkSeconds", "drinkRadius", "drinkRetry", "restChance", "restMin", "restMax", "restStartHour", "restEndHour", "duskNightStart", "duskNightEnd", "duskDayStart", "duskDayEnd", "noticePredator", "noticeStalker", "noticeChase", "noticePerson", "noticeAsleep", "bolderAt", "shyDistance", "shySpeed", "alertSeconds", "alertCooldown", "hearShot", "blastScare", "quietScare", "fireRadius", "pounceRange", "stalkSpeed", "stalkSteps", "sprintSteps", "packRange", "packPrey"]
+             "huntCooldown", "huntLook", "predatorHungryBelow", "huntRadius", "preyMaxRatio", "loneRadius", "gorgeSteps", "seizedSteps", "strollPace", "trotBeyond", "starvingBelow", "youngShare", "drinkEvery", "drinkSeconds", "drinkRadius", "drinkRetry", "restChance", "restMin", "restMax", "restStartHour", "restEndHour", "duskNightStart", "duskNightEnd", "duskDayStart", "duskDayEnd", "noticePredator", "noticeStalker", "noticeChase", "noticePerson", "noticeAsleep", "bolderAt", "shyDistance", "shySpeed", "alertSeconds", "alertCooldown", "hearShot", "blastScare", "quietScare", "fireRadius", "pounceRange", "roarBeyond", "stalkSpeed", "stalkSteps", "sprintSteps", "packRange", "packPrey"]
   }
 ]

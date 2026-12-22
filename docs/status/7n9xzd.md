@@ -57,3 +57,9 @@ art steps `animal-body` and `animal-tack` (Blender, about 5 minutes an animal, c
 - from project files `7n9xzd/clips/`: the same eight names with `Mirror`
 
 The same rows in `assets/animations.json` also come with the mocap branches (`sqqub6`, `58ea81`): keep one of each at the merge.
+
+**Raptor and T-rex attacks, roars and sleep** (same day): [animal-fights.md](../design/animal-fights.md) "The raptors and the
+T-rex". The 75 kg raptor now also comes from `rim3d-animals-3/clean/` (made by `animal-wild-prep`), with its own walking and
+running speeds measured, so its feet should no longer slide. One new animal mode, `Roar` (20); the animals branch takes 21 and 22.
+Look at in Unreal (smokes `animals` and `riding`): the bite touching the victim, the roar's sound with the mouth, lying down and
+getting up, no jump between clips, feet on the ground when asleep and dead, no roar or bite with a rider.

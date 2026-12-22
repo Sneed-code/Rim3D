@@ -356,6 +356,8 @@ MeleeSystem::MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         if (!weapon && (def.text("race.intelligence") == "Animal" || def.text("race.intelligence") == "Mechanoid")) {
             set.reach = rules_.animalReachBase +
                         rules_.animalReachPerRoot * std::sqrt(static_cast<float>(std::max(0.1, def.number("race.baseBodySize", 1.0))));
+            // `race.reach` (ours): a long-necked biter's mouth is far ahead of its middle, further than its size alone says.
+            set.grownReach = std::max(0.0f, static_cast<float>(def.number("race.reach", 0.0)) - set.reach);
         }
         if (weapon) {
             set.reach = rules_.defaultWeaponReach;
@@ -577,7 +579,12 @@ float MeleeSystem::reach(Entity pawn, bool fists) const {
     // A taller person reaches further (their arm, not their weapon: reachHeightFollow).
     const PawnLooks* looks = things_.registry().try_get<PawnLooks>(pawn);
     const float height = looks != nullptr ? std::clamp(looks->height, 0.5f, 1.5f) : 1.0f;
-    return set->reach * (1.0f + (height - 1.0f) * rules_.reachHeightFollow);
+    float metres = set->reach;
+    if (set->grownReach > 0.0f) {
+        const Health* health = things_.registry().try_get<Health>(pawn);
+        metres += set->grownReach * std::clamp(health != nullptr ? health->stageHp : 1.0f, 0.0f, 1.0f);  // the young have shorter necks
+    }
+    return metres * (1.0f + (height - 1.0f) * rules_.reachHeightFollow);
 }
 
 float MeleeSystem::engageDistance(Entity pawn, Entity target, bool fists) const {

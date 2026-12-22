@@ -237,6 +237,23 @@ void USimAnimalSubsystem::LoadArtTable()
 					Roles.Add(Pair.Key);
 				}
 			}
+			// A living animal's roar and call, timed to its clips (the machines' are in mech_sounds.json).
+			if (const TArray<TSharedPtr<FJsonValue>>* ClipSounds = nullptr; Entry->TryGetArrayField(TEXT("sounds"), ClipSounds))
+			{
+				FSimMechSounds& Heard = MechSounds.FindOrAdd(ModelName);
+				for (const TSharedPtr<FJsonValue>& HeardValue : *ClipSounds)
+				{
+					const TSharedPtr<FJsonObject> Ev = HeardValue->AsObject();
+					FSimMechClipSound One;
+					One.Time = static_cast<float>(Ev->GetNumberField(TEXT("t")));
+					One.Cue = Ev->GetStringField(TEXT("cue"));
+					if (FString Bone; Ev->TryGetStringField(TEXT("bone"), Bone))
+					{
+						One.Bone = FName(*Bone);
+					}
+					Heard.ByRole.FindOrAdd(FName(*Ev->GetStringField(TEXT("role")))).Add(One);
+				}
+			}
 			if (const TSharedPtr<FJsonObject>* Strikes = nullptr; Entry->TryGetObjectField(TEXT("strikeAt"), Strikes))
 			{
 				TMap<FString, float>& Times = ImportStrikeAt.Add(ModelName);

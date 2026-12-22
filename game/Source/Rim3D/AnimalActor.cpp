@@ -91,6 +91,20 @@ namespace
 	constexpr double TackSwitchCm[] = {900.0, 3500.0};  // a saddle in full, then with fewer triangles, then with very few
 	constexpr double TackReinsCm = 5000.0;             // reins are thinner than a pixel beyond this
 	constexpr float WreckShotPushPerStrength = 90.0f;  // cm/s a shot or blow gives a lying wreck, per unit of Jolt
+	// A living animal moving faster than this (cm/s) drops what it was doing on the spot (AnimalPoseYields).
+	constexpr float AnimalYieldSpeed = 100.0f;
+
+	/** Down on the ground, or on its way there. */
+	bool AnimalPoseLies(ESimAnimalPose At)
+	{
+		return At == ESimAnimalPose::Sleep || At == ESimAnimalPose::Rest || At == ESimAnimalPose::LieDown;
+	}
+
+	/** Moments played once on the spot. */
+	bool AnimalPoseYields(ESimAnimalPose At)
+	{
+		return At == ESimAnimalPose::Hit || At == ESimAnimalPose::Roar || At == ESimAnimalPose::Look || At == ESimAnimalPose::LieDown || At == ESimAnimalPose::WakeUp;
+	}
 }
 
 ASimAnimalActor::ASimAnimalActor()
@@ -311,10 +325,16 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Trot: Clip = ExtraClip(TEXT("Trot")) ? ExtraClip(TEXT("Trot")) : Model.Walk.Get(); break;
 			case ESimAnimalPose::Rest: Clip = ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Sleep: Clip = ExtraClip(TEXT("Sleep")) ? ExtraClip(TEXT("Sleep")) : ExtraClip(TEXT("Rest")) ? ExtraClip(TEXT("Rest")) : Model.Idle.Get(); break;
+			case ESimAnimalPose::LieDown:
+			case ESimAnimalPose::WakeUp:
+			case ESimAnimalPose::Roar:
+			case ESimAnimalPose::Look: Clip = OneShotClip ? OneShotClip.Get() : Model.Idle.Get(); bLoop = false; break;
+			case ESimAnimalPose::Drink: Clip = ExtraClip(TEXT("Drink")) ? ExtraClip(TEXT("Drink")) : Model.Eat.Get(); break;
 			case ESimAnimalPose::Alert: Clip = ExtraClip(TEXT("Idle_Alert")) ? ExtraClip(TEXT("Idle_Alert")) : Model.Idle.Get(); break;
 			default: break;
 		}
 		const bool bWasPlaced = bPoseSet;
+		const bool bWasLying = bPoseSet && Model.Extra.Contains(TEXT("LieDown")) && AnimalPoseLies(Pose);
 		const bool bLieDown = NewPose == ESimAnimalPose::Dead && !Model.bHasDeath;
 		if (bLieDown || (bPoseSet && Pose == ESimAnimalPose::Dead))
 		{
@@ -325,12 +345,12 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 		bPoseSet = true;
 		Single->SetAnimationAsset(Clip, bLoop);
 		Single->SetPlaying(!bLieDown);
-		if (NewPose == ESimAnimalPose::Dead && !bWasPlaced && Clip)
+		if (NewPose == ESimAnimalPose::Dead && (!bWasPlaced || bWasLying) && Clip)
 		{
-			// It was already dead when we first saw it (a load): lie where it fell.
+			// It was already dead when we first saw it (a load), or it died lying down: it lies there, it doesn't get up to fall.
 			Single->SetPosition(Clip->GetPlayLength(), false);
 		}
-		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || NewPose == ESimAnimalPose::Hit)
+		else if (NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || AnimalPoseYields(NewPose))
 		{
 			Single->SetPosition(0.0f, false);
 		}
@@ -340,7 +360,8 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			Single->SetPosition(FMath::FRand() * Clip->GetPlayLength(), false);
 		}
 	}
-	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep ? 0.15f : PlayRate);
+	// A real sleep clip breathes at its own pace; an idle or a rest standing in for one is slowed right down.
+	Single->SetPlayRate(NewPose == ESimAnimalPose::Sleep && !Model.Extra.Contains(TEXT("Sleep")) ? 0.15f : PlayRate);
 }
 
 void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
@@ -374,9 +395,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		Yaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 	}
-	// An animal with its head up (or drinking) turns on the spot to what the sim has it face.
+	// An animal with its head up (or drinking, roaring, biting) turns on the spot to what the sim has it face.
 	else if (Now.lifeStage >= 0 && !Now.dead && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f &&
-		(Now.animalMode == static_cast<int>(colony::AnimalMode::Alert) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink)))
+		(Now.animalMode == static_cast<int>(colony::AnimalMode::Alert) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink) ||
+			Now.animalMode == static_cast<int>(colony::AnimalMode::Roar) || Now.animalMode == static_cast<int>(colony::AnimalMode::Fight)))
 	{
 		const float FaceYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = FMath::FixedTurn(Yaw, FaceYaw, AnimalLookRate * DeltaTime * FMath::Max(Speed, 1));
@@ -587,6 +609,15 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 
+	if (Now.lifeStage >= 0)
+	{
+		UpdateAnimalMoments(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		if (Speed > 0 && !Model.Sounds.IsEmpty() && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
+		{
+			UpdateClipSounds();  // its roar comes as its jaws open
+		}
+	}
+
 	// Fight clips (the remnants): a strike as a melee swing winds up, a shot as the gun fires (its cooldown starts
 	// again), a flinch as a blow lands; each plays once over whatever the body was doing, then the usual pose comes back.
 	UAnimSingleNodeInstance* Single = Body->GetSingleNodeInstance();
@@ -607,7 +638,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		// The reaper's pounce: its leap plays as it springs (the sim carries the body), and its strike as it lands.
 		const bool bPounce = Model.Charge && Now.pouncing && !Before->pouncing;
 		// Struck: a flinch, unless it is striking, leaping or shooting (a machine doesn't stop its blow for a scratch).
-		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f;
+		const bool bHurt = Model.Hit && Now.wholeHealth < Before->wholeHealth - 0.003f && Moving <= 60.0f &&
+			!(Now.lifeStage >= 0 && AnimalPoseLies(Pose));  // one hit in its sleep gets up, it doesn't flinch standing
 		if (bPounce)
 		{
 			StrikeAtClip = -1.0f;
@@ -642,7 +674,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			StrikeAtClip = -1.0f;
 			PlayOneShot(Model.Shoot, ESimAnimalPose::Shoot);
 		}
-		else if (bHurt && !(bOneShot && Pose != ESimAnimalPose::Hit) && Now.meleePhase != colony::MeleePhase::Windup)
+		else if (bHurt && !(bOneShot && Pose != ESimAnimalPose::Hit && Pose != ESimAnimalPose::Look) && Now.meleePhase != colony::MeleePhase::Windup)
 		{
 			StrikeAtClip = -1.0f;
 			++Flinches;
@@ -670,7 +702,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(Flinch, ESimAnimalPose::Hit);
 		}
 	}
-	if (bOneShot && Single && !Now.dead && !Now.downed)
+	if (bOneShot && Single && !Now.dead && (!Now.downed || (Now.lifeStage >= 0 && Pose == ESimAnimalPose::LieDown)))
 	{
 		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
 		const float Length = Playing ? Playing->GetPlayLength() : 0.0f;
@@ -705,7 +737,11 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
 	}
-	else if (Now.asleep)
+	else if (Now.downed && !ExtraClip(TEXT("Sleep")) && !ExtraClip(TEXT("Rest")))
+	{
+		SetPose(ESimAnimalPose::Dead, 1.0f);  // an animal too hurt to stand, with no clip of lying: down like a dead one
+	}
+	else if (Now.asleep || Now.downed)
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
@@ -728,7 +764,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (Now.lifeStage >= 0 && (Now.animalMode == static_cast<int>(colony::AnimalMode::Eat) || Now.animalMode == static_cast<int>(colony::AnimalMode::EatItem) ||
 		Now.animalMode == static_cast<int>(colony::AnimalMode::Gorge) || Now.animalMode == static_cast<int>(colony::AnimalMode::Drink)))
 	{
-		SetPose(ESimAnimalPose::Eat, 1.0f);  // head down: grazing, at a kill, drinking
+		// Head down: grazing, at a kill, drinking.
+		SetPose(Now.animalMode == static_cast<int>(colony::AnimalMode::Drink) ? ESimAnimalPose::Drink : ESimAnimalPose::Eat, 1.0f);
 	}
 	else if (Now.lifeStage >= 0 && Now.animalMode == static_cast<int>(colony::AnimalMode::Alert))
 	{
@@ -2139,6 +2176,50 @@ UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 {
 	const TObjectPtr<UAnimSequence>* Found = Model.Extra.Find(FName(ClipRole));
 	return Found ? Found->Get() : nullptr;
+}
+
+void ASimAnimalActor::UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta)
+{
+	if (GameDelta <= 0.0f || Model.Extra.IsEmpty() || !bPoseSet || Now.dead || Now.meleePhase == colony::MeleePhase::Windup)
+	{
+		return;
+	}
+	const auto InMode = [&Now](colony::AnimalMode Mode) { return Now.animalMode == static_cast<int>(Mode); };
+	if (bOneShot && ((AnimalPoseYields(Pose) && Moving > AnimalYieldSpeed) || (Pose == ESimAnimalPose::Look && !InMode(colony::AnimalMode::Idle))))
+	{
+		bOneShot = false;  // off it goes: a roar, a flinch or getting up doesn't slide along the ground
+		return;
+	}
+	if (Moving > AnimalStandingSpeed)
+	{
+		return;
+	}
+	const bool bLies = Now.asleep || Now.downed || InMode(colony::AnimalMode::Rest);
+	if (bLies != AnimalPoseLies(Pose) && ExtraClip(TEXT("LieDown")) && ExtraClip(TEXT("WakeUp")))
+	{
+		PlayRole(bLies ? TEXT("LieDown") : TEXT("WakeUp"), bLies ? ESimAnimalPose::LieDown : ESimAnimalPose::WakeUp);
+		return;
+	}
+	if (InMode(colony::AnimalMode::Roar) && Before && Before->animalMode != Now.animalMode)
+	{
+		PlayRole(TEXT("Roar"), ESimAnimalPose::Roar);
+		return;
+	}
+	// Standing about with nobody on its back: now and then it sniffs the ground or calls.
+	if (Pose != ESimAnimalPose::Idle || !InMode(colony::AnimalMode::Idle) || Now.mountedBy != colony::kNoEntity || Now.fightTarget != colony::kNoEntity)
+	{
+		return;
+	}
+	LookIn -= GameDelta;
+	if (LookIn <= 0.0f)
+	{
+		const bool bFirst = LookIn < 0.0f && LookIn + GameDelta <= 0.0f;  // just placed: not the whole herd at once
+		LookIn = FMath::FRandRange(12.0f, 40.0f);
+		if (!bFirst && !PlayRole(FMath::RandBool() ? TEXT("Sniff") : TEXT("Call"), ESimAnimalPose::Look))
+		{
+			LookIn = 1000.0f;  // a model with neither
+		}
+	}
 }
 
 bool ASimAnimalActor::PlayRole(const TCHAR* ClipRole, ESimAnimalPose As)

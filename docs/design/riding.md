@@ -132,5 +132,5 @@ measured: that needs the PC.
 - Sight treats a rider as an ordinary standing pawn.
 - Horse colours: one bay coat (`animalLook` tints apply).
 - The mane doesn't move by itself: it follows the neck, so by the withers it stands off a little while the horse grazes.
-- The T-rex has no clip for eating or dying (none came with the model).
+- The T-rex's file has only an idle, a walk, a run and a bite; its other movements are made on its own bones (animal-fights.md).
 - Nobody raids on a T-rex.

@@ -20,6 +20,11 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     makes a horse's walk out of one stride of its trot: each leg keeps its own movement but steps at its own time (a trot
     lands two by two, a walk one by one), and the back's bounce is cut to `calm` of the trot's. Bones are named by the end
     of their name.
+    "act" plays keys over the clip for what a file has no movement for (the T-rex's roar, sleep, flinch and death): see
+    act(); the bones it moves are named once in the prep's "rig".
+    "hold": bone keeps that bone over one spot (a leap that carries the body off), and with "ahead": [from, to] moves it
+    that far forward in metres instead, by the clip's own way; "reverse": true plays it backwards.
+    {"parts": [clip, clip ...], "join": frames} plays several one after the other, flowing into each other.
   - a clip that carries the body forward is put back on the spot
   - `middle` names a bone of the back to centre it on, sideways
   - `round` 1 cuts every face of a coarse skin in four and rounds it
@@ -27,7 +32,9 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     and `texture` keeps bigger ones than 2048 px
   - `recolour` {"grey": 0..1, "gain": n, "tint": [r, g, b]} works on the colour map (the brown bear's into a polar bear)
 
-It prints how far each walk and run clip carries the feet a second: put those in `walkCm` and `gallopCm`.
+It prints how far each walk and run clip carries the feet a second: put those in `walkCm` and `gallopCm`; and for a prep
+with a "bite" ({"jaw": bone, "head": bone}) when the jaw shuts in each attack clip and how far ahead of the animal's
+middle the mouth is then: put those in `strikeAt` and the def's `race.reach`.
 
   blender -b --factory-startup -P tools/animals/wild_prep.py -- [--check] [model ...]
 
@@ -176,7 +183,7 @@ def tidy_materials(most=2048):
                 rough.default_value = 0.7
 
 
-def foot_speed(poses, ground, size):
+def foot_speed(poses, ground, size, rate):
     """Metres a second the lowest bones slide back while they are on the ground (an in-place walk's own speed)."""
     points = np.array([[m.translation[:] for m in frame] for frame in poses])  # frames x bones x 3
     if len(points) < 3:
@@ -191,7 +198,7 @@ def foot_speed(poses, ground, size):
         down = z < z.min() + 0.25 * max(np.ptp(z), 1e-6)
         for i in range(len(y) - 1):
             if down[i] and down[i + 1] and y[i + 1] > y[i]:  # it faces -Y, so a planted foot slides to +Y
-                speeds.append((y[i + 1] - y[i]) * FPS)
+                speeds.append((y[i + 1] - y[i]) * rate)
     return float(np.median(speeds)) if speeds else 0.0
 
 
@@ -249,6 +256,147 @@ def graze(rig, frames, rules, tall):
         nibble = 0.05 * angle * math.sin(2.0 * math.pi * i / len(frames) * round(len(frames) / FPS))
         out.append(bowed(angle + nibble))
     return out
+
+
+def eased(keys, t):
+    """The value at t seconds of [[seconds, value] ...], easing from each key to the next."""
+    if t <= keys[0][0]:
+        return float(keys[0][1])
+    for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
+        if t <= t1:
+            x = (t - t0) / max(1e-6, t1 - t0)
+            return v0 + (v1 - v0) * x * x * (3.0 - 2.0 * x)
+    return float(keys[-1][1])
+
+
+def aimed(pose, names, pivot, was, now):
+    """Turns these bones about a point so that what lay towards `was` lies towards `now`."""
+    turn = (was - pivot).rotation_difference(now - pivot).to_matrix().to_4x4()
+    move = Matrix.Translation(pivot) @ turn @ Matrix.Translation(-pivot)
+    for n in names:
+        pose[n] = move @ pose[n]
+
+
+def crouched(rig, pose, legs, drop, lean):
+    """Lowers the body by `drop` metres with its feet where they are: the shank of the foot goes flat, the knee forward."""
+    feet = {}
+    for leg in legs:
+        thigh, shin, shank = (rig.bone(n) for n in leg[:3])
+        toes = [rig.bone(n) for n in leg[3:]]
+        kept = {n: pose[n].copy() for toe in toes for n in rig.under[toe]}
+        feet[thigh] = (shin, shank, toes, kept, pose[shank].translation.copy())
+    for n in pose:
+        pose[n] = Matrix.Translation((0.0, 0.0, -drop)) @ pose[n]
+    for thigh, (shin, shank, toes, kept, ankle) in feet.items():
+        toe = kept[toes[0]].translation.copy()
+        length = (ankle - toe).length
+        flat = Vector((ankle.x - toe.x, abs(ankle.y - toe.y) + 0.6 * length, 0.0)).normalized()
+        up = ((ankle - toe).normalized().lerp(flat, lean)).normalized()
+        ankle = toe + up * length
+        hip = pose[thigh].translation.copy()
+        a = (pose[shin].translation - hip).length
+        b = (pose[shank].translation - pose[shin].translation).length
+        way = ankle - hip
+        far = min(way.length, 0.999 * (a + b))
+        along = way.normalized()
+        fore = Vector((0.25 if hip.x > 0 else -0.25, -1.0, 0.15))
+        fore = (fore - along * fore.dot(along)).normalized()
+        part = (a * a - b * b + far * far) / (2.0 * far)
+        knee = hip + along * part + fore * math.sqrt(max(0.0, a * a - part * part))
+        aimed(pose, rig.under[thigh], hip, pose[shin].translation.copy(), knee)
+        aimed(pose, rig.under[shin], pose[shin].translation.copy(), pose[shank].translation.copy(), ankle)
+        at = pose[shank].translation.copy()
+        aimed(pose, rig.under[shank], at, at + (pose[toes[0]].translation - at), toe)
+        for n, m in kept.items():
+            pose[n] = m
+
+
+def act(rig, frames, rules, parts, rate):
+    """Plays keys over a clip: {"seconds": n, "keys": {what: [[seconds, value] ...]}}, "moving": true to let the clip run on
+    beneath (else it stands in its first frame). What: "drop" metres the body sinks onto its folding legs, "neck" degrees
+    it bows (below 0 up), "turn" degrees the head goes to its left, "jaw" degrees it opens, "tail" degrees the tail droops,
+    "curl" degrees it bends to its left, "roll" degrees the body falls onto its right side, "lift" metres up after all that,
+    "shake" degrees the head and jaw tremble."""
+    count = int(round(float(rules["seconds"]) * rate))
+    keys = rules["keys"]
+    neck = [rig.bone(n) for n in parts["neck"]]
+    share = [x / sum(parts["neckShare"]) for x in parts["neckShare"]]
+    tail = [rig.bone(n) for n in parts["tail"]]
+    jaw = rig.bone(parts["jaw"])
+    deepest = float(parts["deepest"])  # metres down at which the shanks lie flat
+    out = []
+    for i in range(count + 1):
+        t = i / rate
+        at = {k: eased(v, t) for k, v in keys.items()}
+        pose = {n: m.copy() for n, m in frames[i % len(frames) if rules.get("moving") else 0].items()}
+        shake = at.get("shake", 0.0)
+        if at.get("drop", 0.0) > 0.0:
+            crouched(rig, pose, parts["legs"], at["drop"], min(1.0, at["drop"] / deepest))
+        for k, n in enumerate(neck):
+            here = pose[n].translation.copy()
+            turned(pose, rig.under[n], here, "X", share[k] * (at.get("neck", 0.0) + 0.5 * shake * math.sin(2.0 * math.pi * 7.0 * t)))
+            turned(pose, rig.under[n], here, "Z", share[k] * (at.get("turn", 0.0) + shake * math.sin(2.0 * math.pi * 4.6 * t)))
+        for n in tail:
+            here = pose[n].translation.copy()
+            turned(pose, rig.under[n], here, "X", -at.get("tail", 0.0) / len(tail))
+            turned(pose, rig.under[n], here, "Z", -at.get("curl", 0.0) / len(tail))
+        side = pose[jaw].to_3x3().col[0].normalized() if parts.get("jawAxis", "X") == "X" else pose[jaw].to_3x3().col[2].normalized()
+        opened = at.get("jaw", 0.0) + shake * math.sin(2.0 * math.pi * 9.0 * t)
+        turned(pose, rig.under[jaw], pose[jaw].translation.copy(), side, float(parts.get("jawTurn", 1.0)) * opened)
+        if at.get("roll", 0.0):
+            turned(pose, list(pose), Vector((-float(parts["halfWide"]), 0.0, 0.0)), "Y", -at["roll"])
+        if at.get("lift", 0.0):
+            for n in pose:
+                pose[n] = Matrix.Translation((0.0, 0.0, at["lift"])) @ pose[n]
+        out.append(pose)
+    return out
+
+
+def held(rig, frames, bone, ahead, home):
+    """Keeps a bone over one spot (its place in `home`), or moves it from ahead[0] to ahead[1] metres forward of there by
+    the clip's own way."""
+    bone = rig.bone(bone)
+    home = home[bone].translation
+    start = frames[0][bone].translation.copy()
+    total = start.y - frames[-1][bone].translation.y  # it faces -Y
+    out = []
+    for i, frame in enumerate(frames):
+        here = frame[bone].translation
+        share = i / (len(frames) - 1) if abs(total) < 0.3 else (start.y - here.y) / total
+        back = Matrix.Translation((home.x - here.x, home.y - here.y - (ahead[0] + (ahead[1] - ahead[0]) * share), 0.0))
+        out.append({n: back @ m for n, m in frame.items()})
+    return out
+
+
+def joined(rig, runs, over):
+    """Runs of poses one after the other, the last `over` frames of each flowing into the next."""
+    order = rig.names
+    out = runs[0]
+    for run in runs[1:]:
+        for k in range(over):
+            t = (k + 1) / (over + 1)
+            t = t * t * (3.0 - 2.0 * t)
+            a, b = out[len(out) - over + k], run[k]
+            mixed = {}
+            for n in order:
+                up = rig.up[n]
+                la = a[up].inverted() @ a[n] if up else a[n]
+                lb = b[up].inverted() @ b[n] if up else b[n]
+                here = la.lerp(lb, t)
+                mixed[n] = mixed[up] @ here if up else here
+            out[len(out) - over + k] = mixed
+        out = out + run[over:]
+    return out
+
+
+def bites(poses, rule, rig, rate):
+    """When the jaw shuts hardest after being open (seconds), and where the mouth is then: metres ahead and up."""
+    jaw, head = rig.bone(rule["jaw"]), rig.bone(rule["head"])
+    # How far the jaw has turned on the head from where it is shut in the first frame.
+    shut = (poses[0][head].inverted() @ poses[0][jaw]).to_quaternion()
+    gape = [math.degrees((p[head].inverted() @ p[jaw]).to_quaternion().rotation_difference(shut).angle) for p in poses]
+    ahead = [-p[jaw].translation.y for p in poses]
+    return {"gape": [round(g) for g in gape], "ahead": [round(a, 2) for a in ahead], "up": [round(p[jaw].translation.z, 2) for p in poses], "rate": rate}
 
 
 def gait(rig, base, rules):
@@ -475,7 +623,11 @@ def prepare(entry):
 
     # Every clip as the world sees it, before anything is moved.
     clips = {}
+    wanted = []
     for role, what in prep["clips"].items():
+        what = {"from": what} if isinstance(what, str) else what
+        wanted += [((role, k), part) for k, part in enumerate(what.get("parts", [what]))]
+    for role, what in wanted:
         what = {"from": what} if isinstance(what, str) else what
         first, last = play(what["from"])
         if "frames" in what:
@@ -486,6 +638,8 @@ def prepare(entry):
         if what.get("pingpong"):
             # There and back, easing at both ends, so it loops as a breath.
             times = [first + (last - first) * (0.5 - 0.5 * math.cos(2.0 * math.pi * i / (2 * count - 2))) for i in range(2 * count - 1)]
+        if what.get("reverse"):
+            times.reverse()
         clips[role] = world_poses(arm, times)
     names = [b.name for b in arm.pose.bones]
 
@@ -627,7 +781,7 @@ def prepare(entry):
         return points
 
     turn = Matrix.Rotation(math.radians(float(prep.get("turn", 0.0))), 4, "Z")
-    stand = posed(clips["Idle"][0]) @ np.array(turn)[:3, :3].T
+    stand = posed(clips[("Idle", 0)][0]) @ np.array(turn)[:3, :3].T
     low, high = stand.min(axis=0), stand.max(axis=0)
     size = high - low
     scale = float(prep["lengthM"]) / max(size[0], size[1])
@@ -639,7 +793,7 @@ def prepare(entry):
     # The bind pose is moved the same way, and every clip follows it.
     if prep.get("rebind"):
         # The file's own bind pose is nowhere near the animal (the camel's is 160 m up): it stands in its idle instead.
-        still = clips["Idle"][0]
+        still = clips[("Idle", 0)][0]
         body.data.vertices.foreach_set("co", posed(still).astype(np.float32).ravel())
         body.data.update()
         if body.data.has_custom_normals:
@@ -663,32 +817,46 @@ def prepare(entry):
     order = [b.name for b in arm.data.bones]  # parents come first
     arm.animation_data_create()
     unfix = fix.inverted()
-    for role, frames in clips.items():
-        poses = []
-        for frame in frames:
-            d = drives(frame)
-            poses.append({n: (fix @ d[n] @ unfix) @ fixed_rest[n] for n in names})
-        what = prep["clips"][role] if isinstance(prep["clips"][role], dict) else {}
+    stands = drives(clips[("Idle", 0)][0])
+    home = {n: (fix @ stands[n] @ unfix) @ fixed_rest[n] for n in names}
+    rate = bpy.context.scene.render.fps  # a file's own (24 in an FBX): its clips keep their frames
+    for role, whole in prep["clips"].items():
+        whole = {"from": whole} if isinstance(whole, str) else whole
+        runs = []
         made = None
-        if "graze" in what:
-            poses = graze(rig, poses, what["graze"], size[2] * scale)
-        if "gait" in what:
-            poses, made = gait(rig, poses[0], what["gait"])
-        if "fourbeat" in what:
-            poses = fourbeat(rig, poses, what["fourbeat"])
+        for k, what in enumerate(whole.get("parts", [whole])):
+            what = {"from": what} if isinstance(what, str) else what
+            poses = []
+            for frame in clips[(role, k)]:
+                d = drives(frame)
+                poses.append({n: (fix @ d[n] @ unfix) @ fixed_rest[n] for n in names})
+            if "graze" in what:
+                poses = graze(rig, poses, what["graze"], size[2] * scale)
+            if "gait" in what:
+                poses, made = gait(rig, poses[0], what["gait"])
+            if "fourbeat" in what:
+                poses = fourbeat(rig, poses, what["fourbeat"])
+            if "act" in what:
+                poses = act(rig, poses, what["act"], prep["rig"], rate)
+            if "hold" in what:
+                poses = held(rig, poses, what["hold"], what.get("ahead", [0.0, 0.0]), home)
+            runs.append(poses)
+        poses = joined(rig, runs, int(whole.get("join", 5)))
+        if "bite" in prep and role.startswith("Attack"):
+            say(model, role, json.dumps(bites(poses, prep["bite"], rig, rate)))
         # A clip that walks off is put back on the spot: a steady share of the way taken from each frame.
         first = np.mean([poses[0][n].translation[:2] for n in names], axis=0)
         last = np.mean([poses[-1][n].translation[:2] for n in names], axis=0)
         away = last - first
         travelled = 0.0
         if role in ("Walk", "Trot", "Gallop") and np.hypot(*away) > 0.12 * float(prep["lengthM"]):
-            travelled = float(np.hypot(*away)) / ((len(poses) - 1) / FPS)
+            travelled = float(np.hypot(*away)) / ((len(poses) - 1) / rate)
             for i, pose in enumerate(poses):
                 back = Matrix.Translation((-away[0] * i / (len(poses) - 1), -away[1] * i / (len(poses) - 1), 0.0))
                 for n in names:
                     pose[n] = back @ pose[n]
         if role in ("Walk", "Trot", "Gallop"):
-            speed = made or travelled or foot_speed([[p[n] for n in names] for p in poses], 0.0, size * scale)
+            speed = made or travelled or foot_speed([[p[n] for n in names] for p in poses], 0.0, size * scale, rate)
             report[role] = round(speed * 100)
         action = bpy.data.actions.new(role)
         action.use_fake_user = True
@@ -725,7 +893,7 @@ def prepare(entry):
                               export_force_sampling=True, export_frame_range=False, export_image_format="JPEG", export_image_quality=88)
     now = sum(len(p.vertices) - 2 for p in body.data.polygons)
     say("MADE", json.dumps({"model": model, "tris": [tris, now], "bones": len(names), "scaled": round(scale, 3), "size": [round(float(v * scale), 2) for v in size],
-                            "clips": {r: len(f) for r, f in clips.items()}, "speedCm": report, "mb": round(os.path.getsize(out) / 1e6, 1)}))
+                            "clips": {"%s.%d" % r: len(f) for r, f in clips.items()}, "speedCm": report, "mb": round(os.path.getsize(out) / 1e6, 1)}))
 
 
 def main():

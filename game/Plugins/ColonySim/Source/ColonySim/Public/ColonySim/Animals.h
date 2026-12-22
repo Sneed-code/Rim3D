@@ -72,7 +72,8 @@ enum class AnimalMode : uint8_t {
     Drink,     // drinking there until `until`
     Rest,      // fed and at ease, standing or lying about until `until`
     Alert,     // head up, facing what it heard or saw, until `until`
-    Stalk      // a predator creeping up on `enemy`, before the chase
+    Stalk,     // a predator creeping up on `enemy`, before the chase
+    Roar       // standing and roaring at `enemy` (`race.roarSteps`) until `nextThink`, then the chase (`until` is the chase's end)
 };
 
 // A burrowing creature's way through the ground (the tunnel wyrm, docs/design/monsters.md "Burrowers"). Saved as a
@@ -220,6 +221,7 @@ struct AnimalRules {
     float quietScare = 0.6f;       // a weapon with its own noiseRadius scares within this share of it
     float fireRadius = 12.0f;      // metres it runs from flames at
     float pounceRange = 10.0f;     // a creeping predator breaks into its run this close
+    float roarBeyond = 7.0f;       // metres: one that roars (`race.roarSteps`) does so at a person further off than this
     float stalkSpeed = 0.28f;      // share of its top speed it creeps at
     int stalkSteps = 1800;         // the longest creep
     int sprintSteps = 450;         // a predator that hunts alone gives up its run after this long
@@ -413,6 +415,7 @@ private:
         double lifeExpectancyDays = 0.0;
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
+        int roarSteps = 0;           // `race.roarSteps` (ours): how long it stands and roars at a person before it charges
         // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
         // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.

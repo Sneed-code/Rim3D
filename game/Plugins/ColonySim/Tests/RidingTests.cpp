@@ -10,6 +10,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Replay.h"
@@ -656,6 +657,19 @@ TEST_CASE("riding: a utahraptor and a T-rex are climbed and ridden, and their ri
         CHECK(sim->things().registry().get<Position>(pawn).x - from > 15.0f);
         CHECK(rideTestDist(*sim, pawn, beast) < 0.01f);
         CHECK(shots > 0);
+        // An enemy right beside it: with someone on its back it neither roars nor bites, not even when that one hurts it.
+        const Position here = sim->things().registry().get<Position>(beast);
+        const Entity foe = rideTestPawn(*sim, static_cast<int>(here.x) + 3, static_cast<int>(here.y));
+        sim->submit(SetFactionCommand{foe, 5});
+        for (int i = 0; i < 300; ++i) {
+            if (i % 50 == 5) {
+                sim->animals().hurt(beast, foe);
+            }
+            sim->step();
+            const AnimalMode mode = sim->things().registry().get<Animal>(beast).mode;
+            RIDE_REQUIRE((mode != AnimalMode::Roar && mode != AnimalMode::Chase && mode != AnimalMode::Fight));
+            RIDE_REQUIRE(!sim->melee().winding(beast));
+        }
         CHECK(sim->riding().dismount(pawn, why));
     }
 }
