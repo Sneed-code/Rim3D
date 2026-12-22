@@ -57,6 +57,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 27. Beside a new or removed wall or shape, the spots people walk to and the steps too tight between trunks stayed as they were, but a
    loaded game worked them out new: the two walked different ways days later. A save made in the moment a wall changed while a long
    route was being worked out could also refuse to load; the route now starts again.
+28. A load redid a half-done route search before mined rock, roads and fires were back, so the loaded game began it again
+   and drifted. It is redone last now (`Pathfinder::redoSearch`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
