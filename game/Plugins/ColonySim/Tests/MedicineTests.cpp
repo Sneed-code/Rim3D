@@ -566,6 +566,44 @@ TEST_CASE("Medicine: a doctor whose hands barely work tends slowly, but not for 
     CHECK(job.progress - before >= 6.9f);  // a tenth of full speed, less for the dark
 }
 
+TEST_CASE("Medicine: a patient walking over a bed doesn't lie down on top of whoever is in it, and a shared booking goes back to who is left") {
+    Sim sim = medSim();
+    MED_REQUIRE(sim.things().spawn("Bedroll", CellPos{20, 20, 0}) != kNoEntity);
+    sim.things().spawn("MealSurvivalPack", CellPos{14, 14, 0}, 20);
+    const Entity first = medPatient(sim, CellPos{20, 20, 0});
+    const Entity second = medPatient(sim, CellPos{30, 30, 0});
+    sim.step();
+    entt::registry& reg = sim.things().registry();
+    MedLog log;
+    medHit(sim, first, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(first, 0.5f);
+    const auto resting = [&](Entity pawn) { return reg.get<Worker>(pawn).job.type == JobType::BedRest && reg.get<Worker>(pawn).job.step >= 1; };
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return resting(first); }));
+    const CellPos bed = reg.get<Worker>(first).job.cell;
+    const JobTarget booking{kNoEntity, bed};
+    CHECK(sim.jobs().reservedBy(booking) == first);
+
+    // The second one is hurt too, just as it steps over the bed.
+    medHit(sim, second, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(second, 0.5f);
+    sim.jobs().interrupt(second, "test");
+    reg.get<Position>(second) = reg.get<Position>(first);
+    const bool onTop = medRunUntil(sim, log, 120, [&] { return resting(second) && reg.get<Worker>(second).job.cell == bed; });
+    CHECK_FALSE(onTop);
+    MED_REQUIRE(resting(first));
+
+    // Two jobs on one place, as an old save can have them: when the later one ends, the place is still the first one's.
+    sim.jobs().interrupt(second, "test");
+    reg.get<Worker>(second).job = reg.get<Worker>(first).job;
+    reg.get<Worker>(second).job.startedAt += 1;
+    std::shared_ptr<const DefDatabase> defs = medDefs();
+    SaveLoadResult again = loadSim(saveSim(sim), defs);
+    MED_REQUIRE(again.sim != nullptr);
+    CHECK(again.sim->jobs().reservedBy(booking) == second);
+    again.sim->jobs().interrupt(second, "test");
+    CHECK(again.sim->jobs().reservedBy(booking) == first);
+}
+
 TEST_CASE("Medicine: with no hospital bed the downed go to an ordinary free bed, and a hospital bed is not slept in") {
     Sim sim = medSim();
     const Entity ordinary = sim.things().spawn("Bed", CellPos{20, 20, 0});
