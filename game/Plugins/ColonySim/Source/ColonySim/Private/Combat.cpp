@@ -3005,7 +3005,13 @@ void CombatSystem::step(Rng& rng) {
     stepKicks();
     stepSwitches();
     stepOffhands();
-    // Pawns face where they aim, else where they walk.
+    // Pawns face where they aim, else where they walk. The point aimed at turns with its target, so everyone turns together at
+    // the end: turning one by one hung on the order the pawns are kept in, which a loaded game doesn't share.
+    struct Turn {
+        Posture* posture;
+        float x, y;
+    };
+    std::vector<Turn> turns;
     for (const auto [pawn, posture, mover] : reg.view<Posture, const Mover>().each()) {
         const Shooter* s = reg.try_get<Shooter>(pawn);
         const Position* pos = reg.try_get<Position>(pawn);
@@ -3020,8 +3026,7 @@ void CombatSystem::step(Rng& rng) {
             const float dy = ay - pos->y;
             const float len = std::sqrt(dx * dx + dy * dy);
             if (len > 0.01f) {
-                posture.facingX = dx / len;
-                posture.facingY = dy / len;
+                turns.push_back({&posture, dx / len, dy / len});
             }
         } else if (const Melee* swing = reg.try_get<Melee>(pawn);
                    swing != nullptr && swing->phase != MeleePhase::Ready &&
@@ -3035,10 +3040,13 @@ void CombatSystem::step(Rng& rng) {
             // doesn't turn it round to face its push (docs/design/body-motion.md).
             const float speed = std::sqrt(mover.vx * mover.vx + mover.vy * mover.vy);
             if (speed > 1e-4f) {
-                posture.facingX = mover.vx / speed;
-                posture.facingY = mover.vy / speed;
+                turns.push_back({&posture, mover.vx / speed, mover.vy / speed});
             }
         }
+    }
+    for (const Turn& turn : turns) {
+        turn.posture->facingX = turn.x;
+        turn.posture->facingY = turn.y;
     }
     stepBlocking();
 
