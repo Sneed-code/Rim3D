@@ -11,7 +11,9 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
@@ -649,6 +651,53 @@ TEST_CASE("Fire: a drafted fighter and an animal that are alight run about too, 
     const CellPos still = cellOf(f.reg().get<Position>(fighter));
     f.run(20);
     CHECK(cellOf(f.reg().get<Position>(fighter)) == still);
+}
+
+TEST_CASE("Fire: people walk round a fire when there is a way round, straightened or not, and through it when there is none") {
+    // Nobody saw a grass fire on the way: they walked into the flames one after another (soak, seed 12 day 2).
+    FireFixture f;
+    for (int y = 25; y <= 35; ++y) {
+        f.fire().ignite(CellPos{30, y, 0}, 0.5f, true);
+    }
+    const auto alightOn = [&](std::vector<CellPos> path, float x, float y) {
+        int cells = 0;
+        smoothPath(f.sim.map(), x, y, path);
+        for (const CellPos& c : path) {
+            const float tx = static_cast<float>(c.x) + 0.5f;
+            const float ty = static_cast<float>(c.y) + 0.5f;
+            for (int i = 0; i <= 200; ++i) {
+                const float t = static_cast<float>(i) / 200.0f;
+                cells += f.fire().burning(CellPos{static_cast<int>(x + (tx - x) * t), static_cast<int>(y + (ty - y) * t), 0}) ? 1 : 0;
+            }
+            x = tx;
+            y = ty;
+        }
+        return cells;
+    };
+    std::vector<CellPos> path;
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(alightOn(path, 20.5f, 30.5f) == 0);
+    // A save in the middle of it plays on the same.
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    const bool ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->fire().layer().cells == f.fire().layer().cells);
+    CHECK(loaded.sim->fire().layer().alight == 11);
+    // The whole way across alight: through it all the same.
+    for (int y = 0; y < f.sim.map().height(); ++y) {
+        f.fire().ignite(CellPos{30, y, 0}, 0.5f, true);
+    }
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(alightOn(path, 20.5f, 30.5f) > 0);
+    // Out again, nothing of it is left.
+    for (int y = 0; y < f.sim.map().height(); ++y) {
+        f.fire().extinguish(CellPos{30, y, 0}, 99.0f);
+    }
+    CHECK(f.fire().count() == 0);
+    CHECK(f.sim.map().fireLayer() == nullptr);
+    CHECK(std::all_of(f.fire().layer().cells.begin(), f.fire().layer().cells.end(), [](uint8_t c) { return c == 0; }));
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(path.size() == 20);
 }
 
 TEST_CASE("Fire: a large fire hurries the weather on and brings rain") {

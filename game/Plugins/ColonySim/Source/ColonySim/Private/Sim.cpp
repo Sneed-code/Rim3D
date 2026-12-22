@@ -691,6 +691,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return combat_->hurtPawn(pawn, type, amount * (genes != nullptr ? genes->effects.thermalDamage : 1.0f), rng);
     });
     jobs_->setFire(fire_.get());
+    map_.setFireLayer(&fire_->layer());
     weather_->setFireDanger([this] { return fire_->danger(); });
     jobs_->setEmergency([this] {
         return raids_->state().alarm || std::any_of(fire_->all().begin(), fire_->all().end(), [this](const auto& burning) {

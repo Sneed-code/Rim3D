@@ -118,9 +118,14 @@ float walkEffort(const Map& map, float x0, float y0, float x1, float y1) {
     const float ux = dx / length;
     const float uy = dy / length;
     float effort = 0.0f;
+    const FireLayer* fires = map.fireLayer();
     for (int i = 0; i < n; ++i) {
         const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(n);
         effort += ds / walkSpeedFactor(map, x0 + dx * t, y0 + dy * t, ux, uy);
+        if (fires != nullptr) {  // as the pathfinder counts it, so no straight line cuts through what the path went round
+            const CellPos c{static_cast<int>(std::floor(x0 + dx * t)), static_cast<int>(std::floor(y0 + dy * t)), 0};
+            effort += map.inBounds(c) ? ds * fires->cost(static_cast<size_t>(map.index(c))) : 0.0f;
+        }
     }
     return effort;
 }

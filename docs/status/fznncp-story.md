@@ -7,3 +7,5 @@ Only on fznncp-empire (needs the new weather code of the land group):
 - Wildfires burned for days because nothing told the weather. Fires of danger 90 or more now make rain 15 times likelier and
   the weather change four times sooner, as on the RimWorld wiki.
 - A rider who catches fire jumps off, and a burning horse throws its rider.
+- Way-finding knew nothing of fire: people walked into the flames of a grass fire one after another. A cell that is alight or
+  beside a fire now costs a lot, as in RimWorld, and a straightened path doesn't cut through it either.
