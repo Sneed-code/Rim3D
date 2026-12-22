@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
@@ -79,6 +80,10 @@ SoakWatch::SoakWatch(std::shared_ptr<const DefDatabase> defs, int reloadHours, s
     if (const char* fine = std::getenv("SOAK_FINE_FROM")) {
         fineFrom_ = std::atoll(fine);
     }
+    // SOAK_COPY_HOURS: the copy plays along only this many game hours after each load (the rest of the time runs twice as fast).
+    if (const char* hours = std::getenv("SOAK_COPY_HOURS")) {
+        copyFor_ = std::atoll(hours) * kSecondsPerHour;
+    }
     // SOAK_KEEP_AT: a game second to write a save at, to play on from by hand.
     if (const char* keep = std::getenv("SOAK_KEEP_AT")) {
         keepAt_ = std::atoll(keep);
@@ -140,14 +145,42 @@ void SoakWatch::runCopy(Sim& sim) {
     }
     if (copy_) {
         copy_->step();
+        if (fineFrom_ >= 0 && now >= fineFrom_) {
+            // Every step: the first moment two pawns think differently, even when it is gone again by the next step.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                if (!copy_->things().registry().valid(pawn) || sim.mood().target(pawn, now) == copy_->mood().target(pawn, now)) {
+                    continue;
+                }
+                std::fprintf(stderr, "step %lld: mood target of %u: %f, in the copy %f\n", static_cast<long long>(now), idOf(pawn),
+                             static_cast<double>(sim.mood().target(pawn, now)), static_cast<double>(copy_->mood().target(pawn, now)));
+            }
+        }
         if ((now % 60 == 0 || (fineFrom_ >= 0 && now >= fineFrom_)) && copy_->stateHash() != sim.stateHash()) {
             issue(sim, "save copy went its own way", say("(%lld s after loading)", static_cast<long long>(now % (reloadHours_ * kSecondsPerHour))));
             if (!dumpBase_.empty() && saveTroubles_ == 0) {
                 std::ofstream(dumpBase_ + ".diverge.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".diverge.b.json") << saveToJson(*copy_);
             }
+            // Moods often show it first: what each game thinks of the first pawn whose mood differs.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                const entt::registry& other = copy_->things().registry();
+                if (!other.valid(pawn) || !other.all_of<Mood>(pawn) || other.get<Mood>(pawn).level == mood.level) {
+                    continue;
+                }
+                for (const Sim* game : {static_cast<const Sim*>(&sim), static_cast<const Sim*>(copy_.get())}) {
+                    std::string text;
+                    for (const ThoughtView& t : game->mood().thoughts(pawn, now)) {
+                        text += say(" %s %+.1f", t.def.c_str(), static_cast<double>(t.offset));
+                    }
+                    std::fprintf(stderr, "  mood of %u, %s: target %f %s\n", idOf(pawn), game == &sim ? "game" : "copy",
+                                 static_cast<double>(game->mood().target(pawn, now)), text.c_str());
+                }
+                break;
+            }
             ++saveTroubles_;
             copy_.reset();  // until the next load
+        } else if (copyFor_ > 0 && now % (reloadHours_ * kSecondsPerHour) >= copyFor_) {
+            copy_.reset();
         }
     }
     if (now % (reloadHours_ * kSecondsPerHour) == 0) {
@@ -242,7 +275,7 @@ void SoakWatch::minute(Sim& sim) {
             const ConstructionSite* site = reg.try_get<ConstructionSite>(job.thing);
             fp = blend(fp, site != nullptr ? static_cast<uint64_t>(site->workDone * 1000.0f) : 0);
         }
-        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate ||
+        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate || job.type == JobType::Special ||
                            job.type == JobType::BedRest || job.type == JobType::SeekWarmth || health->downed;
         if (still || fp != p.still) {
             p.still = fp;
