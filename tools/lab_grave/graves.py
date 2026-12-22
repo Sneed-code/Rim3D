@@ -129,9 +129,10 @@ def pit_height(x, y):
     d = .75 * d + .25 * (abs(x) ** 5 + abs(y) ** 5) ** .2
     crest = .36 + .10 * fbm(x * 1.4, y * 1.4, 4) + .36 * sst(y, .75, 1.2) * (1 - .5 * abs(x) ** 2 / 2.2)  # the spoil heap at the back
     wall = sst(d, .99, 1.17)
-    fall = 1 - sst(d, 1.20, 1.47)
+    e = (abs(x) ** 4 + abs(y) ** 4) ** .25 + .05 * fbm(x * 1.7, y * 1.7, 12)  # rounder outside than in: a heap, not a box
+    fall = 1 - sst(e, 1.13, 1.47)
     z = .018 + .02 * fbm(x * 3, y * 3, 6) if d < 1.0 else 0
-    return z * (1 - wall) + crest * wall * fall + .035 * fbm(x * 5, y * 5, 9, 4) * wall * fall - .06 * sst(d, 1.40, 1.48)
+    return z * (1 - wall) + crest * wall * fall + .035 * fbm(x * 5, y * 5, 9, 4) * wall * fall - .06 * sst(e, 1.36, 1.47)
 
 
 def mound_height(x, y):
@@ -143,7 +144,9 @@ def mound_height(x, y):
 
 def filled_height(x, y):
     """The mound as it lies over the open grave: it swallows the pit, its boards and its low rim, and leaves the marker standing."""
-    return max(mound_height(x, y), pit_height(x, y) + .014 if max(abs(x), abs(y)) < 1.42 else -.06)
+    k = sst(max(abs(x), abs(y)), 1.12, 1.27)
+    lid = (.41 + .05 * fbm(x * 3, y * 3, 31)) * (1 - k) - .06 * k  # over the boards, into the corners
+    return max(mound_height(x, y), lid, pit_height(x, y) + .014 if max(abs(x), abs(y)) < 1.42 else -.06)
 
 
 def scatter(p, h, g, n, half, lo=.05, stones=.35, sizes=(.012, .045)):
@@ -230,6 +233,8 @@ def log(p, a, b, r, seed, mat="bark", fat=0.0, burnt=False):
     """A felled log from a to b with its bark on: crooked, knotted, sawn ends."""
     g = random.Random(seed)
     a, b = Vector(a), Vector(b)
+    if burnt:  # its charred skin closes over the sawn ends too
+        a, b = a - (b - a).normalized() * .011, b + (b - a).normalized() * .011
     p.ends = getattr(p, "ends", []) + [(tuple(a), tuple(b))]
     mat = grain("char" if burnt else mat, a, b)
     d = (b - a).normalized()
@@ -273,7 +278,7 @@ PYRE_TOP = .80
 def pyre(burnt=False):
     M = model("PyreBurning" if burnt else "Pyre", dirt=.0 if burnt else .30, chips=0, palette={"soil": (70, 55, 40)})
     p, g = M.part("Body"), random.Random(8)
-    fat = .005 if burnt else 0.0
+    fat = .010 if burnt else 0.0
     if burnt:
         M.soft = [(c, b, f) for c in ("char", "char_x", "char_y") for b, f in (("ash", patches(.12, .52, .74, 7, .16)), ("ember", glow(.62, .74, 3)))] + [("ash", "ember", glow(.70, .80, 11))]
     z = 0.0

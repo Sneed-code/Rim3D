@@ -11,6 +11,8 @@ the growing body can't be seen.** How it all works: [lab-grave-art.md](../design
 - GunArt: `"lods"` (far versions for models with glass). Solids measured for the mass grave and the pyre.
 - `tools/worker_mechs/paint.py` learned soft blends, wood grain and visible relief; the worker mechs' own files are not remade.
 
+- Cloud checks 12-22: full build, all 2,185 unit tests, the other 41 test programs, 293 tool tests, `check_defs.py`, `uecheck.py`.
+
 **Before the PR's slot:** copy project files `qkc8rh/models/<Name>/` to `Rim3D_Codex\<Name>\` on the PC (36 folders), not while another PR tests.
 
 ## Only the PC can prove

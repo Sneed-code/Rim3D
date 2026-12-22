@@ -98,13 +98,17 @@ def lamp(at, to, watts, size, color=(1, 1, 1)):
     o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
 
 
-def sky(strength):
+def sky(strength, turn=0):
     w = bpy.data.worlds.new("w")
     sc.world = w
     w.use_nodes = True
     nt = w.node_tree
     e = nt.nodes.new("ShaderNodeTexEnvironment")
     e.image = bpy.data.images.load(hdr)
+    tc, mp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value = (0, 0, math.radians(turn))
+    nt.links.new(tc.outputs["Generated"], mp.inputs[0])
+    nt.links.new(mp.outputs[0], e.inputs[0])
     nt.links.new(e.outputs[0], nt.nodes["Background"].inputs[0])
     nt.nodes["Background"].inputs[1].default_value = strength
 
@@ -128,7 +132,7 @@ def lay(building, at):
 
 def room(wide, deep):
     slab((wide, deep, .1), (0, 0, -.05), scan("Metal046B", 1.6, (1.1, 1.05, 1.0)))
-    slab((wide, .2, 3.4), (0, deep / 2, 1.7), scan("Rust006", 2.4, (.34, .40, .46), .2))
+    slab((wide, .2, 3.4), (0, deep / 2, 1.7), scan("Metal046B", 2.1, (1.5, 1.42, 1.3), .5))
     for k in range(int(wide / 1.2) + 1):  # ribs
         slab((.10, .14, 3.4), (-wide / 2 + 1.2 * k, deep / 2 - .15, 1.7), scan("Metal012", 1.0, (.16, .17, .18)))
 
@@ -140,13 +144,13 @@ def ground():
     for v in o.data.vertices:
         r = max(0, v.co.xy.length - 3.2)
         v.co.z = -.004 + min(1, r / 6) * .45 * noise.noise(v.co * .22) - .03 * min(1, r)
-    o.data.materials.append(scan("Ground025", 1.7, (.62, .60, .56), .8))
+    o.data.materials.append(scan("Ground103", 1.7, (1.0, .92, .80), .8))
 
 
 if panel == "vats":
     room(9, 4.2)
     for k in range(4):
-        x = -1.95 + 1.3 * k
+        x = -1.83 + 1.22 * k
         for o in glb(vatfile, (x, 0, 0)):
             if o.type != "MESH":
                 continue
@@ -159,7 +163,7 @@ if panel == "vats":
                     for ln in list(b.inputs["Alpha"].links) + list(b.inputs["Emission Color"].links) + list(b.inputs["Emission Strength"].links):
                         s.material.node_tree.links.remove(ln)
                     wet = "glass" not in low
-                    b.inputs["Alpha"].default_value = .10 if wet else .07
+                    b.inputs["Alpha"].default_value = .15 if wet else .08
                     b.inputs["Emission Strength"].default_value = 0
                     if not wet:
                         for ln in list(b.inputs["Base Color"].links):
@@ -168,39 +172,41 @@ if panel == "vats":
         lay(f"vat{k + 1}", (x, 0, 0))
         lamp((x, .35, 2.02), (x, .285, 0), 9, .3, (1, .86, .70))
         lamp((x + .15, -1.5, 2.6), (x, 0, 1.0), 16, .5, (.80, .90, 1))
-    lamp((0, -3, 3.2), (0, 1, 1), 60, 3, (.75, .85, 1))
-    sky(.10)
-    camera((.0, -4.3, 1.62), (0, 0, 1.08), 30)
+    lamp((0, -3, 3.2), (0, 1, 1), 130, 3, (.80, .88, 1))
+    sky(.16)
+    camera((.0, -4.2, 1.62), (0, 0, 1.06), 28)
 elif panel == "bench":
     room(7, 3)
-    slab((2.6, .8, .06), (0, 0, .87), scan("Metal012", .8, (.42, .42, .42), .1))
+    slab((2.6, .8, .06), (0, 0, .87), scan("Metal046B", .7, (1.9, 1.85, 1.75), .4))
     for x in (-1.2, 1.2):
         slab((.08, .7, .84), (x, 0, .42), scan("Metal046B", .8))
-    x = -.72
-    for n, w, yaw in (("JuggernautSerum", .075, 10), ("MetalbloodSerum", .06, 0), ("MindNumbSerum", .07, -14), ("BroodIchor", .13, 160), ("SubcoreBasic", .17, 8), ("SubcoreStandard", .17, 20), ("SubcoreHigh", .16, -12), ("ResonantSeed", .23, 0), ("BinderLink", .20, 74)):
-        x += w / 2 + .024
+    x = -.56
+    for n, w, yaw in (("BroodIchor", .13, 160), ("SubcoreBasic", .17, 8), ("SubcoreStandard", .17, 20), ("SubcoreHigh", .16, -12), ("ResonantSeed", .23, 0), ("BinderLink", .20, 74)):
+        x += w / 2 + .012
         model(n, (x, .02 * math.sin(x * 30), .90), yaw)
-        x += w / 2 + (.10 if n == "BinderLink" else .0)
-    lamp((-.8, -.9, 1.9), (0, 0, .9), 22, .5, (1, .93, .84))
-    lamp((1.2, .3, 1.9), (.1, 0, .9), 16, .35, (.72, .84, 1))
+        x += w / 2 + .008
+    for n, at, yaw in (("JuggernautSerum", (-.40, .19), 10), ("MetalbloodSerum", (-.29, .21), 0), ("MindNumbSerum", (-.18, .19), -14)):
+        model(n, (*at, .90), yaw)
+    lamp((-.8, -.9, 1.9), (0, 0, .9), 40, .5, (1, .93, .84))
+    lamp((1.2, .3, 1.9), (.1, 0, .9), 30, .35, (.72, .84, 1))
     sky(.25)
-    camera((.0, -1.18, 1.36), (0, 0, .955), 34, 1600, 640)
+    camera((.02, -1.16, 1.34), (.02, 0, .945), 35, 1600, 640)
 elif panel == "cradles":
     room(8, 4)
     for k, n in enumerate(("MechBodyLight", "MechBodyMedium", "MechBodyHeavy")):
-        model(n, (-1.05 + 1.05 * k, .3, 0), (24, 6, -18)[k])
-    lamp((-1.6, -1.8, 2.7), (0, 0, .2), 70, .9, (1, .92, .82))
-    lamp((2.2, .9, 2.4), (.2, 0, .2), 50, .7, (.70, .82, 1))
+        model(n, (-.92 + .92 * k, 0, 0), (24, 6, -18)[k])
+    lamp((-1.6, -1.8, 2.7), (0, 0, .2), 170, .9, (1, .92, .82))
+    lamp((2.2, .9, 2.4), (.2, 0, .2), 130, .7, (.70, .82, 1))
     sky(.18)
-    camera((.1, -2.5, 1.6), (0, .15, .2), 34, 1600, 800)
+    camera((.05, -2.45, 1.6), (0, .02, .20), 36, 1600, 760)
 elif panel == "grave":
     ground()
     model("MassGrave", (-1.9, 0, 0))
     lay("pit", (-1.9, 0, 0))
     model("MassGrave", (2.0, .5, 0))
     lay("full", (2.0, .5, 0))
-    sky(1.0)
-    camera((-1.1, -4.6, 1.75), (.0, 0, .45), 28)
+    sky(1.0, 180)
+    camera((-.5, 5.0, 1.75), (.0, 0, .42), 28)
 else:
     ground()
     fire = panel == "fire"
@@ -217,7 +223,7 @@ else:
         o = bpy.data.objects.new("glow", d)
         sc.collection.objects.link(o)
         o.location = (0, 0, 1.6)
-    sky(.10 if fire else 1.0)
+    sky(.30 if fire else 1.0)
     camera((.9, -3.5, 1.70), (0, 0, .62), 34)
 for m in bpy.data.materials:
     m.cycles.emission_sampling = "NONE"
