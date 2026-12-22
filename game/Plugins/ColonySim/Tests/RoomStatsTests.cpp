@@ -122,6 +122,23 @@ TEST_CASE("Room stats: furniture you can't stand on takes space, a stool doesn't
     CHECK(rsStats(sim, 13, 13)->space == doctest::Approx(35.0f - 1.8f));
 }
 
+TEST_CASE("Room stats: every wall put up inside a room takes its space away at once") {
+    Sim sim = rsSim();
+    rsRing(sim, 10, 10, 16, 16);
+    RS_REQUIRE(rsStats(sim, 13, 14) != nullptr);
+    float space = rsStats(sim, 13, 14)->space;
+    for (int i = 0; i < 8; ++i) {
+        if (i == 4) {
+            sim.things().spawn("Stool", CellPos{15, 15, 0});  // one more building without new rooms: the counts go on out of step
+        }
+        sim.things().spawn("Wall", CellPos{11 + i % 5, 11 + i / 5, 0});
+        const RoomStatValues* stats = rsStats(sim, 13, 14);
+        RS_REQUIRE(stats != nullptr);
+        CHECK(stats->space < space - 0.5f);
+        space = stats->space;
+    }
+}
+
 TEST_CASE("Room stats: floors raise beauty, cleanliness and wealth") {
     Sim sim = rsSim();
     rsRing(sim, 10, 10, 16, 16);
