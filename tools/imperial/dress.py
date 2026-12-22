@@ -62,6 +62,7 @@ def fingers(rig, curl):
     return out
 
 
+LONG = [1.0]  # and its longer arms
 HAND = [1.0]  # a bulky suit's gauntlets
 OFF = {}  # bones a bulky suit moves outward, in Blender's frame, metres
 
@@ -151,6 +152,21 @@ def load_body():
             continue
         if o.data.shape_keys:
             o.shape_key_clear()
+    if LONG[0] != 1:  # the suit's own skeleton: elbows and wrists further out along the same limbs
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        E = rig.data.edit_bones
+        for s in "lr":
+            U, L, H = (E[n + s].head.copy() for n in ("upperarm_", "lowerarm_", "hand_"))
+            d1, d2 = (L - U) * (LONG[0] - 1), (H - U) * (LONG[0] - 1)
+            hand = {E["hand_" + s]} | set(E["hand_" + s].children_recursive)
+            for b in {E["lowerarm_" + s]} | set(E["lowerarm_" + s].children_recursive):
+                b.use_connect = False
+            for b in {E["lowerarm_" + s]} | set(E["lowerarm_" + s].children_recursive):
+                d = d2 if b in hand else d1
+                h, t = b.head + d, b.tail + d
+                b.head, b.tail = h, t
+        bpy.ops.object.mode_set(mode="OBJECT")
     return rig, keep
 
 
@@ -327,10 +343,20 @@ def figure(q):
         for s, g in (("l", 1), ("r", -1)):
             OFF["upperarm_" + s] = TURN.to_3x3() @ Vector((0, g * W_["arm"], 0))
             OFF["thigh_" + s] = TURN.to_3x3() @ Vector((0, g * W_["leg"], 0))
-        HAND[0] = 1.22 if q["suit"] == "Cataphract" else 1.05
+        HAND[0] = W_["hand"]
+        LONG[0] = W_["long"]
         q["_scale"], q["_sole"] = W_["scale"], W_["sole"]
     rig, parts = load_body()
-    npz = np.load(J["npz"])
+    npz = dict(np.load(J["npz"]))
+    if LONG[0] != 1:
+        nm, H_ = [str(x) for x in npz["bones"]], npz["heads"]
+        ch = lambda i, t: i == t or (int(npz["parents"][i]) not in (-1, i) and ch(int(npz["parents"][i]), t))
+        npz["v"] = npz["v"].astype(np.float32).copy()
+        for s in "lr":
+            U, L, W = (nm.index(n + s) for n in ("upperarm_", "lowerarm_", "hand_"))
+            for i in range(len(nm)):
+                if ch(i, L):
+                    npz["v"] += npz["w"][:, i:i + 1] * (H_[W if ch(i, W) else L] - H_[U]) * (LONG[0] - 1)
     skin = skin_material()
     b = parts["body"]
     b.data.materials.clear()
@@ -366,6 +392,14 @@ def figure(q):
         v3 = lambda v: f_ * v[0] + l_ * v[1] + u_ * v[2]
         for s, k in (("r", h["r"]), ("l", h["l"])):  # palm place, knuckles, index side, in the gun's own axes
             reach(rig, d, s, at + v3(k["at"]) * k_, v3(k["d"]), v3(k["a"]), k.get("pole", (-.5, -.8 if s == "r" else .8, -.5)), k.get("palm", .035))
+    for h in q.get("hands", []):  # one thing in one hand: a sword, a shield, a pistol
+        f_, u_ = Vector(h["dir"]).normalized(), Vector(h.get("up", (0, 0, 1)))
+        u_ = (u_ - f_ * u_.dot(f_)).normalized()
+        l_, k_, s = u_.cross(f_), h.get("size", 1), h["hand"]
+        v3 = lambda v: f_ * v[0] + l_ * v[1] + u_ * v[2]
+        grip = Vector(h["at"])  # where the palm is; "grip" says which spot of the thing it closes on
+        held.append((h["item"], frame_from(grip - v3(h.get("grip", (0, 0, 0))) * k_, f_, u_) @ Matrix.Scale(k_, 4)))
+        reach(rig, d, s, grip, v3(h["d"]), v3(h["a"]), h.get("pole", (-.5, -.8 if s == "r" else .8, -.5)), h.get("palm", .035))
     if q.get("rifle") == "ground":  # on its butt by the right foot, muzzle up, the hand round the fore-end
         foot = Vector((.17, -.43, 0))
         up = Vector((.02, -.05, 1)).normalized()

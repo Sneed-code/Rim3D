@@ -283,7 +283,7 @@ def wear(chips, dirt, seed=0):
     e = step(edge, 0.10, 0.55)
     ch = step(e * 0.85 + 0.17 * grit + 0.30 * (low - 0.5) + chips, 0.62, 0.70) * paint
     ring = step(e * 0.85 + 0.17 * grit + 0.30 * (low - 0.5) + chips, 0.52, 0.62) * paint
-    scr = step(sc1, 0.35, 0.8) * paint * (0.25 + 0.75 * step(low, 0.4, 0.7))
+    scr = step(sc1, 0.35, 0.8) * paint * (0.25 + 0.75 * step(low, 0.4, 0.7)) * getattr(M, "flake", 1)
     C = mix(C, C * 0.62 + lin(np.array([92, 58, 40], np.float32) / 255) * 0.22, ring * 0.75)
     C = mix(C, steel, np.clip(ch + scr * 0.5, 0, 1)); Me = mix(Me, np.ones_like(Me), np.clip(ch + scr * 0.4, 0, 1)); Ro = mix(Ro, 0.36 + 0.10 * grit.clip(-1, 2), ch)
     H -= ch * 0.00009 + scr * 0.00003
@@ -299,14 +299,20 @@ def wear(chips, dirt, seed=0):
     if gr_:
         run = nd.map_coordinates(np.random.default_rng(55 + seed).random((64, 64, 64)).astype(np.float32), ((P / (0.011, 0.011, 0.15) + 70) % 64).T, order=1, mode="grid-wrap")
         isl = 0.46 * noise(0.030, seed=21 + seed) + 0.24 * noise(0.008, seed=22) + 0.16 * noise(0.0035, seed=23) + 0.26 * e + 0.16 * low + 0.05 * grit.clip(-2, 2)
-        cut_ = 0.735 - 0.055 * gr_
+        cut_ = 0.735 - 0.055 * gr_ + 0.055 * (1 - getattr(M, "flake", 1))
         fl, rim = step(isl, cut_, cut_ + 0.010) * paint, step(isl, cut_ - 0.030, cut_) * paint
         C = mix(C, C * 0.45 + 0.004, rim * 0.6); C = mix(C, lin(np.array([58, 53, 49], np.float32) / 255)[None] * (0.6 + 0.8 * fine)[:, None], fl)
         Me = mix(Me, np.full_like(Me, 0.8), fl); Ro = mix(Ro, 0.50 + 0.12 * fine, fl); H -= fl * 0.00022
         stain = step(0.55 * low + 0.45 * midn, 0.38, 0.72) * 0.42 + step(run * 0.75 + 0.35 * low, 0.62, 0.92) * (1 - up) * 0.62
         soft = np.clip(stain * gr_ * (0.35 + 0.65 * np.maximum(paint, (mt == kit.MI["fabric"]) * 0.9)), 0, 0.85)
         C = mix(C, C * lin(np.array([176, 142, 104], np.float32) / 255), soft); Ro = np.clip(Ro + 0.12 * soft, 0, 1)
-        C *= (1 - (0.40 * step(crev, 0.10, 0.55) + 0.22 * step(1 - ao, 0.25, 0.8)) * np.where(mt == kit.MI["mesh"], 0.3, 1))[:, None].clip(0.15, 1)
+        # broad tone: plates darker towards the ground and in slow patches, so nothing is one flat colour
+        C *= (1 - paint * (0.26 * step(0.55 * low + 0.45 * midn, 0.56, 0.36) + (0.24 * step(P[:, 2], 1.25, 0.25) if getattr(M, "info_mud", 0) else 0)))[:, None]
+        # bare metal: rubbed bright along its edges, blotched dull and brown between, fine scratches everywhere
+        mb = bare & ~np.isin(mt, [kit.MI[m] for m in ("glass", "glow", "lamp")])
+        hot_ = step(e + 0.25 * (fine - 0.5), 0.25, 0.8); bl = step(0.6 * midn + 0.4 * fine, 0.42, 0.62); sx = step(sc1, 0.30, 0.8)
+        C = np.where(mb[:, None], C * (0.72 + 0.40 * bl + 0.75 * hot_ + 0.35 * sx)[:, None], C); Ro = np.where(mb, np.clip(Ro + 0.16 * (1 - bl) - 0.10 * hot_, 0.1, 1), Ro)
+        C *= (1 - (0.40 * step(crev, 0.10, 0.55) + 0.36 * step(1 - ao, 0.18, 0.75)) * np.where(mt == kit.MI["mesh"], 0.3, 1))[:, None].clip(0.15, 1)
     # grease and handling on the paint
     Ro = np.clip(Ro + 0.16 * (im7 - im7.mean()) + 0.10 * (im13 - im13.mean()), 0.05, 1)
     # dirt: corners, streaks down the sides, dust on top, mud low down
