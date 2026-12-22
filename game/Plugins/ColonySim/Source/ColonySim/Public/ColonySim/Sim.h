@@ -960,6 +960,8 @@ private:
     void clearLandingSite(const Def& scenario);
     // One colonist of the scenario at a cell (Scenario.cpp); kNoEntity and a setup error if it fails.
     Entity makeScenarioColonist(const Def& scenario, CellPos cell, uint64_t colonistSeed, bool protagonist);
+    // Dresses a colonist who joins later as the scenario's first ones are (nudists excepted).
+    void dressJoiner(Entity pawn, uint64_t seed);
     // RerollColonist: another starting colonist in the same place, before the first step.
     bool rerollColonist(int slot, std::string& error);
     // EditColonist: names, gender and the creator's look of a starting colonist, before the first step.
@@ -969,8 +971,6 @@ private:
 
     // Gives a new pawn its looks if it is humanlike (its def names no other intelligence).
     Entity makeJoiner(CellPos cell, uint64_t seed);
-    // Dresses a colonist who joins later as the scenario's first ones are, and for the cold (nudists excepted).
-    void dressJoiner(Entity pawn, uint64_t seed);
     // Somebody a quest is about (Errands.h): a joiner with this name, marked QuestGuest.
     Entity makeQuestGuest(CellPos cell, const GuestInfo& who);
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
