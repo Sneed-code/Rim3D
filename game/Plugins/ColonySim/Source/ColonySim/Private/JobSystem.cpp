@@ -932,7 +932,16 @@ bool JobSystem::tooHotToWork(Entity pawn, const JobTarget& target) const {
     if (!map_.inBounds(cell)) {
         return false;
     }
-    const float t = temperature_->temperatureAt(cell);
+    float t = temperature_->temperatureAt(cell);
+    if (!map_.walkable(cell)) {
+        // A wall is in no room and reads as cool as the day, but it is mended or beaten out from the room beside it.
+        for (const CellPos& side : {CellPos{cell.x + 1, cell.y, cell.level}, CellPos{cell.x - 1, cell.y, cell.level},
+                                    CellPos{cell.x, cell.y + 1, cell.level}, CellPos{cell.x, cell.y - 1, cell.level}}) {
+            if (map_.inBounds(side)) {
+                t = std::max(t, temperature_->temperatureAt(side));
+            }
+        }
+    }
     if (t <= temperature_->outdoor() + kJobsFireHeatC) {
         return false;  // only as hot as the day
     }

@@ -30,6 +30,10 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    and a loaded game numbers its rooms anew. Rolled per cell now. **Never seed dice with a room or region id.**
 13. A starving prisoner nobody fed got up and lay down every two seconds all night: it woke to eat, but a prisoner only eats
    what a warden brings.
+14. **A protagonist who visited another map had no talents there, and lost them for good if the game was saved meanwhile.** They
+   go along and come home now, with what was learnt there. Talents of a dead one were never cleared, so a save made then was
+   not the same game after loading.
+15. A wall counted as being outside, so people went into a house at 498 C to mend its walls or beat them out (27 more dead).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
