@@ -305,7 +305,7 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelForAnimal(FName DefName, con
 		OutArt.Scale = OwnScale;
 		return Mine;
 	}
-	return Usual;
+	return LoadModel(OutArt.Model);  // asked again: loading the other one can have moved the usual one in memory
 }
 
 const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)

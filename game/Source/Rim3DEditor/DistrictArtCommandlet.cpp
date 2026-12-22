@@ -452,8 +452,10 @@ namespace
 		"  r = lerp(0.22, 0.55, smoothstep(0.4, 0.65, Noise.Rough(p * 3.0)));\n"
 		// Height to slope: how fast the folds and creases change across the sheet, turned back into the world by the surface itself.
 		"  float height = (fold + crease * 0.5) * 0.004 + (seam - Noise.Rough(p * 7.0)) * 0.004;\n"
+		"#if PIXELSHADER\n"
 		"  float3 px = ddx(p); float3 py = ddy(p); float3 rx = cross(py, n); float3 ry = cross(n, px); float det = dot(px, rx);\n"
 		"  bent = normalize(abs(det) * bent - sign(det) * (ddx(height) * rx + ddy(height) * ry) * 0.8 + n * 1e-9);\n"
+		"#endif\n"
 		"}\n"
 		"float flat_ = smoothstep(0.7, 0.95, n.z);\n"
 		"float wet = Wet * flat_;\n"
