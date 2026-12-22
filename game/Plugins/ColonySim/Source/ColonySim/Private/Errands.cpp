@@ -818,7 +818,7 @@ int ErrandSystem::silverWorth(const Quest& quest, double share) const {
 std::string ErrandSystem::countText(const std::string& thing, int count) const {
     const Def* def = sim_.defs_->find("Things", thing);
     const std::string label = def != nullptr ? def->label() : thing;
-    return thing == "Silver" || thing == "Gold" || thing == "Jade" ? errandNumber(count) + " " + label : label + " x" + errandNumber(count);
+    return thing == "Silver" || thing == "Gold" || thing == "Jade" ? errandNumber(count) + " " + label : count == 1 ? "one " + label : label + " x" + errandNumber(count);
 }
 
 std::string ErrandSystem::payText(const Quest& quest, float factor) const {

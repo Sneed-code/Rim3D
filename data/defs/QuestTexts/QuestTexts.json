@@ -16,12 +16,12 @@
  },
  "foes": {
   "None": ["nobody anyone has seen"],
-  "Pirate": ["the Wet Hands, a pirate crew", "pirates off the Gutterball", "a pirate crew that brands its own cooks", "the Sunday Boys, who are pirates every day", "pirates in stolen school coats"],
-  "ClanSavage": ["savage clan warriors", "a savage clan band wearing other people's teeth", "savage clan hunters, high on something orange"],
+  "Pirate": ["a pirate crew called the Wet Hands", "pirates off the Gutterball", "a pirate crew that brands its own cooks", "the pirates who call themselves the Sunday Boys", "pirates in stolen school coats"],
+  "ClanSavage": ["savage clan warriors", "a savage clan band wearing other people's teeth", "savage clan hunters high on something orange"],
   "ClanFierce": ["fierce clan warriors"],
   "ClanGentle": ["the clan's own fighters"],
   "Remnant": ["Remnant machines", "Remnant machines still keeping a dead army's timetable", "a Remnant patrol that never got the message"],
-  "Chitinid": ["chitinids", "chitinids, and by the smell a great many", "nesting chitinids"],
+  "Chitinid": ["chitinids", "chitinids by the hundredweight", "nesting chitinids"],
   "FreeHold": ["free hold gunmen"],
   "FrayCompact": ["Compact militia"],
   "Concord": ["Concord troopers"]

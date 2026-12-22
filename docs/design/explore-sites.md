@@ -76,8 +76,12 @@ Events reach the colony's sim whichever map it happens on, with `message` = key 
 `SiteItemTaken`, `SiteCleared`. The text of a clue also comes as a `Letter` with def `SiteRecord`.
 `Snapshot::sites` has them for the map screen.
 
+## Claiming one, and finding it again
+
+A cleared place can become the colony's (`Sim::submit(ClaimPlaceCommand)`), and every known place is marked on the small map and the
+world map. Quests that send people to these places are drawn by rules: [world-quests.md](world-quests.md) has all three. A quest
+can also ask for people held there (`SiteAsk` captives) and change how many guards wait (`Sim::changeSiteGuards`).
+
 ## Not done yet
 
-- Unreal draws the buildings and items with the models they already have. There is no marker for a known site on the
-  minimap or world map.
-- There is no way to claim a place: its shelves, beds and chairs stay nobody's until taken down.
+- Unreal draws the buildings and items with the models they already have.

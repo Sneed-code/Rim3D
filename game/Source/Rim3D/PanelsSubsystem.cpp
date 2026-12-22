@@ -21,11 +21,14 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
@@ -477,8 +480,15 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			AddAlert(TEXT("A choice waits"), TEXT("QuestChoice"), FString::Printf(TEXT("%s: open Quests to answer."), *PCapital(Event.message)), 0);
 			break;
 		case colony::EventType::SiteClaimed:
-			AddAlert(TEXT("Place claimed"), TEXT("SiteClaimed"), TEXT("The place is yours now, with everything in it."), 3);
+		{
+			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.
+			const colony::Def* Texts = Sim.defs().find("QuestTexts", "QuestTexts");
+			FString Told = Texts && Texts->count("claim.done") > 0 ? FString(UTF8_TO_TCHAR(Texts->textAt("claim.done", 0).c_str())) : FString(TEXT("{place} is yours."));
+			const std::string Place = Bridge->GetColonySim() ? Bridge->GetColonySim()->errands().placeName(Event.message) : std::string();
+			Told.ReplaceInline(TEXT("{place}"), Place.empty() ? TEXT("The place") : *PCapital(Place));
+			AddAlert(TEXT("Place claimed"), TEXT("SiteClaimed"), Told, 3);
 			break;
+		}
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:
@@ -487,8 +497,18 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::QuestFailed:
 		{
 			// Quests (docs/design/quests.md); the quest window is UQuestPanelSubsystem.
-			const FString What = PCapital(Event.def.valid() ? Sim.defs().get(Event.def).label() : Event.message);
-			const FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+			FString What = PCapital(Event.def.valid() ? Sim.defs().get(Event.def).label() : Event.message);
+			if (const colony::Sim* Colony = Bridge->GetColonySim())
+			{
+				// A quest drawn by rules has a title of its own.
+				if (const colony::Quest* Quest = Colony->quests().find(static_cast<uint32>(Event.count)))
+				{
+					What = PCapital(Colony->quests().titleOf(*Quest));
+				}
+			}
+			// The reason, unless it is only the title again (a quest drawn by rules tells how it ended in a letter).
+			const FString Reason = UTF8_TO_TCHAR(Event.message.c_str());
+			const FString Why = PCapital(Event.message) == What ? FString() : FString::Printf(TEXT(" (%s)"), *Reason);
 			if (Event.type == colony::EventType::QuestAccepted && Event.def.valid() && Sim.defs().get(Event.def).flag("story"))
 			{
 				break;  // the story's chapters begin by themselves: their letter says so
@@ -499,8 +519,8 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 				case colony::EventType::QuestAccepted: AddAlert(TEXT("Quest accepted"), TEXT("QuestAccepted"), FString::Printf(TEXT("Quest accepted: %s."), *What), 0); break;
 				case colony::EventType::QuestDeclined: AddAlert(TEXT("Quest declined"), TEXT("QuestDeclined"), FString::Printf(TEXT("Quest declined: %s."), *What), 0); break;
 				case colony::EventType::QuestExpired: AddAlert(TEXT("Quest lapsed"), TEXT("QuestLapsed"), FString::Printf(TEXT("Quest lapsed: %s."), *What), 1); break;
-				case colony::EventType::QuestCompleted: AddAlert(TEXT("Quest done"), TEXT("QuestDone"), FString::Printf(TEXT("Quest done: %s (%s)."), *What, *Why), 3); break;
-				default: AddAlert(TEXT("Quest failed"), TEXT("QuestFailed"), FString::Printf(TEXT("Quest failed: %s (%s)."), *What, *Why), 2); break;
+				case colony::EventType::QuestCompleted: AddAlert(TEXT("Quest done"), TEXT("QuestDone"), FString::Printf(TEXT("Quest done: %s%s."), *What, *Why), 3); break;
+				default: AddAlert(TEXT("Quest failed"), TEXT("QuestFailed"), FString::Printf(TEXT("Quest failed: %s%s."), *What, *Why), 2); break;
 			}
 			break;
 		}
