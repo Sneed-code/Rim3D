@@ -216,7 +216,15 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
     c.tries = std::clamp(static_cast<int>(d.integer("lay.tries", 4)), 1, 16);
     c.pushMaxM = std::clamp(terrainRulesNum(d, "lay.pushMaxM", 3.2), 0.0f, 6.0f);
     c.footGapM = std::max(0.0f, terrainRulesNum(d, "lay.footGapM", 0.5));
+    c.footGapMaxM = std::max(c.footGapM, terrainRulesNum(d, "lay.footGapMaxM", 0.9));
     c.tuckShown = std::clamp(terrainRulesNum(d, "lay.tuckShown", 0.5), 0.0f, 1.0f);
+    c.patchTries = std::clamp(static_cast<int>(terrainRulesNum(d, "lay.patchTries", 3)), 0, 8);
+    c.patchMinM = std::max(0.5f, terrainRulesNum(d, "lay.patchMinM", 2.0));
+    c.patchMaxM = std::max(c.patchMinM, terrainRulesNum(d, "lay.patchMaxM", 4.5));
+    c.patchShown = std::clamp(terrainRulesNum(d, "lay.patchShown", 0.2), 0.0f, 1.0f);
+    c.patchLooseMax = std::clamp(terrainRulesNum(d, "lay.patchLooseMax", 0.45), 0.0f, 1.0f);
+    c.dugDeepM = std::clamp(terrainRulesNum(d, "lay.dugDeepM", 0.3), 0.05f, 0.8f);
+    c.fallDeepM = std::clamp(terrainRulesNum(d, "lay.fallDeepM", 0.6), 0.05f, 0.8f);
     c.bushBuriedM = std::max(0.0f, terrainRulesNum(d, "plants.bushBuriedM", 0.9));
     c.treeBuriedM = std::max(0.0f, terrainRulesNum(d, "plants.treeBuriedM", 2.2));
     c.minShown = std::clamp(terrainRulesNum(d, "lay.minShown", 0.3), 0.0f, 1.0f);

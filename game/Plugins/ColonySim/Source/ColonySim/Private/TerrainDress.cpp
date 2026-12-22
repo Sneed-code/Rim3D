@@ -758,17 +758,6 @@ float terrainDressCluster(uint64_t seed, uint64_t salt, int x, int y, float span
     return terrainRamp((n - threshold) / (1.0f - threshold));
 }
 
-// Whether a waterfall comes over this side of the cell.
-bool terrainDressSpill(const Map& map, int x, int y, CellPos d) {
-    for (const auto& f : map.waterfalls()) {
-        if (static_cast<int>(f.x - f.nx * 0.5f) == x && static_cast<int>(f.y - f.ny * 0.5f) == y && static_cast<float>(d.x) == f.nx &&
-            static_cast<float>(d.y) == f.ny) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // A column is owned by the solid cell. Local +Y points into that cell. The back corners of a
 // yawed rectangle need lateral clearance too, even where the column stands alone.
 struct TerrainDressWriter {
@@ -1899,9 +1888,8 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
                 if (drop <= 0.0f || (neighbour.rock > 0.0f && drop < r.faceGrade)) {
                     continue;
                 }
-                // The scanned cliffs stand along every natural wall; the kit keeps the dug ones (tunnel mouths, quarries) and
-                // the strips behind a waterfall.
-                if (rock_ >= 0 && !(neighbour.rock <= 0.0f && map.roof(next) == Roof::Thick) && !terrainDressSpill(map, x, y, d)) {
+                // Scanned rock covers every wall, natural, dug and behind waterfalls (Cliffs.cpp); the kit only stands in without it.
+                if (rock_ >= 0) {
                     continue;
                 }
                 float crown = site.top;

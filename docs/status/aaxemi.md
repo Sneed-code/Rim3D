@@ -9,8 +9,10 @@ Done: reshaped ranges and hilltops (`Map.cpp`), rock skin + scanned cliff course
 Unreal drawing (`TerrainSubsystem`, `TerrainDressSubsystem`, `RockKitArtCommandlet` CliffLook), tests (`CliffTests.cpp`).
 `simCoast` now puts a sea on the side of the map the world has it (world north is local y = 0, as the roads had it).
 
+Scanned rock also covers waterfalls and dug walls, and small scans fill the bare spots; the old kit is no longer drawn.
+
 Not proven: the Unreal code has never been compiled, and nothing of this was seen in the game. The new art steps have
-never run on the PC. Frame cost of the scans (about 6000 on a 1 km mountain map) is unmeasured.
+never run on the PC. Frame cost of the scans (about 11,000 on a 1 km mountain map) is unmeasured.
 
 For the merge with 5jsgwm: its `Map::carveWorldRiver` replaces `carveRivers` in generate: shape the coast after it and
 keep the beds. `waterEdges` is on both branches (keep either); `simMapSettings` there also takes the site.

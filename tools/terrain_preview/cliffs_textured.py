@@ -3,7 +3,7 @@ lays down: the rock's drawn surface, the scanned cliffs, their ledge plants and 
 
   simrun ... --dress-json map.json
   blender -b --python tools/terrain_preview/cliffs_textured.py -- map.json OUT.jpg --assets DIR --cam X,Y,H --look X,Y,H
-          [--clearing M] [--bare] [--lens MM] [--size WxH] [--samples N] [--exposure E] [--sun ELEVATION,AZIMUTH] [--rock granite|limestone|sandstone|basalt]
+          [--torches X,Y,H;X,Y,H] [--old-kit DIR] [--clearing M] [--bare] [--lens MM] [--size WxH] [--samples N] [--exposure E] [--sun ELEVATION,AZIMUTH] [--rock granite|limestone|sandstone|basalt]
 
 Cam and look are in map metres; H over the ground (cam) or over the water table (look, or "cam" with @ in front).
 DIR holds kit/<scan>.blend (one mesh each), tex/<scan>/{BaseColor,Normal,Roughness[,Opacity]}.jpg, plants/<id>.blend,
@@ -215,7 +215,7 @@ def place(me, loc, rot, scale):
 
 
 GROUND = [("jungle", "wdjkeed", 2.2), ("leaf", "tjckaf3g", 2.0), ("grass", "vktfeilaw", 2.0), ("sand", "uinladeo", 2.4), ("coral", "tgzleibcw", 2.0),
-          ("pebble", "tcplbcrs", 1.6), ("rock", "xccibbi", 3.0)]
+          ("pebble", "tcplbcrs", 1.6), ("rock", "xccibbi", 4.6)]
 
 
 def ground(d, cells, skin, rock):
@@ -227,12 +227,22 @@ def ground(d, cells, skin, rock):
     solid = ~np.isnan(skin)
     z = np.where(solid, skin, z)
     ys, xs = np.mgrid[0:h + 1, 0:w + 1]
-    co = np.stack([xs + d["x"], ys + d["y"], z], -1).astype("f")
+    # The open land and the rock's drawn surface are two sheets, as in the game: they meet at a natural wall's foot, and
+    # stand apart where a wall is sheer (waterfalls, tunnel mouths).
+    low = np.empty((h + 1, w + 1), "f")
+    low[:h, :w] = cells[..., 0]
+    low[h, :w], low[:, w] = low[h - 1, :w], low[:, w - 1]
+    co = np.concatenate([np.stack([xs + d["x"], ys + d["y"], v], -1).reshape(-1, 3) for v in (low, z)]).astype("f")
+    hollow = np.zeros((h, w), bool)
+    for x, y in d.get("hollow", []):
+        hollow[y - d["y"], x - d["x"]] = True
+    mass = hollow | (cells[..., 2] == 3)
     me = bpy.data.meshes.new("ground")
-    nq = w * h
-    me.vertices.add((w + 1) * (h + 1))
+    nq = w * h + int(hollow.sum())
+    me.vertices.add(len(co))
     me.vertices.foreach_set("co", co.ravel())
-    a = (ys[:h, :w] * (w + 1) + xs[:h, :w]).ravel()
+    a = ys[:h, :w] * (w + 1) + xs[:h, :w]
+    a = np.concatenate([(a + mass * ((w + 1) * (h + 1))).ravel(), a[hollow]])
     me.loops.add(nq * 4)
     me.loops.foreach_set("vertex_index", np.stack([a, a + 1, a + w + 2, a + w + 1], -1).ravel().astype("i"))
     me.polygons.add(nq)
@@ -270,7 +280,7 @@ def ground(d, cells, skin, rock):
     w8["pebble"] = np.maximum(w8["pebble"], np.where(solid, np.clip(1 - np.abs(slope - 0.7) * 3, 0, 1) * 0.6, 0))
     w8["rock"] = np.where(solid, steep, np.maximum(w8["rock"] * 0.5, steep * 0.8))
     for k, v in w8.items():
-        me.attributes.new("w_" + k, "FLOAT", "POINT").data.foreach_set("value", v.astype("f").ravel())
+        me.attributes.new("w_" + k, "FLOAT", "POINT").data.foreach_set("value", np.tile(v.astype("f").ravel(), 2))
     n = Nodes("ground")
     table = d["table"]
     col = rough = nor = weight = None
@@ -307,7 +317,99 @@ def ground(d, cells, skin, rock):
     n.link(nm.outputs["Normal"], n.bsdf.inputs["Normal"])
     me.materials.append(n.mat)
     bpy.context.scene.collection.objects.link(bpy.data.objects.new("ground", me))
+    sheer(d, low, z, mass, hollow, n.mat)
     return z
+
+
+def sheer(d, low, z, mass, hollow, mat):
+    """The plain faces behind the scans where rock stands sheer, set back into it, and tunnels' ceilings and floors' edges."""
+    co = []
+    h, w = mass.shape
+    for y, x in np.argwhere(mass):
+        for dx, dy, ax, ay, bx, by in ((-1, 0, 0, 0, 0, 1), (1, 0, 1, 0, 1, 1), (0, -1, 0, 0, 1, 0), (0, 1, 0, 1, 1, 1)):
+            u, v = x + dx, y + dy
+            if not (0 <= u < w and 0 <= v < h):
+                continue
+            la, lb, ta, tb = (float(f[y + q, x + p]) for f in (low, z) for p, q in ((ax, ay), (bx, by)))
+            if not mass[v, u]:
+                bottom, back = (4.0, 0.0) if hollow[y, x] else (0.0, 0.85)
+                if ta < la + 1 and tb < lb + 1:
+                    continue
+            elif hollow[v, u] and not hollow[y, x]:
+                ta, tb, bottom, back = la + 4, lb + 4, 0.0, 0.35
+            else:
+                continue
+            a = (d["x"] + x + ax - dx * back, d["y"] + y + ay - dy * back)
+            b = (d["x"] + x + bx - dx * back, d["y"] + y + by - dy * back)
+            co += [(*a, la + bottom), (*b, lb + bottom), (*b, tb), (*a, ta)]
+            if back:  # the strips between the face and the cell's edge
+                for ea, eb in ((la, lb), (ta, tb)):
+                    co += [(*a, ea), (*b, eb), (d["x"] + x + bx, d["y"] + y + by, eb), (d["x"] + x + ax, d["y"] + y + ay, ea)]
+        if hollow[y, x]:
+            co += [(d["x"] + x + p, d["y"] + y + q, float(low[y + q, x + p]) + 4) for p, q in ((0, 0), (0, 1), (1, 1), (1, 0))]
+    if not co:
+        return
+    me = bpy.data.meshes.new("sheer")
+    me.from_pydata(co, [], [(k, k + 1, k + 2, k + 3) for k in range(0, len(co), 4)])
+    me.attributes.new("w_rock", "FLOAT", "POINT").data.foreach_set("value", np.ones(len(co), "f"))
+    me.materials.append(mat)
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new("sheer", me))
+
+
+def falls(d):
+    """The falling sheets, on the same curve as UWaterfallSubsystem draws them."""
+    for x, y, nx, ny, top, bottom, width in d.get("falls", []):
+        drop = max(1.0, top - bottom)
+        time = math.sqrt(2 * drop / 9.81)
+        for layer, spread in enumerate((1.0, 1.25)):
+            rows, cols = 40, 12
+            co, uv = [], []
+            for r in range(rows + 1):
+                s = r / rows
+                out = 0.12 + 0.08 * layer + 1.3 * time * s
+                for c in range(cols + 1):
+                    u = c / cols - 0.5
+                    side = u * width * spread * (1 + 0.35 * s)
+                    ripple = 0.05 * math.sin(9 * side + 5 * layer)
+                    co.append((x + nx * (out + ripple) - ny * side, y + ny * (out + ripple) + nx * side, top - 4.905 * (time * s) ** 2))
+                    uv.append((side, drop * s, abs(u) * 2, s))
+            me = bpy.data.meshes.new("fall")
+            me.from_pydata(co, [], [(r * (cols + 1) + c, r * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c)
+                                    for r in range(rows) for c in range(cols)])
+            me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+            for k, name in enumerate(("fall_x", "fall_down", "fall_edge", "fall_s")):
+                me.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", np.array([v[k] for v in uv], "f"))
+            n = Nodes("fall")
+            vec = n.new("ShaderNodeCombineXYZ")
+            n.link(n.math("MULTIPLY", n.attr("fall_x"), 5.0), vec.inputs[0])
+            n.link(n.math("MULTIPLY", n.attr("fall_down"), 0.35), vec.inputs[1])
+            n.link(3.7 * layer, vec.inputs[2])
+            streak = n.noise(1.0, 8, vec.outputs[0])
+            thin = n.math("ADD", 0.36 + 0.12 * layer, n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.28))
+            alpha = n.math("MULTIPLY", n.ramp(n.math("SUBTRACT", streak, thin), -0.04, 0.16), 0.93)
+            n.link((0.80, 0.86, 0.88), n.bsdf.inputs["Base Color"])
+            n.link(0.35, n.bsdf.inputs["Roughness"])
+            n.link(alpha, n.bsdf.inputs["Alpha"])
+            me.materials.append(n.mat)
+            bpy.context.scene.collection.objects.link(bpy.data.objects.new("fall", me))
+
+
+def old_kit(folder, wanted):
+    """The rock kit the scans replaced, for pictures of how it was: only the pieces asked for."""
+    models = {}
+    for file in ("Cliff_Kit", "Cliff_Edges", "Waterfall_Rocks"):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=f"{folder}/{file}.glb")
+        for ob in [o for o in bpy.data.objects if o not in before]:
+            if ob.type == "MESH" and ob.name in wanted:
+                models[ob.name] = ob.data
+                ob.data.use_fake_user = True
+            bpy.data.objects.remove(ob)
+        bpy.ops.outliner.orphans_purge(do_recursive=True)
+    for image in bpy.data.images:
+        if image.size[0] > 2048:
+            image.scale(2048, 2048)
+    return models
 
 
 def sea(d, cells):
@@ -423,6 +525,7 @@ def main():
     skin = np.array([np.nan if v is None else v for v in d["skin"]], "f").reshape(h + 1, w + 1) if d.get("skin") else np.full((h + 1, w + 1), np.nan, "f")
     z = ground(d, cells, skin, rock)
     sea(d, cells)
+    falls(d)
     at = lambda x, y: float(z[min(max(int(y - d["y"]), 0), h), min(max(int(x - d["x"]), 0), w)])
 
     def point(text, over_ground):
@@ -457,9 +560,12 @@ def main():
     names = d["names"]
     scans, trees = {}, {}
     count = 0
+    kit = {}
+    if arg("--old-kit"):
+        kit = old_kit(arg("--old-kit"), {names[p[0]] for p in d["pieces"] if names[p[0]] not in SCANS and seen(p[6], p[7], 25, 160)})
     for p in d["pieces"]:
         kind, x, y = names[p[0]], p[6], p[7]
-        far = 700 if kind in SCANS else 130 if "Fern" in kind or "Taro" in kind or "Ginger" in kind else 400 if kind.startswith("CliffPlant") else 0
+        far = 700 if kind in SCANS else 160 if kind in kit else 130 if "Fern" in kind or "Taro" in kind or "Ginger" in kind else 400 if kind.startswith("CliffPlant") else 0
         if not far or not seen(x, y, 25, far):
             continue
         rot = mathutils.Matrix.Rotation(math.radians(p[9]), 3, "Z") @ mathutils.Matrix.Rotation(math.radians(p[13]), 3, "X")
@@ -474,6 +580,9 @@ def main():
             ob.matrix_world = mathutils.Matrix.Translation((x, y, p[8])) @ rot.to_4x4() @ mathutils.Matrix.Diagonal((-p[10] if p[1] & 1 else p[10], p[11], p[12], 1))
             bpy.context.scene.collection.objects.link(ob)
             count += 1
+        elif kind in kit:
+            ob = place(kit[kind], (0, 0, 0), None, None)
+            ob.matrix_world = mathutils.Matrix.Translation((x, y, p[8])) @ rot.to_4x4() @ mathutils.Matrix.Diagonal((-p[10] if p[1] & 1 else p[10], p[11], p[12], 1))
         elif kind.startswith("CliffPlant_Tree"):
             grow(trees, rnd, (x, y, p[8]), p[10], rot)
         elif kind.startswith("CliffPlant"):
@@ -517,6 +626,12 @@ def main():
         a, e = math.radians(azimuth), math.radians(elevation)
         sun.rotation_euler = mathutils.Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))).to_track_quat("Z", "Y").to_euler()
         s.collection.objects.link(sun)
+    for text in arg("--torches", "").split(";"):
+        if text:
+            lit = bpy.data.objects.new("torch", bpy.data.lights.new("torch", "POINT"))
+            lit.location = point(text, True) if text.startswith("@") else point("@" + text, True)
+            lit.data.energy, lit.data.shadow_soft_size, lit.data.color = 260, 0.12, (1.0, 0.72, 0.42)
+            s.collection.objects.link(lit)
     c = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     s.collection.objects.link(c)
     s.camera = c

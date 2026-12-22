@@ -40,7 +40,7 @@ def convert(scan, origin, root, out):
     ob.parent = None
     ob.data.transform(ob.matrix_world)
     ob.matrix_world = mathutils.Matrix.Identity(4)
-    MEASURE.cut_skirt(ob.data)
+    MEASURE.cut_skirt(ob.data, wall=not os.path.basename(out).startswith("Talus_"))
     ob.data.transform(mathutils.Matrix.Translation([-v for v in origin]))
     for o in [o for o in bpy.data.objects if o != ob]:
         bpy.data.objects.remove(o)

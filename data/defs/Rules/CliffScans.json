@@ -32,7 +32,15 @@
    "tries": 6,
    "pushMaxM": 3.2,
    "footGapM": 0.5,
+   "footGapMaxM": 0.9,
    "tuckShown": 0.5,
+   "patchTries": 3,
+   "patchMinM": 2.0,
+   "patchMaxM": 4.5,
+   "patchShown": 0.2,
+   "patchLooseMax": 0.45,
+   "dugDeepM": 0.3,
+   "fallDeepM": 0.6,
    "minShown": 0.3
   },
   "talus": {

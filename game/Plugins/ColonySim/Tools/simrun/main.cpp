@@ -141,6 +141,7 @@ struct Options {
     bool caravan = false;  // --caravan: two colonists go to the nearest settlement and back (W4)
     bool visit = false;    // --visit: with --caravan, they walk onto the settlement's map and leave from it (W5)
     std::string visitPng;  // --visit-png: the visited map, drawn at the end
+    std::vector<std::string> dig;  // --dig X,Y,W,H: rock dug out of the --dress-json export, for previews of tunnels
     std::string visitDress;  // --visit-dress: the visited map as --dress-json writes it (crops, fences too)
     bool check = false;  // exit 1 if a job or a path search failed
     bool weather = false;  // print a line a day of the weather (E1)
@@ -263,6 +264,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             if (const char* comma = std::strchr(text, ',')) {
                 out.coastShare = static_cast<float>(std::atof(comma + 1));
             }
+        } else if (std::strcmp(arg, "--dig") == 0 && hasValue) {
+            out.dig.emplace_back(argv[++i]);
         } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
             out.dressJson = argv[++i];
         } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
@@ -297,8 +300,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -310,7 +313,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
 // Piece positions are world metres, including when the export starts away from the origin.
 bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::string& region) {
     const auto& map = sim.map();
-    const auto& dress = sim.terrainDress();
+    colony::TerrainDress dress = sim.terrainDress();
+    dress.refresh(map);
     int x0 = 0, y0 = 0, w = map.width(), h = map.height();
     if (!region.empty()) {
         std::istringstream input(region);
@@ -403,6 +407,18 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             if (!first) out << ',';
             first = false;
             out << "\n[" << std::quoted(name) << ',' << x << ',' << y << ']';
+        }
+    }
+    // Cells dug out under the mountain.
+    out << "],\"hollow\":[";
+    first = true;
+    for (int y = y0; y < y0 + h; ++y) {
+        for (int x = x0; x < x0 + w; ++x) {
+            const colony::CellPos c{x, y};
+            if (map.terrain(c) == colony::Terrain::Rock || map.roof(c) != colony::Roof::Thick) continue;
+            if (!first) out << ',';
+            first = false;
+            out << '[' << x << ',' << y << ']';
         }
     }
     out << "],\"falls\":[";
@@ -1949,6 +1965,21 @@ int main(int argc, char** argv) {
     if (!options.lightPng.empty() && !writeLightPng(sim, options.lightPng, options.lightHour)) {
         std::fprintf(stderr, "could not write %s\n", options.lightPng.c_str());
         return 1;
+    }
+    for (const std::string& hole : options.dig) {
+        auto& map = const_cast<colony::Map&>(sim.map());  // a picture's sake: nothing runs after this
+        int hx = 0, hy = 0, hw = 0, hh = 0;
+        if (std::sscanf(hole.c_str(), "%d,%d,%d,%d", &hx, &hy, &hw, &hh) != 4) {
+            std::fprintf(stderr, "--dig wants X,Y,W,H\n");
+            return 2;
+        }
+        for (int y = hy; y < hy + hh; ++y) {
+            for (int x = hx; x < hx + hw; ++x) {
+                if (map.onGround({x, y}) && map.terrain(colony::CellPos{x, y}) == colony::Terrain::Rock) {
+                    map.setTerrain(colony::CellPos{x, y}, colony::Terrain::RoughStone);
+                }
+            }
+        }
     }
     if (!options.dressJson.empty() && !writeDressJson(sim, options.dressJson, options.region)) {
         std::fprintf(stderr, "invalid region or could not write %s\n", options.dressJson.c_str());

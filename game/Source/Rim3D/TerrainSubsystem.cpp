@@ -43,6 +43,8 @@ namespace
 {
 	TAutoConsoleVariable<int32> GTerrainEnable(
 		TEXT("Terrain.Enable"), 1, TEXT("1 draws the sim's ground and plants, 0 draws nothing."), ECVF_Default);
+	constexpr double TerrDugRecessCm = 35.0;  // a tunnel's plain wall goes back this far behind its scanned rock
+
 	TAutoConsoleVariable<float> GTerrRockRecessCm(
 		TEXT("Terrain.RockFaceRecessCm"), 85.0f, TEXT("How far a rock face the rock kit covers is set back into the rock, so the kit's relief stands in front of it (0: on the edge)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainRoofs(
@@ -541,6 +543,16 @@ namespace
 					else if (bRock && bOpen)
 					{
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);  // the rock's face, a cliff where it is tall
+					}
+					else if (bRock && !IsRock(NX, NY) && bNatural && bDressed)
+					{
+						// A tunnel's wall behind the scanned rock pressed against it (docs/design/natural-cliffs.md), with the floor
+						// and the ceiling carried on over the gap.
+						const FVector In = -Out * TerrDugRecessCm;
+						const FVector Up = Ceiling - FVector(0.0, 0.0, 4.0);
+						Ground.AddFlatQuad(LowA + In, LowB + In, LowB + In + Ceiling, LowA + In + Ceiling, Out, SideColor);
+						Ground.AddFlatQuad(LowA, LowB, LowB + In, LowA + In, FVector::UpVector, SideColor);
+						Ground.AddFlatQuad(LowA + Up, LowB + Up, LowB + In + Up, LowA + In + Up, -FVector::UpVector, SideColor);
 					}
 					else if (bRock && !IsRock(NX, NY))
 					{

@@ -20,6 +20,8 @@ import sys
 import bmesh
 import bpy
 import mathutils
+import mathutils.kdtree
+import mathutils.noise
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
@@ -75,7 +77,64 @@ def close_holes(bm):
         bmesh.ops.triangulate(bm, faces=filled)
 
 
-def cut_skirt(me):
+def thicken_rim(bm, deep=2.6, steps=3):
+    """Carries a wall scan's open rim on into the rock behind it, so an edge that overhangs is a thick bed with an underside
+    and not a sheet. The new rock wears the scan's own picture, folded over at the rim. It never goes further back than the
+    scan does."""
+    uv = bm.loops.layers.uv.active
+    bm.verts.ensure_lookup_table()
+    at = {}
+    for v in bm.verts:
+        if v.link_loops:
+            at[v] = v.link_loops[0][uv].uv.copy()
+    inside = mathutils.kdtree.KDTree(len(at))
+    whole = list(at)
+    for i, v in enumerate(whole):
+        inside.insert(v.co, i)
+    inside.balance()
+    back = max(v.co.y for v in whole)
+    middle = sum((v.co for v in whole), mathutils.Vector()) / len(whole)
+    rim = [e for e in bm.edges if e.is_boundary]
+    # Metres of rock per unit of the picture, by the rim's own faces.
+    row = {v: v for e in rim for v in e.verts}
+    first = dict(row)
+    edges = [(e.verts[0], e.verts[1], e.link_faces[0]) for e in rim]
+    way = {}
+    for v in row:  # along the surface, away from the rim
+        way[v] = sum((f.calc_center_median() - v.co for f in v.link_faces), mathutils.Vector()).normalized()
+    noise = mathutils.noise.noise
+    for k in range(1, steps + 1):
+        into = deep * k / steps
+        new = {}
+        for v in row:
+            wobble = 0.22 * into * noise(v.co * 0.9 + mathutils.Vector((0, 7.0 * k, 0)))
+            rise = 0.10 * into * (1 if middle.z > v.co.z else -1)
+            w = bm.verts.new((v.co.x + wobble * 0.5, min(back, v.co.y + into), v.co.z + rise + wobble))
+            # The picture at the same distance on the scan's side of the rim.
+            spot = whole[inside.find(v.co + way[v] * into)[1]]
+            at[w] = at[spot] if (at[spot] - at[v]).length < 0.35 else at[v]
+            new[v] = w
+        for a, b, f in edges:
+            if a not in new or b not in new:
+                continue
+            pa, pb, na, nb = first[a], first[b], new[a], new[b]
+            loop = [pb, pa, na, nb]
+            # Wound like the face it carries on from.
+            for q in f.loops:
+                if q.vert == a and q.link_loop_next.vert == b:
+                    loop = [pb, pa, na, nb]
+                    break
+                if q.vert == b and q.link_loop_next.vert == a:
+                    loop = [pa, pb, nb, na]
+                    break
+            g = bm.faces.new(loop)
+            g.smooth = True
+            for q in g.loops:
+                q[uv].uv = at[q.vert]
+        first = new
+
+
+def cut_skirt(me, wall=False):
     """Drops the flat ground in front of and beside the rock: low, facing up, and forward of the face over it."""
     co = np.empty(len(me.vertices) * 3, "f")
     me.vertices.foreach_get("co", co)
@@ -121,6 +180,8 @@ def cut_skirt(me):
             crumbs += island
     bmesh.ops.delete(bm, geom=crumbs, context="FACES")
     close_holes(bm)
+    if wall:
+        thicken_rim(bm)
     bm.to_mesh(me)
     bm.free()
     return len(drop) + len(crumbs)
