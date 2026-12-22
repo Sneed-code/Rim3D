@@ -2490,7 +2490,7 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
     std::set<int> seen{map_.index(here)};
     for (size_t head = 0; head < open.size() && open.size() < static_cast<size_t>(rules_.shelterSearch); ++head) {
         const CellPos c = open[head];
-        if (isFree(c) && rooms_.indoors(c)) {
+        if (isFree(c) && rooms_.indoors(c) && !(unsafe_ && unsafe_(c))) {
             return c;
         }
         const CellPos around[4] = {{c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
