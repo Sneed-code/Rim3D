@@ -302,6 +302,7 @@ TEST_CASE("Animals: a hungry deer walks to a plant and eats it") {
     Animal& a = sim.things().registry().get<Animal>(deer);
     ANIMAL_REQUIRE(a.started);
     a.food = 0.0f;
+    a.nextThink = 0;  // no waiting out the pause it may be in
     const CellPos grass{26, 20, 0};
     ANIMAL_REQUIRE(sim.plants().place(grass, sim.defs().idOf("Things", "Plant_Grass"), 1.0f));
 
