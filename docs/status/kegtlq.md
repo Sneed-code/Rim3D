@@ -1,6 +1,6 @@
 # Colony bugs found by simulating years (2026-12-22)
 
-Branch `claude/project-thread-kegtlq`, no PR until the coordinator says the line is clear. No Unreal code touched.
+Branch `claude/project-thread-kegtlq`. No Unreal code touched.
 New tool: `simrun --scenario year --soak` (`docs/design/colony-scenario.md` "Soak watch"). Helper programs and logs:
 project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biome`, `--size` and `--seed`.
 
@@ -38,8 +38,8 @@ project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biom
 123 test files ran their `*_REQUIRE` condition twice, which silently ended some tests: now once. That uncovered number 11,
 the visited-town saves and twelve out-of-date tests, all corrected.
 
-**Data only, needs its own fast-lane PR** (commit 9fcbe7f): 36 animals got RimWorld's comfortable temperatures; they had
-0 to 40 C, and 105 froze in tundra 256 seed 4.
+**Data only, in its own fast-lane PR** (branch `claude/animal-temps-kegtlq`): 36 animals get RimWorld's comfortable
+temperatures; they had 0 to 40 C, and 105 froze in tundra 256 seed 4.
 
 **Left, not bugs we can prove or not ours to change:**
 - Heatstroke and hypothermia grow 0.08 a day per degree and go 0.9 a day; RimWorld's are probably about 0.065 and at least
@@ -53,6 +53,4 @@ the visited-town saves and twelve out-of-date tests, all corrected.
 
 **Checks on the last commit:** all 2 141 unit tests and the other 41 checks pass.
 
-**The save fixes alone (number 1)** are PR 722 (branch `claude/save-fixes-kegtlq`, on top of main, all checks green
-there): main still refused both kinds of save on 2026-12-22. Merge that first; this branch then merges without conflict in meaning.
-The animals' temperatures (9fcbe7f) go as their own fast-lane PR.
+**The save fixes (number 1)** merged first, as PR 722.
