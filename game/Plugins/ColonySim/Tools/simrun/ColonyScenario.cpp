@@ -322,6 +322,9 @@ void printIllness(const Sim& sim, Entity pawn, const char* prefix) {
     std::snprintf(part, sizeof(part), " blood loss %.2f, %zu injuries, %s", static_cast<double>(report.bloodLoss), report.injuries.size(),
                   report.downed ? "down" : "up");
     line += part;
+    for (const std::string& missing : report.missingParts) {
+        line += ", no " + missing;
+    }
     std::fprintf(stderr, "%s colonist %u:%s\n", prefix, static_cast<unsigned>(entt::to_integral(pawn)), line.c_str());
 }
 

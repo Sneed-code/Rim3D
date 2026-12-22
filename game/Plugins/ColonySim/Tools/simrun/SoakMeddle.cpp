@@ -162,7 +162,12 @@ void SoakSystems::meddle(Sim& sim) {
             }
             break;
         }
-        case 19: ask("meddle incident", FireIncidentCommand{name("Incidents"), static_cast<float>(100 + below(400))}); break;
+        case 19:
+            // Seldom: twelve epidemics, storms and raids a day killed every colony within days, whatever the game did.
+            if (rng_.below(24) == 0) {
+                ask("meddle incident", FireIncidentCommand{name("Incidents"), static_cast<float>(100 + below(400))});
+            }
+            break;
         case 20:
             if (rng_.below(4) == 0) {
                 ask("meddle break", StartMentalBreakCommand{who, name("MentalBreaks")});
