@@ -1,5 +1,7 @@
 # Photoreal wall kits
 
+Big bases (only walls in line with a change are laid again; bounced light sees plain boxes): `big-bases.md`.
+
 sneed, 2026-12-14: "use neon to make the wood and stone walls of different types ... use astra for steel walls. i want
 good weathering looks on all, fine grain hyper realism", "25cm walls for wood, stone", "steel is 2cm with support frames
 for the riveted areas", "those frames are thin ... 5cm probably", and Astra-made sounds for steel walls breaking and

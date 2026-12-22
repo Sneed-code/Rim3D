@@ -1,5 +1,7 @@
 # Buildings and items on screen
 
+Big bases (only what changed is redrawn, floors joined into tiles, smooth furniture detail): `big-bases.md`.
+
 Code: `game/Source/Rim3D/BuildingSubsystem.*`, `VisualMesh.*`. Smoke test: `buildings`
 (`tools/smoke.ps1 -Test buildings`). Task U4. Unreal side only; the sim is untouched. The data
 grew `visual` fields on the building and item defs (below).

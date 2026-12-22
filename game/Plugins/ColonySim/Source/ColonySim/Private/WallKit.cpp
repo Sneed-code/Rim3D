@@ -205,7 +205,7 @@ WkRun wkWalk(const WkSpan& span, int axis, int cx, int cy, const Query& query, c
     run.endE = span.endB;
     // Backwards.
     WkEnd end = span.endA;
-    for (int step = 1; end == WkEnd::Continue && step < 64; ++step) {
+    for (int step = 1; end == WkEnd::Continue && step < kRunReach; ++step) {
         const int x = axis == 0 ? cx - step : cx;
         const int y = axis == 0 ? cy : cy - step;
         const std::vector<WkSpan> spans = spansOf(query(x, y));
@@ -224,7 +224,7 @@ WkRun wkWalk(const WkSpan& span, int axis, int cx, int cy, const Query& query, c
     }
     run.endS = end;
     end = span.endB;
-    for (int step = 1; end == WkEnd::Continue && step < 64; ++step) {
+    for (int step = 1; end == WkEnd::Continue && step < kRunReach; ++step) {
         const int x = axis == 0 ? cx + step : cx;
         const int y = axis == 0 ? cy : cy + step;
         const std::vector<WkSpan> spans = spansOf(query(x, y));
@@ -795,6 +795,129 @@ std::vector<wallfx::Laid> holeBoxes(const Spec& spec, const std::vector<Piece>& 
         pieceOf.push_back(static_cast<int>(i));
     }
     return laid;
+}
+
+std::vector<CellXY> affectedCells(const std::vector<CellXY>& changed, const std::function<bool(int, int)>& isKit) {
+    std::vector<CellXY> out;
+    static constexpr int kDx[4] = {0, 1, 0, -1};
+    static constexpr int kDy[4] = {1, 0, -1, 0};
+    for (const CellXY& c : changed) {
+        out.push_back(c);
+        for (int d = 0; d < 4; ++d) {
+            for (int step = 1; step <= kRunReach; ++step) {
+                const CellXY at{c.x + kDx[d] * step, c.y + kDy[d] * step};
+                if (!isKit(at.x, at.y)) {
+                    break;
+                }
+                out.push_back(at);
+            }
+        }
+    }
+    const auto less = [](const CellXY& a, const CellXY& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; };
+    std::sort(out.begin(), out.end(), less);
+    out.erase(std::unique(out.begin(), out.end(), [](const CellXY& a, const CellXY& b) { return a.x == b.x && a.y == b.y; }), out.end());
+    return out;
+}
+
+std::vector<Slab> lightSlabs(const Spec& spec, const Cell& cell, const CellSides& sides, const std::vector<Piece>& pieces, const std::vector<bool>& gone) {
+    std::vector<Slab> out;
+    if (!sides.kit) {
+        return out;
+    }
+    // From the cell itself, not its pieces: a board or sheet runs on over the cells beside its own.
+    float face = 0.0f;
+    float lost = 0.0f;
+    for (std::size_t i = 0; i < pieces.size(); ++i) {
+        const Piece& p = pieces[i];
+        if (p.attach >= 0 || p.kind == Kind::Fill) {
+            continue;
+        }
+        const float each = p.box.half.x * p.box.half.z;
+        face += each;
+        lost += i < gone.size() && gone[i] ? each : 0.0f;
+    }
+    if (lost > 0.0f && lost >= face * 0.25f) {
+        return out;
+    }
+    const float h = spec.thickness * 0.5f;
+    for (int axis = 0; axis < 2; ++axis) {
+        const bool neg = wkArm(sides, kWkNeg[axis]);
+        const bool pos = wkArm(sides, kWkPos[axis]);
+        const bool across = wkArm(sides, kWkNeg[1 - axis]) || wkArm(sides, kWkPos[1 - axis]);
+        if (!neg && !pos && (across || axis == 1)) {
+            continue;  // no wall this way (one that stands alone runs east-west)
+        }
+        // To the cell's edge where it goes on or ends free, to the corner's outer face where it turns.
+        const float u0 = neg || !across ? -0.5f : -h;
+        const float u1 = pos || !across ? 0.5f : h;
+        float v0 = -h;
+        float v1 = h;
+        if (spec.style == Style::Steel) {
+            // Only its sheet, on the wall's outside face.
+            const bool up = (axis == 0 ? cell.outsideX : cell.outsideY) >= 0;
+            (up ? v0 : v1) = up ? h - spec.sheet : -h + spec.sheet;
+        }
+        const auto add = [&out, axis, v0, v1](float a, float b, float z0, float z1) {
+            if (b - a < 0.02f || z1 - z0 < 0.02f) {
+                return;
+            }
+            out.push_back(axis == 0 ? Slab{{a, v0, z0}, {b, v1, z1}} : Slab{{v0, a, z0}, {v1, b, z1}});
+        };
+        if (sides.window.on && axis == wkWindowAxis(sides)) {
+            add(u0, u1, 0.0f, sides.window.sill);
+            add(u0, u1, sides.window.lintel, spec.height);
+            add(u0, -sides.window.halfWidth, sides.window.sill, sides.window.lintel);
+            add(sides.window.halfWidth, u1, sides.window.sill, sides.window.lintel);
+        } else {
+            add(u0, u1, 0.0f, spec.height);
+        }
+    }
+    return out;
+}
+
+std::vector<Slab> joinSlabs(std::vector<Slab> slabs, float inset) {
+    constexpr float kSame = 0.01f;
+    constexpr float kGap = 0.05f;
+    const auto pass = [&slabs](bool alongX) {
+        const auto lo = [alongX](const Slab& s) { return alongX ? s.min.x : s.min.y; };
+        const auto hi = [alongX](const Slab& s) { return alongX ? s.max.x : s.max.y; };
+        const auto acrossLo = [alongX](const Slab& s) { return alongX ? s.min.y : s.min.x; };
+        const auto acrossHi = [alongX](const Slab& s) { return alongX ? s.max.y : s.max.x; };
+        // In whole centimetres, so slabs of one run sort together and the order is a strict one.
+        const auto cm = [](float v) { return std::lround(v * 100.0f); };
+        std::sort(slabs.begin(), slabs.end(), [&](const Slab& a, const Slab& b) {
+            const long ka[5] = {cm(acrossLo(a)), cm(acrossHi(a)), cm(a.min.z), cm(a.max.z), cm(lo(a))};
+            const long kb[5] = {cm(acrossLo(b)), cm(acrossHi(b)), cm(b.min.z), cm(b.max.z), cm(lo(b))};
+            return std::lexicographical_compare(ka, ka + 5, kb, kb + 5);
+        });
+        std::vector<Slab> joined;
+        for (const Slab& s : slabs) {
+            if (!joined.empty()) {
+                Slab& last = joined.back();
+                const bool same = std::fabs(acrossLo(last) - acrossLo(s)) <= kSame && std::fabs(acrossHi(last) - acrossHi(s)) <= kSame &&
+                                  std::fabs(last.min.z - s.min.z) <= kSame && std::fabs(last.max.z - s.max.z) <= kSame;
+                if (same && lo(s) <= hi(last) + kGap) {
+                    (alongX ? last.max.x : last.max.y) = std::max(hi(last), hi(s));
+                    continue;
+                }
+            }
+            joined.push_back(s);
+        }
+        slabs = std::move(joined);
+    };
+    pass(true);
+    pass(false);
+    const auto drawIn = [inset](float& a, float& b) {
+        const float by = std::max(0.0f, std::min(inset, (b - a) * 0.5f - 0.005f));
+        a += by;
+        b -= by;
+    };
+    for (Slab& s : slabs) {
+        drawIn(s.min.x, s.max.x);
+        drawIn(s.min.y, s.max.y);
+        drawIn(s.min.z, s.max.z);
+    }
+    return slabs;
 }
 
 }  // namespace wallkit

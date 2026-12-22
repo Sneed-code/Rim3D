@@ -127,5 +127,33 @@ COLONY_API std::vector<Piece> layout(const Spec& spec, const Cell& cell, const Q
 COLONY_API wallfx::Pattern holePattern(Style style);
 COLONY_API std::vector<wallfx::Laid> holeBoxes(const Spec& spec, const std::vector<Piece>& pieces, std::vector<int>& pieceOf);
 
+// How far along a run layout() looks, in cells.
+inline constexpr int kRunReach = 64;
+
+struct CellXY {
+    int x = 0;
+    int y = 0;
+};
+
+// The cells whose pieces can differ after the CellSides (or outside faces) of `changed` cells did: those cells, and every
+// kit wall in line with one of them with nothing but kit walls between. Laying only these again gives the same walls as
+// laying them all (big bases, docs/design/big-bases.md). `isKit` answers for the walls as they are now.
+COLONY_API std::vector<CellXY> affectedCells(const std::vector<CellXY>& changed, const std::function<bool(int, int)>& isKit);
+
+// Plain boxes standing in for a wall where its pieces are too many and too small to matter: the light bouncing off it.
+// Metres, sides along x, y and z.
+struct Slab {
+    wallfx::V3 min;
+    wallfx::V3 max;
+};
+
+// One cell's slabs (the cell's frame): one for each way the wall runs in it, split round a window so daylight still comes
+// in. `gone` marks its pieces not standing (same length as `pieces`, or empty): a cell that lost a quarter or more has none.
+COLONY_API std::vector<Slab> lightSlabs(const Spec& spec, const Cell& cell, const CellSides& sides, const std::vector<Piece>& pieces, const std::vector<bool>& gone);
+
+// Joins slabs that go on into each other along x or y (all in one frame), then draws every side in by `inset` metres (never
+// past 5 mm from the slab's middle), so the stand-in stays inside the wall it stands for.
+COLONY_API std::vector<Slab> joinSlabs(std::vector<Slab> slabs, float inset);
+
 }  // namespace wallkit
 }  // namespace colony
