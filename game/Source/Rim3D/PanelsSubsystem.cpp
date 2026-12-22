@@ -477,6 +477,15 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 			// A burial, a finished pod cycle, a new machine, a speech (docs/design/facilities.md).
 			AddAlert(TEXT("Buildings"), TEXT("FacilityNote"), UTF8_TO_TCHAR(Event.message.c_str()), 3, Event.thing);
 			break;
+		case colony::EventType::SkyhullStageChanged:
+			AddAlert(TEXT("Skyhull"), TEXT("Skyhull"), UTF8_TO_TCHAR(Event.message.c_str()), 0);
+			break;
+		case colony::EventType::SkyhullStopped:
+			AddAlert(TEXT("Skyhull stopped"), TEXT("SkyhullStopped"), UTF8_TO_TCHAR(Event.message.c_str()), Event.x > 0.5f ? 2 : 1);
+			break;
+		case colony::EventType::SkyhullLanded:
+			AddAlert(TEXT("Skyhull landed"), TEXT("SkyhullLanded"), UTF8_TO_TCHAR(Event.message.c_str()), Event.x > 0.5f ? 1 : 3);
+			break;
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:

@@ -48,8 +48,7 @@ follow or recharge. Energy falls 3% a day standing and 10% busy; at 5% it goes t
 
 ## Not done
 
-- The skyhull flight set (pilot console, chemfuel tanks, thrusters, lift field extender, lift engine, signal jammer)
-  needs flying the skyhull, a job of its own.
+- The skyhull flight set has a system of its own: `skyhull.md`.
 - Recommended for removal, still in the game: growth vat (children are dropped), deathrest casket (no deathrest), holding
   platform and serum centrifuge (no Anomaly entities).
 - There is no vacuum, so the vac barrier and oxygen pump only deal with gas.

@@ -612,6 +612,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     trade_->setTraitPoints(scenarioTraitPoints());
     landing_ = std::make_unique<LandingSystem>(*things_, map_, *plants_, *defs_, time_, rng_);
     aircraft_ = std::make_unique<AircraftSystem>(*things_, *combat_, *defs_, rng_);
+    skyhull_ = std::make_unique<SkyhullSystem>(map_, *things_, *floors_, *health_, *aircraft_, *defs_, time_);
     // Flying machines (docs/design/aircraft.md): they keep over the highest ground, roof, wall top or rock top; they
     // attack another side's people who are up and fighting; riders must be awake; bullets can hit them.
     aircraft_->setGround([this](float x, float y) {
@@ -2143,6 +2144,12 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         std::string why;
         if (!patches_->patch(patch->pawn, true, why)) {
             commandFailed(id, why);
+        }
+        return;
+    }
+    if (const auto* hull = std::get_if<SkyhullCommand>(&command)) {
+        if (!skyhullOrder(*hull, error)) {
+            commandFailed(id, error);
         }
         return;
     }
@@ -3698,6 +3705,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    skyhull_->step();
+    if (!skyhullFlights_.empty()) {
+        stepSkyhullFlights();
+    }
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
         checkpoints_.push_back(Checkpoint{time_.steps, stateHash()});
     }
@@ -3838,6 +3849,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.caravans.push_back(v);
     }
     writeOtherMaps(out.otherMaps);
+    writeSkyhulls(out.skyhulls);
     out.podGroups.clear();
     for (const PodGroup& g : pods_->groups()) {
         PodGroupView v;
@@ -5138,6 +5150,8 @@ uint64_t Sim::stateHash() const {
         h.add(static_cast<uint64_t>(t.pawns.size()));
         h.add(t.progress);
     }
+    skyhull_->hashState(h);
+    hashSkyhullFlights(h);
     talents_->hashState(h);
     drugs_->hashState(h);
     pathfinder_.hashState(h);

@@ -136,7 +136,7 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - (2026-12-01, batch 16) Uses not simulated yet: jump pack jump, broadshield pack dome, bandolier gun handling, psychic foil
   helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).
 - Mech wrecks as a resource (sneed 2026-12-03): cores done 2026-12-10 (F takes the core, shred/smash bills). Still open: rebuilding a mech from its core.
-- Batch 22 (2026-12-11, `docs/design/codex-models.md` "Batch 22"): fly the skyhull (lift engine range, thrusters, chemfuel use, pilot console launch, lift anchor keeping the map), air and vacuum for the vac barrier and oxygen pump, tanks filling and bursting, orbital sites found by the orbital scanner, sources of lift cores and voidstone, wall-mounted things taking no cell and falling when their wall goes, rugs drawn under furniture, more paintings (CC0 artworks on blank frames).
+- Batch 22 (2026-12-11, `docs/design/codex-models.md` "Batch 22"): (flying the skyhull is done, `docs/design/skyhull.md`; still: turning it for landing, drawing its people and roofs in the air), air and vacuum for the vac barrier and oxygen pump, orbital sites found by the orbital scanner, wall-mounted things taking no cell and falling when their wall goes, rugs drawn under furniture, more paintings (CC0 artworks on blank frames).
 - Frontier Tropical preset buildings (sneed 2026-12-15, `docs/design/preset-buildings.md` "Code tasks"): blueprint
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,

@@ -26,7 +26,8 @@ list(APPEND SIM_SOURCES ${RIVERKIT_SOURCES})
 list(FILTER SIM_SOURCES EXCLUDE REGEX ".*ColonySimModule\\.cpp$")
 add_library(colonysim STATIC ${SIM_SOURCES})
 target_include_directories(colonysim PUBLIC Source/ColonySim/Public)
-target_link_libraries(colonysim PUBLIC colonysim_flags)
+find_package(Threads REQUIRED)  # the map a skyhull flies to is made beside the game
+target_link_libraries(colonysim PUBLIC colonysim_flags Threads::Threads)
 # Vendored libraries are system headers (no warnings). EnTT appears in public sim headers;
 # nlohmann/json is used inside Defs.cpp only.
 target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)

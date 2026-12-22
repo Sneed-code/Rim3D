@@ -57,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, FacilityCommand>) {
         return "Facility";
+    } else if constexpr (std::is_same_v<Type, SkyhullCommand>) {
+        return "Skyhull";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
         return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
@@ -552,6 +554,9 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
+        case EventType::SkyhullStageChanged: return "SkyhullStageChanged";
+        case EventType::SkyhullStopped: return "SkyhullStopped";
+        case EventType::SkyhullLanded: return "SkyhullLanded";
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::BurrowEmerged: return "BurrowEmerged";
         case EventType::MissileLaunched: return "MissileLaunched";

@@ -696,7 +696,7 @@
   "defName": "PilotConsole",
   "parent": "BuildingBase",
   "label": "pilot console",
-  "description": "Where a colonist flies the skyhull. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Where a colonist flies the skyhull from: stand it on the hull's lift deck, click it and pick where to go.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/PilotConsole/SM_PilotConsole.SM_PilotConsole"
@@ -719,13 +719,16 @@
    "flammability": 0.0,
    "beauty": 0
   },
-  "note": "Wiki-checked 2026-12-11: 2x3, 140 steel + 3 components, 2,500 ticks, 150 HP, beauty 0, Construction 4, basic gravtech; power from the grav engine."
+  "note": "Wiki-checked 2026-12-11: 2x3, 140 steel + 3 components, 2,500 ticks, 150 HP, beauty 0, Construction 4, basic gravtech; power from the grav engine.",
+  "skyhull": {
+   "part": "Console"
+  }
  },
  {
   "defName": "ChemfuelTankSmall",
   "parent": "BuildingBase",
   "label": "small chemfuel tank",
-  "description": "Stores 250 chemfuel for the skyhull's thrusters; bursts if shot up while full. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Holds 250 chemfuel for the skyhull's flights; haulers keep it filled. Shot to pieces it bursts into flames, the worse the fuller it is.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/ChemfuelTankSmall/SM_ChemfuelTankSmall.SM_ChemfuelTankSmall"
@@ -752,15 +755,28 @@
    "capacity": 250
   },
   "ours": [
-   "tank: data only, the sim doesn't fill or burst it yet"
+   "fuel.autoRefuelPercent: haulers top it up whenever they can",
+   "explosion: the wiki gives no numbers for a bursting tank; its size falls with the fuel left in it"
   ],
-  "note": "Wiki-checked 2026-12-11: 2x2, 120 steel, 2,000 ticks, 200 HP, beauty -10, 100% flammable, holds 250."
+  "note": "Wiki-checked 2026-12-11: 2x2, 120 steel, 2,000 ticks, 200 HP, beauty -10, 100% flammable, holds 250.",
+  "fuel": {
+   "item": "Chemfuel",
+   "capacity": 250,
+   "autoRefuelPercent": 1.0
+  },
+  "explosion": {
+   "damageDef": "Burn",
+   "damage": 25,
+   "armorPenetration": 0.0,
+   "radius": 4.9
+  },
+  "explodeWhenDestroyed": true
  },
  {
   "defName": "ChemfuelTankLarge",
   "parent": "BuildingBase",
   "label": "large chemfuel tank",
-  "description": "Stores 750 chemfuel for the skyhull's thrusters; bursts if shot up while full. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Holds 750 chemfuel for the skyhull's flights; haulers keep it filled. Shot to pieces it bursts into flames, the worse the fuller it is.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/ChemfuelTankLarge/SM_ChemfuelTankLarge.SM_ChemfuelTankLarge"
@@ -787,15 +803,28 @@
    "capacity": 750
   },
   "ours": [
-   "tank: data only"
+   "fuel.autoRefuelPercent: haulers top it up whenever they can",
+   "explosion: the wiki gives no numbers for a bursting tank; its size falls with the fuel left in it"
   ],
-  "note": "Wiki-checked 2026-12-11: 3x3, 200 steel, 3,000 ticks, 300 HP, beauty -10, holds 750."
+  "note": "Wiki-checked 2026-12-11: 3x3, 200 steel, 3,000 ticks, 300 HP, beauty -10, holds 750.",
+  "fuel": {
+   "item": "Chemfuel",
+   "capacity": 750,
+   "autoRefuelPercent": 1.0
+  },
+  "explosion": {
+   "damageDef": "Burn",
+   "damage": 25,
+   "armorPenetration": 0.0,
+   "radius": 6.9
+  },
+  "explodeWhenDestroyed": true
  },
  {
   "defName": "ThrusterSmall",
   "parent": "BuildingBase",
   "label": "small thruster",
-  "description": "Pushes the skyhull across the world: +10 tiles of range each (up to four). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Pushes the skyhull across the world: 10 tiles of range each, up to four of them. Its nozzle needs five clear cells behind it.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterSmall/SM_ThrusterSmall.SM_ThrusterSmall"
@@ -818,13 +847,19 @@
    "flammability": 0.0,
    "beauty": -10
   },
-  "note": "Wiki-checked 2026-12-11: 1x2, 180 steel + 4 components, 10,000 ticks, 250 HP, beauty -10, Construction 4."
+  "note": "Wiki-checked 2026-12-11: 1x2, 180 steel + 4 components, 10,000 ticks, 250 HP, beauty -10, Construction 4.",
+  "skyhull": {
+   "part": "Thruster",
+   "range": 10,
+   "max": 4,
+   "quality": 0.01
+  }
  },
  {
   "defName": "ThrusterLarge",
   "parent": "BuildingBase",
   "label": "large thruster",
-  "description": "Pushes the skyhull across the world: +16 tiles of range each (up to six). Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Pushes the skyhull across the world: 16 tiles of range each, up to six of them. Its nozzles need five clear cells behind them.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/ThrusterLarge/SM_ThrusterLarge.SM_ThrusterLarge",
@@ -952,7 +987,13 @@
    "flammability": 0.0,
    "beauty": -10
   },
-  "note": "Wiki-checked 2026-12-11: 2x2, 220 steel + 50 vacstone blocks + 6 components, 13,200 ticks, 500 HP, beauty -10, Construction 5."
+  "note": "Wiki-checked 2026-12-11: 2x2, 220 steel + 50 vacstone blocks + 6 components, 13,200 ticks, 500 HP, beauty -10, Construction 5.",
+  "skyhull": {
+   "part": "Thruster",
+   "range": 16,
+   "max": 6,
+   "quality": 0.03
+  }
  },
  {
   "defName": "VacBarrier",
@@ -1052,7 +1093,7 @@
   "defName": "LiftFieldExtender",
   "parent": "BuildingBase",
   "label": "lift field extender",
-  "description": "Built near the lift engine: stretches its field over 250 more cells of skyhull. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Stretches the lift engine's field over 250 more cells of deck, up to six of them. It has to stand inside the field itself.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/LiftFieldExtender/SM_LiftFieldExtender.SM_LiftFieldExtender"
@@ -1077,13 +1118,16 @@
    "flammability": 0.0,
    "beauty": -10
   },
-  "note": "Wiki-checked 2026-12-11 (grav field extender): 1 gravcore + 35 gravlite panels + 2 components + 80 steel, 1,500 ticks, 200 HP, beauty -10."
+  "note": "Wiki-checked 2026-12-11 (grav field extender): 1 gravcore + 35 gravlite panels + 2 components + 80 steel, 1,500 ticks, 200 HP, beauty -10.",
+  "skyhull": {
+   "part": "Extender"
+  }
  },
  {
   "defName": "SignalJammer",
   "parent": "BuildingBase",
   "label": "signal jammer",
-  "description": "Hides the skyhull's signature so it can come down at guarded stations. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "Hides the skyhull, so it can come down near enemy settlements without being shot at on the way in.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/SignalJammer/SM_SignalJammer.SM_SignalJammer"
@@ -1108,13 +1152,16 @@
    "flammability": 0.0,
    "beauty": -10
   },
-  "note": "Wiki-checked 2026-12-11: 1 gravcore + 200 steel + 80 gravlite panels + 4 advanced components, 500 ticks, 400 HP, beauty -10, Construction 8."
+  "note": "Wiki-checked 2026-12-11: 1 gravcore + 200 steel + 80 gravlite panels + 4 advanced components, 500 ticks, 400 HP, beauty -10, Construction 8.",
+  "skyhull": {
+   "part": "Jammer"
+  }
  },
  {
   "defName": "LiftAnchor",
   "parent": "BuildingBase",
   "label": "lift anchor",
-  "description": "A ground machine that keeps the land from being torn up when the skyhull lifts off. Not built on the skyhull itself.",
+  "description": "A machine on the ground, not on the skyhull: while it stands, a skyhull that lifts off or lands doesn't tear up the land round it.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/LiftAnchor/SM_LiftAnchor.SM_LiftAnchor"
@@ -1138,7 +1185,10 @@
    "flammability": 0.0,
    "beauty": -10
   },
-  "note": "Wiki-checked 2026-12-11 (grav anchor): 4x4, 300 plasteel + 80 gravlite panels + 5 advanced components, 38,000 ticks, 500 HP, beauty -10."
+  "note": "Wiki-checked 2026-12-11 (grav anchor): 4x4, 300 plasteel + 80 gravlite panels + 5 advanced components, 38,000 ticks, 500 HP, beauty -10.",
+  "skyhull": {
+   "part": "Anchor"
+  }
  },
  {
   "defName": "OrbitalScanner",
@@ -1185,7 +1235,7 @@
   "defName": "LiftEngine",
   "parent": "BuildingBase",
   "label": "lift engine",
-  "description": "The heart of a skyhull: bends gravity round itself to lift everything on the skyhull's deck. Part of a skyhull (RimWorld's gravship): flying it is not simulated yet.",
+  "description": "The heart of a skyhull: bends gravity round itself to lift everything on the lift deck joined to it. After a flight it has to cool down.",
   "source": "RimWorld wiki (Odyssey)",
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/LiftEngine/SM_LiftEngine.SM_LiftEngine",
@@ -1303,7 +1353,10 @@
   "ours": [
    "costs, workToBuild: RimWorld's grav engine comes from a quest and can't be built"
   ],
-  "note": "Wiki-checked 2026-12-11 (grav engine): 3x3, 800 HP, beauty -10, value 2,000."
+  "note": "Wiki-checked 2026-12-11 (grav engine): 3x3, 800 HP, beauty -10, value 2,000.",
+  "skyhull": {
+   "part": "Engine"
+  }
  },
  {
   "defName": "LiftPanel",
@@ -1335,7 +1388,7 @@
    "mass": 5,
    "marketValue": 1250
   },
-  "note": "Wiki-checked 2026-12-11 (gravcore): 5 kg, 1,250 silver, stack 5; quest rewards only. Nothing gives it in our game yet."
+  "note": "Wiki-checked 2026-12-11 (gravcore): 5 kg, 1,250 silver, stack 5; quest rewards only. Here exotic goods traders sometimes sell one."
  },
  {
   "defName": "BlocksVoidstone",

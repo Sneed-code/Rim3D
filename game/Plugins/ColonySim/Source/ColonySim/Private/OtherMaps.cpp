@@ -9,8 +9,10 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Skyhull.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
@@ -73,7 +75,24 @@ std::string Sim::placeName(int tile) const {
     return def != nullptr ? def->label() : biome;
 }
 
-OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
+// The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
+SimSettings Sim::otherMapSettings(int tile, int64_t second) const {
+    const OtherMapRules rules = OtherMapRules::read(*defs_);
+    SimSettings s;
+    s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
+    s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+    s.pathBudget = settings_.pathBudget;
+    s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
+    s.wildAnimals = settings_.wildAnimals;
+    s.world = settings_.world;
+    s.world.startTile = tile;
+    s.world.visit = true;
+    s.startSecond = second;
+    s.dayMinutes = time_.dayMinutes;
+    return s;
+}
+
+OtherMap* Sim::makeOtherMap(int tile, std::string& error, std::unique_ptr<Sim> sim) {
     OtherMap* map = nullptr;
     for (OtherMap& m : otherMaps_) {
         if (m.tile == tile) {
@@ -81,26 +100,22 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
     }
     if (map == nullptr) {
-        // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
-        const OtherMapRules rules = OtherMapRules::read(*defs_);
-        SimSettings s;
-        s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
-        s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
-        s.pathBudget = settings_.pathBudget;
-        s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
-        s.wildAnimals = settings_.wildAnimals;
-        s.world = settings_.world;
-        s.world.startTile = tile;
-        s.world.visit = true;
-        s.startSecond = time_.seconds;
-        s.dayMinutes = time_.dayMinutes;
-        auto sim = std::make_unique<Sim>(s, defs_);
+        const SimSettings s = otherMapSettings(tile, time_.seconds);
+        const bool early = sim != nullptr;
+        if (!early) {
+            sim = std::make_unique<Sim>(s, defs_);
+        }
         if (!sim->setupErrors().empty() || sim->site() == nullptr) {
             error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
             return nullptr;
         }
+        if (early) {
+            sim->time_.seconds = time_.seconds;  // made while a skyhull was on its way: both maps keep the same time
+            sim->time_.dayMinutes = time_.dayMinutes;
+        }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->research_->setOwner(research_.get());  // what the colony knows is known there too
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
@@ -222,6 +237,9 @@ void Sim::stepOtherMaps() {
     entt::registry& reg = things_->registry();
     for (const Entity e : otherMapsAway(reg)) {
         const AwayPawn& away = reg.get<AwayPawn>(e);
+        if (away.tile <= kSkyhullAwayTile) {
+            continue;  // aboard a skyhull in the air (skyhull.md)
+        }
         const Sim* map = otherMap(away.tile);
         const bool gone = map == nullptr || !map->things().exists(away.there) ||
                           !map->things().registry().all_of<Thing>(away.there) ||

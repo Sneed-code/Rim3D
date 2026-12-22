@@ -620,6 +620,11 @@ std::vector<RoomTemperature> TemperatureSystem::roomTemperatures() {
 void TemperatureSystem::restore(const std::vector<RoomTemperature>& temperatures) {
     syncRooms();
     std::fill(roomTemp_.begin(), roomTemp_.end(), outdoor_);
+    setRoomTemperatures(temperatures);
+}
+
+void TemperatureSystem::setRoomTemperatures(const std::vector<RoomTemperature>& temperatures) {
+    syncRooms();
     for (const RoomTemperature& saved : temperatures) {
         if (!map_.inBounds(saved.anchor)) {
             continue;

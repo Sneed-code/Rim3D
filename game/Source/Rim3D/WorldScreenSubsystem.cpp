@@ -12,6 +12,7 @@
 
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkyhullSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
@@ -1320,6 +1321,23 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 			}
 			const float Stroke = FMath::Max(1.0f, Scale);
+			// A skyhull under way: a line to where it goes, and the hull on it.
+			if (const USkyhullSubsystem* Flights = GetWorld()->GetSubsystem<USkyhullSubsystem>(); Flights && !bPreview)
+			{
+				for (const USkyhullSubsystem::FWorldTrip& Trip : Flights->GetTrips())
+				{
+					if (Trip.FromTile < 0 || Trip.ToTile < 0)
+					{
+						continue;
+					}
+					const ImVec2 From = Center(Trip.FromTile);
+					const ImVec2 To = Center(Trip.ToTile);
+					const ImVec2 At(FMath::Lerp(From.x, To.x, Trip.Share), FMath::Lerp(From.y, To.y, Trip.Share));
+					const float Mark = FMath::Max(4.0f, TileSize * 0.28f);
+					Draw->AddLine(From, To, IM_COL32(150, 255, 214, 150), 1.5f * Stroke);
+					Draw->AddTriangleFilled(ImVec2(At.x, At.y - Mark), ImVec2(At.x - Mark, At.y + Mark * 0.8f), ImVec2(At.x + Mark, At.y + Mark * 0.8f), IM_COL32(150, 255, 214, 255));
+				}
+			}
 			if (World->startTile() >= 0 && !bPreview)
 			{
 				WmCorners(Center(World->startTile()), TileSize, Corners);
@@ -1355,10 +1373,12 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 
 			// The facts of the picked tile, and the button that starts a colony on it.
 			ImGui::SetCursorScreenPos(ImVec2(Viewport->Pos.x + Viewport->Size.x - PanelWidth, Origin.y));
+			USkyhullSubsystem* Skyhull = GetWorld()->GetSubsystem<USkyhullSubsystem>();
+			const bool bFlying = Skyhull && Skyhull->IsPlanning() && !bNewGame && !bPreview;
 			ImGui::BeginChild("##facts", ImVec2(PanelWidth - Margin, MapH), ImGuiChildFlags_Borders);
 			if (Selected < 0)
 			{
-				ImGui::TextUnformatted("Click a tile to see what is there.");
+				ImGui::TextUnformatted(bFlying ? "Click the tile the skyhull should fly to." : "Click a tile to see what is there.");
 			}
 			else
 			{
@@ -1368,7 +1388,11 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 				}
 				ImGui::Separator();
 				const FString Why = WhyNotStart(Selected);
-				if (Why.IsEmpty())
+				if (bFlying)
+				{
+					Skyhull->DrawDestination(Bridge, Selected, Scale);
+				}
+				else if (Why.IsEmpty())
 				{
 					if (ImGui::Button(bNewGame ? "Land here" : "Start colony here"))
 					{

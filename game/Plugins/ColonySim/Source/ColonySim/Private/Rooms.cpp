@@ -731,6 +731,40 @@ int Rooms::affectRoof(CellPos c) {
     return count;
 }
 
+void Rooms::liftRoofs(const std::vector<uint8_t>& columns) {
+    const auto over = [&](const CellPos& c) { return columns[static_cast<size_t>(map_.index(CellPos{c.x, c.y, 0}))] != 0; };
+    for (const CellPos& c : thinCells_) {
+        if (over(c)) {
+            Roof& slot = map_.roofSlot(c);
+            slot = slot == Roof::Thin ? Roof::None : slot;
+        }
+    }
+    std::erase_if(thinCells_, over);
+    std::erase_if(marks_, [&](const std::pair<uint64_t, RoofMark>& m) { return over(cellOfRoofKey(m.first)); });
+    ++roofChanges_;
+    ++roofAreaChanges_;
+    built_ = false;
+    refreshRoofWork();
+}
+
+void Rooms::layRoofs(const std::vector<CellPos>& thin, const std::vector<std::pair<CellPos, RoofMark>>& marks) {
+    for (const CellPos& c : thin) {
+        if (map_.inBounds(c) && map_.roofSlot(c) == Roof::None && !map_.floorAbove(c)) {
+            putThinRoof(c);
+        }
+    }
+    bool changed = false;
+    for (const auto& [c, mark] : marks) {
+        if (map_.inBounds(c)) {
+            setRoofMark(c, mark, changed);
+        }
+    }
+    ++roofChanges_;
+    ++roofAreaChanges_;
+    built_ = false;
+    refreshRoofWork();
+}
+
 bool Rooms::restoreThinRoofs(const std::vector<CellPos>& cells) {
     for (const CellPos& c : cells) {
         if (!map_.inBounds(c)) {

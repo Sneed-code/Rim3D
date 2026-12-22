@@ -225,6 +225,11 @@ enum class EventType : uint8_t {
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
     // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
     FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
+    // The skyhull (docs/design/skyhull.md), always from the colony's sim: `count` the flight's id, `thing` its engine,
+    // `amount` the tile it flies to, `message` one sentence for the player, `x` 1 when it is bad news.
+    SkyhullStageChanged,  // `part` the SkyhullStage it is in now
+    SkyhullStopped,       // the launch was called off, or it turned back
+    SkyhullLanded,        // it stands on the ground: `amount` the map's tile (-1 the colony's), `cell` the hull's corner
 };
 
 // What stopped a projectile (ProjectileHit).

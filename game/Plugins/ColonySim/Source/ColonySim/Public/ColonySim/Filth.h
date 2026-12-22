@@ -113,6 +113,8 @@ public:
     bool clean(CellPos c, int kind);
     // Takes every pile off the cell.
     void clear(CellPos c);
+    // A pawn that left the map: the dirt on its shoes is forgotten now, not at the next cleaning step.
+    void forget(Entity pawn) { carriers_.erase(entt::to_integral(pawn)); }
 
     bool has(CellPos c) const;
     // The piles in a cell, by kind; empty for a clean cell. The reference is good until the next change.

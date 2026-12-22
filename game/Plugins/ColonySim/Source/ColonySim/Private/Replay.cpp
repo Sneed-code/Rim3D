@@ -147,6 +147,17 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["pawn"] = entt::to_integral(fac->pawn);
         return j;
     }
+    if (const auto* hull = std::get_if<SkyhullCommand>(&logged.command)) {
+        j["action"] = hull->action;
+        j["thing"] = entt::to_integral(hull->thing);
+        j["map"] = hull->map;
+        j["tile"] = hull->tile;
+        j["pawn"] = entt::to_integral(hull->pawn);
+        j["flight"] = hull->flight;
+        j["x"] = hull->x;
+        j["y"] = hull->y;
+        return j;
+    }
     if (const auto* god = std::get_if<GodModeCommand>(&logged.command)) {
         j["action"] = static_cast<int>(god->action);
         j["pawn"] = entt::to_integral(god->pawn);
@@ -811,7 +822,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> || std::is_same_v<Type, SkyhullCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2617,6 +2628,20 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             c.building = static_cast<Entity>(building);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Skyhull") {
+            SkyhullCommand c;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.text(j, "action", c.action, where) || !r.integer(j, "thing", thing, where) || !r.integer(j, "map", c.map, where) ||
+                !r.integer(j, "tile", c.tile, where) || !r.integer(j, "pawn", pawn, where) || !r.integer(j, "flight", c.flight, where) ||
+                !r.integer(j, "x", c.x, where) || !r.integer(j, "y", c.y, where)) {
+                return false;
+            }
+            c.thing = static_cast<Entity>(thing);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
             return true;

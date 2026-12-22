@@ -67,6 +67,14 @@ public:
 	/** Reads assets/shuttle.json again and remakes the shuttles (also on F6). */
 	void ReloadConfig();
 
+	/**
+	 * Something else that flies borrows the shuttles' jets, dust and grass wash (the skyhull, USkyhullSubsystem). Called each
+	 * frame they show, like UBlastFxSubsystem::AddTrail; one not called for a frame goes out.
+	 */
+	void HoldJet(const FVector& Nozzle, const FVector& Direction, float Thrust, float LengthCm, float RadiusCm);
+	/** Dust blown outward along the ground from a ring `RadiusCm` round `Centre`, and the grass there pressed flat. */
+	void HoldDownwash(const FVector& Centre, float RadiusCm, float Strength);
+
 	// --- For the smoke test ---
 	int32 GetShuttlesDrawn() const { return Shuttles.Num(); }
 	/** The pose of a shuttle drawn now, by sim id; false if there is none. */
@@ -143,13 +151,29 @@ private:
 		float GrassRadiusM = 14.0f, GrassFromM = 20.0f;
 	};
 
+	struct FHeldJet
+	{
+		FVector Nozzle = FVector::ZeroVector;
+		FVector Direction = FVector::ZeroVector;
+		float Thrust = 0.0f;
+		float LengthCm = 0.0f;
+		float RadiusCm = 0.0f;
+	};
+	struct FHeldWash
+	{
+		FVector Centre = FVector::ZeroVector;
+		float RadiusCm = 0.0f;
+		float Strength = 0.0f;
+	};
+
 	void ReadConfig();
 	void EnsureScene();
 	void MakeShuttle(FShuttle& S, const USimSubsystem& Bridge, uint32 DefValue);
 	void DestroyShuttle(FShuttle& S);
 	void ClearAll();
 	void PoseShuttle(FShuttle& S, const colony::ShuttleView& View, float Progress, const USimSubsystem& Bridge, float GameDelta, float RealTime);
-	void EmitDust(const FShuttle& S, const USimSubsystem& Bridge, float GameDelta, float Strength);
+	/** Puffs from a ring `InnerCm` to `OuterCm` round `Centre`, blown outward. */
+	void EmitDust(const FVector& Centre, float InnerCm, float OuterCm, const USimSubsystem& Source, float GameDelta, float Strength);
 	void DrawEffects(float GameDelta, float RealTime);
 	FVector PartPivot(const FShuttle& S, const TCHAR* Name) const;
 
@@ -174,6 +198,8 @@ private:
 	TArray<TObjectPtr<UObject>> Keep;
 
 	TArray<FDustPuff> Dust;
+	TArray<FHeldJet> HeldJets;
+	TArray<FHeldWash> HeldWashes;
 	float DustCarry = 0.0f;
 	int32 FlamesDrawn = 0;
 	float WashStrength = 0.0f;

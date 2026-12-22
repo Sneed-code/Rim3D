@@ -4,6 +4,9 @@
 
 #include "ColonyHudStyle.h"
 #include "SimSubsystem.h"
+#include "SkyhullSubsystem.h"
+
+#include "Engine/World.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -121,5 +124,10 @@ void FacilityPanel::Draw(USimSubsystem& Bridge, colony::Entity Building, float S
 		{
 			FacilityPickPerson(Bridge, *Sim, Building, Action.id, Popup.c_str());
 		}
+	}
+	// A part of a skyhull: how the hull is doing, and where to fly it (docs/design/skyhull.md).
+	if (USkyhullSubsystem* Skyhull = Bridge.GetWorld() ? Bridge.GetWorld()->GetSubsystem<USkyhullSubsystem>() : nullptr)
+	{
+		Skyhull->DrawBuilding(Bridge, Building, Scale);
 	}
 }

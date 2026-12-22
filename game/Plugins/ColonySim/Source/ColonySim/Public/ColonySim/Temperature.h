@@ -145,6 +145,8 @@ public:
     void restoreThermostats(const std::vector<Thermostat>& thermostats);
     // Puts the temperatures back after loading (rooms not listed start at the outdoor temperature).
     void restore(const std::vector<RoomTemperature>& temperatures);
+    // The same for some rooms only, the others kept as they are (a skyhull that came down with its warm rooms).
+    void setRoomTemperatures(const std::vector<RoomTemperature>& temperatures);
     void hashState(StateHasher& hasher);
 
 private:

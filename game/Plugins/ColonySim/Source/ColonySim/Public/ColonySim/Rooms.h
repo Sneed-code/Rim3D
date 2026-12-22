@@ -181,6 +181,11 @@ public:
     // Does the work: builds the roof over the cell (and up to roofCellsPerBuild - 1 marked cells round it that
     // could be roofed) or takes the built roof off it. Returns the cells changed.
     int affectRoof(CellPos c);
+    // A skyhull leaving (docs/design/skyhull.md): the thin roofs and roof areas over these ground columns (1 per cell
+    // index) go with it, without falling. What it leaves behind that they held up still falls.
+    void liftRoofs(const std::vector<uint8_t>& columns);
+    // And one coming down: its roofs and roof areas are there at once.
+    void layRoofs(const std::vector<CellPos>& thin, const std::vector<std::pair<CellPos, RoofMark>>& marks);
     // Puts back a loaded save's marks (key order). False if a key is off the map.
     bool restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks);
     // Enclosed rooms are roofed at once on the first update (a new game's map, its scenario's buildings and other

@@ -32,6 +32,7 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/Skyhull.h"
 #include "ColonySim/Version.h"
 
 #include <string>
@@ -441,9 +442,24 @@ bool USimSubsystem::ViewMap(int32 Tile)
 
 void USimSubsystem::FollowProtagonist()
 {
-	if (!Sim || !bFollowProtagonist)
+	if (!Sim)
 	{
 		return;
+	}
+	if (ViewedTile >= 0 && Sim->otherMap(ViewedTile) == nullptr)
+	{
+		ViewMap(-1);  // the map being drawn is gone (everyone left it): the colony's again, and everything drawn is made anew
+	}
+	if (!bFollowProtagonist)
+	{
+		return;
+	}
+	for (const colony::SkyhullFlight& Flight : Sim->skyhullFlights())
+	{
+		if (Flight.stage == colony::SkyhullStage::Hovering || Flight.stage == colony::SkyhullStage::Descending)
+		{
+			return;  // the skyhull is choosing where to land: USkyhullSubsystem shows that map
+		}
 	}
 	// The player's own colonist: on the colony's map, or away on another tile's (its AwayPawn names the tile).
 	const auto IsProtagonistOn = [](const colony::Sim& OnSim)
@@ -1139,6 +1155,15 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		Air && Air->action == colony::AircraftAction::Travel)
 	{
 		Air->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
+		return Sim->submit(std::move(Command));
+	}
+	// So is a skyhull's flight.
+	if (colony::SkyhullCommand* Hull = std::get_if<colony::SkyhullCommand>(&Command))
+	{
+		if (Hull->action == "launch")
+		{
+			Hull->map = (ViewedTile >= 0 && ViewedSim() != Sim.get()) ? ViewedTile : -1;
+		}
 		return Sim->submit(std::move(Command));
 	}
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get() && !bColonyWide)

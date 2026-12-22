@@ -272,5 +272,36 @@
   "unverified": [
    "stats"
   ]
+ },
+ {
+  "defName": "LiftDeck",
+  "researchPrerequisite": "LiftTechBasic",
+  "parent": "FloorBase",
+  "label": "lift deck",
+  "description": "Deck plates that a lift engine can hold up. Everything built on a deck joined to a lift engine flies with it. Other floors can be laid on top.",
+  "costs": {
+   "LiftPanel": 1,
+   "Steel": 4
+  },
+  "stuff": false,
+  "workToBuild": 864.0,
+  "stats": {
+   "beauty": 0,
+   "cleanliness": 0,
+   "flammability": 0
+  },
+  "source": "RimWorld wiki (Odyssey, gravship substructure)",
+  "note": "Wiki-checked 2026-12-22 (gravship substructure): 1 gravlite panel + 4 steel, 600 ticks, beauty 0, floors go on top.",
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_sterile",
+   "color": [
+    0.42,
+    0.45,
+    0.5
+   ]
+  }
  }
 ]

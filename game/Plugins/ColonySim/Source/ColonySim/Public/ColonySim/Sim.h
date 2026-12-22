@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/Skyhull.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
@@ -202,6 +203,7 @@ struct StepProfile {
 };
 
 class Sim;
+struct SkyhullFlightView;
 
 // Another world tile's map (W5, docs/design/other-maps.md): a sim of its own, made the first time a
 // caravan visits the tile and kept from then on, stepped with the colony's.
@@ -622,6 +624,21 @@ public:
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
 
+    // The skyhull (docs/design/skyhull.md): the hulls standing on this map, and (the colony's sim only) those getting
+    // ready to fly or in the air, going between any of the maps.
+    SkyhullSystem& skyhull() { return *skyhull_; }
+    const SkyhullSystem& skyhull() const { return *skyhull_; }
+    const std::vector<SkyhullFlight>& skyhullFlights() const { return skyhullFlights_; }
+    // World tiles from a map (-1: the colony's) to a tile, and whether a hull there could fly to it now (why not in `error`).
+    int skyhullDistance(int map, int tile) const;
+    bool skyhullCanGo(const SkyhullReport& hull, int map, int tile, std::string& error) const;
+    // What stands on a hull in the air, for drawing it.
+    std::vector<SkyhullPiece> skyhullPieces(int flight) const;
+    // The way off the world, the story's ending: closed until the story opens it. A hull that then flies to
+    // kSkyhullOffWorld ends in SkyhullStage::Gone with everyone aboard.
+    void openSkyhullWayOut(bool open = true) { skyhullWayOut_ = open; }
+    bool skyhullWayOut() const { return skyhullWayOut_; }
+
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
     const std::vector<Entity>& haulers() const { return haulers_; }
@@ -697,6 +714,24 @@ private:
     void noteWreck(Entity building);
     void settleWrecks();
     bool takeIntoBag(Entity pawn, Entity item, int count, std::string& error);  // Inventory.cpp
+    // The skyhull's flights (SkyhullFlights.cpp, docs/design/skyhull.md).
+    Sim* skyhullMap(int map);
+    SkyhullFlight* skyhullFlightOf(Entity engine, int map);
+    void skyhullSay(EventType type, const SkyhullFlight& f, std::string message, bool bad = false);
+    std::string skyhullPlace(int tile) const;
+    bool skyhullOrder(const SkyhullCommand& c, std::string& error);
+    void skyhullStage(SkyhullFlight& f, SkyhullStage stage);
+    void skyhullRelease(Entity pawn);
+    void skyhullStop(SkyhullFlight& f, const std::string& why, bool bad);
+    bool skyhullBoard(SkyhullFlight& f);
+    void skyhullPushOff(const std::vector<int>& cells, const std::vector<Entity>& stay, bool items);
+    bool skyhullLiftOff(SkyhullFlight& f, std::string& error);
+    void skyhullFindSpot(SkyhullFlight& f);
+    std::unique_ptr<Sim> skyhullTakeMap(int tile);
+    bool skyhullTouchDown(SkyhullFlight& f, std::string& error);
+    void stepSkyhullFlights();
+    void hashSkyhullFlights(StateHasher& h) const;
+    void writeSkyhulls(std::vector<SkyhullFlightView>& out) const;
     // Takes a dead machine's core (sneed 2026-12-10, PawnCarrier::canLootCore): into the bag if it fits, else on the ground
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
@@ -726,7 +761,10 @@ private:
     // Trips by flying machine (ShuttleTrips.cpp, outland.md step 3).
     bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
     void stepShuttleTrips();
-    OtherMap* makeOtherMap(int tile, std::string& error);  // the tile's map, made the first time
+    // The tile's map, made the first time. `sim`, if given, is it already made from otherMapSettings (a skyhull has it made
+    // beside the game while it flies), so nothing has to wait for it.
+    OtherMap* makeOtherMap(int tile, std::string& error, std::unique_ptr<Sim> sim = nullptr);
+    SimSettings otherMapSettings(int tile, int64_t second) const;
 public:
     const std::vector<ShuttleTrip>& shuttleTrips() const { return shuttleTrips_; }
 private:
@@ -899,6 +937,12 @@ private:
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
+    std::unique_ptr<SkyhullSystem> skyhull_;  // the lift deck and hulls standing on this map (docs/design/skyhull.md)
+    std::vector<SkyhullFlight> skyhullFlights_;  // the colony's sim only
+    int nextSkyhullFlight_ = 1;
+    struct SkyhullMapMaker;  // the map a hull flies to, made on a thread of its own while it is on its way
+    std::map<int, std::shared_ptr<SkyhullMapMaker>> skyhullMakers_;  // by tile; not saved: a loaded game makes it again
+    bool skyhullWayOut_ = false;
     GodModeState godMode_;
 };
 

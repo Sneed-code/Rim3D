@@ -607,14 +607,31 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 	}
 }
 
-void UShuttleSubsystem::EmitDust(const FShuttle& S, const USimSubsystem& Source, float GameDelta, float Strength)
+void UShuttleSubsystem::HoldJet(const FVector& Nozzle, const FVector& Direction, float Thrust, float LengthCm, float RadiusCm)
+{
+	FHeldJet& Jet = HeldJets.AddDefaulted_GetRef();
+	Jet.Nozzle = Nozzle;
+	Jet.Direction = Direction.GetSafeNormal();
+	Jet.Thrust = FMath::Clamp(Thrust, 0.0f, 1.0f);
+	Jet.LengthCm = LengthCm;
+	Jet.RadiusCm = RadiusCm;
+}
+
+void UShuttleSubsystem::HoldDownwash(const FVector& Centre, float RadiusCm, float Strength)
+{
+	FHeldWash& Wash = HeldWashes.AddDefaulted_GetRef();
+	Wash.Centre = Centre;
+	Wash.RadiusCm = RadiusCm;
+	Wash.Strength = FMath::Clamp(Strength, 0.0f, 1.0f);
+}
+
+void UShuttleSubsystem::EmitDust(const FVector& Centre, float InnerCm, float OuterCm, const USimSubsystem& Source, float GameDelta, float Strength)
 {
 	if (Strength <= 0.0f || GameDelta <= 0.0f || !DustMesh || GShuttleDust.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
 	const colony::Sim* Sim = Source.GetSim();
-	const FVector Centre = S.Actor->GetActorLocation();
 	const FVector Origin = Source.GetWorldOrigin();
 	DustCarry += Config.DustPerSecond * Strength * GameDelta;
 	while (DustCarry >= 1.0f && Dust.Num() < Config.DustMax)
@@ -627,7 +644,7 @@ void UShuttleSubsystem::EmitDust(const FShuttle& S, const USimSubsystem& Source,
 		};
 		// From under the hull, outward in every direction, faster when the jets are close.
 		const float Angle = Next() * 2.0f * PI;
-		const float Radius = 150.0f + Next() * 450.0f;
+		const float Radius = InnerCm + Next() * (OuterCm - InnerCm);
 		const FVector Dir(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
 		FVector At = Centre + Dir * Radius;
 		const float SimX = static_cast<float>((At.X - Origin.X) / 100.0);
@@ -704,6 +721,22 @@ void UShuttleSubsystem::DrawEffects(float GameDelta, float RealTime)
 			AddJet(TM, Config.RearJets[I] - Pivot, FVector(-1.0, 0.0, 0.0), S.Pose.Rear, Config.RearLengthCm, Config.RearRadiusCm, 20 + I);
 		}
 	}
+	for (int32 I = 0; I < HeldJets.Num(); ++I)
+	{
+		const FHeldJet& Jet = HeldJets[I];
+		if (Jet.Thrust <= 0.02f)
+		{
+			continue;
+		}
+		const float Flicker = 0.85f + 0.15f * FMath::Sin(RealTime * 37.0f + static_cast<float>(I) * 1.7f) * FMath::Sin(RealTime * 23.0f + static_cast<float>(I) * 2.3f);
+		const FQuat Rot = FRotationMatrix::MakeFromZ(Jet.Direction).ToQuat();
+		const float Length = Jet.LengthCm * (0.35f + 0.65f * Jet.Thrust) * Flicker;
+		const float Radius = Jet.RadiusCm * (0.7f + 0.3f * Jet.Thrust);
+		Outer.Add(FTransform(Rot, Jet.Nozzle, FVector(Radius / ShuttleConeRadiusCm, Radius / ShuttleConeRadiusCm, Length / ShuttleConeLengthCm)));
+		OuterGlow.Add(Jet.Thrust * 0.6f);
+		Core.Add(FTransform(Rot, Jet.Nozzle, FVector(Radius * 0.55f / ShuttleConeRadiusCm, Radius * 0.55f / ShuttleConeRadiusCm, Length * 0.55f / ShuttleConeLengthCm)));
+		CoreGlow.Add(Jet.Thrust * Flicker);
+	}
 	const auto Fill = [](UInstancedStaticMeshComponent* Component, const TArray<FTransform>& Transforms, const TArray<float>& Values)
 	{
 		if (!Component)
@@ -760,6 +793,8 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 		{
 			ClearAll();
 		}
+		HeldJets.Reset();
+		HeldWashes.Reset();
 		return;
 	}
 	if (!bConfigRead)
@@ -822,7 +857,7 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 		// Low over the ground the jets blow dust out and push the grass flat.
 		const float Height = S.Pose.UpM;
 		const float DustStrength = S.Pose.Lift * FMath::Clamp(1.0f - Height / FMath::Max(Config.DustFromM, 1.0f), 0.0f, 1.0f);
-		EmitDust(S, *Source, GameDelta, DustStrength);
+		EmitDust(S.Actor->GetActorLocation(), 150.0f, 600.0f, *Source, GameDelta, DustStrength);
 		const float Wash = S.Pose.Lift * FMath::Clamp(1.0f - Height / FMath::Max(Config.GrassFromM, 1.0f), 0.0f, 1.0f);
 		if (Wash > 0.0f && WashCount < 2)
 		{
@@ -839,6 +874,19 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 		{
 			UE_LOG(LogShuttle, Display, TEXT("Shuttle %u: phase %d, progress %.3f, back %.1f m, up %.1f m, gear %.2f, nacelles %.2f, lift %.2f, rear %.2f, door %.2f"),
 				View.id, static_cast<int32>(View.phase), Progress, S.Pose.BackM, S.Pose.UpM, S.Pose.Gear, S.Pose.Nacelles, S.Pose.Lift, S.Pose.Rear, S.Pose.Door);
+		}
+	}
+	for (const FHeldWash& Held : HeldWashes)
+	{
+		EmitDust(Held.Centre, Held.RadiusCm * 0.5f, Held.RadiusCm * 1.1f, *Source, GameDelta, Held.Strength);
+		if (WashCount < 2 && Held.Strength > 0.0f)
+		{
+			Washes[WashCount][0] = static_cast<float>(Held.Centre.X);
+			Washes[WashCount][1] = static_cast<float>(Held.Centre.Y);
+			Washes[WashCount][2] = Held.RadiusCm * 1.6f;
+			Washes[WashCount][3] = Held.Strength;
+			++WashCount;
+			WashStrength = FMath::Max(WashStrength, Held.Strength);
 		}
 	}
 	DebugClock = DebugClock <= 0.0f ? 1.0f : DebugClock - DeltaTime;
@@ -859,6 +907,8 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 		}
 	}
 	DrawEffects(GameDelta, RealClock);
+	HeldJets.Reset();
+	HeldWashes.Reset();
 }
 
 bool UShuttleSubsystem::GetPose(uint32 Id, FShuttlePose& Out) const

@@ -338,6 +338,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildShuttleTripPhases();
 	}
+	else if (TestName == TEXT("skyhull"))
+	{
+		BuildSkyhullPhases();
+	}
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();

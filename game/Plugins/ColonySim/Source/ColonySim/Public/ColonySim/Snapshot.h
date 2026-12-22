@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/Skyhull.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
@@ -1000,6 +1001,30 @@ struct PodFlightView {
     float progress = 0.0f; // 0 to 1
 };
 
+// A skyhull getting ready to fly or in the air (docs/design/skyhull.md). What stands on it is in Sim::skyhullPieces(id).
+struct SkyhullFlightView {
+    int id = 0;
+    SkyhullStage stage = SkyhullStage::Boarding;
+    float progress = 0.0f;     // of the stage, 0 to 1
+    float secondsLeft = 0.0f;  // of the stage, real seconds at 1x
+    int fromMap = -1;          // the map it left (-1: the colony's)
+    int atMap = -2;            // the map it is over or coming down on (-2: none)
+    int to = -1;               // the world tile
+    std::string place;
+    Entity engine = kNoEntity;     // on the map it left
+    Entity pilot = kNoEntity;
+    std::vector<Entity> boarding;  // called aboard
+    int cells = 0;             // deck cells (0 until it lifts off)
+    int cornerX = 0;           // where it took off: its lowest corner, and its size
+    int cornerY = 0;
+    int sizeX = 0;
+    int sizeY = 0;
+    int landX = 0;             // where it comes down (its corner), once it is over the place
+    int landY = 0;
+    bool haveSpot = false;
+    bool turnedBack = false;
+};
+
 // Another map (W5, docs/design/other-maps.md): a tile caravans have visited, kept as a sim of its own
 // (Sim::otherMap(tile) for its things and its own snapshot).
 struct OtherMapView {
@@ -1180,6 +1205,7 @@ struct Snapshot {
     std::vector<OtherMapView> otherMaps;  // in the order they were made
     std::vector<PodGroupView> podGroups;    // by id
     std::vector<PodFlightView> podFlights;  // by id
+    std::vector<SkyhullFlightView> skyhulls;  // by id
     TravelView travel;
 
     // The thing with this id, or null if it is not on the map. Binary search.

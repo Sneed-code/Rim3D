@@ -1440,6 +1440,22 @@ struct FacilityCommand {
     Entity pawn = kNoEntity;
 };
 
+// Flying the skyhull (docs/design/skyhull.md). Always the colony's own command, whichever map the hull is on.
+// "launch": the hull `thing` belongs to (its engine, a console, a tank...) on map `map` (-1: the colony's) flies to the
+// world tile `tile` (kSkyhullOffWorld for off the world), flown by `pawn` or whoever flies best. The others are about the
+// flight `flight`: "cancel" (before it lifts off), "goNow" (without those who aren't aboard yet), "spot" (over the place:
+// its middle comes down at cell (x, y)) and "land" (come down at the spot now).
+struct SkyhullCommand {
+    std::string action;
+    Entity thing = kNoEntity;
+    int map = -1;
+    int tile = -1;
+    Entity pawn = kNoEntity;
+    int flight = 0;
+    int x = 0;
+    int y = 0;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1482,7 +1498,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, FacilityCommand>;
+                             SetCombatOptionsCommand, FacilityCommand, SkyhullCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

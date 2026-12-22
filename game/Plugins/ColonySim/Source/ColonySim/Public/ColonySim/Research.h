@@ -70,9 +70,12 @@ public:
     const std::vector<ResearchProject>& projects() const { return projects_; }
     const ResearchProject* find(const std::string& defName) const;
 
-    const ResearchState& state() const { return state_; }
-    ResearchState& state() { return state_; }
-    const std::string& current() const { return state_.current; }
+    const ResearchState& state() const { return owner_ != nullptr ? owner_->state() : state_; }
+    ResearchState& state() { return owner_ != nullptr ? owner_->state() : state_; }
+    const std::string& current() const { return state().current; }
+    // Another map's research is the colony's (docs/design/skyhull.md): what is known there is known here, and a bench
+    // there works on the same project. The owner must outlive this.
+    void setOwner(ResearchSystem* owner) { owner_ = owner; }
     bool isDone(const std::string& project) const;
     // Points put into a project so far (its cost once it is done).
     double progress(const std::string& project) const;
@@ -87,7 +90,7 @@ public:
     bool setCurrent(const std::string& project, std::string& error);
     // Dev: a project is done at once, whatever it needs. Fails for a project that doesn't exist.
     bool unlock(const std::string& project, std::string& error);
-    void setNeolithicStart(bool neolithic) { state_.neolithicStart = neolithic; }
+    void setNeolithicStart(bool neolithic) { state().neolithicStart = neolithic; }
 
     // ---- Gating ------------------------------------------------------------------------------
     // Whether everything a def's `researchPrerequisite` names is done (true for an ungated def). Otherwise
@@ -119,6 +122,7 @@ private:
     std::vector<ResearchProject> projects_;
     std::map<uint32_t, ResearchBenchInfo> benches_;  // by Things def (DefId::value)
     ResearchState state_;
+    ResearchSystem* owner_ = nullptr;
 };
 
 }  // namespace colony

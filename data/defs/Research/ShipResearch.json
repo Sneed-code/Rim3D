@@ -106,6 +106,9 @@
   ],
   "benchTier": 2,
   "unlocks": {
+   "Terrain": [
+    "LiftDeck"
+   ],
    "Things": [
     "PilotConsole",
     "ChemfuelTankSmall",

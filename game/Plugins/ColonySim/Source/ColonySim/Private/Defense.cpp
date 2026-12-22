@@ -715,6 +715,14 @@ void DefenseSystem::queueBlast(Entity building, const Position& pos, bool fuse) 
     if (blast == nullptr || (!fuse && model_->explodeOnDestroy[def.value] == 0)) {
         return;
     }
+    // A skyhull's fuel tank goes up by what it holds (docs/design/skyhull.md): empty, it just breaks.
+    float full = 1.0f;
+    if (const Fuel* fuel = reg.try_get<Fuel>(building); fuel != nullptr && things_.defs().get(def).has("tank")) {
+        full = std::clamp(fuel->amount / std::max(1.0f, static_cast<float>(things_.defs().get(def).number("tank.capacity", 1.0))), 0.0f, 1.0f);
+        if (full <= 0.0f) {
+            return;
+        }
+    }
     Blast b;
     b.explosion.x = pos.x;
     b.explosion.y = pos.y;
@@ -725,7 +733,7 @@ void DefenseSystem::queueBlast(Entity building, const Position& pos, bool fuse) 
         b.explosion.z += static_cast<float>(fp.obstacleDm) * 0.1f + 0.1f;
     }
     b.explosion.level = pos.level;
-    b.explosion.radius = blast->radius;
+    b.explosion.radius = blast->radius * std::sqrt(full);
     b.explosion.damage = blast->damage;
     b.explosion.damageType = blast->damageType;
     b.explosion.penetration = blast->penetration;

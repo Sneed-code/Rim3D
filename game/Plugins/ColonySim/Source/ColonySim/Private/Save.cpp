@@ -1,4 +1,6 @@
 #include "ColonySim/Save.h"
+#include "ColonySim/HullCargo.h"
+#include "ColonySim/Skyhull.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
 
@@ -768,6 +770,13 @@ struct SaveData {
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
+    std::vector<std::pair<int, uint8_t>> skyhullDeck;       // section "skyhull": lift deck by ground cell, 1 under another floor
+    std::vector<std::pair<Entity, int64_t>> skyhullReady;   // engines cooling down, and until when
+    std::vector<int> hullCells;        // only in a hull's own load: its cells, and how high the ground under each was
+    std::vector<float> hullHeights;
+    std::vector<SkyhullFlight> skyhullFlights;
+    int nextSkyhullFlight = 1;
+    bool skyhullWayOut = false;
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1554,7 +1563,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
-                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
+                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> || std::is_same_v<Type, SkyhullCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1626,6 +1635,15 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("building", c.building);
         ar.text("action", c.action);
         ar.value("pawn", c.pawn);
+    } else if constexpr (std::is_same_v<Type, SkyhullCommand>) {
+        ar.text("action", c.action);
+        ar.value("thing", c.thing);
+        ar.value("map", c.map);
+        ar.value("tile", c.tile);
+        ar.value("pawn", c.pawn);
+        ar.value("flight", c.flight);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);
@@ -5052,6 +5070,50 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hackLeft", w.hackLeft);
         });
     });
+    ar.section("skyhull", 1, [&] {  // the lift deck, engines cooling down and hulls in the air (docs/design/skyhull.md)
+        ar.list("deck", d.skyhullDeck, [&](std::pair<int, uint8_t>& c) {
+            ar.value("cell", c.first);
+            ar.value("covered", c.second);
+        });
+        ar.list("ready", d.skyhullReady, [&](std::pair<Entity, int64_t>& r) {
+            ar.value("engine", r.first);
+            ar.value("at", r.second);
+        });
+        ar.list("loadCells", d.hullCells, [&](int& c) { ar.value(nullptr, c); });
+        ar.list("loadHeights", d.hullHeights, [&](float& h) { ar.value(nullptr, h); });
+        ar.value("nextFlight", d.nextSkyhullFlight);
+        ar.value("wayOut", d.skyhullWayOut);
+        ar.list("flights", d.skyhullFlights, [&](SkyhullFlight& f) {
+            ar.value("id", f.id);
+            ar.value("stage", f.stage);
+            ar.require(static_cast<int>(f.stage) < kSkyhullStages, "the save file has a bad skyhull flight");
+            ar.value("stageSteps", f.stageSteps);
+            ar.value("fromMap", f.fromMap);
+            ar.value("to", f.to);
+            ar.value("atMap", f.atMap);
+            ar.value("engine", f.engine);
+            ar.value("pilot", f.pilot);
+            ar.value("control", f.control);
+            ar.list("boarding", f.boarding, [&](Entity& e2) { ar.value(nullptr, e2); });
+            ar.value("cruiseSteps", f.cruiseSteps);
+            ar.value("mapSecond", f.mapSecond);
+            ar.value("quality", f.quality);
+            ar.value("fuelUsed", f.fuelUsed);
+            ar.value("seed", f.seed);
+            ar.value("cornerX", f.cornerX);
+            ar.value("cornerY", f.cornerY);
+            ar.list("cells", f.cells, [&](CellPos& c) {
+                ar.value("x", c.x);
+                ar.value("y", c.y);
+            });
+            ar.value("landX", f.landX);
+            ar.value("landY", f.landY);
+            ar.value("haveSpot", f.haveSpot);
+            ar.value("picked", f.picked);
+            ar.value("turnedBack", f.turnedBack);
+            ar.list("cargo", f.cargo, [&](uint8_t& b) { ar.value(nullptr, b); });
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -5132,6 +5194,78 @@ std::string saveJsonText(SaveData& data) {
     return root.dump(1) + "\n";
 }
 
+SaveDrugPawn saveDrugState(Entity pawn, const DrugState& s) {
+    SaveDrugPawn saved;
+    saved.pawn = pawn;
+    saved.policy = s.policy;
+    saved.searchAfter = s.searchAfter;
+    saved.bingeUntil = s.bingeUntil;
+    saved.bingeChemical = s.bingeChemical;
+    for (const DrugPolicyEntry& e : s.edits) {
+        saved.edits.push_back(SaveDrugEntry{e.drug, e.forAddiction, e.forJoy, e.scheduled, e.daysFrequency, e.moodBelow, e.joyBelow});
+    }
+    for (const ChemicalState& c : s.chemicals) {
+        saved.chemicals.push_back(SaveDrugChemical{c.chemical, c.tolerance, c.addicted, c.need, c.progress, c.armed});
+    }
+    for (const DrugDose& dose : s.last) {
+        saved.last.push_back(SaveDrugDose{dose.drug, dose.at});
+    }
+    return saved;
+}
+
+// A policy, chemical or drug the data files dropped is forgotten.
+DrugState loadDrugState(const DrugSystem& drugs, const DefDatabase& defs, const SaveDrugPawn& saved) {
+    DrugState state;
+    state.policy = drugs.policyNamed(saved.policy) != nullptr ? saved.policy : std::string();
+    state.searchAfter = saved.searchAfter;
+    if (saved.bingeUntil > 0 && drugs.chemicalIndex(saved.bingeChemical) >= 0) {
+        state.bingeUntil = saved.bingeUntil;
+        state.bingeChemical = saved.bingeChemical;
+    }
+    for (const SaveDrugEntry& e : saved.edits) {
+        if (drugs.kindOf(defs.idOf("Things", e.drug)) != nullptr) {
+            state.edits.push_back(DrugPolicyEntry{e.drug, e.forAddiction, e.forJoy, e.scheduled, e.daysFrequency, e.moodBelow, e.joyBelow});
+        }
+    }
+    for (const SaveDrugChemical& c : saved.chemicals) {
+        if (drugs.chemicalIndex(c.chemical) >= 0) {
+            state.chemicals.push_back(ChemicalState{c.chemical, c.tolerance, c.addicted, c.need, c.progress, c.armed});
+        }
+    }
+    for (const SaveDrugDose& dose : saved.last) {
+        if (drugs.kindOf(defs.idOf("Things", dose.drug)) != nullptr) {
+            state.last.push_back(DrugDose{dose.drug, dose.at});
+        }
+    }
+    std::sort(state.edits.begin(), state.edits.end(), [](const DrugPolicyEntry& a, const DrugPolicyEntry& b) { return a.drug < b.drug; });
+    std::sort(state.chemicals.begin(), state.chemicals.end(), [](const ChemicalState& a, const ChemicalState& b) { return a.chemical < b.chemical; });
+    std::sort(state.last.begin(), state.last.end(), [](const DrugDose& a, const DrugDose& b) { return a.drug < b.drug; });
+    return state;
+}
+
+TalentState loadTalentState(const TalentSystem& talents, const SaveData& d, size_t i) {
+    TalentState state;
+    state.xp = std::max<int64_t>(0, d.talentXp[i]);
+    for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
+        const TalentDef* talent = talents.find(d.talentNames[i][k]);
+        if (talent != nullptr && d.talentRanks[i][k] > 0) {
+            state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
+        }
+    }
+    return state;
+}
+
+void saveTalentState(SaveData& d, Entity pawn, const TalentState& s) {
+    d.talentPawns.push_back(pawn);
+    d.talentXp.push_back(s.xp);
+    d.talentNames.emplace_back();
+    d.talentRanks.emplace_back();
+    for (const auto& [name, rank] : s.ranks) {
+        d.talentNames.back().push_back(name);
+        d.talentRanks.back().push_back(rank);
+    }
+}
+
 }  // namespace
 
 // Reads and restores the sim's private state. A friend of Sim.
@@ -5143,6 +5277,13 @@ public:
     static bool restoreEntity(Sim& sim, SaveEntity& e, std::string& error);
     static bool moveThings(Sim& from, const std::vector<Entity>& roots, Sim& to, const std::vector<Entity>& into, bool keepPawns,
                            std::vector<Entity>& made, std::string& error);
+    static void restoreTies(Sim& to, Entity pawn, const AwayPawn& place, const std::vector<std::pair<Entity, Entity>>& idOf);
+    static void forgetThing(Sim& from, Entity e);
+    static void leavePlace(Sim& from, Entity e, int tile);
+    static bool packHull(Sim& from, const std::vector<int>& cells, const std::vector<Entity>& pawns, bool keepPawns, int awayTile,
+                         std::vector<uint8_t>& cargo, std::string& error);
+    static bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+                           std::vector<std::pair<Entity, Entity>>& ids, std::string& error);
     // A sim with the saved settings and a regenerated map, ready for restore.
     static std::unique_ptr<Sim> makeEmpty(const SaveData& data, std::shared_ptr<const DefDatabase> defs,
                                           std::string& error);
@@ -6497,6 +6638,60 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     return true;
 }
 
+// The ties a pawn left with the ones who stayed on this map (its AwayPawn place) come back to it.
+void SimSaveAccess::restoreTies(Sim& to, Entity pawn, const AwayPawn& place, const std::vector<std::pair<Entity, Entity>>& idOf) {
+    entt::registry& dst = to.things_->registry();
+    Social* social = dst.try_get<Social>(pawn);
+    if (social == nullptr) {
+        return;
+    }
+    const auto travelled = [&](Entity other) {
+        return std::any_of(idOf.begin(), idOf.end(), [&](const std::pair<Entity, Entity>& p) { return p.second == other; });
+    };
+    for (const OpinionMemory& m : place.social.memories) {
+        if (dst.valid(m.other) && !travelled(m.other)) {
+            social->memories.push_back(m);
+        }
+    }
+    for (const Bond& b : place.social.bonds) {
+        if (dst.valid(b.other) && !travelled(b.other)) {
+            social->bonds.push_back(b);
+        }
+    }
+}
+
+// Every system that keeps lists of things lets go of one that leaves the map for good.
+void SimSaveAccess::forgetThing(Sim& from, Entity e) {
+    from.jobs_->forget(e);
+    from.fighters_->forget(e);
+    from.raids_->forget(e);
+    from.mentalBreaks_->forget(e);
+    from.trade_->forget(e);
+    from.caravans_->forget(e);
+    from.pods_->forget(e);
+    from.drugs_->states().erase(e);
+    from.talents_->states().erase(e);
+    from.filth_->forget(e);
+}
+
+// A pawn's entity stays behind with only its ties on it, for the others' bonds, beds and areas that name it.
+void SimSaveAccess::leavePlace(Sim& from, Entity e, int tile) {
+    entt::registry& src = from.things_->registry();
+    AwayPawn away;
+    away.tile = tile;
+    away.there = e;
+    if (const Social* social = src.try_get<Social>(e)) {
+        away.social = *social;
+    }
+    for (auto [id, pool] : src.storage()) {
+        (void)id;
+        if (pool.info() != entt::type_id<Entity>() && pool.contains(e)) {
+            pool.remove(e);
+        }
+    }
+    src.emplace<AwayPawn>(e, std::move(away));
+}
+
 bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim& to, const std::vector<Entity>& into,
                                bool keepPawns, std::vector<Entity>& made, std::string& error) {
     entt::registry& src = from.things_->registry();
@@ -6603,25 +6798,13 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
             return false;
         }
         const Entity there = idOf[i].second;
-        // Ties to pawns who stayed on this map come back from when the pawn left it.
-        if (Social* social = dst.try_get<Social>(there)) {
-            const auto travelled = [&](Entity other) {
-                return std::any_of(idOf.begin(), idOf.end(), [&](const std::pair<Entity, Entity>& p) { return p.second == other; });
-            };
-            for (const OpinionMemory& m : placeholders[i].social.memories) {
-                if (dst.valid(m.other) && !travelled(m.other)) {
-                    social->memories.push_back(m);
-                }
-            }
-            for (const Bond& b : placeholders[i].social.bonds) {
-                if (dst.valid(b.other) && !travelled(b.other)) {
-                    social->bonds.push_back(b);
-                }
-            }
-        }
+        restoreTies(to, there, placeholders[i], idOf);  // to pawns who stayed on this map, from when it left
         const auto drugs = from.drugs_->states().find(idOf[i].first);
         if (drugs != from.drugs_->states().end()) {
             to.drugs_->states()[there] = drugs->second;
+        }
+        if (const auto talents = from.talents_->states().find(idOf[i].first); talents != from.talents_->states().end()) {
+            to.talents_->states()[there] = talents->second;
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -6635,29 +6818,12 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
     }
     // Gone from here: pawns kept as empty entities (with their ties) or destroyed; their gear and goods destroyed.
     for (const Entity e : moving) {
-        from.jobs_->forget(e);
-        from.fighters_->forget(e);
-        from.raids_->forget(e);
-        from.mentalBreaks_->forget(e);
-        from.trade_->forget(e);
-        from.caravans_->forget(e);
-        from.pods_->forget(e);
-        from.drugs_->states().erase(e);
+        forgetThing(from, e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
         if (keepPawns && pawn && std::find(roots.begin(), roots.end(), e) != roots.end()) {
-            AwayPawn away;
-            if (const Social* social = src.try_get<Social>(e)) {
-                away.social = *social;
-            }
-            for (auto [id, pool] : src.storage()) {
-                (void)id;
-                if (pool.info() != entt::type_id<Entity>() && pool.contains(e)) {
-                    pool.remove(e);
-                }
-            }
-            src.emplace<AwayPawn>(e, std::move(away));
+            leavePlace(from, e, -1);
         }
     }
     for (const Entity e : moving) {
@@ -6665,6 +6831,557 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
             from.things_->destroy(e);
         }
     }
+    return true;
+}
+
+// ---- A skyhull's load (HullCargo.h, docs/design/skyhull.md) ---------------------------------------------------------
+
+namespace {
+
+// The part of a map's own data that lies over the hull's cells, in the fields a save has for it.
+struct HullColumns {
+    std::vector<uint8_t> in;  // per ground cell
+    const Map* map = nullptr;
+    bool has(const CellPos& c) const { return map->inBounds(c) && in[static_cast<size_t>(map->index(CellPos{c.x, c.y, 0}))] != 0; }
+    bool has(float x, float y) const { return has(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}); }
+};
+
+bool hullRoofOver(const HullColumns& hull, const PitchedRoofSaved& roof) {
+    for (size_t i = 0; i < roof.want.size(); ++i) {
+        const int w = std::max(1, roof.rect.sizeX);
+        if (roof.want[i] == '1' && hull.has(CellPos{roof.rect.minX + static_cast<int>(i) % w, roof.rect.minY + static_cast<int>(i) / w, 0})) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Nothing of the old map comes along with a thing: no job, path, aim, order or place in a fight.
+void hullForgetMap(SaveEntity& e, int dx, int dy) {
+    const auto shifted = [&](CellPos c) { return CellPos{c.x + dx, c.y + dy, c.level}; };
+    e.worker = e.worker ? std::optional<SaveWorker>(SaveWorker{}) : std::nullopt;
+    if (e.mover) {
+        Mover still;
+        still.metresPerStep = e.mover->metresPerStep;
+        e.mover = still;
+    }
+    if (e.fighter) {
+        const Fighter was = *e.fighter;
+        Fighter calm;
+        calm.fireStance = was.fireStance;
+        calm.mode = FightMode::Fight;
+        calm.alert = was.alert;
+        calm.anchor = e.position ? shifted(cellOf(*e.position)) : CellPos{};
+        e.fighter = calm;
+    }
+    if (e.animal) {
+        e.animal->mode = AnimalMode::Idle;
+        e.animal->until = 0;
+        e.animal->nextThink = 0;
+        e.animal->enemy = kNoEntity;
+        e.animal->goal = e.position ? shifted(cellOf(*e.position)) : CellPos{};
+        e.animal->herd = 0;
+    }
+    if (e.care) {
+        e.care->zone = kNoAnimalZone;
+        e.care->home = e.position ? shifted(cellOf(*e.position)) : CellPos{};
+        e.care->path = PathTicket{};
+        e.care->noPathUntil = 0;
+        e.care->heldUntil = 0;
+    }
+    if (e.artillery) {
+        Artillery idle;
+        idle.holdFire = e.artillery->holdFire;
+        e.artillery = idle;
+    }
+    if (e.insideFacility) {
+        e.insideFacility->cell = shifted(e.insideFacility->cell);
+    }
+    if (e.site) {
+        e.site->origin = shifted(e.site->origin);
+    }
+    e.playerControlled = false;
+    e.socialFight.reset();
+    e.lovin.reset();
+    e.kissDate.reset();
+    e.talking.reset();
+    e.arrest.reset();
+    e.forcedWork.reset();
+    e.movePlan.reset();
+    e.marked.reset();
+    e.traverse.reset();
+    e.perch.reset();
+    e.hang.reset();
+    e.runMemory.reset();
+    e.inCover.reset();
+    e.handCarry.reset();
+    e.handCarried.reset();
+    e.motion.reset();
+    e.roll.reset();
+    e.magnetHold.reset();
+    e.magnetFlung.reset();
+    e.outing.reset();
+}
+
+}  // namespace
+
+bool SimSaveAccess::packHull(Sim& from, const std::vector<int>& cells, const std::vector<Entity>& pawns, bool keepPawns, int awayTile,
+                             std::vector<uint8_t>& cargo, std::string& error) {
+    entt::registry& reg = from.things_->registry();
+    Map& map = from.map_;
+    HullColumns hull;
+    hull.map = &map;
+    hull.in.assign(static_cast<size_t>(map.width()) * static_cast<size_t>(map.height()), 0);
+    for (const int cell : cells) {
+        hull.in[static_cast<size_t>(cell)] = 1;
+    }
+    for (const Entity pawn : pawns) {
+        if (!from.things_->spawned(pawn)) {
+            continue;
+        }
+        from.jobs_->interrupt(pawn, "the skyhull takes off");
+        from.jobs_->putDown(pawn);
+    }
+
+    // ---- What goes --------------------------------------------------------------------------------------------------
+    std::vector<Entity> moving;
+    for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (!hull.has(pos.x, pos.y) || reg.any_of<Projectile, ConstructionSite>(e)) {
+            continue;
+        }
+        const bool living = thing.category == ThingCategory::Pawn && !(reg.all_of<Health>(e) && reg.get<Health>(e).dead);
+        if (living && !std::binary_search(pawns.begin(), pawns.end(), e)) {
+            error = "someone is still on the deck who isn't coming";
+            return false;
+        }
+        moving.push_back(e);
+    }
+    for (const auto [e, inside] : reg.view<const InsideFacility>().each()) {
+        const Footprint* f = reg.valid(inside.building) ? reg.try_get<Footprint>(inside.building) : nullptr;
+        if (f != nullptr && reg.all_of<Position>(inside.building) && hull.has(f->origin) && !reg.all_of<Position>(e)) {
+            moving.push_back(e);
+        }
+    }
+    std::sort(moving.begin(), moving.end());
+    moving.erase(std::unique(moving.begin(), moving.end()), moving.end());
+    // Their gear and goods off the map: found by reading the saved parts of each new lot until nothing new turns up.
+    std::map<Entity, SaveEntity> parts;
+    for (std::vector<Entity> lot = moving; !lot.empty();) {
+        SaveData packet;
+        for (const Entity e : lot) {
+            SaveEntity out;
+            collectEntity(from, e, out);
+            packet.entities.push_back(std::move(out));
+        }
+        std::vector<Entity> named;
+        const std::function<Entity(Entity)> note = [&](Entity e) {
+            named.push_back(e);
+            return e;
+        };
+        SaveData seen;
+        if (!saveDecode(saveEncode(packet), seen, error, &note)) {
+            return false;
+        }
+        for (size_t i = 0; i < lot.size(); ++i) {
+            parts.emplace(lot[i], std::move(packet.entities[i]));
+        }
+        std::sort(named.begin(), named.end());
+        named.erase(std::unique(named.begin(), named.end()), named.end());
+        lot.clear();
+        for (const Entity e : named) {
+            if (e != kNoEntity && parts.count(e) == 0 && reg.valid(e) && reg.all_of<Thing>(e) && !reg.all_of<Position>(e) &&
+                reg.get<Thing>(e).category == ThingCategory::Item) {
+                lot.push_back(e);
+            }
+        }
+    }
+    SaveData d;
+    d.settings.mapSize = map.width();
+    moving.clear();
+    for (auto& [e, out] : parts) {
+        moving.push_back(e);
+        d.entities.push_back(std::move(out));
+    }
+
+    // ---- What the map keeps about these cells -----------------------------------------------------------------------
+    for (const int cell : cells) {
+        d.hullCells.push_back(cell);
+        d.hullHeights.push_back(map.groundHeight(map.cellAt(cell)));
+        if (const auto deck = from.skyhull_->deck().find(cell); deck != from.skyhull_->deck().end()) {
+            d.skyhullDeck.emplace_back(cell, deck->second);
+        }
+        const auto floor = from.floors_->all().find(cell);
+        if (floor != from.floors_->all().end()) {
+            const auto stuff = from.floors_->allStuff().find(cell);
+            d.floors.push_back(SaveFloor{static_cast<uint32_t>(cell), from.defs_->get(floor->second).defName(),
+                                         stuff == from.floors_->allStuff().end() ? std::string() : from.defs_->get(stuff->second).defName()});
+        }
+    }
+    for (const auto& [engine, second] : from.skyhull_->cooling()) {
+        if (parts.count(engine) != 0) {
+            d.skyhullReady.emplace_back(engine, second);
+        }
+    }
+    for (const CellPos& c : map.upperFloorCells()) {
+        if (hull.has(c)) {
+            d.upperFloors.push_back(c);
+            if (const DefId style = map.upperFloorStyle(c); style.valid()) {
+                d.floorStyles.push_back(SaveData::SavedFloorStyle{c, from.defs_->get(style).defName()});
+            }
+        }
+    }
+    for (const CellPos& c : from.rooms_->thinRoofCells()) {
+        if (hull.has(c)) {
+            d.roofs.thin.push_back(c);
+        }
+    }
+    for (const auto& m : from.rooms_->roofMarks()) {
+        if (hull.has(from.rooms_->cellOfRoofKey(m.first))) {
+            d.roofMarks.push_back(m);
+        }
+    }
+    std::vector<PitchedRoofSaved> roofsLeft;
+    for (PitchedRoofSaved& roof : from.pitchedRoofs_->state()) {
+        (hullRoofOver(hull, roof) ? d.pitchedRoofs : roofsLeft).push_back(std::move(roof));
+    }
+    std::vector<std::pair<int, uint8_t>> stylesLeft;
+    for (const auto& s : from.glassHouses_->styles()) {
+        (hull.in[static_cast<size_t>(s.first)] != 0 ? d.glassStyles : stylesLeft).push_back(s);
+    }
+    for (const StockpileZone& zone : from.zones_->stockpiles()) {
+        SaveZone z;
+        z.id = zone.id;
+        z.priority = zone.priority;
+        for (const CellPos& c : zone.cells) {
+            if (hull.has(c)) {
+                z.cells.push_back(c);
+            }
+        }
+        if (z.cells.empty()) {
+            continue;
+        }
+        for (const DefId def : zone.disallowed) {
+            z.disallowed.push_back(from.defs_->get(def).defName());
+        }
+        d.zones.push_back(std::move(z));
+    }
+    for (const int cell : cells) {
+        const CellPos c = map.cellAt(cell);
+        if (from.plants_->has(c)) {
+            d.plants.cells.push_back(static_cast<uint32_t>(cell));
+            d.plants.defIndex.push_back(static_cast<uint32_t>(d.plants.defs.size()));
+            d.plants.defs.push_back(from.defs_->get(from.plants_->defAt(c)).defName());
+            d.plants.growth.push_back(from.plants_->growthPpm(c));
+            d.plants.ageHours.push_back(from.plants_->ageHours(c));
+            d.plants.damage.push_back(static_cast<uint32_t>(std::max(0, from.plants_->maxHitPoints(c) - from.plants_->hitPoints(c))));
+        }
+    }
+    AircraftSaved planes = from.aircraft_->saved();
+    d.aircraft.nextId = planes.nextId;
+    for (const Aircraft& a : planes.aircraft) {
+        if (hull.has(a.x, a.y)) {
+            d.aircraft.aircraft.push_back(a);
+        }
+    }
+    for (const Thermostat& t : from.temperature_->thermostats()) {
+        if (parts.count(t.building) != 0) {
+            d.thermostats.push_back(t);
+        }
+    }
+    for (const RoomTemperature& t : from.temperature_->roomTemperatures()) {
+        if (hull.has(t.anchor)) {
+            d.roomTemperatures.push_back(t);
+        }
+    }
+    for (const Entity e : moving) {
+        if (const auto drugs = from.drugs_->states().find(e); drugs != from.drugs_->states().end()) {
+            d.drugPawns.push_back(saveDrugState(e, drugs->second));
+        }
+        if (const auto talents = from.talents_->states().find(e); talents != from.talents_->states().end()) {
+            saveTalentState(d, e, talents->second);
+        }
+    }
+    cargo = saveEncode(d);
+
+    // ---- Off the map ------------------------------------------------------------------------------------------------
+    for (const Entity e : moving) {
+        forgetThing(from, e);
+        from.temperature_->clearThermostat(e);
+    }
+    for (const Entity e : moving) {
+        if (keepPawns && reg.all_of<Colonist>(e) && !reg.any_of<Prisoner, Visitor>(e) &&
+            !(reg.all_of<Health>(e) && reg.get<Health>(e).dead)) {
+            from.things_->despawn(e);
+            leavePlace(from, e, awayTile);
+        }
+    }
+    for (const Entity e : moving) {
+        if (reg.all_of<Thing>(e)) {
+            from.things_->destroy(e);
+        }
+    }
+    for (const Aircraft& a : d.aircraft.aircraft) {
+        from.aircraft_->takeAway(a.id);
+    }
+    for (size_t i = 0; i < d.plants.cells.size(); ++i) {
+        from.plants_->remove(map.cellAt(static_cast<int>(d.plants.cells[i])));
+    }
+    from.rooms_->liftRoofs(hull.in);
+    from.pitchedRoofs_->restore(roofsLeft);
+    from.glassHouses_->restoreStyles(stylesLeft);
+    for (const CellPos& c : d.upperFloors) {
+        map.setUpperFloor(c, false);
+    }
+    for (const SaveZone& z : d.zones) {
+        for (const CellPos& c : z.cells) {
+            from.zones_->removeCells(CellRect{c.x, c.y, 1, 1, c.level});
+        }
+    }
+    from.skyhull_->takeDeck(cells);
+    for (const int cell : cells) {
+        const CellPos c = map.cellAt(cell);
+        from.floors_->set(c, DefId{});
+        from.filth_->clear(c);
+        from.designations_->set(c, DesignationKind::None);
+    }
+    from.power_->markDirty();
+    return true;
+}
+
+bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+                               std::vector<std::pair<Entity, Entity>>& ids, std::string& error) {
+    entt::registry& reg = to.things_->registry();
+    Map& map = to.map_;
+    ids.clear();
+    SaveData old;
+    if (!saveDecode(cargo, old, error)) {
+        return false;
+    }
+    const int oldWidth = old.settings.mapSize;
+    if (oldWidth <= 0) {
+        error = "the skyhull's load is damaged";
+        return false;
+    }
+    const auto shifted = [&](CellPos c) { return CellPos{c.x + dx, c.y + dy, c.level}; };
+    const auto shiftedIndex = [&](int cell) { return CellPos{cell % oldWidth + dx, cell / oldWidth + dy, 0}; };
+    for (const int cell : old.hullCells) {
+        if (!map.inBounds(shiftedIndex(cell))) {
+            error = "the hull would hang over the edge of the map";
+            return false;
+        }
+    }
+    std::vector<AwayPawn> places;
+    for (const SaveEntity& e : old.entities) {
+        const Entity was = static_cast<Entity>(e.id);
+        Entity there = into ? into(was) : kNoEntity;
+        AwayPawn place;
+        if (there != kNoEntity) {
+            if (AwayPawn* away = reg.try_get<AwayPawn>(there)) {
+                place = std::move(*away);
+                reg.remove<AwayPawn>(there);
+            }
+        } else {
+            there = reg.create();
+        }
+        ids.emplace_back(was, there);
+        places.push_back(std::move(place));
+    }
+    const std::function<Entity(Entity)> remap = [&](Entity e) {
+        const auto at = std::lower_bound(ids.begin(), ids.end(), e, [](const std::pair<Entity, Entity>& p, Entity k) { return p.first < k; });
+        return at != ids.end() && at->first == e ? at->second : kNoEntity;
+    };
+    SaveData d;
+    if (!saveDecode(cargo, d, error, &remap)) {
+        return false;  // the same bytes were just read, so this can't happen
+    }
+
+    // ---- The ground, then what lies on it, then what stands on that ---------------------------------------------------
+    std::vector<CellPos> ground;
+    double sum = 0.0;
+    std::map<int, float> rise;  // old cell -> how much higher it stands now
+    for (const int cell : d.hullCells) {
+        ground.push_back(shiftedIndex(cell));
+        sum += static_cast<double>(map.groundHeight(ground.back()));
+    }
+    const float base = static_cast<float>(std::round(sum / static_cast<double>(std::max<size_t>(1, ground.size())) / 0.25) * 0.25);
+    map.cancelEarth(ground);
+    map.levelCells(ground, base);
+    for (size_t i = 0; i < d.hullCells.size() && i < d.hullHeights.size(); ++i) {
+        rise[d.hullCells[i]] = map.groundHeight(ground[i]) - d.hullHeights[i];
+    }
+    for (const CellPos& c : d.upperFloors) {
+        map.setUpperFloor(shifted(c), true);
+    }
+    for (const SaveData::SavedFloorStyle& f : d.floorStyles) {
+        map.setUpperFloorStyle(shifted(f.cell), to.defs_->idOf("Things", f.def));
+    }
+    std::vector<std::pair<int, uint8_t>> deck;
+    for (const auto& [cell, covered] : d.skyhullDeck) {
+        deck.emplace_back(map.index(shiftedIndex(cell)), covered);
+    }
+    // Zones first: the bills and goods below name them by their new ids.
+    std::map<uint32_t, uint32_t> zoneIds;
+    for (const SaveZone& z : d.zones) {
+        std::vector<CellPos> at;
+        for (const CellPos& c : z.cells) {
+            at.push_back(shifted(c));
+        }
+        const ZoneId made = to.zones_->createStockpile(at, z.priority);
+        for (const std::string& name : z.disallowed) {
+            if (const DefId def = to.defs_->idOf(kSaveThingsKind, name); def.valid() && made != kNoZone) {
+                to.zones_->setAllowed(made, def, false);
+            }
+        }
+        zoneIds[z.id] = made;
+    }
+    const auto zoneNow = [&](uint32_t zone) {
+        const auto at = zoneIds.find(zone);
+        return at != zoneIds.end() ? at->second : kNoZone;
+    };
+    for (size_t i = 0; i < d.entities.size(); ++i) {
+        SaveEntity& e = d.entities[i];
+        const Entity there = ids[i].second;
+        e.id = entt::to_integral(there);
+        hullForgetMap(e, dx, dy);
+        if (e.footprint) {
+            if (e.holes) {
+                const auto up = rise.find(e.footprint->origin.y * oldWidth + e.footprint->origin.x);
+                for (HoleHit& hit : e.holes->hits) {
+                    hit.x += static_cast<float>(dx);
+                    hit.y += static_cast<float>(dy);
+                    hit.z += up != rise.end() ? up->second : 0.0f;
+                }
+            }
+            e.footprint->origin = shifted(e.footprint->origin);
+        }
+        if (e.position) {
+            e.position->x += static_cast<float>(dx);
+            e.position->y += static_cast<float>(dy);
+        }
+        if (e.storeIn) {
+            e.storeIn->zone = zoneNow(e.storeIn->zone);
+        }
+        if (e.bills) {
+            for (SaveBill& bill : e.bills->bills) {
+                bill.storeZone = zoneNow(bill.storeZone);
+                bill.countZone = zoneNow(bill.countZone);
+            }
+        }
+        if (!restoreEntity(to, e, error)) {
+            return false;
+        }
+        if (e.position && !to.things_->relink(there)) {
+            reg.remove<Position>(there);  // no room after all: it is lost rather than standing in something
+            to.things_->destroy(there);
+            continue;
+        }
+        restoreTies(to, there, places[i], ids);
+        if (e.position) {
+            Event spawned;
+            spawned.type = EventType::ThingSpawned;
+            spawned.thing = there;
+            spawned.def = reg.get<Thing>(there).def;
+            spawned.cell = e.footprint ? e.footprint->origin : cellOf(reg.get<Position>(there));
+            to.events_.push_back(std::move(spawned));
+        }
+        if (const Door* door = reg.try_get<Door>(there); door != nullptr && door->open && reg.all_of<Footprint>(there)) {
+            setDoorSight(map, reg.get<Footprint>(there), true);
+        }
+    }
+    for (const SaveFloor& f : d.floors) {
+        to.floors_->set(shiftedIndex(static_cast<int>(f.cell)), to.defs_->idOf("Terrain", f.def),
+                        f.stuff.empty() ? DefId{} : to.defs_->idOf("Things", f.stuff));
+    }
+    to.skyhull_->putDeck(deck);
+    for (const auto& [engine, second] : d.skyhullReady) {
+        if (engine != kNoEntity) {
+            to.skyhull_->setReadyAt(engine, second);
+        }
+    }
+    for (size_t i = 0; i < d.plants.cells.size(); ++i) {
+        const CellPos c = shiftedIndex(static_cast<int>(d.plants.cells[i]));
+        const DefId def = to.defs_->idOf("Things", d.plants.defs[d.plants.defIndex[i]]);
+        if (def.valid() && to.plants_->place(c, def, static_cast<float>(d.plants.growth[i]) / static_cast<float>(kPlantFullGrowth)) &&
+            i < d.plants.damage.size() && d.plants.damage[i] > 0) {
+            to.plants_->damage(c, static_cast<int>(d.plants.damage[i]));
+        }
+    }
+    {
+        AircraftSaved planes = to.aircraft_->saved();
+        for (Aircraft a : d.aircraft.aircraft) {
+            a.id = planes.nextId++;
+            a.x += static_cast<float>(dx);
+            a.y += static_cast<float>(dy);
+            a.rider = kNoEntity;
+            planes.aircraft.push_back(std::move(a));
+        }
+        if (!d.aircraft.aircraft.empty() && !to.aircraft_->restore(planes, error)) {
+            return false;
+        }
+    }
+
+    // ---- Roofs, warmth, habits ------------------------------------------------------------------------------------------
+    std::vector<CellPos> thin;
+    for (const CellPos& c : d.roofs.thin) {
+        thin.push_back(shifted(c));
+    }
+    std::vector<std::pair<CellPos, RoofMark>> marks;
+    const uint64_t perLevel = static_cast<uint64_t>(oldWidth) * static_cast<uint64_t>(oldWidth);
+    for (const auto& [key, mark] : d.roofMarks) {
+        CellPos c = shiftedIndex(static_cast<int>(key % perLevel));
+        c.level = static_cast<int>(key / perLevel);
+        marks.emplace_back(c, mark);
+    }
+    to.rooms_->layRoofs(thin, marks);
+    if (!d.pitchedRoofs.empty()) {
+        std::vector<PitchedRoofSaved> roofs = to.pitchedRoofs_->state();
+        int next = 1;
+        for (const PitchedRoofSaved& roof : roofs) {
+            next = std::max(next, roof.id + 1);
+        }
+        for (PitchedRoofSaved roof : d.pitchedRoofs) {
+            roof.id = next++;
+            roof.rect.minX += dx;
+            roof.rect.minY += dy;
+            roofs.push_back(std::move(roof));
+        }
+        to.pitchedRoofs_->restore(roofs);
+    }
+    if (!d.glassStyles.empty()) {
+        std::vector<std::pair<int, uint8_t>> styles = to.glassHouses_->styles();
+        for (const auto& [cell, style] : d.glassStyles) {
+            styles.emplace_back(map.index(shiftedIndex(cell)), style);
+        }
+        to.glassHouses_->restoreStyles(styles);
+    }
+    for (const Thermostat& t : d.thermostats) {
+        if (t.building != kNoEntity) {
+            to.temperature_->setThermostat(t.building, t.celsius);
+        }
+    }
+    to.rooms_->noteBedOwners();
+    to.rooms_->update();
+    for (RoomTemperature& t : d.roomTemperatures) {
+        t.anchor = shifted(t.anchor);
+    }
+    to.temperature_->setRoomTemperatures(d.roomTemperatures);
+    for (const SaveDrugPawn& saved : d.drugPawns) {
+        if (saved.pawn != kNoEntity) {
+            to.drugs_->states()[saved.pawn] = loadDrugState(*to.drugs_, *to.defs_, saved);
+        }
+    }
+    for (size_t i = 0; i < d.talentPawns.size(); ++i) {
+        if (d.talentPawns[i] != kNoEntity) {
+            to.talents_->states()[d.talentPawns[i]] = loadTalentState(*to.talents_, d, i);
+        }
+    }
+    for (const auto& [was, there] : ids) {
+        (void)was;
+        if (reg.valid(there) && reg.all_of<Thing>(there) && reg.get<Thing>(there).category == ThingCategory::Pawn) {
+            to.health_->refresh(there);
+        }
+    }
+    to.power_->markDirty();
     return true;
 }
 
@@ -6740,22 +7457,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         if (!sim.things_->exists(pawn)) {
             continue;  // a pawn that is gone: the load would forget it anyway
         }
-        SaveDrugPawn saved;
-        saved.pawn = pawn;
-        saved.policy = s.policy;
-        saved.searchAfter = s.searchAfter;
-        saved.bingeUntil = s.bingeUntil;
-        saved.bingeChemical = s.bingeChemical;
-        for (const DrugPolicyEntry& e : s.edits) {
-            saved.edits.push_back(SaveDrugEntry{e.drug, e.forAddiction, e.forJoy, e.scheduled, e.daysFrequency, e.moodBelow, e.joyBelow});
-        }
-        for (const ChemicalState& c : s.chemicals) {
-            saved.chemicals.push_back(SaveDrugChemical{c.chemical, c.tolerance, c.addicted, c.need, c.progress, c.armed});
-        }
-        for (const DrugDose& dose : s.last) {
-            saved.last.push_back(SaveDrugDose{dose.drug, dose.at});
-        }
-        d.drugPawns.push_back(std::move(saved));
+        d.drugPawns.push_back(saveDrugState(pawn, s));
     }
     std::vector<uint32_t> defIndexOf(sim.defs_->size(), UINT32_MAX);
     for (const PlantRecord& r : sim.plants_->records()) {
@@ -6795,14 +7497,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.moodWealthAt = sim.mood_->wealthAt();
     d.travel = sim.travel_->state();
     for (const auto& [pawn, s] : sim.talents_->states()) {
-        d.talentPawns.push_back(pawn);
-        d.talentXp.push_back(s.xp);
-        d.talentNames.emplace_back();
-        d.talentRanks.emplace_back();
-        for (const auto& [name, rank] : s.ranks) {
-            d.talentNames.back().push_back(name);
-            d.talentRanks.back().push_back(rank);
-        }
+        saveTalentState(d, pawn, s);
     }
     d.driedCells = sim.map_.dried();
     d.levelled = sim.map_.levelState();
@@ -6882,6 +7577,15 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
+    for (const auto& [cell, covered] : sim.skyhull_->deck()) {
+        d.skyhullDeck.emplace_back(cell, covered);
+    }
+    for (const auto& [engine, second] : sim.skyhull_->cooling()) {
+        d.skyhullReady.emplace_back(engine, second);
+    }
+    d.skyhullFlights = sim.skyhullFlights_;
+    d.nextSkyhullFlight = sim.nextSkyhullFlight_;
+    d.skyhullWayOut = sim.skyhullWayOut_;
     {
         const WeatherState state = sim.weather_->state();
         const auto nameOf = [&](DefId def) { return def.valid() ? sim.defs_->get(def).defName() : std::string(); };
@@ -7227,6 +7931,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->research_->setOwner(sim.research_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
@@ -7263,32 +7968,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             if (!sim.things_->exists(saved.pawn)) {
                 continue;
             }
-            DrugState state;
-            state.policy = sim.drugs_->policyNamed(saved.policy) != nullptr ? saved.policy : std::string();
-            state.searchAfter = saved.searchAfter;
-            if (saved.bingeUntil > 0 && sim.drugs_->chemicalIndex(saved.bingeChemical) >= 0) {
-                state.bingeUntil = saved.bingeUntil;
-                state.bingeChemical = saved.bingeChemical;
-            }
-            for (const SaveDrugEntry& e : saved.edits) {
-                if (sim.drugs_->kindOf(sim.defs_->idOf("Things", e.drug)) != nullptr) {
-                    state.edits.push_back(DrugPolicyEntry{e.drug, e.forAddiction, e.forJoy, e.scheduled, e.daysFrequency, e.moodBelow, e.joyBelow});
-                }
-            }
-            for (const SaveDrugChemical& c : saved.chemicals) {
-                if (sim.drugs_->chemicalIndex(c.chemical) >= 0) {
-                    state.chemicals.push_back(ChemicalState{c.chemical, c.tolerance, c.addicted, c.need, c.progress, c.armed});
-                }
-            }
-            for (const SaveDrugDose& dose : saved.last) {
-                if (sim.drugs_->kindOf(sim.defs_->idOf("Things", dose.drug)) != nullptr) {
-                    state.last.push_back(DrugDose{dose.drug, dose.at});
-                }
-            }
-            std::sort(state.edits.begin(), state.edits.end(), [](const DrugPolicyEntry& a, const DrugPolicyEntry& b) { return a.drug < b.drug; });
-            std::sort(state.chemicals.begin(), state.chemicals.end(), [](const ChemicalState& a, const ChemicalState& b) { return a.chemical < b.chemical; });
-            std::sort(state.last.begin(), state.last.end(), [](const DrugDose& a, const DrugDose& b) { return a.drug < b.drug; });
-            sim.drugs_->states()[saved.pawn] = std::move(state);
+            sim.drugs_->states()[saved.pawn] = loadDrugState(*sim.drugs_, *sim.defs_, saved);
         }
     }
     {
@@ -7298,15 +7978,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             if (!sim.things_->exists(d.talentPawns[i])) {
                 continue;
             }
-            TalentState state;
-            state.xp = std::max<int64_t>(0, d.talentXp[i]);
-            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
-                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
-                if (talent != nullptr && d.talentRanks[i][k] > 0) {
-                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
-                }
-            }
-            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
+            sim.talents_->states()[d.talentPawns[i]] = loadTalentState(*sim.talents_, d, i);
         }
     }
     sim.time_.seconds = d.seconds;
@@ -7449,6 +8121,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.flood_->restore(d.flood, error)) {
         return false;
     }
+    if (!sim.skyhull_->restore(d.skyhullDeck, d.skyhullReady)) {
+        error = "the save has skyhull deck outside the map";
+        return false;
+    }
+    sim.skyhullFlights_ = std::move(d.skyhullFlights);
+    sim.nextSkyhullFlight_ = d.nextSkyhullFlight;
+    sim.skyhullWayOut_ = d.skyhullWayOut;
     sim.lights_->update();  // derived from the buildings and roofs, so not saved: the first step must already see it
     sim.events_.clear();
     return true;
@@ -7457,6 +8136,57 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
 bool moveOffMapThings(Sim& from, const std::vector<Entity>& roots, Sim& to, const std::vector<Entity>& into, bool keepPawns,
                       std::vector<Entity>& made, std::string& error) {
     return SimSaveAccess::moveThings(from, roots, to, into, keepPawns, made, error);
+}
+
+bool packHull(Sim& from, const std::vector<int>& cells, const std::vector<Entity>& pawns, bool keepPawns, int awayTile,
+              std::vector<uint8_t>& cargo, std::string& error) {
+    return SimSaveAccess::packHull(from, cells, pawns, keepPawns, awayTile, cargo, error);
+}
+
+bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+                std::vector<std::pair<Entity, Entity>>& ids, std::string& error) {
+    return SimSaveAccess::unpackHull(to, cargo, dx, dy, into, ids, error);
+}
+
+std::vector<SkyhullPiece> hullPieces(const std::vector<uint8_t>& cargo, const DefDatabase& defs, int cornerX, int cornerY) {
+    std::vector<SkyhullPiece> out;
+    SaveData d;
+    std::string error;
+    if (!saveDecode(cargo, d, error) || d.settings.mapSize <= 0) {
+        return out;
+    }
+    for (const SaveFloor& f : d.floors) {
+        SkyhullPiece p;
+        p.def = defs.idOf("Terrain", f.def);
+        p.stuff = f.stuff.empty() ? DefId{} : defs.idOf("Things", f.stuff);
+        p.floor = true;
+        p.x = static_cast<float>(static_cast<int>(f.cell) % d.settings.mapSize - cornerX) + 0.5f;
+        p.y = static_cast<float>(static_cast<int>(f.cell) / d.settings.mapSize - cornerY) + 0.5f;
+        out.push_back(p);
+    }
+    for (const CellPos& c : d.upperFloors) {
+        SkyhullPiece p;
+        p.floor = true;
+        p.x = static_cast<float>(c.x - cornerX) + 0.5f;
+        p.y = static_cast<float>(c.y - cornerY) + 0.5f;
+        p.level = c.level;
+        out.push_back(p);
+    }
+    for (const SaveEntity& e : d.entities) {
+        if (!e.thing || !e.footprint || !e.position) {
+            continue;
+        }
+        SkyhullPiece p;
+        p.def = defs.idOf(kSaveThingsKind, e.thing->def);
+        p.stuff = e.builtOf ? defs.idOf(kSaveThingsKind, *e.builtOf) : DefId{};
+        p.x = e.position->x - static_cast<float>(cornerX);
+        p.y = e.position->y - static_cast<float>(cornerY);
+        p.level = e.position->level;
+        p.rotation = e.footprint->rotation;
+        p.thing = static_cast<Entity>(e.id);
+        out.push_back(p);
+    }
+    return out;
 }
 
 std::vector<uint8_t> saveSim(const Sim& sim) {

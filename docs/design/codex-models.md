@@ -271,8 +271,7 @@ mirror but no rugs, so those come from it and Codex makes the rest. Defs in `dat
   `mount` puts the model's back on the wall face (0.75 m behind the cell's middle) at a set height; `glower.back` moves the
   light and flame back to the wall (`FireSubsystem`). **Ceiling lights** (`building.hangsFromCeiling`: chandelier,
   ceiling lamp) need a roof or ceiling over them; `mount.topZ` hangs them under a 3 m ceiling.
-- Not simulated yet (BACKLOG): flying the skyhull, air and vacuum, filling and bursting the tanks, orbital sites, where lift
-  cores and voidstone come from, wall things falling when their wall goes, rugs under furniture.
+- The skyhull flies: `skyhull.md`. Not simulated yet (BACKLOG): air and vacuum, orbital sites, wall things falling when their wall goes, rugs under furniture.
 
 ### Centroid and trooper (2026-11-29): procedural war machines
 

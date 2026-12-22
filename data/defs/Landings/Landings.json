@@ -28,5 +28,15 @@
    "film.staggerSeconds: seconds between one pod's touchdown and the next in the film; mineShare: how far through the order yours lands",
    "film.watchSeconds, blendSeconds: after the last touchdown the camera holds, then glides into the overseer view (no cut to black)"
   ]
+ },
+ {
+  "defName": "SkyhullSettles",
+  "label": "skyhull landing",
+  "source": "ours",
+  "burn": { "trail": "rocket" },
+  "impact": { "earth": 1.2, "dust": 2.4, "sound": "Pod_Impact", "shake": 0.9 },
+  "sounds": { "burn": "Pod_Thrusters" },
+  "description": "How a skyhull looks and sounds as it lifts off and sets down. When and where it flies are SkyhullRules.",
+  "ours": ["the whole def: the crash landing's effects used again for the skyhull (docs/design/skyhull.md)"]
  }
 ]

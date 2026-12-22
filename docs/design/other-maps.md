@@ -88,3 +88,5 @@ Quest sites, ambushes and caravan stops as
 map kinds, abandoning a map, the narrator and raids on other maps, a death away telling the colony
 (mood), orders on another map other than forming a caravan (needs a command that names the map),
 Unreal drawing another map and switching to it, a night skip that counts colonists away.
+
+A skyhull also makes and lands on other maps (`skyhull.md`); it makes the map on a thread while it flies (`Sim::otherMapSettings`).
