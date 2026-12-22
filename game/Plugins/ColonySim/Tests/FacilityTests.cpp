@@ -224,24 +224,25 @@ TEST_CASE("facilities: only someone with a bond minds a body left lying, and is 
     auto simPtr = facSim();
     Sim& sim = *simPtr;
     entt::registry& reg = sim.things().registry();
-    const Entity lover = facPerson(sim, CellPos{20, 20, 0});
+    const Entity buddy = facPerson(sim, CellPos{20, 20, 0});
     const Entity other = facPerson(sim, CellPos{22, 20, 0});
     const Entity dead = facPerson(sim, CellPos{24, 20, 0});
     sim.step();
-    reg.get_or_emplace<Social>(lover).bonds.push_back(Bond{BondKind::Lover, dead});
-    reg.get_or_emplace<Social>(dead).bonds.push_back(Bond{BondKind::Lover, lover});
+    // Friends: both think the world of each other. (A lover's bond ends at the death; Burials remembers who had one.)
+    reg.get_or_emplace<Social>(buddy).memories.push_back(OpinionMemory{dead, "saved my life", 100.0f, 100 * kSecondsPerDay});
+    reg.get_or_emplace<Social>(dead).memories.push_back(OpinionMemory{buddy, "saved my life", 100.0f, 100 * kSecondsPerDay});
     sim.health().kill(dead, DeathCause::VitalPartLost);
     sim.stepMany(121);
     FAC_REQUIRE(reg.all_of<LyingDead>(dead));
-    CHECK_FALSE(sim.facilities().friendUnburied(lover));
+    CHECK_FALSE(sim.facilities().friendUnburied(buddy));
     reg.get<LyingDead>(dead).since -= kSecondsPerDay;
-    CHECK(sim.facilities().friendUnburied(lover));
+    CHECK(sim.facilities().friendUnburied(buddy));
     CHECK_FALSE(sim.facilities().friendUnburied(other));
     const Entity tomb = sim.things().spawn("Sarcophagus", CellPos{12, 20, 0});
     std::string error;
     FAC_REQUIRE(sim.facilities().putIn(tomb, dead, error));
-    CHECK_FALSE(sim.facilities().friendUnburied(lover));
-    CHECK(facMood(sim, lover, "FriendEntombed") == 1.0f);
+    CHECK_FALSE(sim.facilities().friendUnburied(buddy));
+    CHECK(facMood(sim, buddy, "FriendEntombed") == 1.0f);
     CHECK(facMood(sim, other, "FriendEntombed") == 0.0f);
 }
 
@@ -546,10 +547,9 @@ TEST_CASE("facilities: an oxygen pump clears a gassed room and a powered vac bar
         }
     };
     build(20, false);
+    sim.things().spawn("VanometricPowerCell", CellPos{21, 32, 0});  // its own power, inside
+    sim.things().spawn("PowerConduit", CellPos{22, 32, 0});
     const Entity pump = sim.things().spawn("OxygenPump", CellPos{23, 32, 0});
-    for (int y = 31; y <= 32; ++y) {
-        sim.things().spawn("PowerConduit", CellPos{23, y, 0});
-    }
     sim.rooms().update();
     sim.stepMany(3);
     CHECK_FALSE(facSays(sim, pump, "no power"));
@@ -577,7 +577,8 @@ TEST_CASE("facilities: the orbital scanner finds a quest, and four beacons mark 
     auto simPtr = facSim();
     Sim& sim = *simPtr;
     facPower(sim);
-    facPerson(sim, CellPos{10, 10, 0});
+    const Entity pawn = facPerson(sim, CellPos{10, 10, 0});
+    sim.things().registry().get_or_emplace<Colonist>(pawn).nickName = "Ada";
     const Entity scanner = sim.things().spawn("OrbitalScanner", CellPos{25, 28, 0});
     sim.stepMany(3);
     const size_t before = sim.quests().state().quests.size();
@@ -647,6 +648,7 @@ TEST_CASE("facilities: autobong smoke gets people near it high; the burnbong nee
     facPower(sim);
     const Entity bong = sim.things().spawn("Autobong", CellPos{25, 28, 0});
     const Entity near = facPerson(sim, CellPos{25, 26, 0});
+    sim.things().registry().get_or_emplace<Colonist>(near).nickName = "Bo";  // only whole people can get high
     sim.step();
     const DefId high = sim.defs().idOf("Hediffs", "SmokeleafHigh");
     std::string error;
