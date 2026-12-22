@@ -177,6 +177,15 @@ REFERENCES = [
     ("Rules", "sandbagStuff", "Things"),
     ("Rules", "barricadeStuff", "Things"),
     ("Rules", "ruinStuff", "Things"),
+    ("Motions", "clip", "MotionTakes"),
+    ("Motions", "enter", "MotionTakes"),
+    ("Motions", "exit", "MotionTakes"),
+    ("Motions", "partner", "MotionTakes"),
+    ("Motions", "at[]", "Things"),
+    ("Motions", "activities[]", "RecreationActivities"),
+    ("Motions", "talks[]", "Interactions"),
+    ("Motions", "breaks[]", "MentalBreaks"),
+    ("Motions", "variants[]", "Motions"),
 ]
 
 # Kinds whose defs may carry "researchPrerequisite" (a project name or a list of them). Every project

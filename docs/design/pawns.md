@@ -209,6 +209,9 @@ walking underneath because locomotion keeps updating.
 
 ## Everyday motions
 
+Since 2026-12-22 a motion capture clip goes first where there is one ([mocap-clips.md](mocap-clips.md) "In the game"); the
+rest of this section is what plays without one.
+
 sneed 2026-11-29. `ASimPawnActor::PickEverydayMotion` picks a looping Mixamo clip from what the sim says the pawn is doing,
 for every pawn (no bespoke scenes): sowing (Plant A Plant, Dig And Plant Seeds), cutting small plants (Pull Plant, both),
 harvesting (Pick Fruit, three), milking (Cow Milking), a party (each dancer a few dances, changing every half minute:

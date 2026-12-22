@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include <string>
+
 #include "WorkToolSubsystem.generated.h"
 
 class ASimPawnActor;
@@ -17,6 +19,7 @@ class UStaticMeshComponent;
 namespace colony
 {
 	struct ThingView;
+	struct WorkMotion;
 }
 
 /**
@@ -27,7 +30,8 @@ namespace colony
  * - mining: a Mineaxe's pick side (the head turned over), its melee weapon, or a stone picked up off the ground;
  * - building, deconstructing, a window or a floor: a hammer; crouched (the low hammering clip) for low things and the
  *   first half of a tall one, standing (the overhead clip) once a wall is past half (`workHigh`);
- * - earthworks: digging, no tool (a shovel from a toolkit);
+ * - fishing or strumming a ukulele for fun: the rod or the instrument, held the way its everyday motion plays it;
+ * - earthworks: digging with a shovel; roofs: hammering overhead; dirt on the floor: sweeping with a broom;
  * - with a toolkit in the bag (`toolkitTool`, docs/design/work-tools.md "The toolkit"): the matching tool instead (a
  *   hammer, hacksaw, wrench, chisel or shovel on those jobs; the hatchet or hammer felling and mining without a Mineaxe),
  *   and at a bench, sowing, picking, tending or butchering the tool alone in the fist (HandTool: no clip, the everyday
@@ -80,6 +84,8 @@ private:
 		BuildLow,
 		BuildHigh,
 		Dig,
+		Sweep,     // cleaning the floor with a broom (an everyday motion's own tool)
+		Held,      // a pastime's own thing, no work (a fishing rod, a ukulele: WorkTools.motionTools with a `hold`)
 		HandTool,  // a toolkit tool in the fist (a bench, sowing, picking, tending, butchering), no work clip of ours
 	};
 	static EWork WorkOf(const colony::ThingView& View);
@@ -89,6 +95,15 @@ private:
 	UStaticMesh* ToolkitMesh(uint8 Tool);
 	UStaticMesh* ToolMesh(const colony::ThingView& View, EWork Work, bool& bFlip);
 	UAnimSequence* ClipFor(const colony::ThingView& View, EWork Work, float& Rate);
+	/** The motion-capture work motion the snapshot has the pawn in (docs/design/mocap-clips.md "In the game"), when its clip is
+	 *  on this machine and it suits the tool in hand; Clip is set to it. Null: the older clips and grips. */
+	const colony::WorkMotion* MotionFor(const colony::ThingView& View, EWork Work, UAnimSequence*& Clip);
+	/** A tool only an everyday motion draws (WorkTools.motionTools: the broom), or one of the toolkit's, by name; TipCm is
+	 *  how far its head reaches from the fist. */
+	UStaticMesh* MotionToolMesh(const std::string& Name, float& TipCm);
+	/** The rod or the instrument a pawn's everyday motion holds (ThingView::motionTool), put where the hands are; false while
+	 *  it has none (sitting down to it, its clip or model not on this machine). */
+	bool PlaceHeld(const ASimPawnActor& Actor, const colony::ThingView& View, UStaticMesh*& OutMesh, FTransform& Fist);
 	UAnimSequence* LoadClip(const FString& Path);
 
 	TWeakObjectPtr<USimSubsystem> BridgeSource;

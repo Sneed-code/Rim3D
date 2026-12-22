@@ -20,6 +20,7 @@
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <limits>
 #include <cstdint>
@@ -968,7 +969,11 @@ private:
     void giveGenes(Entity pawn);
 
     SimSettings settings_;
+    // What everyday motion each pawn plays and where its body goes meanwhile (SimMotions.cpp), into a finished snapshot.
+    void addMotions(Snapshot& out) const;
+
     std::shared_ptr<const DefDatabase> defs_;
+    MotionBook motionBook_;  // read from the defs, never saved
     // The world, its start tile's site and the biome come before the map: the map's seed is the site's.
     std::unique_ptr<World> world_;
     uint64_t worldHash_ = 0;
