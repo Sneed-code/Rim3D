@@ -1,4 +1,4 @@
-// The plant library (docs/design/plants.md): which model stands for a plant, by climate, soil and wetness.
+// The plant library (docs/design/plant-library.md): which model stands for a plant, by climate, soil and wetness.
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"

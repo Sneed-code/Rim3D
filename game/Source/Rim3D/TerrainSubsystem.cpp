@@ -53,7 +53,7 @@ namespace
 		TEXT("Terrain.WindDistance"), 1.0f, TEXT("Times each plant kind's wind distance (visual.windDistance): past it the leaves stop moving. 0 turns plant wind off. Read when the terrain is built."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GTerrainPlantLibrary(
-		TEXT("Terrain.PlantLibrary"), 1, TEXT("1 draws plants from the plant library by climate, soil and wetness (docs/design/plants.md), 0 each def's own few meshes. Read when the terrain is built."), ECVF_Default);
+		TEXT("Terrain.PlantLibrary"), 1, TEXT("1 draws plants from the plant library by climate, soil and wetness (docs/design/plant-library.md), 0 each def's own few meshes. Read when the terrain is built."), ECVF_Default);
 
 	TAutoConsoleVariable<int32> GTerrainTextured(
 		TEXT("Terrain.Textured"), 1, TEXT("1 draws the ground with the terrain textures (made by the TerrainMaterials commandlet), 0 with flat vertex colours. Read when the terrain is built."), ECVF_Default);

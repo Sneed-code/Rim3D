@@ -15,7 +15,7 @@ class DefDatabase;
 class Map;
 class Plants;
 
-// Which plant model stands for a game plant at one spot (docs/design/plants.md). The sim grows the same few plant defs as
+// Which plant model stands for a game plant at one spot (docs/design/plant-library.md). The sim grows the same few plant defs as
 // ever; this only picks how one looks, from its climate, soil and wetness, so a creek bank, a dry ridge and a beach don't
 // share a single leaf. Pure and deterministic: the same spot, seed and age always give the same model. Never read by the
 // sim itself, so it can't change a game or a save.

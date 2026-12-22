@@ -6,7 +6,7 @@
 #include "PlantArtCommandlet.generated.h"
 
 /**
- * Brings the plant library (docs/design/plants.md) into the game: every model tools/plants/build.py made, listed in
+ * Brings the plant library (docs/design/plant-library.md) into the game: every model tools/plants/build.py made, listed in
  * data/defs/Rules/PlantModels.json, as a static mesh with its four detail levels, its scanned textures, and materials on
  * M_FoliageTex that sway with the wind and wither with age. Into /Game/Rim3D/Generated/Plants (not in Git; run again to
  * make them). FoliageMaterials must have run before.

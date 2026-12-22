@@ -186,7 +186,7 @@
     },
     {
       "name": "plant-art",
-      "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plants.md)",
+      "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plant-library.md)",
       "inputs": ["data/defs/Rules/PlantModels.json"],
       "raw": ["{codex}/PlantLibrary"],
       "needs": ["codex"],

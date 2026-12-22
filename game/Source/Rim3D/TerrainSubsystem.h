@@ -188,7 +188,7 @@ private:
 	void Teardown();
 	/** Which of a def's meshes a cell draws (by its index), its growth stage, and its transform relative to the terrain actor. */
 	int32 PlantVariant(int32 Kind, uint32 DefValue, int32 Index) const;
-	/** The kind a plant is drawn as: from the plant library by its spot, age and health (docs/design/plants.md), else one of its def's own meshes. */
+	/** The kind a plant is drawn as: from the plant library by its spot, age and health (docs/design/plant-library.md), else one of its def's own meshes. */
 	int32 PlantKind(const colony::Map& Map, const colony::Plants& Plants, int32 Kind, uint32 DefValue, colony::CellPos Cell) const;
 	int32 LibraryKind(const colony::Plants& Plants, uint32 DefValue, colony::CellPos Cell, int32 Index, colony::PlantAge Age) const;
 	void LoadPlantLibrary(const colony::Sim& Sim);
