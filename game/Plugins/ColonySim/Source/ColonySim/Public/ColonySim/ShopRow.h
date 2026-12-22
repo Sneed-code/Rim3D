@@ -92,7 +92,7 @@ COLONY_API const char* partBaseDef(Part part);
 // Hit points (docs/design/shop-row.md "Hit points"): wall-like pieces are the game's Wall (300) and doors its Door
 // (160), times the stuff factor of their walls (limestone-like rendered block, 0.8); set dressing uses the preset
 // kits' per-material numbers (preset-buildings.md: steel 150, timber 100, glass 60).
-struct HitPoints {
+struct PieceHp {
     float wall = 300.0f;
     float door = 160.0f;
     float stuffFactor = 0.8f;
@@ -102,7 +102,7 @@ struct HitPoints {
     float plastic = 60.0f;
     float fabric = 60.0f;
 };
-COLONY_API float partHitPoints(Part part, const HitPoints& hp = HitPoints{});
+COLONY_API float partHitPoints(Part part, const PieceHp& hp = PieceHp{});
 
 struct Piece {
     Part part = Part::Wall;

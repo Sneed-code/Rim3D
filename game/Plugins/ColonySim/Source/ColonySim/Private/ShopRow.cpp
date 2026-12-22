@@ -189,7 +189,7 @@ std::string meshName(Part part, int variant) {
     return s;
 }
 
-float partHitPoints(Part part, const HitPoints& hp) {
+float partHitPoints(Part part, const PieceHp& hp) {
     const std::string base = partBaseDef(part);
     switch (partMaterial(part)) {
         case Material::Block:
