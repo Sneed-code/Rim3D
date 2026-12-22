@@ -1,0 +1,67 @@
+[
+  {
+    "defName": "RoboticsBasic",
+    "label": "robotics",
+    "description": "Build a robotics facility and the first machines that guard on their own: a tracked gun robot and a small gun drone. They hold a post and shoot. They do no work.",
+    "techLevel": "Industrial",
+    "baseCost": 1200,
+    "prerequisites": [
+      "GunTurrets",
+      "Machining",
+      "Microelectronics"
+    ],
+    "benchTier": 1,
+    "unlocks": {
+      "Things": [],
+      "Recipes": [
+        "MakeRobotPicket",
+        "MakeDroneMagpie"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  },
+  {
+    "defName": "RoboticsGunship",
+    "label": "gunship drones",
+    "description": "Build the buzzard, a crewless gunship with a rotary gun and rockets.",
+    "techLevel": "Industrial",
+    "baseCost": 2400,
+    "prerequisites": [
+      "RoboticsBasic",
+      "AutocannonTurret"
+    ],
+    "benchTier": 2,
+    "unlocks": {
+      "Recipes": [
+        "MakeDroneBuzzard"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  },
+  {
+    "defName": "RoboticsSpacer",
+    "label": "advanced robotics",
+    "description": "Build guard machines around charge weapons: the akrite on its wheeled legs and the halcyon on its lift rings.",
+    "techLevel": "Spacer",
+    "baseCost": 3500,
+    "prerequisites": [
+      "RoboticsBasic",
+      "PulseChargedMunitions"
+    ],
+    "benchTier": 2,
+    "requiredFacility": "MultiAnalyzer",
+    "unlocks": {
+      "Recipes": [
+        "MakeRobotAkrite",
+        "MakeDroneHalcyon"
+      ]
+    },
+    "ours": [
+      "the whole project (sneed 2026-12-22, robots.md): RimWorld has no guard robots; cost between its gun turrets and autocannon turret research"
+    ]
+  }
+]
