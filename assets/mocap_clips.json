@@ -1188,6 +1188,28 @@
      }
     }
    ]
+  },
+  {
+   "video": "omni_76_hand_over",
+   "name": "HandOver",
+   "pieces": [
+    {
+     "name": "HandOver",
+     "from": 0.3,
+     "to": 8.8
+    }
+   ]
+  },
+  {
+   "video": "omni_77_train_animal",
+   "name": "TrainAnimal",
+   "pieces": [
+    {
+     "name": "TrainAnimal",
+     "from": 0.3,
+     "to": 9.2
+    }
+   ]
   }
  ]
 }

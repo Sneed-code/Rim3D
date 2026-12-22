@@ -1420,6 +1420,13 @@
       "loop": false,
       "comment": "Gets up off a bedroll or the ground. Cut by tools/mocap/game_prep.py from GetUpFromBed 0.0-3.3 s.",
       "source": "project files Mocap/clean/FloorGetUp/FloorGetUp.fbx"
+    },
+    {
+      "name": "TrainAnimal",
+      "fbx": "game/Saved/Mocap/TrainAnimal/TrainAnimal.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_77_train_animal, 8.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/TrainAnimal/TrainAnimal.fbx"
     }
   ],
   "sets": [
