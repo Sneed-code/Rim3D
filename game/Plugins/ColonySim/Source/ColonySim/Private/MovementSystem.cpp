@@ -3,6 +3,7 @@
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/BodyMotion.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
@@ -36,7 +37,9 @@ Entity moveSolidOwner(const Map& map, CellPos c) {
             return on;
         }
     }
-    return map.solids().plate(plates.front()).building;
+    // A city's shapes are all one owner's: going to a stall must not open every wall of the town.
+    const Entity owner = map.solids().plate(plates.front()).building;
+    return owner == kCitySolids ? kNoEntity : owner;
 }
 }  // namespace
 

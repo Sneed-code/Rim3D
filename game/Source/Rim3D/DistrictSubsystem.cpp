@@ -1,5 +1,8 @@
 #include "DistrictSubsystem.h"
 
+#include "SimSubsystem.h"
+#include "SkySubsystem.h"
+
 #include "Camera/PlayerCameraManager.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -16,6 +19,8 @@
 #include "Misc/Paths.h"
 
 #include "ColonySim/CityDistrict.h"
+#include "ColonySim/CityGround.h"
+#include "ColonySim/Sim.h"
 
 #include <string>
 
@@ -28,6 +33,7 @@ namespace
 	const TCHAR* const DistrictPlants = TEXT("/Game/Rim3D/Generated/Plants");
 	constexpr int32 DistrictCableParts = 8;
 	constexpr int32 DistrictDataFloats = 3;
+	constexpr double DistrictLiftCm = 3.0;  // its paving lies this much over the map's own ground, which would show through
 
 	template <typename T>
 	T* DistrictLoad(const TCHAR* Folder, const FString& Name)
@@ -67,6 +73,35 @@ void UDistrictSubsystem::Hide()
 	Lamps.Reset();
 	Stats = FDistrictStats();
 	SinceLamps = 1.0f;
+	CityTile = -1;
+	CityQuality = -1;
+}
+
+void UDistrictSubsystem::FollowMap()
+{
+	const USimSubsystem* const Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
+	const colony::Sim* const Viewed = Bridge ? Bridge->GetSim() : nullptr;
+	const colony::CityGround* const City = Viewed ? Viewed->city() : nullptr;
+	if (!City)
+	{
+		if (CityTile >= 0)
+		{
+			Hide();
+		}
+		return;
+	}
+	const USkySubsystem* const Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+	const int32 Quality = FMath::Clamp(Sky ? Sky->GetQualityLevel() : 2, 0, 3);
+	const int32 Tile = Bridge->GetViewedTile();
+	if (Tile == CityTile && Quality == CityQuality)
+	{
+		return;
+	}
+	// The scene's focus is the middle of the map (colony::stampCity).
+	const float Middle = Viewed->map().width() * 0.5f;
+	Show(UTF8_TO_TCHAR(City->scene.c_str()), Bridge->SimToWorld(Middle, Middle, 0) + FVector(0.0, 0.0, DistrictLiftCm), Quality);
+	CityTile = Tile;  // after Show, which forgets them; also when it failed, so that it isn't tried every frame
+	CityQuality = Quality;
 }
 
 UMaterialInterface* UDistrictSubsystem::Grounded(UMaterialInterface* Material, float GroundZ)
@@ -212,7 +247,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 				const FVector B((R.points[I].x - Rules.focus.x) * 100.0, (R.points[I].y - Rules.focus.y) * 100.0, 0.0);
 				const double Length = FVector::Dist(A, B) + (bPaved ? 0.0 : R.width * 100.0);  // asphalt runs on round its corners
 				FVector Middle = (A + B) * 0.5;
-				Middle.Z = 0.1 + 0.03 * R.order + (bPaved ? 3.0 : 0.0);
+				Middle.Z = 0.1 + 0.03 * R.order + (bPaved ? 1.5 : 0.0);
 				(bPaved ? Paved : Asphalt).Emplace(FQuat(FVector::ZAxisVector, FMath::Atan2(B.Y - A.Y, B.X - A.X)), Middle, FVector(Length / 100.0, R.width, 1.0));
 			}
 		}
@@ -303,6 +338,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 void UDistrictSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	FollowMap();
 	SinceLamps += DeltaTime;
 	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
 	if (SinceLamps < 0.5f || Lights.IsEmpty() || !Player || !Player->PlayerCameraManager)

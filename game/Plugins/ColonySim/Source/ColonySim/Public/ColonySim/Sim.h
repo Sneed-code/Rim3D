@@ -33,6 +33,7 @@ class Gas;
 class Flood;
 class ApparelSystem;
 class Construction;
+struct CityGround;
 class DefDatabase;
 class ArtillerySystem;
 class DefenseSystem;
@@ -637,6 +638,10 @@ public:
     // linking the map's goodwill to its own); nothing to do on a tile without a settlement. False only for a sim that is
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
+    // The city district this map is the ground of (CityGround.h); null on every other map.
+    const CityGround* city() const { return city_.get(); }
+    // What a tile is called: its settlement (the big city: Thalassa), else its biome.
+    std::string placeName(int tile) const;
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
@@ -779,7 +784,6 @@ private:
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();
     void landFlight(PodFlight& flight);
-    std::string placeName(int tile) const;
     void pruneDesignations();
     void startScenario();
     // A scenario's `landingClearRadiusM` (docs/design/new-game.md): moves the landing to the spot with the fewest trees
@@ -920,6 +924,7 @@ private:
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
+    std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats

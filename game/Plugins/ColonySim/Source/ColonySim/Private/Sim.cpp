@@ -6,6 +6,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/TransportPods.h"
 
 #include "ColonySim/Animals.h"
@@ -338,6 +339,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             setupErrors_.push_back("world: tile " + std::to_string(settings_.world.startTile) + " can't start a colony");
         }
     }
+    // The big city's tile, when its map was made as one (flat): the district's ground, before anything stands on it.
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && cityTile(*world_, *defs_) == site_->tile) {
+        city_ = std::make_unique<CityGround>();
+        std::string why;
+        if (!stampCity(*defs_, map_, *city_, why)) {
+            city_.reset();
+            setupErrors_.push_back("city: " + why);
+        }
+        for (int i = 0; i < map_.width() * map_.height(); ++i) {
+            plants_->remove(map_.cellAt(i));
+        }
+    }
     things_->setEventLog(&events_);
     health_->setEventLog(&events_);
     // Wall climbing (docs/design/climbing.md): the outside face of a full-height wall under an upper floor.
@@ -606,6 +619,17 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     prisoners_->setRooms(rooms_.get());
     trade_ = std::make_unique<TradeSystem>(*things_, map_, *combat_, *fighters_, *health_, *jobs_, *raids_, *defs_, time_, rng_, settings.seed);
     trade_->setEventLog(&events_);
+    if (city_) {  // its people keep to the crowd places round the square
+        std::vector<CellPos> places;
+        for (const CrowdPlace& p : city_->places) {
+            const int dx = p.cell.x - city_->arrival.x;
+            const int dy = p.cell.y - city_->arrival.y;
+            if (dx * dx + dy * dy <= TradeSystem::kCrowdRangeM * TradeSystem::kCrowdRangeM) {
+                places.push_back(p.cell);
+            }
+        }
+        trade_->setCrowdPlaces(std::move(places));
+    }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
     trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, "Baseline"); });

@@ -17,7 +17,9 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   `tools/citygen/district/`, see its README; they live only in the cloud container until copied) and the plant library's art
   step (branch zpm2gg) for palms, vines and shrubs. Without those plants the smoke fails with their names.
 - Only the PC can prove: that it compiles, the look of the materials, lamp brightness (first guess), frame rate per setting.
-- Not done: districts inside a colony map with walkable ground, live pawns in the crowd places, shop signs and water in the
-  Unreal view.
+- **Walkable since 2026-12-22**: one coastal town of every world is Thalassa, its map is this district (`CityGround.h`, rules doc "On a
+  tile's map"), with 60 living people round the square. Developer travel (branch dugvkj, merged in here) lands on the square. Tests:
+  `CityGroundTests.cpp`. PC smoke: `devtravel` has a new phase `devtravel_city`; the drawing over the map has never been run.
+- Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.

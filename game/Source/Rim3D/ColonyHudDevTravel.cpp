@@ -210,7 +210,7 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 			FDevTravelTown Town;
 			Town.Tile = S.tile;
 			Town.Tiles = DevTravelTiles(*World, From, S.tile);
-			Town.Name = UTF8_TO_TCHAR(S.name.c_str());
+			Town.Name = UTF8_TO_TCHAR(Colony->placeName(S.tile).c_str());
 			const colony::Def* Faction = Colony->defs().find("Factions", S.faction);
 			Town.About = FString::Printf(TEXT("%s, %s, %d tiles away"),
 				Faction ? *FString(UTF8_TO_TCHAR(Faction->label().c_str())) : *FString(UTF8_TO_TCHAR(S.faction.c_str())),

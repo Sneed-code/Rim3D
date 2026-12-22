@@ -36,7 +36,8 @@ struct FDistrictStats
  * meshes made by the DistrictArt commandlet, with real lamps only near the camera. The graphics setting (0 low .. 3 ultra)
  * says how much filling there is, how far each piece is seen and how many lamps are real.
  *
- * Only for looking at so far (Debug > City district): the colony maps do not hold districts yet.
+ * On the big city's tile (colony::CityGround, reached by developer travel) it draws itself over that map's ground while the
+ * map is viewed; Debug > City district shows a scene anywhere, to look at.
  */
 UCLASS()
 class RIM3D_API UDistrictSubsystem : public UTickableWorldSubsystem
@@ -51,7 +52,7 @@ public:
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
-	virtual bool IsTickable() const override { return Stage != nullptr; }
+	virtual bool IsTickable() const override { return !IsTemplate(); }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -66,6 +67,8 @@ private:
 
 	UInstancedStaticMeshComponent* AddKind(UStaticMesh* Mesh, float CullCm, bool bShadow, const TArray<FTransform>& Where, const TArray<float>& Data);
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
+	/** Shows the viewed map's city, and takes it away when another map is viewed. */
+	void FollowMap();
 
 	UPROPERTY()
 	TObjectPtr<AActor> Stage;
@@ -79,4 +82,7 @@ private:
 	TArray<FLamp> Lamps;
 	FDistrictStats Stats;
 	float SinceLamps = 1.0f;
+	/** The city drawn over a map: its tile (-1: none, or a scene shown by hand) and setting. */
+	int32 CityTile = -1;
+	int32 CityQuality = -1;
 };

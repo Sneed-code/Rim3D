@@ -4,10 +4,12 @@
 #include "SmokeTest.h"
 
 #include "ColonyHudSubsystem.h"
+#include "DistrictSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -25,6 +27,7 @@ namespace
 	{
 		int32 Friend = -1;
 		int32 Enemy = -1;
+		int32 City = -1;
 	};
 
 	int32 DevTravelSmokeTown(const colony::Sim& Sim, bool bHostile)
@@ -157,6 +160,25 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 	AddPhase(TEXT("devtravel_enemy"), [=]() { GoTo(TEXT("devtravel_enemy"), State->Enemy); }, 8.0f, 2.0f,
 		[=]() { CheckTown(TEXT("devtravel_enemy"), State->Enemy); });
 
+	// Thalassa: the district drawn over its map, seen by the main character on the square.
+	AddPhase(TEXT("devtravel_city"), [=, this]()
+	{
+		const colony::Sim* const Colony = Bridge()->GetColonySim();
+		State->City = colony::cityTile(*Colony->world(), Colony->defs());
+		GoTo(TEXT("devtravel_city"), State->City);
+	}, 15.0f, 4.0f, [=, this]()
+	{
+		CheckTown(TEXT("devtravel_city"), State->City);
+		const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+		if (!Bridge()->GetSim()->city() || !District || District->GetStats().Instances < 1000)
+		{
+			Fail(TEXT("devtravel_city: the city isn't drawn on its map"));
+			return;
+		}
+		const FDistrictStats& S = District->GetStats();
+		Notes.Add(FString::Printf(TEXT("devtravel_city: %d pieces, rules %.0f ms, drawing %.0f ms, %d models missing"), S.Instances, S.RulesMs, S.DrawMs, S.Missing.Num()));
+	});
+
 	// The travel page itself, for the picture.
 	AddPhase(TEXT("devtravel_menu"), [=]()
 	{
@@ -172,6 +194,13 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		Hud()->SetGameMenuOpen(false);
 	});
 
-	AddPhase(TEXT("devtravel_home"), [=]() { GoTo(TEXT("devtravel_home"), -1); }, 5.0f, 1.5f,
-		[=]() { CheckWalking(TEXT("devtravel_home"), -1); });
+	AddPhase(TEXT("devtravel_home"), [=]() { GoTo(TEXT("devtravel_home"), -1); }, 5.0f, 1.5f, [=, this]()
+	{
+		CheckWalking(TEXT("devtravel_home"), -1);
+		const UDistrictSubsystem* const District = GetWorld()->GetSubsystem<UDistrictSubsystem>();
+		if (District && District->GetStats().Instances > 0)
+		{
+			Fail(TEXT("devtravel_home: the city is still drawn at home"));
+		}
+	});
 }
