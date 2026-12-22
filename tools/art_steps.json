@@ -517,6 +517,15 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
+      "name": "imperial-art",
+      "what": "The imperial cruiser: hull pieces, guns, rooms and engine fire with their worn metal materials",
+      "inputs": ["data/ships/imperial_cruiser.json"],
+      "raw": ["{codex}/ImperialShip"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Imperial"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ImperialShip", "-nullrhi"]}]
+    },
+    {
       "name": "wet-look",
       "what": "Rain makes everything wet (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",

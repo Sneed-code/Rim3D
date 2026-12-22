@@ -258,6 +258,57 @@ ShipShot ShipBattery::shotAt(size_t gun, size_t barrel, double yaw, double pitch
     return shot;
 }
 
+ShipPoint ShipFrame::point(const ShipPoint& p) const {
+    return {at.x + turn[0][0] * p.x + turn[0][1] * p.y + turn[0][2] * p.z, at.y + turn[1][0] * p.x + turn[1][1] * p.y + turn[1][2] * p.z,
+            at.z + turn[2][0] * p.x + turn[2][1] * p.y + turn[2][2] * p.z};
+}
+
+ShipFrame ShipBattery::frameOf(size_t gun, ShipGunPiece piece, size_t barrel) const {
+    const ShipGunMount& m = mounts_[gun];
+    const ShipGunKind& k = kinds_[m.kind];
+    const ShipGunState& s = states_[gun];
+    // The same steps as shotAt, from the piece's own frame out to the ship's.
+    const auto place = [&](ShipPoint p, bool pivots) {
+        if (piece == ShipGunPiece::Barrel) {
+            p.y += pivots ? s.barrels[barrel].recoil : 0.0;
+        }
+        if (piece == ShipGunPiece::Barrel || piece == ShipGunPiece::Pitch) {
+            p = shipGunPitched(p, s.pitch);
+            p = pivots ? shipGunAdd(p, k.pitchPivot) : p;
+        }
+        if (piece != ShipGunPiece::Base) {
+            p = shipGunYawed(p, s.yaw);
+            p = pivots ? shipGunAdd(p, k.yawPivot) : p;
+        }
+        return shipGunTimes(shipGunToShip(m, p), m.size);
+    };
+    ShipFrame out;
+    const ShipPoint axes[3] = {place({1.0, 0.0, 0.0}, false), place({0.0, 1.0, 0.0}, false), place({0.0, 0.0, 1.0}, false)};
+    for (int a = 0; a < 3; ++a) {
+        out.turn[0][a] = axes[a].x;
+        out.turn[1][a] = axes[a].y;
+        out.turn[2][a] = axes[a].z;
+    }
+    out.at = shipGunAdd(m.at, place({}, true));
+    return out;
+}
+
+ShipFrame ShipBattery::partFrame(size_t index) const {
+    const ShipPart& p = parts_[index];
+    ShipFrame out;
+    out.at = p.at;
+    for (int row = 0; row < 3; ++row) {
+        for (int column = 0; column < 3; ++column) {
+            out.turn[row][column] = p.turn[row][column] * (p.mirror && column == 0 ? -p.size : p.size);
+        }
+    }
+    return out;
+}
+
+ShipPoint ShipBattery::partMiddle(size_t index) const {
+    return partFrame(index).point(shipGunTimes(shipGunAdd(parts_[index].lo, parts_[index].hi), 0.5));
+}
+
 bool ShipBattery::solve(size_t gun, const ShipTarget& target, double& yaw, double& pitch) const {
     const ShipGunMount& m = mounts_[gun];
     const ShipGunKind& k = kinds_[m.kind];

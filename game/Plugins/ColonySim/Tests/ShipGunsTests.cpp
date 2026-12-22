@@ -261,3 +261,41 @@ TEST_CASE("ship guns: ceasing fire swings the gun home and stops it") {
         CHECK(b.recoil == doctest::Approx(0.0));
     }
 }
+
+TEST_CASE("ship guns: the drawn pieces of a gun meet where its shell leaves") {
+    ShipGunsWorld w;
+    ShipTarget target;
+    target.at = {150.0, 40.0, 60.0};
+    for (int i = 0; i < 90; ++i) {
+        w.battery.engage({target});
+        w.battery.step();
+    }
+    int turned = 0;
+    for (size_t g = 0; g < w.battery.gunCount(); ++g) {
+        const ShipGunState& s = w.battery.state(g);
+        turned += std::fabs(s.yaw) > 1.0 ? 1 : 0;
+        const ShipFrame base = w.battery.frameOf(g, ShipGunPiece::Base);
+        CHECK(base.at.x == doctest::Approx(w.battery.mount(g).at.x));
+        for (size_t b = 0; b < s.barrels.size(); ++b) {
+            const ShipShot shot = w.battery.shotAt(g, b, s.yaw, s.pitch);
+            ShipPoint muzzle = w.battery.kindOf(g).muzzles[b];
+            muzzle.y -= s.barrels[b].recoil;  // slid home again
+            const ShipPoint tip = w.battery.frameOf(g, ShipGunPiece::Barrel, b).point(muzzle);
+            CHECK(std::hypot(tip.x - shot.from.x, tip.y - shot.from.y, tip.z - shot.from.z) < 1e-6);
+            const ShipFrame pitch = w.battery.frameOf(g, ShipGunPiece::Pitch);
+            const double size = w.battery.mount(g).size;
+            CHECK(std::fabs(-pitch.turn[0][1] / size - shot.direction.x) < 1e-9);
+            CHECK(std::fabs(-pitch.turn[2][1] / size - shot.direction.z) < 1e-9);
+        }
+    }
+    CHECK(turned > 5);
+    for (size_t p = 0; p < w.battery.partCount(); ++p) {
+        const ShipPoint middle = w.battery.partMiddle(p);
+        ShipPoint way{middle.x, 0.0, 0.0};
+        way.x = middle.x < 0.0 ? 1.0 : -1.0;
+        CHECK(std::fabs(middle.x) < 32.0);
+        // A short shot that starts beside the middle meets this part or one it touches.
+        const ShipHit hit = w.battery.shootAt({middle.x - way.x * 0.01, middle.y, middle.z}, way, 0.02, 0.0);
+        CHECK(hit.what != ShipHit::What::Nothing);
+    }
+}

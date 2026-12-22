@@ -138,6 +138,7 @@ private:
 	void BuildFeelPhases();         // SmokeTestFeel.cpp
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
+	void BuildImperialPhases();     // SmokeTestImperial.cpp (the imperial cruiser: looks, engines, guns, parts shot off, rooms)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp

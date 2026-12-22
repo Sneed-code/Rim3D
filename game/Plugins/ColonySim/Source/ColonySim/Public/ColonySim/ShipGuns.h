@@ -96,6 +96,16 @@ struct ShipPart {
     bool broken() const { return health <= 0.0; }
 };
 
+// Where a model stands in the ship: its own point p is at `at` + `turn` p. Size and mirroring are inside `turn`.
+struct COLONY_API ShipFrame {
+    double turn[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    ShipPoint at;
+    ShipPoint point(const ShipPoint& p) const;
+};
+
+// The pieces a gun's model comes in, each turning on the one before. A gun without a turning mount has only Base and Barrel.
+enum class ShipGunPiece { Base, Yaw, Pitch, Barrel };
+
 // What a shot at the ship met first.
 struct ShipHit {
     enum class What { Nothing, Hull, Part };
@@ -118,6 +128,9 @@ public:
     // Where the shell leaves and which way, for a gun turned to `yaw` and `pitch`.
     ShipShot shotAt(size_t gun, size_t barrel, double yaw, double pitch) const;
 
+    // Where a piece of the gun's model stands right now, barrels slid back by their recoil.
+    ShipFrame frameOf(size_t gun, ShipGunPiece piece, size_t barrel = 0) const;
+
     // True when the gun could hit this target after turning: inside its limits and range, hull not in the way.
     bool canHit(size_t gun, const ShipTarget& target) const;
 
@@ -128,6 +141,9 @@ public:
 
     size_t partCount() const { return parts_.size(); }
     const ShipPart& part(size_t index) const { return parts_[index]; }
+    // Where the part's own model stands (a gun's: its Base), and the middle of the part.
+    ShipFrame partFrame(size_t index) const;
+    ShipPoint partMiddle(size_t index) const;
     // A shot at the ship: hurts the first loose part in its way, or stops at the hull.
     ShipHit shootAt(const ShipPoint& from, const ShipPoint& direction, double length, double damage);
     // A blast hurts every part it reaches. Returns the parts it took off.
