@@ -1,4 +1,4 @@
-#include "HighwayGen.h"
+#include "HighwayMesh.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -30,7 +30,7 @@ colony::highways::InterchangeKind hwGenCliParseMode(const std::string &mode) {
 void hwGenCliUsage() {
     std::cerr << "Usage: highway_cli [--mode diamond|parclo|trumpet|stacked|ringway | --tile <astra_tile.json>]\n"
               << "                   [--assets <assets_dir>] [--district HA] [--seed 6650] [--hour 20]\n"
-              << "                   [--out <out.json>] [--fixtures-out <fixtures.json>]\n";
+              << "                   [--out <out.json>] [--fixtures-out <fixtures.json>] [--mesh-out <mesh.json>]\n";
 }
 
 }  // namespace
@@ -42,6 +42,7 @@ int main(int argc, char **argv) {
     std::string district = "HA";
     std::string outPath;
     std::string fixturesOutPath;
+    std::string meshOutPath;
     std::uint64_t seed = 6650ULL;
     int hour = 20;
 
@@ -69,6 +70,8 @@ int main(int argc, char **argv) {
             outPath = nextVal();
         } else if (arg == "--fixtures-out") {
             fixturesOutPath = nextVal();
+        } else if (arg == "--mesh-out") {
+            meshOutPath = nextVal();
         } else if (arg == "--help" || arg == "-h") {
             hwGenCliUsage();
             return 0;
@@ -117,6 +120,17 @@ int main(int argc, char **argv) {
             return 1;
         }
         ff << colony::highways::highwayPiecesToAstraFixtures(output).dump(2) << '\n';
+    }
+
+    if (!meshOutPath.empty()) {
+        std::ofstream mf(meshOutPath);
+        if (!mf) {
+            std::cerr << "Cannot write mesh output: " << meshOutPath << "\n";
+            return 1;
+        }
+        colony::highways::Json meshJson;
+        meshJson["meshes"] = colony::highways::routeMeshesToJson(colony::highways::buildRouteMeshes(output, rules));
+        mf << meshJson.dump() << '\n';
     }
 
     const auto &s = output.stats;

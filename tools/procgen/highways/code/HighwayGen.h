@@ -126,7 +126,7 @@ struct RouteStation {
     double deckZ = 12.0;
     double yawDeg = 0.0;
     double pitchDeg = 0.0;
-    double rollDeg = 0.0;
+    double rollDeg = 0.0;  // positive lifts the left edge
     double chainageM = 0.0;
     double curvatureInvR = 0.0;
     double widthM = 18.0;
@@ -311,10 +311,14 @@ struct HighwayRules {
     double level3FlyoverHeightM = 25.0;
     double maxMainlineGrade = 0.04;
     double nominalRampGrade = 0.055;
-    double maxRampGrade = 0.06;
+    double maxRampGrade = 0.07;
     double minRampGrade = 0.035;
     double verticalCurveLengthM = 24.0;
     double maxSuperelevation = 0.06;
+    double rampSplitLengthM = 44.0;    // a ramp stays level this long while it slides clear of the main road
+    double rampSplitLateralM = 4.6;
+    double loopSplitLengthM = 16.0;
+    double superelevationRatePerM = 0.0015;  // 6% of bank takes 40 m to build up
     double normalCrownCrossfall = 0.02;
     double sideFrictionFactor = 0.14;
     double comfortLateralAccel = 0.08;
@@ -362,6 +366,7 @@ struct HighwayRules {
     double ringwayRampLateralOffsetM = 22.0;
 
     // Under-deck rules
+    double marketStallPitchM = 5.2;
     double minHeadroomForMarketM = 5.2;
     double minHeadroomForShelterM = 3.4;
     double pedestrianSpineWidthM = 3.4;
@@ -590,6 +595,13 @@ double computeSuperelevation(double speedKmh,
                              double curvatureInvR,
                              double maxSuperelevation,
                              double comfortLateralAccel);
+
+// True if the point lies on that route's road surface, at least `inset` metres inside its edges. Where this holds for
+// another route's parapet, the parapet must open: the two roads run into each other there.
+bool pointOnDeck(const HighwayRouteInput &route, double x, double y, double z, double inset);
+
+// True if the route's road passes under the point (margin widens it), so nothing standing there may reach the ground.
+bool deckBelow(const HighwayRouteInput &route, double x, double y, double z, double margin);
 
 // Standalone generation from plain structs.
 HighwayOutput generateHighways(const HighwaySceneInput &input,

@@ -19,16 +19,19 @@ $(BUILD_DIR):
 $(BUILD_DIR)/HighwayGen.o: HighwayGen.cpp HighwayGen.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/highway_cli.o: highway_cli.cpp HighwayGen.h | $(BUILD_DIR)
+$(BUILD_DIR)/HighwayMesh.o: HighwayMesh.cpp HighwayMesh.h HighwayGen.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/tests.o: tests.cpp HighwayGen.h | $(BUILD_DIR)
+$(BUILD_DIR)/highway_cli.o: highway_cli.cpp HighwayMesh.h HighwayGen.h | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/tests.o: tests.cpp HighwayMesh.h HighwayGen.h | $(BUILD_DIR)
 	$(CXX) $(TEST_CXXFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/highway_cli: $(BUILD_DIR)/highway_cli.o $(BUILD_DIR)/HighwayGen.o
+$(BUILD_DIR)/highway_cli: $(BUILD_DIR)/highway_cli.o $(BUILD_DIR)/HighwayGen.o $(BUILD_DIR)/HighwayMesh.o
 	$(CXX) $^ -o $@
 
-$(BUILD_DIR)/tests: $(BUILD_DIR)/tests.o $(BUILD_DIR)/HighwayGen.o
+$(BUILD_DIR)/tests: $(BUILD_DIR)/tests.o $(BUILD_DIR)/HighwayGen.o $(BUILD_DIR)/HighwayMesh.o
 	$(CXX) $^ -o $@
 
 test: $(BUILD_DIR)/tests

@@ -34,10 +34,14 @@
     "level1DeckHeightM": 12.0,
     "northBridgeDeckHeightM": 14.0,
     "level2FlyoverHeightM": 18.5,
-    "level3FlyoverHeightM": 25.0,
+    "level3FlyoverHeightM": 25.8,
     "maxMainlineGrade": 0.04,
     "nominalRampGrade": 0.055,
-    "maxRampGrade": 0.06,
+    "maxRampGrade": 0.07,
+    "rampSplitLengthM": 44.0,
+    "rampSplitLateralM": 4.6,
+    "loopSplitLengthM": 16.0,
+    "superelevationRatePerM": 0.0015,
     "minRampGrade": 0.035,
     "verticalCurveLengthM": 24.0,
     "maxSuperelevation": 0.06,
@@ -313,7 +317,7 @@
   },
   "interchanges": {
     "Diamond": {
-      "rampLengthM": 216.0,
+      "rampLengthM": 254.0,
       "rampGrade": 0.055,
       "mainlineHeightM": 12.0,
       "lateralOffsetM": 24.0,
@@ -326,7 +330,7 @@
       "loopRadiusM": 44.0,
       "loopArcDeg": 270.0,
       "loopGrade": 0.055,
-      "outerRampLengthM": 224.0,
+      "outerRampLengthM": 268.0,
       "mainlineHeightM": 12.0,
       "loopSection": "LoopRamp",
       "outerSection": "Ramp",
@@ -334,21 +338,21 @@
     },
     "Trumpet": {
       "loopRadiusM": 46.0,
-      "loopArcDeg": 245.0,
+      "loopArcDeg": 270.0,
       "directionalRadiusM": 145.0,
       "mainlineHeightM": 12.0,
       "flyoverHeightM": 18.5,
       "loopSection": "LoopRamp",
       "directionalSection": "Flyover",
-      "outerRampLengthM": 216.0
+      "outerRampLengthM": 254.0
     },
     "Stacked": {
       "level1HeightM": 12.0,
       "level2HeightM": 18.5,
-      "level3HeightM": 25.0,
-      "connectorRadiusM": 150.0,
+      "level3HeightM": 25.8,
+      "connectorRadiusM": 185.0,
       "connectorSection": "Flyover",
-      "outerRampLengthM": 224.0,
+      "outerRampLengthM": 268.0,
       "rampGrade": 0.055
     },
     "Ringway": {
@@ -357,12 +361,13 @@
       "deckHeightM": 12.0,
       "mainSection": "Ringway",
       "rampSection": "Ramp",
-      "rampLengthM": 216.0,
+      "rampLengthM": 254.0,
       "rampIntervalDeg": 90.0,
       "rampLateralOffsetM": 22.0
     }
   },
   "underDeck": {
+    "marketStallPitchM": 5.2,
     "minHeadroomForMarketM": 5.2,
     "minHeadroomForShelterM": 3.4,
     "pedestrianSpineWidthM": 3.4,

@@ -86,7 +86,7 @@ def surface(srf, wall):
         n.link(pos, sep.inputs[0])
         low = n.math("SUBTRACT", 1.0, n.ramp(n.math("ADD", sep.outputs[2], n.math("MULTIPLY", n.noise(2.0, 6, pos), 0.6)), 0.25, 1.1))
         grime = n.math("ADD", n.math("MULTIPLY", grime, 0.6), n.math("MULTIPLY", low, 0.25 + 0.5 * old), clamp=True)
-    col = n.mix(grime, col, n.mix(1.0, col, (0.34, 0.27, 0.18), "MULTIPLY"))
+    col = n.mix(grime, col, n.mix(1.0, col, (0.46, 0.39, 0.29), "MULTIPLY"))
     p = n.new("ShaderNodeBsdfPrincipled")
     n.link(col, p.inputs["Base Color"])
     if "Roughness" in maps:
@@ -627,8 +627,14 @@ for p in P["pieces"]:
                 k = size / max(A.dims(me))
                 o = A.place(me, (r.gauss(0, 0.16 if not flat else 0.3), r.gauss(0, 0.1 if not flat else 0.3), 0), r.uniform(0, 360), k)
                 if flat and r.random() < 0.7:
-                    o.rotation_euler.x = math.pi / 2
-                    o.location.z = A.dims(me).y * k / 2
+                    d3 = A.dims(me)  # knocked over: the thinnest side ends up facing up
+                    thin = min(range(3), key=lambda a: d3[a])
+                    if thin == 0:
+                        o.rotation_euler.y = math.pi / 2
+                    elif thin == 1:
+                        o.rotation_euler.x = math.pi / 2
+                    if thin < 2:
+                        o.location.z = d3[thin] * k / 2
                 o.parent = root
         elif pr in PICKS and not (pr == "RoyalBed"):
             opts = PICKS[pr]
@@ -796,5 +802,5 @@ else:
     else:
         c = [float(v) for v in want.split(",")]
     A.camera(c[:3], c[3:6], c[6])
-A.auto_expose(float(os.environ.get("BRIGHT", "0.42")))
+A.auto_expose(float(os.environ.get("BRIGHT", "0.42")), tries=3)
 A.render(OUT)

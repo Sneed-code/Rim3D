@@ -1,7 +1,10 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 
-#include "HighwayGen.h"
+#include "HighwayMesh.h"
+
+#include <algorithm>
+#include <array>
 
 #include <cmath>
 #include <fstream>
@@ -364,4 +367,153 @@ TEST_CASE("Thalassa astra_tcr tile integration (B3, C3, C4) reuses CT_20/CT_21 a
                   << " maxVarShare=" << out.stats.maxSingleVariantShare
                   << " time=" << out.stats.elapsedMs << "ms\n";
     }
+}
+
+namespace {
+
+struct HwMeshTestTri {
+    std::array<double, 9> v{};
+    Vec3 normal;
+    Vec3 centre;
+};
+
+std::vector<HwMeshTestTri> hwMeshTestTris(const DeckMesh &m) {
+    std::vector<HwMeshTestTri> tris;
+    for (std::size_t k = 0U; k + 2U < m.indices.size(); k += 3U) {
+        HwMeshTestTri t;
+        for (std::size_t c = 0U; c < 9U; ++c) {
+            t.v[c] = static_cast<double>(m.positions[static_cast<std::size_t>(m.indices[k + c / 3U]) * 3U + c % 3U]);
+        }
+        const Vec3 e{t.v[3] - t.v[0], t.v[4] - t.v[1], t.v[5] - t.v[2]};
+        const Vec3 f{t.v[6] - t.v[0], t.v[7] - t.v[1], t.v[8] - t.v[2]};
+        t.normal = Vec3{e.y * f.z - e.z * f.y, e.z * f.x - e.x * f.z, e.x * f.y - e.y * f.x};
+        t.centre = Vec3{(t.v[0] + t.v[3] + t.v[6]) / 3.0, (t.v[1] + t.v[4] + t.v[7]) / 3.0,
+                        (t.v[2] + t.v[5] + t.v[8]) / 3.0};
+        tris.push_back(t);
+    }
+    return tris;
+}
+
+}  // namespace
+
+TEST_CASE("Bends lean inwards and ease into their banking") {
+    const HighwayRules rules = hwGenLoadTestRules();
+    int bends = 0;
+    for (const InterchangeKind kind : {InterchangeKind::PartialCloverleaf, InterchangeKind::Trumpet, InterchangeKind::Stacked}) {
+        const HighwayOutput out = generateHighways(buildInterchangeShowcaseScene(kind, rules, "HA"), rules, 6650ULL, 20);
+        for (const HighwayRouteInput &rt : out.resolvedRoutes) {
+            for (std::size_t k = 1U; k < rt.stations.size(); ++k) {
+                const RouteStation &a = rt.stations[k - 1U];
+                const RouteStation &b = rt.stations[k];
+                const double ds = std::hypot(b.x - a.x, b.y - a.y);
+                CHECK(std::abs(std::tan(b.rollDeg * 0.0174533) - std::tan(a.rollDeg * 0.0174533)) <=
+                      rules.superelevationRatePerM * ds * 1.02 + 1e-6);
+                // A left turn (positive curvature) needs its left edge low.
+                if (std::abs(b.curvatureInvR) > 1.0 / 160.0 && std::abs(b.rollDeg) > 1.0) {
+                    CHECK(b.rollDeg * b.curvatureInvR < 0.0);
+                    ++bends;
+                }
+            }
+        }
+    }
+    CHECK(bends > 20);
+}
+
+TEST_CASE("Swept decks are one continuous road that opens where ramps merge") {
+    const HighwayRules rules = hwGenLoadTestRules();
+    for (const InterchangeKind kind : {InterchangeKind::Diamond, InterchangeKind::PartialCloverleaf, InterchangeKind::Trumpet,
+                                       InterchangeKind::Stacked, InterchangeKind::Ringway}) {
+        CAPTURE(interchangeKindName(kind));
+        const HighwayOutput out = generateHighways(buildInterchangeShowcaseScene(kind, rules, "HA"), rules, 6650ULL, 20);
+        const std::vector<RouteMesh> meshes = buildRouteMeshes(out, rules);
+        REQUIRE(!meshes.empty());
+        int upsideDown = 0;
+        int blocked = 0;
+        int bad = 0;
+        std::size_t total = 0U;
+        for (const RouteMesh &m : meshes) {
+            CHECK(m.part(DeckMeshRole::Asphalt).triangleCount() > 0U);
+            for (const DeckMesh &part : m.parts) {
+                total += part.triangleCount();
+                for (const float v : part.positions) bad += std::isfinite(v) ? 0 : 1;
+            }
+            for (const DeckMeshRole up : {DeckMeshRole::Asphalt, DeckMeshRole::Paint, DeckMeshRole::Steel}) {
+                for (const HwMeshTestTri &t : hwMeshTestTris(m.part(up))) upsideDown += t.normal.z > 0.0 ? 0 : 1;
+            }
+            double soffit = 0.0;
+            for (const HwMeshTestTri &t : hwMeshTestTris(m.part(DeckMeshRole::Concrete))) soffit += t.normal.z;
+            CHECK(soffit < 0.0);  // the girder's skin faces down and out
+            double tops = 0.0;
+            for (const HwMeshTestTri &t : hwMeshTestTris(m.part(DeckMeshRole::Barrier))) {
+                tops += t.normal.z;
+                for (const HighwayRouteInput &rt : out.resolvedRoutes) {
+                    if (rt.id != m.routeId && rt.kind != RouteKind::Maglev &&
+                        pointOnDeck(rt, t.centre.x, t.centre.y, t.centre.z - 0.4, 1.6)) {
+                        ++blocked;
+                    }
+                }
+            }
+            CHECK(tops > 0.0);
+        }
+        CHECK(bad == 0);
+        CHECK(upsideDown == 0);
+        CHECK(blocked == 0);
+        CHECK(total < 120000U);
+    }
+}
+
+TEST_CASE("Lanes give traffic both directions, in driving order") {
+    const HighwayRules rules = hwGenLoadTestRules();
+    const HighwayOutput out =
+        generateHighways(buildInterchangeShowcaseScene(InterchangeKind::Diamond, rules, "HA"), rules, 6650ULL, 20);
+    int forward = 0;
+    int back = 0;
+    for (const HighwayLane &lane : buildLanes(out, rules)) {
+        REQUIRE(lane.points.size() >= 2U);
+        (lane.forward ? forward : back) += 1;
+        bool onRoad = false;
+        for (const HighwayRouteInput &rt : out.resolvedRoutes) {
+            const Vec3 &mid = lane.points[lane.points.size() / 2U];
+            onRoad = onRoad || (rt.id == lane.routeId && pointOnDeck(rt, mid.x, mid.y, mid.z, 1.0));
+        }
+        CHECK(onRoad);
+    }
+    CHECK(forward > back);  // ramps are one way
+    CHECK(back >= 2);
+}
+
+TEST_CASE("Losing a pier drops the two spans it carried and nothing further") {
+    const HighwayRules rules = hwGenLoadTestRules();
+    const HighwayOutput out =
+        generateHighways(buildInterchangeShowcaseScene(InterchangeKind::Diamond, rules, "HA"), rules, 6650ULL, 20);
+    int tried = 0;
+    for (const HighwayPieceInstance &p : out.pieces) {
+        if (p.kind != PieceKind::Pier) continue;
+        ++tried;
+        const std::vector<int> down = collapseWithPier(out, p.index);
+        CHECK(std::find(down.begin(), down.end(), p.index) != down.end());
+        CHECK(down.size() > 1U);
+        for (const int i : down) {
+            const HighwayPieceInstance &q = out.pieces[static_cast<std::size_t>(i)];
+            CHECK(q.routeId == p.routeId);
+            CHECK(std::abs(q.chainageM - p.chainageM) <= 48.0);
+        }
+    }
+    CHECK(tried > 5);
+    CHECK(collapseWithPier(out, -1).empty());
+}
+
+TEST_CASE("Night markets are rows of stalls, not lone tables") {
+    const HighwayRules rules = hwGenLoadTestRules();
+    const HighwayOutput out =
+        generateHighways(buildInterchangeShowcaseScene(InterchangeKind::Diamond, rules, "HA"), rules, 6650ULL, 20);
+    int stalls = 0;
+    for (const HighwayPropInstance &p : out.props) {
+        if (p.bayKind == "NightMarket" &&
+            (p.propId == "UR_Counter" || p.propId == "CT_P_NoodleBar" || p.propId == "CT_P_FoodCart")) {
+            ++stalls;
+        }
+    }
+    REQUIRE(out.stats.underDeckMarketBays > 0);
+    CHECK(stalls >= out.stats.underDeckMarketBays * 6);
 }

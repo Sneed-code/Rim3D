@@ -325,12 +325,23 @@ void hwGenComputeStationKinematics(HighwayRouteInput &route,
             route.stations[idx].curvatureInvR = invR;
             const double sup = computeSuperelevation(
                 speed, invR, spd.maxSuperelevation, rules.comfortLateralAccel);
-            route.stations[idx].rollDeg = std::atan(sup) * kHwGenRadToDeg;
+            route.stations[idx].rollDeg = -std::atan(sup) * kHwGenRadToDeg;  // roll lifts the left edge
         } else {
             route.stations[idx].curvatureInvR = 0.0;
             route.stations[idx].rollDeg = 0.0;
         }
     }
+    // Banking eases in and out along the road instead of snapping between two stations.
+    const double rate = std::atan(rules.superelevationRatePerM) * kHwGenRadToDeg;
+    const std::size_t laps = route.closedLoop ? 2U : 1U;
+    const auto ease = [&](std::size_t from, std::size_t to) {
+        const RouteStation &a = route.stations[from];
+        RouteStation &b = route.stations[to];
+        const double room = rate * std::hypot(b.x - a.x, b.y - a.y);
+        b.rollDeg = hwGenClamp(b.rollDeg, a.rollDeg - room, a.rollDeg + room);
+    };
+    for (std::size_t k = 1U; k < n * laps; ++k) ease((k - 1U) % n, k % n);
+    for (std::size_t k = n * laps - 1U; k > 0U; --k) ease(k % n, (k - 1U) % n);
 }
 
 HighwayRouteInput hwGenSampleLineRoute(const std::string &id,
@@ -389,6 +400,15 @@ HighwayRouteInput hwGenSampleLineRoute(const std::string &id,
 }
 
 // Build a smooth descending/ascending ramp polyline with enforced <= maxRampGrade and street touchdown.
+// Same profile, but level for `holdStart` and `holdEnd` metres. Two roads that share an edge must share a height:
+// nothing may climb or sink until it is clear of the road it leaves, or concrete would run through concrete.
+double hwGenHeldElevation(double s, double totalLen, double startZ, double endZ, double holdStart, double holdEnd,
+                          double vCurveLen) {
+    if (s <= holdStart) return startZ;
+    if (s >= totalLen - holdEnd) return endZ;
+    return hwGenRampElevation(s - holdStart, totalLen - holdStart - holdEnd, startZ, endZ, vCurveLen);
+}
+
 HighwayRouteInput hwGenBuildRampRoute(const std::string &id,
                                       const std::string &district,
                                       RouteKind kind,
@@ -398,7 +418,8 @@ HighwayRouteInput hwGenBuildRampRoute(const std::string &id,
                                       const HeightGrid &terrain,
                                       const std::vector<StreetSegmentInput> &streets,
                                       const HighwayRules &rules,
-                                      bool hasCheckpoint) {
+                                      bool hasCheckpoint,
+                                      Vec2 mainDir) {
     const CrossSectionRule &sec = hwGenSectionFor(rules, kind);
     // Optionally snap ramp foot slightly toward the nearest street centerline if within snap radius.
     Vec2 snappedFoot = footPt;
@@ -421,7 +442,8 @@ HighwayRouteInput hwGenBuildRampRoute(const std::string &id,
     const double dz = std::max(0.0, topDeckZ - footGroundZ);
     const double rawLen = std::hypot(snappedFoot.x - topPt.x, snappedFoot.y - topPt.y);
     // Ensure horizontal length is long enough that even with parabolic vertical curves, grade <= maxRampGrade.
-    const double minLenForGrade = (dz / std::max(0.02, rules.maxRampGrade * 0.94)) + rules.verticalCurveLengthM;
+    const double minLenForGrade = (dz / std::max(0.02, rules.maxRampGrade * 0.94)) + rules.verticalCurveLengthM +
+                                  rules.rampSplitLengthM;
     const double effLen = std::max(rawLen, minLenForGrade);
 
     Vec2 dir{1.0, 0.0};
@@ -436,12 +458,23 @@ HighwayRouteInput hwGenBuildRampRoute(const std::string &id,
     const int samples = std::max(8, static_cast<int>(std::ceil(effLen / rules.stationStepM)));
     pts.reserve(static_cast<std::size_t>(samples + 1));
     zs.reserve(static_cast<std::size_t>(samples + 1));
+    // Leave the main road first: slide sideways by the overlap within the split length, then run on to the foot.
+    const double along = (dir.x * mainDir.x + dir.y * mainDir.y) * effLen;
+    const Vec2 sideDir{dir.x * effLen - mainDir.x * along, dir.y * effLen - mainDir.y * along};
+    const double sideLen = std::hypot(sideDir.x, sideDir.y);
+    const Vec2 side = sideLen > 1e-6 ? Vec2{sideDir.x / sideLen, sideDir.y / sideLen} : Vec2{-dir.y, dir.x};
+    const double split = std::min(rules.rampSplitLateralM, sideLen);
     for (int i = 0; i <= samples; ++i) {
         const double s = effLen * static_cast<double>(i) / static_cast<double>(samples);
-        const Vec2 p{topPt.x + dir.x * s, topPt.y + dir.y * s};
-        const double z = hwGenRampElevation(s, effLen, topDeckZ, adjFootZ, rules.verticalCurveLengthM);
+        const double u = hwGenClamp(s / rules.rampSplitLengthM, 0.0, 1.0);
+        const double rest = hwGenClamp((s - rules.rampSplitLengthM * 0.5) /
+                                           std::max(1.0, effLen - rules.rampSplitLengthM * 0.5), 0.0, 1.0);
+        const double lat = split * u * u * (3.0 - 2.0 * u) + (sideLen - split) * rest * rest * (3.0 - 2.0 * rest);
+        const double fwd = along * s / effLen;
+        const Vec2 p{topPt.x + mainDir.x * fwd + side.x * lat, topPt.y + mainDir.y * fwd + side.y * lat};
         pts.push_back(p);
-        zs.push_back(z);
+        zs.push_back(hwGenHeldElevation(s, effLen, topDeckZ, adjFootZ, rules.rampSplitLengthM, 0.0,
+                                        rules.verticalCurveLengthM));
     }
 
     return hwGenSampleLineRoute(
@@ -459,7 +492,9 @@ HighwayRouteInput hwGenBuildArcRoute(const std::string &id,
                                      double startZ,
                                      double endZ,
                                      const HeightGrid &terrain,
-                                     const HighwayRules &rules) {
+                                     const HighwayRules &rules,
+                                     double holdStart = 0.0,
+                                     double holdEnd = 0.0) {
     const CrossSectionRule &sec = hwGenSectionFor(rules, kind);
     const DesignSpeedRule &spd = hwGenSpeedFor(rules, kind);
     const double safeRadius = std::max(radiusM, spd.minCurveRadiusM);
@@ -475,7 +510,7 @@ HighwayRouteInput hwGenBuildArcRoute(const std::string &id,
         const double angRad = (startAngleDeg + u * sweepDeg) * kHwGenDegToRad;
         pts.push_back(Vec2{arcCenter.x + safeRadius * std::cos(angRad),
                            arcCenter.y + safeRadius * std::sin(angRad)});
-        zs.push_back(hwGenRampElevation(u * arcLen, arcLen, startZ, endZ, rules.verticalCurveLengthM));
+        zs.push_back(hwGenHeldElevation(u * arcLen, arcLen, startZ, endZ, holdStart, holdEnd, rules.verticalCurveLengthM));
     }
     return hwGenSampleLineRoute(
         id, district, kind, sec.totalWidthM, rules.stationStepM, pts, zs, terrain, rules, false, false);
@@ -494,6 +529,7 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
     const CrossSectionRule &ringSec = hwGenSectionFor(rules, RouteKind::Ringway);
     const CrossSectionRule &flySec = hwGenSectionFor(rules, RouteKind::Flyover);
 
+    const auto heading = [&](double x, double y) { return hwGenRotateLocal(Vec2{x, y}, spec.yawDeg, Vec2{0.0, 0.0}); };
     auto makeStraight = [&](const std::string &rid,
                             RouteKind rk,
                             Vec2 aLocal,
@@ -525,7 +561,8 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
             const Vec2 topW = hwGenRotateLocal(topLoc, spec.yawDeg, origin);
             const Vec2 footW = hwGenRotateLocal(footLoc, spec.yawDeg, origin);
             outRoutes.push_back(hwGenBuildRampRoute(
-                rname, spec.district, RouteKind::Ramp, topW, footW, z0 + h1, terrain, streets, rules, false));
+                rname, spec.district, RouteKind::Ramp, topW, footW, z0 + h1, terrain, streets, rules, false,
+                heading(topLoc.x < 0.0 ? 1.0 : -1.0, 0.0)));
         }
     } else if (spec.kind == InterchangeKind::PartialCloverleaf) {
         const double z0 = terrain.sample(origin.x, origin.y);
@@ -540,22 +577,24 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
         const Vec2 cSW = hwGenRotateLocal(Vec2{-(loopR + 8.0), -(loopR + 11.0)}, spec.yawDeg, origin);
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".LoopNE", spec.district, RouteKind::LoopRamp, cNE, loopR,
-            spec.yawDeg - 90.0, sweep, z0 + h1, terrain.sample(cNE.x - loopR, cNE.y), terrain, rules));
+            spec.yawDeg - 90.0, sweep, z0 + h1, terrain.sample(cNE.x - loopR, cNE.y), terrain, rules,
+            rules.loopSplitLengthM));
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".LoopSW", spec.district, RouteKind::LoopRamp, cSW, loopR,
-            spec.yawDeg + 90.0, sweep, z0 + h1, terrain.sample(cSW.x + loopR, cSW.y), terrain, rules));
+            spec.yawDeg + 90.0, sweep, z0 + h1, terrain.sample(cSW.x + loopR, cSW.y), terrain, rules,
+            rules.loopSplitLengthM));
 
         const double outerL = rules.parcloOuterRampLengthM;
         outRoutes.push_back(hwGenBuildRampRoute(
             spec.id + ".OuterNW", spec.district, RouteKind::Ramp,
             hwGenRotateLocal(Vec2{-outerL, 11.0}, spec.yawDeg, origin),
             hwGenRotateLocal(Vec2{-16.0, 26.0}, spec.yawDeg, origin),
-            z0 + h1, terrain, streets, rules, false));
+            z0 + h1, terrain, streets, rules, false, heading(1.0, 0.0)));
         outRoutes.push_back(hwGenBuildRampRoute(
             spec.id + ".OuterSE", spec.district, RouteKind::Ramp,
             hwGenRotateLocal(Vec2{outerL, -11.0}, spec.yawDeg, origin),
             hwGenRotateLocal(Vec2{16.0, -26.0}, spec.yawDeg, origin),
-            z0 + h1, terrain, streets, rules, false));
+            z0 + h1, terrain, streets, rules, false, heading(-1.0, 0.0)));
     } else if (spec.kind == InterchangeKind::Trumpet) {
         const double z0 = terrain.sample(origin.x, origin.y);
         const double h2 = rules.level2FlyoverHeightM;
@@ -565,31 +604,48 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
         // Large-radius Level-2 semi-directional flyover sweeping smoothly from North Spoke (0, dirR + 10)
         // around center (dirR, dirR + 10) to merge tangent due East onto Mainline at (dirR, 10)!
         const double dirR = rules.trumpetDirectionalRadiusM;
+        const double fork = z0 + h1 + 2.0;     // the spoke climbs a little before it forks
+        const double over = z0 + h2 + 0.6;     // clear of trucks on the main road
         makeStraight(spec.id + ".SpokeNorth", RouteKind::Expressway,
-                     Vec2{0.0, halfCross + 60.0}, Vec2{0.0, dirR + 10.0}, z0 + h1, z0 + h1, expSec.totalWidthM);
+                     Vec2{0.0, halfCross + 60.0}, Vec2{0.0, dirR + 10.0}, z0 + h1, fork, expSec.totalWidthM);
 
         const Vec2 dirCenter = hwGenRotateLocal(Vec2{dirR, dirR + 10.0}, spec.yawDeg, origin);
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".DirectionalFlyover", spec.district, RouteKind::Flyover, dirCenter, dirR,
-            spec.yawDeg + 180.0, 90.0, z0 + h1, z0 + h1, terrain, rules));
+            spec.yawDeg + 180.0, 90.0, fork, z0 + h1, terrain, rules, 40.0, 50.0));
 
-        // Inner Trumpet 270-deg loop connecting North Spoke smoothly onto Eastbound Mainline,
-        // cresting over the mainline edge at h2 on entry and merging flush at h1!
+        // The other branch keeps straight on, crosses above the main road, and only then turns: 270 degrees to the
+        // left, sinking all the way, until it slides into the far carriageway from its outer side.
         const double loopR = rules.trumpetLoopRadiusM;
-        const Vec2 loopC = hwGenRotateLocal(Vec2{-loopR - 8.0, loopR + 11.0}, spec.yawDeg, origin);
+        const double loopY = -(loopR + 11.0);
+        {
+            const double top = dirR + 10.0;
+            const double climb = top - 14.0;   // level again before the main road's edge
+            const double total = top - loopY;
+            std::vector<Vec2> entry;
+            std::vector<double> entryZ;
+            const int steps = static_cast<int>(std::ceil(total / rules.stationStepM));
+            for (int i = 0; i <= steps; ++i) {
+                const double d = total * static_cast<double>(i) / static_cast<double>(steps);
+                entry.push_back(hwGenRotateLocal(Vec2{-8.0, top - d}, spec.yawDeg, origin));
+                entryZ.push_back(d >= climb ? over : hwGenHeldElevation(d, climb, fork, over, 36.0, 0.0,
+                                                                       rules.verticalCurveLengthM));
+            }
+            outRoutes.push_back(hwGenSampleLineRoute(spec.id + ".LoopEntry", spec.district, RouteKind::Flyover,
+                                                     flySec.totalWidthM, rules.stationStepM, entry, entryZ, terrain,
+                                                     rules, false, false));
+        }
+        const Vec2 loopC = hwGenRotateLocal(Vec2{-8.0 + loopR, loopY}, spec.yawDeg, origin);
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".TrumpetLoop", spec.district, RouteKind::LoopRamp, loopC, loopR,
-            spec.yawDeg + 0.0, 270.0, z0 + h2 * 0.82, z0 + h1, terrain, rules));
-        // Short tangent connector linking North Spoke into the TrumpetLoop entry at (-8, loopR + 11)
-        makeStraight(spec.id + ".LoopEntry", RouteKind::Flyover,
-                     Vec2{-8.0, dirR + 10.0}, Vec2{-8.0, loopR + 11.0}, z0 + h1, z0 + h2 * 0.82, flySec.totalWidthM);
+            spec.yawDeg + 180.0, 270.0, over, z0 + h1, terrain, rules, 0.0, rules.loopSplitLengthM + 8.0));
 
         // Outer direct street touchdown ramp on south flank
         outRoutes.push_back(hwGenBuildRampRoute(
             spec.id + ".ServiceRampS", spec.district, RouteKind::Ramp,
-            hwGenRotateLocal(Vec2{-200.0, -11.0}, spec.yawDeg, origin),
-            hwGenRotateLocal(Vec2{16.0, -34.0}, spec.yawDeg, origin),
-            z0 + h1, terrain, streets, rules, true));
+            hwGenRotateLocal(Vec2{-halfMain + 4.0, -11.0}, spec.yawDeg, origin),
+            hwGenRotateLocal(Vec2{-30.0, -40.0}, spec.yawDeg, origin),
+            z0 + h1, terrain, streets, rules, true, heading(1.0, 0.0)));
     } else if (spec.kind == InterchangeKind::Stacked) {
         const double z0 = terrain.sample(origin.x, origin.y);
         const double h2 = rules.level2FlyoverHeightM;
@@ -605,39 +661,34 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
         // Two direct directional flyovers sweeping smoothly from Level-1 (12 m) up into Level-2 (18.5 m)
         // with exact tangent alignment on both ends (zero overhangs or dead ends!).
         const double connR = rules.stackedConnectorRadiusM;
+        // Metres of arc before the connector is clear of the 8 m it shares with each road.
+        const double connHold = std::sqrt(2.0 * connR * 8.0) + 2.0;
         const Vec2 cNW = hwGenRotateLocal(Vec2{-connR - 10.0, connR + 10.0}, spec.yawDeg, origin);
         const Vec2 cSE = hwGenRotateLocal(Vec2{connR + 10.0, -(connR + 10.0)}, spec.yawDeg, origin);
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".StackFlyover_WtoN", spec.district, RouteKind::Flyover, cNW, connR,
-            spec.yawDeg - 90.0, 90.0, z0 + h1, z0 + h2, terrain, rules));
+            spec.yawDeg - 90.0, 90.0, z0 + h1, z0 + h2, terrain, rules, connHold, connHold));
         outRoutes.push_back(hwGenBuildArcRoute(
             spec.id + ".StackFlyover_EtoS", spec.district, RouteKind::Flyover, cSE, connR,
-            spec.yawDeg + 90.0, 90.0, z0 + h1, z0 + h2, terrain, rules));
+            spec.yawDeg + 90.0, 90.0, z0 + h1, z0 + h2, terrain, rules, connHold, connHold));
 
-        // Third-level sweeping semi-directional flyover (W -> S) that climbs from Level 1 -> Level 3 (25 m)
-        // over the central stack and descends smoothly into Level 2 southbound!
+        // Third level: an express road that passes over the whole stack without touching it, from the south-west to the
+        // north-east quadrant, where no connector stands in its way.
         {
-            const int arcSteps = 44;
+            const int arcSteps = 60;
             std::vector<Vec2> flyPts;
             std::vector<double> flyZs;
-            flyPts.reserve(static_cast<std::size_t>(arcSteps + 1));
-            flyZs.reserve(static_cast<std::size_t>(arcSteps + 1));
-            const Vec2 p0{-210.0, -10.0};
-            const Vec2 p1{15.0, -10.0};
-            const Vec2 p2{10.0, -210.0};
+            const double reach = 0.5 * std::max(halfMain, halfCross) * std::sqrt(2.0) + 60.0;
             for (int i = 0; i <= arcSteps; ++i) {
-                const double t = static_cast<double>(i) / static_cast<double>(arcSteps);
-                const double omt = 1.0 - t;
-                const Vec2 loc{omt * omt * p0.x + 2.0 * omt * t * p1.x + t * t * p2.x,
-                               omt * omt * p0.y + 2.0 * omt * t * p1.y + t * t * p2.y};
-                flyPts.push_back(hwGenRotateLocal(loc, spec.yawDeg, origin));
-                const double baseLine = (z0 + h1) + t * (h2 - h1);
-                const double crest = std::sin(t * kHwGenPi);
-                const double extra = (h3 - (z0 + 0.5 * (h1 + h2))) * crest * crest;
-                flyZs.push_back(baseLine + std::max(0.0, extra));
+                const double t = 2.0 * static_cast<double>(i) / static_cast<double>(arcSteps) - 1.0;
+                const double along = t * reach;
+                const double bow = 26.0 * t * t * t;  // a long S, straight where it crosses the middle
+                const double c = std::sqrt(0.5);
+                flyPts.push_back(hwGenRotateLocal(Vec2{(along - bow) * c, (along + bow) * c}, spec.yawDeg, origin));
+                flyZs.push_back(z0 + h3);
             }
             outRoutes.push_back(hwGenSampleLineRoute(
-                spec.id + ".Level3_Flyover_WtoS", spec.district, RouteKind::Flyover,
+                spec.id + ".Level3_Express", spec.district, RouteKind::Flyover,
                 flySec.totalWidthM, rules.stationStepM, flyPts, flyZs, terrain, rules, false, false));
         }
 
@@ -646,12 +697,12 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
             spec.id + ".TouchdownSW", spec.district, RouteKind::Ramp,
             hwGenRotateLocal(Vec2{-halfMain + 16.0, -14.0}, spec.yawDeg, origin),
             hwGenRotateLocal(Vec2{-40.0, -48.0}, spec.yawDeg, origin),
-            z0 + h1, terrain, streets, rules, false));
+            z0 + h1, terrain, streets, rules, false, heading(1.0, 0.0)));
         outRoutes.push_back(hwGenBuildRampRoute(
             spec.id + ".TouchdownNE", spec.district, RouteKind::Ramp,
             hwGenRotateLocal(Vec2{halfMain - 16.0, 14.0}, spec.yawDeg, origin),
             hwGenRotateLocal(Vec2{40.0, 48.0}, spec.yawDeg, origin),
-            z0 + h1, terrain, streets, rules, false));
+            z0 + h1, terrain, streets, rules, false, heading(-1.0, 0.0)));
     } else if (spec.kind == InterchangeKind::Ringway) {
         const double rx = rules.ringwayRadiusXM;
         const double ry = rules.ringwayRadiusYM;
@@ -691,7 +742,7 @@ void hwGenExpandInterchange(const InterchangeSpec &spec,
                 const std::string rname = spec.id + ".RingRamp_" + std::to_string(static_cast<int>(deg));
                 outRoutes.push_back(hwGenBuildRampRoute(
                     rname, spec.district, RouteKind::Ramp, topW, footW,
-                    terrain.sample(topW.x, topW.y) + h1, terrain, streets, rules, true));
+                    terrain.sample(topW.x, topW.y) + h1, terrain, streets, rules, true, heading(tUnit.x, tUnit.y)));
             }
         }
     }
@@ -897,6 +948,44 @@ double computeSuperelevation(double speedKmh,
     return curvatureInvR >= 0.0 ? mag : -mag;
 }
 
+namespace {
+
+// Height of the route's road surface under a point, if the point lies within its edges plus `margin`.
+bool hwGenDeckAt(const HighwayRouteInput &route, double x, double y, double margin, double zWanted, double *deckZ) {
+    bool found = false;
+    for (std::size_t k = 1U; k < route.stations.size(); ++k) {
+        const RouteStation &a = route.stations[k - 1U];
+        const RouteStation &b = route.stations[k];
+        const double reach = 0.5 * a.widthM + std::abs(margin) + 8.0;
+        if (std::abs(x - a.x) > reach || std::abs(y - a.y) > reach) continue;
+        const double dx = b.x - a.x;
+        const double dy = b.y - a.y;
+        const double len2 = dx * dx + dy * dy;
+        if (len2 < 1e-9) continue;
+        const double raw = ((x - a.x) * dx + (y - a.y) * dy) / len2;
+        if (raw < -0.02 || raw > 1.02) continue;
+        const double t = hwGenClamp(raw, 0.0, 1.0);
+        const double side = std::abs((x - a.x) * dy - (y - a.y) * dx) / std::sqrt(len2);
+        if (side >= 0.5 * (a.widthM + (b.widthM - a.widthM) * t) + margin) continue;
+        const double z = a.deckZ + (b.deckZ - a.deckZ) * t;
+        if (!found || std::abs(z - zWanted) < std::abs(*deckZ - zWanted)) *deckZ = z;
+        found = true;
+    }
+    return found;
+}
+
+}  // namespace
+
+bool pointOnDeck(const HighwayRouteInput &route, double x, double y, double z, double inset) {
+    double deckZ = 0.0;
+    return hwGenDeckAt(route, x, y, -inset, z, &deckZ) && std::abs(z - deckZ) < 1.1;
+}
+
+bool deckBelow(const HighwayRouteInput &route, double x, double y, double z, double margin) {
+    double deckZ = 0.0;
+    return hwGenDeckAt(route, x, y, margin, -1e9, &deckZ) && deckZ < z;
+}
+
 // -------------------- Rules Loading --------------------
 
 bool HighwayRules::loadFromFolder(const std::string &assetsFolder) {
@@ -947,6 +1036,10 @@ bool HighwayRules::loadFromJson(const Json &rulesJson, const Json &texturesJson,
         maxMainlineGrade = hwGenReadDouble(g, "maxMainlineGrade", maxMainlineGrade);
         nominalRampGrade = hwGenReadDouble(g, "nominalRampGrade", nominalRampGrade);
         maxRampGrade = hwGenReadDouble(g, "maxRampGrade", maxRampGrade);
+        rampSplitLengthM = hwGenReadDouble(g, "rampSplitLengthM", rampSplitLengthM);
+        rampSplitLateralM = hwGenReadDouble(g, "rampSplitLateralM", rampSplitLateralM);
+        loopSplitLengthM = hwGenReadDouble(g, "loopSplitLengthM", loopSplitLengthM);
+        superelevationRatePerM = hwGenReadDouble(g, "superelevationRatePerM", superelevationRatePerM);
         minRampGrade = hwGenReadDouble(g, "minRampGrade", minRampGrade);
         verticalCurveLengthM = hwGenReadDouble(g, "verticalCurveLengthM", verticalCurveLengthM);
         maxSuperelevation = hwGenReadDouble(g, "maxSuperelevation", maxSuperelevation);
@@ -1059,6 +1152,7 @@ bool HighwayRules::loadFromJson(const Json &rulesJson, const Json &texturesJson,
     districtProfiles.clear();
     if (rulesJson.contains("underDeck") && rulesJson["underDeck"].is_object()) {
         const Json &ud = rulesJson["underDeck"];
+        marketStallPitchM = hwGenReadDouble(ud, "marketStallPitchM", marketStallPitchM);
         minHeadroomForMarketM = hwGenReadDouble(ud, "minHeadroomForMarketM", minHeadroomForMarketM);
         minHeadroomForShelterM = hwGenReadDouble(ud, "minHeadroomForShelterM", minHeadroomForShelterM);
         pedestrianSpineWidthM = hwGenReadDouble(ud, "pedestrianSpineWidthM", pedestrianSpineWidthM);
@@ -1298,7 +1392,7 @@ HighwaySceneInput buildInterchangeShowcaseScene(InterchangeKind kind,
     spec.centerX = 0.0;
     spec.centerY = 0.0;
     spec.yawDeg = 0.0;
-    spec.mainlineLengthM = (kind == InterchangeKind::Ringway) ? 560.0 : 500.0;
+    spec.mainlineLengthM = 560.0;
     spec.crossLengthM = 460.0;
     spec.deckHeightM = rules.level1DeckHeightM;
     spec.includeRingRamps = true;
@@ -1608,8 +1702,18 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
             // Try to place pier cleanly off ground street lanes and building doors!
             std::size_t chosenIdx = sIdx;
             bool needPortal = false;
+            const auto onLowerDeck = [&](double px, double py, double topZ) {
+                for (std::size_t o = 0U; o < out.resolvedRoutes.size(); ++o) {
+                    if (o == rIdx) continue;
+                    if (deckBelow(out.resolvedRoutes[o], px, py, topZ, rules.pierFootprintHalfXM + 0.6)) return true;
+                }
+                return false;
+            };
             auto isSpotClear = [&](std::size_t candIdx) -> bool {
                 const RouteStation &c = rt.stations[candIdx];
+                if (onLowerDeck(c.x, c.y, c.deckZ - 1.0)) {
+                    return false;
+                }
                 const HwGenStreetHit sh = hwGenQueryStreets(Vec2{c.x, c.y}, input.streets);
                 if (sh.hit && sh.clearanceToEdgeM < rules.pierStreetLaneMarginM + rules.pierFootprintHalfXM) {
                     return false;
@@ -1649,6 +1753,16 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
             }
 
             const RouteStation &ps = rt.stations[chosenIdx];
+            if (needPortal) {
+                // Never stand a leg on a lower road: span on to the next clear station instead.
+                const double legYaw = ps.yawDeg * kHwGenDegToRad;
+                const double legHalf = 0.5 * std::max(rt.widthM, 14.0);
+                if (onLowerDeck(ps.x, ps.y, ps.deckZ - 1.0) ||
+                    onLowerDeck(ps.x - std::sin(legYaw) * legHalf, ps.y + std::cos(legYaw) * legHalf, ps.deckZ - 1.0) ||
+                    onLowerDeck(ps.x + std::sin(legYaw) * legHalf, ps.y - std::cos(legYaw) * legHalf, ps.deckZ - 1.0)) {
+                    continue;
+                }
+            }
             PierKind pKind = needPortal ? PierKind::PortalFrame : sec.defaultPierKind;
             if (rt.kind == RouteKind::Maglev && !needPortal) {
                 pKind = PierKind::MaglevColumn;
@@ -1920,6 +2034,19 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
         out.surfaces.push_back(std::move(sp));
     };
 
+    const auto mergesAt = [&](std::size_t self, const RouteStation &st, double lateral) {
+        const double yaw = st.yawDeg * kHwGenDegToRad;
+        const double px = st.x - std::sin(yaw) * lateral;
+        const double py = st.y + std::cos(yaw) * lateral;
+        const double pz = st.deckZ + lateral * std::tan(st.rollDeg * kHwGenDegToRad);
+        for (std::size_t o = 0U; o < out.resolvedRoutes.size(); ++o) {
+            if (o != self && out.resolvedRoutes[o].kind != RouteKind::Maglev &&
+                pointOnDeck(out.resolvedRoutes[o], px, py, pz, 0.25)) {
+                return true;
+            }
+        }
+        return false;
+    };
     for (std::size_t rIdx = 0U; rIdx < out.resolvedRoutes.size(); ++rIdx) {
         const HighwayRouteInput &rt = out.resolvedRoutes[rIdx];
         if (rt.stations.size() < 2U) {
@@ -2023,6 +2150,7 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 const Vec2 leftN{-std::sin(rad), std::cos(rad)};
                 const double halfEdge = 0.5 * rt.widthM - 0.5 * rules.jerseyBarrierWidthM;
                 for (int side : {-1, 1}) {
+                    if (mergesAt(rIdx, st, static_cast<double>(side) * halfEdge)) continue;
                     HighwayPieceInstance bar;
                     bar.supportIndex = deckIdx;
                     bar.kind = PieceKind::Barrier;
@@ -2081,6 +2209,7 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 double nwBlend = 0.0;
                 hwGenPickVariant(rules, rules.noiseWallGroup, st.x, st.y, seed ^ 71ULL, nwPri, nwSec, nwBlend);
                 for (int side : {-1, 1}) {
+                    if (mergesAt(rIdx, st, static_cast<double>(side) * wallOff)) continue;
                     HighwayPieceInstance nw;
                     nw.supportIndex = deckIdx;
                     nw.kind = PieceKind::NoiseWall;
@@ -2208,7 +2337,18 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
 
         // Diverge/Merge Gore nose & crash attenuator at top of every Ramp!
         if ((rt.kind == RouteKind::Ramp || rt.kind == RouteKind::LoopRamp) && !rt.stations.empty()) {
-            const RouteStation &top = rt.stations.front();
+            // The nose stands where the ramp's edge has just come free of the road it left.
+            std::size_t noseIdx = 0U;
+            double noseSide = 1.0;
+            for (std::size_t k = 0U; k < rt.stations.size() / 2U; ++k) {
+                for (const double side : {1.0, -1.0}) {
+                    if (mergesAt(rIdx, rt.stations[k], side * (0.5 * rt.widthM - 0.3))) {
+                        noseIdx = k + 1U;
+                        noseSide = side;
+                    }
+                }
+            }
+            const RouteStation &top = rt.stations[noseIdx];
             if (hwGenInsideClip(input, top.x, top.y, 8.0)) {
                 const int supIdx = findSupportPier(top.chainageM);
                 HighwayPieceInstance gore;
@@ -2219,8 +2359,8 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 gore.district = rt.district;
                 const double rad = top.yawDeg * kHwGenDegToRad;
                 const Vec2 leftN{-std::sin(rad), std::cos(rad)};
-                gore.x = top.x + (0.5 * rt.widthM + 1.1) * leftN.x;
-                gore.y = top.y + (0.5 * rt.widthM + 1.1) * leftN.y;
+                gore.x = top.x + noseSide * (0.5 * rt.widthM + 0.2) * leftN.x;
+                gore.y = top.y + noseSide * (0.5 * rt.widthM + 0.2) * leftN.y;
                 gore.groundZ = top.groundZ;
                 gore.z = top.deckZ;
                 gore.yawDeg = top.yawDeg;
@@ -2235,8 +2375,24 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
             }
 
             // Ramp foot checkpoint (boom barrier + guard booth) where enabled & clear of streets/buildings.
-            const RouteStation &foot = rt.stations.back();
-            if (rt.hasCheckpointAtFoot && hwGenInsideClip(input, foot.x, foot.y, 4.0) &&
+            // The barrier stands back from the street the ramp runs into, never in its lanes.
+            std::size_t footIdx = rt.stations.size() - 1U;
+            const auto clearOfStreet = [&](std::size_t k) {
+                const RouteStation &c = rt.stations[k];
+                const double yaw = c.yawDeg * kHwGenDegToRad;
+                const double side = rules.rampGuardBoothOffsetYM;
+                for (const Vec2 &q : {Vec2{c.x, c.y}, Vec2{c.x - std::sin(yaw) * side, c.y + std::cos(yaw) * side}}) {
+                    const HwGenStreetHit sh = hwGenQueryStreets(q, input.streets);
+                    if (sh.hit && sh.clearanceToEdgeM < 2.0) return false;
+                }
+                return true;
+            };
+            while (footIdx > 0U && rt.stations[footIdx].deckZ - rt.stations[footIdx].groundZ < 0.6 &&
+                   !clearOfStreet(footIdx)) {
+                --footIdx;
+            }
+            const RouteStation &foot = rt.stations[footIdx];
+            if (clearOfStreet(footIdx) && rt.hasCheckpointAtFoot && hwGenInsideClip(input, foot.x, foot.y, 4.0) &&
                 static_cast<int>(out.props.size()) + 2 <= rules.maxPropsPerTile) {
                 const double rad = foot.yawDeg * kHwGenDegToRad;
                 const Vec2 leftN{-std::sin(rad), std::cos(rad)};
@@ -2545,12 +2701,25 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
             if (clIt == rules.clusters.end()) {
                 continue;
             }
-            const ClusterDef &cl = clIt->second;
+            // A market is a row of stalls shoulder to shoulder, food and goods mixed; other uses stand further apart.
+            const bool isMarket = bayLabel == "NightMarket";
 
-            // Place 1 or 2 sub-bays along the span (leaving a clear pedestrian aisle down local Y = 0!).
-            const int subBays = (spanLen >= 28.0) ? 2 : 1;
+            // Place sub-bays along the span (leaving a clear pedestrian aisle down local Y = 0!).
+            const int subBays = isMarket ? std::max(1, static_cast<int>((spanLen - 6.0) / rules.marketStallPitchM))
+                                         : ((spanLen >= 28.0) ? 2 : 1);
+            const double subPitch = isMarket ? rules.marketStallPitchM : 13.0;
             for (int sb = 0; sb < subBays; ++sb) {
-                const double alongOff = (subBays == 2) ? (sb == 0 ? -6.5 : 6.5) : 0.0;
+                double alongOff = (static_cast<double>(sb) - 0.5 * static_cast<double>(subBays - 1)) * subPitch;
+                double stallTurn = 0.0;
+                const ClusterDef *stall = &clIt->second;
+                if (isMarket) {
+                    alongOff += static_cast<double>(udRng.range(-0.35f, 0.35f));
+                    stallTurn = static_cast<double>(udRng.range(-5.0f, 5.0f));
+                    const auto mixed = rules.clusters.find(udRng.below(2U) == 0U ? "underdeck_night_market"
+                                                                                 : "underdeck_noodle_bay");
+                    if (mixed != rules.clusters.end()) stall = &mixed->second;
+                }
+                const ClusterDef &cl = *stall;
                 const Vec2 sbCenter = hwGenRotateLocal(Vec2{alongOff, 0.0}, bayYaw, Vec2{midX, midY});
                 bool anchorPlaced = false;
                 for (const auto &mem : cl.members) {
@@ -2573,7 +2742,7 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                     const double wgZ = input.terrain.sample(wp.x, wp.y);
                     const bool ok = addPropChecked(mem.propId, rt.id, rt.district, bayLabel, pr.pieceIndex,
                                                    wp.x, wp.y, wgZ + mem.offsetZ, wgZ,
-                                                   hwGenWrapDeg(bayYaw + mem.yawDeg), isGroundProp, midSoffitZ);
+                                                   hwGenWrapDeg(bayYaw + mem.yawDeg + stallTurn), isGroundProp, midSoffitZ);
                     if (ok && isGroundProp) {
                         anchorPlaced = true;
                     }
