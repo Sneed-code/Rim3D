@@ -25,6 +25,8 @@
 //                                     24 game hours plays along and must stay the same game; docs/design/colony-scenario.md)
 //   simrun --scenario house [--seed 42] [--days 3] [--png house.png] [--verbose]   (the two-storey house, M4: builds, sleeps and hauls
 //                                     across two levels, writes house-level0.png and house-level1.png; docs/design/house-scenario.md)
+//   simrun --shopfronts out.json [--shopfronts-in frontages.json | --shopfronts-street HA[:40]] [--seed 42] [--hour 20]
+//          (signs, shop fronts and graffiti for a street's frontages as JSON; docs/design/shop-fronts.md)
 //   simrun --shoprow row.json [--seed 42] [--shoprow-lots 5]   (a shop row from the Shop Row kit as JSON; docs/design/shop-row.md)
 //   simrun --world world.png [--seed 42] [--world-size 120x60] [--world-scale 40] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
@@ -84,6 +86,7 @@
 #include "ColonySim/Replay.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShopFronts.h"
 #include "ColonySim/ShopRow.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
@@ -112,6 +115,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
 #include <map>
 #include <memory>
 #include <set>
@@ -145,6 +149,9 @@ struct Options {
     double budget = 0.0;   // --budget MS: --perf fails if the average step costs more
     std::string shopRow;   // --shoprow FILE: lay a shop row from --seed and write it as JSON (docs/design/shop-row.md)
     int shopRowLots = 5;   // --shoprow-lots N
+    std::string shopFronts;        // --shopfronts FILE: dress frontages with shop fronts, signs and graffiti, write JSON
+    std::string shopFrontsIn;      // --shopfronts-in FILE: the frontages (else a test street)
+    std::string shopFrontsStreet = "HA:30";  // --shopfronts-street DISTRICT[:COUNT]
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
@@ -229,6 +236,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.budget = std::atof(argv[++i]);
         } else if (std::strcmp(arg, "--shoprow") == 0 && hasValue) {
             out.shopRow = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts") == 0 && hasValue) {
+            out.shopFronts = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts-in") == 0 && hasValue) {
+            out.shopFrontsIn = argv[++i];
+        } else if (std::strcmp(arg, "--shopfronts-street") == 0 && hasValue) {
+            out.shopFrontsStreet = argv[++i];
         } else if (std::strcmp(arg, "--shoprow-lots") == 0 && hasValue) {
             out.shopRowLots = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--world") == 0 && hasValue) {
@@ -828,6 +841,55 @@ bool writeSightPng(colony::Sim& sim, const std::string& path, uint64_t seed) {
 // lamp and a campfire outside (one of them behind a wall) on the nearest open ground to the middle,
 // runs the game to `hour` of the day and draws the light of every cell, six pixels a cell. Cells under
 // a roof get a blue tint, lamps are red dots.
+// --shopfronts: dress frontages (from --shopfronts-in, or a test street) and write the result as JSON.
+int runShopFronts(const Options& options, const colony::DefDatabase* defs) {
+    if (!defs) {
+        std::fprintf(stderr, "--shopfronts needs the data folder (--data)\n");
+        return 1;
+    }
+    colony::shopfronts::Rules rules;
+    if (!rules.load(*defs)) {
+        for (const std::string& e : rules.errors) {
+            std::fprintf(stderr, "%s\n", e.c_str());
+        }
+        return 1;
+    }
+    std::vector<colony::shopfronts::Frontage> frontages;
+    if (!options.shopFrontsIn.empty()) {
+        std::ifstream in(options.shopFrontsIn, std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (!in || !colony::shopfronts::frontagesFromJson(text.str(), frontages)) {
+            std::fprintf(stderr, "cannot read frontages from %s\n", options.shopFrontsIn.c_str());
+            return 1;
+        }
+    } else {
+        const std::string& spec = options.shopFrontsStreet;
+        const size_t colon = spec.find(':');
+        const std::string district = spec.substr(0, colon);
+        const int count = colon == std::string::npos ? 30 : std::atoi(spec.c_str() + colon + 1);
+        frontages = colony::shopfronts::testStreet(district, count > 0 ? count : 30, options.seed);
+    }
+    const int hour = static_cast<int>(options.lightHour);
+    const auto fronts = colony::shopfronts::dress(frontages, rules, options.seed, hour);
+    const std::string json = colony::shopfronts::toJson(frontages, fronts, options.seed, hour);
+    std::FILE* f = std::fopen(options.shopFronts.c_str(), "wb");
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", options.shopFronts.c_str());
+        return 1;
+    }
+    std::fwrite(json.data(), 1, json.size(), f);
+    std::fclose(f);
+    size_t signs = 0;
+    size_t paint = 0;
+    for (const auto& s : fronts) {
+        signs += s.signs.size();
+        paint += s.paint.size();
+    }
+    std::printf("{\"frontages\":%zu,\"signs\":%zu,\"paint\":%zu}\n", fronts.size(), signs, paint);
+    return 0;
+}
+
 bool writeLightPng(colony::Sim& sim, const std::string& path, double hour) {
     const colony::Map& map = sim.map();
     const int w = map.width();
@@ -953,6 +1015,11 @@ int main(int argc, char** argv) {
             return 1;
         }
         defs = std::move(loaded);
+    }
+
+    // Shop fronts, signs and graffiti for a street (tools/signs/preview.py draws it).
+    if (!options.shopFronts.empty()) {
+        return runShopFronts(options, defs.get());
     }
 
     // The world map: its own thing, no colony map.

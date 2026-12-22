@@ -84,6 +84,12 @@ def world_sources(kinds):
     for biome in kinds.get("Biomes", {}).values():
         add([name for name, common in (biome.get("wildPlants") or {}).items() if common != 0])
         add([name for name, common in (biome.get("animals") or {}).items() if common > 0])
+    for rules in kinds.get("Rules", {}).values():  # the forests grow their own plants (ForestRules, docs/design/procgen.md)
+        stands = rules.get("stands")
+        for stand in stands.values() if isinstance(stands, dict) else []:
+            for key, weights in stand.items():
+                if key.endswith("Weights"):
+                    add([name for name, weight in weights.items() if weight > 0])
     insects = set()
     for name, thing in things.items():
         race = thing.get("race") or {}
