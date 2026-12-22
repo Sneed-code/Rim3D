@@ -198,6 +198,66 @@ TEST_CASE("Solids: a chair blocks bodies where it really is, and pawns walk roun
     CHECK_FALSE(map.solids().hits(20.5f, 20.5f, 0.5f, 0));
 }
 
+TEST_CASE("Solids: a wall or a shape going up or down works the spots and steps beside it out again") {
+    // What the game keeps as it goes along has to be what a loaded game works out from nothing, or the two walk
+    // different ways (seen on a hive in a forest: a path one cell off, twelve days in).
+    Sim sim(SimSettings{11, 48, 0, 0, true}, solidsDefs());
+    Map& map = sim.editMap();
+    for (int y = 0; y < 48; ++y) {
+        for (int x = 0; x < 48; ++x) {
+            map.setTrunk(CellPos{x, y, 0}, 0.0f);
+        }
+    }
+    map.setTrunk(CellPos{20, 20, 0}, 0.35f);
+    map.setTrunk(CellPos{22, 21, 0}, 0.35f);
+    map.setTrunk(CellPos{21, 23, 0}, 0.35f);
+    refreshTrunkSteps(map, 0, 0, 47, 47);
+    SOLIDS_REQUIRE(map.groundTightSteps() != nullptr);
+
+    SolidPlate plate;
+    const float corners[] = {21.2f, 21.3f, 0.0f, 21.8f, 21.3f, 0.0f, 21.8f, 21.9f, 1.0f, 21.2f, 21.9f, 1.0f};
+    SOLIDS_REQUIRE(solidPlateFromPoints(corners, 4, plate));
+    const Entity shape = sim.things().spawn("Steel", CellPos{5, 5, 0}, 1);
+    const auto spots = [&map] {
+        std::vector<float> out;
+        for (int y = 15; y < 28; ++y) {
+            for (int x = 15; x < 28; ++x) {
+                float px = 0.0f;
+                float py = 0.0f;
+                cellWalkPoint(map, CellPos{x, y, 0}, px, py);
+                out.push_back(px);
+                out.push_back(py);
+                out.push_back(static_cast<float>(map.solids().cellState(CellPos{x, y, 0})));
+                out.push_back(static_cast<float>(map.tightSteps(CellPos{x, y, 0})));
+            }
+        }
+        return out;
+    };
+    // Worked out from nothing, as a load does.
+    const auto fresh = [&](bool withShape) {
+        map.solids().set(shape, withShape ? std::vector<SolidPlate>{plate} : std::vector<SolidPlate>{}, map);
+        refreshTrunkSteps(map, 0, 0, 47, 47);
+        return spots();
+    };
+    const std::vector<float> bare = spots();
+
+    map.solids().set(shape, {plate}, map);
+    const std::vector<float> shaped = spots();
+    CHECK(shaped != bare);
+    CHECK(shaped == fresh(true));
+
+    const Entity wall = sim.things().spawn("Steel", CellPos{6, 5, 0}, 1);
+    map.setBuilding(CellPos{21, 22, 0}, wall, Passage::Blocked);
+    const std::vector<float> walled = spots();
+    CHECK(walled != shaped);
+    CHECK(walled == fresh(true));
+
+    map.setBuilding(CellPos{21, 22, 0}, kNoEntity, Passage::Open);
+    CHECK(spots() == shaped);
+    map.solids().clear(shape, map);
+    CHECK(spots() == bare);
+}
+
 TEST_CASE("Topple: low wide things slide rather than tip; tall narrow ones tip") {
     Sim sim = solidsSim();
     ToppleSystem& topple = sim.topple();

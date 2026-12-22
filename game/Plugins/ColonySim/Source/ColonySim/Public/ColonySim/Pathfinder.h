@@ -228,6 +228,10 @@ private:
     FactionId avoid_ = 0;                    // the search in hand's side, 0 for none
     const uint8_t* dangerBlocks_ = nullptr;  // its danger map while it pays for danger
     uint64_t dangerChangeCount_ = 0;
+    uint64_t solidsChangeCount_ = 0;  // SolidLayer::changes when the search in hand began
+    // The regions, the danger or a building's shape changed since the search in hand began: the next update starts
+    // it again. Saves and the hash already count it as not begun, since a loaded game can't redo it on the map of before.
+    bool stale() const;
 
     // Region passes, indexed by region id, plus the goal node at goalNode_. The route pass fills
     // them with the cost from the start and the entry point, the guide pass then with the cost to
