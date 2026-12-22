@@ -9,13 +9,21 @@ can wear, not a person. No crowns: the emblem is the ship's orbit star. The firs
 four sheets (helmet, torso, limbs, cloth), all from one suit by a settings table (`FAMILY` in `legion.py`). Weapons: carbine, sabre, rotary
 cannon (`arsenal.py`), coil rifle, plasma gun, pistol, power sword, hammer, tower shield (`elite_arms.py`), machine gun, drum shotgun, cleaver
 (`janissary_arms.py`). Owner-locked guns in the sim (`docs/design/biocode.md`). Game data for all of them, and ten Concord pawn kinds
-(`docs/design/concord-troops.md`); the suits stand in with the marine, recon and cataphract models until the new ones are imported.
+(`docs/design/concord-troops.md`).
 
-**What the bulky suit breaks (read from the code, not tried in the game):** the wearer is 1.09 times larger plus a 5.5 cm sole: 2.02 m on a
-1.80 m pawn, about 1 m over the shoulders. The arm bones are 13% longer in a heavy suit (5% in a thin one) so the elbows show below the
-pauldrons. Doors are 2.2 m high and one cell wide, so the tallest pawns touch the lintel. `parts.json`
-beside each model holds the numbers (`worn`: scale, sole, arm and leg offsets, `long`). Needed on the Unreal side: body scale and sole lift from
-the worn suit, hands 1.22 times larger, wider grips, the body hidden under the suit, no quad bike.
+**In the game (written in the cloud, never compiled or run in Unreal):** `docs/design/suit-body.md`. The suits are worn as their own skinned
+models by any pawn; a bulky one makes its wearer larger (held under 2.16 m for doors, 2.05 m for beds, no extra size in a saddle or cockpit), with
+thicker soles, longer arms and bigger hands, and the body goes back when it comes off. Weapons, shield and the Warden robot
+(`Robot_Warden`, the akrite's numbers, no recipe) have import lists, grips and muzzles from their own models.
+
+**Models:** project files `v4wpke/models/concord` and `v4wpke/suits`, checksums in `v4wpke/SHA256SUMS.txt`.
+
+**PC steps:** copy `models/concord` to `Rim3D_Codex\_claude_concord\models`, `suits` to `Rim3D_Codex\_claude_concord\suits` and `SHA256SUMS.txt`
+to `Rim3D_Codex\_claude_concord` (add only, hidden, about 1.8 GB). The guard robots' pack (`_claude_robots`, tzogm3) goes with it. Then the updater runs
+`concord-pack` (stops if a file is missing or damaged), `concord-models`, `suit-art`, `concord-art`. Smokes: `suits`, `holsters`, `gunrange`, `aircraft`.
+
+**Only the PC can prove:** the compile, the suit import on the creator's skeleton (levels of detail through `USkeletalMeshEditorSubsystem::ImportLOD`),
+hands on the grips, the skin hidden inside, speed with many suits (about 200,000 to 250,000 triangles close up, 6 % of the full model far away).
 
 **Women:** `womens_fit.py` changes the trunk's shape on the finished thin suits (guard, trooper, gunner): same points, same paint, so a morph in
 the game. The bulky suits are the same for everyone.
@@ -24,8 +32,8 @@ the game. The bulky suits are the same for everyone.
 
 **Lighter versions:** `lods.py` writes 45, 18 and 6 % copies beside each model.
 
-**Not done:** import into Unreal as worn garments (with the larger body, longer arms and bigger hands), the art steps for it. Nothing has been in
-Unreal, so size, fit in motion and speed are not proven.
+**Not done:** nothing has been in Unreal. Suits have no own look lying on the ground as items (they use the marine, recon and cataphract models), and
+their shoulder plates touch the frame in a one-cell doorway.
 
 **How to remake:** `tools/imperial/run_paint.sh <work> Guard_torso Cataphract_helmetBlade Carbine CoilRifle ...` paints (two 4K pieces at a
 time at most, memory), `dress.py <shots.json>` poses and photographs, `quick.py` gives a fast look at a shape. `relief.py` is the toolkit

@@ -8,6 +8,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -159,4 +160,72 @@ TEST_CASE("Biocode: the lock survives a save, also when the owner is gone") {
     BIOC_REQUIRE(loaded.sim != nullptr);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(!loaded.sim->combat().equip(other, gun));
+}
+
+// What the game's smoke test `suits` (SmokeTestSuits.cpp) asks of the sim, so that it can't fail there for a reason found here.
+TEST_CASE("Concord: a stranger can be dressed in every suit, handed its weapon, drafted, walked through a door and undressed") {
+    struct Kit {
+        const char* armour;
+        const char* helmet;
+        const char* weapon;
+    };
+    const Kit kits[] = {
+        {"Apparel_ConcordGuardArmor", "Apparel_ConcordGuardHelmet", "Gun_ConcordCarbine"},
+        {"Apparel_ConcordTrooperArmor", "Apparel_ConcordTrooperHelmet", "Gun_ConcordCarbine"},
+        {"Apparel_ConcordGunnerArmor", "Apparel_ConcordGunnerHelmet", "Gun_ConcordMachineGun"},
+        {"Apparel_ConcordBreakerArmor", "Apparel_ConcordBreakerHelmet", "Gun_ConcordPlasmaGun"},
+        {"Apparel_ConcordAssaultArmor", "Apparel_ConcordAssaultHelmet", "Gun_ConcordShotgun"},
+        {"Apparel_ConcordCataphractArmor", "Apparel_ConcordCataphractHelmet", "Gun_ConcordRotaryCannon"},
+    };
+    auto sim = biocSim(42);
+    for (int y = 40; y <= 75; ++y) {
+        for (int x = 40; x <= 60; ++x) {
+            sim->plants().remove(CellPos{x, y, 0});
+        }
+    }
+    int y = 45;
+    Entity last = kNoEntity;
+    Entity lastArmour = kNoEntity;
+    std::string error;
+    for (const Kit& kit : kits) {
+        CAPTURE(kit.armour);
+        sim->submit(SpawnThingCommand{"Human", CellPos{48, y, 0}});
+        sim->step();
+        Entity pawn = kNoEntity;
+        for (const Entity e : sim->things().registry().view<Pawn>()) {
+            const Position& at = sim->things().registry().get<Position>(e);
+            if (static_cast<int>(at.x) == 48 && static_cast<int>(at.y) == y) {
+                pawn = e;
+            }
+        }
+        BIOC_REQUIRE(pawn != kNoEntity);
+        const Entity armour = sim->things().spawn(kit.armour, CellPos{44, y, 0});
+        const Entity helmet = sim->things().spawn(kit.helmet, CellPos{43, y, 0});
+        const Entity weapon = sim->things().spawn(kit.weapon, CellPos{45, y, 0});
+        CHECK(sim->apparel().putOn(pawn, armour, error));
+        CHECK(sim->apparel().putOn(pawn, helmet, error));
+        CHECK(sim->combat().equip(pawn, weapon, &error));
+        CAPTURE(error);
+        sim->submit(DraftCommand{pawn, true});
+        last = pawn;
+        lastArmour = armour;
+        y += 3;
+    }
+    const int lastY = y - 3;
+    for (int wall = lastY - 3; wall <= lastY + 3; ++wall) {
+        sim->submit(SpawnThingCommand{wall == lastY ? "Door" : "Wall", CellPos{53, wall, 0}, 1, Rot4::East});
+    }
+    sim->step();
+    sim->submit(MoveOrderCommand{last, CellPos{57, lastY, 0}});
+    float furthest = 0.0f;
+    for (int i = 0; i < 300; ++i) {  // ten seconds of the smoke test
+        sim->step();
+        const Position& at = sim->things().registry().get<Position>(last);
+        furthest = std::max(furthest, at.x);
+        if (static_cast<int>(at.x) == 53) {
+            CHECK(static_cast<int>(at.y) == lastY);  // through the door, not round the wall
+        }
+    }
+    CHECK(furthest > 55.0f);
+    CHECK(sim->apparel().takeOff(last, lastArmour, error));
 }

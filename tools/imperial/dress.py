@@ -15,7 +15,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-J = json.load(open(sys.argv[sys.argv.index("--") + 1]))
+J = json.load(open(sys.argv[sys.argv.index("--") + 1])) if __name__ == "__main__" else {}  # rig.py fills it in itself
 TURN = Matrix.Rotation(math.radians(-90), 4, "Z")  # kit frame to Blender's
 
 
@@ -268,11 +268,11 @@ def part_info():
         INFO[m.group(1)] = dict(bone=g("bone"), bone2=g("bone2"), cloth=g("cloth"), skin="skin=1" in a, share=float(sh[1]) if sh else 0)
 
 
-def wear(rig, npz, fit=None):
+def wear(rig, npz, fit=None, lod=""):
     out = []
     for q in J.get("sets") or ("armour", "helmet"):
         f = os.path.join(J["out"], q)
-        g = [x for x in os.listdir(f) if x.endswith(".glb") and "_LOD" not in x][0]
+        g = [x for x in os.listdir(f) if (x.endswith(lod + ".glb") if lod else x.endswith(".glb") and "_LOD" not in x)][0]
         PI = json.load(open(os.path.join(f, "parts.json"))) if os.path.exists(os.path.join(f, "parts.json")) else None
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(f, g))
@@ -342,6 +342,19 @@ def frame_from(p, fwd, up):
     return TURN @ K @ TURN.inverted()
 
 
+def stretch_points(npz):
+    """The body's own points moved with the longer arms, so that weights are read from the suit's skeleton."""
+    if LONG[0] != 1:
+        nm, H_ = [str(x) for x in npz["bones"]], npz["heads"]
+        ch = lambda i, t: i == t or (int(npz["parents"][i]) not in (-1, i) and ch(int(npz["parents"][i]), t))
+        npz["v"] = npz["v"].astype(np.float32).copy()
+        for s in "lr":
+            U, L, W = (nm.index(n + s) for n in ("upperarm_", "lowerarm_", "hand_"))
+            for i in range(len(nm)):
+                if ch(i, L):
+                    npz["v"] += npz["w"][:, i:i + 1] * (H_[W if ch(i, W) else L] - H_[U]) * (LONG[0] - 1)
+
+
 def figure(q):
     if q.get("suit"):
         J["sets"] = [f"{q['suit']}_{x}" for x in ("helmet" + q.get("head", ""), "torso", "limbs", "cloth") if os.path.isdir(os.path.join(J["out"], f"{q['suit']}_{x}"))]
@@ -354,15 +367,7 @@ def figure(q):
         q["_scale"], q["_sole"] = W_["scale"] * (__import__("womens_fit").HEIGHT if q.get("fit") else 1), W_["sole"]
     rig, parts = load_body()
     npz = dict(np.load(J["npz"]))
-    if LONG[0] != 1:
-        nm, H_ = [str(x) for x in npz["bones"]], npz["heads"]
-        ch = lambda i, t: i == t or (int(npz["parents"][i]) not in (-1, i) and ch(int(npz["parents"][i]), t))
-        npz["v"] = npz["v"].astype(np.float32).copy()
-        for s in "lr":
-            U, L, W = (nm.index(n + s) for n in ("upperarm_", "lowerarm_", "hand_"))
-            for i in range(len(nm)):
-                if ch(i, L):
-                    npz["v"] += npz["w"][:, i:i + 1] * (H_[W if ch(i, W) else L] - H_[U]) * (LONG[0] - 1)
+    stretch_points(npz)
     skin = skin_material()
     b = parts["body"]
     b.data.materials.clear()
@@ -570,4 +575,5 @@ def setting(S):
     sc.render.image_settings.quality = 93
 
 
-main()
+if __name__ == "__main__":
+    main()

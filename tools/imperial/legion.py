@@ -250,6 +250,8 @@ def build():
         M.decals = [("EXT-VENT", "Pack", (-.36, .0, 1.475), "-x", .012)]
     else:
         M.decals = [("EXT-02", "Gorget", tuple(np.array(Gg.at(8, 1.492, .008))), "x", .009), ("EXT-VENT", "ThighL", tuple(np.array(Hi) + (.115, .03, -.31)), "x", .009), ("C-117", "Chest", tuple(C.at(24, 1.36, .009)), "x", .010)]
+        if SUIT == "Guard":  # on one leg only: the other is its mirror image
+            M.decals += [("PLASTEEL", "GreaveL", tuple(np.array(G_AT[0]) + (.004, .040, .100)), "x", .007), ("COMP-IV", "GreaveL", tuple(np.array(G_AT[0]) + (.004, .040, .091)), "x", .007)]
     M.worn = dict(scale=1.09 if cat else 1.0, sole=.055 if cat else .022, arm=.078 if cat else .030, leg=.078 if cat else .022, hand=1.36 if cat else 1.05, long=ARM)
     M.sets = {"helmet": [n for n in M.parts if n in HEAD], "cloth": [n for n in M.parts if M.parts[n].info.get("cloth")]}
     M.sets["limbs"] = [n for n in M.parts if n[:-1] in ("UpperArm", "Elbow", "Vambrace", "Hand", "Thigh", "Knee", "Greave", "Boot") or n.startswith("Fing")]
@@ -683,6 +685,14 @@ def legs(M, Hi, Kn, An, cat):
         e = bow(ell((Kn[0] - .010, Kn[1], Kn[2] + .012), (.108 * g, .092 * g, .110 * g), (1, 0, .05), (0, 0, 1)), lambda x, y: .010 * np.exp(-(x / (.022 * g)) ** 2) * (1 + y * 5))
         rel(n, e, chamfer([(a_ * g, b_ * g) for a_, b_ in [(-.056, .086), (-.086, .030), (-.076, -.060), (-.040, -.086), (.040, -.086), (.076, -.060), (.086, .030), (.056, .086)]], .012), .010 * (1.3 if cat else 1), "armour", bv=.0045, rivets=[(s * x * g, y * g) for s in (-1, 1) for x, y in ((.048, .070), (.066, -.046), (.034, -.072))], back=.014, two=True,
             grooves=[[(a_ * g, b_ * g) for a_, b_ in l_] for l_ in [[(-.086, .03), (-.05, .012), (.05, .012), (.086, .03)], [(-.034, .086), (-.03, .060), (.03, .060), (.034, .086)]]], fields=[(LineString([(-.056 * g, .086 * g), (.056 * g, .086 * g)]).buffer(.006), .0006, "shell", .0005)] if not cat else [(rect(-.018, .020, .018, .030), -.006, "gun")])
+        if SUIT == "Guard":  # the first picture's knee: a stepped shield on the plate, a crimson rim, a lip above and below
+            o_ = Polygon([(-.056, .086), (-.086, .030), (-.076, -.060), (-.040, -.086), (.040, -.086), (.076, -.060), (.086, .030), (.056, .086)])
+            rel(n, bow(e, lambda x, y: .0095), chamfer([(-.040, .058), (-.060, .022), (-.050, -.046), (-.024, -.064), (.024, -.064), (.050, -.046), (.060, .022), (.040, .058)], .008), .0055, "armour", bv=.0035, back=.004,
+                grooves=[[(-.060, -.004), (-.022, -.014), (.022, -.014), (.060, -.004)], [(0, -.014), (0, -.064)]], fields=[(rect(-.017, .034, .017, .043), -.004, "gun"), (chamfer([(-.030, .026), (-.036, .002), (.036, .002), (.030, .026)], .004), .0016, None)],
+                rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.042, .040), (.046, -.034))], rr=.0036)
+            rel(n, bow(e, lambda x, y: .0100), o_.buffer(-.002).difference(o_.buffer(-.0105)).intersection(rect(-.2, .012, .2, .2)), .0016, "shell", bv=.0008, back=.002, grit=.4)
+            for s in (-1, 1):  # small bolted lugs that hold the plate to the hinge
+                rel(n, bow(e, lambda x, y: .0085), chamfer([(s * .066, .012), (s * .092, .016), (s * .094, -.026), (s * .066, -.022)], .004), .006, "gun", bv=.002, back=.006, rivets=[(s * .080, -.004)], rr=.0050)
         if cat and SUIT == "Breaker":  # a gold lip over the plate
             e2 = ell((Kn[0] + .002, Kn[1], Kn[2] + .014), (.108 * g + .012, .092 * g + .010, .110 * g + .012), (1, 0, .05), (0, 0, 1))
             rel(n, e2, chamfer([(-.150, .060), (-.090, .148), (.090, .148), (.150, .060), (.120, .040), (.066, .112), (-.066, .112), (-.120, .040)], .008), .012, "brass", bv=.004, rivets=.055, rin=.014, back=.016, two=True, rr=.0048)
@@ -716,6 +726,16 @@ def legs(M, Hi, Kn, An, cat):
         ww = .030 if not cat else .056
         rel(g, kf, chamfer([(-ww, yy[0]), (ww, yy[0] - s * .014), (ww * 1.1, yy[1] - .02), (ww * .4, yy[1] + .01), (-ww, yy[1])], .008), .005, "armour", bv=.0025, back=.004, rivets=[(-ww * .7, yy[0] + .012), (ww * .7, yy[0] + .012), (-ww * .6, yy[1] - .014)], rr=.0036,
             grooves=[[(-ww, yy[0] + .075), (0, yy[0] + .085), (ww * 1.05, yy[0] + .070)]], fields=[(rect(-ww * .6, yy[0] + .030 + .012 * i, ww * .6, yy[0] + .036 + .012 * i), -.0035, "gun") for i in range(3)])
+    if SUIT == "Guard":  # the shin's long middle ridge in two steps, bolted side straps, an open hatch with its latch, a lower shield
+        top = bow(key, lambda x, y: .0100)
+        rel(g, top, chamfer([(-.030, .086), (-.040, .030), (-.026, -.080), (-.020, -.128), (.020, -.128), (.026, -.080), (.040, .030), (.030, .086)], .005), .0060, "armour", bv=.0040, back=.003,
+            grooves=[[(-.040, .030), (-.014, .018), (.014, .018), (.040, .030)], [(-.024, -.080), (0, -.092), (.024, -.080)]], fields=[(chamfer([(-.013, .070), (-.016, .030), (.016, .030), (.013, .070)], .003), .0020, None), (rect(-.010, -.070, .010, -.064), -.0035, "gun"), (rect(-.010, -.058, .010, -.052), -.0035, "gun")],
+            rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.022, .074), (.028, .004), (.013, -.116))], rr=.0032)
+        for s in (-1, 1):
+            rel(g, top, chamfer([(s * .048, .070), (s * .084, .084), (s * .088, .034), (s * .054, .020)], .004), .0042, "armour", bv=.0024, back=.003, rivets=[(s * .058, .058), (s * .078, .044)], rr=.0030, fields=[(rect(min(s * .062, s * .074), .060, max(s * .062, s * .074), .066), -.003, "gun")])
+            rel(g, top, chamfer([(s * .040, -.030), (s * .078, -.018), (s * .076, -.046), (s * .036, -.060)], .003), .0036, "gun", bv=.0018, back=.003, rivets=[(s * .046, -.043), (s * .070, -.032)], rr=.0036)
+            rel(g, top, chamfer([(s * .030, -.104), (s * .070, -.090), (s * .066, -.158), (s * .022, -.176)], .005), .0050, "armour", bv=.0030, back=.003, grooves=[[(s * .030, -.130), (s * .068, -.118)]], rivets=[(s * .036, -.158), (s * .058, -.104)], rr=.0032)
+        rel(g, top, chamfer([(-.024, -.140), (.024, -.140), (.030, -.184), (0, -.200), (-.030, -.184)], .004), .0058, "shell", bv=.0030, back=.003, rivets=[(0, -.180)], rr=.0034)
     # gold at the top
     if not cat:
         P = [(-.072, .178), (-.078, .140), (-.036, .112), (-.022, .092), (.022, .092), (.036, .112), (.078, .140), (.072, .178), (.030, .146), (-.030, .146)]

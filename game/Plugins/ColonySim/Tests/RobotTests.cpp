@@ -60,7 +60,7 @@ Entity robotFoe(Sim& sim, int x, int y, const char* gun, FactionId side = 2) {
     return pawn;
 }
 
-const char* const kRobotMachines[] = {"Robot_Picket", "Robot_Akrite", "Drone_Magpie", "Drone_Buzzard", "Drone_Halcyon"};
+const char* const kRobotMachines[] = {"Robot_Picket", "Robot_Akrite", "Drone_Magpie", "Drone_Buzzard", "Drone_Halcyon", "Robot_Warden"};
 
 }  // namespace
 

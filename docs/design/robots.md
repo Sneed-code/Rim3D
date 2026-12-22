@@ -9,6 +9,7 @@ kinds; realistic movement (banking, drifting); a larger gunship drone; they get 
 | `Drone_Magpie` | modern | Small quadcopter with a chin gun. Sits at its post, takes off when an enemy comes. |
 | `Drone_Buzzard` | modern | Gunship drone, 5.3 m across, four ducted fans, rotary gun and rockets. |
 | `Robot_Akrite` | spacer | Four wheel-legs, twin charge guns, heavy plate. |
+| `Robot_Warden` | the Concord's | City sentinel: the akrite's numbers in the legion's look (`tools/imperial/warden.py`), no recipe. |
 | `Drone_Halcyon` | spacer | Two lift rings, no blades, a charge lance. Fast, banks hard. |
 
 Made at the robotics facility (`robotics-facility.md`): `Recipes/Robotics.json`, research in `Research/Robotics.json`. The finished

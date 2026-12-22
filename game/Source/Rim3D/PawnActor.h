@@ -11,6 +11,7 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Looks.h"
 
 #include "PawnActor.generated.h"
 
@@ -24,7 +25,7 @@ class UDecalComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UTexture;
-namespace colony { struct ThingView; struct TraverseView; }
+namespace colony { class DefDatabase; struct ThingView; struct TraverseView; }
 
 /**
  * One sim pawn on screen. It has no movement component and no collision: USimPawnSubsystem puts
@@ -377,7 +378,14 @@ public:
 	float GetStanceHeight() const { return StanceHeight; }
 	/** How tall the body is drawn, times the 1.80 m man (the looks' height; 1 before the looks arrive). Weapons and
 	 *  shields place themselves by it (docs/design/gear-size.md). */
-	float GetBodyScale() const { return bHasLooks ? Looks.Height : 1.0f; }
+	float GetBodyScale() const { return GetOwnScale() * SuitBody.scale; }
+	/** The same without a worn suit: the pawn's own height, which what it weighs goes by. */
+	float GetOwnScale() const { return bHasLooks ? Looks.Height : 1.0f; }
+	/** The body as the worn suit draws it now (docs/design/suit-body.md), easing on and off; default without one. */
+	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
+	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
+	bool IsSuitDrawn() const { return bSuitDrawn; }
+	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
 	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
 	 *  the spine bend. */
 	float GetKissBend() const { return KissBend; }
@@ -440,6 +448,11 @@ private:
 	void StyleWornMesh(UMeshComponent* Mesh, const FSimWornPiece& Piece);
 	/** ApplyApparel for a MakeHuman body: each piece's cut as garments that follow the body's pose and morphs. */
 	void ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted);
+	/** A worn piece's suit (`visual.suit`) as skinned pieces on the body's pose; false (and nothing made) if it has none or
+	 *  one is not imported. */
+	bool MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
+	/** The body grows into the drawn suit, or back to its own once it is off, over about half a second. */
+	void UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce);
 	/** A worn piece's rigid head model (`visual.headProp`) on the MakeHuman head bone, or null to draw its cuts. */
 	UStaticMeshComponent* MakeHeadProp(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece);
 	/** A worn piece's rigid back model (`visual.backProp`, the jump pack) on its spine bone, with its flames (hidden) added
@@ -538,6 +551,11 @@ private:
 	bool bHeadwearDrawn = false;
 	/** The worn garments' cover bits (their UGarmentCoverData), without the crotch bit. */
 	uint32 GarmentCoverBits = 0;
+	/** The worn suit's body (`visual.suit.body`): the one being worn, and what is drawn now on the way to it or back. */
+	colony::SuitBody SuitTarget;
+	colony::SuitBody SuitBody;
+	bool bSuitDrawn = false;
+	float SuitBackCm = 0.0f;
 	/** The cover bits last given to the body without the limbs' (SetMakeHumanCoverBits adds LimbCoverBits to them). */
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */

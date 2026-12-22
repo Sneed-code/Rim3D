@@ -15,7 +15,7 @@ Kinds ("kind" in the prep entry):
                    in z (a model saved lying on its side is stood up), its footprint middle at x = y = 0 and its bottom
                    at z = 0. The front faces Blender -Y, which the import makes Unreal +Y: the sim's north, the way
                    building meshes face (docs/design/building-draw.md).
-  gun              ("turn": "xz-swap" swaps X and Z about the grip, for bows) the origin is kept (the firing hand's palm on the grip), +X out of the muzzle; the named "parts" are
+  gun              ("turn": "xz-swap" swaps X and Z about the grip, for bows; "z+90" for a model pointing to -Y) the origin is kept (the firing hand's palm on the grip), +X out of the muzzle; the named "parts" are
                    kept as their own objects and everything else is joined into "Body".
   creature         a rigged, animated creature (the Neon remnants and chitinids): the GLB is copied as it is to
                    assets/raw/codex/<Name>/<Name>.glb for the AnimalArt commandlet (assets/animal_art.json "imports");
@@ -603,6 +603,10 @@ def prep(src_root, name, entry):
         # arrow along Z: half a turn about the X/Z diagonal swaps the two, top limb staying at +X, about the grip.
         transform_all(meshes, empties, mathutils.Matrix.Rotation(math.pi, 4, mathutils.Vector((1, 0, 1)).normalized()))
         turn = "xz-swap"
+    if kind == "gun" and entry.get("turn") == "z+90":
+        # Models whose muzzle or point faces Blender -Y, as the buildings' fronts do (the Concord's arms).
+        transform_all(meshes, empties, mathutils.Matrix.Rotation(math.radians(90), 4, "Z"))
+        turn = "z+90"
     if kind in ("building", "item"):
         turn = stand_up(meshes, empties, entry.get("size"), entry.get("turn"))
         # "centerOn": the footprint is the bounds of the objects whose name starts with it (a turret's base), so an
