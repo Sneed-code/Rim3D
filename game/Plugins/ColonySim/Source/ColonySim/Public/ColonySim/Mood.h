@@ -132,6 +132,7 @@ private:
         DefId def;
         float offset = 0.0f;
         double durationDays = 0.0;
+        bool extendsDuration = false;  // another of the same adds its duration to what is left (fine meals, sneed 2026-12-15)
         std::string trigger;    // memories: what starts it (see Mood.cpp)
         std::string need;       // situations: "food" or "rest"
         std::string band;       // situations: the band name

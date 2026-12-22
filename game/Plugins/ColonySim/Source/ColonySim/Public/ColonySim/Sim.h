@@ -97,6 +97,7 @@ class TransportPodSystem;
 struct PodCommand;
 struct PodFlight;
 class Rooms;
+class Roads;
 class TemperatureSystem;
 class SpoilageSystem;
 class LootSystem;
@@ -441,6 +442,9 @@ public:
     const Floors& floors() const { return *floors_; }
     Filth& filth() { return *filth_; }
     const Filth& filth() const { return *filth_; }
+    // Built city roads and pavements (docs/design/roads.md, RoadCommand).
+    Roads& roads() { return *roads_; }
+    const Roads& roads() const { return *roads_; }
     Grime& grime() { return *grime_; }
     const Grime& grime() const { return *grime_; }
     RoomStats& roomStats() { return *roomStats_; }
@@ -697,6 +701,7 @@ private:
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;
     std::vector<Entity> gaitOrder_;  // gaitStep's scratch list
+    std::vector<Entity> tameRunners_;  // handlers a failed taming turned an animal on, this step (run once the jobs are done)
     void dropLostDecks();  // what stood on a bridge that fell into deep water is gone (docs/design/roads-bridges.md)
     // Buildings wrecked by damage (docs/design/destruction.md): noted just before they go, then at the end of the step,
     // once the footprint is free, their rubble and leftovers are laid and a BuildingWrecked is sent.
@@ -752,6 +757,10 @@ private:
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
+    // Roads (SimRoads.cpp): the command, planning a road's floors, and each step's blasts, relaid cells and scorch.
+    void applyRoadCommand(const RoadCommand& command, uint64_t id);
+    int planRoadFloors(int repairing = -1);  // `repairing`: a road whose craters are planned even with repair off
+    void stepRoads(size_t eventsFrom);
     void stepGodMode();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
@@ -844,6 +853,8 @@ private:
     std::unique_ptr<FighterSystem> fighters_;  // after the job system
     std::unique_ptr<Floors> floors_;           // C17; filth and room stats read the floors
     std::unique_ptr<Filth> filth_;
+    std::unique_ptr<Roads> roads_;             // after the floors
+    uint64_t roadFloorsSeen_ = ~uint64_t{0};
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
     std::unique_ptr<AnimalSystem> animals_;

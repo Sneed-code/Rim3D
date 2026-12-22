@@ -39,7 +39,7 @@ by the first bill). Ids count 1, 2, 3 per building and are never reused. At most
 
 | Mode (`BillMode`) | RimWorld's | Runs while |
 | --- | --- | --- |
-| `Count` | "Do X times" | `count` runs are left; each run takes one off and the bill **removes itself** at 0 |
+| `Count` | "Do X times" | `count` runs are left; each run takes one off; at 0 the bill is **done**: it stays, red in the panel with an **Order X again** button, until ordered again or removed (sneed 2026-12-15; `Bill::ordered` keeps X, `bills` section version 4) |
 | `UntilHave` | "Do until you have X" | fewer than `count` of the first product lie on the map (carried and in-job ingredients don't count) |
 | `Forever` | "Do forever" | always |
 
@@ -85,9 +85,10 @@ is gone or suspended, or an ingredient is gone; the pawn remembers the stove for
 
 ## Cooking speed
 
-`speed = skillSpeedBase 0.6 + skillSpeedPerLevel 0.05 x Cooking level` (1.0 at level 8, 1.6 at 20), in
-`BillRules`. **Recalled, not read from the wiki** (the wiki gives no table), so `unverified`. A level 8
-cook makes a simple meal in 432 game seconds, 7.2 game minutes, plus the walking.
+`speed = skillSpeedBase 1.0 + skillSpeedPerLevel 0.05 x level` of the recipe's skill (1.0 at level 0, 2.0 at 20), in
+`BillRules` (sneed 2026-12-15: every work skill is linear and 20 is twice 0). A level 0 cook makes a simple meal in 432
+game seconds, 7.2 game minutes, plus the walking. Fine meals need Cooking 5 and three times a simple meal's food,
+lavish ones Cooking 10 and eight times (`skills.md` "What a skill does").
 
 ## What Unreal sees
 

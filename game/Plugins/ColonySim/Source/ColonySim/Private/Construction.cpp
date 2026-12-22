@@ -1725,7 +1725,7 @@ bool Construction::workCell(const CellRect& rect, CellPos from, CellPos& out) co
     return found;
 }
 
-float Construction::skillSpeed(Entity pawn, const char* skillName) const {
+int Construction::skillLevelOf(Entity pawn, const char* skillName) const {
     int level = numbers_.defaultSkillLevel;
     if (const Colonist* colonist = things_.registry().try_get<Colonist>(pawn)) {
         if (const SkillRecord* skill = colonist->skill(skillName)) {
@@ -1735,7 +1735,15 @@ float Construction::skillSpeed(Entity pawn, const char* skillName) const {
     if (const PawnGenes* genes = things_.registry().try_get<PawnGenes>(pawn)) {
         level = std::max(0, level + geneAptitude(*genes, skillName));
     }
-    return static_cast<float>(std::max(0.0, numbers_.skillSpeedBase + numbers_.skillSpeedPerLevel * level));
+    return level;
+}
+
+float Construction::skillSpeed(Entity pawn, const char* skillName) const {
+    return static_cast<float>(std::max(0.0, numbers_.skillSpeedBase + numbers_.skillSpeedPerLevel * skillLevelOf(pawn, skillName)));
+}
+
+int Construction::skillNeeded(DefId def) const {
+    return def.valid() ? static_cast<int>(defs_.get(def).integer("constructionSkillPrerequisite", 0)) : 0;
 }
 
 bool Construction::wallLike(CellPos c) const {
