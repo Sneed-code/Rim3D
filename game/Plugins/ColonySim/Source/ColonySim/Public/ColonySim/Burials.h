@@ -155,8 +155,7 @@ public:
     void beforeBuried(Entity building, Entity body);
     // The body is in: writes the grave's book; in a mass grave or on a pyre the body itself is gone afterwards.
     void buried(Entity building, Entity body);
-    // Whether the crematorium must not take this body by itself: one of ours, unless the player said to burn it, and any
-    // body the player said to leave or bury.
+    // A cremation bill takes animals; a person only when the player said to burn that body.
     bool keptFromFire(Entity body) const;
     // Whether this person would go to this grave to remember somebody.
     bool worthVisiting(Entity building, Entity pawn) const;

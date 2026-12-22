@@ -347,18 +347,7 @@ void Burials::buried(Entity building, Entity body) {
     }
 }
 
-bool Burials::keptFromFire(Entity body) const {
-    if (!facilities_.isBody(body)) {
-        return false;
-    }
-    switch (orderOf(body)) {
-        case BodyOrder::Burn: return false;
-        case BodyOrder::Leave:
-        case BodyOrder::BuryNow: return true;
-        case BodyOrder::None: break;
-    }
-    return ownBody(body);
-}
+bool Burials::keptFromFire(Entity body) const { return facilities_.isBody(body) && orderOf(body) != BodyOrder::Burn; }
 
 bool Burials::worthVisiting(Entity building, Entity pawn) const {
     const entt::registry& reg = things_.registry();

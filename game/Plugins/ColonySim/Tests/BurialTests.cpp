@@ -358,7 +358,7 @@ TEST_CASE("Burials: a pyre burns to ash whoever the player says, and nobody else
     CHECK_FALSE(f.sim.facilities().takes(pyre, mine));
     CHECK_FALSE(f.sim.facilities().takes(pyre, enemy));
     CHECK(f.sim.burials().keptFromFire(mine));
-    CHECK_FALSE(f.sim.burials().keptFromFire(enemy));
+    CHECK(f.sim.burials().keptFromFire(enemy));  // no cremation bill eats a battlefield
     CHECK_FALSE(f.sim.jobs().fuel().wantsFuel(pyre));  // nobody tops it up with wood
     CHECK(f.order(mine, "body:burn"));
     CHECK(f.sim.facilities().takes(pyre, mine));

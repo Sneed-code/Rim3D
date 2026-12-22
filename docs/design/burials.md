@@ -47,7 +47,7 @@ character counts as full). Outcomes 5 / 15 / 60 / 20 as in RimWorld, the two goo
   names are kept. Filled in when full or on order.
 - **Pyre**, 2x2, 30 logs, 4 bodies: only bodies the player says to burn. Lit when full, six hours after the first, or on
   order; burns three hours and leaves ash. It can't set anything else alight.
-- The crematorium takes our own dead only when told to burn them. Its bill still takes strangers: it is the player's order.
+- The crematorium's bill burns animals as before, but a person only when the player says to burn that body.
 - Both use placeholder shapes until they get real models.
 
 ## Saving
