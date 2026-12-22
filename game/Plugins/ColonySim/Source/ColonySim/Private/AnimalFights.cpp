@@ -69,7 +69,7 @@ bool AnimalSystem::hostile(Entity animal) const {
 bool AnimalSystem::enrage(Entity animal, AnimalTemper temper, Entity target) {
     entt::registry& reg = things_.registry();
     const Kind* kind = kindOf(animal);
-    if (kind == nullptr || temper == AnimalTemper::Calm || !reg.all_of<Mover, Position>(animal) || fightDead(reg, animal) ||
+    if (kind == nullptr || peace_ || temper == AnimalTemper::Calm || !reg.all_of<Mover, Position>(animal) || fightDead(reg, animal) ||
         !things_.spawned(animal)) {
         return false;
     }
@@ -436,6 +436,16 @@ Entity AnimalSystem::nearestColonist(Entity e, float range) const {
 bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now) {
     entt::registry& reg = things_.registry();
     Mover& mover = reg.get<Mover>(e);
+    // Nobody turns hostile (a developer option): it lets go of any person it is after.
+    if (peace_ && (a.temper != AnimalTemper::Calm || a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight) &&
+        (a.enemy == kNoEntity || !reg.valid(a.enemy) || !reg.all_of<Animal>(a.enemy))) {
+        a.temper = AnimalTemper::Calm;
+        if (a.mode == AnimalMode::Chase || a.mode == AnimalMode::Fight) {
+            fightStop(mover);
+            a.mode = AnimalMode::Idle;
+        }
+        a.enemy = kNoEntity;
+    }
     // A temper that has run its time.
     if ((a.temper == AnimalTemper::Revenge || a.temper == AnimalTemper::Manhunter) && now >= a.temperUntil) {
         a.temper = AnimalTemper::Calm;

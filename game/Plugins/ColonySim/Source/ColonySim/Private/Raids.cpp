@@ -449,6 +449,10 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         error = "no Factions def '" + faction + "'";
         return false;
     }
+    if (peace_) {
+        error = "nobody turns hostile (Developer options), so no raid";
+        return false;
+    }
     if (edge < -1 || edge > 3) {
         error = "the edge must be -1 (any) or 0 to 3";
         return false;
@@ -1075,7 +1079,10 @@ void RaidSystem::thinkSquad(Squad& squad) {
     // The wounded count as part lost (ours): a squad whose able members are so hurt that they add up to less than half of what
     // came runs too, or two sides that are all hurt and none down would trade shots until the give-up time.
     const float lost = std::max(static_cast<float>(squad.started - able), static_cast<float>(squad.started) - fit);
-    if (lost >= rules_.fleeLostFraction * static_cast<float>(squad.started) && lost > 0.0f) {
+    if (peace_) {
+        next = SquadState::Rout;  // nobody is hostile any more: they walk off the map
+        squad.gaveUp = true;
+    } else if (lost >= rules_.fleeLostFraction * static_cast<float>(squad.started) && lost > 0.0f) {
         next = SquadState::Rout;
     } else if (now() >= squad.giveUpAt) {
         next = SquadState::Rout;
@@ -1702,7 +1709,7 @@ void RaidSystem::flee(Entity pawn, Squad& squad) {
 // for, carry it, and leave the map with it.
 void RaidSystem::stepStrategies() {
     entt::registry& reg = things_.registry();
-    for (size_t i = 0; i < state_.pending.size();) {
+    for (size_t i = 0; !peace_ && i < state_.pending.size();) {  // night raids wait while nobody turns hostile
         if (now() < state_.pending[i].at) {
             ++i;
             continue;
@@ -2034,6 +2041,9 @@ void RaidSystem::thinkAlarm() {
         if (isBerserk(&breaker) && !health_.incapacitated(pawn) && fighters_.factionOf(pawn) == kPlayerFaction) {
             hostiles.push_back(pawn);
         }
+    }
+    if (peace_) {
+        hostiles.clear();  // nobody is hostile: all clear
     }
     std::sort(hostiles.begin(), hostiles.end());
     if (hostiles.empty()) {

@@ -94,6 +94,8 @@ public:
     DefenseSystem& operator=(const DefenseSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // Ammunition: a turret whose def has a `fuel` block with `perUse` uses that much of it for every shot, and fires only
     // while it has it (colonists refuel it like any building, docs/design/fuel.md). Null: turrets never run dry.
     void setFuel(FuelSystem* fuel) { fuel_ = fuel; }
@@ -174,6 +176,7 @@ private:
     DefenseNumbers numbers_;
     std::unique_ptr<DefenseModel> model_;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity)> beforeDestroy_;
     std::function<void(Entity)> onLearn_;
     std::vector<PawnInfo> pawns_;  // scratch: every living pawn on the map, by id

@@ -282,6 +282,10 @@ float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
 }
 
 bool NarratorSystem::happen(const Incident& inc, float points, bool forced, std::string& error) {
+    if (peace_ && (inc.category == IncidentCategory::ThreatBig || inc.category == IncidentCategory::ThreatSmall)) {
+        error = "nobody turns hostile (Developer options), so no " + inc.label;
+        return false;
+    }
     IncidentWorker* worker = nullptr;
     for (auto& [name, w] : workers_) {
         if (name == inc.name && w) {

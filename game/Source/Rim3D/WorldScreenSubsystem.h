@@ -102,6 +102,8 @@ protected:
 private:
 	USimSubsystem* GetBridge() const;
 	void DrawScreen(USimSubsystem& Bridge);
+	/** In a game under way: the button that puts the main character on the picked tile at once (ColonyHudDevTravel.cpp). */
+	void DrawDevTravel(const colony::World& World);
 	/** Paints the shown world's map picture (and its halves) if the world or the new-game biomes changed. */
 	void BuildMapPicture(const colony::World& World);
 

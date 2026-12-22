@@ -101,6 +101,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
@@ -203,6 +204,7 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 }
 
 void Sim::stepOtherMaps() {
+    dropDevMaps();
     for (OtherMap& m : otherMaps_) {
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         std::vector<int> departed;

@@ -290,6 +290,9 @@ bool TradeSystem::adjustGoodwill(const std::string& faction, float delta, std::s
 }
 
 Relation TradeSystem::relation(const std::string& faction) const {
+    if (peace_ && goodwill(faction) < rules_.alliedAtOrAbove) {
+        return Relation::Neutral;  // goodwill itself is kept, so turning the option off brings the old enemies back
+    }
     const Def* def = defs_.find("Factions", faction);
     if (def != nullptr && (def->flag("permanentEnemy") || def->flag("hostile"))) {
         return Relation::Hostile;
