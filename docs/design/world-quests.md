@@ -18,6 +18,7 @@ The quest keeps only what was drawn (`Errand`) and a word seed; its title, text,
 | Defend | stand in it while it is attacked | place, empty |
 | Escort | bring the guest | friendly town |
 | Deliver | bring the goods | friendly town |
+| Trade | bring the colony's own goods, get a prize | friendly town |
 | Break a town | beat its people down | hostile town |
 
 - When the steps are done the quest asks how it ends (`endings`): keep your word, keep the goods, sell somebody out, ask for a favour.
@@ -39,6 +40,19 @@ story away: errands never mention the subject, the Vigil's hunt or who the playe
 
 A new job, twist or ending from the effects above is data plus its words. A new effect or step goes in `Errands.cpp` and needs a
 `tells` or `steps` text. `tools/check_defs.py` follows the references.
+
+## The tuning menu
+
+Quest window, "Tune side quests" (`UQuestTuningSubsystem`), so sneed can change side quests without code:
+- **Knobs**: `Rules/QuestTuning.json` lists the general ones (wait between offers, first day, enemy strength and its cap, revenge raids,
+  pay, goodwill, experience, twists, distance, loads). Every side quest (the six older ones too), twist, enemy, place and ending gets
+  its own by itself; 0 is never. Story quests have none. `QuestTuning.h`.
+- **In the sim**: `QuestTuningCommand` replaces the whole set; a game keeps only what differs (`QuestSystemState::tuning`, saved). Read
+  one with `quests().tuned("pay.factor")`. New offers use it at once; an offer already made keeps its enemies and pay.
+- An ending switched off is left out, unless none that can be done would be left.
+- **Kept** in `Saved/QuestTuning.txt` for every game started or loaded (it wins over what a save holds). Copy and Paste give the same text.
+- **Making it the game's own**: `python3 tools/quest_defaults.py settings.txt` writes `shipped` in the def (`--clear` undoes it).
+- "Offer now" is `QuestCommand` "offerNow": skips the day, the colony's size and the limits.
 
 ## Claiming a place
 

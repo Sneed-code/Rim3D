@@ -11,6 +11,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
@@ -1440,6 +1441,12 @@ struct ClaimPlaceCommand {
     CellPos cell;   // any cell of it, on that map
 };
 
+// Everything the player set in the quest tuning menu, in place of what was set before; empty: all back to normal
+// (docs/design/world-quests.md "The tuning menu"). Unknown knobs are dropped and values held to their range.
+struct QuestTuningCommand {
+    std::vector<QuestTune> set;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1482,7 +1489,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, ClaimPlaceCommand>;
+                             SetCombatOptionsCommand, ClaimPlaceCommand, QuestTuningCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

@@ -15,6 +15,7 @@
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "QuestTuningSubsystem.h"
 #include "SimSubsystem.h"
 #if __has_include("TravelPanelSubsystem.h")
 #include "TravelPanelSubsystem.h"
@@ -191,6 +192,7 @@ void UQuestPanelSubsystem::SyncWithSim()
 void UQuestPanelSubsystem::ResetForNewSim()
 {
 	bOpen = false;
+	bTuning = false;
 	bUnseenOffer = false;
 	Outcomes.Reset();
 	OpenLogName.clear();
@@ -512,6 +514,17 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		if (ImGui::SmallButton("Close"))
 		{
 			SetOpen(false);
+			ImGui::End();
+			return;
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton(bTuning ? "Back to the quests" : "Tune side quests"))
+		{
+			bTuning = !bTuning;
+		}
+		if (UQuestTuningSubsystem* Tuning = bTuning ? GetWorld()->GetSubsystem<UQuestTuningSubsystem>() : nullptr)
+		{
+			Tuning->Draw(Bridge, Scale);
 			ImGui::End();
 			return;
 		}

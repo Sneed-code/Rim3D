@@ -1132,6 +1132,14 @@ void saveCell(Ar& ar, CellPos& c) {
 }
 
 template <typename Ar>
+void saveTuning(Ar& ar, std::vector<QuestTune>& set) {
+    ar.list("tuning", set, [&](QuestTune& t) {
+        ar.text("key", t.key);
+        ar.value("value", t.value);
+    });
+}
+
+template <typename Ar>
 void saveRect(Ar& ar, CellRect& r) {
     ar.value("minX", r.minX);
     ar.value("minY", r.minY);
@@ -1550,7 +1558,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
-                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, ClaimPlaceCommand> ||
+                                            std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1619,6 +1627,8 @@ void saveTradeCommand(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         ar.value("tile", c.tile);
         ar.group("cell", [&] { saveCell(ar, c.cell); });
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+        saveTuning(ar, c.set);
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         ar.value("recoveryTurnLock", c.recoveryTurnLock);
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -3799,6 +3809,7 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
             ar.text("key", p.key);
             ar.text("name", p.name);
         });
+        saveTuning(ar, q.tuning);
     }
     ar.require(q.next > 0, "the save file has a bad quest counter");
     if (ar.sectionVersion() >= 2) {

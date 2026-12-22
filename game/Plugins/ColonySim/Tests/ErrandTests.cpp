@@ -72,7 +72,7 @@ SimSettings errandTestSettings(uint64_t seed = 42) {
 
 const std::vector<std::string>& errandTestJobs() {
     static const std::vector<std::string> jobs = {"Errand_Rescue", "Errand_Salvage", "Errand_Hunt", "Errand_Escort", "Errand_Investigate",
-                                                  "Errand_Raid", "Errand_BreakTown", "Errand_Deliver", "Errand_Defend"};
+                                                  "Errand_Raid", "Errand_BreakTown", "Errand_Deliver", "Errand_Barter", "Errand_Defend"};
     return jobs;
 }
 
@@ -772,6 +772,146 @@ TEST_CASE("errands: a choice nobody makes is made for them, and people who were 
     CHECK(sim.quests().state().errandsDue.empty());
     CHECK(sim.quests().state().errandRaids.empty());
     CHECK(sim.raids().state().squads.size() == squads + 1);
+}
+
+TEST_CASE("errands: a trade: the colony brings its own goods and gets the prize") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    Quest* q = errandTestTake(sim, "Errand_Barter");
+    ERRAND_REQUIRE(q != nullptr);
+    CHECK(q->rewards.back().count == 1);
+    const Def* prize = sim.defs().find("Things", q->rewards.back().thing);
+    ERRAND_REQUIRE(prize != nullptr);
+    CHECK(prize->number("stats.marketValue", 0.0) >= 900.0);
+    CHECK(sim.errands().offerText(*q).find(prize->label()) != std::string::npos);
+    // Nothing was put down at the colony: the ending can't come before the goods are at the town.
+    for (int i = 0; i < 30; ++i) {
+        sim.step();
+    }
+    CHECK(errandTestQuest(sim, "Errand_Barter")->errand.decision.empty());
+}
+
+TEST_CASE("quest tuning: every quest, twist, enemy, place and ending has a knob, and the text round trips") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    const QuestTuning& tuning = sim.quests().tuning();
+    std::set<std::string> keys;
+    for (const QuestKnob& k : tuning.knobs()) {
+        INFO(k.key << " " << k.label);
+        CHECK(keys.insert(k.key).second);
+        CHECK(!k.label.empty());
+        CHECK(k.label.find('{') == std::string::npos);
+        CHECK(k.help.find('{') == std::string::npos);
+        CHECK(!k.group.empty());
+        CHECK(k.low < k.high);
+        CHECK(k.usual >= k.low);
+        CHECK(k.usual <= k.high);
+        CHECK(k.step > 0.0f);
+    }
+    for (const char* kind : {"kind.Errand_Rescue", "kind.WandererAsks", "kind.SupplyCache", "kind.HoldTheLine", "kind.RefugeesChased",
+                             "kind.ArchotechRelicArm", "kind.ArchotechRelicLeg", "twist.Deserter", "foe.Pirate", "place.Bunker", "ending.Errand_Rescue.keep"}) {
+        INFO(kind);
+        CHECK(keys.count(kind) == 1);
+    }
+    CHECK(keys.count("kind.Story_PlaceToStand") == 0);
+    CHECK(sim.quests().tuned("offers.gapDays") == doctest::Approx(3.0f));
+    CHECK(sim.quests().tuned("enemies.most") == doctest::Approx(900.0f));
+
+    // Junk is dropped, values are held to their range, usual ones aren't kept, the last word counts.
+    const std::vector<QuestTune> tidy = tuning.tidy({{"pay.factor", 2.0f}, {"nonsense", 1.0f}, {"pay.factor", 99.0f}, {"offers.gapDays", 3.0f}, {"foe.Pirate", 0.0f}});
+    ERRAND_REQUIRE(tidy.size() == 2);
+    CHECK(tidy[0].key == "pay.factor");
+    CHECK(tidy[0].value == doctest::Approx(10.0f));
+    std::vector<QuestTune> back;
+    std::string error;
+    CHECK(questTuningRead(questTuningText(tidy), back, error));
+    ERRAND_REQUIRE(back.size() == 2);
+    CHECK(back[1].key == tidy[1].key);
+    CHECK(back[0].value == tidy[0].value);
+    CHECK(!questTuningRead("pay.factor = lots", back, error));
+    CHECK(!error.empty());
+}
+
+TEST_CASE("quest tuning: the settings do what they say") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    const auto tune = [&](std::vector<QuestTune> set) {
+        sim.submit(QuestTuningCommand{std::move(set)});
+        sim.step();
+    };
+    const auto draw = [&](const std::string& kind, int times, const auto& look) {
+        for (int i = 0; i < times; ++i) {
+            const Quest q = errandTestDraw(sim, kind, 5000 + static_cast<uint32_t>(i));
+            look(q);
+        }
+    };
+    // Only one kind left, from the first day; then none.
+    std::vector<QuestTune> only = {{"offers.startFactor", 0.0f}, {"offers.maxWaiting", 9.0f}};
+    for (const QuestKnob& k : sim.quests().tuning().knobs()) {
+        if (k.key.rfind("kind.", 0) == 0 && k.key != "kind.Errand_Hunt") {
+            only.push_back({k.key, 0.0f});
+        }
+    }
+    tune(only);
+    CHECK(sim.quests().available() == std::vector<std::string>{"Errand_Hunt"});
+    only.push_back({"kind.Errand_Hunt", 0.0f});
+    tune(only);
+    CHECK(sim.quests().available().empty());
+    // "Offer one now" works for a kind that is switched off and too early.
+    uint32_t id = 0;
+    std::string error;
+    CHECK(sim.quests().offerNow("Errand_Hunt", id, error));
+    CHECK(!sim.quests().offerNow("Story_PlaceToStand", id, error));
+
+    // Harder and richer; only one enemy, one place, one twist.
+    tune({{"enemies.factor", 1.0f}, {"enemies.least", 400.0f}});
+    float usual = 0.0f;
+    float usualPay = 0.0f;
+    const auto silver = [](const Quest& q) {
+        float n = 0.0f;
+        for (const Quest::Reward& r : q.rewards) {
+            n += r.thing == "Silver" ? static_cast<float>(r.count) : 0.0f;
+        }
+        return n;
+    };
+    tune({{"enemies.least", 400.0f}, {"pay.goodsChance", 0.0f}});
+    draw("Errand_Hunt", 20, [&](const Quest& q) { usual += q.points; usualPay += silver(q); });
+    tune({{"enemies.least", 400.0f}, {"pay.goodsChance", 0.0f}, {"enemies.factor", 2.0f}, {"enemies.most", 5000.0f}, {"pay.factor", 3.0f}, {"foe.Pirate", 0.0f},
+          {"place.Bunker", 0.0f}, {"place.HiddenLab", 0.0f}, {"place.Temple", 0.0f}, {"twists.chance", 1.0f}, {"twist.Deserter", 0.0f}, {"twist.Plea", 0.0f},
+          {"twist.DoubleGuards", 0.0f}, {"twist.OldMap", 0.0f}});
+    float hard = 0.0f;
+    float hardPay = 0.0f;
+    draw("Errand_Hunt", 20, [&](const Quest& q) {
+        hard += q.points;
+        hardPay += silver(q);
+        CHECK(q.errand.foe == "ClanSavage");
+        CHECK(q.errand.placeKind == "CrashedShip");
+        CHECK(q.errand.twist == "ShortClock");
+    });
+    CHECK(hard > usual * 1.7f);
+    CHECK(hardPay > usualPay * 3.0f);
+    tune({{"enemies.most", 50.0f}});
+    draw("Errand_Hunt", 5, [&](const Quest& q) { CHECK(q.points <= 50.0f); });
+
+    // An ending switched off isn't offered; with all of them off they are all there again.
+    Quest ended = errandTestDraw(sim, "Errand_Hunt", 6000);
+    ended.errand.decision = "ending";
+    const size_t all = sim.errands().options(ended).size();
+    tune({{"ending.Errand_Hunt.brag", 0.0f}, {"goodwill.gain", 0.0f}});
+    CHECK(sim.errands().options(ended).size() == all - 1);
+    for (const ErrandOption& o : sim.errands().options(ended)) {
+        CHECK(o.id != "brag");
+    }
+    tune({{"ending.Errand_Hunt.brag", 0.0f}, {"ending.Errand_Hunt.pay", 0.0f}, {"ending.Errand_Hunt.favour", 0.0f}});
+    CHECK(sim.errands().options(ended).size() == all);
+
+    // Kept in the save, and in a replay.
+    CHECK(errandTestSaves(sim));
+    Replay replay;
+    CHECK(readReplay(writeReplay(recordReplay(sim)), replay, error));
+    ERRAND_REQUIRE(!replay.commands.empty());
+    const auto* last = std::get_if<QuestTuningCommand>(&replay.commands.back().command);
+    ERRAND_REQUIRE(last != nullptr);
+    CHECK(last->set.size() == 3);
+    tune({});
+    CHECK(sim.quests().state().tuning.empty());
 }
 
 TEST_CASE("errands: offers and answers replay to the same game") {

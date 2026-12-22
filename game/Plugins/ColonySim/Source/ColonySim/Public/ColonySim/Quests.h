@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/QuestTuning.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 
@@ -139,6 +140,7 @@ struct QuestSystemState {
     std::vector<ErrandRaid> errandRaids;
     std::vector<ErrandDue> errandsDue;
     std::vector<ErrandPlace> errandPlaces;
+    std::vector<QuestTune> tuning;  // what the player changed in the tuning menu (QuestTuning.h), tidy
 };
 
 // The numbers (QuestRules in data/defs/Rules/QuestRules.json). All ours: RimWorld's quests are far more varied.
@@ -176,6 +178,13 @@ public:
     // plain words, when none can be made. `id` is the new quest's number.
     bool offer(const std::string& kind, uint32_t& id, std::string& error);
     bool offerRandom(uint32_t& id, std::string& error);
+    // The tuning menu's "Offer one now": whatever the day, the size of the colony and how many wait.
+    bool offerNow(const std::string& kind, uint32_t& id, std::string& error);
+
+    // The tuning menu (QuestTuning.h): its knobs, a knob's value now, and all of what the player set at once.
+    const QuestTuning& tuning() const { return tuning_; }
+    float tuned(const std::string& key, float fallback = 1.0f) const { return tuning_.value(state_.tuning, key, fallback); }
+    void tune(const std::vector<QuestTune>& set) { state_.tuning = tuning_.tidy(set); }
 
     // The player's answers. False, with a reason, if the quest isn't an open offer or can't be carried out now.
     bool accept(uint32_t id, std::string& error);
@@ -243,6 +252,8 @@ private:
     bool nearbyCells(CellPos around, size_t wanted, std::vector<CellPos>& out) const;
     bool edgeCells(size_t wanted, std::vector<CellPos>& out) const;
     bool offerKind(const std::string& kind, const ErrandDue* again, uint32_t& id, std::string& error);
+    int maxOffered() const;
+    bool makeOffer(const Def& def, const ErrandDue* again, uint32_t& id, std::string& error);
     bool pay(const Quest& quest);
     bool launchRaid(Quest& quest);
     bool alive(Entity pawn) const;
@@ -268,6 +279,7 @@ private:
     const GameTime& time_;
     Rng& rng_;
     QuestRules rules_;
+    QuestTuning tuning_;
     QuestSystemState state_;
     JoinMaker joinMaker_;
     std::string story_;

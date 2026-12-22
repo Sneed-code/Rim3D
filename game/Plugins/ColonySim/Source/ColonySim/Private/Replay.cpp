@@ -142,6 +142,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["cell"] = {claim->cell.x, claim->cell.y, claim->cell.level};
         return j;
     }
+    if (const auto* tuning = std::get_if<QuestTuningCommand>(&logged.command)) {
+        j["set"] = questTuningText(tuning->set);
+        return j;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&logged.command)) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         return j;
@@ -810,7 +814,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, ClaimPlaceCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2611,6 +2615,19 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             ClaimPlaceCommand c;
             if (!r.integer(j, "tile", c.tile, where) || !replayCell(r, j, "cell", c.cell, where)) {
                 return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "QuestTuning") {
+            QuestTuningCommand c;
+            std::string set;
+            std::string why;
+            if (!r.text(j, "set", set, where)) {
+                return false;
+            }
+            if (!questTuningRead(set, c.set, why)) {
+                return r.fail(where + ": " + why);
             }
             out.command = std::move(c);
             return true;

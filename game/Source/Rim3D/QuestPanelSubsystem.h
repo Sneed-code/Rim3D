@@ -69,6 +69,7 @@ public:
 	bool IsOpen() const { return bOpen; }
 	/** Opening the window marks every offer as seen. */
 	void SetOpen(bool bInOpen);
+	void SetTuning(bool bInTuning) { bTuning = bInTuning; }
 
 	// ---- What a click does (the window calls these; the smoke test calls them too) --------------
 	/** Sends QuestCommand "accept" / "decline". False (nothing sent) if the quest is not an offer waiting for an answer. */
@@ -131,6 +132,8 @@ private:
 	void DrawErrandLines(const USimSubsystem& Bridge);
 
 	bool bOpen = false;
+	/** The window shows the tuning menu (UQuestTuningSubsystem) in place of the quests. */
+	bool bTuning = false;
 	bool bUnseenOffer = false;
 	TMap<uint32, FString> Outcomes;
 	/** The log book entry open in the window, and the page shown in the walking view with the seconds it has left. */

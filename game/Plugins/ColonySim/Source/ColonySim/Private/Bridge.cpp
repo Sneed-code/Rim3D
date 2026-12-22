@@ -53,6 +53,8 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+        return "QuestTuning";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {

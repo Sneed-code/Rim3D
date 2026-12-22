@@ -209,7 +209,46 @@
    },
    "failed": { "late": ["{town} is still there. {giver} isn't, or not at that address."] }
   },
-  "Errand_Deliver": {
+  "Errand_Barter": {
+     "title": [
+      "{prize} for a cartload",
+      "What {town} will swap"
+     ],
+     "offer": [
+      "{who} at {town} has {prize} in a drawer and a town that needs {cargo}. \"Nobody here can use it,\" says {who}. \"We tried. The dog was fine in the end.\" Bring the goods and it's yours. {foe} read the same notice, so mind the road.",
+      "{giver} would sooner swap than pay. They want {cargo} at {town}. You'd get {prize}, one careful owner, now buried. {who} swears it's been washed. {foe} have been hanging round the road there."
+     ],
+     "ask": [
+      "The whole of {town} has turned out to look at what you've brought. {who} puts {prize} on the table, on a tea towel, and keeps one hand on it.",
+      "{who} counts what you've brought, then counts the children, and goes quiet over the sums. {prize} is on the counter in a biscuit tin."
+     ],
+     "endings": {
+      "swap": {
+       "label": "Swap, as agreed",
+       "told": [
+        "{who} lets go of it a finger at a time. By dark the goods are shared out, down to the string. You're given the biscuit tin as well."
+       ]
+      },
+      "coin": {
+       "label": "Ask for silver instead",
+       "told": [
+        "There's a whip-round. It comes in socks, in a hat, in one case out of a glass eye's case, with the eye. {who} puts the other thing back in its drawer and looks relieved."
+       ]
+      },
+      "gift": {
+       "label": "Take nothing for it",
+       "told": [
+        "Nobody says anything for a while. Then a man you've never met comes over and fixes your cart, badly. They'll be telling this one about you for years, and getting your name wrong."
+       ]
+      }
+     },
+     "failed": {
+      "late": [
+       "{who} rings to say never mind. They've eaten the seed corn. {prize} went to a man with a mule."
+      ]
+     }
+    },
+    "Errand_Deliver": {
    "title": ["Take the goods to {town}", "A parcel for {town}"],
    "offer": [
     "{giver} needs a parcel walked to {town}: {cargo}. It'll be dropped at your door, and what you do about {foe} on the way is your affair. \"There's people there waiting on it,\" says {who}. \"I shan't say what for. You'd run.\"",

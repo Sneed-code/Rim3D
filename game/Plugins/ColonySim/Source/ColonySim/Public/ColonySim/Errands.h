@@ -149,6 +149,12 @@ private:
     std::string fill(const Quest& quest, std::string text) const;
     std::string pickLine(const std::string& path, Rng& rng) const;
     void setPay(Quest& quest, float value, Rng& rng) const;
+    void setPrize(Quest& quest, const Def& job, float value, Rng& rng) const;
+    float tuned(const std::string& key) const;  // a knob of the tuning menu (QuestTuning.h)
+    std::string pickOften(const std::string& knob, const std::vector<std::string>& from, Rng& rng) const;
+    double effectChance(const Def& def, const std::string& effect) const;
+    float effectGoodwill(const Quest& quest, const Def& def, const std::string& effect) const;
+    int effectXp(const Def& def, const std::string& effect) const;
     void drawTwist(Quest& quest, const Def& job, Rng& rng) const;
     float payValue(const Quest& quest) const;
     int silverWorth(const Quest& quest, double share) const;

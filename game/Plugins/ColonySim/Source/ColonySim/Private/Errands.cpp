@@ -174,7 +174,7 @@ bool ErrandSystem::canOffer(const Def& job) const {
     if (town.empty()) {
         return true;
     }
-    const std::vector<Town> towns = townsNear(static_cast<int>(rules()->integer("townHops", 8)));
+    const std::vector<Town> towns = townsNear(static_cast<int>(tuned("travel.townHops")));
     return std::any_of(towns.begin(), towns.end(), [&](const Town& t) { return sim_.trade_->hostile(t.faction) == (town == "foe"); });
 }
 
@@ -209,7 +209,7 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
     // Where: a town, or a place that will be made when the job is taken.
     const std::string town = job.text("town");
     if (!town.empty()) {
-        std::vector<Town> towns = townsNear(static_cast<int>(r->integer("townHops", 8)));
+        std::vector<Town> towns = townsNear(static_cast<int>(tuned("travel.townHops")));
         std::erase_if(towns, [&](const Town& at) { return sim_.trade_->hostile(at.faction) != (town == "foe"); });
         // Those who asked again want it for their own if they have a town here; else one of the nearest three.
         std::vector<Town> own = towns;
@@ -221,7 +221,11 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
         (town == "foe" ? e.foe : e.giver) = at.faction;
     }
     if (job.count("places") > 0) {
-        e.placeKind = job.textAt("places", rng.below(static_cast<uint32_t>(job.count("places"))));
+        std::vector<std::string> kinds;
+        for (size_t i = 0; i < job.count("places"); ++i) {
+            kinds.push_back(job.textAt("places", i));
+        }
+        e.placeKind = pickOften("place.", kinds, rng);
         e.placeKey = "errand." + std::to_string(quest.id);
         std::string name = pickLine("places." + e.placeKind, rng);
         errandReplace(name, "{name}", pickLine("placeNames", rng));
@@ -237,14 +241,14 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
                 can.push_back(foe);
             }
         }
-        e.foe = can.empty() ? job.textAt("foes", 0) : can[rng.below(static_cast<uint32_t>(can.size()))];
+        e.foe = can.empty() ? job.textAt("foes", 0) : pickOften("foe.", can, rng);
     }
 
     // Who asks: the town's people, those who were pleased last time, somebody who isn't an enemy, or a stranger.
     if (e.giver.empty() && again != nullptr) {
         e.giver = again->giver;
         e.chain = again->chain;
-    } else if (e.giver.empty() && rng.unit() >= static_cast<float>(r->number("strangerChance", 0.2))) {
+    } else if (e.giver.empty() && rng.unit() >= tuned("strangers.chance")) {
         std::vector<std::string> givers;
         for (const DefId id : sim_.defs_->idsOfKind("Factions")) {
             const Def& f = sim_.defs_->get(id);
@@ -290,14 +294,16 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
     if (const size_t n = job.count("cargo"); n > 0) {
         const std::string at = errandAt("cargo", rng.below(static_cast<uint32_t>(n)));
         e.cargo = job.text((at + ".thing").c_str());
-        e.cargoCount = std::max(1, static_cast<int>(std::lround(errandRoll(job, (at + ".count").c_str(), rng, 1.0f))));
+        e.cargoCount = std::max(1, static_cast<int>(std::lround(errandRoll(job, (at + ".count").c_str(), rng, 1.0f) * tuned("cargo.factor"))));
         word(quest, "cargo", countText(e.cargo, e.cargoCount));
     }
 
     // How hard, and what for.
-    const float threat = std::max(static_cast<float>(r->number("minPoints", 100.0)), sim_.raids_->threatPoints());
+    const float threat = sim_.raids_->threatPoints();
     const float chained = 1.0f + static_cast<float>(r->number("chainBonus", 0.15)) * static_cast<float>(std::min(e.chain, 4));
-    quest.points = std::min(static_cast<float>(r->number("maxPoints", 900.0)), threat * errandRoll(job, "pointsFactor", rng, 0.7f) * chained);
+    const float least = tuned("enemies.least");
+    quest.points = std::max(threat, least) * errandRoll(job, "pointsFactor", rng, 0.7f) * chained * tuned("enemies.factor");
+    quest.points = std::clamp(quest.points, 35.0f, std::max(35.0f, tuned("enemies.most")));
     quest.faction = e.foe;
     e.goodwill = e.giver.empty() ? 0.0f : std::round(errandRoll(job, "goodwill", rng, 8.0f));
     float value = 0.0f;
@@ -312,7 +318,12 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
             break;
         }
     }
-    setPay(quest, value * static_cast<float>(job.number("payFactor", 1.0)) * chained, rng);
+    value *= static_cast<float>(job.number("payFactor", 1.0)) * chained;
+    if (job.count("prizes") > 0) {
+        setPrize(quest, job, value, rng);
+    } else {
+        setPay(quest, value * tuned("pay.factor"), rng);
+    }
     drawTwist(quest, job, rng);
     quest.stepsDone.assign(job.count("steps"), 0);
     quest.stepsHave.assign(job.count("steps"), 0);
@@ -325,7 +336,7 @@ void ErrandSystem::setPay(Quest& quest, float value, Rng& rng) const {
     quest.rewards.clear();
     float silver = value;
     const size_t n = r->count("goods");
-    if (n > 0 && rng.unit() < static_cast<float>(r->number("goodsChance", 0.65))) {
+    if (n > 0 && rng.unit() < tuned("pay.goodsChance")) {
         const std::string at = errandAt("goods", rng.below(static_cast<uint32_t>(n)));
         const std::string thing = r->text((at + ".thing").c_str());
         const Def* def = sim_.defs_->find("Things", thing);
@@ -343,21 +354,85 @@ void ErrandSystem::setPay(Quest& quest, float value, Rng& rng) const {
     }
 }
 
+// A trade: one good thing for the goods, with silver on top when they are worth more than it.
+void ErrandSystem::setPrize(Quest& quest, const Def& job, float value, Rng& rng) const {
+    const Def* cargo = sim_.defs_->find("Things", quest.errand.cargo);
+    const float worth = cargo != nullptr ? static_cast<float>(cargo->number("stats.marketValue", 1.0)) * static_cast<float>(quest.errand.cargoCount) : 0.0f;
+    const std::string thing = job.text((errandAt("prizes", rng.below(static_cast<uint32_t>(job.count("prizes")))) + ".thing").c_str());
+    const Def* prize = sim_.defs_->find("Things", thing);
+    const float each = prize != nullptr ? static_cast<float>(prize->number("stats.marketValue", 0.0)) : 0.0f;
+    quest.rewards.clear();
+    word(quest, "prize", countText(thing, 1));
+    const float factor = tuned("pay.factor");
+    if (factor > 0.0f) {
+        quest.rewards.push_back(Quest::Reward{thing, 1});
+    }
+    const int coins = static_cast<int>(((worth + 0.5f * value) * factor - each) / 10.0f) * 10;
+    if (coins > 0) {
+        quest.rewards.insert(quest.rewards.begin(), Quest::Reward{"Silver", coins});
+    }
+}
+
+float ErrandSystem::tuned(const std::string& key) const {
+    return sim_.quests_->tuned(key);
+}
+
+// One of these, each as often as the tuning menu says; all alike when it says none of them.
+std::string ErrandSystem::pickOften(const std::string& knob, const std::vector<std::string>& from, Rng& rng) const {
+    float total = 0.0f;
+    for (const std::string& name : from) {
+        total += std::max(0.0f, tuned(knob + name));
+    }
+    if (total <= 0.0f) {
+        return from[rng.below(static_cast<uint32_t>(from.size()))];
+    }
+    float pick = rng.unit() * total;
+    std::string last;
+    for (const std::string& name : from) {
+        const float weight = std::max(0.0f, tuned(knob + name));
+        if (weight <= 0.0f) {
+            continue;
+        }
+        last = name;
+        if (pick < weight) {
+            break;
+        }
+        pick -= weight;
+    }
+    return last;
+}
+
+// The chance an effect of a choice happens, and how much goodwill it moves, as tuned: the hint and the deed ask the same.
+double ErrandSystem::effectChance(const Def& def, const std::string& effect) const {
+    const std::string what = def.text((effect + ".do").c_str());
+    const double chance = def.number((effect + ".chance").c_str(), 1.0);
+    return std::clamp(chance * static_cast<double>(what == "raid" ? tuned("raids.chance") : what == "next" ? tuned("again.chance") : 1.0f), 0.0, 1.0);
+}
+
+float ErrandSystem::effectGoodwill(const Quest& quest, const Def& def, const std::string& effect) const {
+    const float change = static_cast<float>(def.number((effect + ".amount").c_str(), 0.0)) + (def.flag((effect + ".asked").c_str()) ? quest.errand.goodwill : 0.0f);
+    return change * tuned(change > 0.0f ? "goodwill.gain" : "goodwill.loss");
+}
+
+int ErrandSystem::effectXp(const Def& def, const std::string& effect) const {
+    return static_cast<int>(std::lround(def.number((effect + ".amount").c_str(), 0.0) * static_cast<double>(tuned("xp.factor"))));
+}
+
 void ErrandSystem::drawTwist(Quest& quest, const Def& job, Rng& rng) const {
     Errand& e = quest.errand;
-    if (rng.unit() >= static_cast<float>(rules()->number("twistChance", 0.7))) {
+    if (rng.unit() >= tuned("twists.chance")) {
         return;
     }
-    std::vector<const Def*> can;
+    std::vector<std::string> can;
     for (const DefId id : sim_.defs_->idsOfKind("ErrandTwists")) {
         const Def& twist = sim_.defs_->get(id);
         const bool foeFits = twist.count("foes") == 0 || errandHas(twist, "foes", e.foe);
-        if (errandHas(twist, "jobs", job.defName()) && foeFits && !(twist.flag("needsGiver") && e.giver.empty())) {
-            can.push_back(&twist);
+        if (errandHas(twist, "jobs", job.defName()) && foeFits && tuned("twist." + twist.defName()) > 0.0f && !(twist.flag("needsGiver") && e.giver.empty())) {
+            can.push_back(twist.defName());
         }
     }
     if (!can.empty()) {
-        e.twist = can[rng.below(static_cast<uint32_t>(can.size()))]->defName();
+        e.twist = pickOften("twist.", can, rng);
     }
 }
 
@@ -381,8 +456,8 @@ bool ErrandSystem::accept(Quest& quest, std::string& error) {
         SiteAsk ask;
         ask.key = e.placeKey;
         ask.kind = e.placeKind;
-        ask.minHops = static_cast<int>(def->numberAt("hops", 0, 1));
-        ask.maxHops = static_cast<int>(def->numberAt("hops", 1, 4));
+        ask.minHops = std::max(1, static_cast<int>(std::lround(static_cast<float>(def->numberAt("hops", 0, 1)) * tuned("travel.factor"))));
+        ask.maxHops = std::max(ask.minHops, static_cast<int>(std::lround(static_cast<float>(def->numberAt("hops", 1, 4)) * tuned("travel.factor"))));
         ask.points = quest.points;
         ask.guards = def->flag("empty") || e.foe.empty() ? "None" : e.foe;
         if (errandHas(*def, "steps", "Take")) {
@@ -425,7 +500,7 @@ bool ErrandSystem::accept(Quest& quest, std::string& error) {
         }
         e.guestOut = true;
     }
-    if (errandHas(*def, "steps", "CargoTown")) {
+    if (errandHas(*def, "steps", "CargoTown") && !def->flag("bring")) {
         Quest parcel;
         parcel.rewards.push_back(Quest::Reward{e.cargo, e.cargoCount});
         if (!sim_.quests_->pay(parcel)) {
@@ -435,7 +510,7 @@ bool ErrandSystem::accept(Quest& quest, std::string& error) {
     }
     // Time to get there and back at a loaded walk, and what the job itself allows.
     const double trip = tile >= 0 ? sim_.caravans_->travelSeconds(sim_.world_->startTile(), tile, 1.0) : 0.0;
-    quest.deadline = now() + static_cast<int64_t>(errandRoll(*def, "days", rng, 8.0f) * static_cast<float>(kSecondsPerDay)) + static_cast<int64_t>(2.0 * std::max(0.0, trip));
+    quest.deadline = now() + static_cast<int64_t>(errandRoll(*def, "days", rng, 8.0f) * tuned("time.factor") * static_cast<float>(kSecondsPerDay)) + static_cast<int64_t>(2.0 * std::max(0.0, trip));
     return true;
 }
 
@@ -716,7 +791,7 @@ void ErrandSystem::stepAll() {
         const ErrandRaid raid = state.errandRaids[i];
         state.errandRaids.erase(state.errandRaids.begin() + static_cast<std::ptrdiff_t>(i));
         std::string ignored;
-        sim_.raids_->startRaid(raid.faction, std::max(35.0f, sim_.raids_->threatPoints() * raid.share), -1, ignored);
+        sim_.raids_->startRaid(raid.faction, std::max(35.0f, sim_.raids_->threatPoints() * raid.share * tuned("raids.strength")), -1, ignored);
     }
     for (size_t i = 0; i < state.errandsDue.size();) {
         if (now() < state.errandsDue[i].at) {
@@ -784,6 +859,7 @@ const Def* ErrandSystem::optionList(const Quest& quest, std::string& path) const
 
 std::vector<ErrandOption> ErrandSystem::options(const Quest& quest) const {
     std::vector<ErrandOption> out;
+    std::vector<bool> off;
     std::string path;
     const Def* def = optionList(quest, path);
     if (def == nullptr) {
@@ -797,7 +873,18 @@ std::vector<ErrandOption> ErrandSystem::options(const Quest& quest) const {
         const std::string effects = errandAt(path, i, "effects");
         option.does = tell(quest, *def, effects);
         option.whyNot = whyNot(quest, *def, effects);
+        off.push_back(quest.errand.decision == "ending" && tuned("ending." + quest.kind + "." + option.id) <= 0.0f);
         out.push_back(std::move(option));
+    }
+    // Endings switched off in the tuning menu are left out, unless nothing that can be done would be left.
+    size_t open = 0;
+    for (size_t i = 0; i < out.size(); ++i) {
+        open += !off[i] && out[i].whyNot.empty() ? 1 : 0;
+    }
+    for (size_t i = out.size(); open > 0 && i-- > 0;) {
+        if (off[i]) {
+            out.erase(out.begin() + static_cast<std::ptrdiff_t>(i));
+        }
     }
     return out;
 }
@@ -877,7 +964,7 @@ std::string ErrandSystem::tell(const Quest& quest, const Def& def, const std::st
             n = payText(quest, factor);
             key = n.empty() ? "payNone" : e.decision == "ending" ? "payNow" : "payLater";
         } else if (what == "goodwill") {
-            const int change = static_cast<int>(std::lround(number("amount", 0.0) + (def.flag(errandAt(effects, i, "asked").c_str()) ? static_cast<double>(e.goodwill) : 0.0)));
+            const int change = static_cast<int>(std::lround(effectGoodwill(quest, def, effects + "." + std::to_string(i))));
             if (e.giver.empty() || change == 0) {
                 continue;
             }
@@ -894,7 +981,11 @@ std::string ErrandSystem::tell(const Quest& quest, const Def& def, const std::st
             key = days < 0.0 ? "daysFewer" : "daysMore";
             n = std::to_string(static_cast<int>(std::lround(std::abs(days))));
         } else if (what == "xp") {
-            n = std::to_string(static_cast<int>(number("amount", 0.0)));
+            const int gained = effectXp(def, effects + "." + std::to_string(i));
+            if (gained <= 0) {
+                continue;
+            }
+            n = std::to_string(gained);
         }
         std::string told = line(quest, "tells." + key);
         errandReplace(told, "{n}", n);
@@ -902,9 +993,13 @@ std::string ErrandSystem::tell(const Quest& quest, const Def& def, const std::st
         if (told.empty()) {
             continue;
         }
-        if (const double chance = number("chance", 1.0); chance < 1.0) {
+        const double chance = effectChance(def, effects + "." + std::to_string(i));
+        if (chance <= 0.0) {
+            continue;
+        }
+        if (chance < 1.0) {
             std::string maybe = line(quest, "tells.chance");
-            errandReplace(maybe, "{n}", std::to_string(static_cast<int>(std::lround(chance * 10.0))));
+            errandReplace(maybe, "{n}", std::to_string(std::clamp(static_cast<int>(std::lround(chance * 10.0)), 1, 9)));
             errandReplace(maybe, "{what}", told);
             told = maybe;
         }
@@ -958,13 +1053,13 @@ void ErrandSystem::apply(Quest& quest, const Def& def, const std::string& effect
     for (size_t i = 0; i < def.count(effects.c_str()); ++i) {
         const std::string what = def.text(errandAt(effects, i, "do").c_str());
         const auto number = [&](const char* field, double fallback) { return def.number(errandAt(effects, i, field).c_str(), fallback); };
-        if (static_cast<double>(rng.unit()) >= number("chance", 1.0)) {
+        if (static_cast<double>(rng.unit()) >= effectChance(def, effects + "." + std::to_string(i))) {
             continue;
         }
         if (what == "pay") {
             e.payFactor *= static_cast<float>(number("factor", 1.0));
         } else if (what == "goodwill") {
-            const float change = static_cast<float>(number("amount", 0.0)) + (def.flag(errandAt(effects, i, "asked").c_str()) ? e.goodwill : 0.0f);
+            const float change = effectGoodwill(quest, def, effects + "." + std::to_string(i));
             if (!e.giver.empty() && change != 0.0f) {
                 sim_.trade_->adjustGoodwill(e.giver, change, ignored, title(quest));
             }
@@ -982,7 +1077,7 @@ void ErrandSystem::apply(Quest& quest, const Def& def, const std::string& effect
             }
         } else if (what == "xp") {
             if (sim_.quests_->xpGiver_) {
-                sim_.quests_->xpGiver_(static_cast<int64_t>(number("amount", 0.0)));
+                sim_.quests_->xpGiver_(effectXp(def, effects + "." + std::to_string(i)));
             }
         } else if (what == "cost") {
             takeFrom(sim_, "Silver", silverWorth(quest, number("share", 0.2)), -1);

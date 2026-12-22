@@ -98,6 +98,7 @@ REFERENCES = [
     ("Quests", "foes[]", "Factions"),
     ("Quests", "places[]", "SiteKinds"),
     ("Quests", "cargo[].thing", "Things"),
+    ("Quests", "prizes[].thing", "Things"),
     ("ErrandTwists", "jobs[]", "Quests"),
     ("ErrandTwists", "foes[]", "Factions"),
     ("Rules", "goods[].thing", "Things"),

@@ -91,7 +91,7 @@ QuestRules QuestRules::read(const DefDatabase& defs) {
 
 QuestSystem::QuestSystem(Things& things, Map& map, RaidSystem& raids, FighterSystem& fighters, HealthSystem& health,
                          const DefDatabase& defs, const GameTime& time, Rng& rng)
-    : things_(things), map_(map), raids_(raids), fighters_(fighters), health_(health), defs_(defs), time_(time), rng_(rng) {
+    : things_(things), map_(map), raids_(raids), fighters_(fighters), health_(health), defs_(defs), time_(time), rng_(rng), tuning_(defs) {
     rules_ = QuestRules::read(defs_);
 }
 
@@ -232,7 +232,7 @@ bool QuestSystem::edgeCells(size_t wanted, std::vector<CellPos>& out) const {
 
 std::vector<std::string> QuestSystem::available() const {
     std::vector<std::string> kinds;
-    if (count(QuestState::Offered) >= rules_.maxOffered) {
+    if (count(QuestState::Offered) >= maxOffered()) {
         return kinds;
     }
     int colonists = 0;
@@ -244,10 +244,13 @@ std::vector<std::string> QuestSystem::available() const {
         if (def.flag("story")) {
             continue;  // the main story's: never offered
         }
+        if (tuned("kind." + def.defName()) <= 0.0f) {
+            continue;  // switched off in the tuning menu
+        }
         if (def.text("questType") == kErrandQuestType && (errands_ == nullptr || !errands_->canOffer(def))) {
             continue;
         }
-        if (time_.day() < def.integer("earliestDay", 0) || colonists < def.integer("minColonists", 1)) {
+        if (static_cast<float>(time_.day()) < static_cast<float>(def.integer("earliestDay", 0)) * tuned("offers.startFactor") || colonists < def.integer("minColonists", 1)) {
             continue;
         }
         const bool taken = std::any_of(state_.quests.begin(), state_.quests.end(),
@@ -303,26 +306,50 @@ bool QuestSystem::offerKind(const std::string& kind, const ErrandDue* again, uin
     }
     const std::vector<std::string> kinds = available();
     if (std::find(kinds.begin(), kinds.end(), kind) == kinds.end()) {
-        error = count(QuestState::Offered) >= rules_.maxOffered ? "too many quests are waiting for an answer"
+        error = count(QuestState::Offered) >= maxOffered() ? "too many quests are waiting for an answer"
                                                                 : "the quest '" + kind + "' can't be offered now";
         return false;
     }
+    return makeOffer(*def, again, id, error);
+}
+
+bool QuestSystem::offerNow(const std::string& kind, uint32_t& id, std::string& error) {
+    id = 0;
+    const Def* def = defs_.find("Quests", kind);
+    const bool errand = def != nullptr && def->text("questType") == kErrandQuestType;
+    if (def == nullptr || def->flag("story")) {
+        error = "there is no side quest '" + kind + "'";
+        return false;
+    }
+    if (errand && (errands_ == nullptr || !errands_->canOffer(*def))) {
+        error = "nobody within reach has work of that kind";
+        return false;
+    }
+    return makeOffer(*def, nullptr, id, error);
+}
+
+int QuestSystem::maxOffered() const {
+    return static_cast<int>(tuned("offers.maxWaiting", static_cast<float>(rules_.maxOffered)));
+}
+
+bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& id, std::string& error) {
+    const Def* def = &kind;
     Quest q;
     q.id = state_.next++;
-    q.kind = kind;
+    q.kind = kind.defName();
     q.offeredAt = now();
-    q.expiresAt = now() + static_cast<int64_t>(questRollFloat(*def, "offerDays", rng_, 3.0f) * static_cast<float>(kSecondsPerDay));
+    q.expiresAt = now() + static_cast<int64_t>(questRollFloat(*def, "offerDays", rng_, 3.0f) * tuned("offers.answerFactor") * static_cast<float>(kSecondsPerDay));
     const std::string type = def->text("questType");
     if (type == kQuestRefugees || type == kQuestDefend) {
         q.faction = def->text("faction", "Pirate");
-        q.points = questRollFloat(*def, "points", rng_, 200.0f);
+        q.points = questRollFloat(*def, "points", rng_, 200.0f) * tuned("enemies.factor");
     }
     q.count = type == kQuestRefugees ? questRollInt(*def, "people", rng_, 2) : type == kQuestWanderer ? 1 : 0;
     for (size_t i = 0; i < def->count("rewards"); ++i) {
         const std::string base = "rewards." + std::to_string(i);
         Quest::Reward r;
         r.thing = def->text((base + ".thing").c_str());
-        r.count = questRollInt(*def, (base + ".count").c_str(), rng_, 1);
+        r.count = static_cast<int>(std::lround(static_cast<float>(questRollInt(*def, (base + ".count").c_str(), rng_, 1)) * tuned("pay.factor")));
         if (r.count > 0 && defs_.idOf("Things", r.thing).valid()) {
             q.rewards.push_back(std::move(r));
         }
@@ -347,7 +374,7 @@ bool QuestSystem::offerRandom(uint32_t& id, std::string& error) {
     float total = 0.0f;
     std::vector<float> weights;
     for (const std::string& kind : kinds) {
-        weights.push_back(static_cast<float>(std::max(0.0, defs_.find("Quests", kind)->number("weight", 1.0))));
+        weights.push_back(std::max(0.0f, tuned("kind." + kind)));
         total += weights.back();
     }
     if (total <= 0.0f) {
@@ -390,7 +417,7 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         error = "that quest is not waiting for an answer";
         return false;
     }
-    if (countOrdinary(QuestState::Active) >= rules_.maxActive) {
+    if (countOrdinary(QuestState::Active) >= static_cast<int>(tuned("offers.maxActive", static_cast<float>(rules_.maxActive)))) {
         error = "too many quests are under way";
         return false;
     }
@@ -558,6 +585,10 @@ void QuestSystem::step() {
 void QuestSystem::hashState(StateHasher& h) const {
     h.add(state_.next);
     h.add(static_cast<uint64_t>(state_.quests.size()));
+    for (const QuestTune& t : state_.tuning) {
+        h.add(t.key.data(), t.key.size());
+        h.add(t.value);
+    }
     for (const Quest& q : state_.quests) {
         h.add(q.id);
         h.add(q.kind.data(), q.kind.size());

@@ -121,6 +121,13 @@ public:
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
     void setWorker(const std::string& incident, IncidentWorker worker);
+    // When and how often quest offers come, as the player tuned it (QuestTuning.h).
+    struct Pace {
+        float earliestDay = 0.0f;
+        float cooldownDays = 0.0f;
+        float baseChance = 1.0f;
+    };
+    void setQuestPace(std::function<Pace()> pace) { questPace_ = std::move(pace); }
     bool hasWorker(const std::string& incident) const;
 
     // Commands. False, with a reason in plain words, when they can't be done.
@@ -210,6 +217,8 @@ private:
     const GameTime& time_;
     NarratorRules rules_;
     std::vector<Incident> incidents_;  // in def order
+    std::function<Pace()> questPace_;
+    Pace paceOf(const Incident& inc) const;
     std::vector<Narrator> narrators_;  // in def order
     std::vector<std::pair<std::string, IncidentWorker>> workers_;
     float minPoints_ = 35.0f;

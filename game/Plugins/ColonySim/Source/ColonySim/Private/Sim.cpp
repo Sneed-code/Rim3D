@@ -983,6 +983,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
+    narrator_->setQuestPace([this] {
+        return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
+    });
     narrator_->setWorker("QuestOffer", [this](IncidentFiring& f) {
         uint32_t id = 0;
         if (!quests_->offerRandom(id, f.error)) {
@@ -2179,6 +2182,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* tuning = std::get_if<QuestTuningCommand>(&command)) {
+        quests_->tune(tuning->set);
+        return;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
         combat_->setRecoveryTurnLock(options->recoveryTurnLock);
         return;
@@ -3313,6 +3320,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         bool ok = false;
         if (quest->action == "offer") {
             ok = quest->kind.empty() ? quests_->offerRandom(made, error) : quests_->offer(quest->kind, made, error);
+        } else if (quest->action == "offerNow") {
+            ok = quests_->offerNow(quest->kind, made, error);
         } else if (quest->action == "accept") {
             ok = quests_->accept(quest->quest, error);
         } else if (quest->action == "decline") {
@@ -3328,7 +3337,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (quest->action == "advanceStory") {
             ok = quests_->advanceStory(error);
         } else {
-            error = "no quest action '" + quest->action + "' (offer, accept, decline, choose, abandon, readLog, beginStory or advanceStory)";
+            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, choose, abandon, readLog, beginStory or advanceStory)";
         }
         if (!ok) {
             commandFailed(id, error);

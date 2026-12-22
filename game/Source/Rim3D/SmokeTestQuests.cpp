@@ -8,6 +8,7 @@
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
 #include "QuestPanelSubsystem.h"
+#include "QuestTuningSubsystem.h"
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
@@ -446,4 +447,48 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		Notes.Add(FString::Printf(TEXT("quests_errand: %d places listed, %d choices drawn"), Stats.PlaceRows, Stats.ChoiceRows));
 	};
 	Phases.Add(MoveTemp(Errand));
+
+	// 7. The menu that tunes side quests: drawn, a knob turned is in force in the sim, the text goes out and in, an offer asked for comes.
+	FPhase Tune;
+	Tune.Name = TEXT("quests_tune");
+	Tune.WarmupSeconds = 1.5f;
+	Tune.MeasureSeconds = 1.0f;
+	Tune.Setup = [=, this]()
+	{
+		UQuestTuningSubsystem* Menu = GetWorld()->GetSubsystem<UQuestTuningSubsystem>();
+		if (!Menu || !Quests() || !Bridge()->GetColonySim())
+		{
+			Fail(TEXT("quests_tune: no tuning menu or no game"));
+			return;
+		}
+		Quests()->SetOpen(true);
+		Quests()->SetTuning(true);
+		const colony::QuestSystem& Kept = Bridge()->GetColonySim()->quests();
+		if (!Menu->SetKnob("enemies.factor", 2.0f) || Kept.tuned("enemies.factor") != 2.0f || Menu->SetKnob("nonsense", 1.0f))
+		{
+			Fail(TEXT("quests_tune: a turned knob is not in force"));
+		}
+		const FString Text = Menu->GetText();
+		Menu->ResetAll();
+		const bool bNormal = Kept.tuned("enemies.factor") == 1.0f && Menu->CountChanged() == 0;
+		if (!bNormal || !Menu->SetText(Text) || Kept.tuned("enemies.factor") != 2.0f)
+		{
+			Fail(TEXT("quests_tune: the settings did not go back to normal and in again from their text"));
+		}
+		const int32 Before = Quests()->CountOffered();
+		Menu->OfferNow("Errand_Hunt");
+		if (Quests()->CountOffered() != Before + 1)
+		{
+			Fail(TEXT("quests_tune: Offer now brought no offer"));
+		}
+	};
+	Tune.Verify = [=, this]()
+	{
+		const UQuestTuningSubsystem* Menu = GetWorld()->GetSubsystem<UQuestTuningSubsystem>();
+		if (!Menu || Menu->GetStats().Rows < 5)
+		{
+			Fail(FString::Printf(TEXT("quests_tune: %d settings drawn, wanted at least 5"), Menu ? Menu->GetStats().Rows : -1));
+		}
+	};
+	Phases.Add(MoveTemp(Tune));
 }
