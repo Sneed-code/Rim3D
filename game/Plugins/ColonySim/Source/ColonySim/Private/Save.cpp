@@ -4740,7 +4740,6 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         };
         saveParts(ar, "graves", e, &SaveEntity::grave, [&](Grave& g) {
-            ar.value("accepts", g.accepts);
             ar.value("reservedFor", g.reservedFor);
             ar.value("closed", g.closed);
             ar.value("wantClose", g.wantClose);
@@ -4750,7 +4749,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("funeral", g.funeral);
             ar.value("outcome", g.outcome);
             ar.value("funeralAt", g.funeralAt);
-            ar.require(g.accepts <= GraveFor::Enemies && g.funeral <= FuneralState::Missed && g.outcome <= FuneralOutcome::Heartwarming &&
+            ar.require(g.funeral <= FuneralState::Missed && g.outcome <= FuneralOutcome::Heartwarming &&
                            std::isfinite(g.work) && g.work >= 0.0,
                        "the save file has a bad grave");
             ar.list("dead", g.dead, [&](BuriedPerson& who) {

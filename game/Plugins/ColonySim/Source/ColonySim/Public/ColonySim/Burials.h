@@ -28,6 +28,10 @@ struct GameTime;
 //
 // Grief comes only through bonds (decision 0011): whoever cared about the dead is written down when they die, and nobody
 // else's mood ever changes because of a body, a burial or a funeral.
+//
+// All of it is for our own people (sneed 2026-12-22: "enemy deaths dont matter, or graves"; battles have hundreds of
+// them). Nobody buries, burns, mourns or mentions an enemy or a stranger; their bodies are gone after two days. Only when
+// the player orders it for one body does a hauler take that one to a grave or a pyre.
 
 enum class MournTie : uint8_t { Friend, Lover, Spouse };
 struct Mourner {
@@ -44,17 +48,14 @@ struct DeathRecord {
 
 // What the player wants done with a body.
 enum class BodyOrder : uint8_t {
-    None,     // our own are buried at once, strangers after a day (time to loot them)
-    BuryNow,  // don't wait
+    None,     // our own are buried; strangers lie until they are cleared away
+    BuryNow,  // a stranger too
     Burn,     // a pyre or the crematorium only
-    Leave,    // nobody touches it
+    Leave,    // nobody touches it, and it isn't cleared away
 };
 struct BodyMark {
     BodyOrder order = BodyOrder::None;
 };
-
-// Whom a grave takes.
-enum class GraveFor : uint8_t { Anyone, Own, Enemies };
 
 // A line in the grave's book. It stays when the body itself is gone (a mass grave, a pyre).
 struct BuriedPerson {
@@ -74,7 +75,6 @@ COLONY_API const char* funeralOutcomeName(FuneralOutcome outcome);
 
 // On every building of FacilityKind::Burial once it has been used, ordered or seen.
 struct Grave {
-    GraveFor accepts = GraveFor::Anyone;
     Entity reservedFor = kNoEntity;  // a dead person it is kept for
     bool closed = false;             // filled in
     bool wantClose = false;          // the player asked for a mass grave to be filled in, or a pyre to be lit
@@ -89,7 +89,9 @@ struct Grave {
 
 // data/defs/Rules/BurialRules.json. The numbers and where they come from are in that file.
 struct BurialRules {
-    double strangerWaitHours = 24.0;
+    double strangerGoneHours = 48.0;   // a stranger's body is gone after this
+    float strangerSeenM = 25.0f;       // not this near the player's own pawn, until twice as long
+    int strangersPerMinute = 20;       // a big battle's dead go a few at a time
     double fillSeconds = 288.0;
     double digUpSeconds = 576.0;
     double lightSeconds = 60.0;
@@ -119,6 +121,7 @@ struct BurialLinks {
     std::vector<Event>* events = nullptr;
     std::function<void(Entity)> strip;         // lays a body's clothes and weapons beside it
     std::function<void(CellPos, int)> ash;     // ash on the ground
+    std::function<void(Entity)> clear;         // takes a body off the map with all it carries
     std::function<bool()> danger;              // enemies are about: no funeral now
 };
 
@@ -132,7 +135,7 @@ public:
     void step();
 
     // ---- Who misses whom ------------------------------------------------------------------------
-    // Called by the social system when a person has died, before their marriage ends.
+    // Called by the social system when a person has died, before their marriage ends. Strangers leave no record.
     void died(Entity dead, std::vector<Mourner> mourners);
     bool misses(Entity pawn, Entity dead) const;
     // Someone it cared about has lain unburied for more than a day (and nobody said to leave them).
@@ -163,8 +166,8 @@ public:
     GraveTask task(Entity building) const;
     // A second of work by this pawn; true when it is finished.
     bool work(Entity building, double seconds, std::string& error);
-    // The grave, near this pawn, that would take the body it carries by hand; kNoEntity for none.
-    Entity graveInReach(Entity pawn, Entity body) const;
+    // The grave, near this pawn, for the body it has laid down by hand; kNoEntity for none. A stranger is let in too then.
+    Entity graveInReach(Entity pawn, Entity body);
 
     // ---- Funerals -------------------------------------------------------------------------------
     bool startFuneral(Entity building, std::string& error);
@@ -183,7 +186,6 @@ public:
 
 private:
     Grave& graveOf(Entity building);
-    GraveFor accepts(Entity building) const;
     BodyOrder orderOf(Entity body) const;
     int64_t diedAt(Entity body) const;
     double num(Entity building, const char* field, double fallback) const;
@@ -196,6 +198,7 @@ private:
     void stepFunerals();
     void stepPyres();
     void burnOut(Entity building);
+    void clearStrangers();
 
     Things& things_;
     Map& map_;

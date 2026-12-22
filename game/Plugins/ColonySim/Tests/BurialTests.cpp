@@ -200,43 +200,121 @@ TEST_CASE("Burials: a widow is remembered as one who cares, though the marriage 
     CHECK(f.sim.burials().friendUnburied(mate));
 }
 
-TEST_CASE("Burials: strangers wait a day, the player's orders for a body win, and nobody grieves for them") {
+TEST_CASE("Burials: an enemy's body is nobody's business until the player gives an order for it") {
     BurFixture f;
     const Entity hauler = f.person(CellPos{20, 20, 0}, "Tomas");
     const Entity grave = f.building("Grave", CellPos{26, 26, 0});
     const Entity body = f.raider(CellPos{22, 22, 0});
     f.sim.stepMany(61);
+    CHECK_FALSE(f.reg().all_of<DeathRecord>(body));
+    f.reg().get<LyingDead>(body).since -= kSecondsPerDay;
     CHECK_FALSE(f.sim.burials().readyToBury(body));
-    f.reg().get<LyingDead>(body).since -= 2 * kSecondsPerDay;
-    CHECK(f.sim.burials().readyToBury(body));
-    CHECK(f.order(body, "body:leave"));
-    CHECK_FALSE(f.sim.burials().readyToBury(body));
-    CHECK(f.order(body, "body:leave"));  // again takes it back
-    CHECK(f.sim.burials().readyToBury(body));
+    CHECK_FALSE(f.sim.facilities().takes(grave, body));
+    f.sim.stepMany(600);
+    CHECK(f.sim.things().spawned(body));
     CHECK(f.order(body, "body:burn"));
     CHECK_FALSE(f.sim.facilities().takes(grave, body));
-    f.reg().get<LyingDead>(body).since = f.sim.time().seconds;
-    CHECK(f.order(body, "body:bury"));  // now, not in a day
+    CHECK(f.order(body, "body:bury"));
     BUR_REQUIRE(f.runUntil(1500, [&] { return f.grave(grave) != nullptr && f.grave(grave)->closed; }));
     CHECK(f.grave(grave)->funeral == FuneralState::None);
     CHECK_FALSE(f.sim.burials().friendUnburied(hauler));
     CHECK_FALSE(f.sim.facilities().recreationAllowed(grave, hauler));  // nobody visits a raider
 }
 
-TEST_CASE("Burials: a grave can be kept for one person, for our own or for enemies") {
+TEST_CASE("Burials: hundreds of dead enemies make no work, no words and no moods, and are gone after two days") {
+    BurFixture f;
+    const Entity hauler = f.person(CellPos{20, 20, 0}, "Tomas");
+    const Entity ours = f.person(CellPos{23, 20, 0}, "Mara", false);
+    f.building("Grave", CellPos{26, 26, 0});
+    f.building("MassGrave", CellPos{34, 26, 0});
+    f.building("Pyre", CellPos{30, 32, 0});
+    f.sim.health().kill(ours, DeathCause::BloodLoss);
+    std::vector<Entity> bodies;
+    for (int i = 0; i < 400; ++i) {
+        const Entity b = f.raider(CellPos{2 + i % 40, 2 + i / 40, 0});
+        f.sim.combat().equip(b, f.sim.things().make(f.sim.defs().idOf("Things", "Gun_BoltActionRifle")));
+        bodies.push_back(b);
+    }
+    const Entity kept = bodies[7];
+    f.sim.stepMany(61);
+    CHECK(f.order(kept, "body:leave"));
+    int notes = 0;
+    int carried = 0;
+    const auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            f.sim.step();
+            for (const Event& ev : f.sim.events()) {
+                notes += ev.type == EventType::FacilityNote && ev.target != ours ? 1 : 0;
+            }
+            const Job& job = f.reg().get<Worker>(hauler).job;
+            carried += job.type == JobType::CarryToFacility && job.thing != ours ? 1 : 0;
+        }
+    };
+    run(3000);  // our own is buried among them
+    CHECK_FALSE(f.sim.things().spawned(ours));
+    const auto lying = [&] { return std::count_if(bodies.begin(), bodies.end(), [&](Entity b) { return f.sim.things().spawned(b); }); };
+    CHECK(lying() == 400);
+    for (const Entity b : bodies) {
+        f.reg().get<LyingDead>(b).since -= 2 * kSecondsPerDay;
+    }
+    run(120);
+    CHECK(lying() < 400);
+    CHECK(lying() >= 340);  // a few at a time
+    run(25 * kSecondsPerMinute);
+    CHECK(lying() == 1);  // the one the player wanted left there
+    CHECK(f.sim.things().spawned(kept));
+    CHECK(notes == 0);
+    CHECK(carried == 0);
+    CHECK_FALSE(f.sim.burials().friendUnburied(hauler));
+}
+
+TEST_CASE("Burials: a body near the player's own pawn waits until it is out of sight, or much longer") {
+    BurFixture f;
+    const Entity me = f.person(CellPos{20, 20, 0}, "Ash");
+    f.sim.submit(ControlPawnCommand{me});
+    f.sim.step();
+    const Entity near = f.raider(CellPos{22, 20, 0});
+    const Entity far = f.raider(CellPos{46, 46, 0});
+    f.sim.stepMany(61);
+    f.reg().get<LyingDead>(near).since -= 2 * kSecondsPerDay;
+    f.reg().get<LyingDead>(far).since -= 2 * kSecondsPerDay;
+    f.sim.stepMany(61);
+    CHECK(f.sim.things().spawned(near));
+    CHECK_FALSE(f.sim.things().exists(far));
+    f.reg().get<LyingDead>(near).since -= 2 * kSecondsPerDay;
+    f.sim.stepMany(61);
+    CHECK_FALSE(f.sim.things().exists(near));
+}
+
+TEST_CASE("Burials: an empty gibbet cage gets one enemy, whatever the number lying about") {
+    BurFixture f;
+    f.person(CellPos{20, 20, 0}, "Tomas");
+    const Entity cage = f.building("GibbetCage", CellPos{26, 26, 0});
+    std::vector<Entity> bodies;
+    for (int i = 0; i < 30; ++i) {
+        bodies.push_back(f.raider(CellPos{10 + i, 12, 0}));
+    }
+    f.sim.stepMany(61);
+    for (const Entity b : bodies) {
+        f.reg().get<LyingDead>(b).since -= kSecondsPerDay;
+    }
+    BUR_REQUIRE(f.runUntil(2000, [&] { return f.reg().get<Facility>(cage).held != kNoEntity; }));
+    f.sim.stepMany(600);
+    CHECK(std::count_if(bodies.begin(), bodies.end(), [&](Entity b) { return f.sim.things().spawned(b); }) == 29);
+}
+
+TEST_CASE("Burials: a grave can be kept for one person") {
     BurFixture f;
     const Entity mine = f.person(CellPos{20, 20, 0}, "Mara", false);
     const Entity enemy = f.raider(CellPos{22, 22, 0});
     const Entity a = f.building("Grave", CellPos{26, 26, 0});
     const Entity b = f.building("Grave", CellPos{30, 26, 0});
     f.kill(mine);
-    CHECK(f.order(a, "for:own"));
     CHECK(f.sim.facilities().takes(a, mine));
     CHECK_FALSE(f.sim.facilities().takes(a, enemy));
-    CHECK(f.order(a, "for:enemies"));
-    CHECK_FALSE(f.sim.facilities().takes(a, mine));
     CHECK(f.sim.facilities().candidates(b) == std::vector<Entity>{mine, enemy});
     CHECK(f.order(b, "reserve", enemy));
+    CHECK(f.sim.facilities().takes(b, enemy));
     CHECK_FALSE(f.sim.facilities().takes(b, mine));
     CHECK(f.order(a, "reserve", enemy));  // one grave each: the other is free again
     CHECK(f.grave(b)->reservedFor == kNoEntity);
@@ -244,34 +322,32 @@ TEST_CASE("Burials: a grave can be kept for one person, for our own or for enemi
     CHECK_FALSE(f.order(b, "reserve", b));
 }
 
-TEST_CASE("Burials: a mass grave takes many, keeps the names, and leaves what they wore beside it") {
+TEST_CASE("Burials: a mass grave takes our dead when no grave is free, keeps the names, and leaves what they wore beside it") {
     BurFixture f;
     f.person(CellPos{20, 20, 0}, "Tomas");
     const Entity pit = f.building("MassGrave", CellPos{26, 26, 0});
     const Entity single = f.building("Grave", CellPos{22, 26, 0});
     std::vector<Entity> bodies;
-    for (int i = 0; i < 3; ++i) {
-        bodies.push_back(f.raider(CellPos{18 + 2 * i, 22, 0}));
+    for (const char* name : {"Mara", "Ilse", "Joren"}) {
+        bodies.push_back(f.person(CellPos{18 + 2 * static_cast<int>(bodies.size()), 22, 0}, name, false));
     }
-    f.sim.combat().equip(bodies[0], f.sim.things().make(f.sim.defs().idOf("Things", "Gun_BoltActionRifle")));
-    f.sim.stepMany(61);
     for (const Entity b : bodies) {
-        f.reg().get<LyingDead>(b).since -= 2 * kSecondsPerDay;
+        f.sim.combat().equip(b, f.sim.things().make(f.sim.defs().idOf("Things", "Gun_BoltActionRifle")));
+        f.sim.health().kill(b, DeathCause::BloodLoss);
     }
-    BUR_REQUIRE(f.runUntil(6000, [&] { return f.grave(pit) != nullptr && f.grave(pit)->dead.size() == 3; }));
-    CHECK((f.grave(single) == nullptr || f.grave(single)->dead.empty()));  // the pit first
-    for (const Entity b : bodies) {
-        CHECK_FALSE(f.sim.things().exists(b));
-    }
-    CHECK(f.sim.jobs().bills().stockOf(f.sim.defs().idOf("Things", "Gun_BoltActionRifle")) == 1);
+    BUR_REQUIRE(f.runUntil(6000, [&] { return f.grave(pit) != nullptr && f.grave(pit)->dead.size() == 2; }));
+    CHECK((f.grave(single) != nullptr && f.grave(single)->dead.size() == 1));  // a grave of one's own first
+    CHECK(std::count_if(bodies.begin(), bodies.end(), [&](Entity b) { return f.sim.things().exists(b); }) == 1);
+    CHECK(f.sim.jobs().bills().stockOf(f.sim.defs().idOf("Things", "Gun_BoltActionRifle")) >= 2);
     CHECK(f.sim.burials().task(pit) == GraveTask::None);  // open until it is full or the player says so
     CHECK(f.order(pit, "close"));
     BUR_REQUIRE(f.runUntil(3000, [&] { return f.grave(pit)->closed; }));
-    const Entity late = f.raider(CellPos{20, 20, 0});
+    const Entity late = f.person(CellPos{20, 24, 0}, "Late", false);
+    f.kill(late);
     CHECK_FALSE(f.sim.facilities().takes(pit, late));
 }
 
-TEST_CASE("Burials: a pyre burns strangers to ash; our own dead only when told to, there or in the crematorium") {
+TEST_CASE("Burials: a pyre burns to ash whoever the player says, and nobody else") {
     BurFixture f;
     f.person(CellPos{20, 20, 0}, "Tomas");
     const Entity mine = f.person(CellPos{30, 20, 0}, "Mara", false);
@@ -279,6 +355,7 @@ TEST_CASE("Burials: a pyre burns strangers to ash; our own dead only when told t
     const Entity enemy = f.raider(CellPos{22, 22, 0});
     f.kill(mine);
     CHECK_FALSE(f.sim.facilities().takes(pyre, mine));
+    CHECK_FALSE(f.sim.facilities().takes(pyre, enemy));
     CHECK(f.sim.burials().keptFromFire(mine));
     CHECK_FALSE(f.sim.burials().keptFromFire(enemy));
     CHECK_FALSE(f.sim.jobs().fuel().wantsFuel(pyre));  // nobody tops it up with wood
@@ -379,7 +456,7 @@ TEST_CASE("Burials: a save in the middle of it all runs on the same, and so does
     f.kill(dead);
     CHECK(f.order(enemy, "body:burn"));
     CHECK(f.order(left, "body:leave"));
-    CHECK(f.order(pit, "for:anyone"));
+    CHECK(f.order(pit, "reserve") == false);
     const auto same = [&](int steps) {
         const std::vector<uint8_t> bytes = saveSim(f.sim);
         SaveLoadResult loaded = loadSim(bytes, burDefs());

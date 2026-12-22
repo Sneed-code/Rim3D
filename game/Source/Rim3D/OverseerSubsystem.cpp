@@ -25,6 +25,7 @@
 #include "HudLayout.h"
 
 #include "BuildingSubsystem.h"
+#include "FacilityPanel.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
@@ -1335,6 +1336,11 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						}
 						case colony::ThingCategory::Building:
 						{
+							// What a grave, pod or workshop says and offers (docs/design/facilities.md); one building at a time.
+							if (Extra.Num() == 0)
+							{
+								FacilityPanel::Draw(Bridge, View->id, Scale);
+							}
 							// Cancel (C) a plan, Deconstruct (X) a building, for everything selected (sneed 2026-12-03); bottom
 							// left these are the command tiles beside the box.
 							if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && !bBottomLeft)

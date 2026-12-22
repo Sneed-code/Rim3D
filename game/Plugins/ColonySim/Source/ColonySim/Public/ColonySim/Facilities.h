@@ -68,6 +68,7 @@ enum class FacilityKind : uint8_t {
     AirPump,
     SiteScanner,
     Beacon,
+    Passive,      // does its work through another system (fuel, bills, gas): only a line on the panel
 };
 
 struct FacilitySpec {
@@ -168,6 +169,9 @@ public:
     bool strangerBody(Entity pawn) const;  // of another side, or a prisoner
     std::string shortName(Entity pawn) const { return nameOf(pawn); }
     // Where a hauler should take this body or helpless person, or kNoEntity; the nearest free place that fits best.
+    // An empty cage waits for a stranger's body. Only one is ever offered (the nearest), however many lie about.
+    bool cageWaits() const;
+    bool forCage(Entity body) const;
     Entity placeFor(Entity body, Entity hauler, CellPos& stand) const;
     // Whether `building` still takes `who` (a hauler is on the way).
     bool takes(Entity building, Entity who, std::string* why = nullptr) const;

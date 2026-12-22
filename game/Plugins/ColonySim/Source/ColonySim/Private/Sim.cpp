@@ -695,7 +695,6 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     pods_->setEventLog(&events_);
     pods_->setJobs(jobs_.get());
     jobs_->setPods(pods_.get());
-    wireFacilities();
     // A caravan's pawns sleep on the ground while it rests for the night.
     needs_->setRestingElsewhere([this](Entity pawn) { return caravans_->resting(pawn); });
     mood_->addSituation("isPrisoner", [this](Entity pawn) { return prisoners_->isPrisoner(pawn) ? 0 : -1; });
@@ -1067,6 +1066,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     social_ = std::make_unique<SocialSystem>(*things_, *rooms_, *health_, *melee_, *mood_, *jobs_, *defs_, time_,
                                              splitMix64(settings.seed ^ 0x736F6369616CULL));
+    wireFacilities();
     social_->setEventLog(&events_);
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
@@ -1374,6 +1374,7 @@ void Sim::wireFacilities() {
     burying.events = &events_;
     burying.strip = [this](Entity body) { apparel_->strip(body); };
     burying.ash = [this](CellPos cell, int layers) { filth_->add(cell, "Ash", layers); };
+    burying.clear = [this](Entity body) { raids_->removeForGood(body); };
     burying.danger = [this]() {
         const auto fighters = things_->registry().view<const Fighter, const Position>();
         return std::any_of(fighters.begin(), fighters.end(), [this](Entity e) { return killSideOf(e) == KillSide::Enemy && !health_->incapacitated(e); });

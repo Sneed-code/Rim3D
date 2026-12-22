@@ -75,7 +75,9 @@ struct DefenseModel {
                 b.damage = static_cast<float>(def.number("explosion.damage"));
                 b.penetration = static_cast<float>(def.number("explosion.armorPenetration"));
                 b.damageType = defs.idOf("DamageTypes", def.text("explosion.damageDef"));
-                b.valid = b.radius > 0.0f && b.damage > 0.0f && b.damageType.valid();
+                // An EMP or smoke charge hurts nobody, yet its blast does its work (empFromBlast, Gas::step).
+                b.valid = b.radius > 0.0f && b.damageType.valid() &&
+                          (b.damage > 0.0f || def.flag("explosion.emp") || !def.text("explosion.gas").empty());
                 explodeOnDestroy[id.value] = def.flag("explodeWhenDestroyed") ? 1 : 0;
                 if (def.has("explodeWhenDamaged")) {
                     Fuse& f = fuses[id.value];
@@ -105,7 +107,7 @@ struct DefenseModel {
                 t.penetration = static_cast<float>(def.number("trap.armorPenetration"));
                 t.rearmSeconds = static_cast<float>(def.number("trap.rearmSeconds", 13.0));
                 t.rearmable = def.flag("trap.rearmable", !t.explodes);
-                // `trap.harmless`: an IED whose effect the sim doesn't have yet (EMP, smoke) still goes off and is spent.
+                // `trap.harmless`: an IED whose effect the sim doesn't have yet still goes off and is spent.
                 t.valid = t.explodes ? (blasts[id.value].valid || def.flag("trap.harmless"))
                                      : (t.damage > 0.0f && t.damageType.valid());
             }

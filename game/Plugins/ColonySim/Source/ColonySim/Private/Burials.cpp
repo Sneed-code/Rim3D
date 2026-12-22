@@ -34,7 +34,7 @@ namespace {
 
 constexpr int64_t kBurUnburiedDelay = kSecondsPerDay;  // how long a friend's body may lie before it weighs on them
 constexpr float kBurReservedBonus = 1.0e7f;
-constexpr float kBurManyBonus = 1.0e5f;  // strangers go in the mass grave or on the pyre before a grave of their own
+constexpr float kBurManyWorse = 1.0e5f;  // a grave of their own before the mass grave
 constexpr int kBurNamesShown = 6;
 constexpr int kBurGuestRings = 5;
 
@@ -69,15 +69,6 @@ std::string burNames(const std::vector<std::string>& names) {
     return out;
 }
 
-const char* burForLabel(GraveFor f) {
-    switch (f) {
-        case GraveFor::Anyone: return "anyone";
-        case GraveFor::Own: return "our own dead";
-        case GraveFor::Enemies: return "enemies and strangers";
-    }
-    return "anyone";
-}
-
 }  // namespace
 
 const char* funeralOutcomeName(FuneralOutcome outcome) {
@@ -104,7 +95,9 @@ BurialRules BurialRules::read(const DefDatabase& defs) {
         return r;
     }
     const auto real = [&](const char* name, float fallback) { return static_cast<float>(d->number(name, static_cast<double>(fallback))); };
-    r.strangerWaitHours = d->number("strangerWaitHours", r.strangerWaitHours);
+    r.strangerGoneHours = d->number("strangers.goneHours", r.strangerGoneHours);
+    r.strangerSeenM = real("strangers.seenM", r.strangerSeenM);
+    r.strangersPerMinute = std::max(1, static_cast<int>(d->integer("strangers.perMinute", r.strangersPerMinute)));
     r.fillSeconds = d->number("fillSeconds", r.fillSeconds);
     r.digUpSeconds = d->number("digUpSeconds", r.digUpSeconds);
     r.lightSeconds = d->number("lightSeconds", r.lightSeconds);
@@ -136,22 +129,12 @@ double Burials::num(Entity building, const char* field, double fallback) const {
     return defs_.get(things_.registry().get<Thing>(building).def).number((std::string("facility.") + field).c_str(), fallback);
 }
 
-GraveFor Burials::accepts(Entity building) const {
-    if (const Grave* g = things_.registry().try_get<Grave>(building)) {
-        return g->accepts;
-    }
-    const std::string text = defs_.get(things_.registry().get<Thing>(building).def).text("facility.accepts", "anyone");
-    return text == "own" || num(building, "ownOnly", 0.0) > 0.0 ? GraveFor::Own : text == "enemies" ? GraveFor::Enemies : GraveFor::Anyone;
-}
-
 Grave& Burials::graveOf(Entity building) {
     entt::registry& reg = things_.registry();
     if (Grave* g = reg.try_get<Grave>(building)) {
         return *g;
     }
-    Grave made;
-    made.accepts = accepts(building);
-    return reg.emplace<Grave>(building, std::move(made));
+    return reg.emplace<Grave>(building);
 }
 
 const Grave* Burials::grave(Entity building) const {
@@ -226,7 +209,7 @@ void Burials::note(Entity building, Entity who, const std::string& text) const {
 // ---- Who misses whom ----------------------------------------------------------------------------
 
 void Burials::died(Entity dead, std::vector<Mourner> mourners) {
-    if (!facilities_.isBody(dead)) {
+    if (!facilities_.isBody(dead) || !ownBody(dead)) {
         return;
     }
     std::sort(mourners.begin(), mourners.end(), [](const Mourner& a, const Mourner& b) { return a.who < b.who; });
@@ -283,17 +266,14 @@ bool Burials::takes(Entity building, Entity body, std::string* why) const {
                 return no("the body is to be buried");
             }
             break;
-        case BodyOrder::None: break;
-    }
-    if (g != nullptr && g->reservedFor == body) {
-        return true;
-    }
-    const GraveFor f = accepts(building);
-    if (f == GraveFor::Own && !ownBody(body)) {
-        return no("it is kept for our own dead");
-    }
-    if (f == GraveFor::Enemies && ownBody(body)) {
-        return no("it is for enemies and strangers");
+        case BodyOrder::None:
+            if (pyre) {
+                return no("nobody has said to burn that body");
+            }
+            if (!ownBody(body)) {
+                return no("only our own dead are buried, unless you say so");
+            }
+            break;
     }
     return true;
 }
@@ -310,7 +290,7 @@ bool Burials::readyToBury(Entity body) const {
         case BodyOrder::Burn: return true;
         case BodyOrder::None: break;
     }
-    return ownBody(body) || static_cast<double>(time_.seconds - lying->since) >= rules_.strangerWaitHours * static_cast<double>(kSecondsPerHour);
+    return ownBody(body);
 }
 
 float Burials::preference(Entity building, Entity body) const {
@@ -318,14 +298,7 @@ float Burials::preference(Entity building, Entity body) const {
     if (g != nullptr && g->reservedFor == body) {
         return -kBurReservedBonus;
     }
-    float score = 0.0f;
-    if (!ownBody(body) && capacity(building) > 1) {
-        score -= kBurManyBonus;
-    }
-    if (accepts(building) != GraveFor::Anyone) {
-        score -= kBurManyBonus;  // the place meant for them before one for anybody
-    }
-    return score;
+    return capacity(building) > 1 ? kBurManyWorse : 0.0f;
 }
 
 void Burials::beforeBuried(Entity building, Entity body) {
@@ -473,19 +446,23 @@ bool Burials::work(Entity building, double seconds, std::string& error) {
         if (!facilities_.takeOut(building, error)) {
             return false;
         }
-        if (things_.registry().valid(body)) {
+        if (things_.registry().valid(body) && ownBody(body)) {
             things_.registry().emplace_or_replace<BodyMark>(body, BodyMark{BodyOrder::Leave});  // or it would go straight back
         }
     }
     return true;
 }
 
-Entity Burials::graveInReach(Entity pawn, Entity body) const {
-    const entt::registry& reg = things_.registry();
+Entity Burials::graveInReach(Entity pawn, Entity body) {
+    entt::registry& reg = things_.registry();
     if (!things_.spawned(pawn) || !facilities_.isBody(body)) {
         return kNoEntity;
     }
     const Position& at = reg.get<Position>(pawn);
+    const bool asked = !ownBody(body) && orderOf(body) == BodyOrder::None;
+    if (asked) {
+        reg.emplace_or_replace<BodyMark>(body, BodyMark{BodyOrder::BuryNow});  // the player carried this one here
+    }
     Entity best = kNoEntity;
     float bestDist = 0.0f;
     burEach(reg, facilities_, [&](Entity b) {
@@ -501,6 +478,9 @@ Entity Burials::graveInReach(Entity pawn, Entity body) const {
             bestDist = dist;
         }
     });
+    if (asked && best == kNoEntity) {
+        reg.remove<BodyMark>(body);
+    }
     return best;
 }
 
@@ -761,9 +741,52 @@ void Burials::burnOut(Entity building) {
     }
 }
 
+// ---- Strangers ----------------------------------------------------------------------------------
+
+// Once a minute: the bodies of enemies and strangers that have lain long enough are gone, with what they carried. No job,
+// no message. A few at a time, and not under the player's nose until much later.
+void Burials::clearStrangers() {
+    const entt::registry& reg = things_.registry();
+    const int64_t gone = time_.seconds - static_cast<int64_t>(rules_.strangerGoneHours * static_cast<double>(kSecondsPerHour));
+    std::vector<Entity> old;
+    for (const auto [body, lying, pos] : reg.view<const LyingDead, const Position>().each()) {
+        if (lying.since <= gone && !ownBody(body) && !reg.any_of<HandCarried, StripMark, BodyMark>(body)) {
+            old.push_back(body);
+        }
+    }
+    if (old.empty()) {
+        return;
+    }
+    std::sort(old.begin(), old.end());
+    std::vector<Position> eyes;
+    for (const auto [pawn, pos] : reg.view<const PlayerControl, const Position>().each()) {
+        eyes.push_back(pos);
+    }
+    int left = rules_.strangersPerMinute;
+    for (const Entity body : old) {
+        const Position at = reg.get<Position>(body);
+        const bool seen = std::any_of(eyes.begin(), eyes.end(), [&](const Position& eye) {
+            return eye.level == at.level && std::hypot(eye.x - at.x, eye.y - at.y) <= rules_.strangerSeenM;
+        });
+        const bool longGone = reg.get<LyingDead>(body).since <= gone - (time_.seconds - gone);
+        if ((seen && !longGone) || jobs_.reservedBy(JobTarget{body, CellPos{}}) != kNoEntity) {
+            continue;
+        }
+        if (links_.clear) {
+            links_.clear(body);
+        }
+        if (--left == 0) {
+            break;
+        }
+    }
+}
+
 void Burials::step() {
     if (!time_.tick) {
         return;
+    }
+    if (time_.seconds % kSecondsPerMinute == 0) {
+        clearStrangers();
     }
     const entt::registry& reg = things_.registry();
     if (reg.view<const Grave>().empty()) {
@@ -773,9 +796,7 @@ void Burials::step() {
     burEach(reg, facilities_, [&](Entity b) {
         const Grave* seen = grave(b);
         if (seen != nullptr && capacity(b) == 1 && !seen->dead.empty() && reg.get<Facility>(b).held == kNoEntity) {
-            Grave fresh;
-            fresh.accepts = seen->accepts;
-            graveOf(b) = std::move(fresh);
+            graveOf(b) = Grave{};
         }
         if (seen != nullptr && seen->reservedFor != kNoEntity && !facilities_.isBody(seen->reservedFor)) {
             graveOf(b).reservedFor = kNoEntity;
@@ -792,10 +813,10 @@ std::vector<std::string> Burials::lines(Entity e) const {
     const entt::registry& reg = things_.registry();
     if (facilities_.isBody(e)) {
         switch (orderOf(e)) {
-            case BodyOrder::None: out.push_back(ownBody(e) ? "Haulers will bring them to a grave." : "Haulers bury or burn strangers after a day, so there is time to take what they carry."); break;
+            case BodyOrder::None: out.push_back(ownBody(e) ? "Haulers will bring them to a grave." : "Nobody buries strangers. The body will be gone in a day or two, with what it carries."); break;
             case BodyOrder::BuryNow: out.push_back("To be buried now."); break;
             case BodyOrder::Burn: out.push_back("To be burnt."); break;
-            case BodyOrder::Leave: out.push_back("To be left where it is."); break;
+            case BodyOrder::Leave: out.push_back("To be left where it is, for good."); break;
         }
         std::vector<std::string> names;
         if (const DeathRecord* record = reg.try_get<DeathRecord>(e)) {
@@ -815,7 +836,7 @@ std::vector<std::string> Burials::lines(Entity e) const {
         if (g != nullptr && g->reservedFor != kNoEntity) {
             out.push_back("Kept for " + nameOf(g->reservedFor) + ".");
         } else {
-            out.push_back("Empty. For " + std::string(burForLabel(accepts(e))) + ".");
+            out.push_back(isPyre(e) ? "Empty. For the bodies you say to burn." : "Empty. For our own dead.");
         }
         return out;
     }
@@ -870,14 +891,6 @@ std::vector<FacilityAction> Burials::actions(Entity e) const {
     const Grave* g = grave(e);
     const bool empty = g == nullptr || g->dead.empty();
     const bool single = capacity(e) == 1;
-    if (empty || (!single && !g->closed && !g->burning)) {
-        if (num(e, "ownOnly", 0.0) <= 0.0) {
-            const GraveFor f = accepts(e);
-            add("for:anyone", "For anyone", f == GraveFor::Anyone);
-            add("for:own", "For our own dead", f == GraveFor::Own);
-            add("for:enemies", "For enemies and strangers", f == GraveFor::Enemies);
-        }
-    }
     if (empty && single) {
         if (g != nullptr && g->reservedFor != kNoEntity) {
             add("unreserve", "Stop keeping it for them", false);
@@ -948,19 +961,13 @@ bool Burials::command(Entity e, const std::string& action, Entity pawn, std::str
         if (!facilities_.takeOut(e, error)) {
             return false;
         }
-        if (reg.valid(body)) {
+        if (reg.valid(body) && ownBody(body)) {
             reg.emplace_or_replace<BodyMark>(body, BodyMark{BodyOrder::Leave});
         }
         return true;
     }
     Grave& g = graveOf(e);
-    if (action == "for:anyone") {
-        g.accepts = GraveFor::Anyone;
-    } else if (action == "for:own") {
-        g.accepts = GraveFor::Own;
-    } else if (action == "for:enemies") {
-        g.accepts = GraveFor::Enemies;
-    } else if (action == "unreserve") {
+    if (action == "unreserve") {
         g.reservedFor = kNoEntity;
     } else if (action == "reserve") {
         const std::vector<Entity> bodies = candidates(e);
@@ -973,6 +980,9 @@ bool Burials::command(Entity e, const std::string& action, Entity pawn, std::str
             theirs.reservedFor = theirs.reservedFor == pawn ? kNoEntity : theirs.reservedFor;  // one grave each
         }
         g.reservedFor = pawn;
+        if (!ownBody(pawn)) {
+            reg.emplace_or_replace<BodyMark>(pawn, BodyMark{BodyOrder::BuryNow});
+        }
     } else if (action == "dig") {
         g.wantOpen = !g.wantOpen;
         g.work = 0.0;
@@ -986,7 +996,6 @@ bool Burials::command(Entity e, const std::string& action, Entity pawn, std::str
 void Burials::hashThing(Entity e, StateHasher& h) const {
     const entt::registry& reg = things_.registry();
     if (const Grave* g = reg.try_get<Grave>(e)) {
-        h.add(static_cast<int>(g->accepts));
         h.add(static_cast<uint32_t>(entt::to_integral(g->reservedFor)));
         h.add(g->closed);
         h.add(g->wantClose);

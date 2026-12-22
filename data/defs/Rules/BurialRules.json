@@ -2,7 +2,7 @@
   {
     "defName": "BurialRules",
     "source": "RimWorld wiki (Rituals, Thoughts/Ritual Quality): the funeral's outcome chances 5/15/60/20 and quality shares (70% for who comes, full at 10; 30% for the speaker). The rest is ours, docs/design/burials.md.",
-    "strangerWaitHours": 24,
+    "strangers": {"goneHours": 48, "seenM": 25, "perMinute": 20},
     "fillSeconds": 288,
     "digUpSeconds": 576,
     "lightSeconds": 60,

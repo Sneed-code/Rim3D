@@ -1,0 +1,6 @@
+[
+  {"defName": "NeuralSupercharge", "source": "RimWorld wiki", "hediffClass": "Environment", "label": "neural supercharge", "lethalSeverity": 1000, "severityFallPerDay": 1.0, "stages": [{"minSeverity": 0, "label": "neural supercharge", "capacityOffsets": {"Consciousness": 0.1}, "hunger": 1.2}], "note": "One day; +25% learning is Facilities::learningFactor."},
+  {"defName": "GeneShock", "source": "RimWorld wiki", "hediffClass": "Environment", "label": "gene shock", "lethalSeverity": 1000, "severityFallPerDay": 0.5, "stages": [{"minSeverity": 0, "label": "gene shock", "painOffset": 0.05, "capacityOffsets": {"Consciousness": -0.05}}], "note": "Two days."},
+  {"defName": "GenesRegrowing", "source": "RimWorld wiki", "hediffClass": "Environment", "label": "genes regrowing", "lethalSeverity": 1000, "severityFallPerDay": 0.0625, "stages": [{"minSeverity": 0, "label": "genes regrowing"}], "note": "16 days, the middle of the wiki's 12 to 20; no gene can be taken until it is gone."},
+  {"defName": "ScanningSickness", "source": "RimWorld wiki", "hediffClass": "Environment", "label": "scanning sickness", "lethalSeverity": 1000, "severityFallPerDay": 0.5, "stages": [{"minSeverity": 0, "label": "scanning sickness", "capacityOffsets": {"Consciousness": -0.1}}], "ours": ["severityFallPerDay, stages: the wiki names it but gives no numbers"]}
+]
