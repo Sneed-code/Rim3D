@@ -22,6 +22,7 @@ class JobSystem;
 class StateHasher;
 class Things;
 struct Colonist;
+struct WorkSettings;
 struct GameTime;
 
 // Departments (sneed 2026-12-22, a colony of hundreds; docs/design/departments.md): the player sets work, hours, area, clothes
@@ -73,6 +74,10 @@ struct DepartmentMember {
     uint32_t department = 0;
     uint8_t shift = 0;
     uint8_t own = 0;  // kOwn...: what the player set for this one person, which the department leaves alone
+    // Auto assign's choice (WorkTypes defNames, or empty): the work this person does first, and the work they are best at,
+    // which comes second when somebody was needed elsewhere.
+    std::string first;
+    std::string second;
 };
 inline constexpr uint8_t kOwnWork = 1;
 inline constexpr uint8_t kOwnHours = 2;
@@ -102,12 +107,57 @@ struct DepartmentNumbers {
     std::vector<DepartmentWork> helpWith;  // what `helps` adds
 };
 
+// Auto assign (sneed 2026-12-22, docs/design/departments.md "Auto assign"): everyone does what they are best at first, gaps in
+// needed work are filled before anything else, and the roles are kept even or in the ratios the player set.
+struct WorkRole {
+    std::string name;   // "Cook"
+    std::string skill;  // empty: anyone
+    std::vector<DepartmentWork> work;  // its main work first
+    int ratio = 100;    // percent of an ordinary role's people, before the player's own number
+    bool needed = false;
+    bool skilled = false;
+    bool onCall = false;
+    std::string when;  // "animals", "prisoners": counts only while the colony has some
+};
+
+// What auto assign would do with one person.
+struct AssignChange {
+    Entity pawn = kNoEntity;
+    int before = -1;  // the role they have now (roles()), -1: none in particular
+    int role = -1;    // the one they get
+    int best = -1;    // the one they are best at, when that is another
+    uint32_t departmentBefore = 0;
+    uint32_t department = 0;
+    std::vector<uint8_t> work;  // the priorities they get, by JobSystem::workTypes()
+    bool changes = false;       // anything is different from now
+};
+
+// What one person had before the last auto assign, and what it gave them.
+struct AssignUndo {
+    Entity pawn = kNoEntity;
+    std::vector<uint8_t> before;
+    std::vector<uint8_t> after;
+    uint32_t departmentBefore = 0;  // as in DepartmentMember; the same as `department` when they did not move
+    uint32_t department = 0;
+    uint8_t shift = 0;
+    uint8_t own = 0;
+    std::string first;
+    std::string second;
+    bool byHand = false;
+};
+
 struct DepartmentsSaved {
     uint32_t nextId = 1;
     int peak = 0;
     bool placing = false;
     std::vector<Department> departments;
     std::vector<std::pair<Entity, DepartmentMember>> members;  // by pawn id
+    bool assignNew = true;
+    bool knowsPeople = false;
+    std::vector<std::pair<std::string, int>> ratios;  // by role name: the player's own percentages
+    std::vector<Entity> known;                        // people who are not new any more
+    std::vector<Entity> byHand;                       // people whose work the player set
+    std::vector<AssignUndo> undo;
 };
 
 class COLONY_API DepartmentSystem {
@@ -164,6 +214,24 @@ public:
     bool match(Entity pawn, std::string& error);  // the person's own settings go: they follow the department again
     bool setShift(Entity pawn, int shift, std::string& error);
     void setPlacing(bool on) { placing_ = on; }
+    // ---- Auto assign ------------------------------------------------------------------------------------------------
+    const std::vector<WorkRole>& roles() const { return roles_; }
+    int ratio(int role) const;  // percent; 100 is an ordinary role's share of the people, 0 none
+    int ratioMax() const { return ratioMax_; }
+    int ratioStep() const { return ratioStep_; }  // one press of the button
+    bool roleOpen(int role) const;  // it has a ratio, and the colony has a use for it now
+    int roleOf(Entity pawn) const;  // what they do first, or -1
+    bool assignsNew() const { return assignNew_; }  // new people are assigned when they join
+    bool canUndoAssign() const { return !undo_.empty(); }
+    bool setByHand(Entity pawn) const;  // the player set this person's work
+    // What auto assign would do with one person, or with everyone (kNoEntity) but the player's own colonist and, unless
+    // `byHandToo`, the people whose work the player set. In id order, those who stay as they are too.
+    std::vector<AssignChange> planAssign(Entity only, bool byHandToo) const;
+    bool autoAssign(Entity only, bool byHandToo, std::string& error);
+    bool undoAssign(std::string& error);  // hand changes made since stay
+    bool setRatio(const std::string& role, int percent, std::string& error);
+    void setAssignNew(bool on) { assignNew_ = on; }
+
     // Moves people from departments over their share to ones under it, the best fitted first. Returns how many moved.
     int evenOut();
 
@@ -188,6 +256,13 @@ private:
     Department* need(uint32_t id, std::string& error);
     bool nameFree(const std::string& name, uint32_t except, std::string& error) const;
     void apply(Entity pawn, const std::vector<bool>& covered);
+    // The work priorities a department's orders come to for a person.
+    std::vector<uint8_t> workIn(const Department& d, const DepartmentMember& member, const WorkSettings& now, const std::vector<bool>& covered) const;
+    int roleFit(const Colonist& person, int role) const;  // -1: can't
+    int roleFor(const std::string& workType) const;       // whose main work it is, or -1
+    int bestRole(const Colonist& person) const;
+    bool isOwnColonist(Entity pawn) const;  // the player's own: nobody assigns it
+    void welcome();                         // once a game hour: people who are new are assigned
     void applyOne(Entity pawn) { apply(pawn, coverage()); }
     bool enter(Entity pawn, uint32_t id, bool byPlayer, std::string& error);  // join, without handing on the orders yet
     void weighHeads();
@@ -215,6 +290,18 @@ private:
     uint32_t nextId_ = 1;
     int peak_ = 0;
     bool placing_ = false;
+    std::vector<WorkRole> roles_;
+    int secondPriority_ = 2;
+    int otherPriority_ = 3;
+    int poorLevel_ = 4;
+    int ratioMax_ = 500;
+    int ratioStep_ = 25;
+    bool assignNew_ = true;
+    bool knowsPeople_ = false;
+    std::vector<std::pair<std::string, int>> ratios_;
+    std::vector<Entity> known_;
+    std::vector<Entity> byHand_;
+    std::vector<AssignUndo> undo_;
 };
 
 }  // namespace colony

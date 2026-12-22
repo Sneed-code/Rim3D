@@ -25,6 +25,7 @@
 #include <imgui.h>
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -264,6 +265,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 	if (GFrameCounter - WorkTabLastFrame > 2)
 	{
 		bWorkShowSkills = false;
+		bWorkAutoAssign = false;
 	}
 	WorkTabLastFrame = GFrameCounter;
 	if (const APlayerController* Controller = GetWorld()->GetFirstPlayerController())
@@ -300,6 +302,20 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		bWorkShowSkills = !bWorkShowSkills;
 	}
 	ColonyHud::Tip(TEXT("Alt switches the squares between priorities and each colonist's skill for that work, with passion flames"));
+
+	ImGui::SameLine();
+	if (ColonyHud::Button(TEXT("Auto assign"), bWorkAutoAssign))
+	{
+		bWorkAutoAssign = !bWorkAutoAssign;
+	}
+	ColonyHud::Tip(TEXT("Gives people the work they are best at, fills gaps such as no cook, and keeps the roles even or in your own ratios"));
+	if (bWorkAutoAssign && Hud)
+	{
+		ImGui::Separator();
+		Hud->DrawAutoAssign(Sim, Scale);
+		ImGui::End();
+		return;
+	}
 
 	TArray<colony::Entity> Colonists;
 	GetColonists(Colonists);
@@ -482,6 +498,30 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		ImGui::SameLine();
 		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop + (Cell - LineHeight) * 0.5f));
 		PwtText(ColonyHud::TextMain(), Name);
+		// A click on the name: auto assign this one person.
+		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop));
+		if (ImGui::InvisibleButton("##name", ImVec2(NamesWidth, Cell)))
+		{
+			ImGui::OpenPopup("##NamePopup");
+		}
+		if (ImGui::IsItemHovered())
+		{
+			Draw->AddLine(ImVec2(ImGui::GetItemRectMin().x, RowTop + (Cell + LineHeight) * 0.5f), ImVec2(ImGui::GetItemRectMin().x + ImGui::CalcTextSize(TCHAR_TO_UTF8(*Name)).x,
+				RowTop + (Cell + LineHeight) * 0.5f), ImGui::GetColorU32(ColonyHud::Accent()));
+		}
+		ColonyHud::Tip(TEXT("Click to give this one person the work that suits them best"));
+		if (ImGui::BeginPopup("##NamePopup"))
+		{
+			if (ImGui::Selectable("Auto assign") && Hud)
+			{
+				Hud->AutoAssignOne(Pawn);
+			}
+			if (Sim.departments().canUndoAssign() && ImGui::Selectable("Undo the last auto assign") && Hud)
+			{
+				Hud->UndoAutoAssign();
+			}
+			ImGui::EndPopup();
+		}
 
 		for (int32 Column = 0; Column < static_cast<int32>(Columns.size()); ++Column)
 		{

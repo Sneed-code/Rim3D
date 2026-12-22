@@ -137,6 +137,30 @@ void deptNextHour(Sim& sim) {
     } while (sim.time().seconds % kSecondsPerHour != 1);
 }
 
+int deptRole(const Sim& sim, const char* name) {
+    const std::vector<WorkRole>& roles = sim.departments().roles();
+    for (size_t r = 0; r < roles.size(); ++r) {
+        if (roles[r].name == name) {
+            return static_cast<int>(r);
+        }
+    }
+    return -1;
+}
+
+int deptHolders(const Sim& sim, const char* role) {
+    int n = 0;
+    for (const Entity pawn : sim.departments().people()) {
+        n += sim.departments().roleOf(pawn) == deptRole(sim, role) ? 1 : 0;
+    }
+    return n;
+}
+
+void deptLearn(Sim& sim, Entity pawn, const char* skill, int level) {
+    for (SkillRecord& record : sim.things().registry().get<Colonist>(pawn).skills) {
+        record.level = record.def == skill ? level : record.level;
+    }
+}
+
 }  // namespace
 
 TEST_CASE("Departments: a colony without them is left alone, and they unlock with its size") {
@@ -473,4 +497,206 @@ TEST_CASE("Colony report: says what is short, idle and stuck") {
     }
     sim->step();
     CHECK(says(colonyReport(*sim), "nobody does that work"));
+}
+
+TEST_CASE("Auto assign: everyone does what they are best at, and a gap is filled by the best person for it") {
+    const auto sim = deptSim();
+    const Entity farmer = deptPerson(*sim, 0, "Plants", 12);
+    const Entity miner = deptPerson(*sim, 1, "Mining", 11);
+    const Entity builder = deptPerson(*sim, 2, "Construction", 10);
+    const Entity smith = deptPerson(*sim, 3, "Crafting", 9);
+    const Entity scholar = deptPerson(*sim, 4, "Intellectual", 9);
+    const Entity second = deptPerson(*sim, 5, "Mining", 14);  // no cook in the colony: this miner cooks best
+    deptLearn(*sim, second, "Cooking", 8);
+    sim->step();
+    CHECK(deptPriority(*sim, farmer, "Growing") == 3);  // whoever is here from the start is left alone
+
+    // What would happen is shown first, and is what happens.
+    const std::vector<AssignChange> plan = sim->departments().planAssign(kNoEntity, false);
+    DEPT_REQUIRE(plan.size() == 6);
+    CHECK(deptPriority(*sim, farmer, "Growing") == 3);
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    for (const AssignChange& c : plan) {
+        CHECK(sim->departments().roleOf(c.pawn) == c.role);
+        const std::vector<WorkPriority>& own = sim->things().registry().get<WorkSettings>(c.pawn).entries;
+        DEPT_REQUIRE(own.size() == c.work.size());
+        for (size_t w = 0; w < own.size(); ++w) {
+            CHECK(own[w].priority == c.work[w]);
+        }
+    }
+    CHECK(deptPriority(*sim, farmer, "Growing") == 1);
+    CHECK(deptPriority(*sim, miner, "Mining") == 1);
+    CHECK(deptPriority(*sim, builder, "Construction") == 1);
+    CHECK(sim->departments().roleOf(smith) == deptRole(*sim, "Crafter"));
+    CHECK(deptPriority(*sim, scholar, "Research") == 1);
+    CHECK(deptPriority(*sim, second, "Cooking") == 1);
+    CHECK(deptPriority(*sim, second, "Mining") == 2);
+    CHECK(deptPriority(*sim, farmer, "Mining") == 3);
+    CHECK(deptPriority(*sim, farmer, "Cooking") == 0);  // no raw cook while there is a real one
+    CHECK(deptPriority(*sim, farmer, "Firefighter") == 1);
+    // Nobody is a doctor by trade in a colony this small, so one of them is on call.
+    int doctors = 0;
+    for (const Entity pawn : sim->departments().people()) {
+        doctors += deptPriority(*sim, pawn, "Doctor") == 1 ? 1 : 0;
+    }
+    CHECK(doctors == 1);
+    // Pressing again has nothing to do.
+    CHECK_FALSE(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+}
+
+TEST_CASE("Auto assign: roles are even, or in the ratios the player set") {
+    const auto sim = deptSim();
+    for (int n = 0; n < 45; ++n) {
+        deptPerson(*sim, n, "", 0, 6);
+    }
+    sim->step();
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    const char* const even[] = {"Cook", "Builder", "Farmer", "Miner", "Crafter", "Researcher"};
+    for (const char* role : even) {
+        INFO(role);
+        CHECK(deptHolders(*sim, role) == 5);
+    }
+    CHECK(deptHolders(*sim, "Artist") == 0);
+    CHECK(deptHolders(*sim, "Animal handler") == 0);  // no animals, no prisoners
+    CHECK(deptHolders(*sim, "Warden") == 0);
+
+    CHECK_FALSE(deptSend(*sim, deptOrder(DepartmentAction::Ratio, 0, "Juggler", 100)).empty());
+    CHECK_FALSE(deptSend(*sim, deptOrder(DepartmentAction::Ratio, 0, "Farmer", 501)).empty());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::Ratio, 0, "Farmer", 150)).empty());
+    CHECK(deptHolders(*sim, "Farmer") == 5);  // a ratio alone changes nobody
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::Ratio, 0, "Hunter", 0)).empty());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    const int farmers = deptHolders(*sim, "Farmer");
+    const int miners = deptHolders(*sim, "Miner");
+    INFO(farmers << " farmers, " << miners << " miners");
+    CHECK(farmers >= miners * 3 / 2);
+    CHECK(farmers <= miners * 3 / 2 + 1);
+    CHECK(deptHolders(*sim, "Hunter") == 0);
+}
+
+TEST_CASE("Auto assign: new people get work as they join, nobody else changes, and it can be switched off") {
+    const auto sim = deptSim();
+    std::vector<Entity> old;
+    for (int n = 0; n < 3; ++n) {
+        old.push_back(deptPerson(*sim, n, "Mining", 10));
+    }
+    sim->step();
+    const Entity cook = deptPerson(*sim, 10, "Cooking", 9);
+    for (int s = 0; s < 3700; ++s) {
+        sim->step();
+    }
+    CHECK(deptPriority(*sim, cook, "Cooking") == 1);
+    for (const Entity pawn : old) {
+        CHECK(deptPriority(*sim, pawn, "Mining") == 3);
+    }
+    CHECK_FALSE(sim->departments().canUndoAssign());  // taking back is for what was pressed
+
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoNew, 0, "", 0)).empty());
+    const Entity late = deptPerson(*sim, 11, "Plants", 9);
+    for (int s = 0; s < 3700; ++s) {
+        sim->step();
+    }
+    CHECK(deptPriority(*sim, late, "Growing") == 3);
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign, 0, "", 0, 0, late)).empty());  // one press for one person
+    CHECK(deptPriority(*sim, late, "Growing") == 1);
+    CHECK(deptPriority(*sim, old[0], "Mining") == 3);
+}
+
+TEST_CASE("Auto assign: what the player set by hand stays, and one press takes the rest back") {
+    const auto sim = deptSim();
+    const Entity mine = deptPerson(*sim, 0, "Plants", 12);
+    const Entity other = deptPerson(*sim, 1, "Construction", 11);
+    const Entity third = deptPerson(*sim, 2, "Cooking", 11);
+    sim->step();
+    CHECK(deptSend(*sim, SetWorkPriorityCommand{mine, "Hauling", 1}).empty());
+    CHECK(sim->departments().setByHand(mine));
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    CHECK(deptPriority(*sim, mine, "Growing") == 3);
+    CHECK(deptPriority(*sim, other, "Construction") == 1);
+
+    CHECK(deptSend(*sim, SetWorkPriorityCommand{other, "Cleaning", 4}).empty());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoUndo)).empty());
+    CHECK(deptPriority(*sim, other, "Construction") == 3);
+    CHECK(deptPriority(*sim, other, "Cleaning") == 4);  // changed since: stays
+    CHECK(deptPriority(*sim, third, "Cooking") == 3);
+    CHECK_FALSE(deptSend(*sim, deptOrder(DepartmentAction::AutoUndo)).empty());
+
+    // Unless the player says so too.
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign, 0, "", 1)).empty());
+    CHECK(deptPriority(*sim, mine, "Growing") == 1);
+    CHECK_FALSE(sim->departments().setByHand(mine));
+}
+
+TEST_CASE("Auto assign: with departments it works inside them, moves people between them, and one press puts them back") {
+    const auto sim = deptSim();
+    const char* const skills[] = {"Plants", "Construction", "Crafting", "Mining", "Cooking", "Intellectual"};
+    for (int n = 0; n < 40; ++n) {
+        deptPerson(*sim, n, skills[n % 6], 6 + n % 9);
+    }
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::SetUp)).empty());
+    const DepartmentSystem& d = sim->departments();
+    DEPT_REQUIRE(!d.departments().empty());
+    std::vector<uint32_t> before;
+    std::vector<std::vector<uint8_t>> work;
+    const auto look = [&](std::vector<uint32_t>& where, std::vector<std::vector<uint8_t>>& what) {
+        where.clear();
+        what.clear();
+        for (const Entity pawn : d.people()) {
+            where.push_back(d.of(pawn) != nullptr ? d.of(pawn)->id : 0);
+            what.emplace_back();
+            for (const WorkPriority& w : sim->things().registry().get<WorkSettings>(pawn).entries) {
+                what.back().push_back(w.priority);
+            }
+        }
+    };
+    look(before, work);
+    const std::vector<AssignChange> plan = d.planAssign(kNoEntity, false);
+    DEPT_REQUIRE(std::any_of(plan.begin(), plan.end(), [](const AssignChange& c) { return c.changes; }));
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    for (const AssignChange& c : plan) {
+        CHECK((d.of(c.pawn) != nullptr ? d.of(c.pawn)->id : 0) == c.department);
+    }
+    for (const Department& dept : d.departments()) {
+        INFO(dept.name);
+        const std::vector<Entity> all = d.people();
+        const auto inIt = std::count_if(all.begin(), all.end(), [&](Entity pawn) { return d.of(pawn) == &dept; });
+        CHECK(inIt <= d.target(dept) + 1);
+    }
+    // The orders of the department go on: an hour later everyone still has what they were given.
+    std::vector<uint32_t> where;
+    std::vector<std::vector<uint8_t>> what;
+    std::vector<uint32_t> later;
+    std::vector<std::vector<uint8_t>> laterWork;
+    look(where, what);
+    for (int s = 0; s < 3700; ++s) {
+        sim->step();
+    }
+    look(later, laterWork);
+    CHECK(where == later);
+    CHECK(what == laterWork);
+
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoUndo)).empty());
+    look(later, laterWork);
+    CHECK(later == before);
+    CHECK(laterWork == work);
+}
+
+TEST_CASE("Auto assign: saves keep the ratios, the switch, who is new and what can be taken back") {
+    const auto sim = deptSim();
+    for (int n = 0; n < 9; ++n) {
+        deptPerson(*sim, n, n % 2 == 0 ? "Plants" : "Mining", 5 + n);
+    }
+    sim->step();
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::Ratio, 0, "Farmer", 200)).empty());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoNew, 0, "", 0)).empty());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoAssign)).empty());
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), deptDefs());
+    INFO(loaded.error);
+    DEPT_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    CHECK(loaded.sim->departments().ratio(deptRole(*loaded.sim, "Farmer")) == 200);
+    CHECK_FALSE(loaded.sim->departments().assignsNew());
+    CHECK(deptSend(*sim, deptOrder(DepartmentAction::AutoUndo)).empty());
+    CHECK(deptSend(*loaded.sim, deptOrder(DepartmentAction::AutoUndo)).empty());
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
 }
