@@ -126,6 +126,70 @@ class Fingerprints(unittest.TestCase):
             self.assertNotEqual(before, update.fingerprint(step, Path(repo)))
             self.assertEqual(update.command_line(step["run"][0], "", "blender")[-1], codex)
 
+    def _codex(self):
+        repo, codex = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+        self.addCleanup(repo.cleanup)
+        self.addCleanup(codex.cleanup)
+        old = update.PLACES["codex"]
+        update.PLACES["codex"] = codex.name
+        self.addCleanup(update.PLACES.__setitem__, "codex", old)
+        r, c = Path(repo.name), Path(codex.name)
+        (r / "assets").mkdir()
+        (r / "assets" / "art.json").write_text(
+            '{"prep": {"Mortar": {"kind": "item"}, "Wrench": {"kind": "item", "from": "Toolkit"}}}', encoding="utf-8")
+        for d in ("Mortar", "Toolkit", "_backlog", "Megascans"):
+            (c / d).mkdir()
+            (c / d / "a.bin").write_bytes(b"1")
+        step = {"name": "a", "raw": ["{codex}"], "rawSubdirsFrom": {"file": "assets/art.json", "key": "prep"},
+                "run": [{"blender": ["--", "{codex}"]}]}
+        return r, c, step
+
+    def test_raw_subdirs_ignore_folders_the_step_never_reads(self):
+        repo, codex, step = self._codex()
+        before = update.fingerprint(step, repo)
+        (codex / "_backlog" / "job").mkdir()
+        (codex / "_backlog" / "job" / "new.glb").write_bytes(b"x")
+        (codex / "Megascans" / "rock.png").write_bytes(b"xy")
+        (codex / "NotListed").mkdir()
+        (codex / "NotListed" / "NotListed.glb").write_bytes(b"x")
+        self.assertEqual(before, update.fingerprint(step, repo))
+        # and the step's cache key (copies of the repo share art by it) stays the same too
+        self.assertEqual(update.cache_key(step, [step], root=repo), update.cache_key(step, [step], root=repo))
+
+    def test_raw_subdirs_still_see_the_models_they_read(self):
+        repo, codex, step = self._codex()
+        before = update.fingerprint(step, repo)
+        (codex / "Mortar" / "Mortar.glb").write_bytes(b"glb")
+        after_model = update.fingerprint(step, repo)
+        self.assertNotEqual(before, after_model)
+        (codex / "Toolkit" / "Toolkit.glb").write_bytes(b"glb")  # read through a "from"
+        self.assertNotEqual(after_model, update.fingerprint(step, repo))
+
+    def test_raw_subdirs_follow_the_table(self):
+        repo, codex, step = self._codex()
+        (codex / "Lamp").mkdir()
+        (codex / "Lamp" / "Lamp.glb").write_bytes(b"x")
+        before = update.fingerprint(step, repo)
+        (repo / "assets" / "art.json").write_text('{"prep": {"Mortar": {}, "Lamp": {}}}', encoding="utf-8")
+        self.assertNotEqual(before, update.fingerprint(step, repo))
+
+    def test_raw_subdirs_unreadable_table_lists_everything(self):
+        repo, codex, step = self._codex()
+        (repo / "assets" / "art.json").write_text("not json", encoding="utf-8")
+        before = update.fingerprint(step, repo)
+        (codex / "_backlog" / "new.glb").write_bytes(b"x")
+        self.assertNotEqual(before, update.fingerprint(step, repo))  # can't tell what it reads: rerun, never skip
+
+    def test_real_codex_models_step_reads_only_its_models(self):
+        import json
+        root = Path(__file__).resolve().parents[2]
+        steps = json.loads((root / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+        step = next(s for s in steps if s["name"] == "codex-models")
+        names = update.raw_subdirs(step, root)
+        self.assertIsNotNone(names)
+        self.assertGreater(len(names), 100)
+        self.assertFalse([n for n in names if n.startswith("_") or n == "Megascans"])
+
     def test_command_changes_the_fingerprint(self):
         a = update.fingerprint({"name": "a", "run": [{"python": ["x.py"]}]})
         b = update.fingerprint({"name": "a", "run": [{"python": ["x.py", "--cut"]}]})
@@ -185,6 +249,136 @@ class Running(unittest.TestCase):
         self.assertIn("game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", step["makes"])
 
 
+class MadeNothing(unittest.TestCase):
+    """A step that ends well but made nothing fails (2026-12-21: makehuman-clips emptied the clips in every test copy)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        for name, fake in (("STATE_DIR", self.root / "state"), ("save_stamps", lambda stamps: None), ("ROOT", self.root),
+                           ("run_logged", lambda cmd, log, cwd=None: 0)):
+            old = getattr(update, name)
+            setattr(update, name, fake)
+            self.addCleanup(setattr, update, name, old)
+
+    def run_step(self, makes):
+        steps = [{"name": "clips", "makes": makes, "run": [{"python": ["x.py"]}]}]
+        stamps, failed = {}, []
+        code = update.run_steps(steps, stamps, {"clips": "v1"}, [(steps[0], "run", "x")], "", "", failed, set())
+        return code, stamps, failed
+
+    def test_empty_folder_fails(self):
+        (self.root / "Anims").mkdir()
+        code, stamps, failed = self.run_step(["Anims"])
+        self.assertEqual(failed, ["clips"])
+        self.assertNotIn("done", stamps.get("clips", {}))
+
+    def test_missing_file_fails(self):
+        code, stamps, failed = self.run_step(["Anims/A.uasset"])
+        self.assertEqual(failed, ["clips"])
+
+    def test_made_it_passes(self):
+        (self.root / "Anims").mkdir()
+        (self.root / "Anims" / "A.uasset").write_bytes(b"x")
+        code, stamps, failed = self.run_step(["Anims", "Anims/A.uasset"])
+        self.assertEqual((code, failed), (0, []))
+        self.assertIn("done", stamps["clips"])
+
+
+class PlayFolderOnly(unittest.TestCase):
+    def setUp(self):
+        self.play = tempfile.TemporaryDirectory()
+        self.copy = tempfile.TemporaryDirectory()
+        self.addCleanup(self.play.cleanup)
+        self.addCleanup(self.copy.cleanup)
+        self.p, self.c = Path(self.play.name), Path(self.copy.name)
+        (self.p / "game/Saved/Mocap/Kick").mkdir(parents=True)
+        (self.p / "game/Saved/Mocap/Kick/Kick.fbx").write_bytes(b"play")
+        (self.p / "game/Saved/Mocap/Mixamo").mkdir(parents=True)
+        (self.p / "game/Saved/Mocap/Mixamo/mixamo.json").write_bytes(b"{}")
+
+    def test_copy_gets_the_missing_files(self):
+        n = update.seed_play_only(["game/Saved/Mocap"], self.c, self.p)
+        self.assertEqual(n, 2)
+        self.assertEqual((self.c / "game/Saved/Mocap/Kick/Kick.fbx").read_bytes(), b"play")
+        self.assertEqual(update.seed_play_only(["game/Saved/Mocap"], self.c, self.p), 0)
+
+    def test_files_here_are_never_overwritten(self):
+        (self.c / "game/Saved/Mocap/Mixamo").mkdir(parents=True)
+        (self.c / "game/Saved/Mocap/Mixamo/mixamo.json").write_bytes(b"remade here")
+        update.seed_play_only(["game/Saved/Mocap"], self.c, self.p)
+        self.assertEqual((self.c / "game/Saved/Mocap/Mixamo/mixamo.json").read_bytes(), b"remade here")
+
+    def test_play_folder_itself_is_left_alone(self):
+        old = update.PLAY_FOLDER
+        update.PLAY_FOLDER = str(self.c)
+        self.addCleanup(setattr, update, "PLAY_FOLDER", old)
+        self.assertEqual(update.seed_play_only(["game/Saved/Mocap"], self.c, self.p), 0)
+
+    def test_no_game_folder_copies_nothing(self):
+        self.assertEqual(update.seed_play_only(["game/Saved/Mocap"], self.c, self.p / "nope"), 0)
+
+    def test_clip_lists_point_at_this_folder(self):
+        m = self.c / "game/Saved/Mocap/Mixamo"
+        m.mkdir(parents=True)
+        (m / "mixamo.json").write_text('{"skeleton": "C:/Dev/Rim3D-bodies/game/Saved/Mocap/Mixamo/Rig.fbx", "clips": ['
+                                       '{"fbx": "C:\\\\Dev\\\\Rim3D\\\\game\\\\Saved\\\\Mocap\\\\Sleep\\\\S1.fbx"}, '
+                                       '{"fbx": "game/Saved/Mocap/Kick/Kick.fbx"}, {"fbx": "C:/Other/x.fbx"}]}', encoding="utf-8")
+        self.assertEqual(update.relative_play_only(["game/Saved/Mocap"], self.c), 1)
+        import json
+        j = json.loads((m / "mixamo.json").read_text(encoding="utf-8"))
+        self.assertEqual(j["skeleton"], "game/Saved/Mocap/Mixamo/Rig.fbx")
+        self.assertEqual([c["fbx"] for c in j["clips"]],
+                         ["game/Saved/Mocap/Sleep/S1.fbx", "game/Saved/Mocap/Kick/Kick.fbx", "C:/Other/x.fbx"])
+        self.assertTrue((m / "mixamo.json.before-relative").exists())
+        self.assertEqual(update.relative_play_only(["game/Saved/Mocap"], self.c), 0)  # once is enough
+
+    def test_real_list_names_the_mocap(self):
+        self.assertIn("game/Saved/Mocap", update.load_play_only())
+
+
+class ZenBusy(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.log = Path(self.tmp.name) / "a.log"
+        self.slept = []
+        old = update.run_logged
+        self.addCleanup(setattr, update, "run_logged", old)
+        update._LAST_UNREAL_END[0] = 0.0
+
+    def fake(self, outcomes):
+        def run(cmd, log, cwd=None):
+            code, text = outcomes.pop(0)
+            Path(log).write_text(text)
+            return code
+        update.run_logged = run
+
+    def test_busy_cache_is_tried_again(self):
+        busy = "Assertion failed: !m_IsReadOnly [File:D:/x/ZenServerState.cpp] [Line: 344]"
+        self.fake([(3, busy), (0, "ok")])
+        self.assertEqual(update.run_unreal_logged(["x"], self.log, sleep=self.slept.append), 0)
+        self.assertIn(update.ZEN_WAIT_S, self.slept)
+
+    def test_gives_up_after_the_retries(self):
+        busy = "!m_IsReadOnly ZenServerState.cpp"
+        self.fake([(3, busy)] * (update.ZEN_RETRIES + 1))
+        self.assertEqual(update.run_unreal_logged(["x"], self.log, sleep=self.slept.append), 3)
+
+    def test_other_failures_are_not_retried(self):
+        self.fake([(1, "Error: real problem"), (0, "ok")])
+        self.assertEqual(update.run_unreal_logged(["x"], self.log, sleep=self.slept.append), 1)
+        self.assertEqual(self.slept, [])
+
+    def test_next_unreal_step_waits_for_the_gap(self):
+        self.fake([(0, "ok"), (0, "ok")])
+        update.run_unreal_logged(["x"], self.log, sleep=self.slept.append)
+        update.run_unreal_logged(["x"], self.log, sleep=self.slept.append)
+        self.assertEqual(len(self.slept), 1)
+        self.assertGreater(self.slept[0], update.UNREAL_GAP_S - 5)
+
+
 class SideBySide(unittest.TestCase):
     """Independent art steps run at once (2026-12-05); Unreal steps one at a time in list order; RAM kept free."""
 
@@ -193,7 +387,7 @@ class SideBySide(unittest.TestCase):
         self.addCleanup(self.dir.cleanup)
         for name, value in (("STATE_DIR", Path(self.dir.name)), ("STAMPS_FILE", Path(self.dir.name) / "stamps.json"),
                             ("fingerprint", lambda step, *a, **k: step["name"] + "-fp"),
-                            ("free_ram_gb", lambda: 64.0)):
+                            ("free_ram_gb", lambda: 64.0), ("UNREAL_GAP_S", 0)):  # the gap: ZenBusy tests
             old = getattr(update, name)
             setattr(update, name, value)
             self.addCleanup(setattr, update, name, old)
@@ -320,6 +514,26 @@ class ConsolePythonTest(unittest.TestCase):
             self.assertEqual(update.consolePython(Path(tmp) / "python.exe"), str(Path(tmp) / "python.exe"))
             os.remove(Path(tmp) / "python.exe")
             self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
+
+
+class ArtCacheWhole(unittest.TestCase):
+    """A step that rebuilds only the part of its output that changed (hair-grow) caches all of it."""
+
+    def test_a_part_rebuilding_step_keeps_all_its_files(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root, cache = Path(tmp.name) / "repo", Path(tmp.name) / "cache"
+        out = root / "out" / "hair"
+        out.mkdir(parents=True)
+        (out / "old.abc").write_text("grown earlier", encoding="utf-8")
+        before = update.cache_listing({"cacheDirs": ["out/hair"]}, root)
+        (out / "new.abc").write_text("grown now", encoding="utf-8")
+        part = {"name": "p", "cacheDirs": ["out/hair"]}
+        self.assertEqual(update.cache_store(part, "k", before, root, cache), 1)
+        self.assertEqual(update.cache_store(dict(part, name="w", cacheWhole=True), "k", before, root, cache), 2)
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("cacheWhole"))  # it grows only the styles that changed
+
 
 if __name__ == "__main__":
     unittest.main()
