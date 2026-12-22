@@ -26,13 +26,15 @@ MARKET = ((2750.0, 3700.0), -30.0)  # the night market plot: views are given alo
 
 # (forward along the lane, right of its middle, height) of eye and target, field of view, mood
 VIEWS = {
-    "market": ((12, .3, 1.62), (75, .1, 7.6), 62, "night"),
+    "market": ((30.6, .7, 1.62), (90, .25, 6.6), 64, "night"),
     "market_side": ((8, -2.4, 1.6), (22, 4.2, 2.3), 58, "night"),
-    "street": None, "bridge": None, "roof": None,
+    "bridge": ((106, -5.0, 1.65), (165, -2.5, 13.5), 72, "dusk"),
+    "street": ((-52, 40, 1.65), (-40, 80, 6), 64, "dusk"),
+    "roof": ((-95, 45, 46), (120, 0, 22), 58, "dusk"),
 }
 MOODS = {
     "night": dict(hdri="moonless_golf_2k", sky=.22, tint=(.5, .62, 1.0), night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
-    "dusk": dict(hdri="qwantani_dusk_2_puresky", sky=.55, tint=(1, 1, 1), night=.75, wet=.5, sun=None, haze=(.2, .16, .17)),
+    "dusk": dict(hdri="overcast_soil_puresky", sky=.24, tint=(.2, .4, 1.0), gamma=1.7, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
     "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
@@ -248,7 +250,7 @@ def people_rows(d, lib, eye):
              "walk": ["walk"], "sit": ["sit"]}
     out = {}
     for x, y, z, yaw, action, seed in d.get("people", []):
-        if math.hypot(x - eye[0], y - eye[1]) < 2.6 and abs(z - eye[2]) < 2.5:
+        if math.hypot(x - eye[0], y - eye[1]) < 3.4 and abs(z - eye[2]) < 2.5:
             continue  # nobody stands in front of the lens
         for a in alias.get(action, [action]):
             pool = [n for n in names if n.startswith("P_%s_" % a)]
@@ -273,7 +275,10 @@ def world(mood, scene):
     mix.blend_type = "MULTIPLY"
     mix.inputs[0].default_value = 1
     mix.inputs[7].default_value = (*mood["tint"], 1)
-    t.links.new(img.outputs[0], mix.inputs[6])
+    gam = t.nodes.new("ShaderNodeGamma")  # above 1 the clouds stand out more
+    gam.inputs[1].default_value = mood.get("gamma", 1)
+    t.links.new(img.outputs[0], gam.inputs[0])
+    t.links.new(gam.outputs[0], mix.inputs[6])
     t.links.new(mix.outputs[2], bg.inputs[0])
     bg.inputs[1].default_value = mood["sky"]
     if "rot" in mood:
@@ -332,7 +337,7 @@ def main():
     count = 0
     for name, rr in sorted(rows.items()):
         keep = []
-        far = name.split("@")[0] in ("DX_Far",) or name.startswith("DX_Tower")
+        far = name.split("@")[0] in ("DX_Far",) or name.startswith(("DX_Tower", "DX_Block"))
         for r in rr:
             dx, dy = r[0] - eye[0], r[1] - eye[1]
             dist = math.hypot(dx, dy)
@@ -365,7 +370,7 @@ def main():
     c.device = "CPU"
     c.samples = a.samples
     c.use_adaptive_sampling = True
-    c.adaptive_threshold = .03
+    c.adaptive_threshold = .05
     c.use_denoising = True
     c.denoiser = "OPENIMAGEDENOISE"
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = 5, 2, 3, 12

@@ -227,6 +227,90 @@ void dressMarket(const Street& lane, const Input& in, const Rules& rules, const 
     }
 }
 
+// The commons under the raised road: stalls gather in its shade, palms and lamps line the open part, people cross.
+void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t seed) {
+    Emit e(out, Frame(g.x, g.y, g.yaw));  // x ahead, +y left
+    Rng rng(seedFor(seed, g.id));
+    const auto cover = [&](double x, double y) {  // is this spot under a deck?
+        const Vec2 p = e.frame().at(x, y);
+        for (const DeckSpan& d : in.decks) {
+            if (Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5, d.width * 0.5 + 2.0).contains(p.x, p.y)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const double end = g.halfLength - g.hallDepth;  // the open part stops at the hall's steps
+    if (g.hallDepth > 0.0) {
+        e.piece("DX_MarketHall", end + 1.0, 0.0, 0.0, rng, -90);
+        for (int i = -5; i <= 5; ++i) {
+            e.light("lantern", end + 2.8, i * 3.8, 3.6, 2400, 60);
+            e.light("lantern", end + 2.8, i * 3.8, 8.8, 2400, 45);
+        }
+        e.light("under", end - 6.0, -5.7, 3.0, 2700, 400);  // floods the tower
+    }
+    int index = 0;
+    for (const double side : {1.0, -1.0}) {
+        for (double s = -g.halfLength + 6.0; s < end - 12.0;) {
+            const double w = 3.0 + 1.2 * rng.unit();
+            const double x = s + w * 0.5;
+            const bool shade = cover(x, side * 11.0);
+            for (const double row : {9.0, 15.5}) {
+                if (chance(rng, shade ? 0.92 : row > 12.0 ? 0.6 : 0.12)) {
+                    const Vec2 o = e.frame().at(x, side * row);
+                    Emit st(out, Frame(o.x, o.y, side > 0 ? g.yaw : g.yaw + 180.0));
+                    stall(st, w, 2.5, index++, rng);
+                }
+            }
+            s += w + (chance(rng, 0.2) ? 2.0 : 0.3);
+        }
+        for (double s = -g.halfLength + 8.0; s < end - 3.0; s += 9.0) {
+            if (cover(s, side * 6.6)) {
+                continue;
+            }
+            e.piece("UR_Palm", s, side * 6.6, 0.0, rng, 360.0 * rng.unit(), 1.2, 1.2, 1.2 + 0.5 * rng.unit());
+            e.piece("DX_Planter", s, side * 6.6, 0.0, rng);
+            if (index % 2 == 0) {
+                e.light("lantern", s, side * 5.6, 0.6, 2300, 30);
+            }
+        }
+        for (double s = -g.halfLength + 12.0; s < end - 3.0; s += 18.0) {
+            if (!cover(s, side * 5.0) && !cover(s + 2.0, side * 5.0)) {
+                e.piece("DX_StreetLamp", s + 4.0, side * 7.2, 0.0, rng, side > 0 ? 0.0 : 180.0);
+                e.light("lamp", s + 4.0, side * 5.4, 6.3, 2700, 220);
+            }
+        }
+    }
+    for (const DeckSpan& d : in.decks) {  // work lamps hung from the underside
+        const Vec2 p{d.x, d.y};
+        if (std::hypot(p.x - g.x, p.y - g.y) < g.halfLength + 30.0) {
+            const double yaw = d.yaw / kDeg;
+            for (const double off : {-5.5, 0.0, 5.5}) {
+                const double lx = d.x - std::sin(yaw) * off;
+                const double ly = d.y + std::cos(yaw) * off;
+                Emit lamp(out, Frame(lx, ly, d.yaw));
+                lamp.piece("DX_CageLamp", 0, 0, d.z - 2.1, rng);
+                lamp.light("under", 0, 0, d.z - 2.9, 2450, 90);
+            }
+        }
+    }
+    for (int i = 0; i < 230; ++i) {
+        const double x = -g.halfLength + rng.unit() * (g.halfLength + end - 2.0);
+        const double y = (rng.unit() * 2.0 - 1.0) * 7.6;
+        if (chance(rng, 0.75)) {
+            const double along = chance(rng, 0.8) ? (chance(rng, 0.5) ? 90.0 : -90.0) : 360.0 * rng.unit();
+            e.person("walk", x, y, 0.0, along - 18.0 + 36.0 * rng.unit(), rng);
+        } else {
+            const double turn = 360.0 * rng.unit();
+            e.person("chat", x, y, 0.0, turn, rng);
+            e.person("chat", x + 0.85 * std::sin(turn / kDeg), y - 0.85 * std::cos(turn / kDeg), 0.0, turn + 180.0, rng);
+        }
+    }
+    for (double s = -g.halfLength + 5.0; s < end - 3.0; s += 14.0) {
+        e.piece("DX_Drain", s, 2.5, 0.004, rng, 90);
+    }
+}
+
 void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed) {
     const int tag = static_cast<int>(&street - in.streets.data());
     for (std::size_t k = 1; k < street.points.size(); ++k) {

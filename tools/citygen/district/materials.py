@@ -15,11 +15,11 @@ FINISHES = [("damaged_plaster", "concrete_wall_007", (1.0, .93, .82)), ("worn_mo
             ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
 
 CLOTHS = [(.5, .44, .34), (.38, .33, .26), (.3, .07, .045), (.34, .16, .1), (.075, .11, .21), (.2, .21, .21), (.42, .26, .11), (.13, .17, .12), (.46, .4, .33), (.27, .12, .11)]
-TARPS = [(.36, .035, .02), (.2, .075, .045), (.045, .09, .16), (.05, .1, .065), (.4, .19, .05)]
+TARPS = [(.55, .05, .03), (.33, .12, .065), (.07, .14, .25), (.08, .17, .1), (.6, .29, .07)]
 SHEETS = [(.5, .5, .48), (.34, .15, .07), (.18, .3, .3), (.42, .38, .3), (.3, .08, .05)]
 SHUTTERS = [(.42, .43, .4), (.1, .22, .26), (.3, .07, .04), (.16, .24, .14), (.4, .3, .13), (.3, .32, .34)]
 SIGNS = [(.05, .46, .22), (.85, .07, .035), (.95, .36, .045), (.04, .36, .34), (.92, .46, .1)]
-LANTERNS = [(1.0, .36, .1), (1.0, .28, .06), (1.0, .5, .2), (1.0, .16, .05)]
+LANTERNS = [(1.0, .3, .07), (1.0, .22, .045), (1.0, .4, .13), (1.0, .11, .03)]
 
 
 def scan_files(sid):
@@ -526,7 +526,7 @@ def people(root):
             if stem == "brown_eye":
                 n.bsdf(t.outputs[0], .1, spec=.8)
             else:
-                dye = n.palette([(.03, .02, .014), (.012, .01, .009), (.055, .03, .017), (.02, .014, .011), (.1, .055, .025), (.018, .013, .01), (.24, .22, .2)], "tone")
+                dye = n.palette([(.03, .02, .014), (.012, .01, .009), (.055, .03, .017), (.02, .014, .011), (.1, .055, .025), (.018, .013, .01), (.075, .068, .06)], "tone")
                 v = n.ramp(lum(n, t.outputs[0]), 0, .5, .35, 1.6)
                 n.bsdf(n.mix(1.0, dye, v, "MULTIPLY"), .4, alpha=t.outputs[1], spec=.4)
         for gd in glob.glob(os.path.join(d, "Garments", "*", "")):
@@ -543,7 +543,7 @@ def people(root):
                 n.link(uv.outputs[0], t.inputs[0])
                 v = n.math("MULTIPLY", n.math("ADD", lum(n, t.outputs[0]), .1), 1.7)
                 col = n.mix(.8, col, n.mix(1.0, col, v, "MULTIPLY"))
-                alpha = t.outputs[1]
+                alpha = t.outputs[1] if garment in ("Blouse", "Tank") else None
             tc = n.new("ShaderNodeTexCoord")
             stain = n.ramp(n.noise(tc.outputs["Object"], 6.0, 6, .65), .45, .72)
             col = n.mix(n.math("MULTIPLY", stain, .6), col, (.24, .18, .12), "MULTIPLY")
@@ -594,13 +594,17 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SIGNFRAME", "rusty_painted_metal", .7, (.5, .46, .36), rough=.6, metal=.4, grime=.3)
     scan_mat("STEEL", "rusty_metal_04", 1.4, (1.5, 1.6, 1.7), rough=.45, metal=.85, grime=0)
     scan_mat("PODIUM", "concrete_slab_wall_02", 9.0, (.7, .68, .62), grime=.5)
+    scan_mat("HALL", "yellow_plaster_02", 3.0, (.95, .86, .68), grime=.7, base=True)
+    scan_mat("HALLTRIM", "concrete_wall_007", 2.5, (1.15, 1.05, .88), grime=.6)
+    scan_mat("HALLROOF", "worn_corrugated_iron", 2.0, (.42, .26, .2), rough=.7, grime=.8)
+    glow("CLOCK", (1, .85, .6), 3.0 * e)
     tower_shell("TOWERSHELL", night)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
     ground("LANE", "slab_tiles", 2.6, wet + .12, "rectangular_paving")
     ground("ASPHALT", "worn_asphalt", 4.5, wet, "asphalt_02", dark=.6)
     ground("YARD", "cracked_concrete_wall", 4.0, wet * .7, "dirty_concrete")
     cloth("CLOTH", CLOTHS)
-    cloth("TARP", TARPS, .34, tarp=True)
+    cloth("TARP", TARPS, .45, tarp=True)
     cloth("AWNING", [(1, 1, 1)], .3)
     lit_window("LITWIN", 3.6 * e)
     lit_window("LITPANE", 3.6 * e, kit_pane=True)
@@ -621,7 +625,7 @@ def build_all(night=1.0, wet=.6):
     core = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[1], .48)), 0, .55, 1.25, .35)
     ribs = n.ramp(n.math("ABSOLUTE", n.math("SINE", n.math("MULTIPLY", s.outputs[1], 40.8))), 0, .35, .45, 1.0)
     paper = n.ramp(n.noise(n.pos(), 14, 5), .35, .65, .75, 1.1)
-    n.bsdf((.6, .35, .2), .7, emit=n.palette(LANTERNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", core, ribs), paper), 2.6 * e))
+    n.bsdf((.6, .35, .2), .7, emit=n.palette(LANTERNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", core, ribs), paper), 1.35 * e))
     n.mat.cycles.emission_sampling = "NONE"
     n = Nodes("SIGNGLOW")
     uv = n.new("ShaderNodeUVMap")
@@ -631,7 +635,7 @@ def build_all(night=1.0, wet=.6):
                   n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", s.outputs[1], .5)), .36, .5, 1, .6))
     tc = n.new("ShaderNodeTexCoord")
     dirt = n.math("MULTIPLY", n.ramp(n.noise(tc.outputs["Object"], 2.6, 9, .74), .32, .66, 1.0, .42), n.ramp(n.noise(tc.outputs["Object"], 14, 6, .7), .55, .7, 1, .6))
-    n.bsdf(n.palette(SIGNS), .25, emit=n.palette(SIGNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", edge, dirt), n.attr("lit")), 1.5 * e))
+    n.bsdf(n.palette(SIGNS), .25, emit=n.palette(SIGNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", edge, dirt), n.attr("lit")), .95 * e))
     n = Nodes("GOODS")
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
     n.bsdf(n.mix(n.ramp(n.noise(n.pos(), 9, 5), .3, .8, 0, .6), vc.outputs[0], n.mix(1.0, vc.outputs[0], (.4, .35, .3), "MULTIPLY")), .55)

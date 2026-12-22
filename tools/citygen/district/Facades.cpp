@@ -374,6 +374,20 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
             for (double y = 3.2; y < lot.d - 1.5; y += 3.4) {
                 if (chance(rng, 0.4)) {
                     e.piece("DX_WindowS", side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.5) ? 0.7f : 0.0f;
+                } else if (chance(rng, 0.3)) {
+                    e.piece(chance(rng, 0.5) ? "SR_AC_A" : "SR_AC_B", side == 0 ? 0.0 : lot.w, y, z + 1.0, rng, side == 0 ? -90 : 90);
+                } else if (chance(rng, 0.35)) {
+                    e.piece("DX_Vine" + std::to_string(pick(rng, 4)), side == 0 ? -0.03 : lot.w + 0.03, y, z + 2.6, rng, side == 0 ? -90 : 90, 1.6, 1.0, 2.0);
+                }
+            }
+        }
+    }
+    for (int side = 0; side < 2; ++side) {  // soil pipes down the free sides
+        if (!(side == 0 ? lot.joinLeft : lot.joinRight)) {
+            for (int k = 0; k < 2; ++k) {
+                const double y = 2.2 + 4.5 * k + rng.unit();
+                for (double z = 0.0; z < h - 0.1; z += 3.0) {
+                    e.piece(k == 0 ? "DX_PipeBig" : "DX_PipeV", side == 0 ? -0.16 : lot.w + 0.16, y, z, rng, side == 0 ? -90 : 90, 1, 1, std::min(1.0, (h - z) / 3.0));
                 }
             }
         }
@@ -385,6 +399,9 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
     }
     roof(lot, e, rng);
     // Shop fronts: one trade per 5 to 8 m, handed to ColonySim/ShopFronts for its sign, awning and paint.
+    if (lot.id.find(".back") != std::string::npos) {
+        return;
+    }
     const int fronts = std::max(1, lot.w / 6);
     for (int i = 0; i < fronts; ++i) {
         const double width = static_cast<double>(lot.w) / fronts;

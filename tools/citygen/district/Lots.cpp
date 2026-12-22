@@ -140,6 +140,9 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
                          static_cast<int>(i));
         }
     }
+    for (const Commons& c : in.commons) {  // counts as street, so nothing is built on it and no kerb crosses it
+        streets_.add(Box::fromCentre(c.x, c.y, c.yaw, c.halfLength, c.halfWidth), -7);
+    }
     for (const DeckSpan& d : in.decks) {
         blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.0), 0);
     }
@@ -196,8 +199,7 @@ int Packer::sightCap(double x, double y) const {
         const double along = (x - b.x) * ux + (y - b.y) * uy;
         const double off = std::fabs(-(x - b.x) * uy + (y - b.y) * ux);
         if (along > 0.0 && along < 700.0 && off < 16.0 + 0.16 * along) {
-            // A clear forecourt right at the lane's mouth, then roofs well below the raised road.
-            cap = std::min(cap, along < 42.0 && off < 11.0 ? 0 : along < 120.0 ? 2 : 4);
+            cap = std::min(cap, along < 160.0 ? 2 : 4);
         }
     }
     return cap;
@@ -209,10 +211,6 @@ bool Packer::fits(const Lot& l, int streetTag) const {
         return false;
     }
     const Frame f(l.x, l.y, l.yaw);
-    const Vec2 middle = f.at(l.w * 0.5, l.d * 0.5);
-    if (sightCap(middle.x, middle.y) == 0) {
-        return false;
-    }
     for (const Vec2 q : {f.at(0, 0), f.at(l.w, 0), f.at(0, l.d), f.at(l.w, l.d)}) {
         if (onWater(q.x, q.y)) {
             return false;
@@ -346,7 +344,7 @@ void Packer::fillBlocks(std::vector<Lot>& lots) {
             const Vec2 mid = Frame(l.x, l.y, l.yaw).at(l.w * 0.5, l.d * 0.5);
             l.storeys = std::max(2, std::min(base.storeys, sightCap(mid.x, mid.y)) - static_cast<int>(rng.below(4)));
             l.finish = static_cast<int>(rng.below(kFinishes));
-            l.kind = LotKind::Far;
+            l.kind = std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius ? LotKind::Far : LotKind::Frame;
             if (rng.unit() < 0.8f && fits(l, -1)) {
                 taken_.add(lotBox(l), static_cast<int>(lots.size()));
                 lots.push_back(l);

@@ -62,6 +62,7 @@ inline int pick(Rng& rng, int n) { return static_cast<int>(rng.below(static_cast
 void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
+void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
 void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
 

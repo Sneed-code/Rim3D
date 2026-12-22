@@ -25,7 +25,7 @@ for s, S in (("l", "Left"), ("r", "Right")):
             MAP["%s_0%d_%s" % (f, i, s)] = "%sHand%s%d" % (S, f.capitalize(), i)
 
 HAIR = {"F": ["afro01", "bob02", "braid01", "long01", "ponytail01", "short02"], "M": ["short04", "short_messy"]}
-TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse", "VikingTunic"], "M": ["Tank", "Tank", "TeeCrude", "TeeTucked", "ShirtUntucked", "VikingTunic"]}
+TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse", "VikingTunic"], "M": ["Tank", "Tank", "TeeCrude", "VikingTunic", "ShirtUntucked", "VikingTunic"]}
 HATS = {"F": ["FishingHat"], "M": ["FishingHat", "FlatCap"]}
 
 # action, clip, which of the eight sampled frames
@@ -124,7 +124,7 @@ def sarong(body, rig, r, bottom):
             u = Vector((math.cos(a), math.sin(a)))
             reach = max(p.x * u.x + (p.y - cy) * u.y for p in near)
             t = j / rows
-            reach += .012 + .035 * t + (.008 + .022 * t) * math.sin(a * 9 + t * 2) + .008 * t * math.sin(a * 23)
+            reach += .02 + .035 * t + (.008 + .022 * t) * math.sin(a * 9 + t * 2) + .008 * t * math.sin(a * 23)
             verts.append((u.x * reach, cy + u.y * reach * 1.0, z + .012 * math.sin(a * 3)))
     for j in range(rows):
         for i in range(n):
@@ -250,8 +250,8 @@ def main():
             r = random.Random(i * 31 + 7)
             hair = [k for k in parts if any(k.startswith(h) for h in HAIR[g])]
             hat = r.random() < .16
-            wear = ["G_" + r.choice(TOPS[g])]
             wrap = g == "F" and r.random() < .6
+            wear = ["G_" + r.choice([t for t in TOPS[g] if not (wrap and t == "VikingTunic")])]
             hem = r.choice((.3, .38, .5))
             if not wrap:
                 wear.append("G_" + r.choice(["PantsCargo", "PantsWool"]))

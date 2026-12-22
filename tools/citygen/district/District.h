@@ -49,8 +49,19 @@ struct DeckSpan {          // a piece of raised road; nothing tall may stand und
     double z = 0.0;
 };
 
+struct Commons {           // open ground under a raised road at the end of a market lane
+    std::string id;
+    double x = 0.0;            // centre
+    double y = 0.0;
+    double yaw = 0.0;          // degrees, along the lane
+    double halfLength = 0.0;
+    double halfWidth = 0.0;
+    double hallDepth = 0.0;    // at the far end
+};
+
 struct Input {
     std::vector<Street> streets;
+    std::vector<Commons> commons;  // filled in by the rules
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
     std::vector<std::vector<Vec2>> water;
@@ -66,6 +77,9 @@ struct Rules {
     double alleyChance = 0.10;
     double marketStallDepth = 2.5;
     double marketServiceGap = 1.8; // between the stalls and the shop fronts
+    double commonsLength = 118.0;  // forecourt past a market lane's mouth, reaching under and beyond the raised road
+    double commonsHallDepth = 17.0;  // its far end is closed by the old market hall
+    double commonsHalfWidth = 21.0;
     int lotMin = 6;
     int lotMax = 13;
 };

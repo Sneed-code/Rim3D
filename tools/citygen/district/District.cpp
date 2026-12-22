@@ -43,6 +43,9 @@ void addMarketLanes(Input& in, const Rules& rules) {
         s.width = walk + 2.0 * (rules.marketStallDepth + rules.marketServiceGap);
         s.points = {{p.x - ahead.x * p.d * 0.5, p.y - ahead.y * p.d * 0.5}, {p.x + ahead.x * reach, p.y + ahead.y * reach}};
         lanes.push_back(s);
+        const double mid = reach + 1.0 + rules.commonsLength * 0.5;
+        in.commons.push_back({p.id + ".commons", p.x + ahead.x * mid, p.y + ahead.y * mid, std::atan2(ahead.y, ahead.x) / kDegToRad,
+                              rules.commonsLength * 0.5, rules.commonsHalfWidth, rules.commonsHallDepth});
         replaced.push_back(p.access);
     }
     in.plots = keep;
@@ -109,6 +112,11 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             dressStreet(s, in, rules, packer, out, seed);
         }
     }
+    for (const Commons& c : in.commons) {
+        const Frame f(c.x, c.y, c.yaw);
+        out.ribbons.push_back({"paving", static_cast<float>(c.halfWidth * 2.0), order++, {f.at(-c.halfLength, 0.0), f.at(c.halfLength, 0.0)}});
+        dressCommons(c, in, out, seed);
+    }
     alignVistas(in);
     // Skyline: towers keep their plot. Under about 60 storeys they are plain high-rises.
     for (const Plot& p : in.plots) {
@@ -118,11 +126,16 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         Rng rng(seedFor(seed, p.id));
         Emit e(out, Frame(p.x, p.y, p.yaw));
         if (p.storeys >= 60) {
-            const double h = 3.5 * p.storeys;
+            const double h = 2.9 * p.storeys;
             const double r = std::clamp(h / 380.0, 0.45, 1.15);
             e.piece("DX_Tower" + std::to_string(pick(rng, 4)), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
         } else if (packer.sightCap(p.x, p.y) > 40) {
-            e.piece("DX_Far@" + std::to_string(pick(rng, kFinishes)), 0, 0, 0, rng, 0, p.w, p.d, 3.3 * p.storeys).lit = 0.6f;
+            const int volumes = 1 + pick(rng, 2);  // a slab and sometimes a lower one leaning on it
+            for (int v = 0; v < volumes; ++v) {
+                const double share = v == 0 ? 1.0 : 0.45 + 0.35 * rng.unit();
+                e.piece("DX_Block" + std::to_string(pick(rng, 3)) + "@" + std::to_string(pick(rng, kFinishes)), v * p.w * 0.8, v * p.d * 0.3, 0, rng, 90.0 * pick(rng, 4),
+                        p.w * 0.9, p.d * 0.9, 3.0 * p.storeys * share).lit = 0.6f;
+            }
         }
     }
     return out;

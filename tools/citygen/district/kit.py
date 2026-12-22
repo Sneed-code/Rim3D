@@ -795,6 +795,39 @@ def lamp():
     return m
 
 
+def cage_lamp():
+    m = Mesh()
+    m.tube([(0, 0, .3), (0, 0, 0)], .02, "RUST", 6)
+    m.tube([(0, 0, .02), (0, 0, -.06)], .17, "RUST", 12)
+    m.ball(0, 0, -.24, .11, .11, .16, "GLOW", 12, 8)
+    for i in range(8):
+        a = math.pi * i / 4
+        m.tube([(.16 * math.cos(a), .16 * math.sin(a), -.05), (.18 * math.cos(a), .18 * math.sin(a), -.3), (.1 * math.cos(a), .1 * math.sin(a), -.46)], .008, "RUST", 4)
+    for z, r in ((-.2, .178), (-.34, .172)):
+        m.tube([(r * math.cos(math.pi * i / 8), r * math.sin(math.pi * i / 8), z) for i in range(17)], .008, "RUST", 4)
+    return m
+
+
+def planter():
+    m = Mesh()
+    n = 16
+    for r0, r1, z0, z1, mat in ((.95, .95, 0, .5, "KERB"), (.95, .78, .5, .5, "KERB")):
+        for i in range(n):
+            a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+            m.face([(r0 * math.cos(a), r0 * math.sin(a), z0), (r0 * math.cos(b), r0 * math.sin(b), z0), (r1 * math.cos(b), r1 * math.sin(b), z1), (r1 * math.cos(a), r1 * math.sin(a), z1)], mat)
+    m.face([(.78 * math.cos(2 * math.pi * i / n), .78 * math.sin(2 * math.pi * i / n), .44) for i in range(n)], "YARD")
+    r = random.Random(9)
+    for _ in range(260):
+        a, q = r.uniform(0, 6.283), .75 * math.sqrt(r.random())
+        x, y, s, d = q * math.cos(a), q * math.sin(a), r.uniform(.12, .3), r.uniform(0, 6.283)
+        k = r.uniform(.6, 1.2)
+        w = s * .22
+        tip = (x + s * math.cos(d) * .8, y + s * math.sin(d) * .8, .44 + s * r.uniform(.5, 1.5))
+        m.face([(x, y, .44), (x - w * math.sin(d) + .4 * (tip[0] - x), y + w * math.cos(d) + .4 * (tip[1] - y), .44 + s * .6), tip,
+                (x + w * math.sin(d) + .4 * (tip[0] - x), y - w * math.cos(d) + .4 * (tip[1] - y), .44 + s * .6)], "LEAF", (k, k, k), smooth=True)
+    return m
+
+
 def pole():
     m = Mesh()
     m.tube([(0, 0, 0), (.03, 0, 4), (0, 0, 8.6)], [.14, .125, .1], "WOODPOLE", 12)
@@ -818,98 +851,168 @@ def barrier():
 # ---- skyline --------------------------------------------------------------------------------------------------
 
 def tower(kind):
-    """Flared concrete tower, 380 m: ribs sweep out into the ground, the crown is a bare frame drowned in plants."""
+    """Flared concrete tower, 380 m: great ribs sweep out into the ground, the head is a broken frame drowned in plants."""
     r = random.Random(kind * 13 + 2)
     m = Mesh()
     H = 380.0
-    ribs = [7, 6, 5, 8][kind]
-    base, waist, top = [(92, 25, 37), (74, 21, 28), (84, 23, 31), (62, 18, 26)][kind]
-    wz = [.62, .55, .7, .58][kind]
-    twist = [.15, -.4, .55, .25][kind]
+    ribs = [6, 5, 5, 6][kind]
+    base, waist, top = [(128, 40, 47), (112, 36, 40), (120, 34, 42), (104, 33, 38)][kind]
+    wz = [.60, .52, .66, .56][kind]
+    twist = [.12, -.3, .38, .2][kind]
     phase = r.uniform(0, 6)
-    cut = [r.uniform(.8, .97) for _ in range(ribs)]
+    cut = [r.uniform(.72, .95) for _ in range(ribs)]
+    horn = r.randrange(ribs) if kind in (1, 2) else -1  # one tower in two keeps a pair of curved horns
 
     def rad(t):
         if t < wz:
-            q = 1 - t / wz
-            return waist + (base - waist) * q ** 2.7
-        q = (t - wz) / (1 - wz)
-        return waist + (top - waist) * q ** 1.7
+            return waist + (base - waist) * (1 - t / wz) ** 3.0
+        return waist + (top - waist) * ((t - wz) / (1 - wz)) ** 1.7
 
-    def rib(i, t, side, inner):
+    def rib(i, t, side, inner, reach=1.0):
         a = phase + 2 * math.pi * i / ribs + twist * t
-        rr = rad(t)
-        wide = (11.0 - 5.5 * min(1, t / wz) + 2.5 * max(0, t - wz)) * (1.25 if kind == 2 else 1)
-        rr -= inner * (7.5 - 3 * t)
-        q = side * wide * (.55 if inner else 1)
+        rr = rad(t) * reach
+        wide = (13.5 - 5.0 * min(1, t / wz)) * (1 + .5 * max(0, t - wz))
+        rr -= inner * (9.5 - 4 * t)
+        q = side * wide * (.5 if inner else 1)
         return rr * math.cos(a) - q * math.sin(a), rr * math.sin(a) + q * math.cos(a), H * t
-    n = 46
+    n = 54
+    sides = (((-1, 0), (1, 0)), ((1, 0), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, 0)))
     for i in range(ribs):
         end = cut[i]
-        for (s0, i0), (s1, i1) in (((-1, 0), (1, 0)), ((1, 0), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, 0))):
-            m.grid(lambda u, v, i=i, s0=s0, i0=i0, s1=s1, i1=i1, end=end:
-                   tuple(a + (b - a) * u for a, b in zip(rib(i, v * end, s0, i0), rib(i, v * end, s1, i1))), 1, n, "TOWERSHELL")
-        a, b, c, d = (rib(i, end, -1, 0), rib(i, end, 1, 0), rib(i, end, 1, 1), rib(i, end, -1, 1))
-        m.face([a, b, c, d], "TOWERSHELL")
-    # Body between the ribs: glass and lit floors, pulled in from the ribs.
-    rings = 96
-    for sector in range(72):
-        a0, a1 = 2 * math.pi * sector / 72, 2 * math.pi * (sector + 1) / 72
-        for k in range(rings):
-            t0, t1 = k / rings * .9, (k + 1) / rings * .9
-            q = []
-            for a, t in ((a0, t0), (a1, t0), (a1, t1), (a0, t1)):
-                rr = max(8, min(rad(t), waist * 1.9) - 6.5)
-                ang = a + twist * t + phase
-                q.append((rr * math.cos(ang), rr * math.sin(ang), H * t))
-            u0, u1 = sector * 2.0, (sector + 1) * 2.0
-            m.face(q, "TOWERGLASS", uv=[(u0, k), (u1, k), (u1, k + 1), (u0, k + 1)])
-    for k in range(6, 60):  # floor plates poke out between the ribs
-        t = k / 64
-        rr = min(rad(t), waist * 2.1) - 4.2
-        if k % 3 == 0:
-            m.grid(lambda u, v, t=t, rr=rr: ((rr + 1.5 * (v < .5) * 1) * math.cos(2 * math.pi * u), (rr + 1.5 * (v < .5)) * math.sin(2 * math.pi * u), H * t + 1.4 * v), 48, 1, "TOWERSHELL")
-    # Crown: bare frame.
-    levels = 7
-    for i in range(ribs * 2):
-        a = phase + twist + math.pi * i / ribs
-        hi = r.uniform(.98, 1.13)
-        m.tube([(rad(.86) * .85 * math.cos(a), rad(.86) * .85 * math.sin(a), H * .86), (rad(1) * .95 * math.cos(a), rad(1) * .95 * math.sin(a), H * hi)], 1.0, "TOWERFRAME", 6)
-    for k in range(levels):
-        t = .88 + .03 * k
-        rr = rad(min(1, t)) * .92
-        gone = r.uniform(0, 6.3)
-        pts = [(rr * math.cos(gone + g / 40 * 5.2), rr * math.sin(gone + g / 40 * 5.2), H * t) for g in range(41)]
-        m.tube(pts, .8, "TOWERFRAME", 5)
-    # Hanging gardens: clumps on the crown, terraces at the feet, long trailers off the edge.
+        for (s0, i0), (s1, i1) in sides:
+            m.grid(lambda u, v: tuple(a + (b - a) * u for a, b in zip(rib(i, v * end, s0, i0), rib(i, v * end, s1, i1))), 1, n, "TOWERSHELL")
+        m.face([rib(i, end, -1, 0), rib(i, end, 1, 0), rib(i, end, 1, 1), rib(i, end, -1, 1)], "TOWERSHELL")
+        if horn in (i, (i - 1) % ribs):
+            def tip(u, v, c0, c1):
+                k = v
+                t = end + .2 * k
+                a, b = rib(i, end, *c0), rib(i, end, *c1)
+                w = 1 - k ** 1.6
+                cx = [sum(rib(i, end, sd, ins)[q] for sd in (-1, 1) for ins in (0, 1)) / 4 for q in range(3)]
+                lean = 1 - .5 * k ** 2
+                return tuple([(cx[q] + (a[q] + (b[q] - a[q]) * u - cx[q]) * w) * (lean if q < 2 else 1) for q in range(2)] + [H * t])
+            for c0, c1 in sides:
+                m.grid(lambda u, v: tip(u, v, c0, c1), 1, 16, "TOWERSHELL")
+    # Body between the ribs: recessed floors, some lit, with a plate edge every few storeys.
+    seg = 60
+    for k in range(int(H * .86 / 3.6)):
+        z = 3.6 * k
+        t = z / H
+        rr = min(rad(t), waist * 2.3) - 9.5
+        plate = k % 4 == 0
+        for q in range(seg):
+            a0, a1 = [2 * math.pi * v / seg + twist * t + phase for v in (q, q + 1)]
+            p = [(rr * math.cos(a0), rr * math.sin(a0)), (rr * math.cos(a1), rr * math.sin(a1))]
+            m.face([(*p[0], z), (*p[1], z), (*p[1], z + 3.0), (*p[0], z + 3.0)], "TOWERGLASS", uv=[(q * 1.7, k), ((q + 1) * 1.7, k), ((q + 1) * 1.7, k + 1), (q * 1.7, k + 1)])
+            o = 1 + (3.4 if plate else 1.0) / rr
+            m.face([(*p[0], z + 3.0), (*p[1], z + 3.0), (p[1][0] * o, p[1][1] * o, z + 3.0), (p[0][0] * o, p[0][1] * o, z + 3.0)][::-1], "TOWERSHELL")
+            m.face([(p[0][0] * o, p[0][1] * o, z + 3.0), (p[1][0] * o, p[1][1] * o, z + 3.0), (p[1][0] * o, p[1][1] * o, z + 3.6), (p[0][0] * o, p[0][1] * o, z + 3.6)], "TOWERSHELL")
+            m.face([(*p[0], z + 3.6), (*p[1], z + 3.6), (p[1][0] * o, p[1][1] * o, z + 3.6), (p[0][0] * o, p[0][1] * o, z + 3.6)], "TOWERSHELL")
+    # Head: slabs and columns left standing at every height, no two bays alike.
+    bay, cells = 8.5, int(top * 2 / 8.5)
+    heights = {}
+    for i in range(cells):
+        for j in range(cells):
+            x, y = (i - cells / 2 + .5) * bay, (j - cells / 2 + .5) * bay
+            d = math.hypot(x, y)
+            if d < top * .98:
+                heights[i, j] = max(3, int((19 - 9 * d / top) * r.uniform(.55, 1.25)) + (5 if r.random() < .12 else 0))
+    z0 = H * .8
+    for (i, j), levels in heights.items():
+        x, y = (i - cells / 2) * bay, (j - cells / 2) * bay
+        for k in range(levels):
+            z = z0 + 5.2 * k
+            if k == levels - 1 or r.random() < .85:
+                m.box(x, x + bay, y, y + bay, z + 4.7, z + 5.2, "TOWERFRAME")
+            solid = k < levels - 4 and r.random() < .72
+            if solid:
+                for a, b, c, d in ((x, x + bay, y, y + .3), (x, x + bay, y + bay - .3, y + bay), (x, x + .3, y, y + bay), (x + bay - .3, x + bay, y, y + bay)):
+                    if r.random() < .6:
+                        m.box(a, b, c, d, z, z + (4.7 if r.random() < .6 else 2.2), "TOWERSHELL")
+            for px, py in ((x, y), (x + bay, y), (x, y + bay)):
+                m.box(px - .4, px + .4, py - .4, py + .4, z, z + 4.8, "TOWERFRAME", skip="+z-z")
+        for q in range(2):  # starter bars and dead scaffolding
+            if r.random() < .5:
+                m.box(x + q * 5, x + q * 5 + .3, y, y + .3, z0 + 5.2 * levels, z0 + 5.2 * levels + r.uniform(3, 9), "TOWERFRAME")
+
     def clump(x, y, z, s, flat=.6):
         p = r.uniform(0, 9)
-        m.grid(lambda u, v: tuple(c + s * k * (1 + .38 * wobble(u * 6.283 * 2 + p, v * 9, p) + .16 * math.sin(u * 44 + v * 31 + p))
+        m.grid(lambda u, v: tuple(c + s * k * (1 + .38 * wobble(u * 6.283 * 2 + p, v * 9, p) + .22 * math.sin(u * 44 + v * 31 + p))
                                   for c, k in zip((x, y, z), (math.cos(2 * math.pi * u) * math.sin(math.pi * v), math.sin(2 * math.pi * u) * math.sin(math.pi * v),
-                                                               -flat * math.cos(math.pi * v)))), 20, 12, "CANOPY", (r.uniform(.7, 1.2),) * 3, smooth=False)
+                                                               -flat * math.cos(math.pi * v)))), 18, 10, "CANOPY", (r.uniform(.6, 1.25),) * 3, smooth=False)
 
     def trailer(x, y, z, length, w):
-        for _ in range(7):
+        for _ in range(9):
             ox, oy = r.uniform(-w, w), r.uniform(-w, w)
-            l = length * r.uniform(.4, 1)
+            l = length * r.uniform(.3, 1)
             m.tube([(x + ox, y + oy, z), (x + ox * 1.1 + r.uniform(-1, 1), y + oy * 1.1, z - l * .5), (x + ox * 1.1, y + oy * 1.1, z - l)],
-                   [w * .34, w * .24, .12], "CANOPY", 6, (r.uniform(.6, 1.1),) * 3)
-    for _ in range(46):
+                   [w * .3, w * .2, .1], "CANOPY", 5, (r.uniform(.6, 1.1),) * 3)
+    for _ in range(120):
+        a, q = r.uniform(0, 6.283), math.sqrt(r.uniform(.25, 1))
+        x, y = q * top * math.cos(a), q * top * math.sin(a)
+        i, j = int(x / bay + cells / 2), int(y / bay + cells / 2)
+        levels = heights.get((i, j), 2)
+        k = r.randint(max(0, levels - 7), levels)
+        z = z0 + 5.2 * k
+        clump(x, y, z, r.uniform(2.5, 6.5))
+        if q > .78:
+            trailer(x * 1.06, y * 1.06, z, r.uniform(16, 70), r.uniform(1.8, 4))
+    for i in range(ribs):  # ledges down the ribs hold plants too
+        for _ in range(3):
+            t = r.uniform(.3, cut[i])
+            x, y, z = rib(i, t, r.uniform(-.8, .8), 0, 1.01)
+            clump(x, y, z, r.uniform(2, 4.5))
+            trailer(x * 1.02, y * 1.02, z, r.uniform(10, 40), r.uniform(1.2, 2.6))
+    for _ in range(130):
         a = r.uniform(0, 6.283)
-        t = r.uniform(.84, 1.0)
-        rr = rad(t) * r.uniform(.75, 1.08)
-        x, y = rr * math.cos(a), rr * math.sin(a)
-        clump(x, y, H * t, r.uniform(4, 9))
-        if r.random() < .75:
-            trailer(x * 1.05, y * 1.05, H * t, r.uniform(18, 62), r.uniform(2, 4.2))
-    for _ in range(90):
-        a = r.uniform(0, 6.283)
-        t = abs(r.gauss(0, .055))
-        rr = rad(t) * r.uniform(.75, 1.15)
+        t = abs(r.gauss(0, .05))
+        rr = rad(t) * r.uniform(.7, 1.15)
         clump(rr * math.cos(a), rr * math.sin(a), H * t + 3, r.uniform(5, 13), .75)
-    for lvl, rr in ((0, base * 1.25), (1, base * 1.02), (2, base * .82)):
-        z = 14 * lvl
-        m.tube([(0, 0, z), (0, 0, z + 11)], rr, "PODIUM", 40)
+    for lvl, rr in ((0, base * 1.2), (1, base * 1.0), (2, base * .82)):
+        m.tube([(0, 0, 14 * lvl), (0, 0, 14 * lvl + 11)], rr, "PODIUM", 48)
+    return m
+
+
+def block(kind):
+    """A 25-storey tenement slab, 1 x 1 x 1 when built 20 m x 20 m x 75 m: real plates, piers, balconies, rooftop mess."""
+    r = random.Random(kind + 70)
+    m = Mesh()
+    floors, h = 25, 3.0
+    masses = [[(-10, 10, -10, 10, 25)], [(-10, 1, -10, 10, 25), (1, 10, -7, 9, 18)], [(-10, 10, -10, 0, 21), (-6, 8, 0, 10, 25)]][kind % 3]
+    for x0, x1, y0, y1, top in masses:
+        m.box(x0 + .5, x1 - .5, y0 + .5, y1 - .5, 0, top * h, "FAR")
+        for k in range(1, top + 1):
+            m.box(x0, x1, y0, y1, k * h - .28, k * h, "CONC")
+        for (ax, ay), (bx, by), nx, ny in (((x0, y0), (x1, y0), 0, -1), ((x1, y0), (x1, y1), 1, 0), ((x1, y1), (x0, y1), 0, 1), ((x0, y1), (x0, y0), -1, 0)):
+            l = math.hypot(bx - ax, by - ay)
+            ux, uy = (bx - ax) / l, (by - ay) / l
+            bays = max(2, int(l / 3.2))
+            kinds = [r.random() for _ in range(bays)]
+
+            def put(s0, s1, o0, o1, z0, z1, mat, col=(1, 1, 1)):
+                xs = [ax + ux * s0 + nx * o0, ax + ux * s1 + nx * o1]
+                ys = [ay + uy * s0 + ny * o0, ay + uy * s1 + ny * o1]
+                m.box(min(xs), max(xs), min(ys), max(ys), z0, z1, mat, col)
+            for b in range(bays + 1):
+                put(l * b / bays - .2, l * b / bays + .2, -.5, .12, 0, top * h, "CONC")
+            for k in range(1, top):
+                for b in range(bays):
+                    s0, s1 = l * b / bays + .25, l * (b + 1) / bays - .25
+                    if kinds[b] < .42:
+                        put(s0, s1, 0, 1.1, k * h - .15, k * h, "CONC")
+                        put(s0, s1, 1.02, 1.1, k * h, k * h + r.choice((.9, 1.0, 1.0, 2.5 if r.random() < .3 else .9)), r.choice(("CONC", "SHEET", "RUST")))
+                    elif r.random() < .3:
+                        put(s0 + .4, s0 + 1.2, 0, .45, k * h + .3, k * h + .9, "FRAME")
+                    if r.random() < .10:
+                        put(s0, s1, .3, 1.2, k * h - .2, k * h + .5, "CANOPY", (r.uniform(.6, 1.2),) * 3)
+                        put(s0 + .5, s1 - .7, .8, 1.25, k * h - 2.4, k * h, "CANOPY", (r.uniform(.5, 1.0),) * 3)
+        for _ in range(16):
+            x, y = r.uniform(x0 + .5, x1 - 3), r.uniform(y0 + .5, y1 - 3)
+            m.box(x, x + r.uniform(1, 3.5), y, y + r.uniform(1, 3), top * h, top * h + r.uniform(1, 4.5), r.choice(("CONC", "SHEET", "CANOPY", "RUST", "PLANKS")))
+        for _ in range(5):
+            x, y = r.uniform(x0 + 1, x1 - 1), r.uniform(y0 + 1, y1 - 1)
+            m.bar((x, y, top * h), (x, y, top * h + r.uniform(4, 9)), .07, "RUST")
+    m.v = [(x / 20, y / 20, z / 75) for x, y, z in m.v]
     return m
 
 
@@ -946,6 +1049,110 @@ def car():
     return m
 
 
+def market_hall():
+    """The old market hall that closes a commons: two lit arcades, a long tiled roof, a clock tower. 42 m wide, front at y = 0."""
+    m = Mesh()
+    W, D, FL, bays = 41.8, 12.0, 5.2, 11
+    step = W / bays
+
+    def arcade(x0, y, z0, width, open_w, spring, top, back, mat="HALL"):
+        """One arched bay of wall, facing -y, `back` thick."""
+        c, r0 = x0 + width / 2, open_w / 2
+        m.box(x0, c - r0, y, y + back, z0, z0 + spring, mat)
+        m.box(c + r0, x0 + width, y, y + back, z0, z0 + spring, mat)
+        n = 12
+        for k in range(n):
+            a0, a1 = math.pi * (1 - k / n), math.pi * (1 - (k + 1) / n)
+            p0, p1 = (c + r0 * math.cos(a0), z0 + spring + r0 * math.sin(a0)), (c + r0 * math.cos(a1), z0 + spring + r0 * math.sin(a1))
+            q0, q1 = x0 + width * k / n, x0 + width * (k + 1) / n
+            m.face([(p0[0], y, p0[1]), (p1[0], y, p1[1]), (q1, y, z0 + top), (q0, y, z0 + top)], mat)
+            m.face([(p0[0], y + back, p0[1]), (p1[0], y + back, p1[1]), (p1[0], y, p1[1]), (p0[0], y, p0[1])], mat)
+            for o, i in ((.22, .0),):  # raised hood round the arch
+                g0, g1 = 1 + o / r0, 1 + i / r0
+                e = [(c + (p[0] - c) * g, z0 + spring + (p[1] - z0 - spring) * g) for g in (g1, g0) for p in (p0, p1)]
+                m.face([(e[0][0], y - .09, e[0][1]), (e[1][0], y - .09, e[1][1]), (e[3][0], y - .09, e[3][1]), (e[2][0], y - .09, e[2][1])], "HALLTRIM")
+                m.face([(e[2][0], y - .09, e[2][1]), (e[3][0], y - .09, e[3][1]), (e[3][0], y, e[3][1]), (e[2][0], y, e[2][1])], "HALLTRIM")
+        for x in (c - r0, c + r0):
+            m.box(x - .22, x + .22, y - .1, y + back, z0 + spring - .18, z0 + spring + .06, "HALLTRIM")
+        m.box(x0, x0 + width, y, y + back, z0 + top - .001, z0 + top, mat)
+
+    for lvl in range(2):
+        z = .3 + FL * lvl
+        for b in range(bays):
+            x0 = -W / 2 + b * step
+            arcade(x0, 0, z, step, 2.7, 2.75, FL - .35, .55)
+            m.box(x0 - .26, x0 + .26, -.2, .02, z, z + FL - .3, "HALLTRIM")
+            m.box(x0 + .5, x0 + step - .5, 3.4, 3.5, z, z + 3.3, "LITWIN" if (b * 7 + lvl * 3) % 5 else "PAINTWOOD")
+            m.ball(x0 + step / 2, 1.8, z + 3.7, .2, .2, .26, "LAMPGLOW", 10, 6)
+            m.bar((x0 + step / 2, 1.8, z + 3.9), (x0 + step / 2, 1.8, z + FL - .4), .015, "DARK")
+            if lvl:
+                m.box(x0 + .5, x0 + step - .5, .1, .3, z + .95, z + 1.08, "HALLTRIM")
+                for k in range(7):
+                    x = x0 + .7 + k * (step - 1.4) / 6
+                    m.tube([(x, .2, z), (x, .2, z + .3), (x, .2, z + .6), (x, .2, z + .95)], [.05, .1, .05, .07], "HALLTRIM", 6)
+        m.box(W / 2 - .26, W / 2 + .26, -.2, .02, z, z + FL - .3, "HALLTRIM")
+        m.box(-W / 2, W / 2, 3.5, 3.8, z, z + FL, "INTERIOR")
+        m.box(-W / 2 - .3, W / 2 + .3, -.45, 3.6, z + FL - .36, z + FL - .02, "HALLTRIM")
+        m.box(-W / 2 - .15, W / 2 + .15, -.25, 0, z + FL - .62, z + FL - .36, "HALLTRIM")
+    H = .3 + 2 * FL
+    m.box(-W / 2, W / 2, -.6, D, 0, .3, "KERB")
+    m.box(-W / 2, W / 2, 3.8, D, .3, H, "HALL")
+    m.box(-W / 2, -W / 2 + .4, .5, D, .3, H, "HALL")
+    m.box(W / 2 - .4, W / 2, .5, D, .3, H, "HALL")
+    ridge = H + 3.6  # hipped roof, eaves out over the front
+    e = [(-W / 2 - .9, -1.0), (W / 2 + .9, -1.0), (W / 2 + .9, D + .8), (-W / 2 - .9, D + .8)]
+    a, b = (-W / 2 + 5, D / 2, ridge), (W / 2 - 5, D / 2, ridge)
+    e = [(*q, H - .05) for q in e]
+    m.face([e[0], e[1], b, a], "HALLROOF")
+    m.face([e[2], e[3], a, b], "HALLROOF")
+    m.face([e[1], e[2], b], "HALLROOF")
+    m.face([e[3], e[0], a], "HALLROOF")
+    # Clock tower, standing proud of the front.
+    cx, h = 5.7, 3.3
+
+    def ring(z0, z1, o, mat="HALLTRIM"):
+        m.box(cx - h - o, cx + h + o, 1.6 - h - o, 1.6 + h + o, z0, z1, mat)
+    m.box(cx - h, cx + h, 1.6 - h, 1.6 + h, 5.0, 20.5, "HALL", skip="-z")
+    for sx in (-1, 1):  # legs either side of a tall entrance arch
+        m.box(cx + sx * (h - .8) - .8, cx + sx * (h - .8) + .8, 1.6 - h, 1.6 + h, 0, 5.0, "HALL")
+    arcade(cx - h, 1.6 - h - .03, 0, 2 * h, 3.4, 3.2, 5.6, .4)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = cx + sx * h, 1.6 + sy * h
+            m.box(x - .35, x + .35, y - .35, y + .35, 0, 20.5, "HALLTRIM")
+    for z, o in ((10.6, .4), (13.2, .3), (20.4, .7), (20.9, 1.0)):
+        ring(z, z + .45, o)
+    for ang in range(4):
+        c, sn = [(1, 0), (0, 1), (-1, 0), (0, -1)][ang]
+
+        def spin(x, y, z):
+            return cx + x * c - y * sn, 1.6 + x * sn + y * c, z
+
+        def disc(r, y, mat, r0=0.0, n=40):
+            for k in range(n):
+                g0, g1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+                q = [(r0 * math.sin(g0), r0 * math.cos(g0)), (r * math.sin(g0), r * math.cos(g0)), (r * math.sin(g1), r * math.cos(g1)), (r0 * math.sin(g1), r0 * math.cos(g1))]
+                m.face([spin(u, y, 16.9 + v) for u, v in (q if r0 else q[1:] + q[:1])][::-1], mat)
+        disc(2.15, -h - .16, "CLOCK")
+        disc(2.5, -h - .24, "HALLTRIM", 2.12)
+        for k in range(12):
+            g = math.pi * k / 6
+            u, v = math.sin(g), math.cos(g)
+            w = .09 if k % 3 else .15
+            m.face([spin(u * r + v * d, -h - .2, 16.9 + v * r - u * d) for r, d in ((1.5, -w), (1.5, w), (1.95, w), (1.95, -w))], "DARK")
+        for g, l, w in ((4.1, 1.15, .13), (.72, 1.75, .08)):
+            u, v = math.sin(g), math.cos(g)
+            m.face([spin(u * r + v * d, -h - .22, 16.9 + v * r - u * d) for r, d in ((-.3, -w), (-.3, w), (l, w * .4), (l, -w * .4))], "DARK")
+        for x in (-2.2, 0, 2.2):  # belfry columns
+            m.tube([spin(x, -2.3, 21.3), spin(x, -2.3, 25.2)], .2, "HALLTRIM", 10)
+    m.box(cx - 1.4, cx + 1.4, .2, 3.0, 21.3, 25.2, "LITWIN")
+    m.box(cx - 2.9, cx + 2.9, -1.3, 4.5, 25.2, 25.7, "HALLTRIM")
+    m.grid(lambda u, v: (cx + 2.6 * math.cos(6.2832 * u) * math.cos(v * 1.5) ** .8, 1.6 + 2.6 * math.sin(6.2832 * u) * math.cos(v * 1.5) ** .8,
+                         25.7 + 3.0 * math.sin(v * 1.5)), 24, 10, "HALLROOF")
+    m.tube([(cx, 1.6, 28.5), (cx, 1.6, 29.6), (cx, 1.6, 30.2), (cx, 1.6, 33.5)], [.55, .5, .15, .03], "HALLTRIM", 10)
+    return m
+
+
 def unit(mat, base=True):
     m = Mesh()
     m.box(-.5, .5, -.5, .5, 0, 1, mat, skip="-z")
@@ -962,7 +1169,7 @@ def all_pieces():
         "DX_StallFrame": stall_frame, "DX_PlankTable": lambda: table("plank"), "DX_MetalTable": lambda: table("metal"), "DX_Bar": lambda: table("bar"),
         "DX_ProduceBox": produce_box, "DX_FoldedCloth": folded_cloth, "DX_Bulb": bulb, "DX_BasketLamp": basket_lamp, "DX_PaperLantern": paper_lantern,
         "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_Drain": drain, "DX_StreetLamp": lamp,
-        "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_Shell": lambda: unit("FINISH"), "DX_Far": lambda: unit("FAR"), "HW_NoiseWallPanel": noise_panel,
+        "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_CageLamp": cage_lamp, "DX_Planter": planter, "DX_MarketHall": market_hall, "DX_Shell": lambda: unit("FINISH"), "DX_Far": lambda: unit("FAR"), "HW_NoiseWallPanel": noise_panel,
     }
 
     def simple(*boxes):
@@ -985,6 +1192,7 @@ def all_pieces():
         p["DX_ShopOpen%d" % i] = lambda i=i: shop(i + 11)
         p["DX_Vine%d" % i] = lambda i=i: vine(i)
         p["DX_Tower%d" % i] = lambda i=i: tower(i)
+        p["DX_Block%d" % i] = lambda i=i: block(i)
     for i in range(5):
         p["DX_Tarp%d" % i] = lambda i=i: tarp(i + 3)
     for i in range(3):
