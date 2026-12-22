@@ -73,7 +73,7 @@ def door(k, w=1.7, h=2.35):
             k.cyl((s * (w / 2 + .11), .2 + i * (h - .4) / 5, .32), (s * (w / 2 + .11), .2 + i * (h - .4) / 5, .345), .028, "IS_Steel", 8, ch=.006)
     k.box((0, h + .14, .17), (w + .66, .28, .38), "IS_Bronze", .05)
     k.box((0, h + .14, .37), (w + .5, .08, .03), "IS_Gold", .01)
-    k.box((0, .04, .3), (w + .5, .05, .6), "IS_Hazard", .01)
+    k.box((0, .04, .3), (w + .5, .05, .6), "IS_Deck", .01)
     with k.at(T(0, h + .47, .08)):
         orn.nameplate(k, w, .3, 1)
     k.box((0, h - .02, .3), (w * .7, .05, .06), "IS_Lit", 0, .9)
@@ -146,6 +146,12 @@ def throne(k):
         for s in (-1, 1):
             k.box((s * .56, .05, .74), (.2, .95, .14), "IS_Gold", .05)
             k.box((s * .56, .1, .52), (.16, .75, .36), "IS_Dark", .04)
+            for z in (.14, .3):                                                         # gold bands and a fluted post at each front corner
+                k.box((s * .3, -.5 + z * .19, z), (.5, .05, .045), "IS_Gold", .012)
+            k.cyl((s * .56, -.42, 0), (s * .56, -.42, .7), .085, "IS_Bronze", 10, ch=.02)
+            k.ball((s * .56, -.44, .84), .085, "IS_Gold", 10)
+            k.bar((s * .5, .27, .6), (s * .42, .45, 1.75), .05, .07, "IS_Gold", .015, (0, 1, 0))
+            k.bar((s * .42, .45, 1.75), (s * .2, .53, 2.05), .05, .07, "IS_Gold", .015, (0, 1, 0))
             k.box((s * .56, -.28, .83), (.14, .22, .04), "IS_Screen", .01)
             k.bar((s * .47, .5, .6), (s * .4, .68, 1.85), .07, .1, "IS_Gold", .02, (0, 1, 0))
         for z in (.62, .86, 1.1, 1.34, 1.58):                                           # ribs, spine and hoses down its back
@@ -158,6 +164,8 @@ def throne(k):
         for s in (-1, 1):
             k.tube([(s * .3, .84, 1.5), (s * .36, .92, 1.1), (s * .3, .95, .6), (s * .42, 1.0, .1), (s * .7, 1.25, .04)], [.035] * 5, "IS_Dark", 8)
             k.tube([(s * .2, .83, 1.3), (s * .22, .93, .9), (s * .2, .92, .4), (s * .1, 1.1, .04)], [.022] * 4, "IS_Bronze", 8)
+        with k.at(basis((0, .43, 1.72), (0, -1, .12)) @ S(.085, .085, .085)):
+            orn.medallion(k)
         with k.at(basis((0, .5, 2.08), (0, -1, .1))):
             orn.crown(k, .8, .3)
 
@@ -188,6 +196,44 @@ def floor(k, P, mat="IS_Floor", size=(1.1, 2.0)):
 def ceiling(k, P, z, mat="IS_Dark"):
     k.add([(x, y, z + .12) for x, y in P][::-1], [tuple(range(len(P)))], "IS_Dark", .2)
     k.plates([(x, y, z + .12) for x, y in P][::-1], mat, (1.2, 2.4), t=(.05, .1), detail=.2, mats=[("IS_Grey", .35)])
+
+
+def banner(k, w=1.0, h=2.2, mark="shield"):
+    """Crimson cloth with a gold hem on a pole, hung from its top edge at y = 0 and falling to -h; on z = 0, folds and a torn foot."""
+    nx, ny, ph = 30, 16, k.rng.uniform(0, 6)
+    foot = [k.rng.uniform(0, .05) + (.16 if k.rng.random() < .07 else 0) for _ in range(nx + 1)]
+
+    def at(u, v, o=0.0):
+        a = .3 + .7 * v
+        z = .09 + a * (.030 * math.sin(u * 15 + ph) + .016 * math.sin(u * 31 + ph * 2 + v * 1.7) + .012 * math.sin(v * 4 + u * 5))
+        i = u * nx
+        f = foot[int(i)] * (1 - i % 1) + foot[min(nx, int(i) + 1)] * (i % 1)
+        point = .30 * abs(u - .5) * 2                                                   # the foot hangs lowest in the middle
+        return Vector(((u - .5) * w * (1 - .03 * math.sin(v * math.pi)), -v * (h - point - f * v), z + o))
+
+    def sheet(us, vs, mat, o, tone):
+        V = [at(u, v, o) for v in vs for u in us]
+        n = len(us)
+        F = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(vs) - 1) for i in range(n - 1)]
+        k.add(V, [q[::-1] for q in F], mat, tone, smooth=True)
+
+    U, W = [i / nx for i in range(nx + 1)], [j / ny for j in range(ny + 1)]
+    sheet(U, W, "IS_Cloth", 0, .5)
+    for a in (.05, .92):
+        sheet([a, a + .03], W, "IS_Gold", .004, .45)
+        sheet([a + (.045 if a < .5 else -.02), a + (.052 if a < .5 else -.013)], W, "IS_Gold", .004, .45)
+    sheet(U, [.955, .985], "IS_Gold", .004, .45)
+    for i in range(nx):                                                                 # fringe
+        p = at((i + .5) / nx, 1.0)
+        k.bar(p, p + Vector((k.rng.uniform(-.006, .006), -.07, 0)), .012, .008, "IS_Gold", 0)
+    k.cyl((-w / 2 - .1, .01, .09), (w / 2 + .1, .01, .09), .022, "IS_Bronze", 10, ch=.004)
+    for s in (-1, 1):
+        k.ball((s * (w / 2 + .12), .01, .09), .045, "IS_Gold", 10)
+        k.box((s * w * .36, .03, .045), (.05, .08, .1), "IS_Bronze", .01)
+    with k.at(T(0, -h * .36, .125) @ (S(.13 * w, .13 * w, .035) if mark == "shield" else S(w * .1, w * .1, w * .04))):
+        orn.medallion(k) if mark == "shield" else orn.crown(k, 6)
+    with k.at(T(0, -h * .62, .12)):
+        orn.nameplate(k, w * .5, .12, 1)
 
 
 # ---------------------------------------------------------------- rooms
@@ -227,6 +273,12 @@ def corridor(L=16.0):
                 k.solid([(*p, z) for p in (o[j], o[j + 1], I[j + 1], I[j]) for z in (-.17, .17)], "IS_Dark", .03, .5)
                 a_, b_ = Vector(I[j]), Vector(I[j + 1])
                 k.bar((*a_, 0), (*b_, 0), .16, .05, "IS_White" if j != 2 else "IS_Bronze", .015, (0, 0, 1))
+                m = max(2, round((b_ - a_).length / .3))
+                o_ = Vector((-(b_ - a_).y, (b_ - a_).x)).normalized() * -.03
+                for t in range(m):                                                      # bolts along the pale band
+                    p_ = a_.lerp(b_, (t + .5) / m)
+                    for e in (-.05, .05):
+                        k.cyl((*p_, e), (*(p_ + o_), e), .013, "IS_Steel", 6, ch=.004)
         for s in (-1, 1):
             k.box((s * (w - .14), y, .25), (.36, .44, .5), "IS_Bronze", .05)
             k.box((s * (w - .15), y, h - c - .05), (.38, .44, .3), "IS_Gold", .05)
@@ -238,7 +290,7 @@ def corridor(L=16.0):
         door(k)
     with k.at(basis((w - .06, 9.0, 0), (-1, 0, 0))):
         door(k)
-    for s, y in ((1, 3.0), (-1, 7.0), (1, 5.0), (-1, 11.0)):                              # shrines, and lockers with cables between
+    for s, y in ((1, 5.0), (-1, 9.0), (1, 13.0)):                              # shrines, and lockers with cables between
         with k.at(basis((s * (w - .07), y, 1.5), (-s, 0, 0))):
             k.box((0, 0, .02), (1.0, 1.35, .08), "IS_Dark", .03)
             for q in (-1, 1):
@@ -249,7 +301,11 @@ def corridor(L=16.0):
             with k.at(T(0, -.5, .06)):
                 orn.nameplate(k, .7, .2, 2)
         lamp(k, (s * (w - .5), y, 2.2), .3, .3, (s, 0, -.8), 5)
-    for s, y in ((-1, 3.0), (1, 7.0), (1, 11.0), (-1, 9.0), (-1, 13.0), (1, 13.0)):
+    for s, y in ((1, 3.0), (-1, 7.0), (1, 11.0)):
+        with k.at(basis((s * (w - .06), y, 2.12), (-s, 0, 0))):
+            banner(k, .95, 1.75, "crown")
+        lamp(k, (s * (w - .5), y, 2.3), .5, .1, (s, 0, -.9), 5)
+    for s, y in ((-1, 3.0), (1, 7.0), (-1, 11.0), (-1, 13.0)):
         with k.at(basis((s * (w - .07), y, 0), (-s, 0, 0))):
             k.box((-.35, 1.45, .12), (.5, .8, .24), "IS_Dark", .03)
             k.box((-.35, 1.6, .25), (.34, .26, .03), "IS_Screen", .005)
@@ -272,9 +328,9 @@ def hangar():
     X, Y, H = 11.5, 7.5, 6.6
     floor(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], "IS_Floor", (1.8, 3.2))
     ceiling(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], H + .5)
-    wall(k, (-X, -Y), (-X, Y), H + .5, "IS_Grey", 1.2, size=(1.6, 3))
-    wall(k, (-X, Y), (X, Y), H + .5, "IS_Grey", 1.2, size=(1.6, 3))
-    wall(k, (X, -Y), (-X, -Y), H + .5, "IS_Grey", 1.2, size=(1.6, 3))
+    wall(k, (-X, -Y), (-X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
+    wall(k, (-X, Y), (X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
+    wall(k, (X, -Y), (-X, -Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
     for i in range(6):                                                                  # great leaning ribs
         x = -X + .5 + i * (2 * X - 1) / 5
         for s in (-1, 1):
@@ -295,7 +351,7 @@ def hangar():
                 k.box((xx, y, H + .42), (2.0, .7, .16), "IS_Dark", .04)
                 k.box((xx, y, H + .33), (1.8, .5, .05), "IS_LitBig" if y else "IS_White", .01, .95)
                 if y:
-                    lamp(k, (xx, y, H + .25), 1.8, .5, (0, 0, -1), 150, COOL if i % 2 else WARM)
+                    lamp(k, (xx, y, H + .25), 1.8, .5, (0, 0, -1), 330, COOL if i % 2 else WARM)
     for s in (-1, 1):                                                                   # machinery between the ribs
         for i in range(5):
             x0 = -X + 1.1 + i * 4.4
@@ -326,6 +382,14 @@ def hangar():
             k.windows((s * 4.2 - 1.7, 3.5, .06), (s * 4.2 + 1.7, 3.5, .06), 1.1, 4, "IS_Gold", .16, "IS_LitBig", .08, (0, 1, 0), .16)
         with k.at(T(0, 4.35, .1)):
             orn.crown(k, 2.6, .5)
+    with k.at(basis((-X + .1, 0, 0), (1, 0, 0))):
+        for s in (-1, 1):
+            with k.at(T(s * 2.05, 5.9, .05)):
+                banner(k, .9, 2.6, "crown")
+    for i in range(5):
+        for s in (-1, 1):
+            with k.at(basis((-X + 2.7 + i * 4.4, s * (Y - .08), 6.3), (0, -s, 0))):
+                banner(k, 1.5, 2.7)
     for s in (-1, 1):                                                                   # walk along the back wall under the windows
         k.box((-X + .8, s * 4.6, 3.05), (1.5, 5.2, .14), "IS_Deck", .03)
         k.rail([(-X + 1.5, s * 2.05, 3.12), (-X + 1.5, s * 7.0, 3.12)], 1.05, 1.2)
@@ -358,6 +422,24 @@ def hangar():
     with k.at(T(-3.6, 5.1, 0) @ R(0, 0, 180)):
         console(k)
     k.tube([(-4.2, 6.9, 1.2), (-4.0, 5.9, .06), (-3.0, 4.6, .05), (-1.4, 4.3, .05), (-.4, 3.0, .05), (-.2, 2.2, .5), (-.1, 1.9, 1.1)], [.05] * 7, "IS_Dark", 8)   # fuel hose
+    for s in (-1, 1):
+        k.box((0, s * (Y - .2), 3.35), (2 * X - 1, .22, .16), "IS_Steel", .03)
+        for i in range(5):
+            x = -X + 2.7 + i * 4.4
+            k.box((x, s * (Y - .33), 3.33), (2.4, .05, .08), "IS_Lit", 0, .95)
+            lamp(k, (x, s * (Y - .45), 3.3), 2.4, .1, (0, -s, -.7), 45)
+    for x, y, a in ((-2.2, -4.7, 35), (5.0, 3.9, 200)):                                  # work lamps on stands
+        for i in range(3):
+            t = math.radians(a + 120 * i)
+            k.bar((x + .45 * math.cos(t), y + .45 * math.sin(t), .02), (x, y, .7), .04, .04, "IS_Steel", .005)
+        k.cyl((x, y, .5), (x, y, 2.0), .025, "IS_Steel", 8, ch=0)
+        d = Vector((-x * .3, -y, -.2)).normalized()
+        for e in (-.22, .22):
+            c = Vector((x, y, 2.05)) + d.cross(Vector((0, 0, 1))).normalized() * e
+            with k.at(basis(c, d)):
+                k.box((0, 0, 0), (.36, .28, .14), "IS_Hazard", .03)
+                k.box((0, 0, .075), (.3, .22, .02), "IS_LitBig", .004, .95)
+        lamp(k, Vector((x, y, 2.05)) + d * .2, .7, .25, d, 90)
     # frame of the way out, with the field's emitters
     for s in (-1, 1):
         k.box((X - .15, s * (Y - .5), H / 2), (.5, 1.1, H + 1), "IS_Dark", .08)
@@ -380,7 +462,7 @@ def bridge():
     centre = [A[i] for i in (17, 0, 1, 2, 3, 8, 9, 10, 11, 16)]
     wings = [[A[i] for i in (3, 4, 5, 6, 7, 8)], [A[i] for i in (11, 12, 13, 14, 15, 16)]]
     for Q in (centre, *wings):
-        floor(k, Q, "IS_Floor", (1.2, 2.4))
+        floor(k, Q, "IS_Dark", (1.2, 2.4))
         ceiling(k, Q, H)
     for i in range(n):
         a, b = Vector(A[i]), Vector(A[(i + 1) % n])
@@ -416,22 +498,35 @@ def bridge():
         k.bar((*c.lerp(q, .16), H - .08), (*c.lerp(q, .99), H - .08), .3, .26, "IS_Dark", .04)
         k.bar((*c.lerp(q, .2), H - .23), (*c.lerp(q, .97), H - .23), .1, .05, "IS_Gold", .012)
         z_ = c.lerp((q + Vector(centre[(i + 1) % 10])) / 2, .56)
-        k.cyl((*z_, H + .04), (*z_, H - .1), .46, "IS_Bronze", 20, ch=.03)
-        k.cyl((*z_, H - .1), (*z_, H - .115), .36, "IS_LitBig", 20, .95, ch=0)
-        for e in (-.18, 0, .18):
-            k.box((z_[0], z_[1] + e, H - .125), (.72 if e == 0 else .6, .035, .03), "IS_Bronze", .006)
-        lamp(k, (*z_, H - .16), .6, .6, (0, 0, -1), 46)
+        k.cyl((*z_, H + .04), (*z_, H - .1), .44, "IS_Bronze", 20, ch=.03)
+        k.cyl((*z_, H - .1), (*z_, H - .112), .33, "IS_LitBig", 20, ch=0)
+        for e in range(-3, 4):                                                          # grille over the lamp
+            u = 2 * math.sqrt(max(.01, .35 ** 2 - (e * .095) ** 2))
+            k.box((z_[0], z_[1] + e * .095, H - .135), (u, .022, .05), "IS_Bronze", .005)
+        k.box((z_[0], z_[1], H - .14), (.03, .7, .06), "IS_Gold", .005)
+        for e in range(8):
+            v = (z_[0] + .4 * math.cos(e * math.pi / 4), z_[1] + .4 * math.sin(e * math.pi / 4))
+            k.cyl((*v, H - .1), (*v, H - .125), .022, "IS_Steel", 6, ch=.005)
+        lamp(k, (*z_, H - .16), .6, .6, (0, 0, -1), 80)
         lamp(k, (*c.lerp(q, .75), H - .4), .3, .3, (0, 0, 1), 7)
         u_ = (Vector(centre[(i + 1) % 10]) - q).normalized()
         for e in (-.34, -.24, .3):                                                      # pipes along each beam
             k.cyl((*(c.lerp(q, .22) + u_ * e), H - .02), (*(c.lerp(q, .97) + u_ * e), H - .02), .045 if e > 0 else .03, "IS_Steel" if e > 0 else "IS_Bronze", 8, ch=0)
         for f_ in (.3, .5, .72, .9):
             k.box((*c.lerp(q, f_), H - .1), (.46, .46, .2), "IS_Grey", .04)
+    for s in (-1, 1):                                                                   # second row: low desks with their crew seats facing the chart table
+        for x, y, a in ((3.3, 6.2, -78), (2.7, 9.0, -115)):
+            with k.at(T(s * x, y, 0) @ R(0, 0, a * s + 180)):
+                console(k, 1.5)
+            d_ = Vector((math.sin(math.radians(a * s + 180)), -math.cos(math.radians(a * s + 180))))
+            with k.at(T(s * x + d_.x * .75, y + d_.y * .75, 0) @ R(0, 0, a * s)):
+                seat(k)
     k.lathe([(1.5, 0), (1.5, .16), (1.3, .26), (1.15, .16), (1.15, 0)], "IS_Gold", 36, basis((*c, H + .02), (0, 0, -1)), .5, False)
     with k.at(basis((*c, H + .04), (0, 0, -1))):
         orn.medallion(k, 1.05)
     with k.at(T(0, 12.4, 0)):
         throne(k)
+    lamp(k, (0, 10.9, 3.1), .5, .3, (0, .7, -1), 45)                                    # on the throne
     with k.at(T(0, 7.2, 0)):
         star_table(k)
     for s in (-1, 1):
@@ -467,6 +562,12 @@ def bridge():
         for i in range(8):
             q = [(r_ * math.cos(math.radians(t)), 12.4 + r_ * math.sin(math.radians(t)), .008) for t in (22.5 + 45 * i, 67.5 + 45 * i)]
             k.bar(*q, w_, .012, "IS_Gold", 0)
+    for s in (-1, 1):
+        for x, y in ((3.6, 9.6), (4.6, 13.2)):
+            d = Vector((-s * .75, -.66, 0)).normalized()
+            with k.at(basis(Vector((s * x, y, 2.95)) + d * .24, d)):
+                banner(k, .62, 1.9)
+            lamp(k, Vector((s * x, y, 3.2)) + d * 1.0, .4, .2, -d + Vector((0, 0, -1.2)), 14)
     back = A[10]
     with k.at(basis((0, back[1] - .12, 0), (0, -1, 0))):
         door(k, 2.0, 2.3)
@@ -479,7 +580,7 @@ def bridge():
 ROOMS = {"corridor": corridor, "hangar": hangar, "bridge": bridge}
 VIEWS = {"corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
          "hangar": [((9.6, -4.9, 1.7), (-7, 1.4, 2.6), 72), ((-9.4, 3.2, 4.8), (7, -1.2, 1.6), 70)],
-         "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((4.6, 4.9, 1.7), (-2.6, 14.5, 1.5), 70)]}
+         "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74)]}
 
 
 def screens():
@@ -579,7 +680,7 @@ def main():
     c.device, c.samples, c.use_adaptive_sampling, c.use_light_tree = "CPU", a.spp, True, True
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.sample_clamp_indirect = 4, 3, 2, 4
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
-    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "AgX - Medium High Contrast", .35
+    sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "AgX - Medium High Contrast", .6
     r.image_settings.file_format, r.filepath = "PNG", a.out
     print(a.room, "own triangles", k.tris(), "lamps", len(LAMPS), "built in", round(time.time() - t0), "s", flush=True)
     bpy.ops.render.render(write_still=True)

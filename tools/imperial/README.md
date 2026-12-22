@@ -6,7 +6,7 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 |---|---|
 | `islib.py`, `ornaments.py` | the kit: plates, pipes, windows, machinery; crowns, scrolls, sun shields, name boards |
 | `guns.py`, `ship.py`, `inside.py` | the guns, the outside, the rooms |
-| `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005 |
+| `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005, Fabric030 |
 | `make_detail.py` | the shared plate detail and wear sheets |
 | `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |

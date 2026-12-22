@@ -22,10 +22,15 @@ and measured from the finished kit in `tools/imperial/`. Names: `naming.md`.
 | `IS_Gold` | .84 .72 .47 | under 8 % | edges, crowns, emblems, caps of ribs |
 | `IS_Bronze` | .54 .43 .27 | 4 % | feet, rails, frames, older gold |
 | `IS_Steel` | .43 .42 .405 | rest | barrels, pipes, anything that moves |
+| `IS_Cloth` | .34 .035 .04 | accent | crimson cloth: banners in rooms, tabards, sashes, crests; second armour paint for some ranks |
+| navy | about .05 .07 .14 | accent | under-suits and cloth beneath the armour only |
 
 - Lamps are warm (1.0 .62 .25). Screens and engine throats are blue (.25 .75 1.0). No third light colour.
 - Yellow and black stripes only where machines move (hangar floor, cranes). Never on the hull or on people.
 - Indoors use less gold than you think: under warm lamps bronze already reads as gold.
+
+- Crimson never goes on the ship's outside (sneed's ship picture has none). Cloth is always worn: folds, torn foot, gold hem, soot.
+- Crimson and navy come from sneed's armour pictures (2026-12-22).
 
 ## Emblems, in order of rank
 1. **Crown** with a cross on top (`ornaments.crown`): one per ship front, tower and throne. Officers only on armour.

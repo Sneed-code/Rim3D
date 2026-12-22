@@ -15,7 +15,7 @@ import bmesh
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0}
+TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0}
 PLAIN = {"IS_Lit", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Hazard", "IS_Screen"}
 
 

@@ -5,8 +5,8 @@ Style: `imperial-style.md`. Scripts: `tools/imperial/README.md`. **Nothing here 
 
 ## Size
 181.6 m long, 59.2 m wide, 74.8 m tall with masts. Hangar mouths 13.6 x 5.7 m, fighter 12.5 m. The size came from the picture:
-its camera was solved, then everything set by the windows, doors and rails. sneed has been asked whether it should be longer
-(about 350 m); no answer yet. The kit is stretched by adding rib sections, not by scaling.
+its camera was solved, then everything set by the windows, doors and rails. sneed looked at a longer one (about 350 m)
+and decided to keep it as it is, because longer might look cartoonish.
 
 ## Outside
 Built from repeated pieces (ribs, guns, windows, nozzles) placed by a list, so the game draws each piece many times cheaply.
