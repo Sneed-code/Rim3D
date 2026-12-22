@@ -89,6 +89,16 @@ Quest errandTestDraw(Sim& sim, const std::string& kind, uint32_t id) {
     return q;
 }
 
+// A colony with towns of several factions within reach, one of them its enemy.
+SimSettings errandTestNeighbours() { return errandTestSettings(4); }
+
+void errandTestFoes(Sim& sim) {
+    std::string ignored;
+    for (const char* side : {"FreeHold", "ClanFierce"}) {
+        sim.trade().adjustGoodwill(side, -100.0f, ignored);
+    }
+}
+
 // Puts a drawn offer in the list and takes it; nullptr if that fails.
 Quest* errandTestTake(Sim& sim, const std::string& kind, const std::string& twist = std::string()) {
     QuestSystemState& state = sim.quests().state();
@@ -347,15 +357,10 @@ TEST_CASE("errands: every job, choice and twist has its words, and none of them 
 }
 
 TEST_CASE("errands: few rules make many quests, and no slot is left empty") {
-    Sim sim(errandTestSettings(), errandTestDefs());
+    Sim sim(errandTestNeighbours(), errandTestDefs());
     ERRAND_REQUIRE(sim.setupErrors().empty());
-    std::string ignored;
+    errandTestFoes(sim);
     ErrandSystem draws(sim);
-    for (const char* side : {"FreeHold", "ClanFierce", "ClanGentle"}) {
-        if (!draws.canOffer(*sim.defs().find("Quests", "Errand_BreakTown"))) {
-            sim.trade().adjustGoodwill(side, -100.0f, ignored);  // a hostile town within reach
-        }
-    }
     std::set<std::string> kinds;
     std::set<std::string> stories;
     std::set<std::string> offers;
@@ -664,11 +669,8 @@ TEST_CASE("errands: a place is held against an attack that comes when somebody s
 }
 
 TEST_CASE("errands: beating a hostile town down is noticed") {
-    Sim sim(errandTestSettings(), errandTestDefs());
-    std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);
-    }
+    Sim sim(errandTestNeighbours(), errandTestDefs());
+    errandTestFoes(sim);
     Quest* q = errandTestTake(sim, "Errand_BreakTown");
     ERRAND_REQUIRE(q != nullptr);
     const uint32_t id = q->id;
@@ -701,11 +703,9 @@ TEST_CASE("errands: beating a hostile town down is noticed") {
 
 TEST_CASE("errands: every twist of every job can come up, be saved and be answered each way") {
     const DefDatabase& defs = *errandTestDefs();
-    Sim sim(errandTestSettings(), errandTestDefs());
+    Sim sim(errandTestNeighbours(), errandTestDefs());
     std::string ignored;
-    for (const char* side : {"FreeHold", "ClanFierce"}) {
-        sim.trade().adjustGoodwill(side, -100.0f, ignored);
-    }
+    errandTestFoes(sim);
     int answered = 0;
     for (const DefId twistId : defs.idsOfKind("ErrandTwists")) {
         const Def& twist = defs.get(twistId);
