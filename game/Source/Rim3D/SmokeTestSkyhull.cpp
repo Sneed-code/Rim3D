@@ -1,5 +1,5 @@
 // Smoke test `skyhull` (docs/design/skyhull.md): a small flying base stands beside the colonists; it is sent to the next
-// world tile, climbs away, hovers over that tile's map and comes down on it, drawn as a stand-in until the real buildings
+// world tile, climbs away with its roofs on and its people aboard, is turned a quarter over that tile's map and comes down on it, drawn as a stand-in until the real buildings
 // stand there.
 #include "SmokeTest.h"
 
@@ -18,6 +18,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Skyhull.h"
 #include "ColonySim/Things.h"
@@ -119,7 +120,9 @@ namespace
 			Spot = colony::Position{static_cast<float>(Stand.x) + 0.5f, static_cast<float>(Stand.y) + 0.5f, 0};
 			++Index;
 		}
+		Sim.rooms().setInstantRoofs(true);
 		Sim.step();
+		Sim.rooms().setInstantRoofs(false);
 		return true;
 	}
 }
@@ -203,8 +206,9 @@ void USmokeTestSubsystem::BuildSkyhullPhases()
 		}
 	});
 
-	// 2. Off the ground: the same order as the world map's Fly here, stepped to three seconds after lift-off.
-	AddPhase(TEXT("skyhull_climb"), [=, this]()
+	// 2. The engine winds up: the same order as the world map's Fly here. Drawn for a moment, so that the people's bodies are
+	// marked to go along.
+	AddPhase(TEXT("skyhull_spool"), [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetColonySim());
@@ -215,9 +219,22 @@ void USmokeTestSubsystem::BuildSkyhullPhases()
 		{
 			Screen->SetOpen(false);
 		}
-		if (!bSent || !SkyhullSmokeStepUntil(*Sim, colony::SkyhullStage::Cruising, 6000))
+		if (!bSent || !SkyhullSmokeStepUntil(*Sim, colony::SkyhullStage::Spooling, 6000))
 		{
-			Fail(FString::Printf(TEXT("skyhull_climb: it never lifted off %s"), *Why));
+			Fail(FString::Printf(TEXT("skyhull_spool: the engine never wound up %s"), *Why));
+			return;
+		}
+		B->StepOnce();
+	}, 1.0f, 0.5f, []() {});
+
+	// Off the ground, stepped to three seconds after lift-off.
+	AddPhase(TEXT("skyhull_climb"), [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetColonySim());
+		if (!SkyhullSmokeStepUntil(*Sim, colony::SkyhullStage::Cruising, 6000))
+		{
+			Fail(TEXT("skyhull_climb: it never lifted off"));
 			return;
 		}
 		Sim->stepMany(3 * colony::kStepsPerRealSecondAt1x);
@@ -226,7 +243,16 @@ void USmokeTestSubsystem::BuildSkyhullPhases()
 	{
 		const int32 Pieces = Hull()->GetPiecesDrawn();
 		const float Up = Hull()->GetHeightCm();
-		Notes.Add(FString::Printf(TEXT("skyhull_climb: %d pieces drawn, %.0f cm up"), Pieces, Up));
+		Notes.Add(FString::Printf(TEXT("skyhull_climb: %d pieces drawn, %.0f cm up, %d roof cells (%s), %d of %d people"), Pieces, Up,
+			Hull()->GetRoofsDrawn(), Hull()->AreRoofsShown() ? TEXT("shown") : TEXT("hidden"), Hull()->GetPeopleDrawn(), Hull()->GetPeopleAboard()));
+		if (Hull()->GetRoofsDrawn() < 25 || (Up > 400.0f && !Hull()->AreRoofsShown()))
+		{
+			Fail(TEXT("skyhull_climb: the hull flies without its roofs"));
+		}
+		if (Hull()->GetPeopleAboard() == 0 || Hull()->GetPeopleDrawn() < Hull()->GetPeopleAboard())
+		{
+			Fail(FString::Printf(TEXT("skyhull_climb: %d of the %d people aboard are drawn"), Hull()->GetPeopleDrawn(), Hull()->GetPeopleAboard()));
+		}
 		if (Pieces < State->Buildings || Up < 200.0f)
 		{
 			Fail(FString::Printf(TEXT("skyhull_climb: %d pieces of %d buildings drawn, %.0f cm up"), Pieces, State->Buildings, Up));
@@ -244,13 +270,23 @@ void USmokeTestSubsystem::BuildSkyhullPhases()
 			return;
 		}
 		Sim->stepMany(9 * colony::kStepsPerRealSecondAt1x);
+		colony::SkyhullCommand Turn;
+		Turn.action = "turn";
+		Turn.flight = Sim->skyhullFlights().front().id;
+		Turn.x = 1;
+		B->Submit(Turn);
 		B->StepOnce();
-	}, 5.0f, 1.0f, [=, this]()
+	}, 6.0f, 1.0f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		if (B->GetViewedTile() != State->Tile || Hull()->GetPiecesDrawn() < State->Buildings)
 		{
 			Fail(FString::Printf(TEXT("skyhull_hover: tile %d is shown, not %d, or the hull isn't (%d pieces)"), B->GetViewedTile(), State->Tile, Hull()->GetPiecesDrawn()));
+		}
+		if (Hull()->GetTurnsDrawn() != 1 || Hull()->GetPeopleDrawn() < Hull()->GetPeopleAboard() || !Hull()->AreRoofsShown())
+		{
+			Fail(FString::Printf(TEXT("skyhull_hover: turned %d quarters (1 wanted), %d of %d people drawn, roofs %s"), Hull()->GetTurnsDrawn(),
+				Hull()->GetPeopleDrawn(), Hull()->GetPeopleAboard(), Hull()->AreRoofsShown() ? TEXT("shown") : TEXT("hidden")));
 		}
 	});
 

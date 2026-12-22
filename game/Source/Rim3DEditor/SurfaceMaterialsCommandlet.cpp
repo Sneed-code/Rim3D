@@ -40,9 +40,10 @@ namespace
 		"float3 n = normalize(N);\n"
 		"float3 tw = pow(abs(n), 4.0); tw /= (tw.x + tw.y + tw.z);\n"
 		"float s = 1.0 / (Tile * 100.0);\n"
-		"float2 uvX = float2(P.y, -P.z) * s;\n"
-		"float2 uvY = float2(P.x, -P.z) * s;\n"
-		"float2 uvZ = P.xy * s;\n");
+		"float3 Q = P - Shift.xyz;\n"
+		"float2 uvX = float2(Q.y, -Q.z) * s;\n"
+		"float2 uvY = float2(Q.x, -Q.z) * s;\n"
+		"float2 uvZ = Q.xy * s;\n");
 
 	const TCHAR* const SurfColorCode = TEXT(
 		"float3 c = tw.x * Texture2DSample(Col, ColSampler, uvX).rgb + tw.y * Texture2DSample(Col, ColSampler, uvY).rgb + tw.z * Texture2DSample(Col, ColSampler, uvZ).rgb;\n"
@@ -181,6 +182,10 @@ namespace
 		auto* Normal = SurfNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -1400, 100);
 		auto* VertexColor = SurfNode(Material, UMaterialExpressionVertexColor::StaticClass(), -1400, 200);
 		auto* Tile = SurfScalar(Material, TEXT("Tile"), 2.0f, 300);
+		// How far what wears it has moved from where it was built, cm (a skyhull in the air), so the pattern goes along.
+		auto* Shift = Cast<UMaterialExpressionVectorParameter>(SurfNode(Material, UMaterialExpressionVectorParameter::StaticClass(), -1400, 1000));
+		Shift->ParameterName = TEXT("Shift");
+		Shift->DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
 
 		const auto MakeCustom = [&](const TCHAR* Description, ECustomMaterialOutputType Output, const TCHAR* Body, int32 AtY)
 		{
@@ -192,6 +197,7 @@ namespace
 			SurfInput(Custom, TEXT("P"), Position);
 			SurfInput(Custom, TEXT("N"), Normal);
 			SurfInput(Custom, TEXT("Tile"), Tile);
+			SurfInput(Custom, TEXT("Shift"), Shift);
 			return Custom;
 		};
 		auto* ColorNode = MakeCustom(TEXT("SurfaceColor"), CMOT_Float4, SurfColorCode, 0);

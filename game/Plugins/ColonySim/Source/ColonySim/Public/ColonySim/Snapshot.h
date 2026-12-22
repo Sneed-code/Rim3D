@@ -1001,7 +1001,7 @@ struct PodFlightView {
     float progress = 0.0f; // 0 to 1
 };
 
-// A skyhull getting ready to fly or in the air (docs/design/skyhull.md). What stands on it is in Sim::skyhullPieces(id).
+// A skyhull getting ready to fly or in the air (docs/design/skyhull.md). What stands on it is in Sim::skyhullLook(id).
 struct SkyhullFlightView {
     int id = 0;
     SkyhullStage stage = SkyhullStage::Boarding;
@@ -1021,6 +1021,7 @@ struct SkyhullFlightView {
     int sizeY = 0;
     int landX = 0;             // where it comes down (its corner), once it is over the place
     int landY = 0;
+    int turns = 0;             // quarter turns since it took off, clockwise from above
     bool haveSpot = false;
     bool turnedBack = false;
 };

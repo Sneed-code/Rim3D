@@ -229,6 +229,159 @@ namespace
 		}
 		return false;
 	}
+
+	/** One roof's meshes, tile by tile (cm; x and y as the roof's own cells). `Built` says which of its tiles stand, `Stony`
+	 *  which are terracotta, `HeightAt` how high its ceiling is, metres. Returns the tiles drawn. */
+	int32 PrBuildRoof(const colony::PitchedRoof& Roof, const colony::PitchedRoofs& Roofs, TFunctionRef<bool(const colony::CellPos&)> Built,
+		TFunctionRef<bool(const colony::CellPos&)> Stony, TFunctionRef<double(double, double)> HeightAt, FPrMesh (&Tops)[2], FPrMesh& Frame)
+	{
+		const colony::CellRect& R = Roof.rect;
+		int32 Tiles = 0;
+		for (int32 Y = R.minY; Y < R.minY + R.sizeY; ++Y)
+		{
+			for (int32 X = R.minX; X < R.minX + R.sizeX; ++X)
+			{
+				const colony::CellPos Cell{X, Y, R.level};
+				if (!Built(Cell))
+				{
+					continue;
+				}
+				const colony::PitchedRoofShape S = Roofs.shapeOf(Roof, Cell);
+				if (!S.valid)
+				{
+					continue;
+				}
+				++Tiles;
+				FPrMesh& Top = Tops[Stony(Cell) ? 1 : 0];
+				// u runs along the slope, v along the ridge, both 0 to 1 over the cell; h metres over the ceiling's top.
+				const auto P = [&](double U, double V, double H)
+				{
+					const double WX = S.slopeAlongX ? X + U : X + V;
+					const double WY = S.slopeAlongX ? Y + V : Y + U;
+					const double Base = HeightAt(WX, WY);
+					return FVector(WX * 100.0, WY * 100.0, (Base + H) * 100.0 + 2.0);
+				};
+				const double SlopeWorld0 = S.slopeAlongX ? X : Y;
+				const double RidgeWorld0 = S.slopeAlongX ? Y : X;
+				// The slope as a list of points across the cell: two, or three with the ridge in the middle.
+				TArray<FVector2D, TInlineAllocator<3>> Profile;  // (u, h)
+				Profile.Add(FVector2D(0.0, S.h0));
+				if (S.peak)
+				{
+					Profile.Add(FVector2D(0.5, S.rise));
+				}
+				Profile.Add(FVector2D(1.0, S.h1));
+				// Eaves: a low edge of the roof hangs out past the wall.
+				const colony::CellPos Before = S.slopeAlongX ? colony::CellPos{X - 1, Y, R.level} : colony::CellPos{X, Y - 1, R.level};
+				const colony::CellPos After = S.slopeAlongX ? colony::CellPos{X + 1, Y, R.level} : colony::CellPos{X, Y + 1, R.level};
+				if (!Roof.wants(Before) && Profile[1].Y > Profile[0].Y)
+				{
+					const double G = (Profile[1].Y - Profile[0].Y) / (Profile[1].X - Profile[0].X);
+					Profile.Insert(FVector2D(-PrEaveM, Profile[0].Y - G * PrEaveM), 0);
+				}
+				if (!Roof.wants(After) && Profile[Profile.Num() - 2].Y > Profile.Last().Y)
+				{
+					const FVector2D A = Profile[Profile.Num() - 2];
+					const FVector2D B = Profile.Last();
+					const double G = (B.Y - A.Y) / (B.X - A.X);
+					Profile.Add(FVector2D(1.0 + PrEaveM, B.Y + G * PrEaveM));
+				}
+				for (int32 K = 0; K + 1 < Profile.Num(); ++K)
+				{
+					const FVector2D A = Profile[K];
+					const FVector2D B = Profile[K + 1];
+					const double Run = B.X - A.X;
+					const double Stretch = FMath::Sqrt(1.0 + FMath::Square((B.Y - A.Y) / Run));
+					const double VA = (SlopeWorld0 + A.X) * Stretch / PrTextureM;
+					const double VB = (SlopeWorld0 + B.X) * Stretch / PrTextureM;
+					const double U0 = RidgeWorld0 / PrTextureM;
+					const double U1 = (RidgeWorld0 + 1.0) / PrTextureM;
+					const FVector Facing(0.0, 0.0, 1.0);
+					Top.Quad(P(A.X, 0.0, A.Y + PrTileThicknessM), P(B.X, 0.0, B.Y + PrTileThicknessM), P(B.X, 1.0, B.Y + PrTileThicknessM),
+						P(A.X, 1.0, A.Y + PrTileThicknessM), FVector2D(U0, VA), FVector2D(U0, VB), FVector2D(U1, VB), FVector2D(U1, VA), Facing);
+					Frame.Plank(P(A.X, 0.0, A.Y), P(B.X, 0.0, B.Y), P(B.X, 1.0, B.Y), P(A.X, 1.0, A.Y), FVector(0.0, 0.0, -1.0));
+					// Where the next tile along the ridge is missing (a gable end or a hole): the tiles' cut edge.
+					for (int32 Side = 0; Side < 2; ++Side)
+					{
+						const colony::CellPos N = S.slopeAlongX ? colony::CellPos{X, Y + (Side == 0 ? -1 : 1), R.level}
+																: colony::CellPos{X + (Side == 0 ? -1 : 1), Y, R.level};
+						if (!Built(N))
+						{
+							const double V = Side == 0 ? 0.0 : 1.0;
+							const FVector Out = S.slopeAlongX ? FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0) : FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0);
+							Frame.Plank(P(A.X, V, A.Y), P(B.X, V, B.Y), P(B.X, V, B.Y + PrTileThicknessM), P(A.X, V, A.Y + PrTileThicknessM), Out);
+						}
+					}
+				}
+				// Holes along the slope: the cut edge where the next tile up or down the slope is gone.
+				for (int32 Side = 0; Side < 2; ++Side)
+				{
+					const colony::CellPos N = Side == 0 ? Before : After;
+					if (Roof.wants(N) && !Built(N))
+					{
+						const double U = Side == 0 ? 0.0 : 1.0;
+						const double H = Side == 0 ? S.h0 : S.h1;
+						const FVector Out = S.slopeAlongX ? FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0) : FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0);
+						Frame.Plank(P(U, 0.0, H), P(U, 1.0, H), P(U, 1.0, H + PrTileThicknessM), P(U, 0.0, H + PrTileThicknessM), Out);
+					}
+				}
+				// Gables: boards close the roof's ends from the ceiling up to the slope.
+				for (int32 Side = 0; Side < 2; ++Side)
+				{
+					if (!(Side == 0 ? S.gableLow : S.gableHigh))
+					{
+						continue;
+					}
+					const double V = Side == 0 ? 0.0 : 1.0;
+					const FVector Out = S.slopeAlongX ? FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0) : FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0);
+					if (S.peak)
+					{
+						Frame.Plank(P(0.0, V, 0.0), P(0.5, V, 0.0), P(0.5, V, S.rise), P(0.0, V, S.h0), Out);
+						Frame.Plank(P(0.5, V, 0.0), P(1.0, V, 0.0), P(1.0, V, S.h1), P(0.5, V, S.rise), Out);
+					}
+					else
+					{
+						Frame.Plank(P(0.0, V, 0.0), P(1.0, V, 0.0), P(1.0, V, S.h1), P(0.0, V, S.h0), Out);
+					}
+				}
+				// Trusses every 2 m along the ridge: a rafter under the slope and a tie beam across the ceiling, and a king post
+				// under the ridge.
+				const int32 Along = S.slopeAlongX ? Y - R.minY : X - R.minX;
+				if (Along % 2 == 0)
+				{
+					for (int32 K = 0; K + 1 < Profile.Num(); ++K)
+					{
+						const FVector2D A = Profile[K];
+						const FVector2D B = Profile[K + 1];
+						Frame.Beam(P(FMath::Max(A.X, 0.0), 0.5, FMath::Max(0.0, A.Y)), P(FMath::Min(B.X, 1.0), 0.5, FMath::Max(0.0, B.Y)), PrRafterW * 100.0, PrRafterH * 100.0);
+					}
+					Frame.Beam(P(0.0, 0.5, PrRafterH), P(1.0, 0.5, PrRafterH), PrRafterW * 100.0, PrRafterH * 100.0);
+					const bool bRidgeMid = S.peak;
+					const bool bRidgeEdge = !S.peak && S.h1 > S.h0 && FMath::IsNearlyEqual(S.h1, S.rise, 0.01f) && S.style == colony::RoofStyle::Gable;
+					if (bRidgeMid || bRidgeEdge)
+					{
+						const double U = bRidgeMid ? 0.5 : 1.0;
+						Frame.Beam(P(U, 0.5, S.rise), P(U, 0.5, PrRafterH), PrRafterW * 100.0, PrRafterW * 100.0);
+					}
+				}
+				// The ridge cap over the top of a gable.
+				if (S.style == colony::RoofStyle::Gable && (S.peak || (S.h1 > S.h0 && FMath::IsNearlyEqual(S.h1, S.rise, 0.01f))))
+				{
+					const double U = S.peak ? 0.5 : 1.0;
+					const double H = S.rise + PrTileThicknessM;
+					const double W = 0.12;
+					Top.Quad(P(U - W, 0.0, H), P(U, 0.0, H + 0.06), P(U, 1.0, H + 0.06), P(U - W, 1.0, H), FVector2D(0.0, 0.0), FVector2D(0.0, 0.08),
+						FVector2D(0.66, 0.08), FVector2D(0.66, 0.0), FVector(0.0, 0.0, 1.0));
+					if (S.peak)
+					{
+						Top.Quad(P(U, 0.0, H + 0.06), P(U + W, 0.0, H), P(U + W, 1.0, H), P(U, 1.0, H + 0.06), FVector2D(0.0, 0.08), FVector2D(0.0, 0.0),
+							FVector2D(0.66, 0.0), FVector2D(0.66, 0.08), FVector(0.0, 0.0, 1.0));
+					}
+				}
+			}
+		}
+		return Tiles;
+	}
 }
 
 bool UPitchedRoofSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -343,7 +496,7 @@ void UPitchedRoofSubsystem::Rebuild()
 		Tops[0].Color = PrColors[0];
 		Tops[1].Color = PrColors[1];
 		Frame.Color = PrColors[2];
-		const auto Built = [&](const colony::CellPos& C) -> colony::Entity
+		const auto TileAt = [&](const colony::CellPos& C) -> colony::Entity
 		{
 			if (!Map.inBounds(C))
 			{
@@ -352,153 +505,19 @@ void UPitchedRoofSubsystem::Rebuild()
 			const colony::Entity Tile = Map.buildingAt(C);
 			return Tile != colony::kNoEntity && Roofs.isRoofTile(Reg.get<colony::Thing>(Tile).def) ? Tile : colony::kNoEntity;
 		};
-		int32 Tiles = 0;
-		for (int32 Y = R.minY; Y < R.minY + R.sizeY; ++Y)
-		{
-			for (int32 X = R.minX; X < R.minX + R.sizeX; ++X)
+		const int32 Tiles = PrBuildRoof(
+			Roof, Roofs, [&](const colony::CellPos& C) { return TileAt(C) != colony::kNoEntity; },
+			[&](const colony::CellPos& C)
 			{
-				const colony::CellPos Cell{X, Y, R.level};
-				const colony::Entity Tile = Built(Cell);
-				if (Tile == colony::kNoEntity)
-				{
-					continue;
-				}
-				const colony::PitchedRoofShape S = Roofs.shapeAt(Cell);
-				if (!S.valid)
-				{
-					continue;
-				}
-				++Tiles;
-				const colony::ThingView* View = Sim->GetCurrentSnapshot().find(Tile);
-				FPrMesh& Top = Tops[View && PrStony(Core, View->stuff) ? 1 : 0];
-				// u runs along the slope, v along the ridge, both 0 to 1 over the cell; h metres over the ceiling's top.
-				const auto P = [&](double U, double V, double H)
-				{
-					const double WX = S.slopeAlongX ? X + U : X + V;
-					const double WY = S.slopeAlongX ? Y + V : Y + U;
-					const double Base = Map.heightAt(static_cast<float>(FMath::Clamp(WX, 0.0, Map.width() - 0.001)),
-						static_cast<float>(FMath::Clamp(WY, 0.0, Map.height() - 0.001)), R.level);
-					return FVector(WX * 100.0, WY * 100.0, (Base + H) * 100.0 + 2.0);
-				};
-				const double SlopeWorld0 = S.slopeAlongX ? X : Y;
-				const double RidgeWorld0 = S.slopeAlongX ? Y : X;
-				// The slope as a list of points across the cell: two, or three with the ridge in the middle.
-				TArray<FVector2D, TInlineAllocator<3>> Profile;  // (u, h)
-				Profile.Add(FVector2D(0.0, S.h0));
-				if (S.peak)
-				{
-					Profile.Add(FVector2D(0.5, S.rise));
-				}
-				Profile.Add(FVector2D(1.0, S.h1));
-				// Eaves: a low edge of the roof hangs out past the wall.
-				const colony::CellPos Before = S.slopeAlongX ? colony::CellPos{X - 1, Y, R.level} : colony::CellPos{X, Y - 1, R.level};
-				const colony::CellPos After = S.slopeAlongX ? colony::CellPos{X + 1, Y, R.level} : colony::CellPos{X, Y + 1, R.level};
-				if (!Roof.wants(Before) && Profile[1].Y > Profile[0].Y)
-				{
-					const double G = (Profile[1].Y - Profile[0].Y) / (Profile[1].X - Profile[0].X);
-					Profile.Insert(FVector2D(-PrEaveM, Profile[0].Y - G * PrEaveM), 0);
-				}
-				if (!Roof.wants(After) && Profile[Profile.Num() - 2].Y > Profile.Last().Y)
-				{
-					const FVector2D A = Profile[Profile.Num() - 2];
-					const FVector2D B = Profile.Last();
-					const double G = (B.Y - A.Y) / (B.X - A.X);
-					Profile.Add(FVector2D(1.0 + PrEaveM, B.Y + G * PrEaveM));
-				}
-				for (int32 K = 0; K + 1 < Profile.Num(); ++K)
-				{
-					const FVector2D A = Profile[K];
-					const FVector2D B = Profile[K + 1];
-					const double Run = B.X - A.X;
-					const double Stretch = FMath::Sqrt(1.0 + FMath::Square((B.Y - A.Y) / Run));
-					const double VA = (SlopeWorld0 + A.X) * Stretch / PrTextureM;
-					const double VB = (SlopeWorld0 + B.X) * Stretch / PrTextureM;
-					const double U0 = RidgeWorld0 / PrTextureM;
-					const double U1 = (RidgeWorld0 + 1.0) / PrTextureM;
-					const FVector Facing(0.0, 0.0, 1.0);
-					Top.Quad(P(A.X, 0.0, A.Y + PrTileThicknessM), P(B.X, 0.0, B.Y + PrTileThicknessM), P(B.X, 1.0, B.Y + PrTileThicknessM),
-						P(A.X, 1.0, A.Y + PrTileThicknessM), FVector2D(U0, VA), FVector2D(U0, VB), FVector2D(U1, VB), FVector2D(U1, VA), Facing);
-					Frame.Plank(P(A.X, 0.0, A.Y), P(B.X, 0.0, B.Y), P(B.X, 1.0, B.Y), P(A.X, 1.0, A.Y), FVector(0.0, 0.0, -1.0));
-					// Where the next tile along the ridge is missing (a gable end or a hole): the tiles' cut edge.
-					for (int32 Side = 0; Side < 2; ++Side)
-					{
-						const colony::CellPos N = S.slopeAlongX ? colony::CellPos{X, Y + (Side == 0 ? -1 : 1), R.level}
-																: colony::CellPos{X + (Side == 0 ? -1 : 1), Y, R.level};
-						if (Built(N) == colony::kNoEntity)
-						{
-							const double V = Side == 0 ? 0.0 : 1.0;
-							const FVector Out = S.slopeAlongX ? FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0) : FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0);
-							Frame.Plank(P(A.X, V, A.Y), P(B.X, V, B.Y), P(B.X, V, B.Y + PrTileThicknessM), P(A.X, V, A.Y + PrTileThicknessM), Out);
-						}
-					}
-				}
-				// Holes along the slope: the cut edge where the next tile up or down the slope is gone.
-				for (int32 Side = 0; Side < 2; ++Side)
-				{
-					const colony::CellPos N = Side == 0 ? Before : After;
-					if (Roof.wants(N) && Built(N) == colony::kNoEntity)
-					{
-						const double U = Side == 0 ? 0.0 : 1.0;
-						const double H = Side == 0 ? S.h0 : S.h1;
-						const FVector Out = S.slopeAlongX ? FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0) : FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0);
-						Frame.Plank(P(U, 0.0, H), P(U, 1.0, H), P(U, 1.0, H + PrTileThicknessM), P(U, 0.0, H + PrTileThicknessM), Out);
-					}
-				}
-				// Gables: boards close the roof's ends from the ceiling up to the slope.
-				for (int32 Side = 0; Side < 2; ++Side)
-				{
-					if (!(Side == 0 ? S.gableLow : S.gableHigh))
-					{
-						continue;
-					}
-					const double V = Side == 0 ? 0.0 : 1.0;
-					const FVector Out = S.slopeAlongX ? FVector(0.0, Side == 0 ? -1.0 : 1.0, 0.0) : FVector(Side == 0 ? -1.0 : 1.0, 0.0, 0.0);
-					if (S.peak)
-					{
-						Frame.Plank(P(0.0, V, 0.0), P(0.5, V, 0.0), P(0.5, V, S.rise), P(0.0, V, S.h0), Out);
-						Frame.Plank(P(0.5, V, 0.0), P(1.0, V, 0.0), P(1.0, V, S.h1), P(0.5, V, S.rise), Out);
-					}
-					else
-					{
-						Frame.Plank(P(0.0, V, 0.0), P(1.0, V, 0.0), P(1.0, V, S.h1), P(0.0, V, S.h0), Out);
-					}
-				}
-				// Trusses every 2 m along the ridge: a rafter under the slope and a tie beam across the ceiling, and a king post
-				// under the ridge.
-				const int32 Along = S.slopeAlongX ? Y - R.minY : X - R.minX;
-				if (Along % 2 == 0)
-				{
-					for (int32 K = 0; K + 1 < Profile.Num(); ++K)
-					{
-						const FVector2D A = Profile[K];
-						const FVector2D B = Profile[K + 1];
-						Frame.Beam(P(FMath::Max(A.X, 0.0), 0.5, FMath::Max(0.0, A.Y)), P(FMath::Min(B.X, 1.0), 0.5, FMath::Max(0.0, B.Y)), PrRafterW * 100.0, PrRafterH * 100.0);
-					}
-					Frame.Beam(P(0.0, 0.5, PrRafterH), P(1.0, 0.5, PrRafterH), PrRafterW * 100.0, PrRafterH * 100.0);
-					const bool bRidgeMid = S.peak;
-					const bool bRidgeEdge = !S.peak && S.h1 > S.h0 && FMath::IsNearlyEqual(S.h1, S.rise, 0.01f) && S.style == colony::RoofStyle::Gable;
-					if (bRidgeMid || bRidgeEdge)
-					{
-						const double U = bRidgeMid ? 0.5 : 1.0;
-						Frame.Beam(P(U, 0.5, S.rise), P(U, 0.5, PrRafterH), PrRafterW * 100.0, PrRafterW * 100.0);
-					}
-				}
-				// The ridge cap over the top of a gable.
-				if (S.style == colony::RoofStyle::Gable && (S.peak || (S.h1 > S.h0 && FMath::IsNearlyEqual(S.h1, S.rise, 0.01f))))
-				{
-					const double U = S.peak ? 0.5 : 1.0;
-					const double H = S.rise + PrTileThicknessM;
-					const double W = 0.12;
-					Top.Quad(P(U - W, 0.0, H), P(U, 0.0, H + 0.06), P(U, 1.0, H + 0.06), P(U - W, 1.0, H), FVector2D(0.0, 0.0), FVector2D(0.0, 0.08),
-						FVector2D(0.66, 0.08), FVector2D(0.66, 0.0), FVector(0.0, 0.0, 1.0));
-					if (S.peak)
-					{
-						Top.Quad(P(U, 0.0, H + 0.06), P(U + W, 0.0, H), P(U + W, 1.0, H), P(U, 1.0, H + 0.06), FVector2D(0.0, 0.08), FVector2D(0.0, 0.0),
-							FVector2D(0.66, 0.0), FVector2D(0.66, 0.08), FVector(0.0, 0.0, 1.0));
-					}
-				}
-			}
-		}
+				const colony::ThingView* View = Sim->GetCurrentSnapshot().find(TileAt(C));
+				return View && PrStony(Core, View->stuff);
+			},
+			[&](double WX, double WY)
+			{
+				return static_cast<double>(Map.heightAt(static_cast<float>(FMath::Clamp(WX, 0.0, Map.width() - 0.001)),
+					static_cast<float>(FMath::Clamp(WY, 0.0, Map.height() - 0.001)), R.level));
+			},
+			Tops, Frame);
 		// For an even width the far side of the ridge cap is the next cell's: it shares the line, so the cap's near half is enough.
 		if (Tiles == 0)
 		{
@@ -535,6 +554,47 @@ void UPitchedRoofSubsystem::Rebuild()
 		MeshLevels.RemoveAt(I);
 	}
 	ApplyVisibility(true);
+}
+
+UProceduralMeshComponent* UPitchedRoofSubsystem::BuildInAir(AActor& Actor, const colony::PitchedRoof& Roof, const TMap<FIntPoint, colony::DefId>& Tiles)
+{
+	const USimSubsystem* Sim = Bridge.Get();
+	if (!Sim || !Sim->GetSim() || GPitchedRoofsEnable.GetValueOnGameThread() == 0)
+	{
+		return nullptr;
+	}
+	LoadMaterials();
+	const colony::Sim& Core = *Sim->GetSim();
+	FPrMesh Tops[2];
+	FPrMesh Frame;
+	Tops[0].Color = PrColors[0];
+	Tops[1].Color = PrColors[1];
+	Frame.Color = PrColors[2];
+	const double Ceiling = static_cast<double>(Roof.rect.level) * colony::Map::kLevelHeightM;
+	const int32 Count = PrBuildRoof(
+		Roof, Core.pitchedRoofs(), [&Tiles](const colony::CellPos& C) { return Tiles.Contains(FIntPoint(C.x, C.y)); },
+		[&Tiles, &Core](const colony::CellPos& C)
+		{
+			const colony::DefId* Stuff = Tiles.Find(FIntPoint(C.x, C.y));
+			return Stuff && PrStony(Core, *Stuff);
+		},
+		[Ceiling](double, double) { return Ceiling; }, Tops, Frame);
+	if (Count == 0)
+	{
+		return nullptr;
+	}
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(&Actor);
+	Mesh->bUseAsyncCooking = false;
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->bAffectDistanceFieldLighting = false;
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetupAttachment(Actor.GetRootComponent());
+	Mesh->RegisterComponent();
+	PrApply(Mesh, 0, Tops[0], Materials[0]);
+	PrApply(Mesh, 1, Tops[1], Materials[1]);
+	PrApply(Mesh, 2, Frame, Materials[2]);
+	return Mesh;
 }
 
 void UPitchedRoofSubsystem::ApplyVisibility(bool bForce)

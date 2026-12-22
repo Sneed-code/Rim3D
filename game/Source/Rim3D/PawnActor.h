@@ -48,6 +48,10 @@ public:
 	void UpdateFromSim(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 		float DeltaTime, int32 Speed);
 
+	/** Stands on something that carries it, off every map (a skyhull in the air, USkyhullSubsystem): idling at `Feet`,
+	 *  turned to `YawDegrees`. Instead of UpdateFromSim, every frame. */
+	void Ride(const FVector& Feet, float YawDegrees, float DeltaTime, int32 Speed);
+
 	/** Full or simple animation, and how often the mesh updates (0: every frame). Strand hair
 	 *  shows only at full detail. */
 	void SetDetail(ESimPawnDetail InDetail, float TickInterval);

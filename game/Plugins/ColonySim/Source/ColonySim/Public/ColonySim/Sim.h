@@ -633,7 +633,7 @@ public:
     int skyhullDistance(int map, int tile) const;
     bool skyhullCanGo(const SkyhullReport& hull, int map, int tile, std::string& error) const;
     // What stands on a hull in the air, for drawing it.
-    std::vector<SkyhullPiece> skyhullPieces(int flight) const;
+    SkyhullLook skyhullLook(int flight) const;
     // The way off the world, the story's ending: closed until the story opens it. A hull that then flies to
     // kSkyhullOffWorld ends in SkyhullStage::Gone with everyone aboard.
     void openSkyhullWayOut(bool open = true) { skyhullWayOut_ = open; }
@@ -727,6 +727,7 @@ private:
     void skyhullPushOff(const std::vector<int>& cells, const std::vector<Entity>& stay, bool items);
     bool skyhullLiftOff(SkyhullFlight& f, std::string& error);
     void skyhullFindSpot(SkyhullFlight& f);
+    void skyhullTurn(SkyhullFlight& f, int turns);
     std::unique_ptr<Sim> skyhullTakeMap(int tile);
     bool skyhullTouchDown(SkyhullFlight& f, std::string& error);
     void stepSkyhullFlights();

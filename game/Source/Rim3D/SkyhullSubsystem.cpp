@@ -7,13 +7,19 @@
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
+#include "PitchedRoofSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "ShuttleSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
+#include "TerrainDraw.h"
+#include "TerrainSubsystem.h"
 #include "WorldScreenSubsystem.h"
 
+#include "Async/Async.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
@@ -23,7 +29,9 @@
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
 
 #include <imgui.h>
 
@@ -31,7 +39,9 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/HullCargo.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -49,6 +59,12 @@ namespace
 		TEXT("Skyhull.Enable"), 1, TEXT("1 draws the skyhull in flight and its window, 0 draws neither."), ECVF_Default);
 
 	const TCHAR* const SkyhullDeckMaterialPath = TEXT("/Game/Rim3D/Generated/Surfaces/MI_Surface_steel.MI_Surface_steel");
+
+	const TCHAR* const SkyhullRoofMaterialPath = TEXT("/Game/Rim3D/Generated/Surfaces/MI_Surface_wood.MI_Surface_wood");
+	constexpr float SkyhullRoofCm = 6.0f;           // how thick a flat roof is
+	constexpr float SkyhullRoofsFromCm = 300.0f;    // roofs show in every view from this high up
+	constexpr float SkyhullTurnDegrees = 45.0f;     // a second, turning over the landing place
+	constexpr float SkyhullNearPeopleCm = 2500.0f;  // people nearer than this move at full detail
 
 	// How long the climb is watched from the ground it left, how high it hovers, and where it comes in from.
 	constexpr float SkyhullClimbSeconds = 14.0f;
@@ -139,6 +155,7 @@ void USkyhullSubsystem::Deinitialize()
 		Bridge->OnSimEvent.Remove(EventHandle);
 	}
 	ClearStandIn();
+	ClearPeople();
 	Super::Deinitialize();
 }
 
@@ -523,6 +540,7 @@ USkyhullSubsystem::FPose USkyhullSubsystem::PoseOf(const colony::SkyhullFlight& 
 
 void USkyhullSubsystem::ClearStandIn()
 {
+	HidePeople();
 	if (StandIn.Actor)
 	{
 		StandIn.Actor->Destroy();
@@ -535,7 +553,7 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 {
 	const int32 Generation = Bridge.GetSimGeneration();
 	if (StandIn.Actor && StandIn.Flight == Flight.id && StandIn.Map == Map && StandIn.CornerX == CornerX && StandIn.CornerY == CornerY &&
-		StandIn.Generation == Generation)
+		StandIn.Generation == Generation && StandIn.Turns == Flight.turns)
 	{
 		return true;
 	}
@@ -546,14 +564,38 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 	{
 		return false;
 	}
-	const std::vector<colony::SkyhullPiece> Pieces = Colony->skyhullPieces(Flight.id);
-	if (Pieces.empty())
+	colony::SkyhullLook Look = Colony->skyhullLook(Flight.id);
+	if (Look.pieces.empty())
 	{
 		return false;
 	}
 	// The models are put together per kind and stuff, one instanced component each, all hanging from one actor that moves.
-	// They stand as they would on the ground at this corner, so the first frame up and the last one down match the real ones.
-	const FVector Corner = Bridge.SimToWorld(static_cast<float>(CornerX), static_cast<float>(CornerY), 0);
+	// They stand as they did on the ground they left, and as they will on the ground they come down on (which the landing
+	// levels), so the first frame up and the last one down match the real ones.
+	const bool bLanding = Flight.stage != colony::SkyhullStage::Cruising;
+	FVector Corner = Bridge.SimToWorld(static_cast<float>(CornerX), static_cast<float>(CornerY), 0);
+	if (bLanding)
+	{
+		const colony::Map& Ground = Here->map();
+		double Sum = 0.0;
+		int32 Cells = 0;
+		for (const colony::CellPos& Cell : Flight.cells)
+		{
+			const colony::CellPos At{CornerX + Cell.x, CornerY + Cell.y, 0};
+			if (Ground.inBounds(At))
+			{
+				Sum += Ground.groundHeight(At);
+				++Cells;
+			}
+		}
+		const double Level = FMath::RoundToDouble(Sum / FMath::Max(Cells, 1) / 0.25) * 0.25;
+		Corner.Z = Bridge.GetWorldOrigin().Z + Level * 100.0;
+	}
+	const auto FloorZ = [&](float X, float Y, int32 Level) -> double
+	{
+		return bLanding ? Level * colony::Map::kLevelHeightM * 100.0
+						: Bridge.SimToWorld(static_cast<float>(CornerX) + X, static_cast<float>(CornerY) + Y, Level).Z - Corner.Z;
+	};
 	struct FBatch
 	{
 		UStaticMesh* Mesh = nullptr;
@@ -561,21 +603,48 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 	};
 	TMap<uint64, FBatch> Batches;
 	TArray<FTransform> Deck;
+	TMap<FIntVector, colony::DefId> RoofTiles;
 	TArray<TPair<FVector, FVector>> Jets;
 	FVector Push = FVector::ZeroVector;
 	const colony::DefDatabase& Defs = Here->defs();
 	int32 Count = 0;
-	for (const colony::SkyhullPiece& Piece : Pieces)
+	TSet<FIntVector> Walls;
+	for (const colony::SkyhullPiece& Piece : Look.pieces)
+	{
+		if (!Piece.floor && !Piece.item && Piece.def.valid() && Defs.get(Piece.def).text("passability") == "Impassable")
+		{
+			Walls.Add(FIntVector(CornerX + FMath::FloorToInt32(Piece.x), CornerY + FMath::FloorToInt32(Piece.y), Piece.level));
+		}
+	}
+	for (const colony::SkyhullPiece& Piece : Look.pieces)
 	{
 		if (Piece.floor)
 		{
-			const FVector Middle = Bridge.SimToWorld(static_cast<float>(CornerX) + Piece.x, static_cast<float>(CornerY) + Piece.y, Piece.level) - Corner;
+			const FVector Middle(Piece.x * 100.0, Piece.y * 100.0, FloorZ(Piece.x, Piece.y, Piece.level));
 			Deck.Add(FTransform(FQuat::Identity, Middle - FVector(0.0, 0.0, SkyhullDeckCm * 0.5f - 3.0f), FVector(1.0, 1.0, SkyhullDeckCm / 100.0f)));
 			++Count;
 			continue;
 		}
 		if (!Piece.def.valid())
 		{
+			continue;
+		}
+		if (Piece.item)
+		{
+			if (UStaticMesh* Lying = Buildings->GetItemMesh(Piece.def))
+			{
+				const float Yaw = static_cast<float>(static_cast<uint32>(entt::to_integral(Piece.thing)) * 137u % 360u);
+				FBatch& Batch = Batches.FindOrAdd((static_cast<uint64>(Piece.def.value) << 32) | 0xFFFFFFFEULL);
+				Batch.Mesh = Lying;
+				Batch.At.Add(FTransform(FRotator(0.0, Yaw, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, FloorZ(Piece.x, Piece.y, Piece.level))));
+				++Count;
+			}
+			continue;
+		}
+		if (Here->pitchedRoofs().isRoofTile(Piece.def))
+		{
+			RoofTiles.Add(FIntVector(FMath::FloorToInt32(Piece.x), FMath::FloorToInt32(Piece.y), Piece.level), Piece.stuff);
+			++Count;
 			continue;
 		}
 		const colony::Def& Def = Defs.get(Piece.def);
@@ -591,6 +660,26 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 		if (!Buildings->GetPlacedTransform(Piece.def, Cell, Piece.rotation, Placed))
 		{
 			continue;  // nothing to see (a conduit under the floor)
+		}
+		if (bLanding)
+		{
+			FVector Level = Placed.GetLocation();
+			Level.Z = Corner.Z + FloorZ(Piece.x, Piece.y, Piece.level);
+			Placed.SetLocation(Level);
+		}
+		if (Def.flag("visual.turnEastWest") && (Piece.rotation == colony::Rot4::East || Piece.rotation == colony::Rot4::West))
+		{
+			Placed.SetRotation(FQuat(FVector::UpVector, UE_PI) * Placed.GetRotation());  // as UBuildingSubsystem lays it
+		}
+		if (Def.text("thingClass") == "Building_Door")
+		{
+			// A door stands in line with the wall it is in, whichever way it faces.
+			const bool bEastWest = Walls.Contains(FIntVector(Cell.x - 1, Cell.y, Cell.level)) || Walls.Contains(FIntVector(Cell.x + 1, Cell.y, Cell.level));
+			const bool bNorthSouth = Walls.Contains(FIntVector(Cell.x, Cell.y - 1, Cell.level)) || Walls.Contains(FIntVector(Cell.x, Cell.y + 1, Cell.level));
+			if (bEastWest != bNorthSouth)
+			{
+				Placed.SetRotation(FQuat(FVector::UpVector, bNorthSouth ? UE_HALF_PI : 0.0));
+			}
 		}
 		const FVector Foot = Placed.GetLocation() - Corner;
 		UStaticMesh* Mesh = Buildings->GetDrawnMesh(Piece.def, Piece.stuff);
@@ -614,6 +703,9 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 		}
 	}
 
+	// A quarter turn over the landing place: the same hull made anew as it will stand, swung round to there from where it was.
+	const bool bSameSky = StandIn.Actor && StandIn.Flight == Flight.id && StandIn.Map == Map;
+	TurnLeft = bSameSky ? FMath::UnwindDegrees(TurnLeft + static_cast<float>(StandIn.Turns - Flight.turns) * 90.0f) : 0.0f;
 	ClearStandIn();
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
@@ -654,7 +746,63 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 		{
 			Plates->SetMaterial(0, Steel);  // scanned metal plates
 		}
+		// The flat roofs, scanned boards, just where the terrain draws them over a room.
+		TArray<FTransform> Boards;
+		for (const colony::CellPos& Cell : Look.roofs)
+		{
+			const float X = static_cast<float>(Cell.x) + 0.5f;
+			const float Y = static_cast<float>(Cell.y) + 0.5f;
+			const double Top = FloorZ(X, Y, Cell.level) + TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
+			Boards.Add(FTransform(FQuat::Identity, FVector(X * 100.0, Y * 100.0, Top - SkyhullRoofCm * 0.5), FVector(1.0, 1.0, SkyhullRoofCm / 100.0)));
+		}
+		if (!Boards.IsEmpty())
+		{
+			UInstancedStaticMeshComponent* Roof = AddPart(Slab, Boards);
+			if (UMaterialInterface* Wood = LoadObject<UMaterialInterface>(nullptr, SkyhullRoofMaterialPath))
+			{
+				Roof->SetMaterial(0, Wood);
+			}
+			StandIn.Roofs.Add(Roof);
+			StandIn.RoofCells += Boards.Num();
+		}
 	}
+	if (UPitchedRoofSubsystem* Slants = Look.pitched.empty() ? nullptr : GetWorld()->GetSubsystem<UPitchedRoofSubsystem>())
+	{
+		for (const colony::PitchedRoof& Roof : Look.pitched)
+		{
+			TMap<FIntPoint, colony::DefId> Tiles;
+			for (const TPair<FIntVector, colony::DefId>& Tile : RoofTiles)
+			{
+				if (Tile.Key.Z == Roof.rect.level && Roof.wants(colony::CellPos{Tile.Key.X, Tile.Key.Y, Tile.Key.Z}))
+				{
+					Tiles.Add(FIntPoint(Tile.Key.X, Tile.Key.Y), Tile.Value);
+				}
+			}
+			if (UProceduralMeshComponent* Slant = Slants->BuildInAir(*Actor, Roof, Tiles))
+			{
+				StandIn.Roofs.Add(Slant);
+				StandIn.RoofCells += Tiles.Num();
+			}
+		}
+	}
+	// Walls, deck and roof boards wear patterns laid over the world, which would stream over a hull that moves.
+	for (UInstancedStaticMeshComponent* Part : StandIn.Parts)
+	{
+		for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot)
+		{
+			const UMaterialInterface* Worn = Part->GetMaterial(Slot);
+			FLinearColor Shift;
+			if (Worn && Worn->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Shift")), Shift))
+			{
+				StandIn.Worldly.Add(Part->CreateAndSetMaterialInstanceDynamic(Slot));
+			}
+		}
+	}
+	for (const colony::SkyhullPerson& Who : Look.people)
+	{
+		StandIn.PeopleZ.Add(FloorZ(Who.x, Who.y, Who.level));
+	}
+	StandIn.People = MoveTemp(Look.people);
 	const FIntPoint Size = SkyhullSize(Flight);
 	StandIn.Actor = Actor;
 	StandIn.Jets = MoveTemp(Jets);
@@ -663,10 +811,13 @@ bool USkyhullSubsystem::BuildStandIn(USimSubsystem& Bridge, const colony::Skyhul
 	StandIn.CornerX = CornerX;
 	StandIn.CornerY = CornerY;
 	StandIn.Generation = Generation;
+	StandIn.Turns = Flight.turns;
+	StandIn.Base = Corner;
 	StandIn.Pieces = Count;
 	StandIn.HalfCm = FVector(Size.X * 50.0, Size.Y * 50.0, 0.0);
 	StandIn.Way = Push.IsNearlyZero() ? FVector(0.0, 1.0, 0.0) : Push.GetSafeNormal2D();
-	UE_LOG(LogSkyhull, Log, TEXT("Skyhull %d drawn in the air: %d pieces in %d batches, %d thrusters"), Flight.id, Count, StandIn.Parts.Num(), StandIn.Jets.Num());
+	UE_LOG(LogSkyhull, Log, TEXT("Skyhull %d drawn in the air: %d pieces in %d batches, %d thrusters, %d roof cells, %d people"), Flight.id, Count,
+		StandIn.Parts.Num(), StandIn.Jets.Num(), StandIn.RoofCells, static_cast<int32>(StandIn.People.size()));
 	return true;
 }
 
@@ -692,25 +843,47 @@ void USkyhullSubsystem::DrawFlight(USimSubsystem& Bridge, const colony::SkyhullF
 	}
 	const FPose Pose = PoseOf(Flight, Bridge.GetColonySim()->skyhull().rules(), Alpha);
 	StandIn.HeightCm = static_cast<float>(Pose.OffsetCm.Z);
-	const FVector Corner = Bridge.SimToWorld(static_cast<float>(StandIn.CornerX), static_cast<float>(StandIn.CornerY), 0);
-	FVector Spot = Corner;
+	const FVector Corner = StandIn.Base;
+	FVector Spot = Corner + StandIn.HalfCm;
 	if (Flight.stage == colony::SkyhullStage::Hovering)
 	{
 		// A new spot: it glides over.
-		HoverAt = bHoverPlaced ? FMath::VInterpTo(HoverAt, Corner, DeltaTime, 1.6f) : Corner;
+		HoverAt = bHoverPlaced ? FMath::VInterpTo(HoverAt, Spot, DeltaTime, 1.6f) : Spot;
 		bHoverPlaced = true;
 		Spot = HoverAt;
 	}
 	else if (Flight.stage == colony::SkyhullStage::Descending && bHoverPlaced)
 	{
-		HoverAt = FMath::VInterpTo(HoverAt, Corner, DeltaTime, 3.0f);
-		Spot = FMath::Lerp(Corner, HoverAt, FMath::Clamp(Pose.OffsetCm.Z / SkyhullHoverCm, 0.0, 1.0));
+		HoverAt = FMath::VInterpTo(HoverAt, Spot, DeltaTime, 3.0f);
+		Spot = FMath::Lerp(Spot, HoverAt, FMath::Clamp(Pose.OffsetCm.Z / SkyhullHoverCm, 0.0, 1.0));
 	}
 	// It tilts about the middle of its deck, not its corner.
-	const FQuat Tilt = Pose.Tilt;
-	const FVector Middle = Spot + StandIn.HalfCm + Pose.OffsetCm;
+	TurnLeft = FMath::FixedTurn(TurnLeft, 0.0f, SkyhullTurnDegrees * DeltaTime);
+	const FQuat Tilt = Pose.Tilt * FQuat(FVector::UpVector, FMath::DegreesToRadians(TurnLeft));
+	const FVector Middle = Spot + Pose.OffsetCm;
 	StandIn.Actor->SetActorLocationAndRotation(Middle - Tilt.RotateVector(StandIn.HalfCm), Tilt);
 	StandIn.Actor->SetActorHiddenInGame(!Pose.bShown);
+	++StandIn.Frames;
+	// Its roofs, as in the view while it is on the ground, always once it is up: nobody looks into an open box in the sky.
+	const UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
+	const bool bRoofs = Pose.OffsetCm.Z > SkyhullRoofsFromCm || !Terrain || Terrain->AreRoofsShown();
+	if (bRoofs != StandIn.bRoofsShown || StandIn.Frames == 1)
+	{
+		StandIn.bRoofsShown = bRoofs;
+		for (USceneComponent* Roof : StandIn.Roofs)
+		{
+			Roof->SetVisibility(bRoofs);
+		}
+	}
+	const FVector Moved = StandIn.Actor->GetActorLocation() - Corner;
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Worn : StandIn.Worldly)
+	{
+		if (UMaterialInstanceDynamic* Pattern = Worn.Get())
+		{
+			Pattern->SetVectorParameterValue(TEXT("Shift"), FLinearColor(static_cast<float>(Moved.X), static_cast<float>(Moved.Y), static_cast<float>(Moved.Z), 0.0f));
+		}
+	}
+	DrawPeople(Bridge, Flight, DeltaTime, Pose.bShown);
 	LastGround = Corner + StandIn.HalfCm;
 	LastRadiusCm = FMath::Max(300.0f, static_cast<float>(FMath::Max(StandIn.HalfCm.X, StandIn.HalfCm.Y)));
 	if (!Pose.bShown)
@@ -747,6 +920,148 @@ void USkyhullSubsystem::DrawFlight(USimSubsystem& Bridge, const colony::SkyhullF
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>(); Feel && Pose.Lift > 0.3f && Bridge.GetSpeed() > 0)
 	{
 		Feel->AddShake(0.12f * Pose.Lift, 0.1f);
+	}
+}
+
+void USkyhullSubsystem::KeepPeople(USimSubsystem& Bridge)
+{
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	if (!Pawns)
+	{
+		return;
+	}
+	const int32 Viewed = Bridge.GetSim() != Bridge.GetColonySim() ? Bridge.GetViewedTile() : -1;
+	bool bFlying = false;
+	for (const colony::SkyhullFlight& Flight : Bridge.GetColonySim()->skyhullFlights())
+	{
+		bFlying = bFlying || !Flight.cargo.empty();
+		if (Flight.stage != colony::SkyhullStage::Spooling || Flight.fromMap != Viewed)
+		{
+			continue;
+		}
+		if (const colony::SkyhullReport* Hull = HullOf(Bridge, Flight.engine))
+		{
+			TSet<uint32> Aboard;
+			for (const colony::Entity Pawn : Hull->aboard)
+			{
+				Aboard.Add(static_cast<uint32>(entt::to_integral(Pawn)));
+			}
+			Pawns->KeepWhenGone(Aboard);
+			bKeepingPeople = true;
+			return;
+		}
+	}
+	if (bKeepingPeople && !bFlying)
+	{
+		Pawns->KeepWhenGone({});  // called off, or down again
+		bKeepingPeople = false;
+	}
+}
+
+void USkyhullSubsystem::HidePeople()
+{
+	for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : People)
+	{
+		if (IsValid(Pair.Value))
+		{
+			Pair.Value->SetCutAway(true);
+			Pair.Value->SetDetail(ESimPawnDetail::Simple, 1.0f);
+		}
+	}
+	PeopleShown = 0;
+}
+
+void USkyhullSubsystem::ClearPeople()
+{
+	for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : People)
+	{
+		if (IsValid(Pair.Value))
+		{
+			Pair.Value->Destroy();
+		}
+	}
+	People.Reset();
+	PeopleYaw.Reset();
+	PeopleFlight = 0;
+	PeopleShown = 0;
+	Reading.Reset();  // one still at work finishes for nobody
+	Dressed.Reset();
+	bAskedDressed = false;
+}
+
+void USkyhullSubsystem::DrawPeople(USimSubsystem& Bridge, const colony::SkyhullFlight& Flight, float DeltaTime, bool bShown)
+{
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	if (!Pawns || !StandIn.Actor)
+	{
+		return;
+	}
+	if (PeopleFlight != Flight.id)
+	{
+		ClearPeople();
+		PeopleFlight = Flight.id;
+	}
+	if (Reading.IsValid() && Reading.IsReady())
+	{
+		Dressed = Reading.Get();
+		Reading.Reset();
+	}
+	FVector Camera = FVector::ZeroVector;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		Camera = PC->PlayerCameraManager->GetCameraLocation();
+	}
+	const FTransform Hull = StandIn.Actor->GetActorTransform();
+	const float HullYaw = static_cast<float>(Flight.turns) * 90.0f + TurnLeft;
+	bool bMade = false;
+	PeopleShown = 0;
+	for (int32 I = 0; I < static_cast<int32>(StandIn.People.size()); ++I)
+	{
+		const colony::SkyhullPerson& Who = StandIn.People[static_cast<size_t>(I)];
+		const uint32 Key = static_cast<uint32>(entt::to_integral(Who.pawn));
+		const FVector Feet = Hull.TransformPosition(FVector(Who.x * 100.0, Who.y * 100.0, StandIn.PeopleZ[I]));
+		TObjectPtr<ASimPawnActor>& Body = People.FindOrAdd(Key);
+		if (!IsValid(Body))
+		{
+			// The body it had on the map it left comes along. There is none after a load, or if that map wasn't looked at.
+			Body = Pawns->TakeKept(Who.pawn);
+			if (Body)
+			{
+				PeopleYaw.Add(Key, Body->GetDrawnYaw() - HullYaw);
+			}
+			else if (Dressed.IsValid() && !bMade)
+			{
+				if (const colony::ThingView* View = Dressed->find(Who.pawn))
+				{
+					Body = Pawns->MakeCarried(Dressed->shot, *View, Bridge.GetDefs().get(), Feet);
+					bMade = true;  // one a frame: a body takes a while to make
+				}
+				const bool bFacing = FMath::Abs(Who.facingX) + FMath::Abs(Who.facingY) > 0.1f;
+				PeopleYaw.Add(Key, (bFacing ? FMath::RadiansToDegrees(FMath::Atan2(Who.facingY, Who.facingX)) : static_cast<float>(Key * 97u % 360u)) -
+					static_cast<float>(Flight.turns) * 90.0f);
+			}
+			else if (!bAskedDressed && StandIn.Frames > 3)
+			{
+				bAskedDressed = true;
+				Reading = Async(EAsyncExecution::ThreadPool, [Cargo = Flight.cargo, Defs = Bridge.GetDefs(), X = Flight.cornerX, Y = Flight.cornerY]()
+				{
+					TSharedPtr<colony::SkyhullPeople> Out = MakeShared<colony::SkyhullPeople>();
+					colony::hullPeople(Cargo, Defs, X, Y, *Out);
+					return Out;
+				});
+			}
+			if (!IsValid(Body))
+			{
+				continue;
+			}
+		}
+		Body->Ride(Feet, PeopleYaw.FindRef(Key) + HullYaw, DeltaTime, Bridge.GetSpeed());
+		const bool bNear = FVector::DistSquared(Feet, Camera) < FMath::Square(static_cast<double>(SkyhullNearPeopleCm));
+		Body->SetDetail(bNear ? ESimPawnDetail::Full : ESimPawnDetail::Simple, bShown ? (bNear ? 0.0f : 0.05f) : 1.0f);
+		Body->SetCutAway(!bShown);
+		Body->SyncGarmentMorphs();
+		Body->UpdateGarmentBends();
+		PeopleShown += bShown ? 1 : 0;
 	}
 }
 
@@ -964,6 +1279,20 @@ void USkyhullSubsystem::DrawWindow(USimSubsystem& Bridge)
 							}
 							ShowLanding(Bridge, Flight);
 						}
+						Order.action = "turn";
+						if (ColonyHud::Button(TEXT("Turn left") + Id))
+						{
+							Order.x = -1;
+							Orders.Add(Order);
+						}
+						ColonyHud::Tip(TEXT("A quarter turn, as it will stand on the ground. It may move a little to where it fits."));
+						ImGui::SameLine();
+						if (ColonyHud::Button(TEXT("Turn right") + Id))
+						{
+							Order.x = 1;
+							Orders.Add(Order);
+						}
+						ColonyHud::Tip(TEXT("A quarter turn, as it will stand on the ground. It may move a little to where it fits."));
 					}
 					break;
 				case colony::SkyhullStage::Descending:
@@ -1000,6 +1329,7 @@ void USkyhullSubsystem::Tick(float DeltaTime)
 	if (!Colony || GSkyhullEnable.GetValueOnGameThread() == 0)
 	{
 		ClearStandIn();
+		ClearPeople();
 		return;
 	}
 	if (SeenSim != Colony)
@@ -1008,6 +1338,7 @@ void USkyhullSubsystem::Tick(float DeltaTime)
 		SeenSim = Colony;
 		Seen.Reset();
 		ClearStandIn();
+		ClearPeople();
 		bPlanning = bPickingSpot = bHoverPlaced = bGone = false;
 		PlanBuilding = PlanPilot = colony::kNoEntity;
 		LastGround = FVector::ZeroVector;
@@ -1086,6 +1417,11 @@ void USkyhullSubsystem::Tick(float DeltaTime)
 	{
 		ClearStandIn();  // it is down: the real buildings stand there now
 	}
+	if (PeopleFlight != 0 && !Alive.Contains(PeopleFlight))
+	{
+		ClearPeople();
+	}
+	KeepPeople(*Bridge);
 	const IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
 	if (!Bridge->IsTitleBackdrop() && (!ShowUi || ShowUi->GetInt() != 0))
 	{

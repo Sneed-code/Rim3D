@@ -812,6 +812,75 @@ void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 }
 
+void USimPawnSubsystem::ShowLooks(ASimPawnActor& Pawn, const colony::PawnLooksView& LooksView, const colony::DefDatabase* Defs)
+{
+	FSimPawnLooks Looks = MakeLooks(LooksView, Defs);
+	// A colonist from the character screen (docs/design/new-game.md): drawn as the creator's MakeHuman person.
+	CreatorPeople::FLook Look;
+	FString CreatorText = LooksView.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(LooksView.creator.c_str()));
+	if (CreatorText.IsEmpty() && GPawnsRandomPeople.GetValueOnGameThread() != 0)
+	{
+		// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
+		// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
+		// is the same person every time it is drawn, after a load too.
+		CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(LooksView), LooksView.female ? 1 : 0);
+	}
+	const bool bCreator = !CreatorText.IsEmpty() && CreatorPeople::Decode(CreatorText, Look);
+	if (bCreator)
+	{
+		Looks = CreatorPeople::LooksFor(Look, Looks);
+	}
+	Pawn.ApplyLooks(*this, Looks);
+	if (bCreator)
+	{
+		Pawn.ApplyCreatorLook(CreatorText);
+	}
+}
+
+void USimPawnSubsystem::KeepWhenGone(const TSet<uint32>& Things)
+{
+	KeepIds = Things;
+	for (auto It = Kept.CreateIterator(); It; ++It)
+	{
+		if (!KeepIds.Contains(It.Key()))
+		{
+			if (IsValid(It.Value()))
+			{
+				It.Value()->Destroy();
+			}
+			It.RemoveCurrent();
+		}
+	}
+}
+
+ASimPawnActor* USimPawnSubsystem::TakeKept(colony::Entity Thing)
+{
+	TObjectPtr<ASimPawnActor> Pawn;
+	KeepIds.Remove(PawnKey(Thing));
+	return Kept.RemoveAndCopyValue(PawnKey(Thing), Pawn) && IsValid(Pawn) ? Pawn.Get() : nullptr;
+}
+
+ASimPawnActor* USimPawnSubsystem::MakeCarried(const colony::Snapshot& Shot, const colony::ThingView& View, const colony::DefDatabase* Defs,
+	const FVector& Feet)
+{
+	LoadAssets();
+	if (!bAssetsLoaded || View.looks < 0 || View.looks >= static_cast<int32>(Shot.looks.size()))
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASimPawnActor* Pawn = GetWorld()->SpawnActor<ASimPawnActor>(Feet, FRotator::ZeroRotator, Params);
+	if (!Pawn)
+	{
+		return nullptr;
+	}
+	Pawn->Setup(*this, View.id, 400.0f, bMetaHumansShown);
+	ShowLooks(*Pawn, Shot.looks[static_cast<size_t>(View.looks)], Defs);
+	Pawn->ApplyApparel(*this, MakeApparel(Shot, View, Defs), ApparelKey(Shot, View));
+	return Pawn;
+}
+
 void USimPawnSubsystem::Tick(float DeltaTime)
 {
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
@@ -915,28 +984,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		}
 		else if (View.looks >= 0 && View.looks < static_cast<int32>(Now.looks.size()))
 		{
-			const colony::PawnLooksView& LooksView = Now.looks[static_cast<size_t>(View.looks)];
-			FSimPawnLooks Looks = MakeLooks(LooksView, Defs);
-			// A colonist from the character screen (docs/design/new-game.md): drawn as the creator's MakeHuman person.
-			CreatorPeople::FLook Look;
-			FString CreatorText = LooksView.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(LooksView.creator.c_str()));
-			if (CreatorText.IsEmpty() && GPawnsRandomPeople.GetValueOnGameThread() != 0)
-			{
-				// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
-				// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
-				// is the same person every time it is drawn, after a load too.
-				CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(LooksView), LooksView.female ? 1 : 0);
-			}
-			const bool bCreator = !CreatorText.IsEmpty() && CreatorPeople::Decode(CreatorText, Look);
-			if (bCreator)
-			{
-				Looks = CreatorPeople::LooksFor(Look, Looks);
-			}
-			Pawn->ApplyLooks(*this, Looks);
-			if (bCreator)
-			{
-				Pawn->ApplyCreatorLook(CreatorText);
-			}
+			ShowLooks(*Pawn, Now.looks[static_cast<size_t>(View.looks)], Defs);
 		}
 		// Worn clothes (U16): rebuilt only when what is worn, or how torn it is, changed.
 		if (const TArray<FString>* Preview = ApparelPreviews.Find(PawnKey(View.id)); Preview && Defs)
@@ -987,7 +1035,11 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 	{
 		if (!Seen.Contains(It.Key()))
 		{
-			if (IsValid(It.Value()))
+			if (IsValid(It.Value()) && KeepIds.Contains(It.Key()) && !It.Value()->IsRagdoll())
+			{
+				Kept.Add(It.Key(), It.Value());
+			}
+			else if (IsValid(It.Value()))
 			{
 				It.Value()->Destroy();
 			}

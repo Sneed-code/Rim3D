@@ -213,6 +213,15 @@ public:
 	void RemoveAll();
 
 	ASimPawnActor* FindPawn(colony::Entity Thing) const;
+
+	/** People about to be carried off the map as they stand (a skyhull lifting off, USkyhullSubsystem): when these go from
+	 *  the sim their actors are kept, dressed as they are, until TakeKept hands each to who asked. An empty list lets the
+	 *  rest go. */
+	void KeepWhenGone(const TSet<uint32>& Things);
+	ASimPawnActor* TakeKept(colony::Entity Thing);
+	/** A person drawn from another snapshot than the bridge's (someone aboard a hull in the air, after a load): its own
+	 *  actor, dressed, for the caller to move (ASimPawnActor::Ride) and destroy. Null while the pawn assets are missing. */
+	ASimPawnActor* MakeCarried(const colony::Snapshot& Shot, const colony::ThingView& View, const colony::DefDatabase* Defs, const FVector& Feet);
 	/** Draws the pawn with these looks instead of the sim's (smoke tests' showcases; later the character creator's preview). */
 	void SetLooksOverride(colony::Entity Thing, const FSimPawnLooks& Looks);
 	void ClearLooksOverrides() { LooksOverrides.Reset(); }
@@ -281,9 +290,14 @@ private:
 	void LoadAssets();
 	void OnSimEvent(const colony::Event& Event);
 	void AssignDetail(const FVector& CameraLocation);
+	/** The looks the snapshot says, or a creator's person made from them. */
+	void ShowLooks(ASimPawnActor& Pawn, const colony::PawnLooksView& LooksView, const colony::DefDatabase* Defs);
 
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimPawnActor>> Pawns;
+	UPROPERTY()
+	TMap<uint32, TObjectPtr<ASimPawnActor>> Kept;
+	TSet<uint32> KeepIds;
 	TMap<uint32, FSimPawnLooks> LooksOverrides;
 	TMap<uint32, TArray<FString>> ApparelPreviews;
 	/** The character screen hides the landing pods its people sit in (they stand on the spot there, crash-landing.md). */

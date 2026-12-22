@@ -95,6 +95,8 @@ public:
     const std::vector<PitchedRoof>& roofs() const { return roofs_; }
     const PitchedRoof* roofAt(CellPos c) const;
     PitchedRoofShape shapeAt(CellPos c) const;
+    // The same for a roof that need not stand on this map (a skyhull in the air).
+    PitchedRoofShape shapeOf(const PitchedRoof& roof, CellPos c) const;
     // A built roof tile over (x, y) on `fromLevel` or above: its level and the roof's surface height there (metres
     // above sea level). Shells burst on it.
     bool coverAt(float x, float y, int fromLevel, int& level, float& z) const;

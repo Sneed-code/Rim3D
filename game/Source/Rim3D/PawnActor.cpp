@@ -777,6 +777,47 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	}
 }
 
+void ASimPawnActor::Ride(const FVector& Feet, float YawDegrees, float DeltaTime, int32 Speed)
+{
+	UpdateMeshTickGroups();
+	bPlaced = true;
+	GroundSpeed = 0.0f;
+	Yaw = DrawnYaw = FRotator::NormalizeAxis(YawDegrees);
+	DrawnYawRate = 0.0f;
+	SetActorLocationAndRotation(Feet, FRotator(0.0, DrawnYaw, 0.0));
+	Body->GlobalAnimRateScale = static_cast<float>(Speed);
+	USimPawnAnimInstance* Anim = GetAnim();
+	if (!Anim)
+	{
+		return;
+	}
+	FSimPawnAnimInputs& In = Anim->Inputs;
+	In.Location = Feet;
+	In.Yaw = DrawnYaw;
+	In.Velocity = FVector::ZeroVector;
+	In.CruiseSpeed = CruiseSpeed;
+	In.Gait = static_cast<uint8>(colony::Gait::Walk);
+	In.Detail = Detail;
+	In.bTeleported = false;
+	In.bHoldFacing = true;
+	In.bTurnFeet = false;
+	// The feet go with the floor they stand on: nothing may pin them to the world.
+	In.bStandTwist = false;
+	In.bLegsFromClip = true;
+	In.Patch = 0.0f;
+	In.Route.Reset();
+	if (ActionEndSeconds > 0.0)
+	{
+		ActionEndSeconds -= DeltaTime * Speed;
+		if (ActionEndSeconds <= 0.0)
+		{
+			Anim->StopSlotAnimation(PawnActionBlendOut, FAnimSlotGroup::DefaultSlotName);
+			ActionEndSeconds = 0.0;
+			bActionCrouch = false;
+		}
+	}
+}
+
 void ASimPawnActor::SetDetail(ESimPawnDetail InDetail, float TickInterval)
 {
 	if (Detail != InDetail)

@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/Defs.h"
+
 #include "PitchedRoofSubsystem.generated.h"
 
 class AActor;
@@ -10,7 +12,7 @@ class UMaterialInterface;
 class UProceduralMeshComponent;
 class UTexture2D;
 class USimSubsystem;
-namespace colony { class Sim; }
+namespace colony { class Sim; struct PitchedRoof; }
 
 /**
  * Slanted roofs on screen (sneed 2026-12-07, docs/design/pitched-roofs.md). The sim's PitchedRoofs says which cells
@@ -38,6 +40,11 @@ public:
 	int32 GetTilesDrawn() const { return TilesDrawn; }
 	int32 GetRoofsDrawn() const { return Meshes.Num(); }
 	int32 GetRebuilds() const { return Rebuilds; }
+
+	/** A roof that has left the map (a skyhull in the air): a mesh of its own under the actor's root, in its frame (cells of
+	 *  the roof's rect from the actor's origin, a level kLevelHeightM high). `Tiles` are the tiles that stand, by cell, and
+	 *  what each is made of. Null if none does. */
+	UProceduralMeshComponent* BuildInAir(AActor& Actor, const colony::PitchedRoof& Roof, const TMap<FIntPoint, colony::DefId>& Tiles);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

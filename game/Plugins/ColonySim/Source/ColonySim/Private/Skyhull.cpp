@@ -184,6 +184,60 @@ void SkyhullSystem::takeDeck(const std::vector<int>& cells) {
     touch();
 }
 
+// ---- Turning it ---------------------------------------------------------------------------------
+
+CellPos HullPlacement::cell(CellPos c) const {
+    int x = c.x - fromX;
+    int y = c.y - fromY;
+    int high = sizeY;
+    int wide = sizeX;
+    for (int turn = 0; turn < turns; ++turn) {
+        const int nx = high - 1 - y;
+        y = x;
+        x = nx;
+        std::swap(high, wide);
+    }
+    return CellPos{toX + x, toY + y, c.level};
+}
+
+CellRect HullPlacement::rect(const CellRect& r) const {
+    const CellPos a = cell(CellPos{r.minX, r.minY, r.level});
+    const CellPos b = cell(CellPos{r.minX + r.sizeX - 1, r.minY + r.sizeY - 1, r.level});
+    return CellRect{std::min(a.x, b.x), std::min(a.y, b.y), std::abs(a.x - b.x) + 1, std::abs(a.y - b.y) + 1, r.level};
+}
+
+void HullPlacement::point(float& x, float& y) const {
+    float lx = x - static_cast<float>(fromX);
+    float ly = y - static_cast<float>(fromY);
+    int high = sizeY;
+    int wide = sizeX;
+    for (int turn = 0; turn < turns; ++turn) {
+        const float nx = static_cast<float>(high) - ly;
+        ly = lx;
+        lx = nx;
+        std::swap(high, wide);
+    }
+    x = static_cast<float>(toX) + lx;
+    y = static_cast<float>(toY) + ly;
+}
+
+void HullPlacement::way(float& x, float& y) const {
+    for (int turn = 0; turn < turns; ++turn) {
+        const float nx = -y;
+        y = x;
+        x = nx;
+    }
+}
+
+Rot4 HullPlacement::facing(Rot4 rot, bool byFront) const {
+    return static_cast<Rot4>((static_cast<int>(rot) + (byFront ? 4 - turns : turns)) % 4);
+}
+
+bool hullTurnsByFront(const Def& def) {
+    return def.flag("interactionCell") || def.has("building.climb") || def.has("building.pitchedRoof") || def.flag("heatPusher.inWall") ||
+           def.has("building.companion") || def.has("building.companionOf");
+}
+
 // ---- The hull -----------------------------------------------------------------------------------
 
 std::vector<CellPos> SkyhullSystem::exhaustCells(Entity thruster) const {

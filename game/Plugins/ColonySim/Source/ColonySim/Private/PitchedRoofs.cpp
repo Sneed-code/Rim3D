@@ -155,21 +155,22 @@ const PitchedRoof* PitchedRoofs::roofAt(CellPos c) const {
 }
 
 PitchedRoofShape PitchedRoofs::shapeAt(CellPos c) const {
-    PitchedRoofShape s;
     const PitchedRoof* roof = roofAt(c);
-    if (roof == nullptr) {
-        return s;
-    }
+    return roof != nullptr ? shapeOf(*roof, c) : PitchedRoofShape{};
+}
+
+PitchedRoofShape PitchedRoofs::shapeOf(const PitchedRoof& roof, CellPos c) const {
+    PitchedRoofShape s;
     s.valid = true;
-    s.style = styleOf(roof->def);
-    const CellRect& r = roof->rect;
+    s.style = styleOf(roof.def);
+    const CellRect& r = roof.rect;
     if (s.style == RoofStyle::Shed) {
         // A lean-to slopes along its turn: up towards the side it faces (North is +y).
-        s.slopeAlongX = roof->rot == Rot4::East || roof->rot == Rot4::West;
+        s.slopeAlongX = roof.rot == Rot4::East || roof.rot == Rot4::West;
         const int width = s.slopeAlongX ? r.sizeX : r.sizeY;
         const int at = s.slopeAlongX ? c.x - r.minX : c.y - r.minY;
         s.rise = std::min(numbers_.maxRiseM, static_cast<float>(width) * std::tan(numbers_.shedPitchDeg * kPitchedRoofPi / 180.0f));
-        const bool upHigh = roof->rot == Rot4::North || roof->rot == Rot4::East;
+        const bool upHigh = roof.rot == Rot4::North || roof.rot == Rot4::East;
         const auto h = [&](int u) {
             const float share = static_cast<float>(u) / static_cast<float>(width);
             return s.rise * (upHigh ? share : 1.0f - share);
@@ -194,8 +195,8 @@ PitchedRoofShape PitchedRoofs::shapeAt(CellPos c) const {
     const int count = s.slopeAlongX ? r.sizeY : r.sizeX;
     const CellPos before = s.slopeAlongX ? CellPos{c.x, c.y - 1, c.level} : CellPos{c.x - 1, c.y, c.level};
     const CellPos after = s.slopeAlongX ? CellPos{c.x, c.y + 1, c.level} : CellPos{c.x + 1, c.y, c.level};
-    s.gableLow = along == first || !roof->wants(before);
-    s.gableHigh = along == first + count - 1 || !roof->wants(after);
+    s.gableLow = along == first || !roof.wants(before);
+    s.gableHigh = along == first + count - 1 || !roof.wants(after);
     return s;
 }
 

@@ -58,6 +58,31 @@ CellPos skyhullGroundOf(const Position& p) {
     return CellPos{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
 }
 
+// A deck's width and height, from its corner.
+CellPos skyhullSize(const std::vector<CellPos>& cells) {
+    CellPos size{0, 0, 0};
+    for (const CellPos& c : cells) {
+        size.x = std::max(size.x, c.x + 1);
+        size.y = std::max(size.y, c.y + 1);
+    }
+    return size;
+}
+
+// From where a flight's load was picked up to its landing spot, as it is turned now.
+HullPlacement skyhullPlacement(const SkyhullFlight& f) {
+    const CellPos now = skyhullSize(f.cells);
+    const bool across = f.turns % 2 != 0;
+    HullPlacement at;
+    at.fromX = f.cornerX;
+    at.fromY = f.cornerY;
+    at.sizeX = across ? now.y : now.x;
+    at.sizeY = across ? now.x : now.y;
+    at.toX = f.landX;
+    at.toY = f.landY;
+    at.turns = f.turns;
+    return at;
+}
+
 // Marks of a set of ground cells on one map.
 struct SkyhullCells {
     const Map& map;
@@ -140,10 +165,10 @@ std::string Sim::skyhullPlace(int tile) const {
     return world_ != nullptr && tile == world_->startTile() ? "home" : placeName(tile);
 }
 
-std::vector<SkyhullPiece> Sim::skyhullPieces(int flight) const {
+SkyhullLook Sim::skyhullLook(int flight) const {
     for (const SkyhullFlight& f : skyhullFlights_) {
         if (f.id == flight && !f.cargo.empty()) {
-            return hullPieces(f.cargo, *defs_, f.cornerX, f.cornerY);
+            return hullLook(f.cargo, *defs_, skyhullPlacement(f));
         }
     }
     return {};
@@ -299,7 +324,7 @@ bool Sim::skyhullOrder(const SkyhullCommand& c, std::string& error) {
         std::erase_if(f->boarding, [&](Entity e) { return std::find(hull.aboard.begin(), hull.aboard.end(), e) == hull.aboard.end(); });
         return true;
     }
-    if (c.action == "spot" || c.action == "land") {
+    if (c.action == "spot" || c.action == "land" || c.action == "turn") {
         if (f->stage != SkyhullStage::Hovering) {
             error = "it isn't over a landing place";
             return false;
@@ -309,15 +334,19 @@ bool Sim::skyhullOrder(const SkyhullCommand& c, std::string& error) {
             error = "there is no map under it";
             return false;
         }
-        if (c.action == "spot") {
-            int w = 0;
-            int h = 0;
-            for (const CellPos& cell : f->cells) {
-                w = std::max(w, cell.x + 1);
-                h = std::max(h, cell.y + 1);
+        const CellPos size = skyhullSize(f->cells);
+        if (c.action == "turn") {
+            const int turns = ((c.x % 4) + 4) % 4;
+            if (turns == 0) {
+                error = "turn it a quarter left or right";
+                return false;
             }
-            const int x = c.x - w / 2;
-            const int y = c.y - h / 2;
+            skyhullTurn(*f, turns);
+            return true;
+        }
+        if (c.action == "spot") {
+            const int x = c.x - size.x / 2;
+            const int y = c.y - size.y / 2;
             if (!at->skyhull_->canLand(f->cells, x, y, &error)) {
                 return false;
             }
@@ -615,19 +644,39 @@ void Sim::skyhullFindSpot(SkyhullFlight& f) {
     if (at == nullptr) {
         return;
     }
-    int w = 0;
-    int h = 0;
-    for (const CellPos& c : f.cells) {
-        w = std::max(w, c.x + 1);
-        h = std::max(h, c.y + 1);
-    }
+    const CellPos size = skyhullSize(f.cells);
     // Where it stood before if it comes back there, else near the middle.
     const bool back = f.atMap == f.fromMap;
     CellPos spot;
-    if (at->skyhull_->findLanding(f.cells, back ? f.cornerX : (at->map_.width() - w) / 2, back ? f.cornerY : (at->map_.height() - h) / 2, spot)) {
+    if (at->skyhull_->findLanding(f.cells, back ? f.cornerX : (at->map_.width() - size.x) / 2, back ? f.cornerY : (at->map_.height() - size.y) / 2, spot)) {
         f.landX = spot.x;
         f.landY = spot.y;
         f.haveSpot = true;
+    }
+}
+
+void Sim::skyhullTurn(SkyhullFlight& f, int turns) {
+    const CellPos size = skyhullSize(f.cells);
+    HullPlacement by;
+    by.sizeX = size.x;
+    by.sizeY = size.y;
+    by.turns = turns;
+    for (CellPos& c : f.cells) {
+        c = by.cell(c);
+    }
+    f.turns = (f.turns + turns) % 4;
+    Sim* at = skyhullMap(f.atMap);
+    if (!f.haveSpot || at == nullptr) {
+        skyhullFindSpot(f);
+        return;
+    }
+    // Round the middle of the spot it had, or the nearest place to that it fits now.
+    const CellPos corner{f.landX + size.x / 2 - by.turnedX() / 2, f.landY + size.y / 2 - by.turnedY() / 2, 0};
+    CellPos spot;
+    f.haveSpot = at->skyhull_->findLanding(f.cells, corner.x, corner.y, spot);
+    if (f.haveSpot) {
+        f.landX = spot.x;
+        f.landY = spot.y;
     }
 }
 
@@ -690,7 +739,7 @@ bool Sim::skyhullTouchDown(SkyhullFlight& f, std::string& error) {
         return Entity{kNoEntity};
     };
     std::vector<std::pair<Entity, Entity>> ids;
-    if (!unpackHull(to, f.cargo, f.landX - f.cornerX, f.landY - f.cornerY, into, ids, error)) {
+    if (!unpackHull(to, f.cargo, skyhullPlacement(f), into, ids, error)) {
         return false;
     }
     const auto now = [&](Entity was) {
@@ -902,6 +951,7 @@ void Sim::hashSkyhullFlights(StateHasher& h) const {
         h.add(f.haveSpot);
         h.add(static_cast<uint64_t>(f.cells.size()));
         h.add(static_cast<uint64_t>(f.cargo.size()));
+        h.add(f.turns);
     }
 }
 
@@ -933,10 +983,10 @@ void Sim::writeSkyhulls(std::vector<SkyhullFlightView>& out) const {
         v.cells = static_cast<int>(f.cells.size());
         v.cornerX = f.cornerX;
         v.cornerY = f.cornerY;
-        for (const CellPos& c : f.cells) {
-            v.sizeX = std::max(v.sizeX, c.x + 1);
-            v.sizeY = std::max(v.sizeY, c.y + 1);
-        }
+        const CellPos size = skyhullSize(f.cells);
+        v.sizeX = size.x;
+        v.sizeY = size.y;
+        v.turns = f.turns;
         v.landX = f.landX;
         v.landY = f.landY;
         v.haveSpot = f.haveSpot;

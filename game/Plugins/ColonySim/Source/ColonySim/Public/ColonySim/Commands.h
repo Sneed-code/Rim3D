@@ -1444,7 +1444,8 @@ struct FacilityCommand {
 // "launch": the hull `thing` belongs to (its engine, a console, a tank...) on map `map` (-1: the colony's) flies to the
 // world tile `tile` (kSkyhullOffWorld for off the world), flown by `pawn` or whoever flies best. The others are about the
 // flight `flight`: "cancel" (before it lifts off), "goNow" (without those who aren't aboard yet), "spot" (over the place:
-// its middle comes down at cell (x, y)) and "land" (come down at the spot now).
+// its middle comes down at cell (x, y)), "turn" (over the place: `x` quarter turns clockwise seen from above, -1 the other
+// way) and "land" (come down at the spot now).
 struct SkyhullCommand {
     std::string action;
     Entity thing = kNoEntity;

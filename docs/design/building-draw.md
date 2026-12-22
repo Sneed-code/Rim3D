@@ -193,7 +193,7 @@ roughness and metalness:
 The `SurfaceMaterials` commandlet makes `M_Surface` and one `MI_Surface_<surface>` per surface in
 `/Game/Rim3D/Generated/Surfaces/` (not in Git, `assets/manifest.json`). The material projects its textures along the
 world's three axes by the surface's normal, so the generated meshes need no UVs and walls side by side run on without a
-seam; brick courses and boards lie level on the sides. Its colour is the texture times the tint times the part's vertex
+seam; brick courses and boards lie level on the sides. `Shift` moves the pattern with a thing that moves (the skyhull). Its colour is the texture times the tint times the part's vertex
 colour, so a part's own shade still darkens it (a wall's base course). The meshes made from a def's parts get a second
 material slot for the parts made of stuff (`VisualMesh::MakeMesh`'s `StuffMaterial`); the other parts keep the vertex
 colour material. A stuff with no surface, or a surface not made on this machine, is drawn in its plain colour as before

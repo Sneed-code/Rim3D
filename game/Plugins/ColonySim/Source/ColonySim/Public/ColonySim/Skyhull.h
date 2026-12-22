@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/PitchedRoofs.h"
 
 #include <cstdint>
 #include <map>
@@ -204,7 +205,8 @@ struct SkyhullFlight {
     uint64_t seed = 0;                 // rolls the landing
     int cornerX = 0;                   // the hull's lowest cell corner where it took off
     int cornerY = 0;
-    std::vector<CellPos> cells;        // its deck, from that corner
+    std::vector<CellPos> cells;        // its deck, from its lowest corner, as it is turned now
+    int turns = 0;                     // quarter turns since it took off, 0 to 3 (HullPlacement)
     int landX = 0;                     // the corner where it comes down
     int landY = 0;
     bool haveSpot = false;
@@ -213,16 +215,60 @@ struct SkyhullFlight {
     std::vector<uint8_t> cargo;        // everything on it, as a save of its own
 };
 
-// One building or piece of floor of a hull in the air, for drawing it: metres from the hull's corner.
+// Where a hull's load goes: from the corner it was taken off at to the corner it comes down at, turned on the way. A
+// quarter turn is the one the game draws buildings with (Grid.h, footprintPoint): (x, y) -> (-y, x), clockwise seen from
+// above.
+struct COLONY_API HullPlacement {
+    int fromX = 0;  // its lowest corner where it took off
+    int fromY = 0;
+    int sizeX = 0;  // and its size there, cells
+    int sizeY = 0;
+    int toX = 0;    // the lowest corner it comes down with
+    int toY = 0;
+    int turns = 0;  // 0 to 3
+
+    CellPos cell(CellPos c) const;
+    CellRect rect(const CellRect& r) const;
+    void point(float& x, float& y) const;
+    void way(float& x, float& y) const;  // a direction
+    // A building's facing. Most turn as their model does. `byFront` is for those whose facing means a side of the map (a
+    // work spot, where stairs lead, a cooler's cold side: North is +y there, East +x), which run round the other way.
+    Rot4 facing(Rot4 rot, bool byFront) const;
+    int turnedX() const { return turns % 2 == 0 ? sizeX : sizeY; }
+    int turnedY() const { return turns % 2 == 0 ? sizeY : sizeX; }
+};
+// Which of the two a building is (HullPlacement::facing).
+COLONY_API bool hullTurnsByFront(const Def& def);
+
+// One building, item or piece of floor of a hull in the air, for drawing it: metres from the hull's corner.
 struct SkyhullPiece {
     DefId def;
     DefId stuff;
     bool floor = false;     // a Terrain def lying on the ground cell at (x, y)
+    bool item = false;      // lies there, or stands on a shelf
     float x = 0.0f;         // the footprint's middle
     float y = 0.0f;
     int level = 0;
     Rot4 rotation = Rot4::North;
     Entity thing = kNoEntity;  // its id on the map it left
+};
+
+// Someone standing on a hull in the air (the downed and the dead lie out of sight).
+struct SkyhullPerson {
+    Entity pawn = kNoEntity;  // the id on the map it left
+    float x = 0.0f;
+    float y = 0.0f;
+    int level = 0;
+    float facingX = 0.0f;     // 0 and 0: nothing said
+    float facingY = 0.0f;
+};
+
+// A hull in the air as it is turned now, everything from its corner.
+struct SkyhullLook {
+    std::vector<SkyhullPiece> pieces;
+    std::vector<CellPos> roofs;         // cells under a flat built roof, no floor over it
+    std::vector<SkyhullPerson> people;
+    std::vector<PitchedRoof> pitched;   // their tiles are among the pieces
 };
 
 COLONY_API const char* skyhullStageName(SkyhullStage stage);

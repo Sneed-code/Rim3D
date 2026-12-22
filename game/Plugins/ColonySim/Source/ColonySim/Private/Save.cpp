@@ -5070,7 +5070,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hackLeft", w.hackLeft);
         });
     });
-    ar.section("skyhull", 1, [&] {  // the lift deck, engines cooling down and hulls in the air (docs/design/skyhull.md)
+    ar.section("skyhull", 2, [&] {  // the lift deck, engines cooling down and hulls in the air (docs/design/skyhull.md)
         ar.list("deck", d.skyhullDeck, [&](std::pair<int, uint8_t>& c) {
             ar.value("cell", c.first);
             ar.value("covered", c.second);
@@ -5112,6 +5112,10 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("picked", f.picked);
             ar.value("turnedBack", f.turnedBack);
             ar.list("cargo", f.cargo, [&](uint8_t& b) { ar.value(nullptr, b); });
+            if (ar.sectionVersion() >= 2) {
+                ar.value("turns", f.turns);
+                ar.require(f.turns >= 0 && f.turns <= 3, "the save file has a bad skyhull flight");
+            }
         });
     });
     // New sections go here, at the end.
@@ -5282,7 +5286,8 @@ public:
     static void leavePlace(Sim& from, Entity e, int tile);
     static bool packHull(Sim& from, const std::vector<int>& cells, const std::vector<Entity>& pawns, bool keepPawns, int awayTile,
                          std::vector<uint8_t>& cargo, std::string& error);
-    static bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+    static bool hullPeople(const std::vector<uint8_t>& cargo, std::shared_ptr<const DefDatabase> defs, int fromX, int fromY, SkyhullPeople& out);
+    static bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, const HullPlacement& at, const std::function<Entity(Entity)>& into,
                            std::vector<std::pair<Entity, Entity>>& ids, std::string& error);
     // A sim with the saved settings and a regenerated map, ready for restore.
     static std::unique_ptr<Sim> makeEmpty(const SaveData& data, std::shared_ptr<const DefDatabase> defs,
@@ -6856,9 +6861,25 @@ bool hullRoofOver(const HullColumns& hull, const PitchedRoofSaved& roof) {
     return false;
 }
 
+void hullTurnRoof(PitchedRoofSaved& roof, const HullPlacement& at) {
+    const CellRect now = at.rect(roof.rect);
+    std::string want(roof.want.size(), '0');
+    const int wide = std::max(1, roof.rect.sizeX);
+    for (size_t i = 0; i < roof.want.size(); ++i) {
+        const CellPos c = at.cell(CellPos{roof.rect.minX + static_cast<int>(i) % wide, roof.rect.minY + static_cast<int>(i) / wide, 0});
+        const size_t k = static_cast<size_t>((c.y - now.minY) * now.sizeX + c.x - now.minX);
+        if (k < want.size()) {
+            want[k] = roof.want[i];
+        }
+    }
+    roof.want = std::move(want);
+    roof.rect = now;
+    roof.rot = static_cast<uint8_t>(at.facing(static_cast<Rot4>(roof.rot % 4), true));
+}
+
 // Nothing of the old map comes along with a thing: no job, path, aim, order or place in a fight.
-void hullForgetMap(SaveEntity& e, int dx, int dy) {
-    const auto shifted = [&](CellPos c) { return CellPos{c.x + dx, c.y + dy, c.level}; };
+void hullForgetMap(SaveEntity& e, const HullPlacement& at) {
+    const auto shifted = [&](CellPos c) { return at.cell(c); };
     e.worker = e.worker ? std::optional<SaveWorker>(SaveWorker{}) : std::nullopt;
     if (e.mover) {
         Mover still;
@@ -7148,7 +7169,7 @@ bool SimSaveAccess::packHull(Sim& from, const std::vector<int>& cells, const std
     return true;
 }
 
-bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, const HullPlacement& at, const std::function<Entity(Entity)>& into,
                                std::vector<std::pair<Entity, Entity>>& ids, std::string& error) {
     entt::registry& reg = to.things_->registry();
     Map& map = to.map_;
@@ -7162,8 +7183,8 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         error = "the skyhull's load is damaged";
         return false;
     }
-    const auto shifted = [&](CellPos c) { return CellPos{c.x + dx, c.y + dy, c.level}; };
-    const auto shiftedIndex = [&](int cell) { return CellPos{cell % oldWidth + dx, cell / oldWidth + dy, 0}; };
+    const auto shifted = [&](CellPos c) { return at.cell(c); };
+    const auto shiftedIndex = [&](int cell) { return at.cell(CellPos{cell % oldWidth, cell / oldWidth, 0}); };
     for (const int cell : old.hullCells) {
         if (!map.inBounds(shiftedIndex(cell))) {
             error = "the hull would hang over the edge of the map";
@@ -7187,8 +7208,8 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         places.push_back(std::move(place));
     }
     const std::function<Entity(Entity)> remap = [&](Entity e) {
-        const auto at = std::lower_bound(ids.begin(), ids.end(), e, [](const std::pair<Entity, Entity>& p, Entity k) { return p.first < k; });
-        return at != ids.end() && at->first == e ? at->second : kNoEntity;
+        const auto found = std::lower_bound(ids.begin(), ids.end(), e, [](const std::pair<Entity, Entity>& p, Entity k) { return p.first < k; });
+        return found != ids.end() && found->first == e ? found->second : kNoEntity;
     };
     SaveData d;
     if (!saveDecode(cargo, d, error, &remap)) {
@@ -7222,11 +7243,15 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
     // Zones first: the bills and goods below name them by their new ids.
     std::map<uint32_t, uint32_t> zoneIds;
     for (const SaveZone& z : d.zones) {
-        std::vector<CellPos> at;
+        std::vector<CellPos> stored;
         for (const CellPos& c : z.cells) {
-            at.push_back(shifted(c));
+            stored.push_back(shifted(c));
         }
-        const ZoneId made = to.zones_->createStockpile(at, z.priority);
+        // Row by row, as a save lists them: a turned hull's cells come in another order.
+        std::sort(stored.begin(), stored.end(), [](const CellPos& one, const CellPos& other) {
+            return one.level != other.level ? one.level < other.level : one.y != other.y ? one.y < other.y : one.x < other.x;
+        });
+        const ZoneId made = to.zones_->createStockpile(stored, z.priority);
         for (const std::string& name : z.disallowed) {
             if (const DefId def = to.defs_->idOf(kSaveThingsKind, name); def.valid() && made != kNoZone) {
                 to.zones_->setAllowed(made, def, false);
@@ -7235,28 +7260,35 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         zoneIds[z.id] = made;
     }
     const auto zoneNow = [&](uint32_t zone) {
-        const auto at = zoneIds.find(zone);
-        return at != zoneIds.end() ? at->second : kNoZone;
+        const auto found = zoneIds.find(zone);
+        return found != zoneIds.end() ? found->second : kNoZone;
     };
     for (size_t i = 0; i < d.entities.size(); ++i) {
         SaveEntity& e = d.entities[i];
         const Entity there = ids[i].second;
         e.id = entt::to_integral(there);
-        hullForgetMap(e, dx, dy);
+        hullForgetMap(e, at);
         if (e.footprint) {
             if (e.holes) {
                 const auto up = rise.find(e.footprint->origin.y * oldWidth + e.footprint->origin.x);
                 for (HoleHit& hit : e.holes->hits) {
-                    hit.x += static_cast<float>(dx);
-                    hit.y += static_cast<float>(dy);
+                    at.point(hit.x, hit.y);
                     hit.z += up != rise.end() ? up->second : 0.0f;
                 }
             }
-            e.footprint->origin = shifted(e.footprint->origin);
+            const CellRect stood = at.rect(e.footprint->rect());
+            e.footprint->origin = CellPos{stood.minX, stood.minY, stood.level};
+            const DefId def = e.thing ? to.defs_->idOf(kSaveThingsKind, e.thing->def) : DefId{};
+            e.footprint->rotation = at.facing(e.footprint->rotation, def.valid() && hullTurnsByFront(to.defs_->get(def)));
         }
         if (e.position) {
-            e.position->x += static_cast<float>(dx);
-            e.position->y += static_cast<float>(dy);
+            at.point(e.position->x, e.position->y);
+        }
+        if (e.posture) {
+            at.way(e.posture->facingX, e.posture->facingY);
+        }
+        if (e.toppled) {
+            at.way(e.toppled->nx, e.toppled->ny);
         }
         if (e.storeIn) {
             e.storeIn->zone = zoneNow(e.storeIn->zone);
@@ -7310,8 +7342,12 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         AircraftSaved planes = to.aircraft_->saved();
         for (Aircraft a : d.aircraft.aircraft) {
             a.id = planes.nextId++;
-            a.x += static_cast<float>(dx);
-            a.y += static_cast<float>(dy);
+            at.point(a.x, a.y);
+            at.point(a.cx, a.cy);
+            at.point(a.padX, a.padY);
+            const float turned = static_cast<float>(at.turns) * 1.57079633f;
+            a.yaw += turned;
+            a.padYaw += turned;
             a.rider = kNoEntity;
             planes.aircraft.push_back(std::move(a));
         }
@@ -7341,8 +7377,7 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         }
         for (PitchedRoofSaved roof : d.pitchedRoofs) {
             roof.id = next++;
-            roof.rect.minX += dx;
-            roof.rect.minY += dy;
+            hullTurnRoof(roof, at);
             roofs.push_back(std::move(roof));
         }
         to.pitchedRoofs_->restore(roofs);
@@ -7382,6 +7417,32 @@ bool SimSaveAccess::unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int d
         }
     }
     to.power_->markDirty();
+    return true;
+}
+
+bool SimSaveAccess::hullPeople(const std::vector<uint8_t>& cargo, std::shared_ptr<const DefDatabase> defs, int fromX, int fromY, SkyhullPeople& out) {
+    // Put down on a bare map of its own, which knows how to say what everyone looks like and wears.
+    SaveData d;
+    std::string error;
+    if (!saveDecode(cargo, d, error) || d.settings.mapSize <= 0) {
+        return false;
+    }
+    int far = 1;
+    for (const int cell : d.hullCells) {
+        far = std::max({far, cell % d.settings.mapSize - fromX + 1, cell / d.settings.mapSize - fromY + 1});
+    }
+    SimSettings bare;
+    bare.mapSize = std::max(32, far + 2);
+    bare.flatMap = true;
+    const auto stage = std::unique_ptr<Sim>(new Sim(bare, std::move(defs), Sim::EmptyStart{}));
+    HullPlacement at;
+    at.fromX = fromX;
+    at.fromY = fromY;
+    at.toX = at.toY = 1;
+    if (!unpackHull(*stage, cargo, at, {}, out.ids, error)) {
+        return false;
+    }
+    stage->writeSnapshot(out.shot);
     return true;
 }
 
@@ -8143,50 +8204,129 @@ bool packHull(Sim& from, const std::vector<int>& cells, const std::vector<Entity
     return SimSaveAccess::packHull(from, cells, pawns, keepPawns, awayTile, cargo, error);
 }
 
-bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, int dx, int dy, const std::function<Entity(Entity)>& into,
+bool unpackHull(Sim& to, const std::vector<uint8_t>& cargo, const HullPlacement& at, const std::function<Entity(Entity)>& into,
                 std::vector<std::pair<Entity, Entity>>& ids, std::string& error) {
-    return SimSaveAccess::unpackHull(to, cargo, dx, dy, into, ids, error);
+    return SimSaveAccess::unpackHull(to, cargo, at, into, ids, error);
 }
 
-std::vector<SkyhullPiece> hullPieces(const std::vector<uint8_t>& cargo, const DefDatabase& defs, int cornerX, int cornerY) {
-    std::vector<SkyhullPiece> out;
+SkyhullLook hullLook(const std::vector<uint8_t>& cargo, const DefDatabase& defs, const HullPlacement& at) {
+    SkyhullLook out;
     SaveData d;
     std::string error;
     if (!saveDecode(cargo, d, error) || d.settings.mapSize <= 0) {
         return out;
     }
+    const float cornerX = static_cast<float>(at.toX);
+    const float cornerY = static_cast<float>(at.toY);
+    const auto put = [&](SkyhullPiece& p, float x, float y, int level) {
+        at.point(x, y);
+        p.x = x - cornerX;
+        p.y = y - cornerY;
+        p.level = level;
+        out.pieces.push_back(p);
+    };
+    const auto fromCorner = [&](CellPos c) {
+        const CellPos now = at.cell(c);
+        return CellPos{now.x - at.toX, now.y - at.toY, now.level};
+    };
     for (const SaveFloor& f : d.floors) {
         SkyhullPiece p;
         p.def = defs.idOf("Terrain", f.def);
         p.stuff = f.stuff.empty() ? DefId{} : defs.idOf("Things", f.stuff);
         p.floor = true;
-        p.x = static_cast<float>(static_cast<int>(f.cell) % d.settings.mapSize - cornerX) + 0.5f;
-        p.y = static_cast<float>(static_cast<int>(f.cell) / d.settings.mapSize - cornerY) + 0.5f;
-        out.push_back(p);
+        put(p, static_cast<float>(static_cast<int>(f.cell) % d.settings.mapSize) + 0.5f,
+            static_cast<float>(static_cast<int>(f.cell) / d.settings.mapSize) + 0.5f, 0);
     }
+    const auto key = [&](CellPos c) { return (c.level * d.settings.mapSize + c.y) * d.settings.mapSize + c.x; };
+    std::vector<int> covered;  // cells with an upper floor
     for (const CellPos& c : d.upperFloors) {
         SkyhullPiece p;
         p.floor = true;
-        p.x = static_cast<float>(c.x - cornerX) + 0.5f;
-        p.y = static_cast<float>(c.y - cornerY) + 0.5f;
-        p.level = c.level;
-        out.push_back(p);
+        put(p, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level);
+        covered.push_back(key(c));
     }
+    std::sort(covered.begin(), covered.end());
+    std::vector<int> built;  // cells with a building: what is stored in it isn't drawn
     for (const SaveEntity& e : d.entities) {
-        if (!e.thing || !e.footprint || !e.position) {
+        if (e.thing && e.footprint && e.position) {
+            const CellRect r = e.footprint->rect();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    built.push_back(key(CellPos{x, y, r.level}));
+                }
+            }
+        }
+    }
+    std::sort(built.begin(), built.end());
+    for (const SaveEntity& e : d.entities) {
+        if (e.thing && e.position && e.looks && e.thing->category == ThingCategory::Pawn && !(e.health && (e.health->dead || e.health->downed))) {
+            SkyhullPerson who;
+            who.pawn = static_cast<Entity>(e.id);
+            who.x = e.position->x;
+            who.y = e.position->y;
+            at.point(who.x, who.y);
+            who.x -= cornerX;
+            who.y -= cornerY;
+            who.level = e.position->level;
+            who.facingX = e.posture ? e.posture->facingX : 0.0f;
+            who.facingY = e.posture ? e.posture->facingY : 0.0f;
+            at.way(who.facingX, who.facingY);
+            out.people.push_back(who);
+        }
+        if (!e.thing || !e.position || (!e.footprint && e.thing->category != ThingCategory::Item)) {
             continue;
         }
         SkyhullPiece p;
+        p.item = !e.footprint;
+        if (p.item && std::binary_search(built.begin(), built.end(), key(cellOf(*e.position)))) {
+            continue;
+        }
         p.def = defs.idOf(kSaveThingsKind, e.thing->def);
         p.stuff = e.builtOf ? defs.idOf(kSaveThingsKind, *e.builtOf) : DefId{};
-        p.x = e.position->x - static_cast<float>(cornerX);
-        p.y = e.position->y - static_cast<float>(cornerY);
-        p.level = e.position->level;
-        p.rotation = e.footprint->rotation;
+        if (e.footprint) {
+            p.rotation = at.facing(e.footprint->rotation, p.def.valid() && hullTurnsByFront(defs.get(p.def)));
+        }
         p.thing = static_cast<Entity>(e.id);
-        out.push_back(p);
+        put(p, e.position->x, e.position->y, e.position->level);
+    }
+    std::vector<int> glass;  // glass houses have roofs of their own
+    for (const auto& style : d.glassStyles) {
+        glass.push_back(style.first);
+    }
+    std::sort(glass.begin(), glass.end());
+    for (const CellPos& c : d.roofs.thin) {
+        if (!std::binary_search(covered.begin(), covered.end(), key(CellPos{c.x, c.y, c.level + 1})) &&
+            !(c.level == 0 && std::binary_search(glass.begin(), glass.end(), key(c)))) {
+            out.roofs.push_back(fromCorner(c));
+        }
+    }
+    for (PitchedRoofSaved saved : d.pitchedRoofs) {
+        hullTurnRoof(saved, at);
+        PitchedRoof roof;
+        roof.id = saved.id;
+        roof.rect = saved.rect;
+        roof.rect.minX -= at.toX;
+        roof.rect.minY -= at.toY;
+        roof.def = defs.idOf(kSaveThingsKind, saved.def);
+        roof.stuff = saved.stuff.empty() ? DefId{} : defs.idOf(kSaveThingsKind, saved.stuff);
+        roof.rot = static_cast<Rot4>(saved.rot % 4);
+        for (const char want : saved.want) {
+            roof.want.push_back(want == '1' ? 1 : 0);
+        }
+        if (roof.def.valid()) {
+            out.pitched.push_back(std::move(roof));
+        }
     }
     return out;
+}
+
+const ThingView* SkyhullPeople::find(Entity was) const {
+    const auto it = std::lower_bound(ids.begin(), ids.end(), was, [](const std::pair<Entity, Entity>& p, Entity k) { return p.first < k; });
+    return it != ids.end() && it->first == was ? shot.find(it->second) : nullptr;
+}
+
+bool hullPeople(const std::vector<uint8_t>& cargo, std::shared_ptr<const DefDatabase> defs, int fromX, int fromY, SkyhullPeople& out) {
+    return SimSaveAccess::hullPeople(cargo, std::move(defs), fromX, fromY, out);
 }
 
 std::vector<uint8_t> saveSim(const Sim& sim) {

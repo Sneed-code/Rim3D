@@ -3,6 +3,7 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
@@ -15,6 +16,8 @@
 #include "ColonySim/HullCargo.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/Holes.h"
+#include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Research.h"
@@ -377,7 +380,11 @@ TEST_CASE("Skyhull: flown to the next tile and home again with its rooms, people
     CHECK(skyColonists(sim).empty());
     CHECK(sim.things().count() < thingsHere);
     CHECK(sim.things().registry().view<const AwayPawn>().size() == people.size());
-    CHECK(sim.skyhullPieces(sim.skyhullFlights().front().id).size() > static_cast<size_t>(b.w * b.h));
+    const SkyhullLook look = sim.skyhullLook(sim.skyhullFlights().front().id);
+    CHECK(look.pieces.size() > static_cast<size_t>(b.w * b.h));
+    CHECK(look.people.size() == people.size());
+    CHECK(look.roofs.size() >= 25);
+    CHECK(std::count_if(look.pieces.begin(), look.pieces.end(), [](const SkyhullPiece& p) { return p.item; }) >= 2);
     CHECK(skySameAfterLoad(sim));
 
     SKY_REQUIRE(skyUntil(sim, SkyhullStage::Hovering));
@@ -605,6 +612,238 @@ TEST_CASE("Skyhull: an upper storey, a sleeper in a casket, a crop in a basin an
     CHECK(skySameAfterLoad(sim));
 }
 
+TEST_CASE("Skyhull: a quarter turn moves cells, points, ways and boxes alike, and four are none") {
+    HullPlacement at;
+    at.fromX = 10;
+    at.fromY = 20;
+    at.sizeX = 5;
+    at.sizeY = 3;
+    at.toX = 40;
+    at.toY = 50;
+    for (at.turns = 0; at.turns < 4; ++at.turns) {
+        for (int y = 0; y < 3; ++y) {
+            for (int x = 0; x < 5; ++x) {
+                const CellPos c = at.cell(CellPos{10 + x, 20 + y, 1});
+                CHECK(c.level == 1);
+                CHECK((c.x >= 40 && c.x < 40 + at.turnedX() && c.y >= 50 && c.y < 50 + at.turnedY()));
+                float px = static_cast<float>(10 + x) + 0.5f;
+                float py = static_cast<float>(20 + y) + 0.5f;
+                at.point(px, py);
+                CHECK(px == doctest::Approx(static_cast<float>(c.x) + 0.5f));
+                CHECK(py == doctest::Approx(static_cast<float>(c.y) + 0.5f));
+            }
+        }
+    }
+    at.turns = 1;
+    const CellPos first = at.cell(CellPos{10, 20, 0});
+    CHECK(first.x == 42);  // the low corner goes to the far end of x, as Unreal's yaw +90 has it
+    CHECK(first.y == 50);
+    const CellRect box = at.rect(CellRect{11, 20, 3, 2, 0});
+    CHECK(box.minX == 41);
+    CHECK(box.minY == 51);
+    CHECK(box.sizeX == 2);
+    CHECK(box.sizeY == 3);
+    float wx = 1.0f;
+    float wy = 0.0f;
+    at.way(wx, wy);
+    CHECK(wx == 0.0f);
+    CHECK(wy == 1.0f);
+    CHECK(at.facing(Rot4::North, false) == Rot4::East);
+    CHECK(at.facing(Rot4::North, true) == Rot4::West);
+}
+
+TEST_CASE("Skyhull: turned before landing, everything stands turned, and it looked just so in the air") {
+    for (int turns = 1; turns <= 3; ++turns) {
+        CAPTURE(turns);
+        Sim sim(skySettings(), skyDefs());
+        SkyBase b;
+        SKY_REQUIRE(skyBuild(sim, b, 18, 14));  // not square
+        entt::registry& reg = sim.things().registry();
+        PlaceUpperFloorCommand up;
+        up.area = CellRect{b.at(8, 5).x, b.at(8, 5).y, 7, 7, 1};
+        sim.submit(up);
+        sim.step();
+        const Entity stairs = sim.things().spawn("Stairs", b.at(9, 12), 1, Rot4::East);
+        SKY_REQUIRE(stairs != kNoEntity);
+        const Entity stove = sim.things().spawn("ElectricStove", b.at(16, 9), 1, Rot4::East);
+        SKY_REQUIRE(stove != kNoEntity);
+        // A lean-to of three by two over the room, one tile of it missing.
+        const DefId shed = [] {
+            for (uint32_t i = 0; i < skyDefs()->size(); ++i) {
+                if (skyDefs()->get(DefId{i}).text("building.pitchedRoof") == "Shed") {
+                    return DefId{i};
+                }
+            }
+            return DefId{};
+        }();
+        SKY_REQUIRE(shed.valid());
+        std::vector<PitchedRoofSaved> roofs(1);
+        roofs[0].id = 1;
+        roofs[0].rect = CellRect{b.at(9, 6).x, b.at(9, 6).y, 3, 2, 1};
+        roofs[0].want = "110111";
+        roofs[0].def = skyDefs()->get(shed).defName();
+        roofs[0].rot = static_cast<uint8_t>(Rot4::East);
+        sim.pitchedRoofs().restore(roofs);
+        const Entity basin = sim.things().spawn("HydroponicsBasin", b.at(14, 0));
+        SKY_REQUIRE(basin != kNoEntity);
+        const CellPos pot = reg.get<Footprint>(basin).origin;
+        CHECK(sim.plants().place(pot, skyDefs()->idOf("Things", "Plant_Rice"), 0.5f));
+        reg.emplace<BuildingHoles>(b.wall, BuildingHoles{{HoleHit{static_cast<float>(b.at(14, 11).x) + 0.25f, static_cast<float>(b.at(14, 11).y) + 0.5f, 1.0f, 100, 5}}});
+        AircraftCommand fly;
+        fly.action = AircraftAction::Spawn;
+        fly.def = "Shuttle_Flyer";
+        fly.x = static_cast<float>(b.at(11, 2).x);
+        fly.y = static_cast<float>(b.at(11, 2).y);
+        sim.submit(fly);
+        sim.step();
+        SKY_REQUIRE(sim.aircraft().all().size() == 1);
+        const float yaw = sim.aircraft().all().front().yaw;
+        skyAboard(sim, b);
+        for (const Entity e : skyColonists(sim)) {
+            const Entity coat = sim.apparel().make(skyDefs()->idOf("Things", "Apparel_Duster"), skyDefs()->idOf("Things", "Leather_Plain"), -1,
+                                                   cellOf(sim.things().registry().get<Position>(e)));
+            std::string why;
+            SKY_REQUIRE(coat != kNoEntity);
+            CHECK(sim.apparel().putOn(e, coat, why));
+        }
+        CellPos cookSpot;
+        SKY_REQUIRE(sim.construction().workSpotOf(stove, cookSpot));
+        CHECK(cookSpot == b.at(17, 10));
+        const CellPos behind = sim.skyhull().exhaustCells(b.thrusters[0]).front();
+        const size_t links = sim.map().levelLinks().size();
+        const std::map<std::string, int> before = skyCount(sim, sim.skyhull().inspect(b.engine));
+
+        const int tile = skyNextTile(sim);
+        skyLaunch(sim, b.engine, -1, tile);
+        sim.step();
+        SKY_REQUIRE(sim.skyhullFlights().size() == 1);
+        SkyhullCommand turn;
+        turn.action = "turn";
+        turn.flight = sim.skyhullFlights().front().id;
+        turn.x = 1;
+        const uint64_t early = sim.submit(turn);
+        sim.step();
+        CHECK(skyRefused(sim, early).find("over a landing place") != std::string::npos);
+        SKY_REQUIRE(skyUntil(sim, SkyhullStage::Hovering));
+        const int middleX = sim.skyhullFlights().front().landX + b.w / 2;
+        if (turns == 3) {
+            turn.x = -1;
+            sim.submit(turn);
+        } else {
+            for (int i = 0; i < turns; ++i) {
+                sim.submit(turn);
+            }
+        }
+        sim.step();
+        SKY_REQUIRE(sim.skyhullFlights().size() == 1);
+        SKY_REQUIRE(sim.skyhullFlights().front().haveSpot);
+        CHECK(sim.skyhullFlights().front().turns == turns);
+        CHECK(std::abs(sim.skyhullFlights().front().landX + (turns % 2 != 0 ? b.h : b.w) / 2 - middleX) < 40);
+        CHECK(skySameAfterLoad(sim, 2));
+        const SkyhullLook look = sim.skyhullLook(sim.skyhullFlights().front().id);
+        SkyhullPeople dressed;
+        SKY_REQUIRE(hullPeople(sim.skyhullFlights().front().cargo, skyDefs(), b.corner.x, b.corner.y, dressed));
+        CHECK(!look.people.empty());
+        for (const SkyhullPerson& who : look.people) {
+            const ThingView* view = dressed.find(who.pawn);
+            SKY_REQUIRE(view != nullptr);
+            CHECK(view->looks >= 0);
+            CHECK(view->apparelCount > 0);
+        }
+        skyLand(sim);
+        Event landed;
+        SKY_REQUIRE(skyUntilLanded(sim, landed));
+        Sim* there = sim.otherMap(tile);
+        SKY_REQUIRE(there != nullptr);
+        HullPlacement at;
+        at.fromX = b.corner.x;
+        at.fromY = b.corner.y;
+        at.sizeX = b.w;
+        at.sizeY = b.h;
+        at.toX = landed.cell.x;
+        at.toY = landed.cell.y;
+        at.turns = turns;
+        const SkyhullReport hull = there->skyhull().inspect(landed.thing);
+        CHECK(hull.cells.size() == static_cast<size_t>(b.w * b.h));
+        CHECK(hull.thrusters.size() + hull.blockedThrusters.size() == 2);
+        const std::map<std::string, int> arrived = skyCount(*there, hull);
+        for (const auto& [what, count] : before) {
+            INFO(what);
+            CHECK((arrived.count(what) != 0 ? arrived.at(what) : 0) == count);
+        }
+        // Each thing drawn in the air stands on its spot, turned the same.
+        const entt::registry& now = there->things().registry();
+        int stood = 0;
+        for (const SkyhullPiece& p : look.pieces) {
+            if (p.floor) {
+                continue;
+            }
+            bool found = false;
+            for (const auto [e, thing, pos] : now.view<const Thing, const Position>().each()) {
+                const Footprint* f = now.try_get<Footprint>(e);
+                found = found || (thing.def == p.def && pos.level == p.level && std::abs(pos.x - p.x - static_cast<float>(landed.cell.x)) < 0.01f &&
+                                  std::abs(pos.y - p.y - static_cast<float>(landed.cell.y)) < 0.01f && (f != nullptr) == !p.item &&
+                                  (f == nullptr || f->rotation == p.rotation));
+            }
+            INFO(skyDefs()->get(p.def).defName());
+            CHECK(found);
+            ++stood;
+        }
+        CHECK(stood > 30);
+        for (const CellPos& c : look.roofs) {
+            CHECK(there->map().roof(CellPos{c.x + landed.cell.x, c.y + landed.cell.y, c.level}) == Roof::Thin);
+        }
+        // What it means to face somewhere has turned too: the cook's place, the jet, the stairs' ends, the lean-to's high side.
+        const Entity cooker = there->map().buildingAt(at.cell(b.at(16, 9)));
+        CellPos spot;
+        SKY_REQUIRE(there->construction().workSpotOf(cooker, spot));
+        CHECK(spot == at.cell(cookSpot));
+        std::vector<Entity> pushers = hull.thrusters;
+        pushers.insert(pushers.end(), hull.blockedThrusters.begin(), hull.blockedThrusters.end());
+        CHECK(std::any_of(pushers.begin(), pushers.end(), [&](Entity e) { return there->skyhull().exhaustCells(e).front() == at.cell(behind); }));
+        CHECK(there->map().levelLinks().size() == links);
+        const std::vector<LevelLink>& ways = there->map().levelLinks();
+        CHECK(std::any_of(ways.begin(), ways.end(), [&](const LevelLink& link) { return link.low == at.cell(b.at(8, 12)) && link.high == at.cell(b.at(12, 12, 1)); }));
+        SKY_REQUIRE(there->pitchedRoofs().roofs().size() == 1);
+        const PitchedRoof& roof = there->pitchedRoofs().roofs().front();
+        CHECK(roof.wanted() == 5);
+        CHECK(!roof.wants(at.cell(b.at(11, 6, 1))));
+        CHECK(roof.wants(at.cell(b.at(9, 6, 1))));
+        float upX = 1.0f;
+        float upY = 0.0f;
+        at.way(upX, upY);
+        const PitchedRoofShape shape = there->pitchedRoofs().shapeAt(at.cell(b.at(10, 7, 1)));
+        CHECK(shape.slopeAlongX == (std::abs(upX) > 0.5f));
+        CHECK((shape.h1 > shape.h0) == (upX + upY > 0.0f));
+        SKY_REQUIRE(look.pitched.size() == 1);
+        CHECK(look.pitched.front().wants(CellPos{at.cell(b.at(9, 6)).x - landed.cell.x, at.cell(b.at(9, 6)).y - landed.cell.y, 1}));
+        CHECK(there->plants().defAt(at.cell(pot)) == skyDefs()->idOf("Things", "Plant_Rice"));
+        CHECK(there->zones().zoneAt(at.cell(b.at(10, 6))) != kNoZone);
+        for (const auto [e, holes, pos] : now.view<const BuildingHoles, const Position>().each()) {
+            (void)e;
+            float hx = static_cast<float>(b.at(14, 11).x) + 0.25f;
+            float hy = static_cast<float>(b.at(14, 11).y) + 0.5f;
+            at.point(hx, hy);
+            CHECK(holes.hits.front().x == doctest::Approx(hx));
+            CHECK(holes.hits.front().y == doctest::Approx(hy));
+            CHECK(std::abs(pos.x - hx) < 0.6f);
+        }
+        SKY_REQUIRE(there->aircraft().all().size() == 1);
+        CHECK(there->aircraft().all().front().yaw == doctest::Approx(yaw + static_cast<float>(turns) * 1.5707963f));
+        CHECK(skySameAfterLoad(sim, 20));
+
+        // It flies again from where it stands.
+        if (turns == 1) {
+            there->skyhull().setReadyAt(landed.thing, 0);
+            there->skyhull().touch();
+            skyLaunch(sim, landed.thing, tile, sim.world()->startTile());
+            sim.step();
+            SKY_REQUIRE(sim.skyhullFlights().size() == 1);
+            CHECK(sim.skyhullFlights().front().turns == 0);
+        }
+    }
+}
+
 TEST_CASE("Skyhull: its commands read back from a replay line") {
     SkyhullCommand c;
     c.action = "spot";
@@ -667,9 +906,20 @@ TEST_CASE("Skyhull: the biggest hull there is lifts off and lands without a stal
     SKY_REQUIRE(packHull(sim, cells, {}, true, -1001, cargo, error));
     const auto t1 = std::chrono::steady_clock::now();
     std::vector<std::pair<Entity, Entity>> ids;
-    SKY_REQUIRE(unpackHull(sim, cargo, 20, 60, {}, ids, error));
+    HullPlacement over;
+    over.toX = 20;
+    over.toY = 60;
+    SKY_REQUIRE(unpackHull(sim, cargo, over, {}, ids, error));
     const auto t2 = std::chrono::steady_clock::now();
     CHECK(sim.things().count() == before);
+    SkyhullPeople nobody;
+    const auto t4 = std::chrono::steady_clock::now();
+    const SkyhullLook look = hullLook(cargo, *skyDefs(), over);
+    const auto t5 = std::chrono::steady_clock::now();
+    CHECK(hullPeople(cargo, skyDefs(), 60, 60, nobody));
+    const auto t6 = std::chrono::steady_clock::now();
+    MESSAGE("looked at in " << std::chrono::duration<double, std::milli>(t5 - t4).count() << " ms (" << look.pieces.size() << " pieces, " << look.roofs.size()
+                            << " roof cells), its people in " << std::chrono::duration<double, std::milli>(t6 - t5).count() << " ms on a thread of their own");
     const double pack = std::chrono::duration<double, std::milli>(t1 - t0).count();
     const double unpack = std::chrono::duration<double, std::milli>(t2 - t1).count();
     const auto t3 = std::chrono::steady_clock::now();
