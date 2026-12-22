@@ -14,7 +14,7 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
   Janissaries (project files, about 1.8 GB): `v4wpke/models/concord` to `Rim3D_Codex\_claude_concord\models`, `v4wpke/suits` to
   `_claude_concord\suits`, `v4wpke/SHA256SUMS.txt` to `_claude_concord`; the robots' pack from `bases` too.
   New art steps: `concord-pack`, `concord-models`, `suit-art`, `concord-art`, `animal-body`, `animal-coat`, `animal-tack`, `district-art`, `animal-wild-prep`, `animal-pet-prep`, `imperial-art`; `animal-art` runs again.
-- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, riding, aircraft, motion, melee, gunrange, jump, roads. By hand: `suits holsters`.
+- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, riding, aircraft, motion, melee, gunrange, jump, roads, suits, holsters.
 - **Merged on purpose:** both events of tame animals coming in stay (farm animals from `eetunu`, stray dogs and cats from here); an animal
   going round an enemy, drinking or watching doesn't fall asleep; the AI-made sphynx cat stays out. Save section `animals` is version 4. Thalassa's tile
   is always the district, even when the town rules would give that settlement one of the town layouts; ruins still show as ruins.

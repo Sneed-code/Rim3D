@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
+#include "CreatorPeople.h"
 #include "HoldDraw.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
@@ -267,6 +268,7 @@ void USmokeTestSubsystem::BuildSuitsPhases()
 				continue;
 			}
 			FSimPawnLooks Looks = Found->looks >= 0 ? USimPawnSubsystem::MakeLooks(Snapshot.looks[static_cast<size_t>(Found->looks)], B->GetDefs().get()) : FSimPawnLooks();
+			Looks = CreatorPeople::DefaultLooks(Kit.bFemale, Looks);  // the creator's body: a suit is only drawn on that kind
 			Looks.bFemale = Kit.bFemale;
 			Looks.Height = Kit.Height;
 			Looks.Stature = 0.0f;

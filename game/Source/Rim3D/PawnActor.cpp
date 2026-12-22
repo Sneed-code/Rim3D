@@ -5409,7 +5409,7 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 	{
 		Share = FMath::Lerp(static_cast<double>(Before->climbShare), Share, static_cast<double>(Bridge.GetBlendAlpha()));
 	}
-	const double Height = bHasLooks ? Looks.Height : 1.0;
+	const double Height = GetBodyScale();
 	const double Length = Main->GetPlayLength();
 	const double ClipStart = (bOn ? Set->OnFrom : Set->OffFrom) * Length;
 	const double ClipEnd = (bOn ? Set->OnTo : Set->OffTo) * Length;
@@ -5799,7 +5799,7 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	}
 	if (Anchor != colony::MotionAnchor::Feet && MotionSeatCm > 0.0f)
 	{
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const float Height = GetBodyScale();
 		if (bPose)
 		{
 			MoveLoopFull.Z = MotionSeatCm;  // these poses lie on a floor
