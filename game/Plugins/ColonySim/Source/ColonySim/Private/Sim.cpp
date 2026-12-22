@@ -2956,7 +2956,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 }
             }
         }
-    } else if (const auto* schedule = std::get_if<SetScheduleCommand>(&command)) {
+    }
+    // A command is one kind only, so a second chain runs just the same (MSVC's limit on nested else-ifs again).
+    if (const auto* schedule = std::get_if<SetScheduleCommand>(&command)) {
         if (!jobs_->setSchedule(schedule->pawn, schedule->hour, schedule->kind, error)) {
             commandFailed(id, error);
         } else {
