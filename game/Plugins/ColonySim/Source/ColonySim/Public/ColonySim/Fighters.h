@@ -106,6 +106,15 @@ struct Suicide {
     bool fired = false;  // it has gone off (so its death doesn't set it off again)
 };
 
+// How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
+inline constexpr int kGoalSlack = 3;
+
+// True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
+// edge, and in a crowd the later ones stop that far short of it.
+inline bool atMapEdge(CellPos c, int width, int height) {
+    return c.x <= kGoalSlack || c.y <= kGoalSlack || c.x >= width - 1 - kGoalSlack || c.y >= height - 1 - kGoalSlack;
+}
+
 // On a pawn that fights instead of working: a drafted colonist, a colonist the colony alarm called
 // up, or every pawn of another faction. The job system leaves it alone. Every field is saved.
 struct Fighter {
