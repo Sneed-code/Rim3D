@@ -65,7 +65,7 @@ im = []
 for i, y in enumerate(yaws):
     a = math.radians(y - 90)
     d = Vector((math.cos(a), math.sin(a), 0.05))
-    cam.location = Vector((0, 0, zz)) + d * 5
+    cam.location = Vector((0, -float(os.environ.get("Q_X", 0)), zz)) + d * 5
     cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
     sc.render.filepath = f"/tmp/q{os.getpid()}_{i}.png"
     bpy.ops.render.render(write_still=True)

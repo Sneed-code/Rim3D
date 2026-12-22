@@ -251,6 +251,8 @@ for part, ax, at in getattr(M, "seams", []):  # skin joints: a groove, and a row
         H[s] += 0.0006 * step(r, 0.0062, 0.0048); C[s] *= (1 - 0.4 * step(np.abs(r - 0.0065), 0.0016, 0.0004))[:, None]; edge[s] = np.maximum(edge[s], 0.40 * step(r, 0.006, 0.004))
 # stencils
 for text, part, at, face, size in getattr(M, "decals", []):
+    if part not in M.parts:  # this sheet holds only some of the machine's parts
+        continue
     pid = list(M.parts).index(part) + 1
     F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 160)
     bb = F.getbbox(text); im = Image.new("L", (bb[2] + 40, bb[3] + 40)); ImageDraw.Draw(im).text((20, 10), text, 255, font=F); im = np.asarray(im) / 255.0
@@ -292,6 +294,19 @@ def wear(chips, dirt, seed=0):
     if "patina" in pal:
         t = np.clip(0.9 * step(1 - ao, 0.18, 0.75) + 0.8 * step(crev, 0.12, 0.7) + 0.45 * step(low * 0.5 + im13 * 0.8, 0.45, 0.9), 0, 0.85) * (mt == kit.MI["brass"]) * (1 - 0.7 * e)
         C = mix(C, C * lin(np.array(pal["patina"], np.float32) / 255), t); Ro = np.clip(Ro + 0.22 * t, 0, 1)
+    # a campaign's wear (M.grit): paint flaked off in islands with a burnt rim, brown stain, runs down from every ledge
+    gr_ = getattr(M, "grit", 0)
+    if gr_:
+        run = nd.map_coordinates(np.random.default_rng(55 + seed).random((64, 64, 64)).astype(np.float32), ((P / (0.011, 0.011, 0.15) + 70) % 64).T, order=1, mode="grid-wrap")
+        isl = 0.46 * noise(0.030, seed=21 + seed) + 0.24 * noise(0.008, seed=22) + 0.16 * noise(0.0035, seed=23) + 0.26 * e + 0.16 * low + 0.05 * grit.clip(-2, 2)
+        cut_ = 0.735 - 0.055 * gr_
+        fl, rim = step(isl, cut_, cut_ + 0.010) * paint, step(isl, cut_ - 0.030, cut_) * paint
+        C = mix(C, C * 0.45 + 0.004, rim * 0.6); C = mix(C, lin(np.array([58, 53, 49], np.float32) / 255)[None] * (0.6 + 0.8 * fine)[:, None], fl)
+        Me = mix(Me, np.full_like(Me, 0.8), fl); Ro = mix(Ro, 0.50 + 0.12 * fine, fl); H -= fl * 0.00022
+        stain = step(0.55 * low + 0.45 * midn, 0.38, 0.72) * 0.42 + step(run * 0.75 + 0.35 * low, 0.62, 0.92) * (1 - up) * 0.62
+        soft = np.clip(stain * gr_ * (0.35 + 0.65 * np.maximum(paint, (mt == kit.MI["fabric"]) * 0.9)), 0, 0.85)
+        C = mix(C, C * lin(np.array([176, 142, 104], np.float32) / 255), soft); Ro = np.clip(Ro + 0.12 * soft, 0, 1)
+        C *= (1 - (0.40 * step(crev, 0.10, 0.55) + 0.22 * step(1 - ao, 0.25, 0.8)) * np.where(mt == kit.MI["mesh"], 0.3, 1))[:, None].clip(0.15, 1)
     # grease and handling on the paint
     Ro = np.clip(Ro + 0.16 * (im7 - im7.mean()) + 0.10 * (im13 - im13.mean()), 0.05, 1)
     # dirt: corners, streaks down the sides, dust on top, mud low down
@@ -303,7 +318,13 @@ def wear(chips, dirt, seed=0):
     d += 0.55 * step(leak, 0.25, 0.9) * (1 - up) * step(midn, 0.3, 0.7)
     d += up * (0.22 + 0.30 * im13)
     d += step(z, M.info_mud, 0.0) * (0.55 + 0.6 * step(low * 0.5 + midn * 0.5, 0.35, 0.62)) if getattr(M, "info_mud", 0) else 0
-    d = np.clip(d * dirt * (0.75 + 0.5 * midn), 0, 0.94) * np.where(clean, 0.12, 1)
+    d = np.clip(d * dirt * (0.75 + 0.5 * midn), 0, 0.94) * np.where(clean, 0.12, 1) * np.where(mt == kit.MI["mesh"], 0.10, 1)
+    if getattr(M, "grit", 0):  # cloth: sun-faded folds, dark sweat and oil, hems stiff with mud
+        cl_ = (mt == kit.MI["fabric"]) | (mt == kit.MI["mesh"])
+        blot = step(0.6 * noise(0.075, seed=31) + 0.4 * noise(0.020, seed=32), 0.44, 0.62)
+        C = np.where(cl_[:, None], C * (0.62 + 0.62 * (1 - blot))[:, None], C)
+        hem = step(z + 0.10 * (blot - 0.5) + 0.10 * (midn - 0.5), 0.80, 0.42) * cl_
+        d = np.clip(d + hem * 0.55 * (0.5 + 0.7 * blot), 0, 0.92)
     C = mix(C, soil, d); Ro = mix(Ro, np.full_like(Ro, 0.88), d); Me = mix(Me, np.zeros_like(Me), d); H += d * 0.00012 * (0.5 + fine)
     return C, Ro, Me, H
 def sheet(a, fill=0.0):

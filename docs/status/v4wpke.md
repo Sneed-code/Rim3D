@@ -2,15 +2,24 @@
 
 Branch `claude/project-thread-v4wpke`, on top of the guard robots (tzogm3, which holds hiry0r). Cloud only, no PR until the line is clear.
 
-**Done (22 Dec):** first janissary (armour, helmet, draped cape and coat), long rifle, sabre and scabbard, and the first city robot
-(Robot_Warden: Akrite's part names and jobs, so the guard robot code can drive it). All modelled and painted by script in `tools/imperial/`,
-shown to sneed at eye level. Finished models and pictures: project files `v4wpke/`.
+**Style (sneed, 22 Dec, five pictures):** heavy worn ivory plate, crimson cloth, gold trim, navy under-parts, lots of grit. Armour any pawn
+can wear, not a person. No crowns: the emblem is the ship's orbit star. The first style (blue capes, `janissary.py`, `weapons.py`) is dropped.
 
-**Not done:** sneed's verdict; other ranks, the women's fit, more weapons, robots and drones; lower-detail versions (the armour is 314k
-triangles); export as worn garments; defs, factions, damage, sounds, tests, `naming.md` rows, art steps. Nothing has been in Unreal.
+**Done:** city guard suit and cataphract suit, each as separate pieces in four sheets (helmet, torso, limbs, cloth), with carbine, sabre and
+scabbard, rotary cannon; posed on the game's body and shown to sneed side by side with the pictures. Shapes for four more elite helmets
+(`IMP_HEAD`) and six more weapons (`elite_arms.py`). Owner-locked guns in the sim (`docs/design/biocode.md`).
 
-**How to remake:** `body.py` dumps the game's body to an npz, `drape.py` hangs the cloth, `run_paint.sh <work> [armour helmet LongRifle Kilij
-Scabbard warden]` paints, `dress.py <shots.json>` poses and photographs. Scans come from ambientCG (names in the palettes).
+**What the bulky suit breaks (read from the code, not tried in the game):** the wearer is 1.09 times larger plus a 5.5 cm sole: 2.02 m on a
+1.80 m pawn, about 1 m over the shoulders. Doors are 2.2 m high and one cell wide, so the tallest pawns touch the lintel. `parts.json`
+beside each model holds the numbers (`worn`: scale, sole, arm and leg offsets). Needed on the Unreal side: body scale and sole lift from
+the worn suit, hands 1.22 times larger, wider grips, the body hidden under the suit, no quad bike.
 
-**Shared change:** `tools/robots/paint.py` now bakes all parts as one joined object (the part-number pass on the armour fell from 135 s to a few
-seconds), can leave tarnish in gold (`patina`), and takes `edge_reach` so thin plates aren't treated as all edge and chipped bare.
+**Not done:** janissary kinds of picture 2, women's fit, Warden robot in the new look, lower-detail versions (a suit is about 450k
+triangles), export as worn garments, damage, sounds, factions, `naming.md` rows, art steps. Nothing has been in Unreal.
+
+**How to remake:** `tools/imperial/run_paint.sh <work> Guard_torso Cataphract_helmetBlade Carbine CoilRifle ...` paints (two 4K pieces at a
+time at most, memory), `dress.py <shots.json>` poses and photographs, `quick.py` gives a fast look at a shape. `relief.py` is the toolkit
+(worn plates with trim, panel lines, rivets, dents). Scans come from ambientCG. Finished models: project files `v4wpke/models/legion`.
+
+**Shared change:** `tools/robots/paint.py` bakes all parts as one object, can leave tarnish in gold (`patina`), takes `edge_reach` so thin
+plates aren't chipped bare, and `grit` for flaked paint, stains and runs.

@@ -75,6 +75,13 @@ struct EquippedBy {
     Entity pawn = kNoEntity;
 };
 
+// On an owner-locked weapon (RimWorld's biocoding, docs/design/biocode.md): the only pawn that can hold it. A weapon
+// whose def says `biocoded` locks to the first pawn that takes it in hand, for good. When the owner is gone altogether
+// (no body left), `owner` is kNoEntity or a stale entity and nobody can use it again.
+struct Biocode {
+    Entity owner = kNoEntity;
+};
+
 // A pawn's trigger: a shot it was ordered to fire, then the gun's cooldown. Added the first time
 // a pawn shoots and kept.
 enum class ShotPhase : uint8_t {
@@ -434,6 +441,8 @@ public:
     // The item may be on the map (it is picked up) or not. False, changing nothing, if the pawn
     // has no body, is dead, or the item is neither a gun nor apparel, or is someone else's.
     bool equip(Entity pawn, Entity item, std::string* why = nullptr);
+    // Whether the pawn may hold the weapon: anyone, unless it is locked to someone else (docs/design/biocode.md).
+    bool biocodeAllows(Entity pawn, Entity item) const;
     // Takes one worn piece (or a carried weapon) off and puts it on the ground where the pawn stands.
     // False if the pawn doesn't have it.
     bool unequip(Entity pawn, Entity item);
@@ -765,6 +774,7 @@ public:
     bool dualWieldAllowed() const { return dualWieldAllowed_; }
 
 private:
+    void biocodeTo(Entity pawn, Entity item);  // locks a `biocoded` weapon without an owner to the pawn
     bool recoveryTurnLock_ = true;  // the player's setting (not saved: Unreal sends it again after a load)
     bool dualWieldAllowed_ = false;
     // Hurts the plant in a ground cell by `damage`; if that kills it, says so with a PlantRemoved "broken" (a tree with the

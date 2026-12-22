@@ -62,6 +62,14 @@ def fingers(rig, curl):
     return out
 
 
+HAND = [1.0]  # a bulky suit's gauntlets
+OFF = {}  # bones a bulky suit moves outward, in Blender's frame, metres
+
+
+def SC(rig):
+    return 1 / rig.matrix_world.to_scale().x
+
+
 def apply_pose(rig, deltas, curl):
     w = rig.matrix_world.to_quaternion().to_matrix().to_4x4()
     wi = w.inverted()
@@ -74,7 +82,9 @@ def apply_pose(rig, deltas, curl):
         want = carried
         if b.name in deltas:
             want = wi @ deltas[b.name] @ w @ rest.to_quaternion().to_matrix().to_4x4()
-            want.translation = carried.translation
+            want.translation = carried.translation + wi.to_3x3() @ OFF.get(b.name, Vector()) * SC(rig)
+            if b.name[:5] == "hand_":
+                want = want @ Matrix.Scale(HAND[0], 4)
         elif b.name in fb:
             s = b.name[-1]
             idx, pk = rig.data.bones["index_01_" + s], rig.data.bones["pinky_01_" + s]
@@ -83,7 +93,7 @@ def apply_pose(rig, deltas, curl):
             chain = posed[b.parent.name] @ b.parent.matrix_local.inverted()
             r_ = chain.to_quaternion().to_matrix().to_4x4() @ local @ rest.to_quaternion().to_matrix().to_4x4()
             r_.translation = carried.translation
-            want = r_
+            want = r_ @ Matrix.Scale(HAND[0], 4)
         posed[b.name] = want
         rig.pose.bones[b.name].matrix_basis = carried.inverted() @ want
 
@@ -103,8 +113,8 @@ def reach(rig, d, s, grip, D, A, pole, palm=.035):
     fr = lambda x, y: Matrix((x, y, x.cross(y))).transposed()
     H = fr(D, A) @ fr(d0, a0).transposed()
     pn = A.cross(D) * (1 if s == "r" else -1)
-    wrist = grip - D * ((W("middle_01_" + s) - W("hand_" + s)).length * .85) - pn * palm
-    sh, l1, l2 = W("upperarm_" + s), (W("lowerarm_" + s) - W("upperarm_" + s)), (W("hand_" + s) - W("lowerarm_" + s))
+    wrist = grip - D * ((W("middle_01_" + s) - W("hand_" + s)).length * .85 * HAND[0]) - pn * palm * HAND[0]
+    sh, l1, l2 = W("upperarm_" + s) + OFF.get("upperarm_" + s, Vector()), (W("lowerarm_" + s) - W("upperarm_" + s)), (W("hand_" + s) - W("lowerarm_" + s))
     v = wrist - sh
     L = min(v.length, (l1.length + l2.length) * .995)
     if v.length > L:
@@ -212,7 +222,7 @@ def weights_from_body(o, npz, mode, k):
         z = p[:, 2]
         t = np.clip((hip + .04 - z) / (hip - knee), 0, 1)
         side = 1 / (1 + np.exp(-p[:, 1] * 22))
-        legs = {"cape": .45, "skirt": .45, "tabard": .45}[mode] * t
+        legs = {"tabard": .30, "stole": .30}.get(mode, .45) * t
         up = np.clip((z - hip - .03) / .32, 0, 1)
         w[:, ix("spine_03")] = up
         w[:, ix("pelvis")] = 1 - up
@@ -244,16 +254,18 @@ def part_info():
 
 def wear(rig, npz):
     out = []
-    for q in ("armour", "helmet"):
+    for q in J.get("sets") or ("armour", "helmet"):
         f = os.path.join(J["out"], q)
         g = [x for x in os.listdir(f) if x.endswith(".glb")][0]
+        PI = json.load(open(os.path.join(f, "parts.json"))) if os.path.exists(os.path.join(f, "parts.json")) else None
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(f, g))
         for o in set(bpy.data.objects) - before:
             if o.type != "MESH":
                 continue
             n = o.name.split(".")[0]
-            i = INFO[n]
+            i = dict(bone=None, bone2=None, cloth=None, skin=0, share=0)
+            i.update(PI["parts"][n] if PI else INFO[n])
             wm = o.matrix_world.copy()
             o.parent = None
             o.data.transform(wm)
@@ -309,6 +321,14 @@ def frame_from(p, fwd, up):
 
 
 def figure(q):
+    if q.get("suit"):
+        J["sets"] = [f"{q['suit']}_{x}" for x in ("helmet" + q.get("head", ""), "torso", "limbs", "cloth")]
+        W_ = json.load(open(os.path.join(J["out"], J["sets"][1], "parts.json")))["worn"]
+        for s, g in (("l", 1), ("r", -1)):
+            OFF["upperarm_" + s] = TURN.to_3x3() @ Vector((0, g * W_["arm"], 0))
+            OFF["thigh_" + s] = TURN.to_3x3() @ Vector((0, g * W_["leg"], 0))
+        HAND[0] = 1.22 if q["suit"] == "Cataphract" else 1.05
+        q["_scale"], q["_sole"] = W_["scale"], W_["sole"]
     rig, parts = load_body()
     npz = np.load(J["npz"])
     skin = skin_material()
@@ -335,26 +355,41 @@ def figure(q):
     gear = wear(rig, npz)
     d = poses(q.get("pose", "stand"))
     held = []
+    if q.get("hold"):  # both hands on a gun: where the trigger hand is, which way it points, what the other hand takes
+        h = q["hold"]
+        f_, u_ = Vector(h["dir"]).normalized(), Vector(h.get("up", (0, 0, 1)))
+        u_ = (u_ - f_ * u_.dot(f_)).normalized()
+        l_ = u_.cross(f_)
+        at = Vector(h["at"])
+        k_ = h.get("size", 1)
+        held.append((h["item"], frame_from(at, f_, u_) @ Matrix.Scale(k_, 4)))
+        v3 = lambda v: f_ * v[0] + l_ * v[1] + u_ * v[2]
+        for s, k in (("r", h["r"]), ("l", h["l"])):  # palm place, knuckles, index side, in the gun's own axes
+            reach(rig, d, s, at + v3(k["at"]) * k_, v3(k["d"]), v3(k["a"]), k.get("pole", (-.5, -.8 if s == "r" else .8, -.5)), k.get("palm", .035))
     if q.get("rifle") == "ground":  # on its butt by the right foot, muzzle up, the hand round the fore-end
         foot = Vector((.17, -.43, 0))
         up = Vector((.02, -.05, 1)).normalized()
         reach(rig, d, "r", foot + up * q.get("height", 1.08), (.86, .42, -.10), up, (-.35, -.8, -.4))
         held.append(("LongRifle", frame_from(foot + up * .418, up, (-.55, -.85, 0))))
     if q.get("sabre") == "belt":  # hilt forward, the palm resting on the pommel
-        p, f = Vector((.150, .235, .985)), Vector((-.70, .12, -.70)).normalized()
+        p, f = Vector(q.get("hip", (.150, .235, .985))), Vector(q.get("hang", (-.70, .12, -.70))).normalized()
         m = frame_from(p, f, (.70, .10, -.70))
         D = Vector((.45, -.60, -.45))
         D = (D - f * D.dot(f)).normalized()
-        reach(rig, d, "l", p - f * .075, D, f.cross(D), (-.5, .85, -.1), .022)
-        held += [("Scabbard", m), ("Kilij", m)]
+        if q.get("rest", 1):
+            reach(rig, d, "l", p - f * .075, D, f.cross(D), (-.5, .85, -.1), .022)
+        held += [(n, m) for n in q.get("side", ("Scabbard", "Kilij"))]
     apply_pose(rig, d, q.get("curl", {}))
     bpy.context.view_layer.update()
     P = Matrix.Translation(TURN @ Vector(q.get("at", (0, 0, 0)))) @ Matrix.Rotation(math.radians(q.get("yaw", 0)), 4, "Z")
-    P = P @ Matrix.Translation((0, 0, .010))
+    P = P @ Matrix.Translation((0, 0, q.get("_sole", .010) * q.get("_scale", 1))) @ Matrix.Scale(q.get("_scale", 1), 4)
     for n, m in held:
         item(n, P @ m)
+    if q.get("suit"):
+        parts = {"body": b}
+        b.hide_render = True
     hide = [o for o in bpy.data.objects if o.parent == rig]
-    bake([b] + [o for k, o in parts.items() if k != "body"] + gear, P)
+    bake(([b] if not q.get("suit") else []) + [o for k, o in parts.items() if k != "body"] + gear, P)
     for o in hide + [rig]:
         bpy.data.objects.remove(o)
     print("DRESSED", {n: tuple(round(c, 3) for c in bone_) for n, bone_ in ()}, flush=True)
@@ -424,8 +459,27 @@ def plane(asset, tile, size, m):
     o.data.materials.append(mt)
 
 
+def studio(S):
+    """The pictures' own pale room: a grey sweep, one big soft key, a cool rim."""
+    sc = bpy.context.scene
+    m = bpy.data.materials.new("sweep")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.56, .56, .55, 1)
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .75
+    pr = [(6 , 0)] + [(-3 - 2.2 * math.sin(a), 2.2 - 2.2 * math.cos(a)) for a in np.linspace(0, math.pi / 2, 14)] + [(-5.2, 9)]
+    v = [tuple(TURN @ Vector((x, y, z))) for x, z in pr for y in (-14, 14)]
+    me = bpy.data.meshes.new("s")
+    me.from_pydata(v, [], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(pr) - 1)])
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.materials.append(m)
+    sc.collection.objects.link(bpy.data.objects.new("s", me))
+    S["floor"] = False
+
+
 def setting(S):
     sc = bpy.context.scene
+    if S.get("studio"):
+        studio(S)
     w = bpy.data.worlds.new("w")
     sc.world = w
     w.use_nodes = True
@@ -436,7 +490,12 @@ def setting(S):
     nt.links.new(tc.outputs["Generated"], mp.inputs[0])
     mp.inputs["Rotation"].default_value[2] = math.radians(S.get("skyturn", 0))
     nt.links.new(mp.outputs[0], env.inputs[0])
-    nt.links.new(env.outputs[0], nt.nodes["Background"].inputs[0])
+    if S.get("studio"):
+        bw = nt.nodes.new("ShaderNodeRGBToBW")  # neutral light: the room must not tint the paint
+        nt.links.new(env.outputs[0], bw.inputs[0])
+        nt.links.new(bw.outputs[0], nt.nodes["Background"].inputs[0])
+    else:
+        nt.links.new(env.outputs[0], nt.nodes["Background"].inputs[0])
     nt.nodes["Background"].inputs[1].default_value = S.get("skypower", 1.0)
     if S.get("floor", True):
         plane(S.get("ground", "PavingStones128"), S.get("paving", 2.0), 60, Matrix())
