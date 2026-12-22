@@ -1063,6 +1063,12 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		float TorsoBulk = 0.0f;
 		float HipBulk = 0.0f;
 		HolsterBulk(*Defs, Bridge->GetCurrentSnapshot(), View, TorsoBulk, HipBulk);
+		if (Actor.IsSuitDrawn())
+		{
+			// A whole suit: over its back pack, and out past its hips' plates and skirts.
+			TorsoBulk = FMath::Max(TorsoBulk, Actor.GetSuitBackCm());
+			HipBulk = FMath::Max(HipBulk, 5.0f + 100.0f * Actor.GetSuitBody().leg);
+		}
 		bHolsterBody = WeaponHolster::MeasureBody(*Mesh, Actor.GetActorForwardVector(), Actor.GetLooks().Weight, TorsoBulk, HipBulk, HolsterBody);
 	}
 	// A slung shield lies on the back first: long weapons go over it.

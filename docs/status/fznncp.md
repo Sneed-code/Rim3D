@@ -36,6 +36,17 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 15. A wall counted as being outside, so people went into a house at 498 C to mend its walls or beat them out (27 more dead).
 16. Somebody hungry who ran for shelter was let off at the first corner, saw the enemy again and ran again, in and out of one
    door all day. They run on until they are there.
+17. Ash or rubble that fell in the first step after a load didn't know its age, so the loaded game drifted off from the first.
+18. Fighters (drafted, defending, raiders) and animals that caught fire stood in the flames and carried on until they burned to
+   death: the biggest killer in the last runs. RimWorld puts fire before drafting; now they run about until it is out.
+19. When a burning house lost a wall, the rooms got new numbers half way through the fire's turn, and the heat of that house set
+   a cool house next door alight. (It also made a loaded game drift off.)
+20. People frozen in a cryptosleep casket (or any pod) still sobered up, went through withdrawal and had moods. All of it stands
+   still now, as in RimWorld.
+21. Two foals that set off after their mother in the same second asked for their ways in another order after a load, so the
+   loaded game drifted off.
+22. Doctors walked one after another to people lying beside an insect brood 250 m from home, and were mauled too: 60 of 100 people died
+   in five days. As in RimWorld nobody goes to the downed by themselves with an enemy (or a brood mound) within 40 m; an order still works.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

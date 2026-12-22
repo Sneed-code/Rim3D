@@ -562,3 +562,50 @@ TEST_CASE("looks: a pawn's look in the snapshot stays equal until something abou
     look.eyes.b += 0.25f;
     CHECK(!(look == before.looks.front()));
 }
+TEST_CASE("looks: a bulky suit makes its wearer larger, still under a door, and taking it off gives the body back") {
+    auto defs = looksTestDefs();
+    const Def* bulky = defs->find("Things", "Apparel_ConcordCataphractArmor");
+    const Def* thin = defs->find("Things", "Apparel_ConcordGuardArmor");
+    const Def* shirt = defs->find("Things", "Apparel_TShirt");
+    CHECK(bulky != nullptr);
+    CHECK(thin != nullptr);
+    CHECK(shirt != nullptr);
+    if (bulky == nullptr || thin == nullptr || shirt == nullptr) {
+        return;
+    }
+    const SuitBody suit = suitBodyOf(*bulky);
+    CHECK(suit.changes());
+    CHECK(suit.scale == doctest::Approx(1.09f));
+    CHECK(suit.armLength == doctest::Approx(1.13f));
+    CHECK(suit.hand > 1.2f);
+    CHECK_FALSE(suitBodyOf(*shirt).changes());
+    CHECK(suitBodyOf(*thin).scale == doctest::Approx(1.0f));
+    CHECK(suitBodyOf(*thin).changes());
+
+    // Every height a pawn can have (LooksRules heightFemale, heightMale, hulkHeightBonus): larger in the suit, and sole,
+    // body and helmet fit a 2.2 m door and a bed.
+    for (float height = 0.88f; height <= 1.095f; height += 0.01f) {
+        const float standing = suitScaleFor(*defs, height, suit, SuitPlace::Standing);
+        const float lying = suitScaleFor(*defs, height, suit, SuitPlace::Lying);
+        CHECK(standing > 1.03f);
+        CHECK(standing <= suit.scale + 1e-4f);
+        CHECK((1.80f * height + 0.03f + suit.sole) * standing <= 2.17f);
+        CHECK(lying >= 1.0f);
+        CHECK((1.80f * height + 0.03f) * lying <= 2.06f);
+        CHECK(suitScaleFor(*defs, height, suit, SuitPlace::Seated) == 1.0f);
+        CHECK(suitScaleFor(*defs, height, suitBodyOf(*thin), SuitPlace::Standing) == 1.0f);
+    }
+    // The average man gets the whole of it.
+    CHECK(suitScaleFor(*defs, 1.0f, suit, SuitPlace::Standing) == doctest::Approx(1.09f));
+
+    // It grows into the suit over a moment and, the suit taken off, goes back to exactly its own body.
+    const SuitBody bare;
+    CHECK(suitBodyToward(bare, suit, 0.5f).arm == doctest::Approx(0.5f * suit.arm));
+    CHECK(suitBodyToward(bare, suit, 7.0f).scale == doctest::Approx(suit.scale));
+    SuitBody body;
+    for (int step = 0; step < 60; ++step) body = suitBodyToward(body, suit, 0.2f);
+    CHECK(body.scale == suit.scale);
+    CHECK(body.armLength == suit.armLength);
+    for (int step = 0; step < 60; ++step) body = suitBodyToward(body, bare, 0.2f);
+    CHECK_FALSE(body.changes());
+}

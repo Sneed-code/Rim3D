@@ -142,6 +142,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHolstersPhases();
 	}
+	else if (TestName == TEXT("suits"))
+	{
+		BuildSuitsPhases();
+	}
 	else if (TestName == TEXT("compare"))
 	{
 		BuildComparePhases();

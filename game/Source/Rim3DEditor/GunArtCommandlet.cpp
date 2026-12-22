@@ -855,6 +855,15 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			}
 			Meshes[0]->PostEditChange();
 		}
+		else if (bool bGunNanite = false; Art->TryGetBoolField(TEXT("nanite"), bGunNanite) && bGunNanite)
+		{
+			// A weapon modelled down to its screws (the Concord's arms): many carried at once must stay cheap.
+			for (UStaticMesh* Mesh : Meshes)
+			{
+				Mesh->NaniteSettings.bEnabled = true;
+				Mesh->PostEditChange();
+			}
+		}
 		for (UStaticMesh* Mesh : Meshes)
 		{
 			const FBox Box = Mesh->GetBoundingBox();
