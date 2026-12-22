@@ -179,6 +179,7 @@
       "RepairBuilding": "Wrench",
       "RemoveFloor": "Chisel",
       "Earthworks": "Shovel",
+      "GraveWork": "Shovel",
       "SowCrop": "SowingBag",
       "HarvestPlant": "Sickle",
       "CutPlant": "Sickle",

@@ -3,6 +3,7 @@
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
@@ -115,6 +116,8 @@ bool JobSystem::handsOnInReach(Entity pawn, const Job& job) const {
             return true;  // gone: the fail check says so
         }
         rect = s->rect();
+    } else if (job.type == JobType::GraveWork && things_.spawned(job.thing)) {
+        rect = reg.get<Footprint>(job.thing).rect();
     }
     return handsReach(at.x, at.y, at.level, rect);
 }
@@ -192,6 +195,17 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
                        static_cast<int>(reg.get<Bed>(thing).owners.size()) >=
                            std::max(1, static_cast<int>(defs_.get(reg.get<Thing>(thing).def).integer("building.sleepingSlots", 1)))) {
                 plan.error = "that bed is someone else's";
+            }
+            return plan;
+        }
+        if (const GraveTask digging = burials_ != nullptr ? burials_->task(thing) : GraveTask::None; digging != GraveTask::None) {
+            plan.kind = HandsOnKind::Grave;
+            plan.label = digging == GraveTask::Fill ? "fill in the grave" : digging == GraveTask::DigUp ? "dig up the grave" : "light the pyre";
+            plan.inReach = handsReach(at.x, at.y, at.level, reg.get<Footprint>(thing).rect());
+            if (carries) {
+                plan.error = "your hands are full";
+            } else if (reservedByOther(JobTarget{thing, CellPos{}}, pawn)) {
+                plan.error = "another colonist is at it";
             }
             return plan;
         }
@@ -326,6 +340,11 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
             job.thing = thing;
             job.cell = here;
             break;
+        case HandsOnKind::Grave:
+            job.type = JobType::GraveWork;
+            job.thing = thing;
+            job.cell = here;
+            break;
         case HandsOnKind::Deliver:
             job.type = JobType::DeliverResources;
             job.thing = reg.get<Carrying>(pawn).thing;
@@ -341,7 +360,7 @@ bool JobSystem::handsOn(Entity pawn, Entity thing, CellPos cell, std::string& er
     }
     // Already doing this: nothing to restart (the player pressed again, or the command repeated).
     if (running.type == job.type && running.handsOn != 0 &&
-        (jobIsGather(job.type) ? running.cell == job.cell : (job.type == JobType::BuildFrame ? running.thing == job.thing : running.site == job.site))) {
+        (jobIsGather(job.type) ? running.cell == job.cell : (job.type == JobType::BuildFrame || job.type == JobType::GraveWork ? running.thing == job.thing : running.site == job.site))) {
         return true;
     }
     if (running.type != JobType::None) {

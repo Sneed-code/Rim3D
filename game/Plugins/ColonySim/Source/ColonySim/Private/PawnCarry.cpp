@@ -76,8 +76,8 @@ bool PawnCarrier::canCarry(Entity pawn, Entity target, std::string& error) const
         error = "machines aren't carried: take the core out with the interact key";
         return false;
     }
-    if (!health.downed || health.dead) {
-        error = "only a downed person can be carried";
+    if (!health.downed && !health.dead) {
+        error = "only a downed or dead person can be carried";
         return false;
     }
     const Thing* thing = reg.try_get<Thing>(target);
@@ -250,7 +250,8 @@ bool PawnCarrier::putDown(Entity pawn, std::string& error) {
         return false;
     }
     CellPos slot;
-    const Entity bed = bedInReach(pawn, &slot);
+    const Health* carried = reg.valid(c->carried) ? reg.try_get<Health>(c->carried) : nullptr;
+    const Entity bed = carried != nullptr && carried->dead ? kNoEntity : bedInReach(pawn, &slot);
     c->bed = bed;
     c->cell = bed != kNoEntity ? slot : cellOf(reg.get<Position>(pawn));
     c->phase = CarryPhase::Lay;
@@ -327,7 +328,7 @@ Entity PawnCarrier::pickable(Entity pawn) const {
     float bestD = 0.0f;
     std::vector<Entity> near;
     for (const auto [other, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (other != pawn && health.downed && !health.dead && !pawnCarryWreck(things_, reg, other) && pos.level == at.level &&
+        if (other != pawn && (health.downed || health.dead) && !pawnCarryWreck(things_, reg, other) && pos.level == at.level &&
             pawnCarryDist(at, pos) <= rules_.reachM) {
             near.push_back(other);
         }
@@ -338,7 +339,8 @@ Entity PawnCarrier::pickable(Entity pawn) const {
         if (!canCarry(pawn, other, why)) {
             continue;
         }
-        const float d = pawnCarryDist(at, reg.get<Position>(other));
+        // Someone who can still be helped before the dead.
+        const float d = pawnCarryDist(at, reg.get<Position>(other)) + (reg.get<Health>(other).dead ? 1000.0f : 0.0f);
         if (best == kNoEntity || d < bestD) {
             best = other;
             bestD = d;
@@ -402,8 +404,12 @@ void PawnCarrier::step() {
             c.phase = CarryPhase::Carry;
             follow(pawn, c);
         } else {
+            const Entity body = c.carried;
             finishLay(pawn, c);
             drop(pawn);
+            if (bury_ && things_.spawned(body) && reg.get<Health>(body).dead) {
+                bury_(pawn, body);
+            }
         }
     }
 }

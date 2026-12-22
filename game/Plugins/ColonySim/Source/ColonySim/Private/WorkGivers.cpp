@@ -1564,6 +1564,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addEarthWorkGivers(givers);
     addRoofWorkGivers(givers);
     addFacilityWorkGivers(givers);
+    addBurialWorkGivers(givers);
     givers.push_back(std::make_unique<RepairGearGiver>("RepairWeapons", "Weapons"));
     givers.push_back(std::make_unique<RepairGearGiver>("RepairApparel", "Apparel"));
     return givers;

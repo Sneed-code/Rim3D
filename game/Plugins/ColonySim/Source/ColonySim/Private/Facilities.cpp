@@ -3,6 +3,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -369,6 +370,9 @@ bool Facilities::takes(Entity building, Entity who, std::string* why) const {
         if (!isBody(who)) {
             return no("only the dead go in there");
         }
+        if (links_.burials != nullptr && !links_.burials->takes(building, who, why)) {
+            return false;
+        }
         return num(building, "ownOnly", 0.0) > 0.0 && strangerBody(who) ? no("it is kept for our own dead") : true;
     }
     if (kind == FacilityKind::Cage) {
@@ -400,7 +404,8 @@ Entity Facilities::placeFor(Entity body, Entity hauler, CellPos& stand) const {
     const bool stranger = dead && strangerBody(body);
     if (dead) {
         const LyingDead* lying = reg.try_get<LyingDead>(body);
-        if (lying == nullptr || (stranger && time_.seconds - lying->since < kFacUnburiedDelay)) {
+        if (links_.burials != nullptr ? !links_.burials->readyToBury(body)
+                                      : lying == nullptr || (stranger && time_.seconds - lying->since < kFacUnburiedDelay)) {
             return kNoEntity;
         }
     }
@@ -424,6 +429,9 @@ Entity Facilities::placeFor(Entity body, Entity hauler, CellPos& stand) const {
         if (kind == FacilityKind::Cage || (kind == FacilityKind::Burial && num(b, "ownOnly", 0.0) > 0.0)) {
             score -= 1.0e6f;
         }
+        if (kind == FacilityKind::Burial && links_.burials != nullptr) {
+            score += links_.burials->preference(b, body);
+        }
         if (best == kNoEntity || score < bestScore) {
             best = b;
             bestScore = score;
@@ -441,6 +449,9 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
     const FacilityKind kind = kindOf(building);
     if (holdsPeople(kind) && kind != FacilityKind::Stasis && !loaderPays(building, true, &error)) {
         return false;
+    }
+    if (kind == FacilityKind::Burial && links_.burials != nullptr) {
+        links_.burials->beforeBuried(building, who);
     }
     Facility& f = reg.get<Facility>(building);
     const CellPos cell = things_.spawned(who) ? cellOf(reg.get<Position>(who)) : cellOf(reg.get<Position>(building));
@@ -465,7 +476,8 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
     if (kind == FacilityKind::Burial && num(building, "honour", 0.0) > 0.0 && links_.mood != nullptr && links_.social != nullptr) {
         std::vector<Entity> mourners;
         for (const Entity p : reg.view<const Worker, const Position>()) {
-            if (p != who && isPerson(p) && !isBody(p) && (links_.social->mates(p, who) || links_.social->friends(p, who))) {
+            if (p != who && isPerson(p) && !isBody(p) &&
+                (links_.burials != nullptr ? links_.burials->misses(p, who) : links_.social->mates(p, who) || links_.social->friends(p, who))) {
                 mourners.push_back(p);
             }
         }
@@ -479,6 +491,12 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
     }
     if (kind == FacilityKind::Burial) {
         note(building, who, nameOf(who) + " was laid to rest.");
+        if (links_.burials != nullptr) {
+            links_.burials->buried(building, who);
+            if (!reg.valid(who)) {
+                f.held = kNoEntity;  // a mass grave or pyre keeps only the name
+            }
+        }
     }
     return true;
 }
@@ -527,6 +545,9 @@ bool Facilities::takeOut(Entity building, std::string& error) {
 
 bool Facilities::friendUnburied(Entity pawn) const {
     const entt::registry& reg = things_.registry();
+    if (links_.burials != nullptr) {
+        return isPerson(pawn) && links_.burials->friendUnburied(pawn);  // who cared was written down at the death
+    }
     if (links_.social == nullptr || !isPerson(pawn)) {
         return false;
     }
@@ -730,6 +751,9 @@ Entity Facilities::superchargerFor(Entity pawn, CellPos& stand) const {
 bool Facilities::command(Entity building, const std::string& action, Entity pawn, std::string& error) {
     entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
+    if (links_.burials != nullptr && things_.spawned(building) && (kind == FacilityKind::Burial || isBody(building))) {
+        return links_.burials->command(building, action, pawn, error);
+    }
     if (kind == FacilityKind::None || !things_.spawned(building)) {
         error = "that building has nothing to order";
         return false;
@@ -836,7 +860,8 @@ bool Facilities::recreationAllowed(Entity building, Entity pawn) const {
     const entt::registry& reg = things_.registry();
     switch (kindOf(building)) {
         case FacilityKind::Burial:
-            return reg.get<Facility>(building).held != kNoEntity;  // an empty grave is nothing to visit
+            return links_.burials != nullptr ? links_.burials->worthVisiting(building, pawn)
+                                             : reg.get<Facility>(building).held != kNoEntity;  // an empty grave is nothing to visit
         case FacilityKind::Focus:
             return num(building, "relics", 0.0) <= 0.0 || !reg.get<Facility>(building).mode.empty();
         case FacilityKind::SmokePot: {
@@ -871,6 +896,8 @@ void Facilities::recreated(Entity building, Entity pawn, bool starting) {
         const DefId drug = defs_.idOf("Things", defs_.get(reg.get<Thing>(building).def).text("facility.drug", "SmokeleafJoint"));
         jobs_.fuel().use(building, static_cast<float>(num(building, "leaves", 4.0)));
         links_.drugs->takeDose(pawn, drug, time_.seconds);
+    } else if (kind == FacilityKind::Burial && starting && links_.burials != nullptr) {
+        links_.burials->visited(building, pawn);
     } else if (kind == FacilityKind::Focus) {
         if (Attunement* a = reg.try_get<Attunement>(pawn); a != nullptr && time_.tick) {
             a->focus = std::min(1.0f, a->focus + static_cast<float>(num(building, "focusPerDay", 0.5) / kFacDay));
@@ -1715,7 +1742,7 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     const entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
     if (kind == FacilityKind::None) {
-        return out;
+        return links_.burials != nullptr && isBody(building) ? links_.burials->lines(building) : out;
     }
     const Facility& f = reg.get<Facility>(building);
     const FacilitySpec& spec = specOf(reg.get<Thing>(building).def);
@@ -1729,6 +1756,11 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     }
     switch (kind) {
         case FacilityKind::Burial:
+            if (links_.burials != nullptr) {
+                const std::vector<std::string> more = links_.burials->lines(building);
+                out.insert(out.end(), more.begin(), more.end());
+                break;
+            }
             out.push_back(f.held != kNoEntity ? "Here lies " + nameOf(f.held) + "."
                           : num(building, "ownOnly", 0.0) > 0.0 ? "Empty. Kept for our own dead."
                                                                 : "Empty. Haulers bring the dead by themselves.");
@@ -1820,6 +1852,9 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
     std::vector<FacilityAction> out;
     const entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
+    if (links_.burials != nullptr && things_.spawned(building) && (kind == FacilityKind::Burial || isBody(building))) {
+        return links_.burials->actions(building);
+    }
     if (kind == FacilityKind::None) {
         return out;
     }
@@ -1906,6 +1941,9 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
 }
 
 std::vector<Entity> Facilities::candidates(Entity building) const {
+    if (kindOf(building) == FacilityKind::Burial && links_.burials != nullptr) {
+        return links_.burials->candidates(building);
+    }
     std::vector<Entity> out;
     const entt::registry& reg = things_.registry();
     for (const Entity p : reg.view<const Health, const Worker, const Position>()) {

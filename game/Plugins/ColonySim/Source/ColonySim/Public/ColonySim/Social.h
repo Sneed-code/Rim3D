@@ -13,6 +13,7 @@
 namespace colony {
 
 struct GameTime;
+class Burials;
 class HealthSystem;
 class JobSystem;
 class MeleeSystem;
@@ -306,6 +307,8 @@ public:
     bool interact(Entity initiator, Entity recipient, const std::string& interaction, int outcome, std::string& error);
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Told who missed somebody who has just died, before their marriage ends (Burials.h).
+    void setBurials(Burials* burials) { burials_ = burials; }
 
     // One game second, after the job system and before the mood system: makes the components, tells
     // the ones who cared about a death, ends fights, walks the fighters, and rolls the talks.
@@ -402,6 +405,7 @@ private:
     SocialRules rules_;
     Stats stats_;
     std::vector<Event>* events_ = nullptr;
+    Burials* burials_ = nullptr;
     std::vector<Candidate> candidates_;      // scratch
     std::vector<Entity> near_;               // scratch
     int adultWomen_ = 0;                     // this step's colonists of age, for women's romance weights

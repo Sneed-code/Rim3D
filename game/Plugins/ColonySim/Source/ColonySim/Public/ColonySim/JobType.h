@@ -68,6 +68,8 @@ enum class JobType : uint8_t {
     UnloadBag,         // take meat or leather out of the bag and put it in a stockpile (docs/design/hunting.md)
     UseFacility,       // walk to a pod, supercharger, scanner or lectern and use it (docs/design/facilities.md)
     CarryToFacility,   // carry a body to a grave or cage, or a downed person to a pod (docs/design/facilities.md)
+    GraveWork,         // fill a grave in, dig it up, or light a pyre (docs/design/burials.md)
+    Funeral,           // stand at a graveside while the funeral lasts (docs/design/burials.md)
 };
 
 COLONY_API const char* jobTypeName(JobType type);

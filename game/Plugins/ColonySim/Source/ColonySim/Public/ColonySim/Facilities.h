@@ -14,6 +14,7 @@
 
 namespace colony {
 
+class Burials;
 class CombatSystem;
 class DefDatabase;
 class DrugSystem;
@@ -137,6 +138,7 @@ struct FacilityLinks {
     PrisonerSystem* prisoners = nullptr;
     FighterSystem* fighters = nullptr;
     CombatSystem* combat = nullptr;
+    Burials* burials = nullptr;               // graves in full (Burials.h); without it they only hold a body
     std::vector<Event>* events = nullptr;
     std::function<void(Entity)> remakeGenes;      // works a person's genes out again
     std::function<Entity()> leader;               // whom following machines follow
@@ -164,6 +166,7 @@ public:
     bool isBody(Entity pawn) const;        // a dead person (not an animal, not a machine)
     bool isColonist(Entity pawn) const;    // a living person of our own side (slaves too), not a prisoner or visitor
     bool strangerBody(Entity pawn) const;  // of another side, or a prisoner
+    std::string shortName(Entity pawn) const { return nameOf(pawn); }
     // Where a hauler should take this body or helpless person, or kNoEntity; the nearest free place that fits best.
     Entity placeFor(Entity body, Entity hauler, CellPos& stand) const;
     // Whether `building` still takes `who` (a hauler is on the way).
