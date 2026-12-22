@@ -12,7 +12,7 @@ class DefDatabase;
 
 // The guns of a big ship (docs/design/imperial-ship.md): turning, aiming, loading and firing. Everything is in the
 // ship's own frame, in metres: x to port, y from the bow aft, z up. Whoever flies the ship turns world places into
-// it and back. The battery needs no map and no random numbers: the same targets always give the same shots.
+// it and back. Guns, masts, domes and panels can be shot off; the hull itself takes no harm. The battery needs no map and no random numbers: the same targets always give the same shots.
 struct ShipPoint {
     double x = 0.0;
     double y = 0.0;
@@ -79,6 +79,32 @@ struct ShipShot {
     ShipPoint direction;  // length 1
 };
 
+// Something on the outside that can be shot off: first every gun, in the guns' order, then the loose pieces.
+struct ShipPart {
+    std::string piece;  // the model's piece, or the gun kind
+    bool gun = false;   // then its number is the gun's
+    ShipPoint at;
+    double turn[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    double size = 1.0;
+    bool mirror = false;  // x turned round before the rest
+    ShipPoint lo;         // its measured box, in its own frame
+    ShipPoint hi;
+    double maxHealth = 1.0;
+    double health = 1.0;
+    // Half gone: draw it sparking and smoking. Broken: it has come off and falls (Unreal throws it), a gun is out for good.
+    bool sparking() const { return health > 0.0 && health <= maxHealth * 0.5; }
+    bool broken() const { return health <= 0.0; }
+};
+
+// What a shot at the ship met first.
+struct ShipHit {
+    enum class What { Nothing, Hull, Part };
+    What what = What::Nothing;
+    size_t part = 0;
+    bool broke = false;  // this shot took it off
+    ShipPoint at;
+};
+
 class COLONY_API ShipBattery {
 public:
     // Reads the ship from the "Ships" defs. False, with the reason in `error`, when something is missing.
@@ -100,6 +126,15 @@ public:
     void aim(size_t gun, const ShipTarget& target);
     void ceaseFire(size_t gun);
 
+    size_t partCount() const { return parts_.size(); }
+    const ShipPart& part(size_t index) const { return parts_[index]; }
+    // A shot at the ship: hurts the first loose part in its way, or stops at the hull.
+    ShipHit shootAt(const ShipPoint& from, const ShipPoint& direction, double length, double damage);
+    // A blast hurts every part it reaches. Returns the parts it took off.
+    std::vector<size_t> blast(const ShipPoint& at, double radius, double damage);
+    // Puts a part back as new (a refit, or loading a save with setHealth).
+    void setHealth(size_t part, double health);
+
     // One sim step: turn, load, fire. Shots of this step are in shots(). Moving targets are moved along.
     void step();
     const std::vector<ShipShot>& shots() const { return shots_; }
@@ -120,6 +155,7 @@ private:
     std::vector<ShipGunState> states_;
     std::vector<Box> blocks_;
     std::vector<ShipShot> shots_;
+    std::vector<ShipPart> parts_;
 };
 
 }  // namespace colony

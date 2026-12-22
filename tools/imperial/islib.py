@@ -2,7 +2,10 @@
 
 A Kit collects faces in metres: x to port, y towards the stern, z up. Armour is real plates: `armour` wraps any convex
 block in chamfered plates of uneven size with dark gaps between them, so no piece needs its own texture. Faces carry UVs in
-real metres (6 m a repeat, v up the plate) and a vertex colour: r = tone of the plate, g = worn edge, b = dirt.
+real metres (6 m a repeat, v up the plate) and a vertex colour: r = tone of the plate, g = worn edge, b = dirt, a = 1 - heat.
+Every plate also knows where on itself a point is: UV layer "Plate" = metres from its lower left corner, "PlateSize" = its
+width and height (0 for anything that is no plate). The material uses them for runs, rust and dirt that follow each plate and
+for the details of the shared IS_Detail sheet, without a single extra triangle.
 """
 import math
 import random
@@ -90,14 +93,15 @@ class Kit:
         self.name = name
         self.M = Matrix.Identity(4)
         self.rng = random.Random(seed or name)
-        self.v, self.f, self.m, self.uv, self.col, self.sm = [], [], [], [], [], []
+        self.v, self.f, self.m, self.uv, self.col, self.sm, self.pl = [], [], [], [], [], [], []
+        self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
     def at(self, m):
         return _At(self, m)
 
     # ---- faces
-    def add(self, V, F, mat, tone=None, edge=None, smooth=False, uvo=None, uvs=None, dirt=0.0):
+    def add(self, V, F, mat, tone=None, edge=None, smooth=False, uvo=None, uvs=None, dirt=0.0, pl=None):
         """V points, F index lists, mat one name or one a face, edge: which faces are worn edges (list of 0..1)."""
         base = len(self.v)
         W = [self.M @ Vector(p) for p in V]
@@ -113,6 +117,11 @@ class Kit:
             self.m.append(m)
             self.sm.append(smooth)
             self.col.append((tone, edge[k] if edge else 0.0, dirt))
+            q = [pl[i] for i in f] if pl else None
+            self.pl.append(q if q else [(0, 0, 0, 0)] * len(f))
+            if self.heat:
+                self.hot = getattr(self, "hot", {})
+                self.hot[len(self.f) - 1] = [min(1, max(0, self.heat(p))) for p in P]
             if uvs and uvs[k]:
                 self.uv.append(uvs[k][::-1] if flip else uvs[k])
                 continue
@@ -149,7 +158,11 @@ class Kit:
         if back:
             F.append(tuple(range(N))[::-1])
             e.append(0.0)
-        self.add(V, F, mat, tone, e)
+        D = basis((0, 0, 0), n)                                                         # across and up the plate, whatever its first corner was
+        Z = [(p.dot(D.col[0].to_3d()), p.dot(D.col[1].to_3d())) for p in V]
+        x0, y0 = min(z[0] for z in Z), min(z[1] for z in Z)
+        w, h = max(z[0] for z in Z) - x0, max(z[1] for z in Z) - y0
+        self.add(V, F, mat, tone, e, pl=[(a - x0, b - y0, w, h) for a, b in Z])
 
     def box(self, c, s, mat, ch=.02, tone=None, rot=None):
         c, s = Vector(c), Vector(s)
@@ -207,6 +220,7 @@ class Kit:
 
     def plates(self, P, mat, size=(2.2, 5.0), t=(.05, .16), gap=.035, ch=.025, spread=.12, detail=.25, mats=None, axis=None):
         """Covers a flat convex polygon with uneven armour plates. mats: [(material, share)] mixes a few others in."""
+        size, spread = (size[0] * 1.3, size[1] * 1.35), spread * .5                      # fewer, calmer plates: the detail sheet does the rest
         P = [Vector(p) for p in P]
         n = newell(P)
         up = Vector((0, 0, 1)) if abs(n.z) < .93 else Vector(axis or (0, 1, 0))
@@ -457,6 +471,60 @@ class Kit:
                 x, r = rng.uniform(.1, w - .1), rng.uniform(.05, .12)
                 self.cyl((x, 0, depth * .95), (x, h, depth * .95), r, rng.choice(("IS_Steel", "IS_Dark")), 8, ch=0)
 
+    def dress(self, A, B, dens=1.0, mid=False):
+        """Small working parts on the walls between two rings of corners (lower A, upper B): pipes, cable boxes, ladders,
+        lamps, vents. They keep to the ends of each wall unless `mid`, so windows stay clear."""
+        rng = self.rng
+        n = len(A)
+        for i in range(n):
+            a, b, c, d = Vector(A[i]), Vector(A[(i + 1) % n]), Vector(B[(i + 1) % n]), Vector(B[i])
+            w, up = (b - a).length, (c + d - a - b) / 2
+            h = up.length
+            if w < 1.6 or h < 1.2:
+                continue
+            f = Matrix(((b - a).normalized(), up.normalized(), (b - a).cross(up).normalized())).transposed().to_4x4()
+            f.translation = a
+            zones = [(.25, w - .25)] if mid else [(.25, min(1.7, w * .3)), (w - min(1.7, w * .3), w - .25)]
+            with self.at(f):
+                for x0, x1 in zones:
+                    x = x0 + rng.uniform(0, .2)
+                    while x < x1 - .1:
+                        r = rng.random()
+                        if rng.random() > dens:
+                            x += .5
+                            continue
+                        if r < .30:                                                     # a pair of pipes with brackets
+                            for k in range(rng.randint(1, 3)):
+                                q = rng.uniform(.045, .08)
+                                self.cyl((x, .1, .16), (x, h * rng.uniform(.75, .98), .16), q, rng.choice(("IS_Steel", "IS_Dark", "IS_Bronze")), 8, ch=0)
+                                x += .2
+                            for y in (.25, .7):
+                                self.box((x - .3, h * y, .12), (.6, .09, .2), "IS_Steel", .015)
+                            x += .15
+                        elif r < .52:                                                   # junction box with a conduit up from it
+                            q, y = rng.uniform(.35, .6), rng.uniform(.2, .55) * h
+                            self.box((x + q / 2, y, .14), (q, q * rng.uniform(1, 1.6), .26), rng.choice(("IS_Grey", "IS_Dark", "IS_White")), .03)
+                            self.box((x + q / 2, y + .1, .29), (q * .5, .12, .05), rng.choice(("IS_Steel", "IS_Bronze", "IS_Cyan")), .01)
+                            self.cyl((x + q / 2, y, .1), (x + q / 2, h * .97, .1), .04, "IS_Steel", 6, ch=0)
+                            x += q + .15
+                        elif r < .66:                                                   # ladder
+                            for e in (0, .42):
+                                self.box((x + e, h / 2, .2), (.05, h * .96, .06), "IS_Steel", .008)
+                            y = .2
+                            while y < h - .1:
+                                self.box((x + .21, y, .2), (.4, .04, .04), "IS_Steel", 0)
+                                y += .33
+                            x += .65
+                        elif r < .84:                                                   # slim rib, gold capped now and then
+                            self.box((x + .09, h * .5, .13), (.18, h * .94, .3), rng.choice(("IS_Dark", "IS_Steel")), .04)
+                            self.box((x + .09, h * .93, .16), (.24, .16, .38), "IS_Gold" if rng.random() < .5 else "IS_Steel", .03)
+                            x += .34
+                        else:                                                           # caged lamp
+                            y = h * rng.uniform(.6, .85)
+                            self.box((x + .12, y, .1), (.24, .32, .2), "IS_Dark", .03)
+                            self.box((x + .12, y - .02, .22), (.13, .18, .06), "IS_Lit", .02)
+                            x += .45
+
     # ---- to Blender
     def mesh(self):
         me = bpy.data.meshes.new(self.name)
@@ -477,6 +545,18 @@ class Kit:
         uvl.data.foreach_set("uv", np.fromiter((c for u in self.uv for p in u for c in p), np.float32))
         ca = me.color_attributes.new("Look", "BYTE_COLOR", "CORNER")
         ca.data.foreach_set("color_srgb", np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0).ravel())
+        if getattr(self, "hot", None):                                                  # hot metal: alpha below 1
+            al = np.ones(int(nl.sum()), np.float32)
+            at = np.concatenate([[0], np.cumsum(nl)])
+            for i, h in self.hot.items():
+                al[at[i]:at[i + 1]] = 1 - np.array(h)
+            c4 = np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0)
+            c4[:, 3] = al
+            ca.data.foreach_set("color_srgb", c4.ravel())
+        for n, c in (("Plate", 0), ("PlateSize", 2)):
+            ul = me.uv_layers.new(name=n)
+            ul.data.foreach_set("uv", np.fromiter((v for q in self.pl for t in q for v in t[c:c + 2]), np.float32))
+        me.uv_layers["UVMap"].active_render = True
         me.update(calc_edges=True)
         me.validate()
         me.set_sharp_from_angle(angle=math.radians(38))

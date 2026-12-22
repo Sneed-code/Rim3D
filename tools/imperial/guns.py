@@ -195,17 +195,18 @@ def flak(name="IS_Flak"):
 
 # How each gun shoots. `like` is the RimWorld turret gun whose shell, warm-up, burst and cooldown it uses; `turn`, `tilt`
 # (degrees a second), `recoil` (metres) and `range` (metres) are ours: the guns are bigger than anything in RimWorld.
+# Hit points are those of the RimWorld turret `body`, times `bodyTimes`.
 SPEC = {
-    "heavy": dict(label="main gun", like="Gun_Mortar", turn=12, tilt=6, recoil=1.5, range=500, speedTimes=3, sound=dict(shot="IS_Shot_Heavy", turn="IS_Turret_Turn", reload="IS_Reload"),
+    "heavy": dict(label="main gun", body="Turret_Mortar", bodyTimes=4, like="Gun_Mortar", turn=12, tilt=6, recoil=1.5, range=500, speedTimes=3, sound=dict(shot="IS_Shot_Heavy", turn="IS_Turret_Turn", reload="IS_Reload"),
                   yawPivot=(0, 0, 0), pitchPivot=(0, -2.8, 2.4), muzzles=[(-2.0, -11.7, 0), (2.0, -11.7, 0)]),
-    "medium": dict(label="deck gun", like="Gun_AutocannonTurret", turn=30, tilt=20, recoil=.6, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+    "medium": dict(label="deck gun", body="Turret_Autocannon", bodyTimes=1, like="Gun_AutocannonTurret", turn=30, tilt=20, recoil=.6, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
                    yawPivot=(0, 0, 0), pitchPivot=(0, -1.3, 1.45), muzzles=[(-.6, -5.4, 0), (.6, -5.4, 0)]),
-    "light": dict(label="light turret", like="Gun_AutocannonTurret", turn=60, tilt=45, recoil=.4, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+    "light": dict(label="light turret", body="Turret_Autocannon", bodyTimes=1, like="Gun_AutocannonTurret", turn=60, tilt=45, recoil=.4, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
                   yawPivot=(0, 0, 0), pitchPivot=(0, -1.0, 1.4), muzzles=[(-.42, -4.7, 0), (.42, -4.7, 0)]),
-    "casemate": dict(label="broadside gun", like="Gun_AutocannonTurret", turn=40, tilt=30, recoil=.5, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+    "casemate": dict(label="broadside gun", body="Turret_Autocannon", bodyTimes=1, like="Gun_AutocannonTurret", turn=40, tilt=30, recoil=.5, range=400, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
                      yawPivot=(0, .1, 0), pitchPivot=(0, -1.1, 0), muzzles=[(0, -4.8, -.45), (0, -4.8, .45)]),
-    "lance": dict(label="lance", like="Gun_UraniumSlugTurret", turn=0, tilt=0, recoil=.8, range=600, speedTimes=3, sound=dict(shot="IS_Shot_Lance"),
+    "lance": dict(label="lance", body="Turret_UraniumSlug", bodyTimes=1, like="Gun_UraniumSlugTurret", turn=0, tilt=0, recoil=.8, range=600, speedTimes=3, sound=dict(shot="IS_Shot_Lance"),
                   yawPivot=(0, 0, 0), pitchPivot=(0, 0, 0), muzzles=[(0, -13.0, 0)]),
-    "flak": dict(label="keel gun", like="Gun_AutocannonTurret", turn=90, tilt=70, recoil=.25, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
+    "flak": dict(label="keel gun", body="Turret_Mini", bodyTimes=1, like="Gun_AutocannonTurret", turn=90, tilt=70, recoil=.25, range=300, speedTimes=3, sound=dict(shot="IS_Shot_Light"),
                  yawPivot=(0, 0, 0), pitchPivot=(0, -.4, -.8), muzzles=[(-.35, -2.8, 0), (0, -2.8, 0), (.35, -2.8, 0)]),
 }

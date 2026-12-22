@@ -490,6 +490,9 @@ def tower_base():
                 k.windows(a.lerp(b, .15), a.lerp(b, .85), .42, 3 if o == 0 else 2, "IS_Steel", fw=.07, gapk=.35)
             fins(k, (8.2, 12.6, 0), (8.2, 16.2, 0), 4, 4.4, .24, 1.7)
             k.cyl((8.4, 9.4, 0), (8.4, 9.4, 1.9), .45, "IS_Steel", 12, ch=.1)
+    for (a, za), (b, zb), mid in (((octo(8.5, -.1, 20.1, 4.2, 0), .1), (octo(7.92, .48, 19.52, 4.0, 0), 4.5), False), ((octo(6.7, 1.7, 18.3, 3.5, 0), 5.7), (octo(6.12, 2.28, 17.72, 3.2, 0), 9.0), False),
+                                  ((octo(5.5, 2.9, 17.1, 2.9, 0), 9.6), (octo(4.82, 3.68, 16.52, 2.6, 0), 12.0), True)):
+        k.dress([(x, y, za) for x, y, _ in a], [(x, y, zb) for x, y, _ in b], .8, mid)
     return k
 
 
@@ -539,7 +542,7 @@ def bridge():
             with k.at(S(s, 1, 1)):
                 for a in (10, 35, 60):
                     orn.leaf(k, (.8, -.2, .2), math.radians(a), 1.4, .5)
-    k.works([(*sc(.72)[i], 0) for i in (10, 9, 0, 1)][::1], .4, .3) if False else None
+    k.dress([(*q, .1) for q in sc(.735)], [(*q, 1.8) for q in sc(.95)], .7, True)
     return k
 
 
@@ -566,6 +569,12 @@ def tower_top():
     with k.at(T(0, 7.6, 6.9)):                                                          # radar pedestal
         k.lathe([(1.5, 0), (1.5, .3), (1.1, .5), (.9, 1.1), (1.5, 1.35), (1.5, 1.6), (.7, 1.9), (.6, 2.6), (.9, 2.75), (.9, 2.95), (.3, 3.05)], "IS_Grey", 12, None, .5)
     k.box((0, 12.2, 7.4), (2.4, 2.2, 1.2), "IS_White", .1)
+    k.dress([(x, y, .1) for x, y, _ in octo(5.7, 1.5, 17.7, 3.0, 0)], [(x, y, 2.5) for x, y, _ in octo(4.72, 2.68, 16.92, 2.6, 0)], .7)
+    k.dress([(x, y, 2.7) for x, y, _ in octo(3.3, 4.9, 13.6, 1.0, 0)], [(x, y, 5.2) for x, y, _ in octo(2.62, 5.88, 13.12, .9, 0)], .9, True)
+    for x, y in ((-3.6, 4.6), (3.6, 4.6), (-3.6, 15.2), (3.6, 15.2), (-1.0, 13.4), (1.0, 13.6)):    # whip aerials and drums on the roofs
+        z = 2.6 if abs(x) > 3 else 5.3
+        k.cyl((x, y, z), (x, y, z + .5), .22, "IS_Steel", 10, ch=.04)
+        k.cyl((x, y, z + .5), (x, y, z + k.rng.uniform(2.2, 4.2)), .03, "IS_Dark", 5, ch=0)
     return k
 
 
@@ -752,6 +761,7 @@ def engine(name="IS_EngineBig", r=6.6, L=13.0, petals=16):
     k = Kit(name)
     B = basis((0, 0, 0), (0, 1, 0))
     s = r / 6.6
+    k.heat = lambda p: (p.y / L - .72) / .28 if p.y > .72 * L else 0                # the lip and throat glow
     k.lathe([(r * .9, 0), (r * .98, .3 * s), (r * .98, 1.9 * s), (r * .9, 2.1 * s), (r * .9, 2.7 * s), (r * 1.02, 2.9 * s), (r * 1.02, 3.6 * s), (r * .92, 3.8 * s), (r * .92, 5.0 * s)], "IS_Grey", 40, B, .5, False)
     for i in range(20):
         a = math.tau * i / 20

@@ -49,7 +49,8 @@ ShipPoint shipGunYawed(const ShipPoint& p, double degrees) {
 }
 
 // Degrees about x, then y, then z.
-void shipGunSetTurn(ShipGunMount& m, const ShipPoint& degrees) {
+template <typename T>
+void shipGunSetTurn(T& m, const ShipPoint& degrees) {
     const double cx = std::cos(degrees.x * kShipGunRadians);
     const double sx = std::sin(degrees.x * kShipGunRadians);
     const double cy = std::cos(degrees.y * kShipGunRadians);
@@ -82,6 +83,44 @@ double shipGunTurnTo(const ShipGunMount& m, double from, double to, double most)
 double shipGunGap(double a, double b) {
     const double gap = std::fabs(std::fmod(a - b, 360.0));
     return std::min(gap, 360.0 - gap);
+}
+
+// Where a line enters a box: metres along it, or below 0 when it misses.
+double shipGunEnter(const ShipPoint& from, const ShipPoint& direction, double length, const ShipPoint& low, const ShipPoint& high) {
+    const double start[3] = {from.x, from.y, from.z};
+    const double way[3] = {direction.x, direction.y, direction.z};
+    const double lo[3] = {low.x, low.y, low.z};
+    const double hi[3] = {high.x, high.y, high.z};
+    double enter = 0.0;
+    double leave = length;
+    for (int a = 0; a < 3; ++a) {
+        if (std::fabs(way[a]) < 1e-9) {
+            if (start[a] < lo[a] || start[a] > hi[a]) {
+                return -1.0;
+            }
+            continue;
+        }
+        const double t0 = (lo[a] - start[a]) / way[a];
+        const double t1 = (hi[a] - start[a]) / way[a];
+        enter = std::max(enter, std::min(t0, t1));
+        leave = std::min(leave, std::max(t0, t1));
+    }
+    return enter <= leave ? enter : -1.0;
+}
+
+// A point or a way (`spot` false) from the ship's frame into a part's own.
+ShipPoint shipGunIntoPart(const ShipPart& p, const ShipPoint& point, bool spot) {
+    const ShipPoint d = spot ? shipGunSub(point, p.at) : point;
+    ShipPoint out{(p.turn[0][0] * d.x + p.turn[1][0] * d.y + p.turn[2][0] * d.z) / p.size,
+                  (p.turn[0][1] * d.x + p.turn[1][1] * d.y + p.turn[2][1] * d.z) / p.size,
+                  (p.turn[0][2] * d.x + p.turn[1][2] * d.y + p.turn[2][2] * d.z) / p.size};
+    out.x = p.mirror ? -out.x : out.x;
+    return out;
+}
+
+double shipGunBody(const DefDatabase& defs, const Def& def, const std::string& row) {
+    const Def* body = defs.find("Things", def.text((row + "body").c_str()));
+    return body == nullptr ? 0.0 : body->number("stats.maxHitPoints") * def.number((row + "bodyTimes").c_str(), 1.0);
 }
 
 }  // namespace
@@ -153,8 +192,48 @@ bool ShipBattery::load(const DefDatabase& defs, const std::string& shipName, std
         }
         s.pitch = std::clamp(0.0, m.pitchMin, m.pitchMax);
         s.yaw = std::clamp(0.0, m.yawMin, m.yawMax);
+        const Def& gunDef = *defs.find("ShipGuns", gunName);
+        ShipPart part;
+        part.piece = gunName;
+        part.gun = true;
+        part.at = m.at;
+        std::copy(&m.turn[0][0], &m.turn[0][0] + 9, &part.turn[0][0]);
+        part.size = m.size;
+        part.lo = shipGunRead(gunDef, "box");
+        part.hi = {gunDef.numberAt("box", 3), gunDef.numberAt("box", 4), gunDef.numberAt("box", 5)};
+        part.health = part.maxHealth = shipGunBody(defs, gunDef, "");
+        if (part.maxHealth <= 0.0) {
+            error = "ship gun " + gunName + " has no body with hit points";
+            return false;
+        }
+        parts_.push_back(std::move(part));
         mounts_.push_back(std::move(m));
         states_.push_back(std::move(s));
+    }
+    for (size_t kind = 0; kind < ship->count("loose"); ++kind) {
+        const std::string of = "loose." + std::to_string(kind) + ".";
+        ShipPart model;
+        model.piece = ship->text((of + "piece").c_str());
+        model.lo = shipGunRead(*ship, of + "box");
+        const std::string box = of + "box";
+        model.hi = {ship->numberAt(box.c_str(), 3), ship->numberAt(box.c_str(), 4), ship->numberAt(box.c_str(), 5)};
+        model.health = model.maxHealth = shipGunBody(defs, *ship, of);
+        if (model.maxHealth <= 0.0) {
+            error = "ship part " + model.piece + " has no body with hit points";
+            return false;
+        }
+        for (size_t i = 0; i < ship->count("pieces"); ++i) {
+            const std::string row = "pieces." + std::to_string(i) + ".";
+            if (ship->text((row + "piece").c_str()) != model.piece) {
+                continue;
+            }
+            ShipPart part = model;
+            part.at = shipGunRead(*ship, row + "at");
+            shipGunSetTurn(part, shipGunRead(*ship, row + "turn"));
+            part.size = ship->number((row + "size").c_str(), 1.0);
+            part.mirror = ship->flag((row + "mirror").c_str());
+            parts_.push_back(std::move(part));
+        }
     }
     for (size_t i = 0; i < ship->count("blocks"); ++i) {
         const std::string row = "blocks." + std::to_string(i);
@@ -203,36 +282,73 @@ bool ShipBattery::solve(size_t gun, const ShipTarget& target, double& yaw, doubl
 }
 
 bool ShipBattery::hullInTheWay(const ShipPoint& from, const ShipPoint& direction, double length) const {
+    return std::any_of(blocks_.begin(), blocks_.end(),
+                       [&](const Box& box) { return shipGunEnter(from, direction, length, box.lo, box.hi) >= 0.0; });
+}
+
+ShipHit ShipBattery::shootAt(const ShipPoint& from, const ShipPoint& direction, double length, double damage) {
+    ShipHit hit;
+    double nearest = length;
     for (const Box& box : blocks_) {
-        const double start[3] = {from.x, from.y, from.z};
-        const double way[3] = {direction.x, direction.y, direction.z};
-        const double lo[3] = {box.lo.x, box.lo.y, box.lo.z};
-        const double hi[3] = {box.hi.x, box.hi.y, box.hi.z};
-        double enter = 0.0;
-        double leave = length;
-        for (int a = 0; a < 3 && enter <= leave; ++a) {
-            if (std::fabs(way[a]) < 1e-9) {
-                if (start[a] < lo[a] || start[a] > hi[a]) {
-                    leave = -1.0;
-                }
-                continue;
-            }
-            const double t0 = (lo[a] - start[a]) / way[a];
-            const double t1 = (hi[a] - start[a]) / way[a];
-            enter = std::max(enter, std::min(t0, t1));
-            leave = std::min(leave, std::max(t0, t1));
-        }
-        if (enter <= leave) {
-            return true;
+        const double enter = shipGunEnter(from, direction, length, box.lo, box.hi);
+        if (enter >= 0.0 && enter < nearest) {
+            nearest = enter;
+            hit.what = ShipHit::What::Hull;
         }
     }
-    return false;
+    for (size_t i = 0; i < parts_.size(); ++i) {
+        if (parts_[i].broken()) {
+            continue;
+        }
+        // The way is shortened with the part's size, so distances along it stay metres of the ship.
+        const double enter = shipGunEnter(shipGunIntoPart(parts_[i], from, true), shipGunIntoPart(parts_[i], direction, false), length,
+                                          parts_[i].lo, parts_[i].hi);
+        if (enter >= 0.0 && enter < nearest) {
+            nearest = enter;
+            hit.what = ShipHit::What::Part;
+            hit.part = i;
+        }
+    }
+    hit.at = shipGunAdd(from, shipGunTimes(direction, nearest));
+    if (hit.what == ShipHit::What::Part) {
+        setHealth(hit.part, parts_[hit.part].health - damage);
+        hit.broke = parts_[hit.part].broken();
+    }
+    return hit;
+}
+
+std::vector<size_t> ShipBattery::blast(const ShipPoint& at, double radius, double damage) {
+    std::vector<size_t> off;
+    for (size_t i = 0; i < parts_.size(); ++i) {
+        const ShipPart& p = parts_[i];
+        if (p.broken()) {
+            continue;
+        }
+        const ShipPoint q = shipGunIntoPart(p, at, true);
+        const ShipPoint closest{std::clamp(q.x, p.lo.x, p.hi.x), std::clamp(q.y, p.lo.y, p.hi.y), std::clamp(q.z, p.lo.z, p.hi.z)};
+        if (shipGunLength(shipGunSub(q, closest)) * p.size > radius) {
+            continue;
+        }
+        setHealth(i, p.health - damage);
+        if (p.broken()) {
+            off.push_back(i);
+        }
+    }
+    return off;
+}
+
+void ShipBattery::setHealth(size_t part, double health) {
+    ShipPart& p = parts_[part];
+    p.health = std::clamp(health, 0.0, p.maxHealth);
+    if (p.gun && p.broken()) {
+        states_[part].hasTarget = states_[part].turning = states_[part].onTarget = false;
+    }
 }
 
 bool ShipBattery::canHit(size_t gun, const ShipTarget& target) const {
     double yaw = 0.0;
     double pitch = 0.0;
-    if (!solve(gun, target, yaw, pitch)) {
+    if (parts_[gun].broken() || !solve(gun, target, yaw, pitch)) {
         return false;
     }
     const ShipGunKind& k = kindOf(gun);
@@ -246,7 +362,7 @@ bool ShipBattery::canHit(size_t gun, const ShipTarget& target) const {
 }
 
 void ShipBattery::aim(size_t gun, const ShipTarget& target) {
-    states_[gun].hasTarget = true;
+    states_[gun].hasTarget = !parts_[gun].broken();
     states_[gun].target = target;
 }
 
@@ -277,6 +393,9 @@ void ShipBattery::step() {
         const ShipGunMount& m = mounts_[gun];
         const ShipGunKind& k = kinds_[m.kind];
         ShipGunState& s = states_[gun];
+        if (parts_[gun].broken()) {
+            continue;
+        }
         double yaw = std::clamp(0.0, m.yawMin, m.yawMax);
         double pitch = std::clamp(0.0, m.pitchMin, m.pitchMax);
         const bool reachable = s.hasTarget && solve(gun, s.target, yaw, pitch);

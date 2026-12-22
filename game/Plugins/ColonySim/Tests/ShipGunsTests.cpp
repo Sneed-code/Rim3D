@@ -16,11 +16,11 @@ struct ShipGunsWorld {
     ShipBattery battery;
     ShipGunsWorld() {
         std::vector<std::string> errors;
-        REQUIRE(DefDatabase::loadDirectory(COLONY_DATA_DIR, defs, errors));
+        CHECK(DefDatabase::loadDirectory(COLONY_DATA_DIR, defs, errors));
         std::string error;
         const bool loaded = battery.load(defs, "ImperialShip", error);
         INFO(error);
-        REQUIRE(loaded);
+        CHECK(loaded);
     }
     size_t gun(const std::string& defName, const std::string& start = "") const {
         for (size_t i = 0; i < battery.gunCount(); ++i) {
@@ -129,10 +129,10 @@ TEST_CASE("ship guns: limits and turning speed hold, and no shot crosses the shi
 TEST_CASE("ship guns: each barrel keeps the loading time of the gun it is like") {
     ShipGunsWorld w;
     const Def* mortar = w.defs.find("Things", "Gun_Mortar");
-    REQUIRE(mortar != nullptr);
+    CHECK(mortar != nullptr);
     const size_t g = w.gun("IS_TurretHeavy");
     w.battery.aim(g, {{w.battery.mount(g).at.x, w.battery.mount(g).at.y - 300.0, 60.0}, {}});
-    REQUIRE(w.battery.canHit(g, w.battery.state(g).target));
+    CHECK(w.battery.canHit(g, w.battery.state(g).target));
     std::vector<std::vector<int>> times(w.battery.kindOf(g).muzzles.size());
     for (int i = 0; i < 4000; ++i) {
         w.battery.step();
@@ -143,7 +143,7 @@ TEST_CASE("ship guns: each barrel keeps the loading time of the gun it is like")
     }
     const int cycle = static_cast<int>(mortar->number("verbs.0.warmupTime") + mortar->number("stats.rangedWeaponCooldown"));
     for (const std::vector<int>& barrel : times) {
-        REQUIRE(barrel.size() >= 3);
+        CHECK(barrel.size() >= 3);
         CHECK(barrel[1] - barrel[0] == cycle);
         CHECK(barrel[2] - barrel[1] == cycle);
     }
@@ -179,6 +179,65 @@ TEST_CASE("ship guns: a moving target is led and hit") {
         CHECK(shots > 0);
         CHECK(hits == shots);
     }
+}
+
+TEST_CASE("ship guns: a gun shot often enough sparks, comes off and never fires again") {
+    ShipGunsWorld w;
+    const size_t g = w.gun("IS_TurretMedium");
+    CHECK(w.battery.part(g).gun);
+    CHECK(w.battery.part(g).maxHealth == doctest::Approx(w.defs.find("Things", "Turret_Autocannon")->number("stats.maxHitPoints")));
+    const ShipPoint at = w.battery.mount(g).at;
+    const ShipPoint from{at.x + 60.0, at.y, at.z + 1.2};
+    const ShipTarget enemy{{at.x + 200.0, at.y, at.z + 40.0}, {}};
+    w.battery.aim(g, enemy);
+    const double damage = w.battery.part(g).maxHealth / 4.0;
+    for (int i = 0; i < 4; ++i) {
+        CHECK(w.battery.part(g).sparking() == (i >= 2));
+        const ShipHit hit = w.battery.shootAt(from, {-1.0, 0.0, 0.0}, 200.0, damage);
+        CHECK(hit.what == ShipHit::What::Part);
+        CHECK(hit.part == g);
+        CHECK(hit.broke == (i == 3));
+        CHECK(hit.at.x > at.x);
+    }
+    CHECK(w.battery.part(g).broken());
+    CHECK_FALSE(w.battery.canHit(g, enemy));
+    w.battery.engage({enemy});
+    w.battery.aim(g, enemy);
+    for (int i = 0; i < 600; ++i) {
+        w.battery.step();
+        for (const ShipShot& shot : w.battery.shots()) {
+            CHECK(shot.gun != g);
+        }
+    }
+    // The next shot goes through where it stood, and a refit brings it back.
+    CHECK(w.battery.shootAt(from, {-1.0, 0.0, 0.0}, 60.0 + at.x, damage).what != ShipHit::What::Part);
+    w.battery.setHealth(g, 1e9);
+    CHECK(w.battery.canHit(g, enemy));
+}
+
+TEST_CASE("ship guns: masts, domes and panels come off, the hull stops shots and a blast reaches round") {
+    ShipGunsWorld w;
+    size_t loose = 0;
+    for (size_t i = w.battery.gunCount(); i < w.battery.partCount(); ++i) {
+        const ShipPart& p = w.battery.part(i);
+        CHECK_FALSE(p.gun);
+        CHECK(p.maxHealth > 0.0);
+        ++loose;
+        const ShipPoint middle{(p.lo.x + p.hi.x) * (p.mirror ? -0.5 : 0.5), (p.lo.y + p.hi.y) * 0.5, (p.lo.z + p.hi.z) * 0.5};
+        ShipPoint c = p.at;
+        c.x += p.size * (p.turn[0][0] * middle.x + p.turn[0][1] * middle.y + p.turn[0][2] * middle.z);
+        c.y += p.size * (p.turn[1][0] * middle.x + p.turn[1][1] * middle.y + p.turn[1][2] * middle.z);
+        c.z += p.size * (p.turn[2][0] * middle.x + p.turn[2][1] * middle.y + p.turn[2][2] * middle.z);
+        const std::vector<size_t> off = w.battery.blast(c, 0.5, p.maxHealth);
+        INFO(p.piece);
+        CHECK(std::find(off.begin(), off.end(), i) != off.end());
+        CHECK(p.broken());
+    }
+    CHECK(loose == 13);
+    // Straight at the flank between the guns: the hull takes it and nothing breaks.
+    const ShipHit hull = w.battery.shootAt({100.0, 90.0, 2.0}, {-1.0, 0.0, 0.0}, 200.0, 1000.0);
+    CHECK(hull.what == ShipHit::What::Hull);
+    CHECK(w.battery.shootAt({100.0, 90.0, 400.0}, {-1.0, 0.0, 0.0}, 200.0, 1000.0).what == ShipHit::What::Nothing);
 }
 
 TEST_CASE("ship guns: ceasing fire swings the gun home and stops it") {
