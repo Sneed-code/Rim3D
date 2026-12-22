@@ -173,6 +173,45 @@ def mocapHeightCurve(keys, i, heights):
     return pts[-1][1]
 
 
+def mocapEase(t, t0, t1):
+    w = min(1.0, max(0.0, (t - t0) / max(1e-6, t1 - t0)))
+    return w * w * (3.0 - 2.0 * w)
+
+
+def mocapHold(arm, first, n, plan, hold):
+    """How far to move the whole body on each frame so one foot stays where it stands on something high (a stirrup, a
+    step). The solver keeps every body on the floor, so without this a rider never leaves it. "hold" in
+    assets/mocap_clips.json, seconds from the piece's start:
+      climbing up:  {"bone", "from"}: the foot stays where it is at "from", to the end.
+      getting down: {"bone", "to", "height", "land"}: the foot stays "height" metres up until "to", then the body comes
+                    down and is back on the solver's floor at "land".
+      "rise": [t0, t1, metres]: raised this much more between t0 and t1 (a higher saddle than the video's)."""
+    scene = bpy.context.scene
+    bone = next(pb for pb in arm.pose.bones if pb.name.endswith(hold["bone"]))
+    foot = []
+    for i in range(n):
+        scene.frame_set(first + i)
+        foot.append(plan @ (arm.matrix_world @ bone.head))
+    moves = []
+    if "from" in hold:
+        k = min(n - 1, int(round(hold["from"] * FPS)))
+        moves = [foot[k] - foot[i] if i >= k else Vector() for i in range(n)]
+    else:
+        k = min(n - 1, int(round(hold["to"] * FPS)))
+        spot = Vector((foot[k].x, foot[k].y, hold["height"]))
+        for i in range(n):
+            move = spot - foot[min(i, k)]
+            if i > k:
+                # Falling: slow at first, fastest at the floor.
+                w = min(1.0, (i - k) / FPS / max(1e-6, hold["land"] - hold["to"]))
+                move = move * (1.0 - w * w)
+            moves.append(move)
+    if "rise" in hold:
+        t0, t1, metres = hold["rise"]
+        moves = [m + Vector((0.0, 0.0, metres * mocapEase(i / FPS, t0, t1))) for i, m in enumerate(moves)]
+    return moves
+
+
 def mocapProcess(arm, first, last, plan, piece):
     names, locs, rots = mocapSample(arm, first, last)
     root = mocapRoot(arm)
@@ -187,6 +226,9 @@ def mocapProcess(arm, first, last, plan, piece):
             h = mocapHeightCurve(keys, i, heights)
             if h is not None:
                 worlds[i] = Matrix.Translation(Vector((0.0, 0.0, h - heights[i]))) @ worlds[i]
+    if "hold" in piece:
+        for i, move in enumerate(mocapHold(arm, first, n, plan, piece["hold"])):
+            worlds[i] = Matrix.Translation(move) @ worlds[i]
     if piece.get("loop") and piece.get("inPlace", True) and n > 2:
         # In place: the hips end where they began (a straight-line drift taken out over the clip).
         drift = worlds[-1].to_translation() - worlds[0].to_translation()

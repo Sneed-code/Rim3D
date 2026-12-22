@@ -1150,7 +1150,16 @@
     {
      "name": "MountHorse",
      "from": 0.3,
-     "to": 6.4
+     "to": 6.4,
+     "hold": {
+      "bone": "LeftFoot",
+      "from": 2.0,
+      "rise": [
+       2.7,
+       5.6,
+       0.15
+      ]
+     }
     }
    ]
   },
@@ -1160,8 +1169,14 @@
    "pieces": [
     {
      "name": "DismountHorse",
-     "from": 0.2,
-     "to": 7.2
+     "from": 0.6,
+     "to": 5.0,
+     "hold": {
+      "bone": "LeftFoot",
+      "to": 2.65,
+      "height": 0.64,
+      "land": 4.1
+     }
     }
    ]
   }
