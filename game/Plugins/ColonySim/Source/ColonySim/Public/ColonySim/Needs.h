@@ -92,6 +92,7 @@ struct COLONY_API NeedRules {
     float fallAsleepBelow = 0.75f;      // in a Sleep hour
     float wakeAt = 1.0f;                // asleep in a Sleep hour
     float wakeOutsideSleepAt = 0.7f;    // asleep in any other hour
+    float riseSeconds = 0.0f;           // game seconds to sit up and get out of a bed (docs/design/mocap-clips.md)
     // In a Sleep hour a sleeper stays in bed until the Sleep hours end, even once fully rested
     // (sneed, 2026-11-16: the default is always to rest at night). False: it wakes at `wakeAt`.
     bool sleepThroughNight = false;

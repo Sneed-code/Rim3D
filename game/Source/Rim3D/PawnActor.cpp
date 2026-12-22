@@ -70,6 +70,13 @@ namespace
 	/** The instance of Montage that shows most on Anim (defined further down). */
 	const FAnimMontageInstance* PawnMontageShown(const UAnimInstance* Anim, const TWeakObjectPtr<UAnimMontage>& Montage);
 
+	/** The everyday motion the snapshot has this pawn in (Snapshot::motions), or null. */
+	const colony::MotionView* PawnMotionView(const USimSubsystem& Bridge, const colony::ThingView& Now)
+	{
+		const std::vector<colony::MotionView>& Motions = Bridge.GetCurrentSnapshot().motions;
+		return Now.motion >= 0 && static_cast<size_t>(Now.motion) < Motions.size() ? &Motions[static_cast<size_t>(Now.motion)] : nullptr;
+	}
+
 	/** True while the sim shows this pawn kissing its partner (the Kiss interaction, docs/design/lovin.md "Kisses"). */
 	bool PawnIsKissing(const USimSubsystem& Bridge, const colony::ThingView& Now)
 	{
@@ -525,6 +532,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
+	else if (const colony::MotionView* Cue = PawnMotionView(Bridge, Now); Cue && Cue->placed && !bRagdoll && !Now.downed &&
+		GroundSpeed < PawnActionMaxSpeed && FMath::Abs(Cue->faceX) + FMath::Abs(Cue->faceY) > 0.1f)
+	{
+		// At its work, its meal, in bed or in talk: turned to it (docs/design/mocap-clips.md "In the game").
+		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Cue->faceY, Cue->faceX));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+	}
 	else if (Velocity.Size2D() > PawnTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
@@ -720,7 +734,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		In.bTurnFeet = GPawnsTurnFeetInSwing.GetValueOnGameThread() != 0 && Now.meleeFinisher == 0 && (Now.meleePhase != colony::MeleePhase::Ready || GetSwing().IsActive());
 		In.bStandTwist = !(IsInMotionClip() && !bMotionUpper) && RollProgress <= 0.0f && !IsJumping() && !Now.crawling && !Now.downed && !KneelMontage.IsValid();
 		In.bLegsFromClip = LegsClipWeight > 0.001f || ActionEndSeconds > 0.0 || JumpLandLegsLeft > 0.0f || (IsInMotionClip() && !bMotionUpper) ||
-			KneelMontage.IsValid();
+			KneelMontage.IsValid() || WorkLoopClip.IsValid() || (MotionShown != 0 && MoveLoopMontage.IsValid());
 		In.bHitLayer = true;
 		In.LimpLeft = LimpLeft;
 		In.LimpRight = LimpRight;
@@ -793,9 +807,9 @@ void ASimPawnActor::PlayAction(colony::PawnAction Action)
 	USimPawnAnimInstance* Anim = GetAnim();
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	UAnimSequence* Animation = Pawns ? Pawns->GetActionAnimation(Action) : nullptr;
-	if (!Anim || !Animation || WorkLoopClip.IsValid())
+	if (!Anim || !Animation || WorkLoopClip.IsValid() || MotionTrack.now().part != colony::MotionTrack::Part::None)
 	{
-		return;  // a work loop (felling) owns the slot
+		return;  // a work loop (felling) or an everyday motion owns the slot
 	}
 	if (GroundSpeed > PawnActionMaxSpeed || IsInMotionClip())
 	{
@@ -4238,6 +4252,17 @@ namespace
 		return FVector(T.Y, -T.X, T.Z);
 	}
 
+	/** How high the hips' joints sit over a seat or a mattress (cm, at height 1). */
+	constexpr float PawnHipsOverSeatCm = 10.0f;
+
+	/** The clip's hips over the floor at Time (cm, as drawn). */
+	float PawnHipsHeight(const UAnimSequence& Clip, double Time)
+	{
+		const USkeleton* Skeleton = Clip.GetSkeleton();
+		const int32 Pelvis = Skeleton ? Skeleton->GetReferenceSkeleton().FindBoneIndex(FName(TEXT("pelvis"))) : INDEX_NONE;
+		return Pelvis != INDEX_NONE ? static_cast<float>(PawnTraverseDrawnBone(Clip, Pelvis, FMath::Clamp(Time, 0.0, static_cast<double>(Clip.GetPlayLength()))).Z) : 0.0f;
+	}
+
 	/** How far in front of the hips (cm, along the body's forward, at the body's height) the front of the body reaches at
 	 *  Time: chest, head, knees and feet, each with a rough half-thickness. A hang is pulled in until that front is on the
 	 *  wall (sneed 2026-12-10: "the hang off the wall is too far off the wall - ensure it makes contact"). */
@@ -4990,6 +5015,15 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	bool bEveryday = false;      // an everyday motion: a clip that stays put (a dance, a talk) keeps its own steps
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
+	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
+	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && !Now.drafted && Now.stunnedFor <= 0 &&
+		!Now.lovin && !Now.felling;
+	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
+	{
+		return;
+	}
+	const bool bFromMotion = MotionShown != 0 && MoveLoopMontage.IsValid();
+	MotionShown = 0;
 	if (!bBusy)
 	{
 		const colony::HangView& H = Now.hang;
@@ -5063,7 +5097,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	{
 		if (Anim && MoveLoopMontage.IsValid())
 		{
-			Anim->Montage_Stop(0.25f, MoveLoopMontage.Get());
+			Anim->Montage_Stop(bFromMotion ? MoveLoopBlendOut : 0.25f, MoveLoopMontage.Get());
 			MoveLoopFadeMontage = MoveLoopMontage;
 			MoveLoopFadeFull = MoveLoopFull;
 		}
@@ -5084,7 +5118,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		}
 		MoveLoopClip = Want;
 		bMoveLoopHeld = bHold;
-		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Want, FAnimSlotGroup::DefaultSlotName, bFrom ? 0.2f : 0.25f, 0.25f, 1.0f, bHold ? 1 : 100000);
+		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Want, FAnimSlotGroup::DefaultSlotName, bFromMotion ? MoveLoopBlendOut : (bFrom ? 0.2f : 0.25f), 0.25f, 1.0f, bHold ? 1 : 100000);
 		MoveLoopTime = bReverse ? Want->GetPlayLength() * 0.999f : 0.0f;
 		ActionEndSeconds = 0.0;
 	}
@@ -5169,6 +5203,125 @@ FVector ASimPawnActor::MoveLoopFadeOffsetNow()
 	return MoveLoopFadeFull * Fading->GetWeight();
 }
 
+UAnimSequence* ASimPawnActor::PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const
+{
+	if (Now.job == colony::JobType::BedRest && !Now.asleep)
+	{
+		return PawnMixamoClip(TEXT("Sick"), Now.pain > 0.3f ? TEXT("LayingSevereCough") : TEXT("LayingMildCough"));
+	}
+	static const TCHAR* const SleepPoses[] = {TEXT("Sleep01"), TEXT("Sleep02"), TEXT("Sleep03"), TEXT("Sleep04"), TEXT("Sleep05"), TEXT("Sleep06"),
+		TEXT("Sleep07"), TEXT("Sleep08"), TEXT("Sleep09"), TEXT("Sleep10"), TEXT("Sleep11"), TEXT("Sleep12")};
+	// The night's day: a sleep that runs past midnight keeps the pose it lay down in (the day changes at noon here).
+	const uint32 Seed = static_cast<uint32>(Now.id) * 2654435761u;
+	const uint32 Day = static_cast<uint32>((Bridge.GetSteps() + colony::kSecondsPerDay / 2) / colony::kSecondsPerDay);
+	const uint32 Mix = (Seed ^ (Day * 0x9E3779B9u)) * 2246822519u;
+	return PawnMixamoClip(TEXT("Sleep"), SleepPoses[(Mix >> 13) % UE_ARRAY_COUNT(SleepPoses)]);
+}
+
+bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay)
+{
+	USimPawnAnimInstance* Anim = GetAnim();
+	USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	if (!Anim || !Pawns)
+	{
+		MotionTrack.reset();
+		return false;
+	}
+	const colony::MotionBook& Book = Pawns->GetMotionBook();
+	const colony::MotionView* View = PawnMotionView(Bridge, Now);
+	const colony::WorkMotion* Wanted = View && bMayPlay ? Book.find(View->def) : nullptr;
+	if (Wanted && Wanted->work)
+	{
+		Wanted = nullptr;  // UWorkToolSubsystem's, with the tool in the fist
+	}
+	// Up and off, called to arms, hurt or thrown: out of the clip by a blend, no getting up played.
+	const bool bMustLeave = !bMayPlay || GroundSpeed >= PawnActionMaxSpeed || Now.drafted || Now.fighting || Now.motionClip.valid() ||
+		WorkLoopClip.IsValid();
+	const uint32 Before = MotionTrack.now().serial;
+	const colony::MotionTrack::Frame Frame = MotionTrack.step(Book, Wanted, View ? static_cast<colony::MotionSide>(View->side) : colony::MotionSide::Solo,
+		GameDelta, bMustLeave, View && Wanted ? View->sync : -1.0f);
+	if (Frame.part == colony::MotionTrack::Part::None)
+	{
+		MoveLoopBlendOut = MotionShown != 0 ? Frame.fade : 0.25f;
+		return false;
+	}
+	const bool bPose = Frame.take < 0;
+	UAnimSequence* Clip = bPose ? (Wanted && Wanted->pose ? PickBedPose(Bridge, Now) : nullptr) : Pawns->GetMotionClip(Frame.take);
+	if (!Clip || Clip->GetPlayLength() <= 0.05f)
+	{
+		MoveLoopBlendOut = 0.25f;
+		return false;  // not on this machine, or left to the older motions
+	}
+	const float Length = Clip->GetPlayLength();
+	if (Clip != MoveLoopClip || Frame.serial != MotionShown || bMoveLoopHeld || !MoveLoopMontage.IsValid() || !Anim->Montage_IsPlaying(MoveLoopMontage.Get()))
+	{
+		if (MoveLoopMontage.IsValid())
+		{
+			MoveLoopFadeMontage = MoveLoopMontage;  // the last clip's place fades out with it, under the new one's
+			MoveLoopFadeFull = MoveLoopFull;
+		}
+		const float Fade = Frame.serial != MotionShown || Frame.serial != Before ? Frame.fade : 0.2f;
+		MoveLoopMontage = Anim->PlaySlotAnimationAsDynamicMontage(Clip, FAnimSlotGroup::DefaultSlotName, FMath::Max(Fade, 0.01f), 0.3f, 1.0f, 100000);
+		MoveLoopClip = Clip;
+		bMoveLoopHeld = false;
+		MotionShown = Frame.serial;
+		MoveLoopTime = 0.0f;
+		ActionEndSeconds = 0.0;
+	}
+	if (!MoveLoopMontage.IsValid())
+	{
+		MoveLoopFull = FVector::ZeroVector;
+		MoveLoopOffset = MoveLoopFadeOffsetNow();
+		return true;
+	}
+	// Shown at the track's moment (it follows the game's clock: paused, it holds; at 3x it plays three times as fast).
+	MoveLoopTime = bPose ? FMath::Fmod(MoveLoopTime + GameDelta, Length) : FMath::Clamp(Frame.time, 0.0f, Length * 0.999f);
+	Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
+	Anim->Montage_SetPosition(MoveLoopMontage.Get(), MoveLoopTime);
+
+	// Where the body goes: the sim's spot for it on the ground, and the hips at the seat's or the mattress's height.
+	if (View && View->placed)
+	{
+		const FVector To = Bridge.SimToWorld(View->x, View->y, Now.level) - Bridge.SimToWorld(Now.x, Now.y, Now.level);
+		MoveLoopFull = GetActorRotation().UnrotateVector(FVector(To.X, To.Y, 0.0));
+	}
+	else if (!Wanted)
+	{
+		MoveLoopFull.Z = 0.0;  // getting up from a chair: stays where it sat, the height follows below
+	}
+	else
+	{
+		MoveLoopFull = FVector::ZeroVector;
+	}
+	const colony::MotionAnchor Anchor = MotionTrack.anchor();
+	if (Anchor != colony::MotionAnchor::Feet && View)
+	{
+		MotionSeatCm = View->seatM * 100.0f;
+	}
+	if (Anchor != colony::MotionAnchor::Feet && MotionSeatCm > 0.0f)
+	{
+		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		if (bPose)
+		{
+			MoveLoopFull.Z = MotionSeatCm;  // these poses lie on a floor
+		}
+		else
+		{
+			// Low in the clip (sitting, lying): the hips held at the seat's height plus their own thickness. Between that and
+			// standing it eases to the clip's own height, so the feet stay on the floor.
+			const float Hips = PawnHipsHeight(*Clip, MoveLoopTime) * Height;
+			const float Ends[] = {PawnHipsHeight(*Clip, 0.0) * Height, PawnHipsHeight(*Clip, Length) * Height};
+			const float Low = FMath::Min(Ends[0], Ends[1]);
+			const float High = FMath::Max(Ends[0], Ends[1]);
+			const float Up = High - Low > 10.0f ? FMath::Clamp((Hips - Low) / (High - Low), 0.0f, 1.0f) : 0.0f;
+			MoveLoopFull.Z = (MotionSeatCm + PawnHipsOverSeatCm * Height - Hips) * (1.0f - Up * Up * (3.0f - 2.0f * Up));
+		}
+	}
+	const FAnimMontageInstance* Shown = PawnMontageShown(Anim, MoveLoopMontage);
+	MoveLoopOffset = (Shown ? MoveLoopFull * Shown->GetWeight() : FVector::ZeroVector) + MoveLoopFadeOffsetNow();
+	return true;
+}
+
 UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const
 {
 	using colony::JobType;
@@ -5191,17 +5344,12 @@ UAnimSequence* ASimPawnActor::PickEverydayMotion(const USimSubsystem& Bridge, co
 	// (tools/makehuman/sleep_poses.py), a new one each day for each pawn; in a bed, lifted onto its mattress (UpdateMoreMoves).
 	if (Now.asleep && Now.posture == PawnPosture::Lie && !Now.downed && !Now.lovin)
 	{
-		static const TCHAR* const SleepPoses[] = {TEXT("Sleep01"), TEXT("Sleep02"), TEXT("Sleep03"), TEXT("Sleep04"), TEXT("Sleep05"), TEXT("Sleep06"),
-			TEXT("Sleep07"), TEXT("Sleep08"), TEXT("Sleep09"), TEXT("Sleep10"), TEXT("Sleep11"), TEXT("Sleep12")};
-		// The night's day: a sleep that runs past midnight keeps the pose it lay down in (the day changes at noon here).
-		const uint32 Day = static_cast<uint32>((Bridge.GetSteps() + colony::kSecondsPerDay / 2) / colony::kSecondsPerDay);
-		const uint32 Mix = (Seed ^ (Day * 0x9E3779B9u)) * 2246822519u;
-		return PawnMixamoClip(TEXT("Sleep"), SleepPoses[(Mix >> 13) % UE_ARRAY_COUNT(SleepPoses)]);
+		return PickBedPose(Bridge, Now);
 	}
 	// Sick in bed, awake: coughing, harder the worse it hurts.
 	if (Now.job == JobType::BedRest && !Now.asleep && Now.posture == PawnPosture::Lie)
 	{
-		return PawnMixamoClip(TEXT("Sick"), Now.pain > 0.3f ? TEXT("LayingSevereCough") : TEXT("LayingMildCough"));
+		return PickBedPose(Bridge, Now);
 	}
 	// A talk: its gestures, by the kind of talk and whether it went well.
 	if (Now.talkDef.valid() && Now.talkSecondsLeft > 0 && bStill && Bridge.GetDefs())
@@ -5559,6 +5707,8 @@ void ASimPawnActor::StartRagdoll(const FVector& Impulse)
 	MoveLoopMontage.Reset();
 	MoveLoopClip = nullptr;
 	MoveLoopOffset = FVector::ZeroVector;
+	MotionTrack.reset();
+	MotionShown = 0;
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, PawnBodyRelativeRotation);
 	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	Body->SetCollisionProfileName(TEXT("Ragdoll"));

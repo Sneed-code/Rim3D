@@ -3592,6 +3592,9 @@
    "only": "Tool_Sickle",
    "originAt": "Tool_Sickle"
   },
+  "Tool_Broom": {
+   "kind": "gun"
+  },
   "Tool_Shovel": {
    "kind": "gun",
    "from": "ToolkitTools_Field",
@@ -12618,6 +12621,17 @@
     "fbx": "assets/raw/codex/Tool_Sickle/Tool_Sickle_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Tool_Sickle",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Toolkit",
+   "credit": "Poly Haven (CC0 photoreal model, https://polyhaven.com)",
+   "art": {
+    "name": "Tool_Broom",
+    "fbx": "assets/raw/codex/Tool_Broom/Tool_Broom_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Tool_Broom",
     "normalOpenGL": true
    }
   },

@@ -44,6 +44,14 @@
     {
       "name": "WallMirror",
       "id": "ornate_mirror_01"
+    },
+    {
+      "name": "Tool_Broom",
+      "id": "wooden_broom",
+      "handle": {
+        "gripFromTop": 0.12,
+        "scale": 1.12
+      }
     }
   ]
 }

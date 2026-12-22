@@ -11,6 +11,7 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
 
@@ -875,6 +876,16 @@ private:
 	 *  the pawn doing (sowing, pulling plants, picking fruit, milking, dancing at a party, a talk's gestures, coughing in a
 	 *  sick bed, a seizure when stunned), or null. SpeedCm is set for a clip that walks (the catwalk). */
 	UAnimSequence* PickEverydayMotion(const USimSubsystem& Bridge, const colony::ThingView& Now, float& SpeedCm) const;
+	/** The motion-capture clips of everyday life (docs/design/mocap-clips.md "In the game"): asks this pawn's MotionTrack which
+	 *  clip to show for the snapshot's motion, shows it at that moment and puts the body where the sim says (up to the
+	 *  bench, over the chair, along the bed). False when none is on: the older motions go on. */
+	bool UpdateMotionCue(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta, bool bMayPlay);
+	/** The sleeping pose (or, sick and awake, the cough) of a pawn in bed. */
+	UAnimSequence* PickBedPose(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	colony::MotionTrack MotionTrack;
+	float MotionSeatCm = 0.0f;     // the seat or mattress it is on, kept while it gets up
+	uint32 MotionShown = 0;        // the track's serial the slot shows
+	float MoveLoopBlendOut = 0.25f;
 	UPROPERTY()
 	TObjectPtr<UAnimSequence> MoveLoopClip;
 	TWeakObjectPtr<class UAnimMontage> MoveLoopMontage;
@@ -895,6 +906,8 @@ public:
 	/** The looping move clip on screen, for smoke tests ("" if none). */
 	FString GetMoveLoopName() const { return MoveLoopClip && MoveLoopMontage.IsValid() ? MoveLoopClip->GetName() : FString(); }
 	FVector GetMoveLoopOffset() const { return MoveLoopOffset; }
+	/** The everyday motion it is in (docs/design/mocap-clips.md), for smoke tests. */
+	const colony::MotionTrack& GetMotionTrack() const { return MotionTrack; }
 private:
 	/** Starts Clip as the traverse's montage (held still: its time is set from the sim), blending from what played. */
 	void PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 Loops);

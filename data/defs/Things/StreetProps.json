@@ -1100,7 +1100,7 @@
   "label": "street bench",
   "description": "A park bench of hardwood slats on cast steel legs.",
   "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
-  "visual": {
+  "visual": {"seatHeight": 0.45,
    "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bench_Steel/SM_RD_F_Bench_Steel.SM_RD_F_Bench_Steel",
    "breakAs": "metal",
    "sound": {
@@ -1145,7 +1145,7 @@
   "label": "concrete bench",
   "description": "A concrete block bench with a timber top.",
   "source": "ours (city roads, sneed 2026-12-15: street props like a gritty future city, breakable); model: Codex Astra 6.3",
-  "visual": {
+  "visual": {"seatHeight": 0.45, "seatAnyWay": true,
    "mesh": "/Game/Rim3D/Generated/Buildings/RD_F_Bench_Concrete/SM_RD_F_Bench_Concrete.SM_RD_F_Bench_Concrete",
    "breakAs": "concrete",
    "sound": {

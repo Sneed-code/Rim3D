@@ -11,6 +11,7 @@
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
 #include "ColonySim/WorkTools.h"
 
 #include "BlastFxSubsystem.h"
@@ -25,12 +26,45 @@ DEFINE_LOG_CATEGORY_STATIC(LogWorkTools, Log, All);
 
 namespace
 {
+	/** A long tool in both fists: from the one fist's own frame to the line through the two, the more the further apart they
+	 *  are (hands that come together on the handle leave no line to go by). bLeftHead: its head is beyond the left fist. */
+	void WorkAlongBothFists(const USkeletalMeshComponent* Mesh, bool bLeftHead, FTransform& Fist)
+	{
+		FTransform Other;
+		if (!HoldDraw::BladeFrame(Mesh, false, Other))
+		{
+			return;
+		}
+		const FVector Line = bLeftHead ? Other.GetLocation() - Fist.GetLocation() : Fist.GetLocation() - Other.GetLocation();
+		const double Gap = Line.Size();
+		const double Share = FMath::SmoothStep(8.0, 20.0, Gap);
+		if (Share <= 0.0)
+		{
+			return;
+		}
+		const FVector Own = Fist.GetUnitAxis(EAxis::X);
+		FVector X = FMath::Lerp(Own, Line / Gap, Share).GetSafeNormal();
+		if (X.IsNearlyZero())
+		{
+			X = Line / Gap;
+		}
+		FVector Grip = Fist.GetLocation();
+		if (!bLeftHead)
+		{
+			// The handle ends about 10 cm behind the grip: slid back so the hand behind is on it too.
+			Grip -= X * FMath::Clamp((Gap - 8.0) * Share, 0.0, 15.0);
+		}
+		Fist = FTransform(FRotationMatrix::MakeFromXZ(X, Fist.GetUnitAxis(EAxis::Z)).ToQuat(), Grip);
+	}
+
 	TAutoConsoleVariable<int32> GWorkTools(TEXT("Work.Tools"), 1,
 		TEXT("1 draws the tool and plays the work clip while a pawn fells, mines, builds or digs; 0 off."));
 	TAutoConsoleVariable<int32> GWorkChopClip(TEXT("Work.ChopClip"), 0,
 		TEXT("Which chopping clip: 0 the two-handed mocap chop (A_ChopAxe), 1 Mixamo's horizontal axe swing."));
 	TAutoConsoleVariable<int32> GWorkBuildLowClip(TEXT("Work.BuildLowClip"), 0,
 		TEXT("Low building: 0 the low one-handed blow (hammering at the ground), 1 kneeling with the hands at work."));
+	TAutoConsoleVariable<int32> GWorkMocap(TEXT("Work.Mocap"), 1,
+		TEXT("1 works with the motion-capture clips (data/defs/Motions) where there is one; 0 the older clips."));
 	TAutoConsoleVariable<float> GWorkChopRate(TEXT("Work.ChopRate"), 1.0f, TEXT("Play rate of the chopping and punching clips."));
 	TAutoConsoleVariable<float> GWorkMineRate(TEXT("Work.MineRate"), 0.9f, TEXT("Play rate of the mining clip."));
 	TAutoConsoleVariable<float> GWorkBuildRate(TEXT("Work.BuildRate"), 0.8f, TEXT("Play rate of the building and digging clips."));
@@ -105,6 +139,10 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 	{
 		return EWork::Fell;
 	}
+	if (View.job == JobType::CleanFilth && View.motion >= 0)
+	{
+		return EWork::Sweep;
+	}
 	if (!View.atWork)
 	{
 		// A toolkit tool out at a bench, a crop, a patient or the butcher table: just the tool in the fist.
@@ -115,6 +153,7 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::Mine: return EWork::Mine;
 		case JobType::BuildFrame: return View.workHigh ? EWork::BuildHigh : EWork::BuildLow;
 		case JobType::Deconstruct:
+		case JobType::AffectRoof:
 		case JobType::WindowWork: return EWork::BuildHigh;
 		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;
@@ -239,6 +278,7 @@ UStaticMesh* UWorkToolSubsystem::ToolMesh(const colony::ThingView& View, EWork W
 		case EWork::BuildHigh:
 			return PartsMesh("buildHammer.visual");
 		case EWork::Dig:
+		case EWork::Sweep:
 		case EWork::None:
 		case EWork::HandTool:
 			return nullptr;
@@ -325,6 +365,73 @@ UAnimSequence* UWorkToolSubsystem::LoadClip(const FString& Path)
 	return Clip;
 }
 
+UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& TipCm)
+{
+	TipCm = 0.0f;
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	const colony::Def* Tools = Defs ? Defs->find("Rules", "WorkTools") : nullptr;
+	if (!Tools || Name.empty())
+	{
+		return nullptr;
+	}
+	const std::string At = "motionTools." + Name;
+	TipCm = static_cast<float>(Tools->number((At + ".tipM").c_str(), 0.0)) * 100.0f;
+	if (Tools->has((At + ".kit").c_str()))
+	{
+		return ToolkitMesh(static_cast<uint8>(colony::ToolkitTool::Shovel));
+	}
+	const FString Key = FString(TEXT("motion:")) + UTF8_TO_TCHAR(Name.c_str());
+	if (const TObjectPtr<UStaticMesh>* Found = Meshes.Find(Key))
+	{
+		return *Found;
+	}
+	if (MeshesTried.Contains(Key))
+	{
+		return nullptr;
+	}
+	MeshesTried.Add(Key);
+	const std::string Path = Tools->text((At + ".visual.mesh").c_str());
+	UStaticMesh* Mesh = Path.empty() ? nullptr : LoadObject<UStaticMesh>(nullptr, UTF8_TO_TCHAR(Path.c_str()));
+	if (Mesh)
+	{
+		Meshes.Add(Key, Mesh);
+	}
+	return Mesh;
+}
+
+const colony::WorkMotion* UWorkToolSubsystem::MotionFor(const colony::ThingView& View, EWork Work, UAnimSequence*& Clip)
+{
+	Clip = nullptr;
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+	if (!Bridge || !Pawns || GWorkMocap.GetValueOnGameThread() == 0 || View.motion < 0 || View.welding || Work == EWork::HandTool)
+	{
+		return nullptr;
+	}
+	const std::vector<colony::MotionView>& Motions = Bridge->GetCurrentSnapshot().motions;
+	if (static_cast<size_t>(View.motion) >= Motions.size())
+	{
+		return nullptr;
+	}
+	if ((Work == EWork::Fell || Work == EWork::Mine) && static_cast<colony::WorkToolKind>(View.workTool) == colony::WorkToolKind::Hands)
+	{
+		return nullptr;  // fists on a tree, a stone in one hand on rock: not a swing with both hands on a handle
+	}
+	const colony::WorkMotion* Motion = Pawns->GetMotionBook().find(Motions[static_cast<size_t>(View.motion)].def);
+	if (!Motion || !Motion->work)
+	{
+		return nullptr;
+	}
+	float TipCm = 0.0f;
+	if (Work == EWork::Sweep && !MotionToolMesh(Motion->tool, TipCm))
+	{
+		return nullptr;  // no broom on this machine: nobody sweeps with empty hands
+	}
+	Clip = Pawns->GetMotionClip(Motion->main);
+	return Clip ? Motion : nullptr;
+}
+
 UAnimSequence* UWorkToolSubsystem::ClipFor(const colony::ThingView& View, EWork Work, float& Rate)
 {
 	const bool bHands = static_cast<colony::WorkToolKind>(View.workTool) == colony::WorkToolKind::Hands;
@@ -386,7 +493,14 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			KickUpDust(*Actor, Work, View.welding, Now);
 			// The work clip on a loop (a new one blends over the last: crouched to standing as a wall passes half).
 			float Rate = 1.0f;
-			if (UAnimSequence* Clip = ClipFor(View, Work, Rate))
+			UAnimSequence* Mocap = nullptr;
+			const colony::WorkMotion* Motion = MotionFor(View, Work, Mocap);
+			UAnimSequence* Clip = Mocap ? Mocap : ClipFor(View, Work, Rate);
+			if (Motion)
+			{
+				Rate = Motion->rate;
+			}
+			if (Clip)
 			{
 				if (!Actor->HasWorkLoop())
 				{
@@ -397,11 +511,31 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			// The tool in the right fist, the handle out of it the way a blade is held.
 			bool bFlip = false;
 			UStaticMesh* ToolShape = ToolMesh(View, Work, bFlip);
+			float TipCm = 0.0f;
+			if (Motion && !Motion->tool.empty())
+			{
+				UStaticMesh* Own = MotionToolMesh(Motion->tool, TipCm);
+				ToolShape = ToolShape && Work != EWork::Sweep ? ToolShape : Own;
+			}
 			USkeletalMeshComponent* Mesh = HoldDraw::VisibleMesh(*Actor);
 			FTransform Fist;
 			if (!ToolShape || !Mesh || !HoldDraw::BladeFrame(Mesh, true, Fist))
 			{
 				continue;
+			}
+			if (Motion && Motion->twoHands != 0)
+			{
+				WorkAlongBothFists(Mesh, Motion->twoHands == 2, Fist);
+			}
+			if (Work == EWork::Sweep && TipCm > 0.0f)
+			{
+				// The broom's head on the floor, a few degrees off the fists' line at most.
+				const FVector Axis = Fist.GetUnitAxis(EAxis::X);
+				float X = static_cast<float>(Axis.X);
+				float Y = static_cast<float>(Axis.Y);
+				float Z = static_cast<float>(Axis.Z);
+				colony::tipToolToFloor(X, Y, Z, static_cast<float>(Fist.GetLocation().Z - Actor->GetActorLocation().Z) - 3.0f, TipCm, 14.0f);
+				Fist.SetRotation(FRotationMatrix::MakeFromXZ(FVector(X, Y, Z), Actor->GetActorForwardVector()).ToQuat());
 			}
 			WithTool.Add(Actor);
 			TWeakObjectPtr<UStaticMeshComponent>& Slot = Axes.FindOrAdd(Actor);
@@ -604,7 +738,7 @@ void UWorkToolSubsystem::EndWelder(FWeldKit& Kit)
 void UWorkToolSubsystem::KickUpDust(ASimPawnActor& Actor, EWork Work, bool bWelding, double Now)
 {
 	// Building, digging and mining throw up dust at the work in front of the pawn every second or so (sneed 2026-12-07).
-	if (Work == EWork::Fell || Work == EWork::HandTool || Work == EWork::None)
+	if (Work == EWork::Fell || Work == EWork::HandTool || Work == EWork::Sweep || Work == EWork::None)
 	{
 		return;
 	}

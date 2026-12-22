@@ -308,6 +308,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     : settings_(settings),
       // No defs: share a static empty database, owned by nobody.
       defs_(defs ? std::move(defs) : std::shared_ptr<const DefDatabase>(std::shared_ptr<const DefDatabase>(), &simEmptyDefs())),
+      motionBook_(MotionBook::read(*defs_)),
       world_(simMakeWorld(settings_, *defs_)),
       site_(simStartSite(world_.get())),
       biome_(site_ && !site_->biome.empty() ? site_->biome : std::string("TemperateForest")),
@@ -3683,6 +3684,7 @@ void Sim::pruneDesignations() {
 }
 
 void Sim::writeSnapshot(Snapshot& out) const {
+    out.motions.clear();
     out.gameSeconds = time_.seconds;
     out.steps = time_.steps;
     out.dayMinutes = time_.dayMinutes;
@@ -4991,6 +4993,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         t.visitedBlocks = static_cast<uint32_t>(travel_->visitedCount());
         t.visitedBlockSize = travel_->rules().visitedBlock;
     }
+    addMotions(out);
 }
 
 uint64_t Sim::stateHash() const {

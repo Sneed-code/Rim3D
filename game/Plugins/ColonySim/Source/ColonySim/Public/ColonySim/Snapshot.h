@@ -579,6 +579,7 @@ struct ThingView {
     // In a bunk bed (`building.bunk`): which bunk, 0 the bottom; the sleeper is drawn over the bunk's middle at the
     // def's `visual.sleepHeights[bunkTier]` (docs/design/storage-buildings.md, Bunks).
     uint8_t bunkTier = 0;
+    int32_t motion = -1;  // the everyday motion it plays: an index into Snapshot::motions, -1 for none (mocap-clips.md)
     float pain = 0.0f;
     DefId talkDef;
     Entity talkWith = kNoEntity;
@@ -605,6 +606,21 @@ struct ThingView {
     DefId magnetHeld;
     int magnetHeldCount = 0;
     float magnetHeldKg = 0.0f;
+};
+
+// An everyday motion (docs/design/mocap-clips.md "In the game"): which one, and where the body goes while it plays. Only
+// for drawing: the pawn's own position (ThingView::x, y) is where the sim has it.
+struct MotionView {
+    DefId def;                // Motions def
+    Entity with = kNoEntity;  // the other one of a pair
+    uint8_t side = 0;         // MotionSide: 0 alone, 1 the one who leads, 2 the other
+    bool placed = false;      // x, y and the facing hold (never for the pawn the player drives)
+    float x = 0.0f;           // map metres
+    float y = 0.0f;
+    float faceX = 0.0f;       // unit; 0, 0 keeps the way it stands
+    float faceY = 0.0f;
+    float seatM = 0.0f;       // the seat's or mattress's height over the floor
+    float sync = -1.0f;       // a pair's shared clock, real seconds at 1x since it began; -1 alone
 };
 
 // One piece of worn apparel (Unreal draws each layer on the pawn, torn by `hitPointShare`).
@@ -1131,6 +1147,7 @@ struct Snapshot {
     std::vector<ProjectileView> projectiles;  // sorted by id
     std::vector<BurrowView> burrows;          // burrowers under the ground (off the map), sorted by id
     std::vector<PawnLooksView> looks;      // see ThingView::looks
+    std::vector<MotionView> motions;       // see ThingView::motion
     std::vector<WoundView> wounds;         // see ThingView::firstWound
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet
     std::vector<ResearchView> research;    // every project, in def order

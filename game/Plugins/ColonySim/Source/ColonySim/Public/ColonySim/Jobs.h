@@ -179,7 +179,12 @@ inline constexpr uint8_t kIngestPickUpStep = 1;
 // food from the third step on.
 inline constexpr uint8_t kHandlePickUpStep = 1;
 inline bool jobIsLyingDown(const Job& job) {
-    return job.type == JobType::LayDown && job.step >= kLayDownLieStep;
+    return job.type == JobType::LayDown && job.step == kLayDownLieStep;
+}
+
+// Awake again and getting out of the bed (docs/design/mocap-clips.md "Getting up"): sitting up, a stretch, on its feet.
+inline bool jobIsRising(const Job& job) {
+    return job.type == JobType::LayDown && job.step > kLayDownLieStep;
 }
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
@@ -616,6 +621,9 @@ public:
     const WorkToolRules& workToolRules() const { return workTools_; }
     // Whether the pawn is on the working step of its job (at the rock, plant, frame or ground, not walking there).
     bool atWork(Entity pawn) const;
+    // On the working step of any job that keeps the pawn in its place (at a bench, a patient, a meal, a game), once it is
+    // there: what the everyday motions go by (WorkMotions.h).
+    bool atItsPlace(Entity pawn) const;
     // How fast it cuts and picks: 1 + 0.05 per Plants level (WorkRules), times Manipulation, at least 10%.
     // Plant work per second before the tuning's speed-ups (plantWorkFactor): Plants skill by the
     // skill curve, Manipulation, light, health, traits, genes.
@@ -787,6 +795,7 @@ private:
     bool bedSlotCell(Entity bed, Entity pawn, CellPos& out) const;
     StepResult eat(Entity pawn, Job& job, std::string& why);
     StepResult lie(Entity pawn, Job& job, std::string& why);
+    StepResult rise(Entity pawn, Job& job);
     bool failCheckIngest(Entity pawn, Job& job, std::string& why);
     bool failCheckLayDown(Entity pawn, Job& job, std::string& why);
     void wakeUp(Entity pawn, const Job& job);

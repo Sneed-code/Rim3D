@@ -1343,6 +1343,83 @@
           -1.054
         ]
       }
+    },
+    {
+      "name": "BedLieDown",
+      "fbx": "game/Saved/Mocap/BedLieDown/BedLieDown.fbx",
+      "loop": false,
+      "comment": "Into bed: stands at the bed's side (on its right), sits, swings its legs up, lies down. Cut by tools/mocap/game_prep.py from LieDownInBed 0.0-6.2 s.",
+      "source": "project files Mocap/clean/BedLieDown/BedLieDown.fbx"
+    },
+    {
+      "name": "BedGetUp",
+      "fbx": "game/Saved/Mocap/BedGetUp/BedGetUp.fbx",
+      "loop": false,
+      "comment": "Wakes, sits up on the bed's edge, stretches and stands up on its left. Cut by tools/mocap/game_prep.py from WakeUpStretch 0.4-4.6 s, GetUpFromBed 1.9-3.3 s.",
+      "source": "project files Mocap/clean/BedGetUp/BedGetUp.fbx"
+    },
+    {
+      "name": "BedGetUpB",
+      "fbx": "game/Saved/Mocap/BedGetUpB/BedGetUpB.fbx",
+      "loop": false,
+      "comment": "Wakes, sits up on the bed's edge, rubs its eyes and stands up on its left. Cut by tools/mocap/game_prep.py from WakeUpRubEyes 0.0-4.0 s, GetUpFromBed 1.9-3.3 s.",
+      "source": "project files Mocap/clean/BedGetUpB/BedGetUpB.fbx"
+    },
+    {
+      "name": "SitDown",
+      "fbx": "game/Saved/Mocap/SitDown/SitDown.fbx",
+      "loop": false,
+      "comment": "Sits down on a chair behind it. Cut by tools/mocap/game_prep.py from SitToEat 1.5-2.5 s.",
+      "source": "project files Mocap/clean/SitDown/SitDown.fbx"
+    },
+    {
+      "name": "StandUp",
+      "fbx": "game/Saved/Mocap/StandUp/StandUp.fbx",
+      "loop": false,
+      "comment": "Gets up from a chair (the sitting down, backwards). Cut by tools/mocap/game_prep.py from SitToEat 1.5-2.5 s backwards.",
+      "source": "project files Mocap/clean/StandUp/StandUp.fbx"
+    },
+    {
+      "name": "PairChitchatB",
+      "fbx": "game/Saved/Mocap/PairChitchatB/PairChitchatB.fbx",
+      "loop": true,
+      "comment": "One of the pair PairChitchat, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairChitchatPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairChitchatB/PairChitchatB.fbx"
+    },
+    {
+      "name": "PairArgumentB",
+      "fbx": "game/Saved/Mocap/PairArgumentB/PairArgumentB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairArgument, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairArgumentPartner 0.0-6.0 s.",
+      "source": "project files Mocap/clean/PairArgumentB/PairArgumentB.fbx"
+    },
+    {
+      "name": "PairProposalB",
+      "fbx": "game/Saved/Mocap/PairProposalB/PairProposalB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairProposal, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairProposalPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairProposalB/PairProposalB.fbx"
+    },
+    {
+      "name": "PairHugA",
+      "fbx": "game/Saved/Mocap/PairHugA/PairHugA.fbx",
+      "loop": false,
+      "comment": "One of the pair PairHug, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairHug 0.3-3.6 s, PairHug 2.0-0.6 s backwards.",
+      "source": "project files Mocap/clean/PairHugA/PairHugA.fbx"
+    },
+    {
+      "name": "PairHugB",
+      "fbx": "game/Saved/Mocap/PairHugB/PairHugB.fbx",
+      "loop": false,
+      "comment": "One of the pair PairHug, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairHugPartner 0.3-3.6 s, PairHugPartner 2.0-0.6 s backwards.",
+      "source": "project files Mocap/clean/PairHugB/PairHugB.fbx"
+    },
+    {
+      "name": "FloorGetUp",
+      "fbx": "game/Saved/Mocap/FloorGetUp/FloorGetUp.fbx",
+      "loop": false,
+      "comment": "Gets up off a bedroll or the ground. Cut by tools/mocap/game_prep.py from GetUpFromBed 0.0-3.3 s.",
+      "source": "project files Mocap/clean/FloorGetUp/FloorGetUp.fbx"
     }
   ],
   "sets": [

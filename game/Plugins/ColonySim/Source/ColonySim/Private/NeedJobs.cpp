@@ -851,6 +851,22 @@ JobSystem::StepResult JobSystem::lie(Entity pawn, Job& job, std::string&) {
     return StepResult::Running;
 }
 
+// Awake: the pawn sits up, stretches and gets out of bed before it goes about its day. At once from the bare ground, when
+// something is wrong (a fire, hunger that woke it) or when the player's own colonist slept.
+JobSystem::StepResult JobSystem::rise(Entity pawn, Job& job) {
+    if (job.progress == 0.0f) {
+        wakeUp(pawn, job);
+        const Needs* needs = things_.registry().try_get<Needs>(pawn);
+        if (rules_.riseSeconds <= 0.0f || job.thing == kNoEntity || job.handsOn != 0 || fireNear(job.cell, kFireBedRadius, pawn) ||
+            (needs != nullptr && needs->food < rules_.foodRavenousBelow)) {
+            return StepResult::Next;
+        }
+        job.progress = 1.0f;
+        job.until = now() + static_cast<int64_t>(std::lround(rules_.riseSeconds));
+    }
+    return now() < job.until ? StepResult::Running : StepResult::Next;
+}
+
 void JobSystem::wakeUp(Entity pawn, const Job& job) {
     entt::registry& reg = things_.registry();
     if (Health* health = reg.try_get<Health>(pawn)) {

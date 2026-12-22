@@ -165,6 +165,7 @@
       "sleepThroughNight": false,
       "wakeAt": 1.0,
       "wakeOutsideSleepAt": 0.5,
+      "riseSeconds": 150,
       "napBelow": 0.1,
       "napBelowWork": 0.001,
       "exhaustedPerformance": 0.75,

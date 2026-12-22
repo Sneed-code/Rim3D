@@ -724,6 +724,40 @@ UObject* USimPawnSubsystem::GetFacesAsset(const FString& Name)
 	return Asset;
 }
 
+const colony::MotionBook& USimPawnSubsystem::GetMotionBook()
+{
+	const USimSubsystem* Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::DefDatabase* Defs = Bridge ? Bridge->GetDefs().get() : nullptr;
+	if (Defs && Defs != MotionBookDefs)
+	{
+		MotionBook = colony::MotionBook::read(*Defs);
+		MotionBookDefs = Defs;
+		MotionClips.Reset();
+	}
+	return MotionBook;
+}
+
+UAnimSequence* USimPawnSubsystem::GetMotionClip(int32 Take)
+{
+	if (const TObjectPtr<UAnimSequence>* Found = MotionClips.Find(Take))
+	{
+		return *Found;
+	}
+	if (Take < 0 || Take >= static_cast<int32>(MotionBook.takes.size()))
+	{
+		return nullptr;
+	}
+	const FString Name = UTF8_TO_TCHAR(MotionBook.takes[static_cast<size_t>(Take)].name.c_str());
+	const FString Path = FString::Printf(TEXT("/Game/Rim3D/Generated/Animations/%s/A_%s.A_%s"), *Name, *Name, *Name);
+	UAnimSequence* Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Clip)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Everyday motions: no clip at %s (MakeHumanArt -Clips makes it): the older motion plays"), *Path);
+	}
+	MotionClips.Add(Take, Clip);
+	return Clip;
+}
+
 UAnimSequence* USimPawnSubsystem::GetActionAnimation(colony::PawnAction Action) const
 {
 	switch (Action)
