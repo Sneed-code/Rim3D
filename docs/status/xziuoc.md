@@ -17,3 +17,6 @@ quest window. sneed can tune all side quests, the six older ones too, in a menu 
 - the world map's marks and "plan the trip" button for several places at once;
 - a held person, a guest and a claimed place look right (guests use the ordinary colonist bodies).
 - the tuning menu: sliders, Copy and Paste, and `Saved/QuestTuning.txt` coming back after a restart (smokes don't touch the file).
+
+**Checked in the cloud 2026-12-22:** all unit tests (ten parts) and the other 42 ctest checks pass, `check_defs.py` and `uecheck.py` are clean. A
+24 day run with random answers: 79 offers of 13 kinds, no quest stuck, every save loads to the same game. Before its PR: merge main.
