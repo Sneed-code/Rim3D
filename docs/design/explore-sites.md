@@ -106,11 +106,9 @@ Cost, counted and not measured in Unreal: a place has 430 to 1,060 pieces of 23 
 triangles if all were in view),
 no shadows, no collision, litter gone at 25 m and marks at 45 m. The shared sheets take about 100 MB of
 video memory, once, for every place together.
+
 ## Claiming one, and finding it again
 
 A cleared place can become the colony's (`Sim::submit(ClaimPlaceCommand)`), and every known place is marked on the small map and the
 world map. Quests that send people to these places are drawn by rules: [world-quests.md](world-quests.md) has all three. A quest
 can also ask for people held there (`SiteAsk` captives) and change how many guards wait (`Sim::changeSiteGuards`).
-
-## Not done yet
-

@@ -1341,6 +1341,7 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 				ToggleGodMode();
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
+			DrawDevSwitches(Width);
 			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
 			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
 			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
@@ -1377,6 +1378,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 			{
 				GameMenuPage = 0;
 			}
+		}
+		else if (GameMenuPage == 3)
+		{
+			DrawDevTravelPage(Bridge, Width, bEsc);
 		}
 		else
 		{

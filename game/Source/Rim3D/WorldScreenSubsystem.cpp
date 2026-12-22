@@ -1415,6 +1415,7 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					WText(Why);
 				}
 			}
+			DrawDevTravel(*World);
 			ImGui::Separator();
 			ImGui::TextUnformatted("Red markers: settlements. Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");

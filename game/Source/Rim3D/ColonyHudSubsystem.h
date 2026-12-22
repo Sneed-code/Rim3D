@@ -150,6 +150,8 @@ public:
 	 *  back the speed it had (pause included). F10 opens and closes it, Esc goes back. */
 	void SetGameMenuOpen(bool bOpen);
 	bool IsGameMenuOpen() const { return bGameMenuOpen; }
+	/** The open game menu's page (smoke tests). */
+	void SetGameMenuPageForTest(int32 Page) { GameMenuPage = Page; }
 	/** Open, or closed this frame or the last (the Esc that closed it opens nothing else). */
 	bool IsGameMenuBusy() const { return bGameMenuOpen || GFrameCounter <= GameMenuClosedFrame + 1; }
 	/** Leaves the game for the title screen (the level loads again with a plain start). */
@@ -157,6 +159,11 @@ public:
 	// God mode for testing (docs/design/god-mode.md): on or off, and a vehicle spawned beside the player while it is on.
 	void ToggleGodMode();
 	void SpawnGodVehicle(const FString& DefName);
+	// Developer travel (docs/design/dev-travel.md, ColonyHudDevTravel.cpp): the main character to a world tile at once, under 0
+	// home; closes the menu, the world map and the build screen when it worked. Why not is kept for the travel page.
+	bool DevTravelTo(int32 Tile);
+	/** "Can't be hurt" (true) or "Nobody turns hostile" (false), switched over. */
+	void ToggleDevOption(bool bSafe);
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
 	bool IsPregameColony() const { return bPregameColony; }
 	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
@@ -260,6 +267,11 @@ private:
 	void DrawBar(USimSubsystem& Bridge, float Scale);
 	void DrawDateBox(USimSubsystem& Bridge, float Scale);
 	void DrawGameMenu(USimSubsystem& Bridge);
+	/** Developer options: the two switches and the way to the travel page; and that page (ColonyHudDevTravel.cpp). */
+	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
+	void DrawDevSwitches(float Width);
+	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	FString DevTravelWhyNot;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
 	void DrawInfoWindow(USimSubsystem& Bridge, float Scale);
 	void DrawSettings(USimSubsystem& Bridge, float Scale);
@@ -386,7 +398,7 @@ private:
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
-	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options), the speed to put back. */
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel), the speed to put back. */
 	bool bGameMenuOpen = false;
 	int32 GameMenuPage = 0;
 	int32 GameMenuSpeedBefore = 1;

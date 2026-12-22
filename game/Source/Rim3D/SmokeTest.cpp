@@ -354,6 +354,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildScreensPhases();
 	}
+	else if (TestName == TEXT("devtravel"))
+	{
+		BuildDevTravelPhases();
+	}
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();

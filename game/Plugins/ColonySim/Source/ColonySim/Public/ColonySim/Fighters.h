@@ -315,6 +315,10 @@ public:
     void runAway(Entity pawn, float seconds);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
+    // Developer option (docs/design/dev-travel.md): nobody is anybody's enemy. standDown makes every fighter drop its target and
+    // forget the enemies it knew (the player's own attack orders stay).
+    void setPeace(bool on) { peace_ = on; }
+    void standDown();
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -549,6 +553,7 @@ private:
     ExplosiveSystem* explosives_ = nullptr;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     MeleeSystem* melee_ = nullptr;
     const DefenseSystem* defense_ = nullptr;
     uint64_t plans_ = 0;

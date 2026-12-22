@@ -297,6 +297,8 @@ public:
 
     const RaidRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // What a siege needs to build its camp, man its mortars and load them (null: sieges can't start).
     void setSiegeParts(Construction* construction, ArtillerySystem* artillery, FuelSystem* fuel) {
         construction_ = construction;
@@ -481,6 +483,7 @@ private:
     std::vector<float> marketValue_;  // per def id
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;
