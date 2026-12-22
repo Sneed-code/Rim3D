@@ -175,7 +175,10 @@ sleep), and a pawn on a waiting, hauling, recreation or gathering job that isn't
 the job. Other work jobs run to their end and the pawn looks when the next think comes, except that a pawn whose
 hypothermia or heatstroke has reached the serious stage (severity 0.35, RimWorld's `TemperatureInjuryStage.Serious`,
 `TemperatureSystem::seriousTemperatureInjury`) drops any job of its own, firefighting and sleep included (C25: colonists
-kept beating flames in a burning room until heatstroke downed them). With no such cell it does nothing
+kept beating flames in a burning room until heatstroke downed them).
+Nor does a pawn pick a job whose target a fire has made deadly hot (`JobSystem::tooHotToWork`, part of `avoiding`): more
+than 80 degrees past its safe range (RimWorld's `Danger.Deadly`; the 80 is from memory, unverified). Burning cells and downed pawns are still
+gone in for, except (ours) by a pawn with a serious heatstroke. With no such cell it does nothing
 (no endless searching). Numbers in `NeedJobs.cpp` (`kNeedJobsShelter...`) are ours. Test: `ColonistTraitNeedsTests.cpp`.
 
 ## Not yet
