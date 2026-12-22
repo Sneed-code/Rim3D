@@ -116,7 +116,6 @@ private:
 		float LastHealth = 1.0f;
 		uint8 LastPhase = 0;
 		bool bHadTarget = false;
-		bool bWasFiring = false;
 		uint32 Off = 0;           // a bit for every part gone
 		float SparkIn = 0.0f;
 		float SmokeDebt = 0.0f;
@@ -161,6 +160,8 @@ private:
 	TArray<TObjectPtr<UObject>> Keep;
 	uint32 RandomState = 0x6D2B79F5u;
 	uint64 BuiltGeneration = 0;
+	int64 LastStep = -1;     // the snapshot drawn last frame
+	bool bNewStep = false;
 	int32 InstancesDrawn = 0;
 	int32 PiecesThrown = 0;
 	int32 MissingArt = 0;

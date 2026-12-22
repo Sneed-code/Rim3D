@@ -266,8 +266,8 @@ void URobotSubsystem::Animate(FRobot& R, const colony::AircraftView& View, float
 	R.RunR += Ran + Round;
 	R.Rotor = FMath::Fmod(R.Rotor + View.spin * C.Rpm * 6.0f * Delta, 360.0f);
 	// Recoil: back in two hundredths of a second, forward over a tenth, each barrel in its turn.
-	const bool bShot = View.firing;
-	if (bShot && Delta > 0.0f)
+	const bool bShot = View.firing && bNewStep;  // the sim says it once a step: one kick a shot, however many frames show it
+	if (bShot)
 	{
 		R.Kick[R.NextBarrel & 1] = 1.0f;
 		R.NextBarrel += C.Muzzles.Num() > 1 ? 1 : 0;
@@ -472,7 +472,7 @@ void URobotSubsystem::Effects(FRobot& R, const colony::AircraftView& View, float
 	};
 	const auto Pick = [this](const TArray<FVector>& Points) { return Points.IsEmpty() ? FVector::ZeroVector : Points[FMath::Min(Points.Num() - 1, static_cast<int32>(NextRandom() * Points.Num()))]; };
 	// The gun's flash, out of the barrel that fired.
-	if (View.firing && !R.bWasFiring && Fx && !C.Muzzles.IsEmpty() && bNear)
+	if (View.firing && bNewStep && Fx && !C.Muzzles.IsEmpty() && bNear)
 	{
 		const int32 M = C.Muzzles.Num() > 1 ? (R.NextBarrel + 1) % C.Muzzles.Num() : 0;
 		const int32 GunPart = C.Parts.IndexOfByPredicate([](const FPartConfig& P) { return P.Role == ERole::Pitch; });
@@ -487,7 +487,6 @@ void URobotSubsystem::Effects(FRobot& R, const colony::AircraftView& View, float
 			Fx->SpawnMuzzleFlash(From, At.TransformVectorNoScale(FVector(1.0, 0.0, 0.0)), 38.0f + 12.0f * C.SizeM);
 		}
 	}
-	R.bWasFiring = View.firing;
 	const bool bTarget = View.target != colony::kNoEntity;
 	if (bTarget && !R.bHadTarget && !bWreck && !bCrashing)
 	{
@@ -725,6 +724,8 @@ void URobotSubsystem::Tick(float DeltaTime)
 	}
 	const float Delta = Source->GetSpeed() > 0 ? FMath::Min(DeltaTime, 0.1f) : 0.0f;
 	const float Alpha = Source->GetBlendAlpha();
+	bNewStep = Current.steps != LastStep;
+	LastStep = Current.steps;
 	const colony::Snapshot& Previous = Source->GetPreviousSnapshot();
 	FVector Eye = FVector::ZeroVector;
 	FRotator EyeWay;
