@@ -6,6 +6,7 @@
 #include "ColonySim/Events.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -217,6 +218,9 @@ public:
     void breathe(Entity pawn, DefId drug, float high);
     bool takeDose(Entity pawn, DefId drug, int64_t now);
 
+    // People in a pod or a casket: their highs, needs and withdrawals stand still (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
+
     // ---- Stepping -----------------------------------------------------------------------------------
     // One game second: highs fade, needs fall, tolerance wears off, withdrawals rise and fall, addictions heal.
     void step(int64_t now);
@@ -251,6 +255,7 @@ private:
     HealthSystem& health_;
     const DefDatabase& defs_;
     MoodSystem* mood_ = nullptr;
+    std::function<bool(Entity)> paused_;
     std::vector<Event>* events_ = nullptr;
     DrugRules rules_;
     std::vector<DrugChemical> chemicals_;
