@@ -1316,6 +1316,7 @@ Entity Sim::makeJoiner(CellPos cell, uint64_t seed) {
     giveLooks(pawn, seed, colonist.female, joinerLineage(seed));
     things_->registry().emplace<Colonist>(pawn, std::move(colonist));
     giveNocturnalSchedule(pawn);
+    dressJoiner(pawn, seed);
     return pawn;
 }
 
