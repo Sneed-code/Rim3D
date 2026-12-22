@@ -98,6 +98,10 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | psychic sensitivity | `PsychicSensitivity` | resonance sensitivity | `ResonanceSensitivity` |
 | Painblock (psycast) | `Painblock` | numb | `Numb` |
 | Skip (psycast) | `Skip` | jump | `Jump` |
+| Waterskip, Chaos skip, Mass chaos skip (psycasts) | `Waterskip`, `ChaosSkip`, `MassChaosSkip` | douse, scatter, mass scatter | `Douse`, `Scatter`, `MassScatter` |
+| Berserk, Berserk pulse (psycasts) | `Berserk`, `BerserkPulse` | frenzy, frenzy pulse | `Frenzy`, `FrenzyPulse` |
+| psylink neuroformer | `PsychicAmplifier` | resonant seed | `ResonantSeed` |
+| psytrainer | `Psytrainer_*` | primer | `Primer_*` |
 | ideoligion | | creed | |
 | gravship | | skyhull | |
 | grav (gravtech, grav engine, ...) | | lift (lift tech, lift engine, ...) | |

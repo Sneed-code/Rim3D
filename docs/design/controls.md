@@ -43,6 +43,9 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | Middle mouse drag / Q E / Ctrl+W S | overseer view: turn and tilt the camera (sneed 2026-12-07: the drag reads Slate's own cursor and buttons, as the player controller missed them under the panels); tilt goes from 8 to 89 degrees, low enough to look out at the horizon and the sky; Home resets. The camera may pan 10 km out past the map's edge |
 | Y | take over the colonist you look at |
 | H | patch a bleeding wound (body health) |
+| Caps Lock | **powers and machines** window: resonance, items to use, the colony's machines ([resonance.md](resonance.md), [binders.md](binders.md)) |
+| Left Alt | use the chosen resonance power at the crosshair |
+| , | next resonance power |
 | J | free hand mode on / off (H was taken by patching); while on, the mouse moves the hand, left mouse grips (takes hold of loose things with physics), right mouse looks, the wheel sets the reach (`free-hand.md`) |
 
 The page also has the **Lock-on focus** on / off setting for the focus task (`Rim3DKeys::IsLockOnFocusEnabled`).

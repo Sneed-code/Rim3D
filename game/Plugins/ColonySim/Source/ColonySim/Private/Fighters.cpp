@@ -352,7 +352,7 @@ bool FighterSystem::draft(Entity pawn, bool drafted, std::string& error) {
         Fighter f;
         f.drafted = true;
         f.anchor = cellOf(reg.get<Position>(pawn));
-        f.leash = rules_.draftLeash;
+        f.leash = reg.all_of<ColonyMech>(pawn) ? rules_.machineLeash : rules_.draftLeash;
         f.nextPlan = now() + fightStagger(pawn, rules_.planEvery);
         reg.emplace<Fighter>(pawn, std::move(f));
         return true;

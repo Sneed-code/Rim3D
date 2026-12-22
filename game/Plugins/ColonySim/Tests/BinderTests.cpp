@@ -1,4 +1,5 @@
 #include "ColonySim/Binders.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -52,6 +53,7 @@ std::unique_ptr<Sim> bindSim() { return std::make_unique<Sim>(SimSettings{11, 96
 
 Entity bindPerson(Sim& sim, CellPos cell) {
     const Entity pawn = sim.things().spawn("Human", cell);
+    sim.things().registry().emplace<Colonist>(pawn);
     sim.jobs().addWorker(pawn);
     return pawn;
 }

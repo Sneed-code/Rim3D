@@ -594,7 +594,7 @@ void UPowersPanelSubsystem::DrawPowers(USimSubsystem& Bridge, colony::Entity Paw
 	for (const colony::ThingView& View : Snapshot.things)
 	{
 		if (View.category == colony::ThingCategory::Item && colony::SpecialWork::usable(Sim.defs().get(View.def)) &&
-			(!IsWalking() || Sim.special().near(Pawn, View.id)))
+			(!IsWalking() || Sim.special().beside(Pawn, View.id)))
 		{
 			Items.Add(View.id);
 		}
@@ -691,7 +691,7 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 		if (Machine.damaged && Pawn != colony::kNoEntity)
 		{
 			std::string Why;
-			if (Sim.special().can(colony::SpecialKind::Mend, Pawn, Machine.machine, Why) && IsWalking() && !Sim.special().near(Pawn, Machine.machine))
+			if (Sim.special().can(colony::SpecialKind::Mend, Pawn, Machine.machine, Why) && IsWalking() && !Sim.special().beside(Pawn, Machine.machine))
 			{
 				Why = "stand next to it";
 			}
@@ -713,7 +713,7 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 	for (const colony::ThingView& View : Snapshot.things)
 	{
 		if (Me && View.category == colony::ThingCategory::Pawn && View.dead && Sim.defs().get(View.def).has("race.bandwidth") &&
-			(!IsWalking() || Sim.special().near(Pawn, View.id)))
+			(!IsWalking() || Sim.special().beside(Pawn, View.id)))
 		{
 			Wrecks.Emplace(FMath::Square(View.x - Me->x) + FMath::Square(View.y - Me->y), &View);
 		}

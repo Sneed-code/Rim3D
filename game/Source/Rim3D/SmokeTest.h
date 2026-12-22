@@ -114,6 +114,7 @@ private:
 	void BuildShuttlePhases();      // SmokeTestShuttle.cpp
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
+	void BuildBindersPhases();      // SmokeTestBinders.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
 	void BuildWorldMapPhases();     // SmokeTestWorldMap.cpp
 	void BuildFightsPhases();       // SmokeTestFights.cpp

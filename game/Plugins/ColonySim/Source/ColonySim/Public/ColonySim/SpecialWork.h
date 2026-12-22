@@ -43,7 +43,7 @@ public:
     // Whether the pawn may do it, wherever it stands.
     bool can(SpecialKind kind, Entity pawn, Entity target, std::string& why) const;
     // Whether it stands close enough to start.
-    bool near(Entity pawn, Entity target) const;
+    bool beside(Entity pawn, Entity target) const;
     // Steps of work at 100% speed; 0 for the ones that end by themselves.
     float needed(SpecialKind kind, Entity target) const;
     // Whether this kind of item can be used.

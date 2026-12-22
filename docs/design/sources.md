@@ -18,6 +18,8 @@ also finds circles, like a bench that costs a part only that bench makes.
 | Dead end | Now comes from |
 | --- | --- |
 | Sleeper shard (so no ship ending) | quest `SleeperShardCourier` once Sleeper persuasion is researched, until the colony has one; 1 exotic trader in 6 sells one |
+| Resonant seed, primers | quest `SeedCourier`, exotic traders, ancient ruins |
+| Binder link | quest `BinderLinkRelic`, exotic traders, ancient ruins |
 | Advanced components (the bench that makes them costs 2) | bulk and exotic traders |
 | Neutroamine (go-juice, wake-up, penoxycyline) | bulk and exotic traders |
 | Medicine (its research unlocked nothing) | `MakeMedicine` at the drug lab |

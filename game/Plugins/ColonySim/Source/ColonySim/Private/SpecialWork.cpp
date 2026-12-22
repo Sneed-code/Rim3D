@@ -24,7 +24,6 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr float kSpecialReachM = 2.6f;        // from the middle of an item, or the edge of a wreck
-constexpr int64_t kSpecialThinkEvery = 120;   // how often an idle colonist looks for some, steps
 constexpr float kSpecialMeditateFar = 40.0f;  // metres it walks to a place to meditate
 constexpr float kSpecialMendEnergy = 0.2f;    // nobody mends a machine by itself with less energy than this
 
@@ -45,7 +44,7 @@ bool SpecialWork::inBag(Entity pawn, Entity item) const {
     return gear != nullptr && reg.valid(item) && std::find(gear->inventory.begin(), gear->inventory.end(), item) != gear->inventory.end();
 }
 
-bool SpecialWork::near(Entity pawn, Entity target) const {
+bool SpecialWork::beside(Entity pawn, Entity target) const {
     const entt::registry& reg = things_.registry();
     if (target == kNoEntity || inBag(pawn, target)) {
         return true;
@@ -231,7 +230,7 @@ bool SpecialWork::order(Entity pawn, const std::string& action, Entity target, s
     job.thing = target;
     job.forced = true;
     if (byHand) {
-        if (!near(pawn, target)) {
+        if (!beside(pawn, target)) {
             error = "too far away";
             return false;
         }
@@ -240,7 +239,7 @@ bool SpecialWork::order(Entity pawn, const std::string& action, Entity target, s
         job.cell = cellOf(reg.get<Position>(pawn));
         if (kind == SpecialKind::Meditate) {
             place(pawn, job);
-            if (job.site != kNoEntity && !near(pawn, job.site)) {
+            if (job.site != kNoEntity && !beside(pawn, job.site)) {
                 job.site = kNoEntity;
             }
             job.cell = cellOf(reg.get<Position>(pawn));
@@ -256,9 +255,6 @@ bool SpecialWork::order(Entity pawn, const std::string& action, Entity target, s
 
 bool SpecialWork::think(Entity pawn, Job& out) const {
     const entt::registry& reg = things_.registry();
-    if ((time_.steps + static_cast<int64_t>(entt::to_integral(pawn))) % kSpecialThinkEvery != 0) {
-        return false;
-    }
     const Attunement* a = reg.try_get<Attunement>(pawn);
     std::string why;
     if (a != nullptr && a->focus < resonance_.rules().meditateBelow && can(SpecialKind::Meditate, pawn, kNoEntity, why)) {
@@ -370,7 +366,7 @@ bool SpecialWork::work(Entity pawn, Job& job, bool& failed, std::string& why) {
         resonance_.meditate(pawn, perDay);
         return time_.steps >= job.until || reg.get<Attunement>(pawn).focus >= 1.0f;
     }
-    if (!near(pawn, job.thing)) {
+    if (!beside(pawn, job.thing)) {
         failed = true;
         why = "it moved away";
         return false;

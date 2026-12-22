@@ -22,7 +22,8 @@ are in [naming.md](naming.md). An **attuned** pawn has:
   1, and 3x the pain on top (a pawn in 100% pain cools four times as fast).
 - **Focus fades** per game day by the band it is in: 3.5% below 25%, 5.5% to 50%, 7.5% above.
   Powers of level 3 and 4 need at least 25% focus, level 5 and 6 at least 50%. A pawn attuned for the
-  first time starts at 50% (`startFocus`, ours: meditation, which fills focus, isn't built yet).
+  first time starts at 50% (`startFocus`, ours).
+- **Meditation** fills 50% a day (`meditationPerDay`), and nothing fades meanwhile. See below.
 - Ticks become steps (/2), tiles become metres, as for guns ([combat.md](combat.md)), so a stun is 3
   real seconds at 1x as in RimWorld.
 
@@ -33,9 +34,16 @@ are in [naming.md](naming.md). An **attuned** pawn has:
 | **Stun** | Stun | 1 | 12 | 1% | 24.9 m | the target can't walk, shoot, throw, swing, block, dodge, cast or work for 90 steps x its sensitivity |
 | **Numb** | Painblock | 1 | 8 | 2% | 24.9 m | the target's pain x 10% for 3,600 steps x sensitivity: a pawn down from pain alone gets up |
 | **Burden** | Burden | 1 | 8 | 1% | 29.9 m | the target's Moving is capped at 40% (a cap, not a factor) for 600 steps |
+| **Douse** | Waterskip | 2 | 25 | 1.5% | 24.9 m | puts out every fire, and everyone burning, in 3x3 m round a place |
+| **Scatter** | Chaos skip | 3 | 18 | 2% | 24.9 m | throws the target to a random place within 25 m, dazed for 45 steps |
 | **Jump** | Skip | **4** | 25 | 2% | 27.9 m | the target is moved at once to a cell it can see within range of the caster; not pawns bigger than body size 3.5 |
+| **Frenzy** | Berserk | 5 | 40 | 4% | 19.9 m | the target attacks whoever is nearest, its own side too, for 450 steps x sensitivity; not machines |
+| **Frenzy pulse** | Berserk pulse | 6 | 65 | 6% | 14.9 m | frenzy for everyone within 2.9 m of the target but the caster, 300 steps |
+| **Mass scatter** | Mass chaos skip | 6 | 40 | 3% | 24.9 m | scatter for everyone within 7.9 m of the target but the caster |
 
-Every power has a warm-up of 8 steps (RimWorld's 15 ticks) and needs a line of sight from the
+A frenzied pawn counts as the wild faction, so all sides fight it and it fights all. The area powers hit friends too.
+
+Every power has a warm-up of 8 steps (RimWorld's 15 ticks; douse, frenzy pulse and mass scatter 30) and needs a line of sight from the
 caster to the target (and, for a jump, from the target to the cell). Numb and jump may be used on
 oneself. **Jump is level 4**, as RimWorld's skip is, so a pawn needs attunement level 4 for it; the
 stage plan named it with the first-level powers, but the level is RimWorld's number. Changing the one
@@ -43,11 +51,32 @@ stage plan named it with the first-level powers, but the level is RimWorld's num
 
 ## Getting powers
 
+In play, by using items (`SpecialOrderCommand{pawn, "use", item}`, from the bag or the ground; `Things/Resonance.json`):
+
+- a **resonant seed** (psylink neuroformer): one attunement level up, to 6, and a power of that level;
+- a **primer** (psytrainer), one per power: teaches it to someone attuned to its level or higher.
+
+They come from the quest `SeedCourier`, exotic goods traders and ancient ruins ([sources.md](sources.md)). The commands below
+are the dev way:
+
 - `AttuneCommand{pawn, level}` sets the level (0 takes attunement away). Every new level reached
   teaches one power of that level the pawn doesn't know, at random (RimWorld's rule), picked from the
   game's seed, the pawn and the level. It stands in for RimWorld's psylink neuroformer and titles.
 - `LearnPowerCommand{pawn, power}` teaches any power of the pawn's level or lower (RimWorld's
   psytrainer).
+
+## Meditation
+
+`"meditate"` sits a colonist down where they are, or at the place meant; `"stop"` or walking off ends it. An attuned colonist with
+nothing to do and focus under 50% (`meditateBelow`) meditates by itself for an hour at a time, at the best place it can reach: an
+altar or throne with its own `focusPerDay` ([facilities.md](facilities.md)), a meditation spot, or where it stands. The free-time
+activity Meditate counts too.
+
+## On screen
+
+`PowersPanelSubsystem.cpp`: Caps Lock opens Powers and machines (powers, strain, focus, Meditate, items to use). Walking, Left Alt
+uses the chosen power on what the crosshair or the lock-on is on, comma picks the next one, and a small box shows both. In the
+overseer view a click on a power, then on the target.
 
 ## Casting
 
@@ -87,9 +116,11 @@ this order, and uses the first that fits (all thresholds ours, in `ResonanceRule
    because the enemy is at arm's length and nobody gets away on foot ([melee.md](melee.md)). It goes to its
    fall-back spot if that is 5 m or more away (`aiJumpMin`), else 12 m (`aiJumpEscape`, then less, down
    to 5 m) straight away from the enemies close by, or up to 90 degrees to either side.
-3. **Stun** a known able enemy within 4 m of one of its side (`aiStunReach`), else one that is aiming
+3. **Frenzy** an enemy who has company (two or more within 6 m, `aiFrenzyCompany`) and no friend at arm's length; the pulses
+   where they catch three or more enemies (`aiPulseFoes`) and no friend; **scatter** an enemy at arm's length of one of its side.
+4. **Stun** a known able enemy within 4 m of one of its side (`aiStunReach`), else one that is aiming
    or firing; nearest first.
-4. **Burden** a known able enemy within 12 m (`aiBurdenRange`) that is walking.
+5. **Burden** a known able enemy within 12 m (`aiBurdenRange`) that is walking.
 
 Strain is never pushed past the limit, so a caster with powers keeps using them as strain falls.
 Colonists who are not fighters don't use powers by themselves.
@@ -100,15 +131,15 @@ Colonists who are not fighters don't use powers by themselves.
   `ThingView`: `stunnedFor`, `numbed`, `burdened`, `castPower`, `castStepsLeft` for any pawn.
 - Events: `PawnAction` `Cast` when a warm-up starts, `PowerCast` when a power goes off
   ([bridge.md](bridge.md)).
-- Section `resonance` v1 ([saves.md](saves.md)): `attunement`, `casting`, `stunned`, `effects` per pawn,
+- Section `resonance` v2 (v2: frenzy) ([saves.md](saves.md)): `attunement`, `casting`, `stunned`, `effects` per pawn,
   powers by defName. All in `Sim::stateHash`. The three commands are in replays and saves by name.
 
 ## Not done yet
 
-- Meditation (focus comes back), meditation spots and focus types; the anima tree.
+- Focus types and the anima tree.
 - Pushing strain past the limit, overload and RimWorld's psychic breakdown.
-- The other powers: chunk skip, solar pinhole, the level 2 to 6 powers, resonance drones and calms.
+- The other powers: chunk skip, solar pinhole, the rest of levels 2 to 6, resonance drones and calms.
 - Goodwill: using a hostile power on a neutral or allied faction's pawn (RimWorld: -15).
-- Attuned raiders and Concord nobles from the pawn kinds; the protagonist's power keys and an aim
+- Attuned raiders and Concord nobles from the pawn kinds; an aim
   preview; Unreal effects for casting, stuns and jumps (Unreal reads the snapshot and events above).
 - Resonance sensitivity from traits (psychically sensitive, deaf) and the genes that change it.
