@@ -473,7 +473,9 @@ void RoomStats::computeRoom(const Room& room, RoomStatValues& out) {
 }
 
 uint64_t RoomStats::version() const {
-    uint64_t v = rooms_.rebuilds();
+    // Mixed before the next count is folded in: a wall moves both this and the building count up by one, and the two of them
+    // cancelled each other out (3 ^ 379 == 4 ^ 380), so about every other wall left the old stats standing.
+    uint64_t v = splitMix64(rooms_.rebuilds());
     for (const uint64_t part : {map_.buildingChanges(), floors_.changes(), filth_.changes(), things_.itemChanges(),
                                 plants_.hash(), static_cast<uint64_t>(rooms_.rooms().size())}) {
         v = splitMix64(v ^ part);
