@@ -3,6 +3,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -59,6 +60,7 @@ std::unique_ptr<Sim> motionSim(uint64_t seed = 5) {
 Entity motionPawn(Sim& sim, CellPos cell) {
     const Entity pawn = sim.things().spawn("Human", cell);
     sim.jobs().addWorker(pawn);
+    sim.things().registry().emplace_or_replace<PawnLooks>(pawn);  // animals and robots, without looks, play none
     return pawn;
 }
 
@@ -379,6 +381,9 @@ TEST_CASE("Getting up: a rested sleeper sits up and stands before it leaves its 
         Job& job = motionJobOf(*sim, pawn, JobType::LayDown, kLayDownLieStep);
         job.thing = inBed ? bed : kNoEntity;
         job.cell = inBed ? CellPos{20, 20, 0} : CellPos{40, 40, 0};
+        if (inBed) {
+            reg.get_or_emplace<Bed>(bed).owners.push_back(pawn);
+        }
         job.until = 1;
         int rising = 0;
         int woke = 0;

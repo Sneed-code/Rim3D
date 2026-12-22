@@ -1,6 +1,7 @@
 """Cuts cleaned mocap clips to how the game plays them (docs/design/mocap-clips.md "In the game"): getting into and out of
 bed with the head on the pillow, sitting down, the partner of a pair about its own spot, a hug that lets go again. Each
-result is an armature-only FBX (small) beside the cleaned ones, and a row in assets/animations.json.
+result is an FBX beside the cleaned ones (with the body's mesh: the game's importer makes a skeletal mesh of each clip and
+reads the rest pose off it), and a row in assets/animations.json.
 
 Usage (Blender 4.5 or later): blender -b --python tools/mocap/game_prep.py -- <folder of cleaned clips> <out folder> [names]
 Then on any Python: python3 tools/mocap/game_prep.py --register <out folder>  (animations.json and MotionTakes.json)
@@ -17,6 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 FPS = 30
 # parts: (clip, from, to, reversed), blended over `blend` seconds, each turned and moved to carry on from the one before.
 # scoot: (metres to the left, from, to seconds): moved that far over the bed while the legs swing, so it stands clear of it.
+# closer: (metres forward, in from, to, out from, to seconds): the tracking kept the two of a hug apart, so each steps in more.
 # head: turned so the head points to +Y at the "start" or the "end"; turn: degrees more. origin: where the hips are at (0, 0).
 CLIPS = {
     "BedLieDown": {"parts": [("LieDownInBed", 0.0, 6.2, False)], "head": "end", "origin": "end", "scoot": (-0.25, 1.1, 2.1),
@@ -32,8 +34,10 @@ CLIPS = {
     "PairChitchatB": {"parts": [("PairChitchatPartner", 0.0, None, False)], "own": True, "pair": "PairChitchat", "loop": True},
     "PairArgumentB": {"parts": [("PairArgumentPartner", 0.0, 6.0, False)], "own": True, "pair": "PairArgument"},
     "PairProposalB": {"parts": [("PairProposalPartner", 0.0, None, False)], "own": True, "pair": "PairProposal"},
-    "PairHugA": {"parts": [("PairHug", 0.3, 3.6, False), ("PairHug", 2.0, 0.6, True)], "own": True, "pair": "PairHug"},
-    "PairHugB": {"parts": [("PairHugPartner", 0.3, 3.6, False), ("PairHugPartner", 2.0, 0.6, True)], "own": True, "pair": "PairHug"},
+    "PairHugA": {"parts": [("PairHug", 0.3, 1.5, False), ("PairHug", 2.7, 4.4, False), ("PairHug", 4.4, 3.2, True), ("PairHug", 1.5, 0.6, True)],
+                 "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
+    "PairHugB": {"parts": [("PairHugPartner", 0.3, 1.5, False), ("PairHugPartner", 2.7, 4.4, False), ("PairHugPartner", 4.4, 3.2, True), ("PairHugPartner", 1.5, 0.6, True)],
+                 "own": True, "pair": "PairHug", "closer": (0.15, 0.4, 1.2, 3.0, 3.8)},
 }
 PAIRS = {"PairChitchat": (0.0, None), "PairArgument": (0.0, 1.0), "PairProposal": (0.0, 1.0), "PairHug": (0.3, 0.4)}
 BLEND = 0.35
@@ -44,11 +48,11 @@ def main_blender(src, out, names):
     import numpy as np
     from mathutils import Matrix, Quaternion, Vector
 
-    def load(name):
+    def load(name, meshes=False):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.fbx(filepath=f"{src}/{name}/{name}.fbx", use_anim=True)
         for o in list(bpy.data.objects):
-            if o.type != "ARMATURE":
+            if o.type != "ARMATURE" and not (meshes and o.type == "MESH"):
                 bpy.data.objects.remove(o)
         return next(o for o in bpy.data.objects if o.type == "ARMATURE")
 
@@ -156,8 +160,15 @@ def main_blender(src, out, names):
                 t = t * t * (3 - 2 * t)
                 shifted += moved([frame], 0.0, (far * (1.0 - t if spec["origin"] == "end" else t), 0.0))
             frames = shifted
+        if spec.get("closer"):
+            far, a, b, c, d = spec["closer"]
+            shifted = []
+            for i, frame in enumerate(frames):
+                t = min(1.0, max(0.0, min((i / FPS - a) / (b - a), (d - i / FPS) / (d - c))))
+                shifted += moved([frame], 0.0, (0.0, -far * t * t * (3 - 2 * t)))
+            frames = shifted
 
-        arm = load(spec["parts"][0][0])
+        arm = load(spec["parts"][0][0], meshes=True)
         hipbone = next(b for b in arm.pose.bones if b.parent is None)
         old = arm.animation_data.action
         arm.animation_data.action = bpy.data.actions.new(name)
@@ -185,8 +196,8 @@ def main_blender(src, out, names):
         scene.frame_start, scene.frame_end = 1, len(frames)
         os.makedirs(f"{out}/{name}", exist_ok=True)
         bpy.ops.object.select_all(action="SELECT")
-        bpy.ops.export_scene.fbx(filepath=f"{out}/{name}/{name}.fbx", use_selection=True, object_types={"ARMATURE"}, add_leaf_bones=False,
-                                 bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0)
+        bpy.ops.export_scene.fbx(filepath=f"{out}/{name}/{name}.fbx", use_selection=True, object_types={"ARMATURE", "MESH"}, add_leaf_bones=False,
+                                 bake_anim=True, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_simplify_factor=0.0, mesh_smooth_type="FACE")
         a, z = frames[0][2]["Hips"], frames[-1][2]["Hips"]
         report["clips"][name] = {"seconds": round((len(frames) - 1) / FPS, 3), "loop": bool(spec.get("loop")),
                                  "hipsFrom": [round(v, 3) for v in a], "hipsTo": [round(v, 3) for v in z]}
