@@ -3872,6 +3872,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
         if (time_.seconds % kSecondsPerHour == 0) {
             drugs_->prune();
+            talents_->prune();
         }
         if (!travel_->freezingAnimals()) {
             { SimLap lap(profile_, "animals"); animals_->step(); }
