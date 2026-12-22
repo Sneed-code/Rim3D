@@ -67,7 +67,7 @@ def glb(mesh,lod):
 def picks(rows):
     s='\n'.join(' '.join(map(str,r)) for r in rows); o=subprocess.run([J+'/pick'],input=s,capture_output=True,text=True).stdout.split('\n'); res=[]
     for l in o[:len(rows)]:
-        p=l.split(); res.append(None if len(p)<6 else (p[0],p[1],float(p[2]),int(p[3]),float(p[4]),float(p[5])))
+        p=l.split(); res.append(None if len(p)<6 else (p[0],p[1],min(max(float(p[2]),.6 if float(p[4])>4 else .75),1.6 if float(p[4])>4 else 1.3),int(p[3]),float(p[4]),float(p[5])))  # the game's own limits (UTerrainSubsystem::PlantTransform)
     return res
 cam=np.array(C['cam'][0],float); cam[0]+=1.6*math.sin(cam[1]/9.); base=float(zat(cam[0],cam[1])); 
 if 'water' in C: base=max(base,C['water'])
