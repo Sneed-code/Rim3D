@@ -437,6 +437,35 @@ TEST_CASE("Commander: a battle under two commanders is the same after a save and
     CHECK(played.stateHash() == first->stateHash());
 }
 
+TEST_CASE("Commander: a new army's reserve waits behind its own main group, whatever army was looked at before") {
+    // It took its place from the look at the army before it, and after a load from nothing: another place (soak, temperate
+    // forest 384 seed 7 day 3).
+    auto sim = cmdTestSim();
+    const std::vector<Entity> first = cmdTestBlock(*sim, 24, 10, 10);
+    const std::vector<Entity> second = cmdTestBlock(*sim, 40, 120, 130);
+    for (const Entity e : second) {
+        sim->submit(SetFactionCommand{e, 2});
+    }
+    sim->submit(cmdTestOrder(CommanderAction::Attack, first, CellPos{10, 90, 0}, "Hammer"));
+    sim->stepMany(100);
+    CMD_REQUIRE(sim->commander().state().armies.size() == 1);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), cmdTestDefs());
+    CMD_REQUIRE(loaded.sim != nullptr);
+    for (Sim* each : {sim.get(), loaded.sim.get()}) {
+        each->submit(cmdTestOrder(CommanderAction::Attack, second, CellPos{120, 60, 0}, "Hammer"));
+        each->step();
+        CMD_REQUIRE(each->commander().state().armies.size() == 2);
+        const Army& army = each->commander().state().armies.back();
+        CHECK(cmdTestCount(army, ArmyJob::Reserve) == 1);
+        for (const ArmyGroup& g : army.groups) {
+            if (g.job == ArmyJob::Reserve) {
+                CHECK(std::hypot(static_cast<float>(g.cell.x) - army.rallyX, static_cast<float>(g.cell.y) - army.rallyY) < 45.0f);
+            }
+        }
+    }
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
+
 TEST_CASE("Commander: the command reads back from its replay line") {
     CommanderCommand c = cmdTestOrder(CommanderAction::Defend, {static_cast<Entity>(5u), static_cast<Entity>(9u)}, CellPos{3, 4, 0}, "Hook");
     c.side = 3;
