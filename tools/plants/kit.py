@@ -22,7 +22,7 @@ class Lod:
 
     def __init__(self, n):
         self.n = n
-        self.rows, self.cols, self.segs, self.keep = [(1.0, 5, 1.0, 1.0), (0.55, 3, 0.6, 0.72), (0.32, 2, 0.4, 0.38)][n]
+        self.rows, self.cols, self.segs, self.keep = [(1.0, 5, 1.0, 1.0), (0.55, 3, 0.6, 0.72), (0.32, 2, 0.4, 0.38), (0.15, 2, 0.3, 0.13)][n]
         self.grow = self.keep ** -0.42
 
 
@@ -191,7 +191,7 @@ class Builder:
         L = self.lod
         segs = max(3, int(round(segs * L.segs)))
         if L.n and len(path) > 6 and not lobes:
-            keep = sorted(set(np.linspace(0, len(path) - 1, max(3, int(round(len(path) * (0.6 if L.n == 1 else 0.35))))).astype(int)))
+            keep = sorted(set(np.linspace(0, len(path) - 1, max(3, int(round(len(path) * ((1, 0.6, 0.35, 0.2)[L.n]))))).astype(int)))
             path, radii = path[keep], radii[keep]
         n = len(path)
         ang = np.linspace(0, 2 * math.pi, segs + 1)
@@ -406,7 +406,7 @@ def colonise(rnd, start, points, step, reach, kill, max_iter=200, tropism=0.05):
     return np.array(nodes), parent
 
 
-def limbs(b, nodes, parent, r_tip, r_base, trunk_n, mat, rnd, segs=12, power=2.4, bump=0.03, least=(0.012, 0.03, 0.09), uv_m=1.1):
+def limbs(b, nodes, parent, r_tip, r_base, trunk_n, mat, rnd, segs=12, power=2.4, bump=0.03, least=(0.012, 0.03, 0.09, 0.16), uv_m=1.1):
     """Branch thickness by the pipe model, then one tube per unbranched run. Returns the tips."""
     n = len(nodes)
     kids = [[] for _ in range(n)]
@@ -436,7 +436,7 @@ def limbs(b, nodes, parent, r_tip, r_base, trunk_n, mat, rnd, segs=12, power=2.4
             rr = rad[run].copy()
             rr[0] = min(rr[0], rr[1] * 1.2)
             if rr[0] > least[b.lod.n]:
-                b.tube(nodes[run], rr, mat, min(segs, int(5 + rr[0] * 26)), uv_m, bump=bump, rnd=rnd)
+                b.tube(nodes[run], rr, mat, min(segs, int(5 + rr[0] * 26)), uv_m, bump=bump, rnd=random.Random(k))
     return [i for i in range(n) if not kids[i]], rad, kids
 
 
@@ -461,3 +461,15 @@ def twigs(b, rnd, nodes, parent, tips, centre, protos, size, per_tip, spread, up
                 groups[int(r[8] * len(protos))].append(matrix(q, d, r[9] * 6.28, size * (0.7 + 0.55 * r[10]) * b.lod.grow))
     for pr, ms in zip(protos, groups):
         b.stamp(pr, ms, (centre, puff))
+
+
+# How far a leaf has dried out: share of the way there, and the colour its brightness is painted with.
+TINTS = {
+    "yellow": (0.45, (2.3, 1.9, 0.45)),
+    "dying": (0.62, (2.1, 1.45, 0.5)),
+    "dead": (0.9, (1.35, 0.92, 0.55)),
+    "young": (0.25, (1.7, 2.3, 0.7)),
+    "red": (0.7, (2.6, 0.55, 0.42)),
+    "orange": (0.75, (3.4, 1.35, 0.25)),
+    "pink": (0.3, (2.6, 0.9, 1.2)),
+}
