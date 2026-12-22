@@ -88,6 +88,7 @@ class Beast:
 
     def __init__(self, path, skip, posed):
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        self.skip = skip
         if path.endswith(".json"):
             self.from_dump(path)
             return
@@ -135,6 +136,38 @@ class Beast:
         # What a point on the animal does between the bind pose and now, per bone.
         w = self.arm.matrix_world
         self.moved = {b.name: w @ b.matrix @ self.arm.data.bones[b.name].matrix_local.inverted() @ w.inverted() for b in self.arm.pose.bones}
+
+    def stances(self, clips, each=4):
+        """The animal in `each` moments of each clip: its skin and what each bone does to a point laid on it standing still."""
+        out = []
+        data = self.arm.animation_data
+        w = self.arm.matrix_world
+        for act in [a for a in bpy.data.actions if any(a.name == c or a.name.startswith(c + "_") for c in clips)] if data else []:
+            data.action = act
+            if act.slots:
+                data.action_slot = act.slots[0]
+            first, last = act.frame_range
+            for k in range(each):
+                bpy.context.scene.frame_set(int(first + (last - first) * k / each))
+                bpy.context.view_layer.update()
+                dg = bpy.context.evaluated_depsgraph_get()
+                verts, faces = [], []
+                for o in self.meshes:
+                    m = o.evaluated_get(dg).to_mesh()
+                    n = len(verts)
+                    verts += [o.matrix_world @ v.co for v in m.vertices]
+                    faces += [[n + i for i in q.vertices] for q in m.polygons
+                              if not any(x.lower() in ((o.data.materials[q.material_index].name if o.data.materials else "") + o.name).lower() for x in self.skip)]
+                    o.evaluated_get(dg).to_mesh_clear()
+                move = {b.name: w @ b.matrix @ self.arm.data.bones[b.name].matrix_local.inverted() @ w.inverted() for b in self.arm.pose.bones}
+                out.append((BVHTree.FromPolygons(verts, faces), move))
+        if data:
+            data.action = None
+            for b in self.arm.pose.bones:
+                b.matrix_basis = Matrix()
+            bpy.context.view_layer.update()
+        print("TACK stances", len(out))
+        return out
 
     def from_dump(self, path):
         """A pack's animal, written out by Unreal (-run=AnimalBody): places in metres, facing -Y, as it stands."""
@@ -1226,6 +1259,7 @@ def bridle(beast, b, t, reins=True):
     back = t["back"]
     hand = Vector(t["hand"])  # metres off the middle, y, z: the left hand
     width = h.get("rein", 0.015)
+    stances = beast.stances(t.get("reinClips", ["Idle", "Walk", "Trot", "Gallop"]))
     for name in ("Tack_ReinsHeld", "Tack_ReinsRest"):
         r = Build(beast, name)
         for k, side in enumerate((1, -1)):
@@ -1240,6 +1274,21 @@ def bridle(beast, b, t, reins=True):
                     line.append(beast.outside(p, 0.012))
                 for _ in range(8):
                     line = [line[0]] + [beast.outside((line[i - 1] + line[i] * 2 + line[i + 1]) / 4, 0.010) for i in range(1, 60)] + [line[-1]]
+                # Held reins run straight from the bit to the hands however the neck is carried: wide enough to pass beside it
+                # in every stance, not through it.
+                wide = np.zeros(61)
+                for tree, move in stances:
+                    for i, p in enumerate(line):
+                        q = (move[bone] @ p) * (1 - i / 60) + (move[back] @ p) * (i / 60)
+                        far = tree.ray_cast(q + Vector((side * 0.5, 0, 0)), Vector((-side, 0, 0)), 0.5)[0]
+                        if far is not None and 2 < i < 58:
+                            wide[i] = max(wide[i], (far.x - q.x) * side + 0.010)
+                wide = np.max([np.roll(wide, k) for k in range(-3, 4)], axis=0)
+                for _ in range(12):
+                    wide[1:-1] = (wide[:-2] + 2 * wide[1:-1] + wide[2:]) / 4
+                    wide[0] = wide[-1] = 0
+                print("TACK rein set out by up to %.3f m" % wide.max())
+                line = [p + Vector((side * float(e), 0, 0)) for p, e in zip(line, wide)]
                 tail = smooth_line([goal, goal + Vector((-side * 0.03, 0.05, -0.03)), Vector((t["axis"][0] + side * 0.05, hand.y + 0.10, hand.z - 0.16)),
                                     Vector((t["axis"][0] + side * 0.012, hand.y + 0.13, hand.z - 0.20))], 0.012)
                 n_ = len(line)
