@@ -13,6 +13,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Explosives.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -712,6 +713,22 @@ void FighterSystem::step() {
                 stop(pawn, f);
             }
             continue;
+        }
+        // Alight, it runs about instead of fighting, drafted or not (wiki: "the effects of fire take precedence over
+        // drafting"). A colony that burned at its posts shot on until it was dead (soak, swamp seed 6 day 5).
+        if (fire_ != nullptr && reg.all_of<Burning>(pawn) && !pouncing(pawn)) {
+            if (f.mode == FightMode::Rescue) {
+                endRescue(pawn, f, false);
+            }
+            if (f.walk != 0 || f.hasSpot) {
+                stop(pawn, f);
+                f.hasSpot = false;
+            }
+            if (fire_->panicStep(pawn, time_.steps)) {
+                combat_.cancelAim(pawn);
+                f.nextPlan = now();  // out again, it looks round at once
+                continue;
+            }
         }
         if (pouncing(pawn)) {
             continue;  // in the air of a pounce: pounceStep carries it, and it strikes as it lands
