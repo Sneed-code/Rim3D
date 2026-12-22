@@ -56,7 +56,12 @@ namespace PropMaterials
 		"float3 q = P * 0.01;\n"
 		"float3 a = abs(N);\n"
 		"float2 m = a.z > max(a.x, a.y) ? q.xy : (a.x > a.y ? float2(q.y, -q.z) : float2(q.x, -q.z));\n"
-		"float3 dx = ddx(q), dy = ddy(q);\n"
+		// None in shaders that have no pixel quads (ray tracing).
+		"#if PIXELSHADER\n"
+		"float3 dx = ddx(q), dy = ddy(q), turn = fwidth(N);\n"
+		"#else\n"
+		"float3 dx = 0.0, dy = 0.0, turn = 0.0;\n"
+		"#endif\n"
 		"float2 mx = a.z > max(a.x, a.y) ? dx.xy : (a.x > a.y ? float2(dx.y, -dx.z) : float2(dx.x, -dx.z));\n"
 		"float2 my = a.z > max(a.x, a.y) ? dy.xy : (a.x > a.y ? float2(dy.y, -dy.z) : float2(dy.x, -dy.z));\n"
 		"float4 w = Wear.SampleGrad(WearSampler, m / 1.1, mx / 1.1, my / 1.1);\n"
@@ -69,7 +74,7 @@ namespace PropMaterials
 		"float metal = saturate(Metal);\n"
 		"float wall = 1.0 - smoothstep(0.5, 0.8, N.z);\n"
 		// Outer edges: how fast the mesh's own normal turns along the surface (rounded corners only, never on flat faces).
-		"float bend = saturate((length(fwidth(N)) / max(length(fwidth(q)), 1e-4) - 25.0) / 90.0);\n"
+		"float bend = saturate((length(turn) / max(length(abs(dx) + abs(dy)), 1e-4) - 25.0) / 90.0);\n"
 		"float dirt = saturate((1.0 - AO) * 2.2) * (0.45 + 0.55 * w.b) + w.b * w.b * 0.3 + (1.0 - wall) * step(0.0, N.z) * (0.18 + 0.3 * g.a) + wall * g.b * 0.22;\n"
 		"dirt = saturate(dirt * Amount);\n"
 		"float chip = smoothstep(0.62, 0.72, w.a * 0.62 + bend * 0.5 + g.a * 0.12) * saturate(Amount * 1.6) * saturate(metal * 1.4 + 0.25);\n"
