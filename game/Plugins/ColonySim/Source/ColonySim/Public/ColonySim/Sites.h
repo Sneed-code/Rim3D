@@ -185,6 +185,8 @@ public:
     const std::vector<Site>& sites() const { return state_.sites; }
     // Whether a cell lies in a site or the clear strip round it: map generators keep out.
     bool blocked(int x, int y) const;
+    // Whether a cell lies in a site nobody has cleared yet: there may be guards and traps, asleep or not.
+    bool unsafe(CellPos cell) const;
 
     // A site of the map's own: at the start of a big home map, or by chance on a visited tile.
     void placeOwn();

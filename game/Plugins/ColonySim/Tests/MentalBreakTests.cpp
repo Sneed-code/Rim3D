@@ -563,6 +563,19 @@ TEST_CASE("Mental breaks: a colonist in a break takes no orders, and a drafted o
         CHECK(sim.events()[0].type == EventType::CommandFailed);
         CHECK(sim.events()[0].message.find("mental break") != std::string::npos);
     }
+    // Nor a job: it was taken and then left undone, and a party kept its guest a day (soak, tropical swamp 256 seed 6 day 1).
+    const Entity beer = sim.things().spawn("Beer", CellPos{28, 24, 0});
+    sim.submit(OrderHaulCommand{pawn, beer});
+    sim.submit(TakeDrugCommand{pawn, beer});
+    sim.step();
+    CHECK(sim.events().size() == 2);
+    for (const Event& e : sim.events()) {
+        CHECK(e.type == EventType::CommandFailed);
+        CHECK(e.message.find("mental break") != std::string::npos);
+    }
+    std::string why;
+    CHECK_FALSE(sim.jobs().startParty(pawn, CellPos{26, 24, 0}, sim.time().seconds + 100, 0.1f, why));
+    CHECK(sim.things().registry().get<Worker>(pawn).job.type == JobType::None);
     // The player's own colonist isn't broken either.
     sim.submit(EndMentalBreakCommand{pawn});
     sim.step();

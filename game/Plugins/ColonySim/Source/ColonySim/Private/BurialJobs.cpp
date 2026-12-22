@@ -4,12 +4,14 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Facilities.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace colony {
@@ -92,7 +94,10 @@ JobSystem::StepResult JobSystem::graveWork(Entity pawn, Job& job, std::string& w
 
 bool JobSystem::startFuneral(Entity pawn, Entity grave, CellPos cell) {
     entt::registry& reg = things_.registry();
-    if (!things_.spawned(pawn) || !reg.all_of<Worker>(pawn) || reg.all_of<PlayerControl>(pawn) || !partyCellOk(pawn, cell)) {
+    if (!things_.spawned(pawn) || !reg.all_of<Worker>(pawn) || reg.any_of<PlayerControl, Fighter>(pawn) || !partyCellOk(pawn, cell)) {
+        return false;
+    }
+    if (std::string ignored; !takesOrders(pawn, ignored)) {
         return false;
     }
     if (reg.get<Worker>(pawn).job.type != JobType::None) {
