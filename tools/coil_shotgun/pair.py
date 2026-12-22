@@ -17,6 +17,6 @@ if who == 'coil': studio.stage(1.)
 import numpy as np
 o = bpy.data.objects[{'coil': 'Gun_CoilShotgun', 'astra': 'Gun_ChainShotgun', 'astratech': 'Gun_TechShotgun'}[who]]; bpy.context.view_layer.update()
 b = np.array([o.matrix_world @ __import__('mathutils').Vector(c) for c in o.bound_box])*1000; mid = (b.min(0)+b.max(0))/2; L = np.ptp(b[:, 0]); print('size mm', np.round(np.ptp(b, 0)), 'tris', sum(len(p.vertices)-2 for p in o.data.polygons)); mx = b[:, 0].max()
-FIT = {'side': ((mid[0], -1500, 60), (mid[0], 0, 60), L*1.08, (1600, 700), True), 'front': ((mid[0]+905, -1230, 480), (mid[0]+35, 0, 70), L*.93, (1600, 900)),
+FIT = {'side': ((mid[0], -1500, 60), (mid[0], 0, 60), L*1.08, (1600, 700), True), 'front': ((mid[0]+905, -1230, 480), (mid[0]+55, 0, 70), L*1.03, (1600, 900)),
        'muzzle': ((mx+320, -330, 230), (mx-105, 0, 125), 300), 'receiver': ((330, -430, 230), (80, 0, 90), 400)}
 for v in views: studio.shot(studio.W+f'r/{who}_{v}.png', *FIT[v])

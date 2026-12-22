@@ -31,7 +31,10 @@ def bloom(im):
 
 
 for f in range(film.END):
-    im = bloom(Image.open(W+f'film/{f:04d}.png').convert('RGB')); n = next((q[0] for q in film.PLAN if q[1] <= f < q[1]+q[2]), None)
+    im = Image.open(W+f'film/{f:04d}.png').convert('RGB')
+    if f < film.ACT:      # the wide shot sits high: move it down over the plain backdrop
+        o = Image.new('RGB', im.size, im.getpixel((6, 6))); o.paste(im, (0, round(80*(1-(1190-film.camera(f)[2])/500)))); im = o
+    im = bloom(im); n = next((q[0] for q in film.PLAN if q[1] <= f < q[1]+q[2]), None)
     if n: ImageDraw.Draw(im).text((28, 496), LABEL[n], font=ft, fill=(225, 228, 230))
     p.stdin.write(im.tobytes())
 p.stdin.close(); assert p.wait() == 0; print(out, os.path.getsize(out)//1024, 'KB')

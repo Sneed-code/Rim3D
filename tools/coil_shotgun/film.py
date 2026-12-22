@@ -23,7 +23,7 @@ def state(f):
 
 def camera(f):
     if f >= ACT: a = -pi/2+.62+2*pi*(f-ACT)/TURN; return (145+1500*cos(a), 1500*sin(a), 430), (145, 0, 70), 1130
-    cell = 1/(1+exp(-(f-292)/4)) - 1/(1+exp(-(f-352)/5))          # drop to the cell for the reload
+    cell = 1/(1+exp(-(f-292)/4)) - 1/(1+exp(-(f-332)/3))          # drop to the cell for the reload
     p, q = (880, -1240, 330), (520, -900, 60); u, v = (270, 0, 70), (170, 0, 25); k = lambda a, b: tuple(x+(y-x)*cell for x, y in zip(a, b))
     return k(p, q), k(u, v), 1190-500*cell
 
