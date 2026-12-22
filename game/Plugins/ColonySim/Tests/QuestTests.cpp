@@ -1,6 +1,7 @@
 // Quests (task Q1, docs/design/quests.md).
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -161,6 +162,14 @@ TEST_CASE("quests: a wanderer who is accepted joins the colony") {
     CHECK(sim->quests().find(id)->state == QuestState::Completed);
     CHECK(questColonists(*sim) == before + 1);
     CHECK(sim->quests().find(id)->people.size() == 1);
+    // And comes dressed.
+    const entt::registry& reg = sim->things().registry();
+    const Entity joined = sim->quests().find(id)->people.front();
+    const Colonist* who = reg.try_get<Colonist>(joined);
+    QUEST_REQUIRE(who != nullptr);
+    const bool nudist = std::any_of(who->traits.begin(), who->traits.end(), [](const TraitRecord& t) { return t.def == "Nudist"; });
+    const Gear* gear = reg.try_get<Gear>(joined);
+    CHECK((nudist || (gear != nullptr && gear->apparel.size() >= 2)));
 }
 
 TEST_CASE("quests: a supply cache is delivered at once") {
@@ -197,7 +206,10 @@ TEST_CASE("quests: refugees arrive at once, the raid follows, and the quest ends
 
     // The raid is sent after the delay.
     std::vector<Event> seen;
-    questRun(*sim, 4 * kSecondsPerHour + 60, seen);
+    // Looked at when it is sent, not hours later: by then the fight may have ended either way.
+    for (int64_t t = 0; t < 4 * kSecondsPerHour + 60 && !sim->quests().find(id)->launched; t += 60) {
+        questRun(*sim, 60, seen);
+    }
     QUEST_REQUIRE(sim->quests().find(id)->launched);
     QUEST_REQUIRE(sim->quests().find(id)->squad != 0);
     CHECK(sim->raids().state().squads.size() == 1);

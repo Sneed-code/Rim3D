@@ -802,6 +802,8 @@ private:
 
     // Gives a new pawn its looks if it is humanlike (its def names no other intelligence).
     Entity makeJoiner(CellPos cell, uint64_t seed);
+    // Dresses a colonist who joins later as the scenario's first ones are, and for the cold (nudists excepted).
+    void dressJoiner(Entity pawn, uint64_t seed);
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
     void makeNameUnique(Colonist& colonist, uint64_t seed) const;
