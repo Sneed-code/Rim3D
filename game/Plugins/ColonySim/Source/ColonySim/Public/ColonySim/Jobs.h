@@ -322,6 +322,9 @@ public:
 
     // Commands. Return false, with a reason in plain words, when they can't be done.
     bool setPriority(Entity pawn, DefId workType, int priority, std::string& error);
+    // Whether a pawn does the job it is given now: not in a mental break or a fist fight, not a prisoner, not on its way off
+    // the map. False, with why in plain words. (Drafted or called up is for the caller: FighterSystem::beginJob.)
+    bool takesOrders(Entity pawn, std::string& why) const;
     // A player order: haul this item to the best stockpile now, ending the pawn's current job.
     // Refused for the pawn the player controls directly (PlayerControl).
     bool orderHaul(Entity pawn, Entity thing, std::string& error);

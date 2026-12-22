@@ -805,6 +805,49 @@ TEST_CASE("Raids: an alarm with no enemy seen for hours ends, so nobody stands g
     }
 }
 
+TEST_CASE("Raids: an order given to a colonist the alarm has called up, or a drafted one, is carried out at once") {
+    // The order was taken and then nothing happened: the job waited until the alarm was over (soak, 100 people, seed 7 day 1).
+    for (const bool drafted : {false, true}) {
+        INFO(drafted);
+        auto sim = raidTestSim(21, 160);
+        const std::vector<Entity> colonists = raidTestColonists(*sim);
+        RAID_REQUIRE(colonists.size() == 6);
+        entt::registry& reg = sim->things().registry();
+        const Entity pawn = colonists[0];
+        if (drafted) {
+            sim->submit(DraftCommand{pawn, true});
+        } else {
+            sim->submit(SoundAlarmCommand{true});
+        }
+        sim->stepMany(40);
+        RAID_REQUIRE(reg.all_of<Fighter>(pawn));
+        const Position& at = reg.get<Position>(pawn);
+        const Entity beer = sim->things().spawn("Beer", CellPos{static_cast<int>(at.x) + 6, static_cast<int>(at.y), 0});
+        RAID_REQUIRE(beer != kNoEntity);
+        sim->submit(TakeDrugCommand{pawn, beer});
+        for (int i = 0; i < 900 && reg.valid(beer); ++i) {
+            sim->step();
+        }
+        CHECK_FALSE(reg.valid(beer));  // drunk
+        sim->stepMany(5);
+        CHECK(reg.get<Worker>(pawn).job.type == JobType::None);  // and back at its post
+        CHECK((reg.all_of<Fighter>(pawn) && !reg.get<Fighter>(pawn).onJob));
+        // The alarm over in the middle of one: it goes on with it.
+        if (!drafted) {
+            const Entity more = sim->things().spawn("Beer", CellPos{static_cast<int>(at.x) + 8, static_cast<int>(at.y), 0});
+            sim->submit(TakeDrugCommand{pawn, more});
+            sim->stepMany(4);
+            sim->submit(SoundAlarmCommand{false});
+            sim->step();
+            CHECK_FALSE(reg.all_of<Fighter>(pawn));
+            for (int i = 0; i < 900 && reg.valid(more); ++i) {
+                sim->step();
+            }
+            CHECK_FALSE(reg.valid(more));
+        }
+    }
+}
+
 TEST_CASE("Raids: a colonist resting in bed to get over an illness stays in bed when the alarm sounds") {
     // Found by the year run (docs/design/colony-scenario.md "Ninth pass"): a raid two days after plague and malaria
     // called the sick out of bed, and they died fighting at a fraction of their strength. A player leaves them undrafted.
