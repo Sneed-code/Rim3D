@@ -610,6 +610,15 @@ public:
     const std::vector<OtherMap>& otherMaps() const { return otherMaps_; }
     const Sim* otherMap(int tile) const;
     Sim* otherMap(int tile);
+    // A tile's name: its settlement's, else its biome's label.
+    std::string placeName(int tile) const;
+    // Dry runs of a pod launch and a shuttle trip (TravelPlan.h): the command's own checks, changing nothing.
+    bool checkLaunchPods(const PodCommand& command, std::string& error) const;
+    // `pilot` is who would take the controls when nobody is on it.
+    bool checkShuttleTrip(uint32_t aircraft, int map, int tile, Entity pilot, std::string& error) const;
+    // The colonists who would get in now beside the one at the controls.
+    std::vector<Entity> shuttlePassengers(uint32_t aircraft, int map, Entity pilot) const;
+    double shuttleTripSeconds(int fromTile, int tile) const;
     // W6 (Settlements.cpp, docs/design/settlements.md): on another map of a settlement's tile (`world.visit`), builds the
     // faction's base and makes its people. The colony calls it once, when a caravan first walks onto the tile (after
     // linking the map's goodwill to its own); nothing to do on a tile without a settlement. False only for a sim that is
@@ -746,7 +755,6 @@ private:
     bool launchPods(const PodCommand& command, std::string& error);
     void landPods();
     void landFlight(PodFlight& flight);
-    std::string placeName(int tile) const;
     void pruneDesignations();
     void startScenario();
     // A scenario's `landingClearRadiusM` (docs/design/new-game.md): moves the landing to the spot with the fewest trees

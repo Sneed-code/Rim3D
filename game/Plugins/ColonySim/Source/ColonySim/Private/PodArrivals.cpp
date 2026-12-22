@@ -37,7 +37,7 @@ void Sim::applyPodCommand(const PodCommand& command, uint64_t id) {
     }
 }
 
-bool Sim::launchPods(const PodCommand& command, std::string& error) {
+bool Sim::checkLaunchPods(const PodCommand& command, std::string& error) const {
     PodArrival arrival = PodArrival::Land;
     if (!podArrivalFromName(command.arrival, arrival)) {
         error = "no arrival '" + command.arrival + "' (Land, Caravan or Gift)";
@@ -100,7 +100,18 @@ bool Sim::launchPods(const PodCommand& command, std::string& error) {
             return false;
         }
     }
-    return pods_->launch(command.group, home ? -1 : command.tile, arrival, cell, error);
+    std::vector<Entity> launchers;
+    double fuel = 0.0;
+    return pods_->checkLaunch(command.group, home ? -1 : command.tile, launchers, fuel, error);
+}
+
+bool Sim::launchPods(const PodCommand& command, std::string& error) {
+    PodArrival arrival = PodArrival::Land;
+    if (!checkLaunchPods(command, error) || !podArrivalFromName(command.arrival, arrival)) {
+        return false;
+    }
+    const bool home = command.tile < 0 || (world_ != nullptr && command.tile == world_->startTile());
+    return pods_->launch(command.group, home ? -1 : command.tile, arrival, CellPos{command.x, command.y, 0}, error);
 }
 
 void Sim::landPods() {

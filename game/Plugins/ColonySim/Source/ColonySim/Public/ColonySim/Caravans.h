@@ -123,6 +123,12 @@ public:
     // and weigh no more than the members can carry. `id` is the new caravan's.
     bool form(const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination, int& id,
               std::string& error);
+    // The same checks as `form` (all but the way to the map's edge), changing nothing: what the travel window shows
+    // before the player sends them. `c` gets the caravan it would make.
+    bool checkForm(const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination, Caravan& c,
+                   std::string& error) const;
+    // Whether a colonist can go in a new caravan now, with the reason when not.
+    bool canJoin(Entity pawn, std::string& error) const;
     // Sets a caravan on the world off toward `tile` (by the cheapest path).
     bool move(int id, int tile, std::string& error);
     // Stops it where it is.
@@ -154,6 +160,15 @@ public:
     double massOf(const Caravan& c) const;
     double capacityOf(const Caravan& c) const;
     double speedFactor(const Caravan& c) const;
+    // Calendar seconds a caravan with this speed factor takes from `from` to `to` starting now, the nights it rests
+    // counted; -1 when there is no way or it can't move.
+    double travelSeconds(int from, int to, double speed) const;
+    // How many days the food it carries feeds its members (those who can walk eat, as `feed` does); 0 with none.
+    double foodDays(const Caravan& c) const;
+    // What caravans eat first, 7 (lavish meals) down to 1; 0 for what they don't eat.
+    int foodRank(DefId def) const { return def.value < foodRank_.size() ? foodRank_[def.value] : 0; }
+    // The season its costs are counted in now (0..3).
+    int season() const;
     // A pawn that sleeps right now because its caravan rests (the needs system asks).
     bool resting(Entity pawn) const;
 
@@ -165,7 +180,6 @@ public:
 
 private:
     Caravan* findMut(int id);
-    bool canJoin(Entity pawn, std::string& error) const;
     double massOfItem(Entity item) const;
     double capacityOfPawn(Entity pawn) const;
     bool restHour() const;

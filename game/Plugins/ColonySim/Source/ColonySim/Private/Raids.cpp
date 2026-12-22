@@ -888,8 +888,8 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     return true;
 }
 
-bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) {
-    entt::registry& reg = things_.registry();
+bool RaidSystem::checkRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) const {
+    const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Colonist, Mover>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
         error = "that isn't one of the colony's pawns";
         return false;
@@ -913,12 +913,28 @@ bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos sp
         error = role != DefenseRole::Defender ? "only a Defender has a defense spot" : "nobody can stand there";
         return false;
     }
+    return true;
+}
+
+bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) {
+    if (!checkRole(pawn, role, hasSpot, spot, error)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
     DefensePlan plan{role, hasSpot, hasSpot ? spot : CellPos{}};
     reg.emplace_or_replace<DefensePlan>(pawn, plan);
     // Called up already: it takes its new role at the next alarm check.
     if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
         fighters_.standDown(pawn);
         state_.nextAlarmThink = now();
+    }
+    return true;
+}
+
+bool RaidSystem::checkShelter(CellPos cell, std::string& error) const {
+    if (!map_.walkable(cell) || !rooms_.indoors(cell)) {
+        error = "a shelter has to be a room under a roof";
+        return false;
     }
     return true;
 }
@@ -932,8 +948,7 @@ bool RaidSystem::markShelter(CellPos cell, bool clear, std::string& error) {
         state_.hasShelter = false;
         return true;
     }
-    if (!map_.walkable(cell) || !rooms_.indoors(cell)) {
-        error = "a shelter has to be a room under a roof";
+    if (!checkShelter(cell, error)) {
         return false;
     }
     state_.hasShelter = true;
