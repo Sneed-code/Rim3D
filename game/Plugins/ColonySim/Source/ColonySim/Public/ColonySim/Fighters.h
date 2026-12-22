@@ -24,6 +24,7 @@ class DangerMaps;
 class DefDatabase;
 class DefenseSystem;
 class ExplosiveSystem;
+class Fire;
 class HealthSystem;
 class JobSystem;
 class Lights;
@@ -322,6 +323,7 @@ public:
     // forget the enemies it knew (the player's own attack orders stay).
     void setPeace(bool on) { peace_ = on; }
     void standDown();
+    void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -590,6 +592,7 @@ private:
     std::vector<Entity> order_;
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
+    Fire* fire_ = nullptr;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
