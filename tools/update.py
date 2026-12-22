@@ -170,6 +170,35 @@ def seed_play_only(rels, root=ROOT, play=None):
     return n
 
 
+def relative_play_only(rels, root=ROOT):
+    """The clip lists in the play-only folders (mixamo.json...) name files by absolute path, so a list copied from
+    another folder points there (2026-12-22: 437 paths into the deleted C:\\Dev\\Rim3D-bodies failed sleep-poses,
+    melee-clips and makehuman-clips). Any absolute path to a file under such a folder becomes relative to the repo (the
+    commandlet reads relative paths from the repo root). Times kept; the first original kept as <file>.before-relative.
+    Returns the number of files changed."""
+    root = Path(root)
+    n = 0
+    for rel in rels:
+        tail = re.escape(rel.replace("\\", "/").strip("/"))
+        pattern = re.compile(r'"(?:[A-Za-z]:)?(?:/|\\\\)[^"]*?(?:/|\\\\)(' + tail.replace("/", r"(?:/|\\\\)") + r'(?:/|\\\\)[^"]*)"')
+        for f in sorted((root / rel).rglob("*.json")) if (root / rel).is_dir() else []:
+            try:
+                text = f.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            new = pattern.sub(lambda m: '"' + re.sub(r"(?:\\\\)+", "/", m.group(1)) + '"', text)
+            if new == text:
+                continue
+            st = f.stat()
+            backup = f.with_name(f.name + ".before-relative")
+            if not backup.exists():
+                shutil.copy2(f, backup)
+            f.write_text(new, encoding="utf-8")
+            os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
+            n += 1
+    return n
+
+
 def load_steps(path=STEPS_FILE):
     steps = json.loads(Path(path).read_text(encoding="utf-8"))["steps"]
     problems = check_steps(steps)
@@ -833,9 +862,13 @@ def build(engine, threads=None):
 
 def update(args):
     steps = load_steps()
-    copied = seed_play_only(load_play_only())
+    play_only = load_play_only()
+    copied = seed_play_only(play_only)
     if copied:
         say(f"copied {copied} hand-made files (game/Saved/Mocap...) from the game folder {PLAY_FOLDER}")
+    fixed = relative_play_only(play_only)
+    if fixed:
+        say(f"made the file paths in {fixed} clip list(s) relative to this folder")
     stamps = load_stamps()
     blender = find_blender()
     if Path(blender).exists():

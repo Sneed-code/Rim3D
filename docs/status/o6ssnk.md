@@ -20,3 +20,8 @@
 - Fixes in tools/update.py: `playFolderOnly` copies missing hand-made files from the game folder into a copy (never
   overwrites); a step that ends well without its `makes` fails loudly; Unreal steps 15 s apart, retried only on the Zen
   busy-state crash. Line code (backlog.py) unchanged.
+
+## Third push (2026-12-22)
+- Second PC test: sleep-poses, melee-clips, makehuman-clips failed: the seeded mixamo.json lists clips by absolute path
+  into the deleted C:\Dev\Rim3D-bodies (the scripts write absolute paths). update.py now makes such paths relative
+  to the repo in every folder before steps run (backup <file>.before-relative, times kept, idempotent).
