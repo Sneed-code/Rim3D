@@ -830,3 +830,72 @@ TEST_CASE("Fire: a serious heatstroke drops any job of the colonist's own to fin
     f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
     CHECK(f.runUntil(60, [&] { return f.reg().get<Worker>(pawn).job.type == JobType::SeekShelter; }));
 }
+
+TEST_CASE("Fire: nobody goes into a burning room for a meal, and a fire there is left to those the heat hasn't got to") {
+    // People ran out of a burning dining room with heatstroke and went straight back in for their meal, again and again,
+    // until 31 of 40 were dead (soak, tropical swamp 256 seed 6 day 2).
+    FireFixture f;
+    f.ring(10, 10, 16, 16, CellPos{16, 13, 0});
+    const CellPos inside{12, 13, 0};
+    const Entity meal = f.sim.things().spawn("MealSimple", inside);
+    FIRE_REQUIRE(meal != kNoEntity);
+    const Entity pawn = f.colonist(CellPos{22, 13, 0}, true);
+    f.reg().get<Needs>(pawn).food = 0.1f;
+    bool wentIn = false;
+    for (int i = 0; i < 1800; ++i) {
+        f.sim.temperature().addHeat(inside, 1.0e6, 1.0, 400.0f);
+        f.run(1);
+        wentIn = wentIn || f.sim.rooms().indoors(cellOf(f.reg().get<Position>(pawn)));
+    }
+    CHECK_FALSE(wentIn);
+    FIRE_REQUIRE(f.sim.temperature().temperatureAt(inside) > 200.0f);
+    // A fire in there: a fit colonist still goes for it, one with a serious heatstroke doesn't.
+    const bool table = f.sim.things().spawn("Table1x2", CellPos{12, 14, 0}) != kNoEntity;
+    FIRE_REQUIRE(table);
+    const bool lit = f.fire().ignite(CellPos{12, 14, 0}, 0.5f);
+    FIRE_REQUIRE(lit);
+    const JobTarget flames{kNoEntity, CellPos{12, 14, 0}};
+    CHECK_FALSE(f.sim.jobs().avoiding(pawn, flames));
+    const DefId heatstroke = f.sim.defs().idOf("Hediffs", "Heatstroke");
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
+    CHECK(f.sim.jobs().avoiding(pawn, flames));
+    // The room has cooled down: now it goes and eats.
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, 0.0f);
+    f.fire().extinguish(CellPos{12, 14, 0}, 10.0f);
+    f.sim.temperature().restore({RoomTemperature{f.sim.rooms().roomOf(inside)->anchor, 22.0f}});
+    CHECK(f.runUntil(1800, [&] { return f.reg().get<Needs>(pawn).food > 0.3f; }));
+}
+
+TEST_CASE("Fire: a room hot enough to set everything alight lights the same things after a load") {
+    // Which things caught hung on the room's id, and a loaded game numbers its rooms anew (soak, swamp 256 seed 6 day 2).
+    FireFixture f;
+    f.run(1);
+    f.ring(33, 33, 45, 45);  // the hot room, then others before it on the map: a loaded game counts those first
+    f.run(1);
+    f.ring(2, 2, 6, 6);
+    f.run(1);
+    f.ring(18, 2, 22, 6);
+    f.run(1);
+    f.grassPatch(34, 34, 11, 11);
+    const Room* hot = f.sim.rooms().roomOf(CellPos{38, 38, 0});
+    FIRE_REQUIRE(hot != nullptr);
+    const RoomId id = hot->id;
+    f.sim.temperature().restore({RoomTemperature{hot->anchor, 300.0f}});
+    const bool lit = f.fire().ignite(CellPos{34, 34, 0});
+    FIRE_REQUIRE(lit);
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    FIRE_REQUIRE(loaded.sim != nullptr);
+    Sim& copy = *loaded.sim;
+    copy.setOutdoorOverride(20.0f);  // a test aid, not saved
+    const Room* again = copy.rooms().roomOf(CellPos{38, 38, 0});
+    FIRE_REQUIRE(again != nullptr);
+    FIRE_REQUIRE(again->id != id);  // otherwise this test shows nothing
+    bool same = true;
+    for (int i = 0; i < 300 && same; ++i) {
+        f.sim.step();
+        copy.step();
+        same = f.fire().count() == copy.fire().count() && f.sim.stateHash() == copy.stateHash();
+    }
+    CHECK(same);
+    CHECK(f.fire().count() > 5);
+}
