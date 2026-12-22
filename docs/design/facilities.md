@@ -79,5 +79,5 @@ The effects are stage fields of any `Environment` hediff: `meleeDamage`, `moveSp
 - The skyhull flight set (pilot console, chemfuel tanks, thrusters, lift field extender, lift engine, signal jammer)
   needs flying the skyhull, a job of its own.
 - The deathrest casket is scenery only (sneed 2026-12-22): off the build menu, the def and model stay for ruins and labs.
-- The vat bodies, ichor and the three serums borrow other items' models.
+- Models of the vat bodies, ichor, serums and subcores, and the body seen growing in the vat: [lab-grave-art.md](lab-grave-art.md).
 - There is no vacuum, so the vac barrier and oxygen pump only deal with gas.

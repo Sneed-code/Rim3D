@@ -48,7 +48,7 @@ character counts as full). Outcomes 5 / 15 / 60 / 20 as in RimWorld, the two goo
 - **Pyre**, 2x2, 30 logs, 4 bodies: only bodies the player says to burn. Lit when full, six hours after the first, or on
   order; burns three hours and leaves ash. It can't set anything else alight.
 - The crematorium's bill burns animals as before, but a person only when the player says to burn that body.
-- Both use placeholder shapes until they get real models.
+- Their models, and the wrapped bodies seen in them: [lab-grave-art.md](lab-grave-art.md).
 
 ## Saving
 

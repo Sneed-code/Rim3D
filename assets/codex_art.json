@@ -6573,6 +6573,222 @@
     "SP_W_Window__Frame"
    ]
   },
+  "BroodIchor": {
+   "kind": "item",
+   "def": "BroodIchor",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "JuggernautSerum": {
+   "kind": "item",
+   "def": "JuggernautSerum",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MetalbloodSerum": {
+   "kind": "item",
+   "def": "MetalbloodSerum",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MindNumbSerum": {
+   "kind": "item",
+   "def": "MindNumbSerum",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "SubcoreBasic": {
+   "kind": "item",
+   "def": "SubcoreBasic",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "SubcoreStandard": {
+   "kind": "item",
+   "def": "SubcoreStandard",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "SubcoreHigh": {
+   "kind": "item",
+   "def": "SubcoreHigh",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "BinderLink": {
+   "kind": "item",
+   "def": "BinderLink",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "ResonantSeed": {
+   "kind": "item",
+   "def": "ResonantSeed",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MechBodyLight": {
+   "kind": "item",
+   "def": "MechBodyLight",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MechBodyMedium": {
+   "kind": "item",
+   "def": "MechBodyMedium",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MechBodyHeavy": {
+   "kind": "item",
+   "def": "MechBodyHeavy",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MassGrave": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MassGraveFilled": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Pyre": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "PyreBurning": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Light_1": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Light_2": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Light_3": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Light_4": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Medium_1": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Medium_2": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Medium_3": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Medium_4": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Heavy_1": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Heavy_2": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Heavy_3": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "VatBody_Heavy_4": {
+   "kind": "building",
+   "def": "GrowthVat",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_A": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_A_Burnt": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_B": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_B_Burnt": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_C": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_C_Burnt": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_D": {
+   "kind": "building",
+   "def": "MassGrave",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Shroud_D_Burnt": {
+   "kind": "building",
+   "def": "Pyre",
+   "turn": "none",
+   "keepOrigin": true
+  },
   "SX_EdgeDirt_A": {
    "kind": "building",
    "keepOrigin": true,
@@ -18341,6 +18557,494 @@
      "assets/raw/codex/SP_W_Window/SP_W_Window__Frame_Game.fbx"
     ],
     "partBoxCollision": true
+   }
+  },
+  {
+   "def": "BroodIchor",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "BroodIchor",
+    "fbx": "assets/raw/codex/BroodIchor/BroodIchor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BroodIchor",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ]
+   }
+  },
+  {
+   "def": "JuggernautSerum",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "JuggernautSerum",
+    "fbx": "assets/raw/codex/JuggernautSerum/JuggernautSerum_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/JuggernautSerum",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ]
+   }
+  },
+  {
+   "def": "MetalbloodSerum",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MetalbloodSerum",
+    "fbx": "assets/raw/codex/MetalbloodSerum/MetalbloodSerum_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MetalbloodSerum",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ]
+   }
+  },
+  {
+   "def": "MindNumbSerum",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MindNumbSerum",
+    "fbx": "assets/raw/codex/MindNumbSerum/MindNumbSerum_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MindNumbSerum",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ]
+   }
+  },
+  {
+   "def": "SubcoreBasic",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "SubcoreBasic",
+    "fbx": "assets/raw/codex/SubcoreBasic/SubcoreBasic_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreBasic",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "SubcoreStandard",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "SubcoreStandard",
+    "fbx": "assets/raw/codex/SubcoreStandard/SubcoreStandard_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreStandard",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "SubcoreHigh",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "SubcoreHigh",
+    "fbx": "assets/raw/codex/SubcoreHigh/SubcoreHigh_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SubcoreHigh",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "BinderLink",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "BinderLink",
+    "fbx": "assets/raw/codex/BinderLink/BinderLink_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BinderLink",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ResonantSeed",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "ResonantSeed",
+    "fbx": "assets/raw/codex/ResonantSeed/ResonantSeed_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ResonantSeed",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "lods": [
+     0.45,
+     0.18,
+     0.06
+    ]
+   }
+  },
+  {
+   "def": "MechBodyLight",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MechBodyLight",
+    "fbx": "assets/raw/codex/MechBodyLight/MechBodyLight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechBodyLight",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MechBodyMedium",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MechBodyMedium",
+    "fbx": "assets/raw/codex/MechBodyMedium/MechBodyMedium_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechBodyMedium",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MechBodyHeavy",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MechBodyHeavy",
+    "fbx": "assets/raw/codex/MechBodyHeavy/MechBodyHeavy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MechBodyHeavy",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MassGrave",
+    "fbx": "assets/raw/codex/MassGrave/MassGrave_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MassGrave",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MassGraveFilled",
+    "fbx": "assets/raw/codex/MassGraveFilled/MassGraveFilled_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MassGraveFilled",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "Pyre",
+    "fbx": "assets/raw/codex/Pyre/Pyre_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Pyre",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "PyreBurning",
+    "fbx": "assets/raw/codex/PyreBurning/PyreBurning_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PyreBurning",
+    "normalOpenGL": true,
+    "emissiveStrength": 6.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Light_1",
+    "fbx": "assets/raw/codex/VatBody_Light_1/VatBody_Light_1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Light_1",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Light_2",
+    "fbx": "assets/raw/codex/VatBody_Light_2/VatBody_Light_2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Light_2",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Light_3",
+    "fbx": "assets/raw/codex/VatBody_Light_3/VatBody_Light_3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Light_3",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Light_4",
+    "fbx": "assets/raw/codex/VatBody_Light_4/VatBody_Light_4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Light_4",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Medium_1",
+    "fbx": "assets/raw/codex/VatBody_Medium_1/VatBody_Medium_1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Medium_1",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Medium_2",
+    "fbx": "assets/raw/codex/VatBody_Medium_2/VatBody_Medium_2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Medium_2",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Medium_3",
+    "fbx": "assets/raw/codex/VatBody_Medium_3/VatBody_Medium_3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Medium_3",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Medium_4",
+    "fbx": "assets/raw/codex/VatBody_Medium_4/VatBody_Medium_4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Medium_4",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Heavy_1",
+    "fbx": "assets/raw/codex/VatBody_Heavy_1/VatBody_Heavy_1_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Heavy_1",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Heavy_2",
+    "fbx": "assets/raw/codex/VatBody_Heavy_2/VatBody_Heavy_2_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Heavy_2",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Heavy_3",
+    "fbx": "assets/raw/codex/VatBody_Heavy_3/VatBody_Heavy_3_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Heavy_3",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GrowthVat",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "VatBody_Heavy_4",
+    "fbx": "assets/raw/codex/VatBody_Heavy_4/VatBody_Heavy_4_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/VatBody_Heavy_4",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_A",
+    "fbx": "assets/raw/codex/Shroud_A/Shroud_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_A",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_A_Burnt",
+    "fbx": "assets/raw/codex/Shroud_A_Burnt/Shroud_A_Burnt_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_A_Burnt",
+    "normalOpenGL": true,
+    "emissiveStrength": 5.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_B",
+    "fbx": "assets/raw/codex/Shroud_B/Shroud_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_B",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_B_Burnt",
+    "fbx": "assets/raw/codex/Shroud_B_Burnt/Shroud_B_Burnt_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_B_Burnt",
+    "normalOpenGL": true,
+    "emissiveStrength": 5.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_C",
+    "fbx": "assets/raw/codex/Shroud_C/Shroud_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_C",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_C_Burnt",
+    "fbx": "assets/raw/codex/Shroud_C_Burnt/Shroud_C_Burnt_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_C_Burnt",
+    "normalOpenGL": true,
+    "emissiveStrength": 5.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "MassGrave",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_D",
+    "fbx": "assets/raw/codex/Shroud_D/Shroud_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_D",
+    "normalOpenGL": true,
+    "emissiveStrength": 3.0,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pyre",
+   "credit": "Claude (our own model), scans ambientCG CC0; the body under the cloth MakeHuman CC0",
+   "art": {
+    "name": "Shroud_D_Burnt",
+    "fbx": "assets/raw/codex/Shroud_D_Burnt/Shroud_D_Burnt_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Shroud_D_Burnt",
+    "normalOpenGL": true,
+    "emissiveStrength": 5.0,
+    "nanite": true
    }
   },
   {
