@@ -520,7 +520,9 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	FPhase Slow;
 	Slow.Name = TEXT("parkour_slow");
 	Slow.WarmupSeconds = 0.1f;
-	Slow.MeasureSeconds = 8.0f;
+	// Climb, drop and roll take 4 s, the sandbags one more. At 8 s the run came to the T climb's old wall and the phase ended
+	// halfway up it (the lane is shorter since that climb stops past its wall).
+	Slow.MeasureSeconds = 6.0f;
 	Slow.ScreenshotAt = 2.0f;
 	Slow.Setup = [=]()
 	{
