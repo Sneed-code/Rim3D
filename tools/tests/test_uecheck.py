@@ -89,6 +89,29 @@ class UeCheck(unittest.TestCase):
         self.write("game/Source/Rim3D/C.cpp", 'void G() { const char* S = "}"; }\n')
         self.assertEqual(self.codes(), [("A.cpp", 3, "unity-clash"), ("B.cpp", 1, "unity-clash"), ("B.cpp", 2, "braces")])
 
+    def test_name_only_another_lambda_declares(self):
+        # 667: a merge moved Asset and Mesh into OnFrame, and Verify still used them (C2065 on the PC only).
+        self.write("game/Source/Rim3D/A.cpp", """struct FPhase { int OnFrame; int Verify; };
+int32 Global = 0;
+struct FMarks { double Face(int P) const { return P; } double Nose(int P) const { return Face(P); } };
+void USmoke::Build(FPhase& Phase)
+{
+\tPhase.OnFrame = [=, this]()
+\t{
+\t\tconst int32 Asset = Global;
+\t\tFStaticMeshAttributes Attributes(Asset);
+\t\tAttributes.Register();
+\t\tfor (auto& [Key, Value] : Map) { Key += Value; }
+\t};
+\tPhase.Verify = [=, this]()
+\t{
+\t\tif (Asset > FMath::Max<int32>(Global, 1)) { }
+\t};
+}
+void USmoke::Other() { int32 Face = 0; Face += Global; }
+""")
+        self.assertEqual(self.codes(), [("A.cpp", 15, "C2065")])
+
     def test_main_is_clean(self):
         uecheck.ROOT, uecheck.SRC, uecheck.SIM_INC = self.old
         self.assertEqual(uecheck.ucRun(), [])
