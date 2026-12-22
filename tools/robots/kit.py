@@ -197,6 +197,68 @@ def tube(pts, r, n=10, sub=6, ribs=0):
     return bm
 
 
+def loft(secs, n=28, power=2.6, cap=0.6, sub=4):
+    """A body along x through sections (x, half width, z low, z high[, corner power]): superellipses, smoothly joined."""
+    secs = [tuple(s) + ((power,) if len(s) < 5 else ()) for s in secs]
+    A = np.array(secs, float)
+    P = np.vstack([2 * A[0] - A[1], A, 2 * A[-1] - A[-2]])
+    out = []
+    for i in range(1, len(P) - 2):
+        for k in range(sub):
+            t = k / sub
+            p0, p1, p2, p3 = P[i - 1:i + 3]
+            m1, m2 = [np.where((b - a) * (c - b) > 0, (c - a) / 2, 0) for a, b, c in ((p0, p1, p2), (p1, p2, p3))]
+            h = lambda t: (2 * t ** 3 - 3 * t * t + 1, t ** 3 - 2 * t * t + t, -2 * t ** 3 + 3 * t * t, t ** 3 - t * t)
+            a, b, c, d = h(t)
+            q = a * p1 + b * m1 + c * p2 + d * m2
+            q[0] = p1[0] + (p2[0] - p1[0]) * t
+            out.append(q)
+    out.append(P[-2])
+    bm = bmesh.new()
+    rings = []
+    for x, w, lo, hi, pw in out:
+        r = []
+        for j in range(n):
+            a = 2 * math.pi * (j + 0.5) / n
+            c, s = math.cos(a), math.sin(a)
+            r.append(bm.verts.new((x, w * math.copysign(abs(c) ** (2 / pw), c), (lo + hi) / 2 + (hi - lo) / 2 * math.copysign(abs(s) ** (2 / pw), s))))
+        rings.append(r)
+    for a, b in zip(rings, rings[1:]):
+        for j in range(n):
+            bm.faces.new((a[j], a[(j + 1) % n], b[(j + 1) % n], b[j]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def blade(r0, r1, c0, c1, t0, t1, thick=0.10, n=14, m=9, sweep=0.0):
+    """One fan blade along +x, lift along z: chord c0 to c1, twist t0 to t1 degrees, a real aerofoil section."""
+    bm = bmesh.new()
+    rings = []
+    for i in range(n):
+        s = i / (n - 1)
+        r = r0 + (r1 - r0) * s
+        c = (c0 + (c1 - c0) * s) * (1.0 if s < 0.9 else math.sqrt(max(0.05, 1 - ((s - 0.9) / 0.1) ** 2 * 0.95)))
+        a = math.radians(t0 + (t1 - t0) * s ** 0.7)
+        pts = []
+        for j in range(2 * m):
+            u = j / m if j < m else 2 - j / m
+            x = 0.5 * (1 - math.cos(math.pi * u))
+            y = 5 * thick * (0.2969 * math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4) * (1 if j < m else -1) + 0.16 * x * (1 - x)
+            p, q = (x - 0.35) * c, y * c
+            pts.append(bm.verts.new((r, p * math.cos(a) + q * math.sin(a) + sweep * s * s, -p * math.sin(a) + q * math.cos(a))))
+        rings.append(pts)
+    k = 2 * m
+    for a, b in zip(rings, rings[1:]):
+        for j in range(k):
+            bm.faces.new((a[j], a[(j + 1) % k], b[(j + 1) % k], b[j]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
 def cut(bm, cutters):
     """bm with the cutter bmeshes taken out (exact boolean). New faces keep the piece's surface."""
     def ob(b, n):

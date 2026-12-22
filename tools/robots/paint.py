@@ -161,7 +161,7 @@ say("masks ready")
 vi = np.flatnonzero(have)
 P, NR, occ, mt, pt = P.reshape(-1, 3)[vi], NR.reshape(-1, 3)[vi], occ.reshape(-1, 3)[vi], mat.ravel()[vi], prt.ravel()[vi]
 NR /= np.linalg.norm(NR, axis=1, keepdims=True) + 1e-9
-ao, edge, crev = occ[:, 0], (1 - occ[:, 1]), 1 - occ[:, 2]
+ao, edge, crev = occ[:, 0].copy(), (1 - occ[:, 1]), 1 - occ[:, 2]
 W = np.abs(NR) ** 6; W /= W.sum(1, keepdims=True)
 cache = {}
 def scan(asset, kind, gray=False):
@@ -221,13 +221,29 @@ say("surfaces laid")
 up = np.clip(NR[:, 2], 0, 1)
 C *= (1 + 0.16 * (low - 0.5) + 0.10 * (midn - 0.5))[:, None]
 C = mix(C, C * 1.22 + 0.012, up * paint * 0.6)
+# the machine's own frame (x forward, y left) from Blender's (nose to -Y)
+mp = np.stack([-P[:, 1], P[:, 0], P[:, 2] - M.lift], 1); mn_ = np.stack([-NR[:, 1], NR[:, 0], NR[:, 2]], 1)
+if getattr(M, "camo", None):  # soft darker patches, sprayed by hand: no hard edges, no bright colours
+    tint, size = M.camo
+    w = step(0.65 * noise(size, seed=5) + 0.35 * noise(size / 2.6, seed=6) + 0.04 * (fine - 0.5), 0.52, 0.56) * (mt == kit.MI["armour"])
+    k = lin(np.array(tint, np.float32) / 255) / lin(np.array(pal["armour"]["tint"], np.float32) / 255)
+    C = mix(C, C * k, w * 0.9)
+for part, ax, at in getattr(M, "seams", []):  # skin joints: a groove, and a row of flush rivets either side
+    s = np.flatnonzero((pt == list(M.parts).index(part) + 1) & ((mt == kit.MI["armour"]) | (mt == kit.MI["shell"])) & (np.abs(mn_[:, ax]) < 0.8) & (np.abs(mp[:, ax] - at) < 0.05))
+    d = np.abs(mp[s, ax] - at); g = getattr(M, "seam", 0.0022)
+    j = step(d, g, g * 0.5); H[s] -= 0.0012 * j; C[s] *= (1 - 0.75 * j)[:, None]; crev[s] = np.maximum(crev[s], 0.7 * step(d, g * 5, g))
+    rv = getattr(M, "rivets", 0)
+    if rv:
+        o = [k for k in (0, 1, 2) if k != ax]
+        # along the seam: whichever of the other two axes runs with the surface
+        run = np.where(np.abs(mn_[s, o[0]]) > np.abs(mn_[s, o[1]]), mp[s, o[1]], mp[s, o[0]])
+        r = np.hypot((run / rv - np.rint(run / rv)) * rv, d - rv * 0.36)
+        H[s] += 0.0006 * step(r, 0.0062, 0.0048); C[s] *= (1 - 0.4 * step(np.abs(r - 0.0065), 0.0016, 0.0004))[:, None]; edge[s] = np.maximum(edge[s], 0.40 * step(r, 0.006, 0.004))
 # stencils
 for text, part, at, face, size in getattr(M, "decals", []):
     pid = list(M.parts).index(part) + 1
     F = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 160)
     bb = F.getbbox(text); im = Image.new("L", (bb[2] + 40, bb[3] + 40)); ImageDraw.Draw(im).text((20, 10), text, 255, font=F); im = np.asarray(im) / 255.0
-    # the machine's frame (x forward, y left) from Blender's (nose to -Y)
-    mp = np.stack([-P[:, 1], P[:, 0], P[:, 2] - M.lift], 1); mn_ = np.stack([-NR[:, 1], NR[:, 0], NR[:, 2]], 1)
     k = {"y": (1, 1, 0, -1, 2), "-y": (1, -1, 0, 1, 2), "x": (0, 1, 1, 1, 2), "-x": (0, -1, 1, -1, 2), "z": (2, 1, 1, -1, 0)}[face]
     s = np.flatnonzero((pt == pid) & (mn_[:, k[0]] * k[1] > 0.8) & (np.abs(mp[:, k[0]] - at[k[0]]) < 0.03))
     pxm = im.shape[0] / (size * 1.35)
