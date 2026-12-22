@@ -70,15 +70,18 @@
       "run": [{"python": ["tools/title_planet.py"]}]
     },
     {
-      "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
       "needs": ["blender", "internet"],
-      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
     },
     {
       "name": "garments-fit",
+      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"],
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
                  "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
@@ -284,6 +287,7 @@
     },
     {
       "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
       "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],
@@ -297,8 +301,9 @@
       "what": "Bring the creator's bodies and their clothes into the game",
       "inputs": ["assets/makehuman.json"],
       "after": ["creator-bodies", "scan-skin-bake"],
+      "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
-      "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
+      "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
     },
     {
@@ -311,6 +316,7 @@
     },
     {
       "name": "stumps-fit",
+      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"],
       "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
       "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py"],
       "after": ["creator-bodies"],
