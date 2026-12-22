@@ -73,6 +73,7 @@ constexpr float kMoveHeldBackShare = 0.3f;        // under this share of the wan
 constexpr int kMoveGhostAfter = 45;               // steps held back before walking through the others
 constexpr int kMoveGhostSteps = 30;               // and for how many steps
 constexpr int kMoveStuckAfter = 300;              // steps (10 s at 1x) wanting to walk without getting a metre: stuck
+constexpr int kMovePinchedAfter = 60;             // the same with no step left to take between a tree's trunk and a wall: 2 s
 constexpr int kMovePhaseSteps = 90;               // then this many (3 s) walking straight through walls and pawns
 constexpr float kMoveStuckMetres = 1.0f;
 constexpr int kMoveWallCheckAfter = 10;           // steps held back before looking for a wall across the way
@@ -1027,11 +1028,20 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         if (wantsToWalk && !(slowCrawler != nullptr && slowCrawler->downed && slowCrawler->crawls)) {
             const float sx = a.x - mover.stuckX;
             const float sy = a.y - mover.stuckY;
+            // Wedged between a trunk and a wall or rock: no way of its own out of there, so it isn't left standing the whole
+            // ten seconds (found by the raid soak: a colonist beside a rock face, in the middle of a raid).
+            bool pinched = false;
+            if (!roomy && bestVx == 0.0f && bestVy == 0.0f) {
+                for (int k = 0; k < trunkCount; ++k) {
+                    const float touch = kTrunkBodyRadius + trunks[k].radius + kTrunkMargin + kMoveSpace;
+                    pinched = pinched || trunks[k].px * trunks[k].px + trunks[k].py * trunks[k].py < touch * touch;
+                }
+            }
             if (mover.stuckSteps == 0 || sx * sx + sy * sy > kMoveStuckMetres * kMoveStuckMetres) {
                 mover.stuckX = a.x;
                 mover.stuckY = a.y;
                 mover.stuckSteps = 1;
-            } else if (++mover.stuckSteps >= kMoveStuckAfter) {
+            } else if (++mover.stuckSteps >= (pinched ? kMovePinchedAfter : kMoveStuckAfter)) {
                 mover.stuckSteps = 0;
                 mover.phaseSteps = kMovePhaseSteps;
                 ++phased_;
