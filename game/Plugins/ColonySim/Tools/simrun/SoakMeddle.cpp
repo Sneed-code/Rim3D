@@ -244,7 +244,11 @@ void SoakSystems::meddle(Sim& sim) {
         case 37: {
             // A riding animal to win over, and now and then one that comes by itself.
             static constexpr const char* kMounts[] = {"Horse", "Horse", "Dromedary", "Elephant"};
-            ask("supply mount", SpawnThingCommand{kMounts[below(4)], near(who, 8), 1});
+            const std::string mount = kMounts[below(4)];
+            const CellPos at = near(who, 8);
+            if (sim.map().walkable(at)) {  // never inside a machine
+                ask("supply mount", SpawnThingCommand{mount, at, 1});
+            }
             for (const auto [e, animal, thing] : reg.view<const Animal, const Thing>().each()) {
                 if (animal.wild && sim.defs().get(thing.def).has("riding")) {
                     ask("meddle tame", MarkAnimalCommand{e, "Tame", true});
@@ -262,7 +266,7 @@ void SoakSystems::meddle(Sim& sim) {
             park.x = static_cast<float>(at.x) + 0.5f;
             park.y = static_cast<float>(at.y) + 0.5f;
             park.yaw = static_cast<float>(below(7));
-            if (sim.aircraft().all().size() < 12) {
+            if (sim.aircraft().all().size() < 12 && sim.map().walkable(at)) {
                 ask("supply vehicle", park);
             }
             break;
@@ -296,7 +300,7 @@ void SoakSystems::meddle(Sim& sim) {
         }
         case 41: {
             for (const Entity rider : riders_) {
-                if (!reg.valid(rider)) {
+                if (!reg.valid(rider) || !reg.all_of<Position>(rider)) {  // gone, or off the map
                     continue;
                 }
                 if (rng_.below(3) == 0) {
