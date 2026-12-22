@@ -45,6 +45,7 @@ struct SiteProp {
     bool trap = false;
     bool turret = false;
     bool source = false;  // powers the site's turrets while it stands
+    bool overhead = false;  // hangs from the ceiling: one walks under it
 };
 
 struct SiteLootSpot {

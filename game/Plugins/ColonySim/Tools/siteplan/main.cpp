@@ -50,18 +50,19 @@ void printLetters(const colony::SitePlan& plan) {
     std::printf("\n");
 }
 
-// What lies about in it. The pictures draw walls that fill their cells.
+// What lies about in it, its pipes, beams and ceilings.
 std::vector<colony::SiteDressPiece> dressOf(const colony::DefDatabase& defs, const colony::SitePlan& plan, unsigned long long seed) {
     const auto propAt = [&plan](int x, int y) -> const colony::SiteProp* {
         for (const colony::SiteProp& p : plan.props) {
-            if (x >= p.cell.x && x < p.cell.x + p.sizeX && y >= p.cell.y && y < p.cell.y + p.sizeY) {
+            if (!p.overhead && x >= p.cell.x && x < p.cell.x + p.sizeX && y >= p.cell.y && y < p.cell.y + p.sizeY) {
                 return &p;
             }
         }
         return nullptr;
     };
     colony::SiteDressSight sight;
-    sight.wallThickness = 1.0f;
+    const std::vector<uint8_t> sky = colony::siteOpenSky(plan);
+    sight.roofed = [&](int x, int y) { return sky[static_cast<size_t>(y * plan.width + x)] == 0; };
     sight.cell = [&](int x, int y) {
         switch (plan.at(x, y)) {
             case colony::SiteCell::Wall: return colony::SiteDressCell::Wall;
@@ -94,6 +95,15 @@ void printJson(const colony::DefDatabase& defs, const colony::SitePlan& plan, un
         std::printf("%s{\"role\": \"%s\", \"rect\": [%d, %d, %d, %d], \"depth\": %d, \"inward\": %d}", i > 0 ? ", " : "", r.role.c_str(), r.rect.minX, r.rect.minY,
                     r.rect.sizeX, r.rect.sizeY, r.depth, static_cast<int>(r.inward));
     }
+    std::printf("],\n\"sky\": [");
+    const std::vector<uint8_t> sky = colony::siteOpenSky(plan);
+    for (int y = 0; y < plan.height; ++y) {
+        std::printf("%s\"", y > 0 ? ", " : "");
+        for (int x = 0; x < plan.width; ++x) {
+            std::printf("%d", static_cast<int>(sky[static_cast<size_t>(y * plan.width + x)]));
+        }
+        std::printf("\"");
+    }
     std::printf("],\n\"props\": [");
     for (size_t i = 0; i < plan.props.size(); ++i) {
         const colony::SiteProp& p = plan.props[i];
@@ -115,8 +125,8 @@ void printJson(const colony::DefDatabase& defs, const colony::SitePlan& plan, un
     std::printf("],\n\"dress\": [");
     bool first = true;
     for (const colony::SiteDressPiece& p : dressOf(defs, plan, seed)) {
-        std::printf("%s[\"%s\", %.3f, %.3f, %.3f, %.1f, %.3f]", first ? "" : ",\n", p.mesh.c_str(), static_cast<double>(p.x), static_cast<double>(p.y),
-                    static_cast<double>(p.z), static_cast<double>(p.yaw), static_cast<double>(p.scale));
+        std::printf("%s[\"%s\", %.3f, %.3f, %.3f, %.1f, %.3f, %d]", first ? "" : ",\n", p.mesh.c_str(), static_cast<double>(p.x), static_cast<double>(p.y),
+                    static_cast<double>(p.z), static_cast<double>(p.yaw), static_cast<double>(p.scale), p.overhead ? 1 : 0);
         first = false;
     }
     std::printf("]}\n");

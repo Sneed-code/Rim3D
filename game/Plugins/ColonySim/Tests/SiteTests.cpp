@@ -693,14 +693,16 @@ TEST_CASE("sites: dirt and litter lie by rule: on the floor, not in doorways, an
         const SitePlan plan = makeSitePlan(defs, *kind, 11);
         std::map<std::pair<int, int>, std::string> taken;
         for (const SiteProp& p : plan.props) {
-            for (int y = 0; y < p.sizeY; ++y) {
+            for (int y = 0; y < p.sizeY && !p.overhead; ++y) {
                 for (int x = 0; x < p.sizeX; ++x) {
                     taken[{p.cell.x + x, p.cell.y + y}] = p.def;
                 }
             }
         }
+        const std::vector<uint8_t> sky = siteOpenSky(plan);
         CellPos gone{-1, -1, 0};
         SiteDressSight sight;
+        sight.roofed = [&](int x, int y) { return sky[static_cast<size_t>(y * plan.width + x)] == 0; };
         sight.cell = [&](int x, int y) {
             if (x == gone.x && y == gone.y) {
                 return SiteDressCell::Outside;
@@ -724,7 +726,10 @@ TEST_CASE("sites: dirt and litter lie by rule: on the floor, not in doorways, an
             }
             return out;
         };
-        const std::vector<SiteDressPiece> pieces = dressSite(defs, name, area, 5, sight);
+        std::vector<SiteDressPiece> pieces = dressSite(defs, name, area, 5, sight);
+        const size_t all = pieces.size();
+        // The building parts have a test of their own.
+        pieces.erase(std::remove_if(pieces.begin(), pieces.end(), [](const SiteDressPiece& p) { return p.mesh.rfind("ST_", 0) == 0; }), pieces.end());
         const int floors = static_cast<int>(std::count(plan.cells.begin(), plan.cells.end(), SiteCell::Floor));
         CHECK(static_cast<int>(pieces.size()) > floors / 2);
         CHECK(static_cast<int>(pieces.size()) < floors * 4);
@@ -740,7 +745,7 @@ TEST_CASE("sites: dirt and litter lie by rule: on the floor, not in doorways, an
         CHECK(meshes.size() >= 12);
         CHECK(meshes.size() <= 40);  // one draw call each
         const std::multiset<std::string> before = keys(5);
-        CHECK(before.size() == pieces.size());
+        CHECK(before.size() == all);
         CHECK(before == keys(5));
         CHECK(before != keys(6));
 
@@ -759,6 +764,9 @@ TEST_CASE("sites: dirt and litter lie by rule: on the floor, not in doorways, an
         CHECK(!changed.empty());
         for (const std::string& piece : changed) {
             INFO(piece);
+            if (piece.find("ST_") != std::string::npos) {
+                continue;  // a whole run of pipes may go, or a room's roof
+            }
             const size_t space = piece.find(' ');
             CHECK(std::abs(std::stof(piece) - (static_cast<float>(gone.x) + 0.5f)) < 2.1f);
             CHECK(std::abs(std::stof(piece.substr(space + 1)) - (static_cast<float>(gone.y) + 0.5f)) < 2.1f);
@@ -780,7 +788,7 @@ TEST_CASE("sites: a place on a map is dressed from the map as it stands, and a l
         const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
         const Entity e = sim.map().buildingAt(c);
         const Thing* thing = e != kNoEntity ? sim.things().registry().try_get<Thing>(e) : nullptr;
-        CHECK((thing == nullptr || sim.defs().get(thing->def).text("thingClass") != "Building_Door"));
+        CHECK((p.overhead || thing == nullptr || sim.defs().get(thing->def).text("thingClass") != "Building_Door"));
     }
     SaveLoadResult loaded = loadSim(saveSim(sim), siteTestDefs());
     SITE_REQUIRE(loaded.sim != nullptr);
@@ -793,4 +801,123 @@ TEST_CASE("sites: a place on a map is dressed from the map as it stands, and a l
         same = same && again[i].mesh == pieces[i].mesh && again[i].x == pieces[i].x && again[i].y == pieces[i].y && again[i].yaw == pieces[i].yaw;
     }
     CHECK(same);
+}
+
+TEST_CASE("sites: pipes, beams, ceilings, lamps and a ship's skin keep to the walls' own cells or over people's heads") {
+    const DefDatabase& defs = *siteTestDefs();
+    int lamps = 0;
+    int lit = 0;
+    for (const char* name : kSiteTestKinds) {
+        INFO(std::string(name));
+        const Def* kind = defs.find("SiteKinds", name);
+        SITE_REQUIRE(kind != nullptr);
+        std::set<std::string> meshes;
+        for (uint64_t seed = 0; seed < 12; ++seed) {
+            CAPTURE(seed);
+            const SitePlan plan = makeSitePlan(defs, *kind, seed);
+            const std::vector<uint8_t> sky = siteOpenSky(plan);
+            for (const SiteProp& p : plan.props) {
+                if (!p.overhead) {
+                    continue;
+                }
+                ++lamps;
+                const Def* def = defs.find("Things", p.def);
+                SITE_REQUIRE(def != nullptr);
+                lit += def->number("glower.radius") > 0.0 ? 1 : 0;
+                CHECK(def->flag("building.hangsFromCeiling"));
+                CHECK(def->text("passability") == "Standable");
+                CHECK(plan.at(p.cell.x, p.cell.y) == SiteCell::Floor);
+                CHECK(sky[static_cast<size_t>(p.cell.y * plan.width + p.cell.x)] == 0);
+            }
+            SiteDressSight sight;
+            sight.cell = [&](int x, int y) {
+                switch (plan.at(x, y)) {
+                    case SiteCell::Wall: return SiteDressCell::Wall;
+                    case SiteCell::Door: return SiteDressCell::Door;
+                    case SiteCell::Floor: return SiteDressCell::Floor;
+                    default: return SiteDressCell::Outside;
+                }
+            };
+            sight.thing = [](int, int) { return std::string(); };
+            sight.roofed = [&](int x, int y) { return sky[static_cast<size_t>(y * plan.width + x)] == 0; };
+            std::map<std::pair<int, int>, int> ceilings;
+            std::map<std::pair<int, int>, int> skins;
+            for (const SiteDressPiece& p : dressSite(defs, name, CellRect{0, 0, plan.width, plan.height}, seed, sight)) {
+                if (p.mesh.rfind("ST_", 0) != 0) {
+                    CHECK(!p.overhead);
+                    continue;
+                }
+                INFO(p.mesh);
+                meshes.insert(p.mesh);
+                CHECK(p.z == 0.0f);  // modelled at their own height
+                const std::pair<int, int> c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y))};
+                const bool onWall = p.mesh.rfind("ST_Pipes", 0) == 0 || p.mesh.rfind("ST_Kick", 0) == 0 || p.mesh.rfind("ST_HullSide", 0) == 0 || p.mesh.rfind("ST_HullTorn", 0) == 0 ||
+                                    p.mesh.rfind("ST_HullCorner", 0) == 0 || p.mesh.rfind("ST_HullInner", 0) == 0;
+                CHECK(p.overhead != (onWall || p.mesh == "ST_HullDoor"));
+                if (onWall) {  // these reach the floor or stand out from the wall: at the face of a wall, inside its cell
+                    CHECK(plan.at(c.first, c.second) == SiteCell::Wall);
+                }
+                if (p.mesh == "ST_HullDoor") {
+                    CHECK(plan.at(c.first, c.second) == SiteCell::Door);
+                }
+                if (p.mesh.rfind("ST_Beam", 0) == 0 && p.mesh.find("_End") != std::string::npos) {
+                    CHECK(plan.at(c.first, c.second) == SiteCell::Wall);  // so its post never stands in a doorway
+                }
+                if (p.mesh.rfind("ST_Ceil", 0) == 0) {
+                    ++ceilings[c];
+                }
+                if (p.mesh.rfind("ST_HullTop", 0) == 0 || p.mesh == "ST_HullEdge") {
+                    ++skins[c];
+                    CHECK(plan.at(c.first, c.second) != SiteCell::Outside);
+                }
+            }
+            for (int y = 0; y < plan.height; ++y) {
+                for (int x = 0; x < plan.width; ++x) {
+                    if (plan.at(x, y) == SiteCell::Floor && sight.roofed(x, y)) {
+                        CHECK(ceilings[{x, y}] == 1);  // no plain roof to be seen from inside
+                    }
+                    CHECK(ceilings[{x, y}] <= 1);
+                    CHECK(skins[{x, y}] <= 1);
+                }
+            }
+        }
+        // Every piece the rules name is a model the update makes; and what a base asks for by style alone comes too.
+        CHECK(meshes.size() >= 5);
+    }
+    CHECK(lamps > 100);
+    CHECK(lit > lamps / 3);
+    CHECK(lit < lamps);
+}
+
+TEST_CASE("sites: a style can dress any room, and pipes end where the wall does") {
+    const DefDatabase& defs = *siteTestDefs();
+    // A room of 6 x 4 with a door in its north wall and one wall sticking in from the south.
+    const std::vector<std::string> room{"########", "#......#", "#......#", "#......#", "#...#..#", "####D###"};
+    SiteDressSight sight;
+    sight.cell = [&](int x, int y) {
+        if (x < 0 || y < 0 || x >= 8 || y >= 6) {
+            return SiteDressCell::Outside;
+        }
+        const char c = room[static_cast<size_t>(5 - y)][static_cast<size_t>(x)];
+        return c == '#' ? SiteDressCell::Wall : c == 'D' ? SiteDressCell::Door : SiteDressCell::Floor;
+    };
+    sight.thing = [](int, int) { return std::string(); };
+    sight.roofed = [](int, int) { return true; };
+    const auto count = [&](const std::vector<SiteDressPiece>& list, const std::string& mesh) {
+        return std::count_if(list.begin(), list.end(), [&](const SiteDressPiece& p) { return p.mesh.rfind(mesh, 0) == 0; });
+    };
+    int pipes = 0;
+    for (uint64_t seed = 0; seed < 40; ++seed) {
+        const std::vector<SiteDressPiece> run = dressSite(defs, "PipesHeavy", CellRect{0, 0, 8, 6}, seed, sight);
+        CHECK(count(run, "ST_PipesHeavy_End_L") == count(run, "ST_PipesHeavy_End_R"));
+        pipes += static_cast<int>(run.size());
+        for (const SiteDressPiece& p : run) {
+            CHECK(sight.cell(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y))) == SiteDressCell::Wall);
+        }
+    }
+    CHECK(pipes > 100);
+    const std::vector<SiteDressPiece> beams = dressSite(defs, "BeamsRust", CellRect{0, 0, 8, 6}, 3, sight);
+    CHECK(count(beams, "ST_BeamRust_End") >= 2);
+    CHECK(count(beams, "ST_BeamRust_End") % 2 == 0);
+    CHECK(dressSite(defs, "NoSuchStyle", CellRect{0, 0, 8, 6}, 3, sight).empty());
 }

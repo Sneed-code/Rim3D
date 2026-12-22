@@ -38,6 +38,7 @@ struct DressRule {
     std::string end;                  // from the wall to the middle of the first cell
     int every = 3;                    // metres from one to the next
     int longest = 9;
+    float open = 0.0f;                // how much of it is still there where the roof is gone: ribs, slabs along the walls
     // RoofSkin
     std::string edge;                 // its outer side to the north
     std::string corner;               // outer sides to the north and east
@@ -112,6 +113,7 @@ void dressReadList(const Def& rules, const std::string& list, bool nested, std::
         r.end = def->text(path("end").c_str());
         r.every = std::max(1, static_cast<int>(def->integer(path("every").c_str(), 3)));
         r.longest = std::max(1, static_cast<int>(def->integer(path("longest").c_str(), 9)));
+        r.open = static_cast<float>(def->number(path("open").c_str()));
         r.edge = def->text(path("edge").c_str());
         r.corner = def->text(path("corner").c_str());
         r.hollow = def->text(path("hollow").c_str());
@@ -210,6 +212,16 @@ private:
     }
     const std::string& any(const DressRule& r, Rng& rng) const { return r.pieces[rng.below(static_cast<uint32_t>(r.pieces.size()))]; }
 
+    bool outside(int x, int y) const { return !floor(x, y) && !joined(x, y); }
+    // The last bit of a broken wall, open on three sides or four: no skin holds on to that.
+    bool stump(int x, int y) const {
+        int open = 0;
+        for (int side = 0; side < 4; ++side) {
+            open += outside(x + kDressDx[side], y + kDressDy[side]) ? 1 : 0;
+        }
+        return open >= 3;
+    }
+
     // The wall on that side of the cell can carry a run: whole across the cell, so nothing would hang in the air past its end.
     bool carries(const DressRule& r, int x, int y, int side) const {
         const int wx = x + kDressDx[side];
@@ -218,7 +230,7 @@ private:
             return false;
         }
         if (r.where == DressWhere::OuterRun) {
-            return sight_.cell(x, y) == SiteDressCell::Outside;
+            return sight_.cell(x, y) == SiteDressCell::Outside && !stump(wx, wy);
         }
         const int rx = kDressDy[side];
         const int ry = -kDressDx[side];
@@ -227,7 +239,8 @@ private:
 
     // The piece for that end of a run; empty for the plain one.
     std::string endOf(const DressRule& r, int x, int y, int side, int which) const {
-        const int way = which == 0 ? -1 : 1;  // left or right, looking at the wall
+        // Left (0) or right, looking at the wall in the game: Unreal's y runs to the right of its x, so facing north east is left.
+        const int way = which == 0 ? 1 : -1;
         const int ax = kDressDy[side] * way;
         const int ay = -kDressDx[side] * way;
         const size_t w = static_cast<size_t>(which);
@@ -272,9 +285,9 @@ private:
         for (int i = 0; i < length; ++i) {
             const int cx = x + rx * i;
             const int cy = y + ry * i;
-            std::string mesh = i == 0 ? endOf(r, cx, cy, side, 0) : std::string();
+            std::string mesh = i == 0 ? endOf(r, cx, cy, side, 1) : std::string();
             if (mesh.empty() && i == length - 1) {
-                mesh = endOf(r, cx, cy, side, 1);
+                mesh = endOf(r, cx, cy, side, 0);
             }
             if (mesh.empty()) {
                 Rng rng(dressMix(seed_, cx, cy, index, side + 4));
@@ -284,21 +297,33 @@ private:
         }
     }
 
+    bool byWall(int x, int y) const {
+        for (int side = 0; side < 4; ++side) {
+            if (sight_.cell(x + kDressDx[side], y + kDressDy[side]) == SiteDressCell::Wall) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     void ceiling(const DressRule& r, size_t index, int x, int y) {
-        if (!covered(x, y)) {
+        const bool whole = covered(x, y);
+        if (!whole && !(r.open > 0.0f && floor(x, y) && byWall(x, y))) {
             return;
         }
         Rng rng(dressMix(seed_, x, y, index, 0));
-        if (rng.unit() < r.chance) {
+        if (rng.unit() < (whole ? r.chance : r.open)) {
             const std::string& mesh = any(r, rng);
             put(r, mesh, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 90.0f * static_cast<float>(rng.below(4)), true);
         }
     }
 
+    bool spans(const DressRule& r, int x, int y) const { return r.open > 0.0f ? floor(x, y) : roofed(x, y); }
+
     // How many floor cells lie from here on that way before something else does.
-    int stretch(int x, int y, int dx, int dy, int most) const {
+    int stretch(const DressRule& r, int x, int y, int dx, int dy, int most) const {
         int n = 0;
-        while (n <= most && roofed(x + dx * (n + 1), y + dy * (n + 1))) {
+        while (n <= most && spans(r, x + dx * (n + 1), y + dy * (n + 1))) {
             ++n;
         }
         return n;
@@ -306,18 +331,23 @@ private:
 
     // From wall to wall the short way across a room, `every` metres apart.
     void beam(const DressRule& r, size_t index, int x, int y) {
-        if (!roofed(x, y)) {
+        if (!spans(r, x, y)) {
             return;
         }
         for (int axis = 0; axis < 2; ++axis) {
             const int ax = axis == 0 ? 1 : 0;
             const int ay = 1 - ax;
-            if (roofed(x - ax, y - ay)) {
+            if (spans(r, x - ax, y - ay)) {
                 continue;  // it starts at the wall
             }
-            const int span = stretch(x, y, ax, ay, r.longest) + 1;
-            const int before = stretch(x, y, -ay, -ax, 64);
-            const int across = before + stretch(x, y, ay, ax, 64) + 1;
+            const int span = stretch(r, x, y, ax, ay, r.longest) + 1;
+            const int before = stretch(r, x, y, -ay, -ax, 64);
+            int across = 0;  // the room's other way, where it is longest
+            for (int i = 0; i < span; ++i) {
+                const int cx = x + ax * i;
+                const int cy = y + ay * i;
+                across = std::max(across, stretch(r, cx, cy, -ay, -ax, 64) + stretch(r, cx, cy, ay, ax, 64) + 1);
+            }
             if (span > r.longest || span > across || (span == across && axis != 0) || before % r.every != r.every / 2) {
                 continue;
             }
@@ -330,7 +360,7 @@ private:
                 continue;  // a door, or nothing to rest on
             }
             Rng rng(dressMix(seed_, x, y, index, axis));
-            if (rng.unit() >= r.chance) {
+            if (rng.unit() >= (roofed(x, y) ? r.chance : r.open)) {
                 continue;
             }
             const float mx = static_cast<float>(x) + 0.5f;
@@ -345,31 +375,38 @@ private:
         }
     }
 
+    // The roof of a ship: over its roofed rooms, and as a torn rim along the outer walls of rooms that lost theirs.
     void skin(const DressRule& r, size_t index, int x, int y) {
-        if (!covered(x, y)) {
+        if (!floor(x, y) && !joined(x, y)) {
             return;
         }
-        const auto out = [&](int side) { return !covered(x + kDressDx[side % 4], y + kDressDy[side % 4]); };
+        const bool whole = covered(x, y);
+        if ((!whole && !joined(x, y)) || stump(x, y)) {
+            return;
+        }
+        const auto outSide = [&](int side) { return outside(x + kDressDx[side % 4], y + kDressDy[side % 4]); };
         const float mx = static_cast<float>(x) + 0.5f;
         const float my = static_cast<float>(y) + 0.5f;
         for (int side = 0; side < 4; ++side) {
-            if (out(side) && out(side + 1)) {
+            if (outSide(side) && outSide(side + 1)) {
                 return put(r, r.corner, mx, my, kDressYaw[side], true);
             }
         }
         for (int side = 0; side < 4; ++side) {
-            if (out(side)) {
+            if (outSide(side)) {
                 return put(r, r.edge, mx, my, kDressYaw[side], true);
             }
         }
         for (int side = 0; side < 4; ++side) {
             const int turn = (side + 1) % 4;
-            if (!covered(x + kDressDx[side] + kDressDx[turn], y + kDressDy[side] + kDressDy[turn])) {
+            if (outside(x + kDressDx[side] + kDressDx[turn], y + kDressDy[side] + kDressDy[turn])) {
                 return put(r, r.hollow, mx, my, kDressYaw[side], true);
             }
         }
-        Rng rng(dressMix(seed_, x, y, index, 0));
-        put(r, any(r, rng), mx, my, 0.0f, true);
+        if (whole) {
+            Rng rng(dressMix(seed_, x, y, index, 0));
+            put(r, any(r, rng), mx, my, 0.0f, true);
+        }
     }
 
     const CellRect& area_;

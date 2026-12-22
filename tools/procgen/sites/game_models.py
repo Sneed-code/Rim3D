@@ -249,8 +249,19 @@ def plain(mat, see_through):
         n.link(p.outputs[0], n.out.inputs[0])
 
 
+def lit(mat):
+    """A lamp's own light (the game's M_GunGlow)."""
+    n = Surface(mat, False)
+    p = n.shader(n.base, 0.4)
+    n.link(n.base, p.inputs["Emission Color"])
+    p.inputs["Emission Strength"].default_value = 7.0
+    n.link(p.outputs[0], n.out.inputs[0])
+
+
 # Which of the game's materials a slot has when its model carries no pictures of its own (SX_ pieces on shared sheets).
-SHARED = {"SX_Stains": "SX_EdgeDirt_A", "SX_Litter": "SX_Grit_A", "SX_OldWood": "SX_PewOld", "SX_OldLinen": "SX_BedOld", "ServerRack_0": "ServerRack", "GrowthVat_0": "GrowthVat", "GrowthVat_1": "GrowthVat"}
+SHARED = {"ST_Green": "ST_BeamRust", "ST_Plate": "ST_BeamRust", "ST_Blue": "ST_BeamBlue", "ST_Rust": "ST_BeamShip_End", "ST_Stone": "ST_BeamStone", "ST_Concrete": "ST_CeilConcrete_A",
+          "ST_Tile": "ST_CeilTile_A", "ST_Hull": "ST_CeilTile_A", "ST_Tube_Glow": "ST_TubeLamp",
+          "SX_Stains": "SX_EdgeDirt_A", "SX_Litter": "SX_Grit_A", "SX_OldWood": "SX_PewOld", "SX_OldLinen": "SX_BedOld", "ServerRack_0": "ServerRack", "GrowthVat_0": "GrowthVat", "GrowthVat_1": "GrowthVat"}
 SLOTS = {("ServerRack", "Main"): "ServerRack_0", ("GrowthVat", "Industrial"): "GrowthVat_0", ("GrowthVat", "Glass"): "GrowthVat_1"}
 
 
@@ -258,7 +269,7 @@ def material(mat, look, model):
     """The preview's material for one slot; made once, then shared."""
     name = mat.name.split(".0")[0]
     slot = next((s for (m, part), s in SLOTS.items() if m == model and part in name), None)
-    key = slot or (name if name.startswith("SX_") or name in SHARED else f"{model}:{name}")
+    key = slot or (name if name.startswith(("SX_", "ST_")) or name in SHARED else f"{model}:{name}")
     if key in A._mats:
         return A._mats[key]
     if key in SHARED and SHARED[key] != model:
@@ -266,6 +277,8 @@ def material(mat, look, model):
         return A._mats[key]
     if name.startswith("SX_") and look != "Glass":
         plain(mat, look == "Decal")
+    elif name.endswith("_Glow"):
+        lit(mat)
     elif look == "Glass":
         glass(mat)
     elif look == "Fluid":
@@ -300,7 +313,7 @@ def load(name):
         out.append(me)
     for o in new:
         bpy.data.objects.remove(o, do_unlink=True)
-    if not name.startswith("SX_") or name in ("SX_RackOpen", "SX_RackGutted", "SX_VatDry"):
+    if not name.startswith(("SX_", "ST_")) or name in ("SX_RackOpen", "SX_RackGutted", "SX_VatDry"):
         # Centred on the ground, as codex_prep leaves it.
         lo = Vector([min(v.co[k] for m in out for v in m.vertices) for k in range(3)])
         hi = Vector([max(v.co[k] for m in out for v in m.vertices) for k in range(3)])

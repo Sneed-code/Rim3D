@@ -78,7 +78,7 @@ Events reach the colony's sim whichever map it happens on, with `message` = key 
 
 ## Dressing
 
-What makes a place look left behind. Three parts, all of them in the game and not only in the preview pictures:
+What makes a place look left behind. Four parts, all of them in the game and not only in the preview pictures:
 
 - **Floors** of their own: `SX_OldTile` (hidden lab, medbays), `SX_OldConcrete` (bunker, power rooms, stores) and
   `SX_OldDeck` (crashed ship). Scanned surfaces, no costs, so nobody can lay them.
@@ -91,6 +91,9 @@ What makes a place look left behind. Three parts, all of them in the game and no
   patches, beside certain machines, down a wall). `colony::dressSite` works it out from the place's seed and the map as it
   stands: never saved, nothing in the sim reads it, and a wall taken down changes only the cells beside it.
   `USiteDressSubsystem` draws it within 60 m of the camera, one instanced mesh for each kind of piece.
+
+- **Building parts**: old walls, pipes, beams, ceilings, tube lamps and a crashed ship's outer skin (`ST_*`), a kit any
+  other building can use: `structure-kit.md`.
 
 The pieces (`SX_*`) are made by `tools/site_pieces/` from CC0 scans: `atlas.py` makes the two shared sheets, `build.py` the
 flat marks and small solid pieces, `machines.py` the racks and the dry vat out of the game's own ServerRack and GrowthVat,
@@ -106,6 +109,6 @@ video memory, once, for every place together.
 
 ## Not done yet
 
-- The preview pictures' pipes, ceiling lamps, beams, wall scans and the ship's outer skin are not game pieces. There is no marker for a known site on the
+- There is no marker for a known site on the
   minimap or world map.
 - There is no way to claim a place: its shelves, beds and chairs stay nobody's until taken down.

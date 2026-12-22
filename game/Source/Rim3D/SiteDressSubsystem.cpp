@@ -1,6 +1,7 @@
 #include "SiteDressSubsystem.h"
 
 #include "SimSubsystem.h"
+#include "TerrainSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -23,13 +24,14 @@ DEFINE_LOG_CATEGORY_STATIC(LogSiteDress, Log, All);
 
 namespace
 {
-	TAutoConsoleVariable<int32> GSiteDressOn(TEXT("Sites.Dress"), 1, TEXT("1 draws the dirt, puddles and litter lying about in places to explore."), ECVF_Default);
+	TAutoConsoleVariable<int32> GSiteDressOn(TEXT("Sites.Dress"), 1, TEXT("1 draws the dirt and litter, pipes, beams, ceilings and ship skins of places to explore."), ECVF_Default);
 
 	constexpr float SiteDressLookSeconds = 0.5f;
 	constexpr float SiteDressNearCm = 6000.0f;    // from the camera to the place's edge
 	constexpr float SiteDressLeaveCm = 7500.0f;   // and out again, a little further, so that it does not flicker
 	constexpr float SiteDressMarkCullCm = 4500.0f;
 	constexpr float SiteDressLitterCullCm = 2500.0f;
+	constexpr float SiteDressBigCullCm = 9000.0f;  // pipes, beams, ceilings, a ship's skin: as far as the place is drawn at all
 	constexpr float SiteDressFloorCm = 1.0f;      // a laid floor's top over the ground (UBuildingSubsystem::FloorMeshOf)
 
 	float SiteDressDistance(const colony::Site& Site, const FVector& Camera, const FVector& Origin)
@@ -75,6 +77,7 @@ void USiteDressSubsystem::Clear()
 	}
 	DrawActor = nullptr;
 	Components.Reset();
+	Overhead.Reset();
 	BuiltNear.Reset();
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -86,6 +89,7 @@ void USiteDressSubsystem::Clear()
 void USiteDressSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	ShowOverhead(false);
 	Waited += DeltaTime;
 	if (Waited < SiteDressLookSeconds)
 	{
@@ -133,6 +137,25 @@ void USiteDressSubsystem::Tick(float DeltaTime)
 	BuiltNear = Near;
 	BuiltChanges = Changes;
 	Draw(*Core, Near);
+	ShowOverhead(true);
+}
+
+void USiteDressSubsystem::ShowOverhead(bool bForce)
+{
+	const UTerrainSubsystem* Terrain = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
+	const bool bShow = !Terrain || !Terrain->IsBuilt() || Terrain->AreRoofsShown();
+	if (!bForce && bShow == bOverheadShown)
+	{
+		return;
+	}
+	bOverheadShown = bShow;
+	for (const TPair<FName, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : Components)
+	{
+		if (Pair.Value && Overhead.Contains(Pair.Key))
+		{
+			Pair.Value->SetHiddenInGame(!bShow);
+		}
+	}
 }
 
 void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Near)
@@ -158,7 +181,12 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			}
 			// The models' backs come in to the south (the import turns Blender's +Y into Unreal's -Y): half a turn puts them north.
 			const FTransform Place(FRotator(0.0, Piece.yaw + 180.0, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, (Top + Piece.z) * 100.0 + SiteDressFloorCm), FVector(Piece.scale));
-			Batches.FindOrAdd(FName(UTF8_TO_TCHAR(Piece.mesh.c_str()))).Add(Place);
+			const FName Kind(UTF8_TO_TCHAR(Piece.mesh.c_str()));
+			Batches.FindOrAdd(Kind).Add(Place);
+			if (Piece.overhead)
+			{
+				Overhead.Add(Kind);
+			}
 			const float Numbers[5] = {Piece.x, Piece.y, Piece.z + Top, Piece.yaw, Piece.scale};
 			Sum = CityHash64WithSeed(reinterpret_cast<const char*>(Numbers), sizeof(Numbers), Sum);
 			Sum = CityHash64WithSeed(Piece.mesh.c_str(), static_cast<uint32>(Piece.mesh.size()), Sum);
@@ -215,10 +243,11 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			Component->SetMobility(EComponentMobility::Movable);
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Component->SetCanEverAffectNavigation(false);
-			Component->SetCastShadow(false);
+			const bool bStructure = Batch.Key.ToString().StartsWith(TEXT("ST_"));
+			Component->SetCastShadow(bStructure);
 			Component->bAffectDistanceFieldLighting = false;
 			Component->bReceivesDecals = false;
-			const float Cull = bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
+			const float Cull = bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
 			Component->SetCullDistances(static_cast<int32>(Cull * 0.8f), static_cast<int32>(Cull));
 			Component->SetupAttachment(DrawActor->GetRootComponent());
 			Component->RegisterComponent();

@@ -5,10 +5,11 @@
   "layout": "Bunker",
   "weight": 3,
   "found": "The ground here has been dug out and roofed with old concrete. There is a blast door, and it is not quite shut.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.35, "every": 5},
   "materials": [
-   {"wall": "AncientWall", "door": "Door", "doorStuff": "Steel"},
-   {"wall": "Wall", "wallStuff": "BlocksGranite", "door": "Door", "doorStuff": "Steel"},
-   {"wall": "Wall", "wallStuff": "BlocksSlate", "door": "Door", "doorStuff": "Steel"}
+   {"wall": "ST_WallConcrete", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "Wall", "wallStuff": "BlocksSlate", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallConcretePainted", "door": "Door", "doorStuff": "Steel"}
   ],
   "stuff": "Steel",
   "floor": "SX_OldConcrete",
@@ -121,10 +122,11 @@
   "layout": "Lab",
   "weight": 2,
   "found": "There is a door here, in the hill, where nobody would put a door unless they meant it not to be found.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.3, "every": 5},
   "materials": [
-   {"wall": "Wall", "wallStuff": "Plasteel", "door": "Door", "doorStuff": "Steel"},
-   {"wall": "Wall", "wallStuff": "Steel", "door": "Door", "doorStuff": "Steel"},
-   {"wall": "AncientWall", "door": "Door", "doorStuff": "Steel"}
+   {"wall": "ST_WallPeeling", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallConcretePainted", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallPeeling", "door": "Door", "doorStuff": "Steel"}
   ],
   "stuff": "Steel",
   "floor": "SX_OldTile",
@@ -245,9 +247,10 @@
   "layout": "Ship",
   "weight": 3,
   "found": "A ship came down here, a long time before you or a short one. It broke its back when it hit, and it is lying open.",
+  "lamps": {"thing": "ST_TubeLamp", "dead": "ST_TubeLampDead", "deadChance": 0.4, "every": 5},
   "materials": [
-   {"wall": "Wall", "wallStuff": "Steel", "door": "Door", "doorStuff": "Steel"},
-   {"wall": "Wall", "wallStuff": "Plasteel", "door": "Door", "doorStuff": "Steel"}
+   {"wall": "ST_WallShip", "door": "Door", "doorStuff": "Steel"},
+   {"wall": "ST_WallShipPainted", "door": "Door", "doorStuff": "Steel"}
   ],
   "stuff": "Steel",
   "floor": "SX_OldDeck",
@@ -338,8 +341,8 @@
   "weight": 2,
   "found": "Cut stone, under the roots. Somebody built this to last, and then stopped coming.",
   "materials": [
-   {"wall": "Wall", "wallStuff": "BlocksSandstone", "door": "Door", "doorStuff": "WoodLog"},
-   {"wall": "Wall", "wallStuff": "BlocksLimestone", "door": "Door", "doorStuff": "WoodLog"},
+   {"wall": "ST_WallMossStone", "door": "Door", "doorStuff": "WoodLog"},
+   {"wall": "ST_WallOldBlocks", "door": "Door", "doorStuff": "WoodLog"},
    {"wall": "Wall", "wallStuff": "BlocksGranite", "door": "Door", "doorStuff": "BlocksGranite"},
    {"wall": "Wall", "wallStuff": "BlocksMarble", "door": "Door", "doorStuff": "BlocksMarble"},
    {"wall": "Wall", "wallStuff": "BlocksSlate", "door": "Door", "doorStuff": "WoodLog"}

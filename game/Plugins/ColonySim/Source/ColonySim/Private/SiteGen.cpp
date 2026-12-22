@@ -829,6 +829,7 @@ private:
                     SiteProp p;
                     p.def = static_cast<double>(own.unit()) < deadShare ? dead : lit;
                     p.cell = best;
+                    p.overhead = true;
                     p.rot = r.rect.sizeX >= r.rect.sizeY ? Rot4::North : Rot4::East;  // its length along the room
                     full[idx(best.x, best.y)] = 1;
                     plan_.props.push_back(p);
@@ -1252,7 +1253,7 @@ bool sitePlanSound(const SitePlan& plan, std::string& why) {
                     why = p.def + " stands in a wall, a door or another thing";
                     return false;
                 }
-                blocked[at(x, y)] = 1;
+                blocked[at(x, y)] = p.overhead ? 0 : 1;
             }
         }
     }

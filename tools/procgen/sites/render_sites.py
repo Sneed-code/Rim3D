@@ -8,6 +8,7 @@ own models; here they are free Poly Haven scans (tools/procgen/render/assetlib.p
 plain shapes in scanned metal, concrete and stone where no scan fits. Only a preview: nothing in the game reads it.
 """
 import argparse
+import glob
 import json
 import math
 import os
@@ -25,18 +26,18 @@ OUTSIDE, WALL, FLOOR, DOOR, GAP = range(5)
 EYE = 1.65
 
 LOOKS = {
-    "Bunker": dict(high=3.1, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "damaged_concrete_floor"], roof="concrete_moss",
+    "Bunker": dict(high=3.0, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "damaged_concrete_floor"], roof="concrete_moss",
                    trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.8, 0.58), power=230, pipes=True),
-    "HiddenLab": dict(high=3.1, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["worn_tile_floor", "worn_tile_floor"], roof="concrete_wall_008",
+    "HiddenLab": dict(high=3.0, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["worn_tile_floor", "worn_tile_floor"], roof="concrete_wall_008",
                       trim="blue_metal_plate", grime=0.7, moss=-0.12, lamp=(0.78, 0.92, 1.0), power=110, pipes=True),
-    "CrashedShip": dict(high=3.3, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "metal_plate"], roof="metal_plate_02",
+    "CrashedShip": dict(high=3.0, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "metal_plate"], roof="metal_plate_02",
                         trim="rusty_metal_04", grime=0.6, moss=0.3, lamp=(1.0, 0.6, 0.36), power=110, pipes=True),
-    "Temple": dict(high=4.6, wall=["mossy_stone_wall", "large_sandstone_blocks_01"], floor=["monastery_stone_floor", "patterned_slate_tiles"], roof="mossy_sandstone",
+    "Temple": dict(high=3.0, wall=["mossy_stone_wall", "large_sandstone_blocks_01"], floor=["monastery_stone_floor", "patterned_slate_tiles"], roof="mossy_sandstone",
                    trim="large_sandstone_blocks_01", grime=0.5, moss=0.8, lamp=(1.0, 0.55, 0.22), power=380, pipes=False),
 }
 
 
-def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=1.0, metal=0.0, hue=0.5, sat=1.0):
+def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=1.0, metal=0.0, hue=0.5, sat=1.0, tint=(1, 1, 1)):
     """A scanned surface laid over the world: darker low down and in streaks, moss in patches, dirt over floors."""
     if name in A._mats:
         return A._mats[name]
@@ -58,6 +59,8 @@ def surface(name, tex, metres=2.2, grime=0.0, moss=0.0, high=3.0, dirt=0.0, val=
     big.inputs["Rotation"].default_value = (0, 0, 0.6)
     n.link(pos, big.inputs["Vector"])
     col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(0.45, 3, pos), 0.4, 0.62), 0.5), col, n.hsv(n.tex(maps["BaseColor"], vec=big.outputs[0], box=True), hue, 0.9 * sat, val * 0.9))
+    if tuple(tint) != (1, 1, 1):
+        col = n.mix(1.0, col, tuple(min(1.0, t ** 2.2) for t in tint), "MULTIPLY")
     rough = n.tex(maps["Roughness"], True, vec, True)
     if grime > 0:
         streak = n.new("ShaderNodeMapping")
@@ -122,55 +125,6 @@ def casing(name, colour, rough):
         n.link(p.outputs[0], n.out.inputs[0])
         A._mats[name] = m
     return A._mats[name]
-
-
-def hull_skin():
-    """Outer plating: scuffed paint, plate seams, scorched along the belly and in long streaks, moss on top."""
-    if "hull" not in A._mats:
-        maps = A.ph_tex_maps("green_metal_rust")
-        m = bpy.data.materials.new("hull")
-        n = A.Nodes(m)
-        geo = n.new("ShaderNodeNewGeometry")
-        pos = geo.outputs["Position"]
-        uv = n.new("ShaderNodeUVMap").outputs[0]
-        seams = n.new("ShaderNodeTexBrick")
-        for k, v in (("Scale", 1.0), ("Mortar Size", 0.012), ("Brick Width", 2.3), ("Row Height", 1.15), ("Mortar Smooth", 0.3)):
-            seams.inputs[k].default_value = v
-        seams.inputs["Color1"].default_value = (0.42, 0.42, 0.42, 1)
-        seams.inputs["Color2"].default_value = (0.58, 0.58, 0.58, 1)
-        seams.inputs["Mortar"].default_value = (0, 0, 0, 1)
-        n.link(uv, seams.inputs["Vector"])
-        line = seams.outputs["Fac"]
-        half = n.new("ShaderNodeMapping")
-        half.inputs["Scale"].default_value = (0.5,) * 3
-        n.link(pos, half.inputs["Vector"])
-        scan = n.tex(maps["BaseColor"], vec=half.outputs[0], box=True)
-        paint = n.mix(1.0, (0.44, 0.43, 0.39), n.hsv(seams.outputs["Color"], 0.5, 0, 1.7), "MULTIPLY")
-        col = n.mix(n.ramp(n.noise(1.1, 8, pos, 0.72), 0.5, 0.6), paint, scan)
-        st = n.new("ShaderNodeMapping")
-        st.inputs["Scale"].default_value = (0.25, 2.2, 1.0)
-        n.link(uv, st.inputs["Vector"])
-        sep = n.new("ShaderNodeSeparateXYZ")
-        n.link(pos, sep.inputs[0])
-        low = n.math("SUBTRACT", 1.0, n.ramp(sep.outputs[2], 0.1, 2.4))
-        burn = n.math("MULTIPLY", n.ramp(n.math("ADD", n.noise(1.0, 6, st.outputs[0], 0.65), n.math("MULTIPLY", low, 0.25)), 0.52, 0.75), 0.85)
-        col = n.mix(burn, col, (0.022, 0.019, 0.017))
-        col = n.mix(n.math("MULTIPLY", line, 0.8), col, (0.02, 0.018, 0.015))
-        ns = n.new("ShaderNodeSeparateXYZ")
-        n.link(geo.outputs["Normal"], ns.inputs[0])
-        moss = n.math("MULTIPLY", n.ramp(n.math("ADD", n.noise(0.8, 8, pos, 0.7), n.math("MULTIPLY", ns.outputs[2], 0.2)), 0.6, 0.72), 0.9)
-        col = n.mix(moss, col, n.mix(n.noise(24, 4, pos), (0.02, 0.032, 0.006), (0.09, 0.12, 0.02)))
-        p = n.new("ShaderNodeBsdfPrincipled")
-        n.link(col, p.inputs["Base Color"])
-        p.inputs["Roughness"].default_value = 0.62
-        p.inputs["Metallic"].default_value = 0.15
-        bp = n.new("ShaderNodeBump")
-        bp.inputs["Distance"].default_value = 0.02
-        n.link(n.math("SUBTRACT", n.math("MULTIPLY", n.noise(0.9, 3, pos), 1.6), line), bp.inputs["Height"])
-        n.link(bp.outputs[0], p.inputs["Normal"])
-        n.link(p.outputs[0], n.out.inputs[0])
-        A._mats["hull"] = m
-    return A._mats["hull"]
 
 
 def murk(name, colour, strength, thick):
@@ -248,6 +202,20 @@ def flame_material():
         n.link(mx.outputs[0], n.out.inputs[0])
         A._mats["flame"] = m
     return A._mats["flame"]
+
+
+def game_wall(wall, stuff):
+    """The wall's own surface in the game: its def's visual.surface or its stuff's, at the size it is laid there."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+    names = {}
+    for path in glob.glob(os.path.join(root, "data", "defs", "Things", "*.json")):
+        for d in json.load(open(path)):
+            if d.get("defName") in (wall, stuff) and "surface" in d.get("visual", {}):
+                names[d["defName"]] = d["visual"]["surface"]
+    s = json.load(open(os.path.join(root, "assets", "stuff_textures.json")))["surfaces"][names.get(wall) or names[stuff]]
+    if s["source"] != "polyhaven":
+        raise SystemExit(f"{wall} of {stuff}: only Poly Haven walls can be drawn here")
+    return surface("gamewall", s["id"], s["tileMetres"], sat=s["saturation"], tint=s["tint"])
 
 
 class Builder:
@@ -343,253 +311,58 @@ class Builder:
 
     # ---- the shell ----
     def shell(self):
-        k = self.look
-        high = k["high"]
-        walls = {0: [], 1: []}
-        broken = []
-        floors = {0: [], 1: []}
-        roofs = []
+        """Walls, floors and roofs as the game builds them: thin walls joined in the middle of their cells."""
+        high = 3.0
+        mat = game_wall(self.p["wall"], self.p.get("wallStuff", ""))
+        body, floors, roofs = [], {0: [], 1: []}, []
+        joined = lambda x, y: self.at(x, y) in (WALL, DOOR)
         for y in range(self.h):
             for x in range(self.w):
                 c = self.at(x, y)
                 if c == WALL:
-                    near_room = [self.room_of(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-                    inner = any(self.covered(x + dx, y + dy) and self.at(x + dx, y + dy) == FLOOR for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-                    if self.kind == "Temple" and not inner:
-                        # The precinct wall: broken off at all heights.
-                        t = 1.0 + 2.3 * abs(math.sin(x * 0.45 + y * 0.31)) + self.rng.uniform(-0.35, 0.35)
-                        broken.append((x, y, 0, x + 1, y + 1, t))
-                    else:
-                        i = 1 if any(r and r["depth"] % 2 for r in near_room) and self.kind != "Temple" else 0
-                        walls[i].append((x, y, 0, x + 1, y + 1, high + (0.0 if self.kind != "Temple" else self.rng.uniform(0, 0.25))))
-                elif c in (FLOOR, DOOR):
+                    for t, z0, z1 in ((0.155, 0.0, 0.35), (0.125, 0.35, 2.92), (0.145, 2.92, 3.0)):  # base course, wall, cap (BldLinkParts)
+                        body.append((x + 0.5 - t, y + 0.5 - t, z0, x + 0.5 + t, y + 0.5 + t, z1))
+                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            if joined(x + dx, y + dy):
+                                a = sorted((0.5 + dx * t, 0.5 + dx * 0.5)) if dx else (0.5 - t, 0.5 + t)
+                                b = sorted((0.5 + dy * t, 0.5 + dy * 0.5)) if dy else (0.5 - t, 0.5 + t)
+                                body.append((x + a[0], y + b[0], z0, x + a[1], y + b[1], z1))
+                if c in (FLOOR, DOOR) or (c == WALL and any(self.at(x + dx, y + dy) in (FLOOR, DOOR) for dx in (-1, 0, 1) for dy in (-1, 0, 1))):
                     r = self.room_of(x, y)
-                    i = (r["depth"] % 2) if r and self.kind != "Temple" else (1 if r and r["role"] in ("sanctum", "vault") else 0)
-                    floors[i].append((x, y, -0.3, x + 1, y + 1, 0.0))
-                    if c == DOOR:
-                        self.door(x, y, high)
-                if c in (FLOOR, DOOR) and self.covered(x, y) and (x, y) not in self.holes:
-                    roofs.append((x, y, high, x + 1, y + 1, high + 0.35))
-        for i in (0, 1):
-            if walls[i]:
-                self.mesh(f"walls{i}", walls[i], self.wall_mats[i])
-            if floors[i]:
-                self.mesh(f"floors{i}", floors[i], self.floor_mats[i])
-        for b in broken:
-            self.mesh("broken", [b], self.wall_mats[0], 0.05)
+                    k = (r["depth"] % 2) if r and self.kind != "Temple" else (1 if r and r["role"] in ("sanctum", "vault") else 0)
+                    floors[k].append((x, y, -0.3, x + 1, y + 1, 0.0))
+                if c == DOOR:
+                    self.door(x, y, high)
+                if self.roofed(x, y) and not c == WALL or (c == WALL and any(self.roofed(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1))):
+                    roofs.append((x, y, 3.02, x + 1, y + 1, 3.06))
+        self.mesh("walls", body, mat)
+        for k in (0, 1):
+            if floors[k]:
+                self.mesh(f"floors{k}", floors[k], self.floor_mats[k])
         if roofs:
-            self.mesh("roof", roofs, self.roof_mat)
-        self.fittings(high)
+            self.mesh("roof", roofs, casing("thinroof", (0.1, 0.075, 0.05), 0.0))
+
+    def roofed(self, x, y):
+        return self.at(x, y) in (FLOOR, DOOR) and 0 <= y < self.h and self.p["sky"][y][x] == "0"
 
     def door(self, x, y, high):
         across = self.at(x - 1, y) == WALL or self.at(x + 1, y) == WALL  # the wall runs east and west
         t = self.trim if self.kind != "Temple" else self.stone
         head = 2.35
         if across:
-            parts = [(x, y + 0.02, 0, x + 0.1, y + 0.98, head), (x + 0.9, y + 0.02, 0, x + 1, y + 0.98, head), (x, y - 0.04, head, x + 1, y + 1.04, head + 0.16)]
-            lintel = (x, y + 0.02, head + 0.16, x + 1, y + 0.98, high)
+            parts = [(x, y + 0.34, 0, x + 0.1, y + 0.66, head), (x + 0.9, y + 0.34, 0, x + 1, y + 0.66, head), (x, y + 0.32, head, x + 1, y + 0.68, head + 0.16)]
+            lintel = (x, y + 0.375, head + 0.16, x + 1, y + 0.625, high)
         else:
-            parts = [(x + 0.02, y, 0, x + 0.98, y + 0.1, head), (x + 0.02, y + 0.9, 0, x + 0.98, y + 1, head), (x - 0.04, y, head, x + 1.04, y + 1, head + 0.16)]
-            lintel = (x + 0.02, y, head + 0.16, x + 0.98, y + 1, high)
+            parts = [(x + 0.34, y, 0, x + 0.66, y + 0.1, head), (x + 0.34, y + 0.9, 0, x + 0.66, y + 1, head), (x + 0.32, y, head, x + 0.68, y + 1, head + 0.16)]
+            lintel = (x + 0.375, y, head + 0.16, x + 0.625, y + 1, high)
         self.mesh("frame", parts, t, 0.015)
-        self.mesh("lintel", [lintel], self.wall_mats[0])
+        self.mesh("lintel", [lintel], game_wall(self.p["wall"], self.p.get("wallStuff", "")))
         # The leaf stands open, or half open.
         a = self.rng.choice((68, 80, 95, 40))
         leaf = self.mesh("leaf", [(0, -0.035, 0.02, 0.8, 0.035, head - 0.02)] + [(0.06, -0.055, z, 0.74, 0.055, z + 0.07) for z in (0.25, 1.1, 1.95)],
                          self.trim if self.kind != "Temple" else surface("wood", "wood_floor_worn", 1.2, 0.5, val=0.7), 0.01)
         leaf.location = (x + 0.1, y + 0.5, 0) if across else (x + 0.5, y + 0.1, 0)
         leaf.rotation_euler[2] = math.radians(a if across else 90 - a)
-
-    def fittings(self, high):
-        """Skirting, ceiling beams, pipes and lamps: what makes a room of plain walls look used."""
-        k = self.look
-        beams, skirts, pipes = [], [], []
-        for r in self.p["rooms"]:
-            x, y, w, h = r["rect"]
-            if r["role"] == "court":
-                continue
-            cells = [(cx, cy) for cx in range(x, x + w) for cy in range(y, y + h) if self.at(cx, cy) == FLOOR]
-            if not cells:
-                continue
-            step = 3 if self.kind != "Temple" else 4
-            if w >= h:
-                for bx in range(x + step // 2, x + w, step):
-                    ys = [cy for cx, cy in cells if cx == bx]
-                    if ys:
-                        beams.append((bx + 0.35, min(ys), high - 0.28, bx + 0.65, max(ys) + 1, high))
-                        for e in (min(ys), max(ys) + 0.88):
-                            beams.append((bx + 0.35, e, 0, bx + 0.65, e + 0.12, high - 0.28))
-            else:
-                for by in range(y + step // 2, y + h, step):
-                    xs = [cx for cx, cy in cells if cy == by]
-                    if xs:
-                        beams.append((min(xs), by + 0.35, high - 0.28, max(xs) + 1, by + 0.65, high))
-                        for e in (min(xs), max(xs) + 0.88):
-                            beams.append((e, by + 0.35, 0, e + 0.12, by + 0.65, high - 0.28))
-            for cx, cy in cells:
-                if self.at(cx, cy + 1) == WALL:
-                    skirts.append((cx, cy + 0.96, 0, cx + 1, cy + 1, 0.16))
-                    if k["pipes"]:
-                        pipes.append((cx, cy + 0.8, "x"))
-                if self.at(cx, cy - 1) == WALL:
-                    skirts.append((cx, cy, 0, cx + 1, cy + 0.04, 0.16))
-                if self.at(cx - 1, cy) == WALL:
-                    skirts.append((cx, cy, 0, cx + 0.04, cy + 1, 0.16))
-                if self.at(cx + 1, cy) == WALL:
-                    skirts.append((cx + 0.96, cy, 0, cx + 1, cy + 1, 0.16))
-            self.room_lamps(r, cells, high)
-        if beams:
-            self.mesh("beams", beams, self.trim if self.kind != "Temple" else self.stone, 0.012)
-        if skirts and self.kind != "Temple":
-            self.mesh("skirts", skirts, self.dark)
-        for off, rad, mat in ((0.0, 0.07, self.steel), (-0.2, 0.045, self.plate), (-0.32, 0.03, self.dark)):
-            bm = bmesh.new()
-            for cx, py, _ in pipes:
-                bmesh.ops.create_cone(bm, segments=10, radius1=rad, radius2=rad, depth=1.0, cap_ends=False,
-                                      matrix=Matrix.Translation((cx + 0.5, py, high - 0.42 + off)) @ Matrix.Rotation(math.pi / 2, 4, "Y"))
-            if pipes:
-                me = bpy.data.meshes.new("pipes")
-                bm.to_mesh(me)
-                for f in me.polygons:
-                    f.use_smooth = True
-                me.materials.append(mat)
-                A.place(me, (0, 0, 0))
-            bm.free()
-
-    def room_lamps(self, r, cells, high):
-        k = self.look
-        if self.kind == "Temple":
-            return  # its fires are props
-        x, y, w, h = r["rect"]
-        nx, ny = max(1, round(w / 5)), max(1, round(h / 5))
-        for i in range(nx):
-            for j in range(ny):
-                cx, cy = x + w * (i + 0.5) / nx, y + h * (j + 0.5) / ny
-                if (int(cx), int(cy)) not in cells:
-                    continue
-                dead = self.rng.random() < 0.3 and nx * ny > 1
-                long = w >= h
-                bx, by = (0.55, 0.07) if long else (0.07, 0.55)
-                z = high - 0.36
-                self.mesh("lampbody", [(cx - bx - 0.03, cy - by - 0.03, z, cx + bx + 0.03, cy + by + 0.03, z + 0.09)], self.plate, 0.01)
-                tube = glow("tube", k["lamp"], 9) if not dead else self.plate
-                self.mesh("tube", [(cx - bx, cy - by, z - 0.035, cx + bx, cy + by, z)], tube)
-                if not dead:
-                    self.light((cx, cy, z - 0.16), k["lamp"], k["power"], 0.25)
-
-    def hull(self):
-        """The ship's skin over its rooms, open where it broke."""
-        flip = self.h > self.w  # the ship lies north to south
-        at = (lambda a, c: self.at(c, a)) if flip else self.at
-        length, across = (self.h, self.w) if flip else (self.w, self.h)
-        spans = []
-        for a in range(length):
-            ys = [c for c in range(across) if at(a, c) == WALL]
-            inner = [c for c in range(across) if at(a, c) in (FLOOR, DOOR)]
-            spans.append((min(ys), max(ys)) if ys and (inner or len(ys) > 3) and max(ys) - min(ys) >= 3 else None)
-        pieces, run = [], []
-        for a in range(length + 1):
-            s = spans[a] if a < length else None
-            if run and (s is None or abs((s[0] + s[1]) - (run[-1][1][0] + run[-1][1][1])) > 2):
-                pieces.append(run)
-                run = []
-            if s:
-                run.append((a, s))
-        r = self.rng
-        seg = 44
-        for piece in pieces:
-            if len(piece) < 4:
-                continue
-            bm = bmesh.new()
-            uvl = bm.loops.layers.uv.new()
-            rings = []
-            stations = []
-            for a, (lo, hi) in piece:
-                stations.append((a, (lo + hi + 1) / 2, (hi - lo + 1) / 2))
-            stations.append((piece[-1][0] + 1, *stations[-1][1:]))
-            mids = [s[1] for s in stations]
-            widths = [s[2] for s in stations]
-            for i, (a, _, _) in enumerate(stations):
-                w = sum(widths[max(0, i - 2):i + 3]) / len(widths[max(0, i - 2):i + 3])
-                w = max(w, widths[i])
-                mid = sum(mids[max(0, i - 2):i + 3]) / len(mids[max(0, i - 2):i + 3])
-                ring = []
-                for k in range(seg + 1):
-                    th = math.pi * k / seg
-                    cx, cz = math.cos(th), math.sin(th)
-                    y = math.copysign(abs(cx) ** 0.62, cx) * (w + 0.95)
-                    z = abs(cz) ** 0.62 * min(4.9, 3.75 + 0.18 * w) - 0.15
-                    end = i in (0, len(stations) - 1)
-                    da = r.uniform(-0.9, 0.9) if end else 0.0
-                    dents = 0.05 * math.sin(a * 1.7 + k) * math.sin(k * 0.6)
-                    ring.append(bm.verts.new((a + da, mid + y * (1 + dents * 0.3), z + dents)))
-                rings.append(ring)
-            doors = {(a, c) for a in range(length) for c in range(across) if at(a, c) == DOOR}
-            for i in range(len(rings) - 1):
-                a = piece[i][0]
-                lo, hi = piece[i][1]
-                for k in range(seg):
-                    q = (rings[i][k], rings[i + 1][k], rings[i + 1][k + 1], rings[i][k + 1])
-                    zmid = sum(v.co.z for v in q) / 4
-                    side = hi if k < seg / 2 else lo
-                    if zmid < 2.5 and (a, side) in doors:
-                        continue
-                    if i in (0, len(rings) - 2) and r.random() < 0.16:
-                        continue
-                    if r.random() < 0.006:
-                        continue
-                    f = bm.faces.new(q)
-                    f.smooth = True
-                    for loop, (u, v) in zip(f.loops, ((a, k), (a + 1, k), (a + 1, k + 1), (a, k + 1))):
-                        loop[uvl].uv = (u, v * 0.36)
-            nose = min((0, len(rings) - 1), key=lambda i: stations[i][2])
-            if stations[nose][2] < 3.2:
-                tip = rings[nose]
-                step = -1 if nose == 0 else 1
-                c = Vector((stations[nose][0] + step * 1.7, stations[nose][1], 1.1))
-                prev = tip
-                for s in (0.45, 0.8, 1.0):
-                    now = [bm.verts.new(v.co.lerp(c, s * 0.98) + Vector((step * 1.5 * math.sin(s * math.pi) * 0.5, 0, 0))) for v in tip]
-                    for k in range(seg):
-                        f = bm.faces.new((prev[k], now[k], now[k + 1], prev[k + 1]))
-                        f.smooth = True
-                        for loop in f.loops:
-                            loop[uvl].uv = (loop.vert.co.x, k * 0.36)
-                    prev = now
-            if flip:
-                for v in bm.verts:
-                    v.co.x, v.co.y = v.co.y, v.co.x
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-            me = bpy.data.meshes.new("hull")
-            bm.to_mesh(me)
-            bm.free()
-            me.materials.append(hull_skin())
-            o = A.place(me, (0, 0, 0))
-            sol = o.modifiers.new("s", "SOLIDIFY")
-            sol.thickness = 0.07
-            # Ribs showing at the torn ends.
-            for i in (0, len(rings) - 1):
-                if i == nose and stations[nose][2] < 3.2:
-                    continue
-                a, mid, w = stations[i]
-                cu = bpy.data.curves.new("rib", "CURVE")
-                cu.dimensions = "3D"
-                cu.bevel_depth = 0.09
-                for inn in (0.35, 1.2):
-                    sp = cu.splines.new("POLY")
-                    pts = []
-                    for k in range(3, seg - 2):
-                        th = math.pi * k / seg
-                        cx, cz = math.cos(th), math.sin(th)
-                        y = mid + math.copysign(abs(cx) ** 0.62, cx) * (w + 0.8)
-                        z = abs(cz) ** 0.62 * (min(4.9, 3.75 + 0.18 * w) - 0.15) - 0.15
-                        ax = a + (inn if i == 0 else -inn)
-                        pts.append((y, ax, z) if flip else (ax, y, z))
-                    sp.points.add(len(pts) - 1)
-                    for q, pt in zip(sp.points, pts):
-                        q.co = (*pt, 1)
-                cu.materials.append(self.steel)
-                bpy.context.scene.collection.objects.link(bpy.data.objects.new("rib", cu))
 
     # ---- props ----
     def props(self):
@@ -625,9 +398,9 @@ class Builder:
         if G.have(d):
             # The game's own model, where its file is at hand.
             G.put(d, (x, y, 0), yaw + 180)
-            light = {"GrowthVat": (1.1, (0.55, 0.9, 0.35), 5), "DeskComputer": (1.1, (0.35, 0.9, 0.75), 3), "StandingLamp": (1.45, self.look["lamp"], 25)}.get(d)
+            light = {"GrowthVat": (1.1, (0.55, 0.9, 0.35), 5), "DeskComputer": (1.1, (0.35, 0.9, 0.75), 3), "ST_TubeLamp": (2.44, self.look["lamp"], self.look["power"] * 0.75), "StandingLamp": (1.45, self.look["lamp"], 25)}.get(d)
             if light:
-                fx, fy = (math.sin(math.radians(-yaw)) * 0.55, math.cos(math.radians(yaw)) * 0.55) if d != "StandingLamp" else (0, 0)
+                fx, fy = (math.sin(math.radians(-yaw)) * 0.55, math.cos(math.radians(yaw)) * 0.55) if d not in ("StandingLamp", "ST_TubeLamp") else (0, 0)
                 self.light((x + fx, y + fy, light[0]), light[1], light[2])
             if d == "TorchLamp":
                 self.fire(x, y, 1.33, 0.42)
@@ -915,10 +688,12 @@ class Builder:
 
     def litter(self):
         """What the game lays about by its rules (SiteDress.h), piece for piece."""
-        for name, x, y, z, yaw, scale in self.p.get("dress", []):
-            if self.covered(math.floor(x), math.floor(y)) or name.startswith("SX_Leak") or self.at(math.floor(x), math.floor(y)) == WALL:
-                # A corner piece's second wall is on the other hand here than in the game, which mirrors a model on import.
-                G.put(name, (x, y, z), yaw - (90 if "CornerDirt" in name else 0), scale)
+        for name, x, y, z, yaw, scale, _ in self.p.get("dress", []):
+            # A Blender picture is the mirror image of the game's world but not of its models: left ends stand where right
+            # ones do there, and a corner's second side is on the other hand.
+            if name.startswith("ST_") and name[-2:] in ("_L", "_R"):
+                name = name[:-1] + ("R" if name.endswith("L") else "L")
+            G.put(name, (x, y, z), yaw - (90 if "CornerDirt" in name or name in ("ST_HullTopCorner", "ST_HullTopHollow") else 0), scale)
 
     # ---- outside, and what has grown in ----
     def outside(self, eye):
@@ -1067,17 +842,8 @@ def main():
     b = Builder(plan, plan["seed"])
     eye, look = (a.eye, a.look) if a.eye else best_view(b, a.room)
     print("eye", eye, "look", look, flush=True)
-    if plan["kind"] == "Temple":
-        for r in plan["rooms"]:
-            if r["role"] in ("hall", "sanctum"):  # the roof has come down in places
-                x, y, w, h = r["rect"]
-                for _ in range(2 if r["role"] == "hall" else 1):
-                    hx, hy, hr = b.rng.uniform(x + 1, x + w - 1), b.rng.uniform(y + 1, y + h - 1), b.rng.uniform(1.3, 2.3)
-                    b.holes |= {(i, j) for i in range(x, x + w) for j in range(y, y + h) if math.hypot(i + 0.5 - hx, j + 0.5 - hy) < hr}
     A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
     b.shell()
-    if plan["kind"] == "CrashedShip":
-        b.hull()
     b.props()
     b.litter()
     b.growth(eye)

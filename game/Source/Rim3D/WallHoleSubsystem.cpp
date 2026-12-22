@@ -511,7 +511,7 @@ void UWallHoleSubsystem::UpdateWalls()
 			KitLayer->SetHidden(Pair.Key, Wall.KitHidden);
 		}
 		FLinearColor Color = Buildings->GetStuffColor(Info.Stuff);
-		UMaterialInterface* Surface = Buildings->GetStuffSurface(Info.Stuff);
+		UMaterialInterface* Surface = Buildings->GetWallSurface(Info.Def, Info.Stuff);
 		UMaterialInterface* Outer = Surface ? Surface : Buildings->GetSolidMaterial();
 		UMaterialInterface* Inside = Pattern == wfx::Pattern::Concrete && ConcreteInside ? ConcreteInside.Get() : (Wrecks ? Wrecks->GetInsideMaterial(Info.Stuff, TEXT("Stony")) : nullptr);
 		if (!Inside)

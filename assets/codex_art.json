@@ -6803,6 +6803,266 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "GrowthVat"
+  },
+  "ST_BeamRust": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamRust_End": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamBlue": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamBlue_End": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamShip": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamShip_End": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamStone": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_BeamStone_End": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilConcrete_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilConcrete_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilConcrete_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilTile_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilTile_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilTile_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilTile_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilShip_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilShip_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilShip_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilStone_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilStone_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_CeilStone_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_KickPlate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_KickPlate_In": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesHeavy_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesHeavy_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesHeavy_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesHeavy_End_L": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesHeavy_End_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesClean_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesClean_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesClean_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesClean_End_L": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_PipesClean_End_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullSide_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullSide_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullSide_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullSide_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTorn_L": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTorn_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullCorner_L": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullCorner_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullInner_L": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullInner_R": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullDoor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullEdge": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTopCorner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTopHollow": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTop_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTop_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_HullTop_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_TubeLamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
+  },
+  "ST_TubeLampDead": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures"
   }
  },
  "buildings": [
@@ -17979,6 +18239,631 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/GrowthVat",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Buildings/GrowthVat",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamRust",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamRust",
+    "fbx": "assets/raw/codex/ST_BeamRust/ST_BeamRust_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamRust_End",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamRust_End",
+    "fbx": "assets/raw/codex/ST_BeamRust_End/ST_BeamRust_End_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamBlue",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamBlue",
+    "fbx": "assets/raw/codex/ST_BeamBlue/ST_BeamBlue_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamBlue_End",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamBlue_End",
+    "fbx": "assets/raw/codex/ST_BeamBlue_End/ST_BeamBlue_End_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamShip",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamShip",
+    "fbx": "assets/raw/codex/ST_BeamShip/ST_BeamShip_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamShip_End",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamShip_End",
+    "fbx": "assets/raw/codex/ST_BeamShip_End/ST_BeamShip_End_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamStone",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamStone",
+    "fbx": "assets/raw/codex/ST_BeamStone/ST_BeamStone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_BeamStone_End",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_BeamStone_End",
+    "fbx": "assets/raw/codex/ST_BeamStone_End/ST_BeamStone_End_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilConcrete_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilConcrete_A",
+    "fbx": "assets/raw/codex/ST_CeilConcrete_A/ST_CeilConcrete_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilConcrete_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilConcrete_B",
+    "fbx": "assets/raw/codex/ST_CeilConcrete_B/ST_CeilConcrete_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilConcrete_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilConcrete_C",
+    "fbx": "assets/raw/codex/ST_CeilConcrete_C/ST_CeilConcrete_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilTile_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilTile_A",
+    "fbx": "assets/raw/codex/ST_CeilTile_A/ST_CeilTile_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilTile_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilTile_B",
+    "fbx": "assets/raw/codex/ST_CeilTile_B/ST_CeilTile_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilTile_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilTile_C",
+    "fbx": "assets/raw/codex/ST_CeilTile_C/ST_CeilTile_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilTile_D",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilTile_D",
+    "fbx": "assets/raw/codex/ST_CeilTile_D/ST_CeilTile_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilShip_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilShip_A",
+    "fbx": "assets/raw/codex/ST_CeilShip_A/ST_CeilShip_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilShip_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilShip_B",
+    "fbx": "assets/raw/codex/ST_CeilShip_B/ST_CeilShip_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilShip_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilShip_C",
+    "fbx": "assets/raw/codex/ST_CeilShip_C/ST_CeilShip_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilStone_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilStone_A",
+    "fbx": "assets/raw/codex/ST_CeilStone_A/ST_CeilStone_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilStone_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilStone_B",
+    "fbx": "assets/raw/codex/ST_CeilStone_B/ST_CeilStone_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_CeilStone_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_CeilStone_C",
+    "fbx": "assets/raw/codex/ST_CeilStone_C/ST_CeilStone_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_KickPlate",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_KickPlate",
+    "fbx": "assets/raw/codex/ST_KickPlate/ST_KickPlate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_KickPlate_In",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_KickPlate_In",
+    "fbx": "assets/raw/codex/ST_KickPlate_In/ST_KickPlate_In_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesHeavy_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesHeavy_A",
+    "fbx": "assets/raw/codex/ST_PipesHeavy_A/ST_PipesHeavy_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesHeavy_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesHeavy_B",
+    "fbx": "assets/raw/codex/ST_PipesHeavy_B/ST_PipesHeavy_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesHeavy_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesHeavy_C",
+    "fbx": "assets/raw/codex/ST_PipesHeavy_C/ST_PipesHeavy_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesHeavy_End_L",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesHeavy_End_L",
+    "fbx": "assets/raw/codex/ST_PipesHeavy_End_L/ST_PipesHeavy_End_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesHeavy_End_R",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesHeavy_End_R",
+    "fbx": "assets/raw/codex/ST_PipesHeavy_End_R/ST_PipesHeavy_End_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesClean_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesClean_A",
+    "fbx": "assets/raw/codex/ST_PipesClean_A/ST_PipesClean_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesClean_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesClean_B",
+    "fbx": "assets/raw/codex/ST_PipesClean_B/ST_PipesClean_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesClean_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesClean_C",
+    "fbx": "assets/raw/codex/ST_PipesClean_C/ST_PipesClean_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesClean_End_L",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesClean_End_L",
+    "fbx": "assets/raw/codex/ST_PipesClean_End_L/ST_PipesClean_End_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_PipesClean_End_R",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_PipesClean_End_R",
+    "fbx": "assets/raw/codex/ST_PipesClean_End_R/ST_PipesClean_End_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullSide_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullSide_A",
+    "fbx": "assets/raw/codex/ST_HullSide_A/ST_HullSide_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullSide_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullSide_B",
+    "fbx": "assets/raw/codex/ST_HullSide_B/ST_HullSide_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullSide_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullSide_C",
+    "fbx": "assets/raw/codex/ST_HullSide_C/ST_HullSide_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullSide_D",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullSide_D",
+    "fbx": "assets/raw/codex/ST_HullSide_D/ST_HullSide_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTorn_L",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTorn_L",
+    "fbx": "assets/raw/codex/ST_HullTorn_L/ST_HullTorn_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTorn_R",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTorn_R",
+    "fbx": "assets/raw/codex/ST_HullTorn_R/ST_HullTorn_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullCorner_L",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullCorner_L",
+    "fbx": "assets/raw/codex/ST_HullCorner_L/ST_HullCorner_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullCorner_R",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullCorner_R",
+    "fbx": "assets/raw/codex/ST_HullCorner_R/ST_HullCorner_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullInner_L",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullInner_L",
+    "fbx": "assets/raw/codex/ST_HullInner_L/ST_HullInner_L_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullInner_R",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullInner_R",
+    "fbx": "assets/raw/codex/ST_HullInner_R/ST_HullInner_R_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullDoor",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullDoor",
+    "fbx": "assets/raw/codex/ST_HullDoor/ST_HullDoor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullEdge",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullEdge",
+    "fbx": "assets/raw/codex/ST_HullEdge/ST_HullEdge_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTopCorner",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTopCorner",
+    "fbx": "assets/raw/codex/ST_HullTopCorner/ST_HullTopCorner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTopHollow",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTopHollow",
+    "fbx": "assets/raw/codex/ST_HullTopHollow/ST_HullTopHollow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTop_A",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTop_A",
+    "fbx": "assets/raw/codex/ST_HullTop_A/ST_HullTop_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTop_B",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTop_B",
+    "fbx": "assets/raw/codex/ST_HullTop_B/ST_HullTop_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_HullTop_C",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_HullTop_C",
+    "fbx": "assets/raw/codex/ST_HullTop_C/ST_HullTop_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "ST_TubeLamp",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_TubeLamp",
+    "fbx": "assets/raw/codex/ST_TubeLamp/ST_TubeLamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true,
+    "glowStrength": 6.0
+   }
+  },
+  {
+   "def": "ST_TubeLampDead",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "ST_TubeLampDead",
+    "fbx": "assets/raw/codex/ST_TubeLampDead/ST_TubeLampDead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
     "normalOpenGL": true
    }
   }

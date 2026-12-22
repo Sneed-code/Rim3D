@@ -287,6 +287,15 @@
       "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/SX_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
       "usedFor": "docs/design/explore-sites.md \"Dressing\"",
       "reinstall": "python3 tools/site_pieces/atlas.py <sheets> <scans>, python3 tools/site_pieces/build.py -- <Rim3D_Codex> <out> <sheets>, copy <out> into Rim3D_Codex"
+    },
+    {
+      "name": "Building parts for old places: pipes, beams, ceilings, tube lamps, a ship's skin (ours; Poly Haven scans)",
+      "source": "made by tools/site_pieces/structure_sheets.py and structure.py from the scans named there",
+      "licence": "models ours; scans CC0 (public domain)",
+      "version": "2026-12-22, 52 models ST_*",
+      "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/ST_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "docs/design/structure-kit.md",
+      "reinstall": "python3 tools/site_pieces/structure_sheets.py <sheets> <scans>, python3 tools/site_pieces/structure.py -- <out> <sheets>, copy <out> into Rim3D_Codex"
     }
   ]
 }
