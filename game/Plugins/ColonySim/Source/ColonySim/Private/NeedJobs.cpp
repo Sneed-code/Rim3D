@@ -153,7 +153,7 @@ bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
                         continue;
                     }
                     const float t = temperature_->temperatureAt(c);
-                    if (t < lo || t > hi || avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(from, c)) {
+                    if (t < lo || t > hi || (unsafe_ && unsafe_(c)) || avoiding(pawn, JobTarget{kNoEntity, c}) || !canReach(from, c)) {
                         continue;
                     }
                     out = Job{};
@@ -293,7 +293,8 @@ bool JobSystem::seekWarmthJob(Entity pawn, Job& out) {
             continue;
         }
         for (const CellPos c : rooms_->cellsOf(room)) {
-            if (!map_.walkable(c) || reservedByOther(JobTarget{kNoEntity, c}, pawn) || avoiding(pawn, JobTarget{kNoEntity, c})) {
+            if (!map_.walkable(c) || (unsafe_ && unsafe_(c)) || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
+                avoiding(pawn, JobTarget{kNoEntity, c})) {
                 continue;
             }
             const float dist = needJobsDistSq(at, c);
