@@ -16,7 +16,34 @@ Everything here is ours; RimWorld has nothing like it. Related: `fighters.md`, `
   were falling back, fighters stuck (walking for 5 s and getting nowhere), steps waited for a path;
 - the state hash: the same hash before and after a speed-up proves that it changed no decision.
 
-RESULTS
+## Before and after (2026-12-22)
+
+Cloud box, old and new run side by side; ms a step over 1800 steps on seeds 42 to 45. Worst is the single dearest step of the four.
+
+| a side | sent in by order | average | 99th percentile | worst |
+|---|---|---|---|---|
+| 30 | no | 0.77 -> 0.56 | 2.2 -> 1.6 | 4.0 -> 3.0 |
+| 100 | no | 3.9 -> 2.4 | 10.0 -> 6.0 | 16.1 -> 9.6 |
+| 200 | no | 12.3 -> 6.9 | 27.5 -> 16.3 | 41.4 -> 26.6 |
+| 30 | yes | 1.00 -> 0.77 | 4.1 -> 3.2 | 8.0 -> 7.3 |
+| 100 | yes | 5.1 -> 3.4 | 19.1 -> 7.9 | 28.7 -> 15.3 |
+| 200 | yes | 15.1 -> 8.4 | 53.1 -> 17.2 | 99.2 -> 24.5 |
+
+How they fight, old -> new, up to 3600 steps (30 a side: seeds 100 to 139; 100 a side: seeds 100 to 111). The single battle
+on a seed goes another way than before, so only sums compare.
+
+| | 30, by order | 100, no order | 100, by order |
+|---|---|---|---|
+| battles won by side 1 (standing more) | 40 of 40 -> 40 of 40 | 5 of 12 -> 5 of 12 | 12 of 12 -> 12 of 12 |
+| side 1 left standing, mean | 19.0 -> 19.6 | 3.1 -> 7.8 (one lopsided win) | 64.9 -> 60.2 |
+| enemies left, mean | 0.1 -> 0 | 4.5 -> 2.1 | 2.6 -> 1.8 |
+| gunmen in cover | 77% -> 72% | 58% -> 60% | 78% -> 79% |
+| gunmen with a shot | 40% -> 41% | 49% -> 49% | 32% -> 27% |
+| suppress / flank / push | 10/4/11% -> 15/6/22% | 18/8/30% -> 17/8/30% | 10/3/10% -> 14/5/15% |
+
+An army sent in by order now attacks harder: it finishes the enemy a little more often and at 100 a side loses about five more
+of its own hundred. Stuck fighters at 200 by order, four battles: 205 -> 19. At 100 by order there is no gain (52 -> 67 over
+twelve battles, about 5 a battle).
 
 ## What was slow, and what changed
 
@@ -53,6 +80,7 @@ keep to their places as before.
 
 ## Still open
 
+- About 5 fighters of an ordered 100 still end up walking on the spot.
 - Fighters far from any enemy think as often as those in the fight.
 - Raids and battle sides have no commander: nobody holds a reserve back or sends help to a flank that is losing.
 - Squads that hold or guard have no team parts.
