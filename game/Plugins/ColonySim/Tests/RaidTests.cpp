@@ -1037,6 +1037,14 @@ TEST_CASE("Raids: a routed raider caught by an enemy at its heels turns and figh
     }
     CHECK(reg.valid(caught));
     CHECK(reg.get<Fighter>(caught).mode == FightMode::Fight);
+
+    // With nobody left to fight it goes home after all: it stood there for good, and the raid never ended.
+    sim.things().destroy(chaser);
+    sim.things().destroy(shooter);
+    for (int i = 0; i < 6000 && reg.valid(caught); ++i) {
+        sim.step();
+    }
+    CHECK_FALSE(reg.valid(caught));
 }
 
 TEST_CASE("Raids: a big raid that runs leaves the map to the last one") {
