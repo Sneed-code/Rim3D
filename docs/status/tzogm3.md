@@ -38,3 +38,7 @@ Tokens = growth of the thread's context (new input plus output; cached re-reads 
 - Sounds in the game mix (they were measured, not listened to); frame rate with many machines; smoke, fire and torn-off parts.
 - Not made: a button to send a robot to a new post (sim order exists), an automatic `robots` smoke test, ground robots finding a way
   through mazes (they go round single obstacles only).
+
+## Paused 2026-12-22 06:51 UTC (saving usage for merges; carry on after the reset, about 08:50 UTC)
+Next: check the film clips, add sound and cut them together (cut.sh), send the film to sneed, add lessons to memory art-playbook.md.
+Clip settings, flight logs and scripts are kept in /mnt/project-files/tzogm3/film/ in case the cloud machine is gone.
