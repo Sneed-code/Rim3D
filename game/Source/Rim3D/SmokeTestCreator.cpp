@@ -1023,6 +1023,12 @@ namespace
 		Pawn.SetMetaHumanFace(P.bMhFace);
 		Pawn.SetMetaHumanShapes(P.bMhShapes);
 		Pawn.SetMetaHumanRig(P.bMhRig);
+		Pawn.SetMetaHumanHeadMesh(P.bMhMesh);
+		Mesh = Pawn.GetMakeHumanMesh();  // the tick box may have put the other body on
+		if (!Mesh)
+		{
+			return;
+		}
 		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin, P.bMhMesh))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
@@ -1080,6 +1086,9 @@ namespace
 		// The MetaHuman head (mh_headmesh.py: Ada's on women, Taro's on men) in place of the base's own face; every face
 		// slider still adds on top of it.
 		Set(TEXT("MetaHumanHead"), P.bMhMesh ? 1.0f : 0.0f);
+		// ...and a MetaHuman body type's form below it (mh_bodyform.py: f_med_nrw on women, m_med_nrw on men), on our
+		// own skeleton and anatomy.
+		Set(TEXT("MetaHumanBody"), P.bMhMesh ? 1.0f : 0.0f);
 		Set(TEXT("Heavy"), P.Weight);
 		Set(TEXT("Thin"), -P.Weight);
 		Set(TEXT("Muscular"), P.Muscle);
@@ -1418,6 +1427,7 @@ namespace
 		{
 			FString Base = Mesh->GetSkeletalMeshAsset() ? Mesh->GetSkeletalMeshAsset()->GetName() : FString();
 			Base.RemoveFromStart(TEXT("SK_MH_"));
+			Base = MakeHumanBaseOf(Base);  // the MetaHuman-layout head wears the base's grown hair
 			// Under a drawn hat or helmet (or with -CreatorHairHat) the under-a-hat version: pressed flat above the brim, hanging below it.
 			FStrandHairTint Tint;
 			Tint.Ombre = P.HairOmbre;

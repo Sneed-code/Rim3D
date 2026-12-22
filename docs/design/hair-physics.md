@@ -74,6 +74,15 @@ swung by Unreal's groom physics. The wigs stay as they are (the default) until s
 
 ## Growing our own grooms (step 2, 2026-11-20)
 
+**Only changed styles grow again (2026-12-22).** The art step runs `tools/makehuman/grow_hair_cached.py` per base: each
+style (with its Hat and Under versions) has a key in `game/Saved/Grooms/<Base>/grow_keys.json` of exactly what it was
+grown from (the body's rest shape as `grow_hair.py` reads it, `grow_hair.py` and `mh_hair_import.py`, the style's
+settings, the hat, the still list, the seed, a MetaHuman groom's files; `hair_keys.py`). Only styles whose key changed
+or whose files are missing grow (`grow_hair.py --skip` keeps the rest); `grooms.json` is always written again (head
+sliders, collision shapes), so a change to the body's sliders alone regrows nothing. Unlisted styles are removed.
+A folder with no keys yet keeps its grooms only when the last hair-grow there had today's inputs and the body FBX and
+MetaHuman files are older than `grooms.json`; otherwise everything grows once.
+
 `tools/makehuman/grow_hair.py` (headless Blender, the styles in `tools/makehuman/hair_styles.json`) grows strand hair
 on a creator base's own body, so it fits that scalp exactly and can be grown again whenever the base changes:
 

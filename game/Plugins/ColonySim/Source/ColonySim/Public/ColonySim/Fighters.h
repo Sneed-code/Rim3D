@@ -106,6 +106,15 @@ struct Suicide {
     bool fired = false;  // it has gone off (so its death doesn't set it off again)
 };
 
+// How far from the cell it was sent to a fighter may take its place, in cells: friends may hold the nearer ones.
+inline constexpr int kGoalSlack = 3;
+
+// True for a cell from which someone running off the map is gone. As deep as kGoalSlack: they run for a cell on the very
+// edge, and in a crowd the later ones stop that far short of it.
+inline bool atMapEdge(CellPos c, int width, int height) {
+    return c.x <= kGoalSlack || c.y <= kGoalSlack || c.x >= width - 1 - kGoalSlack || c.y >= height - 1 - kGoalSlack;
+}
+
 // On a pawn that fights instead of working: a drafted colonist, a colonist the colony alarm called
 // up, or every pawn of another faction. The job system leaves it alone. Every field is saved.
 struct Fighter {
@@ -147,6 +156,7 @@ struct Fighter {
     bool lifted = false;
     CellPos rescueTo;
     int64_t cowerUntil = 0;  // a Wimp hurt in a fight falls back to cover until this step (sneed, traits.md)
+    int64_t panicUntil = 0;  // runs and doesn't fight until this step, whatever its response (a failed taming, sneed 2026-12-15)
     // Stealth (docs/design/stealth.md). A new fighter is alerted (drafted, called up, raiding: it was sent to fight);
     // guards at their posts are set Unaware, and anyone left alone long enough calms down.
     Alert alert = Alert::Alerted;
@@ -299,6 +309,9 @@ public:
     bool badlyHurt(Entity pawn) const;
     // The combat hurt hook: a fighter with a trait that flees when hurt (Wimp) falls back for a while.
     void hurt(Entity victim, Entity attacker);
+    // The pawn runs from danger for `seconds` and doesn't fight (a handler a failed taming turned the animal on, sneed
+    // 2026-12-15): called up as a defender if it wasn't fighting, so the alarm's end stands it down again.
+    void runAway(Entity pawn, float seconds);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }

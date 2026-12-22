@@ -17,7 +17,12 @@
  "materialRadius": 12,
  "skill": "Crafting",
  "minSkill": 0,
+ "costCutSkill": "Construction",
+ "costCutPerLevel": 0.025,
+ "costCutNote": "sneed 2026-12-15: each Construction level of the repairer takes 2.5% off the material a repair needs (20: half).",
  "ours": [
+  "costCutSkill",
+  "costCutPerLevel",
   "workShare",
   "workPerKg",
   "materialShare",

@@ -516,6 +516,26 @@ class ConsolePythonTest(unittest.TestCase):
             os.remove(Path(tmp) / "python.exe")
             self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
 
+
+class ArtCacheWhole(unittest.TestCase):
+    """A step that rebuilds only the part of its output that changed (hair-grow) caches all of it."""
+
+    def test_a_part_rebuilding_step_keeps_all_its_files(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root, cache = Path(tmp.name) / "repo", Path(tmp.name) / "cache"
+        out = root / "out" / "hair"
+        out.mkdir(parents=True)
+        (out / "old.abc").write_text("grown earlier", encoding="utf-8")
+        before = update.cache_listing({"cacheDirs": ["out/hair"]}, root)
+        (out / "new.abc").write_text("grown now", encoding="utf-8")
+        part = {"name": "p", "cacheDirs": ["out/hair"]}
+        self.assertEqual(update.cache_store(part, "k", before, root, cache), 1)
+        self.assertEqual(update.cache_store(dict(part, name="w", cacheWhole=True), "k", before, root, cache), 2)
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("cacheWhole"))  # it grows only the styles that changed
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -697,6 +717,37 @@ class ArtCache(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)  # not run again
         self.assertEqual((self.root / "out" / "hair" / "groom.abc").read_text(encoding="utf-8"), "strands")
         self.assertEqual(stamps["hair"]["done"], "hair-v1")
+
+    def test_two_steps_share_a_folder(self):
+        # garments-fit and stumps-fit both write into <Base>/Garments: each caches only its own files, a seeded entry
+        # never carries the other's, an old entry that does is not copied back over them, and they still run side by side.
+        g = self.root / "out" / "Garments"
+        for rel, text in (("shirt/shirt.fbx", "shirt"), ("Stump_Arm/Stump_Arm.fbx", "stump")):
+            (g / rel).parent.mkdir(parents=True, exist_ok=True)
+            (g / rel).write_text(text, encoding="utf-8")
+        run = [{"python": ["fit.py"]}]
+        garments = {"name": "garments", "cacheDirs": ["out/Garments"], "cacheSkip": ["out/*/Stump_*"], "run": run}
+        stumps = {"name": "stumps", "cacheDirs": ["out/Garments/Stump_*"], "run": run}
+        bodies = {"name": "bodies", "cacheDirs": ["out"], "cacheSkip": ["out/Garments/*"], "run": run}
+        self.assertEqual(sorted(update.cache_listing(garments, self.root)), ["out/Garments/shirt/shirt.fbx"])
+        self.assertEqual(sorted(update.cache_listing(stumps, self.root)), ["out/Garments/Stump_Arm/Stump_Arm.fbx"])
+        self.assertEqual(update.cache_listing(bodies, self.root), {})
+        self.assertEqual(update.step_deps([bodies, garments, stumps]), {"bodies": set(), "garments": set(), "stumps": set()})
+        update.cache_store(garments, "k", {}, self.root, self.cache)
+        update.cache_store(stumps, "k", {}, self.root, self.cache)
+        (g / "Stump_Arm" / "Stump_Arm.fbx").write_text("new stump", encoding="utf-8")
+        (g / "shirt" / "shirt.fbx").write_text("new shirt", encoding="utf-8")
+        self.assertTrue(update.cache_restore(garments, "k", self.root, self.cache))
+        self.assertEqual((g / "shirt" / "shirt.fbx").read_text(encoding="utf-8"), "shirt")
+        self.assertEqual((g / "Stump_Arm" / "Stump_Arm.fbx").read_text(encoding="utf-8"), "new stump")
+        # an entry stored before cacheSkip existed (it holds the stump too): the stump is not copied back
+        update.cache_store(dict(garments, cacheSkip=[]), "old", {}, self.root, self.cache)
+        (g / "Stump_Arm" / "Stump_Arm.fbx").write_text("newest stump", encoding="utf-8")
+        self.assertTrue(update.cache_restore(garments, "old", self.root, self.cache))
+        self.assertEqual((g / "Stump_Arm" / "Stump_Arm.fbx").read_text(encoding="utf-8"), "newest stump")
+        # an entry with nothing under one of the step's folders is partial: the step runs instead
+        self.assertFalse(update.cache_restore(dict(garments, cacheDirs=["out/Garments", "out/Other"]), "k", self.root,
+                                              self.cache))
 
     def test_key_follows_the_steps_before(self):
         steps = [{"name": "bodies", "run": [{"python": ["b.py"]}]},
@@ -881,3 +932,63 @@ class NightPause(unittest.TestCase):
         self.assertTrue(update.pause_due(self.at(3, 0)))
         self.assertFalse(update.pause_due(self.at(9, 0)))
         self.assertEqual(update.PAUSE_EXIT, 75)
+
+
+class RunsSideBySide(unittest.TestCase):
+    """A step's runs side by side ("runsSideBySide": hair-grow's two bases) when RAM has room, else one by one."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.free = 64.0
+        for name, value in (("STATE_DIR", Path(self.dir.name)), ("STAMPS_FILE", Path(self.dir.name) / "stamps.json"),
+                            ("fingerprint", lambda step, *a, **k: step["name"] + "-fp"),
+                            ("free_ram_gb", lambda: self.free), ("run_logged", self.fake_run)):
+            old = getattr(update, name)
+            setattr(update, name, value)
+            self.addCleanup(setattr, update, name, old)
+        self.env = os.environ.pop("RIM3D_SIDE_BY_SIDE", None)
+        self.addCleanup(lambda: os.environ.update({"RIM3D_SIDE_BY_SIDE": self.env}) if self.env else
+                        os.environ.pop("RIM3D_SIDE_BY_SIDE", None))
+        self.lock = __import__("threading").Lock()
+        self.live, self.top, self.fail = 0, 0, set()
+
+    def fake_run(self, cmd, log, cwd=None):
+        with self.lock:
+            self.live += 1
+            self.top = max(self.top, self.live)
+        __import__("time").sleep(0.3)
+        with self.lock:
+            self.live -= 1
+        return 1 if Path(log).stem in self.fail else 0
+
+    def run_hair(self):
+        step = {"name": "hair", "runsSideBySide": True, "run": [{"blender": ["f"]}, {"blender": ["m"]}]}
+        stamps = {}
+        code = update.run_steps([step], stamps, {}, [(step, "run", "first run here")], "", "", [], set(), 4)
+        return code, stamps
+
+    def test_side_by_side_with_room(self):
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 2)
+
+    def test_one_by_one_when_ram_is_low_or_switched_off(self):
+        self.free = update.RAM_RESERVE_GB + 2 * update.SIDE_BY_SIDE_GB - 0.5
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 1)
+        self.free = 64.0
+        os.environ["RIM3D_SIDE_BY_SIDE"] = "off"
+        self.assertEqual(self.run_hair()[0], 0)
+        self.assertEqual(self.top, 1)
+
+    def test_a_failed_run_fails_the_step(self):
+        self.fail = {"hair-2"}
+        code, stamps = self.run_hair()
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("done", stamps.get("hair", {}))
+        self.assertEqual(self.top, 2)
+
+    def test_hair_grow_runs_its_bases_side_by_side(self):
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("runsSideBySide"))
+        self.assertEqual(len(hair["run"]), 2)
