@@ -12,7 +12,7 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 4. Somebody in a mental break, a fist fight, a prison or on its way off the map accepted jobs, parties and funerals and never
    went. Orders are refused with the reason; parties and funerals call somebody else (`JobSystem::takesOrders`).
 5. A doctor whose hands barely work (2%) bandaged for eleven hours while the patient had to stand still. Tending goes at a
-   tenth of full speed at least (`MedicineRules.tendSpeedMin`; marked unverified, the wiki could not be opened from here).
+   tenth of full speed at least (`MedicineRules.tendSpeedMin`; marked unverified, the wiki gives no minimum).
 6. **Whoever was about to die when the game was saved was dead right after loading, with no message and no body looked after.**
    They die in the next step now, as in the game that was saved.
 7. (story branch) A colony with no houses ran for shelter into the nearest ruin at every alarm, guards and traps or not.
