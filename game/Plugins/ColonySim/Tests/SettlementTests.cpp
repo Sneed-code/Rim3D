@@ -55,9 +55,11 @@ SimSettings settlementColonySettings() {
 
 // The tile of the first settlement of `faction` on the colony's world, or -1.
 int settlementTileOf(const Sim& colony, const std::string& faction) {
-    for (const WorldSettlement& s : colony.world()->settlements()) {
-        if (s.faction == faction) {
-            return s.tile;
+    // One with an ordinary base: a few of the world's settlements are towns (TownTests).
+    const std::vector<WorldSettlement>& all = colony.world()->settlements();
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (all[i].faction == faction && colony.townLayoutOf(static_cast<int>(i)).empty()) {
+            return all[i].tile;
         }
     }
     return -1;

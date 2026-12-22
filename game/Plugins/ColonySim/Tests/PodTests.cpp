@@ -7,6 +7,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Research.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -73,7 +74,7 @@ struct PodSite {
 
 // A launcher (1 x 2, at x, y..y+1) with `pods` pods east of it, the launcher filled with `fuel` chemfuel. On a map
 // with things already, the first free spot from (x, y) along the row is used.
-PodSite podBuild(Sim& sim, int x, int y, int pods, int fuel) {
+PodSite podBuild(Sim& sim, int x, int y, int pods, int fuel, Entity walker = kNoEntity) {
     PodSite site;
     for (int tryX = x; tryX < sim.map().width() - 4 && site.launcher == kNoEntity; tryX += 3) {
         for (int tryY = y; tryY < sim.map().height() - 4 && site.launcher == kNoEntity; tryY += 3) {
@@ -83,6 +84,9 @@ PodSite podBuild(Sim& sim, int x, int y, int pods, int fuel) {
                     const CellPos c{tryX + dx, tryY + dy, 0};
                     free = free && sim.map().walkable(c) && sim.things().itemsAt(c).empty();
                 }
+            }
+            if (free && walker != kNoEntity) {  // hills may shut a spot in
+                free = sim.regions().canReach(cellOf(sim.things().registry().get<Position>(walker)), CellPos{tryX, tryY, 0});
             }
             if (!free) {
                 continue;
@@ -415,9 +419,11 @@ TEST_CASE("Pods: a launch to a world tile burns 2.25 chemfuel a tile and forms a
     sim.submit(visit);
     sim.step();
     POD_REQUIRE(sim.otherMap(tile) != nullptr);
-    const PodSite more = podBuild(sim, 30, 8, 1, 150);
+    const std::vector<Entity> stayed = podScenarioPawns(sim, 1);
+    POD_REQUIRE(stayed.size() == 1);
+    const PodSite more = podBuild(sim, 30, 8, 1, 150, stayed[0]);
     POD_REQUIRE(more.pods.size() == 1);
-    const Entity components = sim.things().spawn("ComponentIndustrial", CellPos{more.pods[0] == kNoEntity ? 0 : 33, 9, 0}, 6);
+    const Entity components = sim.things().spawn("ComponentIndustrial", cellOf(sim.things().registry().get<Position>(stayed[0])), 6);
     POD_REQUIRE(components != kNoEntity);
     podLoad(sim, more.pods, {}, {components});
     POD_REQUIRE(podStepUntil(sim, EventType::PodsReady, 3 * kSecondsPerHour, &ready));
@@ -429,10 +435,11 @@ TEST_CASE("Pods: a launch to a world tile burns 2.25 chemfuel a tile and forms a
         CHECK(why.find("attack") != std::string::npos);
         break;
     }
+    const int lying = podCountOnMap(*sim.otherMap(tile), "ComponentIndustrial");  // an old site there may hold some
     podLaunch(sim, ready.count, tile, "Land", 20, 20);
     POD_REQUIRE(podStepUntil(sim, EventType::PodsArrived, 2 * kSecondsPerHour, &arrived));
     CHECK(arrived.message == "landed");
-    CHECK(podCountOnMap(*sim.otherMap(tile), "ComponentIndustrial") == 6);
+    CHECK(podCountOnMap(*sim.otherMap(tile), "ComponentIndustrial") == lying + 6);
     CHECK(podCountOnMap(*sim.otherMap(tile), "Steel") == 40);  // the caravan's, beside the riders
 }
 

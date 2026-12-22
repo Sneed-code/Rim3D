@@ -307,7 +307,7 @@ TEST_CASE("Nobody turns hostile: an enemy town receives you, raids don't come an
     CHECK(devTown(*town)->phase == VisitPhase::Staying);
     // Off again: they are the enemy they were.
     devOrder(sim, GodModeAction::PeaceOff);
-    sim.stepMany(2);
+    sim.stepMany(16);  // visits are looked at every 15 steps
     CHECK(sim.trade().hostile(faction));
     CHECK(devTown(*town)->phase == VisitPhase::Defending);
     // And on once more in the middle of it: they stop.
@@ -333,9 +333,10 @@ TEST_CASE("Nobody turns hostile: a manhunting animal lets go") {
     const CellPos at = cellOf(sim.things().registry().get<Position>(hero));
     Entity beast = kNoEntity;
     for (int r = 6; r < 20 && beast == kNoEntity; ++r) {
-        const CellPos c{at.x + r, at.y, 0};
-        if (sim.map().inBounds(c) && sim.map().walkable(c)) {
-            beast = sim.things().spawn("TimberWolf", c);
+        for (const CellPos c : {CellPos{at.x + r, at.y, 0}, CellPos{at.x - r, at.y, 0}, CellPos{at.x, at.y + r, 0}, CellPos{at.x, at.y - r, 0}}) {
+            if (beast == kNoEntity && sim.map().inBounds(c) && sim.map().walkable(c)) {
+                beast = sim.things().spawn("TimberWolf", c);
+            }
         }
     }
     DEV_REQUIRE(beast != kNoEntity);
