@@ -71,7 +71,8 @@ enum class CellKind : uint8_t {
     Door = 3,
     Window = 4,
     Floor = 5,
-    Stair = 6
+    Stair = 6,
+    Breach = 7   // outer wall gone (ruins hand-off): walkable gap full of rubble
 };
 
 enum class MountMode : uint8_t {
@@ -113,6 +114,14 @@ struct COLONY_API FootprintSpec {
     // Optional non-rectangular footprint mask (size width * depth, 1 = inside footprint, 0 = outside).
     // Empty means full width x depth rectangle.
     std::vector<uint8_t> cellMask;
+    // Optional per-storey masks (setbacks, towers on podiums). Entry n replaces cellMask on level n; an empty
+    // entry means "same as cellMask".
+    std::vector<std::vector<uint8_t>> levelMasks;
+    // Optional damage from the ruins module, storeys * width * depth, level by level.
+    // wallDamage: 0 whole .. 255 gone (>= 160 opens a Breach in an outer wall, removes an inner wall).
+    // roofOpen:   1 where the roof or the floor above has fallen in.
+    std::vector<uint8_t> wallDamage;
+    std::vector<uint8_t> roofOpen;
 };
 
 struct COLONY_API SurfaceBlendChoice {
@@ -148,6 +157,7 @@ struct COLONY_API RoomRecord {
     SurfaceBlendChoice floorSurface;
     SurfaceBlendChoice wallSurface;
     RimWorldRoomStats stats;
+    float openToSky = 0.0f;    // share of the room's cells with no roof left
     std::vector<int> doorIndices;
 };
 
@@ -158,6 +168,7 @@ struct COLONY_API OpeningRecord {
     bool isWindow = false;
     bool isExterior = false;
     bool missingLeaf = false;   // true in abandoned/looted states when door leaf was torn off
+    bool isArch = false;        // open-plan gap: place no door, one record per cell
     int yawDeg = 0;             // facing direction
     std::string defName;        // Door, Autodoor, GlassDoor, Window
     int roomA = -1;
@@ -187,6 +198,8 @@ struct COLONY_API PlacedPiece {
     int footprintW = 1;         // rotated cell footprint along X
     int footprintD = 1;         // rotated cell footprint along Y
     Vec3 position;              // world-local metres, bottom-centre of piece bounding box
+    Vec3 drawOffset;            // cosmetic shift that sets the back against the drawn wall (walls are drawn 0.25 m
+                                // thick on their cell's middle line, so the cell edge is 0.375 m off the plaster)
     Vec3 sizeM;                 // physical dimensions (X, Y, Z) in metres
     float yawDeg = 0.0f;        // CCW degrees around Z (0 faces -Y)
     bool hasInteract = false;
@@ -198,6 +211,22 @@ struct COLONY_API PlacedPiece {
     float grime = 0.25f;
     Vec3 tint{1.0f, 1.0f, 1.0f};
     std::vector<StoredStack> storedItems;
+    bool toppled = false;       // lying on its side (tiltDeg about its own front edge)
+    bool ransacked = false;     // drawers or doors pulled open, contents gone
+    float tiltDeg = 0.0f;
+};
+
+// One light for the Unreal side: a point or small area light at a lamp.
+struct COLONY_API LightPoint {
+    int level = 0;
+    int roomId = -1;
+    int pieceId = -1;
+    Vec3 position;
+    int kelvin = 3000;
+    float lumens = 800.0f;
+    float radiusM = 6.0f;
+    bool lit = true;            // false in dead buildings
+    bool flicker = false;
 };
 
 struct COLONY_API FilthRecord {
@@ -238,6 +267,7 @@ struct COLONY_API InteriorPlan {
     std::vector<PlacedPiece> pieces;
     std::vector<FilthRecord> filth;
     std::vector<WearDecalRecord> wearDecals;
+    std::vector<LightPoint> lights;
     bool valid = false;
     std::string error;
 };
@@ -269,6 +299,15 @@ COLONY_API bool footprintFromThalassaPlot(const RuleDatabase& db, const std::str
 
 // Core procedural generation entry point (6 independent seeded passes).
 COLONY_API InteriorPlan generateInterior(const RuleDatabase& db, const FootprintSpec& spec);
+
+// Cuts a footprint that is too big for one plan into wings of at most maxW x maxD that share walls. Every wing
+// gets its own seed from the shared plotId, so a landmark is the same every time and wings never repeat.
+struct COLONY_API WingSpec {
+    int offsetX = 0;
+    int offsetY = 0;
+    FootprintSpec spec;
+};
+COLONY_API std::vector<WingSpec> splitIntoWings(const FootprintSpec& whole, int maxW, int maxD);
 
 // Export full plan (grid, rooms, openings, pieces, stored items, filth, decals, room stats) as JSON.
 COLONY_API Json toJson(const InteriorPlan& plan, const RuleDatabase& db);

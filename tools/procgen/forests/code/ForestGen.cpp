@@ -1918,7 +1918,7 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                     continue;
                 }
                 const float fert = input.fertility.empty() ? 1.0f : input.fertility[idx];
-                if (fert < rules.emergentMinFertility || res.slopeGrid[idx] > rules.emergentMaxGrade) {
+                if (input.elevation[idx] > rules.treeLineAltM - rules.treeLineFadeM || fert < rules.emergentMinFertility || res.slopeGrid[idx] > rules.emergentMaxGrade) {
                     continue;
                 }
                 const float moist = static_cast<float>(res.moistureGrid[idx]) * (1.0f / 255.0f);
@@ -2843,7 +2843,7 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
                         }
 
                         // 9. Cosmetic understory fern/ginger/taro accents (denser on forest edges & shade)
-                        if (inForest && sk != StandKind::RangePineRidge && grade <= rules.accentMaxGrade &&
+                        if (inForest && sk != StandKind::RangePineRidge && sk != StandKind::MangroveSwamp && grade <= rules.accentMaxGrade &&
                             !rules.accentKinds.empty()) {
                             const float ac =
                                 rules.accentChance * (1.0f + edgeF * (rules.accentEdgeBoost - 1.0f)) *

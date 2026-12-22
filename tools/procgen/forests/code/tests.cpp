@@ -499,3 +499,67 @@ TEST_CASE("Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with no sing
     std::printf("  Max single plant def share: %.2f%%\n", maxPlantShare * 100.0);
     REQUIRE(maxPlantShare <= 0.25);
 }
+
+TEST_CASE("Mountain shape: trees get shorter with height, lean downwind and stop at the tree line") {
+    const auto rules = loadTestRules();
+    auto mapIn = colony::forest::makeScenarioMap("cloud_forest_range", 192, 192, 7);
+    // A plain ramp, so height is the only thing that changes.
+    for (int y = 0; y < mapIn.height; ++y) {
+        for (int x = 0; x < mapIn.width; ++x) {
+            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(mapIn.width) + static_cast<size_t>(x);
+            mapIn.elevation[i] = rules.cloudForestMinAltM +
+                                 (rules.treeLineAltM + 4.0f - rules.cloudForestMinAltM) * static_cast<float>(x) / 191.0f;
+        }
+    }
+    const auto res = colony::forest::generateForest(mapIn, rules);
+    double low = 0.0, high = 0.0, downwind = 0.0;
+    int nLow = 0, nHigh = 0, above = 0, leaning = 0;
+    const float mid = (rules.cloudForestMinAltM + rules.treeLineAltM) * 0.5f;
+    for (const auto& p : res.simPlants) {
+        if (!p.isTree) continue;
+        if (p.z > rules.treeLineAltM + 0.5f) ++above;
+        if (p.stand != colony::forest::StandKind::CloudForest || p.growth < 0.6f) continue;
+        (p.z < mid ? low : high) += p.trunkHeight + p.crownHeight;
+        ++(p.z < mid ? nLow : nHigh);
+        if (p.leanDeg > 3.0f) {
+            const float yaw = p.yawDeg * 3.14159265f / 180.0f;
+            downwind += std::sin(yaw) * rules.windDirX - std::cos(yaw) * rules.windDirY;
+            ++leaning;
+        }
+    }
+    std::printf("Cloud forest: %.1f m low, %.1f m high, %d leaning, %d trees above the tree line\n",
+                low / std::max(1, nLow), high / std::max(1, nHigh), leaning, above);
+    REQUIRE(nLow > 20);
+    REQUIRE(nHigh > 20);
+    CHECK(high / nHigh < 0.85 * low / nLow);
+    CHECK(leaning > 20);
+    CHECK(downwind / std::max(1, leaning) > 0.5);
+    CHECK(above == 0);
+}
+
+TEST_CASE("Forests stay walkable: trunks block only a small share of every stand") {
+    const auto rules = loadTestRules();
+    std::printf("Trunk-blocked cells per stand (RimWorld plant density: rainforest 0.90, about 1 cell in 8 a tree):\n");
+    for (const char* name : {"rainforest_gap", "mangrove_coast", "cloud_forest_range", "bamboo_river"}) {
+        const auto res = colony::forest::generateForest(colony::forest::makeScenarioMap(name, 192, 192, 42), rules);
+        for (size_t s = 0; s < colony::forest::kStandCount; ++s) {
+            if (res.stats.cellsByStand[s] < 200) continue;
+            const float share = res.stats.blockedShare(static_cast<colony::forest::StandKind>(s));
+            std::printf("  %-20s stand %2zu  %.3f\n", name, s, static_cast<double>(share));
+            CHECK(share < 0.35f);
+        }
+    }
+}
+
+TEST_CASE("Mangroves stand in roots and reeds, not in shade plants") {
+    const auto rules = loadTestRules();
+    const auto mapIn = colony::forest::makeScenarioMap("mangrove_coast", 160, 160, 42);
+    const auto res = colony::forest::generateForest(mapIn, rules);
+    for (const auto& c : res.chunks) {
+        for (const auto& p : c.pieces) {
+            if (p.group != colony::forest::PropGroup::UnderstoryAccent) continue;
+            const size_t i = static_cast<size_t>(p.y) * 160 + static_cast<size_t>(p.x);
+            CHECK(res.standGrid[i] != colony::forest::StandKind::MangroveSwamp);
+        }
+    }
+}

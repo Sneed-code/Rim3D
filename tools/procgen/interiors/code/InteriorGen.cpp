@@ -27,6 +27,7 @@ constexpr uint64_t kInteriorGenSaltSurfaces  = 0x3C4D5E6F70819203ULL;
 constexpr uint64_t kInteriorGenSaltFurniture = 0x4D5E6F708192A304ULL;
 constexpr uint64_t kInteriorGenSaltClutter   = 0x5E6F708192A3B405ULL;
 constexpr uint64_t kInteriorGenSaltState     = 0x6F708192A3B4C506ULL;
+constexpr uint64_t kInteriorGenSaltLights    = 0x708192A3B4C5D607ULL;
 
 uint64_t interiorGenHashString(uint64_t seed, const std::string& text) {
     uint64_t h = seed;
@@ -88,7 +89,7 @@ bool interiorGenInBounds(int x, int y, int width, int depth) {
 }
 
 bool interiorGenIsWalkableCell(CellKind k) {
-    return k == CellKind::Floor || k == CellKind::Door || k == CellKind::Stair;
+    return k == CellKind::Floor || k == CellKind::Door || k == CellKind::Stair || k == CellKind::Breach;
 }
 
 void interiorGenRotateFootprint(int w, int d, int yawDeg, int& rotW, int& rotD) {
@@ -128,7 +129,7 @@ MountMode interiorGenParseMount(const std::string& s) {
 }
 
 bool interiorGenIsHubRoom(const std::string& rt) {
-    return rt == "corridor" || rt == "entry" || rt == "living" || rt == "guard_room" ||
+    return rt == "corridor" || rt == "entry" || rt == "living" || rt == "living_dining" || rt == "guard_room" ||
            rt == "sales_general" || rt == "sales_apothecary" || rt == "sales_arms" ||
            rt == "sales_tailor" || rt == "bar_floor" || rt == "warehouse_bay" ||
            rt == "workshop_bay" || rt == "factory_floor" || rt == "market_hall" ||
@@ -149,49 +150,221 @@ struct InteriorGenRect {
     std::string roomType;
 };
 
-void interiorGenSplitStrip(const InteriorGenRect& strip, bool alongY,
-                           const std::vector<std::string>& types,
-                           int minSpan, std::vector<InteriorGenRect>& out) {
+bool interiorGenIsOpenPlan(const std::string& rt) {
+    return rt == "living" || rt == "living_dining" || rt == "dining" || rt == "kitchen";
+}
+
+int interiorGenMinSpan(const std::string& rt) {
+    return (rt == "bathroom") ? 2 : 3;
+}
+
+// Splits a strip into rooms whose widths follow their real sizes: a bath stays 2-3 m, big rooms take what is left.
+void interiorGenSplitStrip(const InteriorGenRect& strip, bool alongY, std::vector<std::string> types,
+                           const Json& roomTypes, colony::Rng& rng, std::vector<InteriorGenRect>& out) {
     const int span = alongY ? (strip.y1 - strip.y0 + 1) : (strip.x1 - strip.x0 + 1);
-    if (span <= 0 || types.empty()) {
+    const int thick = alongY ? (strip.x1 - strip.x0 + 1) : (strip.y1 - strip.y0 + 1);
+    if (span <= 0 || thick <= 0 || types.empty()) {
         return;
     }
-    int count = static_cast<int>(types.size());
-    while (count > 1 && (span - (count - 1)) / count < minSpan) {
-        --count;
+    // Too many rooms: drop spare rooms from the end first, a bathroom last of all.
+    auto needed = [&]() {
+        int n = static_cast<int>(types.size()) - 1;
+        for (const std::string& t : types) n += interiorGenMinSpan(t);
+        return n;
+    };
+    while (types.size() > 1 && needed() > span) {
+        size_t drop = types.size() - 1;
+        if (types[drop] == "bathroom" && drop > 0) --drop;
+        types.erase(types.begin() + static_cast<std::ptrdiff_t>(drop));
     }
-    const int usable = span - (count - 1);
-    int cursor = alongY ? strip.y0 : strip.x0;
-    for (int i = 0; i < count; ++i) {
-        const int rem = count - i;
-        const int seg = (i == count - 1)
-                            ? ((alongY ? strip.y1 : strip.x1) - cursor + 1)
-                            : (usable / count + (i < (usable % count) ? 1 : 0));
-        if (seg <= 0) {
-            break;
+    std::vector<int> seg;
+    std::vector<float> want;
+    int used = static_cast<int>(types.size()) - 1;
+    for (const std::string& t : types) {
+        const float area = roomTypes.contains(t) ? roomTypes[t].value("targetArea", 14.0f) : 14.0f;
+        want.push_back(std::max(1.0f, area / static_cast<float>(thick)) * rng.range(0.82f, 1.25f));
+        seg.push_back(std::min(interiorGenMinSpan(t), span));
+        used += seg.back();
+    }
+    for (; used < span; ++used) {
+        size_t best = seg.size();
+        float bestNeed = -1.0f;
+        for (size_t i = 0; i < seg.size(); ++i) {
+            if (types[i] == "bathroom" && seg[i] >= 3 && types.size() > 1) continue;
+            const float need = want[i] / static_cast<float>(seg[i]);
+            if (need > bestNeed) {
+                bestNeed = need;
+                best = i;
+            }
         }
+        ++seg[best == seg.size() ? 0 : best];
+    }
+    int cursor = alongY ? strip.y0 : strip.x0;
+    for (size_t i = 0; i < seg.size(); ++i) {
         InteriorGenRect r = strip;
         if (alongY) {
             r.y0 = cursor;
-            r.y1 = std::min(strip.y1, cursor + seg - 1);
+            r.y1 = std::min(strip.y1, cursor + seg[i] - 1);
         } else {
             r.x0 = cursor;
-            r.x1 = std::min(strip.x1, cursor + seg - 1);
+            r.x1 = std::min(strip.x1, cursor + seg[i] - 1);
         }
-        r.roomType = types[static_cast<size_t>(i)];
-        if (r.x1 >= r.x0 && r.y1 >= r.y0) {
-            out.push_back(r);
+        cursor += seg[i] + 1;  // +1 leaves a 1-cell InnerWall between rooms
+        r.roomType = types[i];
+        if (r.x1 < r.x0 || r.y1 < r.y0) continue;
+        // A deep strip would make a bath like a corridor: keep it 3 m deep and use the rest as a store.
+        if (r.roomType == "bathroom" && thick >= 6) {
+            InteriorGenRect rest = r;
+            rest.roomType = "storage";
+            if (alongY) {
+                r.x1 = r.x0 + 2;
+                rest.x0 = r.x1 + 2;
+            } else {
+                r.y1 = r.y0 + 2;
+                rest.y0 = r.y1 + 2;
+            }
+            out.push_back(rest);
         }
-        cursor += seg + 1;  // +1 leaves a 1-cell InnerWall between rooms
-        if (rem > 1 && cursor > (alongY ? strip.y1 : strip.x1)) {
-            break;
-        }
+        out.push_back(r);
     }
 }
 
-void interiorGenBuildLevelRects(const std::string& pattern,
+// Homes: open living, dining and kitchen at the street, a short hall behind them, bedrooms at the back, and the bath
+// behind the kitchen so both share one plumbing wall. The first bedroom takes the end of the hall and runs deeper.
+bool interiorGenHomeGround(const std::vector<std::string>& roomList, int ix0, int iy0, int ix1, int iy1,
+                           bool wetEast, const Json& roomTypes, colony::Rng& rng,
+                           std::vector<InteriorGenRect>& outRects) {
+    const int iw = ix1 - ix0 + 1;
+    const int id = iy1 - iy0 + 1;
+    std::vector<std::string> beds;
+    bool hasBath = false, hasDining = false, hasKitchen = false;
+    for (const std::string& rt : roomList) {
+        if (rt == "bathroom") hasBath = true;
+        else if (rt == "dining") hasDining = true;
+        else if (rt == "kitchen") hasKitchen = true;
+        else if (rt != "living" && rt != "entry") beds.push_back(rt);
+    }
+    if (iw < 9 || id < 10 || beds.empty() || !hasBath) {
+        return false;
+    }
+    auto put = [&](int x0, int y0, int x1, int y1, const std::string& rt) {
+        if (!wetEast) {
+            const int a = ix0 + ix1 - x1;
+            const int b = ix0 + ix1 - x0;
+            x0 = a;
+            x1 = b;
+        }
+        outRects.push_back({x0, y0, x1, y1, rt});
+    };
+    const int rearD = interiorGenClamp(id * (34 + interiorGenRoll(rng, 10)) / 100, 3, std::min(5, id - 7));
+    const int rearY = iy1 - rearD + 1;
+    const int hallY = rearY - 2;
+    const int frontY1 = hallY - 2;
+    // Rear row from the dry side: main bedroom, more bedrooms while they fit, bath at the wet end.
+    const int bathW = (iw >= 14 && interiorGenRoll(rng, 2) == 0) ? 3 : 2;
+    const int bathX0 = ix1 - bathW + 1;
+    int left = bathX0 - 2 - ix0 + 1;  // cells for bedrooms and the walls between them
+    size_t count = beds.size();
+    while (count > 1 && static_cast<int>(count) * 3 + static_cast<int>(count) - 1 > left) --count;
+    const int mainW = (count == 1) ? left
+                                   : interiorGenClamp(left * (42 + interiorGenRoll(rng, 14)) / 100, 3,
+                                                      left - (static_cast<int>(count) - 1) * 4);
+    const bool hall = count > 1;
+    if (hall) {
+        put(ix0, hallY, ix0 + mainW - 1, iy1, beds[0]);
+        std::vector<InteriorGenRect> strip;
+        interiorGenSplitStrip({ix0 + mainW + 1, rearY, bathX0 - 2, iy1, ""}, false,
+                              std::vector<std::string>(beds.begin() + 1, beds.begin() + static_cast<std::ptrdiff_t>(count)),
+                              roomTypes, rng, strip);
+        for (const InteriorGenRect& r : strip) put(r.x0, r.y0, r.x1, r.y1, r.roomType);
+        put(bathX0, rearY, ix1, iy1, "bathroom");
+        put(ix0 + mainW + 1, hallY, ix1, hallY, "corridor");
+    } else {
+        put(ix0, rearY, bathX0 - 2, iy1, beds[0]);
+        put(bathX0, rearY, ix1, iy1, "bathroom");
+    }
+    const int fy1 = hall ? frontY1 : rearY - 2;
+    const int fw = iw - (hasKitchen ? 1 : 0);
+    if (!hasKitchen) {
+        put(ix0, iy0, ix1, fy1, "living");
+        return true;
+    }
+    const int frontD = fy1 - iy0 + 1;
+    const int kitW = interiorGenClamp(static_cast<int>(std::lround(13.0f * rng.range(0.85f, 1.2f) / static_cast<float>(frontD))), 4, 5);
+    const int kx0 = ix1 - kitW + 1;
+    const int day = fw - kitW;
+    if (hasDining && day >= 10) {
+        const int dinW = interiorGenClamp(day * (36 + interiorGenRoll(rng, 8)) / 100, 4, 5);
+        put(ix0, iy0, kx0 - 2 - dinW - 1, fy1, "living");
+        put(kx0 - 1 - dinW, iy0, kx0 - 2, fy1, "dining");
+    } else {
+        put(ix0, iy0, kx0 - 2, fy1, hasDining && day >= 6 ? "living_dining" : "living");
+    }
+    put(kx0, iy0, ix1, fy1, "kitchen");
+    return true;
+}
+
+// Rooms on both sides of a hall that sits off centre; the largest room can close the end of the hall.
+bool interiorGenTwoSides(const std::vector<std::string>& roomList, int ix0, int iy0, int ix1, int iy1,
+                         bool crossRoom, bool wetEast, const Json& roomTypes, colony::Rng& rng,
+                         std::vector<InteriorGenRect>& outRects) {
+    const int iw = ix1 - ix0 + 1;
+    const int id = iy1 - iy0 + 1;
+    if (iw < 10 || id < 6) {
+        return false;
+    }
+    const int slack = (iw - 2 - 2) / 2 - 3;  // how far the hall may move from the centre
+    int cx0 = ix0 + (iw - 2) / 2;
+    if (slack > 0) cx0 += interiorGenRoll(rng, 2 * std::min(slack, 2) + 1) - std::min(slack, 2);
+    const int cx1 = cx0 + 1;
+    std::vector<std::string> rooms;
+    for (const std::string& rt : roomList) {
+        if (rt != "entry" && rt != "corridor") rooms.push_back(rt);
+    }
+    int yEnd = iy1;
+    if (crossRoom && rooms.size() >= 4 && id >= 11) {
+        size_t big = 0;
+        float bigArea = 0.0f;
+        for (size_t i = 0; i < rooms.size(); ++i) {
+            const float a = roomTypes.contains(rooms[i]) ? roomTypes[rooms[i]].value("targetArea", 14.0f) : 14.0f;
+            if (a > bigArea) {
+                bigArea = a;
+                big = i;
+            }
+        }
+        const int depth = interiorGenClamp(static_cast<int>(std::lround(bigArea / static_cast<float>(iw))) + 1, 4, id - 7);
+        outRects.push_back({ix0, iy1 - depth + 1, ix1, iy1, rooms[big]});
+        rooms.erase(rooms.begin() + static_cast<std::ptrdiff_t>(big));
+        yEnd = iy1 - depth - 1;
+    }
+    outRects.push_back({cx0, iy0, cx1, yEnd, "corridor"});
+    // Wet rooms go to one side so they share pipes; the rest balance by floor area.
+    std::vector<std::string> side[2];
+    float load[2] = {0.0f, 0.0f};
+    const size_t wet = wetEast ? 1 : 0;
+    for (const std::string& rt : rooms) {
+        const float a = roomTypes.contains(rt) ? roomTypes[rt].value("targetArea", 14.0f) : 14.0f;
+        size_t k = (load[0] <= load[1]) ? 0 : 1;
+        if (rt == "bathroom" || rt == "kitchen") k = wet;
+        side[k].push_back(rt);
+        load[k] += a;
+    }
+    for (std::vector<std::string>& v : side) {
+        if (v.empty()) v.push_back("storage");
+        std::stable_sort(v.begin(), v.end(), [](const std::string& a, const std::string& b) {
+            const auto rank = [](const std::string& t) { return t == "kitchen" ? 1 : (t == "bathroom" ? 2 : 0); };
+            return rank(a) < rank(b);
+        });
+    }
+    interiorGenSplitStrip({ix0, iy0, cx0 - 2, yEnd, ""}, true, side[0], roomTypes, rng, outRects);
+    interiorGenSplitStrip({cx1 + 2, iy0, ix1, yEnd, ""}, true, side[1], roomTypes, rng, outRects);
+    return true;
+}
+
+void interiorGenBuildLevelRects(const std::string& pattern, int level,
                                 const std::vector<std::string>& roomList,
                                 int ix0, int iy0, int ix1, int iy1,
+                                bool wetEast, const Json& roomTypes,
                                 colony::Rng& rng,
                                 std::vector<InteriorGenRect>& outRects) {
     const int iw = ix1 - ix0 + 1;
@@ -203,174 +376,132 @@ void interiorGenBuildLevelRects(const std::string& pattern,
         outRects.push_back({ix0, iy0, ix1, iy1, roomList[0]});
         return;
     }
-
-    auto pickRoom = [&](size_t idx) -> std::string {
-        return roomList[idx % roomList.size()];
+    const auto tail = [&](size_t from, const char* spare) {
+        std::vector<std::string> v;
+        for (size_t i = from; i < roomList.size(); ++i) v.push_back(roomList[i]);
+        if (v.empty()) v.push_back(spare);
+        return v;
     };
+    const std::string second = roomList[roomList.size() > 1 ? 1 : 0];
+
+    // Upper floors of shops and houses are homes or bedrooms around a landing, whatever is below them.
+    bool sleeps = false;
+    for (const std::string& rt : roomList) {
+        sleeps = sleeps || rt == "bedroom" || rt == "master_bedroom" || rt == "guest_room";
+    }
+    if (level > 0 && sleeps &&
+        interiorGenTwoSides(roomList, ix0, iy0, ix1, iy1, false, wetEast, roomTypes, rng, outRects)) {
+        return;
+    }
 
     if (pattern == "front_back_commercial") {
-        // Front 58-65% depth open shop/bar floor; rear split into 2-3 back-of-house rooms.
-        const int frontFrac = 56 + interiorGenRoll(rng, 9);
-        int yWall = iy0 + (id * frontFrac) / 100;
-        yWall = interiorGenClamp(yWall, iy0 + 3, iy1 - 3);
+        // Open shop or bar floor at the street, two or three rooms behind it.
+        const int frontFrac = 54 + interiorGenRoll(rng, 13);
+        const int yWall = interiorGenClamp(iy0 + (id * frontFrac) / 100, iy0 + 3, iy1 - 3);
         if (yWall - iy0 < 3 || iy1 - yWall < 2) {
-            outRects.push_back({ix0, iy0, ix1, iy1, pickRoom(0)});
+            outRects.push_back({ix0, iy0, ix1, iy1, roomList[0]});
             return;
         }
-        outRects.push_back({ix0, iy0, ix1, yWall - 1, pickRoom(0)});
-        std::vector<std::string> rearTypes;
-        for (size_t i = 1; i < roomList.size(); ++i) {
-            rearTypes.push_back(roomList[i]);
-        }
-        if (rearTypes.empty()) {
-            rearTypes.push_back("storage");
-        }
-        interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, rearTypes, 3, outRects);
+        std::vector<std::string> rear = tail(1, "storage");
+        if (!wetEast) std::reverse(rear.begin(), rear.end());
+        outRects.push_back({ix0, iy0, ix1, yWall - 1, roomList[0]});
+        interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, rear, roomTypes, rng, outRects);
         return;
     }
 
     if (pattern == "open_hall_with_ancillary") {
-        // Dominant main hall (66-74% of area) + side or rear support rooms.
-        const bool sideStrip = (iw >= id + 1 && iw >= 9);
-        std::vector<std::string> auxTypes;
-        for (size_t i = 1; i < roomList.size(); ++i) {
-            auxTypes.push_back(roomList[i]);
-        }
-        if (auxTypes.empty()) {
-            auxTypes.push_back("storage");
-        }
-        if (sideStrip) {
-            const int auxW = interiorGenClamp(iw / 3, 3, 5);
-            const int xWall = ix1 - auxW;
-            if (xWall - ix0 >= 4) {
-                outRects.push_back({ix0, iy0, xWall - 1, iy1, pickRoom(0)});
-                interiorGenSplitStrip({xWall + 1, iy0, ix1, iy1, ""}, true, auxTypes, 3, outRects);
+        // One big hall with its support rooms down one side or across the back.
+        const std::vector<std::string> aux = tail(1, "storage");
+        if (iw >= id + 1 && iw >= 9) {
+            const int auxW = interiorGenClamp(iw * (24 + interiorGenRoll(rng, 10)) / 100, 3, 5);
+            if (iw - auxW - 1 >= 5) {
+                if (wetEast) {
+                    outRects.push_back({ix0, iy0, ix1 - auxW - 1, iy1, roomList[0]});
+                    interiorGenSplitStrip({ix1 - auxW + 1, iy0, ix1, iy1, ""}, true, aux, roomTypes, rng, outRects);
+                } else {
+                    outRects.push_back({ix0 + auxW + 1, iy0, ix1, iy1, roomList[0]});
+                    interiorGenSplitStrip({ix0, iy0, ix0 + auxW - 1, iy1, ""}, true, aux, roomTypes, rng, outRects);
+                }
                 return;
             }
         }
         const int auxD = interiorGenClamp(id / 3, 3, 5);
         const int yWall = iy1 - auxD;
         if (yWall - iy0 >= 4) {
-            outRects.push_back({ix0, iy0, ix1, yWall - 1, pickRoom(0)});
-            interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, auxTypes, 3, outRects);
+            outRects.push_back({ix0, iy0, ix1, yWall - 1, roomList[0]});
+            interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, aux, roomTypes, rng, outRects);
             return;
         }
-        outRects.push_back({ix0, iy0, ix1, iy1, pickRoom(0)});
+        outRects.push_back({ix0, iy0, ix1, iy1, roomList[0]});
         return;
     }
 
     if (pattern == "double_loaded_corridor") {
-        // Central 2-cell corridor running N-S from street entrance, rooms flanking left & right.
-        if (iw >= 10 && id >= 6) {
-            const int corrW = 2;
-            const int cx0 = ix0 + (iw - corrW) / 2;
-            const int cx1 = cx0 + corrW - 1;
-            const int leftWall = cx0 - 1;
-            const int rightWall = cx1 + 1;
-            if (leftWall - ix0 >= 3 && ix1 - rightWall >= 3) {
-                outRects.push_back({cx0, iy0, cx1, iy1, "corridor"});
-                std::vector<std::string> leftTypes;
-                std::vector<std::string> rightTypes;
-                for (size_t i = 0; i < roomList.size(); ++i) {
-                    if (roomList[i] == "entry" || roomList[i] == "corridor") {
-                        continue;
-                    }
-                    if ((leftTypes.size() <= rightTypes.size())) {
-                        leftTypes.push_back(roomList[i]);
-                    } else {
-                        rightTypes.push_back(roomList[i]);
-                    }
-                }
-                if (leftTypes.empty()) leftTypes.push_back(pickRoom(0));
-                if (rightTypes.empty()) rightTypes.push_back(pickRoom(1));
-                interiorGenSplitStrip({ix0, iy0, leftWall - 1, iy1, ""}, true, leftTypes, 3, outRects);
-                interiorGenSplitStrip({rightWall + 1, iy0, ix1, iy1, ""}, true, rightTypes, 3, outRects);
-                return;
-            }
+        if (interiorGenTwoSides(roomList, ix0, iy0, ix1, iy1, true, wetEast, roomTypes, rng, outRects)) {
+            return;
         }
-        // Compact fallback: front living/entry + rear bedrooms/bath.
         const int yWall = iy0 + id / 2;
-        outRects.push_back({ix0, iy0, ix1, yWall - 1, pickRoom(0)});
-        std::vector<std::string> rearTypes;
-        for (size_t i = 1; i < roomList.size(); ++i) {
-            rearTypes.push_back(roomList[i]);
-        }
-        if (rearTypes.empty()) rearTypes.push_back("bedroom");
-        interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, rearTypes, 3, outRects);
+        outRects.push_back({ix0, iy0, ix1, yWall - 1, roomList[0]});
+        interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, tail(1, "bedroom"), roomTypes, rng, outRects);
         return;
     }
 
     if (pattern == "civic_monumental") {
-        // Front foyer/guard strip + central hall + left/right wings.
-        const int frontD = interiorGenClamp(id / 4, 3, 4);
+        // Front foyer or guard room, a central hall behind it, wings on one or both sides.
+        const int frontD = interiorGenClamp(id * (22 + interiorGenRoll(rng, 8)) / 100, 3, 4);
         const int yFront = iy0 + frontD;
-        if (iy1 - yFront >= 4) {
-            outRects.push_back({ix0, iy0, ix1, yFront - 1, pickRoom(0)});
-            const int bodyY0 = yFront + 1;
-            if (iw >= 14) {
-                const int wingW = interiorGenClamp(iw / 4, 3, 5);
-                const int xL = ix0 + wingW;
-                const int xR = ix1 - wingW;
-                if (xR - xL >= 5) {
-                    outRects.push_back({xL + 1, bodyY0, xR - 1, iy1, pickRoom(1)});
-                    std::vector<std::string> leftW;
-                    std::vector<std::string> rightW;
-                    for (size_t i = 2; i < roomList.size(); ++i) {
-                        if (leftW.size() <= rightW.size()) {
-                            leftW.push_back(roomList[i]);
-                        } else {
-                            rightW.push_back(roomList[i]);
-                        }
-                    }
-                    if (leftW.empty()) leftW.push_back("storage");
-                    if (rightW.empty()) rightW.push_back("bathroom");
-                    interiorGenSplitStrip({ix0, bodyY0, xL - 1, iy1, ""}, true, leftW, 3, outRects);
-                    interiorGenSplitStrip({xR + 1, bodyY0, ix1, iy1, ""}, true, rightW, 3, outRects);
-                    return;
-                }
-            }
-            // Medium civic footprint: hall left + wing right
-            const int wingW = interiorGenClamp(iw / 3, 3, 5);
-            const int xWall = ix1 - wingW;
-            if (xWall - ix0 >= 4) {
-                outRects.push_back({ix0, bodyY0, xWall - 1, iy1, pickRoom(1)});
-                std::vector<std::string> wingTypes;
-                for (size_t i = 2; i < roomList.size(); ++i) {
-                    wingTypes.push_back(roomList[i]);
-                }
-                if (wingTypes.empty()) wingTypes.push_back("storage");
-                interiorGenSplitStrip({xWall + 1, bodyY0, ix1, iy1, ""}, true, wingTypes, 3, outRects);
-                return;
-            }
-            outRects.push_back({ix0, bodyY0, ix1, iy1, pickRoom(1)});
+        if (iy1 - yFront < 4) {
+            outRects.push_back({ix0, iy0, ix1, iy1, roomList[0]});
             return;
         }
-        outRects.push_back({ix0, iy0, ix1, iy1, pickRoom(0)});
+        outRects.push_back({ix0, iy0, ix1, yFront - 1, roomList[0]});
+        const int bodyY0 = yFront + 1;
+        const std::vector<std::string> wings = tail(2, "storage");
+        if (iw >= 14) {
+            const int wide = interiorGenClamp(iw / 4 + interiorGenRoll(rng, 2), 3, 5);
+            const int slim = interiorGenClamp(wide - interiorGenRoll(rng, 2), 3, 5);
+            const int xL = ix0 + (wetEast ? wide : slim);
+            const int xR = ix1 - (wetEast ? slim : wide);
+            if (xR - xL >= 6) {
+                std::vector<std::string> leftW, rightW;
+                for (const std::string& rt : wings) {
+                    (leftW.size() <= rightW.size() ? leftW : rightW).push_back(rt);
+                }
+                if (rightW.empty()) rightW.push_back("bathroom");
+                outRects.push_back({xL + 1, bodyY0, xR - 1, iy1, second});
+                interiorGenSplitStrip({ix0, bodyY0, xL - 1, iy1, ""}, true, leftW, roomTypes, rng, outRects);
+                interiorGenSplitStrip({xR + 1, bodyY0, ix1, iy1, ""}, true, rightW, roomTypes, rng, outRects);
+                return;
+            }
+        }
+        const int wingW = interiorGenClamp(iw / 3, 3, 5);
+        const int xWall = ix1 - wingW;
+        if (xWall - ix0 >= 4) {
+            outRects.push_back({ix0, bodyY0, xWall - 1, iy1, second});
+            interiorGenSplitStrip({xWall + 1, bodyY0, ix1, iy1, ""}, true, wings, roomTypes, rng, outRects);
+            return;
+        }
+        outRects.push_back({ix0, bodyY0, ix1, iy1, second});
         return;
     }
 
-    // Default: "residential_suite"
-    const int frontFrac = 45 + interiorGenRoll(rng, 10);
-    int yWall = iy0 + (id * frontFrac) / 100;
-    yWall = interiorGenClamp(yWall, iy0 + 3, iy1 - 3);
-    if (yWall - iy0 < 3 || iy1 - yWall < 3) {
-        outRects.push_back({ix0, iy0, ix1, iy1, pickRoom(0)});
+    // "residential_suite"
+    if (interiorGenHomeGround(roomList, ix0, iy0, ix1, iy1, wetEast, roomTypes, rng, outRects)) {
         return;
     }
-    // Split roomList into public/day rooms (front) and private/night rooms (rear).
-    std::vector<std::string> frontTypes;
-    std::vector<std::string> rearTypes;
-    for (const std::string& rt : roomList) {
-        if (rt == "living" || rt == "kitchen" || rt == "dining" || rt == "entry") {
-            frontTypes.push_back(rt);
-        } else {
-            rearTypes.push_back(rt);
-        }
+    const int yWall = interiorGenClamp(iy0 + (id * (45 + interiorGenRoll(rng, 10))) / 100, iy0 + 3, iy1 - 3);
+    if (yWall - iy0 < 3 || iy1 - yWall < 3) {
+        outRects.push_back({ix0, iy0, ix1, iy1, roomList[0]});
+        return;
     }
-    if (frontTypes.empty()) frontTypes.push_back(pickRoom(0));
-    if (rearTypes.empty()) rearTypes.push_back(pickRoom(1));
-    interiorGenSplitStrip({ix0, iy0, ix1, yWall - 1, ""}, false, frontTypes, 3, outRects);
-    interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, rearTypes, 3, outRects);
+    std::vector<std::string> frontTypes, rearTypes;
+    for (const std::string& rt : roomList) {
+        (interiorGenIsOpenPlan(rt) || rt == "entry" ? frontTypes : rearTypes).push_back(rt);
+    }
+    if (frontTypes.empty()) frontTypes.push_back(roomList[0]);
+    if (rearTypes.empty()) rearTypes.push_back(second);
+    interiorGenSplitStrip({ix0, iy0, ix1, yWall - 1, ""}, false, frontTypes, roomTypes, rng, outRects);
+    interiorGenSplitStrip({ix0, yWall + 1, ix1, iy1, ""}, false, rearTypes, roomTypes, rng, outRects);
 }
 
 // Pass 1: Footprint mask, perimeter walls, architectural room partitioning, and room records.
@@ -393,18 +524,22 @@ void interiorGenPassPartition(const RuleDatabase& db, InteriorPlan& plan) {
 
     const int w = plan.spec.width;
     const int d = plan.spec.depth;
-    const bool hasMask = (static_cast<int>(plan.spec.cellMask.size()) == w * d);
-
-    auto maskAt = [&](int x, int y) -> bool {
-        if (!interiorGenInBounds(x, y, w, d)) return false;
-        if (!hasMask) return true;
-        return plan.spec.cellMask[static_cast<size_t>(interiorGenIdx(x, y, w))] != 0;
-    };
+    const size_t cellTotal = static_cast<size_t>(w * d);
+    const bool wetEast = rng.below(2) == 0;  // kitchens and baths stack on the same side on every floor
 
     plan.levels.clear();
     plan.rooms.clear();
 
     for (int lv = 0; lv < plan.spec.storeys; ++lv) {
+        const std::vector<uint8_t>* mask = (plan.spec.cellMask.size() == cellTotal) ? &plan.spec.cellMask : nullptr;
+        if (static_cast<size_t>(lv) < plan.spec.levelMasks.size() &&
+            plan.spec.levelMasks[static_cast<size_t>(lv)].size() == cellTotal) {
+            mask = &plan.spec.levelMasks[static_cast<size_t>(lv)];
+        }
+        auto maskAt = [&](int x, int y) -> bool {
+            if (!interiorGenInBounds(x, y, w, d)) return false;
+            return mask == nullptr || (*mask)[static_cast<size_t>(interiorGenIdx(x, y, w))] != 0;
+        };
         LevelGrid grid;
         grid.level = lv;
         grid.width = w;
@@ -437,7 +572,7 @@ void interiorGenPassPartition(const RuleDatabase& db, InteriorPlan& plan) {
 
         const std::vector<std::string>& rlist = (lv == 0) ? groundList : upperList;
         std::vector<InteriorGenRect> rects;
-        interiorGenBuildLevelRects(pattern, rlist, ix0, iy0, ix1, iy1, rng, rects);
+        interiorGenBuildLevelRects(pattern, lv, rlist, ix0, iy0, ix1, iy1, wetEast, db.rules["roomTypes"], rng, rects);
 
         // Paint provisional room labels inside interior cells.
         std::vector<std::string> cellType(static_cast<size_t>(w * d));
@@ -663,7 +798,13 @@ void interiorGenPassOpenings(const RuleDatabase& db, InteriorPlan& plan) {
             if (interiorGenIsPrivateLeaf(rtA) && interiorGenIsPrivateLeaf(rtB)) cost += 80;
             if ((rtA == "kitchen" && rtB == "dining") || (rtA == "dining" && rtB == "kitchen")) cost -= 25;
             if ((rtA == "living" && rtB == "dining") || (rtA == "dining" && rtB == "living")) cost -= 20;
-            if ((rtA == "bathroom" && rtB == "master_bedroom") || (rtA == "master_bedroom" && rtB == "bathroom")) cost += 10;
+            // Nobody walks through a bedroom or a bath to get somewhere else, or enters a bath from a kitchen.
+            const auto quiet = [](const std::string& t) {
+                return t == "bathroom" || t == "bedroom" || t == "master_bedroom" || t == "guest_room" || t == "storage";
+            };
+            if (quiet(rtA) && quiet(rtB)) cost += 40;
+            if ((rtA == "bathroom" && rtB == "kitchen") || (rtA == "kitchen" && rtB == "bathroom")) cost += 30;
+            if ((rtA == "corridor" && rtB == "kitchen") || (rtA == "kitchen" && rtB == "corridor")) cost += 25;
             edges.push_back({a, b, cost});
         }
         std::sort(edges.begin(), edges.end(), [](const ScoredEdge& e1, const ScoredEdge& e2) {
@@ -706,7 +847,48 @@ void interiorGenPassOpenings(const RuleDatabase& db, InteriorPlan& plan) {
             return true;
         };
 
+        // Open plan: living, dining and kitchen join through a wide gap with no door leaf.
+        auto placeArchOnPair = [&](int a, int b) -> bool {
+            const auto it = edgeCands.find({a, b});
+            if (it == edgeCands.end() || it->second.empty()) return false;
+            const std::vector<InteriorGenWallCand>& list = it->second;
+            const bool toKitchen = plan.rooms[static_cast<size_t>(a)].roomType == "kitchen" ||
+                                   plan.rooms[static_cast<size_t>(b)].roomType == "kitchen";
+            const size_t n = std::min<size_t>(toKitchen ? 2 : 3, list.size() > 2 ? list.size() - 1 : list.size());
+            const size_t from = toKitchen ? 0 : (list.size() - n) / 2;  // a kitchen keeps its long wall free
+            for (size_t i = from; i < from + n; ++i) {
+                const InteriorGenWallCand& c = list[i];
+                if (i > from && std::abs(c.x - list[i - 1].x) + std::abs(c.y - list[i - 1].y) != 1) break;
+                grid.cells[static_cast<size_t>(interiorGenIdx(c.x, c.y, w))] = CellKind::Door;
+                OpeningRecord op;
+                op.level = lv;
+                op.x = c.x;
+                op.y = c.y;
+                op.isArch = true;
+                op.missingLeaf = true;
+                op.yawDeg = c.yawDeg;
+                op.defName = "Door";
+                op.roomA = a;
+                op.roomB = b;
+                const int opIdx = static_cast<int>(plan.openings.size());
+                plan.openings.push_back(op);
+                plan.rooms[static_cast<size_t>(a)].doorIndices.push_back(opIdx);
+                plan.rooms[static_cast<size_t>(b)].doorIndices.push_back(opIdx);
+            }
+            return true;
+        };
+
         std::set<std::pair<int, int>> bridged;
+        for (const ScoredEdge& e : edges) {
+            if (!interiorGenIsOpenPlan(plan.rooms[static_cast<size_t>(e.a)].roomType) ||
+                !interiorGenIsOpenPlan(plan.rooms[static_cast<size_t>(e.b)].roomType)) continue;
+            const int ra = findRoot(e.a);
+            const int rb = findRoot(e.b);
+            if (ra != rb && placeArchOnPair(e.a, e.b)) {
+                dsu[ra] = rb;
+                bridged.insert({e.a, e.b});
+            }
+        }
         for (const ScoredEdge& e : edges) {
             const int ra = findRoot(e.a);
             const int rb = findRoot(e.b);
@@ -717,19 +899,6 @@ void interiorGenPassOpenings(const RuleDatabase& db, InteriorPlan& plan) {
                 }
             }
         }
-        // Optional 1 logical loop door (e.g. kitchen<->dining or living<->dining).
-        for (const ScoredEdge& e : edges) {
-            if (bridged.count({e.a, e.b})) continue;
-            const std::string& rtA = plan.rooms[static_cast<size_t>(e.a)].roomType;
-            const std::string& rtB = plan.rooms[static_cast<size_t>(e.b)].roomType;
-            if ((rtA == "kitchen" && rtB == "dining") || (rtA == "dining" && rtB == "kitchen") ||
-                (rtA == "living" && rtB == "dining") || (rtA == "dining" && rtB == "living")) {
-                placeDoorOnPair(e.a, e.b);
-                bridged.insert({e.a, e.b});
-                break;
-            }
-        }
-
         // 2c. Exterior windows on OuterWalls (skipping party walls, corners, doors, T-junctions).
         const int dx4[4] = {0, 1, 0, -1};
         const int dy4[4] = {1, 0, -1, 0};
@@ -1011,7 +1180,7 @@ bool interiorGenRoomStillConnected(const LevelGrid& grid,
             const size_t gidx = static_cast<size_t>(interiorGenIdx(nx, ny, w));
             if (grid.roomIds[gidx] != room.id) continue;
             if (!interiorGenIsWalkableCell(grid.cells[gidx])) continue;
-            if (blocked[gidx] != 0) continue;
+            if (blocked[gidx] == 1) continue;
             vis[lidx] = 1;
             q.push({nx, ny});
         }
@@ -1124,6 +1293,7 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
 
             // Track tagged pieces placed in this room for chair/end-table/coffee-table attachment.
             std::map<std::string, std::vector<int>> taggedPieces;
+            std::vector<int> runPieces;
 
             // Helper to try committing a floor piece at (cx, cy, yaw).
             auto tryPlaceFloor = [&](const std::string& propId, const std::string& tag,
@@ -1191,11 +1361,30 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                     // Chairs/stools/armchairs must have a free, reachable adjacent access cell,
                     // which we promote to their verified interaction spot so no later piece can box them in!
                     int bestAx = -1, bestAy = -1;
-                    for (int dy = 0; dy < rd && bestAx < 0; ++dy) {
-                        for (int dx = 0; dx < rw && bestAx < 0; ++dx) {
+                    // First choice is a cell that is not itself a place at the table, so four chairs fit round one.
+                    const auto besideTable = [&](int ax, int ay) {
+                        const auto tables = taggedPieces.find("dining_table");
+                        if (tables == taggedPieces.end()) return false;
+                        for (int pid : tables->second) {
+                            const PlacedPiece& tb = plan.pieces[static_cast<size_t>(pid)];
+                            const bool inX = ax >= tb.cellX && ax < tb.cellX + tb.footprintW;
+                            const bool inY = ay >= tb.cellY && ay < tb.cellY + tb.footprintD;
+                            if ((inX && (ay == tb.cellY - 1 || ay == tb.cellY + tb.footprintD)) ||
+                                (inY && (ax == tb.cellX - 1 || ax == tb.cellX + tb.footprintW))) {
+                                return true;
+                            }
+                        }
+                        return false;
+                    };
+                    for (int slot = 0; slot < rw * rd * 2 && bestAx < 0; ++slot) {
+                        const bool anyCell = slot >= rw * rd;
+                        const int dx = (slot % (rw * rd)) % rw;
+                        const int dy = (slot % (rw * rd)) / rw;
+                        {
                             for (int k = 0; k < 4; ++k) {
                                 const int ax = cx + dx + dx4[k];
                                 const int ay = cy + dy + dy4[k];
+                                if (!anyCell && besideTable(ax, ay)) continue;
                                 if (!interiorGenInBounds(ax, ay, w, d)) continue;
                                 const size_t aidx = static_cast<size_t>(interiorGenIdx(ax, ay, w));
                                 if (grid.roomIds[aidx] != room.id || grid.cells[aidx] != CellKind::Floor || solidOcc[aidx]) {
@@ -1234,7 +1423,10 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                     return false;
                 }
 
-                // Commit piece!
+                // Commit piece! Light chairs are kept clear of other furniture but people can still step past them.
+                if (propId == "DiningChair" || propId == "Stool" || propId == "BarStool") {
+                    solidOcc[static_cast<size_t>(interiorGenIdx(cx, cy, w))] = 2;
+                }
                 if (hasInter) {
                     interactKeepout[static_cast<size_t>(interiorGenIdx(ix, iy, w))] = 1;
                     mustReach.push_back({ix, iy});
@@ -1409,6 +1601,23 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                             }
                         }
                     }
+                    const std::string above = fr.value("above", std::string(""));
+                    if (!above.empty()) {  // mirror over the basin, cabinets over the counters
+                        std::vector<WallSlot> over;
+                        const auto it = taggedPieces.find(above);
+                        if (it != taggedPieces.end()) {
+                            for (int pid : it->second) {
+                                const PlacedPiece& tp = plan.pieces[static_cast<size_t>(pid)];
+                                for (const WallSlot& sl : slots) {
+                                    if (sl.fx >= tp.cellX && sl.fx < tp.cellX + tp.footprintW && sl.fy >= tp.cellY &&
+                                        sl.fy < tp.cellY + tp.footprintD && sl.yaw == static_cast<int>(tp.yawDeg)) {
+                                        over.push_back(sl);
+                                    }
+                                }
+                            }
+                        }
+                        slots = std::move(over);
+                    }
                     // Shuffle deterministically
                     for (size_t i = slots.size(); i > 1; --i) {
                         const size_t j = static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(i)));
@@ -1438,6 +1647,7 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                         else if (propId == "Curtains") mountZ = 1.05f;
                         else if (propId == "TH_P_Banner") mountZ = 0.80f;
                         else if (propId == "Chalkboard" || propId == "TH_P_NoticeBoard") mountZ = 1.25f;
+                        else if (propId == "KitchenWallCabinet") mountZ = 1.45f;
                         p.position = {sl.px, sl.py, static_cast<float>(lv) * storeyH + mountZ};
                         const float smz = pDef["sizeM"][2].get<float>();
                         p.sizeM = (sl.yaw == 90 || sl.yaw == 270)
@@ -1602,10 +1812,21 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                         {room.minX, room.minY, 180},
                         {room.maxX - pw + 1, room.minY, 180}
                     }};
-                    const int rotOff = interiorGenRoll(rng, 4);
+                    int rotOff = interiorGenRoll(rng, 4);
+                    if (pDef.value("category", std::string("")) == "bath" && !mustReach.empty()) {
+                        // The shower goes in the corner farthest from the door, so the door side stays open.
+                        std::stable_sort(corners.begin(), corners.end(), [&](const auto& a, const auto& b) {
+                            const auto far = [&](const auto& c) {
+                                return std::abs(std::get<0>(c) - mustReach[0].first) + std::abs(std::get<1>(c) - mustReach[0].second);
+                            };
+                            return far(a) > far(b);
+                        });
+                        rotOff = 0;
+                    }
                     for (int i = 0; i < 4 && placedCount < targetCount; ++i) {
                         const auto [cx, cy, yaw] = corners[static_cast<size_t>((i + rotOff) % 4)];
                         if (tryPlaceFloor(propId, tag, cx, cy, yaw)) {
+                            if (fr.value("run", false)) runPieces.push_back(plan.pieces.back().id);
                             ++placedCount;
                         }
                     }
@@ -1647,6 +1868,33 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                         grid.cells[static_cast<size_t>(interiorGenIdx(room.maxX + 1, y, w))] == CellKind::Window) sc -= 12;
                     wcands.push_back({cx, y, 270, sc});
                 }
+                // A worktop run: each unit wants to touch the last one, in line or round a corner.
+                const bool run = fr.value("run", false);
+                if (run) {
+                    for (WallCand& wc : wcands) {
+                        int rw = 1, rd = 1;
+                        interiorGenRotateFootprint(pw, pd, wc.yaw, rw, rd);
+                        if (runPieces.empty()) {
+                            const bool atEnd = wc.x == room.minX || wc.y == room.minY || wc.x + rw - 1 == room.maxX ||
+                                               wc.y + rd - 1 == room.maxY;
+                            const bool alongX = wc.yaw == 0 || wc.yaw == 180;
+                            const bool corner = alongX ? (wc.x == room.minX || wc.x + rw - 1 == room.maxX)
+                                                       : (wc.y == room.minY || wc.y + rd - 1 == room.maxY);
+                            wc.score += (atEnd && corner) ? 30 : 0;
+                            continue;
+                        }
+                        int bond = 0;
+                        for (int pid : runPieces) {
+                            const PlacedPiece& rp = plan.pieces[static_cast<size_t>(pid)];
+                            const int gapX = std::max(rp.cellX - (wc.x + rw), wc.x - (rp.cellX + rp.footprintW));
+                            const int gapY = std::max(rp.cellY - (wc.y + rd), wc.y - (rp.cellY + rp.footprintD));
+                            const bool sameWall = static_cast<int>(rp.yawDeg) == wc.yaw;
+                            if (std::max(gapX, gapY) == 0 && std::min(gapX, gapY) < 0) bond = std::max(bond, sameWall ? 60 : 40);
+                            else if (gapX <= 1 && gapY <= 1 && !sameWall) bond = std::max(bond, 30);
+                        }
+                        wc.score += bond;
+                    }
+                }
                 // Deterministic shuffle within same score tier
                 for (size_t i = wcands.size(); i > 1; --i) {
                     const size_t j = static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(i)));
@@ -1658,6 +1906,7 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
                 for (const WallCand& wc : wcands) {
                     if (placedCount >= targetCount) break;
                     if (tryPlaceFloor(propId, tag, wc.x, wc.y, wc.yaw)) {
+                        if (run) runPieces.push_back(plan.pieces.back().id);
                         ++placedCount;
                     }
                 }
@@ -1711,6 +1960,62 @@ void interiorGenPassFurniture(const RuleDatabase& db, InteriorPlan& plan) {
     }
 }
 
+float interiorGenDamageAt(const InteriorPlan& plan, const std::vector<uint8_t>& mask, int lv, int x, int y) {
+    const size_t area = static_cast<size_t>(plan.spec.width) * static_cast<size_t>(plan.spec.depth);
+    const size_t i = static_cast<size_t>(lv) * area + static_cast<size_t>(interiorGenIdx(x, y, plan.spec.width));
+    return i < mask.size() ? static_cast<float>(mask[i]) : 0.0f;
+}
+
+// Ruins hand-off: opens breaches where the ruin says an outer wall is gone and notes rooms with no roof.
+void interiorGenPassDamage(InteriorPlan& plan) {
+    if (plan.spec.wallDamage.empty() && plan.spec.roofOpen.empty()) return;
+    const int w = plan.spec.width;
+    const int d = plan.spec.depth;
+    for (LevelGrid& grid : plan.levels) {
+        for (int y = 0; y < d; ++y) {
+            for (int x = 0; x < w; ++x) {
+                CellKind& c = grid.cells[static_cast<size_t>(interiorGenIdx(x, y, w))];
+                const bool wall = c == CellKind::OuterWall || c == CellKind::InnerWall || c == CellKind::Window;
+                if (wall && interiorGenDamageAt(plan, plan.spec.wallDamage, grid.level, x, y) >= 160.0f) c = CellKind::Breach;
+            }
+        }
+    }
+    plan.openings.erase(std::remove_if(plan.openings.begin(), plan.openings.end(), [&](const OpeningRecord& op) {
+        return op.isWindow && plan.levels[static_cast<size_t>(op.level)].cells[static_cast<size_t>(interiorGenIdx(op.x, op.y, w))] == CellKind::Breach;
+    }), plan.openings.end());
+    for (RoomRecord& r : plan.rooms) {
+        r.doorIndices.clear();
+        const LevelGrid& grid = plan.levels[static_cast<size_t>(r.level)];
+        int open = 0;
+        for (int y = r.minY; y <= r.maxY; ++y) {
+            for (int x = r.minX; x <= r.maxX; ++x) {
+                if (grid.roomIds[static_cast<size_t>(interiorGenIdx(x, y, w))] == r.id &&
+                    interiorGenDamageAt(plan, plan.spec.roofOpen, r.level, x, y) > 0.0f) ++open;
+            }
+        }
+        r.openToSky = r.cellCount > 0 ? static_cast<float>(open) / static_cast<float>(r.cellCount) : 0.0f;
+    }
+    for (size_t i = 0; i < plan.openings.size(); ++i) {  // removing windows moved the indices
+        const OpeningRecord& op = plan.openings[i];
+        if (op.isWindow) continue;
+        if (op.roomA >= 0) plan.rooms[static_cast<size_t>(op.roomA)].doorIndices.push_back(static_cast<int>(i));
+        if (op.roomB >= 0) plan.rooms[static_cast<size_t>(op.roomB)].doorIndices.push_back(static_cast<int>(i));
+    }
+}
+
+// How exposed a cell is: 1 beside a breach or under open sky, 0 inside whole walls.
+bool interiorGenExposed(const InteriorPlan& plan, int lv, int x, int y) {
+    if (interiorGenDamageAt(plan, plan.spec.roofOpen, lv, x, y) > 0.0f) return true;
+    const LevelGrid& grid = plan.levels[static_cast<size_t>(lv)];
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            if (interiorGenInBounds(x + dx, y + dy, grid.width, grid.depth) &&
+                grid.cells[static_cast<size_t>(interiorGenIdx(x + dx, y + dy, grid.width))] == CellKind::Breach) return true;
+        }
+    }
+    return false;
+}
+
 // Pass 5: Tabletop clutter (strictly supported on tables/desks/counters) & real stored items in storage slots.
 void interiorGenPassClutterAndStock(const RuleDatabase& db, InteriorPlan& plan) {
     colony::Rng rng(colony::splitMix64(plan.spec.seed ^ kInteriorGenSaltClutter));
@@ -1728,6 +2033,7 @@ void interiorGenPassClutterAndStock(const RuleDatabase& db, InteriorPlan& plan) 
     }
 
     const size_t initialPieceCount = plan.pieces.size();
+    plan.pieces.reserve(initialPieceCount * 4 + 16);  // `host` below must stay valid while clutter is appended
     for (size_t i = 0; i < initialPieceCount; ++i) {
         PlacedPiece& host = plan.pieces[i];
         if (host.roomId < 0 || host.roomId >= static_cast<int>(plan.rooms.size())) continue;
@@ -1861,9 +2167,17 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
 
     // 6b. Damage, yaw jitter, and looted stripping (never strip stairs, columns, or ceiling lights needed for structure).
     std::set<int> removedIds;
-    if (keepChance < 0.999f) {
+    const bool damaged = !plan.spec.wallDamage.empty() || !plan.spec.roofOpen.empty();
+    if (keepChance < 0.999f || damaged) {
         for (const PlacedPiece& p : plan.pieces) {
-            if (p.category == "access" || p.category == "structure" || p.mount == MountMode::Ceiling) continue;
+            if (p.category == "access" || p.category == "structure") continue;
+            // Furniture beside a breach or under a fallen roof is mostly crushed or gone; lamps there always are.
+            if (damaged && interiorGenExposed(plan, p.level, p.cellX, p.cellY) &&
+                (p.mount == MountMode::Ceiling || p.mount == MountMode::Wall || rng.unit() < 0.65f)) {
+                removedIds.insert(p.id);
+                continue;
+            }
+            if (p.mount == MountMode::Ceiling) continue;
             if (p.mount == MountMode::Tabletop && removedIds.count(p.supportPieceId)) {
                 removedIds.insert(p.id);
                 continue;
@@ -1913,6 +2227,31 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
         }
     }
 
+    // 6b2. The state must read at a glance: drawers pulled out, chairs and lamps on their sides.
+    const float ransackChance = st.value("ransackChance", 0.0f);
+    const float toppleChance = st.value("toppleChance", 0.0f);
+    if (ransackChance > 0.0f || toppleChance > 0.0f) {
+        std::set<int> hosts;
+        for (const PlacedPiece& p : plan.pieces) {
+            if (p.supportPieceId >= 0) hosts.insert(p.supportPieceId);
+        }
+        for (PlacedPiece& p : plan.pieces) {
+            if (p.mount != MountMode::Floor && p.category != "wall_storage") continue;
+            const Json& pd = db.props["props"][p.propId];
+            if (pd.value("storageSlots", 0) > 0 || p.category == "wall_storage") {
+                p.ransacked = rng.unit() < ransackChance;
+                if (p.ransacked) p.storedItems.clear();
+            }
+            const bool light1 = p.category == "seating" || p.category == "lighting" || p.category == "decor" ||
+                                p.propId == "EndTable" || p.propId == "ShelfSmall" || p.propId == "CoffeeTable";
+            if (light1 && p.mount == MountMode::Floor && p.footprintW * p.footprintD <= 2 && hosts.count(p.id) == 0 &&
+                rng.unit() < toppleChance) {
+                p.toppled = true;
+                p.tiltDeg = (rng.below(2) == 0) ? 90.0f : -90.0f;
+            }
+        }
+    }
+
     // 6c. Filth piles, ruin debris clutter, and Megascans wear decals per room.
     const int w = plan.spec.width;
     const int d = plan.spec.depth;
@@ -1924,6 +2263,12 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
         wallDecalIds.push_back("graffiti_02");
     }
     const std::array<std::string, 3> ruinPropIds = {"Clutter_TrashBag", "Clutter_Rubble", "Clutter_BrokenTiles"};
+    const std::array<std::string, 5> looseIds = {"Clutter_BooksStack", "Clutter_PaperFiles", "Clutter_Bottles",
+                                                 "Clutter_DishSet", "Clutter_PlasticCrate"};
+    const std::array<std::string, 3> plantIds = {"Clutter_CreepingVine", "Clutter_FernSprout", "Clutter_IvyMat"};
+    const int loosePerRoom = st.value("looseItemsPerRoom", 0);
+    const int plantsPerRoom = st.value("plantsPerRoom", 0);
+    const int leavesPerRoom = st.value("leavesPerRoom", 0);
 
     for (const RoomRecord& room : plan.rooms) {
         const LevelGrid& grid = plan.levels[static_cast<size_t>(room.level)];
@@ -1954,10 +2299,8 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
             plan.filth.push_back(std::move(fr));
         }
 
-        // Ruin standable floor debris (never blocks movement or doors!)
-        for (int dbIdx = 0; dbIdx < debrisPerRoom; ++dbIdx) {
-            const auto pt = roomCells[static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(roomCells.size())))];
-            const std::string& rpid = ruinPropIds[static_cast<size_t>(interiorGenRoll(rng, 3))];
+        // Standable floor clutter: debris, looters' leavings, plants and leaves (never blocks movement or doors).
+        const auto scatter = [&](const std::string& rpid, int x, int y, const char* category, float shrink) {
             const Json& rDef = db.props["props"][rpid];
             PlacedPiece dp;
             dp.id = static_cast<int>(plan.pieces.size());
@@ -1966,18 +2309,14 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
             dp.propId = rpid;
             dp.defName = rDef.value("defName", rpid);
             dp.source = rDef.value("source", std::string("megascans_model"));
-            dp.category = "ruin_clutter";
+            dp.category = category;
             dp.mount = MountMode::Floor;
             dp.passability = "Standable";
-            dp.cellX = pt.first;
-            dp.cellY = pt.second;
-            dp.footprintW = 1;
-            dp.footprintD = 1;
-            dp.position = {static_cast<float>(pt.first) + rng.range(0.25f, 0.75f),
-                           static_cast<float>(pt.second) + rng.range(0.25f, 0.75f),
+            dp.cellX = x;
+            dp.cellY = y;
+            dp.position = {static_cast<float>(x) + rng.range(0.25f, 0.75f), static_cast<float>(y) + rng.range(0.25f, 0.75f),
                            static_cast<float>(room.level) * storeyH};
-            dp.sizeM = {rDef["sizeM"][0].get<float>() * 0.65f,
-                        rDef["sizeM"][1].get<float>() * 0.65f,
+            dp.sizeM = {rDef["sizeM"][0].get<float>() * shrink, rDef["sizeM"][1].get<float>() * shrink,
                         rDef["sizeM"][2].get<float>()};
             dp.yawDeg = rng.range(0.0f, 360.0f);
             dp.maxHp = rDef["stats"].value("maxHitPoints", 20);
@@ -1986,6 +2325,44 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
             const auto& col = rDef["preview"]["color"];
             dp.tint = {col[0].get<float>(), col[1].get<float>(), col[2].get<float>()};
             plan.pieces.push_back(std::move(dp));
+        };
+        const auto anyCell = [&]() {
+            return roomCells[static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(roomCells.size())))];
+        };
+        // Cells where damp, light and seeds get in: by windows, outer doors, breaches and under open roof.
+        std::vector<std::pair<int, int>> damp;
+        for (const auto& c : roomCells) {
+            bool by = interiorGenExposed(plan, room.level, c.first, c.second);
+            for (int k = 0; k < 4 && !by; ++k) {
+                const int nx = c.first + (k == 0 ? 1 : k == 1 ? -1 : 0);
+                const int ny = c.second + (k == 2 ? 1 : k == 3 ? -1 : 0);
+                by = interiorGenInBounds(nx, ny, w, d) &&
+                     grid.cells[static_cast<size_t>(interiorGenIdx(nx, ny, w))] == CellKind::Window;
+            }
+            if (by) damp.push_back(c);
+        }
+        for (int i = 0; i < debrisPerRoom; ++i) {
+            const auto pt = anyCell();
+            scatter(ruinPropIds[static_cast<size_t>(interiorGenRoll(rng, 3))], pt.first, pt.second, "ruin_clutter", 0.65f);
+        }
+        for (int i = 0; i < loosePerRoom; ++i) {
+            const auto pt = anyCell();
+            scatter(looseIds[static_cast<size_t>(interiorGenRoll(rng, 5))], pt.first, pt.second, "ruin_clutter", 1.0f);
+        }
+        for (int i = 0; i < plantsPerRoom && !damp.empty(); ++i) {
+            const auto pt = damp[static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(damp.size())))];
+            scatter(plantIds[static_cast<size_t>(interiorGenRoll(rng, 3))], pt.first, pt.second, "ruin_clutter", rng.range(0.6f, 1.0f));
+        }
+        for (int i = 0; i < leavesPerRoom && !damp.empty(); ++i) {
+            const auto pt = damp[static_cast<size_t>(interiorGenRoll(rng, static_cast<int>(damp.size())))];
+            scatter("Clutter_LeafDrift", pt.first, pt.second, "ruin_clutter", 1.0f);
+        }
+        if (damaged) {  // broken masonry fans in from every breach and lies under fallen roof
+            for (const auto& c : damp) {
+                if (interiorGenExposed(plan, room.level, c.first, c.second) && rng.unit() < 0.45f) {
+                    scatter("Clutter_Rubble", c.first, c.second, "ruin_clutter", rng.range(0.6f, 1.05f));
+                }
+            }
         }
 
         // Wear decals
@@ -2091,6 +2468,74 @@ void interiorGenPassStateAndStats(const RuleDatabase& db, InteriorPlan& plan) {
         room.stats.impressivenessStage = interiorGenImpressivenessStage(room.stats.impressiveness);
     }
     (void)d;
+}
+
+// Wall-backed furniture and everything hung on a wall is drawn against the plaster, not at the cell edge.
+void interiorGenPassWallFit(const RuleDatabase& db, InteriorPlan& plan) {
+    const float gap = 0.5f - db.rules["grid"].value("wallThicknessM", 0.25f) * 0.5f;
+    for (PlacedPiece& p : plan.pieces) {
+        const Json& pd = db.props["props"][p.propId];
+        const bool hung = p.mount == MountMode::Wall;
+        if (!hung && (p.mount != MountMode::Floor || !pd.value("wallHug", false) || p.toppled)) continue;
+        const LevelGrid& grid = plan.levels[static_cast<size_t>(p.level)];
+        const int q = ((static_cast<int>(std::lround(p.yawDeg / 90.0f)) % 4) + 4) % 4;
+        const int bx = (q == 1) ? -1 : (q == 3) ? 1 : 0;  // the way the back faces
+        const int by = (q == 0) ? 1 : (q == 2) ? -1 : 0;
+        bool walled = true;
+        for (int dy = 0; dy < p.footprintD && walled; ++dy) {
+            for (int dx = 0; dx < p.footprintW && walled; ++dx) {
+                if ((bx > 0 && dx + 1 < p.footprintW) || (bx < 0 && dx > 0) || (by > 0 && dy + 1 < p.footprintD) ||
+                    (by < 0 && dy > 0)) continue;
+                const int x = p.cellX + dx + bx;
+                const int y = p.cellY + dy + by;
+                const CellKind c = interiorGenInBounds(x, y, grid.width, grid.depth)
+                                       ? grid.cells[static_cast<size_t>(interiorGenIdx(x, y, grid.width))]
+                                       : CellKind::Outside;
+                walled = c == CellKind::OuterWall || c == CellKind::InnerWall || c == CellKind::Window;
+            }
+        }
+        if (!walled) continue;
+        const float spare = hung ? 0.0f
+                                 : 0.5f * (bx != 0 ? static_cast<float>(p.footprintW) - p.sizeM.x
+                                                   : static_cast<float>(p.footprintD) - p.sizeM.y);
+        p.drawOffset = {static_cast<float>(bx) * (gap + spare), static_cast<float>(by) * (gap + spare), 0.0f};
+    }
+}
+
+// Pass 7: one light point per lamp, with the room's colour and enough lumens for its floor area.
+void interiorGenPassLights(const RuleDatabase& db, InteriorPlan& plan) {
+    colony::Rng rng(colony::splitMix64(plan.spec.seed ^ kInteriorGenSaltLights));
+    const float litChance = db.rules["states"][stateName(plan.spec.state)].value("litChance", 1.0f);
+    const float storeyH = db.rules["grid"].value("storeyHeightM", 3.0f);
+    std::vector<float> ceilingLamps(plan.rooms.size(), 0.0f);
+    for (const PlacedPiece& p : plan.pieces) {
+        if (p.mount == MountMode::Ceiling && p.category == "lighting") ceilingLamps[static_cast<size_t>(p.roomId)] += 1.0f;
+    }
+    for (const PlacedPiece& p : plan.pieces) {
+        const Json& pd = db.props["props"][p.propId];
+        if (!pd.contains("light") || p.roomId < 0) continue;
+        const RoomRecord& room = plan.rooms[static_cast<size_t>(p.roomId)];
+        const Json& rt = db.rules["roomTypes"][room.roomType];
+        LightPoint l;
+        l.level = p.level;
+        l.roomId = p.roomId;
+        l.pieceId = p.id;
+        l.radiusM = pd["light"].value("radiusM", 6.0f);
+        l.kelvin = pd["light"].value("kelvin", 3000);
+        const float base = static_cast<float>(p.level) * storeyH;
+        const float top = p.mount == MountMode::Ceiling ? p.position.z - 0.06f : p.position.z + p.sizeM.z * 0.9f;
+        l.position = {p.position.x, p.position.y, interiorGenClampF(top, base + 0.2f, base + storeyH - 0.15f)};
+        l.lumens = 450.0f;
+        if (p.mount == MountMode::Ceiling) {
+            const Json light = rt.value("light", Json::object());
+            l.kelvin = light.value("kelvin", l.kelvin);
+            l.lumens = interiorGenClampF(light.value("lumensPerM2", 180.0f) * static_cast<float>(room.cellCount) /
+                                             std::max(1.0f, ceilingLamps[static_cast<size_t>(p.roomId)]), 400.0f, 6000.0f);
+        }
+        l.lit = !p.toppled && rng.unit() < litChance;
+        l.flicker = l.lit && litChance < 1.0f;
+        plan.lights.push_back(l);
+    }
 }
 
 }  // namespace
@@ -2269,6 +2714,60 @@ bool footprintFromThalassaPlot(const RuleDatabase& db, const std::string& plotId
     return true;
 }
 
+std::vector<WingSpec> splitIntoWings(const FootprintSpec& whole, int maxW, int maxD) {
+    std::vector<WingSpec> out;
+    maxW = std::max(8, maxW);
+    maxD = std::max(8, maxD);
+    // Neighbouring wings share one wall line, so n wings cover n * size - (n - 1) cells.
+    const auto cut = [](int total, int most) {
+        const int n = std::max(1, (total - 1 + most - 2) / (most - 1));
+        std::vector<int> at(1, 0);
+        for (int i = 1; i <= n; ++i) at.push_back((total - 1) * i / n);
+        return at;
+    };
+    const std::vector<int> xs = cut(whole.width, maxW);
+    const std::vector<int> ys = cut(whole.depth, maxD);
+    const size_t area = static_cast<size_t>(whole.width) * static_cast<size_t>(whole.depth);
+    const uint64_t base = interiorGenHashString(whole.seed, whole.plotId);
+    for (size_t j = 0; j + 1 < ys.size(); ++j) {
+        for (size_t i = 0; i + 1 < xs.size(); ++i) {
+            WingSpec wing;
+            wing.offsetX = xs[i];
+            wing.offsetY = ys[j];
+            wing.spec = whole;
+            wing.spec.width = xs[i + 1] - xs[i] + 1;
+            wing.spec.depth = ys[j + 1] - ys[j] + 1;
+            wing.spec.seed = colony::splitMix64(base ^ (0x9E37ULL * (j * 64 + i + 1)));
+            wing.spec.plotId = whole.plotId + "#" + std::to_string(i) + "_" + std::to_string(j);
+            wing.spec.partyLeft = whole.partyLeft || i > 0;
+            wing.spec.partyRight = whole.partyRight || i + 2 < xs.size();
+            wing.spec.partyBack = whole.partyBack || j + 2 < ys.size();
+            const auto crop = [&](const std::vector<uint8_t>& src, size_t level) {
+                std::vector<uint8_t> dst;
+                if (src.size() < (level + 1) * area) return dst;
+                for (int y = 0; y < wing.spec.depth; ++y) {
+                    for (int x = 0; x < wing.spec.width; ++x) {
+                        dst.push_back(src[level * area + static_cast<size_t>((y + ys[j]) * whole.width + x + xs[i])]);
+                    }
+                }
+                return dst;
+            };
+            wing.spec.cellMask = crop(whole.cellMask, 0);
+            for (std::vector<uint8_t>& m : wing.spec.levelMasks) m = crop(m, 0);
+            wing.spec.wallDamage.clear();
+            wing.spec.roofOpen.clear();
+            for (int lv = 0; lv < whole.storeys; ++lv) {
+                const std::vector<uint8_t> a = crop(whole.wallDamage, static_cast<size_t>(lv));
+                const std::vector<uint8_t> b = crop(whole.roofOpen, static_cast<size_t>(lv));
+                wing.spec.wallDamage.insert(wing.spec.wallDamage.end(), a.begin(), a.end());
+                wing.spec.roofOpen.insert(wing.spec.roofOpen.end(), b.begin(), b.end());
+            }
+            out.push_back(std::move(wing));
+        }
+    }
+    return out;
+}
+
 InteriorPlan generateInterior(const RuleDatabase& db, const FootprintSpec& inputSpec) {
     InteriorPlan plan;
     if (!db.loaded) {
@@ -2291,10 +2790,13 @@ InteriorPlan generateInterior(const RuleDatabase& db, const FootprintSpec& input
 
     interiorGenPassPartition(db, plan);
     interiorGenPassOpenings(db, plan);
+    interiorGenPassDamage(plan);
     interiorGenPassSurfaces(db, plan);
     interiorGenPassFurniture(db, plan);
     interiorGenPassClutterAndStock(db, plan);
     interiorGenPassStateAndStats(db, plan);
+    interiorGenPassWallFit(db, plan);
+    interiorGenPassLights(db, plan);
 
     plan.valid = !plan.rooms.empty();
     return plan;
@@ -2302,7 +2804,7 @@ InteriorPlan generateInterior(const RuleDatabase& db, const FootprintSpec& input
 
 Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
     Json root;
-    root["version"] = 1;
+    root["version"] = 2;
     root["valid"] = plan.valid;
     root["spec"] = {
         {"seed", plan.spec.seed},
@@ -2335,6 +2837,7 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
                     case CellKind::Window: row.push_back('W'); break;
                     case CellKind::Floor: row.push_back('.'); break;
                     case CellKind::Stair: row.push_back('S'); break;
+                    case CellKind::Breach: row.push_back('X'); break;
                 }
             }
             rows.push_back(row);
@@ -2356,6 +2859,7 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
             {"rimworldRole", r.rimworldRole},
             {"bounds", {r.minX, r.minY, r.maxX, r.maxY}},
             {"cellCount", r.cellCount},
+            {"openToSky", r.openToSky},
             {"floorDef", r.floorDef},
             {"floorSurface", {
                 {"pool", r.floorSurface.poolId},
@@ -2395,6 +2899,7 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
             {"isWindow", op.isWindow},
             {"isExterior", op.isExterior},
             {"missingLeaf", op.missingLeaf},
+            {"isArch", op.isArch},
             {"yawDeg", op.yawDeg},
             {"defName", op.defName},
             {"roomA", op.roomA},
@@ -2440,6 +2945,7 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
             {"cell", {p.cellX, p.cellY}},
             {"footprint", {p.footprintW, p.footprintD}},
             {"position", {p.position.x, p.position.y, p.position.z}},
+            {"drawOffset", {p.drawOffset.x, p.drawOffset.y, p.drawOffset.z}},
             {"sizeM", {p.sizeM.x, p.sizeM.y, p.sizeM.z}},
             {"yawDeg", p.yawDeg},
             {"shape", previewShape},
@@ -2448,6 +2954,9 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
             {"grime", p.grime},
             {"tint", {p.tint.x, p.tint.y, p.tint.z}},
             {"supportPieceId", p.supportPieceId},
+            {"toppled", p.toppled},
+            {"ransacked", p.ransacked},
+            {"tiltDeg", p.tiltDeg},
             {"storedItems", std::move(storedArr)}
         };
         if (p.hasInteract) {
@@ -2486,6 +2995,22 @@ Json toJson(const InteriorPlan& plan, const RuleDatabase& db) {
         });
     }
     root["wearDecals"] = std::move(decalArr);
+
+    Json lightArr = Json::array();
+    for (const LightPoint& l : plan.lights) {
+        lightArr.push_back({
+            {"level", l.level},
+            {"roomId", l.roomId},
+            {"pieceId", l.pieceId},
+            {"position", {l.position.x, l.position.y, l.position.z}},
+            {"kelvin", l.kelvin},
+            {"lumens", l.lumens},
+            {"radiusM", l.radiusM},
+            {"lit", l.lit},
+            {"flicker", l.flicker}
+        });
+    }
+    root["lights"] = std::move(lightArr);
 
     return root;
 }

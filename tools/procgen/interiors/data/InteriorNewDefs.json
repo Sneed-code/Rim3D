@@ -109,5 +109,58 @@
       "wallMounted": true,
       "solid": false
     }
+  },
+  {
+    "defName": "KitchenCounter",
+    "parent": "TableBase",
+    "label": "kitchen counter",
+    "source": "RimWorld Table1x2 baseline halved (1x1, 14 stuff, 90 HP)",
+    "size": [
+      1,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 14,
+    "fillPercent": 0.5,
+    "designationCategory": "Furniture",
+    "passability": "PassThroughOnly",
+    "stats": {
+      "maxHitPoints": 90,
+      "workToBuild": 540.0,
+      "beauty": 1,
+      "flammability": 1.0
+    },
+    "building": {
+      "isTable": true
+    }
+  },
+  {
+    "defName": "KitchenWallCabinet",
+    "parent": "TableBase",
+    "label": "wall cabinet",
+    "source": "cosmetic wall fitting, RimWorld ShelfSmall cost halved",
+    "size": [
+      1,
+      1
+    ],
+    "stuffCategories": [
+      "Metallic",
+      "Woody",
+      "Stony"
+    ],
+    "costStuffCount": 10,
+    "fillPercent": 0.0,
+    "designationCategory": "Furniture",
+    "passability": "Standable",
+    "stats": {
+      "maxHitPoints": 40,
+      "workToBuild": 400.0,
+      "beauty": 1,
+      "flammability": 1.0
+    }
   }
 ]

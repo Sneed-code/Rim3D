@@ -164,15 +164,18 @@ def colonise(rnd, start, points, step, reach, kill, first_dir=(0, 0, 1), max_ite
         pts = keep
         if not pull:
             break
+        before = len(nodes)
         for i, dirs in pull.items():
             d = sum(dirs, Vector()) / len(dirs)
             prev = (nodes[i] - nodes[parent[i]]).normalized() if parent[i] >= 0 else Vector(first_dir)
             d = (d + prev * 0.45 + Vector((0, 0, tropism)) + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * 0.18).normalized()
             q = nodes[i] + d * step
-            if any((q - nodes[c]).length < step * 0.35 for c in range(max(0, len(nodes) - 40), len(nodes))):
+            if kd.find(q)[2] < step * 0.45:
                 continue
             nodes.append(q)
             parent.append(i)
+        if len(nodes) == before:
+            break
     return nodes, parent
 
 
@@ -188,8 +191,8 @@ def limb_meshes(b, nodes, parent, r_tip, r_base, trunk_n, mat, seg_big=12, power
         load[i] = r_tip ** power if not kids[i] else sum(load[k] for k in kids[i]) + 0.02 * r_tip ** power
     rad = load ** (1 / power)
     if r_base:
-        scale = min(1.0, r_base / max(rad[trunk_n - 1], 1e-6))
-        rad = r_tip + (rad - r_tip) * scale
+        scale = r_base / max(rad[trunk_n - 1], 1e-6)
+        rad = r_tip + (rad - r_tip) * scale if scale < 1 else rad * (1 + (scale - 1) * (rad / rad[trunk_n - 1]) ** 0.5)
     tips = [i for i in range(n) if not kids[i]]
     done = set()
     order = sorted(range(trunk_n - 1, n), key=lambda i: -rad[i])
@@ -244,25 +247,17 @@ def crown_points(rnd, centre, rx, rz, count, pads, flat=0.35, shell=0.55):
     return out
 
 
-def add_leaves(b, rnd, nodes, parent, tips, centre, protos, scale, per_tip, spread, up=0.55):
-    """Twigs at the tips, pointing out and up, plus a few further back along each tip branch."""
+def add_leaves(b, rnd, nodes, parent, rad, thin, centre, protos, scale, count, spread, up=0.55):
+    """Twigs along every thin branch, pointing out and up. count = twigs in the whole crown."""
     c = Vector(centre)
+    spots = [i for i in range(len(nodes)) if rad[i] < thin and parent[i] >= 0]
     groups = [[] for _ in protos]
-    for t in tips:
-        chain, cur = [t], t
-        for _ in range(3):
-            if parent[cur] < 0:
-                break
-            cur = parent[cur]
-            chain.append(cur)
-        for k in range(per_tip):
-            i = chain[min(len(chain) - 1, int(rnd.random() ** 1.6 * len(chain)))]
-            p = nodes[i]
-            out = (p - c).normalized()
-            d = out * rnd.uniform(0.3, 1.0) + Vector((0, 0, up)) + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * 0.75
-            q = p + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * spread
-            g = rnd.randrange(len(protos))
-            groups[g].append(frame_matrix(q, d, rnd.uniform(0, 6.28), scale * rnd.uniform(0.7, 1.25)))
+    for _ in range(count if spots else 0):
+        p = nodes[spots[rnd.randrange(len(spots))]]
+        out = (p - c).normalized()
+        d = out * rnd.uniform(0.3, 1.0) + Vector((0, 0, up)) + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * 0.75
+        q = p + Vector([rnd.uniform(-1, 1) for _ in range(3)]) * spread
+        groups[rnd.randrange(len(protos))].append(frame_matrix(q, d, rnd.uniform(0, 6.28), scale * rnd.uniform(0.7, 1.25)))
     for pr, ms in zip(protos, groups):
         b.stamp(pr, [np.array(m) for m in ms])
 
@@ -297,7 +292,7 @@ def dense_base(pts, upto, step=0.12):
 
 
 def broadleaf(seed, name, height, crown_r, crown_h, trunk_r, bark_mat, twigs, twig_scale, pads=26, attract=700,
-              buttress=0, but_reach=1.0, but_height=3.0, wobble=0.10, step=0.55, per_tip=5, flat=0.35, lean=0.0,
+              buttress=0, but_reach=1.0, but_height=3.0, wobble=0.10, step=0.55, leaves=900, flat=0.35, lean=0.0,
               twig_bark=None, r_tip=0.012, up=0.55):
     """Kapok, teak-like canopy trees, cloud laurel: trunk, limbs, crown."""
     rnd = random.Random(seed)
@@ -307,7 +302,7 @@ def broadleaf(seed, name, height, crown_r, crown_h, trunk_r, bark_mat, twigs, tw
     top = path[-1]
     centre = top + Vector((0, 0, crown_h * 0.08))
     pts = crown_points(rnd, centre, crown_r, crown_h * 0.92, attract, pads, flat)
-    nodes, parent = colonise(rnd, path, pts, step, crown_r * 1.3, step * 1.7, tropism=0.05)
+    nodes, parent = colonise(rnd, path, pts, step, crown_r * 1.3, step * 1.15, tropism=0.05)
     tips, rad, _ = limb_meshes(b, nodes, parent, r_tip, trunk_r * 0.62, len(path), twig_bark or bark_mat, rnd=rnd)
     dense = dense_base([p - Vector((0, 0, 0.4)) if i == 0 else p for i, p in enumerate(path)], but_height * 2.0 if buttress else 1.5)
     rr = [trunk_r * (1.0 - 0.36 * max(0, p.z) / bole) * (1 + 0.45 * math.exp(-max(0, p.z) / (0.5 + trunk_r))) for p in dense]
@@ -318,7 +313,7 @@ def broadleaf(seed, name, height, crown_r, crown_h, trunk_r, bark_mat, twigs, tw
                       but_height * rnd.uniform(0.7, 1.15), rnd.uniform(0.075, 0.12)))
     lobes = [(((a + math.pi) % (2 * math.pi)) - math.pi, *r) for a, *r in lobes]
     sweep(b, dense, rr, bark_mat, 160 if buttress else 40, 1.8, lobes, z0=0.0, rnd=rnd, bump=0.035)
-    add_leaves(b, rnd, nodes, parent, tips, centre - Vector((0, 0, crown_h * 0.4)), twigs, twig_scale, per_tip, step * 0.6, up)
+    add_leaves(b, rnd, nodes, parent, rad, r_tip * 2.6, centre - Vector((0, 0, crown_h * 0.4)), twigs, twig_scale, leaves, step * 0.5, up)
     me = b.mesh(name)
     print("TREE", name, "polys", len(me.polygons), "tips", len(tips), "dims", tuple(round(x, 1) for x in A.dims(me)), flush=True)
     return me
@@ -424,6 +419,26 @@ def banana(seed, name, height=2.6, leaves=9):
     return b.mesh(name)
 
 
+def whorl_protos(kind, seed=1, variants=4, leaves=13, tint=(0.55, 0.72, 0.42), val=0.55, length=0.17, ratio=0.36, spray=0.42):
+    """Cheap leafy sprays for big crowns: a twig with real scanned drip-tip leaves around it (about 1 unit = 1 m at scale 1)."""
+    out = []
+    mat = A.leaf_material(f"Whorl_{kind}", A.maps_of(A.ms_dir("pgfhf2")), tint=tint, val=val, translucent=0.42)
+    tw = bark("twig", "bark_brown_02", val=0.6)
+    for k in range(variants):
+        rnd = random.Random(seed * 100 + k)
+        b = Builder()
+        pts = [Vector((0.03 * math.sin(i * 1.3 + k), 0.03 * math.cos(i * 1.7), spray * i / 5)) for i in range(6)]
+        sweep(b, pts, [0.007, 0.006, 0.005, 0.004, 0.003, 0.002], tw, 4, 0.3)
+        for i in range(leaves):
+            p = pts[1 + int(4.9 * i / leaves)]
+            a = i * 2.399 + rnd.uniform(-0.4, 0.4)
+            d = Vector((math.cos(a), math.sin(a), rnd.uniform(0.0, 0.9)))
+            L = length * rnd.uniform(0.7, 1.25)
+            leaf_card(b, mat, rnd.choice(BANANA[1:3])[1], p, d, L, L * ratio, rnd.uniform(0.6, 1.3), 0.25, 4, rnd.uniform(-0.5, 0.5))
+        out.append(proto(b.mesh(f"whorl_{kind}_{k}")))
+    return out
+
+
 def climber(seed, name, radius=0.42, height=7.0, leaves=70, small=False):
     """Philodendron climbing a trunk of the given radius: stems on the bark, big cut leaves facing out and up."""
     rnd = random.Random(seed)
@@ -483,9 +498,9 @@ def mangrove(seed, name, height=6.0, crown_r=3.2, twigs=None, stilts=15):
     path = [p + Vector((0, 0, z0)) for p in trunk_path(rnd, height * 0.30, 0.10, 9, 0.12)]
     r0 = 0.13 + 0.012 * height
     centre = path[-1] + Vector((0, 0, height * 0.12))
-    pts = crown_points(rnd, centre, crown_r, height * 0.38, 420, 22, 0.1, 0.35)
+    pts = crown_points(rnd, centre, crown_r, height * 0.42, 700, 30, 0.1, 0.35)
     nodes, parent = colonise(rnd, path, pts, 0.32, crown_r * 1.3, 0.55, tropism=0.08)
-    tips, _, _ = limb_meshes(b, nodes, parent, 0.010, r0 * 0.75, len(path), bk, rnd=rnd)
+    tips, rad, _ = limb_meshes(b, nodes, parent, 0.010, r0 * 0.75, len(path), bk, rnd=rnd)
     sweep(b, path, [r0 * (1 - 0.25 * i / len(path)) for i in range(len(path))], bk, 18, 0.8, bump=0.06, rnd=rnd)
 
     def root(p, a, reach, r, depth=0):
@@ -506,7 +521,7 @@ def mangrove(seed, name, height=6.0, crown_r=3.2, twigs=None, stilts=15):
     for k in range(stilts):
         a = 2 * math.pi * k / stilts + rnd.uniform(-0.25, 0.25)
         root(path[min(len(path) - 1, int(rnd.random() ** 1.5 * 5))] , a, rnd.uniform(0.7, 2.0), rnd.uniform(0.028, 0.055))
-    add_leaves(b, rnd, nodes, parent, tips, centre - Vector((0, 0, height * 0.2)), twigs, 1.15, 5, 0.22, 0.7)
+    add_leaves(b, rnd, nodes, parent, rad, 0.026, centre - Vector((0, 0, height * 0.2)), twigs, 1.25, 2200, 0.22, 0.7)
     me = b.mesh(name)
     print("TREE", name, len(me.polygons), flush=True)
     return me

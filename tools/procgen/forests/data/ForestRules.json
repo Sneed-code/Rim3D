@@ -80,11 +80,57 @@
     "minFloorPropSpacingM": 0.75
   },
   "layers": {
-    "emergent": {"minSpacingM": 17.0, "shadeRadiusM": 10.0, "shadeStrength": 0.62, "minFertility": 0.85, "maxGrade": 0.4, "baseChance": 0.14, "oldGrowthBoost": 2.1, "moistureBoost": 0.45, "heightMinM": 38.0, "heightMaxM": 54.0, "crownRadiusMinM": 4.4, "crownRadiusMaxM": 6.2, "trunkScaleMax": 1.35, "crownAspectMin": 0.78, "crownAspectMax": 1.28},
-    "canopy": {"minSpacingM": 4.0, "shadeRadiusM": 5.2, "shadeStrength": 0.52, "maxGrade": 0.58, "heightMinM": 13.0, "heightMaxM": 29.0, "crownRadiusMinM": 2.0, "crownRadiusMaxM": 3.8},
-    "subCanopy": {"minSpacingM": 2.2, "bambooMinSpacingM": 1.25, "shadeRadiusM": 2.8, "shadeStrength": 0.3, "maxGrade": 0.62, "heightMinM": 4.0, "heightMaxM": 10.0, "crownRadiusMinM": 0.9, "crownRadiusMaxM": 1.9},
-    "understory": {"baseDensity": 0.34, "edgeDensityBoost": 2.1, "gapDensityBoost": 1.9, "deepShadeFactor": 0.42, "deepShadeStart": 0.55},
-    "ground": {"baseDensity": 0.44, "grassShadeSuppression": 0.88, "mossShadeBoost": 1.95, "fernShadeBoost": 1.5}
+    "emergent": {
+      "minSpacingM": 17.0,
+      "shadeRadiusM": 10.0,
+      "shadeStrength": 0.62,
+      "minFertility": 0.85,
+      "maxGrade": 0.4,
+      "baseChance": 0.14,
+      "oldGrowthBoost": 2.1,
+      "moistureBoost": 0.45,
+      "heightMinM": 38.0,
+      "heightMaxM": 54.0,
+      "crownRadiusMinM": 4.4,
+      "crownRadiusMaxM": 6.2,
+      "trunkScaleMax": 1.35,
+      "crownAspectMin": 0.78,
+      "crownAspectMax": 1.28
+    },
+    "canopy": {
+      "minSpacingM": 4.0,
+      "shadeRadiusM": 5.2,
+      "shadeStrength": 0.52,
+      "maxGrade": 0.58,
+      "heightMinM": 13.0,
+      "heightMaxM": 29.0,
+      "crownRadiusMinM": 2.0,
+      "crownRadiusMaxM": 3.8
+    },
+    "subCanopy": {
+      "minSpacingM": 2.2,
+      "bambooMinSpacingM": 1.25,
+      "shadeRadiusM": 2.8,
+      "shadeStrength": 0.3,
+      "maxGrade": 0.62,
+      "heightMinM": 4.0,
+      "heightMaxM": 10.0,
+      "crownRadiusMinM": 0.9,
+      "crownRadiusMaxM": 1.9
+    },
+    "understory": {
+      "baseDensity": 0.34,
+      "edgeDensityBoost": 2.1,
+      "gapDensityBoost": 1.9,
+      "deepShadeFactor": 0.42,
+      "deepShadeStart": 0.55
+    },
+    "ground": {
+      "baseDensity": 0.44,
+      "grassShadeSuppression": 0.88,
+      "mossShadeBoost": 1.95,
+      "fernShadeBoost": 1.5
+    }
   },
   "stands": {
     "Clearing": {
@@ -94,10 +140,28 @@
       "groundChance": 0.58,
       "emergentFactor": 0.0,
       "floorSurface": "forest_litter_dry",
-      "canopyWeights": {"Plant_TreePalm": 0.42, "Plant_TreeCecropia": 0.34, "Plant_TreePoplar": 0.24},
-      "subCanopyWeights": {"Plant_Bamboo": 0.25, "Plant_TreeFern": 0.15, "Plant_TreePalm": 0.6},
-      "understoryWeights": {"Plant_Bush": 0.42, "Plant_Berry": 0.26, "Plant_Brambles": 0.2, "Plant_Alocasia": 0.12},
-      "groundWeights": {"Plant_Grass": 0.56, "Plant_TallGrass": 0.3, "Plant_Dandelion": 0.11, "Plant_Moss": 0.03}
+      "canopyWeights": {
+        "Plant_TreePalm": 0.42,
+        "Plant_TreeCecropia": 0.34,
+        "Plant_TreePoplar": 0.24
+      },
+      "subCanopyWeights": {
+        "Plant_Bamboo": 0.25,
+        "Plant_TreeFern": 0.15,
+        "Plant_TreePalm": 0.6
+      },
+      "understoryWeights": {
+        "Plant_Bush": 0.42,
+        "Plant_Berry": 0.26,
+        "Plant_Brambles": 0.2,
+        "Plant_Alocasia": 0.12
+      },
+      "groundWeights": {
+        "Plant_Grass": 0.56,
+        "Plant_TallGrass": 0.3,
+        "Plant_Dandelion": 0.11,
+        "Plant_Moss": 0.03
+      }
     },
     "ForestEdge": {
       "canopyChance": 0.085,
@@ -106,10 +170,30 @@
       "groundChance": 0.48,
       "emergentFactor": 0.15,
       "floorSurface": "forest_litter_dry",
-      "canopyWeights": {"Plant_TreeCecropia": 0.44, "Plant_TreeTeak": 0.24, "Plant_TreePalm": 0.2, "Plant_TreePoplar": 0.12},
-      "subCanopyWeights": {"Plant_Bamboo": 0.42, "Plant_TreeFern": 0.34, "Plant_TreeCecropia": 0.24},
-      "understoryWeights": {"Plant_Bush": 0.3, "Plant_Chokevine": 0.24, "Plant_Brambles": 0.2, "Plant_Alocasia": 0.14, "Plant_Berry": 0.12},
-      "groundWeights": {"Plant_TallGrass": 0.38, "Plant_Fern": 0.28, "Plant_Grass": 0.22, "Plant_Moss": 0.12}
+      "canopyWeights": {
+        "Plant_TreeCecropia": 0.44,
+        "Plant_TreeTeak": 0.24,
+        "Plant_TreePalm": 0.2,
+        "Plant_TreePoplar": 0.12
+      },
+      "subCanopyWeights": {
+        "Plant_Bamboo": 0.42,
+        "Plant_TreeFern": 0.34,
+        "Plant_TreeCecropia": 0.24
+      },
+      "understoryWeights": {
+        "Plant_Bush": 0.3,
+        "Plant_Chokevine": 0.24,
+        "Plant_Brambles": 0.2,
+        "Plant_Alocasia": 0.14,
+        "Plant_Berry": 0.12
+      },
+      "groundWeights": {
+        "Plant_TallGrass": 0.38,
+        "Plant_Fern": 0.28,
+        "Plant_Grass": 0.22,
+        "Plant_Moss": 0.12
+      }
     },
     "PrimaryRainforest": {
       "canopyChance": 0.135,
@@ -118,10 +202,30 @@
       "groundChance": 0.42,
       "emergentFactor": 1.0,
       "floorSurface": "forest_litter_wet",
-      "canopyWeights": {"Plant_TreeTeak": 0.44, "Plant_TreeCecropia": 0.28, "Plant_TreePalm": 0.16, "Plant_TreeOak": 0.12},
-      "subCanopyWeights": {"Plant_TreeFern": 0.52, "Plant_Bamboo": 0.26, "Plant_TreePalm": 0.22},
-      "understoryWeights": {"Plant_Alocasia": 0.32, "Plant_Bush": 0.28, "Plant_Chokevine": 0.18, "Plant_Brambles": 0.12, "Plant_Healroot": 0.1},
-      "groundWeights": {"Plant_Fern": 0.44, "Plant_Moss": 0.34, "Plant_TallGrass": 0.12, "Plant_Grass": 0.1}
+      "canopyWeights": {
+        "Plant_TreeTeak": 0.44,
+        "Plant_TreeCecropia": 0.28,
+        "Plant_TreePalm": 0.16,
+        "Plant_TreeOak": 0.12
+      },
+      "subCanopyWeights": {
+        "Plant_TreeFern": 0.52,
+        "Plant_Bamboo": 0.26,
+        "Plant_TreePalm": 0.22
+      },
+      "understoryWeights": {
+        "Plant_Alocasia": 0.32,
+        "Plant_Bush": 0.28,
+        "Plant_Chokevine": 0.18,
+        "Plant_Brambles": 0.12,
+        "Plant_Healroot": 0.1
+      },
+      "groundWeights": {
+        "Plant_Fern": 0.44,
+        "Plant_Moss": 0.34,
+        "Plant_TallGrass": 0.12,
+        "Plant_Grass": 0.1
+      }
     },
     "SecondaryRegrowth": {
       "canopyChance": 0.115,
@@ -130,10 +234,30 @@
       "groundChance": 0.46,
       "emergentFactor": 0.2,
       "floorSurface": "forest_litter_dry",
-      "canopyWeights": {"Plant_TreeCecropia": 0.48, "Plant_TreeTeak": 0.2, "Plant_TreePalm": 0.18, "Plant_TreePoplar": 0.14},
-      "subCanopyWeights": {"Plant_Bamboo": 0.46, "Plant_TreeFern": 0.34, "Plant_TreeCecropia": 0.2},
-      "understoryWeights": {"Plant_Bush": 0.32, "Plant_Alocasia": 0.24, "Plant_Brambles": 0.22, "Plant_Chokevine": 0.12, "Plant_Berry": 0.1},
-      "groundWeights": {"Plant_Fern": 0.36, "Plant_TallGrass": 0.3, "Plant_Grass": 0.2, "Plant_Moss": 0.14}
+      "canopyWeights": {
+        "Plant_TreeCecropia": 0.48,
+        "Plant_TreeTeak": 0.2,
+        "Plant_TreePalm": 0.18,
+        "Plant_TreePoplar": 0.14
+      },
+      "subCanopyWeights": {
+        "Plant_Bamboo": 0.46,
+        "Plant_TreeFern": 0.34,
+        "Plant_TreeCecropia": 0.2
+      },
+      "understoryWeights": {
+        "Plant_Bush": 0.32,
+        "Plant_Alocasia": 0.24,
+        "Plant_Brambles": 0.22,
+        "Plant_Chokevine": 0.12,
+        "Plant_Berry": 0.1
+      },
+      "groundWeights": {
+        "Plant_Fern": 0.36,
+        "Plant_TallGrass": 0.3,
+        "Plant_Grass": 0.2,
+        "Plant_Moss": 0.14
+      }
     },
     "OldGrowthEmergent": {
       "canopyChance": 0.145,
@@ -142,10 +266,30 @@
       "groundChance": 0.46,
       "emergentFactor": 2.1,
       "floorSurface": "forest_roots_floor",
-      "canopyWeights": {"Plant_TreeTeak": 0.54, "Plant_TreeOak": 0.2, "Plant_TreeCecropia": 0.16, "Plant_TreePalm": 0.1},
-      "subCanopyWeights": {"Plant_TreeFern": 0.62, "Plant_TreePalm": 0.22, "Plant_Bamboo": 0.16},
-      "understoryWeights": {"Plant_Alocasia": 0.36, "Plant_Bush": 0.24, "Plant_Chokevine": 0.2, "Plant_Healroot": 0.12, "Plant_Brambles": 0.08},
-      "groundWeights": {"Plant_Moss": 0.46, "Plant_Fern": 0.42, "Plant_TallGrass": 0.07, "Plant_Grass": 0.05}
+      "canopyWeights": {
+        "Plant_TreeTeak": 0.54,
+        "Plant_TreeOak": 0.2,
+        "Plant_TreeCecropia": 0.16,
+        "Plant_TreePalm": 0.1
+      },
+      "subCanopyWeights": {
+        "Plant_TreeFern": 0.62,
+        "Plant_TreePalm": 0.22,
+        "Plant_Bamboo": 0.16
+      },
+      "understoryWeights": {
+        "Plant_Alocasia": 0.36,
+        "Plant_Bush": 0.24,
+        "Plant_Chokevine": 0.2,
+        "Plant_Healroot": 0.12,
+        "Plant_Brambles": 0.08
+      },
+      "groundWeights": {
+        "Plant_Moss": 0.46,
+        "Plant_Fern": 0.42,
+        "Plant_TallGrass": 0.07,
+        "Plant_Grass": 0.05
+      }
     },
     "BambooGrove": {
       "canopyChance": 0.025,
@@ -154,10 +298,24 @@
       "groundChance": 0.32,
       "emergentFactor": 0.05,
       "floorSurface": "forest_litter_dry",
-      "canopyWeights": {"Plant_TreeCecropia": 0.55, "Plant_TreeTeak": 0.45},
-      "subCanopyWeights": {"Plant_Bamboo": 0.92, "Plant_TreeFern": 0.08},
-      "understoryWeights": {"Plant_Alocasia": 0.42, "Plant_Bush": 0.34, "Plant_Chokevine": 0.24},
-      "groundWeights": {"Plant_Fern": 0.52, "Plant_Moss": 0.3, "Plant_TallGrass": 0.18}
+      "canopyWeights": {
+        "Plant_TreeCecropia": 0.55,
+        "Plant_TreeTeak": 0.45
+      },
+      "subCanopyWeights": {
+        "Plant_Bamboo": 0.92,
+        "Plant_TreeFern": 0.08
+      },
+      "understoryWeights": {
+        "Plant_Alocasia": 0.42,
+        "Plant_Bush": 0.34,
+        "Plant_Chokevine": 0.24
+      },
+      "groundWeights": {
+        "Plant_Fern": 0.52,
+        "Plant_Moss": 0.3,
+        "Plant_TallGrass": 0.18
+      }
     },
     "PalmCoast": {
       "canopyChance": 0.072,
@@ -166,22 +324,49 @@
       "groundChance": 0.32,
       "emergentFactor": 0.0,
       "floorSurface": "forest_litter_dry",
-      "canopyWeights": {"Plant_TreePalm": 0.88, "Plant_TreeCecropia": 0.12},
-      "subCanopyWeights": {"Plant_TreePalm": 0.85, "Plant_Bamboo": 0.15},
-      "understoryWeights": {"Plant_Bush": 0.52, "Plant_Brambles": 0.28, "Plant_Berry": 0.2},
-      "groundWeights": {"Plant_Grass": 0.5, "Plant_TallGrass": 0.3, "Plant_Dandelion": 0.12, "Plant_SwampReed": 0.08}
+      "canopyWeights": {
+        "Plant_TreePalm": 0.88,
+        "Plant_TreeCecropia": 0.12
+      },
+      "subCanopyWeights": {
+        "Plant_TreePalm": 0.85,
+        "Plant_Bamboo": 0.15
+      },
+      "understoryWeights": {
+        "Plant_Bush": 0.52,
+        "Plant_Brambles": 0.28,
+        "Plant_Berry": 0.2
+      },
+      "groundWeights": {
+        "Plant_Grass": 0.5,
+        "Plant_TallGrass": 0.3,
+        "Plant_Dandelion": 0.12,
+        "Plant_SwampReed": 0.08
+      }
     },
     "MangroveSwamp": {
       "canopyChance": 0.135,
       "subCanopyChance": 0.08,
-      "understoryChance": 0.2,
-      "groundChance": 0.36,
+      "understoryChance": 0.05,
+      "groundChance": 0.16,
       "emergentFactor": 0.0,
       "floorSurface": "forest_mud_swamp",
-      "canopyWeights": {"Plant_TreeMangrove": 0.84, "Plant_TreeWillow": 0.16},
-      "subCanopyWeights": {"Plant_TreeMangrove": 0.78, "Plant_TreePalm": 0.22},
-      "understoryWeights": {"Plant_Chokevine": 0.44, "Plant_Alocasia": 0.32, "Plant_Bush": 0.24},
-      "groundWeights": {"Plant_SwampReed": 0.56, "Plant_Moss": 0.28, "Plant_Fern": 0.16}
+      "canopyWeights": {
+        "Plant_TreeMangrove": 0.84,
+        "Plant_TreeWillow": 0.16
+      },
+      "subCanopyWeights": {
+        "Plant_TreeMangrove": 0.93,
+        "Plant_TreePalm": 0.07
+      },
+      "understoryWeights": {
+        "Plant_Fern": 0.7,
+        "Plant_SwampReed": 0.3
+      },
+      "groundWeights": {
+        "Plant_SwampReed": 0.8,
+        "Plant_Fern": 0.2
+      }
     },
     "RiverGallery": {
       "canopyChance": 0.125,
@@ -190,10 +375,29 @@
       "groundChance": 0.48,
       "emergentFactor": 0.45,
       "floorSurface": "forest_mud_swamp",
-      "canopyWeights": {"Plant_TreeWillow": 0.44, "Plant_TreePalm": 0.24, "Plant_TreeTeak": 0.18, "Plant_TreeCecropia": 0.14},
-      "subCanopyWeights": {"Plant_Bamboo": 0.48, "Plant_TreeFern": 0.36, "Plant_TreePalm": 0.16},
-      "understoryWeights": {"Plant_Alocasia": 0.32, "Plant_Chokevine": 0.28, "Plant_Bush": 0.24, "Plant_Healroot": 0.16},
-      "groundWeights": {"Plant_SwampReed": 0.36, "Plant_Fern": 0.3, "Plant_Moss": 0.22, "Plant_TallGrass": 0.12}
+      "canopyWeights": {
+        "Plant_TreeWillow": 0.44,
+        "Plant_TreePalm": 0.24,
+        "Plant_TreeTeak": 0.18,
+        "Plant_TreeCecropia": 0.14
+      },
+      "subCanopyWeights": {
+        "Plant_Bamboo": 0.48,
+        "Plant_TreeFern": 0.36,
+        "Plant_TreePalm": 0.16
+      },
+      "understoryWeights": {
+        "Plant_Alocasia": 0.32,
+        "Plant_Chokevine": 0.28,
+        "Plant_Bush": 0.24,
+        "Plant_Healroot": 0.16
+      },
+      "groundWeights": {
+        "Plant_SwampReed": 0.36,
+        "Plant_Fern": 0.3,
+        "Plant_Moss": 0.22,
+        "Plant_TallGrass": 0.12
+      }
     },
     "CloudForest": {
       "canopyChance": 0.125,
@@ -202,10 +406,26 @@
       "groundChance": 0.56,
       "emergentFactor": 0.1,
       "floorSurface": "forest_moss_floor",
-      "canopyWeights": {"Plant_TreeCloudLaurel": 0.58, "Plant_TreePine": 0.24, "Plant_TreeOak": 0.18},
-      "subCanopyWeights": {"Plant_TreeFern": 0.76, "Plant_Bamboo": 0.24},
-      "understoryWeights": {"Plant_Alocasia": 0.26, "Plant_Bush": 0.28, "Plant_Healroot": 0.26, "Plant_Chokevine": 0.2},
-      "groundWeights": {"Plant_Moss": 0.54, "Plant_Fern": 0.36, "Plant_TallGrass": 0.1}
+      "canopyWeights": {
+        "Plant_TreeCloudLaurel": 0.58,
+        "Plant_TreePine": 0.24,
+        "Plant_TreeOak": 0.18
+      },
+      "subCanopyWeights": {
+        "Plant_TreeFern": 0.76,
+        "Plant_Bamboo": 0.24
+      },
+      "understoryWeights": {
+        "Plant_Alocasia": 0.26,
+        "Plant_Bush": 0.28,
+        "Plant_Healroot": 0.26,
+        "Plant_Chokevine": 0.2
+      },
+      "groundWeights": {
+        "Plant_Moss": 0.54,
+        "Plant_Fern": 0.36,
+        "Plant_TallGrass": 0.1
+      }
     },
     "RangePineRidge": {
       "canopyChance": 0.088,
@@ -214,10 +434,25 @@
       "groundChance": 0.36,
       "emergentFactor": 0.0,
       "floorSurface": "forest_pine_needles",
-      "canopyWeights": {"Plant_TreePine": 0.78, "Plant_TreeCloudLaurel": 0.22},
-      "subCanopyWeights": {"Plant_TreePine": 0.6, "Plant_TreeFern": 0.4},
-      "understoryWeights": {"Plant_Bush": 0.46, "Plant_Brambles": 0.32, "Plant_Berry": 0.22},
-      "groundWeights": {"Plant_Moss": 0.34, "Plant_Grass": 0.32, "Plant_Fern": 0.24, "Plant_TallGrass": 0.1}
+      "canopyWeights": {
+        "Plant_TreePine": 0.78,
+        "Plant_TreeCloudLaurel": 0.22
+      },
+      "subCanopyWeights": {
+        "Plant_TreePine": 0.6,
+        "Plant_TreeFern": 0.4
+      },
+      "understoryWeights": {
+        "Plant_Bush": 0.46,
+        "Plant_Brambles": 0.32,
+        "Plant_Berry": 0.22
+      },
+      "groundWeights": {
+        "Plant_Moss": 0.34,
+        "Plant_Grass": 0.32,
+        "Plant_Fern": 0.24,
+        "Plant_TallGrass": 0.1
+      }
     }
   },
   "plantSpecs": {
@@ -487,7 +722,14 @@
       "scaleMin": 0.85,
       "scaleMax": 1.35,
       "sinkFrac": 0.16,
-      "kinds": ["Tree_Root_A", "Tree_Root_B", "Tree_Root_C", "MS_JungleRoots_A", "MS_MossyRoots_A", "Forest_ButtressFlange_A"]
+      "kinds": [
+        "Tree_Root_A",
+        "Tree_Root_B",
+        "Tree_Root_C",
+        "MS_JungleRoots_A",
+        "MS_MossyRoots_A",
+        "Forest_ButtressFlange_A"
+      ]
     },
     "mangroveRoot": {
       "archCountMin": 4,
@@ -497,7 +739,12 @@
       "scaleMin": 0.8,
       "scaleMax": 1.25,
       "sinkFrac": 0.2,
-      "kinds": ["MS_BeachRoots_A", "MS_NordicRoot_A", "Forest_MangroveArch_A", "Forest_MangrovePneumatophore_A"]
+      "kinds": [
+        "MS_BeachRoots_A",
+        "MS_NordicRoot_A",
+        "Forest_MangroveArch_A",
+        "Forest_MangrovePneumatophore_A"
+      ]
     },
     "lianaVine": {
       "emergentHangMin": 2,
@@ -508,7 +755,14 @@
       "minMoisture": 0.3,
       "scaleMin": 0.75,
       "scaleMax": 1.3,
-      "kinds": ["MS_WoodVine_A", "MS_IvyClimb_A", "MS_IvyClimb_B", "MS_MileVine_A", "Forest_LianaHang_A", "Forest_LianaLoop_A"]
+      "kinds": [
+        "MS_WoodVine_A",
+        "MS_IvyClimb_A",
+        "MS_IvyClimb_B",
+        "MS_MileVine_A",
+        "Forest_LianaHang_A",
+        "Forest_LianaLoop_A"
+      ]
     },
     "epiphyte": {
       "emergentCountMin": 3,
@@ -520,7 +774,14 @@
       "heightFracMax": 0.85,
       "scaleMin": 0.7,
       "scaleMax": 1.25,
-      "kinds": ["MS_MoneyPlant_A", "MS_Begonia_A", "MS_LeatherFern_A", "Forest_Bromeliad_A", "Forest_BirdNestFern_A", "Forest_OrchidClump_A"]
+      "kinds": [
+        "MS_MoneyPlant_A",
+        "MS_Begonia_A",
+        "MS_LeatherFern_A",
+        "Forest_Bromeliad_A",
+        "Forest_BirdNestFern_A",
+        "Forest_OrchidClump_A"
+      ]
     },
     "bracketFungi": {
       "trunkChance": 0.28,
@@ -531,7 +792,12 @@
       "heightFracMax": 0.55,
       "scaleMin": 0.7,
       "scaleMax": 1.3,
-      "kinds": ["Forest_BracketFungi_A", "Forest_BracketFungi_B", "Forest_LogMushrooms_A", "Forest_LichenCrust_A"]
+      "kinds": [
+        "Forest_BracketFungi_A",
+        "Forest_BracketFungi_B",
+        "Forest_LogMushrooms_A",
+        "Forest_LichenCrust_A"
+      ]
     },
     "trunkMoss": {
       "trunkBaseChance": 0.52,
@@ -541,7 +807,13 @@
       "scaleMin": 0.75,
       "scaleMax": 1.35,
       "sinkFrac": 0.18,
-      "kinds": ["SM_CustomMoss_01", "SM_CustomMoss_02", "SM_CustomMoss_03", "Moss_Mound_A", "MS_MossCluster_A"]
+      "kinds": [
+        "SM_CustomMoss_01",
+        "SM_CustomMoss_02",
+        "SM_CustomMoss_03",
+        "Moss_Mound_A",
+        "MS_MossCluster_A"
+      ]
     },
     "fallenLog": {
       "floorChance": 0.0085,
@@ -550,7 +822,14 @@
       "scaleMin": 0.7,
       "scaleMax": 1.25,
       "sinkFrac": 0.24,
-      "kinds": ["Fallen_Log_A", "Fallen_Log_B", "Dead_Tree_Snag_A", "Dead_Tree_Snag_B", "MS_DeadTree_A", "MS_PalmTrunkFallen_A"]
+      "kinds": [
+        "Fallen_Log_A",
+        "Fallen_Log_B",
+        "Dead_Tree_Snag_A",
+        "Dead_Tree_Snag_B",
+        "MS_DeadTree_A",
+        "MS_PalmTrunkFallen_A"
+      ]
     },
     "treeStump": {
       "floorChance": 0.0075,
@@ -559,7 +838,12 @@
       "scaleMin": 0.65,
       "scaleMax": 1.15,
       "sinkFrac": 0.22,
-      "kinds": ["Tree_Stump_A", "Tree_Stump_B", "MS_PalmStump_A", "Forest_HollowStump_A"]
+      "kinds": [
+        "Tree_Stump_A",
+        "Tree_Stump_B",
+        "MS_PalmStump_A",
+        "Forest_HollowStump_A"
+      ]
     },
     "deadfallBranch": {
       "floorChance": 0.036,
@@ -567,7 +851,16 @@
       "scaleMin": 0.7,
       "scaleMax": 1.3,
       "sinkFrac": 0.18,
-      "kinds": ["Fallen_Branch_A", "Fallen_Branch_B", "Driftwood_A", "Driftwood_B", "MS_TreeDebris_A", "MS_TreeDebris_B", "MS_PlantStem_A", "MS_PlantStem_B"]
+      "kinds": [
+        "Fallen_Branch_A",
+        "Fallen_Branch_B",
+        "Driftwood_A",
+        "Driftwood_B",
+        "MS_TreeDebris_A",
+        "MS_TreeDebris_B",
+        "MS_PlantStem_A",
+        "MS_PlantStem_B"
+      ]
     },
     "leafLitterDecal": {
       "floorChance": 0.075,
@@ -575,7 +868,15 @@
       "scaleMin": 0.8,
       "scaleMax": 1.35,
       "sinkFrac": 0.05,
-      "kinds": ["SM_DeadLeaves_01", "SM_GroundCover_01", "MS_DeadLeaves3D_A", "MS_DeadLeaves3D_B", "MS_DeadLeaves3D_C", "MS_LeafLitterDecal_A", "MS_LeafScatterDecal_A"]
+      "kinds": [
+        "SM_DeadLeaves_01",
+        "SM_GroundCover_01",
+        "MS_DeadLeaves3D_A",
+        "MS_DeadLeaves3D_B",
+        "MS_DeadLeaves3D_C",
+        "MS_LeafLitterDecal_A",
+        "MS_LeafScatterDecal_A"
+      ]
     },
     "understoryAccent": {
       "floorChance": 0.052,
@@ -584,7 +885,16 @@
       "scaleMin": 0.7,
       "scaleMax": 1.2,
       "sinkFrac": 0.14,
-      "kinds": ["SM_BostonFern_01", "SM_SilverLadyFern_01", "SM_Fern_01", "Fern_Clump_A", "SM_Taro_01", "SM_JungleGinger_01", "MS_LadyFern_A", "MS_CatPalm_A"]
+      "kinds": [
+        "SM_BostonFern_01",
+        "SM_SilverLadyFern_01",
+        "SM_Fern_01",
+        "Fern_Clump_A",
+        "SM_Taro_01",
+        "SM_JungleGinger_01",
+        "MS_LadyFern_A",
+        "MS_CatPalm_A"
+      ]
     },
     "canopyRock": {
       "floorChance": 0.011,
@@ -593,7 +903,16 @@
       "scaleMin": 0.55,
       "scaleMax": 1.1,
       "sinkFrac": 0.26,
-      "kinds": ["rock_moss_set_01_rock01", "rock_moss_set_01_rock03", "rock_moss_set_02_rock08", "rock_moss_set_02_rock10", "MS_MossyForestBoulder_A", "MS_JapaneseMossyBoulder_A", "MS_ForestGroundCluster_A", "MS_ForestGroundCluster_B"]
+      "kinds": [
+        "rock_moss_set_01_rock01",
+        "rock_moss_set_01_rock03",
+        "rock_moss_set_02_rock08",
+        "rock_moss_set_02_rock10",
+        "MS_MossyForestBoulder_A",
+        "MS_JapaneseMossyBoulder_A",
+        "MS_ForestGroundCluster_A",
+        "MS_ForestGroundCluster_B"
+      ]
     },
     "bambooDebris": {
       "floorChance": 0.068,
@@ -601,7 +920,12 @@
       "scaleMin": 0.75,
       "scaleMax": 1.25,
       "sinkFrac": 0.16,
-      "kinds": ["MS_BambooStick_A", "MS_BambooStick_B", "MS_BambooStick_C", "MS_BambooStick_D"]
+      "kinds": [
+        "MS_BambooStick_A",
+        "MS_BambooStick_B",
+        "MS_BambooStick_C",
+        "MS_BambooStick_D"
+      ]
     },
     "coastalDrift": {
       "floorChance": 0.032,
@@ -609,7 +933,13 @@
       "scaleMin": 0.75,
       "scaleMax": 1.25,
       "sinkFrac": 0.22,
-      "kinds": ["Driftwood_A", "Driftwood_B", "MS_BeachRoots_A", "MS_DeadShrub_A", "MS_DeadShrub_B"]
+      "kinds": [
+        "Driftwood_A",
+        "Driftwood_B",
+        "MS_BeachRoots_A",
+        "MS_DeadShrub_A",
+        "MS_DeadShrub_B"
+      ]
     }
   },
   "floorSurfaces": {
@@ -621,32 +951,83 @@
       "forest_litter_dry": {
         "patchSpanM": 26.0,
         "detailSpanM": 10.0,
-        "layers": ["leaf_litter", "forest_floor_03", "forest_floor_06", "fl_leaves_03", "fl_leaves_04", "fl_decay_leaves", "fl_ms_broadleaf", "fl_ms_dried"]
+        "layers": [
+          "leaf_litter",
+          "forest_floor_03",
+          "forest_floor_06",
+          "fl_leaves_03",
+          "fl_leaves_04",
+          "fl_decay_leaves",
+          "fl_ms_broadleaf",
+          "fl_ms_dried"
+        ]
       },
       "forest_litter_wet": {
         "patchSpanM": 24.0,
         "detailSpanM": 9.5,
-        "layers": ["forest_floor_05", "fl_mud_forest", "fl_forest_floor", "fl_leaves_ground", "fl_ms_thai_jungle", "fl_ms_jungle_floor", "fl_ms_soil_litter", "fl_ms_wet_soil"]
+        "layers": [
+          "forest_floor_05",
+          "fl_mud_forest",
+          "fl_forest_floor",
+          "fl_leaves_ground",
+          "fl_ms_thai_jungle",
+          "fl_ms_jungle_floor",
+          "fl_ms_soil_litter",
+          "fl_ms_wet_soil"
+        ]
       },
       "forest_mud_swamp": {
         "patchSpanM": 22.0,
         "detailSpanM": 8.5,
-        "layers": ["mud", "mud_02", "mud_03", "mud_04", "mud_05", "fl_ms_chunky_mud", "fl_ms_mud_leaves", "fl_ms_wet_mud"]
+        "layers": [
+          "mud",
+          "mud_02",
+          "mud_03",
+          "mud_04",
+          "mud_05",
+          "fl_ms_chunky_mud",
+          "fl_ms_mud_leaves",
+          "fl_ms_wet_mud"
+        ]
       },
       "forest_moss_floor": {
         "patchSpanM": 22.0,
         "detailSpanM": 9.0,
-        "layers": ["moss_rock", "mossy_rock_ground", "moss_03", "moss_04", "moss_05", "moss_06", "fl_leafy_grass", "fl_ms_moss_soil"]
+        "layers": [
+          "moss_rock",
+          "mossy_rock_ground",
+          "moss_03",
+          "moss_04",
+          "moss_05",
+          "moss_06",
+          "fl_leafy_grass",
+          "fl_ms_moss_soil"
+        ]
       },
       "forest_roots_floor": {
         "patchSpanM": 20.0,
         "detailSpanM": 8.0,
-        "layers": ["forest_buttress", "fl_ph_roots", "fl_ms_ground_roots_a", "fl_ms_ground_roots_b", "fl_wood_chips", "fl_forest_ground_04", "fl_ms_jungle_ground"]
+        "layers": [
+          "forest_buttress",
+          "fl_ph_roots",
+          "fl_ms_ground_roots_a",
+          "fl_ms_ground_roots_b",
+          "fl_wood_chips",
+          "fl_forest_ground_04",
+          "fl_ms_jungle_ground"
+        ]
       },
       "forest_pine_needles": {
         "patchSpanM": 26.0,
         "detailSpanM": 11.0,
-        "layers": ["forest_floor_04", "fl_pine_sand", "fl_acg_pine_needles", "fl_winter_leaves", "fl_forest_ground_05", "fl_ms_forest_floor"]
+        "layers": [
+          "forest_floor_04",
+          "fl_pine_sand",
+          "fl_acg_pine_needles",
+          "fl_winter_leaves",
+          "fl_forest_ground_05",
+          "fl_ms_forest_floor"
+        ]
       }
     }
   }

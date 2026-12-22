@@ -192,7 +192,13 @@
       "ruinDebrisPerRoom": 0,
       "wearDecalsPerRoom": 1,
       "missingDoorChance": 0.0,
-      "grimeAdd": -0.1
+      "grimeAdd": -0.1,
+      "ransackChance": 0.0,
+      "toppleChance": 0.0,
+      "plantsPerRoom": 0,
+      "leavesPerRoom": 0,
+      "looseItemsPerRoom": 0,
+      "litChance": 1.0
     },
     "lived_in": {
       "furnitureKeepChance": 1.0,
@@ -203,7 +209,13 @@
       "ruinDebrisPerRoom": 0,
       "wearDecalsPerRoom": 2,
       "missingDoorChance": 0.0,
-      "grimeAdd": 0.1
+      "grimeAdd": 0.1,
+      "ransackChance": 0.0,
+      "toppleChance": 0.0,
+      "plantsPerRoom": 0,
+      "leavesPerRoom": 0,
+      "looseItemsPerRoom": 0,
+      "litChance": 1.0
     },
     "abandoned": {
       "furnitureKeepChance": 0.75,
@@ -214,7 +226,13 @@
       "ruinDebrisPerRoom": 2,
       "wearDecalsPerRoom": 4,
       "missingDoorChance": 0.25,
-      "grimeAdd": 0.35
+      "grimeAdd": 0.35,
+      "ransackChance": 0.12,
+      "toppleChance": 0.12,
+      "plantsPerRoom": 3,
+      "leavesPerRoom": 2,
+      "looseItemsPerRoom": 1,
+      "litChance": 0.0
     },
     "looted": {
       "furnitureKeepChance": 0.58,
@@ -225,7 +243,13 @@
       "ruinDebrisPerRoom": 3,
       "wearDecalsPerRoom": 5,
       "missingDoorChance": 0.45,
-      "grimeAdd": 0.48
+      "grimeAdd": 0.48,
+      "ransackChance": 0.75,
+      "toppleChance": 0.42,
+      "plantsPerRoom": 0,
+      "leavesPerRoom": 1,
+      "looseItemsPerRoom": 5,
+      "litChance": 0.15
     }
   },
   "factions": {
@@ -708,11 +732,15 @@
         "Clutter_TeaSet",
         "Clutter_PaperFiles"
       ],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "corridor": {
       "rimworldRole": "None",
-      "minW": 2,
+      "minW": 1,
       "minD": 3,
       "targetArea": 12,
       "windowsAllowed": true,
@@ -752,7 +780,11 @@
         }
       ],
       "tabletopClutter": [],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "living": {
       "rimworldRole": "DiningRoom",
@@ -806,7 +838,7 @@
         },
         {
           "propId": "FlatscreenTelevision",
-          "minCount": 0,
+          "minCount": 1,
           "maxCount": 1,
           "placement": "wall_hug",
           "facing": "inward",
@@ -823,8 +855,8 @@
         },
         {
           "propId": "SideTableRadio",
-          "minCount": 0,
-          "maxCount": 1,
+          "minCount": 1,
+          "maxCount": 2,
           "placement": "wall_hug",
           "facing": "inward",
           "wealthMin": "poor"
@@ -839,8 +871,8 @@
         },
         {
           "propId": "PaintingFancyA",
-          "minCount": 1,
-          "maxCount": 2,
+          "minCount": 2,
+          "maxCount": 4,
           "placement": "wall_decor",
           "facing": "inward",
           "wealthMin": "middle"
@@ -855,7 +887,7 @@
         },
         {
           "propId": "StandingLamp",
-          "minCount": 0,
+          "minCount": 1,
           "maxCount": 1,
           "placement": "corner",
           "facing": "inward",
@@ -870,7 +902,11 @@
       "storedCategories": [
         "valuable",
         "drink"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "kitchen": {
       "rimworldRole": "Kitchen",
@@ -893,6 +929,7 @@
           "placement": "wall_hug",
           "facing": "inward",
           "wealthMin": "poor",
+          "run": true,
           "tag": "stove"
         },
         {
@@ -901,7 +938,8 @@
           "maxCount": 1,
           "placement": "wall_hug",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "run": true
         },
         {
           "propId": "FT_P_Fridge",
@@ -909,34 +947,44 @@
           "maxCount": 1,
           "placement": "wall_hug",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "run": true
+        },
+        {
+          "propId": "KitchenCounter",
+          "minCount": 1,
+          "maxCount": 3,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "run": true,
+          "tag": "counter"
+        },
+        {
+          "propId": "KitchenWallCabinet",
+          "minCount": 2,
+          "maxCount": 3,
+          "placement": "wall_decor",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "above": "counter"
         },
         {
           "propId": "ButcherTable",
           "minCount": 0,
           "maxCount": 1,
-          "placement": "wall_hug",
-          "facing": "inward",
-          "wealthMin": "poor",
-          "perAreaCells": 18
-        },
-        {
-          "propId": "Shelf",
-          "minCount": 1,
-          "maxCount": 2,
-          "placement": "wall_hug",
-          "facing": "inward",
-          "wealthMin": "poor",
-          "perAreaCells": 14
-        },
-        {
-          "propId": "Table1x2",
-          "minCount": 0,
-          "maxCount": 1,
           "placement": "center",
           "facing": "inward",
           "wealthMin": "poor",
-          "tag": "prep_table"
+          "perAreaCells": 24
+        },
+        {
+          "propId": "ShelfSmall",
+          "minCount": 0,
+          "maxCount": 1,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "poor"
         },
         {
           "propId": "WallClock",
@@ -954,7 +1002,11 @@
       "storedCategories": [
         "food",
         "drink"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "dining": {
       "rimworldRole": "DiningRoom",
@@ -999,7 +1051,7 @@
         },
         {
           "propId": "Dresser",
-          "minCount": 0,
+          "minCount": 1,
           "maxCount": 1,
           "placement": "wall_hug",
           "facing": "inward",
@@ -1007,16 +1059,16 @@
         },
         {
           "propId": "PottedPalm",
-          "minCount": 0,
-          "maxCount": 1,
+          "minCount": 1,
+          "maxCount": 2,
           "placement": "corner",
           "facing": "inward",
           "wealthMin": "middle"
         },
         {
           "propId": "PaintingHangingC",
-          "minCount": 1,
-          "maxCount": 2,
+          "minCount": 2,
+          "maxCount": 3,
           "placement": "wall_decor",
           "facing": "inward",
           "wealthMin": "middle"
@@ -1030,7 +1082,11 @@
       "storedCategories": [
         "food",
         "drink"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "bedroom": {
       "rimworldRole": "Bedroom",
@@ -1129,7 +1185,11 @@
       ],
       "storedCategories": [
         "apparel"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "master_bedroom": {
       "rimworldRole": "Bedroom",
@@ -1142,7 +1202,7 @@
       "floorDef": "Carpet",
       "wallPool": "wall_luxury",
       "floorPool": "floor_carpet",
-      "lightSpacingM": 5.0,
+      "lightSpacingM": 9.0,
       "lightKind": "Chandelier",
       "furniture": [
         {
@@ -1189,7 +1249,7 @@
         },
         {
           "propId": "PottedMonstera",
-          "minCount": 0,
+          "minCount": 1,
           "maxCount": 1,
           "placement": "corner",
           "facing": "inward",
@@ -1228,7 +1288,11 @@
       "storedCategories": [
         "apparel",
         "valuable"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "bathroom": {
       "rimworldRole": "None",
@@ -1245,12 +1309,13 @@
       "lightKind": "CeilingLamp",
       "furniture": [
         {
-          "propId": "FT_P_Toilet",
+          "propId": "FT_P_Shower",
           "minCount": 1,
           "maxCount": 1,
-          "placement": "wall_hug",
+          "placement": "corner",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "run": true
         },
         {
           "propId": "FT_P_Basin",
@@ -1258,15 +1323,18 @@
           "maxCount": 1,
           "placement": "wall_hug",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "tag": "basin",
+          "run": true
         },
         {
-          "propId": "FT_P_Shower",
-          "minCount": 0,
+          "propId": "FT_P_Toilet",
+          "minCount": 1,
           "maxCount": 1,
-          "placement": "corner",
+          "placement": "wall_hug",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "run": true
         },
         {
           "propId": "WallMirror",
@@ -1274,11 +1342,24 @@
           "maxCount": 1,
           "placement": "wall_decor",
           "facing": "inward",
-          "wealthMin": "poor"
+          "wealthMin": "poor",
+          "above": "basin"
+        },
+        {
+          "propId": "ShelfSmall",
+          "minCount": 0,
+          "maxCount": 1,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "middle"
         }
       ],
       "tabletopClutter": [],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "storage": {
       "rimworldRole": "None",
@@ -1326,7 +1407,11 @@
         "material",
         "food",
         "textile"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "bunk_hall": {
       "rimworldRole": "Barracks",
@@ -1404,7 +1489,11 @@
       "storedCategories": [
         "apparel",
         "food"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "ward": {
       "rimworldRole": "Barracks",
@@ -1470,7 +1559,11 @@
       ],
       "storedCategories": [
         "medicine"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "exam_room": {
       "rimworldRole": "None",
@@ -1546,7 +1639,11 @@
       ],
       "storedCategories": [
         "medicine"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "dispensary": {
       "rimworldRole": "None",
@@ -1605,7 +1702,11 @@
       ],
       "storedCategories": [
         "medicine"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "workshop_bay": {
       "rimworldRole": "None",
@@ -1708,7 +1809,11 @@
       ],
       "storedCategories": [
         "material"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "sales_general": {
       "rimworldRole": "None",
@@ -1794,7 +1899,11 @@
         "food",
         "drink",
         "material"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "sales_apothecary": {
       "rimworldRole": "None",
@@ -1870,7 +1979,11 @@
       ],
       "storedCategories": [
         "medicine"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "sales_arms": {
       "rimworldRole": "None",
@@ -1946,7 +2059,11 @@
       "storedCategories": [
         "weapon",
         "material"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "sales_tailor": {
       "rimworldRole": "None",
@@ -2030,7 +2147,11 @@
       "storedCategories": [
         "textile",
         "apparel"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "bar_floor": {
       "rimworldRole": "DiningRoom",
@@ -2127,7 +2248,11 @@
       "storedCategories": [
         "drink",
         "food"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "warehouse_bay": {
       "rimworldRole": "None",
@@ -2195,7 +2320,11 @@
         "food",
         "textile",
         "drink"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "office_open": {
       "rimworldRole": "None",
@@ -2281,7 +2410,11 @@
       ],
       "storedCategories": [
         "valuable"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "private_office": {
       "rimworldRole": "None",
@@ -2363,7 +2496,11 @@
       ],
       "storedCategories": [
         "valuable"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "lab_room": {
       "rimworldRole": "None",
@@ -2450,7 +2587,11 @@
       "storedCategories": [
         "medicine",
         "material"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "server_room": {
       "rimworldRole": "None",
@@ -2494,7 +2635,11 @@
         }
       ],
       "tabletopClutter": [],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "guard_room": {
       "rimworldRole": "None",
@@ -2588,7 +2733,11 @@
       "storedCategories": [
         "weapon",
         "apparel"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "holding_cell": {
       "rimworldRole": "Barracks",
@@ -2624,7 +2773,11 @@
         }
       ],
       "tabletopClutter": [],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "evidence_room": {
       "rimworldRole": "None",
@@ -2674,7 +2827,11 @@
         "weapon",
         "valuable",
         "medicine"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "nave": {
       "rimworldRole": "None",
@@ -2759,7 +2916,11 @@
         }
       ],
       "tabletopClutter": [],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "classroom": {
       "rimworldRole": "None",
@@ -2832,7 +2993,11 @@
         "Clutter_BooksStack",
         "Clutter_PaperFiles"
       ],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "guest_room": {
       "rimworldRole": "Bedroom",
@@ -2915,7 +3080,11 @@
       ],
       "storedCategories": [
         "apparel"
-      ]
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "market_hall": {
       "rimworldRole": "None",
@@ -2985,7 +3154,11 @@
         "food",
         "textile",
         "drink"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "factory_floor": {
       "rimworldRole": "None",
@@ -3059,7 +3232,11 @@
       ],
       "storedCategories": [
         "material"
-      ]
+      ],
+      "light": {
+        "kelvin": 5000,
+        "lumensPerM2": 320
+      }
     },
     "court_hall": {
       "rimworldRole": "DiningRoom",
@@ -3145,7 +3322,11 @@
         "Clutter_PaperFiles",
         "Clutter_TeaSet"
       ],
-      "storedCategories": []
+      "storedCategories": [],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     },
     "archive": {
       "rimworldRole": "None",
@@ -3204,7 +3385,11 @@
       ],
       "storedCategories": [
         "valuable"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
     },
     "vault": {
       "rimworldRole": "None",
@@ -3241,7 +3426,142 @@
       "tabletopClutter": [],
       "storedCategories": [
         "valuable"
-      ]
+      ],
+      "light": {
+        "kelvin": 3800,
+        "lumensPerM2": 200
+      }
+    },
+    "living_dining": {
+      "rimworldRole": "DiningRoom",
+      "minW": 4,
+      "minD": 4,
+      "targetArea": 30,
+      "windowsAllowed": true,
+      "windowSpacing": 3,
+      "doorStyle": "Door",
+      "floorDef": "WoodFloor",
+      "wallPool": "wall_clean",
+      "floorPool": "floor_wood",
+      "lightSpacingM": 5.0,
+      "lightKind": "CeilingLamp",
+      "furniture": [
+        {
+          "propId": "RugWoven",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "rug",
+          "facing": "inward",
+          "wealthMin": "middle"
+        },
+        {
+          "propId": "Couch",
+          "minCount": 1,
+          "maxCount": 2,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "tag": "sofa"
+        },
+        {
+          "propId": "CoffeeTable",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "near_tag",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "tag": "coffee_table",
+          "attachTo": "sofa"
+        },
+        {
+          "propId": "Armchair",
+          "minCount": 1,
+          "maxCount": 2,
+          "placement": "near_tag",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "attachTo": "coffee_table"
+        },
+        {
+          "propId": "FlatscreenTelevision",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "middle"
+        },
+        {
+          "propId": "Table1x2",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "center",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "tag": "dining_table"
+        },
+        {
+          "propId": "DiningChair",
+          "minCount": 4,
+          "maxCount": 4,
+          "placement": "around_table",
+          "facing": "inward",
+          "wealthMin": "poor",
+          "attachTo": "dining_table"
+        },
+        {
+          "propId": "Bookcase",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "wall_hug",
+          "facing": "inward",
+          "wealthMin": "poor"
+        },
+        {
+          "propId": "PottedMonstera",
+          "minCount": 1,
+          "maxCount": 2,
+          "placement": "corner",
+          "facing": "inward",
+          "wealthMin": "poor"
+        },
+        {
+          "propId": "PaintingFancyA",
+          "minCount": 2,
+          "maxCount": 3,
+          "placement": "wall_decor",
+          "facing": "inward",
+          "wealthMin": "middle"
+        },
+        {
+          "propId": "Curtains",
+          "minCount": 1,
+          "maxCount": 2,
+          "placement": "wall_decor",
+          "facing": "inward",
+          "wealthMin": "middle"
+        },
+        {
+          "propId": "StandingLamp",
+          "minCount": 1,
+          "maxCount": 1,
+          "placement": "corner",
+          "facing": "inward",
+          "wealthMin": "poor"
+        }
+      ],
+      "tabletopClutter": [
+        "Clutter_BooksStack",
+        "Clutter_TeaSet",
+        "Clutter_DishSet"
+      ],
+      "storedCategories": [
+        "valuable",
+        "drink"
+      ],
+      "light": {
+        "kelvin": 2700,
+        "lumensPerM2": 110
+      }
     }
   },
   "buildingTypes": {

@@ -4839,6 +4839,224 @@
         "radiusM": 2.5,
         "kelvin": 2800
       }
+    },
+    "KitchenCounter": {
+      "id": "KitchenCounter",
+      "label": "kitchen counter",
+      "defName": "KitchenCounter",
+      "source": "new_def",
+      "category": "kitchen",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.92,
+        0.66,
+        0.92
+      ],
+      "mount": "floor",
+      "passability": "PassThroughOnly",
+      "wallHug": true,
+      "supportsClutter": true,
+      "clutterTopZ": 0.92,
+      "storageSlots": 1,
+      "stats": {
+        "maxHitPoints": 90,
+        "beauty": 1,
+        "marketValue": 55
+      },
+      "preview": {
+        "shape": "bench",
+        "color": [
+          0.72,
+          0.7,
+          0.66
+        ]
+      },
+      "interactionSpot": [
+        0,
+        -1
+      ]
+    },
+    "KitchenWallCabinet": {
+      "id": "KitchenWallCabinet",
+      "label": "wall cabinet",
+      "defName": "KitchenWallCabinet",
+      "source": "new_def",
+      "category": "wall_storage",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.9,
+        0.36,
+        0.72
+      ],
+      "mount": "wall",
+      "passability": "Standable",
+      "wallHug": false,
+      "supportsClutter": false,
+      "clutterTopZ": 0.0,
+      "storageSlots": 0,
+      "stats": {
+        "maxHitPoints": 30,
+        "beauty": 8,
+        "marketValue": 95
+      },
+      "preview": {
+        "shape": "cabinet",
+        "color": [
+          0.72,
+          0.7,
+          0.66
+        ]
+      }
+    },
+    "Clutter_CreepingVine": {
+      "id": "Clutter_CreepingVine",
+      "label": "creeping vine",
+      "defName": "Clutter_CreepingVine",
+      "source": "megascans_model",
+      "category": "overgrowth",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.9,
+        0.9,
+        0.5
+      ],
+      "mount": "floor",
+      "passability": "Standable",
+      "wallHug": false,
+      "supportsClutter": false,
+      "clutterTopZ": 0.0,
+      "storageSlots": 0,
+      "stats": {
+        "maxHitPoints": 40,
+        "beauty": -5,
+        "marketValue": 0
+      },
+      "preview": {
+        "shape": "debris",
+        "color": [
+          0.2,
+          0.3,
+          0.12
+        ]
+      },
+      "megascansId": "uchmfdyia"
+    },
+    "Clutter_FernSprout": {
+      "id": "Clutter_FernSprout",
+      "label": "fern in a crack",
+      "defName": "Clutter_FernSprout",
+      "source": "megascans_model",
+      "category": "overgrowth",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.7,
+        0.7,
+        0.45
+      ],
+      "mount": "floor",
+      "passability": "Standable",
+      "wallHug": false,
+      "supportsClutter": false,
+      "clutterTopZ": 0.0,
+      "storageSlots": 0,
+      "stats": {
+        "maxHitPoints": 40,
+        "beauty": -5,
+        "marketValue": 0
+      },
+      "preview": {
+        "shape": "debris",
+        "color": [
+          0.2,
+          0.3,
+          0.12
+        ]
+      },
+      "megascansId": "vmkpdbeia"
+    },
+    "Clutter_IvyMat": {
+      "id": "Clutter_IvyMat",
+      "label": "ivy creeping in",
+      "defName": "Clutter_IvyMat",
+      "source": "megascans_model",
+      "category": "overgrowth",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.95,
+        0.95,
+        0.15
+      ],
+      "mount": "floor",
+      "passability": "Standable",
+      "wallHug": false,
+      "supportsClutter": false,
+      "clutterTopZ": 0.0,
+      "storageSlots": 0,
+      "stats": {
+        "maxHitPoints": 40,
+        "beauty": -5,
+        "marketValue": 0
+      },
+      "preview": {
+        "shape": "debris",
+        "color": [
+          0.2,
+          0.3,
+          0.12
+        ]
+      },
+      "megascansId": "xfcnebhqx"
+    },
+    "Clutter_LeafDrift": {
+      "id": "Clutter_LeafDrift",
+      "label": "drift of dead leaves",
+      "defName": "Clutter_LeafDrift",
+      "source": "megascans_model",
+      "category": "overgrowth",
+      "sizeCells": [
+        1,
+        1
+      ],
+      "sizeM": [
+        0.95,
+        0.95,
+        0.08
+      ],
+      "mount": "floor",
+      "passability": "Standable",
+      "wallHug": false,
+      "supportsClutter": false,
+      "clutterTopZ": 0.0,
+      "storageSlots": 0,
+      "stats": {
+        "maxHitPoints": 40,
+        "beauty": -5,
+        "marketValue": 0
+      },
+      "preview": {
+        "shape": "debris",
+        "color": [
+          0.2,
+          0.3,
+          0.12
+        ]
+      },
+      "megascansId": "rbtnz"
     }
   },
   "storedItems": {

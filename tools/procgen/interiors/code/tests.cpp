@@ -4,6 +4,7 @@
 
 #include "InteriorGen.h"
 
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -39,7 +40,9 @@ std::vector<uint8_t> interiorGenTestBuildBlocked(const InteriorPlan& plan, int l
                 const int cx = p.cellX + dx;
                 const int cy = p.cellY + dy;
                 if (cx >= 0 && cy >= 0 && cx < lg.width && cy < lg.depth) {
-                    blocked[static_cast<size_t>(cy * lg.width + cx)] = 1;
+                    // Light chairs are Standable like RimWorld's: nothing else goes on the cell, but people walk past.
+                    const bool chair = p.propId == "DiningChair" || p.propId == "Stool" || p.propId == "BarStool";
+                    blocked[static_cast<size_t>(cy * lg.width + cx)] = chair ? 2 : 1;
                 }
             }
         }
@@ -54,7 +57,7 @@ std::vector<uint8_t> interiorGenTestReachableFromEntry(const InteriorPlan& plan,
     const int d = lg.depth;
     std::vector<uint8_t> vis(static_cast<size_t>(w * d), 0);
     if (lg.entryX < 0 || lg.entryY < 0) return vis;
-    if (blocked[static_cast<size_t>(lg.entryY * w + lg.entryX)]) return vis;
+    if (blocked[static_cast<size_t>(lg.entryY * w + lg.entryX)] == 1) return vis;
 
     std::queue<std::pair<int, int>> q;
     q.push({lg.entryX, lg.entryY});
@@ -70,7 +73,7 @@ std::vector<uint8_t> interiorGenTestReachableFromEntry(const InteriorPlan& plan,
             const int ny = cy + dy4[k];
             if (nx < 0 || ny < 0 || nx >= w || ny >= d) continue;
             const size_t idx = static_cast<size_t>(ny * w + nx);
-            if (vis[idx] || blocked[idx]) continue;
+            if (vis[idx] || blocked[idx] == 1) continue;
             const CellKind ck = lg.cells[idx];
             if (ck == CellKind::Floor || ck == CellKind::Door || ck == CellKind::Stair) {
                 vis[idx] = 1;
@@ -439,7 +442,7 @@ TEST_CASE("Texture variety: no single scan exceeds 25% share across a large mult
 
 TEST_CASE("Thalassa astra_tcr plot integration: fills real plots from thalassa.json") {
     const RuleDatabase& db = interiorGenTestDb();
-    const std::string thPath = "/work/neon3/_common/citygen_tcr/tools/citygen/astra_tcr/data/cities/thalassa.json";
+    const std::string thPath = "../../../citygen/astra_design/data/cities/thalassa.json";
     std::ifstream ifs(thPath);
     REQUIRE_MESSAGE(ifs.is_open(), "Could not open Thalassa layout JSON");
     const Json th = Json::parse(ifs, nullptr, false);
@@ -494,4 +497,252 @@ TEST_CASE("Performance budget: 200 buildings generated well within budget") {
     std::printf("Performance budget: 200 buildings -> %.2f ms total (%.3f ms/building), %d rooms, %d piece instances (avg %.1f/bldg)\n",
                 ms, ms / 200.0, totalRooms, totalPieces, static_cast<double>(totalPieces) / 200.0);
     CHECK(ms < 5000.0);
+}
+
+TEST_CASE("Homes follow a real plan: day rooms at the street, bedrooms at the back, one wet corner") {
+    const RuleDatabase& db = interiorGenTestDb();
+    std::set<std::string> shapes;
+    int halls = 0;
+    for (uint64_t s = 1; s <= 60; ++s) {
+        FootprintSpec sp{};
+        sp.seed = s;
+        sp.width = 13 + static_cast<int>(s % 6);
+        sp.depth = 12 + static_cast<int>(s % 4);
+        const InteriorPlan pl = generateInterior(db, sp);
+        interiorGenValidatePlanInvariants(db, pl);
+        float dayY = 0.0f, nightY = 0.0f, kitchenX = -1.0f, bathX = -1.0f;
+        int days = 0, nights = 0, day = 0, bath = 0;
+        std::string shape;
+        for (const RoomRecord& r : pl.rooms) {
+            const float cy = static_cast<float>(r.minY + r.maxY) * 0.5f;
+            const float cx = static_cast<float>(r.minX + r.maxX) * 0.5f;
+            shape += r.roomType + std::to_string(r.minX) + "," + std::to_string(r.minY) + ";";
+            if (r.roomType == "living" || r.roomType == "living_dining") day = std::max(day, r.cellCount);
+            if (r.roomType == "living" || r.roomType == "living_dining" || r.roomType == "kitchen") {
+                dayY += cy;
+                ++days;
+            }
+            if (r.roomType == "bedroom" || r.roomType == "master_bedroom") {
+                nightY += cy;
+                ++nights;
+                CHECK(r.cellCount >= 9);
+                CHECK(r.doorIndices.size() == 1);  // nobody walks through a bedroom
+            }
+            if (r.roomType == "corridor") ++halls;
+            if (r.roomType == "kitchen") kitchenX = cx;
+            if (r.roomType == "bathroom") {
+                bathX = cx;
+                bath = r.cellCount;
+            }
+        }
+        shapes.insert(shape);
+        REQUIRE(days > 0);
+        REQUIRE(nights > 0);
+        CHECK(dayY / static_cast<float>(days) < nightY / static_cast<float>(nights));
+        CHECK(std::fabs(kitchenX - bathX) <= 2.0f);  // shared plumbing wall
+        CHECK(bath <= 15);
+        CHECK(day > bath);
+    }
+    CHECK(halls == 60);
+    std::printf("Homes: %zu different plans in 60\n", shapes.size());
+    CHECK(shapes.size() >= 35);
+}
+
+TEST_CASE("Kitchens and baths carry every fixture, and the mirror hangs over the basin") {
+    const RuleDatabase& db = interiorGenTestDb();
+    int kitchens = 0, fullKitchens = 0, baths = 0, fullBaths = 0, mirrors = 0, mirrorsRight = 0, bonded = 0;
+    for (uint64_t s = 1; s <= 60; ++s) {
+        FootprintSpec sp{};
+        sp.seed = s * 11;
+        sp.state = BuildingState::Tidy;
+        const InteriorPlan pl = generateInterior(db, sp);
+        for (const RoomRecord& r : pl.rooms) {
+            std::map<std::string, std::vector<const PlacedPiece*>> by;
+            for (const PlacedPiece& p : pl.pieces) {
+                if (p.roomId == r.id) by[p.propId].push_back(&p);
+            }
+            if (r.roomType == "kitchen") {
+                ++kitchens;
+                const bool stove = by.count("ElectricStove") + by.count("FueledStove") > 0;
+                if (stove && by.count("FT_P_Sink") && by.count("FT_P_Fridge") && by.count("KitchenCounter")) ++fullKitchens;
+                for (const PlacedPiece* c : by["KitchenCounter"]) {
+                    bool touch = false;
+                    for (const PlacedPiece& q : pl.pieces) {
+                        if (q.roomId != r.id || q.id == c->id || q.mount != MountMode::Floor) continue;
+                        const int gx = std::max(q.cellX - (c->cellX + c->footprintW), c->cellX - (q.cellX + q.footprintW));
+                        const int gy = std::max(q.cellY - (c->cellY + c->footprintD), c->cellY - (q.cellY + q.footprintD));
+                        touch = touch || (gx <= 0 && gy <= 0);
+                    }
+                    if (touch) {
+                        ++bonded;
+                        break;
+                    }
+                }
+            }
+            if (r.roomType == "bathroom") {
+                ++baths;
+                if (by.count("FT_P_Toilet") && by.count("FT_P_Shower") && by.count("FT_P_Basin")) ++fullBaths;
+                for (const PlacedPiece* m : by["WallMirror"]) {
+                    ++mirrors;
+                    for (const PlacedPiece* b : by["FT_P_Basin"]) {
+                        if (b->cellX == m->cellX && b->cellY == m->cellY) ++mirrorsRight;
+                    }
+                }
+            }
+        }
+    }
+    std::printf("Fixtures: %d/%d full kitchens, %d with a joined worktop, %d/%d full baths, %d/%d mirrors over basins\n",
+                fullKitchens, kitchens, bonded, fullBaths, baths, mirrorsRight, mirrors);
+    CHECK(fullKitchens * 100 >= kitchens * 95);
+    CHECK(bonded * 100 >= kitchens * 90);
+    CHECK(fullBaths * 100 >= baths * 95);
+    CHECK(mirrorsRight == mirrors);
+}
+
+TEST_CASE("States read at a glance") {
+    const RuleDatabase& db = interiorGenTestDb();
+    const auto count = [&](BuildingState st) {
+        std::array<int, 4> n{};  // toppled, ransacked, plants, lit lamps
+        for (uint64_t s = 1; s <= 20; ++s) {
+            FootprintSpec sp{};
+            sp.seed = s;
+            sp.state = st;
+            const InteriorPlan pl = generateInterior(db, sp);
+            interiorGenValidatePlanInvariants(db, pl);
+            for (const PlacedPiece& p : pl.pieces) {
+                n[0] += p.toppled;
+                n[1] += p.ransacked;
+                n[2] += db.props["props"][p.propId]["category"] == "overgrowth";
+                if (p.ransacked) CHECK(p.storedItems.empty());
+            }
+            for (const LightPoint& l : pl.lights) n[3] += l.lit;
+        }
+        return n;
+    };
+    const auto tidy = count(BuildingState::Tidy);
+    const auto gone = count(BuildingState::Abandoned);
+    const auto loot = count(BuildingState::Looted);
+    CHECK(tidy[0] + tidy[1] + tidy[2] == 0);
+    CHECK(tidy[3] > 100);
+    CHECK(loot[0] > 20);
+    CHECK(loot[1] > 40);
+    CHECK(gone[2] > 100);
+    CHECK(gone[3] == 0);
+}
+
+TEST_CASE("Every room has light points inside it with a sane colour and output") {
+    const RuleDatabase& db = interiorGenTestDb();
+    for (auto it = db.rules["buildingTypes"].begin(); it != db.rules["buildingTypes"].end(); ++it) {
+        FootprintSpec sp{};
+        sp.seed = 5;
+        sp.buildingType = it.key();
+        const InteriorPlan pl = generateInterior(db, sp);
+        std::set<int> lit;
+        for (const LightPoint& l : pl.lights) {
+            const RoomRecord& r = pl.rooms[static_cast<size_t>(l.roomId)];
+            CHECK(l.position.x > static_cast<float>(r.minX));
+            CHECK(l.position.x < static_cast<float>(r.maxX + 1));
+            CHECK(l.position.z > static_cast<float>(l.level) * 3.0f);
+            CHECK(l.position.z < static_cast<float>(l.level + 1) * 3.0f);
+            CHECK(l.kelvin >= 1500);
+            CHECK(l.kelvin <= 7000);
+            CHECK(l.lumens >= 100.0f);
+            lit.insert(l.roomId);
+        }
+        CHECK(lit.size() == pl.rooms.size());
+    }
+}
+
+TEST_CASE("Ruin damage opens breaches, clears furniture around them and brings rubble in") {
+    const RuleDatabase& db = interiorGenTestDb();
+    FootprintSpec sp{};
+    sp.seed = 21;
+    sp.width = 16;
+    sp.depth = 12;
+    sp.state = BuildingState::Abandoned;
+    const InteriorPlan whole = generateInterior(db, sp);
+    sp.wallDamage.assign(16 * 12, 0);
+    sp.roofOpen.assign(16 * 12, 0);
+    for (int y = 0; y < 5; ++y) {
+        for (int x = 0; x < 6; ++x) {
+            sp.wallDamage[static_cast<size_t>(y * 16 + x)] = 220;
+            sp.roofOpen[static_cast<size_t>(y * 16 + x)] = 1;
+        }
+    }
+    const InteriorPlan hurt = generateInterior(db, sp);
+    int breaches = 0, near0 = 0, near1 = 0, rubble = 0;
+    for (CellKind c : hurt.levels[0].cells) breaches += c == CellKind::Breach;
+    CHECK(breaches >= 8);
+    const auto solid = [](const PlacedPiece& p) { return p.category != "ruin_clutter" && p.cellX < 6 && p.cellY < 5; };
+    for (const PlacedPiece& p : whole.pieces) near0 += solid(p);
+    for (const PlacedPiece& p : hurt.pieces) {
+        near1 += solid(p);
+        rubble += p.propId == "Clutter_Rubble" && p.cellX < 6 && p.cellY < 5;
+        CHECK_FALSE((p.mount == MountMode::Ceiling && p.cellX < 6 && p.cellY < 5));
+    }
+    CHECK(near1 < near0);
+    CHECK(rubble >= 3);
+    float open = 0.0f;
+    for (const RoomRecord& r : hurt.rooms) open = std::max(open, r.openToSky);
+    CHECK(open > 0.3f);
+}
+
+TEST_CASE("Setback towers use their own mask per level; landmarks split into joined wings") {
+    const RuleDatabase& db = interiorGenTestDb();
+    FootprintSpec sp{};
+    sp.seed = 9;
+    sp.buildingType = "office";
+    sp.width = 18;
+    sp.depth = 14;
+    sp.storeys = 2;
+    sp.levelMasks.resize(2);
+    sp.levelMasks[1].assign(18 * 14, 0);
+    for (int y = 0; y < 14; ++y) {
+        for (int x = 0; x < 12; ++x) sp.levelMasks[1][static_cast<size_t>(y * 18 + x)] = 1;
+    }
+    const InteriorPlan pl = generateInterior(db, sp);
+    interiorGenValidatePlanInvariants(db, pl);
+    for (const PlacedPiece& p : pl.pieces) CHECK_FALSE((p.level == 1 && p.cellX >= 11));
+
+    FootprintSpec big{};
+    big.seed = 4;
+    big.plotId = "palace";
+    big.buildingType = "palace_court";
+    big.width = 61;
+    big.depth = 33;
+    const std::vector<WingSpec> wings = splitIntoWings(big, 24, 18);
+    REQUIRE(wings.size() == 6);
+    std::set<uint64_t> seeds;
+    int farX = 0, farY = 0;
+    for (const WingSpec& w : wings) {
+        CHECK(w.spec.width <= 24);
+        CHECK(w.spec.depth <= 18);
+        farX = std::max(farX, w.offsetX + w.spec.width);
+        farY = std::max(farY, w.offsetY + w.spec.depth);
+        seeds.insert(w.spec.seed);
+        interiorGenValidatePlanInvariants(db, generateInterior(db, w.spec));
+    }
+    CHECK(farX == 61);
+    CHECK(farY == 33);
+    CHECK(seeds.size() == 6);
+}
+
+TEST_CASE("Dining tables get a set of chairs, not a single one") {
+    const RuleDatabase& db = interiorGenTestDb();
+    int tables = 0;
+    int chairs = 0;
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
+        FootprintSpec spec;
+        spec.buildingType = "family_house";
+        spec.width = 17;
+        spec.depth = 13;
+        spec.seed = seed;
+        const InteriorPlan plan = generateInterior(db, spec);
+        for (const PlacedPiece& p : plan.pieces) {
+            if (p.tag == "dining_table") ++tables;
+            if (p.propId == "DiningChair") ++chairs;
+        }
+    }
+    REQUIRE(tables > 0);
+    CHECK(chairs >= tables * 3);
 }
