@@ -166,7 +166,9 @@ def tones(seconds, parts, wob=0.0, hz=1):
 # ---- what every worker has, by its weight: k is 1 for the builder, lower for heavier ----
 def step(k, i, rng, heavy):
     dirt = rec.blows(707536, .3, 6)[i]
-    return mix(.42, (peak(speed(rec((813053, 813054, 813053)[i], .25), 1.5 * k)), 0, .55 * heavy), (thud(.16, 78 * k, rng), 0, .8 * heavy), (peak(speed(dirt, 1.2 * k)), 0, .55),
+    foot = rec.blows((813053, 813054, 813053)[i], .5, 1, 60)[0]
+    foot = foot * np.exp(-np.arange(len(foot)) / SR * 11)
+    return mix(.42, (peak(speed(foot, 1.5 * k)), 0, .8 * heavy), (thud(.16, 78 * k, rng), 0, .8 * heavy), (peak(speed(dirt, 1.2 * k)), 0, .55),
                (ring(.25, 520 * k * (1, 1.07, .94)[i]), .004, .10), (peak(speed(rec(740245, .7, .25), 1.1 * k)), .06, .10))
 
 
@@ -245,9 +247,7 @@ def nudge(k, i, rng):
 def weld(k, i, rng):
     n = int(.95 * SR)
     arc = band(rec(256915), 350, 12000)
-    e = np.convolve(np.abs(arc), np.ones(4800) / 4800, "same")
-    at = int(np.argmax(e[:-n - 9600]))
-    fry = level(bed(arc[max(0, at - 9600 + 7000 * i):], n))
+    fry = level(bed(arc, n, (1.6, 3.1, 5.0)[i]))
     snap = np.exp(-np.arange(n) / SR * 40)
     crackle = np.repeat(rng.random(n // 160 + 1) ** 5, 160)[:n]
     noise = level(band(rng.normal(size=n), 1500, 11000)) * np.convolve(crackle, np.ones(80) / 80, "same") * 2
@@ -302,8 +302,8 @@ def bore(k, i, rng):
     n = int(1.35 * SR)
     t = np.arange(n) / SR
     load = np.clip((t - .10) / .06, 0, 1) * np.clip((1.12 - t) / .10, 0, 1)
-    rock = level(bed(band(rec(639019), 70, 9000), n, 8 + 11 * i))
-    bit = level(bed(band(rec(703567), 60, 8000), n, 1.3 + .8 * i))
+    rock = level(bed(band(rec(639019), 130, 9000), n, 8 + 11 * i))
+    bit = level(bed(band(rec(703567), 110, 8000), n, 1.3 + .8 * i))
     whirr = level(speed(bed(rec(799512, 13), 3 * n), .55 - .12 * load + .03 * np.sin(2 * np.pi * 9 * t))[:n])
     chips = np.zeros(n)
     for j in rng.integers(int(.15 * SR), n - 3000, 26):

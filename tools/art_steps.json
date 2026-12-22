@@ -138,9 +138,22 @@
       "run": [{"python": ["tools/astra_mechs/install_mechs.py", "{codex}"]}]
     },
     {
+      "name": "worker-mechs",
+      "what": "Put the hauler, builder, farmhand and sweeper where the Codex models go, their sounds into the game, and the mining motion into the breacher",
+      "after": ["astra-mechs"],
+      "inputs": ["tools/worker_mechs/install.py", "tools/worker_mechs/tunneler_mine.py", "data/defs/SoundCues/WorkerMechs.json"],
+      "raw": ["{codex}/_claude_workers"],
+      "needs": ["blender", "codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [
+        {"python": ["tools/worker_mechs/install.py", "{codex}"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/worker_mechs/tunneler_mine.py", "--", "{codex}"]}
+      ]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs"],
+      "after": ["astra-mechs", "worker-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},

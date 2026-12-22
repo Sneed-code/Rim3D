@@ -289,8 +289,10 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 	{
 		return;
 	}
-	if (!bPoseSet || NewPose != Pose)
+	const FName PoseRole = NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || NewPose == ESimAnimalPose::Hit || NewPose == ESimAnimalPose::Dead ? NAME_None : BodyRole;
+	if (!bPoseSet || NewPose != Pose || PoseRole != ShownRole)
 	{
+		ShownRole = PoseRole;
 		UAnimSequence* Clip = Model.Idle;
 		bool bLoop = true;
 		switch (NewPose)
@@ -305,6 +307,13 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Stunned: Clip = ExtraClip(TEXT("Stunned")) ? ExtraClip(TEXT("Stunned")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Alert: Clip = ExtraClip(TEXT("Idle_Alert")) ? ExtraClip(TEXT("Idle_Alert")) : Model.Idle.Get(); break;
 			default: break;
+		}
+		if (!PoseRole.IsNone())
+		{
+			if (UAnimSequence* Instead = ExtraClip(*PoseRole.ToString()))
+			{
+				Clip = Instead;  // a worker machine at its job, or loaded
+			}
 		}
 		const bool bWasPlaced = bPoseSet;
 		const bool bLieDown = NewPose == ESimAnimalPose::Dead && !Model.bHasDeath;
@@ -426,6 +435,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime, bTeleported))
 	{
 		return;
+	}
+	if (Now.dead || Now.downed)
+	{
+		EndWork();
 	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
@@ -629,6 +642,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(Flinch, ESimAnimalPose::Hit);
 		}
 	}
+	if (Now.lifeStage < 0 && !Model.Extra.IsEmpty())
+	{
+		UpdateWorker(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
 	if (bOneShot && Single && !Now.dead && !Now.downed)
 	{
 		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
@@ -660,6 +677,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		bOneShot = false;
 	}
+	BodyRole = NAME_None;
+	const FName Working = WorkRole(Now, Moving);
 	if (Now.dead || (Now.lifeStage < 0 && Now.downed))
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
@@ -668,12 +687,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
-	else if (Moving > AnimalGallopSpeed)
+	else if (Moving > GallopFrom())
 	{
+		BodyRole = CarryRole(Now, TEXT("Run_Carry"));
 		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
+		BodyRole = CarryRole(Now, TEXT("Walk_Carry"));
 		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), 0.4f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
 	else if (TurnLeftDeg > MachineTurnShuffleDeg)
@@ -688,12 +709,18 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Stunned, 1.0f);  // shut down by an EMP or a hack: it sags, twitching
 	}
+	else if (!Working.IsNone())
+	{
+		BodyRole = Working;
+		SetPose(ESimAnimalPose::Work, 1.0f);  // a worker machine at its job
+	}
 	else if ((Now.fighting || Now.fightTarget != colony::kNoEntity) && ExtraClip(TEXT("Idle_Alert")))
 	{
 		SetPose(ESimAnimalPose::Alert, 1.0f);  // standing to fight: weight forward, scanning
 	}
 	else
 	{
+		BodyRole = CarryRole(Now, TEXT("Idle_Carry"));
 		SetPose(ESimAnimalPose::Idle, 1.0f);
 	}
 }
@@ -1887,6 +1914,12 @@ UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 {
 	const TObjectPtr<UAnimSequence>* Found = Model.Extra.Find(FName(ClipRole));
 	return Found ? Found->Get() : nullptr;
+}
+
+float ASimAnimalActor::GallopFrom() const
+{
+	// A worker machine changes from its walk to its run half way between the two; the rest at a fixed speed.
+	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : AnimalGallopSpeed;
 }
 
 bool ASimAnimalActor::PlayRole(const TCHAR* ClipRole, ESimAnimalPose As)

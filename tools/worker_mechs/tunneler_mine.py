@@ -1,12 +1,15 @@
 """Adds the breacher's mining clip ("Mine") to Mech_Tunneler.glb. Everything else in the file is copied byte for byte.
 
     python3 -I tunneler_mine.py <Mech_Tunneler.glb> <out.glb>
+    blender -b --factory-startup -P tunneler_mine.py -- <Rim3D_Codex folder>      (art step worker-mechs: in place)
 
 It braces low, leans into the rock and bores with one claw while the other tears back and rakes: 2.4 s, a seamless loop, drills
-turning all the while. Needs numpy only. Running it on a file that already has the clip does nothing.
+turning all the while. Needs numpy only (Blender's Python has it). Running it on a file that already has the clip does nothing.
 """
 import json
 import math
+import os
+import shutil
 import struct
 import sys
 import numpy as np
@@ -203,5 +206,24 @@ def main(src, dst):
     print(json.dumps(dict(clip=CLIP, frames=count, reachMissMm=round(miss * 1000, 1), biggestStepDeg=round(jump, 1))))
 
 
+def in_place(codex):
+    """The breacher in the Codex folder gets its clip; the file as it was is kept once beside it."""
+    glb = os.path.join(codex, "Mech_Tunneler", "Mech_Tunneler.glb")
+    kept, new = glb[:-4] + "_before_mine.glb", glb[:-4] + "_new.glb"
+    main(glb, new)
+    if open(new, "rb").read() == open(glb, "rb").read():
+        os.remove(new)
+        return
+    if not os.path.exists(kept):
+        shutil.copy2(glb, kept)
+    os.replace(new, glb)
+
+
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    try:
+        in_place(args[0]) if len(args) == 1 else main(args[0], args[1])
+    except Exception as e:  # Blender would report success all the same
+        print("TUNNELERMINE failed:", e)
+        sys.stdout.flush()
+        os._exit(1)

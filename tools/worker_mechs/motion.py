@@ -347,6 +347,7 @@ def biped(S):
     C = {"Idle": (idle, 6.0, True, {}), "Idle_Alert": (idle_alert, 2.4, True, {}), "Walk": gait(S["walk"]), "Run": gait(S["run"])}
     if "carry" in S:
         C["Walk_Carry"] = gait(dict(S["walk"], pose=S["carry"], arm=0, twist=2.5, lean=S["walk"]["lean"] - 5, sway=S["walk"]["sway"] * 1.2, drop=S["walk"]["drop"] - .012))
+        C["Run_Carry"] = gait(dict(S["run"], pose=S["carry"], arm=0, twist=2.5, lean=S["run"]["lean"] - 8, sway=S["run"]["sway"] * 1.2, drop=S["run"]["drop"] - .012))
         C["Idle_Carry"] = ((lambda t: add(S["carry"], dict(hz=-.014 + .005 * wave(t, 3.0), hy=.007 * wave(t, 3.0, 1, .2), tp=-2, nw=10 * wave(t, 3.0, 1, .4)))), 3.0, True, {})
     for n, (dx, dy, p, r, w) in {"Hit_Front": (-1, 0, -7, 0, 4), "Hit_Back": (1, 0, 8, 0, -4), "Hit_Left": (0, -1, 0, 8, -6), "Hit_Right": (0, 1, 0, -8, 6)}.items():
         C[n] = shot([(.07, dict(hx=.030 * dx * push, hy=.030 * dy * push, tp=p, tr=r, tw=w, np=-p * .6, hz=-.012, nw=-w)), (.20, dict(hx=-.008 * dx, hy=-.008 * dy, tp=-p * .25, tr=-r * .25, tw=-w * .2)), (.32, dict(tp=p * .08, tr=r * .08))], .48)

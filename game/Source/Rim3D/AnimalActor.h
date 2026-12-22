@@ -30,7 +30,8 @@ enum class ESimAnimalPose : uint8
 	Shoot,   // a shot (models with a Shoot clip), played once
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
-	Alert    // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
+	Alert,   // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
+	Work     // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
 };
 
 /**
@@ -140,6 +141,26 @@ private:
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
 	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
+	/** Worker machines (docs/design/worker-mechs.md, AnimalActorWork.cpp): the clip role for the job in hand (none when it
+	 *  isn't working or has no such clip), the role it stands, walks or runs in while loaded, the load on a hauler's
+	 *  forks, and the sparks, dust and light of the work, timed by the clip's own sound events. */
+	FName WorkRole(const colony::ThingView& Now, float Moving) const;
+	FName CarryRole(const colony::ThingView& Now, const TCHAR* ClipRole) const;
+	float GallopFrom() const;
+	void UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float DeltaTime);
+	void UpdateLoad(const colony::ThingView& Now);
+	/** Broken down or destroyed: no load, no weld light. */
+	void EndWork();
+	void UpdateWorkFx(float DeltaTime);
+	/** The clip role SetPose shows in place of the pose's usual clip (none: the usual one), and the one it shows now. */
+	FName BodyRole;
+	FName ShownRole;
+	bool bLifting = false;
+	float WorkFxIn = 0.0f;
+	UPROPERTY(Transient)
+	TObjectPtr<class UStaticMeshComponent> LoadMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<class UPointLightComponent> WeldLight;
 	void PlayCueAt(const FString& Cue, FName Bone);
 	/** Sounds keyed to the frames of whatever clip plays now (assets/mech_sounds.json `events`): footsteps, servos,
 	 *  shots, impacts, each from its bone. */
