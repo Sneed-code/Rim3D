@@ -429,7 +429,7 @@ TEST_CASE("sites: nobody runs for shelter into a place that hasn't been cleared"
         CHECK(f != nullptr);
         if (f != nullptr) {
             CHECK(f->mode == FightMode::Shelter);
-            CHECK(site->rect.contains(f->goal) == cleared);  // cleared, its roof is as good as any
+            CHECK((site->rect.contains(f->goal) && sim.rooms().indoors(f->goal)) == cleared);  // cleared, its roof is as good as any
         }
         sim.submit(SoundAlarmCommand{false});
         sim.step();
