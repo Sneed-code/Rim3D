@@ -8,6 +8,7 @@
 
 namespace colony {
 
+class Def;
 class DefDatabase;
 class Rng;
 
