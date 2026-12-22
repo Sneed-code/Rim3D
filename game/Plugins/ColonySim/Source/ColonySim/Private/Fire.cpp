@@ -972,7 +972,7 @@ void Fire::pass(int64_t now) {
     }
     std::vector<int> ignitions;
     std::vector<int> out;
-    std::vector<RoomId> hotRooms;
+    std::vector<int> hotCells;
     for (const int index : keys) {
         const CellPos c = map_.cellAt(index);
         FireCell& fire = fires_[index];
@@ -1016,9 +1016,7 @@ void Fire::pass(int64_t now) {
             temperature_.addHeat(c, static_cast<double>(numbers_.heatPerSecond * fire.size), static_cast<double>(numbers_.passSeconds),
                                  numbers_.heatMaxC);
             if (temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
-                if (const Room* room = rooms_.roomOf(c)) {
-                    hotRooms.push_back(room->id);
-                }
+                hotCells.push_back(index);
             }
             spreadFrom(c, fire, now, index, ignitions, rng);
         }
@@ -1044,6 +1042,16 @@ void Fire::pass(int64_t now) {
     }
 
     // ---- Rooms that got too hot to hold anything: everything flammable in them catches.
+    // Looked up only now: a wall that burnt down above gave the rooms new ids, and an id kept from before it lit a cool house
+    // next door. A room that lost its wall is asked for its heat again.
+    std::vector<RoomId> hotRooms;
+    for (const int index : hotCells) {
+        const CellPos c = map_.cellAt(index);
+        const Room* room = rooms_.roomOf(c);
+        if (room != nullptr && temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
+            hotRooms.push_back(room->id);
+        }
+    }
     std::sort(hotRooms.begin(), hotRooms.end());
     hotRooms.erase(std::unique(hotRooms.begin(), hotRooms.end()), hotRooms.end());
     for (const RoomId id : hotRooms) {
