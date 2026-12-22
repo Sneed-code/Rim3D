@@ -54,7 +54,7 @@ struct DrugChemical {
 struct DrugKind {
     DefId def;
     std::string defName;
-    int chemical = -1;               // index in DrugSystem::chemicals()
+    int chemical = -1;               // index in DrugSystem::chemicals(); -1 for a serum (nothing to get used to)
     DrugCategory category = DrugCategory::Social;
     float addictiveness = 0.0f;
     float minToleranceToAddict = 0.0f;
@@ -179,6 +179,7 @@ public:
     const DrugKind* kindOf(DefId thingDef) const;
     bool isDrug(DefId thingDef) const { return kindOf(thingDef) != nullptr; }
     const DrugPolicy* policyNamed(const std::string& defName) const;
+    const DrugChemical& chemicalOf(const DrugKind& kind) const;  // an empty one for a serum
     int chemicalIndex(const std::string& defName) const;
 
     // The pawn's record, or null if it has none.

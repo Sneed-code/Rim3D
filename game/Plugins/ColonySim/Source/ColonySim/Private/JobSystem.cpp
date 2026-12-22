@@ -119,6 +119,8 @@ enum class JobStepKind : uint8_t {
     UprightWork,      // stand the knocked-over building up (RepairJobs.cpp, solids.md)
     FacilityUse,      // step in, or use the building beside it (FacilityJobs.cpp)
     FacilityPut,      // put the carried body or person in
+    GraveDig,         // fill the grave in, dig it up or light the pyre (BurialJobs.cpp)
+    FuneralStand,     // stand at the graveside
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
@@ -195,6 +197,8 @@ constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, Jo
                                                 JobStepKind::DropCorpse};
 constexpr JobStepKind kJobsSpecialSteps[] = {JobStepKind::GotoCell, JobStepKind::SpecialStep};
 constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepKind::FacilityUse};
+constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
+constexpr JobStepKind kJobsFuneralSteps[] = {JobStepKind::WalkToSpot, JobStepKind::FuneralStand};
 constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                      JobStepKind::FacilityPut};
 constexpr JobStepKind kJobsButcherFieldSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::FieldButcherWork,
@@ -276,6 +280,8 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
         case JobType::Special: return {kJobsSpecialSteps, static_cast<int>(std::size(kJobsSpecialSteps))};
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
+        case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
+        case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
         case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
         case JobType::ButcherField: return {kJobsButcherFieldSteps, static_cast<int>(std::size(kJobsButcherFieldSteps))};
@@ -329,6 +335,8 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::UprightWork:
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
+        case JobStepKind::GraveDig:
+        case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
         case JobStepKind::SpecialStep:
         case JobStepKind::OperateWork:
@@ -393,6 +401,8 @@ const char* jobTypeName(JobType type) {
         case JobType::UseFacility: return "UseFacility";
         case JobType::Special: return "Special";
         case JobType::CarryToFacility: return "CarryToFacility";
+        case JobType::GraveWork: return "GraveWork";
+        case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -540,7 +550,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
             maxIngest_[i] = static_cast<uint16_t>(std::clamp<int64_t>(
                 def.integer("ingestible.maxNumToIngestAtOnce", rules_.maxNumToIngestAtOnce), 1, 1000));
             ingestSeconds_[i] = static_cast<float>(def.number("ingestible.baseIngestSeconds", rules_.ingestSeconds));
-        } else if (def.has("drug.chemical")) {
+        } else if (def.has("drug.high")) {
             // A drug is taken like a meal is eaten, but gives no food (DrugJobs.cpp).
             ingestSeconds_[i] = static_cast<float>(def.number("ingestible.baseIngestSeconds", rules_.ingestSeconds));
         }
@@ -810,6 +820,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::RepairBuilding:
         case JobType::UprightBuilding:
         case JobType::MoveBuilding:
+        case JobType::GraveWork:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::ManArtillery:  // the gun's crew post: a refueller may still bring it ammunition
@@ -818,6 +829,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::None:
         case JobType::Wait:
         case JobType::Party:  // a party spot is open ground, not reserved
+        case JobType::Funeral:
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
@@ -2024,6 +2036,12 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
         return failCheckFacility(pawn, job, why);
     }
+    if (job.type == JobType::GraveWork) {
+        return failCheckGrave(pawn, job, why);
+    }
+    if (job.type == JobType::Funeral) {
+        return failCheckFuneral(pawn, job, why);
+    }
     if (job.type == JobType::Butcher) {
         return failCheckButcher(pawn, job, why);
     }
@@ -2288,6 +2306,10 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return facilityUse(pawn, job, why);
         case JobStepKind::FacilityPut:
             return facilityPut(pawn, job, why);
+        case JobStepKind::GraveDig:
+            return graveWork(pawn, job, why);
+        case JobStepKind::FuneralStand:
+            return funeralWork(pawn, job, why);
         case JobStepKind::PartyWork:
             return partyWork(pawn, job, why);
     }

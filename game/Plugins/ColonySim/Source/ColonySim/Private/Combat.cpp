@@ -3359,7 +3359,9 @@ bool CombatSystem::knockDown(Entity pawn, const HitFrom& from, float push, int s
 float CombatSystem::traitMeleeDamage(Entity pawn) const {
     // Wimp's trait factor and the lineage's (Orcoid +10%, docs/design/races.md).
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
-    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f);
+    const Health* health = things_.registry().valid(pawn) ? things_.registry().try_get<Health>(pawn) : nullptr;
+    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f) *
+           (health != nullptr ? health->meleeFactor : 1.0f);  // juggernaut serum
 }
 
 int CombatSystem::poiseImmuneFor(Entity pawn) const {

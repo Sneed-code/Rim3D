@@ -54,6 +54,14 @@ bool moodIsMeal(const std::string& preferability) {
            preferability == "MealLavish";
 }
 
+// Mind-numb serum (docs/design/facilities.md): no thoughts at all, and a mood that settles here (RimWorld's 80).
+constexpr float kMoodCalm = 80.0f;
+
+bool moodCalmed(const entt::registry& reg, Entity pawn) {
+    const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    return health != nullptr && health->calmed;
+}
+
 }  // namespace
 
 const char* moodBandName(MoodBand band) {
@@ -281,6 +289,9 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
     if (mindIsPlayersOwn(things_.registry(), pawn)) {
         return out;  // the protagonist has no mood, so no thoughts
     }
+    if (moodCalmed(things_.registry(), pawn)) {
+        return out;
+    }
     const entt::registry& reg = things_.registry();
     const Needs* needs = reg.try_get<Needs>(pawn);
     if (needs != nullptr) {
@@ -412,6 +423,9 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
 }
 
 float MoodSystem::target(Entity pawn, int64_t now) const {
+    if (moodCalmed(things_.registry(), pawn)) {
+        return kMoodCalm;
+    }
     float total = rules_.baseMood + traitMoodOffset(pawn);
     for (const ThoughtView& thought : thoughtList(pawn, now, false)) {
         total += thought.offset;

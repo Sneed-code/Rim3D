@@ -28,7 +28,9 @@ namespace
 		const colony::Colonist* Who = Sim.things().registry().try_get<colony::Colonist>(Pawn);
 		if (!Who)
 		{
-			return TEXT("Someone");
+			// A creature for the holding platform goes by its kind.
+			const colony::Thing* What = Sim.things().registry().try_get<colony::Thing>(Pawn);
+			return What ? FacilityText(Sim.defs().get(What->def).label()) : FString(TEXT("Someone"));
 		}
 		return FacilityText(Who->nickName.empty() ? Who->firstName : Who->nickName);
 	}
@@ -43,7 +45,7 @@ namespace
 		const std::vector<colony::Entity> People = Sim.facilities().candidates(Building);
 		if (People.empty())
 		{
-			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nobody can use it now"));
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nobody fits right now"));
 		}
 		for (const colony::Entity Pawn : People)
 		{

@@ -2,10 +2,12 @@
 // workshop, genes, beacons and the rest, with the game's real data.
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Drugs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
@@ -172,7 +174,7 @@ TEST_CASE("facilities: every idle building has a kind the sim knows, a sentence 
           "Burnbong", "Autobong", "SleepAccelerator", "CryptosleepCasket", "BiosculpterPod", "NeuralSupercharger", "MechGestator",
           "SubcoreEncoder", "MechRecharger", "BandNode", "MechBooster", "SubcoreSoftscanner", "SubcoreRipscanner", "ToxifierGenerator",
           "WastepackAtomizer", "GeneExtractor", "GeneBank", "GeneAssembler", "Lectern", "Reliquary", "AltarSmall", "Ideogram", "Throne",
-          "SlabBed", "VacBarrier", "OxygenPump", "OrbitalScanner", "ShipLandingBeacon"}) {
+          "SlabBed", "VacBarrier", "OxygenPump", "OrbitalScanner", "ShipLandingBeacon", "GrowthVat", "HoldingPlatform", "SerumCentrifuge"}) {
         const FacilitySpec& spec = sim->facilities().specOf(defs.idOf("Things", name));
         CHECK_MESSAGE(spec.kind != FacilityKind::None, std::string(name));
         CHECK_MESSAGE(!spec.effect.empty(), std::string(name));
@@ -182,7 +184,7 @@ TEST_CASE("facilities: every idle building has a kind the sim knows, a sentence 
     }
 }
 
-TEST_CASE("facilities: a hauler lays our dead in the sarcophagus, a stranger waits a day for the grave") {
+TEST_CASE("facilities: a hauler lays our dead in the sarcophagus, a stranger in the grave only when told to") {
     auto simPtr = facSim();
     Sim& sim = *simPtr;
     entt::registry& reg = sim.things().registry();
@@ -203,6 +205,9 @@ TEST_CASE("facilities: a hauler lays our dead in the sarcophagus, a stranger wai
     CHECK(facOf(sim, grave).held == kNoEntity);  // the raider is still there to loot
     FAC_REQUIRE(reg.all_of<LyingDead>(raider));
     reg.get<LyingDead>(raider).since -= kSecondsPerDay;
+    sim.stepMany(600);
+    CHECK(facOf(sim, grave).held == kNoEntity);  // enemies don't matter (burials.md)
+    sim.submit(FacilityCommand{raider, "body:bury", kNoEntity});
     FAC_REQUIRE(facRun(sim, 3000, [&] { return facInside(sim, raider, grave); }));
     CHECK(reg.get<Worker>(hauler).job.type != JobType::CarryToFacility);
 
@@ -680,6 +685,170 @@ TEST_CASE("facilities: an EMP mine stuns the machine that steps on it") {
     pos.y = 20.5f;
     sim.step();
     CHECK(reg.all_of<Stunned>(machine));
+}
+
+TEST_CASE("facilities: a growth vat grows a body from storage, and the gestator is done in half the time") {
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    facPower(sim);
+    const Entity vat = sim.things().spawn("GrowthVat", CellPos{25, 28, 0});
+    const Entity gestator = sim.things().spawn("MechGestator", CellPos{33, 28, 0});
+    facStore(sim, {{"Steel", 60}, {"Chemfuel", 30}});
+    sim.stepMany(3);
+    CHECK(facSays(sim, vat, "Choose a body"));
+    sim.submit(FacilityCommand{vat, "mode:MechBodyLight", kNoEntity});
+    FAC_REQUIRE(facRun(sim, 200, [&] { return facOf(sim, vat).needed > 0.0; }));
+    CHECK(facItems(sim, "Steel") == 35);
+    CHECK(facItems(sim, "Chemfuel") == 20);
+    CHECK(facSays(sim, vat, "Growing: light machine body"));
+    facNearlyDone(sim, vat);
+    sim.stepMany(5);
+    CHECK(facItems(sim, "MechBodyLight") == 1);
+    // One is kept ready, and no more.
+    sim.stepMany(300);
+    CHECK(facItems(sim, "MechBodyLight") == 1);
+    CHECK(facOf(sim, vat).needed == 0.0);
+    CHECK(facItems(sim, "Steel") == 35);
+
+    const Recipe* recipe = sim.jobs().bills().recipe(sim.defs().idOf("Recipes", "GrowMech_Militor"));
+    FAC_REQUIRE(recipe != nullptr);
+    std::string error;
+    // The body lies beside the vat, not in storage: the gestator starts without it.
+    FAC_REQUIRE(sim.facilities().grow(gestator, *recipe, error));
+    CHECK(facOf(sim, gestator).needed == doctest::Approx(kSecondsPerDay));
+    sim.submit(FacilityCommand{gestator, "stop", kNoEntity});
+    facStore(sim, {{"MechBodyLight", 1}});
+    sim.stepMany(3);
+    CHECK(facSays(sim, gestator, "Vat bodies ready"));
+    FAC_REQUIRE(sim.facilities().grow(gestator, *recipe, error));
+    CHECK(facOf(sim, gestator).needed == doctest::Approx(kSecondsPerDay / 2.0));
+    CHECK(facItems(sim, "MechBodyLight") == 1);
+
+    const DefDatabase& defs = sim.defs();
+    CHECK(sim.facilities().bodyFor(defs.idOf("Things", "Mech_Lancer")) == defs.idOf("Things", "MechBodyMedium"));
+    CHECK(sim.facilities().bodyFor(defs.idOf("Things", "Mech_Centipede")) == defs.idOf("Things", "MechBodyHeavy"));
+}
+
+TEST_CASE("facilities: a downed brood insect is chained up, bled for ichor, and can break loose") {
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity platform = sim.things().spawn("HoldingPlatform", CellPos{30, 30, 0});
+    const Entity insect = sim.things().spawn("Megaspider", CellPos{24, 30, 0});
+    const Entity hare = sim.things().spawn("Hare", CellPos{50, 10, 0});
+    sim.stepMany(2);
+    std::string why;
+    CHECK(sim.facilities().candidates(platform).empty());  // it is on its feet
+    CHECK_FALSE(sim.facilities().takes(platform, hare, &why));
+
+    // Down, by blood loss.
+    reg.get<Health>(insect).bloodLoss = 0.75f;
+    sim.health().refresh(insect);
+    FAC_REQUIRE(sim.health().incapacitated(insect));
+    CHECK(sim.facilities().candidates(platform) == std::vector<Entity>{insect});
+    facPerson(sim, CellPos{22, 26, 0});
+    sim.submit(FacilityCommand{platform, "enter", insect});
+    FAC_REQUIRE(facRun(sim, 3000, [&] { return facOf(sim, platform).held == insect; }));
+    CHECK(facInside(sim, insect, platform));
+    CHECK(sim.things().spawned(insect));  // still there to be seen
+
+    // Healthy again, it stays down; it gives 4.8 a day.
+    reg.get<Health>(insect).bloodLoss = 0.0f;
+    sim.health().refresh(insect);
+    sim.stepMany(30);
+    CHECK(sim.health().incapacitated(insect));
+    CHECK(facSays(sim, platform, "4.8 brood ichor a day"));
+    facOf(sim, platform).progress = 0.9999;
+    sim.stepMany(5);
+    CHECK(facItems(sim, "BroodIchor") == 1);
+
+    // It saves and loads in its chains.
+    const std::vector<uint8_t> bytes = saveSim(sim);
+    SaveLoadResult loaded = loadSim(bytes, facDefs());
+    FAC_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    CHECK(loaded.sim->health().incapacitated(insect));
+
+    // A platform beaten to pieces lets it go.
+    sim.things().destroy(platform);
+    sim.stepMany(3);
+    CHECK_FALSE(reg.all_of<InsideFacility>(insect));
+    CHECK_FALSE(sim.health().incapacitated(insect));
+
+    // And it can be let loose or killed by order.
+    const Entity other = loaded.sim->facilities().candidates(platform).empty() ? facOf(*loaded.sim, platform).held : kNoEntity;
+    FAC_REQUIRE(other != kNoEntity);
+    loaded.sim->submit(FacilityCommand{platform, "putDown", kNoEntity});
+    loaded.sim->stepMany(2);
+    CHECK(loaded.sim->things().registry().get<Health>(other).dead);
+    CHECK(facOf(*loaded.sim, platform).held == kNoEntity);
+}
+
+TEST_CASE("facilities: a half broken platform does not hold its creature") {
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity platform = sim.things().spawn("HoldingPlatform", CellPos{30, 30, 0});
+    const Entity insect = sim.things().spawn("Megascarab", CellPos{26, 30, 0});
+    sim.stepMany(2);
+    reg.get<Health>(insect).bloodLoss = 0.75f;
+    sim.health().refresh(insect);
+    std::string error;
+    FAC_REQUIRE(sim.facilities().putIn(platform, insect, error));
+    reg.get<HitPoints>(platform).current = 100;
+    CHECK(facRun(sim, static_cast<int>(kSecondsPerHour) + 5, [&] { return facOf(sim, platform).held == kNoEntity; }));
+    CHECK_FALSE(reg.all_of<InsideFacility>(insect));
+}
+
+TEST_CASE("facilities: the serums change a fighter and wear off, with nothing to get used to") {
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity a = facPerson(sim, CellPos{20, 20, 0});
+    const Entity b = facPerson(sim, CellPos{24, 20, 0});
+    for (const Entity p : {a, b}) {
+        reg.emplace_or_replace<Colonist>(p);
+    }
+    sim.stepMany(3);
+    const DefDatabase& defs = sim.defs();
+    FAC_REQUIRE(sim.drugs().takeDose(a, defs.idOf("Things", "JuggernautSerum"), sim.time().seconds));
+    sim.health().refresh(a);
+    CHECK(reg.get<Health>(a).meleeFactor == doctest::Approx(1.5f));
+    CHECK(reg.get<Health>(a).healBoost == doctest::Approx(2.0f));
+    CHECK(reg.get<Health>(a).moveBoost == doctest::Approx(1.109f));
+    CHECK(sim.drugs().tolerance(a, "") == 0.0f);
+    CHECK_FALSE(sim.drugs().addicted(a, ""));
+
+    // Metalblood: half of a cut, twice a burn.
+    const auto hurt = [&](Entity p, const char* type) {
+        Health& h = reg.get<Health>(p);
+        h.injuries.clear();
+        Rng rng(7);
+        sim.health().applyDamage(p, defs.idOf("DamageTypes", type), 4.0f, 0, rng);
+        float sum = 0.0f;
+        for (const Injury& i : h.injuries) {
+            sum += i.severity;
+        }
+        h.injuries.clear();
+        h.dirty = true;
+        sim.health().refresh(p);
+        return sum;
+    };
+    const float cut = hurt(b, "Cut");
+    const float burn = hurt(b, "Burn");
+    FAC_REQUIRE(sim.drugs().takeDose(b, defs.idOf("Things", "MetalbloodSerum"), sim.time().seconds));
+    sim.health().refresh(b);
+    CHECK(hurt(b, "Cut") == doctest::Approx(cut * 0.5f));
+    CHECK(hurt(b, "Burn") == doctest::Approx(burn * 2.0f));
+
+    // Mind-numb: no thoughts at all.
+    FAC_REQUIRE(sim.drugs().takeDose(a, defs.idOf("Things", "MindNumbSerum"), sim.time().seconds));
+    sim.health().refresh(a);
+    CHECK(sim.mood().thoughts(a, sim.time().seconds).empty());
+    CHECK(sim.mood().target(a, sim.time().seconds) == doctest::Approx(80.0f));
+    sim.health().setEnvironmentSeverity(a, defs.idOf("Hediffs", "MindNumbSerumHigh"), 0.00001f);
+    sim.stepMany(5);
+    CHECK_FALSE(reg.get<Health>(a).calmed);
 }
 
 TEST_CASE("facilities: a colony with people inside its machines saves, loads and replays the same") {

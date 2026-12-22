@@ -3,6 +3,9 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/Burials.h"
+#include "ColonySim/PawnCarry.h"
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -64,6 +67,7 @@ constexpr FacilityKindName kFacKinds[] = {
     {"GeneExtractor", FacilityKind::GeneExtractor}, {"GeneBank", FacilityKind::GeneBank},
     {"GeneAssembler", FacilityKind::GeneAssembler}, {"AirPump", FacilityKind::AirPump},
     {"SiteScanner", FacilityKind::SiteScanner}, {"Beacon", FacilityKind::Beacon},
+    {"Vat", FacilityKind::Vat},                 {"Platform", FacilityKind::Platform},
     {"Passive", FacilityKind::Passive},
 };
 
@@ -385,10 +389,21 @@ bool Facilities::takes(Entity building, Entity who, std::string* why) const {
         if (!isBody(who)) {
             return no("only the dead go in there");
         }
+        if (links_.burials != nullptr && !links_.burials->takes(building, who, why)) {
+            return false;
+        }
         return num(building, "ownOnly", 0.0) > 0.0 && strangerBody(who) ? no("it is kept for our own dead") : true;
     }
     if (kind == FacilityKind::Cage) {
         return isBody(who) && strangerBody(who) ? true : no("only an enemy's body goes in there");
+    }
+    if (kind == FacilityKind::Platform) {
+        std::string reason;
+        const bool ok = canChain(building, who, reason);
+        if (!ok && why != nullptr) {
+            *why = reason;
+        }
+        return ok;
     }
     if (holdsPeople(kind)) {
         if (isBody(who)) {
@@ -406,6 +421,24 @@ bool Facilities::takes(Entity building, Entity who, std::string* why) const {
     return no("nobody goes in there");
 }
 
+bool Facilities::cageWaits() const {
+    const entt::registry& reg = things_.registry();
+    for (const auto [b, f] : reg.view<const Facility>().each()) {
+        if (f.held == kNoEntity && kindOf(b) == FacilityKind::Cage && things_.spawned(b)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A stranger who has lain for a day (time to loot them) and about whom the player has given no order.
+bool Facilities::forCage(Entity body) const {
+    const entt::registry& reg = things_.registry();
+    const LyingDead* lying = reg.try_get<LyingDead>(body);
+    return lying != nullptr && time_.seconds - lying->since >= kFacUnburiedDelay && strangerBody(body) &&
+           !reg.any_of<StripMark, HandCarried, BodyMark>(body);
+}
+
 Entity Facilities::placeFor(Entity body, Entity hauler, CellPos& stand) const {
     const entt::registry& reg = things_.registry();
     if (!things_.spawned(body) || !things_.spawned(hauler)) {
@@ -413,12 +446,8 @@ Entity Facilities::placeFor(Entity body, Entity hauler, CellPos& stand) const {
     }
     const CellPos from = cellOf(reg.get<Position>(body));
     const bool dead = isBody(body);
-    const bool stranger = dead && strangerBody(body);
-    if (dead) {
-        const LyingDead* lying = reg.try_get<LyingDead>(body);
-        if (lying == nullptr || (stranger && time_.seconds - lying->since < kFacUnburiedDelay)) {
-            return kNoEntity;
-        }
+    if (dead && !forCage(body) && (links_.burials == nullptr || !links_.burials->readyToBury(body))) {
+        return kNoEntity;
     }
     Entity best = kNoEntity;
     float bestScore = 0.0f;
@@ -440,6 +469,9 @@ Entity Facilities::placeFor(Entity body, Entity hauler, CellPos& stand) const {
         if (kind == FacilityKind::Cage || (kind == FacilityKind::Burial && num(b, "ownOnly", 0.0) > 0.0)) {
             score -= 1.0e6f;
         }
+        if (kind == FacilityKind::Burial && links_.burials != nullptr) {
+            score += links_.burials->preference(b, body);
+        }
         if (best == kNoEntity || score < bestScore) {
             best = b;
             bestScore = score;
@@ -455,8 +487,15 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
         return false;
     }
     const FacilityKind kind = kindOf(building);
+    if (kind == FacilityKind::Platform) {
+        chain(building, who);
+        return true;
+    }
     if (holdsPeople(kind) && kind != FacilityKind::Stasis && !loaderPays(building, true, &error)) {
         return false;
+    }
+    if (kind == FacilityKind::Burial && links_.burials != nullptr) {
+        links_.burials->beforeBuried(building, who);
     }
     Facility& f = reg.get<Facility>(building);
     const CellPos cell = things_.spawned(who) ? cellOf(reg.get<Position>(who)) : cellOf(reg.get<Position>(building));
@@ -481,7 +520,8 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
     if (kind == FacilityKind::Burial && num(building, "honour", 0.0) > 0.0 && links_.mood != nullptr && links_.social != nullptr) {
         std::vector<Entity> mourners;
         for (const Entity p : reg.view<const Worker, const Position>()) {
-            if (p != who && isPerson(p) && !isBody(p) && (links_.social->mates(p, who) || links_.social->friends(p, who))) {
+            if (p != who && isPerson(p) && !isBody(p) &&
+                (links_.burials != nullptr ? links_.burials->misses(p, who) : links_.social->mates(p, who) || links_.social->friends(p, who))) {
                 mourners.push_back(p);
             }
         }
@@ -495,6 +535,12 @@ bool Facilities::putIn(Entity building, Entity who, std::string& error) {
     }
     if (kind == FacilityKind::Burial) {
         note(building, who, nameOf(who) + " was laid to rest.");
+        if (links_.burials != nullptr) {
+            links_.burials->buried(building, who);
+            if (!reg.valid(who)) {
+                f.held = kNoEntity;  // a mass grave or pyre keeps only the name
+            }
+        }
     }
     return true;
 }
@@ -509,6 +555,10 @@ bool Facilities::takeOut(Entity building, std::string& error) {
     const Entity who = f.held;
     if (!reg.valid(who)) {
         f.held = kNoEntity;
+        return true;
+    }
+    if (kindOf(building) == FacilityKind::Platform) {
+        unchain(building, f);
         return true;
     }
     const InsideFacility* inside = reg.try_get<InsideFacility>(who);
@@ -543,6 +593,9 @@ bool Facilities::takeOut(Entity building, std::string& error) {
 
 bool Facilities::friendUnburied(Entity pawn) const {
     const entt::registry& reg = things_.registry();
+    if (links_.burials != nullptr) {
+        return isPerson(pawn) && links_.burials->friendUnburied(pawn);  // who cared was written down at the death
+    }
     if (links_.social == nullptr || !isPerson(pawn)) {
         return false;
     }
@@ -585,6 +638,9 @@ bool Facilities::canUse(Entity building, Entity pawn, std::string& why) const {
     if (kind == FacilityKind::None || !things_.spawned(building)) {
         why = "that building does nothing by hand";
         return false;
+    }
+    if (kind == FacilityKind::Platform) {
+        return canChain(building, pawn, why);
     }
     if (!isPerson(pawn) || isBody(pawn)) {
         why = "that isn't a living person";
@@ -746,6 +802,9 @@ Entity Facilities::superchargerFor(Entity pawn, CellPos& stand) const {
 bool Facilities::command(Entity building, const std::string& action, Entity pawn, std::string& error) {
     entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
+    if (links_.burials != nullptr && things_.spawned(building) && (kind == FacilityKind::Burial || isBody(building))) {
+        return links_.burials->command(building, action, pawn, error);
+    }
     if (kind == FacilityKind::None || !things_.spawned(building)) {
         error = "that building has nothing to order";
         return false;
@@ -800,6 +859,12 @@ bool Facilities::command(Entity building, const std::string& action, Entity pawn
     if (action == "open") {
         return takeOut(building, error);
     }
+    if (action == "putDown") {
+        const Entity who = f.held;
+        unchain(building, f);
+        health_.kill(who, DeathCause::Wounds);
+        return true;
+    }
     if (action != "enter" && action != "use") {
         error = "it can't do that";
         return false;
@@ -812,7 +877,7 @@ bool Facilities::command(Entity building, const std::string& action, Entity pawn
         return false;
     }
     if (health_.incapacitated(pawn)) {
-        if (!holdsPeople(kind)) {
+        if (!holdsPeople(kind) && kind != FacilityKind::Platform) {
             error = "they can't walk";
             return false;
         }
@@ -838,7 +903,8 @@ bool Facilities::recreationAllowed(Entity building, Entity pawn) const {
     const entt::registry& reg = things_.registry();
     switch (kindOf(building)) {
         case FacilityKind::Burial:
-            return reg.get<Facility>(building).held != kNoEntity;  // an empty grave is nothing to visit
+            return links_.burials != nullptr ? links_.burials->worthVisiting(building, pawn)
+                                             : reg.get<Facility>(building).held != kNoEntity;  // an empty grave is nothing to visit
         case FacilityKind::Focus:
             return num(building, "relics", 0.0) <= 0.0 || !reg.get<Facility>(building).mode.empty();
         case FacilityKind::SmokePot: {
@@ -873,6 +939,8 @@ void Facilities::recreated(Entity building, Entity pawn, bool starting) {
         const DefId drug = defs_.idOf("Things", defs_.get(reg.get<Thing>(building).def).text("facility.drug", "SmokeleafJoint"));
         jobs_.fuel().use(building, static_cast<float>(num(building, "leaves", 4.0)));
         links_.drugs->takeDose(pawn, drug, time_.seconds);
+    } else if (kind == FacilityKind::Burial && starting && links_.burials != nullptr) {
+        links_.burials->visited(building, pawn);
     } else if (kind == FacilityKind::Focus) {
         if (Attunement* a = reg.try_get<Attunement>(pawn); a != nullptr && time_.tick) {
             a->focus = std::min(1.0f, a->focus + static_cast<float>(num(building, "focusPerDay", 0.5) / kFacDay));
@@ -1203,6 +1271,167 @@ void Facilities::finishCycle(Entity building, Facility& f) {
     }
 }
 
+// ---- Growth vat and holding platform -------------------------------------------------------------
+
+int Facilities::onMap(DefId item) const {
+    int total = 0;
+    for (const auto [e, thing, stack] : things_.registry().view<const Thing, const StackCount>().each()) {
+        total += thing.def == item ? stack.count : 0;
+    }
+    return total;
+}
+
+// Grows the chosen body from what lies in storage. "Keep one ready" waits until the last one has been used.
+void Facilities::stepVat(Entity vat, Facility& f, int64_t now) {
+    if (f.mode.empty() || !runs(vat)) {
+        return;
+    }
+    const DefId body = defs_.idOf("Things", f.mode);
+    if (f.needed <= 0.0) {
+        if (now % 60 != 0 || (f.autoUse && onMap(body) > 0)) {
+            return;
+        }
+        const auto costs = cycleCosts(vat, f.mode);
+        if (!payNeeds(costs, nullptr)) {
+            return;
+        }
+        for (const auto& [item, count] : costs) {
+            takeStored(item, count);
+        }
+        f.progress = 0.0;
+        f.needed = kFacHour * num(vat, ("cycles." + f.mode + ".hours").c_str(), 24.0);
+        f.since = now;
+        return;
+    }
+    f.progress += 1.0;
+    if (f.progress >= f.needed) {
+        drop(body, 1, cellOf(things_.registry().get<Position>(vat)));
+        note(vat, kNoEntity, "The growth vat finished a " + labelOf("Things", f.mode) + ".");
+        f.needed = 0.0;
+        f.progress = 0.0;
+        if (!f.autoUse) {
+            f.mode.clear();
+        }
+    }
+}
+
+bool Facilities::canChain(Entity building, Entity creature, std::string& why) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(creature) || !reg.all_of<Animal, Health, Thing>(creature) ||
+        !defs_.get(reg.get<Thing>(creature).def).flag("race.chitinid")) {
+        why = "only insects of the brood";
+        return false;
+    }
+    if (reg.get<Health>(creature).dead) {
+        why = "it is dead";
+        return false;
+    }
+    if (reg.get<Facility>(building).held != kNoEntity) {
+        why = "it is taken";
+        return false;
+    }
+    if (reg.all_of<InsideFacility>(creature)) {
+        why = "it is chained up already";
+        return false;
+    }
+    if (!health_.incapacitated(creature)) {
+        why = "it has to be down first";
+        return false;
+    }
+    return true;
+}
+
+// The creature stays on the map, on the platform, so it is seen; the Chained condition keeps it down.
+void Facilities::chain(Entity platform, Entity creature) {
+    entt::registry& reg = things_.registry();
+    Facility& f = reg.get<Facility>(platform);
+    Position& at = reg.get<Position>(creature);
+    const Position& middle = reg.get<Position>(platform);
+    reg.emplace_or_replace<InsideFacility>(creature, InsideFacility{platform, cellOf(middle)});
+    at.x = middle.x;
+    at.y = middle.y;
+    at.level = middle.level;
+    if (Mover* mover = reg.try_get<Mover>(creature)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = 0.0f;
+        mover->vy = 0.0f;
+    }
+    // Its wounds are closed: it is worth more alive.
+    Health& h = reg.get<Health>(creature);
+    for (Injury& i : h.injuries) {
+        i.tendQuality = std::max(i.tendQuality, 1.0f);
+    }
+    for (MissingPart& m : h.missing) {
+        m.tendQuality = std::max(m.tendQuality, 1.0f);
+    }
+    h.dirty = true;
+    setSeverity(creature, "Chained", 1.0f);
+    health_.refresh(creature);
+    f.held = creature;
+    f.wanted = kNoEntity;
+    f.since = time_.seconds;
+    f.progress = 0.0;
+    f.needed = 0.0;
+    note(platform, creature, "The " + nameOf(creature) + " is chained to the holding platform.");
+}
+
+void Facilities::unchain(Entity platform, Facility& f) {
+    entt::registry& reg = things_.registry();
+    const Entity who = f.held;
+    f.held = kNoEntity;
+    f.progress = 0.0;
+    f.since = time_.seconds;
+    if (reg.valid(who)) {
+        reg.remove<InsideFacility>(who);
+        setSeverity(who, "Chained", 0.0f);
+        health_.refresh(who);
+    }
+    (void)platform;
+}
+
+double Facilities::ichorPerDay(Entity platform, Entity creature) const {
+    const entt::registry& reg = things_.registry();
+    return reg.valid(creature) ? num(platform, "perDay", 4.0) * defs_.get(reg.get<Thing>(creature).def).number("race.baseBodySize", 1.0) : 0.0;
+}
+
+// The average number of days until it breaks loose.
+double Facilities::escapeDays(Entity platform) const {
+    const Room* room = links_.rooms != nullptr ? links_.rooms->roomOf(cellOf(things_.registry().get<Position>(platform))) : nullptr;
+    return room != nullptr && room->enclosed() ? num(platform, "escapeDays", 60.0) : num(platform, "escapeDaysOutside", 15.0);
+}
+
+void Facilities::stepPlatform(Entity platform, Facility& f, int64_t now) {
+    entt::registry& reg = things_.registry();
+    if (f.held == kNoEntity) {
+        return;
+    }
+    const Entity who = f.held;
+    if (!things_.spawned(who) || reg.get<Health>(who).dead) {
+        unchain(platform, f);
+        return;
+    }
+    f.progress += ichorPerDay(platform, who) / kFacDay;
+    if (f.progress >= 1.0) {
+        f.progress -= 1.0;
+        drop(defs_.idOf("Things", defs_.get(reg.get<Thing>(platform).def).text("facility.makes")), 1, cellOf(reg.get<Position>(platform)));
+    }
+    if (now % kSecondsPerHour != 0) {
+        return;
+    }
+    if (Animal* animal = reg.try_get<Animal>(who)) {
+        animal->food = static_cast<float>(defs_.get(reg.get<Thing>(who).def).number("race.baseBodySize", 1.0));  // fed through a tube
+        animal->foodAt = now;
+    }
+    const HitPoints* hp = reg.try_get<HitPoints>(platform);
+    const bool broken = hp != nullptr && hp->current * 2 < hp->max;
+    if (broken || unit(platform, 0xC4A1ULL) < 1.0 / (24.0 * std::max(0.1, escapeDays(platform)))) {
+        const std::string name = nameOf(who);
+        unchain(platform, f);
+        note(platform, who, "The " + name + " broke its chains and is loose!");
+    }
+}
+
 // ---- The machine workshop -----------------------------------------------------------------------
 
 std::vector<Entity> Facilities::machines() const {
@@ -1278,8 +1507,24 @@ bool Facilities::grow(Entity gestator, const Recipe& recipe, std::string& error)
     f.mode = defs_.get(recipe.mech).defName();
     f.progress = 0.0;
     f.needed = kFacDay * std::max(0.01, static_cast<double>(recipe.growDays));
+    // A body grown in a vat goes in first, and only the rest is left to do.
+    const DefId body = bodyFor(recipe.mech);
+    if (body.valid() && stored(body) > 0 && takeStored(body, 1)) {
+        f.needed *= defs_.get(body).number("machineBody.growTime", 0.5);
+        note(gestator, kNoEntity, "The gestator took a " + defs_.get(body).text("label") + " from storage: the " +
+                                      labelOf("Things", f.mode) + " grows in half the time.");
+    }
     f.since = time_.seconds;
     return true;
+}
+
+// Light, medium or heavy, by the bandwidth it takes.
+DefId Facilities::bodyFor(DefId machine) const {
+    if (!machine.valid()) {
+        return DefId{};
+    }
+    const int64_t band = std::max<int64_t>(1, defs_.get(machine).integer("race.bandwidth", 1));
+    return defs_.idOf("Things", band >= 4 ? "MechBodyHeavy" : band >= 2 ? "MechBodyMedium" : "MechBodyLight");
 }
 
 Entity Facilities::makeMachine(DefId def, CellPos cell) {
@@ -1507,6 +1752,7 @@ void Facilities::stepHeld() {
     std::sort(loose.begin(), loose.end());
     for (const Entity who : loose) {
         const InsideFacility inside = reg.get<InsideFacility>(who);
+        setSeverity(who, "Chained", 0.0f);  // its platform is gone, and the chains with it
         if (reg.valid(inside.building) && reg.all_of<Facility>(inside.building) && reg.get<Facility>(inside.building).held == who) {
             continue;  // the building is being moved: they stay inside
         }
@@ -1535,6 +1781,11 @@ void Facilities::stepBuildings(int64_t now) {
         if (f.held != kNoEntity && !reg.valid(f.held)) {
             f.held = kNoEntity;
             f.needed = 0.0;
+        }
+        if (kind == FacilityKind::Platform) {
+            stepPlatform(b, f, now);
+        } else if (kind == FacilityKind::Vat) {
+            stepVat(b, f, now);
         }
         if (f.wanted != kNoEntity && (!things_.spawned(f.wanted) || isBody(f.wanted) || !health_.incapacitated(f.wanted))) {
             f.wanted = kNoEntity;
@@ -1768,7 +2019,7 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     const entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
     if (kind == FacilityKind::None) {
-        return out;
+        return links_.burials != nullptr && isBody(building) ? links_.burials->lines(building) : out;
     }
     const Facility& f = reg.get<Facility>(building);
     const FacilitySpec& spec = specOf(reg.get<Thing>(building).def);
@@ -1777,11 +2028,41 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     }
     const bool on = runs(building);
     const auto left = [&](double total) { return facDuration(total - f.progress); };
-    if (kind != FacilityKind::Lectern && kind != FacilityKind::Beacon && !on) {
+    if (kind == FacilityKind::Vat) {
+        if (f.needed > 0.0) {
+            out.push_back("Growing: " + labelOf("Things", f.mode) + ", " + left(f.needed) + " left.");
+        } else if (f.mode.empty()) {
+            out.push_back("Empty. Choose a body to grow.");
+        } else if (f.autoUse && onMap(defs_.idOf("Things", f.mode)) > 0) {
+            out.push_back("Waiting: a " + labelOf("Things", f.mode) + " is ready for a gestator.");
+        } else {
+            std::string why;
+            payNeeds(cycleCosts(building, f.mode), &why);
+            out.push_back(why.empty() ? std::string("About to start.") : "Waiting: it " + why + ".");
+        }
+    } else if (kind == FacilityKind::Platform) {
+        if (f.held != kNoEntity) {
+            const int tenths = static_cast<int>(std::lround(ichorPerDay(building, f.held) * 10.0));
+            out.push_back("Chained: " + nameOf(f.held) + ", " + std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " brood ichor a day.");
+            out.push_back(escapeDays(building) >= num(building, "escapeDays", 60.0)
+                              ? "It could break loose one day. Keep armed people near."
+                              : "Out in the open it breaks loose far sooner: build a closed room round it.");
+        } else if (f.wanted != kNoEntity) {
+            out.push_back("Waiting for a hauler to carry the " + nameOf(f.wanted) + " here.");
+        } else {
+            out.push_back("Empty. Down a brood insect without killing it, then chain it here.");
+        }
+    }
+    if (kind != FacilityKind::Lectern && kind != FacilityKind::Beacon && kind != FacilityKind::Platform && !on) {
         out.push_back("Stopped: no power.");
     }
     switch (kind) {
         case FacilityKind::Burial:
+            if (links_.burials != nullptr) {
+                const std::vector<std::string> more = links_.burials->lines(building);
+                out.insert(out.end(), more.begin(), more.end());
+                break;
+            }
             out.push_back(f.held != kNoEntity ? "Here lies " + nameOf(f.held) + "."
                           : num(building, "ownOnly", 0.0) > 0.0 ? "Empty. Kept for our own dead."
                                                                 : "Empty. Haulers bring the dead by themselves.");
@@ -1818,6 +2099,15 @@ std::vector<std::string> Facilities::lines(Entity building) const {
         case FacilityKind::Gestator:
             if (f.needed > 0.0) {
                 out.push_back("Growing: " + labelOf("Things", f.mode) + ", " + left(f.needed) + " left.");
+            } else {
+                std::string bodies;
+                for (const char* name : {"MechBodyLight", "MechBodyMedium", "MechBodyHeavy"}) {
+                    const int have = stored(defs_.idOf("Things", name));
+                    if (have > 0) {
+                        bodies += (bodies.empty() ? "" : ", ") + std::to_string(have) + " " + labelOf("Things", name);
+                    }
+                }
+                out.push_back(bodies.empty() ? std::string("A body grown in a growth vat halves the time.") : "Vat bodies ready: " + bodies + ".");
             }
             out.push_back("Bandwidth: " + std::to_string(bandwidthUsed()) + " of " + std::to_string(bandwidth()) + " used.");
             break;
@@ -1873,6 +2163,9 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
     std::vector<FacilityAction> out;
     const entt::registry& reg = things_.registry();
     const FacilityKind kind = kindOf(building);
+    if (links_.burials != nullptr && things_.spawned(building) && (kind == FacilityKind::Burial || isBody(building))) {
+        return links_.burials->actions(building);
+    }
     if (kind == FacilityKind::None) {
         return out;
     }
@@ -1910,6 +2203,29 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
         return out;
     }
     switch (kind) {
+        case FacilityKind::Vat:
+            if (f.needed > 0.0) {
+                add("stop", "Stop growing (materials are lost)");
+            } else {
+                for (const std::string& body : def.keys("facility.cycles")) {
+                    const std::string path = "facility.cycles." + body;
+                    add("mode:" + body, "Grow: " + labelOf("Things", body) + " (" + facDuration(kFacHour * def.number((path + ".hours").c_str(), 24.0)) + ")",
+                        false, f.mode == body);
+                }
+            }
+            add("auto", "Keep one ready", false, f.autoUse);
+            break;
+        case FacilityKind::Platform:
+            if (f.held != kNoEntity) {
+                add("putDown", "Kill it");
+                add("open", "Let it loose");
+                break;
+            }
+            if (f.wanted != kNoEntity) {
+                add("cancel", "Don't bring it here");
+            }
+            add("enter", "Chain up a creature", true);
+            break;
         case FacilityKind::Burial:
         case FacilityKind::Cage:
             if (f.held != kNoEntity) {
@@ -1959,8 +2275,21 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
 }
 
 std::vector<Entity> Facilities::candidates(Entity building) const {
+    if (kindOf(building) == FacilityKind::Burial && links_.burials != nullptr) {
+        return links_.burials->candidates(building);
+    }
     std::vector<Entity> out;
     const entt::registry& reg = things_.registry();
+    if (kindOf(building) == FacilityKind::Platform) {
+        for (const Entity a : reg.view<const Animal, const Health, const Position>()) {
+            std::string why;
+            if (canChain(building, a, why)) {
+                out.push_back(a);
+            }
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
     for (const Entity p : reg.view<const Health, const Worker, const Position>()) {
         std::string why;
         if (canUse(building, p, why)) {

@@ -38,7 +38,9 @@ of its panel, and the rest are that rule's numbers. A machine that takes time ha
 | AirPump | oxygen pump | Clears gas from a closed room |
 | SiteScanner | orbital scanner | A quest every 6 days, when one fits |
 | Beacon | ship landing beacon | Four in the corners of a rectangle, 6 to 40 m apart, mark a landing place |
-| Passive | subcore encoder, wastepack atomizer, slab bed, vac barrier | Work through bills, fuel, mood and gas; only the panel line is here |
+| Vat | growth vat | Grows machine bodies for the gestators, see below |
+| Platform | holding platform | Holds a living brood insect and draws its ichor, see below |
+| Passive | subcore encoder, serum centrifuge, wastepack atomizer, slab bed, vac barrier | Work through bills, fuel, mood and gas; only the panel line is here |
 
 ## Machines
 
@@ -46,10 +48,36 @@ The colony can run 6 points of machines once it has a gestator, recharger or ban
 machine is a pawn with a `ColonyMech` part and no `Faction`, always drafted. The standing order for all of them is guard,
 follow or recharge. Energy falls 3% a day standing and 10% busy; at 5% it goes to a recharger; at 0 it shuts down.
 
+**Vat bodies** (sneed 2026-12-22: machines are grown in vats, in liquid with assemblers). The growth vat turns steel,
+chemfuel and components into a light (12 h), medium (30 h) or heavy (72 h) `MechBody...`. "Keep one ready" grows the next
+one only once the last is used. A gestator that starts takes a fitting body out of storage by itself (light = 1 bandwidth,
+medium = 2 or 3, heavy = 4 and up) and is done in half the time (`machineBody.growTime`); without one it works as before.
+
+## Brood ichor and serums
+
+A **downed** creature with `race.chitinid` can be carried to a holding platform. Machines can't: they are never downed. It
+stays on the map, on the platform, so it is drawn; the `Chained` hediff (stage flag `chained`) keeps it down whatever its
+wounds. Its wounds are closed and it is fed. It gives 4 ichor a day for each unit of `race.baseBodySize`. Once an hour it may
+break loose: on average after 60 days in a closed room, 15 in the open, and at once when the platform is below half its hit
+points.
+
+The serum centrifuge (research: serum synthesis) turns ichor into three of Anomaly's serums. Ichor stands in for
+bioferrite and brood jelly for twisted meat. A serum is a drug with a `high` and no `chemical`: no tolerance, addiction or
+overdose. The player can take them too.
+
+| Serum | Lasts | Effect |
+|---|---|---|
+| Juggernaut | 10 days | Blows x1.5, walks x1.109, heals x2, mood -10 |
+| Metalblood | 5 days | Damage x0.5, but fire x2 |
+| Mind-numb | 2 days | No thoughts, mood settles at 80, consciousness -5% |
+
+The effects are stage fields of any `Environment` hediff: `meleeDamage`, `moveSpeed`, `incomingDamage`, `fireDamage`,
+`healing`, `calm`.
+
 ## Not done
 
 - The skyhull flight set (pilot console, chemfuel tanks, thrusters, lift field extender, lift engine, signal jammer)
   needs flying the skyhull, a job of its own.
-- Recommended for removal, still in the game: growth vat (children are dropped), deathrest casket (no deathrest), holding
-  platform and serum centrifuge (no Anomaly entities).
+- The deathrest casket is scenery only (sneed 2026-12-22): off the build menu, the def and model stay for ruins and labs.
+- The vat bodies, ichor and the three serums borrow other items' models.
 - There is no vacuum, so the vac barrier and oxygen pump only deal with gas.
