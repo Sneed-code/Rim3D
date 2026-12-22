@@ -205,8 +205,12 @@ void TalentSystem::prune() {
 }
 
 void TalentSystem::hashState(StateHasher& h) const {
-    h.add(static_cast<uint64_t>(states_.size()));
+    // Not a pawn that is gone (`prune` forgets it within the hour): a save leaves it out.
+    h.add(static_cast<uint64_t>(std::count_if(states_.begin(), states_.end(), [&](const auto& entry) { return things_.exists(entry.first); })));
     for (const auto& [pawn, s] : states_) {
+        if (!things_.exists(pawn)) {
+            continue;
+        }
         h.add(static_cast<uint64_t>(pawn));
         h.add(s.xp);
         h.add(static_cast<uint64_t>(s.ranks.size()));

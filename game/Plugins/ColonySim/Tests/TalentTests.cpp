@@ -1,3 +1,4 @@
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -265,4 +266,20 @@ TEST_CASE("Talents: the state saves, loads and replays the same") {
     CHECK(snapshot.talents[0].pointsFree == 1);  // three points earned, two spent
     CHECK(snapshot.talents[0].xpForNextPoint == 550);
     CHECK(snapshot.talents[0].ranks.size() == 2);
+}
+
+TEST_CASE("Talents: a dead protagonist's talents go with the body, and a save made then loads the same") {
+    // They were kept for ever in the running game and dropped by a load, so the two weren't the same game (soak, forest 256 seed 11 day 7).
+    Sim sim = talSim();
+    const Entity hero = talPawn(sim, CellPos{10, 10, 0}, true);
+    sim.submit(AddTalentXpCommand{hero, 400});
+    sim.step();
+    TAL_REQUIRE(sim.talents().state(hero) != nullptr);
+    sim.things().destroy(hero);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), talDefs());
+    TAL_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    CHECK(saveSim(*loaded.sim) == saveSim(sim));
+    sim.stepMany(kSecondsPerHour);
+    CHECK(sim.talents().state(hero) == nullptr);
 }
