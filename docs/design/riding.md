@@ -56,6 +56,47 @@ model's own size: `seatM`, `footM`, `handM`, and the `bone`); without it the def
 The horse is the Akhal-Teke stallion by Animal Animator (CC BY 4.0, may be shared with credit). It came with a trot, a gallop
 and chewing; `tools/animals/wild_prep.py` makes its walk out of its own trot (`fourbeat`) and bows its neck to graze.
 
+## Getting on and off
+
+It takes a moment (ours): a horse 75 steps on and 57 off, a dromedary 105 and 84, an
+elephant 150 and 120 (`mountSteps` and `dismountSteps` on the def), a vehicle `craftOnSteps` 75 and `craftOffSteps` 63. A step is a thirtieth of a second at 1x. Meanwhile the
+animal or vehicle stands still and the rider can't shoot. Someone shot on the way up is thrown. Jumping off faster than
+`offSpeed` (2 m/s) or being thrown off skips it.
+
+The sim says how far along it is (`climbing`, `climbShare`, `climbSide`, where it stood); `ASimPawnActor::UpdateRideClimb` holds
+the clip at that share, so pausing and fast forward work. The clip runs as recorded from where the pawn stands, and what it
+misses the seat by is eased in over its middle. Clips (video motion capture, `assets/animations.json`):
+
+| | on | off |
+| --- | --- | --- |
+| animals | MountHorse | DismountHorse |
+| motorcycle | MountBike | DismountBike |
+| buggy | EnterBuggy | ExitBuggy |
+| animals, if the horse's are missing | MountQuad | DismountQuad |
+
+Each has a `...Mirror` twin (`tools/mocap/mirror_clip.py`) for the other side; a pawn gets on from the side it stands on. A
+seat over 1.9 m (dromedary, elephant) is climbed hand over hand first with the wall-climbing clip, then the swing over.
+
+## Tack
+
+Any animal that has carried a rider is saddled (`tacked`); a wild one wears nothing. `tools/animals/tack.py` builds the tack in
+Blender straight onto each animal's own skin and hangs it on its bones:
+
+- **Horse**: stock saddle over a striped blanket, breast strap, girths, stirrups, bridle with a bit, leather reins.
+- **Dromedary**: wooden frame saddle over the hump, layered rugs with fringe, woven bags with tassels, halter, rope reins.
+- **Elephant**: thick pad and rug, saddle, bags, a rope ladder on its left, foot loops, a rope round the neck. No reins.
+
+Surfaces are scans (ambientCG and Poly Haven, all CC0): leather, cloth, rope, wood, steel and brass, with wear at the edges,
+sweat and dirt, baked to one set of 4K maps each. What goes where is `tack` on the model in `assets/animal_art.json`.
+
+The elephant exists only as an Unreal asset, so the `AnimalBody` commandlet writes its body out for Blender first (art step
+`animal-body`), and its saddle carries three bones, `Rider_Seat`, `Rider_Foot` and `Rider_Hand`, that tell the game where the
+rider goes.
+
+In the game (`AnimalArtCommandlet`, `ASimAnimalActor::UpdateTack`) every piece is drawn on the animal's own pose. On import its
+bones are given the body's exact rest places. Full detail within 9 m, a fifth of the triangles to 35 m, a twentieth beyond. The
+reins are in the rider's hands, or lie on the neck while it shoots, climbs, or nobody is on.
+
 ## Speed
 
 `simrun --mounted-battle N` fights N a side three times: on foot, on horses, on wheels. cloud machine, milliseconds
@@ -72,8 +113,8 @@ measured: that needs the PC.
 
 ## Not done
 
-- No saddle or reins on the model: the hands hold empty air at the neck.
-- No getting-on or getting-off animation: the pawn is on, or off.
+- The rope reins do not move with the hands: they follow the neck and the back between them.
+- A dead animal keeps its saddle on.
 - Melee from the saddle or a vehicle (sneed: later).
 - Horses can overlap a little in a crowd; vehicles are not stopped by trees.
 - Sight treats a rider as an ordinary standing pawn.

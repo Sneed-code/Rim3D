@@ -6,7 +6,7 @@ until the coordinator says the line is clear.
 - Horses, camels and elephants can be ridden; motorcycles and buggies drive themselves and carry a passenger. Pawns shoot
   their own guns from them; raiders come mounted; colonists ride to far jobs. How: [riding.md](../design/riding.md).
 - The horse is a real model (Akhal-Teke, CC BY 4.0, shareable), 50,000 triangles, with walk, trot, gallop and grazing.
-- New save section `riding` version 1 (old saves load). `animals` stays at 4.
+- New save section `riding` version 2 (old saves load). `animals` stays at 4.
 - Smoke `riding` (new, in `smoke_map.json`), also run `aircraft` and `animals`.
 
 **Only Unreal can prove** (nothing here was compiled or drawn there):
@@ -14,8 +14,9 @@ until the coordinator says the line is clear.
 - where the hips, feet and hands land on the horse, the motorcycle's pillion and the buggy's second seat, and whether legs cut
   into the horse's sides
 - the turn of the back up to 115° when shooting sideways or behind, and the gun's hold while it is turned
-- the hands on the reins (there are none on the model: they hold air at the neck) and going from reins to gun
-- getting on and off, which has no animation: it snaps
+- the saddles' fit on the animals as they move, above all the elephant's (only tried on a stand-in body), and the hands on the reins
+- getting on and off: feet on the ground, hips onto the seat, the right side of the mount, the climb up a camel and an elephant
+- the import of the tack (one file a piece, material shared, bones put where the body's are)
 - the seat's bob as the horse changes from walk to trot to gallop
 - the horse's import: its colour (the unprepared model came in near black; this one has no metal map and one UV0 fix),
   clip names, size, and that `Eating` plays while it grazes
@@ -29,13 +30,11 @@ Akhal_Teke_Horse_uv0.glb` must be in the tested folder (it is in `C:\Dev\Rim3D`)
 every branch that adds a command; `AircraftSubsystem`, `WeaponDrawSubsystem`, `FightSubsystem`, `ProtagonistSubsystem` on the
 Unreal side with 638, 648 and 716.
 
-## Tack and getting on and off (paused 2026-12-22 4:50 pm QLD, half done)
+**Getting on and off, and tack** (same day): both take a moment in the sim and are drawn with motion capture; saddles, bridles
+and harness for the horse, the camel and the elephant. [riding.md](../design/riding.md) "Getting on and off" and "Tack". New
+art steps `animal-body` and `animal-tack` (Blender, about 5 minutes an animal, cached), then `animal-art` and `makehuman-clips`.
 
-- Done: `tools/animals/tack.py` (horse, camel, elephant; writes `assets/raw/tack/<Model>_Tack.glb` with Tack, Tack_Mid, Tack_Far and,
-  for horse and camel, two sets of reins); `tools/mocap/mirror_clip.py` (mirrored clips are in project files `7n9xzd/clips`).
-- Written but NOT compiled or tested yet: the sim's getting on and off (`Rider::boarding`, `GotOff`, `Saddled`, snapshot `climbing...`
-  and `tacked`, save section "riding" v2).
-- Next, in this order: build and run the riding tests (add new ones for boarding, getting off, saves); a commandlet that writes the elephant's body to
-  `game/Saved/AnimalBodies/Elephant.json` for tack.py; import the tack in `AnimalArtCommandlet` with the body's own bone poses; draw tack and reins in
-  `AnimalActor`; play MountBike/EnterBuggy/MountHorse and their mirrors in `PawnActor` with a weight on the seat; `art_steps.json`; docs; CI.
-- The elephant's tack was only tried on a stand-in body: its real fit is proven on the PC.
+**Copy to the tested folder before the PC test**, each to `game/Saved/Mocap/<Name>/<Name>.fbx`:
+
+- from project files `Mocap/clean/`: MountHorse, DismountHorse, MountBike, DismountBike, MountQuad, DismountQuad, EnterBuggy, ExitBuggy
+- from project files `7n9xzd/clips/`: the same eight names with `Mirror`
