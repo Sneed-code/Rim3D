@@ -51,6 +51,12 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    when one of the jobs on it ended, so a loaded game went another way. The bed is checked first, and a booking goes back to who is left.
 24. People went 140 m from home, one after another, to fetch bodies, bows and stone lying in front of a temple's guards, and were killed
    there. Work more than 60 m from home with an enemy or a brood mound within 40 m of it now waits; an order still works, and so does hunting.
+25. The last raider of a beaten raid, cornered and with nobody left to fight, stood there for good and the alarm never ended. It goes home now.
+26. Everybody who joined after the start (wanderers, crash survivors, quest guests and refugees) came naked, and froze in the first cold night.
+   They come in what the first colonists wear, with a warm hat in the cold. This one is in the game on `main` too.
+27. Beside a new or removed wall or shape, the spots people walk to and the steps too tight between trunks stayed as they were, but a
+   loaded game worked them out new: the two walked different ways days later. A save made in the moment a wall changed while a long
+   route was being worked out could also refuse to load; the route now starts again.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

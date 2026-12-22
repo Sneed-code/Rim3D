@@ -1066,11 +1066,11 @@ void RaidSystem::thinkSquad(Squad& squad) {
                         squad.members.end());
     if (squad.state == SquadState::Rout) {
         // Running: one whose way to its edge is shut looks for another, and with none left turns to fight (cornered).
-        const bool friends = fighters_.alliedWithPlayer(squad.side);
         for (const Entity m : squad.members) {
             Fighter* f = reg.try_get<Fighter>(m);
-            if (Raider& raider = reg.get<Raider>(m); friends && raider.cornered && f != nullptr && f->known.empty() && things_.spawned(m) && !health_.incapacitated(m)) {
-                // A friend that turned to fight has nobody left to fight, and the colony won't end it: it goes home after all.
+            if (Raider& raider = reg.get<Raider>(m); raider.cornered && f != nullptr && f->known.empty() && things_.spawned(m) && !health_.incapacitated(m)) {
+                // It turned to fight and has lost sight of everybody: it goes home after all. The colony won't end a friend, and the last
+                // raider of a beaten raid stood on the lawn for good, with the alarm on (soak, 384 seed 12 day 24).
                 bool open = true;
                 exitCell(m, squad, &open);
                 if (open) {
