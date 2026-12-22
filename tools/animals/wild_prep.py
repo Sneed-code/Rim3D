@@ -13,7 +13,10 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     A clip may also be made from another: "graze" {"neck": [bones, the head last], "to": 0.1} bows the neck until the
     muzzle is that share of the animal's height off the ground, "gait" {"legs": [[pivot, knee, foot, phase, more bones
     ...]], "swing": degrees, "lift": degrees, "seconds": a stride, "sprawl": true for a lizard, "wave": [spine bones]}
-    walks a model that came without a walk. Bones are named by the end of their name.
+    walks a model that came without a walk. "fourbeat" {"legs": [[top bone, hoof, share of a stride ahead] ...], "calm": n}
+    makes a horse's walk out of one stride of its trot: each leg keeps its own movement but steps at its own time (a trot
+    lands two by two, a walk one by one), and the back's bounce is cut to `calm` of the trot's. Bones are named by the end
+    of their name.
   - a clip that carries the body forward is put back on the spot
   - `recolour` {"grey": 0..1, "gain": n, "tint": [r, g, b]} works on the colour map (the brown bear's into a polar bear)
 
@@ -30,7 +33,7 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -194,6 +197,7 @@ class Rig:
 
     def __init__(self, arm):
         self.names = [b.name for b in arm.data.bones]
+        self.up = {b.name: (b.parent.name if b.parent else None) for b in arm.data.bones}
         self.under = {b.name: [b.name] + [c.name for c in b.children_recursive] for b in arm.data.bones}
 
     def bone(self, end):
@@ -282,6 +286,55 @@ def gait(rig, base, rules):
         frames.append(pose)
     speed = 2.0 * reach * math.sin(math.radians(swing)) / (planted * count / FPS)
     return frames, speed
+
+
+def fourbeat(rig, frames, rules):
+    """A walk from one stride of a trot (its last frame repeats its first): the same legs, stepping one after another."""
+    calm = float(rules.get("calm", 0.35))
+    count = len(frames) - 1
+    legs = [(rig.bone(top), rig.bone(hoof), float(ahead)) for top, hoof, ahead in rules["legs"]]
+    in_leg = {n for top, _, _ in legs for n in rig.under[top]}
+    trunk = [n for n in rig.names if n not in in_leg]
+    steady = {}
+    for n in trunk:
+        place = sum((f[n].translation for f in frames[:count]), Vector((0.0, 0.0, 0.0))) / count
+        first = frames[0][n].to_quaternion()
+        total = np.zeros(4)
+        for f in frames[:count]:
+            q = f[n].to_quaternion()
+            total += np.array(q if q.dot(first) >= 0.0 else -q)
+        steady[n] = (place, Quaternion(total / np.linalg.norm(total)))
+
+    def sample(at):
+        at = (at % 1.0) * count
+        i = int(math.floor(at)) % count
+        return frames[i], frames[i + 1], at - math.floor(at)
+
+    def between(a, b, t):
+        return Matrix.LocRotScale(a.translation.lerp(b.translation, t), a.to_quaternion().slerp(b.to_quaternion(), t), a.to_scale())
+
+    out = []
+    for i in range(count + 1):
+        t = i / count
+        pose = {}
+        a, b, f = sample(t)
+        for n in trunk:
+            place, way = steady[n]
+            now = between(a[n], b[n], f)
+            pose[n] = Matrix.LocRotScale(place.lerp(now.translation, calm), way.slerp(now.to_quaternion(), calm), now.to_scale())
+        for top, hoof, ahead in legs:
+            a, b, f = sample(t + ahead)
+            up = rig.up[top]
+            moved = pose[up].translation - between(a[up], b[up], f).translation
+            high = between(a[top], b[top], f).translation.z
+            low = between(a[hoof], b[hoof], f).translation.z
+            for n in rig.under[top]:
+                m = between(a[n], b[n], f)
+                # The hip goes with the calmer back, the hoof stays where the trot put it, the joints between share it out.
+                share = min(1.0, max(0.0, (m.translation.z - low) / max(high - low, 1e-6)))
+                pose[n] = Matrix.Translation(moved * share) @ m
+        out.append(pose)
+    return out
 
 
 def prepare(entry):
@@ -451,18 +504,20 @@ def prepare(entry):
             poses = graze(rig, poses, what["graze"], size[2] * scale)
         if "gait" in what:
             poses, made = gait(rig, poses[0], what["gait"])
+        if "fourbeat" in what:
+            poses = fourbeat(rig, poses, what["fourbeat"])
         # A clip that walks off is put back on the spot: a steady share of the way taken from each frame.
         first = np.mean([poses[0][n].translation[:2] for n in names], axis=0)
         last = np.mean([poses[-1][n].translation[:2] for n in names], axis=0)
         away = last - first
         travelled = 0.0
-        if role in ("Walk", "Gallop") and np.hypot(*away) > 0.12 * float(prep["lengthM"]):
+        if role in ("Walk", "Trot", "Gallop") and np.hypot(*away) > 0.12 * float(prep["lengthM"]):
             travelled = float(np.hypot(*away)) / ((len(poses) - 1) / FPS)
             for i, pose in enumerate(poses):
                 back = Matrix.Translation((-away[0] * i / (len(poses) - 1), -away[1] * i / (len(poses) - 1), 0.0))
                 for n in names:
                     pose[n] = back @ pose[n]
-        if role in ("Walk", "Gallop"):
+        if role in ("Walk", "Trot", "Gallop"):
             speed = made or travelled or foot_speed([[p[n] for n in names] for p in poses], 0.0, size * scale)
             report[role] = round(speed * 100)
         action = bpy.data.actions.new(role)
@@ -499,7 +554,7 @@ def prepare(entry):
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True, export_animation_mode="NLA_TRACKS",
                               export_force_sampling=True, export_frame_range=False, export_image_format="JPEG", export_image_quality=88)
     now = sum(len(p.vertices) - 2 for p in body.data.polygons)
-    say("MADE", json.dumps({"model": model, "tris": [tris, now], "bones": len(names), "size": [round(float(v * scale), 2) for v in size],
+    say("MADE", json.dumps({"model": model, "tris": [tris, now], "bones": len(names), "scaled": round(scale, 3), "size": [round(float(v * scale), 2) for v in size],
                             "clips": {r: len(f) for r, f in clips.items()}, "speedCm": report, "mb": round(os.path.getsize(out) / 1e6, 1)}))
 
 
