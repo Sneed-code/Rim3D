@@ -657,6 +657,15 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
+      "name": "imperial-art",
+      "what": "The imperial cruiser: hull pieces, guns, rooms and engine fire with their worn metal materials",
+      "inputs": ["data/ships/imperial_cruiser.json"],
+      "raw": ["{codex}/ImperialShip"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Imperial"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ImperialShip", "-nullrhi"]}]
+    },
+    {
       "name": "building-detail",
       "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
       "inputs": ["data/defs/Things/*.json"],

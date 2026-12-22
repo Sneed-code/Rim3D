@@ -25,6 +25,7 @@
     {"paths": ["game/Source/Rim3D/*Gore*", "game/Source/Rim3D/*Blood*", "game/Source/Rim3D/*Severed*", "game/Source/Rim3D/*Wound*"], "smokes": ["gore"]},
     {"paths": ["game/Source/Rim3D/*Machine*", "game/Source/Rim3D/*Mech*", "game/Source/Rim3D/*Wreck*"], "smokes": ["mechs"]},
     {"paths": ["game/Source/Rim3D/*Aircraft*", "game/Source/Rim3D/*Shuttle*", "assets/aircraft.json", "assets/shuttle.json"], "smokes": ["aircraft"]},
+    {"paths": ["game/Source/Rim3D/*Imperial*", "game/Source/Rim3DEditor/*Imperial*", "game/Plugins/ColonySim/Source/*ShipGuns*", "data/ships/*", "data/defs/Ships/*", "data/defs/ShipGuns/*"], "smokes": ["imperial"]},
     {"paths": ["game/Source/Rim3D/*Orders*", "game/Source/Rim3D/*Overseer*"], "smokes": ["orders"]},
     {"paths": ["game/Source/Rim3D/*ColonyHud*", "game/Source/Rim3D/*HudLayout*", "game/Source/Rim3D/*Panels*"], "smokes": ["hud"]},
     {"paths": ["game/Source/Rim3D/*Allies*", "game/Plugins/ColonySim/Source/*Allies*"], "smokes": ["allies"]},

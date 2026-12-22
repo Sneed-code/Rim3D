@@ -330,6 +330,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildCarryPhases();
 	}
+	else if (TestName == TEXT("imperial"))
+	{
+		BuildImperialPhases();
+	}
 	else if (TestName == TEXT("inventory"))
 	{
 		BuildInventoryPhases();

@@ -67,6 +67,8 @@ namespace
 			TEXT("Rivers, wading, swimming and wet bodies."), TEXT("-SmokeTest=water -SmokeTimeout=1800")},
 		{TEXT("animals"), TEXT("Animals"), TEXT("Watch"),
 			TEXT("Every animal model, its poses and sizes."), TEXT("-SmokeTest=animals -SmokeTimeout=1800")},
+		{TEXT("imperial"), TEXT("Imperial ship"), TEXT("Watch"),
+			TEXT("The imperial cruiser: a look round it, engines, guns firing at fighters, parts shot off, and its rooms."), TEXT("-SmokeTest=imperial -SmokeTimeout=1800")},
 		{TEXT("clothes"), TEXT("Clothes"), TEXT("Watch"),
 			TEXT("Worn clothes, torn looks, hats and stripping."), TEXT("-SmokeTest=clothes -SmokeTimeout=1800")},
 		{TEXT("shuttle"), TEXT("Shuttle landing"), TEXT("Watch"),

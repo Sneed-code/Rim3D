@@ -1,0 +1,134 @@
+[
+ {
+  "defName": "IS_TurretHeavy",
+  "label": "main gun",
+  "source": "Rim3D",
+  "visual": {"model": "IS_TurretHeavy", "sound": {"shot": "IS_Shot_Heavy", "turn": "IS_Turret_Turn", "reload": "IS_Reload"}},
+  "like": "Gun_Mortar",
+  "body": "Turret_Mortar",
+  "bodyTimes": 4,
+  "box": [-4.99, -4.99, 0.0, 4.99, 5.33, 4.75],
+  "turnSpeed": 12,
+  "tiltSpeed": 6,
+  "recoil": 1.5,
+  "range": 500,
+  "speedTimes": 3,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, -2.8, 2.4],
+  "muzzles": [
+   [-2.0, -11.7, 0],
+   [2.0, -11.7, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "IS_TurretMedium",
+  "label": "deck gun",
+  "source": "Rim3D",
+  "visual": {"model": "IS_TurretMedium", "sound": {"shot": "IS_Shot_Light"}},
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Autocannon",
+  "bodyTimes": 1,
+  "box": [-2.32, -2.32, 0.0, 2.32, 2.32, 2.58],
+  "turnSpeed": 30,
+  "tiltSpeed": 20,
+  "recoil": 0.6,
+  "range": 400,
+  "speedTimes": 3,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, -1.3, 1.45],
+  "muzzles": [
+   [-0.6, -5.4, 0],
+   [0.6, -5.4, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "IS_TurretLight",
+  "label": "light turret",
+  "source": "Rim3D",
+  "visual": {"model": "IS_TurretLight", "sound": {"shot": "IS_Shot_Light"}},
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Autocannon",
+  "bodyTimes": 1,
+  "box": [-1.85, -1.85, 0.0, 1.85, 2.0, 2.28],
+  "turnSpeed": 60,
+  "tiltSpeed": 45,
+  "recoil": 0.4,
+  "range": 300,
+  "speedTimes": 3,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, -1.0, 1.4],
+  "muzzles": [
+   [-0.42, -4.7, 0],
+   [0.42, -4.7, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "IS_Casemate",
+  "label": "broadside gun",
+  "source": "Rim3D",
+  "visual": {"model": "IS_Casemate", "sound": {"shot": "IS_Shot_Light"}},
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Autocannon",
+  "bodyTimes": 1,
+  "box": [-2.2, -1.5, -2.1, 2.2, 1.34, 2.1],
+  "turnSpeed": 40,
+  "tiltSpeed": 30,
+  "recoil": 0.5,
+  "range": 400,
+  "speedTimes": 3,
+  "yawPivot": [0, 0.1, 0],
+  "pitchPivot": [0, -1.1, 0],
+  "muzzles": [
+   [0, -4.8, -0.45],
+   [0, -4.8, 0.45]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "IS_Lance",
+  "label": "lance",
+  "source": "Rim3D",
+  "visual": {"model": "IS_Lance", "sound": {"shot": "IS_Shot_Lance"}},
+  "like": "Gun_UraniumSlugTurret",
+  "body": "Turret_UraniumSlug",
+  "bodyTimes": 1,
+  "box": [-1.23, -13.0, -0.99, 1.08, 3.3, 0.99],
+  "turnSpeed": 0,
+  "tiltSpeed": 0,
+  "recoil": 0.8,
+  "range": 600,
+  "speedTimes": 3,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, 0, 0],
+  "muzzles": [
+   [0, -13.0, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ },
+ {
+  "defName": "IS_Flak",
+  "label": "keel gun",
+  "source": "Rim3D",
+  "visual": {"model": "IS_Flak", "sound": {"shot": "IS_Shot_Light"}},
+  "like": "Gun_AutocannonTurret",
+  "body": "Turret_Mini",
+  "bodyTimes": 1,
+  "box": [-0.8, -0.84, -1.2, 0.8, 0.8, 0.0],
+  "turnSpeed": 90,
+  "tiltSpeed": 70,
+  "recoil": 0.25,
+  "range": 300,
+  "speedTimes": 3,
+  "yawPivot": [0, 0, 0],
+  "pitchPivot": [0, -0.4, -0.8],
+  "muzzles": [
+   [-0.35, -2.8, 0],
+   [0, -2.8, 0],
+   [0.35, -2.8, 0]
+  ],
+  "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no ship this size (500 for the main gun is the mortar's own)", "speedTimes: how much faster the shell flies than from the small gun", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]
+ }
+]
