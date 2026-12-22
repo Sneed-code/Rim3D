@@ -158,6 +158,8 @@ public:
     bool burning(CellPos cell) const;
     float sizeAt(CellPos cell) const;
     size_t count() const { return fires_.size(); }
+    // RimWorld's fire danger: half a point and its size for every fire. From 90 on the weather turns to rain sooner.
+    double danger() const;
     // Every fire by cell index, in cell order.
     const std::map<int, FireCell>& all() const { return fires_; }
     // Goes up whenever a fire starts, is put out or changes size (sizes are rounded to hundredths for this).

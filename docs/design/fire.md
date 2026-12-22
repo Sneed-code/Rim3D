@@ -65,6 +65,11 @@ up there). It fades after `burntFadeDays` (6, ours). The sim does nothing else w
 draws it, and later tasks can slow regrowth. Ash is the existing `Ash` filth (C17), cleaned by the
 Cleaning work type.
 
+**Large fires bring rain** (the wiki's "Firewatcher"). `Fire::danger()` is half a point plus its size for every fire. From
+`fireDangerLimit` (90) on, weather with rain is `fireRainFactor` (15) times likelier, and the weather that is on lasts only
+`fireWeatherLength` (0.25) of its time (`ClimateRules`, looked at every ten minutes). Weather ordered for longer than its kind
+ever lasts stays. Rain is likely, not certain.
+
 ## Pawns on fire
 
 A pawn in a burning cell catches fire with `catchPerTick x ticks x size x its flammability` per
