@@ -318,7 +318,17 @@ namespace
 			Out.OutputName = Name;
 			Out.OutputType = Type;
 		}
-		void Finish() { Node->RebuildOutputs(); }
+		void Finish()
+		{
+			// The pins, as the editor makes them when somebody adds an output by hand.
+			Node->bShowOutputNameOnPin = true;
+			Node->Outputs.Reset();
+			Node->Outputs.Add(FExpressionOutput(TEXT("return")));
+			for (const FCustomOutput& Out : Node->AdditionalOutputs)
+			{
+				Node->Outputs.Add(FExpressionOutput(Out.OutputName));
+			}
+		}
 	};
 
 	UMaterial* DistrictArtMaster(const TCHAR* Name)
@@ -341,7 +351,7 @@ namespace
 		// Through the inverse of the camera's exposure, as the other glowing materials: 1 is bright white by day and by night.
 		auto* Unexposed = DistrictArtNode<UMaterialExpressionEyeAdaptationInverse>(Material, -200, 600);
 		int32 Index = 0;
-		const TArray<FExpressionOutput>& Outputs = From->GetOutputs();
+		const TArray<FExpressionOutput>& Outputs = From->Outputs;
 		for (int32 I = 0; I < Outputs.Num(); ++I)
 		{
 			Index = Outputs[I].OutputName == FName(Output) ? I : Index;
