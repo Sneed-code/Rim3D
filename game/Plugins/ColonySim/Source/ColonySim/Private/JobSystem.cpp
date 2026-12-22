@@ -1859,7 +1859,7 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
 // were killed there (soak, 384 seed 7 day 1). Work on a living creature (hunting, taming) is not held back.
 bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
     const entt::registry& reg = things_.registry();
-    if (!farDanger_ || reg.all_of<TownWorker>(pawn)) {
+    if (!farDanger_) {
         return false;
     }
     if (const Faction* side = reg.try_get<Faction>(pawn); side != nullptr && side->id != kPlayerFaction) {
