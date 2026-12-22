@@ -1142,6 +1142,28 @@
      "loop": true
     }
    ]
+  },
+  {
+   "video": "omni_73_mount_horse_trim",
+   "name": "MountHorse",
+   "pieces": [
+    {
+     "name": "MountHorse",
+     "from": 0.3,
+     "to": 6.4
+    }
+   ]
+  },
+  {
+   "video": "omni_74_dismount_horse_trim",
+   "name": "DismountHorse",
+   "pieces": [
+    {
+     "name": "DismountHorse",
+     "from": 0.2,
+     "to": 7.2
+    }
+   ]
   }
  ]
 }
