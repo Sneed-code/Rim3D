@@ -15,6 +15,8 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SiteGen.h"
+#include "ColonySim/Fire.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -466,6 +468,9 @@ TEST_CASE("sites: hidden traps catch whoever does not see them, and those who lo
             }
             ++traps;
             const CellPos cell = cellOf(reg.get<Position>(trap));
+            Snapshot view;
+            sim.writeSnapshot(view);
+            CHECK(view.find(trap) == nullptr);  // not drawn before somebody has seen it
             if (look) {
                 // Two metres off, in the open: seen before long.
                 CellPos beside = cell;
@@ -475,7 +480,10 @@ TEST_CASE("sites: hidden traps catch whoever does not see them, and those who lo
                     }
                 }
                 siteTestHold(sim, pawn, beside, 300);
-                spotted += reg.valid(trap) && reg.get<Rigged>(trap).spotted ? 1 : 0;
+                const bool seen = reg.valid(trap) && reg.get<Rigged>(trap).spotted;
+                spotted += seen ? 1 : 0;
+                sim.writeSnapshot(view);
+                CHECK((view.find(trap) != nullptr) == seen);
             } else {
                 for (int i = 0; i < 40 && !(!reg.valid(trap) || reg.get<Trap>(trap).sprung); ++i) {
                     siteTestMove(sim, pawn, CellPos{cell.x, cell.y - 1, 0});
@@ -500,6 +508,25 @@ TEST_CASE("sites: a big home map has one of its own from the start; one asked fo
     Sim sim(settings, siteTestDefs());
     CHECK(sim.setupErrors().empty());
     MESSAGE("own sites on the home map: " << sim.sites().sites().size());
+    SITE_REQUIRE(sim.sites().sites().size() == 1);
+    // Its shelves are not the colony's stores and its rooms not the colony's home: nobody carries steel over there.
+    for (int i = 0; i < 5; ++i) {
+        sim.step();
+    }
+    const entt::registry& reg = sim.things().registry();
+    int nobodys = 0;
+    for (const Entity e : reg.view<Position, Unowned>()) {
+        const Position& pos = reg.get<Position>(e);
+        if (sim.sites().blocked(cellOf(pos).x, cellOf(pos).y)) {
+            ++nobodys;
+            CHECK(sim.jobs().storageBuildingAt(cellOf(pos)) == kNoEntity);
+            CHECK(!sim.fire().home(cellOf(pos)));
+        }
+    }
+    CHECK(nobodys > 50);
+    for (const Entity b : sim.jobs().storageBuildings()) {
+        CHECK(!reg.all_of<Unowned>(b));
+    }
     std::string error;
     SiteAsk ask = siteTestAsk("CrashedShip", "Remnant");
     ask.key = "story.cold_deck";

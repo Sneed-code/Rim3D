@@ -506,7 +506,7 @@ Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {
     float bestDist = 0.0f;
     const float radiusSq = rules_.eatSpotRadius * rules_.eatSpotRadius;
     for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.all_of<Toppled>(chair)) {
+        if (isChair_[thing.def.value] == 0 || !reg.all_of<Position>(chair) || reg.any_of<Toppled, Unowned>(chair)) {
             continue;
         }
         const CellRect rect = footprint.rect();

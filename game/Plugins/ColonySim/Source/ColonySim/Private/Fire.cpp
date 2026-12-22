@@ -490,8 +490,7 @@ void Fire::step(int64_t now, size_t from) {
         homeStarted_ = true;
         if (autoHome_) {
             for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-                (void)e;
-                if (thing.category == ThingCategory::Building) {
+                if (thing.category == ThingCategory::Building && !reg.all_of<Unowned>(e)) {
                     stampHome(footprint.origin, numbers_.autoHomeRadius);
                 }
             }
@@ -509,7 +508,7 @@ void Fire::step(int64_t now, size_t from) {
             const EventType type = (*events_)[i].type;
             if (type == EventType::ThingSpawned) {
                 const Entity thing = (*events_)[i].thing;
-                if (autoHome_ && reg.valid(thing) && reg.all_of<Thing, Footprint>(thing) &&
+                if (autoHome_ && reg.valid(thing) && reg.all_of<Thing, Footprint>(thing) && !reg.all_of<Unowned>(thing) &&
                     reg.get<Thing>(thing).category == ThingCategory::Building) {
                     stampHome(reg.get<Footprint>(thing).origin, numbers_.autoHomeRadius);
                 }

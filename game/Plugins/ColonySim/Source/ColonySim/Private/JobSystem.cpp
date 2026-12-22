@@ -1192,7 +1192,7 @@ const std::vector<Entity>& JobSystem::storageBuildings() const {
         const entt::registry& reg = things_.registry();
         for (const Entity b : reg.view<Thing, Footprint, Position>()) {
             const uint32_t d = reg.get<Thing>(b).def.value;
-            if (d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b)) {
+            if (d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.any_of<Toppled, Unowned>(b)) {
                 storeBuildings_.push_back(b);
             }
         }
@@ -1211,7 +1211,7 @@ Entity JobSystem::storageBuildingAt(CellPos cell) const {
     }
     const entt::registry& reg = things_.registry();
     const uint32_t d = reg.get<Thing>(b).def.value;
-    return d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b) ? b : kNoEntity;
+    return d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.any_of<Toppled, Unowned>(b) ? b : kNoEntity;
 }
 
 bool JobSystem::storageTakes(Entity building, DefId item) const {
