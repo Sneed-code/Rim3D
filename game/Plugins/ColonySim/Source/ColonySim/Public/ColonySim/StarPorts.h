@@ -48,6 +48,10 @@ public:
     bool freePadNear(float x, float y, float maxM, StarPad& pad) const;
     // A machine of any side on the pad (parked, landing or taking off), or null.
     const Aircraft* onPad(const StarPad& pad) const;
+    // Where a robotics facility's cell sets a finished robot down, facing its way out (robots.md); false for other benches.
+    bool robotOutput(Entity bench, float& x, float& y, float& yaw) const;
+    // Turns that spot into the robot's first post: the nearest free place in rows before it.
+    void robotPost(Entity bench, float& x, float& y, float yaw) const;
 
     // Whether a bench can work this recipe's bill now (BillSystem's gate). True for recipes that aren't the port's.
     bool canWork(Entity bench, const Recipe& recipe, std::string* why = nullptr) const;

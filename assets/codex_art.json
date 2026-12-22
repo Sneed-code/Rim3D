@@ -7140,6 +7140,695 @@
    "keepOrigin": true,
    "sharedSlots": "RoadKit_Textures",
    "def": "StreetVendingBox"
+  },
+  "RF_D_Bay": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_D_Bay_Leaf",
+    "RF_D_Bay__Frame"
+   ]
+  },
+  "RF_D_Inner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_D_Inner_Leaf",
+    "RF_D_Inner__Frame"
+   ]
+  },
+  "RF_D_Main": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_D_Main_Leaf",
+    "RF_D_Main__Frame"
+   ]
+  },
+  "RF_K_Deck_00": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_00__Frame"
+   ]
+  },
+  "RF_K_Deck_01": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_01__Frame"
+   ]
+  },
+  "RF_K_Deck_02": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_02__Frame"
+   ]
+  },
+  "RF_K_Deck_10": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_10__Frame"
+   ]
+  },
+  "RF_K_Deck_11": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_11__Frame"
+   ]
+  },
+  "RF_K_Deck_12": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_12__Frame"
+   ]
+  },
+  "RF_K_Deck_20": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_20__Frame"
+   ]
+  },
+  "RF_K_Deck_21": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_21__Frame"
+   ]
+  },
+  "RF_K_Deck_22": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_22__Frame"
+   ]
+  },
+  "RF_K_Deck_30": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_30__Frame"
+   ]
+  },
+  "RF_K_Deck_31": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_31__Frame"
+   ]
+  },
+  "RF_K_Deck_32": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_K_Deck_32__Frame"
+   ]
+  },
+  "RF_P_AirUnit": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_AirUnit_Fan"
+   ],
+   "animSubframes": 4
+  },
+  "RF_P_BatteryCab": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_Board": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Board__Frame"
+   ]
+  },
+  "RF_P_Chair": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_Console": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Console__Frame"
+   ]
+  },
+  "RF_P_Crane": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Crane_Hoist",
+    "RF_P_Crane__Frame"
+   ],
+   "animSubframes": 4
+  },
+  "RF_P_Crates": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_DroneRack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_DroneRack__Frame"
+   ]
+  },
+  "RF_P_ElecBench": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_ElecBench__Frame"
+   ]
+  },
+  "RF_P_Mast": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_Mill": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Mill_Head",
+    "RF_P_Mill_Spindle",
+    "RF_P_Mill_Glass",
+    "RF_P_Mill__Frame"
+   ],
+   "animSubframes": 4
+  },
+  "RF_P_Pallet": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_PartsRack_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_PartsRack_A__Frame"
+   ]
+  },
+  "RF_P_PartsRack_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_PartsRack_B__Frame"
+   ]
+  },
+  "RF_P_Printer": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Printer_Gantry",
+    "RF_P_Printer_Glass",
+    "RF_P_Printer__Frame"
+   ],
+   "animSubframes": 4
+  },
+  "RF_P_RainTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_RainTank__Frame"
+   ]
+  },
+  "RF_P_RobotBay": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_RobotBay__Frame"
+   ]
+  },
+  "RF_P_Server": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Server__Frame"
+   ]
+  },
+  "RF_P_Solar": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_TestStand": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_TestStand_Drone",
+    "RF_P_TestStand_Prop1",
+    "RF_P_TestStand_Prop2",
+    "RF_P_TestStand_Prop3",
+    "RF_P_TestStand_Prop4",
+    "RF_P_TestStand__Frame"
+   ],
+   "animSubframes": 4
+  },
+  "RF_P_ToolCart": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures"
+  },
+  "RF_P_ToolWall": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_ToolWall__Frame"
+   ]
+  },
+  "RF_P_Turbine": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_P_Turbine_Cowl"
+   ],
+   "animSubframes": 4
+  },
+  "RF_R_M4_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M4_EndL__Frame"
+   ]
+  },
+  "RF_R_M4_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M4_EndR__Frame"
+   ]
+  },
+  "RF_R_M4_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M4_Frame__Frame"
+   ]
+  },
+  "RF_R_M4_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M4_Mid__Frame"
+   ]
+  },
+  "RF_R_M5_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M5_EndL__Frame"
+   ]
+  },
+  "RF_R_M5_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M5_EndR__Frame"
+   ]
+  },
+  "RF_R_M5_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M5_Frame__Frame"
+   ]
+  },
+  "RF_R_M5_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_M5_Mid__Frame"
+   ]
+  },
+  "RF_R_S0_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S0_EndL__Frame"
+   ]
+  },
+  "RF_R_S0_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S0_EndR__Frame"
+   ]
+  },
+  "RF_R_S0_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S0_Frame__Frame"
+   ]
+  },
+  "RF_R_S0_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S0_Mid__Frame"
+   ]
+  },
+  "RF_R_S1_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S1_EndL__Frame"
+   ]
+  },
+  "RF_R_S1_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S1_EndR__Frame"
+   ]
+  },
+  "RF_R_S1_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S1_Frame__Frame"
+   ]
+  },
+  "RF_R_S1_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S1_Mid__Frame"
+   ]
+  },
+  "RF_R_S2_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S2_EndL__Frame"
+   ]
+  },
+  "RF_R_S2_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S2_EndR__Frame"
+   ]
+  },
+  "RF_R_S2_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S2_Frame__Frame"
+   ]
+  },
+  "RF_R_S2_Lamp": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S2_Lamp__Frame"
+   ]
+  },
+  "RF_R_S2_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S2_Mid__Frame"
+   ]
+  },
+  "RF_R_S3_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S3_EndL__Frame"
+   ]
+  },
+  "RF_R_S3_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S3_EndR__Frame"
+   ]
+  },
+  "RF_R_S3_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S3_Frame__Frame"
+   ]
+  },
+  "RF_R_S3_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S3_Mid__Frame"
+   ]
+  },
+  "RF_R_S4_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S4_EndL__Frame"
+   ]
+  },
+  "RF_R_S4_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S4_EndR__Frame"
+   ]
+  },
+  "RF_R_S4_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S4_Frame__Frame"
+   ]
+  },
+  "RF_R_S4_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S4_Mid__Frame"
+   ]
+  },
+  "RF_R_S5_EndL": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S5_EndL__Frame"
+   ]
+  },
+  "RF_R_S5_EndR": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S5_EndR__Frame"
+   ]
+  },
+  "RF_R_S5_Frame": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S5_Frame__Frame"
+   ]
+  },
+  "RF_R_S5_Mid": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_R_S5_Mid__Frame"
+   ]
+  },
+  "RF_W_Block_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Block_A__Frame"
+   ]
+  },
+  "RF_W_Block_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Block_B__Frame"
+   ]
+  },
+  "RF_W_Block_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Block_C__Frame"
+   ]
+  },
+  "RF_W_Block_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Block_D__Frame"
+   ]
+  },
+  "RF_W_Corner": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Corner__Frame"
+   ]
+  },
+  "RF_W_Glass": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Glass_Glass",
+    "RF_W_Glass__Frame"
+   ]
+  },
+  "RF_W_Jamb": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Jamb__Frame"
+   ]
+  },
+  "RF_W_Louvre_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Louvre_A_Blades",
+    "RF_W_Louvre_A__Frame"
+   ]
+  },
+  "RF_W_Louvre_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Louvre_B_Blades",
+    "RF_W_Louvre_B__Frame"
+   ]
+  },
+  "RF_W_Post": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Post__Frame"
+   ]
+  },
+  "RF_W_Sign": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Sign__Frame"
+   ]
+  },
+  "RF_W_Window": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RF_W_Window_Glass",
+    "RF_W_Window__Frame"
+   ]
+  },
+  "RoboticsFacility": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RF_Textures",
+   "parts": [
+    "RoboticsFacility_Table",
+    "RoboticsFacility_ArmL_J1",
+    "RoboticsFacility_ArmL_J2",
+    "RoboticsFacility_ArmL_J3",
+    "RoboticsFacility_ArmL_J4",
+    "RoboticsFacility_ArmL_J5",
+    "RoboticsFacility_ArmL_J6",
+    "RoboticsFacility_ArmR_J1",
+    "RoboticsFacility_ArmR_J2",
+    "RoboticsFacility_ArmR_J3",
+    "RoboticsFacility_ArmR_J4",
+    "RoboticsFacility_ArmR_J5",
+    "RoboticsFacility_ArmR_J6",
+    "RoboticsFacility__Frame"
+   ],
+   "animSubframes": 4
   }
  },
  "buildings": [
@@ -18881,6 +19570,1437 @@
     "slotTextureDir": "assets/raw/codex/RoadKit_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/RoadKit/Materials",
     "normalOpenGL": true
+   }
+  },
+  {
+   "def": "RF_D_Bay",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_D_Bay",
+    "fbx": "assets/raw/codex/RF_D_Bay/RF_D_Bay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_D_Bay/RF_D_Bay_Leaf_Game.fbx",
+     "assets/raw/codex/RF_D_Bay/RF_D_Bay__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_D_Inner",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_D_Inner",
+    "fbx": "assets/raw/codex/RF_D_Inner/RF_D_Inner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_D_Inner/RF_D_Inner_Leaf_Game.fbx",
+     "assets/raw/codex/RF_D_Inner/RF_D_Inner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_D_Main",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_D_Main",
+    "fbx": "assets/raw/codex/RF_D_Main/RF_D_Main_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_D_Main/RF_D_Main_Leaf_Game.fbx",
+     "assets/raw/codex/RF_D_Main/RF_D_Main__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_00",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_00",
+    "fbx": "assets/raw/codex/RF_K_Deck_00/RF_K_Deck_00_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_00/RF_K_Deck_00__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_01",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_01",
+    "fbx": "assets/raw/codex/RF_K_Deck_01/RF_K_Deck_01_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_01/RF_K_Deck_01__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_02",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_02",
+    "fbx": "assets/raw/codex/RF_K_Deck_02/RF_K_Deck_02_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_02/RF_K_Deck_02__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_10",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_10",
+    "fbx": "assets/raw/codex/RF_K_Deck_10/RF_K_Deck_10_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_10/RF_K_Deck_10__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_11",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_11",
+    "fbx": "assets/raw/codex/RF_K_Deck_11/RF_K_Deck_11_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_11/RF_K_Deck_11__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_12",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_12",
+    "fbx": "assets/raw/codex/RF_K_Deck_12/RF_K_Deck_12_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_12/RF_K_Deck_12__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_20",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_20",
+    "fbx": "assets/raw/codex/RF_K_Deck_20/RF_K_Deck_20_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_20/RF_K_Deck_20__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_21",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_21",
+    "fbx": "assets/raw/codex/RF_K_Deck_21/RF_K_Deck_21_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_21/RF_K_Deck_21__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_22",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_22",
+    "fbx": "assets/raw/codex/RF_K_Deck_22/RF_K_Deck_22_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_22/RF_K_Deck_22__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_30",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_30",
+    "fbx": "assets/raw/codex/RF_K_Deck_30/RF_K_Deck_30_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_30/RF_K_Deck_30__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_31",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_31",
+    "fbx": "assets/raw/codex/RF_K_Deck_31/RF_K_Deck_31_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_31/RF_K_Deck_31__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_K_Deck_32",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_K_Deck_32",
+    "fbx": "assets/raw/codex/RF_K_Deck_32/RF_K_Deck_32_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_K_Deck_32/RF_K_Deck_32__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_AirUnit",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_AirUnit",
+    "fbx": "assets/raw/codex/RF_P_AirUnit/RF_P_AirUnit_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_AirUnit/RF_P_AirUnit_Fan_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_BatteryCab",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_BatteryCab",
+    "fbx": "assets/raw/codex/RF_P_BatteryCab/RF_P_BatteryCab_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_Board",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Board",
+    "fbx": "assets/raw/codex/RF_P_Board/RF_P_Board_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Board/RF_P_Board__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Chair",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Chair",
+    "fbx": "assets/raw/codex/RF_P_Chair/RF_P_Chair_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_Console",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Console",
+    "fbx": "assets/raw/codex/RF_P_Console/RF_P_Console_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Console/RF_P_Console__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Crane",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Crane",
+    "fbx": "assets/raw/codex/RF_P_Crane/RF_P_Crane_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Crane/RF_P_Crane_Hoist_Game.fbx",
+     "assets/raw/codex/RF_P_Crane/RF_P_Crane__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Crates",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Crates",
+    "fbx": "assets/raw/codex/RF_P_Crates/RF_P_Crates_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_DroneRack",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_DroneRack",
+    "fbx": "assets/raw/codex/RF_P_DroneRack/RF_P_DroneRack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_DroneRack/RF_P_DroneRack__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_ElecBench",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_ElecBench",
+    "fbx": "assets/raw/codex/RF_P_ElecBench/RF_P_ElecBench_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_ElecBench/RF_P_ElecBench__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Mast",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Mast",
+    "fbx": "assets/raw/codex/RF_P_Mast/RF_P_Mast_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_Mill",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Mill",
+    "fbx": "assets/raw/codex/RF_P_Mill/RF_P_Mill_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Mill/RF_P_Mill_Head_Game.fbx",
+     "assets/raw/codex/RF_P_Mill/RF_P_Mill_Spindle_Game.fbx",
+     "assets/raw/codex/RF_P_Mill/RF_P_Mill_Glass_Game.fbx",
+     "assets/raw/codex/RF_P_Mill/RF_P_Mill__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Pallet",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Pallet",
+    "fbx": "assets/raw/codex/RF_P_Pallet/RF_P_Pallet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_PartsRack_A",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_PartsRack_A",
+    "fbx": "assets/raw/codex/RF_P_PartsRack_A/RF_P_PartsRack_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_PartsRack_A/RF_P_PartsRack_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_PartsRack_B",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_PartsRack_B",
+    "fbx": "assets/raw/codex/RF_P_PartsRack_B/RF_P_PartsRack_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_PartsRack_B/RF_P_PartsRack_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Printer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Printer",
+    "fbx": "assets/raw/codex/RF_P_Printer/RF_P_Printer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Printer/RF_P_Printer_Gantry_Game.fbx",
+     "assets/raw/codex/RF_P_Printer/RF_P_Printer_Glass_Game.fbx",
+     "assets/raw/codex/RF_P_Printer/RF_P_Printer__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_RainTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_RainTank",
+    "fbx": "assets/raw/codex/RF_P_RainTank/RF_P_RainTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_RainTank/RF_P_RainTank__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_RobotBay",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_RobotBay",
+    "fbx": "assets/raw/codex/RF_P_RobotBay/RF_P_RobotBay_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_RobotBay/RF_P_RobotBay__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Server",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Server",
+    "fbx": "assets/raw/codex/RF_P_Server/RF_P_Server_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Server/RF_P_Server__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Solar",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Solar",
+    "fbx": "assets/raw/codex/RF_P_Solar/RF_P_Solar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_TestStand",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_TestStand",
+    "fbx": "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Drone_Game.fbx",
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Prop1_Game.fbx",
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Prop2_Game.fbx",
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Prop3_Game.fbx",
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand_Prop4_Game.fbx",
+     "assets/raw/codex/RF_P_TestStand/RF_P_TestStand__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_ToolCart",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_ToolCart",
+    "fbx": "assets/raw/codex/RF_P_ToolCart/RF_P_ToolCart_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RF_P_ToolWall",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_ToolWall",
+    "fbx": "assets/raw/codex/RF_P_ToolWall/RF_P_ToolWall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_ToolWall/RF_P_ToolWall__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_P_Turbine",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_P_Turbine",
+    "fbx": "assets/raw/codex/RF_P_Turbine/RF_P_Turbine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_P_Turbine/RF_P_Turbine_Cowl_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M4_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M4_EndL",
+    "fbx": "assets/raw/codex/RF_R_M4_EndL/RF_R_M4_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M4_EndL/RF_R_M4_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M4_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M4_EndR",
+    "fbx": "assets/raw/codex/RF_R_M4_EndR/RF_R_M4_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M4_EndR/RF_R_M4_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M4_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M4_Frame",
+    "fbx": "assets/raw/codex/RF_R_M4_Frame/RF_R_M4_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M4_Frame/RF_R_M4_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M4_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M4_Mid",
+    "fbx": "assets/raw/codex/RF_R_M4_Mid/RF_R_M4_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M4_Mid/RF_R_M4_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M5_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M5_EndL",
+    "fbx": "assets/raw/codex/RF_R_M5_EndL/RF_R_M5_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M5_EndL/RF_R_M5_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M5_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M5_EndR",
+    "fbx": "assets/raw/codex/RF_R_M5_EndR/RF_R_M5_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M5_EndR/RF_R_M5_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M5_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M5_Frame",
+    "fbx": "assets/raw/codex/RF_R_M5_Frame/RF_R_M5_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M5_Frame/RF_R_M5_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_M5_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_M5_Mid",
+    "fbx": "assets/raw/codex/RF_R_M5_Mid/RF_R_M5_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_M5_Mid/RF_R_M5_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S0_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S0_EndL",
+    "fbx": "assets/raw/codex/RF_R_S0_EndL/RF_R_S0_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S0_EndL/RF_R_S0_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S0_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S0_EndR",
+    "fbx": "assets/raw/codex/RF_R_S0_EndR/RF_R_S0_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S0_EndR/RF_R_S0_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S0_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S0_Frame",
+    "fbx": "assets/raw/codex/RF_R_S0_Frame/RF_R_S0_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S0_Frame/RF_R_S0_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S0_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S0_Mid",
+    "fbx": "assets/raw/codex/RF_R_S0_Mid/RF_R_S0_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S0_Mid/RF_R_S0_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S1_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S1_EndL",
+    "fbx": "assets/raw/codex/RF_R_S1_EndL/RF_R_S1_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S1_EndL/RF_R_S1_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S1_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S1_EndR",
+    "fbx": "assets/raw/codex/RF_R_S1_EndR/RF_R_S1_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S1_EndR/RF_R_S1_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S1_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S1_Frame",
+    "fbx": "assets/raw/codex/RF_R_S1_Frame/RF_R_S1_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S1_Frame/RF_R_S1_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S1_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S1_Mid",
+    "fbx": "assets/raw/codex/RF_R_S1_Mid/RF_R_S1_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S1_Mid/RF_R_S1_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S2_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S2_EndL",
+    "fbx": "assets/raw/codex/RF_R_S2_EndL/RF_R_S2_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S2_EndL/RF_R_S2_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S2_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S2_EndR",
+    "fbx": "assets/raw/codex/RF_R_S2_EndR/RF_R_S2_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S2_EndR/RF_R_S2_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S2_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S2_Frame",
+    "fbx": "assets/raw/codex/RF_R_S2_Frame/RF_R_S2_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S2_Frame/RF_R_S2_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S2_Lamp",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S2_Lamp",
+    "fbx": "assets/raw/codex/RF_R_S2_Lamp/RF_R_S2_Lamp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S2_Lamp/RF_R_S2_Lamp__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S2_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S2_Mid",
+    "fbx": "assets/raw/codex/RF_R_S2_Mid/RF_R_S2_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S2_Mid/RF_R_S2_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S3_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S3_EndL",
+    "fbx": "assets/raw/codex/RF_R_S3_EndL/RF_R_S3_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S3_EndL/RF_R_S3_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S3_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S3_EndR",
+    "fbx": "assets/raw/codex/RF_R_S3_EndR/RF_R_S3_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S3_EndR/RF_R_S3_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S3_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S3_Frame",
+    "fbx": "assets/raw/codex/RF_R_S3_Frame/RF_R_S3_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S3_Frame/RF_R_S3_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S3_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S3_Mid",
+    "fbx": "assets/raw/codex/RF_R_S3_Mid/RF_R_S3_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S3_Mid/RF_R_S3_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S4_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S4_EndL",
+    "fbx": "assets/raw/codex/RF_R_S4_EndL/RF_R_S4_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S4_EndL/RF_R_S4_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S4_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S4_EndR",
+    "fbx": "assets/raw/codex/RF_R_S4_EndR/RF_R_S4_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S4_EndR/RF_R_S4_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S4_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S4_Frame",
+    "fbx": "assets/raw/codex/RF_R_S4_Frame/RF_R_S4_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S4_Frame/RF_R_S4_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S4_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S4_Mid",
+    "fbx": "assets/raw/codex/RF_R_S4_Mid/RF_R_S4_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S4_Mid/RF_R_S4_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S5_EndL",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S5_EndL",
+    "fbx": "assets/raw/codex/RF_R_S5_EndL/RF_R_S5_EndL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S5_EndL/RF_R_S5_EndL__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S5_EndR",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S5_EndR",
+    "fbx": "assets/raw/codex/RF_R_S5_EndR/RF_R_S5_EndR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S5_EndR/RF_R_S5_EndR__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S5_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S5_Frame",
+    "fbx": "assets/raw/codex/RF_R_S5_Frame/RF_R_S5_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S5_Frame/RF_R_S5_Frame__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_R_S5_Mid",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_R_S5_Mid",
+    "fbx": "assets/raw/codex/RF_R_S5_Mid/RF_R_S5_Mid_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_R_S5_Mid/RF_R_S5_Mid__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Block_A",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Block_A",
+    "fbx": "assets/raw/codex/RF_W_Block_A/RF_W_Block_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Block_A/RF_W_Block_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Block_B",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Block_B",
+    "fbx": "assets/raw/codex/RF_W_Block_B/RF_W_Block_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Block_B/RF_W_Block_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Block_C",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Block_C",
+    "fbx": "assets/raw/codex/RF_W_Block_C/RF_W_Block_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Block_C/RF_W_Block_C__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Block_D",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Block_D",
+    "fbx": "assets/raw/codex/RF_W_Block_D/RF_W_Block_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Block_D/RF_W_Block_D__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Corner",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Corner",
+    "fbx": "assets/raw/codex/RF_W_Corner/RF_W_Corner_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Corner/RF_W_Corner__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Glass",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Glass",
+    "fbx": "assets/raw/codex/RF_W_Glass/RF_W_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Glass/RF_W_Glass_Glass_Game.fbx",
+     "assets/raw/codex/RF_W_Glass/RF_W_Glass__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Jamb",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Jamb",
+    "fbx": "assets/raw/codex/RF_W_Jamb/RF_W_Jamb_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Jamb/RF_W_Jamb__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Louvre_A",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Louvre_A",
+    "fbx": "assets/raw/codex/RF_W_Louvre_A/RF_W_Louvre_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Louvre_A/RF_W_Louvre_A_Blades_Game.fbx",
+     "assets/raw/codex/RF_W_Louvre_A/RF_W_Louvre_A__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Louvre_B",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Louvre_B",
+    "fbx": "assets/raw/codex/RF_W_Louvre_B/RF_W_Louvre_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Louvre_B/RF_W_Louvre_B_Blades_Game.fbx",
+     "assets/raw/codex/RF_W_Louvre_B/RF_W_Louvre_B__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Post",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Post",
+    "fbx": "assets/raw/codex/RF_W_Post/RF_W_Post_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Post/RF_W_Post__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Sign",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Sign",
+    "fbx": "assets/raw/codex/RF_W_Sign/RF_W_Sign_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Sign/RF_W_Sign__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RF_W_Window",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RF_W_Window",
+    "fbx": "assets/raw/codex/RF_W_Window/RF_W_Window_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RF_W_Window/RF_W_Window_Glass_Game.fbx",
+     "assets/raw/codex/RF_W_Window/RF_W_Window__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RoboticsFacility",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RoboticsFacility",
+    "fbx": "assets/raw/codex/RoboticsFacility/RoboticsFacility_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RF_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Robotics/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_Table_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J1_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J2_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J3_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J4_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J5_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmL_J6_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J1_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J2_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J3_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J4_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J5_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility_ArmR_J6_Game.fbx",
+     "assets/raw/codex/RoboticsFacility/RoboticsFacility__Frame_Game.fbx"
+    ],
+    "partBoxCollision": true
    }
   }
  ]

@@ -884,6 +884,8 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				const std::string Motion = Def.text("visual.doorLeaf.motion");
 				Look.bLiftDoor = Motion == "lift";
 				Look.bHingedDoor = Motion == "hinge";
+				// Up and in under the roof like a garage door (the robotics facility's 6 m opening).
+				Look.TiltCm = Motion == "tilt" ? static_cast<float>(Def.number("visual.doorLeaf.hingeZ", 2.8)) * 100.0f : 0.0f;
 				Look.bHasSliding = false;
 				Look.SlideCm = static_cast<float>(Def.number("visual.doorLeaf.distance", 1.0)) * 100.0f;
 				Look.HingeCm = static_cast<float>(Def.number("visual.doorLeaf.hingeX", -0.45)) * 100.0f;
@@ -1557,6 +1559,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		bool bHinged;
 		float HingeCm;
 		float HingeYCm = 0.0f;
+		float TiltCm = 0.0f;
 	};
 	TArray<FPendingDoor> Pending;
 	struct FPendingRotor
@@ -1878,7 +1881,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					Batches.FindOrAdd(LookId * BldVariants + BldSliding).Override = Look.SlidingMaterial;
 					Pending.Add({static_cast<uint32>(View.id), LookId * BldVariants + BldSliding, Index, Placed,
 						DefLook->bLiftDoor ? FVector::UpVector : FRotator(0.0, Yaw, 0.0).RotateVector(FVector::XAxisVector), DefLook->SlideCm,
-						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm});
+						DefLook->bHingedDoor, DefLook->HingeCm, DefLook->HingeYCm, DefLook->TiltCm});
 				}
 				if (DefLook->RotorMesh && Look.Fixed == DefLook->ArtMesh)
 				{
@@ -2015,6 +2018,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Slot.bHinged = Door.bHinged;
 		Slot.HingeCm = Door.HingeCm;
 		Slot.HingeYCm = Door.HingeYCm;
+		Slot.TiltCm = Door.TiltCm;
 		Slot.Shown = 0.0f;
 		DoorSlots.Add(Door.Id, Slot);
 		Chunk.Doors.Add(static_cast<colony::Entity>(Door.Id));
@@ -2109,6 +2113,14 @@ void UBuildingSubsystem::AnimateDoors()
 			const FQuat Swing(FVector::UpVector, FMath::DegreesToRadians(-90.0f * Eased));
 			const FVector Hinge(Slot.HingeCm, Slot.HingeYCm, 0.0);
 			Moved = FTransform(Swing, Hinge - Swing.RotateVector(Hinge)) * Slot.Base;
+		}
+		else if (Slot.TiltCm > 0.0f)
+		{
+			// Tilted about its top edge: the foot goes in (the model's front is +y) and up until the leaf lies flat.
+			const float Eased = Open * Open * (3.0f - 2.0f * Open);
+			const FQuat Tilt(FVector::ForwardVector, FMath::DegreesToRadians(-90.0f * Eased));
+			const FVector Hinge(0.0, Slot.HingeYCm, Slot.TiltCm);
+			Moved = FTransform(Tilt, Hinge - Tilt.RotateVector(Hinge)) * Slot.Base;
 		}
 		else
 		{

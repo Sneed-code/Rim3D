@@ -84,6 +84,16 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.stepUp = static_cast<float>(def.number("aircraft.stepUp", s.stepUp));
     s.crashSpeed = static_cast<float>(def.number("aircraft.crashSpeed", s.crashSpeed));
     s.wheelRadius = std::max(0.05f, static_cast<float>(def.number("aircraft.wheelRadius", s.wheelRadius)));
+    s.robot = def.flag("aircraft.robot", false);
+    s.rotor = def.flag("aircraft.rotor", false);
+    s.tiltingFans = def.has("aircraft.tiltRate");
+    s.leash = static_cast<float>(def.number("aircraft.leash", s.leash));
+    s.trackWidth = std::max(0.2f, static_cast<float>(def.number("aircraft.trackWidth", s.trackWidth)));
+    s.turretRate = static_cast<float>(def.number("aircraft.turretRate", s.turretRate));
+    s.clearRadius = static_cast<float>(def.number("aircraft.clearRadius", s.clearRadius));
+    s.gust = static_cast<float>(def.number("aircraft.gust", s.gust));
+    s.drag = std::max(0.0f, static_cast<float>(def.number("aircraft.drag", s.drag)));
+    s.bodyRate = static_cast<float>(def.number("aircraft.bodyRate", s.bodyRate));
     s.passengers = static_cast<int>(def.number("aircraft.passengers", 0.0));
     s.maxHp = static_cast<float>(def.number("aircraft.maxHp", s.maxHp));
     s.armor = std::clamp(static_cast<float>(def.number("aircraft.armor", s.armor)), 0.0f, 0.9f);
@@ -149,6 +159,10 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     if (s.hitSpheres.size() % 4 != 0) {
         s.hitSpheres.clear();
     }
+    for (size_t i = 0; i + 3 < s.hitSpheres.size(); i += 4) {
+        s.hitBound = std::max(s.hitBound, std::sqrt(s.hitSpheres[i] * s.hitSpheres[i] + s.hitSpheres[i + 1] * s.hitSpheres[i + 1] +
+                                                    s.hitSpheres[i + 2] * s.hitSpheres[i + 2]) + s.hitSpheres[i + 3]);
+    }
     return s;
 }
 
@@ -203,7 +217,8 @@ float AircraftSystem::groundAt(float x, float y) const { return ground_ ? ground
 // The highest ground, roof or wall top under its body (its middle and four points a little out).
 float AircraftSystem::clearanceGround(const Aircraft& a) const {
     float g = groundAt(a.x, a.y);
-    const float r = 2.0f;
+    const AircraftSpec* s = spec(a.def);
+    const float r = s != nullptr ? s->clearRadius : 2.0f;
     g = std::max(g, groundAt(a.x + r, a.y));
     g = std::max(g, groundAt(a.x - r, a.y));
     g = std::max(g, groundAt(a.x, a.y + r));
@@ -270,6 +285,9 @@ bool AircraftSystem::spawn(DefId def, float x, float y, float yaw, uint32_t fact
     a.padYaw = yaw;
     a.cx = x;
     a.cy = y;
+    if (s->robot) {
+        a.order = AircraftOrder::Guard;
+    }
     a.phaseStep = now_;
     aircraft_.push_back(a);
     id = a.id;
@@ -344,6 +362,9 @@ bool AircraftSystem::order(uint32_t id, AircraftOrder order, float x, float y, s
         error = "someone is flying it";
         return false;
     }
+    if (order == AircraftOrder::Guard) {
+        return guard(id, x, y, a->yaw, error);
+    }
     a->order = order;
     if (order == AircraftOrder::Patrol) {
         a->cx = std::isfinite(x) ? x : a->x;
@@ -360,6 +381,37 @@ bool AircraftSystem::order(uint32_t id, AircraftOrder order, float x, float y, s
         a->padY = a->y;
         a->padYaw = a->yaw;
         a->order = AircraftOrder::Return;
+    }
+    return true;
+}
+
+bool AircraftSystem::guard(uint32_t id, float x, float y, float yaw, std::string& error) {
+    Aircraft* a = get(id);
+    const AircraftSpec* s = a != nullptr ? spec(a->def) : nullptr;
+    if (s == nullptr || !s->robot) {
+        error = "that isn't a guard robot";
+        return false;
+    }
+    if (a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck) {
+        error = "it is shot down";
+        return false;
+    }
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(yaw)) {
+        error = "bad position";
+        return false;
+    }
+    a->order = AircraftOrder::Guard;
+    a->cx = a->padX = x;
+    a->cy = a->padY = y;
+    a->padYaw = yaw;
+    const float dx = x - a->x;
+    const float dy = y - a->y;
+    if (!s->ground && dx * dx + dy * dy > 1.0f) {
+        if (a->phase == AircraftPhase::Parked || a->phase == AircraftPhase::Settling) {
+            setPhase(*a, AircraftPhase::Spooling);
+        } else if (a->phase == AircraftPhase::Landing) {
+            setPhase(*a, AircraftPhase::Flying);
+        }
     }
     return true;
 }
@@ -878,6 +930,7 @@ void AircraftSystem::crash(Aircraft& a) {
         a.vx = a.vy = a.vz = 0.0f;
         a.spin = 0.0f;
         a.firing = false;
+        a.target = gs->robot ? kNoEntity : a.target;
         if (gs->crashBlastRadius > 0.0f && gs->crashBlastType.valid()) {
             Explosion ex;
             ex.x = a.x;
@@ -900,6 +953,19 @@ void AircraftSystem::crash(Aircraft& a) {
     a.target = kNoEntity;
     a.firing = false;
     a.spinRoll = (rng_.unit() < 0.5f ? -1.0f : 1.0f) * (90.0f + 120.0f * rng_.unit());
+    if (gs != nullptr && gs->rotor) {
+        // How it goes down (droneFall); one hit low over the ground, or still on it, just comes apart there.
+        const float pick = rng_.unit();
+        a.run = pick < 0.4f ? 0 : (pick < 0.7f ? 1 : 2);
+        a.spinRoll *= 1.6f;
+        if (a.phase == AircraftPhase::Parked || a.phase == AircraftPhase::Spooling || a.phase == AircraftPhase::Settling) {
+            blast(a, *gs, 0.1f);
+            a.vx = a.vy = a.vz = 0.0f;
+            a.spin = 0.0f;
+            setPhase(a, AircraftPhase::Wreck);
+            return;
+        }
+    }
     setPhase(a, AircraftPhase::Crashing);
 }
 
@@ -928,6 +994,10 @@ void AircraftSystem::step(int64_t now) {
         }
         const float since = static_cast<float>(now - a.phaseStep) * kAirDt;
         const float ground = groundAt(a.x, a.y);
+        if (s.robot && s.ground && a.phase != AircraftPhase::Wreck) {
+            robotRoll(a, s);
+            continue;
+        }
         if (s.ground && a.phase != AircraftPhase::Wreck) {
             drive(a, s, now);
             if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
@@ -948,6 +1018,12 @@ void AircraftSystem::step(int64_t now) {
                 a.tilt = airApproach(a.tilt, 0.0f, s.tiltRate * kAirDt);
                 a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(60.0f) * kAirDt);
                 a.gunPitch = airApproach(a.gunPitch, 0.0f, airRad(60.0f) * kAirDt);
+                if (s.robot && a.order == AircraftOrder::Guard) {
+                    robotWatch(a, s);
+                    if (a.target != kNoEntity) {
+                        setPhase(a, AircraftPhase::Spooling);  // something is coming: up
+                    }
+                }
                 break;
             case AircraftPhase::Spooling:
                 a.spin = airApproach(a.spin, 1.0f, kAirDt / std::max(0.1f, s.spoolSeconds));
@@ -978,6 +1054,10 @@ void AircraftSystem::step(int64_t now) {
                 a.spin = 1.0f;
                 const float h = a.z - clearanceGround(a);
                 a.gear = airApproach(a.gear, h > s.gearUpHeight ? 0.0f : 1.0f, kAirDt / std::max(0.1f, s.gearSeconds));
+                if (s.rotor && a.rider == kNoEntity) {
+                    droneFly(a, s);
+                    break;
+                }
                 if (a.order == AircraftOrder::Depart) {
                     // Off on a trip: away along its way at cruise height and speed, the rider's hands off.
                     const float wantSpeed = s.cruiseSpeed;
@@ -1034,6 +1114,13 @@ void AircraftSystem::step(int64_t now) {
             }
             case AircraftPhase::Landing: {
                 // Over the pad: the last of the speed off, nose round, gear down, straight down slowing near the ground.
+                if (s.robot && a.order == AircraftOrder::Guard) {
+                    robotWatch(a, s);
+                    if (a.target != kNoEntity) {
+                        setPhase(a, AircraftPhase::Flying);  // called back up
+                        break;
+                    }
+                }
                 a.spin = 1.0f;
                 const float dx = a.padX - a.x;
                 const float dy = a.padY - a.y;
@@ -1065,7 +1152,11 @@ void AircraftSystem::step(int64_t now) {
                     if (a.rider != kNoEntity) {
                         letRiderOff(a);
                     }
-                    a.order = AircraftOrder::Hold;
+                    if (s.robot && a.order != AircraftOrder::Hold) {
+                        a.cx = a.x;  // on guard again where it stands
+                        a.cy = a.y;
+                    }
+                    a.order = s.robot ? AircraftOrder::Guard : AircraftOrder::Hold;
                     setPhase(a, AircraftPhase::Settling);
                 }
                 break;
@@ -1078,6 +1169,10 @@ void AircraftSystem::step(int64_t now) {
                 }
                 break;
             case AircraftPhase::Crashing: {
+                if (s.rotor) {
+                    droneFall(a, s);
+                    break;
+                }
                 // Lift gone: it falls, rolling over, carrying on along its way, until it hits the ground.
                 a.spin = airApproach(a.spin, 0.25f, 0.5f * kAirDt);
                 a.vz -= kAirG * 0.8f * kAirDt;
@@ -1116,6 +1211,9 @@ void AircraftSystem::step(int64_t now) {
             case AircraftPhase::Overturned:
                 break;  // only ground vehicles turn over (drive)
             case AircraftPhase::Wreck:
+                if (s.rotor) {
+                    wreckSlide(a);
+                }
                 if (s.wreckSeconds > 0 && since >= static_cast<float>(s.wreckSeconds)) {
                     gone.push_back(a.id);
                 }
@@ -1132,6 +1230,7 @@ void AircraftSystem::step(int64_t now) {
     for (const uint32_t id : gone) {
         remove(id);
     }
+    robotSolids();
 }
 
 // ---- Driving (ground vehicles) ------------------------------------------------------------------
@@ -1341,11 +1440,7 @@ bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, f
             continue;  // its own guns
         }
         // A shot that starts inside its body is its own (an empty gunship fires as nobody).
-        float bound = 0.0f;
-        for (size_t i = 0; i + 3 < s->hitSpheres.size(); i += 4) {
-            bound = std::max(bound, std::sqrt(s->hitSpheres[i] * s->hitSpheres[i] + s->hitSpheres[i + 1] * s->hitSpheres[i + 1] +
-                                              s->hitSpheres[i + 2] * s->hitSpheres[i + 2]) + s->hitSpheres[i + 3]);
-        }
+        const float bound = s->hitBound;
         const float sx = x0 - a.x;
         const float sy = y0 - a.y;
         const float sz = z0 - a.z;
@@ -1409,6 +1504,9 @@ void AircraftSystem::damage(uint32_t id, float amount, Entity by) {
     const AircraftSpec* s = spec(a->def);
     const float armor = s != nullptr ? s->armor : 0.0f;
     a->hp -= amount * (1.0f - armor);
+    if (s != nullptr && s->rotor && s->robot && amount * 25.0f > s->maxHp) {
+        a->run = a->run == 0 ? 1 : 0;  // stung: it breaks the other way
+    }
     if (a->hp <= 0.0f) {
         a->hp = 0.0f;
         crash(*a);

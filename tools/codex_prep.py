@@ -2,7 +2,7 @@
 
 Run from the repo root (Blender 5.x, no window):
   blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]
-With no names it does every model listed in assets/codex_art.json ("prep").
+With no names it does every model listed in assets/codex_art.json ("prep"), or in the list given as -List=<file>.
 
 For each model it reads <Rim3D_Codex>/<Name>/<Name>.glb and writes assets/raw/codex/<Name>/ (not in Git):
   <Name>_Game.fbx        the mesh, Blender metres; Unreal's FBX import makes it cm and turns Blender -Y into Unreal +Y
@@ -39,6 +39,7 @@ import json
 import math
 import os
 import re
+import shutil
 import sys
 
 import bpy
@@ -153,12 +154,13 @@ def min_scale(m):
     return min(abs(v) for v in m.to_scale())
 
 
-def sample_actions(parts):
+def sample_actions(parts, sub=1):
     """Every action, sampled each frame: {action: {"seconds", "fps", "frames": {part: [Matrix world, ...]}}}, the rest
     matrices {part: Matrix} and the bake matrices {part: Matrix} (the pose the part's mesh is baked in: the rest pose,
     or for a part that rests shrunk to nothing, like a spark or a light that pops up, its biggest pose in any action).
     Run straight after the import, before anything is joined or removed: a part's motion can come from an animated parent
-    (an empty at its pivot). Leaves every object at its rest pose, except shrunk parts, which are set to their bake pose."""
+    (an empty at its pivot). sub: samples a frame ("animSubframes"; a fast spin about an axis far from the model's origin
+    needs more, since the game blends place and turn apart). Leaves every object at its rest pose, except shrunk parts, which are set to their bake pose."""
     scene = bpy.context.scene
     objs = list(scene.objects)
     saved = {}
@@ -211,14 +213,14 @@ def sample_actions(parts):
         start, end = int(math.floor(act.frame_range[0])), int(math.ceil(act.frame_range[1]))
         frames = {p: [] for p in tracked}
         every = {o.name: [] for ms in members.values() for o in ms}
-        for f in range(start, end + 1):
-            scene.frame_set(f)
+        for f in range(start * sub, end * sub + 1):
+            scene.frame_set(f // sub, subframe=(f % sub) / sub)
             for p, o in tracked.items():
                 frames[p].append(o.matrix_world.copy())
             for ms in members.values():
                 for o in ms:
                     every[o.name].append(o.matrix_world.copy())
-        out[act.name] = {"seconds": (end - start) / fps, "fps": fps, "frames": frames, "users": users, "every": every}
+        out[act.name] = {"seconds": (end - start) / fps, "fps": fps * sub, "frames": frames, "users": users, "every": every}
     reset()
     scene.frame_set(scene.frame_start)
     bpy.context.view_layer.update()
@@ -486,7 +488,6 @@ def prep(src_root, name, entry):
     if entry["kind"] == "fx":
         # A Codex effect (batch 19): flipbook pictures, no model. The PNGs are copied as they are for the BlastArt
         # commandlet, which makes them into additive sprite materials (docs/design/blast-draw.md).
-        import shutil
         src = os.path.join(src_root, name)
         pngs = [f for f in os.listdir(src) if f.lower().endswith(".png")] if os.path.isdir(src) else []
         if not any(f.endswith("_Flipbook.png") for f in pngs):
@@ -509,7 +510,6 @@ def prep(src_root, name, entry):
         return False
     kind = entry["kind"]
     if kind == "creature":
-        import shutil
         out = os.path.join(OUT, name)
         os.makedirs(out, exist_ok=True)
         drop = entry.get("drop", [])
@@ -530,8 +530,15 @@ def prep(src_root, name, entry):
     show_all()
     bpy.context.view_layer.update()  # matrix_world is stale until then
     FRAME[0] = mathutils.Matrix.Identity(4)
+    # "copyFiles": files beside the GLB copied as they are (a robot's damaged and burnt maps, GunArt "extraTextures").
+    if entry.get("copyFiles"):
+        import glob as globs
+        os.makedirs(os.path.join(OUT, name), exist_ok=True)
+        for pattern in entry["copyFiles"]:
+            for f in globs.glob(os.path.join(src_root, src_name, pattern)):
+                shutil.copyfile(f, os.path.join(OUT, name, os.path.basename(f)))
     parts = entry.get("parts", [])
-    sampled, rest, bake = sample_actions(parts) if parts else ({}, {}, {})
+    sampled, rest, bake = sample_actions(parts, int(entry.get("animSubframes", 1))) if parts else ({}, {}, {})
     drop = set(entry.get("drop", []))
     only = entry.get("only")
     keep = (lambda n: n.startswith(only)) if only else (lambda n: True)
@@ -681,7 +688,17 @@ def prep(src_root, name, entry):
             shared_dir = os.path.join(OUT, shared)
             os.makedirs(shared_dir, exist_ok=True)
             done = os.path.exists(os.path.join(shared_dir, f"T_{slot}_BaseColor.png"))
-            files = [] if done else write_textures(m, slot, shared_dir)
+            # A kit whose GLBs carry only material names (the robotics facility) has its maps in <src>/<folder>/ beside them.
+            given = [f for f in sorted(os.listdir(os.path.join(src_root, shared))) if re.fullmatch(rf"T_{re.escape(slot)}_(BaseColor|Normal|ORM|Emissive)\.png", f)] \
+                if os.path.isdir(os.path.join(src_root, shared)) else []
+            if given:
+                for f in given:
+                    a, b = os.path.join(src_root, shared, f), os.path.join(shared_dir, f)
+                    if not os.path.exists(b) or os.path.getsize(a) != os.path.getsize(b) or os.path.getmtime(a) > os.path.getmtime(b):
+                        shutil.copyfile(a, b)
+                files = [f[len(f"T_{slot}_"):-4] for f in given]
+            else:
+                files = [] if done else write_textures(m, slot, shared_dir)
             slots[slot] = {"from": m.name, "maps": sorted(files), "shared": shared}
             m.name = slot
             continue
@@ -749,8 +766,10 @@ def main():
     if not args:
         print("usage: blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]")
         return
+    config = next((os.path.join(ROOT, a[6:]) for a in args if a.startswith("-List=")), CONFIG)
+    args = [a for a in args if not a.startswith("-List=")]
     src, names = args[0], args[1:]
-    with open(CONFIG) as f:
+    with open(config) as f:
         table = json.load(f)["prep"]
     ok = 0
     for name in names or list(table):

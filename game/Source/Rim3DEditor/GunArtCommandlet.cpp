@@ -712,6 +712,27 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				}
 			}
 		}
+		// "extraTextures": more maps beside the model that no material slot names, for the game to put on itself (the guard
+		// robots' damaged and burnt looks); the kind is read off the name: ..Normal.., ..ORM.. or colour.
+		const TArray<TSharedPtr<FJsonValue>>* ExtraTextures = nullptr;
+		if (Art->TryGetArrayField(TEXT("extraTextures"), ExtraTextures))
+		{
+			bool bExtraGL = false;
+			Art->TryGetBoolField(TEXT("normalOpenGL"), bExtraGL);
+			for (const TSharedPtr<FJsonValue>& Extra : *ExtraTextures)
+			{
+				const FString ExtraFile = GunArtResolve(Extra->AsString());
+				const FString ExtraName = FPaths::GetBaseFilename(ExtraFile);
+				const bool bExtraNormal = ExtraName.Contains(TEXT("_Normal"));
+				UTexture2D* ExtraMap = GunArtTexture(Tools, ExtraFile, Dest, bExtraNormal, ExtraName.Contains(TEXT("_ORM")));
+				if (ExtraMap && bExtraNormal && bExtraGL && !ExtraMap->bFlipGreenChannel)
+				{
+					ExtraMap->bFlipGreenChannel = true;
+					ExtraMap->PostEditChange();
+					GunArtSave(ExtraMap);
+				}
+			}
+		}
 		// A building's or item's single mesh goes to <root>/<name>/SM_<name>, the path its def's visual.mesh names.
 		if (FString(ListEntry.Value) == GunArtBuildingRoot)
 		{
@@ -733,6 +754,16 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 			bool bNanite = false;
 			Art->TryGetBoolField(TEXT("nanite"), bNanite);
 			Meshes[0]->NaniteSettings.bEnabled = bNanite;
+			// "partNanite": the part files' meshes too (a robot's tracks and turret are as dense as its body).
+			bool bPartNanite = false;
+			if (Art->TryGetBoolField(TEXT("partNanite"), bPartNanite) && bPartNanite)
+			{
+				for (int32 Part = 1; Part < Meshes.Num(); ++Part)
+				{
+					Meshes[Part]->NaniteSettings.bEnabled = true;
+					Meshes[Part]->PostEditChange();
+				}
+			}
 			// "partBoxCollision": each part file's mesh (not the body) gets one simple box round it, so it can fly as
 			// physics debris (the vehicle workshop kit's pre-broken chunks, <Piece>__Cnn).
 			bool bBox = false;
