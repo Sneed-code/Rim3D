@@ -8,6 +8,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -1038,6 +1039,12 @@ void RidingSystem::prepare() {
             continue;
         }
         const bool out = health_.incapacitated(pawn);
+        // A horse that is alight bolts and throws its rider; one that is alight itself jumps off to run about (fire.md).
+        if ((r.mount != kNoEntity && reg.valid(r.mount) && reg.all_of<Burning>(r.mount)) ||
+            (reg.all_of<Burning>(pawn) && !reg.all_of<PlayerControl>(pawn))) {
+            throwOff(pawn);
+            continue;
+        }
         if (r.mount != kNoEntity) {
             const bool there = reg.valid(r.mount) && things_.spawned(r.mount) && reg.all_of<Mount>(r.mount) && reg.get<Mount>(r.mount).rider == pawn;
             if (out || !there || health_.incapacitated(r.mount) || reg.all_of<KnockedDown>(pawn) || reg.all_of<KnockedDown>(r.mount)) {

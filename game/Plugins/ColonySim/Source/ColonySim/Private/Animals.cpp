@@ -2,6 +2,7 @@
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
@@ -716,6 +717,10 @@ void AnimalSystem::step() {
         if (a.burrow != BurrowPhase::None || reg.all_of<Mount>(e)) {
             continue;  // (one under a rider goes where the rider goes: riding.md)
         }
+        if (fire_ != nullptr && reg.all_of<Burning>(e)) {
+            burning_.push_back(e);  // also one that is held for somebody
+            continue;
+        }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||
                      a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar;
@@ -728,6 +733,12 @@ void AnimalSystem::step() {
             herds = herds || a.herd != 0;
         }
     }
+    // One that is alight runs about like anyone else until it is out, instead of grazing on in the flames.
+    std::sort(burning_.begin(), burning_.end());
+    for (const Entity e : burning_) {
+        panic(e);
+    }
+    burning_.clear();
     if (!due_.empty()) {
         std::sort(due_.begin(), due_.end());
         if (herds) {
@@ -770,6 +781,28 @@ void AnimalSystem::hold(Entity animal, int64_t until) {
         a.until = time_.seconds;
         a.nextThink = std::min(a.nextThink, care->heldUntil);
     }
+}
+
+void AnimalSystem::panic(Entity animal) {
+    entt::registry& reg = things_.registry();
+    if (!things_.spawned(animal) || health_.incapacitated(animal)) {
+        return;
+    }
+    Animal& a = reg.get<Animal>(animal);
+    Mover& mover = reg.get<Mover>(animal);
+    mover.hold = false;
+    if (a.mode != AnimalMode::Idle) {
+        AnimalCare* care = reg.try_get<AnimalCare>(animal);
+        if (a.mode == AnimalMode::WaitPath && care != nullptr) {
+            cancelPath(*care);
+        }
+        mover.path.clear();
+        mover.next = 0;
+        a.mode = AnimalMode::Idle;
+        a.until = time_.seconds;
+    }
+    a.nextThink = time_.seconds;
+    fire_->panicStep(animal, time_.steps);
 }
 
 void AnimalSystem::wake(Entity animal) {
