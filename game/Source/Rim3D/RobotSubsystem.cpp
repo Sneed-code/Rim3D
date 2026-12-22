@@ -180,6 +180,7 @@ void URobotSubsystem::ReadConfig()
 		C->Rpm = static_cast<float>(RobotNum(J, TEXT("rpm"), 0.0));
 		C->RingDegrees = static_cast<float>(RobotNum(J, TEXT("ringDegrees"), 0.0));
 		C->GearDegrees = static_cast<float>(RobotNum(J, TEXT("gearDegrees"), 0.0));
+		C->GearLiftM = static_cast<float>(RobotNum(J, TEXT("gearLiftM"), 0.0));
 		C->SizeM = static_cast<float>(RobotNum(J, TEXT("sizeM"), 1.0));
 		J->TryGetBoolField(TEXT("energy"), C->bEnergy);
 		Configs.Add(Pair.Key, MoveTemp(C));
@@ -356,7 +357,7 @@ void URobotSubsystem::Place(FRobot& R, const colony::AircraftView& View, const c
 					(bNear && View.spin > 0.5f ? 1.1f * FMath::Sin(R.Clock * 2.3f + I) : 0.0f)));
 				break;
 			case ERole::Gear:
-				T = RobotTurn(P.Pivot, NoseUp(C.GearDegrees * (1.0f - Gear)));
+				T = RobotTurn(P.Pivot, NoseUp(C.GearDegrees * (1.0f - Gear)), FVector(0.0, 0.0, C.GearLiftM * 100.0f * (1.0f - Gear)));  // legs that slide up into the hull
 				break;
 			case ERole::Track:
 			{

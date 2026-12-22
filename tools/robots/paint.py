@@ -161,6 +161,7 @@ say("masks ready")
 vi = np.flatnonzero(have)
 P, NR, occ, mt, pt = P.reshape(-1, 3)[vi], NR.reshape(-1, 3)[vi], occ.reshape(-1, 3)[vi], mat.ravel()[vi], prt.ravel()[vi]
 NR /= np.linalg.norm(NR, axis=1, keepdims=True) + 1e-9
+NR[~(np.abs(NR).max(1) > 0.1)] = (0, 0, 1)  # a sliver of a face has no direction, and one bad number spoils the whole sheet
 ao, edge, crev = occ[:, 0].copy(), (1 - occ[:, 1]), 1 - occ[:, 2]
 W = np.abs(NR) ** 6; W /= W.sum(1, keepdims=True)
 cache = {}

@@ -21,7 +21,7 @@ ROBOTS = json.load(open(os.path.join(HERE, "../../assets/robots.json")))["robots
 sys.argv = [sys.argv[0], "--", "/dev/null"]
 LOG = [json.loads(s) for s in open(J["log"])][J["from"]:J["from"] + J["steps"]]
 EVERY = J.get("every", 1)
-FRAMES = len(LOG) // EVERY
+FRAMES = int((len(LOG) - 2) / EVERY)
 rng = random.Random(4)
 TEX = J["tex"]
 KEYS = "id x y z yaw pitch roll tilt gear spin turret gun firing phase health vx vy".split()
@@ -57,35 +57,53 @@ def pose(o, m, f, last={}):
     key(o, "rotation_quaternion", f)
 
 
-def scan_material(asset, tile):
+def scan_material(asset, tile, second=None):
+    """Bare ground from one scan, grown over by a second in patches."""
     m = bpy.data.materials.new(asset)
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
-    mp, tc = nt.nodes.new("ShaderNodeMapping"), nt.nodes.new("ShaderNodeTexCoord")
-    nt.links.new(tc.outputs["Object"], mp.inputs[0])
-    mp.inputs["Scale"].default_value = (1 / tile,) * 3
+    tc = nt.nodes.new("ShaderNodeTexCoord")
     got = []
-    for k in ("Color", "Roughness", "NormalGL"):
-        t = nt.nodes.new("ShaderNodeTexImage")
-        t.image = bpy.data.images.load(f"{TEX}/{asset}/{asset}_2K-JPG_{k}.jpg")
-        if k != "Color":
-            t.image.colorspace_settings.name = "Non-Color"
-        nt.links.new(mp.outputs[0], t.inputs[0])
-        got.append(t)
-    big = nt.nodes.new("ShaderNodeTexNoise")     # broad patches, so the tile doesn't show
-    big.inputs["Scale"].default_value = 0.16
-    nt.links.new(tc.outputs["Object"], big.inputs["Vector"])
+    for name, size in ((asset, tile), (second or asset, tile * .8)):
+        mp = nt.nodes.new("ShaderNodeMapping")
+        nt.links.new(tc.outputs["Object"], mp.inputs[0])
+        mp.inputs["Scale"].default_value = (1 / size,) * 3
+        row = []
+        for k in ("Color", "Roughness", "NormalGL"):
+            t = nt.nodes.new("ShaderNodeTexImage")
+            t.image = bpy.data.images.load(f"{TEX}/{name}/{name}_2K-JPG_{k}.jpg", check_existing=True)
+            if k != "Color":
+                t.image.colorspace_settings.name = "Non-Color"
+            nt.links.new(mp.outputs[0], t.inputs[0])
+            row.append(t.outputs[0])
+        got.append(row)
+
+    def patches(scale, detail, lo, hi, to=(0, 1)):
+        q, r = nt.nodes.new("ShaderNodeTexNoise"), nt.nodes.new("ShaderNodeMapRange")
+        q.inputs["Scale"].default_value, q.inputs["Detail"].default_value = scale, detail
+        nt.links.new(tc.outputs["Object"], q.inputs["Vector"])
+        for k, v in zip(("From Min", "From Max", "To Min", "To Max"), (lo, hi, *to)):
+            r.inputs[k].default_value = v
+        nt.links.new(q.outputs[0], r.inputs[0])
+        return r.outputs[0]
+    grown = patches(.22, 9, .40, .52)
+    mixed = []
+    for a, c in zip(*got):
+        x = nt.nodes.new("ShaderNodeMix")
+        x.data_type = "RGBA"
+        nt.links.new(grown, x.inputs[0])
+        nt.links.new(a, x.inputs[6])
+        nt.links.new(c, x.inputs[7])
+        mixed.append(x.outputs[2])
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    ramp = nt.nodes.new("ShaderNodeMapRange")
-    ramp.inputs["To Min"].default_value, ramp.inputs["To Max"].default_value = 0.55, 1.35
-    nt.links.new(big.outputs[0], ramp.inputs[0])
-    nt.links.new(ramp.outputs[0], hsv.inputs["Value"])
-    nt.links.new(got[0].outputs[0], hsv.inputs["Color"])
+    hsv.inputs["Saturation"].default_value = .8
+    nt.links.new(patches(.09, 4, .3, .7, (.6, 1.25)), hsv.inputs["Value"])
+    nt.links.new(mixed[0], hsv.inputs["Color"])
     nt.links.new(hsv.outputs[0], b.inputs["Base Color"])
-    nt.links.new(got[1].outputs[0], b.inputs["Roughness"])
+    nt.links.new(mixed[1], b.inputs["Roughness"])
     nm = nt.nodes.new("ShaderNodeNormalMap")
-    nt.links.new(got[2].outputs[0], nm.inputs["Color"])
+    nt.links.new(mixed[2], nm.inputs["Color"])
     nt.links.new(nm.outputs[0], b.inputs["Normal"])
     return m
 
@@ -171,7 +189,45 @@ sc.collection.objects.link(s)
 first = {m[0]: dict(zip(KEYS, m)) for m in LOG[0]["m"]}
 mid = Vector((sum(m["x"] for m in first.values()) / len(first), sum(m["y"] for m in first.values()) / len(first), 0))
 bpy.ops.mesh.primitive_plane_add(size=700, location=mid)
-bpy.context.object.data.materials.append(scan_material(J.get("ground", "Ground037"), 2.4))
+bpy.context.object.data.materials.append(scan_material(J.get("ground", "Ground103"), 2.4, J.get("grown", "Grass004")))
+
+
+
+def scatter(asset, count, near, far, size, clear):
+    """Copies of a Poly Haven plant or rock strewn round the place, off the machines' paths and the camera."""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=f"{J['props']}/{asset}/{asset}.gltf")
+    got = [o for o in bpy.data.objects if o not in before]
+    kinds = [o for o in got if o.type == "MESH"]
+    col = bpy.data.collections.new(asset)
+    for o in kinds:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+        c = o.location.copy() if len(kinds) > 1 else Vector()
+        o.location -= Vector((c.x, c.y, 0))
+        for q in list(o.users_collection):
+            q.objects.unlink(o)
+        col.objects.link(o)
+    r = random.Random(asset)
+    paths = [(q[1], q[2]) for row in LOG[::10] for q in row["m"] if q[3] < 6]
+    eyes = [c["pos"] for c in J["cams"] if "ride" not in c]
+    made = 0
+    while made < count:
+        a, d = r.uniform(0, 6.283), near + (far - near) * r.random() ** (.6 if far > 60 else .5)
+        x, y = mid.x + d * math.cos(a), mid.y + d * math.sin(a)
+        if any(math.hypot(x - px, y - py) < clear for px, py in paths) or any(math.hypot(x - e[0], y - e[1]) < max(.8, clear) for e in eyes):
+            made += .02
+            continue
+        o = r.choice(kinds)
+        i = bpy.data.objects.new(asset, o.data)
+        i.matrix_world = Matrix.Translation((x, y, -.02)) @ Matrix.Rotation(r.uniform(0, 6.283), 4, "Z") @ Matrix.Scale(size * r.uniform(.7, 1.35), 4) @ Matrix(o.matrix_basis.to_3x3().to_4x4())
+        sc.collection.objects.link(i)
+        made += 1
+
+
+for q in J.get("scatter", []):
+    scatter(*q)
 
 SMOKE = puff_material("smoke", (.035, .033, .031))
 DUST = puff_material("dust", (.30, .25, .18))
@@ -392,6 +448,8 @@ def film(mid_, name):
                 turn = rotor * amt + 37 * i
             elif r == "tilt":
                 t = about(pv, noseup(-cfg.get("ringDegrees", 0) * m["tilt"] - side * turning * 5 + (1.1 * math.sin(step / 30 * 2.3 + i) if m["spin"] > .5 else 0)))
+            elif r == "gear":
+                t = Matrix.Translation((0, 0, cfg.get("gearLiftM", 0) * (1 - m["gear"])))
             elif r == "track":
                 q = (runR if side > 0 else runL) / cfg["trackPitchM"]
                 draw = int(math.floor((q - math.floor(q)) * 4 + .5)) & 3 == int(amt)
@@ -495,7 +553,7 @@ def film(mid_, name):
                 puff("smoke", int(f) + rng.randint(3, 9), c + d * .4 * z, d * 1.7 * z, .25 * z, rng.uniform(.8, 1.5) * z, rng.randint(60, 100), .9)
             for _ in range(22):
                 a = rng.uniform(0, 6.283)
-                puff("dust", int(f), c * 1 + Vector((math.cos(a), math.sin(a), -.6)) * .4 * z, Vector((math.cos(a), math.sin(a), .12)) * 5 * z, .15 * z, rng.uniform(.6, 1.1) * z, 45, .5)
+                puff("dust", int(f), c + Vector((math.cos(a), math.sin(a), -.6)) * .4 * z, Vector((math.cos(a), math.sin(a), .12)) * 5 * z, .15 * z, rng.uniform(.6, 1.1) * z, 45, .5)
             chips(int(f), c, vel * .3, 34, 6 * z ** .5, .05 * z, METAL)
             chips(int(f), c, vel * .3, 50, 8, .015, SPARK)
             boom = bpy.data.objects.new("boom", bpy.data.lights.new("boom", "POINT"))
@@ -531,6 +589,7 @@ for i in range(min(most, 14)):
     o = bpy.context.object
     o.data.materials.append(TRACE if J.get("tracer", "bullet") == "bullet" else CHARGE)
     o.visible_shadow = False
+    o.cycles.use_motion_blur = False
     for step, r in enumerate(LOG):
         if i < len(r["p"]):
             x, y, z, vx, vy, vz = r["p"][i]
@@ -554,6 +613,7 @@ cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
 sc.collection.objects.link(cam)
 sc.camera = cam
 aim = None
+EYES = []
 for f in range(FRAMES):
     cut = max((c for c in J["cams"] if c["at"] <= f), key=lambda c: c["at"])
     to = cut.get("to")
@@ -564,7 +624,7 @@ for f in range(FRAMES):
         u = u * u * (3 - 2 * u)
     pos = Vector(cut["pos"]).lerp(Vector(to), u) if to else Vector(cut["pos"])
     look = cut["look"]
-    row = LOG[f * EVERY]["m"]
+    row = LOG[int(f * EVERY + .5)]["m"]
 
     def where(k):
         m = next(dict(zip(KEYS, q)) for q in row if str(q[0]) == str(k))
@@ -573,6 +633,7 @@ for f in range(FRAMES):
         pos = pos + where(cut["ride"])
     want = (where(look) if isinstance(look, str) else Vector(look)) + Vector(cut.get("off", (0, 0, .3)))
     aim = want if aim is None or f == cut["at"] else aim.lerp(want, cut.get("follow", .35))   # a hand on the camera: a little late
+    EYES.append([*pos, math.atan2(aim.y - pos.y, aim.x - pos.x)])
     shake = Vector([math.sin(f * a) * .006 * (aim - pos).length ** .5 for a in (.31, .47, .23)])
     pose(cam, Matrix.Translation(pos) @ (aim + shake - pos).to_track_quat("-Z", "Y").to_matrix().to_4x4(), f)
     cam.data.lens = cut.get("lens", 50)
@@ -588,7 +649,7 @@ if cam.data.animation_data:
 cam.data.clip_end = 900
 
 os.makedirs(J["out"], exist_ok=True)
-json.dump({"events": SHOTS, "cams": [[*cam.matrix_world.translation]]}, open(os.path.join(J["out"], "events.json"), "w"))
+json.dump({"events": SHOTS, "eyes": EYES}, open(os.path.join(J["out"], "events.json"), "w"))
 sc.render.engine = "CYCLES"
 sc.cycles.samples = J.get("samples", 14)
 sc.cycles.use_adaptive_sampling = True
@@ -598,7 +659,7 @@ sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = 4, 24
 sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
 sc.render.use_persistent_data = True
 sc.render.use_motion_blur = True
-sc.render.motion_blur_shutter = .45
+sc.render.motion_blur_shutter = J.get("shutter", .3)
 sc.render.resolution_x, sc.render.resolution_y = J.get("size", [1280, 720])
 sc.view_settings.view_transform = "AgX"
 sc.view_settings.look = "AgX - Medium High Contrast"

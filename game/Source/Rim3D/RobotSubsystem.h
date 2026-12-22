@@ -81,6 +81,7 @@ private:
 		float Rpm = 0.0f;            // rotors at full spin
 		float RingDegrees = 0.0f;    // lift rings and ducts, leant right over
 		float GearDegrees = 0.0f;
+		float GearLiftM = 0.0f;
 		float SizeM = 1.0f;          // about how big: how large its flames, bursts and flashes are
 		bool bEnergy = false;        // a charge weapon: a blue-white flash, fins that open
 		FString AlertCue;            // the def's visual.sound slots

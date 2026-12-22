@@ -22,7 +22,7 @@ NUMBERS = {   # what can't be read off the mesh
     "Robot_Picket": {"trackPitchM": 0.065},
     "Robot_Akrite": {"energy": True},
     "Drone_Magpie": {"rpm": 5200},
-    "Drone_Halcyon": {"ringDegrees": 24, "energy": True},
+    "Drone_Halcyon": {"ringDegrees": 24, "gearLiftM": 0.28, "energy": True},
     "Drone_Buzzard": {"rpm": 1500, "ringDegrees": 30},
 }
 ROLES = (("track", None), ("recoil", "recoil"), ("barrels", "barrels"), ("spin", "spin"), ("tilt", "tilt"), ("gear", "gear"), ("leg", "leg"),
