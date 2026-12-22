@@ -374,6 +374,29 @@ TEST_CASE("Animal fights: riflemen shoot a manhunting wolf and the colony alarm 
     CHECK(fightOut(*sim, wolf));  // shot down
 }
 
+TEST_CASE("Animal fights: a manhunter with a wall in its way goes round it instead of standing there") {
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs);
+    for (int y = 40; y <= 56; ++y) {
+        CHECK(sim->things().spawn("Wall", CellPos{60, y, 0}) != kNoEntity);
+    }
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 45.5f, 48.5f);
+    const Entity colonist = fightColonist(*sim, 75.5f, 48.5f);
+    FIGHT_REQUIRE((wolf != kNoEntity && colonist != kNoEntity));
+    fightSettle(*sim);
+    const bool enraged = sim->animals().enrage(wolf, AnimalTemper::Manhunter, colonist);
+    FIGHT_REQUIRE(enraged);
+    const Position from = sim->things().registry().get<Position>(wolf);
+    float moved = 0.0f;
+    for (int i = 0; i < 1800 && !fightInjured(*sim, colonist); ++i) {
+        sim->step();
+        const Position& at = sim->things().registry().get<Position>(wolf);
+        moved = std::max(moved, std::hypot(at.x - from.x, at.y - from.y));
+    }
+    CHECK(moved > 5.0f);
+    CHECK(fightInjured(*sim, colonist));  // it got there
+}
+
 TEST_CASE("Animal fights: saving in the middle of a hunt and loading plays on the same") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
