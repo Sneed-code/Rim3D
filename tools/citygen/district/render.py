@@ -34,7 +34,7 @@ VIEWS = {
 }
 MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
-    "dusk": dict(hdri="overcast_soil_puresky", sky=.52, tint=(.22, .4, 1.0), gamma=2.3, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
+    "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.33, .45, .86), gamma=2.5, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
     "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
@@ -290,7 +290,7 @@ def lights(d, origin, scene, eye, reach, night):
         ob = bpy.data.objects.new("l", cache[key])
         ob.location = (x - origin[0], y - origin[1], z)
         ob.visible_camera = False
-        ob.visible_glossy = kind in ("lamp", "lantern", "bulb")  # their golden streaks on the wet stones
+        ob.visible_glossy = kind in ("lamp", "lantern", "bulb", "under", "fire")  # their golden streaks on the wet stones
         scene.collection.objects.link(ob)
         n += 1
     return n

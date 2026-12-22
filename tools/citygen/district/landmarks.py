@@ -333,10 +333,10 @@ def clock_tower(m, cx, cy, z0):
 
 # Share of the height: how wide the shaft is, how far the feet spread, where the ribs part, how the top ends.
 TOWERS = [
-    dict(ribs=7, shaft=.112, foot=.350, part=.66, head=.74, crown="broken", horns=0, lean=.10, width=.70, open=3),
-    dict(ribs=6, shaft=.084, foot=.330, part=.70, head=.68, crown="broken", horns=3, lean=-.22, width=.66, open=2),
-    dict(ribs=7, shaft=.118, foot=.280, part=.60, head=.68, crown="broken", horns=0, lean=.16, width=.72, open=3),
-    dict(ribs=6, shaft=.092, foot=.260, part=.66, head=.74, crown="shelf", horns=0, lean=.3, width=.70, open=2),
+    dict(ribs=10, shaft=.118, foot=.400, part=.60, head=.72, crown="broken", horns=0, lean=.08, width=.90, open=3),
+    dict(ribs=8, shaft=.090, foot=.370, part=.66, head=.66, crown="broken", horns=3, lean=-.16, width=.88, open=2),
+    dict(ribs=10, shaft=.122, foot=.290, part=.50, head=.68, crown="broken", horns=0, lean=.12, width=.90, open=3),
+    dict(ribs=8, shaft=.092, foot=.260, part=.60, head=.74, crown="shelf", horns=0, lean=.24, width=.88, open=2),
 ]
 
 
@@ -355,12 +355,12 @@ def tower(kind):
     for i in range(t["open"]):  # tall strips of lit floors run up beside the slimmer ribs
         slim[(i * N) // t["open"]] = .52
     tall = r.randrange(N)
-    ends[tall] = min(.97, t["head"] + .2)  # one rib still stands almost to the top
-    ends[(tall + 1) % N] = t["head"] + .1
+    ends[tall] = min(.97, t["head"] + .11)  # one rib still stands almost to the top
+    ends[(tall + 1) % N] = t["head"] + .07
 
     def rad(z):
         k = max(0.0, 1 - z / part)
-        rr = shaft + (foot - shaft) * (.62 * k ** 1.35 + .38 * k ** 3.0)
+        rr = shaft + (foot - shaft) * (.4 * k ** 1.5 + .6 * k ** 3.2)
         if t["crown"] == "shelf" and z > .5:
             rr += .55 * shaft * min(1.0, max(0, (z - .5) / .26)) ** 2.6
         return rr
@@ -372,7 +372,7 @@ def tower(kind):
     def rib_pt(i, z, side, inset):
         """side -1..1 across the rib, inset metres behind its face; the face follows the shaft's curve higher up."""
         a, rr = frame(i, z)
-        narrow = 1 - .34 * max(0.0, 1 - z / part) ** .8
+        narrow = 1 + .55 * max(0.0, 1 - z / part) ** .8
         off = side * hw * narrow * slim[i]
         bow = rr - math.sqrt(max(1.0, rr * rr - off * off))
         d = rr - bow - inset
@@ -406,7 +406,7 @@ def tower(kind):
     for k in range(int(H * (t["head"] - .02) / storey)):
         z = k * storey
         # The floors stay well inside the ribs at the foot, so the legs stand free like buttresses.
-        rr = min(rad(z / H) - 8.5, shaft * (1.0 + .95 * max(0.0, 1 - z / H / (part * .72)) ** 1.3) - 5.0)
+        rr = min(rad(z / H) - 8.5, shaft * (1.0 + .7 * max(0.0, 1 - z / H / (part * .6)) ** 1.6) - 5.0)
         a0 = [TAU * q / seg + phase for q in range(seg + 1)]
         ro = rr + (2.8 if k % 5 == 0 else .9)
         for q in range(seg):

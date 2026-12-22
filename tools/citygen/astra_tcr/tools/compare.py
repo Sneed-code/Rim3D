@@ -24,7 +24,7 @@ if __name__=="__main__":
     sheet([[ref[idx],renders[idx]]],'previews/'+key+'.jpg',1600)
    views=['city','market','B3_street','C3_street','C4_street']+[k+'_'+l for l in ('day','night') for k in ('B3','C3','C4')]
    sheet([['../TC_0/previews/'+v+'.png','previews/'+v+'.png'] for v in views],'previews/before_after.jpg',960,[[v.replace('_',' ')+'    /    TC 0',v.replace('_',' ')+'    /    TC R'] for v in views])
-  sheet([['previews/'+n+'_'+l+'.png' for n in ['B3','C3','C4']] for l in ['day','night']],'previews/tiles_side_by_side.jpg',864,[['B3   /   Palatine Gate','C3   /   Crown Centre','C4   /   Harbourside'],['B3   /   Night','C3   /   Night','C4   /   Night']])
+  sheet([['previews/'+n+'_'+l+'.png' for n in ['B3','C3','C4']] for l in ['day','night']],'previews/tiles_side_by_side.jpg',864,[['B3   /   Palatine Gate','C3   /   Concord Core','C4   /   Harbourside'],['B3   /   Night','C3   /   Night','C4   /   Night']])
  else:
   rows=[]
   for f,n in zip(ref,['city','core','market']):

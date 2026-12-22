@@ -94,6 +94,22 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 - Joints get their fastening: rope round poles, clamps on rails, hatch and cable on posts. One plain block beside detailed
   pieces is the first thing sneed sees.
 
+## 4b. People in a picture
+
+- Use real motions, eight moments of each clip (`extract_poses.py`), never hand-set angles: walks from the Mixamo walks, work and talk
+  from the cleaned city clips. Clips rest with arms out in a T, our bodies with arms lowered. Turn each limb to the clip's own rest
+  direction first (`clip_deltas`), or everybody walks with arms and legs spread.
+- Clothes: two thirds linen, the rest wine, olive and sea colours. Never a dye near a skin tone: under warm lamps those people look undressed.
+- Take only the weave and folds from a garment's picture (divide by its average), or a dark picture turns every dye grey.
+- What makes a crowd read as a town: bags across the body, a net bag in the hand, aprons and a ladle at the stove, a flower over an ear,
+  skirts and sarongs of different lengths. Straps and aprons are shaped round the resting body and copy the nearest skin's weights.
+
+## 4c. Skyline towers
+
+- Many wide ribs, nearly touching, and a foot that sweeps out only in the lower 60 %. Few thin ribs look like a lighthouse.
+- Ribs get wider towards the ground. Lit floors show only in the two or three gaps. The broken frame on top is as wide as the shaft.
+- Housing between square and towers must be grey and pale. Brick-red plaster scans turn it into a dark wall.
+
 ## 5. Placing by rules
 
 - A place is a rule, not a scene. The commons is found: a bend of the raised road near a night market with at least two

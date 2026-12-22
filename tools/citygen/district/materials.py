@@ -6,15 +6,17 @@ import glob
 import os
 
 import bpy
+import numpy as np
 
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
-FINISHES = [("damaged_plaster", "concrete_wall_007", (1.0, .93, .82)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
-            ("concrete_wall_008", "damaged_plaster", (.95, .92, .86)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
-            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "red_plaster_weathered", (1.0, .8, .7)),
+FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
+            ("concrete_wall_008", "concrete_layers_02", (1.0, .97, .9)), ("yellow_plaster_02", "worn_plaster_wall", (.95, .85, .68)),
+            ("blue_plaster_weathered", "concrete_wall_005", (.85, .95, .95)), ("worn_plaster_wall", "concrete_wall_005", (1.0, .9, .8)),
             ("concrete_layers_02", "cracked_concrete_wall", (1.0, .95, .88)), ("peeling_painted_wall", "concrete_wall_005", (.9, .97, .88))]
 
 CLOTHS = [(.62, .55, .42), (.5, .43, .33), (.36, .08, .06), (.5, .3, .14), (.1, .16, .3), (.34, .35, .33), (.6, .42, .16), (.2, .27, .17), (.66, .6, .5), (.36, .13, .2)]
+SHIRTS = [(.66, .6, .48), (.5, .5, .34), (.62, .55, .44), (.26, .05, .05), (.7, .66, .56), (.2, .34, .42), (.62, .5, .2), (.18, .28, .2), (.6, .57, .5), (.3, .1, .22)]  # sun-bleached linen, olive, wine, sea colours; nothing near a skin tone, or people look undressed
 TARPS = [(.5, .06, .04), (.62, .33, .06), (.05, .14, .36), (.05, .2, .22), (.6, .26, .05)]
 SHEETS = [(.5, .5, .48), (.34, .15, .07), (.18, .3, .3), (.42, .38, .3), (.3, .08, .05)]
 SHUTTERS = [(.42, .43, .4), (.1, .22, .26), (.3, .07, .04), (.16, .24, .14), (.4, .3, .13), (.3, .32, .34)]
@@ -247,12 +249,12 @@ def plaster(name, i, far=False, glow=1.0):
     n.link(n.math("FLOOR", cz), cv.inputs[1])
     n.link(n.math("MULTIPLY", n.attr("seed"), 97.0), cv.inputs[2])
     n.link(cv.outputs[0], wn.inputs["Vector"])
-    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("MULTIPLY", n.attr("lit"), .6)), win)
-    col = n.mix(.45, n.mix(1.0, col, (2.2, 2.3, 2.4), "MULTIPLY"), n.math("MULTIPLY", lum(n, col), 2.2))  # the damp air between brightens what is far
+    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("ADD", .1, n.math("MULTIPLY", n.attr("lit"), .55))), win)
+    col = n.mix(.82, n.mix(1.0, col, (2.8, 2.9, 3.0), "MULTIPLY"), n.mix(1.0, n.math("MULTIPLY", lum(n, col), 3.2), (1.0, .98, .9), "MULTIPLY"))  # the damp air between brightens what is far
     col = n.mix(slab, col, (.2, .18, .16))
     col = n.mix(win, col, (.02, .02, .022))
     warm = n.mix(n.math("FRACT", n.math("MULTIPLY", wn.outputs["Value"], 31.7)), (1, .36, .1), (1, .68, .38))
-    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=n.math("MULTIPLY", on, 1.7 * glow))
+    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=n.math("MULTIPLY", on, 2.6 * glow))
     n.mat.cycles.emission_sampling = "NONE"
 
 
@@ -336,7 +338,17 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
     if slabs:
         rough = n.math("ADD", n.math("MULTIPLY", rough, .56), .035)  # rain has just stopped: a film of water lies on everything
         col = n.mix(1.0, col, (.68, .65, .53), "MULTIPLY")
-        ripple = n.bump(n.noise(p, 5.5, 5, .62), .22, .05)  # the film of water is never quite flat
+        cell = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")  # each stone lies a degree or two off level, so a lamp's streak jumps from one to the next
+        n.link(bt.outputs["Color"], cell.inputs["Vector"])
+        off = n.new("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+        n.link(cell.outputs["Color"], off.inputs[0])
+        off.inputs[1].default_value, off.inputs[2].default_value = (.05, .05, 0), (-.025, -.025, 0)
+        lie = n.new("ShaderNodeVectorMath", operation="ADD")
+        n.link(g.outputs["Normal"], lie.inputs[0])
+        n.link(off.outputs[0], lie.inputs[1])
+        even = n.new("ShaderNodeVectorMath", operation="NORMALIZE")
+        n.link(lie.outputs[0], even.inputs[0])
+        ripple = n.bump(n.noise(p, 9, 5, .66), .3, .035, even.outputs[0])  # the film of water is never quite flat
         b.inputs["Distance"].default_value = .035
         n.link(n.math("SUBTRACT", 1.0, n.math("MULTIPLY", puddle, .62)), b.inputs["Strength"])
         n.link(ripple, b.inputs["Normal"])
@@ -566,7 +578,7 @@ SKINS = [(.52, .39, .3), (.42, .29, .21), (.31, .2, .14), (.66, .52, .42), (.23,
 def flowers(n, col, at, share):
     """A printed cloth: big blossoms and small leaves in two sizes, on this share of the figures."""
     has = n.math("LESS_THAN", n.math("FRACT", n.math("MULTIPLY", n.attr("seed"), 23.7)), share)
-    for scale, size, inks in ((21.0, .27, ((.5, .4, .22), (.42, .15, .1))), (38.0, .22, ((.16, .2, .1), (.55, .5, .4)))):
+    for scale, size, inks in ((21.0, .27, ((.62, .42, .12), (.45, .1, .07))), (38.0, .22, ((.08, .15, .06), (.6, .52, .38)))):
         v = n.new("ShaderNodeTexVoronoi")
         n.link(at, v.inputs["Vector"])
         v.inputs["Scale"].default_value = scale
@@ -613,7 +625,7 @@ def people(root):
             n = Nodes("P_%s_G_%s" % (g, garment))
             uv = n.new("ShaderNodeUVMap")
             low = garment.startswith("Pants")
-            col = n.palette([(.2, .15, .1), (.1, .1, .11), (.3, .24, .17), (.13, .15, .18), (.17, .1, .07), (.24, .22, .18)] if low else CLOTHS, "dye2" if low else "style")
+            col = n.palette([(.2, .15, .1), (.1, .1, .11), (.3, .24, .17), (.13, .15, .18), (.17, .1, .07), (.24, .22, .18)] if low else SHIRTS, "dye2" if low else "style")
             if garment in ("FishingHat", "FlatCap"):  # straw, felt and faded cloth
                 col = n.palette([(.2, .13, .06), (.05, .045, .04), (.11, .1, .07), (.14, .07, .04)], "dye2")
             alpha = None
@@ -621,7 +633,12 @@ def people(root):
                 t = n.new("ShaderNodeTexImage")
                 t.image = bpy.data.images.load(sorted(maps)[0], check_existing=True)
                 n.link(uv.outputs[0], t.inputs[0])
-                v = n.math("MULTIPLY", n.math("ADD", lum(n, t.outputs[0]), .1), 1.7)
+                px = np.empty(len(t.image.pixels), np.float32)
+                t.image.pixels.foreach_get(px)
+                px = px.reshape(-1, t.image.channels)
+                shown = px[px[:, 3] > .5] if t.image.channels == 4 and (px[:, 3] > .5).any() else px
+                mean = np.where(shown[:, :3] <= .04045, shown[:, :3] / 12.92, ((shown[:, :3] + .055) / 1.055) ** 2.4).dot((.2126, .7152, .0722)).mean()
+                v = n.math("ADD", .3, n.math("MULTIPLY", lum(n, t.outputs[0]), .7 / max(.004, mean)))  # only the weave and folds: the dye sets the colour
                 col = n.mix(.8, col, n.mix(1.0, col, v, "MULTIPLY"))
                 alpha = t.outputs[1] if garment in ("Blouse", "Tank") else None
             tc = n.new("ShaderNodeTexCoord")
@@ -631,6 +648,21 @@ def people(root):
             col = n.mix(n.math("MULTIPLY", stain, .6), col, (.24, .18, .12), "MULTIPLY")
             wrinkle = n.noise(tc.outputs["Object"], 9.0, 4, .55, (1, 1, .5))
             n.bsdf(col, .82, spec=.2, alpha=alpha, normal=n.bump(wrinkle, .5, .02))
+    n = Nodes("P_DRESS")  # the skirt of a dress: the same dye and flowers as the top it is sewn to
+    tc = n.new("ShaderNodeTexCoord")
+    col = flowers(n, n.palette(SHIRTS, "style"), tc.outputs["Object"], .5)
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(tc.outputs["Object"], 6.0, 6, .65), .45, .72), .6), col, (.24, .18, .12), "MULTIPLY")
+    n.bsdf(col, .82, spec=.2, normal=n.bump(n.noise(tc.outputs["Object"], 14.0, 4, .55, (1, 1, .16)), .6, .02))
+    n = Nodes("P_APRON")
+    tc = n.new("ShaderNodeTexCoord")
+    col = flowers(n, n.palette([(.6, .54, .44), (.5, .44, .34), (.3, .08, .06), (.55, .5, .42)], "dye2"), tc.outputs["Object"], .55)
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(tc.outputs["Object"], 9.0, 6, .7), .48, .7), .75), col, (.2, .13, .08), "MULTIPLY")
+    n.bsdf(col, .85, spec=.2, normal=n.bump(n.noise(tc.outputs["Object"], 11.0, 4, .55, (1, 1, .3)), .5, .02))
+    n = Nodes("P_LEATHER")
+    p = n.new("ShaderNodeTexCoord").outputs["Object"]
+    col = n.palette([(.09, .045, .02), (.05, .03, .02), (.2, .14, .08), (.13, .07, .035)], "tone")
+    n.bsdf(n.mix(n.ramp(n.noise(p, 16, 6, .7), .45, .7), col, (.03, .018, .01)), .5, normal=n.bump(n.noise(p, 130, 4, .6), .4, .003))
+    simple("P_BLOSSOM", (.85, .78, .6), .6)
     n = Nodes("P_WRAP")
     uv = n.new("ShaderNodeUVMap")
     col = n.palette(CLOTHS[::-1], "dye2")
@@ -746,10 +778,11 @@ def light_panel(name, strength):
     n.link(uv.outputs[0], s.inputs[0])
     bend = n.math("ADD", s.outputs[0], n.math("MULTIPLY", n.math("SINE", n.math("ADD", n.math("MULTIPLY", s.outputs[1], 5.2), n.math("MULTIPLY", n.attr("seed"), 9.0))), .26))
     total = 0.0
-    for k, (at, wide) in enumerate(((.42, .05), (.5, .11), (.62, .035), (.56, .2))):
+    for k, (at, wide) in enumerate(((.36, .016), (.44, .05), (.56, .014), (.5, .1), (.7, .012))):
         d = n.math("ABSOLUTE", n.math("SUBTRACT", n.math("ADD", bend, n.math("MULTIPLY", s.outputs[1], .05 * k)), at))
         total = n.math("ADD", total, n.math("MULTIPLY", n.math("POWER", n.ramp(d, 0, wide, 1, 0), 2.2), .9 - .16 * k))
-    n.bsdf((.03, .03, .035), .15, emit=n.mix(n.ramp(total, .2, 1.3), (1.0, .62, .34), (1.0, .9, .78)), strength=n.math("MULTIPLY", n.math("ADD", total, .1), strength))
+    depth = n.ramp(n.math("ADD", n.noise(n.pos(), .7, 3, .5), n.math("MULTIPLY", s.outputs[1], .2)), .4, .8, .02, .1)  # smoky brown glass behind the ribbons
+    n.bsdf((.02, .016, .013), .3, emit=n.mix(n.ramp(total, .05, 1.0), (1.0, .56, .3), (1.0, .88, .72)), strength=n.math("MULTIPLY", n.math("ADD", total, depth), strength), spec=.25)
 
 
 def mist_bank(name, colour):
@@ -837,12 +870,13 @@ def build_all(night=1.0, wet=.6):
     scan_mat("G_SUIT", "hessian_230", .12, (.075, .08, .09), rough=.75, grime=.2, strength=.9)
     scan_mat("G_GOLD", "concrete_wall_008", .3, (1.25, .78, .3), rough=.4, metal=.95, grime=.25)
     simple("G_VISOR", (.012, .012, .014), .08, 0.0)
-    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.36, .34, .31), fine=4.0)
+    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.74, .7, .62), fine=4.0)
     scan_mat("BRONZE", "concrete_wall_008", .5, (.8, .63, .43), rough=.3, metal=1.0, grime=.5)
+    scan_mat("RAILBRASS", "concrete_wall_008", .35, (1.75, 1.4, .95), rough=.5, metal=1.0, grime=1.0, strength=.5)  # rubbed bright by hands
     scan_mat("IRON", "rusty_metal_04", .5, (.22, .2, .19), rough=.6, metal=.8, grime=.2)
     scan_mat("BRICK", "concrete_block_wall_02", .8, (.8, .42, .3), grime=.7)
     scan_mat("SOIL", "dirty_concrete", .7, (.16, .1, .06), rough=1.0, grime=.4)
-    light_panel("LIGHTPANEL", 2.4 * e)
+    light_panel("LIGHTPANEL", 1.7 * e)
     mist_bank("MISTBANK", tuple(c * (.26 + .8 * (1 - night)) for c in (.6, .74, 1.0)))
     glow("TRAILWHITE", (1, .72, .5), 2.2 * e)
     glow("TRAILRED", (1, .1, .05), 3 * e)
@@ -851,10 +885,10 @@ def build_all(night=1.0, wet=.6):
     glow("COALS", (1, .2, .03), 2.6)
     lamp_glass("LANTERNGLASS", (1, .3, .055), (1, .55, .2), .32 * e, 3.2 * e, False)
     lamp_glass("PANELGLASS", (1, .27, .045), (1, .5, .16), .3 * e, 2.6 * e, True)
-    stained_concrete("CONCDARK", "concrete_layers_02", "concrete_wall_008", .9, (.24, .22, .2), fine=6.0)
+    stained_concrete("CONCDARK", "concrete_layers_02", "concrete_wall_008", .9, (.5, .46, .4), fine=6.0)
     glow("TERRACEGLOW", (1, .66, .36), 1.6 * e)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
-    ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(1.1, .7))
+    ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(.86, .56))
     ground("ASPHALT", "worn_asphalt", 4.5, wet, "asphalt_02", dark=.6)
     ground("YARD", "cracked_concrete_wall", 4.0, wet * .7, "dirty_concrete")
     cloth("CLOTH", CLOTHS)
@@ -892,7 +926,13 @@ def build_all(night=1.0, wet=.6):
     n.bsdf(n.palette(SIGNS), .25, emit=n.palette(SIGNS), strength=n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", edge, dirt), n.attr("lit")), .95 * e))
     n = Nodes("GOODS")
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
-    n.bsdf(n.mix(n.ramp(n.noise(n.pos(), 9, 5), .3, .8, 0, .6), vc.outputs[0], n.mix(1.0, vc.outputs[0], (.4, .35, .3), "MULTIPLY")), .55)
+    p = n.pos()  # food and wares: blushed, bruised, freckled, their skins uneven
+    c = vc.outputs[0]
+    c = n.mix(n.ramp(n.noise(p, 11, 3, .5), .46, .66, 0, .75), c, n.mix(1.0, c, (1.15, .55, .5), "MULTIPLY"))
+    c = n.mix(n.ramp(n.noise(p, 8, 3, .5), .5, .3, 0, .6), c, n.mix(1.0, c, (.6, .95, .6), "MULTIPLY"))
+    c = n.mix(n.ramp(n.noise(p, 34, 6, .7), .5, .74, 0, .8), c, n.mix(1.0, c, (.3, .22, .16), "MULTIPLY"))
+    c = n.mix(n.ramp(n.noise(p, 210, 3, .6), .62, .7, 0, .7), c, n.mix(1.0, c, (.28, .18, .1), "MULTIPLY"))
+    n.bsdf(c, n.ramp(n.noise(p, 26, 5, .65), .3, .75, .3, .62), 0.0, n.bump(n.noise(p, 90, 6, .7), .35, .004), .45)
     n = Nodes("ICE")
     n.bsdf((.78, .86, .9), .14, spec=.9)
     n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .45

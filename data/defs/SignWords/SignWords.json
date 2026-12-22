@@ -10,11 +10,11 @@
    "Captain Orra", "Brother Hal", "Uncle Peng", "Sister Lio", "Doc Amari", "Mama Sefa", "Kofi", "Ilse", "Marisol", "Tomas",
    "Anan", "Priya", "Odile", "Saoirse", "Kenji", "Leilani", "Bartolo", "Nnamdi", "Rosa", "Vlad", "Halim", "Tui", "Mele" ] },
  { "defName": "Adjectives", "parent": "SignWordsBase", "words": [
-   "Golden", "Lucky", "Happy", "Silver", "Blue", "Red", "Jade", "Royal", "Honest", "Old", "New", "Little", "Grand", "Twin",
+   "Golden", "Lucky", "Happy", "Silver", "Blue", "Red", "Jade", "Orbital", "Honest", "Old", "New", "Little", "Grand", "Twin",
    "Rising", "Salty", "Crooked", "Copper", "Bright", "Quiet", "Double", "Eastern", "Faithful", "Humble", "Iron", "Midnight",
    "Morning", "Seventh", "Smiling", "Sunny", "Wild", "Laughing", "Thrifty", "Famous", "Real", "Original", "Best", "Hungry" ] },
  { "defName": "Places", "parent": "SignWordsBase", "words": [
-   "Thalassa", "Harbourside", "Lantern Lane", "Ringway", "Tideside", "Coral", "Lagoon", "Quay", "Stacks", "Furnace", "Crown",
+   "Thalassa", "Harbourside", "Lantern Lane", "Ringway", "Tideside", "Coral", "Lagoon", "Quay", "Stacks", "Furnace", "Concord Core",
    "Highgarden", "North Arm", "Saltmarsh", "Bridge Street", "Market", "Commons", "Seawall", "Landgate", "Sunhouse", "Breakwater",
    "Ferry", "Kestrel", "Mangrove", "Reef", "Southside", "Bayfront", "Undercroft", "Canal", "Monsoon" ] },
  { "defName": "Nouns", "parent": "SignWordsBase", "words": [

@@ -141,7 +141,7 @@
             "z": 34.78
           },
           "A3.PA.L02.p0": {
-            "access": "Royal",
+            "access": "Relay",
             "atlas": [
               760,
               2740
@@ -7224,7 +7224,7 @@
             },
             "width": 20
           },
-          "Royal": {
+          "Relay": {
             "bounds": [
               680.0,
               2700.0,
@@ -10275,7 +10275,7 @@
             "z": 9.38
           },
           "B3.PA.L06.p0": {
-            "access": "Royal",
+            "access": "Relay",
             "atlas": [
               1290,
               2700
@@ -15617,7 +15617,7 @@
             },
             "width": 12
           },
-          "Royal": {
+          "Relay": {
             "bounds": [
               680.0,
               2700.0,

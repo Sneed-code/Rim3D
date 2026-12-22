@@ -13,6 +13,7 @@ import random
 
 import bpy
 import mathutils
+import mathutils.kdtree
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -28,67 +29,45 @@ HAIR = {"F": ["afro01", "bob02", "braid01", "long01", "ponytail01", "short02"], 
 TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse"], "M": ["Tank", "TeeCrude", "ShirtUntucked", "ShirtUntucked", "TeeCrude", "VikingTunic"]}
 HATS = {"F": ["FishingHat"], "M": ["FishingHat", "FlatCap"]}
 
-# action, clip, which of the eight sampled frames
-POSES = [("walk", None, i) for i in range(4)] * 7 + [
-    ("chat", "PairChitchat", 1), ("chat", "PairChitchat", 5), ("chat", "PairChitchatPartner", 2), ("chat", "PairArgument", 4), ("chat", "PairChitchatPartner", 6),
-    ("stand", "PairChitchat", 3), ("stand", "InspectWork", 2), ("stand", "PairChitchatPartner", 4),
-    ("browse", "InspectWork", 1), ("browse", "InspectWork", 5), ("browse", "ButcherTable", 1), ("browse", "CommsConsole", 3),
-    ("vendor", "ButcherTable", 3), ("vendor", "CommsConsole", 5), ("vendor", "HoldUpCloth", 4), ("vendor", "ButcherTable", 6),
-    ("cook", "CookStove", 2), ("cook", "CookStove", 5), ("cook", "CookStove", 6),
-    ("sit", "EatAtTable", 2), ("sit", "EatAtTable", 5), ("sit", "SitToEat", 6), ("sit", "EatAtTable", 7), ("sit", "SitToEat", 4),
-    ("lean", "CommsConsole", 1), ("lean", "CommsConsole", 6), ("lean", "ButcherTable", 4), ("lean", "PairChitchat", 7)]
+# action, body, clip, which of the eight sampled frames. Walks are real walks; the rest are the city's own work and talk clips.
+POSES = [("walk", "FM"[i % 2], ("CatwalkWalkForward", "ActionAdventureWalking")[i % 2], (i // 2) % 8) for i in range(16)] + [
+    ("walk", "M", "ProMeleeAxeUnarmedWalkForward", 1), ("walk", "M", "ProMeleeAxeUnarmedWalkForward", 4), ("walk", "M", "PairHoldHandsWalkPartner", 2),
+    ("walk", "F", "PairHoldHandsWalk", 0), ("walk", "F", "PairHoldHandsWalk", 3), ("walk", "F", "ActionAdventureWalking", 2), ("walk", "F", "ActionAdventureWalking", 6),
+    ("walk", "M", "ActionAdventureWalking", 0), ("walk", "F", "FarmingHoldingWalk", 2), ("walk", "M", "FarmingHoldingWalk", 5)] + [
+    ("chat", "F", "PairChitchat", 1), ("chat", "M", "PairChitchat", 5), ("chat", "F", "PairChitchatPartner", 2), ("chat", "M", "StandingArguing", 2),
+    ("chat", "F", "PairChitchatPartner", 6), ("chat", "M", "Laughing", 3), ("chat", "F", "StandingArguing", 5), ("chat", "F", "Laughing", 5),
+    ("stand", "M", "RelaxedIdle", 1), ("stand", "F", "RelaxedIdle", 5), ("stand", "M", "ActionAdventureIdle3", 3), ("stand", "F", "ActionAdventureIdle3", 6), ("stand", "M", "PairArgumentPartner", 3),
+    ("stand", "F", "EatStanding", 3), ("stand", "M", "EatStanding", 5),
+    ("browse", "F", "InspectWork", 1), ("browse", "M", "InspectWork", 5), ("browse", "F", "ButcherTable", 1), ("browse", "M", "CommsConsole", 3),
+    ("vendor", "F", "ButcherTable", 3), ("vendor", "M", "CommsConsole", 5), ("vendor", "F", "HoldUpCloth", 4), ("vendor", "M", "ButcherTable", 6),
+    ("cook", "F", "CookStove", 2), ("cook", "F", "CookStove", 5), ("cook", "M", "CookStove", 6),
+    ("sit", "F", "EatAtTable", 2), ("sit", "M", "EatAtTable", 5), ("sit", "F", "SittingTalking", 1), ("sit", "M", "SittingTalking", 5), ("sit", "F", "SittingLaughing", 3),
+    ("sit", "M", "SitToEat", 6), ("sit", "F", "SittingTalking", 6),
+    ("lean", "F", "CommsConsole", 1), ("lean", "M", "CommsConsole", 6), ("lean", "F", "ButcherTable", 4)]
 
 
-def rx(deg):
-    return Matrix.Rotation(math.radians(deg), 4, "X")
+LIMBS = {}
+for s in "lr":  # the bone whose direction counts, and where it ends
+    LIMBS.update({"upperarm_" + s: "lowerarm_" + s, "lowerarm_" + s: "hand_" + s, "thigh_" + s: "calf_" + s, "calf_" + s: "foot_" + s})
 
 
-def ry(deg):
-    return Matrix.Rotation(math.radians(deg), 4, "Y")
-
-
-def walk_deltas(phase, r):
-    """World-space turns from the rest pose for one of four walking moments (facing -Y, forward swing is negative X)."""
-    flip = phase >= 2
-    lead, trail = ("l", "r") if not flip else ("r", "l")
-    d = {}
-    stride = r.uniform(.85, 1.1)
-    if phase % 2 == 0:  # heel down, other foot pushing off
-        legs = {lead: (-26 * stride, 4, 12), trail: (19 * stride, 14, -22)}
-        swing = 24
-    else:  # passing
-        legs = {lead: (3, 6, 0), trail: (-14, 52, 8)}
-        swing = 6
-    lean = rx(4)
-    d["pelvis"] = lean
-    for s, (thigh, knee, foot) in legs.items():
-        close = ry(4.5 if s == "l" else -4.5)  # the resting body stands with its legs apart
-        d["thigh_" + s] = rx(thigh) @ close
-        d["calf_" + s] = rx(thigh + knee) @ close
-        d["foot_" + s] = rx((thigh + knee) * .35 - foot * .6)
-        d["ball_" + s] = d["foot_" + s]
-    for s, sg in (("l", 1), ("r", -1)):
-        a = (swing if s == lead else -swing) * r.uniform(.7, 1.1)
-        hang = ry(sg * r.uniform(38, 43))
-        d["clavicle_" + s] = lean
-        d["upperarm_" + s] = rx(a) @ hang
-        d["lowerarm_" + s] = rx(a * .6 - r.uniform(5, 16)) @ hang
-        d["hand_" + s] = d["lowerarm_" + s]
-    for b in ("spine_01", "spine_02", "spine_03"):
-        d[b] = lean
-    d["neck_01"] = rx(2)
-    d["head"] = Matrix.Rotation(math.radians(r.uniform(-22, 22)), 4, "Z") @ rx(r.uniform(-2, 10))
-    return d
-
-
-def clip_deltas(clip, index, folder):
+def clip_deltas(clip, index, folder, rig):
+    """World turns from the body's rest pose. Clips rest in a T, bodies with their arms lower: each limb is first turned to where
+    the clip's own limb rests, or the arms would stick out."""
     d = json.load(open(os.path.join(folder, clip + ".json")))
     frame = list(d["frames"].values())[index]
     mat = lambda v: Matrix([v[i * 4:i * 4 + 4] for i in range(4)])
     out = {}
     for bone, src in MAP.items():
         a, b = mat(frame[src]).to_quaternion(), mat(d["rest"][src]).to_quaternion()
-        out[bone] = (a @ b.inverted()).to_matrix().to_4x4()
+        turn = a @ b.inverted()
+        limb = bone if bone in LIMBS else "lowerarm_" + bone[-1] if MAP[bone].find("Hand") > 0 else None
+        if limb:
+            head = lambda n: rig.matrix_world @ rig.data.bones[n].head_local
+            here = head(LIMBS[limb]) - head(limb)
+            there = mat(d["rest"][MAP[LIMBS[limb]]]).translation - mat(d["rest"][MAP[limb]]).translation
+            turn = turn @ here.rotation_difference(there)
+        out[bone] = turn.to_matrix().to_4x4()
     return out
 
 
@@ -125,7 +104,7 @@ def sarong(body, rig, r, bottom):
             u = Vector((math.cos(a), math.sin(a)))
             reach = max(p.x * u.x + (p.y - cy) * u.y for p in near)
             t = j / rows
-            reach += .02 + .035 * t + (.008 + .022 * t) * math.sin(a * 9 + t * 2) + .008 * t * math.sin(a * 23)
+            reach += .012 + .04 * t + (.008 + .022 * t) * math.sin(a * 9 + t * 2) + .008 * t * math.sin(a * 23)
             verts.append((u.x * reach, cy + u.y * reach * 1.0, z + .012 * math.sin(a * 3)))
     for j in range(rows):
         for i in range(n):
@@ -213,6 +192,175 @@ def sandals(body, rig):
     return ob
 
 
+class Fitter:
+    """Things worn over the clothes, shaped round the resting body and moved by the bones of the skin nearest to them."""
+
+    def __init__(self, body, rig, clothes):
+        self.body, self.rig = body, rig
+        self.skin = [body.matrix_world @ v.co for v in body.data.vertices]
+        self.tree = mathutils.kdtree.KDTree(len(self.skin))
+        for i, p in enumerate(self.skin):
+            self.tree.insert(p, i)
+        self.tree.balance()
+        self.names = {g.index: g.name for g in body.vertex_groups}
+        self.points = self.skin + [o.matrix_world @ v.co for o in clothes for v in o.data.vertices]
+
+    def attach(self, name, verts, faces, material, bone=None, uv=None):
+        m = bpy.data.meshes.new(name)
+        m.from_pydata([self.rig.matrix_world.inverted() @ Vector(v) for v in verts], [], faces)
+        m.polygons.foreach_set("use_smooth", [True] * len(faces))
+        layer = m.uv_layers.new(name="UVMap")
+        if uv:
+            for li, l in enumerate(m.loops):
+                layer.data[li].uv = uv[l.vertex_index]
+        m.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
+        ob = bpy.data.objects.new(name, m)
+        bpy.context.scene.collection.objects.link(ob)
+        ob.parent = self.rig
+        for i, v in enumerate(verts):
+            if bone:
+                w = {bone: 1.0}
+            else:  # a few skin points together, so cloth bends softly
+                w = {}
+                for _, k, _ in self.tree.find_n(Vector(v), 6):
+                    for g in self.body.data.vertices[k].groups:
+                        if self.names[g.group] in self.rig.data.bones:
+                            w[self.names[g.group]] = w.get(self.names[g.group], 0) + g.weight / 6
+            for b, x in w.items():
+                (ob.vertex_groups.get(b) or ob.vertex_groups.new(name=b)).add([i], x, "REPLACE")
+        ob.modifiers.new("a", "ARMATURE").object = self.rig
+        return ob
+
+    def strap(self, side):
+        """A bag's strap from one shoulder to the other hip, and the bag on it."""
+        a, b = Vector((side * .075, 0, 1.44)), Vector((-side * .19, 0, .98))
+        along = (b - a).normalized()
+        nrm = Vector((along.z, 0, -along.x))
+        near = [p for p in self.points if abs((p - a).dot(nrm)) < .02 and .9 < p.z < 1.62 and abs(p.x) < .24]
+        flat = [((p - a).dot(along), p.y) for p in near]
+        ring = [Vector(flat[k]) for k in mathutils.geometry.convex_hull_2d(flat)]
+        mid = sum(ring, Vector((0, 0))) / len(ring)
+        dense = []
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            n = max(1, int((q - p).length / .03))
+            dense += [p.lerp(q, k / n) for k in range(n)]
+        dense = [p + (p - mid).normalized() * .008 for p in dense]
+        at = lambda p, w: a + along * p.x + nrm * w + Vector((0, p.y, 0))
+        n = len(dense)
+        verts = [at(p, w) for w in (-.014, .014) for p in dense]
+        band = self.attach("strap", verts, [(k, (k + 1) % n, n + (k + 1) % n, n + k) for k in range(n)], "P_LEATHER")
+        low = max(dense, key=lambda p: p.x)
+        c = at(low, 0) + Vector((-side * .035, -.03, -.09))
+        verts, faces = [], []
+        rows, seg = 7, 16
+        for j in range(rows):  # a soft satchel, wider at the bottom
+            t = j / (rows - 1)
+            for i in range(seg):
+                g = 2 * math.pi * i / seg
+                sq = (abs(math.cos(g)) ** 4 + abs(math.sin(g)) ** 4) ** -.25
+                full = (.72 + .28 * math.sin(math.pi * min(1, .25 + t))) * (.35 if j in (0, rows - 1) else 1)
+                verts.append(c + Vector((.038 * sq * math.cos(g) * full, .115 * sq * math.sin(g) * (.4 + .6 * full), .09 - .2 * t)))
+        for j in range(rows - 1):
+            for i in range(seg):
+                k = (i + 1) % seg
+                faces.append((j * seg + i, (j + 1) * seg + i, (j + 1) * seg + k, j * seg + k))
+        faces += [tuple(range(seg)), tuple(reversed(range((rows - 1) * seg, rows * seg)))]
+        return [band, self.attach("satchel", verts, faces, "P_LEATHER", "pelvis")]
+
+    def apron(self, bottom):
+        """A bib apron: lies on the chest, hangs from the belly."""
+        cols, rows = 15, 24
+        verts, uv = [], []
+        out = [-.2] * cols
+        for j in range(rows + 1):
+            z = 1.32 + (bottom - 1.32) * j / rows
+            half = .1 + .1 * min(1, max(0, (1.3 - z) / .2))
+            line = []
+            for i in range(cols):
+                x = half * (2 * i / (cols - 1) - 1)
+                near = [p.y for p in self.points if abs(p.z - max(z, .72)) < .02 and abs(p.x - x) < .022]
+                line.append(min(near) - .014 if near else out[i])
+            line = [sum(line[max(0, i - 2):i + 3]) / len(line[max(0, i - 2):i + 3]) for i in range(cols)]
+            out = [min(q, p + .012) for q, p in zip(line, out)] if j else line  # cloth never dips back in below a bulge
+            for i in range(cols):
+                x = half * (2 * i / (cols - 1) - 1)
+                fold = .009 * max(0, (1 - z) / .4) * math.sin(i * 1.9 + z * 3)
+                verts.append((x, out[i] + fold, z))
+                uv.append((i / cols, j / rows))
+        faces = [(j * cols + i, (j + 1) * cols + i, (j + 1) * cols + i + 1, j * cols + i + 1) for j in range(rows) for i in range(cols - 1)]
+        return [self.attach("apron", verts, faces, "P_APRON", uv=uv)]
+
+    def blossom(self, side):
+        """A frangipani tucked over one ear."""
+        head = [p for p in self.skin if 1.55 < p.z < 1.72]
+        x = max(p.x * side for p in head)
+        c = Vector((side * (x + .012), sum(p.y for p in head) / len(head) - .015, sum(p.z for p in head) / len(head) + .05))
+        verts, faces = [], []
+        for k in range(5):
+            g = 2 * math.pi * k / 5
+            u, v = Vector((0, math.cos(g), math.sin(g))), Vector((0, -math.sin(g), math.cos(g)))
+            o = Vector((side, 0, 0))
+            b = len(verts)
+            verts += [c, c + u * .022 + v * .013 + o * .008, c + u * .036 + o * .012, c + u * .022 - v * .01 + o * .003]
+            faces.append((b, b + 1, b + 2, b + 3))
+        return [self.attach("blossom", verts, faces, "P_BLOSSOM", "head")]
+
+
+def in_hand(rig, side, what, yard):
+    """A ladle, or a net bag that hangs straight down, held in a posed hand. World space, after the pose."""
+    hand = rig.matrix_world @ rig.pose.bones["hand_" + side].head
+    grip = rig.matrix_world @ rig.pose.bones["middle_01_" + side].head
+    verts, faces = [], []
+
+    def tube(pts, rad, n=6):
+        for k, p in enumerate(pts):
+            d = (Vector(pts[min(k + 1, len(pts) - 1)]) - Vector(pts[max(k - 1, 0)])).normalized()
+            u = d.orthogonal().normalized()
+            v = d.cross(u)
+            b = len(verts)
+            verts.extend([Vector(p) + (u * math.cos(6.2832 * i / n) + v * math.sin(6.2832 * i / n)) * rad for i in range(n)])
+            if k:
+                faces.extend([(b - n + i, b - n + (i + 1) % n, b + (i + 1) % n, b + i) for i in range(n)])
+    if what == "ladle":
+        fore = Vector((grip.x - hand.x, grip.y - hand.y, 0)).normalized()
+        a = grip - fore * .06 + Vector((0, 0, .05))
+        b = grip + fore * .26 + Vector((0, 0, -.13))
+        tube([a, grip, b], .006)
+        for j in range(4):
+            t = j / 3
+            base = len(verts)
+            verts.extend([b + Vector((.04 * math.sin(t * 1.5 + .1) * math.cos(.6283 * i), .04 * math.sin(t * 1.5 + .1) * math.sin(.6283 * i), -.03 + .03 * t * t)) for i in range(10)])
+            if j:
+                faces.extend([(base - 10 + i, base - 10 + (i + 1) % 10, base + (i + 1) % 10, base + i) for i in range(10)])
+        mat = "STEEL"
+    else:
+        c = grip + Vector((0, 0, -.33))
+        ring = lambda t: .1 * math.sin(math.pi * (.08 + .84 * t)) ** .6
+        for lean in (-1, 1):  # two families of strings cross into a net
+            for k in range(12):
+                g0 = 6.2832 * k / 12
+                tube([c + Vector((ring(j / 8) * math.cos(g0 + lean * j * .16), ring(j / 8) * math.sin(g0 + lean * j * .16), -.13 + .27 * j / 8)) for j in range(9)], .0035, 4)
+        for g in (0, 3.1416):
+            tube([c + Vector((.045 * math.cos(g), .045 * math.sin(g), .13)), c + Vector((.03 * math.cos(g), .03 * math.sin(g), .24)), grip], .005, 5)
+        for k in range(9):  # the shopping inside
+            g, d, h = k * 2.4, .045 * (k % 3) / 2 + .015, -.07 + .02 * k
+            base = len(verts)
+            for j in range(5):
+                q = math.pi * (j + .5) / 5
+                verts.extend([c + Vector((d * math.cos(g) + .034 * math.sin(q) * math.cos(1.0472 * i), d * math.sin(g) + .034 * math.sin(q) * math.sin(1.0472 * i), h + .034 * math.cos(q))) for i in range(6)])
+                if j:
+                    faces.extend([(base + (j - 1) * 6 + i, base + (j - 1) * 6 + (i + 1) % 6, base + j * 6 + (i + 1) % 6, base + j * 6 + i) for i in range(6)])
+        mat = "WICKER"
+    m = bpy.data.meshes.new(what)
+    m.from_pydata([yard @ v for v in verts], [], faces)
+    m.uv_layers.new(name="UVMap")
+    m.polygons.foreach_set("use_smooth", [True] * len(faces))
+    m.materials.append(bpy.data.materials.get(mat) or bpy.data.materials.new(mat))
+    ob = bpy.data.objects.new(what, m)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 def tidy(ob, material):
     if ob.data.shape_keys:
         ob.shape_key_clear()
@@ -294,7 +442,7 @@ def main():
     ap.add_argument("--part", default="0/1")
     a = ap.parse_args()
     part, parts_n = (int(v) for v in a.part.split("/"))
-    todo = [(i, "FM"[(i + i // 4) % 2]) for i in range(len(POSES)) if i % parts_n == part]
+    todo = [(i, POSES[i][1]) for i in range(len(POSES)) if i % parts_n == part]
     for g in "FM":
         mine = [i for i, q in todo if q == g]
         if not mine:
@@ -305,15 +453,16 @@ def main():
             if o.data.shape_keys:
                 o.shape_key_clear()
         for i in mine:
-            action, clip, frame = POSES[i]
+            action, _, clip, frame = POSES[i]
             r = random.Random(i * 31 + 7)
             hair = [k for k in parts if any(k.startswith(h) for h in HAIR[g])]
             hat = r.random() < .16
-            wrap = g == "F" and r.random() < .7
-            shorts = not wrap and r.random() < .6
+            wrap = r.random() < (.8 if g == "F" else .16)  # skirts, dresses and sarongs
+            dress = wrap and g == "F" and r.random() < .6
+            shorts = not wrap and r.random() < .72
             knee = r.uniform(.44, .54)
-            wear = ["G_" + r.choice([t for t in TOPS[g] if not (wrap and t == "VikingTunic")])]
-            hem = r.choice((.3, .38, .5))
+            wear = ["G_" + ("Tank" if dress else r.choice([t for t in TOPS[g] if not (wrap and t == "VikingTunic")]))]
+            hem = r.choice((.4, .48, .54)) if dress else r.choice((.24, .3, .44))
             if not wrap:
                 wear.append("G_" + r.choice(["PantsCargo", "PantsWool"]))
             use = ["body", r.choice(hair)] + [k for k in parts if k.startswith(("eyebrow", "eyelashes", "high-poly", "teeth", "Jewel"))] + wear
@@ -334,15 +483,23 @@ def main():
             clothes = [o for o, k in zip(figure, use) if k.startswith("G_") and "Hat" not in k and "Cap" not in k]
             if wrap:
                 s = sarong(figure[0], rig, r, hem)
-                s.data.materials.append(bpy.data.materials.get("P_WRAP") or bpy.data.materials.new("P_WRAP"))
+                cloth = "P_DRESS" if dress else "P_WRAP"
+                s.data.materials.append(bpy.data.materials.get(cloth) or bpy.data.materials.new(cloth))
                 figure.append(s)
                 bpy.context.view_layer.update()
                 clothes.append(s)
             hide_under(figure[0], clothes, (hem + .1, .9) if wrap else (knee + .04 if shorts else .16, .93))
+            fit = Fitter(parts["body"], rig, clothes)
+            if action in ("cook", "vendor") and r.random() < .8:
+                figure += fit.apron(r.choice((.52, .6)))
+            elif action in ("walk", "stand", "chat", "browse") and r.random() < .42:
+                figure += fit.strap(r.choice((-1, 1)))
+            if g == "F" and not hat and r.random() < .22:
+                figure += fit.blossom(r.choice((-1, 1)))
             if r.random() < .9:
                 figure.append(sandals(parts["body"], rig))
                 bpy.context.view_layer.update()
-            deltas = walk_deltas(frame, r) if clip is None else clip_deltas(clip, frame, a.poses)
+            deltas = clip_deltas(clip, frame, a.poses, rig)
             apply_pose(rig, deltas)
             bpy.context.view_layer.update()
             dg = bpy.context.evaluated_depsgraph_get()
@@ -357,6 +514,11 @@ def main():
                 b = bpy.data.objects.new("b", me)
                 bpy.context.scene.collection.objects.link(b)
                 baked.append(b)
+            yard = turn @ Matrix.Translation((-hip.x, -hip.y, 0))
+            if action == "cook":
+                baked.append(in_hand(rig, "r", "ladle", yard))
+            elif action == "walk" and clip != "FarmingHoldingWalk" and r.random() < .3:
+                baked.append(in_hand(rig, r.choice("lr"), "net", yard))
             low = min(v.co.z for b in baked for v in b.data.vertices)
             for b in baked:
                 b.data.transform(Matrix.Translation((0, 0, -low)))

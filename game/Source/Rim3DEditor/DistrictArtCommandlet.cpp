@@ -490,7 +490,12 @@ namespace
 		"float3 paints[10] = {Paint0.rgb, Paint1.rgb, Paint2.rgb, Paint3.rgb, Paint4.rgb, Paint5.rgb, Paint6.rgb, Paint7.rgb, Paint8.rgb, Paint9.rgb};\n"
 		"float3 hue = lerp(Colour.rgb, paints[pickAt], Painted);\n"
 		// Glass with the lamp showing through (2 a flat panel, 3 a round lantern): hot by the bulb, dim amber at the frame.
-		"if (Paper > 1.5) { float away = Paper > 2.5 ? abs(UV.y - 0.55) / 0.5 : distance(UV, float2(0.5, 0.58)) / 0.42;\n"
+		// 4 is a display: smoky dark glass with a few thin ribbons of light bending up it.
+		"if (Paper > 3.5) { float up = 1.0 - UV.y; float bend = UV.x + sin(up * 5.2 + Seed * 9.0) * 0.26; float total = 0.0;\n"
+		"	float at[5] = {0.36, 0.44, 0.56, 0.5, 0.7}; float wide[5] = {0.016, 0.05, 0.014, 0.1, 0.012};\n"
+		"	for (int k = 0; k < 5; k++) { total += pow(saturate(1.0 - abs(bend + up * 0.05 * k - at[k]) / wide[k]), 2.2) * (0.9 - 0.16 * k); }\n"
+		"	shade = total + 0.03 + 0.05 * up; }\n"
+		"else if (Paper > 1.5) { float away = Paper > 2.5 ? abs(UV.y - 0.55) / 0.5 : distance(UV, float2(0.5, 0.58)) / 0.42;\n"
 		"	shade = lerp(0.3, 2.4, pow(1.0 - saturate(away), 2.2)); }\n"
 		// Paper lanterns: brightest round the bulb, dark ribs.
 		"else if (Paper > 0.5) { shade = lerp(1.25, 0.35, saturate(abs(UV.y - 0.48) / 0.55)) * lerp(0.45, 1.0, saturate(abs(sin(UV.y * 40.8)) / 0.35)); }\n"
@@ -774,8 +779,9 @@ namespace
 			Set(TEXT("Strength"), FMath::Min(DistrictArtNumberField(Row, TEXT("strength"), 1.0f), 24.0f) * 0.4f);
 			Set(TEXT("Cells"), bWindow ? 1.0f : 0.0f);
 			Set(TEXT("UseLit"), 1.0f);
-			double Paper = 0.0; // 1 paper lantern, 2 glass panel, 3 round glass lantern
+			double Paper = 0.0; // 1 paper lantern, 2 glass panel, 3 round glass lantern, 4 light panel
 			Row.TryGetNumberField(TEXT("paper"), Paper);
+			Paper = Kind == TEXT("light_panel") ? 4.0 : Paper;
 			Set(TEXT("Paper"), static_cast<float>(Paper));
 		}
 		else if (bMist)

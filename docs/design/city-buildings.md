@@ -20,7 +20,7 @@ thirteen (super towers, megablocks, the Concord's buildings, transport and utili
 
 ## Style: "Tropic Metro"
 A worn, crowded tropical port city that grew in layers over 750 years. Three eras show in its buildings:
-- **Lattice era (Crown Centre's super towers, the maglev, the Sunhouse):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
+- **Lattice era (Concord Core's super towers, the maglev, the Sunhouse):** the oldest and tallest. Pale ceramic-clad precast towers with fine joints,
   deep sun fins and recessed glass, built to a standard nobody can match now; their upper floors are dark, stripped
   and weed-grown (shell storeys), their lower floors patched and lived in.
 - **Fray era (Harbourside, the Stacks' infill, the Drowned Coast, the wall):** whatever people could build: rendered block, salvaged tower
@@ -42,7 +42,7 @@ same staining (rain streaks, black mould, red dust at the foot), but city materi
 - **Industry:** ribbed steel cladding, sawtooth roofs, pipe racks, chain-link.
 - **Slums:** salvaged sheet, plywood, tarps, cable tangles, washing.
 - **Signs:** blank sign bands and billboard frames with decal slots for our own generic, faded signs. **No real
-  brands, no logos copied from anything, not neon everywhere**: a few lit signs in Crown Centre and the Night Market at night is the limit.
+  brands, no logos copied from anything, not neon everywhere**: a few lit signs in Concord Core and the Night Market at night is the limit.
 - Same rules as the FT kit: separate moving parts, `Slot` sockets on storage, tint masks, A/B variants and UV
   offsets so long walls never repeat, pre-fractured chunks, `__Frame` build stages.
 

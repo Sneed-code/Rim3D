@@ -33,7 +33,7 @@ def lantern_post():
             bevel_box(m, sx * .13 - .022, sx * .13 + .022, sy * .13 - .022, sy * .13 + .022, .55, .9, "CONCDARK", .006)
     for z0, z1 in ((.55, .6), (.86, .9)):
         bevel_box(m, -.148, .148, -.148, .148, z0, z1, "CONCDARK", .006)
-    bevel_box(m, -.162, .162, -.162, .162, .9, .918, "IRON", .005)
+    bevel_box(m, -.162, .162, -.162, .162, .9, .922, "STEEL", .006)
     for turn in range(4):
         c, sn = (1, 0, -1, 0)[turn], (0, 1, 0, -1)[turn]
 
@@ -46,7 +46,7 @@ def lantern_post():
         if turn in (0, 3):  # lit: seeded glass in a thin brass frame with a screw at each corner
             m.face([at(-.092, -.124, .612), at(.092, -.124, .612), at(.092, -.124, .848), at(-.092, -.124, .848)], "PANELGLASS")
             for x0, x1, z0, z1 in ((-.104, -.09, .6, .86), (.09, .104, .6, .86), (-.09, .09, .6, .614), (-.09, .09, .846, .86)):
-                put(x0, x1, -.136, -.12, z0, z1, "BRONZE")
+                put(x0, x1, -.136, -.12, z0, z1, "RAILBRASS")
             for x in (-.097, .097):
                 for z in (.607, .853):
                     m.ball(*at(x, -.137, z), .005, .005, .005, "IRON", 6, 4)
@@ -110,13 +110,13 @@ def rail_run():
     """2.04 m of guard rail between two lantern posts: one heavy worn tube, square uprights, a foot rail, clamps and end sleeves."""
     m = Mesh()
     L = 1.02
-    m.tube([(-L, 0, .86), (0, 0, .857), (L, 0, .86)], .032, "BRONZE", 14)
-    m.tube([(-L, 0, .16), (L, 0, .16)], .018, "BRONZE", 10)
+    m.tube([(-L, 0, .86), (0, 0, .857), (L, 0, .86)], .032, "RAILBRASS", 14)
+    m.tube([(-L, 0, .16), (L, 0, .16)], .018, "RAILBRASS", 10)
     for x in (-L + .06, L - .06):
         m.tube([(x - .035, 0, .86), (x + .035, 0, .86)], .039, "IRON", 14)
         m.ball(x, -.038, .86, .008, .006, .008, "IRON", 6, 4)
     for x in (-L + .14, -.34, .34, L - .14):
-        bevel_box(m, x - .019, x + .019, -.019, .019, .012, .83, "BRONZE", .004)
+        bevel_box(m, x - .019, x + .019, -.019, .019, .012, .83, "RAILBRASS", .004)
         bevel_box(m, x - .055, x + .055, -.055, .055, 0, .014, "IRON", .004)
         for sx in (-1, 1):
             for sy in (-1, 1):
@@ -228,8 +228,8 @@ def wok_range():
     lathe(m, -.35, .02, 0, wok, "IRON", 28)
     for i in range(150):
         g, d = r.uniform(0, TAU), .27 * math.sqrt(r.random())
-        c = r.choice(((.45, .16, .03), (.5, .28, .06), (.12, .2, .03), (.55, .1, .03), (.6, .42, .18)))
-        m.ball(-.35 + d * math.cos(g), .02 + d * math.sin(g), 1.045 + .03 * r.random() - .01 * (d / .27), r.uniform(.014, .03), r.uniform(.012, .022), .012, "GOODS", 6, 4, c)
+        c = r.choice(((.25, .1, .025), (.33, .19, .06), (.08, .12, .025), (.3, .06, .025), (.42, .3, .15)))
+        m.ball(-.35 + d * math.cos(g), .02 + d * math.sin(g), 1.045 + .03 * r.random() - .01 * (d / .27), r.uniform(.009, .024), r.uniform(.006, .015), r.uniform(.005, .01), "GOODS", 6, 4, c)
     m.tube([(-.7, -.2, 1.12), (-.45, -.02, 1.02)], .012, "WOOD", 6)
     # coals and skewers
     m.box(.15, 1.05, -.36, .08, .84, .9, "IRON")
@@ -241,9 +241,13 @@ def wok_range():
     for i in range(16):
         x = .2 + .8 * i / 15
         m.bar((x, -.42, .955), (x + .01, .1, .955), .003, "WOOD")
-        for k in range(5):
-            c = r.choice(((.32, .1, .03), (.4, .14, .04), (.25, .07, .02)))
-            m.ball(x, -.26 + .06 * k, .957, .021, .026, .017, "GOODS", 7, 5, c)
+        y = -.29
+        while y < .02:  # chunks of meat pushed close together, no two alike, charred at the edges
+            long = r.uniform(.011, .024)
+            c = r.choice(((.2, .06, .02), (.27, .09, .028), (.13, .04, .016), (.3, .13, .04), (.07, .03, .015)))
+            for _ in range(2):
+                m.ball(x + r.uniform(-.007, .007), y + long + r.uniform(-.004, .004), .957 + r.uniform(-.005, .006), r.uniform(.013, .021), long * r.uniform(.8, 1.25), r.uniform(.01, .017), "GOODS", 7, 5, c)
+            y += 2 * long * .92
     for side in (-1, 1):  # the ends are boarded too: one of them faces whoever walks past
         for i in range(4):
             y0 = -.35 + .19 * i
@@ -257,11 +261,27 @@ def wok_range():
     def parcel(x, y, z, turn, long):
         """Rice in a folded banana leaf, tied with a strip."""
         c, sn = math.cos(turn), math.sin(turn)
-        shade = r.uniform(.75, 1.2)
-        for k, (off, up, w) in enumerate(((0, 0, .034), (.012, .012, .026), (-.012, .013, .024))):
-            m.ball(x - off * sn, y + off * c, z + .018 + up, long * (abs(c) * .5) + w * abs(sn), long * (abs(sn) * .5) + w * abs(c), .0125, "GOODS", 10, 6,
-                   ((.075 + .02 * k) * shade, (.105 + .028 * k) * shade, .026 * shade))
-        m.tube([(x + .036 * sn, y - .036 * c, z + .012), (x, y, z + .052), (x - .036 * sn, y + .036 * c, z + .012)], .003, "GOODS", 4, (.3, .28, .1))
+        shade = r.uniform(.8, 1.25)
+        w, h = r.uniform(.034, .042), r.uniform(.017, .022)
+
+        def put(u, v, up):  # u along the parcel, v across it
+            return x + u * c - v * sn, y + u * sn + v * c, z + up
+        col = (.05 * shade, .085 * shade, .022 * shade)
+        old = (.12 * shade, .12 * shade, .035 * shade)
+
+        def skin(u, v):  # a pillow with squared ends, creased along the leaf's ribs
+            a = TAU * v
+            t = 2 * u - 1
+            end = max(0.0, 1 - abs(t) ** 7) ** .5
+            sq = (abs(math.cos(a)) ** 4 + abs(math.sin(a)) ** 4) ** -.25
+            ridge = 1 + .035 * math.sin(a * 13)
+            return put(t * long / 2, w * end * sq * math.cos(a) * ridge, h + h * end * sq * math.sin(a) * ridge)
+        m.grid(skin, 10, 26, "GOODS", col)
+        for s in (-1, 1):  # the leaf's ends folded over the top, a paler shade
+            q = [(s * long * .49, -w * .9, h * 1.2), (s * long * .49, w * .9, h * 1.2), (s * long * r.uniform(.1, .2), r.uniform(-.3, .3) * w, h * 2.18), (s * long * .4, -w * .7, h * 2.1)]
+            m.face([put(*p) for p in (q if s > 0 else q[::-1])], "GOODS", old)
+        for u in (-long * .22, long * .22):  # tied with strips of the stalk
+            m.tube([put(u, -w * 1.04, .002), put(u, -w * 1.02, h * 1.7), put(u, 0, h * 2.12), put(u, w * 1.02, h * 1.7), put(u, w * 1.04, .002)], .0022, "GOODS", 4, (.32, .27, .1))
     tray(.18, 1.08, .13, .42, .84)
     tray(-1.12, -.76, -.4, .06, .84)
     for i in range(18):
@@ -297,7 +317,9 @@ def basket(kind):
             for f in range(6):
                 a = turn + (f - 2.5) * .2
                 pts = [(cx + (.17 * t) * math.cos(a), cy + (.17 * t) * math.sin(a), cz + .07 * math.sin(math.pi * t * .9) - .02 * t) for t in [i / 6 for i in range(7)]]
-                m.tube(pts, [.008, .015, .019, .02, .018, .013, .006], "GOODS", 7, (.75, r.uniform(.44, .56), .04))
+                m.tube(pts, [.008, .015, .019, .02, .018, .013, .006], "GOODS", 7, r.choice(((.6, .4, .045), (.55, .33, .04), (.42, .4, .06))))
+                for end in (pts[0], pts[-1]):  # stalk and tip
+                    m.ball(*end, .009, .009, .009, "GOODS", 6, 4, (.06, .04, .015))
     elif kind == "pineapple":
         for b in range(4):
             g = TAU * b / 4 + .3
@@ -321,8 +343,9 @@ def basket(kind):
         for b in range(26):
             g, d = b * 2.4, .23 * math.sqrt((b % 18) / 18)
             z = H + (.02 if b < 18 else .09) + .02 * (1 - d / .23)
-            c = r.choice(((.6, .32, .04), (.5, .14, .03), (.3, .36, .06), (.62, .4, .06)))
-            m.ball(d * math.cos(g), d * math.sin(g), z, .058, .044, .04, "GOODS", 10, 7, c)
+            c = r.choice(((.5, .28, .045), (.42, .13, .035), (.2, .26, .05), (.5, .34, .06), (.17, .22, .05)))
+            m.ball(d * math.cos(g), d * math.sin(g), z, .058, .044, .04, "GOODS", 14, 10, c)
+            m.ball(d * math.cos(g) + .055, d * math.sin(g), z + .008, .007, .007, .007, "GOODS", 5, 4, (.05, .03, .012))
     return m
 
 

@@ -3994,7 +3994,7 @@
   },
   "districtOverrides": {
     "CC": {
-      "label": "Concord Core / Crown Centre",
+      "label": "Concord Core / Concord Core",
       "carriageway": [
         "asphalt_carriageway"
       ],
