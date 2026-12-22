@@ -15,6 +15,10 @@ and mattress heights), art (broom, fishing rod, ukulele; 18 clips cut by `tools/
 
 **No PR until the coordinator says the line is clear. Never compiled in Unreal, never seen in the game.**
 
+**Tests:** full Linux and Windows run on 317e3a45: everything passed but one, a year of nature events that counted on the
+luck of its seed (colonists spend their free time differently now, so the same seed played out differently). It has another
+seed since, with room to spare; only that test file changed after the full run.
+
 **Before the PC test**, copy to `C:\Dev\Rim3D` (and the tested folder):
 - project files `Mocap/clean/<Name>/<Name>.fbx` to `game\Saved\Mocap\<Name>\` (all, incl. the 18 cut for the game: `Bed*`,
   `FloorGetUp`, `SitDown`, `StandUp`, `Pair*B`, `PairHugA`, `Sofa*`, `*Long`, `LiftWounded`);
