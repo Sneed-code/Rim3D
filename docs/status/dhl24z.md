@@ -1,19 +1,23 @@
 # One real Thalassa district (2026-12-22)
 
-sneed 2026-12-22: "do it all" (item: build one real Thalassa district, streets, buildings, shop signs and highways
-together, matched to the concept art, with textured street-level pictures). Cloud only, branch
-`claude/project-thread-dhl24z`, **no PR until the coordinator says the PC line is clear**.
+sneed 2026-12-22: "do it all" (one real Thalassa district matched to the concept art), then "wanna try improve it? ... also
+the shapes etc." and "workflows you learn form this are retained". Branch `claude/project-thread-dhl24z`, cloud only,
+**no PR until the coordinator says the PC line is clear**.
 
-- District: Harbourside round the night market (tile C4, layout A), picked because two concept pictures show it.
-- `tools/citygen/district/` (new): plain C++ rules turn a layout tile plus the highways module's output into packed
-  streets, a market lane, a square under the highway closed by a market hall, facades, cables, stalls, crowd places
-  and shop frontages. 7 doctest cases. Rules: `docs/design/city-district-rules.md`, how to run: the folder's README.
-- Shop signs, awnings and paint come from `simrun --shopfronts` (branch 72cfxk), highways from branch 3divcl, unchanged.
+- Place: Harbourside, tile C4 of layout A. The square under the highway matches "Rainlit Commons Beneath the Ringway" from its
+  own camera; the market lane matches "Night market procession".
+- **How to do it again: `docs/design/art-playbook.md`** (loop, sizes, surfaces, light, detail settings, brief for Astra).
+- The rules are in the sim (`ColonySim/CityDistrict.h`): streets, square, facades, stalls, crowd places, four graphics
+  settings, measured solid shapes. 13 tests. Rules: `docs/design/city-district-rules.md`.
+- Pieces: 110 of our own (`data/city/district_pieces.json`), 95 ready-made (scanned props, highway, shop row and street kits).
+- Unreal side, **written and checked with uecheck only, never compiled or run**: `DistrictArtCommandlet` (models, six master
+  materials), `UDistrictSubsystem` (draws a scene), smoke `district` (pictures and frame times at Low to Ultra), Debug scene
+  "City district", art step `district-art`.
+- Needs on the PC first: `Rim3D_Codex/CityDistrict/{kit,borrowed,scans}` (about 0.9 GB, made by the scripts in
+  `tools/citygen/district/`, see its README; they live only in the cloud container until copied) and the plant library's art
+  step (branch zpm2gg) for palms, vines and shrubs. Without those plants the smoke fails with their names.
+- Only the PC can prove: that it compiles, the look of the materials, lamp brightness (first guess), frame rate per setting.
+- Not done: districts inside a colony map with walkable ground, live pawns in the crowd places, shop signs and water in the
+  Unreal view.
+- Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.
-- **Preview only, unproven in Unreal:** the pictures are Blender Cycles renders. The rules are not called by the game,
-  the `DX_*` pieces and materials are not Unreal assets yet, `HW_*` pieces stand in for highway parts the kits lack,
-  and the crowd is posed figures where the game would have live pawns. Frame rate has not been measured.
-- Next: bake the `DX_*` pieces to meshes, feed the placements into the city's instanced meshes, measure frame rate.
-- Known faults: some long tunics let the trousers show through, people are barefoot and stiff, buildings beyond the
-  detail radius are plain window grids up close.
-- Pictures: project files `dhl24z/` (street, market, square, rooftops, and two side by side with the concept art).

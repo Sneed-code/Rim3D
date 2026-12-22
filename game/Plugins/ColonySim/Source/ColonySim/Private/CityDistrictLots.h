@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "ColonySim/Random.h"
-#include "District.h"
+#include "ColonySim/CityDistrict.h"
 
 namespace colony::district {
 

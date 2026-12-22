@@ -2,22 +2,24 @@
 
 Rules: `docs/design/city-district-rules.md`.
 
-    make OUT=/tmp/dist                    # builds the command line tool and runs the tests
-    /tmp/dist/district --tile C4.json [--tile ...] --highway hw.json --focus 2705,3625 --radius 215 \
-                       --out place.json --fronts fronts.json
+    cmake --build build --target district   # the rules are part of the sim (ColonySim/CityDistrict.h); this is their command line
+    build/district --tile C4.json [--tile ...] --highway hw.json --focus 2810,3610 --radius 215 \
+                   [--detail low|medium|high|ultra] --out place.json --fronts fronts.json
     simrun --shopfronts sf.json --shopfronts-in fronts.json --seed 6650 --hour 20
     python3 ../../signs/bake.py sf.json bake --fonts FONTS
     python3 -I render.py --place place.json --highway hw.json --signs sf.json --bakes bake --bodies BODIES \
-                         --view market --out market.exr --width 1672 --height 941 --samples 64
-    python3 -I grade.py market.exr market.jpg --mood night
+                         --view commons --out commons.exr --width 1672 --height 941 --samples 64
+    python3 -I grade.py commons.exr commons.jpg --mood dusk
+    python3 side_by_side.py concept.png commons.jpg compare.jpg
 
-`hw.json` comes from the highways module's `highway_cli` for the same tile. Views: `market`, `market_side`, `bridge`,
+`hw.json` comes from the highways module's `highway_cli` for the same tile. Views: `commons` (the concept picture's own camera), `market`, `market_side`, `bridge`,
 `street`, `roof`, or any `--eye forward,right,height --at ...` along the market lane.
 
 | File | What it does |
 |---|---|
-| `District`, `Lots`, `Facades`, `Dress` | the rules: lanes and vistas, lot packing, fronts, stalls and street life |
 | `kit.py` | procedural pieces (`DX_*`) and simple stand-ins for highway parts the kits lack (`HW_*`) |
+| `landmarks.py`, `commons_kit.py`, `guards.py` | spires, market hall, road piers; stalls and square furniture; the armoured guards |
+| `piece_view.py` | one piece alone, close up, in 30 seconds |
 | `materials.py` | materials from Poly Haven photo scans with wear, damp and dyes |
 | `signs.py` | hangs the baked shop signs, awnings and paint |
 | `people.py`, `extract_poses.py` | crowd stand-ins: the game's own bodies and clothes posed from the project's mocap clips |
@@ -25,3 +27,15 @@ Rules: `docs/design/city-district-rules.md`.
 
 `render.py` reads finished pieces from `$RIM3D_PIECES` (`blend/` building, street and highway kits, `ph/` Poly Haven
 props, `people/`) and scans from `$RIM3D_SCANS`. None of these are in Git.
+
+## Into the game
+
+    python3 export_kit.py --out KIT [--part 0/3 ...], then --join --catalogue data/city/district_pieces.json
+    python3 export_kit.py --out KIT --materials data/city/district_materials.json
+    python3 export_borrowed.py --library BLENDS ... --names a,b,c --out BORROWED, then --join
+    python3 get_scans.py --out SCANS
+    python3 scene.py --tile ... --highway hw.json --focus 2810,3610 --out data/city/scenes/harbourside.json
+
+KIT, BORROWED and SCANS go to `Rim3D_Codex/CityDistrict/kit`, `borrowed` and `scans` on the PC (about 0.9 GB). The art step
+`district-art` turns them into Unreal models and materials, `UDistrictSubsystem` draws a scene, and the smoke test `district`
+(Debug > City district) photographs it on all four graphics settings.

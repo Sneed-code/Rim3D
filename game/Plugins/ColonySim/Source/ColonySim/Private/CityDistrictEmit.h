@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <string>
 
-#include "Lots.h"
+#include "CityDistrictLots.h"
 
 namespace colony::district {
 
@@ -57,6 +57,8 @@ private:
 };
 
 inline bool chance(Rng& rng, double p) { return rng.unit() < static_cast<float>(p); }
+inline constexpr double kDeg = 180.0 / 3.14159265358979323846;  // degrees in a radian
+
 inline int pick(Rng& rng, int n) { return static_cast<int>(rng.below(static_cast<std::uint32_t>(n))); }
 
 void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);

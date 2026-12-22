@@ -5,6 +5,9 @@
 // Design: docs/design/city-district-rules.md
 #pragma once
 
+#include "ColonySim/Api.h"
+#include "ColonySim/Solids.h"
+
 #include <cstdint>
 #include <map>
 #include <string>
@@ -175,9 +178,40 @@ struct Output {
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
 };
 
-Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+// Adds a layout tile of the city generator (streets, plots, water) to the input; false when the text is not one.
+COLONY_API bool readLayoutTile(const std::string& json, Input& in);
+// Adds the decks, ramps and piers of the highways module's output.
+COLONY_API bool readHighway(const std::string& json, Input& in);
+
+// A scene file (tools/citygen/district/scene.py): tile and highway in one, with where to look and the seed.
+COLONY_API bool readScene(const std::string& json, Input& in, Rules& rules, std::uint64_t& seed);
+
+COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+
+// Adds the raised road's own pieces to the output, with the cars on it: not on closed ramps, and not the piers a commons
+// has its own kind for. `json` is the highways module's output.
+COLONY_API bool placeHighway(const std::string& json, std::uint64_t seed, Output& out);
+
+enum class Quality { Low, Medium, High, Ultra };
+// Takes away what a graphics setting does not show. Structure always stays; the same seed always loses the same pieces.
+COLONY_API void applyDetail(Output& out, Quality quality);
+// How far a piece is drawn, in metres; 0 = as far as one can see.
+COLONY_API float viewDistance(const std::string& mesh, Quality quality);
+// Real lights near the player; the rest only glow.
+COLONY_API int lightBudget(Quality quality);
+
+// What the exporter measured about each kit piece (data/city/district_pieces.json): its convex solids, corners as x, y, z.
+struct PieceInfo {
+    std::vector<std::vector<float>> solids;
+    float box[6] = {};             // min x, y, z, max x, y, z
+    bool nanite = false;
+};
+using PieceBook = std::map<std::string, PieceInfo>;  // by mesh name, without the "@finish"
+COLONY_API bool readPieceBook(const std::string& json, PieceBook& book);
+// The solid shapes of all placed pieces within `radius` of a point, where walkers and physics meet them.
+COLONY_API std::vector<SolidPlate> placedSolids(const Output& out, const PieceBook& book, Vec2 at, double radius);
 
 // True when two lots' floor plans overlap by more than a hair; exposed for the tests.
-bool lotsOverlap(const Lot& a, const Lot& b);
+COLONY_API bool lotsOverlap(const Lot& a, const Lot& b);
 
 }  // namespace colony::district

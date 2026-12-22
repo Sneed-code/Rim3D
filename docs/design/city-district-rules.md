@@ -26,8 +26,23 @@ How a layout tile (streets, plots, elevated roads) becomes a street you can stan
 Numbers are in `Rules` (`District.h`). Tests: `DistrictTests.cpp` (no overlaps, nothing on streets, commons or under
 decks, same seed same result, walkway kept clear).
 
+## The square under the highway (ringway commons)
+
+- Found, not drawn: a bend of the raised road of about 98 degrees near a night market, with at least two spires in view from
+  below it. One walks out onto it 19 m before a pier, 8.6 m in from the deck's middle.
+- The market hall stands across the square, as far out as the road leaves room for its 49 m. Stalls stand in the road's
+  shade and along the building line; guards, a barrier and light panels at the way in; strollers and a crowd between.
+- Its own piers replace the highway's (within 5.5 m), ribs hang under the spans, and ramps that would land on it are closed.
+- Roofs on the far side stay under 7.7 degrees (inner side) and 10.5 degrees (outer side) up, so the spires' feet show.
+- A spire's storey is 3.55 m, so 130 storeys make a 460 m spire.
+
 ## For the game
 
-The output is a list of placements (piece, position, turn, scale, seed), cables, lights, ground ribbons and shop
-frontages. In Unreal the pieces become instanced meshes. The people in the list are only places and actions; in the
-game live pawns fill them.
+- `ColonySim/CityDistrict.h` in the sim holds the rules; same input and seed give the same district on every machine.
+- `readScene` and `placeHighway` load a scene file; `applyDetail`, `viewDistance` and `lightBudget` are the four graphics
+  settings (table in `art-playbook.md`); `placedSolids` gives the measured solid shapes near a point.
+- The output is a list of placements (piece, position, turn, scale, seed), cables, lights, ground ribbons and shop
+  frontages. `UDistrictSubsystem` draws the pieces as instanced meshes with real lamps only near the camera.
+- The people in the list are only places and actions; in the game live pawns fill them.
+- Not done: districts as part of a colony map (ground, paths, solids in the way of pawns), live pawns in the crowd places,
+  shop signs in the Unreal view, water.

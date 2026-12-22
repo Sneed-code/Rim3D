@@ -1,5 +1,5 @@
 // Street walls: lots marched along both sides of every street so neighbours touch (District.h).
-#include "Lots.h"
+#include "CityDistrictLots.h"
 
 #include <algorithm>
 #include <cmath>
@@ -216,7 +216,7 @@ int Packer::sightCap(double x, double y) const {
         const double along = (x - c.x) * f.c + (y - c.y) * f.s;
         const double off = c.inner * (-(x - c.x) * f.s + (y - c.y) * f.c);
         if (along > 60.0 && along < 900.0 && off > -0.36 * along && off < 0.42 * along + 4.0) {
-            cap = std::min(cap, std::max(2, static_cast<int>((0.135 * along - kGroundStorey) / kStorey) + 1));
+            cap = std::min(cap, std::max(2, static_cast<int>(((off < 0.0 ? 0.185 : 0.135) * along - kGroundStorey) / kStorey) + 1));
         }
     }
     return cap;
@@ -287,7 +287,11 @@ void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide,
         const Frame f(l.x, l.y, l.yaw);
         const Vec2 mid = f.at(l.w * 0.5, l.d * 0.5);
         l.storeys = market ? 5 + static_cast<int>(rng.below(4)) : storeysNear(mid.x, mid.y, rng);
-        l.storeys = std::min(l.storeys, sightCap(mid.x, mid.y));
+        const int cap = sightCap(mid.x, mid.y);
+        if (cap > 9 && cap < 99) {  // the view over a commons ends in a jagged band of tall houses, not in empty sky
+            l.storeys = std::max(l.storeys, static_cast<int>(std::min(cap, 26) * (0.5 + 0.5 * rng.unit())));
+        }
+        l.storeys = std::min(l.storeys, cap);
         l.finish = static_cast<int>(rng.below(kFinishes));
         l.kind = market ? LotKind::Market : (l.storeys >= 5 || rng.unit() < 0.35f) ? LotKind::Frame : LotKind::Walkup;
         if (std::hypot(mid.x - rules_.focus.x, mid.y - rules_.focus.y) > rules_.detailRadius) {

@@ -1,13 +1,29 @@
-#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
-#include "doctest.h"
+// City districts by rule: packed streets, a market lane, a commons in a bend of the raised road (CityDistrict.h).
+
+#include <doctest.h>
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <map>
 #include <set>
+#include <string>
+#include <vector>
 
-#include "District.h"
+#include "ColonySim/CityDistrict.h"
 
 using namespace colony::district;
+
+// The tests build without exceptions, so REQUIRE is not there: check, and leave the test when it does not hold.
+#define DISTRICT_NEED(...)               \
+    {                                    \
+        const bool holds = __VA_ARGS__;  \
+        CHECK(holds);                    \
+        if (!holds) {                    \
+            return;                      \
+        }                                \
+    }
 
 namespace {
 
@@ -67,7 +83,7 @@ const Output& built() {
 
 TEST_CASE("lots never overlap") {
     const auto& lots = built().lots;
-    REQUIRE(lots.size() > 40);
+    DISTRICT_NEED(lots.size() > 40)
     for (std::size_t i = 0; i < lots.size(); ++i) {
         for (std::size_t k = i + 1; k < lots.size(); ++k) {
             CHECK_FALSE_MESSAGE(lotsOverlap(lots[i], lots[k]), lots[i].id << " and " << lots[k].id);
@@ -133,7 +149,7 @@ TEST_CASE("stalls leave the promised walkway clear") {
 TEST_CASE("same seed, same district; another seed, another district") {
     const Output again = build(sample(), rules(), 7);
     const Output other = build(sample(), rules(), 8);
-    REQUIRE(again.lots.size() == built().lots.size());
+    DISTRICT_NEED(again.lots.size() == built().lots.size())
     for (std::size_t i = 0; i < again.lots.size(); ++i) {
         CHECK(again.lots[i].x == built().lots[i].x);
         CHECK(again.lots[i].finish == built().lots[i].finish);
@@ -207,11 +223,11 @@ TEST_CASE("a bend of the raised road becomes a commons with a hall clear of the 
     for (const Commons& q : bent().commons) {
         c = q.ringway ? &q : c;
     }
-    REQUIRE(c != nullptr);
+    DISTRICT_NEED(c != nullptr)
     CHECK(c->hallAhead > 60.0);
-    REQUIRE(bent().closedRoutes.size() == 1);
+    DISTRICT_NEED(bent().closedRoutes.size() == 1)
     CHECK(bent().closedRoutes[0] == "ring.ramp");
-    REQUIRE(bent().pieces.at("DX_MarketHall").size() == 1);
+    DISTRICT_NEED(bent().pieces.at("DX_MarketHall").size() == 1)
     const Instance& hall = bent().pieces.at("DX_MarketHall")[0];
     for (const DeckSpan& d : bend().decks) {
         if (!d.ramp) {
@@ -236,7 +252,7 @@ TEST_CASE("spires over the commons stand apart and stay near their plots") {
     for (const Commons& q : bent().commons) {
         c = q.ringway ? &q : c;
     }
-    REQUIRE(c != nullptr);
+    DISTRICT_NEED(c != nullptr)
     std::vector<double> angles;
     for (const auto& [mesh, list] : bent().pieces) {
         if (mesh.rfind("DX_Tower", 0) == 0) {
@@ -247,9 +263,108 @@ TEST_CASE("spires over the commons stand apart and stay near their plots") {
             }
         }
     }
-    REQUIRE(angles.size() == 4);
+    DISTRICT_NEED(angles.size() == 4)
     std::sort(angles.begin(), angles.end());
     for (std::size_t i = 1; i < angles.size(); ++i) {
         CHECK(angles[i] - angles[i - 1] > 3.5);
+    }
+}
+
+TEST_CASE("a lower graphics setting only takes filling away") {
+    std::size_t before = 0;
+    for (const Quality q : {Quality::Low, Quality::Medium, Quality::High, Quality::Ultra}) {
+        Output o = built();
+        applyDetail(o, q);
+        std::size_t n = 0;
+        for (const auto& [mesh, list] : o.pieces) {
+            n += list.size();
+            CHECK(list.size() <= built().pieces.at(mesh).size());
+        }
+        CHECK(n >= before);
+        before = n;
+        for (const auto& [mesh, list] : built().pieces) {
+            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall", 0) == 0 || mesh == "DX_StallFrame") {
+                CHECK(o.pieces.at(mesh).size() == list.size());
+            }
+        }
+        CHECK(o.lots.size() == built().lots.size());
+    }
+    std::size_t all = 0;
+    for (const auto& [mesh, list] : built().pieces) {
+        all += list.size();
+    }
+    CHECK(before == all);  // ultra shows everything
+    CHECK(viewDistance("DX_Tower0", Quality::Low) == 0.0f);
+    CHECK(viewDistance("wooden_bowl_01", Quality::Low) < viewDistance("wooden_bowl_01", Quality::Ultra));
+}
+
+TEST_CASE("the placed pieces stand in the way as their measured shapes, and leave the way in free") {
+    std::ifstream file(COLONY_DATA_DIR "/city/district_pieces.json");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    PieceBook book;
+    DISTRICT_NEED(readPieceBook(text, book))
+    CHECK_FALSE(readPieceBook("not json", book));
+    CHECK(book.at("DX_RingPier").solids.size() >= 1);
+    CHECK(book.at("DX_StringBulb").solids.empty());
+    const Commons* c = nullptr;
+    for (const Commons& q : bent().commons) {
+        c = q.ringway ? &q : c;
+    }
+    DISTRICT_NEED(c != nullptr)
+    const std::vector<colony::SolidPlate> plates = placedSolids(bent(), book, {c->x, c->y}, 60.0);
+    CHECK(plates.size() > 40);
+    const double a = c->yaw * 3.14159265 / 180.0;
+    int blocked = 0;
+    for (double ahead = 1.0; ahead < 45.0; ahead += 0.5) {  // straight on from the way in, a metre to the outer side
+        const double r = -c->inner;
+        const float x = static_cast<float>(c->x + ahead * std::cos(a) - r * std::sin(a));
+        const float y = static_cast<float>(c->y + ahead * std::sin(a) + r * std::cos(a));
+        for (const colony::SolidPlate& p : plates) {
+            blocked += colony::solidCircleOverlaps(p, x, y, 0.3f) ? 1 : 0;
+        }
+    }
+    CHECK(blocked == 0);
+}
+
+TEST_CASE("layout tiles and highways are read, and nonsense is refused") {
+    Input in;
+    CHECK_FALSE(readLayoutTile("[]", in));
+    CHECK_FALSE(readHighway("{", in));
+    DISTRICT_NEED(readLayoutTile(R"({"streets":{"a":{"kind":"Market","width":9,"points":[[0,0],[50,0]]},"b":{"points":[[1,1]]}},
+        "plots":{"p":{"type":"Spire","x":5,"y":6,"w":7,"d":8,"storeys":90,"arcade":{"freeWidth":4}}},"terrain":{"water":[[[0,0],[1,0],[1,1]]]}})", in))
+    DISTRICT_NEED(in.streets.size() == 1)
+    CHECK(in.streets[0].kind == "Market");
+    CHECK(in.plots.at(0).storeys == 90);
+    CHECK(in.plots.at(0).freeWidth == doctest::Approx(4.0));
+    CHECK(in.water.size() == 1);
+    DISTRICT_NEED(readHighway(R"({"pieces":[{"meshId":"CT_X_Ramp","x":1,"y":2,"yawDeg":30,"lengthM":8,"widthM":12,"z":9,"routeId":"r"},
+        {"meshId":"TC_Bent","x":3,"y":4},{"meshId":"Other","x":0,"y":0}]})", in))
+    DISTRICT_NEED(in.decks.size() == 1)
+    CHECK(in.decks[0].ramp);
+    CHECK(in.decks[0].route == "r");
+    CHECK(in.piers.size() == 1);
+}
+
+TEST_CASE("the Harbourside scene builds, and its highway stands with traffic but without what the square replaced") {
+    std::ifstream file(COLONY_DATA_DIR "/city/scenes/harbourside.json");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    Input in;
+    Rules rules;
+    std::uint64_t seed = 0;
+    CHECK_FALSE(readScene(R"({"streets":{},"plots":{},"pieces":[]})", in, rules, seed));
+    DISTRICT_NEED(readScene(text, in, rules, seed))
+    CHECK(seed == 6650);
+    Output o = build(in, rules, seed);
+    DISTRICT_NEED(std::any_of(o.commons.begin(), o.commons.end(), [](const Commons& c) { return c.ringway; }))
+    DISTRICT_NEED(placeHighway(text, seed, o))
+    CHECK_FALSE(placeHighway("[]", seed, o));
+    CHECK(o.pieces.at("CT_X_Deck").size() > 150);
+    CHECK(o.pieces.at("DX_LightTrail").size() >= o.pieces.at("CT_X_Deck").size());
+    CHECK(o.pieces.at("TR_Car").size() > 50);
+    CHECK(o.pieces.count("MsConcreteBarrier") == 0);
+    for (const Instance& p : o.pieces.at("CT_X_Pier")) {
+        for (const Instance& q : o.pieces.at("DX_RingPier")) {
+            CHECK(std::hypot(p.x - q.x, p.y - q.y) >= 5.4f);
+        }
     }
 }

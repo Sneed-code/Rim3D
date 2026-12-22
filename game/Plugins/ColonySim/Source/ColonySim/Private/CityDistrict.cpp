@@ -1,10 +1,10 @@
 // Puts the district rules together (District.h).
-#include "District.h"
+#include "ColonySim/CityDistrict.h"
 
 #include <algorithm>
 #include <cmath>
 
-#include "Emit.h"
+#include "CityDistrictEmit.h"
 
 namespace colony::district {
 

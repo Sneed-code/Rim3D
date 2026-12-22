@@ -413,6 +413,7 @@ def leaf(name, dark=1.0, canopy=False):
     n = Nodes(name)
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
     tints = [(.055, .1, .02), (.035, .075, .025), (.085, .11, .025), (.06, .08, .03)]
+    tints = [tuple(c * dark for c in t) for t in tints]
     col = n.mix(1.0, n.palette(tints) if not canopy else (.03, .05, .018), vc.outputs[0], "MULTIPLY")
     if canopy:
         t = n.new("ShaderNodeTexCoord")
@@ -646,24 +647,24 @@ def plant(name, folder):
     return n.mat
 
 
-def stained_concrete(name, sid, second, tile, tint):
+def stained_concrete(name, sid, second, tile, tint, fine=1.0):
     """Cast concrete after fifty wet seasons: board marks, rust runs, black drip marks, moss low down, patches gone to the aggregate."""
     n = Nodes(name)
     p = n.pos()
     col, r = n.scan(sid, tile, p)
     worn, _ = n.scan(second, tile * .7, p, rough=False)
-    spall = n.ramp(n.noise(p, .55, 6, .62), .56, .6)
+    spall = n.ramp(n.noise(p, .55 * fine, 6, .62), .56, .6)
     height = n.math("SUBTRACT", lum(n, col), n.math("MULTIPLY", spall, .5))
     col = n.mix(1.0, col, tint, "MULTIPLY")
     col = n.mix(spall, col, n.mix(1.0, worn, (.8, .72, .6), "MULTIPLY"))
     lift = n.math("FRACT", n.math("DIVIDE", n.z(), 2.4))
     joint = n.ramp(n.math("ABSOLUTE", n.math("SUBTRACT", lift, .5)), .478, .492)
     col = n.mix(n.math("MULTIPLY", joint, .5), col, (.1, .085, .07))
-    drip = n.ramp(n.noise(p, 1.9, 7, .7, (1, 1, .05)), .44, .62)
+    drip = n.ramp(n.noise(p, 1.9 * fine, 7, .7, (1, 1, .05 * fine)), .44, .62)
     col = n.mix(n.math("MULTIPLY", drip, .8), col, (.075, .066, .055))
-    rust = n.math("MULTIPLY", n.ramp(n.noise(p, 1.1, 6, .7, (1, 1, .07)), .55, .66), n.ramp(n.noise(p, .3, 3), .44, .56))
+    rust = n.math("MULTIPLY", n.ramp(n.noise(p, 1.1 * fine, 6, .7, (1, 1, .07)), .55, .66), n.ramp(n.noise(p, .3 * fine, 3), .44, .56))
     col = n.mix(n.math("MULTIPLY", rust, .8), col, (.34, .125, .035))
-    low = n.ramp(n.math("ADD", n.z(), n.math("MULTIPLY", n.noise(p, 1.2, 5, .7), 5.0)), 2.2, 6.0, 1, 0)
+    low = n.ramp(n.math("ADD", n.z(), n.math("MULTIPLY", n.noise(p, 1.2 * fine, 5, .7), 5.0 / fine)), 2.2 / fine, 6.0 / fine, 1, 0)
     col = n.mix(n.math("MULTIPLY", low, .75), col, (.055, .068, .03))
     n.bsdf(col, n.math("MULTIPLY", r, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", drip, .4))), 0.0, n.bump(height, .8, .03, n.bump(joint, -.6, .02)), .45)
 
@@ -675,11 +676,11 @@ def armour(name):
     col, r = n.scan("rusty_painted_metal", .5, p)
     g = n.new("ShaderNodeNewGeometry")
     edge = n.ramp(n.math("ADD", g.outputs["Pointiness"], n.math("MULTIPLY", n.noise(p, 40, 4, .7), .06)), .56, .6)
-    paint = n.mix(1.0, (.8, .75, .64), n.ramp(lum(n, col), .02, .4, .72, 1.1), "MULTIPLY")
+    paint = n.mix(1.0, (.66, .6, .48), n.ramp(lum(n, col), .02, .4, .6, 1.1), "MULTIPLY")
     grime = n.ramp(n.noise(p, 9, 6, .7, (1, 1, .35)), .5, .72)
     paint = n.mix(n.math("MULTIPLY", grime, .5), paint, (.24, .18, .11))
     chip = n.math("MAXIMUM", edge, n.ramp(n.noise(p, 26, 5, .75), .68, .7))
-    soot = n.math("MULTIPLY", n.ramp(n.noise(p, 5, 7, .72), .5, .74), .6)
+    soot = n.math("MULTIPLY", n.ramp(n.noise(p, 7, 7, .75), .46, .62), .75)
     paint = n.mix(soot, paint, (.13, .1, .065))
     n.bsdf(n.mix(chip, paint, (.3, .26, .22)), n.ramp(chip, 0, 1, .3, .45), n.math("MULTIPLY", chip, .8), n.bump(chip, -.4, .002), .5)
 
@@ -693,7 +694,7 @@ def helmet(name, picture):
     n.link(uv.outputs[0], t.inputs[0])
     v = lum(n, t.outputs[0])
     paint = n.ramp(v, .035, .075)
-    col = n.mix(paint, (.02, .019, .018), n.mix(1.0, (.8, .75, .64), n.ramp(v, .05, .3, .7, 1.2), "MULTIPLY"))
+    col = n.mix(paint, (.02, .019, .018), n.mix(1.0, (.66, .6, .48), n.ramp(v, .05, .3, .6, 1.2), "MULTIPLY"))
     n.bsdf(col, n.ramp(paint, 0, 1, .22, .32), 0.0, n.bump(v, .4, .002), .5)
 
 
@@ -763,12 +764,12 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SIGNFRAME", "rusty_painted_metal", .7, (.5, .46, .36), rough=.6, metal=.4, grime=.3)
     scan_mat("STEEL", "rusty_metal_04", 1.4, (1.5, 1.6, 1.7), rough=.45, metal=.85, grime=0)
     scan_mat("PODIUM", "concrete_slab_wall_02", 9.0, (.7, .68, .62), grime=.5)
-    scan_mat("HALL", "concrete_wall_007", 3.4, (1.55, 1.45, 1.2), grime=.4, base=True)
-    scan_mat("HALLTRIM", "concrete_wall_007", 2.5, (1.75, 1.64, 1.42), grime=.45)
+    scan_mat("HALL", "concrete_wall_007", 3.4, (1.12, 1.03, .85), grime=.55, base=True)
+    scan_mat("HALLTRIM", "concrete_wall_007", 2.5, (1.4, 1.3, 1.1), grime=.55)
     scan_mat("HALLROOF", "worn_corrugated_iron", 2.0, (.55, .27, .18), rough=.95, grime=.6)
     glow("CLOCK", (1, .85, .6), 1.6 * e)
     tower_shell("TOWERSHELL", night)
-    leaf("TOWERLEAF")
+    leaf("TOWERLEAF", 1.9)
     scan_mat("HALLGOLD", "concrete_wall_007", 1.2, (1.9, 1.2, .45), rough=.45, metal=.85, grime=.3)
     scan_mat("HALLDOME", "concrete_wall_007", 2.0, (.62, .55, .42), rough=.6, metal=.35, grime=.9)
     stained_concrete("PIERCONC", "concrete_wall_007", "concrete_layers_02", 3.2, (1.25, 1.26, 1.22))
@@ -786,7 +787,7 @@ def build_all(night=1.0, wet=.6):
     scan_mat("G_SUIT", "hessian_230", .12, (.075, .08, .09), rough=.75, grime=.2, strength=.9)
     scan_mat("G_GOLD", "concrete_wall_008", .3, (1.25, .78, .3), rough=.4, metal=.95, grime=.25)
     simple("G_VISOR", (.012, .012, .014), .08, 0.0)
-    scan_mat("CONCFINE", "concrete_wall_008", 1.1, (1.05, 1.0, .92), rough=.75, grime=.9, base=True, strength=.7)
+    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.95, .92, .86), fine=4.0)
     scan_mat("BRONZE", "concrete_wall_008", .5, (.8, .52, .27), rough=.42, metal=.9, grime=.45)
     scan_mat("IRON", "rusty_metal_04", .5, (.22, .2, .19), rough=.6, metal=.8, grime=.2)
     scan_mat("BRICK", "concrete_block_wall_02", .8, (.8, .42, .3), grime=.7)
@@ -798,7 +799,7 @@ def build_all(night=1.0, wet=.6):
     glow("TRAILBLUE", (.45, .65, 1), 5 * e)
     flame("FLAME", 2.2)
     glow("COALS", (1, .2, .03), 6.0)
-    glow("LANTERNGLASS", (1, .5, .17), 2.6 * e)
+    glow("LANTERNGLASS", (1, .42, .11), 1.15 * e)
     glow("TERRACEGLOW", (1, .66, .36), 1.6 * e)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
     ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(1.1, .7))

@@ -1,13 +1,11 @@
 // Ground life: the market lane with its stalls and lanterns, and ordinary shop streets (District.h).
 #include <cmath>
 
-#include "Emit.h"
+#include "CityDistrictEmit.h"
 
 namespace colony::district {
 
 namespace {
-
-constexpr double kDeg = 180.0 / 3.14159265358979323846;
 
 const char* const kFruit[] = {"food_apple_01", "food_lime_01", "lemon", "food_avocado_01", "food_pomegranate_01",
                               "sweet_potato", "yellow_onion", "food_kiwi_01", "food_lime_01", "food_lychee_01", "bananas"};

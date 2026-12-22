@@ -38,6 +38,10 @@ add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tool
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# Runs the city district rules on a layout tile and writes the placement as JSON (tools/citygen/district/README.md).
+add_executable(district Tools/district/main.cpp)
+target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
+
 enable_testing()
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
 add_executable(colonysim_tests ${TEST_SOURCES})

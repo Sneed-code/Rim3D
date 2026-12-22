@@ -1,4 +1,5 @@
-// district --tile C4.json [--tile C3.json ...] [--highway hw.json] --focus X,Y [--radius 170] [--seed N] --out placement.json
+// Runs the city district rules (ColonySim/CityDistrict.h) on one or more layout tiles.
+// district --tile C4.json [--tile C3.json ...] [--highway hw.json] --focus X,Y [--radius 170] [--seed N] [--detail low|medium|high|ultra] --out placement.json
 //          [--fronts frontages.json]
 // Tiles come from tools/citygen, highway pieces from tools/procgen/highways (both unmodified).
 #include <cmath>
@@ -6,10 +7,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
-#include "District.h"
+#include "ColonySim/CityDistrict.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
@@ -17,51 +19,14 @@ using namespace colony::district;
 
 namespace {
 
-bool load(const std::string& path, json& out) {
+bool load(const std::string& path, std::string& out) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) {
+    out.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    if (out.empty()) {
         std::fprintf(stderr, "cannot read %s\n", path.c_str());
         return false;
     }
-    out = json::parse(f, nullptr, false);
-    if (out.is_discarded()) {
-        std::fprintf(stderr, "%s is not valid JSON\n", path.c_str());
-        return false;
-    }
     return true;
-}
-
-std::vector<Vec2> points(const json& j) {
-    std::vector<Vec2> out;
-    for (const json& p : j) {
-        out.push_back({p[0].get<double>(), p[1].get<double>()});
-    }
-    return out;
-}
-
-void readTile(const json& t, Input& in) {
-    for (const auto& [id, s] : t.at("streets").items()) {
-        in.streets.push_back({id, s.value("kind", "Lane"), s.value("district", "HA"), s.value("width", 8.0), points(s.at("points"))});
-    }
-    for (const auto& [id, p] : t.at("plots").items()) {
-        Plot q;
-        q.id = id;
-        q.type = p.value("type", "");
-        q.x = p.value("x", 0.0);
-        q.y = p.value("y", 0.0);
-        q.w = p.value("w", 0.0);
-        q.d = p.value("d", 0.0);
-        q.yaw = p.value("yaw", 0.0);
-        q.storeys = p.value("storeys", 0);
-        q.access = p.value("access", "");
-        if (p.contains("arcade") && p["arcade"].is_object()) {
-            q.freeWidth = p["arcade"].value("freeWidth", 0.0);
-        }
-        in.plots.push_back(q);
-    }
-    for (const json& w : t.at("terrain").at("water")) {
-        in.water.push_back(points(w));
-    }
 }
 
 double r3(double v) { return std::round(v * 1000.0) / 1000.0; }
@@ -72,20 +37,19 @@ int main(int argc, char** argv) {
     Input in;
     Rules rules;
     std::uint64_t seed = 6650;
+    Quality quality = Quality::Ultra;
     std::string outPath;
     std::string frontsPath;
-    json highway;
+    std::string text;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
         const char* const v = argv[i + 1];
         if (a == "--tile") {
-            json t;
-            if (!load(v, t)) {
+            if (!load(v, text) || !readLayoutTile(text, in)) {
                 return 1;
             }
-            readTile(t, in);
         } else if (a == "--highway") {
-            if (!load(v, highway)) {
+            if (!load(v, text) || !readHighway(text, in)) {
                 return 1;
             }
         } else if (a == "--focus") {
@@ -97,6 +61,13 @@ int main(int argc, char** argv) {
             rules.packRadius = std::atof(v);
         } else if (a == "--seed") {
             seed = std::strtoull(v, nullptr, 10);
+        } else if (a == "--detail") {
+            const char* const names[] = {"low", "medium", "high", "ultra"};
+            for (int k = 0; k < 4; ++k) {
+                if (std::strcmp(v, names[k]) == 0) {
+                    quality = static_cast<Quality>(k);
+                }
+            }
         } else if (a == "--out") {
             outPath = v;
         } else if (a == "--fronts") {
@@ -110,17 +81,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "need --tile and --out\n");
         return 1;
     }
-    if (highway.is_object()) {
-        for (const json& p : highway.at("pieces")) {
-            const std::string mesh = p.value("meshId", "");
-            if (mesh == "CT_X_Deck" || mesh == "CT_X_Joint" || mesh == "CT_X_Ramp") {
-                in.decks.push_back({p["x"], p["y"], p["yawDeg"], p["lengthM"], p["widthM"], p["z"], p["routeId"], mesh == "CT_X_Ramp"});
-            } else if (mesh == "CT_X_Pier" || mesh == "TC_Bent") {
-                in.piers.push_back({p["x"], p["y"]});
-            }
-        }
-    }
-    const Output o = build(in, rules, seed);
+    Output o = build(in, rules, seed);
+    applyDetail(o, quality);
     json j;
     j["seed"] = seed;
     j["focus"] = {rules.focus.x, rules.focus.y};

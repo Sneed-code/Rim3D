@@ -3,7 +3,7 @@
 // SR_* pieces are the shop row kit (1 m), UR_* the urban kit, DX_* the district kit (tools/citygen/district/kit.py).
 #include <cmath>
 
-#include "Emit.h"
+#include "CityDistrictEmit.h"
 
 namespace colony::district {
 

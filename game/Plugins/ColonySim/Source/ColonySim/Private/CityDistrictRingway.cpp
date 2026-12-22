@@ -2,13 +2,11 @@
 // a food market in the shade of the deck, wet open paving, palms wound with lamps, a guarded checkpoint, the hall.
 #include <cmath>
 
-#include "Emit.h"
+#include "CityDistrictEmit.h"
 
 namespace colony::district {
 
 namespace {
-
-constexpr double kDeg = 180.0 / 3.14159265358979323846;
 
 struct Yard {
     const Commons& c;
@@ -162,7 +160,7 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
     stallRow(y, 12.0, end - 18.0, false, facing2, 0.25, 3, rng);
     // The cook at the first stall works over an open fire, where everybody walks past.
     y.piece("DX_WokRange", 5.4, -2.35, 0.0, rng, 0.0).lit = 1.0f;
-    y.piece("DX_Steam", 5.1, -2.35, 1.05, rng, 0.0, 1.5);
+    y.piece("DX_Steam", 5.1, -2.35, 1.05, rng, 0.0, 1.0);
     y.piece("DX_Steam", 5.9, -2.6, 1.0, rng, 40.0, 1.2);
     y.light("fire", 5.0, -2.2, 0.95, 1950, 26);
     const char* const baskets[] = {"DX_BasketBananas", "DX_BasketPineapple", "DX_BasketMango", "DX_BasketBananas", "DX_BasketMango"};
@@ -261,10 +259,10 @@ void dressRingway(const Commons& c, const Input& in, const Rules& rules, Output&
         }
         Emit pier(y.e, Frame(p.x, p.y, yaw));
         pier.piece("DX_RingPier", 0.0, 0.0, 0.0, rng, chance(rng, 0.5) ? 180.0 : 0.0);
-        for (int i = 0; i < 9; ++i) {  // and what hangs from the flare
+        for (int i = 0; i < 3; ++i) {  // and what hangs from the flare
             const double at = -3.4 + 6.8 * rng.unit();
             const double side = chance(rng, 0.5) ? 1.0 : -1.0;
-            hangingPlant(pier, side * 1.72, at, 11.6 - 0.5 * std::fabs(at), side > 0.0 ? 90.0 : -90.0, 1.5 + 5.5 * rng.unit(), rng);
+            hangingPlant(pier, side * 1.72, at, 11.6 - 0.5 * std::fabs(at), side > 0.0 ? 90.0 : -90.0, 1.2 + 3.0 * rng.unit(), rng);
         }
         y.light("under", q.x - 5.0, q.y + 3.0, 7.5, 2500, 70);
         for (int i = 0; i < 4; ++i) {

@@ -56,6 +56,8 @@ namespace
 			TEXT("Shots, tracers, impacts, hit reactions and ragdolls."), TEXT("-SmokeTest=fights -SmokeTimeout=1800")},
 		{TEXT("handson"), TEXT("Hands-on work"), TEXT("Watch"),
 			TEXT("Mining, chopping (a tree falls), hauling and building by hand."), TEXT("-SmokeTest=handson -SmokeTimeout=1800")},
+		{TEXT("district"), TEXT("City district"), TEXT("Watch"),
+			TEXT("The Harbourside square under the highway in Thalassa, at dusk, on Low, Medium, High and Ultra."), TEXT("-SmokeTest=district -SmokeTimeout=1800")},
 		{TEXT("sky"), TEXT("Sky and weather"), TEXT("Watch"),
 			TEXT("Sun and moon, rain, snow, fog and thunderstorms."), TEXT("-SmokeTest=sky -SmokeTimeout=1800")},
 		{TEXT("fire"), TEXT("Fire"), TEXT("Watch"),
