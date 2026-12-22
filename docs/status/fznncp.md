@@ -26,6 +26,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 11. **People ran out of a burning dining room with heatstroke and went straight back in for their meal**, or to beat flames, until
    31 of 40 were dead. No job of their own takes anybody into deadly heat now (RimWorld's rule), and somebody with a serious
    heatstroke leaves the fire in there to the others (`JobSystem::tooHotToWork`).
+12. After a load, a room over 235 C set other things alight than in the game that was saved: the dice hung on the room's id,
+   and a loaded game numbers its rooms anew. Rolled per cell now. **Never seed dice with a room or region id.**
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
