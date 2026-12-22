@@ -13,6 +13,8 @@
   "stuff": "Steel",
   "floor": "Concrete",
   "breachChance": 0.4,
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"]},
+  "wornChance": 0.5,
   "clues": [4, 5],
   "posts": 14,
   "guards": {"Pirate": 4, "Remnant": 3, "Chitinid": 2, "None": 2},
@@ -125,7 +127,9 @@
    {"wall": "AncientWall", "door": "Door", "doorStuff": "Steel"}
   ],
   "stuff": "Steel",
-  "floor": "SterileTile",
+  "floor": "SX_OldTile",
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"]},
+  "wornChance": 0.45,
   "clues": [4, 5],
   "posts": 16,
   "guards": {"Remnant": 5, "Chitinid": 3, "None": 2},
@@ -158,7 +162,8 @@
     "props": [
      {"thing": "GeneBank", "place": "wall", "count": [2, 3]},
      {"thing": "GrowthVat", "place": "wall", "count": [1, 3]},
-     {"thing": "DeskComputer", "place": "wall", "count": [1, 1], "chance": 0.6}
+     {"thing": "DeskComputer", "place": "wall", "count": [1, 1], "chance": 0.6},
+     {"thing": "ServerRack", "place": "wall", "count": [1, 1], "late": true}
     ],
     "loot": [{"table": "SiteMedical", "chance": 1}]
    },
@@ -246,6 +251,8 @@
   ],
   "stuff": "Steel",
   "floor": "Concrete",
+  "worn": {"ServerRack": ["SX_RackOpen", "SX_RackGutted"], "GrowthVat": ["SX_VatDry"]},
+  "wornChance": 0.5,
   "clues": [4, 5],
   "posts": 12,
   "guards": {"Pirate": 4, "Remnant": 3, "Chitinid": 1, "None": 3},

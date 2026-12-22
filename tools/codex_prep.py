@@ -39,6 +39,7 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 
 import bpy
@@ -419,10 +420,12 @@ def pixels(img, size=None):
     return a.reshape(img.size[1], img.size[0], 4)
 
 
-def save_png(arr, path, colorspace):
+def save_png(arr, path, colorspace, alpha=False):
     import numpy as np
     h, w = arr.shape[:2]
-    img = bpy.data.images.new(os.path.basename(path), w, h, alpha=False, float_buffer=False)
+    img = bpy.data.images.new(os.path.basename(path), w, h, alpha=alpha, float_buffer=False)
+    if alpha:
+        img.alpha_mode = "CHANNEL_PACKED"  # the colour is kept as it is where it is see-through
     img.colorspace_settings.name = colorspace
     img.pixels.foreach_set(np.ascontiguousarray(arr, dtype=np.float32).ravel())
     img.filepath_raw = path
@@ -431,8 +434,26 @@ def save_png(arr, path, colorspace):
     bpy.data.images.remove(img)
 
 
-def write_textures(mat, slot, folder):
-    """T_<slot>_BaseColor / _Normal / _ORM / _Emissive from a glTF-imported material. Returns the files written."""
+def see_through(glb):
+    """What each material of a GLB that is not solid is, by its name: "Glass" (alphaMode BLEND), "Cutout" (MASK), "Fluid"
+    (BLEND and named for a liquid) or "Decal" (BLEND on the sheet SX_Stains). Blender's importer keeps no such mark."""
+    with open(glb, "rb") as f:
+        head = f.read(20)
+        doc = json.loads(f.read(struct.unpack("<I", head[12:16])[0]))
+    out = {}
+    for m in doc.get("materials", []):
+        mode, name = m.get("alphaMode", "OPAQUE"), m.get("name", "")
+        if mode == "MASK":
+            out[name] = "Cutout"
+        elif mode == "BLEND":
+            low = name.lower()
+            out[name] = "Decal" if name == "SX_Stains" else "Fluid" if "fluid" in low or "liquid" in low else "Glass"
+    return out
+
+
+def write_textures(mat, slot, folder, look=None):
+    """T_<slot>_BaseColor / _Normal / _ORM / _Emissive from a glTF-imported material. Returns the files written.
+    With a look (see_through) the opacity goes into BaseColor's alpha and the look into T_<slot>_Look.txt for GunArt."""
     import numpy as np
     bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if mat and mat.use_nodes else None
     files = {}
@@ -449,12 +470,20 @@ def write_textures(mat, slot, folder):
             occl = image_of(n.inputs["Occlusion"])
     stem = os.path.join(folder, f"T_{slot}_")
     if base:
-        save_png(pixels(base), stem + "BaseColor.png", "sRGB")
-        files["baseColor"] = stem + "BaseColor.png"
+        arr = pixels(base)
     else:
-        c = list(bsdf.inputs["Base Color"].default_value)
-        save_png(np.tile(np.array(c, dtype=np.float32), (4, 4, 1)), stem + "BaseColor.png", "sRGB")
-        files["baseColor"] = stem + "BaseColor.png"
+        arr = np.tile(np.array(list(bsdf.inputs["Base Color"].default_value), dtype=np.float32), (4, 4, 1))
+    if os.path.exists(stem + "Look.txt"):
+        os.remove(stem + "Look.txt")
+    if look:
+        opacity = bsdf.inputs["Alpha"]
+        if not opacity.is_linked:
+            arr[..., 3] = opacity.default_value
+        with open(stem + "Look.txt", "w") as f:
+            f.write(look)
+        files["look"] = stem + "Look.txt"
+    save_png(arr, stem + "BaseColor.png", "sRGB", alpha=bool(look))
+    files["baseColor"] = stem + "BaseColor.png"
     if normal:
         save_png(pixels(normal), stem + "Normal.png", "Non-Color")
         files["normal"] = stem + "Normal.png"
@@ -675,13 +704,17 @@ def prep(src_root, name, entry):
     # "sharedSlots": <folder> (the vehicle workshop kit): every material keeps its own name as its slot and its maps are
     # written once to assets/raw/codex/<folder>/, shared by all pieces that use it (GunArt "sharedMaterialDir").
     shared = entry.get("sharedSlots")
+    # Glass, mesh doors and liquids (docs/design/prop-surfaces.md). The big kits' shared glass stays as it is: only a
+    # shared folder whose entry says "seeThrough" (the SX_ litter) has looks.
+    looks = see_through(glb) if kind in ("building", "item") and (not shared or entry.get("seeThrough")) else {}
     for i, m in enumerate(mats):
+        look = looks.get(m.name) or looks.get(re.sub(r"\.\d+$", "", m.name))
         if shared:
             slot = re.sub(r"\.\d+$", "", m.name)
             shared_dir = os.path.join(OUT, shared)
             os.makedirs(shared_dir, exist_ok=True)
             done = os.path.exists(os.path.join(shared_dir, f"T_{slot}_BaseColor.png"))
-            files = [] if done else write_textures(m, slot, shared_dir)
+            files = [] if done else write_textures(m, slot, shared_dir, look)
             slots[slot] = {"from": m.name, "maps": sorted(files), "shared": shared}
             m.name = slot
             continue
@@ -689,7 +722,7 @@ def prep(src_root, name, entry):
         # A projectile's light (batch 17): a material named <Name>_Glow keeps that name, so GunArt gives it M_GunGlow.
         if len(mats) > 1 and re.sub(r"\.\d+$", "", m.name).lower().endswith("_glow") and f"{name}_Glow" not in slots:
             slot = f"{name}_Glow"
-        files = write_textures(m, slot, folder)
+        files = write_textures(m, slot, folder, look)
         slots[slot] = {"from": m.name, "maps": sorted(files)}
         m.name = slot
     lo, hi = world_bounds(kept)

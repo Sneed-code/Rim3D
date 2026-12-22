@@ -23,7 +23,7 @@ Rot4 siteGenTurn(Rot4 r, int quarters) { return static_cast<Rot4>((static_cast<i
 
 class SiteDrawing {
 public:
-    SiteDrawing(const DefDatabase& defs, const Def& kind, uint64_t seed) : defs_(defs), kind_(kind), rng_(seed ^ 0x736974656765ULL) {}
+    SiteDrawing(const DefDatabase& defs, const Def& kind, uint64_t seed) : defs_(defs), kind_(kind), seed_(seed), rng_(seed ^ 0x736974656765ULL) {}
 
     bool draw(SitePlan& out) {
         plan_ = SitePlan{};
@@ -48,16 +48,26 @@ public:
             return false;
         }
         for (size_t i = 0; i < plan_.rooms.size(); ++i) {
-            furnish(i);
+            furnish(i, false);
         }
         outsideProps();
         spots();
         traps();
+        // The "late" things: by numbers of their own, so that a line added to the data leaves the rest of a plan as it was.
+        const Rng main = rng_;
+        rng_ = Rng(splitMix64(seed_ ^ 0x6C617465ULL));
+        for (size_t i = 0; i < plan_.rooms.size(); ++i) {
+            if (plan_.rooms[i].mirrorOf < 0) {
+                furnish(i, true);
+            }
+        }
+        rng_ = main;
         turn();
         std::string why;
         if (!sitePlanSound(plan_, why)) {
             return false;
         }
+        ageProps();
         out = std::move(plan_);
         return true;
     }
@@ -65,6 +75,7 @@ public:
 private:
     const DefDatabase& defs_;
     const Def& kind_;
+    uint64_t seed_;
     Rng rng_;
     SitePlan plan_;
     std::vector<uint8_t> taken_;  // by cell: 1 a prop that blocks, 2 a trap, 4 kept free (a clue, loot, a post)
@@ -707,7 +718,7 @@ private:
         return n;
     }
 
-    void furnish(size_t index) {
+    void furnish(size_t index, bool late) {
         const SiteRoom r = plan_.rooms[index];
         if (r.mirrorOf >= 0) {
             mirrorRoom(r, plan_.rooms[static_cast<size_t>(r.mirrorOf)]);
@@ -716,6 +727,9 @@ private:
         const std::string base = "roles." + r.role + ".props";
         for (size_t i = 0; i < kind_.count(base.c_str()); ++i) {
             const std::string at = base + "." + std::to_string(i) + ".";
+            if (kind_.flag((at + "late").c_str()) != late) {
+                continue;
+            }
             if (!chance(kind_.number((at + "chance").c_str(), 1.0))) {
                 continue;
             }
@@ -737,6 +751,23 @@ private:
                     continue;
                 }
                 place(r, p, where);
+            }
+        }
+    }
+
+    // Some machines are found opened up, robbed or run dry: "worn" lists, for a building, the ones that may stand in its
+    // place (the same footprint). By its own number for each spot, so the rest of the plan is what it was without.
+    void ageProps() {
+        const double share = kind_.number("wornChance");
+        for (SiteProp& p : plan_.props) {
+            const std::string list = "worn." + p.def;
+            const size_t choices = kind_.count(list.c_str());
+            if (choices == 0) {
+                continue;
+            }
+            Rng own(splitMix64(seed_ ^ 0x776F726EULL ^ (static_cast<uint64_t>(idx(p.cell.x, p.cell.y)) << 20)));
+            if (static_cast<double>(own.unit()) < share) {
+                p.def = kind_.textAt(list.c_str(), own.below(static_cast<uint32_t>(choices)));
             }
         }
     }

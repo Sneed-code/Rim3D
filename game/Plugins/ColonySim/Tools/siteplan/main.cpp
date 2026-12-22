@@ -3,6 +3,7 @@
 //   siteplan Bunker 7 --json       everything in it, for the preview pictures (tools/procgen/sites)
 //   siteplan all 1 --count 200     only checks: exit 1 if one of them is not sound
 #include "ColonySim/Defs.h"
+#include "ColonySim/SiteDress.h"
 #include "ColonySim/SiteGen.h"
 
 #include <cstdio>
@@ -49,7 +50,34 @@ void printLetters(const colony::SitePlan& plan) {
     std::printf("\n");
 }
 
-void printJson(const colony::SitePlan& plan, unsigned long long seed) {
+// What lies about in it. The pictures draw walls that fill their cells.
+std::vector<colony::SiteDressPiece> dressOf(const colony::DefDatabase& defs, const colony::SitePlan& plan, unsigned long long seed) {
+    const auto propAt = [&plan](int x, int y) -> const colony::SiteProp* {
+        for (const colony::SiteProp& p : plan.props) {
+            if (x >= p.cell.x && x < p.cell.x + p.sizeX && y >= p.cell.y && y < p.cell.y + p.sizeY) {
+                return &p;
+            }
+        }
+        return nullptr;
+    };
+    colony::SiteDressSight sight;
+    sight.wallThickness = 1.0f;
+    sight.cell = [&](int x, int y) {
+        switch (plan.at(x, y)) {
+            case colony::SiteCell::Wall: return colony::SiteDressCell::Wall;
+            case colony::SiteCell::Door: return colony::SiteDressCell::Door;
+            case colony::SiteCell::Floor: return propAt(x, y) != nullptr ? colony::SiteDressCell::Taken : colony::SiteDressCell::Floor;
+            default: return colony::SiteDressCell::Outside;
+        }
+    };
+    sight.thing = [&](int x, int y) {
+        const colony::SiteProp* p = propAt(x, y);
+        return p != nullptr ? p->def : std::string();
+    };
+    return colony::dressSite(defs, plan.kind, colony::CellRect{0, 0, plan.width, plan.height}, seed, sight);
+}
+
+void printJson(const colony::DefDatabase& defs, const colony::SitePlan& plan, unsigned long long seed) {
     std::printf("{\"kind\": \"%s\", \"seed\": %llu, \"width\": %d, \"height\": %d, \"wall\": \"%s\", \"wallStuff\": \"%s\", \"door\": \"%s\", \"doorStuff\": \"%s\",\n",
                 plan.kind.c_str(), seed, plan.width, plan.height, plan.wall.c_str(), plan.wallStuff.c_str(), plan.door.c_str(), plan.doorStuff.c_str());
     std::printf("\"entrance\": [%d, %d], \"entranceSide\": %d,\n\"cells\": [", plan.entrance.x, plan.entrance.y, static_cast<int>(plan.entranceSide));
@@ -83,6 +111,13 @@ void printJson(const colony::SitePlan& plan, unsigned long long seed) {
     std::printf("],\n\"loot\": [");
     for (size_t i = 0; i < plan.loot.size(); ++i) {
         std::printf("%s{\"table\": \"%s\", \"at\": [%d, %d]}", i > 0 ? ", " : "", plan.loot[i].table.c_str(), plan.loot[i].cell.x, plan.loot[i].cell.y);
+    }
+    std::printf("],\n\"dress\": [");
+    bool first = true;
+    for (const colony::SiteDressPiece& p : dressOf(defs, plan, seed)) {
+        std::printf("%s[\"%s\", %.3f, %.3f, %.3f, %.1f, %.3f]", first ? "" : ",\n", p.mesh.c_str(), static_cast<double>(p.x), static_cast<double>(p.y),
+                    static_cast<double>(p.z), static_cast<double>(p.yaw), static_cast<double>(p.scale));
+        first = false;
     }
     std::printf("]}\n");
 }
@@ -124,7 +159,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "%s %llu: %s\n", kind.defName().c_str(), seed, why.c_str());
                 ++bad;
             } else if (json) {
-                printJson(plan, seed);
+                printJson(defs, plan, seed);
             } else if (count == 1) {
                 printLetters(plan);
             }

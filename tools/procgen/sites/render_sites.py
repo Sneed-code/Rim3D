@@ -14,8 +14,9 @@ import os
 import random
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render"))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render")]
 import assetlib as A  # noqa: E402
+import game_models as G  # noqa: E402
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
@@ -26,7 +27,7 @@ EYE = 1.65
 LOOKS = {
     "Bunker": dict(high=3.1, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "hangar_concrete_floor"], roof="concrete_moss",
                    trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.76, 0.5), power=130, pipes=True),
-    "HiddenLab": dict(high=3.1, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["large_grey_tiles", "dirty_tiles"], roof="concrete_wall_008",
+    "HiddenLab": dict(high=3.1, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["worn_tile_floor", "worn_tile_floor"], roof="concrete_wall_008",
                       trim="blue_metal_plate", grime=0.7, moss=-0.12, lamp=(0.78, 0.92, 1.0), power=110, pipes=True),
     "CrashedShip": dict(high=3.3, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "rusty_metal_grid"], roof="metal_plate_02",
                         trim="rusty_metal_04", grime=0.6, moss=0.3, lamp=(1.0, 0.6, 0.36), power=110, pipes=True),
@@ -621,6 +622,18 @@ class Builder:
         r = self.rng
         yaw = -90 * rot  # north is +y and turns clockwise
         jit = r.uniform(-5, 5)
+        if G.have(d):
+            # The game's own model, where its file is at hand.
+            G.put(d, (x, y, 0), yaw + 180)
+            light = {"GrowthVat": (1.1, (0.55, 0.9, 0.35), 5), "DeskComputer": (1.1, (0.35, 0.9, 0.75), 3), "StandingLamp": (1.45, self.look["lamp"], 25)}.get(d)
+            if light:
+                fx, fy = (math.sin(math.radians(-yaw)) * 0.55, math.cos(math.radians(yaw)) * 0.55) if d != "StandingLamp" else (0, 0)
+                self.light((x + fx, y + fy, light[0]), light[1], light[2])
+            if d == "TorchLamp":
+                self.fire(x, y, 1.33, 0.42)
+            elif d == "Brazier":
+                self.fire(x, y, 0.95, 0.6)
+            return
         if d in ("Bed", "HospitalBed", "Bedroll"):
             if d == "Bedroll":
                 self.mesh("roll", [(x - 0.35, y - 0.9, 0.0, x + 0.35, y + 0.9, 0.07)], surface("cloth", "clay_plaster" if os.path.isdir(f"{A.PH}/t/clay_plaster") else "coral_stone_wall", 0.8, 0.6, val=0.45), 0.03)
@@ -901,34 +914,11 @@ class Builder:
         self.model(n, x, y, 0, r.uniform(0, 360))
 
     def litter(self):
-        """Papers, crumbs of concrete and tins on the floors, most of it along the walls."""
-        r = self.rng
-        paper = casing("paper", (0.62, 0.58, 0.48), 0.9)
-        crumb = surface("crumb", "concrete_wall_008", 0.7, 0.2)
-        for y in range(self.h):
-            for x in range(self.w):
-                if self.at(x, y) != FLOOR:
-                    continue
-                edge = any(self.at(x + dx, y + dy) == WALL for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-                for _ in range(r.choice((0, 1, 2, 4)) if edge else r.choice((0, 0, 0, 1, 2))):
-                    s = r.uniform(0.02, 0.075) * (1.5 if edge else 1)
-                    me = bpy.data.meshes.new("crumb")
-                    bm = bmesh.new()
-                    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=s)
-                    for v in bm.verts:
-                        v.co *= r.uniform(0.6, 1.25)
-                        v.co.z *= 0.6
-                    bm.to_mesh(me)
-                    bm.free()
-                    me.materials.append(crumb)
-                    A.place(me, (x + r.random(), y + r.random(), s * 0.3), r.uniform(0, 360))
-                if self.kind in ("Bunker", "HiddenLab") and r.random() < 0.22:
-                    for _ in range(r.randrange(1, 4)):
-                        o = self.mesh("paper", [(-0.105, -0.148, 0, 0.105, 0.148, 0.002)], paper)
-                        o.location = (x + r.random(), y + r.random(), 0.004 + r.random() * 0.004)
-                        o.rotation_euler = (r.uniform(-0.03, 0.03), r.uniform(-0.03, 0.03), r.uniform(0, 6))
-                if self.kind != "Temple" and edge and r.random() < 0.05:
-                    self.model(r.choice(("russian_food_cans_01", "long_life_food", "metal_toolbox")), x + 0.5, y + 0.5, 0, r.uniform(0, 360))
+        """What the game lays about by its rules (SiteDress.h), piece for piece."""
+        for name, x, y, z, yaw, scale in self.p.get("dress", []):
+            if self.covered(math.floor(x), math.floor(y)) or name.startswith("SX_Leak") or self.at(math.floor(x), math.floor(y)) == WALL:
+                # A corner piece's second wall is on the other hand here than in the game, which mirrors a model on import.
+                G.put(name, (x, y, z), yaw - (90 if "CornerDirt" in name else 0), scale)
 
     # ---- outside, and what has grown in ----
     def outside(self, eye):
@@ -1084,7 +1074,7 @@ def main():
                 for _ in range(2 if r["role"] == "hall" else 1):
                     hx, hy, hr = b.rng.uniform(x + 1, x + w - 1), b.rng.uniform(y + 1, y + h - 1), b.rng.uniform(1.3, 2.3)
                     b.holes |= {(i, j) for i in range(x, x + w) for j in range(y, y + h) if math.hypot(i + 0.5 - hx, j + 0.5 - hy) < hr}
-    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
+    A.setup_render(1600 if a.fast else 1600, 900 if a.fast else 900, 20 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
     b.shell()
     if plan["kind"] == "CrashedShip":
         b.hull()

@@ -2700,6 +2700,7 @@
   "GrowthVat": {
    "kind": "building",
    "def": "GrowthVat",
+   "turn": "none",
    "size": [
     1,
     2,
@@ -6559,6 +6560,225 @@
     "SP_W_Window_Glass",
     "SP_W_Window__Frame"
    ]
+  },
+  "SX_EdgeDirt_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_EdgeDirt_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_EdgeDirt_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_EdgeDirt_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_CornerDirt_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_CornerDirt_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Puddle_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Puddle_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Puddle_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Stain_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Stain_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Stain_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Stain_D": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Crack_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Crack_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Leak_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Leak_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Leak_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Grit_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Grit_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Grit_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_TileShards_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_TileShards_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_TileShards_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Papers_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Papers_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Papers_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Plaster_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Plaster_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Leaves_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Leaves_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Cable_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_Cable_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_GlassShards_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_RackOpen": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "ServerRack"
+  },
+  "SX_RackGutted": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "ServerRack"
+  },
+  "SX_VatDry": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "GrowthVat"
   }
  },
  "buildings": [
@@ -17244,6 +17464,450 @@
      "assets/raw/codex/SP_W_Window/SP_W_Window__Frame_Game.fbx"
     ],
     "partBoxCollision": true
+   }
+  },
+  {
+   "def": "SX_EdgeDirt_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_EdgeDirt_A",
+    "fbx": "assets/raw/codex/SX_EdgeDirt_A/SX_EdgeDirt_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_EdgeDirt_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_EdgeDirt_B",
+    "fbx": "assets/raw/codex/SX_EdgeDirt_B/SX_EdgeDirt_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_EdgeDirt_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_EdgeDirt_C",
+    "fbx": "assets/raw/codex/SX_EdgeDirt_C/SX_EdgeDirt_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_EdgeDirt_D",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_EdgeDirt_D",
+    "fbx": "assets/raw/codex/SX_EdgeDirt_D/SX_EdgeDirt_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_CornerDirt_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_CornerDirt_A",
+    "fbx": "assets/raw/codex/SX_CornerDirt_A/SX_CornerDirt_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_CornerDirt_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_CornerDirt_B",
+    "fbx": "assets/raw/codex/SX_CornerDirt_B/SX_CornerDirt_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Puddle_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Puddle_A",
+    "fbx": "assets/raw/codex/SX_Puddle_A/SX_Puddle_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Puddle_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Puddle_B",
+    "fbx": "assets/raw/codex/SX_Puddle_B/SX_Puddle_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Puddle_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Puddle_C",
+    "fbx": "assets/raw/codex/SX_Puddle_C/SX_Puddle_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Stain_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Stain_A",
+    "fbx": "assets/raw/codex/SX_Stain_A/SX_Stain_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Stain_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Stain_B",
+    "fbx": "assets/raw/codex/SX_Stain_B/SX_Stain_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Stain_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Stain_C",
+    "fbx": "assets/raw/codex/SX_Stain_C/SX_Stain_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Stain_D",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Stain_D",
+    "fbx": "assets/raw/codex/SX_Stain_D/SX_Stain_D_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Crack_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Crack_A",
+    "fbx": "assets/raw/codex/SX_Crack_A/SX_Crack_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Crack_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Crack_B",
+    "fbx": "assets/raw/codex/SX_Crack_B/SX_Crack_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Leak_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Leak_A",
+    "fbx": "assets/raw/codex/SX_Leak_A/SX_Leak_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Leak_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Leak_B",
+    "fbx": "assets/raw/codex/SX_Leak_B/SX_Leak_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Leak_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Leak_C",
+    "fbx": "assets/raw/codex/SX_Leak_C/SX_Leak_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Grit_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Grit_A",
+    "fbx": "assets/raw/codex/SX_Grit_A/SX_Grit_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Grit_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Grit_B",
+    "fbx": "assets/raw/codex/SX_Grit_B/SX_Grit_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Grit_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Grit_C",
+    "fbx": "assets/raw/codex/SX_Grit_C/SX_Grit_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_TileShards_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_TileShards_A",
+    "fbx": "assets/raw/codex/SX_TileShards_A/SX_TileShards_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_TileShards_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_TileShards_B",
+    "fbx": "assets/raw/codex/SX_TileShards_B/SX_TileShards_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_TileShards_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_TileShards_C",
+    "fbx": "assets/raw/codex/SX_TileShards_C/SX_TileShards_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Papers_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Papers_A",
+    "fbx": "assets/raw/codex/SX_Papers_A/SX_Papers_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Papers_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Papers_B",
+    "fbx": "assets/raw/codex/SX_Papers_B/SX_Papers_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Papers_C",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Papers_C",
+    "fbx": "assets/raw/codex/SX_Papers_C/SX_Papers_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Plaster_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Plaster_A",
+    "fbx": "assets/raw/codex/SX_Plaster_A/SX_Plaster_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Plaster_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Plaster_B",
+    "fbx": "assets/raw/codex/SX_Plaster_B/SX_Plaster_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Leaves_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Leaves_A",
+    "fbx": "assets/raw/codex/SX_Leaves_A/SX_Leaves_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Leaves_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Leaves_B",
+    "fbx": "assets/raw/codex/SX_Leaves_B/SX_Leaves_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Cable_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Cable_A",
+    "fbx": "assets/raw/codex/SX_Cable_A/SX_Cable_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_Cable_B",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_Cable_B",
+    "fbx": "assets/raw/codex/SX_Cable_B/SX_Cable_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_GlassShards_A",
+   "credit": "Claude (our own model); textures: ambientCG and Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_GlassShards_A",
+    "fbx": "assets/raw/codex/SX_GlassShards_A/SX_GlassShards_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_RackOpen",
+   "credit": "the ServerRack model, altered by Claude",
+   "art": {
+    "name": "SX_RackOpen",
+    "fbx": "assets/raw/codex/SX_RackOpen/SX_RackOpen_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ServerRack",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Buildings/ServerRack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_RackGutted",
+   "credit": "the ServerRack model, altered by Claude",
+   "art": {
+    "name": "SX_RackGutted",
+    "fbx": "assets/raw/codex/SX_RackGutted/SX_RackGutted_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/ServerRack",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Buildings/ServerRack",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_VatDry",
+   "credit": "the GrowthVat model, altered by Claude",
+   "art": {
+    "name": "SX_VatDry",
+    "fbx": "assets/raw/codex/SX_VatDry/SX_VatDry_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GrowthVat",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Buildings/GrowthVat",
+    "normalOpenGL": true
    }
   }
  ]

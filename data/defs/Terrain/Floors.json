@@ -272,5 +272,32 @@
   "unverified": [
    "stats"
   ]
+ },
+ {
+  "defName": "SX_OldTile",
+  "parent": "FloorBase",
+  "label": "ruined laboratory tile",
+  "source": "ours (docs/design/explore-sites.md)",
+  "stuff": false,
+  "stats": {
+   "beauty": -2,
+   "cleanliness": -0.1,
+   "flammability": 0
+  },
+  "ours": [
+   "stats"
+  ],
+  "note": "The floor of a hidden laboratory left to itself: glaze worn off, stained, chipped. No costs, so nobody can lay it.",
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_sterile_old",
+   "color": [
+    0.5,
+    0.5,
+    0.46
+   ]
+  }
  }
 ]
