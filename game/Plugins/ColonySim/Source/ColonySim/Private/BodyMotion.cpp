@@ -472,11 +472,12 @@ void BodyMotionSystem::gatherBodies(Entity pawn, float x, float y, int level, fl
     const entt::registry& reg = things_.registry();
     for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
         (void)posture;
-        if (e == pawn || pos.level != level || !things_.spawned(e) || (solid_ && !solid_(e))) {
-            continue;
-        }
         const float dx = pos.x - x;
         const float dy = pos.y - y;
+        const float most = range + rules_.maxBodyRadius;  // no body is wider: the far ones need no look-ups
+        if (e == pawn || pos.level != level || dx * dx + dy * dy > most * most || !things_.spawned(e) || (solid_ && !solid_(e))) {
+            continue;
+        }
         const float r = range + bodyRadius(e);
         if (dx * dx + dy * dy <= r * r) {
             near_.push_back(e);

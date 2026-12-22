@@ -1,7 +1,7 @@
 [
   {
     "defName": "FighterRules", "source": "Rim3D",
-    "planEvery": 15,
+    "planEvery": 15, "plansAtOnce": 32,
     "searchRadius": 10,
     "draftLeash": 10,
     "holdRadius": 2,
@@ -95,7 +95,7 @@
       "colonists": { "holdsForFriends": true },
       "raiders": { "holdsForFriends": false }
     },
-    "ours": ["planEvery", "searchRadius", "draftLeash", "holdRadius", "machineLeash", "sightRange", "memorySeconds", "threats",
+    "ours": ["planEvery", "plansAtOnce", "searchRadius", "draftLeash", "holdRadius", "machineLeash", "sightRange", "memorySeconds", "threats",
              "refine", "coverWeight", "exposedWeight", "noShotWeight", "travelWeight", "rangeWeight", "tooClose",
              "crowdRadius", "crowdWeight", "stayBonus", "advanceWeight", "fallBackWeight", "standPenalty",
              "stepOutPenalty", "outnumberedRatio", "countRadius", "hurtPain", "hurtBloodLoss", "hurtMoving",

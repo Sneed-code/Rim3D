@@ -172,6 +172,10 @@ DefenseSystem::DefenseSystem(Things& things, Map& map, CombatSystem& combat, Hea
 DefenseSystem::~DefenseSystem() = default;
 
 bool DefenseSystem::isTurret(DefId def) const { return model_->turret(def) != nullptr; }
+float DefenseSystem::turretRange(DefId def) const {
+    const auto* info = model_->turret(def);
+    return info != nullptr && info->valid ? info->stats.range : 0.0f;
+}
 bool DefenseSystem::isTrap(DefId def) const { return model_->trap(def) != nullptr; }
 
 FactionId DefenseSystem::factionOf(Entity pawn) const {

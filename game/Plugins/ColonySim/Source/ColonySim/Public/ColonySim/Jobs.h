@@ -104,6 +104,14 @@ struct Worker {
     std::vector<AvoidTarget> avoid;  // oldest first, at most JobSystem::kMaxAvoid
 };
 
+// A town's pawn that takes real jobs (docs/design/town-ai.md "Real jobs"): it works, eats, sleeps and hauls only
+// inside its town's rectangle, and uses only what lies there or what its own town owns. Put back from the town brain
+// when a save loads (not saved).
+struct TownWorker {
+    uint32_t town = 0;
+    CellRect rect;
+};
+
 // A player's "work here" order (right click on work with a colonist selected; docs/design/jobs.md "Work here"): the
 // pawn drops what it was doing and keeps at that one kind of work around `anchor` (12 m, or the whole growing zone
 // clicked) whatever its Work tab says, until none is left; only needs (food, sleep) and emergencies come first.
@@ -620,6 +628,12 @@ public:
     // How fast a pawn builds and takes down: its Construction skill's speed times its Manipulation.
     float constructionSpeed(Entity pawn, const char* skillName = "Construction") const;
     bool avoiding(Entity pawn, const JobTarget& target) const;
+    // The towns on this map (docs/design/town-ai.md): the colony's pawns leave everything inside them alone (a town
+    // at war with the colony is left out, so it can be looted). A town's own workers stay inside their town.
+    void setTownAreas(std::vector<CellRect> areas) { townAreas_ = std::move(areas); }
+    // True if `cell` is off limits to the pawn because of the towns: inside a town for the colony's pawns, outside its
+    // own town for a town's worker.
+    bool townBlocks(Entity pawn, CellPos cell) const;
     bool canReach(CellPos from, CellPos to) const;
 
     // Gathering (GatherJobs.cpp, docs/design/mining.md). Whether a pawn can use its hands for
@@ -721,6 +735,8 @@ public:
     int stackLimit(DefId def) const;
 
 private:
+    std::vector<CellRect> townAreas_;  // setTownAreas
+
     // Repeat starts the job's steps again from the first (DoBill: another ingredient to fetch).
     enum class StepResult : uint8_t { Running, Next, Failed, Repeat };
     enum class JobEnd : uint8_t { Done, Failed, Interrupted };

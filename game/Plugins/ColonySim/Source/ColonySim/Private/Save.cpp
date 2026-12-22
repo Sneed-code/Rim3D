@@ -21,7 +21,9 @@
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/Drugs.h"
@@ -38,6 +40,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Squads.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
@@ -87,6 +90,7 @@
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Patch.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
@@ -694,6 +698,7 @@ struct SaveData {
     std::vector<uint32_t> freeIds;
     std::vector<SaveEntity> entities;  // live things, in id order
     PathSavedState paths;              // the path queue (format 2 on)
+    DangerSavedState danger;           // section "danger"
     uint32_t nextZoneId = 1;           // format 4 on
     std::vector<SaveZone> zones;
     SavePlants plants;                 // format 10 on
@@ -729,6 +734,8 @@ struct SaveData {
     int wildAnimals = 0;               // section "animals": SimSettings::wildAnimals
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
+    CommanderState commander;          // section "commander" (docs/design/commander.md)
+    SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
     BreedingStats breeding;            // section "breeding": the counters (N4)
@@ -782,6 +789,7 @@ struct SaveData {
     bool hasWeather = false;           // the file has the weather section; older saves start it fresh
     SaveWeather weather;
     TradeState trade;                  // section "trade" (C23)
+    std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
     NarratorState narrator;
     bool hasDisasters = false;         // section "disasters" (T3); older saves have none on
@@ -793,6 +801,8 @@ struct SaveData {
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     SiteState sites;                   // section "sites": places to explore (docs/design/explore-sites.md)
+    AssaultState assault;              // section "assault" (assault.md)
+    std::vector<int> razedTiles;
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1600,7 +1610,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 
 template <typename Type>
 inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
-                                            std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> ||
+                                            std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
@@ -1609,6 +1619,8 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
+                                             std::is_same_v<Type, SquadCommand> ||
+                                             std::is_same_v<Type, CommanderCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1642,6 +1654,10 @@ void saveTradeCommand(Ar& ar, Type& c) {
         auto* goodwill = &c;
         ar.text("faction", goodwill->faction);
         ar.value("delta", goodwill->delta);
+    } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.text("faction", c.faction);
     } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         ar.value("building", c.building);
         ar.text("ore", c.ore);
@@ -1689,6 +1705,27 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("building", c.building);
         ar.text("action", c.action);
         ar.value("pawn", c.pawn);
+    } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
+        ar.value("action", c.action);
+        ar.list("pawns", c.pawns, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.group("cell", [&] { saveCell(ar, c.cell); });
+        ar.text("style", c.style);
+        ar.value("side", c.side);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(CommanderAction::RaidsOff), "the save file has a bad commander command");
+    } else if constexpr (std::is_same_v<Type, SquadCommand>) {
+        ar.value("action", c.action);
+        ar.list("pawns", c.pawns, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.value("goal", c.goal);
+        ar.group("cell", [&] { saveCell(ar, c.cell); });
+        ar.value("hasFacing", c.hasFacing);
+        ar.group("facing", [&] { saveCell(ar, c.facing); });
+        ar.value("radius", c.radius);
+        ar.value("guard", c.guard);
+        ar.value("formation", c.formation);
+        ar.value("spacing", c.spacing);
+        ar.value("group", c.group);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(SquadAction::SetGroup) && c.goal <= 5 && c.formation <= 4,
+                   "the save file has a bad squad command");
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("bed", c.bed);
@@ -3477,6 +3514,9 @@ void savePaths(Ar& ar, PathSavedState& p) {
         ar.group("goal", [&] { saveCell(ar, r.goal); });
         ar.value("askedAt", r.askedAt);
         ar.list("path", r.path, [&](CellPos& c) { saveCell(ar, c); });
+        if (ar.sectionVersion() >= 3) {  // danger-aware paths (docs/design/danger-paths.md); 2 is PR 650's `vaults`
+            ar.value("avoid", r.avoid);
+        }
     });
     ar.list("freeSlots", p.freeSlots, [&](uint32_t& slot) { ar.value(nullptr, slot); });
     ar.list("queue", p.queue, [&](uint32_t& slot) { ar.value(nullptr, slot); });
@@ -4064,6 +4104,93 @@ void saveRaids(Ar& ar, RaidState& r) {
 }
 
 template <typename Ar>
+void saveSquads(Ar& ar, SquadLayerState& s) {
+    static const char* const kSaveSquadGroupKeys[] = {"group0", "group1", "group2", "group3", "group4",
+                                                     "group5", "group6", "group7", "group8", "group9"};
+    ar.value("enabled", s.enabled);
+    ar.value("nextId", s.nextId);
+    ar.list("squads", s.squads, [&](CommandSquad& q) {
+        ar.value("id", q.id);
+        ar.value("side", q.side);
+        ar.list("members", q.members, [&](Entity& m) { ar.value(nullptr, m); });
+        ar.value("started", q.started);
+        ar.value("goal", q.goal);
+        ar.value("formation", q.formation);
+        ar.require(static_cast<int>(q.goal) < kSquadGoalCount && static_cast<int>(q.formation) < kFormationCount,
+                   "the save file has a bad squad goal or formation");
+        ar.value("spacing", q.spacing);
+        ar.group("target", [&] { saveCell(ar, q.target); });
+        ar.value("radius", q.radius);
+        ar.value("guard", q.guard);
+        ar.value("faceX", q.faceX);
+        ar.value("faceY", q.faceY);
+        ar.value("centreX", q.centreX);
+        ar.value("centreY", q.centreY);
+        ar.value("level", q.level);
+        ar.value("rallyX", q.rallyX);
+        ar.value("rallyY", q.rallyY);
+        ar.value("mood", q.mood);
+        ar.require(static_cast<int>(q.mood) <= static_cast<int>(SquadMood::FallingBack), "the save file has a bad squad mood");
+        ar.value("moodSince", q.moodSince);
+        ar.value("engaged", q.engaged);
+        ar.value("lastContact", q.lastContact);
+        ar.value("enemies", q.enemies);
+        ar.value("able", q.able);
+        ar.value("nextThink", q.nextThink);
+        ar.list("slots", q.slots, [&](CellPos& c) { saveCell(ar, c); });
+        if (ar.sectionVersion() >= 2) {
+            ar.value("army", q.army);
+            ar.value("against", q.against);
+        }
+    });
+    for (size_t i = 1; i < s.groups.size(); ++i) {
+        ar.list(kSaveSquadGroupKeys[i], s.groups[i], [&](Entity& e) { ar.value(nullptr, e); });
+    }
+}
+
+template <typename Ar>
+void saveCommander(Ar& ar, CommanderState& s) {
+    ar.value("nextId", s.nextId);
+    ar.value("raidsOn", s.raidsOn);
+    ar.list("without", s.without, [&](FactionId& f) { ar.value(nullptr, f); });
+    ar.list("armies", s.armies, [&](Army& a) {
+        ar.value("id", a.id);
+        ar.value("side", a.side);
+        ar.value("raid", a.raid);
+        ar.value("stance", a.stance);
+        ar.value("phase", a.phase);
+        ar.require(static_cast<int>(a.stance) <= static_cast<int>(ArmyStance::Defend) && static_cast<int>(a.phase) <= static_cast<int>(ArmyPhase::Withdraw),
+                   "the save file has a bad army");
+        ar.text("style", a.style);
+        ar.list("members", a.members, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.value("started", a.started);
+        ar.group("objective", [&] { saveCell(ar, a.objective); });
+        ar.value("frontX", a.frontX);
+        ar.value("frontY", a.frontY);
+        ar.value("rallyX", a.rallyX);
+        ar.value("rallyY", a.rallyY);
+        ar.value("phaseSince", a.phaseSince);
+        ar.value("contactAt", a.contactAt);
+        ar.value("lastContact", a.lastContact);
+        ar.value("lastSent", a.lastSent);
+        ar.value("probed", a.probed);
+        ar.value("beaten", a.beaten);
+        ar.value("nextThink", a.nextThink);
+        ar.list("groups", a.groups, [&](ArmyGroup& g) {
+            ar.value("squad", g.squad);
+            ar.value("job", g.job);
+            ar.value("task", g.task);
+            ar.require(static_cast<int>(g.job) < kArmyJobCount && static_cast<int>(g.task) < kArmyTaskCount, "the save file has a bad army group");
+            ar.value("taskSince", g.taskSince);
+            ar.value("bearing", g.bearing);
+            ar.value("at", g.at);
+            ar.value("helps", g.helps);
+            ar.group("cell", [&] { saveCell(ar, g.cell); });
+        });
+    });
+}
+
+template <typename Ar>
 void saveTrade(Ar& ar, TradeState& t) {
     ar.value("nextVisit", t.nextVisit);
     ar.value("lastDrift", t.lastDrift);
@@ -4375,7 +4502,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("looks", 4, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
-    ar.section("paths", 1, [&] { savePaths(ar, d.paths); });
+    ar.section("paths", 3, [&] { savePaths(ar, d.paths); });
     ar.section("zones", 1, [&] {
         ar.value("nextZoneId", d.nextZoneId);
         ar.list("zones", d.zones, [&](SaveZone& z) { saveZone(ar, z); });
@@ -4898,6 +5025,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Guard), "the save file has a bad visitor role");
         });
     });
+    if (Ar::kReading || !d.towns.empty()) {
+        ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
+    }
     ar.section("quests", 3, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
@@ -5440,6 +5570,67 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("pulseLeft", w.pulseLeft);
             ar.value("hackLeft", w.hackLeft);
         });
+    });
+    ar.section("squads", 2, [&] {  // the RTS command layer (docs/design/squads.md)
+        saveSquads(ar, d.squads);
+    });
+    ar.section("commander", 1, [&] {  // armies under a commander (docs/design/commander.md)
+        saveCommander(ar, d.commander);
+    });
+    ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)
+        ar.value("changes", d.danger.changes);
+        ar.list("maps", d.danger.maps, [&](DangerSavedMap& m) {
+            ar.value("faction", m.faction);
+            ar.list("blocks", m.blocks, [&](uint32_t& b) { ar.value(nullptr, b); });
+            ar.list("values", m.values, [&](uint8_t& v) {
+                uint32_t wide = v;
+                ar.value(nullptr, wide);
+                ar.require(wide <= 255, "the save file has a bad danger value");
+                v = static_cast<uint8_t>(wide);
+            });
+        });
+    });
+    ar.section("assault", 1, [&] {  // the colony attacking a settlement (docs/design/assault.md)
+        AssaultState& a = d.assault;
+        ar.value("phase", a.phase);
+        ar.require(static_cast<int>(a.phase) <= static_cast<int>(AssaultPhase::Withdrawn), "the save file has a bad assault");
+        ar.text("faction", a.faction);
+        ar.value("visit", a.visit);
+        ar.group("centre", [&] { saveCell(ar, a.centre); });
+        ar.value("radius", a.radius);
+        ar.value("startedAt", a.startedAt);
+        ar.value("endedAt", a.endedAt);
+        ar.value("nextThink", a.nextThink);
+        ar.value("line", a.line);
+        ar.require(a.line >= 0 && a.line < kAssaultLines, "the save file has a bad assault line");
+        ar.value("defendersAtStart", a.defendersAtStart);
+        ar.value("lineStrength", a.lineStrength);
+        ar.value("routed", a.routed);
+        ar.value("attackEdge", a.attackEdge);
+        ar.value("reinforcementsCalled", a.reinforcementsCalled);
+        const auto point = [&](AssaultHoldPoint& p) {
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.value("line", p.line);
+            ar.require(p.line < kAssaultLines, "the save file has a bad hold point");
+        };
+        ar.list("points", a.points, point);
+        ar.list("extraPoints", a.extraPoints, point);
+        ar.list("extraDefenders", a.extraDefenders, [&](Entity& p) { ar.value(nullptr, p); });
+        ar.list("posts", a.posts, [&](AssaultPost& p) {
+            ar.value("pawn", p.pawn);
+            ar.value("point", p.point);
+            ar.require(p.point >= -1 && p.point < static_cast<int>(a.points.size()), "the save file has a bad assault post");
+        });
+        ar.list("coming", a.coming, [&](AssaultArrival& c) {
+            ar.text("faction", c.faction);
+            ar.value("points", c.points);
+            ar.value("at", c.at);
+            ar.value("edge", c.edge);
+            ar.value("ally", c.ally);
+        });
+        ar.list("squads", a.squads, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.list("alliesCalled", a.alliesCalled, [&](std::string& f) { ar.text(nullptr, f); });
+        ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
     });
     // New sections go here, at the end.
 }
@@ -7116,6 +7307,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
+    d.towns = sim.towns_ ? sim.towns_->saveText() : std::string();
     d.calendarAcc = sim.calendarAcc_;
     d.rngState = sim.rng_.state();
     d.rngIncrement = sim.rng_.increment();
@@ -7152,6 +7344,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.entities.push_back(std::move(out));
     }
     d.paths = sim.pathfinder_.saveState();
+    d.danger = sim.dangerMaps_.saveState();
     d.nextZoneId = sim.zones_->nextId();
     for (const StockpileZone& zone : sim.zones_->stockpiles()) {
         SaveZone z;
@@ -7316,6 +7509,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.deep.portions = deep.portions;
     }
     d.raids = sim.raids_->state();
+    d.squads = sim.squads_->state();
+    d.commander = sim.commander_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();
     d.spoilageState = sim.spoilage_->state();
@@ -7327,6 +7522,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
+    d.assault = sim.assault_;
+    d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
         const auto nameOf = [&](DefId def) { return def.valid() ? sim.defs_->get(def).defName() : std::string(); };
@@ -7563,6 +7760,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
     }
+    // Before the path queue: a half-done search that pays for danger is redone on the saved maps.
+    if (!sim.dangerMaps_.loadState(d.danger, error)) {
+        return false;
+    }
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
     }
@@ -7650,9 +7851,17 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.raids_->restore(std::move(d.raids), error)) {
         return false;
     }
+    if (!sim.squads_->restore(std::move(d.squads), error)) {
+        return false;
+    }
+    if (!sim.commander_->restore(std::move(d.commander), error)) {
+        return false;
+    }
     for (const Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
-            if (!reg.valid(m) || !reg.all_of<Visitor>(m)) {
+            // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
+            const bool fighting = visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Defending;
+            if (!reg.valid(m) || (!fighting && !reg.all_of<Visitor>(m))) {
                 error = "the save has a visit with a pawn that isn't there";
                 return false;
             }
@@ -7695,6 +7904,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.sites_->restore(std::move(d.sites), error)) {
         return false;
     }
+    sim.assault_ = std::move(d.assault);
+    std::sort(d.razedTiles.begin(), d.razedTiles.end());
+    sim.razedTiles_ = std::move(d.razedTiles);
     sim.apparel_->restoreOutfits(std::move(d.outfits), d.nextOutfitId);
     if (d.hasWeather) {
         WeatherState state;
@@ -7779,6 +7991,22 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
     sim.disasters_->applyConditions();
+    sim.towns_.reset();
+    if (!d.towns.empty()) {
+        auto brain = std::make_unique<TownBrain>(sim.defs_);
+        std::string townError;
+        if (brain->loadText(d.towns, townError)) {
+            entt::registry& townReg = sim.things_->registry();
+            for (const auto& [bits, townId] : brain->owned()) {
+                const Entity owned = static_cast<Entity>(static_cast<std::underlying_type_t<Entity>>(bits));
+                if (townReg.valid(owned)) {
+                    townReg.emplace_or_replace<TownOwned>(owned, TownOwned{townId});
+                }
+            }
+            sim.towns_ = std::move(brain);
+            sim.townsAfterLoad();
+        }
+    }
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);
     sim.rng_.restore(d.rngState, d.rngIncrement);
     sim.stockpileCell_ = d.stockpile;

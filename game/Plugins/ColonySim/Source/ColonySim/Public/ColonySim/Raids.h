@@ -15,6 +15,7 @@ namespace colony {
 
 class ArtillerySystem;
 class CombatSystem;
+class CommanderSystem;
 class Construction;
 class DefDatabase;
 class FuelSystem;
@@ -305,6 +306,10 @@ public:
         artillery_ = artillery;
         fuel_ = fuel;
     }
+    // Big raids fight under a commander (Commander.h), which gives their pawns their orders (null: none do).
+    void setCommander(CommanderSystem* commander) { commander_ = commander; }
+    // The raid pulls out: it gives up at its next look, whatever time it had left.
+    void withdraw(uint32_t squad);
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
@@ -489,6 +494,7 @@ private:
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;
     std::vector<std::pair<Entity, Entity>> underFire_;  // (colonist, attacker) hurt this step; emptied by takeFire
+    CommanderSystem* commander_ = nullptr;
     Construction* construction_ = nullptr;
     ArtillerySystem* artillery_ = nullptr;
     FuelSystem* fuel_ = nullptr;

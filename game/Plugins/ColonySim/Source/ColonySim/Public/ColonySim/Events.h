@@ -238,6 +238,16 @@ enum class EventType : uint8_t {
     SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
     // Quests that use the world (docs/design/world-quests.md).
     QuestChoice,     // the quest `count` waits for an answer: `def` its Quests def, `message` its title
+    // The colony attacking a settlement (docs/design/assault.md). On the settlement's map, and passed on to the colony's
+    // events: `amount` the settlement's world tile, `cell` its middle.
+    AssaultStarted,   // the colony's people attack it: `count` its able defenders, `message` the defenders' Factions defName
+    AssaultLineFell,  // the defenders fall back: `count` the line they hold now (1 inner ring, 2 keep, 3 routed), `message`
+                      // "thinned" (too many down), "breached" (attackers inside in strength) or "routed" (the rest run)
+    AssaultArrived,   // a group walked in: `count` its pawns, `message` "reinforcements: <faction>" or "allies: <faction>"
+    AssaultEnded,     // `message` the outcome: "taken" (razed on the world map), "repelled" or "withdrawn"; `count` the
+                      // defenders it started with
+    ArmyOrder,        // a commander (docs/design/commander.md) gave its army an order: `squad` its raid (0 for none), `message` the
+                      // order in plain words ("sending in reserves"), `count` its fighters on their feet, `cell` where
 };
 
 // What stopped a projectile (ProjectileHit).

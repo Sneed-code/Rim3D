@@ -648,6 +648,16 @@ struct GiftCommand {
     int map = -1;  // as TradeCommand's: the tile of the other map the visit is on, or -1
 };
 
+// The colony attacking a settlement (docs/design/assault.md), on the other map of tile `map`: "attack" makes a
+// settlement at peace with the colony an enemy (its faction's goodwill falls to the hostile line); "allies" asks the allied
+// `faction` for military aid while the assault is on (it costs goodwill; a group walks in an hour later and fights on the
+// colony's side). A hostile settlement is attacked as soon as the colony's people stand on its map: no command needed.
+struct AssaultCommand {
+    int map = -1;
+    std::string action;
+    std::string faction;
+};
+
 // Dev command: changes a faction's goodwill by `delta` (within -100 to 100).
 struct AdjustGoodwillCommand {
     std::string faction;
@@ -1509,6 +1519,38 @@ struct ClaimPlaceCommand {
 struct QuestTuningCommand {
     std::vector<QuestTune> set;
 };
+// The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
+// every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
+// `facing` when `hasFacing`, its area is `radius` metres, 0 for the rules'; Guard needs `guard`); the player's pawns are
+// drafted. Formation: their squads take `formation` and `spacing` (0 for the rules'). Disband: they leave their squads.
+// SetGroup: control group `group` (1 to 9) is bound to `pawns` (empty clears it).
+enum class SquadAction : uint8_t { Enable, Disable, Order, Formation, Disband, SetGroup };
+struct SquadCommand {
+    SquadAction action = SquadAction::Order;
+    std::vector<Entity> pawns;
+    uint8_t goal = 2;       // a SquadGoal: 0 None, 1 Move, 2 AttackMove, 3 Hold, 4 Guard, 5 FallBack
+    CellPos cell;
+    bool hasFacing = false;
+    CellPos facing;
+    float radius = 0.0f;
+    Entity guard = kNoEntity;
+    uint8_t formation = 0;  // a Formation: 0 Loose, 1 Line, 2 Column, 3 Wedge, 4 Box
+    float spacing = 0.0f;
+    int group = 0;
+};
+
+// A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
+// splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
+// way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
+// raids get a commander or don't, all of them or those of `side`.
+enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff };
+struct CommanderCommand {
+    CommanderAction action = CommanderAction::Attack;
+    std::vector<Entity> pawns;
+    CellPos cell;
+    std::string style;
+    uint32_t side = 0;
+};
 
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
@@ -1537,7 +1579,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
                              ShipCommand, QuestCommand, AddOperationCommand, RemoveOperationCommand,
                              TakeDrugCommand, SetDrugPolicyCommand, SetDrugPolicyEntryCommand, StartVisitCommand,
-                             TradeCommand, AdjustGoodwillCommand, GiftCommand, ClimbCommand, AttuneCommand,
+                             TradeCommand, AdjustGoodwillCommand, GiftCommand, AssaultCommand, ClimbCommand, AttuneCommand,
                              LearnPowerCommand, CastPowerCommand, SetThermostatCommand, RepairGearCommand,
                              FitUpgradeCommand, CreateAreaCommand, PaintAreaCommand, DeleteAreaCommand,
                              AssignAreaCommand, SkipNightCommand, FastTravelCommand, CancelSkipCommand, CaravanCommand, RerollColonistCommand,
@@ -1554,7 +1596,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
-                             ClaimPlaceCommand, QuestTuningCommand>;
+                             ClaimPlaceCommand, QuestTuningCommand,
+                             SquadCommand, CommanderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

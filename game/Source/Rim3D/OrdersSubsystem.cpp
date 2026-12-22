@@ -967,6 +967,10 @@ bool UOrdersSubsystem::HandleSlateKey(const FKey& Key, bool bCtrl)
 	{
 		return false;  // typing a name (a blueprint, a search): the keys are the text box's
 	}
+	if (HandleSquadKey(Key, bCtrl))
+	{
+		return true;  // control groups, or dropping an armed squad goal (OrdersSquads.cpp)
+	}
 	if (Key == EKeys::Escape)
 	{
 		// An open right-click menu first, as the camera pawn does; then the menus all at once.
@@ -1229,7 +1233,7 @@ bool UOrdersSubsystem::HandleSlateLeftButton(bool bPressed, const FVector2D& Scr
 	if (bPressed)
 	{
 		FVector2D Pixel;
-		if (CVarOrdersClickFirst.GetValueOnGameThread() == 0 || Tool == EOrderTool::None || !IsOverseerActive() || bMouseOverUi || !ScreenToViewport(ScreenSpace, Pixel))
+		if (CVarOrdersClickFirst.GetValueOnGameThread() == 0 || (Tool == EOrderTool::None && SquadPick == EOrdersSquadPick::None) || !IsOverseerActive() || bMouseOverUi || !ScreenToViewport(ScreenSpace, Pixel))
 		{
 			return false;
 		}
@@ -1311,6 +1315,10 @@ FSimPick UOrdersSubsystem::PickGroundAt(const FVector2D& Screen) const
 
 bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 {
+	if (SquadPick != EOrdersSquadPick::None && Tool == EOrderTool::None && IsOverseerActive() && HandleSquadPick(Screen))
+	{
+		return true;  // a squad goal armed in the squad panel (OrdersSquads.cpp)
+	}
 	if (Tool == EOrderTool::None || !IsOverseerActive())
 	{
 		UE_LOG(LogOrders, Verbose, TEXT("Left press at (%.0f, %.0f): no tool in hand (tool %s, overseer %s)"), Screen.X, Screen.Y,
@@ -1377,6 +1385,12 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	if (Tool != EOrderTool::None || bDragging)
 	{
 		CancelTool();
+		return true;
+	}
+	if (SquadPick != EOrdersSquadPick::None)
+	{
+		SquadPick = EOrdersSquadPick::None;
+		Say(TEXT("Squad order dropped"));
 		return true;
 	}
 	USimSubsystem* Bridge = GetBridge();
@@ -2691,6 +2705,22 @@ bool UOrdersSubsystem::OrderMoveSelected(colony::CellPos Cell)
 	{
 		return false;
 	}
+	// Squad command on (OrdersSquads.cpp): the drafted ones march there as one squad in formation, however many.
+	if (Bridge && IsSquadCommandOn(*Bridge))
+	{
+		colony::SquadCommand Command;
+		Command.action = colony::SquadAction::Order;
+		Command.goal = static_cast<uint8_t>(colony::SquadGoal::Move);
+		Command.cell = Cell;
+		Command.formation = static_cast<uint8_t>(SquadFormation);
+		for (const colony::Entity Pawn : Drafted)
+		{
+			Command.pawns.push_back(Pawn);
+		}
+		Submit(Command);
+		FlushIfPaused();
+		return true;
+	}
 	// Several go to cells side by side round the one clicked (the first on it), so they don't all stand in one spot.
 	static const int32 OrdSpread[][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2},
 		{2, 1}, {-2, -1}, {1, 2}, {-1, -2}, {2, -1}, {-2, 1}, {1, -2}, {-1, 2}, {2, 2}, {-2, -2}, {2, -2}, {-2, 2}};
@@ -2931,6 +2961,7 @@ void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 		Alarm();
 	}
 	ColonyHud::Tip(bAnyUndrafted ? TEXT("Draft every colonist") : TEXT("Send every colonist back to work"));
+	DrawSquadToggle(Bridge);
 }
 
 void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
@@ -4061,6 +4092,7 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 	// The picked zone's settings, above the Build menu (or the bar).
 	DrawZonePanel(Bridge, Scale);
+	DrawSquadPanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
 	DrawWallCounts(Bridge);
 	DrawCoolerArrows(Bridge);

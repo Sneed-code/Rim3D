@@ -146,6 +146,42 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["set"] = questTuningText(tuning->set);
         return j;
     }
+    if (const auto* assault = std::get_if<AssaultCommand>(&logged.command)) {
+        j["map"] = assault->map;
+        j["action"] = assault->action;
+        j["faction"] = assault->faction;
+        return j;
+    }
+    if (const auto* army = std::get_if<CommanderCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(army->action);
+        ReplayOrderedJson pawns = ReplayOrderedJson::array();
+        for (const Entity e : army->pawns) {
+            pawns.push_back(entt::to_integral(e));
+        }
+        j["pawns"] = pawns;
+        j["cell"] = {army->cell.x, army->cell.y, army->cell.level};
+        j["style"] = army->style;
+        j["side"] = army->side;
+        return j;
+    }
+    if (const auto* squad = std::get_if<SquadCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(squad->action);
+        ReplayOrderedJson pawns = ReplayOrderedJson::array();
+        for (const Entity e : squad->pawns) {
+            pawns.push_back(entt::to_integral(e));
+        }
+        j["pawns"] = pawns;
+        j["goal"] = squad->goal;
+        j["cell"] = {squad->cell.x, squad->cell.y, squad->cell.level};
+        j["hasFacing"] = squad->hasFacing;
+        j["facing"] = {squad->facing.x, squad->facing.y, squad->facing.level};
+        j["radius"] = squad->radius;
+        j["guard"] = entt::to_integral(squad->guard);
+        j["formation"] = squad->formation;
+        j["spacing"] = squad->spacing;
+        j["group"] = squad->group;
+        return j;
+    }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&logged.command)) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         return j;
@@ -852,6 +888,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
                                           std::is_same_v<Type, QuestTuningCommand> ||
+                                          std::is_same_v<Type, SquadCommand> ||
+                                          std::is_same_v<Type, CommanderCommand> ||
+                                          std::is_same_v<Type, AssaultCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2731,6 +2770,62 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
             if (!questTuningRead(set, c.set, why)) {
                 return r.fail(where + ": " + why);
+            }
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Commander") {
+            CommanderCommand c;
+            int action = 0;
+            const auto cell = j.find("cell");
+            if (!r.integer(j, "action", action, where) || !r.entities(j, "pawns", c.pawns, where) || !r.text(j, "style", c.style, where) ||
+                !r.integer(j, "side", c.side, where)) {
+                return false;
+            }
+            if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() || !(*cell)[1].is_number_integer() ||
+                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::RaidsOff)) {
+                return r.fail(where + " has a bad commander action or cell");
+            }
+            c.action = static_cast<CommanderAction>(action);
+            c.cell = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Squad") {
+            SquadCommand c;
+            int action = 0;
+            int goal = 0;
+            int formation = 0;
+            uint32_t guard = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.entities(j, "pawns", c.pawns, where) || !r.integer(j, "goal", goal, where) ||
+                !r.flag(j, "hasFacing", c.hasFacing, where) || !r.number(j, "radius", c.radius, where) ||
+                !r.integer(j, "guard", guard, where) || !r.integer(j, "formation", formation, where) ||
+                !r.number(j, "spacing", c.spacing, where) || !r.integer(j, "group", c.group, where)) {
+                return false;
+            }
+            for (const auto& [key, cellOut] : {std::pair<const char*, CellPos*>{"cell", &c.cell}, std::pair<const char*, CellPos*>{"facing", &c.facing}}) {
+                const auto cell = j.find(key);
+                if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() ||
+                    !(*cell)[1].is_number_integer() || !(*cell)[2].is_number_integer()) {
+                    return r.fail(where + "." + key + " must be [x, y, level]");
+                }
+                *cellOut = CellPos{(*cell)[0].get<int>(), (*cell)[1].get<int>(), (*cell)[2].get<int>()};
+            }
+            if (action < 0 || action > static_cast<int>(SquadAction::SetGroup) || goal < 0 || goal > 5 || formation < 0 || formation > 4) {
+                return r.fail(where + " has a bad squad action, goal or formation");
+            }
+            c.action = static_cast<SquadAction>(action);
+            c.goal = static_cast<uint8_t>(goal);
+            c.formation = static_cast<uint8_t>(formation);
+            c.guard = static_cast<Entity>(guard);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Assault") {
+            AssaultCommand c;
+            if (!r.integer(j, "map", c.map, where) || !r.text(j, "action", c.action, where) ||
+                (j.contains("faction") && !r.text(j, "faction", c.faction, where))) {
+                return false;
             }
             out.command = std::move(c);
             return true;

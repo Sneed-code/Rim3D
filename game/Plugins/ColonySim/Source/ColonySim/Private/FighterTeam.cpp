@@ -94,7 +94,7 @@ void FighterSystem::suppressionStep() {
         if (shot.age <= 0 || !reg.valid(shot.launcher)) {
             continue;
         }
-        const FactionId side = factionOf(shot.launcher);
+        const FactionId side = sideOf(shot.launcher);
         for (const PawnInfo& p : pawns_) {
             if (!p.fighter || !p.able || p.faction == side || p.level != shot.level) {
                 continue;
@@ -205,8 +205,9 @@ void FighterSystem::chooseRole(Entity pawn, Fighter& f, const PawnInfo& self, co
         role = TeamRole::Push;
     } else if (f.fallingBack) {
         role = TeamRole::FallBack;
-    } else if (target != nullptr && target->able && f.forcedTarget != target->pawn && !f.moveOrdered) {
-        // (The player's own move or attack order wins: such a fighter holds where it was told, as before.)
+    } else if (target != nullptr && target->able && f.forcedTarget != target->pawn && (!f.moveOrdered || f.advances)) {
+        // (The player's own move or attack order wins: such a fighter holds where it was told, as before. A squad told to
+        // attack-move is the exception, its order is to fight: its members suppress, flank and push like anyone.)
         const bool keepsHead = now() < f.suppressedUntil;
         // Push: the bold nearly always, the timid now and then; pinned down, less.
         const float pushChance = 0.3f + 0.65f * bold - (keepsHead ? 0.3f : 0.0f);
@@ -327,7 +328,7 @@ void FighterSystem::noteLosses(const std::vector<Event>& events, size_t from) {
             continue;
         }
         const Position pos = reg.get<Position>(lost);
-        const FactionId side = factionOf(lost);
+        const FactionId side = sideOf(lost);
         // The nearest friend calls it ("man down"); the enemy that was shooting at it nearest calls "enemy down".
         Entity friendCaller = kNoEntity;
         float friendBest = 0.0f;
@@ -345,7 +346,7 @@ void FighterSystem::noteLosses(const std::vector<Event>& events, size_t from) {
             if (d > rules_.allyRadius) {
                 continue;
             }
-            if (factionOf(e) == side) {
+            if (sideOf(e) == side) {
                 // Friends near it are shaken; ones it went down with lately count together.
                 if (now() - f.allyDownAt > rules_.allyDownSteps) {
                     f.alliesDown = 0;

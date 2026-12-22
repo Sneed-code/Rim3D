@@ -42,6 +42,8 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Squads.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
@@ -75,6 +77,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Genes.h"
@@ -306,6 +309,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     if (!settings_.world.visit) {
         sites_->placeOwn();  // after the landing and what the story put down; a visited tile's come with makeOtherMap
     }
+    if (!settings_.town.empty()) {
+        startDebugTown();  // SimTowns.cpp: the Debug page's town scene
+    }
     animals_->populate(settings_.wildAnimals);  // after the colonists, so no herd starts on top of them
     rooms_->noteBedOwners();
     rooms_->update();
@@ -326,6 +332,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
                          site_ ? site_->hilliness : Hilliness::Flat)),
       pathfinder_(map_),
+      dangerMaps_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
       plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_)),
@@ -386,6 +393,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // RimWorld's tree path cost is in ticks on top of the 13 a step takes a pawn of 4.6 cells a second (60 ticks a
     // second): 42 makes a tree cell cost about 3.2 m more (docs/design/structure-damage.md "Trees in the way").
     pathfinder_.setTreeCost(static_cast<float>(plants_->treePathCostTicks() * 4.6 / 60.0 * defs_->tuning("treePathCost")));
+    // Danger-aware paths (docs/design/danger-paths.md): RimWorld's 8 ticks a point of avoid grid over the 13 of a step.
+    pathfinder_.setDanger(&dangerMaps_);
+    pathfinder_.setDangerCost(static_cast<float>(Pathfinder::kDefaultDangerCost * defs_->tuning("dangerPathCost")));
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
@@ -470,12 +480,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
-    combat_->setBodySize([this](Entity pawn) {
+    // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
+    // a tenth of a big fight's cost).
+    combat_->setBodySize([this, sizes = std::vector<float>()](Entity pawn) mutable {
         const float animal = animals_->bodySize(pawn);
         if (animal > 0.0f) {
             return animal;
         }
-        return static_cast<float>(defs_->get(things_->registry().get<Thing>(pawn).def).number("race.baseBodySize", 1.0));
+        const DefId def = things_->registry().get<Thing>(pawn).def;
+        if (def.value >= sizes.size()) {
+            sizes.resize(static_cast<size_t>(def.value) + 1, -1.0f);
+        }
+        float& size = sizes[def.value];
+        if (size < 0.0f) {
+            size = static_cast<float>(defs_->get(def).number("race.baseBodySize", 1.0));
+        }
+        return size;
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
@@ -615,6 +635,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
     mood_->setWealth([this] { return raids_->colonyWealth(1.0f); });
     raids_->setEventLog(&events_);
+    squads_ = std::make_unique<SquadSystem>(*things_, map_, *fighters_, *health_, *defs_, time_);
+    commander_ = std::make_unique<CommanderSystem>(*things_, map_, *fighters_, *health_, *squads_, *raids_, *defs_, time_, settings.seed);
+    commander_->setEventLog(&events_);
+    raids_->setCommander(commander_.get());
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
@@ -666,7 +690,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (const Animal* animal = reg.try_get<Animal>(pawn)) {
             return animal->temper != AnimalTemper::Calm && faction == kPlayerFaction;
         }
-        return fighters_->factionOf(pawn) != static_cast<FactionId>(faction);
+        const FactionId flown = static_cast<FactionId>(faction);
+        return fighters_->sideOf(pawn) != (fighters_->alliedWithPlayer(flown) ? kPlayerFaction : flown);
     });
     aircraft_->setCanRide([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
@@ -937,7 +962,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (reg.any_of<Visitor, Prisoner>(other)) {
             return false;
         }
-        return fighters_->factionOf(other) != fighters_->factionOf(pawn);
+        return fighters_->sideOf(other) != fighters_->sideOf(pawn);
     });
     // The player's swing without a lock is steered at anyone not on its side (sneed 2026-11-20: "a non-friendly, even
     // neutral"): another faction, a visitor, a wild animal; not its own side, tame animals or prisoners.
@@ -947,9 +972,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             return false;
         }
         if (const Animal* animal = reg.try_get<Animal>(other)) {
-            return animal->wild || fighters_->factionOf(other) != fighters_->factionOf(pawn);
+            return animal->wild || fighters_->sideOf(other) != fighters_->sideOf(pawn);
         }
-        return fighters_->factionOf(other) != fighters_->factionOf(pawn);
+        return fighters_->sideOf(other) != fighters_->sideOf(pawn);
     });
     defense_ = std::make_unique<DefenseSystem>(*things_, map_, *combat_, *health_, *power_, *defs_, time_);
     defense_->setEventLog(&events_);
@@ -963,6 +988,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fire_->setRunning([this](Entity building) { return power_->running(building); });
     defense_->setOnLearn([this](Entity pawn) { fighters_->replan(pawn); });
     fighters_->setDefense(defense_.get());
+    fighters_->setDanger(&dangerMaps_);
     jobs_->setDefense(defense_.get());
     artillery_ = std::make_unique<ArtillerySystem>(*things_, map_, *combat_, *health_, *power_, *jobs_, *defs_, time_);
     artillery_->setRoofCover([this](float x, float y, int level, int& roofLevel, float& roofZ) {
@@ -1971,6 +1997,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     // Apart from the chain below: MSVC stops at 128 nested else-ifs (C1061).
+    if (const auto* assaultCmd = std::get_if<AssaultCommand>(&command)) {
+        std::string why;
+        Sim* there = otherMap(assaultCmd->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->assaultCommand(assaultCmd->action, assaultCmd->faction, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* levelEarth = std::get_if<LevelEarthCommand>(&command)) {
         const float base = std::round(static_cast<float>(levelEarth->baseCm) / 100.0f / Map::kLevelStepM) * Map::kLevelStepM;
         if (construction_->planLevelEarth(levelEarth->area, base) == 0) {
@@ -2299,6 +2335,41 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* tuning = std::get_if<QuestTuningCommand>(&command)) {
         quests_->tune(tuning->set);
+        return;
+    }
+    if (const auto* squad = std::get_if<SquadCommand>(&command)) {
+        std::string why;
+        bool ok = true;
+        const Formation formation = static_cast<Formation>(std::min<int>(squad->formation, kFormationCount - 1));
+        switch (squad->action) {
+            case SquadAction::Enable: squads_->setEnabled(true); break;
+            case SquadAction::Disable: squads_->setEnabled(false); break;
+            case SquadAction::Order:
+                ok = squads_->order(squad->pawns, static_cast<SquadGoal>(std::min<int>(squad->goal, kSquadGoalCount - 1)), squad->cell,
+                                    squad->hasFacing, squad->facing, squad->radius, squad->guard, formation, squad->spacing, why);
+                break;
+            case SquadAction::Formation: ok = squads_->setFormation(squad->pawns, formation, squad->spacing, why); break;
+            case SquadAction::Disband: squads_->disband(squad->pawns); break;
+            case SquadAction::SetGroup: ok = squads_->setGroup(squad->group, squad->pawns, why); break;
+        }
+        if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
+    if (const auto* army = std::get_if<CommanderCommand>(&command)) {
+        std::string why;
+        bool ok = true;
+        switch (army->action) {
+            case CommanderAction::Attack: ok = commander_->start(army->pawns, ArmyStance::Attack, army->cell, army->style, why); break;
+            case CommanderAction::Defend: ok = commander_->start(army->pawns, ArmyStance::Defend, army->cell, std::string(), why); break;
+            case CommanderAction::Stop: ok = commander_->stop(army->pawns, why); break;
+            case CommanderAction::RaidsOn: commander_->setRaids(true, army->side); break;
+            case CommanderAction::RaidsOff: commander_->setRaids(false, army->side); break;
+        }
+        if (!ok) {
+            commandFailed(id, why);
+        }
         return;
     }
     if (const auto* options = std::get_if<SetCombatOptionsCommand>(&command)) {
@@ -3152,6 +3223,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         }
     } else if (const auto* moveOrder = std::get_if<MoveOrderCommand>(&command)) {
+        squads_->release(moveOrder->pawn);  // ordered on its own: out of its squad
         if (!fighters_->orderMove(moveOrder->pawn, moveOrder->cell, error)) {
             commandFailed(id, error);
         }
@@ -3710,6 +3782,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             reg.remove<HaulMarked>(item);
         }
     }
+    refreshAllies();  // the player's allies fight on its side (docs/design/assault.md)
     if (calendar) {
         // after the jobs, which leave caravan members alone; before movement walks them
         { SimLap lap(profile_, "caravans"); caravans_->step(); }
@@ -3719,6 +3792,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             landPods();
         }
         { SimLap lap(profile_, "raids"); raids_->step(); }
+        stepAssault();  // a settlement's defenders under attack (docs/design/assault.md): after the raids, before the fighters
     }
     { SimLap lap(profile_, "fieldCare"); fieldCare_->step(); }
     {
@@ -3726,7 +3800,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         talents_->awardJobXp(events_, eventsBefore, gained);
         events_.insert(events_.end(), gained.begin(), gained.end());
     }
+    { SimLap lap(profile_, "commander"); commander_->step(); }  // orders the squads of the armies under a commander
+    { SimLap lap(profile_, "squads"); squads_->step(); }  // sets the squad members' places before they plan
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
+    { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
     { SimLap lap(profile_, "landing"); landing_->step(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
     { SimLap lap(profile_, "patches"); patches_->step(); }
@@ -3749,6 +3826,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             }
         }
         { SimLap lap(profile_, "trade"); trade_->step(events_); }
+        if (towns_) {
+            SimLap lap(profile_, "towns");
+            stepTowns();
+        }
         { SimLap lap(profile_, "quests"); quests_->step(); }
         { SimLap lap(profile_, "ship"); ship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
@@ -3814,7 +3895,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "suicide"); fighters_->suicideStep(events_, 0); }  // drones whose fuse ran out, or killed, go off
     { SimLap lap(profile_, "apparel"); apparel_->step(time_.seconds, rng_, events_, calendar); }
     { SimLap lap(profile_, "loot"); loot_->step(events_, 0, raids_->state(), time_.seconds); }  // raiders killed this step drop their packs
-    { SimLap lap(profile_, "pathfinder"); pathfinder_.update(settings_.pathBudget); }  // paths asked for this step are ready next step at the earliest
+    // Many fighters changing places at once get more pathfinding a step (docs/design/big-battles.md); a colony keeps its budget.
+    const bool bigBattle = things_->registry().view<const Fighter>().size() >= Pathfinder::kCrowdFighters;
+    { SimLap lap(profile_, "pathfinder"); pathfinder_.update(bigBattle ? pathfinder_.crowdBudget(settings_.pathBudget) : settings_.pathBudget); }  // paths asked for this step are ready next step at the earliest
     { SimLap lap(profile_, "rooms"); rooms_->noteBedOwners(); rooms_->update(); rooms_->settleRoofs(); }  // later rooms are roofed by pawns
     if (time_.steps % 60 == 0) {
         construction_->respawnGeysers();  // a steam geyser comes back where a geothermal plan or generator is gone
@@ -5185,6 +5268,59 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                        static_cast<uint8_t>(squad.siege.stage), squad.siege.camp});
     }
 
+    out.rtsOn = squads_->enabled();
+    out.commandSquads.clear();
+    for (const CommandSquad& s : squads_->state().squads) {
+        if (s.army != 0 && s.side != kPlayerFaction) {
+            continue;  // what another side's commander is up to is for the player to find out
+        }
+        CommandSquadView view;
+        view.id = s.id;
+        view.side = s.side;
+        view.goal = static_cast<uint8_t>(s.goal);
+        view.formation = static_cast<uint8_t>(s.formation);
+        view.mood = static_cast<uint8_t>(s.mood);
+        view.members = static_cast<int>(s.members.size());
+        view.able = s.able;
+        view.enemies = s.enemies;
+        view.target = s.target;
+        view.radius = s.radius;
+        view.guard = s.guard;
+        view.centreX = s.centreX;
+        view.centreY = s.centreY;
+        view.faceX = s.faceX;
+        view.faceY = s.faceY;
+        out.commandSquads.push_back(view);
+        for (const Entity m : s.members) {
+            const auto it = std::lower_bound(out.things.begin(), out.things.end(), m,
+                                             [](const ThingView& thing, Entity value) { return thing.id < value; });
+            if (it != out.things.end() && it->id == m) {
+                it->commandSquad = s.id;
+            }
+        }
+    }
+    out.armies.clear();
+    for (const Army& a : commander_->state().armies) {
+        if (a.side != kPlayerFaction) {
+            continue;
+        }
+        ArmyView view;
+        view.id = a.id;
+        view.stance = static_cast<uint8_t>(a.stance);
+        view.phase = static_cast<uint8_t>(a.phase);
+        view.style = a.style;
+        view.objective = a.objective;
+        view.started = a.started;
+        view.groups = static_cast<int>(a.groups.size());
+        for (const ArmyGroup& g : a.groups) {
+            view.reserves += g.task == ArmyTask::Wait ? 1 : 0;
+            view.squads.push_back(g.squad);
+        }
+        view.able = static_cast<int>(std::count_if(a.members.begin(), a.members.end(), [&](Entity m) { return things_->spawned(m) && !health_->incapacitated(m); }));
+        out.armies.push_back(std::move(view));
+    }
+    out.controlGroups.assign(squads_->state().groups.begin(), squads_->state().groups.end());
+
     out.visits.clear();
     for (const Visit& visit : trade_->state().visits) {
         VisitView view;
@@ -5552,6 +5688,8 @@ uint64_t Sim::stateHash() const {
     designations_->hashState(h);
     research_->hashState(h);
     raids_->hashState(h);
+    squads_->hashState(h);
+    commander_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
@@ -5560,6 +5698,7 @@ uint64_t Sim::stateHash() const {
     pods_->hashState(h);
     sites_->hashState(h);
     hashOtherMaps(h);
+    hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
     for (const ShuttleTrip& t : shuttleTrips_) {
         h.add(t.stage);
@@ -5573,6 +5712,7 @@ uint64_t Sim::stateHash() const {
     talents_->hashState(h);
     drugs_->hashState(h);
     pathfinder_.hashState(h);
+    dangerMaps_.hashState(h);
     zones_->hashState(h);
     floors_->hashState(h);
     roads_->hashState(h);

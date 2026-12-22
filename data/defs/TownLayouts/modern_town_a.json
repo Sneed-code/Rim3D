@@ -1,0 +1,612 @@
+[
+ {
+  "defName": "modern_town_a",
+  "source": "ours (towns plan, 2026-12-20): traced from the ChatGPT site plan",
+  "id": "modern_town_a",
+  "tech": "modern",
+  "format": 1,
+  "note": "Traced from the ChatGPT site plan (refs/town_siteplan_chatgpt.png) and fitted to real preset sizes.",
+  "size": [
+   240,
+   240
+  ],
+  "flatten": {
+   "rect": [
+    -15,
+    -15,
+    270,
+    270
+   ],
+   "blend": 15,
+   "maxCut": 3.0
+  },
+  "wall": {
+   "kind": "ConcreteWall",
+   "rect": [
+    0,
+    0,
+    240,
+    240
+   ],
+   "towers": [
+    [
+     0,
+     0
+    ],
+    [
+     240,
+     0
+    ],
+    [
+     240,
+     240
+    ],
+    [
+     0,
+     240
+    ]
+   ],
+   "gates": [
+    {
+     "plot": "gate",
+     "road": "main"
+    }
+   ]
+  },
+  "roads": [
+   {
+    "id": "main",
+    "kind": "CityAsphalt",
+    "width": 8,
+    "pavement": 2,
+    "points": [
+     [
+      120,
+      0
+     ],
+     [
+      120,
+      76
+     ]
+    ]
+   },
+   {
+    "id": "south_road",
+    "kind": "CityAsphalt",
+    "width": 6,
+    "pavement": 1,
+    "points": [
+     [
+      9,
+      40
+     ],
+     [
+      231,
+      40
+     ]
+    ]
+   },
+   {
+    "id": "north_road",
+    "kind": "CityAsphalt",
+    "width": 6,
+    "pavement": 1,
+    "points": [
+     [
+      9,
+      172
+     ],
+     [
+      231,
+      172
+     ]
+    ]
+   },
+   {
+    "id": "west_street",
+    "kind": "CityAsphalt",
+    "width": 6,
+    "pavement": 1,
+    "points": [
+     [
+      70,
+      40
+     ],
+     [
+      70,
+      172
+     ]
+    ]
+   },
+   {
+    "id": "east_street",
+    "kind": "CityAsphalt",
+    "width": 6,
+    "pavement": 1,
+    "points": [
+     [
+      170,
+      40
+     ],
+     [
+      170,
+      172
+     ]
+    ]
+   },
+   {
+    "id": "ring",
+    "kind": "PackedDirt",
+    "width": 6,
+    "pavement": 0,
+    "points": [
+     [
+      6,
+      6
+     ],
+     [
+      234,
+      6
+     ],
+     [
+      234,
+      234
+     ],
+     [
+      6,
+      234
+     ],
+     [
+      6,
+      6
+     ]
+    ]
+   }
+  ],
+  "plots": [
+   {
+    "id": "gate",
+    "preset": "13_gatehouse",
+    "rect": [
+     108,
+     0,
+     24,
+     11
+    ],
+    "facing": "S",
+    "role": "defence"
+   },
+   {
+    "id": "trade",
+    "preset": "14_tradepost",
+    "rect": [
+     96,
+     47,
+     17,
+     24
+    ],
+    "facing": "E",
+    "role": "trade"
+   },
+   {
+    "id": "barracks",
+    "preset": "03_barracks",
+    "rect": [
+     127,
+     48,
+     9,
+     19
+    ],
+    "facing": "W",
+    "role": "housing_guards"
+   },
+   {
+    "id": "townhall",
+    "preset": "town_hall_modern",
+    "rect": [
+     105,
+     128,
+     30,
+     20
+    ],
+    "facing": "S",
+    "role": "civic"
+   },
+   {
+    "id": "mess",
+    "preset": "04_messhall",
+    "rect": [
+     76,
+     90,
+     13,
+     18
+    ],
+    "facing": "E",
+    "role": "food"
+   },
+   {
+    "id": "clinic",
+    "preset": "06_clinic",
+    "rect": [
+     151,
+     89,
+     13,
+     20
+    ],
+    "facing": "W",
+    "role": "medical"
+   },
+   {
+    "id": "apt_a",
+    "preset": "02_apartments",
+    "rect": [
+     53,
+     45,
+     11,
+     18
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home"
+   },
+   {
+    "id": "apt_b",
+    "preset": "02_apartments",
+    "rect": [
+     53,
+     64,
+     11,
+     18
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home"
+   },
+   {
+    "id": "cottage_1",
+    "preset": "18_cottage",
+    "rect": [
+     52,
+     84,
+     12,
+     15
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home",
+    "alternatives": [
+     "18_cottage",
+     "garden_yard"
+    ]
+   },
+   {
+    "id": "cottage_2",
+    "preset": "18_cottage",
+    "rect": [
+     52,
+     101,
+     12,
+     15
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home",
+    "alternatives": [
+     "18_cottage",
+     "garden_yard"
+    ]
+   },
+   {
+    "id": "cottage_3",
+    "preset": "18_cottage",
+    "rect": [
+     52,
+     118,
+     12,
+     15
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home",
+    "alternatives": [
+     "18_cottage",
+     "garden_yard"
+    ]
+   },
+   {
+    "id": "cottage_4",
+    "preset": "18_cottage",
+    "rect": [
+     52,
+     135,
+     12,
+     15
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home",
+    "alternatives": [
+     "18_cottage",
+     "garden_yard"
+    ]
+   },
+   {
+    "id": "cottage_5",
+    "preset": "18_cottage",
+    "rect": [
+     52,
+     152,
+     12,
+     15
+    ],
+    "facing": "E",
+    "role": "housing",
+    "slot": "home",
+    "alternatives": [
+     "18_cottage",
+     "garden_yard"
+    ]
+   },
+   {
+    "id": "warehouse",
+    "preset": "01_warehouse",
+    "rect": [
+     176,
+     50,
+     17,
+     27
+    ],
+    "facing": "W",
+    "role": "storage"
+   },
+   {
+    "id": "coldstore",
+    "preset": "05_coldstore",
+    "rect": [
+     176,
+     82,
+     14,
+     15
+    ],
+    "facing": "W",
+    "role": "storage"
+   },
+   {
+    "id": "workshop",
+    "preset": "08_workshop",
+    "rect": [
+     176,
+     130,
+     15,
+     25
+    ],
+    "facing": "W",
+    "role": "work"
+   },
+   {
+    "id": "flex_1",
+    "preset": "07_lab",
+    "rect": [
+     151,
+     114,
+     11,
+     16
+    ],
+    "facing": "E",
+    "role": "work",
+    "slot": "flex",
+    "alternatives": [
+     "07_lab",
+     "12_rechall",
+     "11_prison"
+    ]
+   },
+   {
+    "id": "power",
+    "preset": "09_power",
+    "rect": [
+     184,
+     180,
+     22,
+     17
+    ],
+    "facing": "S",
+    "role": "power"
+   },
+   {
+    "id": "flex_2",
+    "preset": "16_refinery",
+    "rect": [
+     160,
+     180,
+     18,
+     12
+    ],
+    "facing": "S",
+    "role": "work",
+    "slot": "flex",
+    "alternatives": [
+     "16_refinery",
+     "12_rechall",
+     "11_prison"
+    ]
+   },
+   {
+    "id": "food_a",
+    "preset": "15_barn",
+    "rect": [
+     12,
+     180,
+     30,
+     17
+    ],
+    "facing": "S",
+    "role": "food",
+    "slot": "farm",
+    "alternatives": [
+     "15_barn",
+     "10_hydroponics"
+    ]
+   },
+   {
+    "id": "food_b",
+    "preset": "10_hydroponics",
+    "rect": [
+     46,
+     180,
+     20,
+     13
+    ],
+    "facing": "S",
+    "role": "food",
+    "slot": "farm",
+    "alternatives": [
+     "10_hydroponics",
+     "15_barn"
+    ]
+   }
+  ],
+  "zones": [
+   {
+    "kind": "square",
+    "floor": "Flagstone",
+    "rect": [
+     92,
+     76,
+     56,
+     46
+    ],
+    "props": [
+     "flagpole",
+     "benches",
+     "market_stalls",
+     "palms"
+    ]
+   },
+   {
+    "kind": "field",
+    "crop": "rice",
+    "rect": [
+     12,
+     48,
+     22,
+     118
+    ]
+   },
+   {
+    "kind": "field",
+    "crop": "corn",
+    "rect": [
+     206,
+     48,
+     22,
+     118
+    ]
+   },
+   {
+    "kind": "field",
+    "crop": "potatoes",
+    "rect": [
+     12,
+     12,
+     90,
+     22
+    ]
+   },
+   {
+    "kind": "field",
+    "crop": "potatoes",
+    "rect": [
+     138,
+     12,
+     90,
+     22
+    ]
+   },
+   {
+    "kind": "field",
+    "crop": "rice",
+    "rect": [
+     72,
+     182,
+     80,
+     46
+    ]
+   },
+   {
+    "kind": "pen",
+    "name": "livestock pen",
+    "rect": [
+     12,
+     199,
+     30,
+     29
+    ]
+   },
+   {
+    "kind": "stockpile",
+    "accepts": "materials",
+    "rect": [
+     196,
+     50,
+     8,
+     40
+    ]
+   },
+   {
+    "kind": "solar_field",
+    "name": "solar",
+    "rect": [
+     184,
+     202,
+     44,
+     26
+    ]
+   },
+   {
+    "kind": "yard",
+    "rect": [
+     36,
+     45,
+     14,
+     122
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "park",
+    "rect": [
+     76,
+     48,
+     14,
+     36
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "park",
+    "rect": [
+     140,
+     48,
+     22,
+     26
+    ]
+   }
+  ],
+  "conduits": "along_roads",
+  "entrance": {
+   "road": "main",
+   "edge": "S"
+  },
+  "vary": {
+   "mirrorX": true,
+   "slots": {
+    "home": "pick 5..7 of the home plots as buildings, rest become yards",
+    "flex": "each flex plot picks one alternative (faction weights)",
+    "farm": "food_a/food_b swap; at least one barn or hydroponics"
+   },
+   "crops": "by biome (rice, corn, potatoes, strawberries...)",
+   "rotate": "whole town turns so the entrance faces the world road"
+  }
+ }
+]

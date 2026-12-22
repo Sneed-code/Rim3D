@@ -121,6 +121,8 @@ public:
     void setNumbers(const DefenseNumbers& numbers) { numbers_ = numbers; }
 
     bool isTurret(DefId def) const;
+    // How far a turret of `def` shoots, metres; 0 for what isn't a working turret (danger-aware paths).
+    float turretRange(DefId def) const;
     bool isTrap(DefId def) const;
 
     // Rearms a sprung trap. False, with a reason, if it is not a trap, is armed already, or can't be used again

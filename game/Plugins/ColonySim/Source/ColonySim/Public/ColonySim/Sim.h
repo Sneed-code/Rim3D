@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Assault.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -15,6 +16,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
@@ -85,6 +87,8 @@ class OuterLand;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
+class SquadSystem;
+class CommanderSystem;
 class FieldCare;
 class MonsterSystem;
 class Plants;
@@ -92,6 +96,7 @@ class PowerGrid;
 class Regions;
 class PrisonerSystem;
 class TradeSystem;
+class TownBrain;
 class LandingSystem;
 class StarPortSystem;
 class Burials;
@@ -128,6 +133,7 @@ struct ThingView;
 struct OtherMapView;
 class SimSaveAccess;
 class StateHasher;
+struct Visit;
 
 // The planet the game is on (docs/design/world-map.md). Off (the default), there is no world: the map is
 // made from SimSettings::seed in the temperate forest, as before W2. On, the sim makes the world from
@@ -166,6 +172,9 @@ struct SimSettings {
     // A Scenarios def to start (e.g. "Crashlanded"): colonists made from the seed, with starting
     // items, near the middle of the map (docs/design/colonists.md). Empty: no scenario.
     std::string scenario{};
+    // A TownLayouts def to stamp a town of (towns plan, the Debug page's town scene): built after the scenario, east of
+    // the map's middle, for TownRules `debugFaction`. Empty: no town.
+    std::string town{};
     // Wild animals when the map is made (docs/design/animal-life.md): 0 for none, else the biome's
     // animal density in percent (100 = as the biome says). Needs the Biomes and animal defs.
     int wildAnimals = 0;
@@ -555,6 +564,11 @@ public:
     // Raids, raid squads and the colony alarm with its defense roles (docs/design/raids.md).
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
+    // The RTS command layer: squads, control groups, formations and squad goals (docs/design/squads.md).
+    SquadSystem& squads() { return *squads_; }
+    const SquadSystem& squads() const { return *squads_; }
+    CommanderSystem& commander() { return *commander_; }
+    const CommanderSystem& commander() const { return *commander_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -675,6 +689,31 @@ public:
     // linking the map's goodwill to its own); nothing to do on a tile without a settlement. False only for a sim that is
     // not another map, or a faction the defs lack.
     bool buildSettlement(std::string& error);
+    // The colony attacking a settlement (Assault.cpp, docs/design/assault.md). On a settlement's map: the assault there.
+    const AssaultState& assault() const { return assault_; }
+    // Settlements the colony took, by world tile (sorted): razed on the world map. Every map keeps the colony's list.
+    const std::vector<int>& razedSettlements() const { return razedTiles_; }
+    bool settlementRazed(int tile) const;
+    // For a town's own layout (docs/design/town-ai.md T6): a hold point of a defence line (0 wall, 1 inner, 2 keep), used
+    // instead of the generated ones of that line, and pawns that defend the town beside the settlement's people. Both are
+    // taken up when the next assault starts.
+    void addAssaultHoldPoint(CellPos cell, int line);
+    void addAssaultDefenders(const std::vector<Entity>& pawns);
+    // AssaultCommand on this map: "attack" (a settlement at peace) or "allies" (`faction`'s military aid). False, with why.
+    bool assaultCommand(const std::string& action, const std::string& faction, std::string& error);
+
+    // Towns (towns step 2, SimTowns.cpp, docs/design/town-ai.md): stamps a town layout (a TownLayouts def's JSON, Def::json()) on
+    // this map with the layout's (0, 0) at `origin`: roads, the town wall and gate, stand-in buildings with their beds and
+    // furniture, crop fields and the town's people, all owned by the town (TownOwned: the colony's pawns leave them alone).
+    // From then on the town brain plans every resident's hour and the pawns walk to it. `town` is its id in towns().
+    bool stampTown(const std::string& layoutText, const std::string& faction, CellPos origin, uint64_t seed, uint32_t& town,
+                   std::string& error);
+    // Which town layout (a TownLayouts def) the world's settlement `settlement` gets (towns step 4, TownRules `world`):
+    // 5 to 10 of the world's settlements are towns, picked by the world seed. Empty: an ordinary settlement base.
+    std::string townLayoutOf(int settlement) const;
+    // The town brain; null until a town is stamped (a colony game has none).
+    TownBrain* towns() { return towns_.get(); }
+    const TownBrain* towns() const { return towns_.get(); }
 
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
@@ -698,6 +737,8 @@ public:
     // Path requests go through its queue, which runs once per step (docs/design/pathfinding.md).
     Pathfinder& pathfinder() { return pathfinder_; }
     const Pathfinder& pathfinder() const { return pathfinder_; }
+    DangerMaps& dangerMaps() { return dangerMaps_; }
+    const DangerMaps& dangerMaps() const { return dangerMaps_; }
     // How tall a pawn is, metres, which decides how deep water is for it (docs/design/water.md): a person
     // 1.80 m times their looks' height, an animal 0.9 m times the square root of its body size (ours).
     float bodyHeightM(Entity pawn) const;
@@ -774,6 +815,21 @@ private:
     void autoPickUp();                                                          // Inventory.cpp
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
+    void stepTowns();
+    // SimTowns.cpp: a resident's pawn takes real jobs; the town's items counted on the map; the brain's stores put back on
+    // the map (`change`: more to spawn, fewer to take away); the bills for the town's orders; the colony's no-go areas.
+    void townMakeWorker(uint32_t town, uint32_t resident);
+    std::map<std::string, int> townMapStock(uint32_t town) const;
+    void townStockToMap(uint32_t town, const std::map<std::string, int>& change);
+    void townBills(uint32_t town);
+    void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
+    void townAreas();
+    void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
+    void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
+    // The corner of the most open sizeX by sizeY rectangle, nearest the middle, `margin` cells from the map's edge
+    // (Settlements.cpp): where a settlement or town is built.
+    CellPos openSquare(int sizeX, int sizeY, int margin) const;
     friend class SimSaveAccess;  // saves read and restore the private state (Save.h)
 
     struct EmptyStart {};
@@ -799,6 +855,20 @@ private:
     // Trips by flying machine (ShuttleTrips.cpp, outland.md step 3).
     bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
     void stepShuttleTrips();
+    // Assault.cpp (docs/design/assault.md).
+    void refreshAllies();
+    void stepAssault();
+    void razeSettlement(int tile);
+    void noteAssaults(OtherMap& map);
+    const Visit* assaultSettlement() const;
+    void assaultEvent(EventType type, int count, std::string message);
+    CellPos assaultSpot(CellPos want, int search) const;
+    void planAssaultPoints(const AssaultRules& rules);
+    void assaultGarrison(std::vector<Entity>& all, std::vector<Entity>& able) const;
+    void startAssault(const Visit& settlement, const AssaultRules& rules);
+    int assaultAttackers(float& mx, float& my) const;
+    void endAssault(AssaultPhase outcome);
+    void hashAssault(StateHasher& h) const;
     OtherMap* makeOtherMap(int tile, std::string& error);  // the tile's map, made the first time
 public:
     const std::vector<ShuttleTrip>& shuttleTrips() const { return shuttleTrips_; }
@@ -874,6 +944,7 @@ private:
     std::string biome_;
     Map map_;
     Pathfinder pathfinder_;
+    DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
     std::unique_ptr<Zones> zones_;
     std::unique_ptr<Things> things_;
     std::unique_ptr<Plants> plants_;
@@ -937,9 +1008,12 @@ private:
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
+    std::unique_ptr<SquadSystem> squads_;      // after the fighters
+    std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
+    std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
@@ -995,6 +1069,8 @@ private:
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
+    AssaultState assault_;          // on a settlement's map (Assault.cpp)
+    std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
     DevOptions dev_;
 };

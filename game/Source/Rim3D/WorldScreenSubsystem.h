@@ -79,6 +79,8 @@ public:
 	FString WhyNotStart(int32 Tile) const;
 	/** The facts the panel lists for a tile, one per line. */
 	TArray<FString> DescribeTile(int32 Tile) const;
+	/** True when the colony took the settlement on this tile (docs/design/assault.md): drawn as ruins. */
+	bool IsRazed(int32 Tile) const;
 	/** Restarts the sim on the shown world with the picked tile as the start. False (and nothing changes) if
 	 *  no tile is picked or a colony can't start there. */
 	bool StartHere();

@@ -363,6 +363,7 @@ struct ThingView {
     bool sheltering = false;
     bool fleeing = false;
     uint32_t squad = 0;
+    uint32_t commandSquad = 0;  // the player's (or a scene's) command squad it is in, 0 for none (docs/design/squads.md)
     // Prisoners (docs/design/prisoners.md): held in a prison bed, what wardens do with it (a PrisonerMode number) and its
     // resistance; a bed marked for prisoners.
     bool prisoner = false;
@@ -650,6 +651,42 @@ struct SquadView {
     CellPos breach;          // ...this one
     uint8_t siegeStage = 0;  // a siege's SiegeStage (docs/design/sieges.md): 0 March, 1 Build, 2 Shell, 3 Assault
     CellPos camp;            // and its camp's middle
+};
+
+// A command squad (the RTS layer, docs/design/squads.md). `goal` is a SquadGoal (0 None, 1 Move, 2 AttackMove, 3 Hold,
+// 4 Guard, 5 FallBack), `formation` a Formation (0 Loose, 1 Line, 2 Column, 3 Wedge, 4 Box), `mood` a SquadMood
+// (0 Steady, 1 Pinned, 2 FallingBack).
+struct CommandSquadView {
+    uint32_t id = 0;
+    uint32_t side = 0;
+    uint8_t goal = 0;
+    uint8_t formation = 0;
+    uint8_t mood = 0;
+    int members = 0;
+    int able = 0;
+    int enemies = 0;      // able enemies its members know of
+    CellPos target;
+    float radius = 0.0f;  // Hold's area
+    Entity guard = kNoEntity;
+    float centreX = 0.0f;  // the formation's middle now
+    float centreY = 0.0f;
+    float faceX = 0.0f;
+    float faceY = 1.0f;
+};
+
+// An army under a commander (docs/design/commander.md): the player's own, never another side's (their plans are for the
+// player to find out). `stance` 0 attacking, 1 defending; `phase` 0 forming up, 1 fighting, 2 pulling out.
+struct ArmyView {
+    uint32_t id = 0;
+    uint8_t stance = 0;
+    uint8_t phase = 0;
+    std::string style;
+    CellPos objective;
+    int started = 0;
+    int able = 0;
+    int groups = 0;
+    int reserves = 0;             // groups held back
+    std::vector<uint32_t> squads;  // its groups' CommandSquadViews
 };
 
 // A thing in a trader's stock.
@@ -1086,6 +1123,15 @@ struct OtherMapView {
     uint32_t visit = 0;
     int residents = 0;
     bool hostile = false;
+    // The colony's attack on it (docs/design/assault.md): the phase (AssaultPhase: 0 none, 1 under attack, 2 taken,
+    // 3 repelled, 4 withdrawn), the line its defenders hold (0 wall, 1 inner ring, 2 keep), its able defenders, groups on
+    // the way (the faction's reinforcements, the colony's allies) and whether the colony razed it.
+    uint8_t assault = 0;
+    int assaultLine = 0;
+    int defenders = 0;
+    int reinforcementsComing = 0;
+    int alliesComing = 0;
+    bool razed = false;
 };
 
 // The date, the weather and the sky's mood (docs/design/weather.md). Snow per cell is not here:
@@ -1276,6 +1322,12 @@ struct Snapshot {
     bool alarm = false;
     bool alarmManual = false;
     std::vector<SquadView> squads;
+    // The RTS command layer (docs/design/squads.md): on or off, its squads by id, and control groups 1 to 9 (index 0
+    // unused), each the pawns bound to that number key.
+    bool rtsOn = false;
+    std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
+    std::vector<ArmyView> armies;
+    std::vector<std::vector<Entity>> controlGroups;
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id

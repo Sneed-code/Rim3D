@@ -235,7 +235,7 @@ void FighterSystem::noise(float x, float y, int level, float radius, Entity make
     if (makerValid && reg.all_of<Animal>(maker)) {
         return;
     }
-    const FactionId makerSide = makerValid ? factionOf(maker) : kPlayerFaction;
+    const FactionId makerSide = makerValid ? sideOf(maker) : kPlayerFaction;
     const Position* makerPos = makerValid ? reg.try_get<Position>(maker) : nullptr;
     hearers_.clear();
     for (const auto [pawn, f, pos] : reg.view<Fighter, const Position>().each()) {
@@ -256,7 +256,7 @@ void FighterSystem::noise(float x, float y, int level, float radius, Entity make
             continue;
         }
         Fighter& f = reg.get<Fighter>(pawn);
-        const bool enemy = makerValid && makerSide != factionOf(pawn) && !reg.all_of<Prisoner>(maker) && !reg.all_of<Visitor>(maker);
+        const bool enemy = makerValid && makerSide != sideOf(pawn) && !reg.all_of<Prisoner>(maker) && !reg.all_of<Visitor>(maker);
         if (makerValid && !enemy && f.alert == Alert::Alerted) {
             continue;  // a friend's shot tells an alerted fighter nothing new
         }
@@ -315,7 +315,7 @@ void FighterSystem::struck(Entity victim, Entity attacker) {
         return;
     }
     const Position* from = attacker != kNoEntity && reg.valid(attacker) ? reg.try_get<Position>(attacker) : nullptr;
-    if (from != nullptr && !reg.all_of<Animal>(attacker) && !reg.all_of<NobodysTarget>(attacker) && factionOf(attacker) != factionOf(victim)) {
+    if (from != nullptr && !reg.all_of<Animal>(attacker) && !reg.all_of<NobodysTarget>(attacker) && sideOf(attacker) != sideOf(victim)) {
         f->hasSuspect = true;
         f->suspectX = from->x;
         f->suspectY = from->y;

@@ -67,6 +67,12 @@ const char* bridgeLateCommandName() {
         return "Facility";
     } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
         return "SpecialOrder";
+    } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+        return "Assault";
+    } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
+        return "Commander";
+    } else if constexpr (std::is_same_v<Type, SquadCommand>) {
+        return "Squad";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
         return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
@@ -442,6 +448,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SlaveEmancipated: return "SlaveEmancipated";
         case EventType::RaidArrived: return "RaidArrived";
         case EventType::SquadChanged: return "SquadChanged";
+        case EventType::ArmyOrder: return "ArmyOrder";
         case EventType::AlarmChanged: return "AlarmChanged";
         case EventType::PawnLeftMap: return "PawnLeftMap";
         case EventType::DropPodLanded: return "DropPodLanded";
@@ -575,6 +582,10 @@ const char* eventTypeName(EventType type) {
         case EventType::MissileLaunched: return "MissileLaunched";
         case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";
         case EventType::ArtificialLimbRepaired: return "ArtificialLimbRepaired";
+        case EventType::AssaultStarted: return "AssaultStarted";
+        case EventType::AssaultLineFell: return "AssaultLineFell";
+        case EventType::AssaultArrived: return "AssaultArrived";
+        case EventType::AssaultEnded: return "AssaultEnded";
     }
     return "?";
 }
