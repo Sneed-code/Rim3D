@@ -215,6 +215,10 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
     c.looseMax = std::clamp(terrainRulesNum(d, "lay.looseMax", 0.4f), 0.0f, 1.0f);
     c.tries = std::clamp(static_cast<int>(d.integer("lay.tries", 4)), 1, 16);
     c.pushMaxM = std::clamp(terrainRulesNum(d, "lay.pushMaxM", 3.2), 0.0f, 6.0f);
+    c.footGapM = std::max(0.0f, terrainRulesNum(d, "lay.footGapM", 0.5));
+    c.tuckShown = std::clamp(terrainRulesNum(d, "lay.tuckShown", 0.5), 0.0f, 1.0f);
+    c.bushBuriedM = std::max(0.0f, terrainRulesNum(d, "plants.bushBuriedM", 0.9));
+    c.treeBuriedM = std::max(0.0f, terrainRulesNum(d, "plants.treeBuriedM", 2.2));
     c.minShown = std::clamp(terrainRulesNum(d, "lay.minShown", 0.3), 0.0f, 1.0f);
     c.talusChance = std::clamp(terrainRulesNum(d, "talus.chance", 0.3), 0.0f, 1.0f);
     c.talusScaleMin = std::max(0.1f, terrainRulesNum(d, "talus.scaleMin", 0.5));

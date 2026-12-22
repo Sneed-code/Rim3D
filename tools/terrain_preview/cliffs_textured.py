@@ -15,6 +15,7 @@ import os
 import random
 import sys
 
+import bmesh
 import bpy
 import mathutils
 import numpy as np
@@ -30,7 +31,7 @@ D = arg("--assets")
 SCANS = {k: v["scan"] for k, v in json.load(open(os.path.join(os.path.dirname(__file__), "../../data/defs/Rules/CliffScans.json")))[0]["scans"].items()}
 ORIGIN = {k: v["originM"] for k, v in json.load(open(os.path.join(os.path.dirname(__file__), "../../data/defs/Rules/CliffScans.json")))[0]["scans"].items()}
 # The one rock a map is of: the colour its scans are pulled towards (linear), and how far.
-ROCKS = {"granite": ((0.27, 0.245, 0.205), 0.55), "limestone": ((0.40, 0.37, 0.31), 0.95), "sandstone": ((0.33, 0.22, 0.14), 0.5), "basalt": ((0.105, 0.098, 0.09), 0.75)}
+ROCKS = {"granite": ((0.27, 0.245, 0.205), 0.8), "limestone": ((0.40, 0.37, 0.31), 0.95), "sandstone": ((0.33, 0.22, 0.14), 0.5), "basalt": ((0.105, 0.098, 0.09), 0.75)}
 FERNS = [("wdvlditia", 9), ("seEoW", 6), ("tkytbjdia", 5), ("sjli7", 6), ("siroZ", 6)]
 SHRUBS = [("ud4geejja", 7), ("shqke", 6), ("ulrtcjsia", 5), ("sjli7", 6), ("ukgkcilia", 4), ("tjejafeia", 3), ("wdvlditia", 9)]
 GRASSES = [("vczndjqja", 8), ("wiljearqx", 8)]
@@ -133,7 +134,7 @@ def rock_finish(n, col, rough, table, rock, avg):
     low = 0.2126 * target[0] + 0.7152 * target[1] + 0.0722 * target[2]
     for k in range(3):
         n.link(n.math("MULTIPLY", grey.outputs[0], target[k] / low), own.inputs[k])
-    col = n.mix(0.6 * pull, col, own.outputs[0])
+    col = n.mix(0.85 * pull, col, own.outputs[0])
     # Rust runs out of the cracks here and there.
     col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(0.11, 4), 0.5, 0.66), 0.55), col, n.mix(1.0, col, (1.25, 0.84, 0.5), "MULTIPLY"))
     geo = n.new("ShaderNodeNewGeometry")
@@ -180,7 +181,8 @@ def leaf_material(pid):
     col = n.tex(f"{D}/tex/{pid}/BaseColor.jpg", True, None)
     col = n.mix(1.0, col, n.mix(n.new("ShaderNodeObjectInfo").outputs["Random"], (1.6, 1.9, 1.3), (2.5, 2.6, 1.7)), "MULTIPLY")
     n.link(col, n.bsdf.inputs["Base Color"])
-    n.bsdf.inputs["Roughness"].default_value = 0.5
+    n.bsdf.inputs["Roughness"].default_value = 0.6
+    n.bsdf.inputs["Specular IOR Level"].default_value = 0.25
     red = n.new("ShaderNodeSeparateColor")  # the cut-out is in the red channel alone
     n.link(n.tex(f"{D}/tex/{pid}/Opacity.jpg", False, None), red.inputs[0])
     alpha = n.math("GREATER_THAN", red.outputs[0], 0.4)
@@ -378,6 +380,18 @@ def tree(name):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=f"{D}/ph/{name}/{name}.gltf")
     new = [o for o in bpy.data.objects if o not in before]
+    # The scans' leaves are photographed flat; in full sun they are lighter and let light through.
+    for m in {m for o in new if o.type == "MESH" for m in o.data.materials if m and "leaves" in m.name}:
+        nt = m.node_tree
+        b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b and b.inputs["Base Color"].links and "lit" not in nt.nodes:
+            lit = nt.nodes.new("ShaderNodeMix")
+            lit.name = "lit"
+            lit.data_type, lit.blend_type = "RGBA", "MULTIPLY"
+            lit.inputs["Factor"].default_value = 1.0
+            lit.inputs["B"].default_value = (2.1, 2.2, 1.6, 1)
+            nt.links.new(b.inputs["Base Color"].links[0].from_socket, lit.inputs["A"])
+            nt.links.new(lit.outputs["Result"], b.inputs["Base Color"])
     # Files hold several trees side by side: each stays its own.
     out = []
     for o in [o for o in new if o.type == "MESH"]:
@@ -387,6 +401,12 @@ def tree(name):
         co = co.reshape(-1, 3)
         low = co[co[:, 2] < co[:, 2].min() + 0.4]
         o.data.transform(mathutils.Matrix.Translation((-low[:, 0].mean(), -low[:, 1].mean(), -co[:, 2].min())))
+        if name == "island_tree_03":  # scanned with a plate of soil round its foot
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 0.3 and v.co.xy.length > 0.3], context="VERTS")
+            bm.to_mesh(o.data)
+            bm.free()
         out.append((o.data, float(np.ptp(co[:, 2]))))
     for o in new:
         bpy.data.objects.remove(o)
@@ -426,7 +446,9 @@ def main():
         pid, count = pool[rnd.randrange(len(pool))]
         if pid not in plants:
             names = [f"{pid}_{k}" for k in range(count)]
-            plants[pid] = library(f"{D}/plants/{pid}.blend", names)
+            found = library(f"{D}/plants/{pid}.blend", names)
+            full = max(len(me.polygons) for me in found)
+            plants[pid] = [me for me in found if len(me.polygons) >= 0.35 * full]  # whole plants, no single leaves
             mat = leaf_material(pid)
             for me in plants[pid]:
                 me.materials.append(mat)
@@ -484,7 +506,7 @@ def main():
     nt.links.new(nt.nodes.new("ShaderNodeTexCoord").outputs["Generated"], spin.inputs["Vector"])
     nt.links.new(spin.outputs[0], env.inputs["Vector"])
     nt.links.new(env.outputs[0], nt.nodes["Background"].inputs[0])
-    nt.nodes["Background"].inputs[1].default_value = 0.75
+    nt.nodes["Background"].inputs[1].default_value = 1.15
     # The sky photo carries its own sun; a lamp adds to it where the shot asks for one.
     lamp = float(arg("--lamp", "3.0"))
     if lamp > 0:

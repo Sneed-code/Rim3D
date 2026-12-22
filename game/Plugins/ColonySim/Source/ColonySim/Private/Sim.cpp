@@ -250,9 +250,9 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
     int count = 0;
     for (int dir = 0; dir < 8; ++dir) {
         if (site->waterEdges[static_cast<size_t>(dir)]) {
-            // World +y runs south, the map's +Y north.
+            // World north is the map's y = 0 side, as for the roads (MapRoads.cpp).
             const float dx = static_cast<float>(World::kNeighbourDx[dir]);
-            const float dy = -static_cast<float>(World::kNeighbourDy[dir]);
+            const float dy = static_cast<float>(World::kNeighbourDy[dir]);
             const float len = std::sqrt(dx * dx + dy * dy);
             vx += dx / len;
             vy += dy / len;

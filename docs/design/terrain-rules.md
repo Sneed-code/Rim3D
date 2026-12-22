@@ -43,3 +43,5 @@ blender -b --python tools/terrain_preview/preview.py -- /opt/tr/out/v2 /opt/rock
 The reference uses a temporary copy of the defs without TerrainRules. The preview links each kit mesh, reduces texture resolution and draws proxy water. The tests count non-overlapping 16 m plots without deep water, shallows or marsh, measuring the share with ground range at most 1 m.
 
 The cliff mesh still shows some vertical joints on long diagonals. At convex turns recess the backing further than at concave turns. Crown stones anchor to the unchanged vertex shared by four rock cells. Narrow tips without such a vertex omit the stone. The water proxy retains square banks and the 15 cm cap hides much of the small scree on steep ground.
+
+Natural walls are dressed by scanned cliffs since 2026-12-22 (`natural-cliffs.md`); the kit keeps dug walls and waterfalls.

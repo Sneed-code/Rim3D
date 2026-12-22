@@ -162,7 +162,7 @@ namespace
 		"float3 m = fmod(WP * 0.01, 4096.0) + 8192.0;\n"
 		"float3 c = Base * clamp(1.0 + Pull * (Rock / max(Mean, 0.01) - 1.0), 0.35, 3.5);\n"
 		"float lum = dot(c, float3(0.2126, 0.7152, 0.0722));\n"
-		"c = lerp(c, lum * Rock / max(dot(Rock, float3(0.2126, 0.7152, 0.0722)), 0.01), 0.6 * Pull);\n"
+		"c = lerp(c, lum * Rock / max(dot(Rock, float3(0.2126, 0.7152, 0.0722)), 0.01), 0.85 * Pull);\n"
 		"c = lerp(c, c * float3(1.25, 0.84, 0.5), 0.55 * smoothstep(0.5, 0.66, Fn.Fbm(m * 0.11)));\n"
 		"c *= lerp(0.7, 1.2, Fn.Fbm(m * 0.06 + 31.0));\n"
 		"c = lerp(c, c * 0.3, 0.75 * smoothstep(0.54, 0.68, Fn.Fbm(m * float3(0.9, 0.9, 0.05))));\n"

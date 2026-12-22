@@ -54,6 +54,27 @@ def mean_colour(path):
     return [round(float(v), 3) for v in c[c.sum(1) > 0.02].mean(0)]
 
 
+def close_holes(bm):
+    """Fills the small gaps inside a scan; only its open back and foot, the longest rim, stays open."""
+    edge = {e for e in bm.edges if e.is_boundary}
+    rims = []
+    while edge:
+        rim, todo = [], [edge.pop()]
+        while todo:
+            e = todo.pop()
+            rim.append(e)
+            for v in e.verts:
+                for o in v.link_edges:
+                    if o in edge:
+                        edge.discard(o)
+                        todo.append(o)
+        rims.append(rim)
+    rims.sort(key=lambda r: -sum(e.calc_length() for e in r))
+    for rim in rims[1:]:
+        filled = bmesh.ops.holes_fill(bm, edges=rim, sides=0)["faces"]
+        bmesh.ops.triangulate(bm, faces=filled)
+
+
 def cut_skirt(me):
     """Drops the flat ground in front of and beside the rock: low, facing up, and forward of the face over it."""
     co = np.empty(len(me.vertices) * 3, "f")
@@ -99,6 +120,7 @@ def cut_skirt(me):
         if len(island) < 0.01 * len(me.polygons):
             crumbs += island
     bmesh.ops.delete(bm, geom=crumbs, context="FACES")
+    close_holes(bm)
     bm.to_mesh(me)
     bm.free()
     return len(drop) + len(crumbs)

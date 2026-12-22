@@ -31,6 +31,8 @@
    "looseMax": 0.35,
    "tries": 6,
    "pushMaxM": 3.2,
+   "footGapM": 0.5,
+   "tuckShown": 0.5,
    "minShown": 0.3
   },
   "talus": {
@@ -56,6 +58,8 @@
    "maxGrade": 1.1,
    "treeMaxGrade": 0.8,
    "treeInM": 2.2,
+   "bushBuriedM": 0.9,
+   "treeBuriedM": 2.2,
    "kinds": {
     "CliffPlant_Tree_A": {"weight": 0.8, "scaleMin": 0.45, "scaleMax": 0.95, "tree": true},
     "CliffPlant_Tree_B": {"weight": 0.7, "scaleMin": 0.4, "scaleMax": 0.8, "tree": true},
@@ -65,7 +69,7 @@
    }
   },
   "looks": {
-   "granite": {"color": [0.27, 0.245, 0.205], "pull": 0.55},
+   "granite": {"color": [0.27, 0.245, 0.205], "pull": 0.8},
    "limestone": {"color": [0.40, 0.37, 0.31], "pull": 0.95},
    "sandstone": {"color": [0.33, 0.22, 0.14], "pull": 0.5},
    "basalt": {"color": [0.105, 0.098, 0.09], "pull": 0.75}

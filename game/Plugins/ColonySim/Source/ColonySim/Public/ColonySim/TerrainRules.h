@@ -367,6 +367,8 @@ struct COLONY_API TerrainRules {
         int blockM = 4;
         float steepGrade = 1, coverage = 1.5f, scaleMin = 1, scaleMax = 1, sinkMin = 0, sinkMax = 0.2f, proudM = 0.4f, courseStep = 0.6f;
         float yawJitterDeg = 0, leanMaxDeg = 30, walkClearM = 2.3f, walkInM = 0, pushMaxM = 3, minShown = 0.3f;
+        float footGapM = 9, tuckShown = 0.5f;     // a scan whose lower edge hangs out further is tucked in while it still shows
+        float bushBuriedM = 9, treeBuriedM = 9;  // no plant roots deeper than this behind a scan's face
         float looseMax = 0.4f;  // the share of a scan's cut back that may stand outside the rock
         int tries = 4;          // scans tried at a spot before it is left bare
         float talusChance = 0, talusScaleMin = 0.5f, talusScaleMax = 1, talusMinCliffM = 5, talusSinkMin = 0.2f, talusSinkMax = 0.4f;
