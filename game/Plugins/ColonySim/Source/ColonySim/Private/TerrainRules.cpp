@@ -223,6 +223,7 @@ void terrainRulesReadCliffs(const Def& d, TerrainRules& r) {
     c.patchMaxM = std::max(c.patchMinM, terrainRulesNum(d, "lay.patchMaxM", 4.5));
     c.patchShown = std::clamp(terrainRulesNum(d, "lay.patchShown", 0.2), 0.0f, 1.0f);
     c.patchLooseMax = std::clamp(terrainRulesNum(d, "lay.patchLooseMax", 0.45), 0.0f, 1.0f);
+    c.skinBackM = std::clamp(terrainRulesNum(d, "lay.skinBackM", 0.4), 0.0f, 1.0f);
     c.dugDeepM = std::clamp(terrainRulesNum(d, "lay.dugDeepM", 0.3), 0.05f, 0.8f);
     c.fallDeepM = std::clamp(terrainRulesNum(d, "lay.fallDeepM", 0.6), 0.05f, 0.8f);
     c.bushBuriedM = std::max(0.0f, terrainRulesNum(d, "plants.bushBuriedM", 0.9));

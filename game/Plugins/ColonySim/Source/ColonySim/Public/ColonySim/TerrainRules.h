@@ -370,6 +370,7 @@ struct COLONY_API TerrainRules {
         float footGapM = 9, footGapMaxM = 9, tuckShown = 0.5f;     // a scan whose lower edge hangs out further is tucked in while it still shows
         int patchTries = 0;                      // small scans over the steep spots the courses left bare
         float patchMinM = 2, patchMaxM = 4, patchShown = 0.2f, patchLooseMax = 0.45f;
+        float skinBackM = 0;                     // the drawn rock keeps this far behind the scans on it
         float dugDeepM = 0.3f, fallDeepM = 0.6f;  // how deep a scan's relief goes into a dug wall, and the wall behind a waterfall
         float bushBuriedM = 9, treeBuriedM = 9;  // no plant roots deeper than this behind a scan's face
         float looseMax = 0.4f;  // the share of a scan's cut back that may stand outside the rock

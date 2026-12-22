@@ -565,6 +565,9 @@ struct CliffPlacer {
         const float up = std::cos(at.lean * kCliffRad);
         for (int attempt = 0; attempt < c.patchTries; ++attempt) {
             const TerrainRules::CliffScan& s = c.scans[static_cast<size_t>(rock[rng.below(static_cast<uint32_t>(rock.size()))])];
+            if (s.w < c.patchMaxM) {
+                continue;  // a lone block would sit there like a crate
+            }
             const float shrink = 1.0f - 0.18f * static_cast<float>(attempt);
             const float scale = std::clamp(rng.range(c.patchMinM, c.patchMaxM) * shrink / s.h, 0.2f, c.scaleMax);
             const float tall = s.h * scale;
@@ -714,7 +717,12 @@ struct CliffPlacer {
     }
 
     // A plant rooted this far inside a laid scan would only poke a leaf out of its face.
-    bool buried(float x, float y, float z, float deepM) const {
+    bool buried(float x, float y, float z, float deepM) const { return behind(x, y, z, deepM) > deepM; }
+
+    // How far a point lies behind the face of the scan that covers it best (negative: in front of it), looking no further
+    // once it is more than enough. Far in front where none covers it.
+    float behind(float x, float y, float z, float enoughM) const {
+        float best = -kCliffNothing;
         for (const Laid& l : laid) {
             const TerrainPiece& p = l.piece;
             const TerrainRules::CliffScan* s = l.scan;
@@ -732,11 +740,14 @@ struct CliffPlacer {
                 continue;
             }
             const float front = s->front[static_cast<size_t>(zi * c.frontNx + xi)];
-            if (front < kCliffNothing && (ly - front) * p.sy > deepM) {
-                return true;
+            if (front < kCliffNothing) {
+                best = std::max(best, (ly - front) * p.sy);
+                if (best > enoughM) {
+                    break;
+                }
             }
         }
-        return false;
+        return best;
     }
 
     // A loose block lying on the rock at a spot, turned any way. small: rubble on the bank along a wall's foot.
@@ -978,6 +989,22 @@ void TerrainDress::cliffs(const Map& map, int cx, int cy, std::vector<TerrainPie
             if (face(at)) {
                 rest.rng = Rng(terrainSeed(seed_ ^ 0x70617463ULL, x, y));
                 rest.patch(at, rock);
+            }
+        }
+    }
+    // The drawn rock draws back behind the scans on it, or its plain ridges would stand out between them. The corners shared
+    // with the next chunk stay, so it doesn't matter which is built first.
+    for (int y = y0 + 1; y < std::min(height_, y0 + kChunk); ++y) {
+        for (int x = x0 + 1; x < std::min(width_, x0 + kChunk); ++x) {
+            const float here = z(x, y);
+            const float grade = std::hypot(z(x + 1, y) - z(x - 1, y), z(x, y + 1) - z(x, y - 1)) * 0.5f;
+            if (std::isnan(skin.z[static_cast<size_t>(skin.at(x, y))]) || grade < c.steepGrade) {
+                continue;
+            }
+            const float deep = rest.behind(static_cast<float>(x), static_cast<float>(y), here, c.skinBackM);
+            if (deep > -c.skinBackM * 2.0f && deep < c.skinBackM) {
+                const float ground = map.groundHeight(CellPos{x, y});
+                skin_[static_cast<size_t>(y * (width_ + 1) + x)] = std::max(ground, here - std::min(2.0f, (c.skinBackM - deep) * grade));
             }
         }
     }

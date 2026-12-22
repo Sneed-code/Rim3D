@@ -20,8 +20,9 @@ same functions. This changes maps, so old saves of big maps don't match.
   if it would cross a dug-out cell, or if it would stand in front of a waterfall. Another scan is then tried.
 - A scan whose lower edge hangs out over the course under it is tucked in (`footGapM`) while enough of it still shows.
   Plants rooted too deep behind a scan's face are left out (`bushBuriedM`, `treeBuriedM`).
-- **Patches**: steep spots the courses left bare get a smaller scan (`patchTries`, `patchMinM`, `patchMaxM`). About 6% of the
+- **Patches**: steep spots the courses left bare get a smaller scan (`patchTries`, `patchMinM`, `patchMaxM`). About 5% of the
   steep rock still shows the drawn skin.
+- The drawn skin draws back behind the scans on it (`skinBackM`), so its plain ridges don't stand out between them.
 - **Waterfalls and dug walls**: scans pressed flat against the sheer face (`slab`), the same rock as outside. Behind the water
   they stand out 0.1 m at most. In a tunnel they stand 0.27 m into it at most, on blocks of 4, 2 or 1 cells on fixed lines, so
   digging elsewhere changes nothing here. The plain wall goes back 0.35 m behind them.
