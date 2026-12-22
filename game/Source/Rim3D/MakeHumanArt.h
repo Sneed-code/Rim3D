@@ -12,6 +12,9 @@ inline const TCHAR* const MakeHumanLocalFolder = TEXT("/Game/ThirdParty/Local/Ma
 
 inline FString MakeHumanMeshName(const FString& Name) { return TEXT("SK_MH_") + Name; }
 inline FString MakeHumanSkinName(const FString& Name) { return TEXT("MI_MH_") + Name + TEXT("_Skin"); }
+/** The body base a mesh name stands for: a MetaHuman-layout variant (<base>MH, "variantOf" in assets/makehuman.json) is
+ *  its base with another head, so it wears the base's skin and grown hair. */
+inline FString MakeHumanBaseOf(const FString& Name) { return Name.Len() > 2 && Name.EndsWith(TEXT("MH"), ESearchCase::CaseSensitive) ? Name.LeftChop(2) : Name; }
 inline FString MakeHumanRigName(const FString& Name) { return TEXT("IK_MH_") + Name; }
 inline FString MakeHumanRetargeterName(const FString& Name) { return TEXT("RTG_UEFN_to_MH_") + Name; }
 

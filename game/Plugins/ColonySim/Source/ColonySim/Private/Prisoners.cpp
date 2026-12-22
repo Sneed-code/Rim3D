@@ -964,7 +964,7 @@ void PrisonerSystem::step() {
             continue;
         }
         const CellPos c = cellOf(pos);
-        if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+        if (atMapEdge(c, w, h)) {
             leaving.push_back(pawn);
         }
     }

@@ -156,7 +156,7 @@ UTexture2D* USkinBlood::PositionsFor(const USkeletalMeshComponent* Mesh)
 		for (const FSkeletalMaterial& Slot : Asset->GetMaterials())
 		{
 			float Default = 0.0f;
-			if (Slot.MaterialInterface && Slot.MaterialInterface->GetName().StartsWith(MakeHumanSkinName(Base)) &&
+			if (Slot.MaterialInterface && Slot.MaterialInterface->GetName().StartsWith(MakeHumanSkinName(MakeHumanBaseOf(Base))) &&
 				Slot.MaterialInterface->GetScalarParameterDefaultValue(FHashedMaterialParameterInfo(TEXT("BloodOn")), Default))
 			{
 				bSkinReads = true;
@@ -298,7 +298,7 @@ void USkinBlood::ApplyToSkin(FMask& Mask, bool bOn)
 	{
 		return;
 	}
-	const FString SkinName = MakeHumanSkinName(SkinBloodBaseOf(Mesh));
+	const FString SkinName = MakeHumanSkinName(MakeHumanBaseOf(SkinBloodBaseOf(Mesh)));
 	const FLinearColor Wet = SkinBloodFloor(Mask.Fluid.Wet, 1.1f, 0.03f);
 	const FLinearColor Dry = SkinBloodFloor(Mask.Fluid.Dry, 1.0f, 0.016f);
 	for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)

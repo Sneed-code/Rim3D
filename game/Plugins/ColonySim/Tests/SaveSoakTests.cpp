@@ -3,6 +3,7 @@
 // covers the whole game on its real data, which is where a system that keeps state outside the
 // save, a value worked out at the end of a step and not saved, or a reference held across the
 // destruction of another thing shows up. Each case found a bug that SaveTests could not see.
+#include "ColonySim/Battlefield.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -158,4 +159,27 @@ TEST_CASE("Save: colonists, hunts, fires and breaks play on the same after a sav
         sim->step();
     }
     saveSoakFork(*sim, 4000, "at 100312 s", script);
+}
+
+TEST_CASE("Save: a save made at any moment of a battle opens again and is the same game") {
+    // Two things a fight does all the time were refused by the loader, so the save never opened again: a charged blow held
+    // drawn back (a body motion at rate 0), and a path cleared under a walking pawn (its next cell lies past the end).
+    for (const uint64_t seed : {uint64_t{1}, uint64_t{5}, uint64_t{10}}) {
+        SimSettings settings;
+        settings.seed = seed;
+        settings.flatMap = true;
+        settings.scenario = kBattlefieldScenario;
+        settings.mapSize = battlefieldMapSize(*saveSoakDefs());
+        Sim sim(settings, saveSoakDefs());
+        BattlefieldCounts counts;
+        const std::string setUp = setUpBattlefield(sim, seed, counts);
+        CHECK(setUp.empty());
+        if (!setUp.empty()) {
+            return;
+        }
+        for (int i = 0; i < 18; ++i) {
+            sim.stepMany(50);
+            saveSoakFork(sim, i % 6 == 5 ? 20 : 0, "a battle", saveSoakNothing);
+        }
+    }
 }
