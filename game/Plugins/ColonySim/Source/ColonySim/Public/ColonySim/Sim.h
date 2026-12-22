@@ -247,6 +247,22 @@ struct GodModeState {
     static constexpr int kBuildSteps = 150;          // a plan builds itself in this many steps: 5 real seconds at 1x
 };
 
+// Developer options for looking round the world (docs/design/dev-travel.md, GodModeCommand). Kept by the colony's sim and
+// handed to every other map's.
+struct DevMap {
+    int tile = -1;
+    int64_t leftAt = -1;  // the step the main pawn left it by dev travel; -1 while it is there
+};
+struct DevOptions {
+    bool safe = false;   // the main pawn can't be hurt
+    bool peace = false;  // nobody turns hostile
+    int homeX = -1;      // the cell of the colony's map the main pawn left from, to come back to; -1 none
+    int homeY = -1;
+    std::vector<DevMap> maps;  // maps made only by dev travel: dropped a while after it leaves
+    static constexpr int kDropSteps = 300;  // 10 real seconds at 1x: long after Unreal has switched to the next map
+    bool any() const { return safe || peace || homeX >= 0 || !maps.empty(); }
+};
+
 struct OtherMap {
     int tile = -1;
     int64_t madeAt = 0;  // the colony's game second when it was made
@@ -606,6 +622,8 @@ public:
     // God mode for testing (docs/design/god-mode.md).
     bool godMode() const { return godMode_.on; }
     const GodModeState& godModeState() const { return godMode_; }
+    // Developer options for looking round the world (docs/design/dev-travel.md).
+    const DevOptions& devOptions() const { return dev_; }
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -819,6 +837,12 @@ private:
     int planRoadFloors(int repairing = -1);  // `repairing`: a road whose craters are planned even with repair off
     void stepRoads(size_t eventsFrom);
     void stepGodMode();
+    // Dev travel (DevTravel.cpp): the main pawn to a world tile at once, and the two safety switches on every map.
+    bool devTravel(int tile, std::string& error);
+    void setDevOptions(bool safe, bool peace);
+    void shareDevOptions();  // dev_'s switches to this sim's systems
+    void stepDevOptions();
+    void dropDevMaps();
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -978,6 +1002,7 @@ private:
     AssaultState assault_;          // on a settlement's map (Assault.cpp)
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
+    DevOptions dev_;
 };
 
 }  // namespace colony

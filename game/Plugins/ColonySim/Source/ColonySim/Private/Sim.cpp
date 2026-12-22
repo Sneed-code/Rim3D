@@ -662,7 +662,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
-        if (!reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
+        if (dev_.peace || !reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
             return false;
         }
         if (reg.any_of<Visitor, Prisoner>(pawn)) {
@@ -3519,6 +3519,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         fighters_->runAway(handler, fighters_->rules().fleeResponseSeconds);
     }
     tameRunners_.clear();
+    stepDevOptions();
     stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
@@ -5155,6 +5156,16 @@ uint64_t Sim::stateHash() const {
         h.add(static_cast<uint64_t>(godMode_.gifts.size()));
         for (const Entity gift : godMode_.gifts) {
             h.add(entt::to_integral(gift));
+        }
+    }
+    if (dev_.any()) {  // likewise only when used
+        h.add(dev_.safe);
+        h.add(dev_.peace);
+        h.add(dev_.homeX);
+        h.add(dev_.homeY);
+        for (const DevMap& m : dev_.maps) {
+            h.add(m.tile);
+            h.add(m.leftAt);
         }
     }
     if (stockpileCell_) {

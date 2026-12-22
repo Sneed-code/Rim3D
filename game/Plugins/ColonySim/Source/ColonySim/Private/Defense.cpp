@@ -203,7 +203,7 @@ void DefenseSystem::collectPawns() {
         // Turrets leave prisoners (C22), visitors (C23) and calm animals alone; a hostile animal (insects on the attack, a
         // manhunter) is shot like a raider, as in RimWorld. An insect killed four colonists by the gun post in the year run.
         const bool hostileAnimal = animals_ != nullptr && animals_->hostile(e);
-        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e);
+        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) || peace_;
         p.fighter = reg.all_of<Fighter>(e);
         pawns_.push_back(p);
     }

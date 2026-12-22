@@ -15,6 +15,7 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -78,6 +79,11 @@ void Sim::applyGodModeCommand(const GodModeCommand& command, uint64_t id) {
             research.done = godMode_.researchDone;
             research.progress = godMode_.researchProgress;
             godModeTakeWeapons();
+            for (OtherMap& m : otherMaps_) {
+                if (!m.sim->godMode_.on) {
+                    m.sim->godModeTakeWeapons();  // carried there by dev travel (DevTravel.cpp)
+                }
+            }
             godMode_ = GodModeState{};
             return;
         }
@@ -88,6 +94,21 @@ void Sim::applyGodModeCommand(const GodModeCommand& command, uint64_t id) {
                 commandFailed(id, error);
             }
             return;
+        case GodModeAction::SafeOn: setDevOptions(true, dev_.peace); return;
+        case GodModeAction::SafeOff: setDevOptions(false, dev_.peace); return;
+        case GodModeAction::PeaceOn: setDevOptions(dev_.safe, true); return;
+        case GodModeAction::PeaceOff: setDevOptions(dev_.safe, false); return;
+        case GodModeAction::Travel: {
+            int tile = -1;
+            const char* end = command.recipe.data() + command.recipe.size();
+            const auto read = std::from_chars(command.recipe.data(), end, tile);
+            if (read.ec != std::errc() || read.ptr != end) {
+                commandFailed(id, "no such tile");
+            } else if (!devTravel(tile, error)) {
+                commandFailed(id, error);
+            }
+            return;
+        }
     }
     commandFailed(id, "no such god mode action");
 }

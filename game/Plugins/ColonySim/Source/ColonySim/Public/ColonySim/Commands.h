@@ -1428,7 +1428,11 @@ struct MapCommand {
 // was and the weapons god mode gave are gone, wherever they are. Make (only while on): one run of `recipe` (a Recipes
 // defName) at work building `building` comes out beside it at once, nothing used up. Fails for Make while off, or a
 // recipe the building can't make.
-enum class GodModeAction : uint8_t { On, Off, Make };
+// Looking round the world (docs/design/dev-travel.md), whether god mode is on or not, sent to the colony's sim: SafeOn / SafeOff
+// (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
+// the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
+// form.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;

@@ -196,6 +196,8 @@ public:
 
     const TradeRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // Gives a new visitor its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -376,6 +378,7 @@ private:
     LandingSystem* landing_ = nullptr;
     float disadvantage_ = 0.0f;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity, uint64_t, bool)> looks_;
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;

@@ -131,6 +131,9 @@ public:
 	/** Runs exactly one step now (useful while paused). */
 	UFUNCTION(BlueprintCallable, Category = "Colony")
 	void StepOnce();
+	/** Developer travel (docs/design/dev-travel.md): the main character is on this world tile at once, under 0 home, and the
+	 *  view with it. Runs one step, paused or not. Empty when it worked, else why not, in plain words. */
+	FString DevTravel(int32 Tile);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;

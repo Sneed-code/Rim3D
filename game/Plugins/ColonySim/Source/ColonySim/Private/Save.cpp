@@ -745,6 +745,7 @@ struct SaveData {
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
+    DevOptions dev;                    // in the same section
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1509,7 +1510,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("pawn", c.pawn);
             ar.value("building", c.building);
             ar.text("recipe", c.recipe);
-            ar.require(static_cast<int>(c.action) <= static_cast<int>(GodModeAction::Make), "the save file has a bad god mode command");
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(GodModeAction::Travel), "the save file has a bad god mode command");
         } else if constexpr (std::is_same_v<Type, ThingMarkCommand>) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
@@ -4847,7 +4848,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(p.bit != 0 && (p.bit & (p.bit - 1)) == 0 && p.bit <= kSeveredHead, "the save file has an impossible severed piece");
         });
     });
-    ar.section("godMode", 1, [&] {  // god mode for testing (docs/design/god-mode.md)
+    ar.section("godMode", 2, [&] {  // god mode for testing (docs/design/god-mode.md)
         ar.value("on", d.godMode.on);
         ar.text("researchCurrent", d.godMode.researchCurrent);
         ar.list("researchDone", d.godMode.researchDone, [&](std::string& name) { ar.text(nullptr, name); });
@@ -4867,6 +4868,16 @@ void saveSections(Ar& ar, SaveData& d) {
             }
         }
         ar.list("gifts", d.godMode.gifts, [&](Entity& gift) { ar.value(nullptr, gift); });
+        if (ar.sectionVersion() >= 2) {  // dev travel (docs/design/dev-travel.md)
+            ar.value("safe", d.dev.safe);
+            ar.value("peace", d.dev.peace);
+            ar.value("homeX", d.dev.homeX);
+            ar.value("homeY", d.dev.homeY);
+            ar.list("devMaps", d.dev.maps, [&](DevMap& m) {
+                ar.value("tile", m.tile);
+                ar.value("leftAt", m.leftAt);
+            });
+        }
     });
     ar.section("roads", 1, [&] {  // built roads and their damage (docs/design/roads.md)
         const auto point = [&](RoadVec& p) {
@@ -6925,6 +6936,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
+    d.dev = sim.dev_;
     d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -7524,6 +7536,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.godMode_ = d.godMode;
+    sim.dev_ = d.dev;
+    sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();
         std::erase_if(sim.godMode_.gifts, [&](Entity gift) { return !godReg.valid(gift); });

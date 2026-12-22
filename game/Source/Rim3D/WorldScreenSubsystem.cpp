@@ -502,9 +502,9 @@ const colony::World* UWorldScreenSubsystem::GetShownWorld() const
 {
 	const USimSubsystem* Bridge = GetBridge();
 	const colony::World* Shown = nullptr;
-	if (!bPreview && Bridge && Bridge->GetSim())
+	if (!bPreview && Bridge && Bridge->GetColonySim())
 	{
-		Shown = Bridge->GetSim()->world();
+		Shown = Bridge->GetColonySim()->world();  // the colony's, also while another map is looked at
 	}
 	else if (Preview)
 	{
@@ -999,7 +999,7 @@ void UWorldScreenSubsystem::Tick(float DeltaTime)
 	{
 		// The sim was replaced (new start, load): show its world, or a preview of the same seed without one.
 		SimGeneration = Bridge->GetSimGeneration();
-		const colony::World* SimWorld = Bridge->GetSim()->world();
+		const colony::World* SimWorld = Bridge->GetColonySim() ? Bridge->GetColonySim()->world() : nullptr;
 		bPreview = !SimWorld || SimWorld->empty();
 		Preview.reset();
 		Selected = SimWorld ? SimWorld->startTile() : -1;
@@ -1407,6 +1407,7 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					WText(Why);
 				}
 			}
+			DrawDevTravel(*World);
 			ImGui::Separator();
 			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");

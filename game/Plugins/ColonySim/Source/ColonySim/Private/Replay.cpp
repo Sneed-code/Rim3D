@@ -2401,8 +2401,8 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.text(j, "recipe", c.recipe, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(GodModeAction::Make)) {
-                return r.fail(where + ".action must be 0 (on), 1 (off) or 2 (make)");
+            if (action < 0 || action > static_cast<int>(GodModeAction::Travel)) {
+                return r.fail(where + ".action must be 0 (on) to 7 (travel)");
             }
             c.action = static_cast<GodModeAction>(action);
             c.pawn = static_cast<Entity>(pawn);

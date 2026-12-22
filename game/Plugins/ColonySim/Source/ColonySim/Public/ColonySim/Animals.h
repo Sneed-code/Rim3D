@@ -207,6 +207,8 @@ public:
     AnimalSystem& operator=(const AnimalSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     const AnimalRules& rules() const { return rules_; }
 
     // Fills the map with wild herds up to the biome's animal density times `percent` / 100, away
@@ -431,6 +433,7 @@ private:
     float density_ = 0.0f;          // the biome's animalDensity
     bool hasBiome_ = false;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     Husbandry* husbandry_ = nullptr;
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
