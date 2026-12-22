@@ -16,6 +16,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 6. **Whoever was about to die when the game was saved was dead right after loading, with no message and no body looked after.**
    They die in the next step now, as in the game that was saved.
 7. (story branch) A colony with no houses ran for shelter into the nearest ruin at every alarm, guards and traps or not.
+8. Somebody whose hands barely work (7%) beat a fire slower than it grew, and stood at it for hours. The beat is the same for
+   everybody now, as in RimWorld.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
