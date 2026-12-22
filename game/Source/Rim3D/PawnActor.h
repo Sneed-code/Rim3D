@@ -860,6 +860,34 @@ private:
 	// Game Animation Sample's traversal clips (and Mixamo's hand-over-hand climb) held at the sim's moment, the clip's
 	// root path warped so it passes over the real obstacle and ends exactly where the sim's move ends.
 	void UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before);
+	/** Climbing onto a horse, a motorcycle or into a vehicle, and off again (riding.md "Getting on and off"): a mocap clip held
+	 *  at the sim's moment, its way from where the pawn stood to the seat (or back) stretched to fit. `SeatHip` is the saddle's
+	 *  top, the frame the mount's. Says where the body stands and how much of the seat's own pose it is in (0 to 1). False:
+	 *  no clip, or not climbing. */
+	bool UpdateRideClimb(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Location,
+		const FTransform& SeatFrame, const FVector& SeatHip, const FVector& SeatFoot, FVector& OutAt, float& OutYaw, float& OutSeated);
+	void PlayRideClimbClip(UAnimSequence* Clip);
+	UPROPERTY()
+	TObjectPtr<UAnimSequence> RideClimbClip;
+	TWeakObjectPtr<class UAnimMontage> RideClimbMontage;
+	FVector RideClimbHips = FVector::ZeroVector;  // cm, world: the clip's hips off its root as last drawn (they fade with it)
+	float RideClimbYaw = 0.0f;                    // the way it faced as it began
+	int8 RideClimbShown = 0;
+	int32 RideClimbsPlayed = 0;
+	/** The seat it last sat on: getting off starts from there. Hip, feet and hands as UAircraftSubsystem::FRiderSeat. */
+	struct FLastSeat
+	{
+		bool bSet = false;
+		FTransform Frame;
+		FVector Hip = FVector::ZeroVector;
+		FVector Foot[2] = {FVector::ZeroVector, FVector::ZeroVector};
+		FVector Hand[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	};
+	FLastSeat LastSeat;
+public:
+	/** Climbs on and off drawn with their clips so far, for smoke tests. */
+	int32 GetRideClimbsPlayed() const { return RideClimbsPlayed; }
+private:
 	/** More moves (parkour.md, take-cover.md): hanging from an edge (still or shimmying), a ladder, stairs and cover, each a
 	 *  looping Mixamo clip played as fast as the sim moves the body, its hips' travel taken back out (no sliding, no pop
 	 *  at the loop). Holds while a traverse, a wall climb or a ragdoll has the body. */

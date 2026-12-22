@@ -225,7 +225,7 @@ void Sim::writeRiders(Snapshot& out) const {
         const AircraftSpec* spec = a != nullptr ? aircraft_->spec(a->def) : nullptr;
         const size_t at = r.seat > 0 ? static_cast<size_t>(r.seat - 1) * 3 : 0;
         if (spec != nullptr && r.seat > 0 && at + 2 < spec->seats.size()) {
-            aircraft_->bodyPoint(*a, spec->seats[at], spec->seats[at + 1], spec->seats[at + 2], view->x, view->y, view->z);
+            aircraft_->bodyPoint(*a, spec->seats[at], -spec->seats[at + 1], spec->seats[at + 2], view->x, view->y, view->z);
         }
     }
 }

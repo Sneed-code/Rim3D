@@ -438,7 +438,7 @@ void RidingSystem::startOn(Entity pawn, Rider& r, float fromX, float fromY) cons
     r.boardSteps = r.boarding = s != nullptr ? s->onSteps : rules_.craftOnSteps;
     r.fromX = fromX;
     r.fromY = fromY;
-    r.side = r.headX * (fromY - y) - r.headY * (fromX - x) >= 0.0f ? 1 : -1;  // y is to the left of x, as headings turn
+    r.side = r.headX * (fromY - y) - r.headY * (fromX - x) >= 0.0f ? -1 : 1;  // on the map as drawn, y is to the right of x
 }
 
 void RidingSystem::startOff(Entity pawn, const Rider& r) {
@@ -473,7 +473,7 @@ void RidingSystem::startOff(Entity pawn, const Rider& r) {
     if (steps <= 0 || pos.level != 0 || rideDist(pos.x, pos.y, x, y) > 3.5f) {
         return;  // put down somewhere else
     }
-    const int8_t side = r.headX * (pos.y - y) - r.headY * (pos.x - x) >= 0.0f ? 1 : -1;
+    const int8_t side = r.headX * (pos.y - y) - r.headY * (pos.x - x) >= 0.0f ? -1 : 1;
     reg.emplace_or_replace<GotOff>(pawn, GotOff{r.mount, r.craft, r.seat, side, steps, steps});
 }
 
@@ -641,14 +641,14 @@ bool RidingSystem::dismount(Entity pawn, std::string& error) {
         aircraft_.dismount(pawn, ignored);  // steps off beside it
     } else if (putDown_ && things_.spawned(pawn)) {
         const Position pos = reg.get<Position>(pawn);
-        float side = 1.0f;
+        float side = -1.0f;  // to the left of an animal, the way it got on
         float out = 0.9f;
         if (r.craft != 0) {
             out = 1.4f;
             const Aircraft* a = aircraft_.find(r.craft);
             const AircraftSpec* s = a != nullptr ? aircraft_.spec(a->def) : nullptr;
             const size_t left = static_cast<size_t>(r.seat - 1) * 3 + 1;
-            side = s != nullptr && left < s->seats.size() && s->seats[left] < 0.0f ? -1.0f : 1.0f;
+            side = s != nullptr && left < s->seats.size() && s->seats[left] < 0.0f ? 1.0f : -1.0f;  // out on its own side
         }
         putDown_(pawn, pos.x - r.headY * out * side, pos.y + r.headX * out * side);
     }
@@ -1468,7 +1468,7 @@ void RidingSystem::sync() {
             const size_t at = r.seat > 0 ? static_cast<size_t>(r.seat - 1) * 3 : 0;
             if (r.seat > 0 && at + 2 < s->seats.size()) {
                 float z = 0.0f;
-                aircraft_.bodyPoint(*a, s->seats[at], s->seats[at + 1], s->seats[at + 2], pos->x, pos->y, z);
+                aircraft_.bodyPoint(*a, s->seats[at], -s->seats[at + 1], s->seats[at + 2], pos->x, pos->y, z);
                 pos->level = 0;
             }
             r.headX = std::cos(a->yaw);

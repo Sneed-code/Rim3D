@@ -272,7 +272,7 @@ TEST_CASE("riding: getting on and off takes a moment, during which neither goes 
     sim->submit(ControlPawnCommand{pawn});
     sim->step();
     entt::registry& reg = sim->things().registry();
-    reg.get<Posture>(horse).facingX = 1.0f;  // north of a horse that looks east: its left
+    reg.get<Posture>(horse).facingX = -1.0f;  // at y + 1 of a horse that looks along -x: its left
     reg.get<Posture>(horse).facingY = 0.0f;
     const Position stood = reg.get<Position>(horse);
     CHECK_FALSE(reg.all_of<Saddled>(horse));
@@ -359,9 +359,9 @@ TEST_CASE("riding: a driver waits until its passenger is in, and hops off a movi
     const Entity mate = rideTestPawn(*sim, 40, 58);
     std::string why;
     RIDE_REQUIRE(sim->riding().mountCraft(driver, buggy, 0, true, why));
-    CHECK(sim->things().registry().get<Rider>(driver).side == 1);
+    CHECK(sim->things().registry().get<Rider>(driver).side == -1);
     RIDE_REQUIRE(sim->riding().mountCraft(mate, buggy, 1, true, why));
-    CHECK(sim->things().registry().get<Rider>(mate).side == -1);
+    CHECK(sim->things().registry().get<Rider>(mate).side == 1);
     for (int i = 0; i < 200 && (sim->riding().boarding(driver) || sim->riding().boarding(mate)); ++i) {
         PilotCommand wheel;
         wheel.pawn = driver;

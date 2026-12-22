@@ -27,7 +27,7 @@ bool RideDraw::Rides(const colony::ThingView& View)
 
 bool RideDraw::HasGunUp(const UWorld& World, const USimSubsystem& Bridge, const colony::ThingView& View)
 {
-	if (!Rides(View) || !View.weapon.valid() || !Bridge.GetSim() || !Bridge.GetDefs() || !Bridge.GetDefs()->get(View.weapon).has("verbs") ||
+	if (!Rides(View) || View.climbing != 0 || !View.weapon.valid() || !Bridge.GetSim() || !Bridge.GetDefs() || !Bridge.GetDefs()->get(View.weapon).has("verbs") ||
 		!Bridge.GetSim()->riding().shootsOwnGun(View.id))
 	{
 		return false;

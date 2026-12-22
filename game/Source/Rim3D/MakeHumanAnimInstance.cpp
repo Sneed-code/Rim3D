@@ -2102,6 +2102,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		{
 			const FTransform& C = SeatBody->GetComponentTransform();
 			Seat.bOn = true;
+			Seat.Alpha = MakeHuman->SeatWeight;
 			Seat.Hip = C.InverseTransformPosition(MakeHuman->SeatHip);
 			Seat.Feet[0] = C.InverseTransformPosition(MakeHuman->SeatFoot[0]);
 			Seat.Feet[1] = C.InverseTransformPosition(MakeHuman->SeatFoot[1]);
@@ -2112,7 +2113,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			for (int32 Side = 0; Side < 2 && MakeHuman->bSeatHands; ++Side)
 			{
 				FMakeHumanHandGoal Grip;
-				Grip.Alpha = 1.0f;
+				Grip.Alpha = MakeHuman->SeatWeight;
 				Grip.Space = EMakeHumanGoalSpace::Component;
 				// The wrist a palm's width behind the grip's middle, so the fingers close round it.
 				const FVector Wrist = MakeHuman->SeatHand[Side] - MakeHuman->SeatForward.GetSafeNormal() * 6.0 * C.GetScale3D().X;

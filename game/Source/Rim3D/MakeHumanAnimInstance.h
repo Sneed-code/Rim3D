@@ -504,7 +504,7 @@ public:
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,
 				 const FVector& InHandL = FVector::ZeroVector, const FVector& InHandR = FVector::ZeroVector, const FVector& InForward = FVector::ForwardVector,
-				 const FVector& InUp = FVector::UpVector, bool bInHands = true)
+				 const FVector& InUp = FVector::UpVector, bool bInHands = true, float InWeight = 1.0f)
 	{
 		bSeat = bOn;
 		SeatHip = InHip;
@@ -515,10 +515,12 @@ public:
 		SeatForward = InForward;
 		SeatUp = InUp;
 		bSeatHands = bInHands;
+		SeatWeight = InWeight;
 	}
 	bool IsSeated() const { return bSeat; }
 	bool bSeat = false;
 	bool bSeatHands = true;  // both hands on the grips or the reins; false: they stay on the gun it shoots
+	float SeatWeight = 1.0f;  // how far into the seat it is: part of the way while climbing on or off (its clip shows the rest)
 	FVector SeatHip = FVector::ZeroVector;
 	FVector SeatFoot[2] = {FVector::ZeroVector, FVector::ZeroVector};
 	FVector SeatHand[2] = {FVector::ZeroVector, FVector::ZeroVector};
