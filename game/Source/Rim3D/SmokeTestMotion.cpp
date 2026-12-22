@@ -50,6 +50,7 @@ namespace
 		FVector LastSpot = FVector::ZeroVector;
 		double LastYaw = 0.0;
 		int32 StillFrames = 0;
+		float StillSeconds = 0.0f;  // how long those frames lasted
 		double MaxTurn = 0.0;     // how far the drawn body turned while the clip played (degrees)
 		int32 Skipped = 0;
 		bool bStallBefore = false;  // a stall one and two frames ago (the end-of-frame sample is a frame old)
@@ -260,7 +261,11 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				}
 				State->LastSpot = Here;
 				State->LastYaw = Actor->GetActorRotation().Yaw;
-				if (State->StillFrames < 30 && PhaseTime < 6.0f)
+				// 30 frames, or half a second of slower ones: at 8 frames a second 30 took 3.8 s, and the clip after it could
+				// run past the phase's end.
+				State->StillSeconds = State->StillFrames > 0 ? State->StillSeconds + GetWorld()->GetDeltaSeconds() : 0.0f;
+				const bool bStoodStill = State->StillFrames >= 30 || (State->StillFrames >= 4 && State->StillSeconds >= 0.5f);
+				if (!bStoodStill && PhaseTime < 6.0f)
 				{
 					return;
 				}
@@ -275,7 +280,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				{
 					Sim.combat().motion().setLayers(State->Pawn, true, false);
 				}
-				if (State->StillHipsSamples >= 10)
+				if (State->StillHipsSamples >= 4)
 				{
 					State->IdleOffset = State->StillHips / static_cast<double>(State->StillHipsSamples);
 				}

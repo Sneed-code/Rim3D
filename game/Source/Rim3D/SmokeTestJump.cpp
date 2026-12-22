@@ -43,6 +43,9 @@ namespace
 		float LandedAt = -1.0f;
 		double GroundZ = 0.0;      // the lower foot standing (cm, world)
 		bool bHaveGround = false;
+		double StandGroundZ = 0.0;  // the same from the standing jump's phase (the map is flat: it holds for the others too)
+		bool bHaveStandGround = false;
+		float SlowestBefore = 0.0f;  // the longest frame while the ground was measured (s)
 		double FootAtTouchdown = 0.0;   // the lower foot above the ground the frame the jump's arc ends (cm)
 		double MaxFootLastTenth = 0.0;  // the most it is above the ground in the last 0.1 s before that
 		double MinFootInAir = 1.0e9;    // below nought: the feet went into the ground
@@ -66,6 +69,7 @@ namespace
 			bJumped = bWasJumping = bLanded = false;
 			Age = 0.0f;
 			JumpAt = LandedAt = -1.0f;
+			SlowestBefore = 0.0f;
 			FootAtTouchdown = MaxFootLastTenth = MaxPelvisSpeedAfter = MaxPelvisStepAfter = MaxHeight = 0.0;
 			Pops.Reset();
 			HipsAfter.Reset();
@@ -122,9 +126,16 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			{
 				State->GroundZ = State->bHaveGround ? FMath::Min(State->GroundZ, Foot) : Foot;
 				State->bHaveGround = true;
+				State->SlowestBefore = FMath::Max(State->SlowestBefore, Delta);
 			}
 			if (State->Age >= JumpAfter)
 			{
+				// Below 24 frames a second the half second holds a few frames of the stride, and the foot's lowest may fall
+				// between them: the ground is no higher than the one stood on.
+				if (State->bHaveStandGround && State->SlowestBefore > 1.0f / 24.0f)
+				{
+					State->GroundZ = FMath::Min(State->GroundZ, State->StandGroundZ);
+				}
 				State->bJumped = Body->Jump();
 				State->JumpAt = State->Age;
 				State->bWasJumping = State->bJumped;
@@ -368,6 +379,11 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		Jump.Verify = [=, this]()
 		{
 			Report(K.Name);
+			if (K.Forward == 0.0 && State->bHaveGround)
+			{
+				State->StandGroundZ = State->GroundZ;
+				State->bHaveStandGround = true;
+			}
 			if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
 			{
 				Body->ClearScriptedInput();

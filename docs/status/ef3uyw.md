@@ -18,6 +18,11 @@ sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had nev
 - Kept from 706/lzz56h: melee, fire, horizon and levels allowances for slow frames, the battle fps note
   (`docs/setup/smoke-switches.md`). `jumpSlowFrames` and `gunrangeSlowFrames` are gone.
 
+- **Slow frames, pre-flight 2026-12-22** (main with 640 merged in): at 8 to 15 fps the jump smoke takes the ground from the
+  standing jump, the climb from standing waits a third of a second (not 20 frames), and the motion smoke half a second (not
+  30 frames). The gun range's Tab check is a note when nobody is alive within 20 m. The protagonist's skills start at 0
+  now: the melee smoke's gladius still lands 6 blows in its 9 s (sim run, seed 42).
+
 **PC proof still needed:** all of it was worked out in the cloud (a model of the arm solver that matches the PC's own
 numbers for 13 guns, and the jump clips' own bones). Only the PC's smokes `jump`, `parkour`, `gunrange -GunRangeScript`,
 `melee`, `aircraft` and `motion` show it in the game.

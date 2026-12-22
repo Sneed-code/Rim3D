@@ -412,6 +412,7 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	TClimb.MeasureSeconds = 11.0f;  // up, over the top and off it, down on the ground before the vault phase starts
 	TClimb.ScreenshotAt = 2.2f;
 	const TSharedRef<int32> TClimbStage = MakeShared<int32>(0);
+	const TSharedRef<float> TClimbStoodAt = MakeShared<float>(0.0f);
 	TClimb.Setup = [=]()
 	{
 		*TClimbStage = 0;
@@ -437,25 +438,26 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			if (Gap <= 0.9)
 			{
 				*TClimbStage = 1;
+				*TClimbStoodAt = State->Age;
 			}
 		}
-		else if (*TClimbStage < 20)
+		else if (*TClimbStage == 1)
 		{
-			++*TClimbStage;  // stood still a few frames
+			// Stood still a third of a second (it was 20 frames, 2.5 s of the phase at 8 frames a second).
+			if (State->Age - *TClimbStoodAt >= 0.33f)
+			{
+				Body->Jump();
+				*TClimbStage = 2;
+			}
 		}
-		else if (*TClimbStage == 20)
-		{
-			Body->Jump();
-			*TClimbStage = 21;
-		}
-		else if (*TClimbStage == 21 && Bridge())
+		else if (*TClimbStage == 2 && Bridge())
 		{
 			// Up on the top: run on over it and off the far side, down on the ground for the vault phase.
 			const colony::ThingView* Seen = Bridge()->GetCurrentSnapshot().find(State->Me);
 			if (Seen && Seen->perched && Seen->traverse.kind == colony::TraverseKind::None)
 			{
 				Body->SetScriptedInput(0.0, 1.0, false, false);
-				*TClimbStage = 22;
+				*TClimbStage = 3;
 			}
 		}
 	};

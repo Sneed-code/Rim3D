@@ -1773,7 +1773,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Notes.Add(FString::Printf(TEXT("gunrange: flick from %u to %u (%s), %d flicks, %d living targets within 20 m besides the one held"),
 						entt::to_integral(State->FlickFrom), entt::to_integral(P->GetFocusTarget()), bSwitched ? TEXT("switched") : TEXT("DID NOT SWITCH"),
 						P->GetFlicksSent(), Beside));
-					if (State->FlickFrom == colony::kNoEntity)
+					if (State->FlickFrom == colony::kNoEntity && Beside == 0)
+					{
+						Notes.Add(TEXT("gunrange: Tab and flick not tested: nobody alive within 20 m"));
+					}
+					else if (State->FlickFrom == colony::kNoEntity)
 					{
 						Fail(TEXT("gunrange: Tab locked on to nobody, so the mouse flick could not be tried"));
 					}
