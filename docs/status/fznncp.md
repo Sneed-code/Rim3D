@@ -41,6 +41,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    death: the biggest killer in the last runs. RimWorld puts fire before drafting; now they run about until it is out.
 19. When a burning house lost a wall, the rooms got new numbers half way through the fire's turn, and the heat of that house set
    a cool house next door alight. (It also made a loaded game drift off.)
+20. People frozen in a cryptosleep casket (or any pod) still sobered up, went through withdrawal and had moods. All of it stands
+   still now, as in RimWorld.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
