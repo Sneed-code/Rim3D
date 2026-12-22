@@ -38,6 +38,7 @@ class ArtillerySystem;
 class DefenseSystem;
 class DrugSystem;
 class Filth;
+class BaseWear;
 class Grime;
 class Floors;
 class RoomStats;
@@ -441,6 +442,9 @@ public:
     const Floors& floors() const { return *floors_; }
     Filth& filth() { return *filth_; }
     const Filth& filth() const { return *filth_; }
+    // How the base's walls, floors, roofs and paths have aged; looks only (docs/design/base-wear.md).
+    BaseWear& baseWear() { return *baseWear_; }
+    const BaseWear& baseWear() const { return *baseWear_; }
     Grime& grime() { return *grime_; }
     const Grime& grime() const { return *grime_; }
     RoomStats& roomStats() { return *roomStats_; }
@@ -831,6 +835,7 @@ private:
     std::unique_ptr<FighterSystem> fighters_;  // after the job system
     std::unique_ptr<Floors> floors_;           // C17; filth and room stats read the floors
     std::unique_ptr<Filth> filth_;
+    std::unique_ptr<BaseWear> baseWear_;       // stains, moss, scuffs, soot and paths (base-wear.md)
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
     std::unique_ptr<AnimalSystem> animals_;

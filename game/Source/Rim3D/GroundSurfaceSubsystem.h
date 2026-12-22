@@ -5,7 +5,14 @@
 
 #include "ColonySim/GroundSurface.h"
 
+#include <vector>
+
 #include "GroundSurfaceSubsystem.generated.h"
+
+namespace colony
+{
+class Sim;
+}
 
 class USimSubsystem;
 class UTexture2D;
@@ -13,7 +20,8 @@ class UTexture2D;
 /**
  * Wet muddy ground (docs/design/ground-surface.md), all cosmetic: puddles that fill hollows and worn ruts while it rains
  * and dry after, and tracks worn into soft ground where pawns and animals walk. The numbers live in colony::GroundSurface
- * (plain C++, tested with the sim), fed here with the weather's rain, the outdoor temperature and every pawn's steps. Each
+ * (plain C++, tested with the sim), fed here with the weather's rain, the outdoor temperature and the paths the sim keeps
+ * (colony::BaseWear). Each
  * update writes one texel per cell into T_GroundState (made at run time, B8G8R8A8: R puddle, G wear, B the ground's own
  * mud, A damp) and hands it to the terrain material with its graphics levels.
  *
@@ -48,7 +56,8 @@ protected:
 
 private:
 	void Rebuild();
-	void RecordSteps();
+	// The paths feet have worn, from the sim (BaseWear).
+	void ReadPaths(const colony::Sim& Sim);
 	void Update(float GameSeconds);
 	void Upload();
 	void PushToTerrain();
@@ -66,10 +75,8 @@ private:
 	float SinceUpdate = 0.0f;
 	bool bWasActive = false;
 	bool bTuningLoaded = false;
-	/** Each pawn's last cell (packed x, y), by thing id: a step is a move to another cell. */
-	TMap<uint32, uint32> LastCell;
+	std::vector<float> Paths;
 	int32 Updates = 0;
 	int32 Uploads = 0;
-	int32 Steps = 0;
 	float LastStepMs = 0.0f;
 };

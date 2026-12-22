@@ -37,7 +37,8 @@ capacity in millimetres, standing water and wear.
 - **Drying**: soaks away at `soakMmPerHour` by kind (sand 25, soil 4, hard 1.5, mud 0.6, marsh 0.3) and evaporates
   (0.4 mm/h at 25 C, none at 0 C). So after plain rain puddles start after an hour or two, soil puddles are gone a few
   hours after it stops, mud holds them most of a day.
-- **Wear**: `stepWear` (0.03) per footstep (a pawn moving into another cell), back to 0 over `regrowDays` (6).
+- **Wear**: the sim's `BaseWear` keeps the paths ([base-wear.md](base-wear.md)), so they are saved: `groundTread` (0.03)
+  each time a pawn walks into a cell, back to 0 over `groundRegrowDays` (6). `setWear` copies them in at each update.
 
 The texture `T_GroundState` (made at run time, map size, one texel a metre, B8G8R8A8, bilinear): R puddle fill, G wear,
 B the ground's own mud (Mud 1, Marsh 0.7), A damp. Cell (0, 0) at the world origin, like the wetness cover.

@@ -215,6 +215,7 @@ class DrugSystem;
 class Farming;
 class RepairSystem;
 class FieldCare;
+class BaseWear;
 class Filth;
 class Fire;
 class DefenseSystem;
@@ -479,6 +480,8 @@ public:
     // The filth layer, for the cleaning job (CleanJobs.cpp, docs/design/room-stats.md); it also needs
     // `setRooms`. Without them nobody cleans. Cleaning is limited to indoor cells until the home area exists.
     void setFilth(Filth* filth) { filth_ = filth; }
+    // Cleaning and repairing take the marks of age off too (docs/design/base-wear.md).
+    void setBaseWear(BaseWear* wear) { baseWear_ = wear; }
     // Meals made by a bill remember their ingredients and may be poisoned; eating a poisoned meal may
     // give food poisoning (Spoilage.h). Without it neither happens.
     void setSpoilage(SpoilageSystem* spoilage) { spoilage_ = spoilage; }
@@ -1126,6 +1129,7 @@ private:
     int maxRepaths_ = 0;
     uint8_t defaultPriority_ = kDefaultPriority;
     Filth* filth_ = nullptr;
+    BaseWear* baseWear_ = nullptr;
     Fire* fire_ = nullptr;
     DefenseSystem* defense_ = nullptr;
     ToppleSystem* topple_ = nullptr;

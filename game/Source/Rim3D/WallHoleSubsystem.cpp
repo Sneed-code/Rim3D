@@ -17,6 +17,7 @@
 #include "VisualMesh.h"
 #include "WallKitSubsystem.h"
 #include "WreckSubsystem.h"
+#include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -648,6 +649,7 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 		Wall.Mesh->SetupAttachment(Holder->GetRootComponent());
 		Wall.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Wall.Mesh->SetCastShadow(true);
+		WetnessShared::MarkBasePiece(Wall.Mesh);
 		Wall.Mesh->bUseAsyncCooking = true;
 		Wall.Mesh->RegisterComponent();
 		Wall.Mesh->SetVisibility(ShownTop < 0 || Wall.Level <= ShownTop);

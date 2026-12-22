@@ -37,7 +37,8 @@ struct GroundSurfaceTuning {
     float soakMmPerHour[kSurfaceKindCount] = {0.0f, 4.0f, 25.0f, 0.6f, 0.3f, 1.5f};
     // Evaporation at 25 C, millimetres an hour; none at 0 C and below, more when hotter.
     float evaporateMmPerHour = 0.4f;
-    // Wear one footstep adds to a cell (0 to 1), and the game days a fully worn track takes to grow back unwalked.
+    // Wear one footstep adds to a cell (0 to 1), and the game days a fully worn track takes to grow back unwalked
+    // (0 or less: it doesn't; whoever calls setWear says).
     float stepWear = 0.03f;
     float regrowDays = 6.0f;
 };
@@ -71,6 +72,10 @@ public:
 
     // A foot (or hoof, or wheel: weight 3) came down at x, y metres. Wears a track into soft ground (not Hard or None).
     void footstep(float x, float y, float weight = 1.0f);
+
+    // The tracks as the sim keeps them (BaseWear::writePaths: one number a cell, row by row; saved, so paths outlive a
+    // load). Water stays unless its rut grew back. The caller then lets the sim do the growing back: tuning regrowDays 0.
+    void setWear(const std::vector<float>& wear);
 
     int width() const { return width_; }
     int height() const { return height_; }

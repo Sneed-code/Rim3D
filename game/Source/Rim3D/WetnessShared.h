@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/PrimitiveComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -28,6 +29,30 @@ namespace WetnessShared
 	/** Per-instance custom data slot of a building's damage look (0 whole .. 1 nearly gone; docs/design/destruction.md):
 	 * UBuildingSubsystem writes it, the materials patched by -run=WetLook read it (0 for anything else). */
 	constexpr int32 DamageDataIndex = 7;
+
+	/** Wear on bases (docs/design/base-wear.md), written by UBaseWearSubsystem and read by the WetLookWear node: two textures
+	 * of marks (blended, B8G8R8A8), the ground's height (single floats) and where they lie. All CoverSize across, cell (0, 0)
+	 * at CoverMap's corner; the storeys lie WearMap.y cells apart, two by two. */
+	inline const TCHAR* const WearPiecesName = TEXT("T_WearPieces");
+	inline const TCHAR* const WearGroundName = TEXT("T_WearGround");
+	inline const TCHAR* const WearHeightName = TEXT("T_WearHeight");
+	inline const TCHAR* const WearPiecesPath = TEXT("/Game/Rim3D/Generated/Weather/T_WearPieces.T_WearPieces");
+	inline const TCHAR* const WearGroundPath = TEXT("/Game/Rim3D/Generated/Weather/T_WearGround.T_WearGround");
+	inline const TCHAR* const WearHeightPath = TEXT("/Game/Rim3D/Generated/Weather/T_WearHeight.T_WearHeight");
+	/** The scanned moss, rust, earth and grime (tools/wear_textures.py), as texture arrays. */
+	inline const TCHAR* const WearLayersName = TEXT("TA_WearLayers");
+	inline const TCHAR* const WearMasksName = TEXT("TA_WearMasks");
+	/** x how strong the wear is drawn (0 none), y cells between the storeys' parts of the textures (0: ground level only). */
+	inline const FName WearMapParam(TEXT("WearMap"));
+	/** Custom primitive data slot that says "a piece of a base, draw its wear": materials are shared with guns and animals. */
+	constexpr int32 BasePieceDataIndex = 35;
+	inline void MarkBasePiece(UPrimitiveComponent* Component)
+	{
+		if (Component)
+		{
+			Component->SetCustomPrimitiveDataFloat(BasePieceDataIndex, 1.0f);
+		}
+	}
 
 	/** The vertex colour material that gets wet and shows damage (M_WetSolid), or the engine's own before -run=WetLook. */
 	inline UMaterialInterface* LoadSolidMaterial()

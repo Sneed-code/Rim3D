@@ -1,5 +1,6 @@
 // Repairing buildings (docs/design/construction.md "Repair"; RimWorld's WorkGiver_Repair and JobDriver_Repair): a
 // constructor walks beside a damaged building and puts its hit points back, one at a time. No materials.
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -60,12 +61,16 @@ JobSystem::StepResult JobSystem::repairWork(Entity pawn, Job& job, std::string& 
     job.progress += static_cast<float>(ticks * kRepairSpeedPerTick * constructionSpeed(pawn));
     learnSkill(pawn, "Construction", gather_.constructionXpPerSecond * gather_.constructionSpeed);
     HitPoints& hp = reg.get<HitPoints>(job.thing);
+    const int hadHp = hp.current;
     while (job.progress >= static_cast<float>(kRepairWarmupTicks) && hp.current < hp.max) {
         job.progress -= static_cast<float>(kRepairTicksPerHitPoint);
         ++hp.current;
     }
     // Holes knocked in it close as it is mended, the newest first (docs/design/wall-holes.md).
     Holes::trim(reg, job.thing, hp.current, hp.max);
+    if (baseWear_ != nullptr && hp.current > hadHp) {
+        baseWear_->mended(job.thing, hp.current - hadHp, hp.max, hp.current >= hp.max);
+    }
     return hp.current >= hp.max ? StepResult::Next : StepResult::Running;
 }
 

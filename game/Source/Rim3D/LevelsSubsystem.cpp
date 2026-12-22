@@ -396,6 +396,7 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, con
 		{
 			Component = NewObject<UInstancedStaticMeshComponent>(DrawActor);
 			Component->SetStaticMesh(Mesh);
+			WetnessShared::MarkBasePiece(Component);
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Component->SetCanEverAffectNavigation(false);
 			Component->SetMobility(EComponentMobility::Movable);
@@ -483,6 +484,7 @@ void ULevelsSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, con
 		}
 		Chunk.Mesh = NewObject<UProceduralMeshComponent>(DrawActor);
 		Chunk.Mesh->bUseAsyncCooking = false;
+		WetnessShared::MarkBasePiece(Chunk.Mesh);
 		Chunk.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Chunk.Mesh->SetCanEverAffectNavigation(false);
 		Chunk.Mesh->bAffectDistanceFieldLighting = false;

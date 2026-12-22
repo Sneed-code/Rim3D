@@ -1,5 +1,6 @@
 // Cleaning filth (task C17, docs/design/room-stats.md): the CleanFilth job walks onto a cell with
 // filth and takes it off a layer at a time.
+#include "ColonySim/BaseWear.h"
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Filth.h"
@@ -51,6 +52,9 @@ JobSystem::StepResult JobSystem::cleanWork(Entity pawn, Job& job, std::string& w
     }
     job.progress = 0.0f;
     filth_->clean(job.cell);
+    if (baseWear_ != nullptr) {
+        baseWear_->cleaned(job.cell);
+    }
     return filth_->has(job.cell) ? StepResult::Running : StepResult::Next;
 }
 
