@@ -12,12 +12,22 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
 4. Somebody in a mental break, a fist fight, a prison or on its way off the map accepted jobs, parties and funerals and never
    went. Orders are refused with the reason; parties and funerals call somebody else (`JobSystem::takesOrders`).
 5. A doctor whose hands barely work (2%) bandaged for eleven hours while the patient had to stand still. Tending goes at a
-   tenth of full speed at least (`MedicineRules.tendSpeedMin`; marked unverified, the wiki could not be opened from here).
+   tenth of full speed at least (`MedicineRules.tendSpeedMin`; marked unverified, the wiki gives no minimum).
 6. **Whoever was about to die when the game was saved was dead right after loading, with no message and no body looked after.**
    They die in the next step now, as in the game that was saved.
 7. (story branch) A colony with no houses ran for shelter into the nearest ruin at every alarm, guards and traps or not.
 8. Somebody whose hands barely work (7%) beat a fire slower than it grew, and stood at it for hours. The beat is the same for
    everybody now, as in RimWorld.
+9. After a load, a cruise missile from afar came down on somebody else: it picked from the colonists in the order they lay in
+   memory. They are sorted now.
+10. **At an alarm everybody without a weapon ran into the nearest house even when it was on fire** (498 C), stood there and
+   died: 99 of 100 in one run. Nobody shelters where it is much hotter than outside and too hot for them, and they leave a
+   shelter that burns.
+11. **People ran out of a burning dining room with heatstroke and went straight back in for their meal**, or to beat flames, until
+   31 of 40 were dead. No job of their own takes anybody into deadly heat now (RimWorld's rule), and somebody with a serious
+   heatstroke leaves the fire in there to the others (`JobSystem::tooHotToWork`).
+12. After a load, a room over 235 C set other things alight than in the game that was saved: the dice hung on the room's id,
+   and a loaded game numbers its rooms anew. Rolled per cell now. **Never seed dice with a room or region id.**
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

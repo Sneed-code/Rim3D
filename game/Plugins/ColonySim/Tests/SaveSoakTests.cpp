@@ -212,3 +212,36 @@ TEST_CASE("Save: a pawn at death's door when the game is saved dies in the next 
     }
     CHECK(loaded.sim->stateHash() == sim.stateHash());
 }
+
+TEST_CASE("Save: a missile from afar picks the same colonist after a load") {
+    // The colonists were taken in the order they lay in memory, which a load changes (soak, boreal forest 256
+    // seed 11 day 3: the missile came down on somebody else).
+    for (const uint64_t seed : {uint64_t{3}, uint64_t{4}, uint64_t{5}, uint64_t{6}}) {
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 96;
+        settings.flatMap = true;
+        Sim sim(settings, saveSoakDefs());
+        entt::registry& reg = sim.things().registry();
+        std::vector<Entity> people;
+        for (int i = 0; i < 6; ++i) {
+            people.push_back(sim.things().spawn("Human", CellPos{12 + 8 * i, 20, 0}));
+            reg.emplace<Colonist>(people.back());
+        }
+        sim.stepMany(2);
+        // Somebody gone: the last one takes that place in memory.
+        sim.things().destroy(people.front());
+        SaveLoadResult loaded = loadSim(saveSim(sim), saveSoakDefs());
+        CHECK_MESSAGE(loaded.error.empty(), loaded.error);
+        if (loaded.sim == nullptr) {
+            return;
+        }
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+        for (Sim* each : {&sim, loaded.sim.get()}) {
+            each->submit(FireIncidentCommand{"CruiseMissileStrike", 0.0f});
+            each->step();
+            CHECK(std::any_of(each->events().begin(), each->events().end(), [](const Event& e) { return e.type == EventType::MissileLaunched; }));
+        }
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+}
