@@ -326,6 +326,8 @@ public:
     // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
     // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
     bool dangerNear(float x, float y, float radius);
+    // The same for a place away from home: further than `sightRange` from the middle of the colony (known since its first alarm).
+    bool farFromHomeInDanger(float x, float y, float radius);
     void forgetDangers() { dangersKnown_ = false; }
     // Riding (riding.md): puts some of a new assault's raiders on mounts (raiders, faction, points, squad), and takes what a
     // raider rides off the map with it.
