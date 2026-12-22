@@ -21,3 +21,5 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   Unreal view.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.
+- **Paused 2026-12-22 to save usage. Next:** compare the final render (`/work/d/g8.jpg` in the container) with the concept, check the
+  last local tests (`/work/d/ctest.txt`) and the GitHub run on this branch, then send sneed the side by side with what still differs.
