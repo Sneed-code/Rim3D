@@ -215,6 +215,9 @@ for rid, r in rooms.items():
     fl = Quads("floor", surface(r["floorSurface"], False))
     wa = Quads("wall", surface(r["wallSurface"], True))
     ce = Quads("ceil", CEIL)
+    # wet rooms are tiled to chest height with painted plaster above, like most real kitchens
+    half_tiled = r["wallSurface"]["pool"] == "wall_wet" and P["spec"]["wealth"] != "rich"
+    upper = Quads("upper", plain("wet_plaster", (0.66, 0.62, 0.53), 0.8, noise=0.12)) if half_tiled else None
     sk = []
     for (x, y), o in owner.items():
         if o != rid:
@@ -240,8 +243,11 @@ for rid, r in rooms.items():
                     return
                 p0, p1 = base + al * u0, base + al * u1
                 s = (p0.x if along[0] else p0.y), (p1.x if along[0] else p1.y)
-                wa.add((p1.x, p1.y, z0), (p0.x, p0.y, z0), (p0.x, p0.y, z1), (p1.x, p1.y, z1),
-                       [(s[1], z0), (s[0], z0), (s[0], z1), (s[1], z1)])
+                tile_top = 1.5 if half_tiled else z1
+                for q, lo_z, hi_z in ((wa, z0, min(z1, tile_top)), (upper, max(z0, tile_top), z1)):
+                    if q is not None and hi_z - lo_z > 1e-3:
+                        q.add((p1.x, p1.y, lo_z), (p0.x, p0.y, lo_z), (p0.x, p0.y, hi_z), (p1.x, p1.y, hi_z),
+                              [(s[1], lo_z), (s[0], lo_z), (s[0], hi_z), (s[1], hi_z)])
                 if z0 == 0 and z1 > 1.0:
                     sk.append((p0, p1))
             u0, u1 = -0.5 - lo, 0.5 + hi
@@ -263,6 +269,8 @@ for rid, r in rooms.items():
             else:
                 panel(u0, u1, 0, H)
     fl.done(); wa.done(); ce.done()
+    if upper is not None:
+        upper.done()
     if r["roomType"] not in ("holding_cell", "warehouse_bay", "factory_floor"):
         tiled = r["wallSurface"]["pool"] == "wall_wet"
         for p0, p1 in sk:
@@ -272,6 +280,8 @@ for rid, r in rooms.items():
             inn = Vector((0, 1 if c.y > mid.y else -1, 0)) if alongx else Vector((1 if c.x > mid.x else -1, 0, 0))
             q = mid + inn * 0.008
             box((L, 0.016, 0.09) if alongx else (0.016, L, 0.09), (q.x, q.y, 0.045), WHITE if tiled else TRIM, 0.003, name="skirt")
+            if half_tiled:
+                box((L, 0.02, 0.035) if alongx else (0.02, L, 0.035), (q.x, q.y, 1.51), WHITE, 0.006, name="tile_edge")
 
 if STATE in ("abandoned", "looted"):
     GLASS = None
@@ -802,5 +812,5 @@ else:
     else:
         c = [float(v) for v in want.split(",")]
     A.camera(c[:3], c[3:6], c[6])
-A.auto_expose(float(os.environ.get("BRIGHT", "0.42")), tries=5)
+A.auto_expose(float(os.environ.get("BRIGHT", "0.36")), tries=5)
 A.render(OUT)

@@ -1074,6 +1074,9 @@ void interiorGenPassSurfaces(const RuleDatabase& db, InteriorPlan& plan) {
     auto chooseSurface = [&](const std::string& rawPool, const Json& overrides,
                              const RoomRecord& room, uint64_t subSalt) -> SurfaceBlendChoice {
         SurfaceBlendChoice out;
+        if (pools.empty()) {
+            return out;  // the sim passes no textures: surfaces only matter to a preview
+        }
         std::string poolId = rawPool;
         if (overrides.contains(poolId)) {
             poolId = overrides[poolId].get<std::string>();

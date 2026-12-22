@@ -1,4 +1,6 @@
 // Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include "ProcgenTestUtil.h"
+
 #include <doctest.h>
 
 #include "ColonySim/RuinGen.h"
@@ -24,7 +26,7 @@ RuinRules ruinTestLoadRules() {
     std::string err;
     const bool ok =
         loadRules(COLONY_DATA_DIR "/defs/Rules/RuinRules.json", COLONY_DATA_DIR "/../tools/procgen/ruins/data/ruin_textures.json", COLONY_DATA_DIR "/defs/Rules/RuinRules.json", rules, &err);
-    REQUIRE_MESSAGE(ok, err);
+    CHECK_MESSAGE(ok, err);
     return rules;
 }
 
@@ -81,51 +83,51 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
     std::set<std::tuple<int, int, int>> occupiedBlocking3D;
     std::set<std::pair<int, int>> occupiedGround;
     for (const PlacedWall& w : site.walls_) {
-        REQUIRE(grid.inBounds(w.cellX_, w.cellY_));
+        CHECK(grid.inBounds(w.cellX_, w.cellY_));
         const size_t gi = grid.idx(w.cellX_, w.cellY_);
-        REQUIRE(grid.waterMask_[gi] == 0);
-        REQUIRE(grid.roadMask_[gi] == 0);
-        REQUIRE(grid.cliffMask_[gi] == 0);
-        REQUIRE(occupiedBlocking3D.insert({w.cellX_, w.cellY_, w.storey_}).second);
+        CHECK(grid.waterMask_[gi] == 0);
+        CHECK(grid.roadMask_[gi] == 0);
+        CHECK(grid.cliffMask_[gi] == 0);
+        CHECK(occupiedBlocking3D.insert({w.cellX_, w.cellY_, w.storey_}).second);
         if (w.storey_ == 0) {
             occupiedGround.insert({w.cellX_, w.cellY_});
         }
         const float gz = effectiveGroundHeight(grid, site.carves_, w.x_, w.y_) +
                          static_cast<float>(w.storey_) * rules.storeyHeightM_;
-        REQUIRE(std::abs(w.z_ - gz) < 0.06f);
-        REQUIRE(w.heightM_ >= rules.minStandingHeightM_ - 0.01f);
-        REQUIRE(w.heightM_ <= rules.fullWallHeightM_ + 0.01f);
-        REQUIRE(w.hp_ > 0);
-        REQUIRE(w.hp_ <= w.maxHp_);
-        REQUIRE(validTextures.count(w.surfaceVariant_) == 1);
+        CHECK(std::abs(w.z_ - gz) < 0.06f);
+        CHECK(w.heightM_ >= rules.minStandingHeightM_ - 0.01f);
+        CHECK(w.heightM_ <= rules.fullWallHeightM_ + 0.01f);
+        CHECK(w.hp_ > 0);
+        CHECK(w.hp_ <= w.maxHp_);
+        CHECK(validTextures.count(w.surfaceVariant_) == 1);
         // Every truncated non-sealed wall must seed BuildingHoles hits!
         if (!w.isSealedVault_ && w.heightM_ < rules.holeSeedThresholdM_ && w.hp_ < w.maxHp_) {
-            REQUIRE(!w.holeSeeds_.empty());
+            CHECK(!w.holeSeeds_.empty());
             for (const WallHoleSeed& hs : w.holeSeeds_) {
-                REQUIRE(hs.damage_ > 0);
-                REQUIRE(hs.hpBefore_ <= w.maxHp_);
-                REQUIRE(hs.z_ >= w.z_);
-                REQUIRE(hs.z_ <= w.z_ + w.heightM_ + 0.05f);
+                CHECK(hs.damage_ > 0);
+                CHECK(hs.hpBefore_ <= w.maxHp_);
+                CHECK(hs.z_ >= w.z_);
+                CHECK(hs.z_ <= w.z_ + w.heightM_ + 0.05f);
             }
         }
     }
 
     for (const PlacedFloor& f : site.floors_) {
-        REQUIRE(grid.inBounds(f.cellX_, f.cellY_));
+        CHECK(grid.inBounds(f.cellX_, f.cellY_));
         const float gz = effectiveGroundHeight(grid, site.carves_, f.x_, f.y_) +
                          static_cast<float>(f.storey_) * rules.storeyHeightM_;
-        REQUIRE(std::abs(f.z_ - gz) < 0.06f);
-        REQUIRE(validTextures.count(f.surfaceVariant_) == 1);
+        CHECK(std::abs(f.z_ - gz) < 0.06f);
+        CHECK(validTextures.count(f.surfaceVariant_) == 1);
         if (f.storey_ > 0) {
-            REQUIRE(f.floorDef_ == "UpperFloor");
+            CHECK(f.floorDef_ == "UpperFloor");
         }
     }
 
     for (const PlacedRoof& r : site.roofs_) {
         const float gz = effectiveGroundHeight(grid, site.carves_, r.x_, r.y_) +
                          static_cast<float>(r.storey_ + 1) * rules.storeyHeightM_;
-        REQUIRE(std::abs(r.z_ - gz) < 0.06f);
-        REQUIRE(validTextures.count(r.surfaceVariant_) == 1);
+        CHECK(std::abs(r.z_ - gz) < 0.06f);
+        CHECK(validTextures.count(r.surfaceVariant_) == 1);
     }
 
     for (const PlacedThing& t : site.things_) {
@@ -133,13 +135,13 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
             for (int dx = 0; dx < t.sizeX_; ++dx) {
                 const int cx = t.cellX_ + dx;
                 const int cy = t.cellY_ + dy;
-                REQUIRE(grid.inBounds(cx, cy));
+                CHECK(grid.inBounds(cx, cy));
                 const size_t gi = grid.idx(cx, cy);
-                REQUIRE(grid.waterMask_[gi] == 0);
-                REQUIRE(grid.roadMask_[gi] == 0);
-                REQUIRE(grid.cliffMask_[gi] == 0);
+                CHECK(grid.waterMask_[gi] == 0);
+                CHECK(grid.roadMask_[gi] == 0);
+                CHECK(grid.cliffMask_[gi] == 0);
                 if (t.blocksWalk_) {
-                    REQUIRE(occupiedBlocking3D.insert({cx, cy, t.storey_}).second);
+                    CHECK(occupiedBlocking3D.insert({cx, cy, t.storey_}).second);
                     if (t.storey_ == 0) {
                         occupiedGround.insert({cx, cy});
                     }
@@ -148,9 +150,9 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
         }
         const float gz = effectiveGroundHeight(grid, site.carves_, t.x_, t.y_) +
                          static_cast<float>(t.storey_) * rules.storeyHeightM_;
-        REQUIRE(std::abs(t.z_ - gz) < 0.06f);
-        REQUIRE(t.hp_ > 0);
-        REQUIRE(t.hp_ <= t.maxHp_);
+        CHECK(std::abs(t.z_ - gz) < 0.06f);
+        CHECK(t.hp_ > 0);
+        CHECK(t.hp_ <= t.maxHp_);
     }
 
     // 2. Props: valid prop id, valid texture variant, grounded (not floating or wildly sunk), no solid overlap.
@@ -163,33 +165,33 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
         static_cast<float>(std::max(1, site.storeys_)) * rules.storeyHeightM_ + rules.gablePeakHeightM_ + 0.5f;
 
     for (const PlacedProp& p : site.props_) {
-        REQUIRE(p.propIndex_ >= 0);
-        REQUIRE(p.propIndex_ < static_cast<int>(rules.props_.size()));
-        REQUIRE(rules.propByKind_.count(p.propKind_) == 1);
+        CHECK(p.propIndex_ >= 0);
+        CHECK(p.propIndex_ < static_cast<int>(rules.props_.size()));
+        CHECK(rules.propByKind_.count(p.propKind_) == 1);
         if (!p.surfaceVariant_.empty()) {
-            REQUIRE(validTextures.count(p.surfaceVariant_) == 1);
+            CHECK(validTextures.count(p.surfaceVariant_) == 1);
         }
         const int cx = static_cast<int>(std::floor(p.x_));
         const int cy = static_cast<int>(std::floor(p.y_));
-        REQUIRE(grid.inBounds(cx, cy));
+        CHECK(grid.inBounds(cx, cy));
         const size_t gi = grid.idx(cx, cy);
-        REQUIRE(grid.waterMask_[gi] == 0);
-        REQUIRE(grid.roadMask_[gi] == 0);
-        REQUIRE(grid.cliffMask_[gi] == 0);
+        CHECK(grid.waterMask_[gi] == 0);
+        CHECK(grid.roadMask_[gi] == 0);
+        CHECK(grid.cliffMask_[gi] == 0);
 
         const float gz = effectiveGroundHeight(grid, site.carves_, p.x_, p.y_);
         if (!p.wallAttached_) {
             const float expected = gz - p.sinkM_;
-            REQUIRE(p.z_ >= expected - 0.06f);
-            REQUIRE(p.z_ <= expected + 0.07f);
+            CHECK(p.z_ >= expected - 0.06f);
+            CHECK(p.z_ <= expected + 0.07f);
         } else {
-            REQUIRE(p.z_ >= gz - 0.15f);
-            REQUIRE(p.z_ <= gz + maxWallAttachedZ);
+            CHECK(p.z_ >= gz - 0.15f);
+            CHECK(p.z_ <= gz + maxWallAttachedZ);
         }
 
         if (!p.isOverlay_) {
             for (const SolidCheck& prev : solids) {
-                REQUIRE(std::hypot(p.x_ - prev.x, p.y_ - prev.y) >= 0.35f);
+                CHECK(std::hypot(p.x_ - prev.x, p.y_ - prev.y) >= 0.35f);
             }
             solids.push_back(SolidCheck{p.x_, p.y_});
         }
@@ -243,7 +245,7 @@ void ruinTestAssertSiteValid(const TerrainGrid& grid, const RuinRules& rules, co
         const int lx = lh.cellX_ - bx0;
         const int ly = lh.cellY_ - by0;
         if (lx >= 0 && lx < bw && ly >= 0 && ly < bh) {
-            REQUIRE(vis[static_cast<size_t>(ly * bw + lx)] == 1);
+            CHECK(vis[static_cast<size_t>(ly * bw + lx)] == 1);
         }
     }
 }
@@ -258,9 +260,9 @@ TEST_CASE("Ruins: Determinism: identical seed yields byte-identical JSON; differ
     const RuinPlan p2 = generateMapRuins(grid, rules, 424242ULL);
     const RuinPlan p3 = generateMapRuins(grid, rules, 999999ULL);
 
-    REQUIRE(p1.sites_.size() >= 4);
-    REQUIRE(toJson(p1) == toJson(p2));
-    REQUIRE(toJson(p1) != toJson(p3));
+    PROCGEN_REQUIRE(p1.sites_.size() >= 4);
+    PROCGEN_REQUIRE(toJson(p1) == toJson(p2));
+    PROCGEN_REQUIRE(toJson(p1) != toJson(p3));
 }
 
 TEST_CASE("Ruins: All 11 archetypes (including TenementShell) generate valid, grounded, non-overlapping, walkable sites") {
@@ -277,7 +279,7 @@ TEST_CASE("Ruins: All 11 archetypes (including TenementShell) generate valid, gr
         req.originX_ = 6;
         req.originY_ = 6;
         RuinSite site{};
-        REQUIRE_MESSAGE(generateSite(grid, rules, 5000ULL + static_cast<uint64_t>(ki) * 13ULL, req, site),
+        PROCGEN_REQUIRE_MESSAGE(generateSite(grid, rules, 5000ULL + static_cast<uint64_t>(ki) * 13ULL, req, site),
                         ruinKindName(kind));
         ruinTestAssertSiteValid(grid, rules, site);
     }
@@ -298,18 +300,18 @@ TEST_CASE("Ruins: Legacy MapFeatures compatibility: AncientWall ~68% standing ra
         req.originX_ = 6;
         req.originY_ = 6;
         RuinSite site{};
-        REQUIRE(generateSite(grid, rules, 8000ULL + s, req, site));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 8000ULL + s, req, site));
         for (const PlacedWall& w : site.walls_) {
-            REQUIRE(w.defName_ == "AncientWall");
-            REQUIRE(w.maxHp_ == 200);
-            REQUIRE(w.unowned_);
+            PROCGEN_REQUIRE(w.defName_ == "AncientWall");
+            PROCGEN_REQUIRE(w.maxHp_ == 200);
+            PROCGEN_REQUIRE(w.unowned_);
         }
         totalStanding += static_cast<int>(site.walls_.size());
         totalOutlineApprox += 2 * (site.width_ + site.height_ - 2);
     }
     const float ratio = static_cast<float>(totalStanding) / static_cast<float>(totalOutlineApprox);
-    REQUIRE(ratio > 0.45f);
-    REQUIRE(ratio < 0.90f);
+    PROCGEN_REQUIRE(ratio > 0.45f);
+    PROCGEN_REQUIRE(ratio < 0.90f);
 }
 
 TEST_CASE("Ruins: Colony house: coherent wall runs, window openings, gable ends, rubble cones, hole seeds, tropical overgrowth") {
@@ -342,7 +344,7 @@ TEST_CASE("Ruins: Colony house: coherent wall runs, window openings, gable ends,
         reqYoung.originX_ = 6;
         reqYoung.originY_ = 6;
         RuinSite youngSite{};
-        REQUIRE(generateSite(grid, rules, 10000ULL + s, reqYoung, youngSite));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 10000ULL + s, reqYoung, youngSite));
         youngWalls += static_cast<int>(youngSite.walls_.size());
         for (const PlacedWall& w : youngSite.walls_) {
             if (w.opening_ == WallOpeningKind::Window) ++totalWindows;
@@ -357,7 +359,7 @@ TEST_CASE("Ruins: Colony house: coherent wall runs, window openings, gable ends,
         SiteRequest reqOld = reqYoung;
         reqOld.age01_ = 0.86f;
         RuinSite oldSite{};
-        REQUIRE(generateSite(grid, rules, 10000ULL + s, reqOld, oldSite));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 10000ULL + s, reqOld, oldSite));
         oldWalls += static_cast<int>(oldSite.walls_.size());
         for (const PlacedWall& w : oldSite.walls_) {
             if (w.isCorner_ || w.isJunction_) {
@@ -377,17 +379,17 @@ TEST_CASE("Ruins: Colony house: coherent wall runs, window openings, gable ends,
         }
     }
 
-    REQUIRE(youngWalls > oldWalls);
-    REQUIRE(oldOvergrowth > youngOvergrowth);
-    REQUIRE(totalWindows >= 10);
-    REQUIRE(totalGables >= 6);
-    REQUIRE(totalRubbleCones >= 10);
-    REQUIRE(totalHoleSeeds >= 20);
-    REQUIRE(liftedSlabs >= 5);
-    REQUIRE(northMossHigher >= 20);
-    REQUIRE(cornerCount > 0);
-    REQUIRE(nonCornerCount > 0);
-    REQUIRE((cornerHeightSum / static_cast<float>(cornerCount)) >=
+    PROCGEN_REQUIRE(youngWalls > oldWalls);
+    PROCGEN_REQUIRE(oldOvergrowth > youngOvergrowth);
+    PROCGEN_REQUIRE(totalWindows >= 10);
+    PROCGEN_REQUIRE(totalGables >= 6);
+    PROCGEN_REQUIRE(totalRubbleCones >= 10);
+    PROCGEN_REQUIRE(totalHoleSeeds >= 20);
+    PROCGEN_REQUIRE(liftedSlabs >= 5);
+    PROCGEN_REQUIRE(northMossHigher >= 20);
+    PROCGEN_REQUIRE(cornerCount > 0);
+    PROCGEN_REQUIRE(nonCornerCount > 0);
+    PROCGEN_REQUIRE((cornerHeightSum / static_cast<float>(cornerCount)) >=
             (nonCornerHeightSum / static_cast<float>(nonCornerCount)));
 }
 
@@ -410,10 +412,10 @@ TEST_CASE("Ruins: Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker
         req.originX_ = 6;
         req.originY_ = 6;
         RuinSite site{};
-        REQUIRE(generateSite(grid, rules, 31000ULL + s, req, site));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 31000ULL + s, req, site));
         ruinTestAssertSiteValid(grid, rules, site);
-        REQUIRE(site.storeys_ >= 3);
-        REQUIRE(site.storeys_ <= 4);
+        PROCGEN_REQUIRE(site.storeys_ >= 3);
+        PROCGEN_REQUIRE(site.storeys_ <= 4);
         maxStoreysSeen = std::max(maxStoreysSeen, site.storeys_);
         for (const PlacedWall& w : site.walls_) {
             if (w.storey_ >= 1) ++tenementUpperWalls;
@@ -429,11 +431,11 @@ TEST_CASE("Ruins: Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker
             if (p.propKind_ == "Ruin_BrokenStairs_A" || p.propKind_ == "Ruin_BrokenStairs_B") ++tenementStairs;
         }
     }
-    REQUIRE(maxStoreysSeen == 4);
-    REQUIRE(tenementUpperWalls >= 100);
-    REQUIRE(tenementUpperFloors >= 40);
-    REQUIRE(tenementStairs >= 6);
-    REQUIRE(tenementHangingSlabs >= 4);
+    PROCGEN_REQUIRE(maxStoreysSeen == 4);
+    PROCGEN_REQUIRE(tenementUpperWalls >= 100);
+    PROCGEN_REQUIRE(tenementUpperFloors >= 40);
+    PROCGEN_REQUIRE(tenementStairs >= 6);
+    PROCGEN_REQUIRE(tenementHangingSlabs >= 4);
 
     // Also verify PreWarBunker & IndustrialYard produce 2-storey shells across seeds
     int multiBunkers = 0;
@@ -448,18 +450,18 @@ TEST_CASE("Ruins: Multi-storey shells: TenementShell (3-4 storeys), PreWarBunker
 
         req.kind_ = RuinKind::PreWarBunker;
         RuinSite bSite{};
-        REQUIRE(generateSite(grid, rules, 32000ULL + s, req, bSite));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 32000ULL + s, req, bSite));
         ruinTestAssertSiteValid(grid, rules, bSite);
         if (bSite.storeys_ >= 2) ++multiBunkers;
 
         req.kind_ = RuinKind::IndustrialYard;
         RuinSite iSite{};
-        REQUIRE(generateSite(grid, rules, 33000ULL + s, req, iSite));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 33000ULL + s, req, iSite));
         ruinTestAssertSiteValid(grid, rules, iSite);
         if (iSite.storeys_ >= 2) ++multiInds;
     }
-    REQUIRE(multiBunkers >= 4);
-    REQUIRE(multiInds >= 4);
+    PROCGEN_REQUIRE(multiBunkers >= 4);
+    PROCGEN_REQUIRE(multiInds >= 4);
 }
 
 TEST_CASE("Ruins: Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sections, snapped entry trees, thinning debris") {
@@ -474,7 +476,7 @@ TEST_CASE("Ruins: Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sectio
     req.originX_ = 6;
     req.originY_ = 6;
     RuinSite site{};
-    REQUIRE(generateSite(grid, rules, 22222ULL, req, site));
+    PROCGEN_REQUIRE(generateSite(grid, rules, 22222ULL, req, site));
     ruinTestAssertSiteValid(grid, rules, site);
 
     float deepestGouge = 0.0f;
@@ -485,9 +487,9 @@ TEST_CASE("Ruins: Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sectio
         highestBerm = std::max(highestBerm, tc.deltaZ_);
         if (tc.scorch_ >= 0.35f) ++scorchedCells;
     }
-    REQUIRE(deepestGouge <= -1.35f);
-    REQUIRE(highestBerm >= 0.45f);
-    REQUIRE(scorchedCells >= 30);
+    PROCGEN_REQUIRE(deepestGouge <= -1.35f);
+    PROCGEN_REQUIRE(highestBerm >= 0.45f);
+    PROCGEN_REQUIRE(scorchedCells >= 30);
 
     int hullSections = 0;
     int snappedTrees = 0;
@@ -500,9 +502,9 @@ TEST_CASE("Ruins: Crash site: deep 1.5-3m gouge, ploughed berms, 2-3 hull sectio
             ++snappedTrees;
         }
     }
-    REQUIRE(hullSections >= 2);
-    REQUIRE(snappedTrees >= 4);
-    REQUIRE(site.props_.size() >= 24);
+    PROCGEN_REQUIRE(hullSections >= 2);
+    PROCGEN_REQUIRE(snappedTrees >= 4);
+    PROCGEN_REQUIRE(site.props_.size() >= 24);
 }
 
 TEST_CASE("Ruins: Battlefield: zigzag trench, foxholes, sandbags, barbed wire, crater clusters, burnt vehicle, casings, bunker, age overgrowth") {
@@ -519,7 +521,7 @@ TEST_CASE("Ruins: Battlefield: zigzag trench, foxholes, sandbags, barbed wire, c
     reqYoung.originX_ = 6;
     reqYoung.originY_ = 6;
     RuinSite bfYoung{};
-    REQUIRE(generateSite(grid, rules, 44444ULL, reqYoung, bfYoung));
+    PROCGEN_REQUIRE(generateSite(grid, rules, 44444ULL, reqYoung, bfYoung));
     ruinTestAssertSiteValid(grid, rules, bfYoung);
 
     int wireCount = 0;
@@ -534,24 +536,24 @@ TEST_CASE("Ruins: Battlefield: zigzag trench, foxholes, sandbags, barbed wire, c
         if (p.group_ == "wreck_vehicle") ++burntVeh;
         if (p.group_.rfind("overgrowth_", 0) == 0) ++youngVeg;
     }
-    REQUIRE(bfYoung.carves_.size() >= 100);
-    REQUIRE(wireCount >= 3);
-    REQUIRE(craterCount >= 6);
-    REQUIRE(casingCount >= 4);
-    REQUIRE(burntVeh >= 1);
-    REQUIRE(bfYoung.walls_.size() >= 6);  // destroyed bunker walls
+    PROCGEN_REQUIRE(bfYoung.carves_.size() >= 100);
+    PROCGEN_REQUIRE(wireCount >= 3);
+    PROCGEN_REQUIRE(craterCount >= 6);
+    PROCGEN_REQUIRE(casingCount >= 4);
+    PROCGEN_REQUIRE(burntVeh >= 1);
+    PROCGEN_REQUIRE(bfYoung.walls_.size() >= 6);  // destroyed bunker walls
 
     // Old battlefield should have dramatically more tropical overgrowth!
     SiteRequest reqOld = reqYoung;
     reqOld.age01_ = 0.85f;
     RuinSite bfOld{};
-    REQUIRE(generateSite(grid, rules, 44444ULL, reqOld, bfOld));
+    PROCGEN_REQUIRE(generateSite(grid, rules, 44444ULL, reqOld, bfOld));
     ruinTestAssertSiteValid(grid, rules, bfOld);
     int oldVeg = 0;
     for (const PlacedProp& p : bfOld.props_) {
         if (p.group_.rfind("overgrowth_", 0) == 0) ++oldVeg;
     }
-    REQUIRE(oldVeg > youngVeg + 12);
+    PROCGEN_REQUIRE(oldVeg > youngVeg + 12);
 }
 
 TEST_CASE("Ruins: Variety: different seeds produce distinct shapes, sizes, orientations, and states per archetype") {
@@ -570,14 +572,14 @@ TEST_CASE("Ruins: Variety: different seeds produce distinct shapes, sizes, orien
         req.originX_ = 6;
         req.originY_ = 6;
         RuinSite site{};
-        REQUIRE(generateSite(grid, rules, 55000ULL + s * 97ULL, req, site));
+        PROCGEN_REQUIRE(generateSite(grid, rules, 55000ULL + s * 97ULL, req, site));
         houseVariants.insert(site.variantTag_);
         houseOrients.insert(site.orientationDeg_);
         houseSizes.insert({site.width_, site.height_});
     }
-    REQUIRE(houseVariants.size() >= 3);
-    REQUIRE(houseOrients.size() >= 3);
-    REQUIRE(houseSizes.size() >= 4);
+    PROCGEN_REQUIRE(houseVariants.size() >= 3);
+    PROCGEN_REQUIRE(houseOrients.size() >= 3);
+    PROCGEN_REQUIRE(houseSizes.size() >= 4);
 }
 
 TEST_CASE("Ruins: Texture variety: no single variant exceeds 25% share over a large area") {
@@ -592,15 +594,15 @@ TEST_CASE("Ruins: Texture variety: no single variant exceeds 25% share over a la
             for (int x = 0; x < 512; x += 8) {
                 const std::string v =
                     pickSurfaceVariant(rules, g, static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, 12345ULL);
-                REQUIRE(!v.empty());
+                PROCGEN_REQUIRE(!v.empty());
                 ++counts[v];
                 ++total;
             }
         }
-        REQUIRE(counts.size() >= 8);
+        PROCGEN_REQUIRE(counts.size() >= 8);
         for (const auto& kv : counts) {
             const float share = static_cast<float>(kv.second) / static_cast<float>(total);
-            REQUIRE_MESSAGE(share <= 0.25f, g << " variant " << kv.first << " share=" << share);
+            PROCGEN_REQUIRE_MESSAGE(share <= 0.25f, g << " variant " << kv.first << " share=" << share);
         }
     }
 }
@@ -614,15 +616,15 @@ TEST_CASE("Ruins: Full 512x512 map scatter: placement safety, spacing, variety, 
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
 
-    REQUIRE(plan.sites_.size() >= 6);
+    PROCGEN_REQUIRE(plan.sites_.size() >= 6);
     const float midX = 256.0f;
     const float midY = 256.0f;
     for (size_t i = 0; i < plan.sites_.size(); ++i) {
         const RuinSite& s = plan.sites_[i];
-        REQUIRE(std::hypot(s.centerX_ - midX, s.centerY_ - midY) >= rules.centreClearRadiusM_ - 0.1f);
+        PROCGEN_REQUIRE(std::hypot(s.centerX_ - midX, s.centerY_ - midY) >= rules.centreClearRadiusM_ - 0.1f);
         for (size_t j = i + 1; j < plan.sites_.size(); ++j) {
             const RuinSite& o = plan.sites_[j];
-            REQUIRE(std::hypot(s.centerX_ - o.centerX_, s.centerY_ - o.centerY_) >= rules.minSiteSpacingM_);
+            PROCGEN_REQUIRE(std::hypot(s.centerX_ - o.centerX_, s.centerY_ - o.centerY_) >= rules.minSiteSpacingM_);
         }
         ruinTestAssertSiteValid(grid, rules, s);
     }
@@ -632,6 +634,6 @@ TEST_CASE("Ruins: Full 512x512 map scatter: placement safety, spacing, variety, 
                 ms, static_cast<int>(plan.sites_.size()), plan.totalWalls_, plan.totalFloors_, plan.totalRoofs_,
                 plan.totalThings_, plan.totalProps_, plan.totalCarves_, plan.totalHoleSeeds_, plan.totalLootHooks_,
                 plan.totalDangerHooks_);
-    REQUIRE(ms < 250.0);
-    REQUIRE(plan.totalProps_ < 4000);
+    PROCGEN_REQUIRE(ms < 250.0);
+    PROCGEN_REQUIRE(plan.totalProps_ < 4000);
 }

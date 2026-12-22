@@ -1,4 +1,6 @@
 // Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include "ProcgenTestUtil.h"
+
 #include <doctest.h>
 
 #include "ColonySim/InteriorGen.h"
@@ -22,7 +24,7 @@ const RuleDatabase& interiorGenTestDb() {
     static RuleDatabase db;
     if (!db.loaded) {
         const bool ok = db.loadFromFiles(COLONY_DATA_DIR "/defs/Rules/InteriorRules.json", COLONY_DATA_DIR "/../tools/procgen/interiors/data/interior_textures.json");
-        REQUIRE_MESSAGE(ok, db.error.c_str());
+        CHECK_MESSAGE(ok, db.error.c_str());
     }
     return db;
 }
@@ -84,9 +86,9 @@ std::vector<uint8_t> interiorGenTestReachableFromEntry(const InteriorPlan& plan,
 }
 
 void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPlan& plan) {
-    REQUIRE(plan.valid);
-    REQUIRE(!plan.rooms.empty());
-    REQUIRE(!plan.levels.empty());
+    CHECK(plan.valid);
+    CHECK(!plan.rooms.empty());
+    CHECK(!plan.levels.empty());
 
     const float storeyH = db.rules["grid"].value("storeyHeightM", 3.0f);
     const int dx4[4] = {1, -1, 0, 0};
@@ -97,8 +99,8 @@ void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPla
         const int lv = lg.level;
         const int w = lg.width;
         const int d = lg.depth;
-        REQUIRE(lg.entryX >= 0);
-        REQUIRE(lg.entryY >= 0);
+        CHECK(lg.entryX >= 0);
+        CHECK(lg.entryY >= 0);
 
         const std::vector<uint8_t> blocked = interiorGenTestBuildBlocked(plan, lv);
         const std::vector<uint8_t> vis = interiorGenTestReachableFromEntry(plan, lv, blocked);
@@ -158,10 +160,10 @@ void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPla
                     for (int dx = 0; dx < p.footprintW; ++dx) {
                         const int cx = p.cellX + dx;
                         const int cy = p.cellY + dy;
-                        REQUIRE(cx >= 0);
-                        REQUIRE(cy >= 0);
-                        REQUIRE(cx < w);
-                        REQUIRE(cy < d);
+                        CHECK(cx >= 0);
+                        CHECK(cy >= 0);
+                        CHECK(cx < w);
+                        CHECK(cy < d);
                         const size_t idx = static_cast<size_t>(cy * w + cx);
                         CHECK_MESSAGE(lg.roomIds[idx] == p.roomId,
                                       "Piece " << p.propId << " outside room " << p.roomId);
@@ -173,10 +175,10 @@ void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPla
                     }
                 }
                 if (p.hasInteract) {
-                    REQUIRE(p.interactX >= 0);
-                    REQUIRE(p.interactY >= 0);
-                    REQUIRE(p.interactX < w);
-                    REQUIRE(p.interactY < d);
+                    CHECK(p.interactX >= 0);
+                    CHECK(p.interactY >= 0);
+                    CHECK(p.interactX < w);
+                    CHECK(p.interactY < d);
                     const size_t iidx = static_cast<size_t>(p.interactY * w + p.interactX);
                     CHECK_MESSAGE(lg.roomIds[iidx] == p.roomId,
                                   "Interaction spot outside room for " << p.propId);
@@ -219,8 +221,8 @@ void interiorGenValidatePlanInvariants(const RuleDatabase& db, const InteriorPla
                 CHECK(p.position.z <= static_cast<float>(lv + 1) * storeyH);
                 CHECK(lg.roomIds[static_cast<size_t>(p.cellY * w + p.cellX)] == p.roomId);
             } else if (p.mount == MountMode::Tabletop) {
-                REQUIRE(p.supportPieceId >= 0);
-                REQUIRE(p.supportPieceId < static_cast<int>(plan.pieces.size()));
+                CHECK(p.supportPieceId >= 0);
+                CHECK(p.supportPieceId < static_cast<int>(plan.pieces.size()));
                 const PlacedPiece& host = plan.pieces[static_cast<size_t>(p.supportPieceId)];
                 CHECK(host.level == p.level);
                 CHECK(host.roomId == p.roomId);
@@ -258,8 +260,8 @@ TEST_CASE("Interiors: Determinism: identical seed produces byte-identical JSON")
 
     const InteriorPlan a = generateInterior(db, spec);
     const InteriorPlan b = generateInterior(db, spec);
-    REQUIRE(a.valid);
-    REQUIRE(b.valid);
+    PROCGEN_REQUIRE(a.valid);
+    PROCGEN_REQUIRE(b.valid);
     CHECK(toJsonString(a, db) == toJsonString(b, db));
 }
 
@@ -269,7 +271,7 @@ TEST_CASE("Interiors: All 20 building types satisfy reachability, clearance, sup
     for (auto it = db.rules["buildingTypes"].begin(); it != db.rules["buildingTypes"].end(); ++it) {
         allTypes.push_back(it.key());
     }
-    REQUIRE(allTypes.size() == 20);
+    PROCGEN_REQUIRE(allTypes.size() == 20);
 
     std::printf("\n=== Counts per building type ===\n");
     for (size_t i = 0; i < allTypes.size(); ++i) {
@@ -425,7 +427,7 @@ TEST_CASE("Interiors: Texture variety: no single scan exceeds 25% share across a
             ++totalRooms;
         }
     }
-    REQUIRE(totalRooms > 200);
+    PROCGEN_REQUIRE(totalRooms > 200);
     int maxFloor = 0;
     for (const auto& kv : floorCounts) maxFloor = std::max(maxFloor, kv.second);
     int maxWall = 0;
@@ -443,10 +445,10 @@ TEST_CASE("Interiors: Thalassa astra_tcr plot integration: fills real plots from
     const RuleDatabase& db = interiorGenTestDb();
     const std::string thPath = COLONY_DATA_DIR "/../tools/citygen/astra_design/data/cities/thalassa.json";
     std::ifstream ifs(thPath);
-    REQUIRE_MESSAGE(ifs.is_open(), "Could not open Thalassa layout JSON");
+    PROCGEN_REQUIRE_MESSAGE(ifs.is_open(), "Could not open Thalassa layout JSON");
     const Json th = Json::parse(ifs, nullptr, false);
-    REQUIRE(!th.is_discarded());
-    REQUIRE(th.contains("plots"));
+    PROCGEN_REQUIRE(!th.is_discarded());
+    PROCGEN_REQUIRE(th.contains("plots"));
 
     // Pick 10 varied plots across landmarks and districts
     std::vector<std::string> plotIds;
@@ -459,11 +461,11 @@ TEST_CASE("Interiors: Thalassa astra_tcr plot integration: fills real plots from
             if (plotIds.size() >= 12) break;
         }
     }
-    REQUIRE(plotIds.size() >= 10);
+    PROCGEN_REQUIRE(plotIds.size() >= 10);
 
     for (const std::string& pid : plotIds) {
         FootprintSpec sp{};
-        REQUIRE(footprintFromThalassaPlot(db, pid, th["plots"][pid], 2026ULL, sp));
+        PROCGEN_REQUIRE(footprintFromThalassaPlot(db, pid, th["plots"][pid], 2026ULL, sp));
         const InteriorPlan pl = generateInterior(db, sp);
         interiorGenValidatePlanInvariants(db, pl);
     }
@@ -487,7 +489,7 @@ TEST_CASE("Interiors: Performance budget: 200 buildings generated well within bu
         sp.wealth = static_cast<WealthTier>(i % 3);
         sp.state = static_cast<BuildingState>(i % 4);
         const InteriorPlan pl = generateInterior(db, sp);
-        REQUIRE(pl.valid);
+        PROCGEN_REQUIRE(pl.valid);
         totalRooms += static_cast<int>(pl.rooms.size());
         totalPieces += static_cast<int>(pl.pieces.size());
     }
@@ -535,8 +537,8 @@ TEST_CASE("Interiors: Homes follow a real plan: day rooms at the street, bedroom
             }
         }
         shapes.insert(shape);
-        REQUIRE(days > 0);
-        REQUIRE(nights > 0);
+        PROCGEN_REQUIRE(days > 0);
+        PROCGEN_REQUIRE(nights > 0);
         CHECK(dayY / static_cast<float>(days) < nightY / static_cast<float>(nights));
         CHECK(std::fabs(kitchenX - bathX) <= 2.0f);  // shared plumbing wall
         CHECK(bath <= 15);
@@ -710,7 +712,7 @@ TEST_CASE("Interiors: Setback towers use their own mask per level; landmarks spl
     big.width = 61;
     big.depth = 33;
     const std::vector<WingSpec> wings = splitIntoWings(big, 24, 18);
-    REQUIRE(wings.size() == 6);
+    PROCGEN_REQUIRE(wings.size() == 6);
     std::set<uint64_t> seeds;
     int farX = 0, farY = 0;
     for (const WingSpec& w : wings) {
@@ -742,6 +744,6 @@ TEST_CASE("Interiors: Dining tables get a set of chairs, not a single one") {
             if (p.propId == "DiningChair") ++chairs;
         }
     }
-    REQUIRE(tables > 0);
+    PROCGEN_REQUIRE(tables > 0);
     CHECK(chairs >= tables * 3);
 }

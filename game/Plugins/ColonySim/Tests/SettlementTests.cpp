@@ -1,3 +1,5 @@
+#include "ColonySim/Windows.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
@@ -321,7 +323,7 @@ TEST_CASE("a walled settlement has houses with real rooms, doors to walk through
         }
     }
     for (const char* floor : {"WoodFloor", "StoneTile", "Concrete", "PackedDirt", "Flagstone"}) {
-        const DefId id = settlementDefs().idOf("Terrain", floor);
+        const DefId id = settlementDefs()->idOf("Terrain", floor);
         for (int y = 0; id.valid() && y < map->map().height(); ++y) {
             for (int x = 0; x < map->map().width(); ++x) {
                 floors += map->floors().at(CellPos{x, y, 0}) == id ? 1 : 0;

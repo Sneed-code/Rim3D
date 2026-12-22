@@ -1,4 +1,6 @@
 // Tests of the generator alone; how the game uses it is in ProcgenMapTests.cpp.
+#include "ProcgenTestUtil.h"
+
 #include <doctest.h>
 
 #include "ColonySim/ForestGen.h"
@@ -19,6 +21,7 @@ namespace {
 const char* kTestRulesPath = COLONY_DATA_DIR "/defs/Rules/ForestRules.json";
 const char* kTestPropsPath = COLONY_DATA_DIR "/defs/Rules/ForestRules.json";
 const char* kTestTexturesPath = COLONY_DATA_DIR "/../tools/procgen/forests/data/forest_textures.json";
+const char* kForestPlantsPath = COLONY_DATA_DIR "/defs/Things/ForestPlants.json";
 const char* kGamePlantsPath = COLONY_DATA_DIR "/defs/Things/Plants.json";
 
 colony::forest::ForestRules loadTestRules() {
@@ -28,7 +31,7 @@ colony::forest::ForestRules loadTestRules() {
     if (!ok) {
         std::fprintf(stderr, "loadForestRules failed: %s\n", err.c_str());
     }
-    REQUIRE(ok);
+    CHECK(ok);
     return rules;
 }
 
@@ -61,28 +64,28 @@ TEST_CASE("Forest: Determinism: identical seed produces byte-identical output") 
     const auto resB = colony::forest::generateForest(mapB, rules);
     const auto resC = colony::forest::generateForest(mapC, rules);
 
-    REQUIRE(resA.simPlants == resB.simPlants);
-    REQUIRE(resA.chunks == resB.chunks);
-    REQUIRE(resA.gaps == resB.gaps);
-    REQUIRE(resA.standGrid == resB.standGrid);
-    REQUIRE(resA.floorGrid == resB.floorGrid);
-    REQUIRE(resA.shadeGrid == resB.shadeGrid);
-    REQUIRE(resA.floorSurfaceBlend(rules, 40, 50) == resB.floorSurfaceBlend(rules, 40, 50));
+    PROCGEN_REQUIRE(resA.simPlants == resB.simPlants);
+    PROCGEN_REQUIRE(resA.chunks == resB.chunks);
+    PROCGEN_REQUIRE(resA.gaps == resB.gaps);
+    PROCGEN_REQUIRE(resA.standGrid == resB.standGrid);
+    PROCGEN_REQUIRE(resA.floorGrid == resB.floorGrid);
+    PROCGEN_REQUIRE(resA.shadeGrid == resB.shadeGrid);
+    PROCGEN_REQUIRE(resA.floorSurfaceBlend(rules, 40, 50) == resB.floorSurfaceBlend(rules, 40, 50));
 
-    REQUIRE(resA.simPlants != resC.simPlants);
-    REQUIRE(resA.chunks != resC.chunks);
+    PROCGEN_REQUIRE(resA.simPlants != resC.simPlants);
+    PROCGEN_REQUIRE(resA.chunks != resC.chunks);
 }
 
 TEST_CASE("Forest: Manifest integrity: every emitted plant, prop, and texture ID exists in JSON") {
     const auto rules = loadTestRules();
 
-    // Load game Plants.json + forest_plants.json
+    // Load game Plants.json + ForestPlants.json
     std::unordered_set<std::string> validPlants;
-    {
-        std::ifstream gf(kGamePlantsPath);
-        REQUIRE(gf.is_open());
+    for (const char* path : {kGamePlantsPath, kForestPlantsPath}) {
+        std::ifstream gf(path);
+        PROCGEN_REQUIRE(gf.is_open());
         const auto gj = nlohmann::json::parse(gf, nullptr, false);
-        REQUIRE(!gj.is_discarded());
+        PROCGEN_REQUIRE(!gj.is_discarded());
         for (const auto& item : gj) {
             if (item.is_object() && item.contains("defName")) {
                 validPlants.insert(item["defName"].get<std::string>());
@@ -94,9 +97,9 @@ TEST_CASE("Forest: Manifest integrity: every emitted plant, prop, and texture ID
     std::unordered_set<std::string> validProps;
     {
         std::ifstream pf(kTestPropsPath);
-        REQUIRE(pf.is_open());
+        PROCGEN_REQUIRE(pf.is_open());
         const auto pj = nlohmann::json::parse(pf, nullptr, false);
-        REQUIRE(!pj.is_discarded());
+        PROCGEN_REQUIRE(!pj.is_discarded());
         for (const auto& item : pj[1]["props"]) {
             validProps.insert(item["kind"].get<std::string>());
         }
@@ -106,26 +109,26 @@ TEST_CASE("Forest: Manifest integrity: every emitted plant, prop, and texture ID
     std::unordered_set<std::string> validLayers;
     {
         std::ifstream tf(kTestTexturesPath);
-        REQUIRE(tf.is_open());
+        PROCGEN_REQUIRE(tf.is_open());
         const auto tj = nlohmann::json::parse(tf, nullptr, false);
-        REQUIRE(!tj.is_discarded());
+        PROCGEN_REQUIRE(!tj.is_discarded());
         for (auto it = tj["layers"].begin(); it != tj["layers"].end(); ++it) {
             validLayers.insert(it.key());
         }
         // Every forest floor variantGroup must have at least 6 scans
         for (auto git = tj["variantGroups"].begin(); git != tj["variantGroups"].end(); ++git) {
-            REQUIRE(git.value()["layers"].size() >= 6);
+            PROCGEN_REQUIRE(git.value()["layers"].size() >= 6);
             for (const auto& ly : git.value()["layers"]) {
-                REQUIRE(validLayers.count(ly.get<std::string>()) == 1);
+                PROCGEN_REQUIRE(validLayers.count(ly.get<std::string>()) == 1);
             }
         }
     }
 
     // Validate every rule-referenced floor surface layer exists in forest_textures.json
     for (size_t s = 0; s < colony::forest::kFloorSurfaceCount; ++s) {
-        REQUIRE(rules.floorGroups[s].layers.size() >= 6);
+        PROCGEN_REQUIRE(rules.floorGroups[s].layers.size() >= 6);
         for (const std::string& layerName : rules.floorGroups[s].layers) {
-            REQUIRE(validLayers.count(layerName) == 1);
+            PROCGEN_REQUIRE(validLayers.count(layerName) == 1);
         }
     }
 
@@ -135,16 +138,16 @@ TEST_CASE("Forest: Manifest integrity: every emitted plant, prop, and texture ID
     for (const std::string& sc : scenarios) {
         const auto mapIn = colony::forest::makeScenarioMap(sc, 128, 128, 77);
         const auto res = colony::forest::generateForest(mapIn, rules);
-        REQUIRE(res.stats.totalPlants > 0);
-        REQUIRE(res.stats.totalProps > 0);
+        PROCGEN_REQUIRE(res.stats.totalPlants > 0);
+        PROCGEN_REQUIRE(res.stats.totalProps > 0);
         for (const auto& p : res.simPlants) {
-            REQUIRE(p.plantId < rules.plantSpecs.size());
-            REQUIRE(validPlants.count(rules.plantSpecs[p.plantId].defName) == 1);
+            PROCGEN_REQUIRE(p.plantId < rules.plantSpecs.size());
+            PROCGEN_REQUIRE(validPlants.count(rules.plantSpecs[p.plantId].defName) == 1);
         }
         for (const auto& ch : res.chunks) {
             for (const auto& pr : ch.pieces) {
-                REQUIRE(pr.kind < rules.propCatalog.size());
-                REQUIRE(validProps.count(rules.propCatalog[pr.kind].kind) == 1);
+                PROCGEN_REQUIRE(pr.kind < rules.propCatalog.size());
+                PROCGEN_REQUIRE(validProps.count(rules.propCatalog[pr.kind].kind) == 1);
             }
         }
     }
@@ -163,7 +166,7 @@ TEST_CASE("Forest: Support & No Overlaps: grounded plants, supported attachments
         std::vector<const colony::forest::SimPlantInstance*> trees;
         for (const auto& p : res.simPlants) {
             const float gz = testSampleHeight(mapIn, p.x, p.y);
-            REQUIRE(std::fabs(p.z - gz) <= 0.03f);
+            PROCGEN_REQUIRE(std::fabs(p.z - gz) <= 0.03f);
             if (p.isTree) {
                 trees.push_back(&p);
             }
@@ -173,7 +176,7 @@ TEST_CASE("Forest: Support & No Overlaps: grounded plants, supported attachments
                 const float dx = trees[i]->x - trees[j]->x;
                 const float dy = trees[i]->y - trees[j]->y;
                 const float d = std::sqrt(dx * dx + dy * dy);
-                REQUIRE(d >= trees[i]->trunkRadius + trees[j]->trunkRadius);
+                PROCGEN_REQUIRE(d >= trees[i]->trunkRadius + trees[j]->trunkRadius);
             }
         }
 
@@ -187,31 +190,31 @@ TEST_CASE("Forest: Support & No Overlaps: grounded plants, supported attachments
                 if (pr.attach == colony::forest::AttachMode::Ground ||
                     pr.attach == colony::forest::AttachMode::TrunkBase) {
                     // Bottom sits at or slightly below ground (embedded on slope), never floating > 0.05 m above ground
-                    REQUIRE(pr.z <= gz + 0.05f);
+                    PROCGEN_REQUIRE(pr.z <= gz + 0.05f);
                     // Top must always emerge above local terrain surface (never completely buried)
-                    REQUIRE(pr.z + hM >= gz - 0.02f);
+                    PROCGEN_REQUIRE(pr.z + hM >= gz - 0.02f);
                 } else if (pr.attach == colony::forest::AttachMode::TrunkSide) {
-                    REQUIRE(pr.parentTree >= 0);
-                    REQUIRE(static_cast<size_t>(pr.parentTree) < res.simPlants.size());
+                    PROCGEN_REQUIRE(pr.parentTree >= 0);
+                    PROCGEN_REQUIRE(static_cast<size_t>(pr.parentTree) < res.simPlants.size());
                     const auto& parent = res.simPlants[static_cast<size_t>(pr.parentTree)];
-                    REQUIRE(parent.isTree);
+                    PROCGEN_REQUIRE(parent.isTree);
                     const float dx = pr.x - parent.x;
                     const float dy = pr.y - parent.y;
                     const float radial = std::sqrt(dx * dx + dy * dy);
-                    REQUIRE(radial <= parent.trunkRadius + 0.25f);
-                    REQUIRE(pr.z >= parent.z);
-                    REQUIRE(pr.z <= parent.z + parent.trunkHeight + 0.25f);
+                    PROCGEN_REQUIRE(radial <= parent.trunkRadius + 0.25f);
+                    PROCGEN_REQUIRE(pr.z >= parent.z);
+                    PROCGEN_REQUIRE(pr.z <= parent.z + parent.trunkHeight + 0.25f);
                 } else if (pr.attach == colony::forest::AttachMode::CanopyHang) {
-                    REQUIRE(pr.parentTree >= 0);
-                    REQUIRE(static_cast<size_t>(pr.parentTree) < res.simPlants.size());
+                    PROCGEN_REQUIRE(pr.parentTree >= 0);
+                    PROCGEN_REQUIRE(static_cast<size_t>(pr.parentTree) < res.simPlants.size());
                     const auto& parent = res.simPlants[static_cast<size_t>(pr.parentTree)];
-                    REQUIRE(parent.isTree);
+                    PROCGEN_REQUIRE(parent.isTree);
                     // Bottom above ground, top anchored inside canopy height
-                    REQUIRE(pr.z >= gz + 0.10f);
-                    REQUIRE(pr.z + hM <= parent.z + parent.trunkHeight + parent.crownHeight + 0.5f);
+                    PROCGEN_REQUIRE(pr.z >= gz + 0.10f);
+                    PROCGEN_REQUIRE(pr.z + hM <= parent.z + parent.trunkHeight + parent.crownHeight + 0.5f);
                 } else if (pr.attach == colony::forest::AttachMode::LogTop) {
-                    REQUIRE(pr.z >= gz - 0.05f);
-                    REQUIRE(pr.z <= gz + 2.5f);
+                    PROCGEN_REQUIRE(pr.z >= gz - 0.05f);
+                    PROCGEN_REQUIRE(pr.z <= gz + 2.5f);
                 }
             }
         }
@@ -230,8 +233,8 @@ TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and
     std::vector<uint8_t> treeCell(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
     for (const auto& p : res.simPlants) {
         const size_t idx = static_cast<size_t>(p.cellY) * static_cast<size_t>(w) + static_cast<size_t>(p.cellX);
-        REQUIRE(mapIn.pathMask[idx] == 0);
-        REQUIRE(mapIn.footprintMask[idx] == 0);
+        PROCGEN_REQUIRE(mapIn.pathMask[idx] == 0);
+        PROCGEN_REQUIRE(mapIn.footprintMask[idx] == 0);
         if (p.isTree) {
             treeCell[idx] = 1;
             // Verify surrounding 1 m cells are not path/footprint
@@ -240,8 +243,8 @@ TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and
                     const int nx = std::clamp(p.cellX + ox, 0, w - 1);
                     const int ny = std::clamp(p.cellY + oy, 0, h - 1);
                     const size_t nIdx = static_cast<size_t>(ny) * static_cast<size_t>(w) + static_cast<size_t>(nx);
-                    REQUIRE(mapIn.pathMask[nIdx] == 0);
-                    REQUIRE(mapIn.footprintMask[nIdx] == 0);
+                    PROCGEN_REQUIRE(mapIn.pathMask[nIdx] == 0);
+                    PROCGEN_REQUIRE(mapIn.footprintMask[nIdx] == 0);
                 }
             }
         }
@@ -253,13 +256,13 @@ TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and
             const int ix = std::clamp(static_cast<int>(pr.x), 0, w - 1);
             const int iy = std::clamp(static_cast<int>(pr.y), 0, h - 1);
             const size_t idx = static_cast<size_t>(iy) * static_cast<size_t>(w) + static_cast<size_t>(ix);
-            REQUIRE(mapIn.pathMask[idx] == 0);
-            REQUIRE(mapIn.footprintMask[idx] == 0);
+            PROCGEN_REQUIRE(mapIn.pathMask[idx] == 0);
+            PROCGEN_REQUIRE(mapIn.footprintMask[idx] == 0);
         }
     }
 
     // 3. Tree density never exceeds RimWorld walkable cap
-    REQUIRE(res.stats.treeShare <= rules.maxMapTreeShare + 0.001f);
+    PROCGEN_REQUIRE(res.stats.treeShare <= rules.maxMapTreeShare + 0.001f);
 
     // 4. BFS walkability across the east-west road stays 100% connected
     int startX = -1, startY = -1, goalX = -1, goalY = -1;
@@ -278,8 +281,8 @@ TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and
             }
         }
     }
-    REQUIRE(startX >= 0);
-    REQUIRE(goalX > startX + 100);
+    PROCGEN_REQUIRE(startX >= 0);
+    PROCGEN_REQUIRE(goalX > startX + 100);
 
     std::vector<uint8_t> visited(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
     std::queue<std::pair<int, int>> q;
@@ -310,7 +313,7 @@ TEST_CASE("Forest: Clearances & Walkability: paths and footprints stay clear and
             q.push({nx, ny});
         }
     }
-    REQUIRE(reached);
+    PROCGEN_REQUIRE(reached);
 }
 
 TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge, bamboo, gaps, and edges") {
@@ -323,16 +326,16 @@ TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge
         size_t mangroves = 0, palmsCoast = 0;
         for (const auto& p : res.simPlants) {
             if (p.plantId == rules.plantMangrove) {
-                REQUIRE(p.stand == colony::forest::StandKind::MangroveSwamp);
+                PROCGEN_REQUIRE(p.stand == colony::forest::StandKind::MangroveSwamp);
                 ++mangroves;
             }
             if (p.plantId == rules.plantPalm && p.stand == colony::forest::StandKind::PalmCoast) {
                 ++palmsCoast;
             }
         }
-        REQUIRE(mangroves > 15);
-        REQUIRE(palmsCoast > 10);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::MangroveRoot)] > 40);
+        PROCGEN_REQUIRE(mangroves > 15);
+        PROCGEN_REQUIRE(palmsCoast > 10);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::MangroveRoot)] > 40);
     }
 
     // 2. Cloud-forest & Range pine ridge
@@ -351,11 +354,11 @@ TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge
         for (auto f : res.floorGrid) {
             if (f == colony::forest::FloorSurface::PineNeedles) ++pineFloorCells;
         }
-        REQUIRE(cloudLaurels > 20);
-        REQUIRE(ridgePines > 10);
-        REQUIRE(pineFloorCells > 100);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::Epiphyte)] > 25);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::BracketFungi)] > 15);
+        PROCGEN_REQUIRE(cloudLaurels > 20);
+        PROCGEN_REQUIRE(ridgePines > 10);
+        PROCGEN_REQUIRE(pineFloorCells > 100);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::Epiphyte)] > 25);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::BracketFungi)] > 15);
     }
 
     // 3. Bamboo & River gallery
@@ -372,19 +375,19 @@ TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge
                 ++willowRiver;
             }
         }
-        REQUIRE(bambooInGrove > 20);
-        REQUIRE(willowRiver > 15);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::BambooDebris)] > 10);
+        PROCGEN_REQUIRE(bambooInGrove > 20);
+        PROCGEN_REQUIRE(willowRiver > 15);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::BambooDebris)] > 10);
     }
 
     // 4. Rainforest treefall gaps, emergent kapoks, buttresses, lianas, and edge thickets
     {
         const auto mapIn = colony::forest::makeScenarioMap("rainforest_gap", 192, 192, 42);
         const auto res = colony::forest::generateForest(mapIn, rules);
-        REQUIRE(res.stats.plantsByLayer[static_cast<size_t>(colony::forest::ForestLayer::Emergent)] > 5);
-        REQUIRE(res.stats.totalGaps > 2);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::ButtressRoot)] > 20);
-        REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::LianaVine)] > 20);
+        PROCGEN_REQUIRE(res.stats.plantsByLayer[static_cast<size_t>(colony::forest::ForestLayer::Emergent)] > 5);
+        PROCGEN_REQUIRE(res.stats.totalGaps > 2);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::ButtressRoot)] > 20);
+        PROCGEN_REQUIRE(res.stats.propsByGroup[static_cast<size_t>(colony::forest::PropGroup::LianaVine)] > 20);
 
         // Forest edge understory density must exceed clearing understory density
         size_t edgeCells = res.stats.cellsByStand[static_cast<size_t>(colony::forest::StandKind::ForestEdge)];
@@ -396,11 +399,11 @@ TEST_CASE("Forest: Stand Ecology: mangrove, palm coast, cloud-forest, pine ridge
                 if (p.stand == colony::forest::StandKind::Clearing) ++clearUs;
             }
         }
-        REQUIRE(edgeCells > 100);
-        REQUIRE(clearCells > 100);
+        PROCGEN_REQUIRE(edgeCells > 100);
+        PROCGEN_REQUIRE(clearCells > 100);
         const double edgeRate = static_cast<double>(edgeUs) / static_cast<double>(edgeCells);
         const double clearRate = static_cast<double>(clearUs) / static_cast<double>(clearCells);
-        REQUIRE(edgeRate > clearRate * 1.5);
+        PROCGEN_REQUIRE(edgeRate > clearRate * 1.5);
     }
 }
 
@@ -435,10 +438,10 @@ TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with
     }
 
     // 1. Strict < 400 ms performance budget!
-    REQUIRE(res.stats.totalMs < 400.0);
-    REQUIRE(res.stats.totalPlants > 100000);
-    REQUIRE(res.stats.totalProps > 50000);
-    REQUIRE(res.stats.totalGaps > 50);
+    PROCGEN_REQUIRE(res.stats.totalMs < 400.0);
+    PROCGEN_REQUIRE(res.stats.totalPlants > 100000);
+    PROCGEN_REQUIRE(res.stats.totalProps > 50000);
+    PROCGEN_REQUIRE(res.stats.totalGaps > 50);
 
     // 2. Floor surface texture variety: sample 1024x1024 on stride 4 and verify no single variant > 25% per group
     std::array<std::array<size_t, colony::forest::kMaxSurfaceVariants>, colony::forest::kFloorSurfaceCount> surfDom{};
@@ -448,7 +451,7 @@ TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with
             const size_t idx = static_cast<size_t>(y) * 1024 + static_cast<size_t>(x);
             const size_t fIdx = static_cast<size_t>(res.floorGrid[idx]);
             const auto blend = res.floorSurfaceBlend(rules, x, y);
-            REQUIRE(blend.count >= 6);
+            PROCGEN_REQUIRE(blend.count >= 6);
             ++surfDom[fIdx][blend.dominant()];
             ++surfTotals[fIdx];
         }
@@ -463,7 +466,7 @@ TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with
         std::printf("  FloorSurface %-20s samples=%zu maxVariantShare=%.1f%%\n",
                     colony::forest::floorSurfaceName(static_cast<colony::forest::FloorSurface>(f)), surfTotals[f],
                     maxShare * 100.0);
-        REQUIRE(maxShare <= 0.25);
+        PROCGEN_REQUIRE(maxShare <= 0.25);
     }
 
     // 3. Prop kind variety: no single prop kind exceeds 25% of all emitted props
@@ -476,7 +479,7 @@ TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with
     const size_t maxPropCount = *std::max_element(propCounts.begin(), propCounts.end());
     const double maxPropShare = static_cast<double>(maxPropCount) / static_cast<double>(res.stats.totalProps);
     std::printf("  Max single prop kind share: %.2f%%\n", maxPropShare * 100.0);
-    REQUIRE(maxPropShare <= 0.25);
+    PROCGEN_REQUIRE(maxPropShare <= 0.25);
 
     // 4. Plant def variety: no single plant def exceeds 25% of all emitted sim plants
     std::vector<size_t> plantCounts(rules.plantSpecs.size(), 0);
@@ -486,7 +489,7 @@ TEST_CASE("Forest: Variety & 1 km Budget (< 400 ms): 1024x1024 dressed fast with
     const size_t maxPlantCount = *std::max_element(plantCounts.begin(), plantCounts.end());
     const double maxPlantShare = static_cast<double>(maxPlantCount) / static_cast<double>(res.stats.totalPlants);
     std::printf("  Max single plant def share: %.2f%%\n", maxPlantShare * 100.0);
-    REQUIRE(maxPlantShare <= 0.25);
+    PROCGEN_REQUIRE(maxPlantShare <= 0.25);
 }
 
 TEST_CASE("Forest: Mountain shape: trees get shorter with height, lean downwind and stop at the tree line") {
@@ -518,8 +521,8 @@ TEST_CASE("Forest: Mountain shape: trees get shorter with height, lean downwind 
     }
     std::printf("Cloud forest: %.1f m low, %.1f m high, %d leaning, %d trees above the tree line\n",
                 low / std::max(1, nLow), high / std::max(1, nHigh), leaning, above);
-    REQUIRE(nLow > 20);
-    REQUIRE(nHigh > 20);
+    PROCGEN_REQUIRE(nLow > 20);
+    PROCGEN_REQUIRE(nHigh > 20);
     CHECK(high / nHigh < 0.85 * low / nLow);
     CHECK(leaning > 20);
     CHECK(downwind / std::max(1, leaning) > 0.5);

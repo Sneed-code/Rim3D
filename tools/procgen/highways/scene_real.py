@@ -256,7 +256,7 @@ def ground_z(x, y):
 
 
 GZ = float(np.median([p["groundZ"] for p in P["pieces"] if near(p["x"], p["y"], 60)] or [0.3]))
-cells = [(c["worldX"], c["worldY"], c["groundZ"]) for c in P["walkableCells"] if near(c["worldX"], c["worldY"], 160)]
+cells = [(c["x"], c["y"], c["groundZ"]) for c in P["walkableCells"] if near(c["x"], c["y"], 160)]
 GC = np.array(cells) if cells else np.zeros((1, 3))
 
 
