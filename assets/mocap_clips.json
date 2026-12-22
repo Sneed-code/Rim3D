@@ -966,11 +966,11 @@
   },
   {
    "video": "omni_58_pair_lead_to_bed",
-   "name": "PairLeadToBed",
+   "name": "PairSitOnBed",
    "pieces": [
     {
-     "name": "PairLeadToBed",
-     "from": 0.8,
+     "name": "PairSitOnBed",
+     "from": 4.95,
      "to": 7.0
     },
     {
@@ -987,16 +987,57 @@
   },
   {
    "video": "omni_60_pair_wake_up",
-   "name": "PairWakeUp",
+   "name": "WakeUpStretch",
    "pieces": [
     {
-     "name": "PairWakeUp",
+     "name": "WakeUpStretch",
      "from": 0.8,
-     "to": 9.9
+     "to": 6.2,
+     "hipsHeight": [
+      [
+       -0.1,
+       0.5
+      ],
+      [
+       1.4,
+       0.5
+      ],
+      [
+       3.0,
+       0.47
+      ]
+     ]
     }
    ],
    "takes": [
-    "_p1",
+    "_p1"
+   ]
+  },
+  {
+   "video": "omni_60_pair_wake_up",
+   "name": "WakeUpRubEyes",
+   "pieces": [
+    {
+     "name": "WakeUpRubEyes",
+     "from": 1.6,
+     "to": 6.2,
+     "hipsHeight": [
+      [
+       -0.1,
+       0.5
+      ],
+      [
+       1.0,
+       0.5
+      ],
+      [
+       2.4,
+       0.47
+      ]
+     ]
+    }
+   ],
+   "takes": [
     "_p2"
    ]
   },

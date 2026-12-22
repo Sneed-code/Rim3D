@@ -64,7 +64,7 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 2 | Eating with no table, or from the bag (`Eat`) | the same crouch | EatStanding |
 | 3 | Taming, training, feeding animals (`Handle`) | nothing | OfferFeed |
 | 4 | Putting clothes on (`WearApparel`) | nothing | PutOnClothes |
-| 5 | A couple at bedtime (the approach to a shared bed) and in the morning | each alone | PairLeadToBed, PairSitBedEdge, PairWakeUp |
+| 5 | A couple at bedtime (the approach to a shared bed) and in the morning | each alone | PairSitOnBed, PairSitBedEdge, WakeUpStretch, WakeUpRubEyes (the walk there: PairHoldHandsWalk) |
 | 6 | Roof areas and overhead building (`AffectRoof`) | nothing | HammerOverhead |
 | 7 | Poker | nothing | PokerPlay |
 | 8 | Skygaze, watch clouds | nothing | LieDownSkygaze, Skygaze |
