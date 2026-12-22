@@ -164,7 +164,7 @@ def puff_material(name, colour, glow=0.0):
 def small(path, size=2048):
     """The 4096 maps at half size: this film never gets close enough to need more."""
     q = path.replace(".png", f"_{size}.jpg")
-    if not os.path.exists(q):
+    if not os.path.exists(q) or os.path.getmtime(q) < os.path.getmtime(path):
         from PIL import Image
         Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS).save(q, quality=93)
     return q
@@ -659,7 +659,7 @@ sc.cycles.samples = J.get("samples", 14)
 sc.cycles.use_adaptive_sampling = True
 sc.cycles.adaptive_threshold = .05
 sc.cycles.use_denoising = True
-sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = 4, 24
+sc.cycles.max_bounces, sc.cycles.transparent_max_bounces = J.get("bounces", [4, 24])
 sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
 sc.render.use_persistent_data = True
 sc.render.use_motion_blur = True

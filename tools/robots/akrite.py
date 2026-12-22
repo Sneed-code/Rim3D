@@ -14,7 +14,7 @@ def shellplate(pts, th, b=0.006):
 
 def build():
     M = Model("Robot_Akrite")
-    M.palette = {"shell": dict(PALETTE["shell"], tint=(142, 141, 134)), "frame": dict(PALETTE["frame"], tint=(34, 36, 39), rough=0.42), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(70, 165, 180))}
+    M.palette = {"shell": dict(PALETTE["shell"], scan="PaintedMetal004", tile=0.62, tint=(112, 108, 100), detail=1.0, rough=0.5, rvar=1.0, bump=0.0001), "frame": dict(PALETTE["frame"], tint=(34, 36, 39), rough=0.42), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(70, 165, 180))}
     b = M.part("Body")
     # ---- core: a dark machined frame inside a ceramic shell in separate plates, gaps showing the works ----
     core = loft([(-0.56, 0.16, 0.56, 0.74, 5), (-0.48, 0.23, 0.50, 0.80, 5), (0.0, 0.26, 0.47, 0.82, 5), (0.42, 0.22, 0.50, 0.79, 5), (0.56, 0.13, 0.56, 0.72, 5)], 40, 5, sub=3)
@@ -153,9 +153,10 @@ def build():
             c.add(cyl(0.008, 0.012, 0.002, 6), T(x, 0.312, z) @ AX["y"], "steel", smooth=False)
         c.add(box((0.03, 0.05, 0.03), 0.005, 1), T(x, 0.278, 0.62), "frame")
     M.like("PlateR", "PlateL", MIRROR, (0.0, -0.31, 0.70), shed=0.45)
-    M.info_mud, M.dirt, M.chips = 0.30, 0.75, -0.06
+    M.info_mud, M.dirt, M.chips = 0.34, 0.95, 0.02
     M.lift = 0.003
-    M.seams = [("Body", 0, v) for v in (-0.35, 0.02, 0.36)]
+    M.seams = [("Body", 0, v) for v in (-0.35, 0.02, 0.36)] + [("PlateL", 0, v) for v in (-0.11, 0.11)]
+    M.seam, M.rivets = 0.0011, 0.03
     M.seam = 0.0014
     M.muzzles = [("BarrelL", (0.60, 0.165, 1.072)), ("BarrelR", (0.60, -0.165, 1.072))]
     M.fx = {"smoke": [(-0.55, 0, 0.75)], "spark": [(LX, 0.3, HZ), (-LX, -0.3, HZ), (0.02, 0.1, 0.95)], "fire": [(-0.4, 0, 0.84)]}
