@@ -2,6 +2,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -617,6 +618,37 @@ TEST_CASE("Fire: a burning colonist runs about in panic instead of working, and 
     const CellPos still = cellOf(f.reg().get<Position>(pawn));
     f.run(10);
     CHECK(cellOf(f.reg().get<Position>(pawn)) == still);
+}
+
+TEST_CASE("Fire: a drafted fighter and an animal that are alight run about too, and go back to what they did once it is out") {
+    // Eight colonists stood at their posts and shot on until they had burned to death (soak, swamp seed 6 day 5).
+    FireFixture f;
+    const Entity fighter = f.colonist(CellPos{30, 30, 0});
+    f.sim.submit(DraftCommand{fighter, true});
+    const Entity cow = f.sim.things().spawn("Cow", CellPos{50, 50, 0});
+    f.run(2);
+    for (const Entity pawn : {fighter, cow}) {
+        INFO(std::string(pawn == cow ? "the cow" : "the fighter"));
+        f.fire().setPawnAlight(pawn, f.sim.time().seconds, true);
+        const bool alight = f.fire().pawnBurning(pawn);
+        FIRE_REQUIRE(alight);
+        std::vector<CellPos> cells;
+        for (int i = 0; i < 40 && f.fire().pawnBurning(pawn); ++i) {
+            f.run(1);
+            const CellPos c = cellOf(f.reg().get<Position>(pawn));
+            if (cells.empty() || cells.back() != c) {
+                cells.push_back(c);
+            }
+        }
+        CHECK(cells.size() > 2);  // a cow is slow
+        f.fire().putOutPawn(pawn);
+    }
+    const bool drafted = f.reg().all_of<Fighter>(fighter) && f.reg().get<Fighter>(fighter).drafted;
+    FIRE_REQUIRE(drafted);
+    f.run(120);  // back at its post, standing
+    const CellPos still = cellOf(f.reg().get<Position>(fighter));
+    f.run(20);
+    CHECK(cellOf(f.reg().get<Position>(fighter)) == still);
 }
 
 TEST_CASE("Fire: a firefoam popper puts out every fire and burning pawn round it, and is used up") {
