@@ -140,6 +140,7 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
 - City roads follow-ups (2026-12-15, `docs/design/city-roads.md`): generated cities to visit (roads, pavements, street props),
   vehicles driving lanes, traffic lights cycling, crack and scorch decals on asphalt, use the Astra paint atlas and kerb kit
   meshes in place of procedural kerbs, tyre and city ambience cues.
+- Schematic upgrades (sneed 2026-12-15): the only way to make an item legendary; crafting caps at masterwork.
 - Frontier Tropical preset buildings (sneed 2026-12-15, `docs/design/preset-buildings.md` "Code tasks"): blueprint
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,

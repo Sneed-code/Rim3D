@@ -27,7 +27,8 @@ struct Bill {
     uint32_t id = 0;  // 1, 2, 3... per building, never reused
     DefId recipe;
     BillMode mode = BillMode::Count;
-    int count = 1;  // Count: times left; UntilHave: the stock to reach; Forever: unused
+    int count = 1;  // Count: times left (0: done, shown red until ordered again or removed); UntilHave: the stock to reach; Forever: unused
+    int ordered = 0;  // Count: the times last ordered, for "order again" (sneed 2026-12-15)
     bool suspended = false;
     // The details RimWorld's bill dialog adds (task C14, docs/design/crafting.md).
     int skillMin = 0;        // only a worker whose skill in the recipe's skill is within [skillMin, skillMax] takes it
@@ -185,8 +186,9 @@ public:
     int skillLevel(Entity pawn, const std::string& skill) const;
 
     // ---- For the job system ------------------------------------------------------------------
-    // A bill's times left or stock target after one more iteration is done: Count goes down by one
-    // and the bill is removed when it reaches 0. Returns true if the bill was removed.
+    // A bill's times left or stock target after one more iteration is done: Count goes down by one; at 0 the bill
+    // is done and stays on the list (red in the bills panel, sneed 2026-12-15) until ordered again or removed.
+    // Returns true if the bill just ended.
     bool iterationDone(Entity building, uint32_t bill);
     // What smelting `count` of an item (made of `stuff`) gives back: `fraction` of the metal in the recipe that makes it, rounded
     // down per metal. Empty if nothing makes the item or it holds no metal.

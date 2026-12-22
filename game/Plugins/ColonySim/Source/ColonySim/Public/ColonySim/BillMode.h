@@ -10,7 +10,7 @@ namespace colony {
 // Bills.h so commands and the snapshot can name it without the bill system. New modes go at the
 // end: saves store the number.
 enum class BillMode : uint8_t {
-    Count,      // "Do X times": `count` more times; the bill removes itself when it reaches 0
+    Count,      // "Do X times": `count` more times; at 0 it is done and stays, red, until ordered again or removed
     UntilHave,  // "Do until you have X": while fewer than `count` of the product lie on the map
     Forever,    // "Do forever"
 };

@@ -688,6 +688,7 @@ private:
     bool pawnWantsSprint(Entity pawn) const;
     GaitRules gaitRules_;
     std::vector<Entity> gaitOrder_;  // gaitStep's scratch list
+    std::vector<Entity> tameRunners_;  // handlers a failed taming turned an animal on, this step (run once the jobs are done)
     void dropLostDecks();  // what stood on a bridge that fell into deep water is gone (docs/design/roads-bridges.md)
     // Buildings wrecked by damage (docs/design/destruction.md): noted just before they go, then at the end of the step,
     // once the footprint is free, their rubble and leftovers are laid and a BuildingWrecked is sent.
