@@ -18,7 +18,7 @@ Rules: `docs/design/city-district-rules.md`.
 | File | What it does |
 |---|---|
 | `kit.py` | procedural pieces (`DX_*`) and simple stand-ins for highway parts the kits lack (`HW_*`) |
-| `landmarks.py`, `commons_kit.py`, `guards.py` | spires, market hall, road piers; stalls and square furniture; the armoured guards |
+| `landmarks.py`, `commons_kit.py`, `concord_guards.py` | spires, market hall, road piers; stalls and square furniture; the armoured guards |
 | `piece_view.py` | one piece alone, close up, in 30 seconds |
 | `materials.py` | materials from Poly Haven photo scans with wear, damp and dyes |
 | `signs.py` | hangs the baked shop signs, awnings and paint |

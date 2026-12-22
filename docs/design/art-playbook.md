@@ -45,7 +45,7 @@ General rules:
 - **Nothing ends in a clean edge.** Broken frames, hanging plants, pipes, cables or a lip.
 - **Three sizes of detail** on every piece: the silhouette, the parts (ribs, beams, mouldings, straps), the surface.
 - **Convex outlines for armour and casings.** Take the body's points at each height, use the farthest point in every
-  direction, add 2 to 4 cm. No muscles, no holes, always fits (`guards.py`).
+  direction, add 2 to 4 cm. No muscles, no holes, always fits.
 - **Bevel every hard edge** 1 to 3 cm. Light catches it; without it a piece looks like cardboard.
 - Bend, lean and vary by seed: no two neighbours the same yaw, height or colour.
 
