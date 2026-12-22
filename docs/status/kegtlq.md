@@ -28,7 +28,7 @@ project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biom
 16. A colonist halfway over a turret dropped its job, "no way there" (tropical swamp 384 seed 6 day 7).
 
 123 test files ran their `*_REQUIRE` condition twice, which silently ended some tests: now once. That uncovered number 11,
-the visited-town saves and eleven out-of-date tests, all corrected.
+the visited-town saves and twelve out-of-date tests, all corrected.
 
 **Data only, needs its own fast-lane PR** (commit 9fcbe7f): 36 animals got RimWorld's comfortable temperatures; they had
 0 to 40 C, and 105 froze in tundra 256 seed 4.
