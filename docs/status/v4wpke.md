@@ -16,6 +16,9 @@ models by any pawn; a bulky one makes its wearer larger (held under 2.16 m for d
 thicker soles, longer arms and bigger hands, and the body goes back when it comes off. Weapons, shield and the Warden robot
 (`Robot_Warden`, the akrite's numbers, no recipe) have import lists, grips and muzzles from their own models.
 
+**Robots' guns:** a guard robot's shots now meet at the target (`AircraftSystem::fireGun`). Before, guns set wide apart fired straight ahead and the
+Warden's passed a person on both sides (four people at 22 m: never, now about 27 s together). Every guard robot and gun drone uses it.
+
 **Models:** project files `v4wpke/models/concord` and `v4wpke/suits`, checksums in `v4wpke/SHA256SUMS.txt`.
 
 **PC steps:** copy `models/concord` to `Rim3D_Codex\_claude_concord\models`, `suits` to `Rim3D_Codex\_claude_concord\suits` and `SHA256SUMS.txt`

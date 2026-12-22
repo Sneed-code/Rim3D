@@ -1,3 +1,4 @@
+#include "ColonySim/Animals.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -192,9 +193,9 @@ TEST_CASE("Concord: a stranger can be dressed in every suit, handed its weapon, 
         sim->submit(SpawnThingCommand{"Human", CellPos{48, y, 0}});
         sim->step();
         Entity pawn = kNoEntity;
-        for (const Entity e : sim->things().registry().view<Pawn>()) {
+        for (const Entity e : sim->things().registry().view<const Mover, const Position>()) {
             const Position& at = sim->things().registry().get<Position>(e);
-            if (static_cast<int>(at.x) == 48 && static_cast<int>(at.y) == y) {
+            if (static_cast<int>(at.x) == 48 && static_cast<int>(at.y) == y && !sim->things().registry().all_of<Animal>(e)) {
                 pawn = e;
             }
         }

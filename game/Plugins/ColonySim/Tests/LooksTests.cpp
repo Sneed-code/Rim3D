@@ -543,9 +543,12 @@ TEST_CASE("looks: a bulky suit makes its wearer larger, still under a door, and 
     const Def* bulky = defs->find("Things", "Apparel_ConcordCataphractArmor");
     const Def* thin = defs->find("Things", "Apparel_ConcordGuardArmor");
     const Def* shirt = defs->find("Things", "Apparel_TShirt");
-    REQUIRE(bulky != nullptr);
-    REQUIRE(thin != nullptr);
-    REQUIRE(shirt != nullptr);
+    CHECK(bulky != nullptr);
+    CHECK(thin != nullptr);
+    CHECK(shirt != nullptr);
+    if (bulky == nullptr || thin == nullptr || shirt == nullptr) {
+        return;
+    }
     const SuitBody suit = suitBodyOf(*bulky);
     CHECK(suit.changes());
     CHECK(suit.scale == doctest::Approx(1.09f));
