@@ -8,6 +8,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
@@ -548,6 +549,33 @@ TEST_CASE("riding: shot out of the saddle, or the horse killed, the rider falls"
     CHECK_FALSE(sim->health().incapacitated(ha));
     CHECK_FALSE(sim->health().incapacitated(b));
     CHECK(sim->riding().thrown() == 2);
+}
+
+TEST_CASE("riding: a rider that catches fire jumps off, and a horse that does throws its rider") {
+    auto sim = rideTestSim(13, 64);
+    std::string why;
+    const Entity a = rideTestPawn(*sim, 20, 20);
+    const Entity b = rideTestPawn(*sim, 30, 20);
+    const Entity ha = rideTestAnimal(*sim, "Horse", 20, 20);
+    const Entity hb = rideTestAnimal(*sim, "Horse", 30, 20);
+    RIDE_REQUIRE(sim->riding().mount(a, ha, false, why));
+    RIDE_REQUIRE(sim->riding().mount(b, hb, false, why));
+    sim->step();
+    sim->fire().setPawnAlight(a, sim->time().seconds, true);
+    sim->fire().setPawnAlight(hb, sim->time().seconds, true);
+    sim->step();
+    sim->step();
+    CHECK(sim->riding().of(a) == nullptr);
+    CHECK(sim->riding().of(b) == nullptr);
+    CHECK_FALSE(sim->things().registry().all_of<Mount>(ha));
+    CHECK_FALSE(sim->things().registry().all_of<Mount>(hb));
+    const CellPos from = cellOf(sim->things().registry().get<Position>(hb));
+    bool ran = false;
+    for (int i = 0; i < 40; ++i) {
+        sim->step();
+        ran = ran || !(cellOf(sim->things().registry().get<Position>(hb)) == from);
+    }
+    CHECK(ran);
 }
 
 TEST_CASE("riding: a rider destroyed on its horse leaves the horse free") {

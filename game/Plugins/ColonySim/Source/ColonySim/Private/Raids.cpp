@@ -2309,6 +2309,10 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     // One already on its way to a meal goes on unless the enemy is much closer (or aims at it): with a single distance a
     // hungry Medic 20 m from a mad hare was let off and called back every few seconds, 600 times an hour, and never ate.
     const bool eating = doing == JobType::Ingest || doing == JobType::LayDown;
+    // One running for shelter keeps running till it is there: round the first corner it was let off, walked back to its meal,
+    // saw the enemy again and ran again, in and out of one door all day (soak, 384 seed 7 day 1).
+    const Fighter* own = reg.try_get<Fighter>(pawn);
+    const bool running = own != nullptr && own->defending && own->mode == FightMode::Shelter && own->hasGoal && !(cellOf(*at) == own->goal);
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
@@ -2322,7 +2326,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
         const float radius = eating && !(aiming != nullptr && aiming->target == pawn) ? rules_.keepWorkingRadius * kRaidsEatingRadius
                                                                                       : rules_.keepWorkingRadius;
         if (raidDist(p.x, p.y, at->x, at->y) <= radius &&
-            map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing})) {
+            (running || map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing}))) {
             return false;
         }
     }

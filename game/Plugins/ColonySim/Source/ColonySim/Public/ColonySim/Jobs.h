@@ -445,6 +445,8 @@ public:
     // everywhere is outdoors.
     void setRooms(Rooms* rooms) { rooms_ = rooms; }
     void setTemperature(TemperatureSystem* temperature) { temperature_ = temperature; }
+    // Places nobody goes to warm up or cool down: a ruin with its guards still in it (SiteSystem::unsafe).
+    void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
     void setResearch(ResearchSystem* research) { research_ = research; }
     // Scanners and deep drills (DeepJobs.cpp, docs/design/deep-mining.md). Without it they are never worked.
     void setDeepResources(DeepResources* deep) { deep_ = deep; }
@@ -1097,6 +1099,7 @@ private:
 
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
+    std::function<bool(CellPos)> unsafe_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;
