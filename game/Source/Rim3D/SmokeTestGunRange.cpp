@@ -168,6 +168,7 @@ namespace
 		float ClipWorst = 0.0f;
 		float ClipNaturalWorst = 0.0f;
 		TMap<FString, float> ClipWorstBy;
+		TMap<FString, int32> ClipBadBy;  // hand-frames with an arm in the gun, by the same keys
 		TSet<FString> ShapeNoted;
 		TMap<FString, int32> ShortBy;  // hand-frames off the grip per gun, view and arm
 		float ArmWorstTwist = 0.0f;
@@ -1082,6 +1083,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						if (DrawnClip > 2.5f)
 						{
 							++State->ClipBad;
+							++State->ClipBadBy.FindOrAdd(ClipKey);
 							if (DrawnClip > WorstClip + 1.0f)
 							{
 								colony::arm::ArmAngles AskedNow;
@@ -2453,9 +2455,10 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			FString Line;
 			for (const FString& K : Keys)
 			{
-				Line += FString::Printf(TEXT("%s%s %.1f"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K]);
+				const int32* BadFrames = State->ClipBadBy.Find(K);
+				Line += FString::Printf(TEXT("%s%s %.1f (%d)"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K], BadFrames ? *BadFrames : 0);
 			}
-			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm): %s"), *Line));
+			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm, and the hand-frames over 2.5): %s"), *Line));
 			FString ShortLine;
 			for (const TPair<FString, int32>& Pair : State->ShortBy)
 			{

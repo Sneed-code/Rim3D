@@ -721,7 +721,7 @@ private:
 	void RefreshJumpFeet();
 	/** Seconds of game time the whole arc takes (lift delay plus the flight). */
 	float JumpTotalSeconds() const;
-	void StartJumpLanding(float Lead);
+	void StartJumpLanding(float Lead, float FrameSeconds);
 	/** The height (cm) a cancelled jump was at, eased to nought; and how far into that ease it is (game seconds). */
 	float JumpCancelHeight = 0.0f;
 	float JumpCancelAge = 0.0f;

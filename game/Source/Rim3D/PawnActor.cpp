@@ -1002,6 +1002,10 @@ namespace
 		return FMath::Min(L, R);
 	}
 	constexpr float PawnJumpLandBlendOut = 0.3f;
+	/** The take-off clip blends in over this (seconds): standing at once, out of a stride slower, or the legs cross from
+	 *  the stride to the push off in a few frames (a foot 13 cm off its line in one frame, PC run 2026-12-22). */
+	constexpr float PawnJumpStartBlendStand = 0.08f;
+	constexpr float PawnJumpStartBlendStride = 0.16f;
 
 	/** How long before the ground this landing clip starts: PawnJumpLandLead, less if its fold comes sooner. */
 	float PawnJumpLeadOf(float Fold)
@@ -1035,7 +1039,8 @@ bool ASimPawnActor::StartJump()
 	JumpSinceDown = 0.0f;
 	if (UAnimSequence* Start = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Start_%s_Lfoot"), PawnJumpGait(JumpSpeed))))
 	{
-		if (Anim->PlaySlotAnimationAsDynamicMontage(Start, FAnimSlotGroup::DefaultSlotName, 0.08f, 0.15f))
+		if (Anim->PlaySlotAnimationAsDynamicMontage(Start, FAnimSlotGroup::DefaultSlotName,
+				JumpSpeed < 60.0f ? PawnJumpStartBlendStand : PawnJumpStartBlendStride, 0.15f))
 		{
 			JumpStartLength = Start->GetPlayLength();
 			// The body goes up when the clip's feet push off, not while they are still on the ground (it floated up off
@@ -1200,7 +1205,7 @@ float ASimPawnActor::GetJumpHeight() const
 	return 4.0f * kJumpHeight * JumpFactor * T * (1.0f - T);
 }
 
-void ASimPawnActor::StartJumpLanding(float Lead)
+void ASimPawnActor::StartJumpLanding(float Lead, float FrameSeconds)
 {
 	USimPawnAnimInstance* Anim = GetAnim();
 	bJumpLanding = true;
@@ -1223,7 +1228,10 @@ void ASimPawnActor::StartJumpLanding(float Lead)
 	// Started so its legs begin to fold under the weight exactly as the body reaches the ground: `Lead` seconds before it,
 	// at the moment of the clip that far ahead of its fold (sneed 2026-11-28: the body landed while the falling pose still
 	// held the feet up, then the landing snapped them down; 2026-12-04: "a 2nd landing on the spot").
-	const float StartAt = FMath::Max(0.0f, JumpLandFold - Lead);
+	// The mesh ticks after this and plays the new clip on by this very frame's time, so it starts one frame earlier still:
+	// without that the knees gave a frame before the ground was there, and the hips went 469 cm/s for a frame (the fall's
+	// speed and the knees' at once, PC run 2026-12-22).
+	const float StartAt = FMath::Max(0.0f, JumpLandFold - Lead - FrameSeconds);
 	const float BlendIn = FMath::Clamp(Lead * 0.75f, 0.03f, PawnJumpLandBlendIn);
 	if (Anim->PlaySlotAnimationAsDynamicMontage(Land, FAnimSlotGroup::DefaultSlotName, BlendIn, PawnJumpLandBlendOut, 1.0f, 1, -1.0f, StartAt))
 	{
@@ -1281,7 +1289,7 @@ void ASimPawnActor::AdvanceJump(float GameDelta)
 	}
 	if (!bJumpLanding && Left <= Lead)
 	{
-		StartJumpLanding(FMath::Max(0.0f, Left));
+		StartJumpLanding(FMath::Max(0.0f, Left), GameDelta);
 	}
 	if (Left <= 0.0f)
 	{
