@@ -15,6 +15,12 @@
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#if __has_include("TravelPanelSubsystem.h")
+#include "TravelPanelSubsystem.h"
+#define QUEST_PANEL_TRAVEL_MARKS 1
+#else
+#define QUEST_PANEL_TRAVEL_MARKS 0
+#endif
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
@@ -189,6 +195,7 @@ void UQuestPanelSubsystem::ResetForNewSim()
 	OpenLogName.clear();
 	PageName.clear();
 	PageLeft = 0.0f;
+	MarkedTile = -1;
 	Stats.CommandsSent = 0;
 }
 
@@ -393,6 +400,7 @@ void UQuestPanelSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	SyncWithSim();
+	MarkPlaces();
 	if (GQuestShowUi.GetValueOnGameThread() == 0 || Bridge->IsTitleBackdrop())
 	{
 		return;
@@ -593,6 +601,27 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	}
 	ImGui::Separator();
 	ImGui::PopID();
+}
+
+void UQuestPanelSubsystem::MarkPlaces()
+{
+#if QUEST_PANEL_TRAVEL_MARKS
+	// The world map marks the chapter's place, with a button that plans the trip there.
+	UTravelPanelSubsystem* Travel = GetWorld()->GetSubsystem<UTravelPanelSubsystem>();
+	const colony::QuestView* Chapter = GetChapter();
+	const int32 Tile = Chapter && !Chapter->siteHome ? Chapter->siteTile : -1;
+	if (!Travel || Tile == MarkedTile)
+	{
+		return;
+	}
+	MarkedTile = Tile;
+	TArray<FTravelPlace> Places;
+	if (Tile >= 0)
+	{
+		Places.Add(FTravelPlace{Tile, QpCapital(Chapter->siteName)});
+	}
+	Travel->SetMarkedPlaces(Places);
+#endif
 }
 
 // ---- The main story (docs/design/story.md) -----------------------------------------------------

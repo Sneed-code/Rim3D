@@ -99,6 +99,8 @@ private:
 	void ResetForNewSim();
 
 	void DrawWindow(USimSubsystem& Bridge);
+	/** Puts the chapter's place on the world map (UTravelPanelSubsystem, when it is in the build). */
+	void MarkPlaces();
 	/** The chapter under way at the top of the window, and the log book. */
 	void DrawStory(USimSubsystem& Bridge, float Scale);
 	void DrawLogBook(USimSubsystem& Bridge, float Scale);
@@ -116,6 +118,7 @@ private:
 	std::string OpenLogName;
 	std::string PageName;
 	float PageLeft = 0.0f;
+	int32 MarkedTile = -1;
 	int32 ContentGeneration = -1;
 
 	FDelegateHandle EventHandle;
