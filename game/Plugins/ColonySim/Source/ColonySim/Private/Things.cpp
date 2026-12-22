@@ -19,6 +19,7 @@
 #include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -573,6 +574,21 @@ double thingRotDays(const Def& def) {
 void Things::destroy(Entity thing) {
     if (!registry_.valid(thing)) {
         return;
+    }
+    // What a pawn still wears, holds or has in its bag goes with it: nothing may be left owned by a pawn that is
+    // gone (such a game could not be loaded again). Whoever wants it to stay drops it first (CombatSystem::dropGear).
+    if (const Gear* gear = registry_.try_get<Gear>(thing)) {
+        std::vector<Entity> items = gear->apparel;
+        items.insert(items.end(), gear->stowed.begin(), gear->stowed.end());
+        items.insert(items.end(), gear->inventory.begin(), gear->inventory.end());
+        items.push_back(gear->weapon);
+        registry_.remove<Gear>(thing);
+        for (const Entity item : items) {
+            const EquippedBy* by = registry_.valid(item) ? registry_.try_get<EquippedBy>(item) : nullptr;
+            if (by != nullptr && by->pawn == thing) {
+                destroy(item);
+            }
+        }
     }
     despawn(thing);
     report(EventType::ThingDestroyed, thing);
