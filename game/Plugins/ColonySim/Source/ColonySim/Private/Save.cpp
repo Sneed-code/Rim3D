@@ -7219,9 +7219,15 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         sim.construction_->restoreDeferredPlans(std::move(plans));
     }
-    for (const SaveEntity& e : d.entities) {
-        if (e.position && !things.relink(static_cast<Entity>(e.id))) {
-            error = "the save has a building that no longer fits on the map";
+    // From the ground up: an upper storey's wall stands on the wall under it, which may be the younger of the two.
+    for (int level = 0; level < sim.map_.levels(); ++level) {
+        for (const SaveEntity& e : d.entities) {
+            if (!e.position || cellOf(*e.position).level != level || things.relink(static_cast<Entity>(e.id))) {
+                continue;
+            }
+            const CellPos at = cellOf(*e.position);
+            error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
+                    std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
             return false;
         }
     }
