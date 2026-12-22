@@ -8033,6 +8033,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.dangerMaps_.loadState(d.danger, error)) {
         return false;
     }
+    sim.fire_->layerFrom(d.fire);  // the same for one that goes round a fire
     if (!sim.pathfinder_.loadState(std::move(d.paths), error)) {
         return false;
     }

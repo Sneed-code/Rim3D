@@ -296,6 +296,38 @@ TEST_CASE("facilities: a cryptosleep casket stops hunger and wounds until it is 
     CHECK(reg.get<Needs>(pawn).food < food);
 }
 
+TEST_CASE("facilities: drugs and mood stand still in a cryptosleep casket, also after a load") {
+    // Highs ran out and withdrawals grew on frozen people, and a loaded game then gave them another mood (soak, 384 seed 5 day 5).
+    auto simPtr = facSim();
+    Sim& sim = *simPtr;
+    entt::registry& reg = sim.things().registry();
+    const Entity pawn = facPerson(sim, CellPos{20, 20, 0});
+    const Entity casket = sim.things().spawn("CryptosleepCasket", CellPos{25, 20, 0});
+    sim.step();
+    reg.emplace<Colonist>(pawn);
+    const DefId high = sim.defs().idOf("Hediffs", "MindNumbSerumHigh");
+    const bool dosed = sim.drugs().takeDose(pawn, sim.defs().idOf("Things", "MindNumbSerum"), sim.time().seconds);
+    FAC_REQUIRE(dosed);
+    sim.submit(FacilityCommand{casket, "enter", pawn});
+    FAC_REQUIRE(facRun(sim, 600, [&] { return facInside(sim, pawn, casket); }));
+    sim.stepMany(5);
+    // Just about to run out: awake, a few seconds more would end it.
+    sim.health().setEnvironmentSeverity(pawn, high, 0.00001f);
+    const float level = reg.get<Mood>(pawn).level;
+    sim.stepMany(300);
+    CHECK(sim.health().environmentSeverity(pawn, high) == 0.00001f);
+    CHECK(reg.get<Mood>(pawn).level == level);
+    SaveLoadResult loaded = loadSim(saveSim(sim), facDefs());
+    FAC_REQUIRE(loaded.sim != nullptr);
+    sim.stepMany(300);
+    loaded.sim->stepMany(300);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    sim.submit(FacilityCommand{casket, "open", kNoEntity});
+    sim.stepMany(60);
+    CHECK(sim.things().spawned(pawn));
+    CHECK(sim.health().environmentSeverity(pawn, high) == 0.0f);
+}
+
 TEST_CASE("facilities: a biosculpter cycle takes meals from storage, makes one year younger, and stops without power") {
     auto simPtr = facSim();
     Sim& sim = *simPtr;

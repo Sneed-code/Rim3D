@@ -253,6 +253,48 @@ bool Fire::foamAt(CellPos c) const {
     return false;
 }
 
+void Fire::mark(int index, bool alight) {
+    const int w = map_.width();
+    const int h = map_.height();
+    layer_.cells.resize(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
+    uint8_t& here = layer_.cells[static_cast<size_t>(index)];
+    if (((here & FireLayer::kAlight) != 0) == alight) {
+        return;
+    }
+    here = static_cast<uint8_t>(here ^ FireLayer::kAlight);
+    layer_.alight += alight ? size_t{1} : ~size_t{0};
+    ++layer_.changes;
+    const int cx = index % w;
+    const int cy = index / w;
+    for (int y = std::max(0, cy - 1); y <= std::min(h - 1, cy + 1); ++y) {
+        for (int x = std::max(0, cx - 1); x <= std::min(w - 1, cx + 1); ++x) {
+            if (x != cx || y != cy) {
+                uint8_t& beside = layer_.cells[static_cast<size_t>(y * w + x)];
+                beside = static_cast<uint8_t>(alight ? beside + 1 : beside - 1);
+            }
+        }
+    }
+}
+
+void Fire::layerFrom(const FireSaved& saved) {
+    // Loading sets it before the path queue and comes by again with the fires: the same fires are no change, which would
+    // start a half-done search again.
+    const auto marked = [&](const FireRecord& r) {
+        return r.cell >= 0 && static_cast<size_t>(r.cell) < layer_.cells.size() && (layer_.cells[static_cast<size_t>(r.cell)] & FireLayer::kAlight) != 0;
+    };
+    if (layer_.alight == saved.fires.size() && std::all_of(saved.fires.begin(), saved.fires.end(), marked)) {
+        return;
+    }
+    std::fill(layer_.cells.begin(), layer_.cells.end(), uint8_t{0});
+    layer_.alight = 0;
+    ++layer_.changes;
+    for (const FireRecord& r : saved.fires) {
+        if (r.cell >= 0 && r.cell < map_.width() * map_.height()) {
+            mark(r.cell, true);
+        }
+    }
+}
+
 double Fire::danger() const {
     double sum = 0.0;
     for (const auto& [index, fire] : fires_) {
@@ -292,6 +334,7 @@ bool Fire::ignite(CellPos cell, float size, bool force) {
     FireCell fire;
     fire.size = std::clamp(size > 0.0f ? size : numbers_.startSize, 0.01f, numbers_.maxSize);
     fires_[index] = fire;
+    mark(index, true);
     ++started_;
     ++changes_;
     emit(EventType::FireStarted, kNoEntity, cell, DefId{}, fire.size);
@@ -400,6 +443,7 @@ bool Fire::extinguish(CellPos cell, float amount, const char* how) {
         markBurnt(index, now_);
     }
     fires_.erase(it);
+    mark(index, false);
     emit(EventType::FireOut, kNoEntity, cell, DefId{}, 0.0f, how);
     // Whoever stood in it is put out with it.
     std::vector<Entity> here;
@@ -981,7 +1025,7 @@ void Fire::pass(int64_t now) {
     }
     std::vector<int> ignitions;
     std::vector<int> out;
-    std::vector<RoomId> hotRooms;
+    std::vector<int> hotCells;
     for (const int index : keys) {
         const CellPos c = map_.cellAt(index);
         FireCell& fire = fires_[index];
@@ -1025,9 +1069,7 @@ void Fire::pass(int64_t now) {
             temperature_.addHeat(c, static_cast<double>(numbers_.heatPerSecond * fire.size), static_cast<double>(numbers_.passSeconds),
                                  numbers_.heatMaxC);
             if (temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
-                if (const Room* room = rooms_.roomOf(c)) {
-                    hotRooms.push_back(room->id);
-                }
+                hotCells.push_back(index);
             }
             spreadFrom(c, fire, now, index, ignitions, rng);
         }
@@ -1049,10 +1091,21 @@ void Fire::pass(int64_t now) {
             }
         }
         fires_.erase(it);
+        mark(index, false);
         emit(EventType::FireOut, kNoEntity, c, DefId{}, 0.0f, "burnt out");
     }
 
     // ---- Rooms that got too hot to hold anything: everything flammable in them catches.
+    // Looked up only now: a wall that burnt down above gave the rooms new ids, and an id kept from before it lit a cool house
+    // next door. A room that lost its wall is asked for its heat again.
+    std::vector<RoomId> hotRooms;
+    for (const int index : hotCells) {
+        const CellPos c = map_.cellAt(index);
+        const Room* room = rooms_.roomOf(c);
+        if (room != nullptr && temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
+            hotRooms.push_back(room->id);
+        }
+    }
     std::sort(hotRooms.begin(), hotRooms.end());
     hotRooms.erase(std::unique(hotRooms.begin(), hotRooms.end()), hotRooms.end());
     for (const RoomId id : hotRooms) {
@@ -1128,6 +1181,7 @@ FireSaved Fire::saved() const {
 bool Fire::restore(const FireSaved& saved, std::string& error) {
     const int cells = map_.width() * map_.height();
     fires_.clear();
+    layerFrom(saved);
     burnt_.clear();
     std::fill(home_.begin(), home_.end(), uint8_t{0});
     homeCount_ = 0;

@@ -11,7 +11,9 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
@@ -651,6 +653,79 @@ TEST_CASE("Fire: a drafted fighter and an animal that are alight run about too, 
     CHECK(cellOf(f.reg().get<Position>(fighter)) == still);
 }
 
+TEST_CASE("Fire: people walk round a fire when there is a way round, straightened or not, and through it when there is none") {
+    // Nobody saw a grass fire on the way: they walked into the flames one after another (soak, seed 12 day 2).
+    FireFixture f;
+    for (int y = 25; y <= 35; ++y) {
+        f.fire().ignite(CellPos{30, y, 0}, 0.5f, true);
+    }
+    const auto alightOn = [&](std::vector<CellPos> path, float x, float y) {
+        int cells = 0;
+        smoothPath(f.sim.map(), x, y, path);
+        for (const CellPos& c : path) {
+            const float tx = static_cast<float>(c.x) + 0.5f;
+            const float ty = static_cast<float>(c.y) + 0.5f;
+            for (int i = 0; i <= 200; ++i) {
+                const float t = static_cast<float>(i) / 200.0f;
+                cells += f.fire().burning(CellPos{static_cast<int>(x + (tx - x) * t), static_cast<int>(y + (ty - y) * t), 0}) ? 1 : 0;
+            }
+            x = tx;
+            y = ty;
+        }
+        return cells;
+    };
+    std::vector<CellPos> path;
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(alightOn(path, 20.5f, 30.5f) == 0);
+    // A save in the middle of it plays on the same.
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    const bool ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->fire().layer().cells == f.fire().layer().cells);
+    CHECK(loaded.sim->fire().layer().alight == 11);
+    // The whole way across alight: through it all the same.
+    for (int y = 0; y < f.sim.map().height(); ++y) {
+        f.fire().ignite(CellPos{30, y, 0}, 0.5f, true);
+    }
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(alightOn(path, 20.5f, 30.5f) > 0);
+    // Out again, nothing of it is left.
+    for (int y = 0; y < f.sim.map().height(); ++y) {
+        f.fire().extinguish(CellPos{30, y, 0}, 99.0f);
+    }
+    CHECK(f.fire().count() == 0);
+    CHECK(f.sim.map().fireLayer() == nullptr);
+    CHECK(std::all_of(f.fire().layer().cells.begin(), f.fire().layer().cells.end(), [](uint8_t c) { return c == 0; }));
+    CHECK(f.sim.pathfinder().findPath(CellPos{20, 30, 0}, CellPos{40, 30, 0}, path));
+    CHECK(path.size() == 20);
+}
+
+TEST_CASE("Fire: a path search half done while something burns comes back the same after a load") {
+    FireFixture f;
+    f.fire().ignite(CellPos{30, 30, 0}, 0.5f, true);
+    const PathTicket ticket = f.sim.pathfinder().request(CellPos{5, 30, 0}, CellPos{60, 30, 0});
+    CHECK(ticket.valid());
+    f.sim.pathfinder().update(20);
+    CHECK(f.sim.pathfinder().saveState().activeWork > 0);
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    bool ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->stateHash() == f.sim.stateHash());
+    // Another fire: the search counts as not begun, in the game that goes on as in the one that is loaded.
+    f.fire().ignite(CellPos{31, 30, 0}, 0.5f, true);
+    CHECK(f.sim.pathfinder().saveState().activeWork == 0);
+    loaded = loadSim(saveSim(f.sim), fireDefs());
+    ok = loaded.sim != nullptr;
+    FIRE_REQUIRE(ok);
+    CHECK(loaded.sim->stateHash() == f.sim.stateHash());
+    f.run(30);
+    for (int i = 0; i < 30; ++i) {
+        loaded.sim->step();
+    }
+    CHECK(loaded.sim->pathfinder().status(ticket) == f.sim.pathfinder().status(ticket));
+    CHECK(loaded.sim->pathfinder().status(ticket) == PathStatus::Found);
+}
+
 TEST_CASE("Fire: a large fire hurries the weather on and brings rain") {
     // Wildfires burned for days: nothing told the weather (soak, seed 5 day 2). Rain is 15 times likelier, weather a quarter as long.
     int rain[2] = {0, 0};
@@ -966,4 +1041,40 @@ TEST_CASE("Fire: a room hot enough to set everything alight lights the same thin
     }
     CHECK(same);
     CHECK(f.fire().count() > 5);
+}
+
+TEST_CASE("Fire: a burning house whose wall gives way does not light the cool house beside it") {
+    // The hot rooms were kept by id through a pass that can burn a wall down, and the rooms get new ids when one goes
+    // (soak, swamp 256 seed 6 day 1).
+    FireFixture f;
+    f.ring(10, 10, 16, 16);
+    f.ring(30, 10, 36, 16);
+    f.run(1);
+    f.grassPatch(11, 11, 5, 1);
+    f.grassPatch(31, 11, 5, 5);
+    const Room* hot = f.sim.rooms().roomOf(CellPos{13, 13, 0});
+    const Room* cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(hot != nullptr);
+    FIRE_REQUIRE(cool != nullptr);
+    const RoomId hotId = hot->id;
+    f.sim.temperature().restore({RoomTemperature{hot->anchor, 300.0f}, RoomTemperature{cool->anchor, 20.0f}});
+    const bool lit = f.fire().ignite(CellPos{11, 11, 0});
+    const CellPos wallCell{13, 16, 0};
+    const bool wallLit = f.fire().ignite(wallCell, 1.0f, true);
+    FIRE_REQUIRE(lit);
+    FIRE_REQUIRE(wallLit);
+    f.reg().get<HitPoints>(f.sim.map().buildingAt(wallCell)).current = 1;
+    const bool fell = f.runUntil(60, [&] { return f.sim.map().buildingAt(wallCell) == kNoEntity; });
+    FIRE_REQUIRE(fell);
+    f.sim.rooms().update();
+    cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(cool != nullptr);
+    CHECK(cool->id == hotId);  // otherwise this test shows nothing
+    int burningNext = 0;
+    for (int y = 11; y <= 15; ++y) {
+        for (int x = 31; x <= 35; ++x) {
+            burningNext += f.fire().burning(CellPos{x, y, 0}) ? 1 : 0;
+        }
+    }
+    CHECK(burningNext == 0);
 }
