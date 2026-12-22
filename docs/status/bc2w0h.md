@@ -1,8 +1,8 @@
 # Motion capture clips play in the game (2026-12-22)
 
-sneed 12-22: "do 1 2 4", 1 being "use the new motion captures". 59 clips now play for what pawns do: work at every bench,
+sneed 12-22: "do 1 2 4", 1 being "use the new motion captures". 60 clips now play for what pawns do: work at every bench,
 mining, felling, building, roofs, digging with a shovel, sweeping with a broom, eating at a table and on foot, going to
-bed and getting up, looking after wounds, training and feeding animals, chess, poker, billiards, horseshoes, praying,
+bed and getting up, looking after wounds, bringing food to patients and prisoners, training and feeding animals, chess, poker, billiards, horseshoes, praying,
 campfire, tantrum, grief, and four in pairs: chat, argument, hug, proposal. Parts: sim (`WorkMotions`, `SimMotions`,
 `LayDown` step Rise), Unreal (`PawnActor`, `PawnSubsystem`, `WorkToolSubsystem`), data (`Motions`, `MotionTakes`, seat
 and mattress heights), art (broom; 11 clips cut by `tools/mocap/game_prep.py`). Detail:

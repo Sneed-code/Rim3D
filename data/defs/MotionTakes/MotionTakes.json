@@ -18,6 +18,7 @@
   {"defName": "HammerHigh", "seconds": 5.367, "loop": true},
   {"defName": "HammerLow", "seconds": 1.633, "loop": true},
   {"defName": "HammerOverhead", "seconds": 3.833, "loop": true},
+  {"defName": "HandOver", "seconds": 8.467, "loop": false},
   {"defName": "Horseshoes", "seconds": 4.967, "loop": false},
   {"defName": "InspectWork", "seconds": 5.967, "loop": false},
   {"defName": "KneelToPray", "seconds": 0.967, "loop": false},

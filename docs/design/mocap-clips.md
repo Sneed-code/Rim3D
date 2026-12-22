@@ -72,8 +72,7 @@ sleep.
 PushUps, Squats, shower, fishing, sofa and TV, HaulCrate, HuntStalk, HuntKneelShoot, HarvestPick, LimpWalk, Cower,
 Surrender, Vomit, DrunkStagger, Guitar, CommsConsole, Quench, Sculpt, PairBrawl, PairArrest, PairHelpUp,
 PairRescueCarry, PairKiss, PairCuddle, PairHoldHandsWalk, PairSitOnBed, PairSitBedEdge, and PairSlowDance (the partner
-spins: a tracking error). Horses and vehicles belong to the riding branch (7n9xzd). HandOver (feeding a patient or
-prisoner) is still being made.
+spins: a tracking error). Horses and vehicles belong to the riding branch (7n9xzd).
 
 ## Where the clips play (first plan; the defs above are what is true)
 
