@@ -50,6 +50,68 @@ def slots(p, c, w, h, n, face="y-", mat="RF_Dark"):
             p.box((x + sg * 0.004, y, zz), (0.010, w, h / n * 0.45), mat, 0.0015, rot=(0, sg * 25, 0))
 
 
+def face(c, s, f):
+    """(point on the face from (along, up), width, height) of a box's face."""
+    x, y, z = c
+    sg = 1 if f[1] == "+" else -1
+    if f[0] == "y":
+        return (lambda a, u, o=0.0: (x + a, y + sg * (s[1] / 2 + o), z + u)), s[0], s[2]
+    return (lambda a, u, o=0.0: (x + sg * (s[0] / 2 + o), y + a, z + u)), s[1], s[2]
+
+
+def dress(p, c, s, f, mat, cols=1, rows=1, m=0.03, vent=(), door=(), label=None, gland=0, seam=True):
+    """Clothes a bare box face as sheet-metal work: a dark seam line round it, cover plates screwed on in cols x rows, and on
+    the named plates (counted from the lower left) a pressed vent, a door with hinges, latch and key, or a type plate; gland:
+    cable glands low on the face with flex running down to the floor."""
+    at, w, h = face(c, s, f)
+    sg = 1 if f[1] == "+" else -1
+    n = (0, sg, 0) if f[0] == "y" else (sg, 0, 0)
+    cw, ch = (w - 2 * m) / cols, (h - 2 * m) / rows
+    k = 0
+    across = lambda a, u, o, wa, hu, t, q, b: p.box(at(a, u, o), (wa, t, hu) if f[0] == "y" else (t, wa, hu), q, b)
+    if seam:
+        across(0, 0, 0.0006, w - 2 * m + 0.010, h - 2 * m + 0.010, 0.003, "RF_Dark", 0)
+    for j in range(rows):
+        for i in range(cols):
+            a, u = -w / 2 + m + (i + 0.5) * cw, -h / 2 + m + (j + 0.5) * ch
+            panel(p, at(a, u), (cw, ch), f, mat, 0.003, k not in door, 0.007, 0.0055)
+            if k in vent:
+                vw, vh = cw * 0.68, min(ch * 0.6, 0.34)
+                across(a, u, 0.0072, vw + 0.03, vh + 0.03, 0.003, "RF_Dark", 0)
+                slots(p, at(a, u, 0.008), vw, vh, max(4, int(vh / 0.026)), f, "RF_Galv")
+            if k in door:
+                side = 1 if (i + j) % 2 else -1
+                for v in (-0.36, 0, 0.36):                                       # hinge barrels
+                    q = at(a - side * (cw / 2 - 0.004), u + v * ch, 0.011)
+                    p.cyl((q[0], q[1], q[2] - 0.026), (q[0], q[1], q[2] + 0.026), 0.0075, "RF_Steel", 10, ch=0.001)
+                across(a + side * (cw / 2 - 0.035), u, 0.012, 0.028, 0.10, 0.012, "RF_Dark", 0.003)
+                across(a + side * (cw / 2 - 0.035), u + 0.012, 0.024, 0.014, 0.055, 0.014, "RF_Steel", 0.003)
+                q = at(a + side * (cw / 2 - 0.035), u - 0.075, 0.006)
+                p.cyl(q, tuple(v + e * 0.006 for v, e in zip(q, n)), 0.009, "RF_Steel", 14, ch=0.001)
+            if label is not None and k == label[1]:
+                rz = {"y-": 0, "y+": 180, "x+": 90, "x-": -90}[f]
+                with p.at(T(*at(a, u + ch * 0.30, 0.0085)) @ R(0, 0, rz)):
+                    p.sheet((0, 0, 0), (min(0.17, cw * 0.6), min(0.17, cw * 0.6) / 2), (0, 0), "RF_Labels", atlas.label(label[0]))
+            k += 1
+    for g in range(gland):
+        a = -w / 2 + 0.09 + g * 0.055
+        q = at(a, -h / 2 + 0.10, 0.004)
+        e = tuple(v + o * 0.026 for v, o in zip(q, n))
+        p.cyl(q, e, 0.014, "RF_Dark", 6, ch=0.002)
+        e2 = tuple(v + o * 0.055 for v, o in zip(q, n))
+        p.tube([e, e2, (e2[0], e2[1], max(0.012, q[2] - 0.16 - 0.02 * g))], 0.0075, "RF_Rubber", 8, bend=0.025)
+
+
+def baseplate(p, x, y, z, w, d):
+    """A bolted foot for a post, with a washer and nut at each corner."""
+    p.box((x, y, z + 0.005), (w, d, 0.010), "RF_Dark", 0.002)
+    for a in (-1, 1):
+        for b in (-1, 1):
+            q = (x + a * (w / 2 - 0.022), y + b * (d / 2 - 0.022))
+            p.cyl((*q, z + 0.010), (*q, z + 0.0125), 0.014, "RF_Galv", 16, ch=0.0005)
+            p.bolt((*q, z + 0.0125), (0, 0, 1), 0.009, "RF_Steel")
+
+
 def caster(p, x, y, r=0.05):
     p.cyl((x - 0.016, y, r), (x + 0.016, y, r), r, "RF_Rubber", 18, ch=0.006)
     p.cyl((x - 0.018, y, r), (x + 0.018, y, r), r * 0.4, "RF_Steel", 12)
@@ -395,7 +457,9 @@ def _(p):
     for x in (-1.62, 1.62):
         p.box((x, 0.38, 0.23), (0.44, 0.44, 0.27), "RF_Graphite", 0.010)
         for s in (-1, 1):
-            panel(p, (x + s * 0.22, 0.38, 0.235), (0.36, 0.20), "x+" if s > 0 else "x-", "RF_Graphite")
+            dress(p, (x, 0.38, 0.23), (0.44, 0.44, 0.27), "x+" if s > 0 else "x-", "RF_Graphite", 2, 1, 0.022, vent=(0,))
+            dress(p, (x, 0.38, 0.23), (0.44, 0.44, 0.27), "y+" if s > 0 else "y-", "RF_Graphite", 1, 1, 0.022, label=("tag", 0) if s < 0 else None)
+            p.box((x + s * 0.19, 0.38 + 0.19, 0.377), (0.07, 0.07, 0.024), "RF_Dark", 0.004)
         p.bolts([(x + a, 0.38 + b, 0.10) for a in (-0.25, 0.25) for b in (-0.15, 0.15)], (0, 0, 1), 0.016)
     arm(p, (-1.62, 0.38, 0.365), 90, "ArmL", (-12, 6, 26, 0, 52, 0), "grip")
     arm(p, (1.62, 0.38, 0.365), -90, "ArmR", (18, 14, 34, 0, 30, 0), "torch")
@@ -408,6 +472,14 @@ def _(p):
     panel(p, (2.13, 0.96, 0.82), (0.35, 1.30), "y-", "RF_Cream")
     slots(p, (1.77, 0.953, 0.36), 0.24, 0.26, 9)
     slots(p, (2.13, 0.953, 0.36), 0.24, 0.26, 9)
+    dress(p, (1.95, 1.17, 0.80), (0.72, 0.42, 1.40), "x-", "RF_Cream", 1, 2, 0.03, vent=(1,), label=("plate2", 0), gland=4)
+    dress(p, (1.95, 1.17, 0.80), (0.72, 0.42, 1.40), "x+", "RF_Cream", 1, 2, 0.03, vent=(0, 1))
+    dress(p, (1.95, 1.17, 0.80), (0.72, 0.42, 1.40), "y+", "RF_Cream", 2, 2, 0.03, vent=(2, 3))
+    p.box((1.95, 1.17, 1.545), (0.40, 0.26, 0.035), "RF_Galv", 0.006)                                       # roof fan and lifting eyes
+    p.cyl((1.95, 1.17, 1.56), (1.95, 1.17, 1.575), 0.10, "RF_Dark", 28, ch=0.003)
+    for x in (1.64, 2.26):
+        for y in (0.99, 1.35):
+            p.tube([(x - 0.018, y, 1.53), (x - 0.018, y, 1.565), (x + 0.018, y, 1.565), (x + 0.018, y, 1.53)], 0.006, "RF_Steel", 8, bend=0.016)
     for x in (1.915, 1.985):
         p.box((x, 0.945, 0.92), (0.018, 0.02, 0.15), "RF_Steel", 0.003)
     p.sheet((1.77, 0.9525, 1.32), (0.18, 0.09), (0, 0), "RF_Labels", atlas.label("plate"))
@@ -439,7 +511,14 @@ def _(p):
     # operator's desk: sloped console on a post, stop button, tablet arm, a light bar (white: working)
     with p.structure():
         p.box((1.05, -1.12, 0.012), (0.36, 0.30, 0.024), "RF_Graphite", 0.004)
-        p.box((1.05, -1.10, 0.50), (0.13, 0.10, 0.96), "RF_Graphite", 0.006)
+        p.box((1.05, -1.10, 0.50), (0.15, 0.11, 0.96), "RF_Graphite", 0.006)
+    for q in ("y-", "y+"):
+        dress(p, (1.05, -1.10, 0.52), (0.15, 0.11, 0.86), q, "RF_Graphite", 1, 2, 0.014, vent=(0,), label=("tag", 1) if q == "y-" else None)
+    baseplate(p, 1.05, -1.12, 0.024, 0.34, 0.28)
+    p.tube([(1.14, -1.08, 0.94), (1.17, -1.08, 0.80), (1.165, -1.08, 0.30), (1.18, -1.04, 0.06), (1.18, -0.98, 0.035)], 0.010, "RF_Rubber", 8, bend=0.04)
+    p.tube([(1.14, -1.11, 0.94), (1.158, -1.11, 0.78), (1.158, -1.11, 0.30), (1.16, -1.04, 0.05), (1.14, -0.98, 0.035)], 0.007, "RF_Dark", 8, bend=0.04)
+    for z in (0.32, 0.55, 0.78):
+        p.box((1.150, -1.095, z), (0.036, 0.05, 0.014), "RF_Galv", 0.002)
     p.box((1.05, -1.16, 1.03), (0.62, 0.36, 0.07), "RF_Cream", 0.010, rot=(18, 0, 0))
     p.box((1.05, -1.04, 1.32), (0.56, 0.05, 0.38), "RF_Graphite", 0.010, rot=(-10, 0, 0))
     p.sheet((1.05, -1.0705, 1.318), (0.51, 0.33), (0, 10), "RF_Screens", atlas.screen("arm"))
@@ -449,7 +528,13 @@ def _(p):
     p.cyl((1.28, -1.16, 1.06), (1.28, -1.17, 1.085), 0.018, "RF_Dark", 14)
     p.lathe([(0.018, 0), (0.032, 0.004), (0.032, 0.018), (0.022, 0.026)], "RF_StopRed", 18, T(1.28, -1.17, 1.083) @ R(18, 0, 0))
     for x in (-2.32, 2.32):                                         # light bars on two posts say when the arms move
-        p.box((x, -1.12, 0.62), (0.05, 0.05, 1.06), "RF_Graphite", 0.005)
+        p.box((x, -1.12, 0.62), (0.06, 0.06, 1.06), "RF_Graphite", 0.005)
+        baseplate(p, x, -1.12, 0.092, 0.15, 0.15)
+        for q in ("y-", "y+"):
+            dress(p, (x, -1.12, 0.62), (0.06, 0.06, 0.98), q, "RF_Graphite", 1, 3, 0.008)
+        p.box((x, -1.155, 0.98), (0.045, 0.022, 0.09), "RF_Dark", 0.004)                                 # light-curtain eyes
+        p.cyl((x, -1.164, 1.0), (x, -1.168, 1.0), 0.012, "RF_Lens", 14, ch=0)
+        p.lathe([(0.030, 1.145), (0.034, 1.15), (0.034, 1.165), (0.028, 1.172)], "RF_Galv", 20, T(x, -1.12, 0))
         p.cyl((x, -1.12, 1.15), (x, -1.12, 1.30), 0.024, "RF_Light", 16)
         p.cyl((x, -1.12, 1.30), (x, -1.12, 1.325), 0.027, "RF_Graphite", 16)
     p.anims = {"Work": arm_clip()}
@@ -473,7 +558,7 @@ def box8(x, y, z, sx, sy, sz):
 def arm_clip():
     """12 s loop: (time, {part: degrees about its own joint axis, away from rest}). J1, J4 and J6 turn, J2/J3/J5 nod."""
     return {
-        "Table": [(0, 0), (4.6, 0), (6.2, 90), (10.4, 90), (12, 180)],
+        "Table": [(0, 0), (4.6, 0), (6.2, 90), (10.4, 90), (12, 0)],
         "ArmL_J1": [(0, 0), (1.2, 0), (2.6, 78), (3.4, 78), (4.6, 0), (6.4, 0), (7.4, -14), (9.2, 10), (12, 0)],
         "ArmL_J2": [(0, 0), (1.0, 10), (1.6, -8), (2.6, 14), (3.0, 22), (3.4, 8), (4.6, 0), (7.4, 9), (8.3, 4), (9.2, 10), (10.4, -6), (12, 0)],
         "ArmL_J3": [(0, 0), (1.0, 6), (1.6, -14), (2.6, 4), (3.0, 10), (3.4, -10), (4.6, -6), (7.4, 8), (8.3, 2), (9.2, 8), (10.4, -10), (12, 0)],
@@ -563,7 +648,7 @@ def _(p):
     for k in range(4):
         p.cyl((0.92 + k * 0.065, -c - 0.065, 1.16), (0.92 + k * 0.065, -c - 0.078, 1.16), 0.013, ("RF_LedGreen", "RF_Steel", "RF_Steel", "RF_StopRed")[k], 12, ch=0.002)
     p.light((0, 0, 2.2), 20, 0.4)
-    p.anims = {"Run": {**{f"Prop{k + 1}": [(0, 0), (0.6, 360 * (4 if k % 2 else -4))] for k in range(4)},
+    p.anims = {"Run": {**{f"Prop{k + 1}": [(0, 0), (0.5, 360 * (2 if k % 2 else -2))] for k in range(4)},
                        }}
     p.hull(box8(0, 0, 0, 2.84, 2.84, 0.08))
     for x in (-c, c):
@@ -647,6 +732,26 @@ def _(p):
     with p.structure():
         p.box((0, 0.42, 1.35), (w - 0.12, 0.012, 2.1), "RF_Graphite", 0.002)
         p.box((0, 0, h - 0.02), (w - 0.10, d - 0.06, 0.03), "RF_Sage", 0.004)
+    for i in range(7):                                                    # the back is pressed sheets on ribs, riveted, with holes
+        x = -1.35 + i * 0.45
+        p.box((x, 0.409, 1.35), (0.045, 0.014, 2.08), "RF_Galv", 0.003)
+        p.bolts([(x, 0.402, 0.42 + b * 0.155) for b in range(13)], (0, -1, 0), 0.006, "RF_Steel")
+    for z0 in (0.50, 1.23, 1.96):
+        for i in range(6):
+            x = -1.125 + i * 0.45
+            p.box((x, 0.411, z0 + 0.16), (0.36, 0.006, 0.20), "RF_Dark", 0.001)
+            slots(p, (x, 0.408, z0 + 0.16), 0.34, 0.19, 7, "y-", "RF_Graphite")
+    for k, z in enumerate((0.225, 0.955, 1.685)):                          # cable tray under the lamp, a lead down to every charger
+        p.box((0, 0.385, z + 0.50), (w - 0.14, 0.05, 0.006), "RF_Galv", 0.001)
+        p.box((0, 0.362, z + 0.512), (w - 0.14, 0.004, 0.03), "RF_Galv", 0.001)
+        for q in range(3):
+            p.tube([(-1.38, 0.374 + q * 0.010, z + 0.510), (-0.4, 0.376 + q * 0.010, z + 0.512), (1.38, 0.374 + q * 0.010, z + 0.510)], 0.0055, ("RF_Rubber", "RF_Dark", "RF_Copper")[q], 6, bend=0.05)
+        for i in range(3):
+            x = -0.94 + i * 0.94
+            for q in (-0.05, 0.02, 0.10):
+                p.tube([(x + q, 0.37, z + 0.51), (x + q * 1.3, 0.345, z + 0.40), (x + q, 0.345, z + 0.27)], 0.006, "RF_Rubber" if q else "RF_Copper", 6, bend=0.03)
+            for b in (-0.12, 0.12):
+                p.bolts([(x + b, 0.275, z + 0.085), (x + b, 0.275, z + 0.235)], (0, -1, 0), 0.006, "RF_Steel")
     full = {(0, 0), (0, 1), (0, 2), (1, 0), (1, 2), (2, 1), (2, 2)}
     for k, z in enumerate((0.225, 0.955, 1.685)):
         p.box((0, 0.30, z + 0.64), (w - 0.14, 0.05, 0.02), "RF_Cream", 0.003)
@@ -688,6 +793,15 @@ def _(p):
     for x in (-1.35, 1.15):
         p.box((x, 0.05, 1.40), (0.08, 1.58, 1.32), B, 0.010)
     p.box((-0.10, 0.05, 2.08), (2.58, 1.58, 0.10), B, 0.014)
+    # sheet-metal work: every side is covers, doors and vents
+    for q, side in (("x+", 1), ("x-", -1)):
+        dress(p, (-0.10, 0.05, 0.47), (2.58, 1.58, 0.56), q, B, 3, 1, 0.035, vent=(1,), door=(0, 2))
+        dress(p, (-0.10, 0.05, 1.40), (2.58, 1.58, 1.32), q, B, 2, 2, 0.04, vent=(2,), door=(1,), label=("plate", 0))
+    dress(p, (-0.10, 0.05, 0.47), (2.58, 1.58, 0.56), "y-", B, 5, 1, 0.035, vent=(4,), door=(1, 2), label=("plate", 0))
+    dress(p, (-0.10, 0.05, 0.47), (2.58, 1.58, 0.56), "y+", B, 4, 1, 0.035, vent=(0, 3), gland=5)
+    dress(p, (-0.10, 0.05, 1.40), (2.58, 1.58, 1.32), "y+", B, 4, 2, 0.04, vent=(5, 6), door=(1, 2))
+    for x in (-1.2, -0.35, 0.35, 1.0):
+        p.tube([(x - 0.03, 0.62, 2.13), (x - 0.03, 0.62, 2.18), (x + 0.03, 0.62, 2.18), (x + 0.03, 0.62, 2.13)], 0.009, "RF_Steel", 8, bend=0.02)
     # front: fixed panels, window frame with two sliding doors
     p.box((-1.12, -0.70, 1.40), (0.40, 0.06, 1.32), B, 0.010)
     p.box((0.96, -0.70, 1.40), (0.32, 0.06, 1.32), B, 0.010)
@@ -745,7 +859,7 @@ def _(p):
     p.tube([(0.9, 0.6, 2.12), (0.9, 0.6, 2.34), (0.9, 0.86, 2.34), (0.9, 0.86, 2.6)], 0.045, "RF_Galv", 14, bend=0.09)
     p.cyl((-0.9, 0.2, 2.13), (-0.9, 0.2, 2.30), 0.16, D, 28, ch=0.012)
     k2 = [(0, 0), (1.2, -0.05), (2.4, -0.05), (3.0, 0.03), (4.0, -0.05), (5.2, -0.05), (6, 0)]
-    p.anims = {"Cut": {"Head:z": k2, "Head:x": [(0, 0), (1.2, -0.08), (2.4, 0.08), (3.0, 0.08), (4.0, 0.06), (5.2, -0.10), (6, 0)], "Spindle": [(0, 0), (6, 360 * 30)]}}
+    p.anims = {"Cut": {"Head:z": k2, "Head:x": [(0, 0), (1.2, -0.08), (2.4, 0.08), (3.0, 0.08), (4.0, 0.06), (5.2, -0.10), (6, 0)], "Spindle": [(0, 0), (6, 360 * 20)]}}
     p.hull(box8(-0.10, 0.05, 0, 2.62, 1.62, 2.13))
     p.hull(box8(1.18, -0.86, 1.2, 0.5, 0.16, 0.65))
 
@@ -763,6 +877,12 @@ def _(p):
     p.box((-0.90, 0.02, 1.34), (0.05, 0.84, 0.94), B, 0.008)
     p.box((-0.30, 0.02, 1.83), (1.26, 0.84, 0.07), B, 0.012)
     p.box((-0.30, 0.0, 0.89), (1.16, 0.74, 0.03), "RF_Steel", 0.003)
+    for q in ("x+", "x-"):
+        dress(p, (0, 0.02, 0.50), (1.84, 0.84, 0.74), q, B, 2, 1, 0.03, vent=(1,), door=(0,), gland=3)
+    dress(p, (0, 0.02, 0.50), (1.84, 0.84, 0.74), "y-", B, 4, 1, 0.03, vent=(3,), door=(0, 1, 2))
+    dress(p, (0, 0.02, 0.50), (1.84, 0.84, 0.74), "y+", B, 3, 1, 0.03, vent=(0, 2))
+    dress(p, (0.62, 0.02, 1.34), (0.60, 0.84, 0.94), "x+", B, 1, 2, 0.03, vent=(1,), label=("plate", 0))
+    dress(p, (0.62, 0.02, 1.34), (0.60, 0.84, 0.94), "y+", B, 1, 2, 0.03, vent=(0,))
     for z in (0.93, 1.75):
         p.box((-0.30, -0.375, z), (1.20, 0.05, 0.10), D, 0.008)
     for x in (-0.85, 0.27):
@@ -1012,6 +1132,18 @@ def _(p):
     for s in (-1, 1):
         p.box((s * (w / 2 - 0.012), 0, h / 2 + 0.03), (0.012, d - 0.12, h - 0.18), "RF_Graphite", 0.002)
     p.box((0, d / 2 - 0.012, h / 2 + 0.03), (w - 0.12, 0.012, h - 0.18), "RF_Graphite", 0.002)
+    for q in ("x+", "x-"):
+        dress(p, (0, 0, h / 2 + 0.03), (w - 0.012, d - 0.12, h - 0.18), q, "RF_Graphite", 2, 3, 0.02, vent=(0, 1, 4, 5), door=())
+    dress(p, (0, 0, h / 2 + 0.03), (w - 0.12, d - 0.012, h - 0.18), "y+", "RF_Graphite", 1, 3, 0.02, vent=(0, 2), door=(1,), gland=4)
+    for x in (-0.335, 0.335):                                      # rack rails with cage nuts, and the patch leads between units
+        p.box((x, -d / 2 + 0.052, h / 2 + 0.03), (0.030, 0.012, h - 0.20), "RF_Galv", 0.001)
+        p.bolts([(x, -d / 2 + 0.046, 0.17 + i * 0.0445) for i in range(40)], (0, -1, 0), 0.0045, "RF_Dark")
+    for i in range(9):
+        a, b = 0.30 + 0.17 * i, 0.30 + 0.17 * i + p.rng.choice((0.17, 0.26, 0.35))
+        x = 0.292 + 0.012 * (i % 3)
+        p.tube([(x - 0.03, -d / 2 + 0.045, a), (x, -d / 2 + 0.004 - 0.006 * (i % 4), a), (x, -d / 2 + 0.004 - 0.006 * (i % 4), min(b, 1.9)), (x - 0.03, -d / 2 + 0.045, min(b, 1.9))],
+               0.0035, ("RF_Rubber", "RF_Copper", "RF_Plastic")[i % 3], 6, bend=0.018)
+    p.sheet((0, -d / 2 - 0.0005, h - 0.02), (0.09, 0.045), (0, 0), "RF_Labels", atlas.label("tag"))
     z = 0.14
     k = 0
     while z < 1.90:
@@ -1040,6 +1172,9 @@ def _(p):
     w, d, h = 0.86, 0.62, 1.72
     p.box((0, 0.08, h / 2 + 0.03), (w, d, h - 0.06), "RF_Cream", 0.012)
     p.box((0, 0.08, 0.04), (w - 0.04, d - 0.04, 0.08), "RF_Graphite", 0.006)
+    for q in ("x+", "x-"):
+        dress(p, (0, 0.08, h / 2 + 0.03), (w, d, h - 0.06), q, "RF_Cream", 1, 3, 0.03, vent=(0, 2), door=(1,), gland=2)
+    dress(p, (0, 0.08, h / 2 + 0.03), (w, d, h - 0.06), "y+", "RF_Cream", 2, 2, 0.03, vent=(2, 3))
     for i in range(3):
         for j in range(4):
             x, z = -0.27 + i * 0.27, 0.27 + j * 0.27
@@ -1063,6 +1198,9 @@ def _(p):
         for y in (-0.18, 0.18):
             caster(p, x, y, 0.055)
     p.box((0, 0, 0.50), (w, d, 0.72), "RF_Graphite", 0.010)
+    for q in ("x+", "x-"):
+        dress(p, (0, 0, 0.50), (w, d, 0.72), q, "RF_Graphite", 1, 2, 0.025, vent=(1,), label=("plate2", 0))
+    dress(p, (0, 0, 0.50), (w, d, 0.72), "y+", "RF_Graphite", 2, 2, 0.025, vent=(2,), door=(0, 1))
     for k, (z, h) in enumerate(((0.23, .16), (0.40, .15), (0.545, .12), (0.665, .10), (0.775, .10))):
         p.box((0, -d / 2 - 0.004, z), (w - 0.05, 0.02, h - 0.012), "RF_Sage", 0.004)
         p.box((0, -d / 2 - 0.022, z + h / 2 - 0.028), (w - 0.12, 0.022, 0.016), "RF_Steel", 0.005)
@@ -1272,11 +1410,13 @@ def _(p):
     with p.at(T(-0.12, -0.23, 0.58) @ R(90, 0, 0)):
         propeller(p, (0, 0, 0), 0.26, 0, "RF_Plastic", 5)
     p.body()
-    panel(p, (0.32, -0.21, 0.56), (0.22, 0.74), "y-", "RF_Cream")
+    dress(p, (0.32, 0, 0.56), (0.24, 0.42, 0.82), "y-", "RF_Cream", 1, 2, 0.012, door=(0,), label=("plate", 1))
+    dress(p, (0, 0, 0.56), (0.90, 0.42, 0.84), "x-", "RF_Cream", 1, 2, 0.03, vent=(0, 1))
+    dress(p, (0, 0, 0.56), (0.90, 0.42, 0.84), "y+", "RF_Cream", 2, 1, 0.03, vent=(0, 1))
     slots(p, (0.452, 0, 0.56), 0.3, 0.6, 14, "x+")
     p.tube([(0.36, 0.15, 0.30), (0.52, 0.18, 0.30), (0.52, 0.40, 0.34)], 0.018, "RF_Rubber", 10, bend=0.04)
     p.tube([(0.36, 0.15, 0.22), (0.50, 0.18, 0.22), (0.50, 0.40, 0.26)], 0.012, "RF_Copper", 10, bend=0.04)
-    p.anims = {"Run": {"Fan": [(0, 0), (0.5, 360 * 3)]}}
+    p.anims = {"Run": {"Fan": [(0, 0), (0.5, 360 * 2)]}}
     p.hull(box8(0, 0, 0, 0.96, 0.62, 0.99))
 
 

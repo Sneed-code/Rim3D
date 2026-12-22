@@ -10,7 +10,7 @@ import random
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise as mnoise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -96,7 +96,7 @@ def surroundings(src):
     nt.links.new(img("sparse_grass", "diff").outputs[0], mix.inputs["A"])
     nt.links.new(img("leafy_grass", "diff").outputs[0], mix.inputs["B"])
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Value"].default_value = 0.9
+    hsv.inputs["Value"].default_value = 0.8
     hsv.inputs["Saturation"].default_value = 1.1
     nt.links.new(mix.outputs["Result"], hsv.inputs["Color"])
     nt.links.new(hsv.outputs[0], bs.inputs["Base Color"])
@@ -125,9 +125,11 @@ def surroundings(src):
             b.translation = (0, 0, 0)
             q.matrix_world = Matrix.Translation((x, y, -0.03)) @ Matrix.Rotation(rnd.uniform(0, 6.28), 4, "Z") @ Matrix.Scale(s, 4) @ b
             coll.objects.link(q)
-    path = lambda x, y: not (y < -8 and abs(x - 2.5) < 5.5 and y > -19) and not (abs(x + 8) < 1.6 and y < -4)
-    far = lambda x, y: path(x, y) and not (y < -9 and abs(x + 5) < 11 and y > -26) and not (x > 10 and y > 4 and x < 22)
-    scatter("grass_medium_01", 9000, (0.12, 13), 0.5, path)
+    way = lambda x, y: max(0.0, min(1.0, min(max((abs(x - 2.5 + 0.12 * y) - 3.0) / 3.5, (-19 - y) / 3), (abs(x + 8.2 - 0.25 * math.sin(y)) - 1.0) / 1.6 if y < -4 else 1)))
+    patch = lambda x, y: mnoise.noise(Vector((x * .35, y * .35, 3))) * .7 + mnoise.noise(Vector((x * 1.3, y * 1.3, 9))) * .45
+    path = lambda x, y: way(x, y) > rnd.random() * 0.8 and patch(x, y) > rnd.uniform(-0.55, 0.12)
+    far = lambda x, y: way(x, y) >= 1 and not (y < -9 and abs(x + 5) < 11 and y > -26) and not (x > 10 and y > 4 and x < 22)
+    scatter("grass_medium_01", 15000, (0.10, 14), 0.30, path)
     scatter("grass_medium_01", 2500, (10, 28), 0.9)
     scatter("fern_02", 240, (3.0, 20), 1.1, far)
     scatter("calathea_orbifolia_01", 110, (2.5, 14), 1.0, far)
@@ -231,7 +233,7 @@ def shots(blend, out, width, samples, views):
     for v in views:
         at, to, lens, cut = VIEWS[v]
         inside = v not in ("front", "doors", "rear", "concept")
-        sc.view_settings.exposure = 0.7 if inside else -0.6
+        sc.view_settings.exposure = 0.7 if inside else -0.35
         for o in bpy.data.collections["House"].objects:
             hide = False
             if cut and "cell" in o:

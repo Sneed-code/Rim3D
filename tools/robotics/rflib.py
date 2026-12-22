@@ -493,6 +493,8 @@ def material(name):
         b.inputs["Emission Strength"].default_value = s
         return m
 
+    if not TEX:                 # the exporter: only the name matters
+        return m
     if name in FLAT:
         b.inputs["Base Color"].default_value = (*FLAT[name][0], 1)
         b.inputs["Roughness"].default_value = FLAT[name][1]
