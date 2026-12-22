@@ -615,7 +615,7 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
     for (size_t i = static_cast<size_t>(now) % turns; i < pawns.size(); i += turns) {
         const Entity pawn = pawns[i];
         const Health* health = reg.try_get<Health>(pawn);
-        if (health != nullptr && health->dead) {
+        if ((health != nullptr && health->dead) || (paused_ && paused_(pawn))) {
             continue;
         }
         Mood& mood = reg.get<Mood>(pawn);

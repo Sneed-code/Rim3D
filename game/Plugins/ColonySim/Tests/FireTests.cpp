@@ -935,3 +935,39 @@ TEST_CASE("Fire: a room hot enough to set everything alight lights the same thin
     CHECK(same);
     CHECK(f.fire().count() > 5);
 }
+
+TEST_CASE("Fire: a burning house whose wall gives way does not light the cool house beside it") {
+    // The hot rooms were kept by id through a pass that can burn a wall down, and the rooms get new ids when one goes
+    // (soak, swamp 256 seed 6 day 1).
+    FireFixture f;
+    f.ring(10, 10, 16, 16);
+    f.ring(30, 10, 36, 16);
+    f.run(1);
+    f.grassPatch(11, 11, 5, 1);
+    f.grassPatch(31, 11, 5, 5);
+    const Room* hot = f.sim.rooms().roomOf(CellPos{13, 13, 0});
+    const Room* cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(hot != nullptr);
+    FIRE_REQUIRE(cool != nullptr);
+    const RoomId hotId = hot->id;
+    f.sim.temperature().restore({RoomTemperature{hot->anchor, 300.0f}, RoomTemperature{cool->anchor, 20.0f}});
+    const bool lit = f.fire().ignite(CellPos{11, 11, 0});
+    const CellPos wallCell{13, 16, 0};
+    const bool wallLit = f.fire().ignite(wallCell, 1.0f, true);
+    FIRE_REQUIRE(lit);
+    FIRE_REQUIRE(wallLit);
+    f.reg().get<HitPoints>(f.sim.map().buildingAt(wallCell)).current = 1;
+    const bool fell = f.runUntil(60, [&] { return f.sim.map().buildingAt(wallCell) == kNoEntity; });
+    FIRE_REQUIRE(fell);
+    f.sim.rooms().update();
+    cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(cool != nullptr);
+    CHECK(cool->id == hotId);  // otherwise this test shows nothing
+    int burningNext = 0;
+    for (int y = 11; y <= 15; ++y) {
+        for (int x = 31; x <= 35; ++x) {
+            burningNext += f.fire().burning(CellPos{x, y, 0}) ? 1 : 0;
+        }
+    }
+    CHECK(burningNext == 0);
+}

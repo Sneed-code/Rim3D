@@ -1538,6 +1538,8 @@ void Sim::wireFacilities() {
     needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
                           [this](Entity bed) { return facilities_->sleepHunger(bed); });
     health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
     mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
