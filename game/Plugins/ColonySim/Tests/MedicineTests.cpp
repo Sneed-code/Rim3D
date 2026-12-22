@@ -406,6 +406,28 @@ TEST_CASE("Medicine: a doctor tends a bleeding, downed colonist where it lies, t
     CHECK_FALSE(std::any_of(log.events.begin(), log.events.end(), [](const Event& e) { return e.type == EventType::CommandFailed; }));
 }
 
+TEST_CASE("Medicine: nobody walks to the downed beside a brood mound, and they do once it is gone") {
+    // The doctors of a colony of 100 went one after another to people lying at a brood 250 m off (soak, 384 seed 7 day 2).
+    Sim sim = medSim();
+    sim.mentalBreaks().setNatural(false);
+    sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
+    const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{44, 44, 0});
+    const Entity mound = sim.things().spawn("Hive", CellPos{54, 54, 0});
+    MED_REQUIRE(mound != kNoEntity);
+    sim.step();
+    medDownBleeding(sim, patient);
+    sim.step();
+    MED_REQUIRE(sim.health().urgentlyNeedsTending(patient));
+    CHECK(sim.jobs().tooRiskyToReach(doctor, patient));
+    CHECK_FALSE(sim.jobs().tooRiskyToReach(patient, patient));
+    MedLog log;
+    const auto went = [&] { return log.job(JobType::TendPatient, doctor) != nullptr || log.job(JobType::Rescue, doctor) != nullptr; };
+    CHECK_FALSE(medRunUntil(sim, log, 200, went));
+    sim.things().destroy(mound);
+    CHECK(medRunUntil(sim, log, 200, went));
+}
+
 TEST_CASE("Medicine: without medicine, or when the patient wants none, the doctor tends by hand") {
     for (const char* care : {"Best", "NoMedicine"}) {
         Sim sim = medSim();

@@ -44,6 +44,11 @@ sets it. The Herbal and Normal limits are potencies in `MedicineRules` (`careHer
 
 ## Rescue
 
+**Not beside an enemy** (`JobSystem::tooRiskyToReach`). Nobody goes by themselves to rescue or tend someone lying outside a bed with an able
+enemy or a brood mound within `rescueEnemyRadius` (40 m, FieldCareRules; RimWorld's rescue rule, ours for tending in the field). In a soak of
+100 people the doctors walked one after another to the downed beside a brood 250 m away, and 60 died in five days. A Medic on duty in an alarm
+has its own rules ([field-care.md](field-care.md)), and the player's order is always carried out.
+
 `Rescue` (Doctor): a downed colonist that no bed holds (`JobSystem::needsRescue`). It is offered after tending, so a
 bleeding patient is tended where it lies first. `JobType::Rescue`: walk to the patient, lift it (`PawnAction::LiftPawn`),
 carry it (the patient's position follows the rescuer's every second), lay it in the bed (`LayPawn`). The patient's
