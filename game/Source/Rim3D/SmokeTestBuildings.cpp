@@ -19,7 +19,6 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Snapshot.h"
-#include "ColonySim/Things.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"

@@ -314,3 +314,60 @@ TEST_CASE("Roads: curves, dead ends and footpaths; the network survives a save")
     }
     CHECK(loaded.sim->stateHash() == sim.stateHash());
 }
+
+TEST_CASE("Roads: the roads smoke's block, bomb and repair work in the sim (game/Source/Rim3D/SmokeTestRoads.cpp)") {
+    // Same map (256 flat), plans, blast and repair as the Unreal smoke, so its PC run only has the drawing left to prove.
+    Sim sim(SimSettings{42, 256, 0, 0, true}, roadsDefs());
+    const float x0 = 148.0f;
+    const float y0 = 148.0f;
+    const auto plan = [&sim](const char* kind, std::vector<float> points) {
+        sim.submit(roadPlan(kind, std::move(points)));
+        sim.step();
+    };
+    plan("Avenue", {x0, y0, x0 + 80.0f, y0});
+    plan("Street", {x0 + 30.0f, y0 + 1.0f, x0 + 30.0f, y0 + 70.0f});
+    plan("Road", {x0 + 5.0f, y0 + 40.0f, x0 + 70.0f, y0 + 40.0f});
+    plan("Street", {x0 + 70.0f, y0 + 40.0f, x0 + 78.0f, y0 + 55.0f, x0 + 72.0f, y0 + 75.0f});
+    plan("Track", {x0 + 5.0f, y0 + 40.0f, x0 + 2.0f, y0 + 70.0f});
+    plan("Footpath", {x0 + 40.0f, y0 + 50.0f, x0 + 60.0f, y0 + 62.0f});
+    ROAD_REQUIRE(!roadsFailed(sim));
+    roadsLayAll(sim);
+    for (int i = 0; i < 3; ++i) sim.step();
+    int live = 0;
+    int complete = 0;
+    for (const RoadSegment& s : sim.roads().segments()) {
+        live += s.from >= 0 ? 1 : 0;
+        complete += s.from >= 0 && s.complete() ? 1 : 0;
+    }
+    CHECK(live >= 6);
+    CHECK(complete == live);
+    const CellPos crater{static_cast<int>(x0 + 30.0f), static_cast<int>(y0 + 22.0f), 0};
+    RoadCommand off;
+    off.action = RoadAction::AutoRepair;
+    off.segment = sim.roads().segmentAt(crater);
+    off.on = false;
+    CHECK(off.segment >= 0);
+    sim.submit(off);
+    ExplodeCommand blast;
+    blast.x = crater.x + 0.5f;
+    blast.y = crater.y + 0.5f;
+    blast.radius = 3.5f;
+    blast.damage = 60.0f;
+    sim.submit(blast);
+    sim.step();
+    sim.step();
+    ROAD_REQUIRE(!sim.roads().craters().empty());
+    // Speed 1 for a few seconds while the picture is taken: the crater stays.
+    for (int i = 0; i < 30; ++i) sim.step();
+    CHECK_FALSE(sim.roads().craters().empty());
+    RoadCommand repair;
+    repair.action = RoadAction::Repair;
+    repair.segment = sim.roads().segmentAt(CellPos{crater.x, crater.y - 6, 0});
+    CHECK(repair.segment == off.segment);
+    sim.submit(repair);
+    sim.step();
+    roadsLayAll(sim);
+    sim.step();
+    sim.step();
+    CHECK(sim.roads().craters().empty());
+}

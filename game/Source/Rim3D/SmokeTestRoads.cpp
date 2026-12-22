@@ -112,12 +112,13 @@ void USmokeTestSubsystem::BuildRoadsPhases()
 		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetSim());
 		const colony::CellPos Home = Sim->stockpileCell() ? *Sim->stockpileCell() : colony::CellPos{128, 128, 0};
 		// The block south-east of the crash, clear of the pods.
-		const float X0 = static_cast<float>(Home.x + 20);
-		const float Y0 = static_cast<float>(Home.y + 20);
+		// Kept on the map whatever the crash site (the block reaches 80 m east and 75 m south).
+		const float X0 = static_cast<float>(FMath::Clamp(Home.x + 20, 8, Sim->map().width() - 92));
+		const float Y0 = static_cast<float>(FMath::Clamp(Home.y + 20, 8, Sim->map().height() - 88));
 		State->Home = Home;
-		for (int32 Y = Home.y + 8; Y <= Home.y + 110 && Y < Sim->map().height(); ++Y)
+		for (int32 Y = FMath::Max(0, static_cast<int32>(Y0) - 12); Y <= static_cast<int32>(Y0) + 90 && Y < Sim->map().height(); ++Y)
 		{
-			for (int32 X = Home.x + 8; X <= Home.x + 110 && X < Sim->map().width(); ++X)
+			for (int32 X = FMath::Max(0, static_cast<int32>(X0) - 12); X <= static_cast<int32>(X0) + 90 && X < Sim->map().width(); ++X)
 			{
 				const colony::CellPos C{X, Y, 0};
 				if (Sim->plants().has(C) && Sim->defs().get(Sim->plants().defAt(C)).defName() != "Plant_Grass")
