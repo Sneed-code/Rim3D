@@ -79,7 +79,8 @@ JobSystem::StepResult JobSystem::researchWork(Entity pawn, Job& job, std::string
         job.walk = 2;
         pawnDid(pawn, PawnAction::Research, job.site);
     }
-    const double points = research_->speedAt(pawn, *bench, linked ? bench->multiAnalyzerBonus : 0.0) * health_.capacityValue(pawn, "Consciousness") * health_.workSpeedFactor(pawn);
+    const double points = research_->speedAt(pawn, *bench, linked ? bench->multiAnalyzerBonus : 0.0) * health_.capacityValue(pawn, "Consciousness") * health_.workSpeedFactor(pawn) *
+                          (leadFactor_ ? leadFactor_(pawn) : 1.0f);
     return research_->addProgress(points, pawn, events_) ? StepResult::Next : StepResult::Running;
 }
 

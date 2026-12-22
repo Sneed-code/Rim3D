@@ -70,6 +70,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -438,6 +439,7 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::World: return TEXT("World");
 		case EHudTab::Inventory: return TEXT("Storage");  // sneed 2026-11-25: was "Inventory"; the enum and the icon name keep the old word
 		case EHudTab::Blueprint: return TEXT("Blueprint");
+		case EHudTab::Colony: return TEXT("Colony");
 		default: return TEXT("");
 	}
 }
@@ -950,6 +952,7 @@ void UColonyHudSubsystem::DrawHud(USimSubsystem& Bridge)
 		case EHudTab::Mechs: DrawMechsTab(Bridge, Scale); break;
 		case EHudTab::Research: DrawResearchTab(Bridge, Scale); break;
 		case EHudTab::Inventory: DrawInventoryTab(Bridge, Scale); break;
+		case EHudTab::Colony: DrawColonyTab(Bridge, Scale); break;
 		default: break;
 	}
 	DrawScreen(Bridge, Scale);
@@ -1075,6 +1078,10 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
+			if (Tab == EHudTab::Colony && Open != Tab && !Bridge.GetSim()->departments().unlocked())
+			{
+				continue;  // a handful of people need no departments
+			}
 			FString Label = TabLabel(Tab);
 			bool bEmber = false;
 			if (Tab == EHudTab::Quests && Quests)
@@ -1123,6 +1130,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
+				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
 				default: break;
 			}
 			ImGui::SameLine();

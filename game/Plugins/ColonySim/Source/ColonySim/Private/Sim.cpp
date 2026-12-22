@@ -17,6 +17,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Doors.h"
@@ -89,6 +90,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
+#include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
@@ -506,7 +508,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // Worn armour's weight, and being exhausted (rest at 0: sneed's -25%), slow work.
     // Cat-strain feel tiredness and hunger a third worse (geneWorsen, docs/design/races.md).
     jobs_->setGearWorkFactor([this](Entity pawn) {
-        return combat_->apparelStats().workFactor(things_->registry(), pawn) * geneWorsen(needs_->performanceFactor(pawn), geneDebuff(pawn));
+        return combat_->apparelStats().workFactor(things_->registry(), pawn) * geneWorsen(needs_->performanceFactor(pawn), geneDebuff(pawn)) *
+               departments_->workFactor(pawn);
     });
     combat_->setPerformance([this](Entity pawn) { return geneWorsen(needs_->performanceFactor(pawn), geneDebuff(pawn)); });
     // Lineage aim: a gene's shooting accuracy, and the drow's in sunlight (outdoors while the sun is up).
@@ -817,6 +820,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
     jobs_->setAreas(areas_.get());
+    departments_ = std::make_unique<DepartmentSystem>(*things_, *jobs_, *areas_, *apparel_, *drugs_, *health_, *defs_, time_);
+    stock_ = std::make_unique<StockKeeper>(map_, *things_, jobs_->bills(), *jobs_, *departments_, *plants_, *mineables_, *designations_, *defs_, time_);
+    stock_->setFarming(farming_.get());
+    jobs_->setLeadFactor([this](Entity pawn) { return departments_->workFactor(pawn); });
     roofCollapse_ = std::make_unique<RoofCollapse>(map_, *rooms_, *things_, *health_, *defs_);
     roofCollapse_->setEventLog(&events_);
     roofCollapse_->setInterruptHandler([this](Entity pawn, const std::string& why) { jobs_->interrupt(pawn, why); });
@@ -1853,6 +1860,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         applyRoadCommand(*road, id);
         return;
     }
+    if (const auto* department = std::get_if<DepartmentCommand>(&command)) {
+        applyDepartmentCommand(*department, id);
+        return;
+    }
     if (const auto* god = std::get_if<GodModeCommand>(&command)) {
         applyGodModeCommand(*god, id);
         return;
@@ -2051,6 +2062,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "a work group's name is at most 24 characters");
         } else {
             colonist->workGroup = group->group;
+            departments_->groupChanged(group->pawn);
         }
         return;
     }
@@ -2178,6 +2190,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "no WorkTypes def '" + work->workType + "'");
         } else if (!jobs_->setPriority(work->pawn, type, work->priority, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(work->pawn, kOwnWork);
         }
     } else if (const auto* create = std::get_if<CreateStockpileCommand>(&command)) {
         if (create->priority == StoragePriority::Unstored) {
@@ -2277,12 +2291,16 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* deleteArea = std::get_if<DeleteAreaCommand>(&command)) {
         if (!areas_->remove(deleteArea->area)) {
             commandFailed(id, "no such area");
+        } else {
+            departments_->areaRemoved(deleteArea->area);
         }
     } else if (const auto* assignArea = std::get_if<AssignAreaCommand>(&command)) {
         if (!things_->exists(assignArea->pawn)) {
             commandFailed(id, "no such pawn");
         } else if (!areas_->assign(assignArea->pawn, assignArea->area, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(assignArea->pawn, kOwnArea);
         }
     } else if (const auto* contract = std::get_if<ContractDiseaseCommand>(&command)) {
         const DefId disease = health_->diseaseId(contract->disease);
@@ -2736,6 +2754,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* schedule = std::get_if<SetScheduleCommand>(&command)) {
         if (!jobs_->setSchedule(schedule->pawn, schedule->hour, schedule->kind, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(schedule->pawn, kOwnHours);
         }
     } else if (const auto* assign = std::get_if<AssignBedCommand>(&command)) {
         if (!jobs_->assignBed(assign->bed, assign->pawn, error)) {
@@ -3062,6 +3082,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* setOutfit = std::get_if<SetOutfitCommand>(&command)) {
         if (!apparel_->setOutfit(setOutfit->pawn, setOutfit->outfit, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(setOutfit->pawn, kOwnOutfit);
         }
     } else if (const auto* editOutfit = std::get_if<EditOutfitCommand>(&command)) {
         if (!apparel_->editOutfit(editOutfit->outfit, editOutfit->disallowed, editOutfit->hitPointsMin,
@@ -3075,6 +3097,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* removeOutfit = std::get_if<RemoveOutfitCommand>(&command)) {
         if (!apparel_->removeOutfit(removeOutfit->outfit, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->outfitRemoved(removeOutfit->outfit);
         }
     } else if (const auto* strip = std::get_if<StripCommand>(&command)) {
         if (!apparel_->markStrip(strip->thing, strip->strip, error)) {
@@ -3125,6 +3149,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* drugPolicy = std::get_if<SetDrugPolicyCommand>(&command)) {
         if (!drugs_->setPolicy(drugPolicy->pawn, drugPolicy->policy, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(drugPolicy->pawn, kOwnDrugs);
         }
     } else if (const auto* drugEntry = std::get_if<SetDrugPolicyEntryCommand>(&command)) {
         DrugPolicyEntry entry;
@@ -3137,6 +3163,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         entry.joyBelow = drugEntry->joyBelow;
         if (!drugs_->setEntry(drugEntry->pawn, entry, error)) {
             commandFailed(id, error);
+        } else {
+            departments_->noteOwn(drugEntry->pawn, kOwnDrugs);
         }
     } else if (const auto* startBreak = std::get_if<StartMentalBreakCommand>(&command)) {
         if (!mentalBreaks_->start(startBreak->pawn, startBreak->breakDef, rng_, error)) {
@@ -3594,6 +3622,15 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             jobs_->bills().step();
             crafting_->step();
             repair_->step();
+        }
+        {
+            SimLap lap(profile_, "departments");
+            departments_->step();
+            if (stock_->step()) {
+                Event changed;
+                changed.type = EventType::DesignationsChanged;
+                events_.push_back(std::move(changed));
+            }
         }
         time_.seconds += 1;
     }
@@ -5132,6 +5169,8 @@ uint64_t Sim::stateHash() const {
         h.add(static_cast<uint64_t>(mark));
     }
     areas_->hashState(h);
+    departments_->hashState(h);
+    stock_->hashState(h);
     landing_->hashState(h);
     aircraft_->hashState(h);
     for (const SeveredPiece& p : health_->severedPieces()) {  // only once something was cut off, so older hashes stay

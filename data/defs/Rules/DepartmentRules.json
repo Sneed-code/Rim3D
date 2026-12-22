@@ -1,0 +1,29 @@
+[
+  {
+    "defName": "DepartmentRules", "source": "ours (sneed 2026-12-22: a colony of hundreds)",
+    "unlockAt": 8,
+    "headFrom": 5,
+    "spanBase": 5,
+    "spanPerSocial": 2,
+    "headBonusPerLevel": 0.01,
+    "headBonusMax": 0.2,
+    "headCostPerMember": 0.02,
+    "headCostMax": 0.4,
+    "checkHours": 12,
+    "checkHoursPerLevel": 0.5,
+    "checkHoursMin": 2,
+    "gatherRadius": 60,
+    "maxShifts": 3,
+    "maxDepartments": 24,
+    "maxOrders": 60,
+    "maxBenches": 12,
+    "catchUpHours": 4,
+    "everyone": ["Firefighter:1", "Patient:1", "PatientBedRest:1", "BasicWorker:2"],
+    "helpWith": ["Hauling:4", "Cleaning:4"],
+    "uncoveredPriority": 3,
+    "ours": ["unlockAt", "headFrom", "spanBase", "spanPerSocial", "headBonusPerLevel", "headBonusMax", "headCostPerMember", "headCostMax",
+      "checkHours", "checkHoursPerLevel", "checkHoursMin", "gatherRadius", "maxShifts", "maxDepartments", "maxOrders", "maxBenches", "catchUpHours", "everyone",
+      "helpWith", "uncoveredPriority"],
+    "notes": "Departments, heads and stock orders (docs/design/departments.md). RimWorld has none of this, so every number is ours."
+  }
+]

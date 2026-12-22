@@ -21,6 +21,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Jobs.h"
@@ -33,6 +34,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -724,6 +726,65 @@ namespace
 	}
 }
 
+namespace
+{
+	// Leaves at most `Room` colonists in `People`, one place less when some are left out (for the button that says how many).
+	// Those kept stay in their order, so nobody's face moves about. Returns how many were left out.
+	int32 PanelsKeepWhoMatters(const colony::Sim& Sim, const colony::Snapshot& Snapshot, const UOverseerSubsystem* Overseer, int32 Room,
+		TArray<colony::Entity>& People)
+	{
+		if (People.Num() <= Room)
+		{
+			return 0;
+		}
+		std::vector<std::pair<int32, int32>> Order;  // how little it matters, place in the list
+		for (int32 Index = 0; Index < People.Num(); ++Index)
+		{
+			const colony::Entity Pawn = People[Index];
+			const colony::ThingView* View = Snapshot.find(Pawn);
+			const colony::Colonist* Person = Sim.colonistOf(Pawn);
+			int32 Rank = 6;
+			if (!View || View->inPod || View->dead)
+			{
+				Rank = 7;
+			}
+			else if ((Person && Person->protagonist) || (Overseer && Overseer->IsThingSelected(Pawn)))
+			{
+				Rank = 0;
+			}
+			else if (View->downed || View->moodBand >= static_cast<int32>(colony::MoodBand::Major))
+			{
+				Rank = 1;
+			}
+			else if (View->drafted)
+			{
+				Rank = 2;
+			}
+			else if (Sim.lowestPartHealth(Pawn) < 0.6f)
+			{
+				Rank = 3;
+			}
+			else if (std::any_of(Sim.departments().departments().begin(), Sim.departments().departments().end(),
+				[&](const colony::Department& Department) { return Department.head == Pawn; }))
+			{
+				Rank = 4;
+			}
+			Order.emplace_back(Rank, Index);
+		}
+		std::sort(Order.begin(), Order.end());
+		Order.resize(static_cast<size_t>(FMath::Max(1, Room - 1)));
+		std::sort(Order.begin(), Order.end(), [](const std::pair<int32, int32>& A, const std::pair<int32, int32>& B) { return A.second < B.second; });
+		const int32 Before = People.Num();
+		TArray<colony::Entity> Kept;
+		for (const std::pair<int32, int32>& One : Order)
+		{
+			Kept.Add(People[One.second]);
+		}
+		People = MoveTemp(Kept);
+		return Before - People.Num();
+	}
+}
+
 void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale, float Margin, float& OutBottom)
 {
 	// The colonist bar, top left (docs/design/ui-layout.md): a mugshot of each colonist with the name under it, coloured by
@@ -744,6 +805,10 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 		const float Face = 56.0f * Scale * FMath::Max(1.0f, ImGui::GetStyle().FontScaleMain / (1.2f * Scale));
 		const float Slot = Face + 16.0f * Scale;
 		const int32 PerRow = FMath::Max(1, static_cast<int32>((Viewport->Size.x * 0.55f) / (Slot + ImGui::GetStyle().ItemSpacing.x)));
+		// Two rows at most: a colony of hundreds would fill the screen. Past that the bar keeps whoever needs the player (their
+		// own colonist, the selected, drafted, down, hurt or at breaking point, then the heads of departments), and one button
+		// for the rest opens the Colony tab (docs/design/departments.md).
+		const int32 Hidden = PanelsKeepWhoMatters(*Bridge.GetSim(), Snapshot, Overseer, PerRow * 2, Colonists);
 		int32 Shown = 0;
 		for (const colony::Entity Pawn : Colonists)
 		{
@@ -845,6 +910,21 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 				Overseer->FocusOnSelection();
 			}
 			ImGui::PopID();
+		}
+		if (Hidden > 0)
+		{
+			if (Shown % PerRow != 0)
+			{
+				ImGui::SameLine();
+			}
+			if (ColonyHud::Button(FString::Printf(TEXT("+%d"), Hidden), false, ImVec2(Face, Face)) && Hud)
+			{
+				Hud->OpenTab(EHudTab::Colony);
+			}
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
+			{
+				ImGui::SetTooltip("%d more people. The bar shows whoever needs you; click for the whole colony", Hidden);
+			}
 		}
 		if (Shown == 0)
 		{

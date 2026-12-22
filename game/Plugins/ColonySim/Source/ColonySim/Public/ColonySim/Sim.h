@@ -49,6 +49,9 @@ class Designations;
 class ExplosiveSystem;
 class FighterSystem;
 class Areas;
+class DepartmentSystem;
+class StockKeeper;
+struct DepartmentCommand;
 class Husbandry;
 class InspirationSystem;
 class MentalBreakSystem;
@@ -291,6 +294,10 @@ public:
     uint64_t stateHash() const;
     const std::vector<Checkpoint>& checkpoints() const { return checkpoints_; }
 
+    // A newcomer made like the scenario's colonists (Scenario.cpp); kNoEntity if it can't be placed. The sim's own (quests,
+    // refugees) and dev set-ups' (simrun's crowds); a game's player gets people through commands and events.
+    Entity joinColonist(CellPos cell, uint64_t seed);
+
     const SimSettings& settings() const { return settings_; }
     const DefDatabase& defs() const { return *defs_; }
     const GameTime& time() const { return time_; }
@@ -480,6 +487,9 @@ public:
     // Allowed areas: named cell sets a pawn can be limited to (docs/design/areas.md).
     Areas& areas() { return *areas_; }
     const Areas& areas() const { return *areas_; }
+    // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
+    const DepartmentSystem& departments() const { return *departments_; }
+    const StockKeeper& stock() const { return *stock_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
     // Glass houses (docs/design/glass-houses.md).
@@ -748,6 +758,7 @@ private:
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
     // Roads (SimRoads.cpp): the command, planning a road's floors, and each step's blasts, relaid cells and scorch.
     void applyRoadCommand(const RoadCommand& command, uint64_t id);
+    void applyDepartmentCommand(const DepartmentCommand& command, uint64_t id);
     int planRoadFloors(int repairing = -1);  // `repairing`: a road whose craters are planned even with repair off
     void stepRoads(size_t eventsFrom);
     void stepGodMode();
@@ -763,8 +774,6 @@ private:
     // A scenario's `landingClearRadiusM` (docs/design/new-game.md): moves the landing to the spot with the fewest trees
     // and tall plants near the map's middle, then clears them round it, so the people and the cargo land in the open.
     void clearLandingSite(const Def& scenario);
-    // A newcomer made like the scenario's colonists (Scenario.cpp); kNoEntity if it can't be placed.
-    Entity joinColonist(CellPos cell, uint64_t seed);
     // One colonist of the scenario at a cell (Scenario.cpp); kNoEntity and a setup error if it fails.
     Entity makeScenarioColonist(const Def& scenario, CellPos cell, uint64_t colonistSeed, bool protagonist);
     // RerollColonist: another starting colonist in the same place, before the first step.
@@ -849,6 +858,8 @@ private:
     std::unique_ptr<AnimalSystem> animals_;
     std::unique_ptr<UpperFloors> upperFloors_;  // M1
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
+    std::unique_ptr<DepartmentSystem> departments_;  // after areas_, jobs_, apparel_ and drugs_
+    std::unique_ptr<StockKeeper> stock_;             // after departments_
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters

@@ -292,6 +292,11 @@ public:
     const std::vector<WorkType>& workTypes() const { return workTypes_; }
     // Index in workTypes(), or -1.
     int workTypeIndex(DefId def) const;
+    // The defName of the work type a giver's task ("DoBillsCookStove") belongs to, or empty.
+    std::string workTypeOfTask(const std::string& task) const;
+    // How many free targets a work type offers `pawn` now, whatever the pawn's priorities (the colony report asks between
+    // steps; only runs the scanners). Counts to `most`. `at` gets the place of the first.
+    int waitingWork(size_t workType, Entity pawn, int most, CellPos& at);
 
     // Makes a pawn a worker: no job, and priority 3 on every work type it can do.
     // Work types with a tag in `disabledWorkTags` (a colonist's backstories and traits) are off for
@@ -458,6 +463,8 @@ public:
     void setTraits(const TraitBook* traits) { traits_ = traits; }
     // Times every work speed: worn armour's weight (docs/design/armour.md). Unset: 1.
     void setGearWorkFactor(std::function<float(Entity)> f) { gearWorkFactor_ = std::move(f); }
+    // What a department's head adds to research (which doesn't count gear); every other work has it in the gear factor.
+    void setLeadFactor(std::function<float(Entity)> f) { leadFactor_ = std::move(f); }
     // Prisoners (PrisonerJobs.cpp, docs/design/prisoners.md); without it nobody captures, feeds or talks to prisoners, and prison
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
@@ -1031,6 +1038,7 @@ private:
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> gearWorkFactor_;
+    std::function<float(Entity)> leadFactor_;
     const TalentSystem* talents_ = nullptr;  // build speed and carrying capacity (docs/design/talents.md)
     RecreationRules recreation_;
     std::unique_ptr<BillSystem> bills_;

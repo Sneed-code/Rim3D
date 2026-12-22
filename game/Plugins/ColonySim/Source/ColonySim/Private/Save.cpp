@@ -23,6 +23,7 @@
 #include "ColonySim/Melee.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
@@ -83,6 +84,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/Version.h"
@@ -735,6 +737,16 @@ struct SaveData {
     std::vector<PitchedRoofSaved> pitchedRoofs;           // section "roofs" 3: slanted roofs (sneed 2026-12-07)
     std::vector<std::pair<int, uint8_t>> glassStyles;     // section "roofs" 4: glass house roof shapes (glass-houses.md)
     AreasSaved areas;                  // section "areas": allowed areas and who is limited to one
+    DepartmentsSaved departments;      // section "departments": departments, who is in them (docs/design/departments.md)
+    struct SavedStockOrder {
+        StockOrder order;  // `item` and `about` by name below
+        std::string item;
+        std::string about;
+        std::vector<Entity> benches;
+        std::vector<uint32_t> bills;
+    };
+    std::vector<SavedStockOrder> stockOrders;  // section "departments"
+    uint32_t nextStockOrder = 1;
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
@@ -1483,6 +1495,14 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("rot", c.rot);
             ar.value("cancel", c.cancel);
             ar.require(static_cast<int>(c.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
+            ar.value("action", c.action);
+            ar.value("id", c.id);
+            ar.value("pawn", c.pawn);
+            ar.text("text", c.text);
+            ar.value("value", c.value);
+            ar.value("value2", c.value2);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(DepartmentAction::OrderPause), "the save file has a bad department command");
         } else if constexpr (std::is_same_v<Type, RoadCommand>) {
             ar.value("action", c.action);
             ar.text("kind", c.kind);
@@ -3971,6 +3991,77 @@ void saveCommandsSection(Ar& ar, SaveData& d) {
 // state adds its own section at the end. A file without a section loads it as empty, which is
 // how saves from before a section existed load. See docs/design/saves.md.
 template <typename Ar>
+void saveDepartmentsSection(Ar& ar, SaveData& d) {
+    DepartmentsSaved& all = d.departments;
+    ar.value("nextId", all.nextId);
+    ar.value("peak", all.peak);
+    ar.value("placing", all.placing);
+    ar.list("departments", all.departments, [&](Department& p) {
+        ar.value("id", p.id);
+        ar.text("name", p.name);
+        ar.text("preset", p.preset);
+        ar.list("work", p.work, [&](DepartmentWork& w) {
+            ar.text("workType", w.workType);
+            ar.value("priority", w.priority);
+            ar.require(w.priority >= 1 && w.priority <= JobSystem::kMaxPriority, "the save file has a bad department work priority");
+        });
+        ar.value("helps", p.helps);
+        std::vector<ScheduleKind> hours(p.hours.begin(), p.hours.end());
+        ar.list("hours", hours, [&](ScheduleKind& kind) {
+            ar.value(nullptr, kind);
+            ar.require(kind <= ScheduleKind::Sleep, "the save file has a bad schedule kind");
+        });
+        ar.require(hours.size() == p.hours.size(), "a department's day in the save file is not 24 hours");
+        if (hours.size() == p.hours.size()) {
+            std::copy(hours.begin(), hours.end(), p.hours.begin());
+        }
+        ar.value("shifts", p.shifts);
+        ar.value("area", p.area);
+        ar.value("outfit", p.outfit);
+        ar.text("drugPolicy", p.drugPolicy);
+        ar.value("joins", p.joins);
+        ar.text("skill", p.skill);
+        ar.value("minLevel", p.minLevel);
+        ar.value("share", p.share);
+        ar.value("head", p.head);
+        ar.value("headChosen", p.headChosen);
+        std::vector<DepartmentHour> day(p.day.begin(), p.day.end());
+        ar.list("day", day, [&](DepartmentHour& t) {
+            ar.value("working", t.working);
+            ar.value("idle", t.idle);
+            ar.value("off", t.off);
+            ar.value("unable", t.unable);
+        });
+        ar.require(day.size() == p.day.size(), "a department's tally in the save file is not 24 hours");
+        if (day.size() == p.day.size()) {
+            std::copy(day.begin(), day.end(), p.day.begin());
+        }
+        ar.value("lead", p.lead);
+        ar.value("cost", p.cost);
+    });
+    ar.list("members", all.members, [&](std::pair<Entity, DepartmentMember>& m) {
+        ar.value("pawn", m.first);
+        ar.value("department", m.second.department);
+        ar.value("shift", m.second.shift);
+        ar.value("own", m.second.own);
+    });
+    ar.value("nextStockOrder", d.nextStockOrder);
+    ar.list("stockOrders", d.stockOrders, [&](SaveData::SavedStockOrder& s) {
+        ar.value("id", s.order.id);
+        ar.text("item", s.item);
+        ar.value("amount", s.order.amount);
+        ar.value("perTen", s.order.perTen);
+        ar.value("paused", s.order.paused);
+        ar.value("state", s.order.state);
+        ar.text("about", s.about);
+        ar.value("nextCheck", s.order.nextCheck);
+        ar.list("benches", s.benches, [&](Entity& e) { ar.value(nullptr, e); });
+        ar.list("bills", s.bills, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.require(s.benches.size() == s.bills.size(), "a stock order's bills in the save file don't match");
+    });
+}
+
+template <typename Ar>
 void saveSections(Ar& ar, SaveData& d) {
     ar.section("sim", 1, [&] {
         ar.text("simVersion", d.simVersion);
@@ -4515,6 +4606,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("area", p.second);
         });
     });
+    ar.section("departments", 1, [&] { saveDepartmentsSection(ar, d); });
     ar.section("deep", 2, [&] {
         ar.list("defs", d.deep.defs, [&](std::string& s) { ar.text(nullptr, s); });
         ar.list("cells", d.deep.cells, [&](uint32_t& v) { ar.value(nullptr, v); });
@@ -6755,6 +6847,21 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.pitchedRoofs = sim.pitchedRoofs_->state();
     d.glassStyles = sim.glassHouses_->styles();
     d.areas = sim.areas_->saved();
+    d.departments = sim.departments_->saved();
+    const StockSaved stock = sim.stock_->saved();
+    d.nextStockOrder = stock.nextId;
+    for (const StockOrder& o : stock.orders) {
+        SaveData::SavedStockOrder s;
+        s.order = o;
+        s.order.bills.clear();
+        s.item = sim.defs_->get(o.item).defName();
+        s.about = o.about.valid() ? sim.defs_->get(o.about).defName() : std::string();
+        for (const auto& [bench, bill] : o.bills) {
+            s.benches.push_back(bench);
+            s.bills.push_back(bill);
+        }
+        d.stockOrders.push_back(std::move(s));
+    }
     d.landing = sim.landing_->saved();
     d.aircraft = sim.aircraft_->saved();
     d.severed = sim.health_->severedSaved();
@@ -7313,6 +7420,25 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.health_->restoreSevered(d.severed);
     if (!sim.areas_->restore(d.areas, error)) {
+        return false;
+    }
+    if (!sim.departments_->restore(d.departments, error)) {
+        return false;
+    }
+    StockSaved stock;
+    stock.nextId = d.nextStockOrder;
+    for (const SaveData::SavedStockOrder& s : d.stockOrders) {
+        StockOrder o = s.order;
+        o.item = sim.defs_->idOf("Things", s.item);
+        o.about = s.about.empty() ? DefId{} : sim.defs_->idOf("Things", s.about);
+        for (size_t i = 0; i < s.benches.size(); ++i) {
+            o.bills.emplace_back(s.benches[i], s.bills[i]);
+        }
+        if (o.item.valid()) {  // an item the game no longer has: the order goes
+            stock.orders.push_back(std::move(o));
+        }
+    }
+    if (!sim.stock_->restore(stock, error)) {
         return false;
     }
     if (!sim.rooms_->restoreThinRoofs(d.roofs.thin)) {

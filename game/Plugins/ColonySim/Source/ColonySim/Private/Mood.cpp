@@ -593,8 +593,13 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
         }
     }
 
-    constexpr float kPerSecond = 1.0f / static_cast<float>(kSecondsPerHour);
-    for (const Entity pawn : pawns) {
+    // Weighing up every thought is the dear part. A crowd takes turns: with more than kMoodPerStep people each one's level
+    // moves every second, third... step, by that many steps' worth. A small colony is weighed up every step.
+    constexpr size_t kMoodPerStep = 40;
+    const size_t turns = std::max<size_t>(1, (pawns.size() + kMoodPerStep - 1) / kMoodPerStep);
+    const float perTurn = static_cast<float>(turns) / static_cast<float>(kSecondsPerHour);
+    for (size_t i = static_cast<size_t>(now) % turns; i < pawns.size(); i += turns) {
+        const Entity pawn = pawns[i];
         const Health* health = reg.try_get<Health>(pawn);
         if (health != nullptr && health->dead) {
             continue;
@@ -617,9 +622,9 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
         if (worker == nullptr || !jobIsLyingDown(worker->job)) {
             const float goal = std::clamp(target(pawn, now), 0.0f, 100.0f);
             if (goal > mood.level) {
-                mood.level = std::min(goal, mood.level + rules_.risePerHour * kPerSecond);
+                mood.level = std::min(goal, mood.level + rules_.risePerHour * perTurn);
             } else {
-                mood.level = std::max(goal, mood.level - rules_.fallPerHour * kPerSecond);
+                mood.level = std::max(goal, mood.level - rules_.fallPerHour * perTurn);
             }
         }
 
