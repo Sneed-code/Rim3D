@@ -106,8 +106,8 @@ TEST_CASE("outland: the land past the edge is attached on a big map and meets th
     // Heights just outside the edge are close to the drawn edge's (no cliff where the map ends).
     int far = 0;
     for (int y = 10; y < map.height() - 10; y += 7) {
-        // Rock is drawn as a 4 m block on its ground (TerrainDraw.h); the land outside meets the drawn top.
-        const float in = map.heightAt(0.0f, static_cast<float>(y)) + (map.terrain(0, y) == Terrain::Rock ? 4.0f : 0.0f);
+        // Rock is drawn as a block of its rockHeight on its ground (TerrainDraw.h); the land outside meets the drawn top.
+        const float in = map.heightAt(0.0f, static_cast<float>(y)) + (map.terrain(0, y) == Terrain::Rock ? map.rockHeight(CellPos{0, y, 0}) : 0.0f);
         const float out = map.heightAt(-0.5f, static_cast<float>(y));
         if (std::fabs(in - out) > 1.0f) {
             ++far;
@@ -263,10 +263,10 @@ TEST_CASE("outland: the player's colonist walks across the edge, and a save with
     // Find a walkable west edge cell with open land beyond it.
     const Map& map = sim.map();
     CellPos start{-1, -1, 0};
-    for (int y = map.height() / 2; y < map.height() - 5 && start.x < 0; ++y) {
+    for (int y = 5; y < map.height() - 5 && start.x < 0; ++y) {
         bool clear = map.walkable(CellPos{0, y, 0}) && map.walkable(CellPos{1, y, 0});
         for (int x = -12; x < 0 && clear; ++x) {
-            clear = map.outsideOpen(x, y) && map.outsideOpen(x, y - 1) && map.outsideOpen(x, y + 1);
+            clear = map.outsideOpen(x, y);  // the row it walks out along
         }
         if (clear) {
             start = CellPos{1, y, 0};

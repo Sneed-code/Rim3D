@@ -33,7 +33,9 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/TerrainDress.h"
 
+#include <array>
 #include <string>
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimTerrain, Log, All);
@@ -42,6 +44,10 @@ namespace
 {
 	TAutoConsoleVariable<int32> GTerrainEnable(
 		TEXT("Terrain.Enable"), 1, TEXT("1 draws the sim's ground and plants, 0 draws nothing."), ECVF_Default);
+	constexpr double TerrDugRecessCm = 35.0;  // a tunnel's plain wall goes back this far behind its scanned rock
+
+	TAutoConsoleVariable<float> GTerrRockRecessCm(
+		TEXT("Terrain.RockFaceRecessCm"), 85.0f, TEXT("How far a rock face the rock kit covers is set back into the rock, so the kit's relief stands in front of it (0: on the edge)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainRoofs(
 		TEXT("Terrain.Roofs"), -1, TEXT("Roofs: -1 hidden in the overseer view and shown otherwise, 0 hidden, 1 shown."), ECVF_Default);
 	TAutoConsoleVariable<int32> GTerrainPlantScan(
@@ -190,7 +196,30 @@ namespace
 	};
 
 	/** How a cell's ground looks with the terrain material. Soil follows the fertility the plants use: dry and gravelly, soil, rich and dark. */
-	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y)
+	/**
+	 * The terrain rules' ground cover (docs/design/terrain-rules.md, colony::CellCover) on a natural cell's look: bare rock
+	 * and scree show the rock and gravel layers, moss and ferns darken and green the tint, wet ground darkens it. A map
+	 * with no cover (small and test maps) gives zeros, which leave the look as it was.
+	 */
+	FTerrLook TerrCovered(FTerrLook Look, const colony::TerrainDress* Dress, const colony::CellPos& Cell)
+	{
+		if (!Dress || Look.bSolid)
+		{
+			return Look;
+		}
+		const colony::CellCover C = Dress->cover(Cell);
+		const float Bare = static_cast<float>(C.bareRock) / 255.0f;
+		const float Scree = static_cast<float>(C.scree) / 255.0f;
+		const float Green = FMath::Max(static_cast<float>(C.moss), static_cast<float>(C.fern)) / 255.0f;
+		const float Wet = static_cast<float>(C.wet) / 255.0f;
+		Look.Rock = FMath::Clamp(Look.Rock + Bare, 0.0f, 1.0f);
+		Look.Gravel = FMath::Clamp(Look.Gravel + Scree * (1.0f - Look.Rock), 0.0f, 1.0f);
+		Look.Tint *= FMath::Lerp(FLinearColor::White, FLinearColor(0.72f, 0.84f, 0.6f), Green * 0.6f);
+		Look.Tint *= FMath::Lerp(1.0f, 0.75f, Wet);
+		return Look;
+	}
+
+	FTerrLook TerrCellLook(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, int32 X, int32 Y, const colony::TerrainDress* Dress)
 	{
 		const colony::CellPos Cell{X, Y, 0};
 		// Roads: packed dirt is the gravel and sand layers tinted brown, flagstone the rock layer, broken asphalt dark gravel.
@@ -208,8 +237,8 @@ namespace
 			case colony::Terrain::ShallowWater: return GTerrWaterBed ? FTerrLook(FLinearColor(0.72f, 0.65f, 0.52f), 0.75f, 0.0f, 0.25f, 0.0f) : FTerrLook(FLinearColor(1.1f, 1.1f, 1.1f), 0.5f, 0.0f, 0.0f, 0.7f);
 			case colony::Terrain::Marsh: return FTerrLook(FLinearColor(0.55f, 0.65f, 0.5f), 0.0f, 0.0f, 0.0f, 0.0f);
 			case colony::Terrain::Mud: return FTerrLook(FLinearColor(0.5f, 0.38f, 0.25f), 0.0f, 0.0f, 0.5f, 0.0f);
-			case colony::Terrain::Sand: return FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f);
-			case colony::Terrain::RoughStone: return FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f);
+			case colony::Terrain::Sand: return TerrCovered(FTerrLook(FLinearColor(1.15f, 1.0f, 0.75f), 1.0f, 0.0f, 0.0f, 0.0f), Dress, Cell);
+			case colony::Terrain::RoughStone: return TerrCovered(FTerrLook(FLinearColor::White, 0.0f, 0.0f, 1.0f, 0.0f), Dress, Cell);
 			case colony::Terrain::Rock: return FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f);
 			case colony::Terrain::Soil:
 			case colony::Terrain::Air:  // upper levels only (levels.md); this is the ground
@@ -224,7 +253,7 @@ namespace
 		const FLinearColor Tint = Fertility < 1.0f
 			? FMath::Lerp(Dry, Soil, FMath::Clamp((Fertility - 0.7f) / 0.3f, 0.0f, 1.0f))
 			: FMath::Lerp(Soil, Rich, FMath::Clamp((Fertility - 1.0f) / 0.4f, 0.0f, 1.0f));
-		return FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f);
+		return TerrCovered(FTerrLook(Tint, 0.0f, 0.0f, FMath::Clamp((0.9f - Fertility) / 0.2f, 0.0f, 1.0f) * 0.7f, 0.0f), Dress, Cell);
 	}
 
 	/** Triangles with their own vertices (flat shaded), for a procedural mesh section. */
@@ -306,7 +335,7 @@ namespace
 
 	/** The ground of a chunk (section 0) and its roofs (section 1), as vertices in cm from the map's corner. */
 	void TerrBuildChunkMeshes(const colony::Map& Map, const colony::Plants& Plants, const FTerrRoads& Roads, const TArray<uint8>& ThinRoof, bool bTextured,
-		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof)
+		int32 ChunkX, int32 ChunkY, FTerrMesh& Ground, FTerrMesh& Roof, const colony::TerrainDress* Dress)
 	{
 		const int32 MapW = Map.width();
 		const int32 MapH = Map.height();
@@ -316,6 +345,9 @@ namespace
 		const int32 Y1 = FMath::Min(Y0 + TerrainDraw::ChunkCells, MapH);
 		const int32 Nx = X1 - X0;
 		const int32 Ny = Y1 - Y0;
+		// Faces the rock kit covers (UTerrainDressSubsystem) are drawn set back; maps with no dressing keep them on the edge.
+		const bool bDressed = Dress && Dress->dressed() && GTerrRockRecessCm.GetValueOnAnyThread() > 0.0f;
+		const double RecessCm = GTerrRockRecessCm.GetValueOnAnyThread();
 		const double RockCm = TerrainDraw::RockHeightM * 100.0;
 		const double RoofCm = TerrainDraw::RoofHeightM * 100.0 + TerrainDraw::RoofSitCm;
 
@@ -355,7 +387,7 @@ namespace
 						{
 							if (bTextured)
 							{
-								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY);
+								const FTerrLook Look = TerrCellLook(Map, Plants, Roads, CX, CY, Dress);
 								Tint += Look.Tint;
 								Sand += Look.Sand;
 								Rock += Look.Rock;
@@ -398,70 +430,187 @@ namespace
 			}
 		}
 
-		// Rock: a block on the ground of each rock cell, with sides where the neighbour isn't rock.
+		// Rock (docs/design/mountains.md): each rock cell stands Map::rockHeight over its ground, a 4 m block alone or on a
+		// hilltop, up to 100 m and more in a mountain range. Its top is one smooth surface over the cells (each corner
+		// the mean of the rock round it), its sides drop to the ground where the neighbour is open: a cliff where the
+		// rock rises straight up. Mined-out cells under the mountain (thick roof) keep the mountain over them.
 		const FVector Up(0.0, 0.0, 1.0);
+		const auto IsMass = [&Map](int32 X, int32 Y)
+		{
+			const colony::CellPos C{X, Y, 0};
+			return Map.terrain(C) == colony::Terrain::Rock || Map.roof(C) == colony::Roof::Thick;
+		};
+		const auto CellTopCm = [&Map](int32 X, int32 Y)
+		{
+			const colony::CellPos C{X, Y, 0};
+			return static_cast<double>(Map.groundHeight(C) + Map.rockHeight(C)) * 100.0;
+		};
+		// Natural cliffs (docs/design/natural-cliffs.md): the sim's rock skin climbs from each natural wall's foot as a steep
+		// slope, and the scanned cliffs stand in front of it (UTerrainDressSubsystem).
+		const bool bNatural = Dress && Dress->dressed() && Dress->naturalCliffs();
+		const std::array<float, 4> RockLook = bNatural ? Dress->rockLook() : std::array<float, 4>{0.3f, 0.3f, 0.3f, 0.0f};
+		const float WaterM = Map.waterTable();
+		const auto TopCorner = [&](int32 X, int32 Y)
+		{
+			if (bNatural)
+			{
+				const float Skin = Dress->rockSkin(X, Y);
+				if (FMath::IsFinite(Skin))
+				{
+					return FVector(X * 100.0, Y * 100.0, Skin * 100.0);
+				}
+			}
+			double Sum = 0.0;
+			int32 N = 0;
+			for (int32 DY = -1; DY <= 0; ++DY)
+			{
+				for (int32 DX = -1; DX <= 0; ++DX)
+				{
+					const int32 CX = X + DX;
+					const int32 CY = Y + DY;
+					if (CX >= 0 && CY >= 0 && CX < MapW && CY < MapH && IsMass(CX, CY))
+					{
+						Sum += CellTopCm(CX, CY);
+						++N;
+					}
+				}
+			}
+			return N ? FVector(X * 100.0, Y * 100.0, Sum / N) : Corner(X, Y, RockCm);
+		};
+		const auto TopNormal = [&](int32 X, int32 Y)
+		{
+			return FVector(TopCorner(X - 1, Y).Z - TopCorner(X + 1, Y).Z, TopCorner(X, Y - 1).Z - TopCorner(X, Y + 1).Z, 200.0).GetSafeNormal();
+		};
 		for (int32 Y = Y0; Y < Y1; ++Y)
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
-				if (!IsRock(X, Y))
+				const bool bRock = IsRock(X, Y);
+				const bool bHollow = !bRock && Map.roof(colony::CellPos{X, Y, 0}) == colony::Roof::Thick;
+				if (!bRock && !bHollow)
 				{
 					continue;
 				}
-				const int32 Variation = static_cast<int32>(TerrHash(static_cast<uint64>(Y) * 65536ULL + static_cast<uint64>(X)) % 15ULL) - 7;
+				// A lone block is a little lighter or darker than the next; a range's rock is one surface (no checkerboard).
+				const bool bRange = Map.rockHeight(colony::CellPos{X, Y, 0}) > TerrainDraw::RockHeightM + 0.5f;
+				const int32 Variation = bRange ? 0 : static_cast<int32>(TerrHash(static_cast<uint64>(Y) * 65536ULL + static_cast<uint64>(X)) % 15ULL) - 7;
 				const FVector Low00 = Corner(X, Y, 0.0);
 				const FVector Low01 = Corner(X, Y + 1, 0.0);
 				const FVector Low10 = Corner(X + 1, Y, 0.0);
 				const FVector Low11 = Corner(X + 1, Y + 1, 0.0);
-				const FVector Top00 = Low00 + FVector(0.0, 0.0, RockCm);
-				const FVector Top01 = Low01 + FVector(0.0, 0.0, RockCm);
-				const FVector Top10 = Low10 + FVector(0.0, 0.0, RockCm);
-				const FVector Top11 = Low11 + FVector(0.0, 0.0, RockCm);
-				// Rock is the texture's rock layer, a little lighter or darker block by block; its sides are in shade.
+				const FVector Top00 = TopCorner(X, Y);
+				const FVector Top01 = TopCorner(X, Y + 1);
+				const FVector Top10 = TopCorner(X + 1, Y);
+				const FVector Top11 = TopCorner(X + 1, Y + 1);
+				// Rock is the texture's rock layer; its sides are in shade.
 				const float Shade = Variation * 0.01f;
 				const FTerrLook TopLook = bTextured ? FTerrLook(FLinearColor(1.0f + Shade, 1.0f + Shade, 1.0f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockTopColor, Variation));
 				const FTerrLook SideColor = bTextured ? FTerrLook(FLinearColor(0.8f + Shade, 0.8f + Shade, 0.8f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockSideColor, Variation));
-				Ground.AddFlatQuad(Top00, Top01, Top11, Top10, Up, TopLook);
+				// The top: smooth normals, so a range's slopes read as one mountain. Over a tunnel it is part of the roof.
+				FTerrMesh& TopMesh = bRock ? Ground : Roof;
+				// On a natural range, rock that lies easy carries soil and litter, as on any hill; the steep parts are the map's
+				// one rock, in its colour. By the sea it stays bare.
+				const auto SkinLook = [&](const FVector& At, const FVector& Normal)
+				{
+					if (!bNatural || !bTextured)
+					{
+						return TopLook;
+					}
+					const float Salt = FMath::IsFinite(WaterM) ? FMath::Clamp((static_cast<float>(At.Z) * 0.01f - WaterM - 1.0f) / 3.0f, 0.0f, 1.0f) : 1.0f;
+					const float Easy = FMath::SmoothStep(0.68f, 0.86f, static_cast<float>(Normal.Z)) * Salt;
+					const auto Pulled = [&](int32 I) { return FMath::Clamp(FMath::Lerp(1.0f, RockLook[I] / 0.2f, RockLook[3]), 0.3f, 2.0f); };
+					const FLinearColor Stone(Pulled(0), Pulled(1), Pulled(2));
+					return FTerrLook(FMath::Lerp(Stone, FLinearColor(0.8f, 0.86f, 0.72f), Easy), 0.0f, 1.0f - Easy, 0.0f, 0.0f);
+				};
+				const FVector N00 = TopNormal(X, Y);
+				const FVector N01 = TopNormal(X, Y + 1);
+				const FVector N10 = TopNormal(X + 1, Y);
+				const FVector N11 = TopNormal(X + 1, Y + 1);
+				const int32 First = TopMesh.AddVertex(Top00, N00, SkinLook(Top00, N00));
+				TopMesh.AddVertex(Top01, N01, SkinLook(Top01, N01));
+				TopMesh.AddVertex(Top10, N10, SkinLook(Top10, N10));
+				TopMesh.AddVertex(Top11, N11, SkinLook(Top11, N11));
+				TopMesh.Triangles.Append({First, First + 1, First + 2, First + 2, First + 1, First + 3});
+				const FVector Ceiling(0.0, 0.0, RockCm);
 				const auto Face = [&](int32 NX, int32 NY, const FVector& LowA, const FVector& LowB, const FVector& TopB, const FVector& TopA, const FVector& Out)
 				{
-					if (NX >= 0 && NY >= 0 && NX < MapW && NY < MapH && !IsRock(NX, NY))
+					if (NX < 0 || NY < 0 || NX >= MapW || NY >= MapH)
 					{
+						return;
+					}
+					const bool bOpen = !IsMass(NX, NY);
+					if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
+					{
+						// The skin already comes down to the ground here (it may stand a hand over it).
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);
+					}
+					else if (bRock && bOpen && bDressed)
+					{
+						// The terrain rules lay the rock kit along this face (docs/design/terrain-rules.md "Drawing"); its relief
+						// reaches up to a metre into the rock, so the plain face goes back behind it, with a strip of top over the gap.
+						const FVector In = -Out * RecessCm;
+						Ground.AddFlatQuad(LowA + In, LowB + In, TopB + In, TopA + In, Out, SideColor);
+						Ground.AddFlatQuad(TopA, TopB, TopB + In, TopA + In, FVector::UpVector, TopLook);
+					}
+					else if (bRock && bOpen)
+					{
+						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);  // the rock's face, a cliff where it is tall
+					}
+					else if (bRock && !IsRock(NX, NY) && bNatural && bDressed)
+					{
+						// A tunnel's wall behind the scanned rock pressed against it (docs/design/natural-cliffs.md), with the floor
+						// and the ceiling carried on over the gap.
+						const FVector In = -Out * TerrDugRecessCm;
+						const FVector Up = Ceiling - FVector(0.0, 0.0, 4.0);
+						Ground.AddFlatQuad(LowA + In, LowB + In, LowB + In + Ceiling, LowA + In + Ceiling, Out, SideColor);
+						Ground.AddFlatQuad(LowA, LowB, LowB + In, LowA + In, FVector::UpVector, SideColor);
+						Ground.AddFlatQuad(LowA + Up, LowB + Up, LowB + In + Up, LowA + In + Up, -FVector::UpVector, SideColor);
+					}
+					else if (bRock && !IsRock(NX, NY))
+					{
+						Ground.AddFlatQuad(LowA, LowB, LowB + Ceiling, LowA + Ceiling, Out, SideColor);  // a tunnel's wall
+					}
+					else if (bHollow && bOpen && TopA.Z > LowA.Z + Ceiling.Z + 1.0)
+					{
+						Roof.AddFlatQuad(LowA + Ceiling, LowB + Ceiling, TopB, TopA, Out, SideColor);  // the mountain over a tunnel's mouth
 					}
 				};
 				Face(X - 1, Y, Low00, Low01, Top01, Top00, FVector(-1.0, 0.0, 0.0));
 				Face(X + 1, Y, Low10, Low11, Top11, Top10, FVector(1.0, 0.0, 0.0));
 				Face(X, Y - 1, Low00, Low10, Top10, Top00, FVector(0.0, -1.0, 0.0));
 				Face(X, Y + 1, Low01, Low11, Top11, Top01, FVector(0.0, 1.0, 0.0));
+				if (bHollow)
+				{
+					// The tunnel's ceiling, seen from below.
+					const FVector UnderRock(0.0, 0.0, RockCm - 4.0);
+					const FTerrLook ThickUnder = bTextured ? FTerrLook(FLinearColor(0.45f, 0.45f, 0.45f), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrThickRoofUnderColor);
+					const FVector Below(0.0, 0.0, -1.0);
+					Roof.AddFlatQuad(Low00 + UnderRock, Low01 + UnderRock, Low11 + UnderRock, Low10 + UnderRock, Below, ThickUnder);
+				}
 			}
 		}
 
-		// Roofs: the mountain's thick roof over mined-out rock (level with the rock around it) and the
-		// thin roof over built rooms. Each is a slab seen from above and from below.
+		// Built (thin) roofs over rooms: a slab seen from above and from below.
 		const FVector Down(0.0, 0.0, -1.0);
 		for (int32 Y = Y0; Y < Y1; ++Y)
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
 				const colony::CellPos Cell{X, Y, 0};
-				const bool bThick = Map.roof(Cell) == colony::Roof::Thick && !IsRock(X, Y);
 				// Under an upper floor, the floor's own slab is the roof: two surfaces 4 cm apart would shimmer.
-				const bool bThin = !bThick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
-				if (!bThick && !bThin)
+				const bool bThin = Map.roof(Cell) != colony::Roof::Thick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
+				if (!bThin)
 				{
 					continue;
 				}
-				const double Rise = bThick ? RockCm : RoofCm;
-				const FVector A = Corner(X, Y, Rise);
-				const FVector B = Corner(X, Y + 1, Rise);
-				const FVector C = Corner(X + 1, Y + 1, Rise);
-				const FVector D = Corner(X + 1, Y, Rise);
-				const FTerrLook ThickTop = bTextured ? FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrRockTopColor);
-				const FTerrLook ThickUnder = bTextured ? FTerrLook(FLinearColor(0.45f, 0.45f, 0.45f), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrThickRoofUnderColor);
-				Roof.AddFlatQuad(A, B, C, D, Up, bThick ? ThickTop : FTerrLook(TerrThinRoofColor));
+				const FVector A = Corner(X, Y, RoofCm);
+				const FVector B = Corner(X, Y + 1, RoofCm);
+				const FVector C = Corner(X + 1, Y + 1, RoofCm);
+				const FVector D = Corner(X + 1, Y, RoofCm);
+				Roof.AddFlatQuad(A, B, C, D, Up, FTerrLook(TerrThinRoofColor));
 				// The engine's vertex colour material draws both sides, so the underside sits a hand below the top.
 				const FVector Thickness(0.0, 0.0, -4.0);
-				Roof.AddFlatQuad(A + Thickness, B + Thickness, C + Thickness, D + Thickness, Down, bThick ? ThickUnder : FTerrLook(TerrThinRoofUnderColor));
+				Roof.AddFlatQuad(A + Thickness, B + Thickness, C + Thickness, D + Thickness, Down, FTerrLook(TerrThinRoofUnderColor));
 			}
 		}
 	}
@@ -1113,7 +1262,7 @@ void UTerrainSubsystem::RebuildChunkGround(int32 ChunkX, int32 ChunkY)
 	FChunk& Chunk = Chunks[ChunkIndex(ChunkX, ChunkY)];
 	FTerrMesh Ground;
 	FTerrMesh Roof;
-	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof);
+	TerrBuildChunkMeshes(Sim.map(), Sim.plants(), TerrRoadsOf(Sim), ThinRoof, bTextured, ChunkX, ChunkY, Ground, Roof, &Sim.terrainDress());
 	Stats.GroundVertices += Ground.Num() - Chunk.GroundVertices;
 	Stats.RoofVertices += Roof.Num() - Chunk.RoofVertices;
 	Chunk.GroundVertices = Ground.Num();
@@ -1470,7 +1619,16 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		return;
 	}
 	const float Rich = FMath::Clamp((Fertility - Cover.MinFertility) / FMath::Max(1.4f - Cover.MinFertility, 0.01f), 0.0f, 1.0f);
-	const float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	float Chance = FMath::Lerp(Cover.ChancePoor, Cover.ChanceRich, Rich) * (bHasPlant ? Cover.UnderPlants : 1.0f);
+	if (BuiltSim)
+	{
+		// The terrain rules' cover (docs/design/terrain-rules.md): thin on bare rock and scree, thick in ferny, mossy and
+		// grassy places. Zeros (no cover on this map) leave it as it was.
+		const colony::CellCover C = BuiltSim->terrainDress().cover(Cell);
+		const float Bare = FMath::Max(static_cast<float>(C.bareRock), static_cast<float>(C.scree)) / 255.0f;
+		const float Lush = FMath::Max(FMath::Max(static_cast<float>(C.fern), static_cast<float>(C.grass)), static_cast<float>(C.moss)) / 255.0f;
+		Chance = FMath::Clamp(Chance * FMath::Lerp(1.0f, 0.1f, Bare) * (1.0f + 0.8f * Lush), 0.0f, 1.0f);
+	}
 	for (int32 Try = 0; Try < Cover.PerCell; ++Try)
 	{
 		const uint64 H = TerrHash(static_cast<uint64>(Index) * 8ULL + static_cast<uint64>(Try) + 0x6C8E9CF5ULL);
@@ -1687,7 +1845,7 @@ void UTerrainSubsystem::RebuildAll()
 			const int32 CX = (First + I) % ChunksX;
 			const int32 CY = (First + I) / ChunksX;
 			FTerrChunkBuild& Build = Builds[I];
-			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof);
+			TerrBuildChunkMeshes(Core.map(), Core.plants(), Roads, ThinRoof, bTextured, CX, CY, Build.Ground, Build.Roof, &Core.terrainDress());
 			Build.Plants.SetNum(PlantVisuals.Num());
 			Build.PlantSignature = GatherChunkPlants(CX, CY, &Build.Plants);
 		});

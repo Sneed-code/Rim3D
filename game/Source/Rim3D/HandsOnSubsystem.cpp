@@ -169,7 +169,7 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 			continue;
 		}
 		const double GroundZ = Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-		if (Sim->mineables().has(Cell) && Point.Z <= GroundZ + TerrainDraw::RockHeightM * 100.0)
+		if (Sim->mineables().has(Cell) && Point.Z <= GroundZ + Map.rockHeight(Cell) * 100.0 + 1.0)
 		{
 			BestT = T;
 			Found = Cell;

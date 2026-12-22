@@ -1,0 +1,715 @@
+{
+  "comment": "Terrain props placed by the terrain rules (docs/design/terrain-rules.md, assets/terrain_props.json). Poly Haven CC0 scans: the cloud downloads and converts each to <Rim3D_Codex>/_backlog/TerrainProps/<Name>/<Name>.glb (tools/polyhaven_models.py); art step terrain-props-install copies them where tools/codex_prep.py reads, terrain-props-models runs its 'prep', terrain-props-art (GunArt) makes /Game/Rim3D/Generated/Buildings/<Name>/SM_<Name>. Kept apart from codex_art.json so those steps do not rerun.",
+  "prep": {
+    "Scree_Stone_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Stone_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Ridge_Rock_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Tree_Root_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Fallen_Log_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Rock_Cluster_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Boulder_Crag_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Boulder_Crag_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Boulder_Crag_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Boulder_Crag_D": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Boulder_Crag_E": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Rock_Cluster_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Rock_Cluster_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Flat_Slab_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Flat_Slab_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Flat_Slab_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Stone_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Stone_D": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Stone_E": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Pile_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Scree_Pile_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Pebble_Cluster_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Pebble_Cluster_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Pebble_Cluster_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Pebble_Cluster_D": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Fallen_Log_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Tree_Stump_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Tree_Stump_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Tree_Root_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Tree_Root_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Fallen_Branch_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Fallen_Branch_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Dead_Tree_Snag_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Dead_Tree_Snag_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Driftwood_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Driftwood_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Moss_Mound_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Fern_Clump_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Grass_Clump_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Grass_Clump_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Coast_Rocks_03": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Coast_Rocks_05": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Coast_Shelf_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Coast_Shelf_B": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Coast_Shelf_C": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Sand_Rocks_A": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Lambis_Shell": {
+      "kind": "building",
+      "turn": "none"
+    },
+    "Washed_Crate": {
+      "kind": "building",
+      "turn": "none"
+    }
+  },
+  "buildings": [
+    {
+      "credit": "Poly Haven 'rock_09' (CC0 photoscan, https://polyhaven.com/a/rock_09)",
+      "art": {
+        "name": "Scree_Stone_A",
+        "fbx": "assets/raw/codex/Scree_Stone_A/Scree_Stone_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Stone_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'stone_01' (CC0 photoscan, https://polyhaven.com/a/stone_01)",
+      "art": {
+        "name": "Scree_Stone_B",
+        "fbx": "assets/raw/codex/Scree_Stone_B/Scree_Stone_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Stone_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'rock_07' (CC0 photoscan, https://polyhaven.com/a/rock_07)",
+      "art": {
+        "name": "Ridge_Rock_A",
+        "fbx": "assets/raw/codex/Ridge_Rock_A/Ridge_Rock_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Ridge_Rock_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'single_root' (CC0 photoscan, https://polyhaven.com/a/single_root)",
+      "art": {
+        "name": "Tree_Root_A",
+        "fbx": "assets/raw/codex/Tree_Root_A/Tree_Root_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Tree_Root_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dead_tree_trunk' (CC0 photoscan, https://polyhaven.com/a/dead_tree_trunk)",
+      "art": {
+        "name": "Fallen_Log_A",
+        "fbx": "assets/raw/codex/Fallen_Log_A/Fallen_Log_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Fallen_Log_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_rocks_05' (CC0 photoscan, https://polyhaven.com/a/coast_rocks_05)",
+      "art": {
+        "name": "Rock_Cluster_A",
+        "fbx": "assets/raw/codex/Rock_Cluster_A/Rock_Cluster_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Rock_Cluster_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulder_02' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulder_02)",
+      "art": {
+        "name": "Boulder_Crag_A",
+        "fbx": "assets/raw/codex/Boulder_Crag_A/Boulder_Crag_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Boulder_Crag_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulder_03' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulder_03)",
+      "art": {
+        "name": "Boulder_Crag_B",
+        "fbx": "assets/raw/codex/Boulder_Crag_B/Boulder_Crag_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Boulder_Crag_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulder_04' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulder_04)",
+      "art": {
+        "name": "Boulder_Crag_C",
+        "fbx": "assets/raw/codex/Boulder_Crag_C/Boulder_Crag_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Boulder_Crag_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulder_05' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulder_05)",
+      "art": {
+        "name": "Boulder_Crag_D",
+        "fbx": "assets/raw/codex/Boulder_Crag_D/Boulder_Crag_D_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Boulder_Crag_D",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulder_06' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulder_06)",
+      "art": {
+        "name": "Boulder_Crag_E",
+        "fbx": "assets/raw/codex/Boulder_Crag_E/Boulder_Crag_E_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Boulder_Crag_E",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'rock_face_02' (CC0 photoscan, https://polyhaven.com/a/rock_face_02)",
+      "art": {
+        "name": "Rock_Cluster_B",
+        "fbx": "assets/raw/codex/Rock_Cluster_B/Rock_Cluster_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Rock_Cluster_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'rock_face_01' (CC0 photoscan, https://polyhaven.com/a/rock_face_01)",
+      "art": {
+        "name": "Rock_Cluster_C",
+        "fbx": "assets/raw/codex/Rock_Cluster_C/Rock_Cluster_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Rock_Cluster_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'sand_rocks_small_01' (CC0 photoscan, https://polyhaven.com/a/sand_rocks_small_01)",
+      "art": {
+        "name": "Flat_Slab_A",
+        "fbx": "assets/raw/codex/Flat_Slab_A/Flat_Slab_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Flat_Slab_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_land_rocks_04' (CC0 photoscan, https://polyhaven.com/a/coast_land_rocks_04)",
+      "art": {
+        "name": "Flat_Slab_B",
+        "fbx": "assets/raw/codex/Flat_Slab_B/Flat_Slab_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Flat_Slab_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_boulders_01' (CC0 photoscan, https://polyhaven.com/a/namaqualand_boulders_01)",
+      "art": {
+        "name": "Flat_Slab_C",
+        "fbx": "assets/raw/codex/Flat_Slab_C/Flat_Slab_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Flat_Slab_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_03' (CC0 photoscan, https://polyhaven.com/a/moon_rock_03)",
+      "art": {
+        "name": "Scree_Stone_C",
+        "fbx": "assets/raw/codex/Scree_Stone_C/Scree_Stone_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Stone_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_04' (CC0 photoscan, https://polyhaven.com/a/moon_rock_04)",
+      "art": {
+        "name": "Scree_Stone_D",
+        "fbx": "assets/raw/codex/Scree_Stone_D/Scree_Stone_D_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Stone_D",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_05' (CC0 photoscan, https://polyhaven.com/a/moon_rock_05)",
+      "art": {
+        "name": "Scree_Stone_E",
+        "fbx": "assets/raw/codex/Scree_Stone_E/Scree_Stone_E_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Stone_E",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_rocks_01' (CC0 photoscan, https://polyhaven.com/a/namaqualand_rocks_01)",
+      "art": {
+        "name": "Scree_Pile_A",
+        "fbx": "assets/raw/codex/Scree_Pile_A/Scree_Pile_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Pile_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_02' (CC0 photoscan, https://polyhaven.com/a/moon_rock_02)",
+      "art": {
+        "name": "Scree_Pile_B",
+        "fbx": "assets/raw/codex/Scree_Pile_B/Scree_Pile_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Scree_Pile_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_06' (CC0 photoscan, https://polyhaven.com/a/moon_rock_06)",
+      "art": {
+        "name": "Pebble_Cluster_A",
+        "fbx": "assets/raw/codex/Pebble_Cluster_A/Pebble_Cluster_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Pebble_Cluster_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_07' (CC0 photoscan, https://polyhaven.com/a/moon_rock_07)",
+      "art": {
+        "name": "Pebble_Cluster_B",
+        "fbx": "assets/raw/codex/Pebble_Cluster_B/Pebble_Cluster_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Pebble_Cluster_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'namaqualand_stones_01' (CC0 photoscan, https://polyhaven.com/a/namaqualand_stones_01)",
+      "art": {
+        "name": "Pebble_Cluster_C",
+        "fbx": "assets/raw/codex/Pebble_Cluster_C/Pebble_Cluster_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Pebble_Cluster_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moon_rock_01' (CC0 photoscan, https://polyhaven.com/a/moon_rock_01)",
+      "art": {
+        "name": "Pebble_Cluster_D",
+        "fbx": "assets/raw/codex/Pebble_Cluster_D/Pebble_Cluster_D_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Pebble_Cluster_D",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dead_tree_trunk_02' (CC0 photoscan, https://polyhaven.com/a/dead_tree_trunk_02)",
+      "art": {
+        "name": "Fallen_Log_B",
+        "fbx": "assets/raw/codex/Fallen_Log_B/Fallen_Log_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Fallen_Log_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'tree_stump_01' (CC0 photoscan, https://polyhaven.com/a/tree_stump_01)",
+      "art": {
+        "name": "Tree_Stump_A",
+        "fbx": "assets/raw/codex/Tree_Stump_A/Tree_Stump_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Tree_Stump_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'tree_stump_02' (CC0 photoscan, https://polyhaven.com/a/tree_stump_02)",
+      "art": {
+        "name": "Tree_Stump_B",
+        "fbx": "assets/raw/codex/Tree_Stump_B/Tree_Stump_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Tree_Stump_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'pine_roots' (CC0 photoscan, https://polyhaven.com/a/pine_roots)",
+      "art": {
+        "name": "Tree_Root_B",
+        "fbx": "assets/raw/codex/Tree_Root_B/Tree_Root_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Tree_Root_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'root_cluster_02' (CC0 photoscan, https://polyhaven.com/a/root_cluster_02)",
+      "art": {
+        "name": "Tree_Root_C",
+        "fbx": "assets/raw/codex/Tree_Root_C/Tree_Root_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Tree_Root_C",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dry_branches_medium_01' (CC0 photoscan, https://polyhaven.com/a/dry_branches_medium_01)",
+      "art": {
+        "name": "Fallen_Branch_A",
+        "fbx": "assets/raw/codex/Fallen_Branch_A/Fallen_Branch_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Fallen_Branch_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'bark_debris_01' (CC0 photoscan, https://polyhaven.com/a/bark_debris_01)",
+      "art": {
+        "name": "Fallen_Branch_B",
+        "fbx": "assets/raw/codex/Fallen_Branch_B/Fallen_Branch_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Fallen_Branch_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dead_quiver_trunk' (CC0 photoscan, https://polyhaven.com/a/dead_quiver_trunk)",
+      "art": {
+        "name": "Dead_Tree_Snag_A",
+        "fbx": "assets/raw/codex/Dead_Tree_Snag_A/Dead_Tree_Snag_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Dead_Tree_Snag_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'root_cluster_01' (CC0 photoscan, https://polyhaven.com/a/root_cluster_01)",
+      "art": {
+        "name": "Dead_Tree_Snag_B",
+        "fbx": "assets/raw/codex/Dead_Tree_Snag_B/Dead_Tree_Snag_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Dead_Tree_Snag_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dead_quiver_branch_01' (CC0 photoscan, https://polyhaven.com/a/dead_quiver_branch_01)",
+      "art": {
+        "name": "Driftwood_A",
+        "fbx": "assets/raw/codex/Driftwood_A/Driftwood_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Driftwood_A",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'dead_quiver_branch_02' (CC0 photoscan, https://polyhaven.com/a/dead_quiver_branch_02)",
+      "art": {
+        "name": "Driftwood_B",
+        "fbx": "assets/raw/codex/Driftwood_B/Driftwood_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Driftwood_B",
+        "normalOpenGL": true,
+        "nanite": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'moss_01' (CC0 photoscan, https://polyhaven.com/a/moss_01)",
+      "art": {
+        "name": "Moss_Mound_A",
+        "fbx": "assets/raw/codex/Moss_Mound_A/Moss_Mound_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Moss_Mound_A",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'fern_02' (CC0 photoscan, https://polyhaven.com/a/fern_02)",
+      "art": {
+        "name": "Fern_Clump_A",
+        "fbx": "assets/raw/codex/Fern_Clump_A/Fern_Clump_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Fern_Clump_A",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'grass_medium_02' (CC0 photoscan, https://polyhaven.com/a/grass_medium_02)",
+      "art": {
+        "name": "Grass_Clump_A",
+        "fbx": "assets/raw/codex/Grass_Clump_A/Grass_Clump_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Grass_Clump_A",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'grass_medium_01' (CC0 photoscan, https://polyhaven.com/a/grass_medium_01)",
+      "art": {
+        "name": "Grass_Clump_B",
+        "fbx": "assets/raw/codex/Grass_Clump_B/Grass_Clump_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Grass_Clump_B",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_rocks_03' (CC0 photoscan, https://polyhaven.com/a/coast_rocks_03)",
+      "art": {
+        "name": "Coast_Rocks_03",
+        "fbx": "assets/raw/codex/Coast_Rocks_03/Coast_Rocks_03_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Coast_Rocks_03",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_rocks_05' (CC0 photoscan, https://polyhaven.com/a/coast_rocks_05)",
+      "art": {
+        "name": "Coast_Rocks_05",
+        "fbx": "assets/raw/codex/Coast_Rocks_05/Coast_Rocks_05_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Coast_Rocks_05",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_land_rocks_02' (CC0 photoscan, https://polyhaven.com/a/coast_land_rocks_02)",
+      "art": {
+        "name": "Coast_Shelf_A",
+        "fbx": "assets/raw/codex/Coast_Shelf_A/Coast_Shelf_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Coast_Shelf_A",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_land_rocks_03' (CC0 photoscan, https://polyhaven.com/a/coast_land_rocks_03)",
+      "art": {
+        "name": "Coast_Shelf_B",
+        "fbx": "assets/raw/codex/Coast_Shelf_B/Coast_Shelf_B_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Coast_Shelf_B",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'coast_land_rocks_04' (CC0 photoscan, https://polyhaven.com/a/coast_land_rocks_04)",
+      "art": {
+        "name": "Coast_Shelf_C",
+        "fbx": "assets/raw/codex/Coast_Shelf_C/Coast_Shelf_C_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Coast_Shelf_C",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'sand_rocks_small_01' (CC0 photoscan, https://polyhaven.com/a/sand_rocks_small_01)",
+      "art": {
+        "name": "Sand_Rocks_A",
+        "fbx": "assets/raw/codex/Sand_Rocks_A/Sand_Rocks_A_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Sand_Rocks_A",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'lambis_shell' (CC0 photoscan, https://polyhaven.com/a/lambis_shell)",
+      "art": {
+        "name": "Lambis_Shell",
+        "fbx": "assets/raw/codex/Lambis_Shell/Lambis_Shell_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Lambis_Shell",
+        "normalOpenGL": true
+      }
+    },
+    {
+      "credit": "Poly Haven 'wooden_crate_02' (CC0 photoscan, https://polyhaven.com/a/wooden_crate_02)",
+      "art": {
+        "name": "Washed_Crate",
+        "fbx": "assets/raw/codex/Washed_Crate/Washed_Crate_Game.fbx",
+        "combine": true,
+        "slotTextureDir": "assets/raw/codex/Washed_Crate",
+        "normalOpenGL": true
+      }
+    }
+  ]
+}

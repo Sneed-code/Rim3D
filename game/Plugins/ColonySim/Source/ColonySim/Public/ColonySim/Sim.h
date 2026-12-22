@@ -20,6 +20,7 @@
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
 
+#include <limits>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -30,6 +31,8 @@
 
 namespace colony {
 
+class TerrainDress;
+struct TerrainRules;
 class AnimalSystem;
 class Breeding;
 class Fire;
@@ -188,6 +191,10 @@ struct SimSettings {
     // (docs/design/day-length.md). SetDayLengthCommand changes it in play; the save keeps the
     // current one in its "clock" section.
     int dayMinutes = kBaseDayMinutes;
+    // A sea coast forced on the map (tools and tests only, not saved): the way to the sea in degrees (0 = east,
+    // 90 = north) and the share of the map under sea; NaN / 0 leave it to the world tile (docs/design/coast-farms.md).
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
 };
 
 struct SimStats {
@@ -340,6 +347,8 @@ public:
     // Sets the day length now (SetDayLengthCommand does this between steps; tests may call it
     // before the first step). Clamped to 48 to 120.
     void setDayMinutes(int minutes);
+    const TerrainDress& terrainDress() const;
+    void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
     Map& mapRules() { return map_; }
@@ -946,7 +955,9 @@ private:
     uint64_t worldHash_ = 0;
     std::optional<WorldSite> site_;
     std::string biome_;
+    std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
+    std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
     std::unique_ptr<Zones> zones_;

@@ -1,15 +1,1303 @@
 {
-  "source": "Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com), both CC0, 1k JPG, colour and DirectX normal maps",
+  "source": "Poly Haven (https://polyhaven.com) and ambientCG (https://ambientcg.com), both CC0, 2k/4k JPG colour, DirectX normal, roughness and AO maps (plus reused Megascans surfaces already in game/Content/Megascans/Surfaces/)",
   "swap": "To use other textures (Megascans, say) set a layer's \"source\" to \"local\" and put <layer>_color.jpg|png and <layer>_normal.jpg|png (DirectX normals) in game/Content/ThirdParty/TerrainTextures/, then run the TerrainMaterials commandlet again. Nothing else changes.",
-  "fields": "source: polyhaven, ambientcg, local, or asset (color and normal name textures already in the project, such as the Electric Dreams Megascans surfaces copied by tools/electric_dreams.ps1). id: the texture's name on that site. tileMetres: metres one repeat of the texture covers. roughness: 0 shiny to 1 matt. height: also download a height map (mud). fallbacks: other ids tried in order when the first fails. res: 1k (default) or 2k. optional: a failed download is not an error.",
+  "fields": "source: polyhaven, ambientcg, local, or asset (color and normal name textures already in the project, such as the Electric Dreams Megascans surfaces copied by tools/electric_dreams.ps1). id: the texture's name on that site. tileMetres: metres one repeat of the texture covers. roughness: 0 shiny to 1 matt. height: also download a height map (mud). fallbacks: other ids tried in order when the first fails. res: 1k (default) or 2k. optional: a failed download is not an error. resolution/maps/licence/downloadUrl document verified 2K/4K CC0 PBR downloads for wiring.",
   "layers": {
-    "grass":  {"source": "asset", "color": "/Game/Megascans/Surfaces/MossyGrass/T_MossyGrass_01_BC.T_MossyGrass_01_BC", "normal": "/Game/Megascans/Surfaces/MossyGrass/T_MossyGrass_01_N.T_MossyGrass_01_N", "tileMetres": 3.0, "roughness": 0.9, "was": "polyhaven forrest_ground_01, 4 m"},
-    "sand":   {"source": "polyhaven", "id": "coast_sand_01",             "tileMetres": 3.0, "roughness": 0.95},
-    "gravel": {"source": "asset", "color": "/Game/Megascans/Surfaces/JungleGround/T_JungleGround_01_BC.T_JungleGround_01_BC", "normal": "/Game/Megascans/Surfaces/JungleGround/T_JungleGround_01_N.T_JungleGround_01_N", "tileMetres": 2.5, "roughness": 0.88, "was": "polyhaven gravel_embedded_concrete, 2.5 m"},
-    "rock":   {"source": "polyhaven", "id": "rock_face_03",              "tileMetres": 4.0, "roughness": 0.85},
-    "mud":    {"source": "polyhaven", "id": "brown_mud_leaves_01", "fallbacks": ["brown_mud_02", "brown_mud_03", {"source": "ambientcg", "id": "Ground054"}], "res": "2k", "height": true, "optional": true, "tileMetres": 2.5, "roughness": 0.7, "note": "wet muddy ground (docs/design/ground-surface.md): the ground's own Mud and Marsh, worn tracks and the puddles' shape; 2k with a height map for the parallax depth. Without it the mud borrows the gravel layer"}
+    "grass":  {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/MossyGrass/T_MossyGrass_01_BC.T_MossyGrass_01_BC",
+      "normal": "/Game/Megascans/Surfaces/MossyGrass/T_MossyGrass_01_N.T_MossyGrass_01_N",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "was": "polyhaven forrest_ground_01, 4 m",
+      "licence": "Epic sample"
+    },
+    "sand":   {
+      "source": "polyhaven",
+      "id": "coast_sand_01",
+      "tileMetres": 3.0,
+      "roughness": 0.95,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_01"
+    },
+    "gravel": {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/JungleGround/T_JungleGround_01_BC.T_JungleGround_01_BC",
+      "normal": "/Game/Megascans/Surfaces/JungleGround/T_JungleGround_01_N.T_JungleGround_01_N",
+      "tileMetres": 2.5,
+      "roughness": 0.88,
+      "was": "polyhaven gravel_embedded_concrete, 2.5 m",
+      "licence": "Epic sample"
+    },
+    "rock":   {
+      "source": "polyhaven",
+      "id": "rock_face_03",
+      "tileMetres": 4.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_face_03"
+    },
+    "limestone": {
+      "source": "ambientcg",
+      "id": "Rock051",
+      "tileMetres": 3.5,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock051_2K-JPG.zip"
+    },
+    "basalt": {
+      "source": "polyhaven",
+      "id": "dark_rock",
+      "tileMetres": 2.5,
+      "roughness": 0.62,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_rock"
+    },
+    "moss_rock": {
+      "source": "polyhaven",
+      "id": "mossy_rock",
+      "tileMetres": 3.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/mossy_rock"
+    },
+    "scree": {
+      "source": "polyhaven",
+      "id": "rocks_ground_09",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_09"
+    },
+    "mossy_rock_ground": {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/MossyRockyGround/T_MossyRockyGround_01_BC.T_MossyRockyGround_01_BC",
+      "normal": "/Game/Megascans/Surfaces/MossyRockyGround/T_MossyRockyGround_01_N.T_MossyRockyGround_01_N",
+      "tileMetres": 3.0,
+      "roughness": 0.88,
+      "licence": "Epic sample"
+    },
+    "leaf_litter": {
+      "source": "polyhaven",
+      "id": "forest_leaves_02",
+      "tileMetres": 3.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/forest_leaves_02"
+    },
+    "mud":    {"source": "polyhaven", "id": "brown_mud_leaves_01", "fallbacks": ["brown_mud_02", "brown_mud_03", {"source": "ambientcg", "id": "Ground054"}], "res": "2k", "height": true, "optional": true, "tileMetres": 2.5, "roughness": 0.7, "note": "wet muddy ground (docs/design/ground-surface.md): the ground's own Mud and Marsh, worn tracks and the puddles' shape; 2k with a height map for the parallax depth. Without it the mud borrows the gravel layer", "resolution": "2k/4k", "maps": ["Diffuse", "nor_dx", "Rough", "AO"], "licence": "CC0", "downloadUrl": "https://api.polyhaven.com/files/brown_mud_leaves_01"},
+    "cliff_beach": {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/BeachCliff/T_BeachCliff_01_BC.T_BeachCliff_01_BC",
+      "normal": "/Game/Megascans/Surfaces/BeachCliff/T_BeachCliff_01_N.T_BeachCliff_01_N",
+      "tileMetres": 3.5,
+      "roughness": 0.86,
+      "licence": "Epic sample"
+    },
+    "cliff_rock_02": {
+      "source": "polyhaven",
+      "id": "rock_face",
+      "tileMetres": 3.8,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_face"
+    },
+    "cliff_rock_03": {
+      "source": "polyhaven",
+      "id": "rock_face_04",
+      "tileMetres": 3.2,
+      "roughness": 0.84,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_face_04"
+    },
+    "cliff_rock_04": {
+      "source": "ambientcg",
+      "id": "Rock030",
+      "tileMetres": 3.5,
+      "roughness": 0.87,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock030_2K-JPG.zip"
+    },
+    "cliff_rock_05": {
+      "source": "ambientcg",
+      "id": "Rock058",
+      "tileMetres": 3.6,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock058_2K-JPG.zip"
+    },
+    "wet_rock_02": {
+      "source": "polyhaven",
+      "id": "dark_rock_02",
+      "tileMetres": 2.8,
+      "roughness": 0.58,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dark_rock_02"
+    },
+    "wet_rock_03": {
+      "source": "polyhaven",
+      "id": "seaside_rock",
+      "tileMetres": 3.0,
+      "roughness": 0.55,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/seaside_rock"
+    },
+    "wet_rock_04": {
+      "source": "ambientcg",
+      "id": "Rock035",
+      "tileMetres": 2.8,
+      "roughness": 0.6,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock035_2K-JPG.zip"
+    },
+    "wet_rock_05": {
+      "source": "ambientcg",
+      "id": "Rock031",
+      "tileMetres": 3.0,
+      "roughness": 0.56,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock031_2K-JPG.zip"
+    },
+    "wet_rock_06": {
+      "source": "ambientcg",
+      "id": "Rock048",
+      "tileMetres": 2.6,
+      "roughness": 0.64,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rock048_2K-JPG.zip"
+    },
+    "scree_02": {
+      "source": "polyhaven",
+      "id": "rock_ground",
+      "tileMetres": 2.8,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_ground"
+    },
+    "scree_03": {
+      "source": "polyhaven",
+      "id": "rock_ground_02",
+      "tileMetres": 3.2,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rock_ground_02"
+    },
+    "scree_04": {
+      "source": "polyhaven",
+      "id": "rocks_ground_01",
+      "tileMetres": 2.6,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_01"
+    },
+    "scree_05": {
+      "source": "polyhaven",
+      "id": "rocks_ground_06",
+      "tileMetres": 3.0,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocks_ground_06"
+    },
+    "scree_06": {
+      "source": "ambientcg",
+      "id": "Rocks006",
+      "tileMetres": 2.5,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rocks006_2K-JPG.zip"
+    },
+    "gravel_02": {
+      "source": "polyhaven",
+      "id": "gravel_stones",
+      "tileMetres": 2.2,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/gravel_stones"
+    },
+    "gravel_03": {
+      "source": "polyhaven",
+      "id": "rocky_gravel",
+      "tileMetres": 2.6,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/rocky_gravel"
+    },
+    "gravel_04": {
+      "source": "polyhaven",
+      "id": "leaf_scattered_gravel",
+      "tileMetres": 2.5,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/leaf_scattered_gravel"
+    },
+    "gravel_05": {
+      "source": "ambientcg",
+      "id": "Gravel022",
+      "tileMetres": 2.4,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Gravel022_2K-JPG.zip"
+    },
+    "gravel_06": {
+      "source": "ambientcg",
+      "id": "Gravel039",
+      "tileMetres": 2.6,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Gravel039_2K-JPG.zip"
+    },
+    "dirt_damp_grass": {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/DriedGrassOnDampSoil/T_DriedGrassOnDampSoil_01_BC.T_DriedGrassOnDampSoil_01_BC",
+      "normal": "/Game/Megascans/Surfaces/DriedGrassOnDampSoil/T_DriedGrassOnDampSoil_01_N.T_DriedGrassOnDampSoil_01_N",
+      "tileMetres": 2.8,
+      "roughness": 0.88,
+      "licence": "Epic sample"
+    },
+    "dirt_02": {
+      "source": "polyhaven",
+      "id": "dirt_floor",
+      "tileMetres": 2.6,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dirt_floor"
+    },
+    "dirt_03": {
+      "source": "polyhaven",
+      "id": "forest_ground_05",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/forest_ground_05"
+    },
+    "dirt_04": {
+      "source": "polyhaven",
+      "id": "brown_mud",
+      "tileMetres": 2.5,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud"
+    },
+    "dirt_05": {
+      "source": "ambientcg",
+      "id": "Ground037",
+      "tileMetres": 2.8,
+      "roughness": 0.84,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground037_2K-JPG.zip"
+    },
+    "dirt_06": {
+      "source": "ambientcg",
+      "id": "Ground048",
+      "tileMetres": 2.6,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground048_2K-JPG.zip"
+    },
+    "dry_dirt_01": {
+      "source": "polyhaven",
+      "id": "brown_mud_dry",
+      "tileMetres": 2.8,
+      "roughness": 0.94,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_dry"
+    },
+    "dry_dirt_02": {
+      "source": "polyhaven",
+      "id": "dry_ground_rocks",
+      "tileMetres": 3.0,
+      "roughness": 0.93,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dry_ground_rocks"
+    },
+    "dry_dirt_03": {
+      "source": "polyhaven",
+      "id": "red_laterite_soil_stones",
+      "tileMetres": 3.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_laterite_soil_stones"
+    },
+    "dry_dirt_04": {
+      "source": "polyhaven",
+      "id": "red_mud_stones",
+      "tileMetres": 2.6,
+      "roughness": 0.93,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_mud_stones"
+    },
+    "dry_dirt_05": {
+      "source": "ambientcg",
+      "id": "Ground110",
+      "tileMetres": 2.8,
+      "roughness": 0.94,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground110_2K-JPG.zip"
+    },
+    "mud_02": {
+      "source": "polyhaven",
+      "id": "brown_mud_rocks_01",
+      "tileMetres": 2.4,
+      "roughness": 0.52,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_rocks_01"
+    },
+    "mud_03": {
+      "source": "polyhaven",
+      "id": "red_dirt_mud_01",
+      "tileMetres": 2.5,
+      "roughness": 0.55,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/red_dirt_mud_01"
+    },
+    "mud_04": {
+      "source": "ambientcg",
+      "id": "Ground036",
+      "tileMetres": 2.2,
+      "roughness": 0.48,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground036_2K-JPG.zip"
+    },
+    "mud_05": {
+      "source": "ambientcg",
+      "id": "Ground050",
+      "tileMetres": 2.4,
+      "roughness": 0.4,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground050_2K-JPG.zip"
+    },
+    "forest_buttress": {
+      "source": "asset",
+      "color": "/Game/Megascans/Surfaces/ButtressRoot/T_ButtressRoot_01_BC.T_ButtressRoot_01_BC",
+      "normal": "/Game/Megascans/Surfaces/ButtressRoot/T_ButtressRoot_01_N.T_ButtressRoot_01_N",
+      "tileMetres": 2.8,
+      "roughness": 0.88,
+      "licence": "Epic sample"
+    },
+    "forest_floor_03": {
+      "source": "polyhaven",
+      "id": "forrest_ground_01",
+      "tileMetres": 3.2,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/forrest_ground_01"
+    },
+    "forest_floor_04": {
+      "source": "polyhaven",
+      "id": "forrest_ground_03",
+      "tileMetres": 3.0,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/forrest_ground_03"
+    },
+    "forest_floor_05": {
+      "source": "polyhaven",
+      "id": "brown_mud_leaves_01",
+      "tileMetres": 2.8,
+      "roughness": 0.87,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/brown_mud_leaves_01"
+    },
+    "forest_floor_06": {
+      "source": "ambientcg",
+      "id": "Ground085",
+      "tileMetres": 2.8,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground085_2K-JPG.zip"
+    },
+    "moss_03": {
+      "source": "polyhaven",
+      "id": "lichen_rock",
+      "tileMetres": 2.8,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/lichen_rock"
+    },
+    "moss_04": {
+      "source": "ambientcg",
+      "id": "Moss001",
+      "tileMetres": 2.2,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Moss001_2K-JPG.zip"
+    },
+    "moss_05": {
+      "source": "ambientcg",
+      "id": "Moss002",
+      "tileMetres": 2.0,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Moss002_2K-JPG.zip"
+    },
+    "moss_06": {
+      "source": "ambientcg",
+      "id": "Ground068",
+      "tileMetres": 2.6,
+      "roughness": 0.88,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground068_2K-JPG.zip"
+    },
+    "grass_02": {
+      "source": "polyhaven",
+      "id": "grass_ground",
+      "tileMetres": 3.0,
+      "roughness": 0.91,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/grass_ground"
+    },
+    "grass_03": {
+      "source": "ambientcg",
+      "id": "Grass001",
+      "tileMetres": 3.2,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Grass001_2K-JPG.zip"
+    },
+    "grass_04": {
+      "source": "ambientcg",
+      "id": "Grass004",
+      "tileMetres": 2.8,
+      "roughness": 0.89,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Grass004_2K-JPG.zip"
+    },
+    "grass_05": {
+      "source": "ambientcg",
+      "id": "Grass007",
+      "tileMetres": 2.6,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Grass007_2K-JPG.zip"
+    },
+    "sand_02": {
+      "source": "polyhaven",
+      "id": "coast_sand_02",
+      "tileMetres": 3.2,
+      "roughness": 0.94,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_02"
+    },
+    "sand_03": {
+      "source": "polyhaven",
+      "id": "damp_sand",
+      "tileMetres": 2.8,
+      "roughness": 0.78,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damp_sand"
+    },
+    "sand_04": {
+      "source": "polyhaven",
+      "id": "damp_beach_sand_02",
+      "tileMetres": 2.6,
+      "roughness": 0.72,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/damp_beach_sand_02"
+    },
+    "sand_05": {
+      "source": "ambientcg",
+      "id": "Ground054",
+      "tileMetres": 3.0,
+      "roughness": 0.9,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Ground054_2K-JPG.zip"
+    },
+    "pebbles_01": {
+      "source": "polyhaven",
+      "id": "dry_river_pebbles",
+      "tileMetres": 2.2,
+      "roughness": 0.86,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/dry_river_pebbles"
+    },
+    "pebbles_02": {
+      "source": "polyhaven",
+      "id": "ganges_river_pebbles",
+      "tileMetres": 2.4,
+      "roughness": 0.84,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/ganges_river_pebbles"
+    },
+    "pebbles_03": {
+      "source": "polyhaven",
+      "id": "river_small_rocks",
+      "tileMetres": 2.0,
+      "roughness": 0.82,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/river_small_rocks"
+    },
+    "pebbles_04": {
+      "source": "polyhaven",
+      "id": "low_tide_rocks",
+      "tileMetres": 2.5,
+      "roughness": 0.58,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/low_tide_rocks"
+    },
+    "pebbles_05": {
+      "source": "ambientcg",
+      "id": "Rocks022",
+      "tileMetres": 2.2,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Color",
+        "NormalDX",
+        "Roughness",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://ambientcg.com/get?file=Rocks022_2K-JPG.zip"
+    },
+    "beach_sand_01": {
+      "source": "polyhaven",
+      "id": "coast_sand_03",
+      "tileMetres": 3.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_03",
+      "use": "coast beaches (docs/design/coast-farms.md)"
+    },
+    "beach_sand_02": {
+      "source": "polyhaven",
+      "id": "coast_sand_04",
+      "tileMetres": 3.9,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_04",
+      "use": "coast beaches (docs/design/coast-farms.md)"
+    },
+    "beach_sand_03": {
+      "source": "polyhaven",
+      "id": "coast_sand_05",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_05",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 25.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_04": {
+      "source": "polyhaven",
+      "id": "aerial_beach_01",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_01",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 30.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_05": {
+      "source": "polyhaven",
+      "id": "aerial_beach_02",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_02",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 20.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_06": {
+      "source": "polyhaven",
+      "id": "aerial_beach_03",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_beach_03",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 20.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_07": {
+      "source": "polyhaven",
+      "id": "aerial_sand",
+      "tileMetres": 6.0,
+      "roughness": 0.92,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/aerial_sand",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 15.0 m; 6 m keeps the 1k array sharp"
+    },
+    "beach_sand_08": {
+      "source": "polyhaven",
+      "id": "coast_sand_rocks_02",
+      "tileMetres": 6.0,
+      "roughness": 0.85,
+      "resolution": "2k/4k",
+      "maps": [
+        "Diffuse",
+        "nor_dx",
+        "Rough",
+        "AO"
+      ],
+      "licence": "CC0",
+      "downloadUrl": "https://api.polyhaven.com/files/coast_sand_rocks_02",
+      "use": "coast beaches (docs/design/coast-farms.md)",
+      "was": "real size 15.0 m; 6 m keeps the 1k array sharp"
+    }
+  },
+  "variantGroups": {
+    "cliff_rock": {
+      "layers": [
+        "rock",
+        "limestone",
+        "cliff_beach",
+        "cliff_rock_02",
+        "cliff_rock_03",
+        "cliff_rock_04",
+        "cliff_rock_05"
+      ],
+      "patchSpanM": 34.0,
+      "detailSpanM": 13.0,
+      "bias": "slope_and_elevation"
+    },
+    "wet_rock": {
+      "layers": [
+        "basalt",
+        "wet_rock_02",
+        "wet_rock_03",
+        "wet_rock_04",
+        "wet_rock_05",
+        "wet_rock_06"
+      ],
+      "patchSpanM": 28.0,
+      "detailSpanM": 11.0,
+      "bias": "wet_and_shade"
+    },
+    "scree": {
+      "layers": [
+        "scree",
+        "scree_02",
+        "scree_03",
+        "scree_04",
+        "scree_05",
+        "scree_06"
+      ],
+      "patchSpanM": 26.0,
+      "detailSpanM": 10.0,
+      "bias": "slope_and_scree"
+    },
+    "gravel": {
+      "layers": [
+        "gravel",
+        "gravel_02",
+        "gravel_03",
+        "gravel_04",
+        "gravel_05",
+        "gravel_06"
+      ],
+      "patchSpanM": 30.0,
+      "detailSpanM": 12.0,
+      "bias": "slope_and_wet"
+    },
+    "dirt": {
+      "layers": [
+        "dirt_damp_grass",
+        "dirt_02",
+        "dirt_03",
+        "dirt_04",
+        "dirt_05",
+        "dirt_06"
+      ],
+      "patchSpanM": 32.0,
+      "detailSpanM": 14.0,
+      "bias": "wet_and_shade"
+    },
+    "dry_dirt": {
+      "layers": [
+        "dry_dirt_01",
+        "dry_dirt_02",
+        "dry_dirt_03",
+        "dry_dirt_04",
+        "dry_dirt_05"
+      ],
+      "patchSpanM": 36.0,
+      "detailSpanM": 15.0,
+      "bias": "dry_and_slope"
+    },
+    "mud": {
+      "layers": [
+        "mud",
+        "mud_02",
+        "mud_03",
+        "mud_04",
+        "mud_05"
+      ],
+      "patchSpanM": 24.0,
+      "detailSpanM": 9.0,
+      "bias": "wet"
+    },
+    "forest_floor": {
+      "layers": [
+        "leaf_litter",
+        "forest_buttress",
+        "forest_floor_03",
+        "forest_floor_04",
+        "forest_floor_05",
+        "forest_floor_06"
+      ],
+      "patchSpanM": 28.0,
+      "detailSpanM": 11.0,
+      "bias": "shade_and_wet"
+    },
+    "moss": {
+      "layers": [
+        "moss_rock",
+        "mossy_rock_ground",
+        "moss_03",
+        "moss_04",
+        "moss_05",
+        "moss_06"
+      ],
+      "patchSpanM": 24.0,
+      "detailSpanM": 10.0,
+      "bias": "wet_and_shade"
+    },
+    "grass": {
+      "layers": [
+        "grass",
+        "grass_02",
+        "grass_03",
+        "grass_04",
+        "grass_05"
+      ],
+      "patchSpanM": 38.0,
+      "detailSpanM": 15.0,
+      "bias": "shade_and_wet"
+    },
+    "sand": {
+      "layers": [
+        "sand",
+        "sand_02",
+        "sand_03",
+        "sand_04",
+        "sand_05"
+      ],
+      "patchSpanM": 30.0,
+      "detailSpanM": 12.0,
+      "bias": "wet"
+    },
+    "pebbles": {
+      "layers": [
+        "pebbles_01",
+        "pebbles_02",
+        "pebbles_03",
+        "pebbles_04",
+        "pebbles_05"
+      ],
+      "patchSpanM": 22.0,
+      "detailSpanM": 9.0,
+      "bias": "wet"
+    },
+    "beach_sand": {
+      "layers": [
+        "beach_sand_01",
+        "beach_sand_02",
+        "beach_sand_03",
+        "beach_sand_04",
+        "beach_sand_05",
+        "beach_sand_06",
+        "beach_sand_07",
+        "beach_sand_08"
+      ],
+      "patchSpanM": 26.0,
+      "detailSpanM": 10.0,
+      "bias": "wet"
+    }
   },
   "ground": {"parallaxDepthCm": 4.0, "parallaxDistanceM": 25.0, "mudBump": 1.3, "puddleTint": [0.02, 0.024, 0.022], "note": "parallaxDepthCm: how deep mud and ruts look at Ground detail High; parallaxDistanceM: how far out that depth is drawn; mudBump: the mud normal map's strength; puddleTint: colour added to the darkened ground under standing water"},
   "slope": {"rockFrom": 0.84, "rockFull": 0.62, "rockMoss": 0.75, "note": "the ground's up-facing normal (1 flat) below rockFrom starts to turn into rock and is all rock at rockFull; rockMoss is how much of a rock block's flat top the soil layer (moss) covers"},
-  "water": {"color": [0.035, 0.07, 0.06], "roughness": 0.06, "ripple": 0.35, "normal": "/Game/Megascans/Surfaces/SwampWater/T_SwampWater_01_N.T_SwampWater_01_N"}
+  "water": {"color": [0.035, 0.07, 0.06], "roughness": 0.06, "ripple": 0.35, "normal": "/Game/Megascans/Surfaces/SwampWater/T_SwampWater_01_N.T_SwampWater_01_N"},
+  "variantPools": {
+    "note": "Which variant groups the ground material mixes into each of its four layers, as patches about patchMetres wide (TerrainMaterials commandlet: one texture array of all their downloaded 1k sets). Mud is left to the wet-ground look; 'asset' sets are not in the array (other sizes).",
+    "patchMetres": 18,
+    "grass": [
+      "grass",
+      "forest_floor",
+      "moss",
+      "dirt"
+    ],
+    "sand": [
+      "sand",
+      "beach_sand"
+    ],
+    "gravel": [
+      "gravel",
+      "scree",
+      "pebbles",
+      "dry_dirt"
+    ],
+    "rock": [
+      "cliff_rock",
+      "wet_rock"
+    ]
+  }
 }

@@ -1,0 +1,840 @@
+[
+  {
+    "defName": "TerrainRules",
+    "source": "ours, docs/design/terrain-rules.md",
+    "hills": {
+      "about": "Metres and grades. Rain picks up sediment on fast descents and drops it in fans. Thermal creep moves loose soil.",
+      "edgeFadeM": 40,
+      "footFadeM": 3,
+      "waterBufferM": 1.5,
+      "dropsPerCell": 1.15,
+      "steps": 52,
+      "capacity": 0.85,
+      "erosion": 0.33,
+      "deposition": 0.34,
+      "evaporation": 0.022,
+      "cutM": 1.55,
+      "fillM": 0.65,
+      "creepPasses": 4,
+      "talusGrade": 0.37,
+      "creep": 0.16,
+      "gradeLimit": 0.62,
+      "flowScale": 28,
+      "rillM": 1.55,
+      "fanM": 0.8,
+      "basinSpanM": 12.0,
+      "projectionPasses": 6
+    },
+    "ranges": {
+      "about": "Erode concentrated runoff, strengthen convex spurs and vary cliff shoulders over this wavelength. Protect spillways.",
+      "channelM": 11.0,
+      "ridgeM": 1.9,
+      "buttressM": 12,
+      "buttressSpanM": 11,
+      "cliffM": 22,
+      "talusM": 2.5,
+      "streamBufferM": 3,
+      "streamFadeM": 5,
+      "spurSpanM": 9.0,
+      "spurM": 7.8,
+      "crestRadius": 3,
+      "crestStepM": 9.0
+    },
+    "cover": {
+      "about": "Local influence in metres. Positive Y is north, sun north of the site. Cover weights saturate at one.",
+      "radius": 7,
+      "tableDepthM": 6,
+      "tableWet": 0.48,
+      "flowWet": 0.87,
+      "steepGrade": 0.68,
+      "highM": 36,
+      "rockBase": 0.55,
+      "highBare": 0.23,
+      "skyGrade": 1.5,
+      "shadeGain": 0.76,
+      "aspectGain": 0.46,
+      "wetMoss": 0.44,
+      "footMoss": 0.32,
+      "fernShade": 0.68,
+      "grassShade": 0.6,
+      "slopeScree": 0.4,
+      "blurRadius": 2,
+      "shelfGrade": 0.64,
+      "gullyWet": 1.42,
+      "apronScree": 1.65,
+      "gullyMoss": 0.48,
+      "gullyDepthM": 0.35,
+      "ravineDepthM": 2.0,
+      "ridgeDry": 0.82
+    },
+    "surfaces": {
+      "about": "Photo-scanned CC0 and Megascans surface variant groups blended smoothly by low-frequency noise plus slope, wetness and shade. Matches assets/terrain_textures.json variantGroups.",
+      "blendSharpness": 6.5,
+      "slopeWeight": 0.09,
+      "wetWeight": 0.09,
+      "shadeWeight": 0.08,
+      "cliff_rock": {
+        "patchSpanM": 34.0,
+        "detailSpanM": 13.0,
+        "layers": ["rock", "limestone", "cliff_beach", "cliff_rock_02", "cliff_rock_03", "cliff_rock_04", "cliff_rock_05"]
+      },
+      "wet_rock": {
+        "patchSpanM": 28.0,
+        "detailSpanM": 11.0,
+        "layers": ["basalt", "wet_rock_02", "wet_rock_03", "wet_rock_04", "wet_rock_05", "wet_rock_06"]
+      },
+      "scree": {
+        "patchSpanM": 26.0,
+        "detailSpanM": 10.0,
+        "layers": ["scree", "scree_02", "scree_03", "scree_04", "scree_05", "scree_06"]
+      },
+      "gravel": {
+        "patchSpanM": 30.0,
+        "detailSpanM": 12.0,
+        "layers": ["gravel", "gravel_02", "gravel_03", "gravel_04", "gravel_05", "gravel_06"]
+      },
+      "dirt": {
+        "patchSpanM": 32.0,
+        "detailSpanM": 14.0,
+        "layers": ["dirt_damp_grass", "dirt_02", "dirt_03", "dirt_04", "dirt_05", "dirt_06"]
+      },
+      "dry_dirt": {
+        "patchSpanM": 36.0,
+        "detailSpanM": 15.0,
+        "layers": ["dry_dirt_01", "dry_dirt_02", "dry_dirt_03", "dry_dirt_04", "dry_dirt_05"]
+      },
+      "mud": {
+        "patchSpanM": 24.0,
+        "detailSpanM": 9.0,
+        "layers": ["mud", "mud_02", "mud_03", "mud_04", "mud_05"]
+      },
+      "forest_floor": {
+        "patchSpanM": 28.0,
+        "detailSpanM": 11.0,
+        "layers": ["leaf_litter", "forest_buttress", "forest_floor_03", "forest_floor_04", "forest_floor_05", "forest_floor_06"]
+      },
+      "moss": {
+        "patchSpanM": 24.0,
+        "detailSpanM": 10.0,
+        "layers": ["moss_rock", "mossy_rock_ground", "moss_03", "moss_04", "moss_05", "moss_06"]
+      },
+      "grass": {
+        "patchSpanM": 38.0,
+        "detailSpanM": 15.0,
+        "layers": ["grass", "grass_02", "grass_03", "grass_04", "grass_05"]
+      },
+      "sand": {
+        "patchSpanM": 30.0,
+        "detailSpanM": 12.0,
+        "layers": ["sand", "sand_02", "sand_03", "sand_04", "sand_05"]
+      },
+      "pebbles": {
+        "patchSpanM": 22.0,
+        "detailSpanM": 9.0,
+        "layers": ["pebbles_01", "pebbles_02", "pebbles_03", "pebbles_04", "pebbles_05"]
+      }
+    },
+    "stone": {
+      "about": "Weather, geology and kit placement. Dimensions in metres. Yaw in degrees. Inset includes protruding leaves.",
+      "tintSpanM": 103,
+      "tintContrast": 2.3,
+      "tintJitter": 0.08,
+      "weatherM": 42,
+      "exposure": 0.45,
+      "faceMoss": 0.58,
+      "faceWet": 0.32,
+      "faceInsetM": 0.052,
+      "depthJitter": 0.045,
+      "yawJitter": 0.24,
+      "faceYawJitterDeg": 4.5,
+      "lipGrade": 2.7,
+      "stagger": 0.65,
+      "faceGrade": 3.0,
+      "slopeReliefM": 0.56,
+      "outcropGrade": 0.56,
+      "outcropChance": 0.53,
+      "crownChance": 0.19,
+      "fanChance": 0.62,
+      "fanHeightM": 18,
+      "fanBase": 0.53,
+      "scaleMin": 0.68,
+      "scaleMax": 1.14,
+      "largeChance": 0.62,
+      "showM": 0.145,
+      "sink": 0.16,
+      "faceSinkM": 0.04,
+      "boulderSinkFrac": 0.18,
+      "rimSinkFrac": 0.14,
+      "boulderMaxSpanM": 0.35,
+      "rimMaxSpanM": 0.45,
+      "lipMarginM": 1.0,
+      "rimSpacingM": 1.2,
+      "insetRangeM": 0.2,
+      "leanChance": 0.42,
+      "leanMinDeg": 1.0,
+      "leanMaxDeg": 3.0,
+      "patchSpanM": 8.0,
+      "normalRadius": 2,
+      "overlapM": 0.36,
+      "widthJitter": 0.16,
+      "courseWidthJitter": 0.14,
+      "courseJitter": 0.24,
+      "courseShiftM": 0.44,
+      "seamRecessSpanM": 6.5,
+      "seamRecessJitterM": 0.035,
+      "seamCoverMinHeightM": 2.4,
+      "seamCoverChance": 0.72,
+      "seamCoverWidthMin": 0.30,
+      "seamCoverWidthMax": 0.46,
+      "seamScreeChance": 0.38,
+      "clusterThreshold": 0.46,
+      "clusterScale": 1.55
+    },
+    "props": {
+      "about": "67 photoreal CC0 and Megascans ground and rock props placed by slope, cover, runoff, shade, water distance and noise patches. Metres and degrees.",
+      "patchSpanM": 9.0,
+      "clusterThreshold": 0.48,
+      "maxSpanM": 0.30,
+      "largeMaxSpanM": 0.35,
+      "lipMarginM": 1.05,
+      "leanMaxDeg": 2.5,
+      "mossyBoulder": {
+        "chance": 0.12,
+        "minMoss": 0.35,
+        "minShade": 0.20,
+        "maxGrade": 0.65,
+        "scaleMin": 0.55,
+        "scaleMax": 1.00,
+        "sinkFrac": 0.20
+      },
+      "lichenBoulder": {
+        "chance": 0.09,
+        "minBare": 0.48,
+        "maxGrade": 0.65,
+        "scaleMin": 0.50,
+        "scaleMax": 0.88,
+        "sinkFrac": 0.22
+      },
+      "rockCluster": {
+        "chance": 0.06,
+        "minBare": 0.46,
+        "maxGrade": 0.55,
+        "scaleMin": 0.38,
+        "scaleMax": 0.62,
+        "sinkFrac": 0.25
+      },
+      "flatSlab": {
+        "chance": 0.075,
+        "minBare": 0.36,
+        "maxGrade": 0.48,
+        "sinkFrac": 0.26
+      },
+      "screeStone": {
+        "chanceA": 0.22,
+        "chanceB": 0.20,
+        "minScree": 0.28,
+        "maxRockDist": 6,
+        "minGrade": 0.16,
+        "scaleMinA": 1.00,
+        "scaleMaxA": 2.10,
+        "scaleMinB": 0.85,
+        "scaleMaxB": 1.65,
+        "sinkFrac": 0.25
+      },
+      "screePile": {
+        "chance": 0.14,
+        "minScree": 0.34,
+        "maxRockDist": 5,
+        "sinkFrac": 0.26
+      },
+      "pebbleCluster": {
+        "chance": 0.16,
+        "maxWetDist": 3,
+        "maxGrade": 0.35,
+        "sinkFrac": 0.24
+      },
+      "ridgeRock": {
+        "chance": 0.14,
+        "minBare": 0.34,
+        "minGrade": 0.18,
+        "maxWet": 0.52,
+        "scaleMin": 0.75,
+        "scaleMax": 1.12,
+        "rockScaleMin": 0.90,
+        "rockScaleMax": 1.65,
+        "sinkFrac": 0.24
+      },
+      "cliffFern": {
+        "chanceA": 0.13,
+        "chanceB": 0.12,
+        "minFern": 0.26,
+        "minShade": 0.20,
+        "minWet": 0.28,
+        "maxRockDist": 4,
+        "minRunoff": 0.20,
+        "maxGrade": 0.55,
+        "walkScaleMin": 0.30,
+        "walkScaleMax": 0.40,
+        "rockScaleMin": 0.65,
+        "rockScaleMax": 1.10,
+        "sinkFrac": 0.16
+      },
+      "gullyPlant": {
+        "chance": 0.09,
+        "minWet": 0.38,
+        "minFern": 0.30,
+        "maxGrade": 0.48,
+        "sinkFrac": 0.18
+      },
+      "mossClump": {
+        "chance": 0.16,
+        "minMoss": 0.42,
+        "minWet": 0.30,
+        "maxRockDist": 4,
+        "maxGrade": 0.60,
+        "scaleMin": 0.70,
+        "scaleMax": 1.18,
+        "sinkFrac": 0.22
+      },
+      "treeRoot": {
+        "chance": 0.048,
+        "minMoss": 0.30,
+        "maxBare": 0.48,
+        "maxRockDist": 5,
+        "maxGrade": 0.32,
+        "scaleMin": 0.58,
+        "scaleMax": 0.85,
+        "sinkFrac": 0.28
+      },
+      "fallenLog": {
+        "chance": 0.032,
+        "minMoss": 0.36,
+        "minWet": 0.26,
+        "maxGrade": 0.24,
+        "walkScaleMin": 0.42,
+        "walkScaleMax": 0.54,
+        "rockScaleMin": 0.60,
+        "rockScaleMax": 0.94,
+        "walkSinkFrac": 0.42,
+        "rockSinkFrac": 0.28
+      },
+      "treeStump": {
+        "chance": 0.025,
+        "minMoss": 0.32,
+        "maxGrade": 0.30,
+        "sinkFrac": 0.30
+      },
+      "fallenBranch": {
+        "chance": 0.036,
+        "minMoss": 0.28,
+        "maxGrade": 0.34,
+        "sinkFrac": 0.26
+      },
+      "deadTree": {
+        "chance": 0.035,
+        "minBare": 0.42,
+        "maxGrade": 0.45,
+        "sinkFrac": 0.22
+      },
+      "driftwood": {
+        "chance": 0.055,
+        "maxWetDist": 3,
+        "maxGrade": 0.26,
+        "sinkFrac": 0.34
+      },
+      "grassClump": {
+        "chance": 0.018,
+        "minGrass": 0.42,
+        "maxGrade": 0.40,
+        "sinkFrac": 0.18
+      },
+      "groundCover": {
+        "chance": 0.016,
+        "minMoss": 0.34,
+        "maxGrade": 0.42,
+        "sinkFrac": 0.20
+      }
+    },
+    "plants": {
+      "about": "Boost only existing biome weights by 1 + affinity times the local cover fraction. Bush represents tropical understory.",
+      "fern": {
+        "Plant_Bush": 1.6,
+        "Plant_TallGrass": 0.7,
+        "Plant_Bamboo": 1.4
+      },
+      "moss": {
+        "Plant_Moss": 2.5,
+        "Plant_Brambles": 0.8
+      },
+      "grass": {
+        "Plant_Grass": 0.24
+      },
+      "flat": {
+        "Plant_TreePalm": 1.8
+      }
+    },
+    "coast": {
+      "about": "Sea coasts (docs/design/coast-farms.md). A map whose world tile has sea or lake on one side (not all round) gets a coast that way: dunes, a beach or a rocky shore, a shallow lagoon, a reef crest broken by passes, then the fore reef down to deep sea. Metres; depths under the water table. The lagoon and crest stay wading depth. share: of the map under sea, more with more water neighbours; keepMiddleM: the shoreline stays at least this far from the middle (colony start).",
+      "shareMin": 0.12,
+      "shareMax": 0.3,
+      "reefMinTempC": 20,
+      "coolShelfShare": 0.3,
+      "keepMiddleM": 190,
+      "shape": {
+        "bayM": 60,
+        "baySpanM": 420,
+        "coveM": 18,
+        "coveSpanM": 90,
+        "beachMinM": 14,
+        "beachMaxM": 38,
+        "beachTopM": 1.0,
+        "foreshoreGrade": 0.06,
+        "backM": 50,
+        "backGrade": 0.03,
+        "duneM": 1.4,
+        "duneWidthM": 16,
+        "duneSpanM": 34,
+        "wrackM": 3,
+        "lagoonMinM": 30,
+        "lagoonMaxM": 110,
+        "lagoonDepthMinM": 0.5,
+        "lagoonDepthMaxM": 1.3,
+        "reefMinM": 10,
+        "reefMaxM": 26,
+        "reefDepthM": 0.3,
+        "reefPassSpanM": 70,
+        "reefPassShare": 0.22,
+        "foreGrade": 0.35,
+        "seaDepthM": 7,
+        "rockyShare": 0.25,
+        "rockySpanM": 160,
+        "widthSpanM": 140
+      },
+      "props": {
+        "about": "Shore and reef props by coast zone (back, dune, beach, wrack, lagoon, reefCrest, foreReef, deep). chance per cell before the noise patch mask; sizeM per kind is the measured mesh (x, y, z metres, base at 0). Seated on the lowest ground under the footprint, at most 15 cm over walkable ground (showM), underwater ones under the surface. rocky: 1 rocky shore only, -1 sandy only. Depth in metres under the water table (negative: above).",
+        "shells": {
+          "kinds": {
+            "Lambis_Shell": [
+              0.139,
+              0.075,
+              0.047
+            ]
+          },
+          "zones": [
+            "beach",
+            "wrack"
+          ],
+          "rocky": -1,
+          "chance": 0.06,
+          "patchSpanM": 14,
+          "clusterThreshold": 0.35,
+          "scaleMin": 0.9,
+          "scaleMax": 1.7,
+          "sinkFrac": 0.25,
+          "maxSpanM": 0.1
+        },
+        "wrackDriftwood": {
+          "kinds": {
+            "Driftwood_A": [
+              0.255,
+              0.227,
+              0.439
+            ],
+            "Driftwood_B": [
+              0.287,
+              0.201,
+              0.526
+            ]
+          },
+          "zones": [
+            "wrack"
+          ],
+          "chance": 0.08,
+          "patchSpanM": 24,
+          "clusterThreshold": 0.3,
+          "scaleMin": 1.6,
+          "scaleMax": 2.6,
+          "sinkFrac": 0.45,
+          "maxSpanM": 0.3,
+          "alongShore": true
+        },
+        "washedCrates": {
+          "kinds": {
+            "Washed_Crate": [
+              0.529,
+              1.166,
+              0.464
+            ]
+          },
+          "zones": [
+            "wrack",
+            "beach"
+          ],
+          "chance": 0.0025,
+          "patchSpanM": 60,
+          "clusterThreshold": 0.4,
+          "scaleMin": 0.85,
+          "scaleMax": 1.1,
+          "sinkFrac": 0.35,
+          "maxSpanM": 0.2,
+          "alongShore": true
+        },
+        "shorePebbles": {
+          "kinds": {
+            "Pebble_Cluster_A": [
+              0.086,
+              0.092,
+              0.055
+            ],
+            "Pebble_Cluster_B": [
+              0.097,
+              0.074,
+              0.06
+            ],
+            "Pebble_Cluster_C": [
+              0.151,
+              0.081,
+              0.084
+            ],
+            "Pebble_Cluster_D": [
+              0.212,
+              0.112,
+              0.075
+            ]
+          },
+          "zones": [
+            "beach",
+            "wrack",
+            "lagoon"
+          ],
+          "rocky": 1,
+          "chance": 0.3,
+          "patchSpanM": 10,
+          "clusterThreshold": 0.2,
+          "scaleMin": 3.0,
+          "scaleMax": 6.0,
+          "sinkFrac": 0.3,
+          "maxSpanM": 0.35,
+          "maxDepthM": 0.4
+        },
+        "shoreShelves": {
+          "kinds": {
+            "Coast_Shelf_A": [
+              4.889,
+              10.454,
+              1.398
+            ],
+            "Coast_Shelf_B": [
+              8.975,
+              5.63,
+              1.528
+            ],
+            "Coast_Shelf_C": [
+              9.963,
+              11.501,
+              0.846
+            ],
+            "Sand_Rocks_A": [
+              4.627,
+              3.883,
+              0.535
+            ]
+          },
+          "zones": [
+            "beach",
+            "back",
+            "lagoon"
+          ],
+          "rocky": 1,
+          "chance": 0.02,
+          "patchSpanM": 30,
+          "clusterThreshold": 0.25,
+          "scaleMin": 0.45,
+          "scaleMax": 0.9,
+          "sinkFrac": 0.55,
+          "maxSpanM": 1.2,
+          "maxDepthM": 0.6
+        },
+        "beachSlabs": {
+          "kinds": {
+            "Sand_Rocks_A": [
+              4.627,
+              3.883,
+              0.535
+            ]
+          },
+          "zones": [
+            "beach",
+            "dune"
+          ],
+          "rocky": -1,
+          "chance": 0.003,
+          "patchSpanM": 50,
+          "clusterThreshold": 0.45,
+          "scaleMin": 0.35,
+          "scaleMax": 0.7,
+          "sinkFrac": 0.5,
+          "maxSpanM": 0.5
+        },
+        "reefRubble": {
+          "kinds": {
+            "Coast_Rocks_05": [
+              4.039,
+              3.748,
+              1.331
+            ],
+            "Sand_Rocks_A": [
+              4.627,
+              3.883,
+              0.535
+            ],
+            "Coast_Shelf_C": [
+              9.963,
+              11.501,
+              0.846
+            ]
+          },
+          "zones": [
+            "reefCrest",
+            "lagoon"
+          ],
+          "chance": 0.07,
+          "patchSpanM": 10,
+          "clusterThreshold": 0.3,
+          "scaleMin": 0.25,
+          "scaleMax": 0.6,
+          "sinkFrac": 0.35,
+          "maxSpanM": 0.5,
+          "minDepthM": 0.05,
+          "underwater": true
+        },
+        "reefBommies": {
+          "kinds": {
+            "Coast_Rocks_05": [
+              4.039,
+              3.748,
+              1.331
+            ],
+            "Coast_Shelf_B": [
+              8.975,
+              5.63,
+              1.528
+            ]
+          },
+          "zones": [
+            "foreReef"
+          ],
+          "chance": 0.035,
+          "patchSpanM": 16,
+          "clusterThreshold": 0.3,
+          "scaleMin": 0.5,
+          "scaleMax": 1.4,
+          "sinkFrac": 0.3,
+          "maxSpanM": 1.5,
+          "minDepthM": 1.0,
+          "underwater": true
+        },
+        "reefShelves": {
+          "kinds": {
+            "Coast_Rocks_03": [
+              21.121,
+              28.27,
+              3.198
+            ]
+          },
+          "zones": [
+            "foreReef",
+            "deep"
+          ],
+          "chance": 0.0012,
+          "patchSpanM": 80,
+          "clusterThreshold": 0.4,
+          "scaleMin": 0.12,
+          "scaleMax": 0.25,
+          "sinkFrac": 0.3,
+          "maxSpanM": 1.5,
+          "minDepthM": 2.0,
+          "underwater": true
+        },
+        "seaStacks": {
+          "kinds": {
+            "Coast_Rocks_05": [
+              4.039,
+              3.748,
+              1.331
+            ]
+          },
+          "zones": [
+            "foreReef",
+            "deep"
+          ],
+          "chance": 0.0015,
+          "patchSpanM": 70,
+          "clusterThreshold": 0.45,
+          "scaleMin": 1.8,
+          "scaleMax": 3.0,
+          "sinkFrac": 0.2,
+          "maxSpanM": 1.2,
+          "minDepthM": 1.5,
+          "maxDepthM": 4.5
+        }
+      }
+    },
+    "farms": {
+      "about": "Crop fields round settlements (docs/design/coast-farms.md): fields of fieldMinM..fieldMaxM a side in a band from gapM to ringM out from the base wall, pathM apart, on level good soil (minFill of the cells, maxGrade height span per metre of side), sown at growthMin..growthMax; some fenced with a gate toward the base, some fallow, some with a harvested stack (the crop's own harvestYield) by the gate. Crops by weight among those whose tile mean temperature range fits; growth numbers stay the plant defs' (RimWorld's).",
+      "ringM": 60,
+      "gapM": 5,
+      "fieldMinM": 8,
+      "fieldMaxM": 20,
+      "pathM": 3,
+      "maxFields": 8,
+      "minFill": 0.85,
+      "maxGrade": 0.06,
+      "growthMin": 0.15,
+      "growthMax": 0.95,
+      "fenceChance": 0.6,
+      "stackChance": 0.35,
+      "fallowChance": 0.12,
+      "crops": {
+        "Plant_Rice": {
+          "weight": 3,
+          "minTempC": 12,
+          "maxTempC": 60
+        },
+        "Plant_Corn": {
+          "weight": 3,
+          "minTempC": 6,
+          "maxTempC": 60
+        },
+        "Plant_Potato": {
+          "weight": 2,
+          "minTempC": -10,
+          "maxTempC": 40
+        },
+        "Plant_Haygrass": {
+          "weight": 2,
+          "minTempC": -5,
+          "maxTempC": 60
+        },
+        "Plant_Strawberry": {
+          "weight": 1,
+          "minTempC": 0,
+          "maxTempC": 45
+        },
+        "Plant_Cotton": {
+          "weight": 1,
+          "minTempC": 8,
+          "maxTempC": 60
+        },
+        "Plant_Healroot": {
+          "weight": 0.5,
+          "minTempC": 0,
+          "maxTempC": 60
+        }
+      }
+    },
+    "kit": {
+      "about": "Mesh order matches the course and prop roles in TerrainDress.cpp. Blender metres, Z up, open toward negative Y. 0..22 rock kit, 23..89 standalone props (67 kinds), 90..97 shore props (coast.props, docs/design/coast-farms.md).",
+      "names": [
+        "Cliff_Face_1m_A",
+        "Cliff_Face_1m_B",
+        "Cliff_Face_4m_A",
+        "Cliff_Face_4m_B",
+        "Cliff_Face_4m_C",
+        "Cliff_Face_8m",
+        "Cliff_Corner_Outer",
+        "Cliff_Corner_Inner",
+        "Cliff_Foot_A",
+        "Cliff_Foot_B",
+        "Cliff_Lip_A",
+        "Cliff_Lip_B",
+        "Rock_Boulder_S",
+        "Rock_Boulder_M",
+        "Rock_Boulder_L",
+        "Fall_Lip_A",
+        "Fall_Lip_B",
+        "Fall_Face_A",
+        "Fall_Face_B",
+        "Pool_Rim_A",
+        "Pool_Rim_B",
+        "Pool_Rim_C",
+        "Pool_Bed",
+        "rock_moss_set_02_rock08",
+        "boulder_01",
+        "SM_BostonFern_01",
+        "SM_SilverLadyFern_01",
+        "SM_CustomMoss_01",
+        "Scree_Stone_A",
+        "Scree_Stone_B",
+        "Ridge_Rock_A",
+        "Tree_Root_A",
+        "Fallen_Log_A",
+        "Rock_Cluster_A",
+        "rock_moss_set_01_rock01",
+        "rock_moss_set_01_rock02",
+        "rock_moss_set_01_rock03",
+        "rock_moss_set_01_rock04",
+        "rock_moss_set_01_rock05",
+        "rock_moss_set_01_rock06",
+        "rock_moss_set_02_rock07",
+        "rock_moss_set_02_rock09",
+        "rock_moss_set_02_rock10",
+        "rock_moss_set_02_rock11",
+        "rock_moss_set_02_rock12",
+        "rock_moss_set_02_rock13",
+        "Boulder_Crag_A",
+        "Boulder_Crag_B",
+        "Boulder_Crag_C",
+        "Boulder_Crag_D",
+        "Boulder_Crag_E",
+        "Rock_Cluster_B",
+        "Rock_Cluster_C",
+        "Flat_Slab_A",
+        "Flat_Slab_B",
+        "Flat_Slab_C",
+        "Scree_Stone_C",
+        "Scree_Stone_D",
+        "Scree_Stone_E",
+        "Scree_Pile_A",
+        "Scree_Pile_B",
+        "Pebble_Cluster_A",
+        "Pebble_Cluster_B",
+        "Pebble_Cluster_C",
+        "Pebble_Cluster_D",
+        "Fallen_Log_B",
+        "Tree_Stump_A",
+        "Tree_Stump_B",
+        "Tree_Root_B",
+        "Tree_Root_C",
+        "Fallen_Branch_A",
+        "Fallen_Branch_B",
+        "Dead_Tree_Snag_A",
+        "Dead_Tree_Snag_B",
+        "Driftwood_A",
+        "Driftwood_B",
+        "SM_CustomMoss_02",
+        "SM_CustomMoss_03",
+        "Moss_Mound_A",
+        "SM_BostonFern_02",
+        "SM_SilverLadyFern_02",
+        "SM_Fern_01",
+        "Fern_Clump_A",
+        "SM_Taro_01",
+        "SM_JungleGinger_01",
+        "SM_KikuyuGrass_01",
+        "Grass_Clump_A",
+        "Grass_Clump_B",
+        "SM_GroundCover_01",
+        "SM_DeadLeaves_01",
+        "Coast_Rocks_03",
+        "Coast_Rocks_05",
+        "Coast_Shelf_A",
+        "Coast_Shelf_B",
+        "Coast_Shelf_C",
+        "Sand_Rocks_A",
+        "Lambis_Shell",
+        "Washed_Crate"
+      ]
+    }
+  }
+]

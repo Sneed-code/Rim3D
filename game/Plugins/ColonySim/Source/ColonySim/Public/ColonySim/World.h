@@ -62,6 +62,9 @@ struct WorldSite {
     // The road on each of the tile's eight edges (by World::kNeighbourDx/Dy direction), None where there is none:
     // the map's roads come in from those sides (docs/design/roads-bridges.md).
     std::array<RoadKind, 8> roadEdges{};
+    // Which of the eight neighbouring tiles (same order) are sea or lake: the map gets a coast on that side
+    // (docs/design/coast-farms.md).
+    std::array<bool, 8> waterEdges{};
     float temperature = 0.0f;
     float rainfall = 0.0f;
     int elevation = 0;

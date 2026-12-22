@@ -769,6 +769,10 @@ WorldSite World::siteFor(int index) const {
             }
         }
     }
+    for (int dir = 0; dir < 8; ++dir) {
+        const int other = neighbour(index, dir);
+        s.waterEdges[static_cast<size_t>(dir)] = other >= 0 && tiles_[static_cast<size_t>(other)].water;
+    }
     s.temperature = t.temperature;
     s.rainfall = t.rainfall;
     s.elevation = t.elevation;

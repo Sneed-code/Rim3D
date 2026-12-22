@@ -254,7 +254,7 @@
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],
-      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset"],
+      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset", "game/Content/Rim3D/Generated/Water/M_Waterfall.uasset", "game/Content/Rim3D/Generated/Water/M_WaterfallMist.uasset"],
       "run": [{"commandlet": "WaterArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
@@ -498,6 +498,86 @@
       "raw": ["assets/raw/codex"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "rock-kit-install",
+      "what": "Put Astra's terrain rock kits (cliff faces, cliff edges, waterfall rocks) where the model prep reads them",
+      "inputs": ["tools/rockkit/install_rockkit.py"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/rockkit/install_rockkit.py", "{codex}"]}]
+    },
+    {
+      "name": "rock-kit-models",
+      "what": "Cut the terrain rock kits into one game model per piece in Blender",
+      "after": ["rock-kit-install"],
+      "inputs": ["tools/rockkit/rock_prep.py", "tools/codex_prep.py", "assets/rock_kit.json"],
+      "raw": ["{codex}"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/rock_prep.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "rock-kit-art",
+      "what": "The terrain rock kit pieces (Nanite) and their rock material",
+      "inputs": ["assets/rock_kit.json"],
+      "after": ["rock-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/rock_kit.json", "-nullrhi"]}]
+    },
+    {
+      "name": "rock-kit-look",
+      "what": "The terrain rock kit's material (moss, wetness, the kit's own staining), its instances moved onto it",
+      "after": ["rock-kit-art"],
+      "run": [{"commandlet": "RockKitArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "cliff-scans-models",
+      "what": "Turn the scanned cliffs (Megascans) into game models in Blender",
+      "inputs": ["tools/cliffkit/scan_models.py", "tools/cliffkit/measure_scans.py", "tools/codex_prep.py", "assets/cliff_scans_art.json", "data/defs/Rules/CliffScans.json"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/cliffkit/scan_models.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "cliff-scans-art",
+      "what": "The scanned cliffs as game meshes (Nanite) with their maps",
+      "inputs": ["assets/cliff_scans_art.json"],
+      "after": ["cliff-scans-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/cliff_scans_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "cliff-scans-look",
+      "what": "The scanned cliffs' materials moved onto the rock material (one rock colour per map, moss, tide mark)",
+      "inputs": ["data/defs/Rules/CliffScans.json"],
+      "after": ["cliff-scans-art", "rock-kit-look"],
+      "commandletSource": "RockKitArt",
+      "run": [{"commandlet": "RockKitArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "terrain-props-install",
+      "what": "Put the terrain props (Poly Haven rock, log, root and plant scans) where the model prep reads them",
+      "inputs": ["tools/rockkit/install_props.py", "assets/terrain_props_art.json"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/rockkit/install_props.py", "{codex}"]}]
+    },
+    {
+      "name": "terrain-props-models",
+      "what": "Turn the terrain props into game models in Blender",
+      "after": ["terrain-props-install"],
+      "inputs": ["tools/rockkit/props_prep.py", "tools/codex_prep.py", "assets/terrain_props_art.json"],
+      "raw": ["{codex}"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/rockkit/props_prep.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "terrain-props-art",
+      "what": "The terrain props as game meshes (rocks and logs Nanite)",
+      "inputs": ["assets/terrain_props_art.json"],
+      "after": ["terrain-props-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/terrain_props_art.json", "-nullrhi"]}]
     },
     {
       "name": "power-models",

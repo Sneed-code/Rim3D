@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -17,6 +18,7 @@
 
 namespace colony {
 
+struct TerrainRules;
 class Cover;
 class Flood;
 class OuterLand;
@@ -79,10 +81,76 @@ struct MapSettings {
     // Share of a map of 192 m or more that lies in its hill areas; the rest is flat open ground
     // (sneed: about 15% on a flat tile, in a few big patches; docs/design/mapgen.md "Flat ground").
     float hills = 0.15f;
+    // Share of a map of 400 m or more under mountain ranges: tall rock that rises from the plain, sometimes as a sheer
+    // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
+    // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
+    float mountains = 0.0f;
+    const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
+    // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
+    // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
+    float coastDeg = std::numeric_limits<float>::quiet_NaN();
+    float coastShare = 0.0f;
+    // Coral reefs and their lagoon only where the sea is warm (the tile's yearly mean); a cool coast gets a narrow
+    // wading shelf, then the slope down to the sea.
+    bool coastReefs = true;
+
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
 COLONY_API float mapHillShare(int hilliness);
+// The mountain share for a world tile's hilliness (sneed: 5% on a flat tile up to 15% on a mountainous one).
+COLONY_API float mapMountainShare(int hilliness);
+
+// A waterfall off a mountain's face (docs/design/mountains.md "Waterfalls"), made with the map. A stream runs down
+// the rock from `path` front to back (metres, on the rock's top), leaves the lip (the last point) and falls `drop`
+// metres into the plunge pool dug at the foot of the face. Cosmetic in the sim apart from the pool, which is real
+// water at the water table; Unreal draws the stream, the falling sheet, spray and sound.
+struct Waterfall {
+    float x = 0.0f, y = 0.0f;    // the lip, metres (on the face, the middle of the fall)
+    float nx = 0.0f, ny = 0.0f;  // the face's outward direction (unit, along x or y)
+    float topM = 0.0f;           // the lip's height
+    float bottomM = 0.0f;        // the pool's surface
+    float widthM = 0.0f;         // how wide the falling sheet is
+    float poolX = 0.0f, poolY = 0.0f, poolRadiusM = 0.0f;
+    std::vector<std::array<float, 3>> path;  // the stream over the rock, source to lip (x, y, z in metres)
+};
+
+// A sea coast along one side of the map (docs/design/coast-farms.md): dunes, beach or rocky shore, a shallow lagoon,
+// a reef crest broken by passes, then the reef's fore slope down to deep sea. Plain numbers from TerrainRules "coast"
+// and the world tile, and analytic, so the land past the edge (MapGenField) goes on with the same shore.
+enum class CoastZone : uint8_t { Inland, Back, Dune, Beach, Wrack, Lagoon, ReefCrest, ForeReef, Deep };
+
+struct COLONY_API MapCoast {
+    bool on = false;
+    uint64_t seed = 0;
+    float dirX = 0.0f, dirY = 0.0f;  // unit vector from the map's middle toward the sea
+    float midX = 0.0f, midY = 0.0f;
+    float shoreAt = 0.0f;  // metres from the middle, along dir, to the mean shoreline
+    float waterTable = 0.0f;
+    // Shape, metres (TerrainRules "coast").
+    float bayM = 0.0f, baySpanM = 1.0f, coveM = 0.0f, coveSpanM = 1.0f;
+    float beachMinM = 0.0f, beachMaxM = 0.0f, beachTopM = 0.0f, foreshoreGrade = 0.06f, backM = 1.0f, backGrade = 0.0f;
+    float duneM = 0.0f, duneWidthM = 1.0f, duneSpanM = 1.0f;
+    float wrackM = 0.0f;
+    float lagoonMinM = 0.0f, lagoonMaxM = 0.0f, lagoonDepthMinM = 0.0f, lagoonDepthMaxM = 0.0f;
+    float reefMinM = 0.0f, reefMaxM = 0.0f, reefDepthM = 0.0f, reefPassSpanM = 1.0f, reefPassShare = 0.0f;
+    float foreGrade = 0.0f, seaDepthM = 0.0f, rockyShare = 0.0f, rockySpanM = 1.0f, widthSpanM = 1.0f;
+
+    struct Here {
+        float s = 0.0f;  // metres seaward of the shoreline (negative inland)
+        float beachW = 0.0f, lagoonW = 0.0f, reefW = 0.0f, lagoonDepth = 0.0f, dune = 0.0f;
+        bool reef = false;   // a reef crest here (false in a pass)
+        bool rocky = false;  // a rocky stretch of shore: narrow beach, rocks
+        float reefAmt = 0.0f, rockyAmt = 0.0f;  // 0..1, fading in and out along the shore
+        CoastZone zone = CoastZone::Inland;
+    };
+    Here at(float x, float y) const;
+    // The ground at a point with the coast laid on, given the land's own ground there.
+    float ground(const Here& h, float land) const;
+};
+// A map's coast from the rules' shape, the way to the sea (degrees, NaN for none) and the share of the map under sea.
+COLONY_API MapCoast mapCoastFor(const MapCoast& shape, float deg, float share, float keepMiddleM, int width, int height, uint64_t seed,
+                                 bool reefs = true, float coolShelfShare = 0.3f);
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
@@ -93,6 +161,7 @@ struct MapGenLand {
     float ground = 0.0f;  // metres, as Map::groundHeight
     float rise = 0.0f;    // metres of hill over the plain
     float rock = 0.0f;    // 0..1: bare rock (1 where the map would have a Rock cell), smoothed over a metre of rise
+    float mountainM = 0.0f;  // metres a mountain range's rock stands over `ground` (0 off the ranges)
     float waterTable = 0.0f;
     Terrain terrain = Terrain::Soil;
 };
@@ -113,8 +182,13 @@ private:
     float farHillAt_ = 0.0f;
     float farLakeAt_ = 0.0f;
     float farRockAt_ = 0.0f;
+    float mountains_ = 0.0f;
+    float mtnAtMap_ = 0.0f;
+    float farMtnAt_ = 0.0f;
+    float mtnAngle_ = 0.0f;
     float width_ = 0.0f;
     float height_ = 0.0f;
+    MapCoast coast_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -140,6 +214,13 @@ public:
     // Side of an upper-level storage chunk, in cells; the same as a region block.
     static constexpr int kUpperChunk = 16;
 
+    uint64_t seed() const { return seed_; }
+    uint8_t runoff(CellPos c) const {
+        return runoff_.empty() || !onGround(c) ? 0 : runoff_[static_cast<size_t>(index(c))];
+    }
+    // One timestamp per 16 m ground block. Independent readers can catch up without consuming events.
+    uint64_t terrainRevision() const { return terrainRevision_; }
+    const std::vector<uint64_t>& terrainBlocks() const { return terrainBlocks_; }
     int width() const { return width_; }
     int height() const { return height_; }
     int levels() const { return kLevels; }
@@ -498,6 +579,8 @@ public:
     // The generator's country, to sample past the edge (MapGenField). Invalid for maps under 192 m (the old generator).
     // Works out this map's hill, lake and rock thresholds again from the seed: a pass over the map (tens of ms).
     MapGenField genField() const;
+    // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
+    const MapCoast& coast() const { return coast_; }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -521,6 +604,21 @@ public:
     const std::vector<int>& hollowRoofCells() const { return hollow_; }
     // Goes up whenever rock is mined out under a thick roof or a thick roof is cleared.
     uint64_t rockChanges() const { return rockChanges_; }
+
+    // How far the rock of a cell stands over its ground, in metres (docs/design/mountains.md): a lone rock cell or a
+    // hilltop's is a 4 m block (kRockBlockM); a mountain's rises with the range, to 100 m and more, sometimes straight
+    // up from the plain as a cliff. A mined-out cell keeps its number: the mountain still stands over the tunnel
+    // (whose own ceiling is kRockBlockM up). Any ground cell.
+    static constexpr float kRockBlockM = 4.0f;
+    float rockHeight(CellPos c) const {
+        return rockHeight_.empty() || c.level != 0 ? kRockBlockM : rockHeight_[static_cast<size_t>(index(c))];
+    }
+    // Sets it by hand (tests and test scenes); at least kRockBlockM.
+    void setRockHeight(CellPos c, float metres);
+    // The waterfalls generation made (docs/design/mountains.md).
+    const std::vector<Waterfall>& waterfalls() const { return waterfalls_; }
+    // Share of the map under mountain ranges, as made (MapSettings::mountains).
+    float mountainShare() const { return mountains_; }
 
     // Regions and reachability groups of the walkable cells (docs/design/regions.md).
     Regions& regions();
@@ -566,10 +664,18 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
-    void generate();
-    void generateFlatLand();
+    void generate(const TerrainRules* rules);
+    std::vector<float> generateFlatLand();
+    void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
+    void noteTerrain(CellPos c);
+    std::vector<uint8_t> runoff_;
+    std::vector<uint64_t> terrainBlocks_;
+    uint64_t terrainRevision_ = 0;
     void carveRivers();
     void addWetlands();
+    void shapeCoast();
+    void raiseMountains();
+    void addWaterfalls();
 
     int width_;
     int height_;
@@ -634,7 +740,12 @@ private:
     float river_;
     float marsh_;
     float hills_;
+    float mountains_;
+    std::vector<float> rockHeight_;  // per ground cell, metres of rock over the ground; empty when all are kRockBlockM
+    std::vector<float> mountainDepth_;  // generation only (emptied after): 0..1 how far into a range, -1 off them
+    std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
+    MapCoast coast_;
 };
 
 }  // namespace colony

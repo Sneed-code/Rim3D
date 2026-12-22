@@ -166,6 +166,7 @@
   {"defName": "Weather_Thunder", "label": "thunder", "loop": false, "volume": 1.0, "range": 0, "priority": 1, "tone": {"wave": "noise", "hz": 50, "seconds": 1.5}},
   {"defName": "Amb_Tropical_Day", "label": "rainforest by day (insects, distant calls)", "loop": true, "volume": 0.35, "range": 0, "priority": 3, "tone": {"wave": "noise", "hz": 3000, "seconds": 1.0}},
   {"defName": "Amb_Tropical_Night", "label": "rainforest by night (frogs, crickets)", "loop": true, "volume": 0.35, "range": 0, "priority": 3, "tone": {"wave": "noise", "hz": 2500, "seconds": 1.0}},
+  {"defName": "Amb_Waterfall", "label": "a waterfall pouring into its pool (docs/design/mountains.md)", "loop": true, "volume": 0.6, "range": 140, "near": 12, "priority": 3, "tone": {"wave": "noise", "hz": 1200, "seconds": 2.0}},
   {"defName": "Amb_Birds_Tropical", "label": "tropical birdsong (short bursts at dawn, dusk and before rain)", "loop": false, "volume": 0.5, "range": 120, "near": 15, "priority": 3, "tone": {"wave": "sine", "hz": 2600, "seconds": 0.15}},
   {"defName": "Amb_Cicadas", "label": "cicadas in the canopy, by day", "loop": true, "volume": 0.3, "range": 0, "priority": 3, "tone": {"wave": "noise", "hz": 4000, "seconds": 2.0}},
   {"defName": "Amb_NightInsects", "label": "katydids and crickets, by night", "loop": true, "volume": 0.3, "range": 0, "priority": 3, "tone": {"wave": "noise", "hz": 4500, "seconds": 2.0}},

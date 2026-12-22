@@ -1,0 +1,1107 @@
+{
+  "note": "Wiring manifest for all 67 standalone (and 8 shore, indices 90..97, coast.props) terrain dressing prop kinds (kit.names indices 23..89 in data/defs/Rules/TerrainRules.json). Existing project meshes keep their real Unreal paths; new CC0 Poly Haven photo-scans resolve to /Game/Rim3D/Generated/TerrainProps/<Kind>/SM_<Kind>.",
+  "props": [
+    {
+      "kind": "rock_moss_set_02_rock08",
+      "index": 23,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.206,
+        0.984,
+        0.529
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock08"
+    },
+    {
+      "kind": "boulder_01",
+      "index": 24,
+      "group": "lichen_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:boulder_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/boulder_01/boulder_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.272,
+        1.83,
+        1.004
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/boulder_01/boulder_01/StaticMeshes/boulder_01"
+    },
+    {
+      "kind": "SM_BostonFern_01",
+      "index": 25,
+      "group": "fern",
+      "source": "existing:game/Content/Megascans/3D_Plants/BostonFern",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.55,
+        0.55,
+        0.38
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01"
+    },
+    {
+      "kind": "SM_SilverLadyFern_01",
+      "index": 26,
+      "group": "fern",
+      "source": "existing:game/Content/Megascans/3D_Plants/SilverLadyFern",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.5,
+        0.5,
+        0.34
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_01"
+    },
+    {
+      "kind": "SM_CustomMoss_01",
+      "index": 27,
+      "group": "moss_mound",
+      "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.48,
+        0.44,
+        0.12
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_01"
+    },
+    {
+      "kind": "Scree_Stone_A",
+      "index": 28,
+      "group": "scree_stone",
+      "source": "polyhaven:rock_09",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_09/rock_09_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.145,
+        0.074,
+        0.033
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_A/SM_Scree_Stone_A"
+    },
+    {
+      "kind": "Scree_Stone_B",
+      "index": 29,
+      "group": "scree_stone",
+      "source": "polyhaven:stone_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/stone_01/stone_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.147,
+        0.089,
+        0.072
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_B/SM_Scree_Stone_B"
+    },
+    {
+      "kind": "Ridge_Rock_A",
+      "index": 30,
+      "group": "ridge_rock",
+      "source": "polyhaven:rock_07",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_07/rock_07_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.32,
+        0.169,
+        0.144
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Ridge_Rock_A/SM_Ridge_Rock_A"
+    },
+    {
+      "kind": "Tree_Root_A",
+      "index": 31,
+      "group": "tree_root",
+      "source": "polyhaven:single_root",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/single_root/single_root_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.555,
+        1.836,
+        0.178
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_A/SM_Tree_Root_A"
+    },
+    {
+      "kind": "Fallen_Log_A",
+      "index": 32,
+      "group": "fallen_log",
+      "source": "polyhaven:dead_tree_trunk",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dead_tree_trunk/dead_tree_trunk_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        3.051,
+        0.278,
+        0.29
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Log_A/SM_Fallen_Log_A"
+    },
+    {
+      "kind": "Rock_Cluster_A",
+      "index": 33,
+      "group": "rock_cluster",
+      "source": "polyhaven:coast_rocks_05",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_rocks_05/coast_rocks_05_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.039,
+        3.748,
+        1.331
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Cluster_A/SM_Rock_Cluster_A"
+    },
+    {
+      "kind": "rock_moss_set_01_rock01",
+      "index": 34,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.238,
+        3.369,
+        1.473
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock01"
+    },
+    {
+      "kind": "rock_moss_set_01_rock02",
+      "index": 35,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.655,
+        3.264,
+        1.262
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock02"
+    },
+    {
+      "kind": "rock_moss_set_01_rock03",
+      "index": 36,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.109,
+        2.08,
+        1.1
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock03"
+    },
+    {
+      "kind": "rock_moss_set_01_rock04",
+      "index": 37,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.128,
+        1.965,
+        1.768
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock04"
+    },
+    {
+      "kind": "rock_moss_set_01_rock05",
+      "index": 38,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.817,
+        2.999,
+        1.205
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock05"
+    },
+    {
+      "kind": "rock_moss_set_01_rock06",
+      "index": 39,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_01)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_01/rock_moss_set_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.126,
+        2.757,
+        1.262
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_01/rock_moss_set_01/StaticMeshes/rock_moss_set_01_rock06"
+    },
+    {
+      "kind": "rock_moss_set_02_rock07",
+      "index": 40,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.493,
+        1.79,
+        1.097
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock07"
+    },
+    {
+      "kind": "rock_moss_set_02_rock09",
+      "index": 41,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.629,
+        1.011,
+        0.61
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock09"
+    },
+    {
+      "kind": "rock_moss_set_02_rock10",
+      "index": 42,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.203,
+        1.552,
+        0.768
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock10"
+    },
+    {
+      "kind": "rock_moss_set_02_rock11",
+      "index": 43,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.954,
+        1.529,
+        1.311
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock11"
+    },
+    {
+      "kind": "rock_moss_set_02_rock12",
+      "index": 44,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.58,
+        1.443,
+        0.736
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock12"
+    },
+    {
+      "kind": "rock_moss_set_02_rock13",
+      "index": 45,
+      "group": "mossy_boulder",
+      "source": "existing:assets/tree_art.json (polyhaven:rock_moss_set_02)",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_moss_set_02/rock_moss_set_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.091,
+        1.138,
+        1.256
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Trees/rock_moss_set_02/rock_moss_set_02/StaticMeshes/rock_moss_set_02_rock13"
+    },
+    {
+      "kind": "Boulder_Crag_A",
+      "index": 46,
+      "group": "lichen_boulder",
+      "source": "polyhaven:namaqualand_boulder_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_02/namaqualand_boulder_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.532,
+        1.234,
+        0.883
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Boulder_Crag_A/SM_Boulder_Crag_A"
+    },
+    {
+      "kind": "Boulder_Crag_B",
+      "index": 47,
+      "group": "lichen_boulder",
+      "source": "polyhaven:namaqualand_boulder_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_03/namaqualand_boulder_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.407,
+        3.065,
+        1.473
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Boulder_Crag_B/SM_Boulder_Crag_B"
+    },
+    {
+      "kind": "Boulder_Crag_C",
+      "index": 48,
+      "group": "lichen_boulder",
+      "source": "polyhaven:namaqualand_boulder_04",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_04/namaqualand_boulder_04_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.522,
+        2.496,
+        1.9
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Boulder_Crag_C/SM_Boulder_Crag_C"
+    },
+    {
+      "kind": "Boulder_Crag_D",
+      "index": 49,
+      "group": "lichen_boulder",
+      "source": "polyhaven:namaqualand_boulder_05",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.364,
+        0.748,
+        0.538
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Boulder_Crag_D/SM_Boulder_Crag_D"
+    },
+    {
+      "kind": "Boulder_Crag_E",
+      "index": 50,
+      "group": "lichen_boulder",
+      "source": "polyhaven:namaqualand_boulder_06",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulder_06/namaqualand_boulder_06_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.675,
+        1.212,
+        0.652
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Boulder_Crag_E/SM_Boulder_Crag_E"
+    },
+    {
+      "kind": "Rock_Cluster_B",
+      "index": 51,
+      "group": "rock_cluster",
+      "source": "polyhaven:rock_face_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_face_02/rock_face_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        2.711,
+        2.127,
+        2.472
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Cluster_B/SM_Rock_Cluster_B"
+    },
+    {
+      "kind": "Rock_Cluster_C",
+      "index": 52,
+      "group": "rock_cluster",
+      "source": "polyhaven:rock_face_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/rock_face_01/rock_face_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.954,
+        3.827,
+        3.564
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Rock_Cluster_C/SM_Rock_Cluster_C"
+    },
+    {
+      "kind": "Flat_Slab_A",
+      "index": 53,
+      "group": "flat_slab",
+      "source": "polyhaven:sand_rocks_small_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/sand_rocks_small_01/sand_rocks_small_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.627,
+        3.883,
+        0.535
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Flat_Slab_A/SM_Flat_Slab_A"
+    },
+    {
+      "kind": "Flat_Slab_B",
+      "index": 54,
+      "group": "flat_slab",
+      "source": "polyhaven:coast_land_rocks_04",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_04/coast_land_rocks_04_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        9.963,
+        11.501,
+        0.846
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Flat_Slab_B/SM_Flat_Slab_B"
+    },
+    {
+      "kind": "Flat_Slab_C",
+      "index": 55,
+      "group": "flat_slab",
+      "source": "polyhaven:namaqualand_boulders_01",
+      "submesh": "namaqualand_rocks_01_a",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_boulders_01/namaqualand_boulders_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.363,
+        0.551,
+        0.252
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Flat_Slab_C/SM_Flat_Slab_C"
+    },
+    {
+      "kind": "Scree_Stone_C",
+      "index": 56,
+      "group": "scree_stone",
+      "source": "polyhaven:moon_rock_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_03/moon_rock_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.112,
+        0.086,
+        0.058
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_C/SM_Scree_Stone_C"
+    },
+    {
+      "kind": "Scree_Stone_D",
+      "index": 57,
+      "group": "scree_stone",
+      "source": "polyhaven:moon_rock_04",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_04/moon_rock_04_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.12,
+        0.174,
+        0.054
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_D/SM_Scree_Stone_D"
+    },
+    {
+      "kind": "Scree_Stone_E",
+      "index": 58,
+      "group": "scree_stone",
+      "source": "polyhaven:moon_rock_05",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_05/moon_rock_05_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.072,
+        0.081,
+        0.073
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Stone_E/SM_Scree_Stone_E"
+    },
+    {
+      "kind": "Scree_Pile_A",
+      "index": 59,
+      "group": "scree_pile",
+      "source": "polyhaven:namaqualand_rocks_01",
+      "submesh": "namaqualand_rocks_02_a",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_rocks_01/namaqualand_rocks_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.227,
+        0.217,
+        0.152
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Pile_A/SM_Scree_Pile_A"
+    },
+    {
+      "kind": "Scree_Pile_B",
+      "index": 60,
+      "group": "scree_pile",
+      "source": "polyhaven:moon_rock_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_02/moon_rock_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.246,
+        0.251,
+        0.202
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Scree_Pile_B/SM_Scree_Pile_B"
+    },
+    {
+      "kind": "Pebble_Cluster_A",
+      "index": 61,
+      "group": "pebble_cluster",
+      "source": "polyhaven:moon_rock_06",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_06/moon_rock_06_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.086,
+        0.092,
+        0.055
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_A/SM_Pebble_Cluster_A"
+    },
+    {
+      "kind": "Pebble_Cluster_B",
+      "index": 62,
+      "group": "pebble_cluster",
+      "source": "polyhaven:moon_rock_07",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_07/moon_rock_07_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.097,
+        0.074,
+        0.06
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_B/SM_Pebble_Cluster_B"
+    },
+    {
+      "kind": "Pebble_Cluster_C",
+      "index": 63,
+      "group": "pebble_cluster",
+      "source": "polyhaven:namaqualand_stones_01",
+      "submesh": "namaqualand_stones_01_b",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/namaqualand_stones_01/namaqualand_stones_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.151,
+        0.081,
+        0.084
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_C/SM_Pebble_Cluster_C"
+    },
+    {
+      "kind": "Pebble_Cluster_D",
+      "index": 64,
+      "group": "pebble_cluster",
+      "source": "polyhaven:moon_rock_01",
+      "submesh": "moon_rock_01_LOD0",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moon_rock_01/moon_rock_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.212,
+        0.112,
+        0.075
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Pebble_Cluster_D/SM_Pebble_Cluster_D"
+    },
+    {
+      "kind": "Fallen_Log_B",
+      "index": 65,
+      "group": "fallen_log",
+      "source": "polyhaven:dead_tree_trunk_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dead_tree_trunk_02/dead_tree_trunk_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.051,
+        1.056,
+        1.055
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Log_B/SM_Fallen_Log_B"
+    },
+    {
+      "kind": "Tree_Stump_A",
+      "index": 66,
+      "group": "tree_stump",
+      "source": "polyhaven:tree_stump_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/tree_stump_01/tree_stump_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.426,
+        1.59,
+        0.573
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Stump_A/SM_Tree_Stump_A"
+    },
+    {
+      "kind": "Tree_Stump_B",
+      "index": 67,
+      "group": "tree_stump",
+      "source": "polyhaven:tree_stump_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/tree_stump_02/tree_stump_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.522,
+        1.393,
+        0.522
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Stump_B/SM_Tree_Stump_B"
+    },
+    {
+      "kind": "Tree_Root_B",
+      "index": 68,
+      "group": "tree_root",
+      "source": "polyhaven:pine_roots",
+      "submesh": "pine_roots_a",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/pine_roots/pine_roots_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        1.739,
+        0.826,
+        0.144
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_B/SM_Tree_Root_B"
+    },
+    {
+      "kind": "Tree_Root_C",
+      "index": 69,
+      "group": "tree_root",
+      "source": "polyhaven:root_cluster_02",
+      "submesh": "root_cluster_02_f",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/root_cluster_02/root_cluster_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.329,
+        1.25,
+        0.139
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Tree_Root_C/SM_Tree_Root_C"
+    },
+    {
+      "kind": "Fallen_Branch_A",
+      "index": 70,
+      "group": "fallen_branch",
+      "source": "polyhaven:dry_branches_medium_01",
+      "submesh": "dry_branches_medium_01_b",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dry_branches_medium_01/dry_branches_medium_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.151,
+        1.039,
+        0.142
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Branch_A/SM_Fallen_Branch_A"
+    },
+    {
+      "kind": "Fallen_Branch_B",
+      "index": 71,
+      "group": "fallen_branch",
+      "source": "polyhaven:bark_debris_01",
+      "submesh": "bark_debris_01_c",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/bark_debris_01/bark_debris_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.147,
+        0.572,
+        0.098
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Fallen_Branch_B/SM_Fallen_Branch_B"
+    },
+    {
+      "kind": "Dead_Tree_Snag_A",
+      "index": 72,
+      "group": "dead_tree",
+      "source": "polyhaven:dead_quiver_trunk",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dead_quiver_trunk/dead_quiver_trunk_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.306,
+        0.268,
+        1.994
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Dead_Tree_Snag_A/SM_Dead_Tree_Snag_A"
+    },
+    {
+      "kind": "Dead_Tree_Snag_B",
+      "index": 73,
+      "group": "dead_tree",
+      "source": "polyhaven:root_cluster_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/root_cluster_01/root_cluster_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.123,
+        2.683,
+        1.509
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Dead_Tree_Snag_B/SM_Dead_Tree_Snag_B"
+    },
+    {
+      "kind": "Driftwood_A",
+      "index": 74,
+      "group": "driftwood",
+      "source": "polyhaven:dead_quiver_branch_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dead_quiver_branch_01/dead_quiver_branch_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.255,
+        0.227,
+        0.439
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Driftwood_A/SM_Driftwood_A"
+    },
+    {
+      "kind": "Driftwood_B",
+      "index": 75,
+      "group": "driftwood",
+      "source": "polyhaven:dead_quiver_branch_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/dead_quiver_branch_02/dead_quiver_branch_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.287,
+        0.201,
+        0.526
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Driftwood_B/SM_Driftwood_B"
+    },
+    {
+      "kind": "SM_CustomMoss_02",
+      "index": 76,
+      "group": "moss_mound",
+      "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.46,
+        0.42,
+        0.11
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_02"
+    },
+    {
+      "kind": "SM_CustomMoss_03",
+      "index": 77,
+      "group": "moss_mound",
+      "source": "existing:game/Content/Megascans/3D_Plants/CustomMoss",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.52,
+        0.46,
+        0.13
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/CustomMoss/SM_CustomMoss_03"
+    },
+    {
+      "kind": "Moss_Mound_A",
+      "index": 78,
+      "group": "moss_mound",
+      "source": "polyhaven:moss_01",
+      "submesh": "moss_01_c_LOD0",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/moss_01/moss_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.018,
+        0.014,
+        0.028
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Moss_Mound_A/SM_Moss_Mound_A"
+    },
+    {
+      "kind": "SM_BostonFern_02",
+      "index": 79,
+      "group": "fern",
+      "source": "existing:game/Content/Megascans/3D_Plants/BostonFern",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.52,
+        0.52,
+        0.36
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_02"
+    },
+    {
+      "kind": "SM_SilverLadyFern_02",
+      "index": 80,
+      "group": "fern",
+      "source": "existing:game/Content/Megascans/3D_Plants/SilverLadyFern",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.48,
+        0.48,
+        0.33
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/SilverLadyFern/SM_SilverLadyFern_02"
+    },
+    {
+      "kind": "SM_Fern_01",
+      "index": 81,
+      "group": "fern",
+      "source": "existing:game/Content/Megascans/3D_Plants/Fern",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.54,
+        0.5,
+        0.36
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/Fern/SM_Fern_01"
+    },
+    {
+      "kind": "Fern_Clump_A",
+      "index": 82,
+      "group": "fern",
+      "source": "polyhaven:fern_02",
+      "submesh": "fern_02_a",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/fern_02/fern_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.552,
+        0.613,
+        0.287
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Fern_Clump_A/SM_Fern_Clump_A"
+    },
+    {
+      "kind": "SM_Taro_01",
+      "index": 83,
+      "group": "gully_plant",
+      "source": "existing:game/Content/Megascans/3D_Plants/Taro",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.58,
+        0.54,
+        0.42
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/Taro/SM_Taro_01"
+    },
+    {
+      "kind": "SM_JungleGinger_01",
+      "index": 84,
+      "group": "gully_plant",
+      "source": "existing:game/Content/Megascans/3D_Plants/JungleGinger",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.52,
+        0.48,
+        0.4
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/JungleGinger/SM_JungleGinger_01"
+    },
+    {
+      "kind": "SM_KikuyuGrass_01",
+      "index": 85,
+      "group": "grass_clump",
+      "source": "existing:game/Content/Megascans/3D_Plants/KikuyuGrass",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.44,
+        0.44,
+        0.14
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/KikuyuGrass/SM_KikuyuGrass_01"
+    },
+    {
+      "kind": "Grass_Clump_A",
+      "index": 86,
+      "group": "grass_clump",
+      "source": "polyhaven:grass_medium_02",
+      "submesh": "grass_medium_02_a",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/grass_medium_02/grass_medium_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.119,
+        0.12,
+        0.157
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Grass_Clump_A/SM_Grass_Clump_A"
+    },
+    {
+      "kind": "Grass_Clump_B",
+      "index": 87,
+      "group": "grass_clump",
+      "source": "polyhaven:grass_medium_01",
+      "submesh": "grass_medium_01_small_a_LOD0",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/grass_medium_01/grass_medium_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.185,
+        0.162,
+        0.14
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Grass_Clump_B/SM_Grass_Clump_B"
+    },
+    {
+      "kind": "SM_GroundCover_01",
+      "index": 88,
+      "group": "ground_cover",
+      "source": "existing:game/Content/Megascans/3D_Plants/GroundCover",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.46,
+        0.44,
+        0.12
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/GroundCover/SM_GroundCover_01"
+    },
+    {
+      "kind": "SM_DeadLeaves_01",
+      "index": 89,
+      "group": "ground_cover",
+      "source": "existing:game/Content/Megascans/3D_Plants/DeadLeaves",
+      "downloadUrl": "local://ElectricDreamsEnv",
+      "licence": "Epic sample",
+      "sizeM": [
+        0.42,
+        0.4,
+        0.06
+      ],
+      "meshPath": "/Game/Megascans/3D_Plants/DeadLeaves/SM_DeadLeaves_01"
+    },
+    {
+      "kind": "Coast_Rocks_03",
+      "index": 90,
+      "group": "sea_rock",
+      "source": "polyhaven:coast_rocks_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_rocks_03/coast_rocks_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        21.121,
+        28.27,
+        3.198
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Rocks_03/SM_Coast_Rocks_03"
+    },
+    {
+      "kind": "Coast_Rocks_05",
+      "index": 91,
+      "group": "sea_rock",
+      "source": "polyhaven:coast_rocks_05",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_rocks_05/coast_rocks_05_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.039,
+        3.748,
+        1.331
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Rocks_05/SM_Coast_Rocks_05"
+    },
+    {
+      "kind": "Coast_Shelf_A",
+      "index": 92,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_02/coast_land_rocks_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.889,
+        10.454,
+        1.398
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_A/SM_Coast_Shelf_A"
+    },
+    {
+      "kind": "Coast_Shelf_B",
+      "index": 93,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_03",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_03/coast_land_rocks_03_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        8.975,
+        5.63,
+        1.528
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_B/SM_Coast_Shelf_B"
+    },
+    {
+      "kind": "Coast_Shelf_C",
+      "index": 94,
+      "group": "shore_shelf",
+      "source": "polyhaven:coast_land_rocks_04",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/coast_land_rocks_04/coast_land_rocks_04_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        9.963,
+        11.501,
+        0.846
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Coast_Shelf_C/SM_Coast_Shelf_C"
+    },
+    {
+      "kind": "Sand_Rocks_A",
+      "index": 95,
+      "group": "shore_shelf",
+      "source": "polyhaven:sand_rocks_small_01",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/sand_rocks_small_01/sand_rocks_small_01_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        4.627,
+        3.883,
+        0.535
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Sand_Rocks_A/SM_Sand_Rocks_A"
+    },
+    {
+      "kind": "Lambis_Shell",
+      "index": 96,
+      "group": "shell",
+      "source": "polyhaven:lambis_shell",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/lambis_shell/lambis_shell_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.139,
+        0.075,
+        0.047
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Lambis_Shell/SM_Lambis_Shell"
+    },
+    {
+      "kind": "Washed_Crate",
+      "index": 97,
+      "group": "flotsam",
+      "source": "polyhaven:wooden_crate_02",
+      "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/wooden_crate_02/wooden_crate_02_2k.gltf",
+      "licence": "CC0",
+      "sizeM": [
+        0.529,
+        1.166,
+        0.464
+      ],
+      "meshPath": "/Game/Rim3D/Generated/Buildings/Washed_Crate/SM_Washed_Crate"
+    },
+    {
+      "kind": "CliffPlant_Tree_A",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 9.5,
+      "meshPath": "/Game/Rim3D/Generated/Trees/island_tree_01/island_tree_01/StaticMeshes/island_tree_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Tree_B",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 9.5,
+      "meshPath": "/Game/Rim3D/Generated/Trees/tree_small_02/tree_small_02/StaticMeshes/tree_small_02",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_A",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 1.2,
+      "meshPath": "/Game/Megascans/3D_Plants/JungleGinger/SM_JungleGinger_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_B",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 1.2,
+      "meshPath": "/Game/Megascans/3D_Plants/BirdOfParadise/SM_BirdOfParadise_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    },
+    {
+      "kind": "CliffPlant_Shrub_C",
+      "group": "cliff plants",
+      "source": "already in the project (tree_art.json, Megascans plants)",
+      "heightM": 0.7,
+      "meshPath": "/Game/Megascans/3D_Plants/BostonFern/SM_BostonFern_01",
+      "note": "Grows on the scanned cliffs (data/defs/Rules/CliffScans.json plants.kinds); its kind number follows the scans."
+    }
+  ]
+}
