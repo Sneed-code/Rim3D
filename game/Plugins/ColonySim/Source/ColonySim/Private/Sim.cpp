@@ -869,6 +869,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setFieldCare(fieldCare_.get());
     narrator_ = std::make_unique<NarratorSystem>(*raids_, *defs_, time_, settings.seed);
     narrator_->setEventLog(&events_);
+    narrator_->setBiome(biome_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
     narrator_->setWorker("ResourcePodCrash", [this](IncidentFiring& f) {
         // Lands near the colony: the middle of the player's colonists, else of the map.

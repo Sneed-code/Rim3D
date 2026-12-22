@@ -79,6 +79,10 @@ SoakWatch::SoakWatch(std::shared_ptr<const DefDatabase> defs, int reloadHours, s
     if (const char* fine = std::getenv("SOAK_FINE_FROM")) {
         fineFrom_ = std::atoll(fine);
     }
+    // SOAK_KEEP_AT: a game second to write a save at, to play on from by hand.
+    if (const char* keep = std::getenv("SOAK_KEEP_AT")) {
+        keepAt_ = std::atoll(keep);
+    }
 }
 
 SoakWatch::~SoakWatch() = default;
@@ -114,6 +118,10 @@ void SoakWatch::afterStep(Sim& sim) {
     }
     events(sim);
     const int64_t now = sim.time().seconds;
+    if (now == keepAt_ && !dumpBase_.empty()) {
+        std::string error;
+        writeSaveFile(dumpBase_ + ".kept.save", saveSim(sim), error);
+    }
     if (now % 60 == 0) {
         minute(sim);
     }
