@@ -323,6 +323,10 @@ public:
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // Cells nobody runs to for shelter, whatever roof they have (SiteSystem::unsafe).
     void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
+    // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
+    // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
+    bool dangerNear(float x, float y, float radius);
+    void forgetDangers() { dangersKnown_ = false; }
     // Riding (riding.md): puts some of a new assault's raiders on mounts (raiders, faction, points, squad), and takes what a
     // raider rides off the map with it.
     void setMounts(std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts) { mounts_ = std::move(mounts); }
@@ -507,6 +511,8 @@ private:
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;
+    std::vector<std::pair<float, float>> dangers_;  // cache: shelterDangers this step
+    bool dangersKnown_ = false;
     std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;
     std::function<void(Entity)> leaves_;
     std::function<bool(Entity, CellPos)> tooHot_;
