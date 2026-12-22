@@ -503,6 +503,37 @@ class ArtCache(unittest.TestCase):
         self.assertEqual((self.root / "out" / "hair" / "groom.abc").read_text(encoding="utf-8"), "strands")
         self.assertEqual(stamps["hair"]["done"], "hair-v1")
 
+    def test_two_steps_share_a_folder(self):
+        # garments-fit and stumps-fit both write into <Base>/Garments: each caches only its own files, a seeded entry
+        # never carries the other's, an old entry that does is not copied back over them, and they still run side by side.
+        g = self.root / "out" / "Garments"
+        for rel, text in (("shirt/shirt.fbx", "shirt"), ("Stump_Arm/Stump_Arm.fbx", "stump")):
+            (g / rel).parent.mkdir(parents=True, exist_ok=True)
+            (g / rel).write_text(text, encoding="utf-8")
+        run = [{"python": ["fit.py"]}]
+        garments = {"name": "garments", "cacheDirs": ["out/Garments"], "cacheSkip": ["out/*/Stump_*"], "run": run}
+        stumps = {"name": "stumps", "cacheDirs": ["out/Garments/Stump_*"], "run": run}
+        bodies = {"name": "bodies", "cacheDirs": ["out"], "cacheSkip": ["out/Garments/*"], "run": run}
+        self.assertEqual(sorted(update.cache_listing(garments, self.root)), ["out/Garments/shirt/shirt.fbx"])
+        self.assertEqual(sorted(update.cache_listing(stumps, self.root)), ["out/Garments/Stump_Arm/Stump_Arm.fbx"])
+        self.assertEqual(update.cache_listing(bodies, self.root), {})
+        self.assertEqual(update.step_deps([bodies, garments, stumps]), {"bodies": set(), "garments": set(), "stumps": set()})
+        update.cache_store(garments, "k", {}, self.root, self.cache)
+        update.cache_store(stumps, "k", {}, self.root, self.cache)
+        (g / "Stump_Arm" / "Stump_Arm.fbx").write_text("new stump", encoding="utf-8")
+        (g / "shirt" / "shirt.fbx").write_text("new shirt", encoding="utf-8")
+        self.assertTrue(update.cache_restore(garments, "k", self.root, self.cache))
+        self.assertEqual((g / "shirt" / "shirt.fbx").read_text(encoding="utf-8"), "shirt")
+        self.assertEqual((g / "Stump_Arm" / "Stump_Arm.fbx").read_text(encoding="utf-8"), "new stump")
+        # an entry stored before cacheSkip existed (it holds the stump too): the stump is not copied back
+        update.cache_store(dict(garments, cacheSkip=[]), "old", {}, self.root, self.cache)
+        (g / "Stump_Arm" / "Stump_Arm.fbx").write_text("newest stump", encoding="utf-8")
+        self.assertTrue(update.cache_restore(garments, "old", self.root, self.cache))
+        self.assertEqual((g / "Stump_Arm" / "Stump_Arm.fbx").read_text(encoding="utf-8"), "newest stump")
+        # an entry with nothing under one of the step's folders is partial: the step runs instead
+        self.assertFalse(update.cache_restore(dict(garments, cacheDirs=["out/Garments", "out/Other"]), "k", self.root,
+                                              self.cache))
+
     def test_key_follows_the_steps_before(self):
         steps = [{"name": "bodies", "run": [{"python": ["b.py"]}]},
                  {"name": "hair", "after": ["bodies"], "raw": ["out/bodies"], "run": [{"python": ["h.py"]}]}]

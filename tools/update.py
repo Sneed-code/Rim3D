@@ -25,6 +25,7 @@ free, then holds update.lock, which keeps the build lane waiting until the updat
 import argparse
 import atexit
 import ctypes
+import fnmatch
 import hashlib
 import json
 import os
@@ -125,6 +126,9 @@ STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
 # steps it builds on, in ART_CACHE (shared by the game folder and the PC queue's warm test copy). When the same key
 # comes up again (the warm copy testing a PR, then the game update after the merge), the files are copied back instead
 # of running Blender again. RIM3D_ARTCACHE=off turns it off. The newest ART_CACHE_KEEP keys of each step are kept.
+# A cacheDirs entry may be a glob (stumps-fit: .../Garments/Stump_*), and "cacheSkip" globs leave out files another
+# step writes into the same folder (garments-fit skips the stumps), so two steps can share a folder and still run side
+# by side without one's cache holding the other's files.
 ART_CACHE = Path(os.environ.get("RIM3D_ARTCACHE") or (ROOT.parent / "Rim3D-artcache"))
 ART_CACHE_KEEP = 2
 
@@ -810,6 +814,13 @@ def step_ram_gb(step):
     return max(STEP_RAM_GB[k] for k in kinds)
 
 
+def _cache_skipped(step, path):
+    """True if the step's cacheSkip globs leave this path (and everything under it) out of its cache."""
+    p = expand(path).replace("\\", "/").rstrip("/")
+    return any(fnmatch.fnmatchcase(q, expand(g).replace("\\", "/")) for g in step.get("cacheSkip", [])
+               for q in (p, p + "/-"))
+
+
 def _paths_overlap(a_list, b_list):
     def norm(p):
         return expand(p).replace("\\", "/").rstrip("/").lower()
@@ -829,8 +840,11 @@ def step_deps(steps):
     for i, step in enumerate(steps):
         need = set(step.get("after", [])) | set(step.get("coveredBy", [])) | set(step.get("waitsFor", []))
         for earlier in steps[:i]:
-            if _paths_overlap(step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", []),
-                              earlier.get("makes", []) + earlier.get("cacheDirs", [])):
+            # (a folder one of the two leaves out of its cache with cacheSkip is the other's alone)
+            mine = [p for p in step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", [])
+                    if not _cache_skipped(earlier, p)]
+            theirs = [p for p in earlier.get("makes", []) + earlier.get("cacheDirs", []) if not _cache_skipped(step, p)]
+            if _paths_overlap(mine, theirs):
                 need.add(earlier["name"])
         if uses_unreal(step):
             if last_unreal:
@@ -906,20 +920,26 @@ def cache_listing(step, root=None):
     """{relative path: (size, mtime_ns)} of every file under the step's cacheDirs."""
     root = Path(root or ROOT)
     out = {}
+    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
     for rel in step.get("cacheDirs", []):
-        base = root / expand(rel)
-        if base.is_file():
-            st = base.stat()
-            out[base.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
-            continue
-        for dirpath, _, files in os.walk(base):
-            for f in files:
-                fp = Path(dirpath) / f
-                try:
-                    st = fp.stat()
-                except OSError:
-                    continue
-                out[fp.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+        pattern = expand(rel).replace("\\", "/")
+        bases = sorted(root.glob(pattern)) if any(c in pattern for c in "*?[") else [root / pattern]
+        for base in bases:
+            if base.is_file():
+                walked = [(str(base.parent), [], [base.name])]
+            else:
+                walked = os.walk(base)
+            for dirpath, _, files in walked:
+                for f in files:
+                    fp = Path(dirpath) / f
+                    rp = fp.relative_to(root).as_posix()
+                    if any(fnmatch.fnmatchcase(rp, g) for g in skip):
+                        continue
+                    try:
+                        st = fp.stat()
+                    except OSError:
+                        continue
+                    out[rp] = (st.st_size, st.st_mtime_ns)
     return out
 
 
@@ -962,7 +982,9 @@ def cache_relocate(path, root):
 
 
 def cache_restore(step, key, root=None, cache=None):
-    """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
+    """Copies a cached output back. True if there was one, it has files under every cacheDirs entry, and every 'makes'
+    exists afterwards. Files the step's cacheSkip leaves out are not copied (an entry stored before the skip was added
+    may hold another step's files: copied back they could overwrite that step's newer ones)."""
     root = Path(root or ROOT)
     import shutil
     entry = Path(cache or ART_CACHE) / step["name"] / key
@@ -970,6 +992,12 @@ def cache_restore(step, key, root=None, cache=None):
         files = json.loads((entry / "manifest.json").read_text(encoding="utf-8"))["files"]
     except (OSError, ValueError, KeyError):
         return False
+    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
+    files = [f for f in files if not any(fnmatch.fnmatchcase(f, g) for g in skip)]
+    for rel in step.get("cacheDirs", []):
+        pattern = expand(rel).replace("\\", "/").rstrip("/")
+        if not any(fnmatch.fnmatchcase(f, pattern) or fnmatch.fnmatchcase(f, pattern + "/*") for f in files):
+            return False  # a partial entry: run the step instead
     try:
         for rel in files:
             dst = root / rel
