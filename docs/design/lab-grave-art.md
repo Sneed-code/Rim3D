@@ -43,3 +43,20 @@ Far versions: Nanite for solid models; the ones with glass get three thinner ver
 
 All free for any use, no credit needed: ambientCG scans (CC0), MakeHuman base body (CC0, only as the shape under the sheets),
 Poly Haven skies (CC0, previews only).
+
+## No safety colours (sneed)
+
+The growth vat's yellow and black stripes are painted over with its own worn steel (`tools/lab_grave/unstripe.py`; colour, bumps and
+shine sheets only, the shape is untouched). The new file is in the project files, `qkc8rh/models/GrowthVat/GrowthVat.glb`, and
+**replaces** `Rim3D_Codex\GrowthVat\GrowthVat.glb` on the PC. The model brief `tools/codex_assets/_common.md` no longer allows stripes.
+
+Still striped, files only on the PC (off on 12-22), so not repainted:
+
+- Seen in their pictures: MultiAnalyzer, BiosculpterPod (step), NeuralSupercharger, MechGestator, SubcoreEncoder.
+- Not seen, no picture in the cloud, brief asked for stripes: HoldingPlatform, ToxifierGenerator.
+- Not seen, no picture in the cloud: MechRecharger, GeneAssembler, GeneExtractor, SubcoreSoftscanner, SubcoreRipscanner, MechBooster,
+  GeneBank, CryptosleepCasket, SerumCentrifuge, OxygenPump, OrbitalScanner, BandNode, WastepackAtomizer, SleepAccelerator, VacBarrier,
+  ShipLandingBeacon, Autobong.
+- Clean in their pictures: DrugLab, SimpleResearchBench, HiTechResearchBench.
+
+To do one: fetch its GLB, measure the striped patches on its colour sheet, add a line to PATCHES in `unstripe.py`, run it, look at it.
