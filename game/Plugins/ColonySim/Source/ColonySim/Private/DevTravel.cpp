@@ -61,6 +61,7 @@ void Sim::shareDevOptions() {
     animals_->setPeace(dev_.peace);
     narrator_->setPeace(dev_.peace);
     trade_->setPeace(dev_.peace);
+    allies_->setPeace(dev_.peace);
 }
 
 void Sim::setDevOptions(bool safe, bool peace) {

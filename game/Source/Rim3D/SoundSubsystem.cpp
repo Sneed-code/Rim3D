@@ -2532,7 +2532,7 @@ void USoundSubsystem::UpdateMusic(const colony::Snapshot& Snap, float Delta)
 			{
 				continue;
 			}
-			const bool bHostile = View.faction != 1 && View.faction != 100 && !View.visitor && !View.prisoner && View.squad != 0;
+			const bool bHostile = View.faction != 1 && View.faction != 100 && !View.ally && !View.visitor && !View.prisoner && View.squad != 0;
 			if (bHostile)
 			{
 				Danger = FMath::Max(Danger, 1);

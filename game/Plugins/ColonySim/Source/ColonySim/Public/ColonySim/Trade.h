@@ -279,6 +279,8 @@ public:
     // ---- Trade ----
     // How many silver the colony has: the silver lying on the map.
     int silverOnMap() const;
+    // The colony pays `count` silver for something that isn't goods (hired fighters, Allies.h). False if it hasn't got it.
+    bool paySilver(int count, std::string& error);
     // How many of a thing the colony has to sell: the stacks lying on the map.
     int colonyHas(const std::string& thing) const;
     // The share a negotiator's skill and talents take off what the colony pays and add to what it gets (a pawn without a

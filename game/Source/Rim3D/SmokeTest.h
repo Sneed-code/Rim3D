@@ -146,6 +146,7 @@ private:
 	void BuildOutlandPhases();      // SmokeTestOutland.cpp
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
+	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp

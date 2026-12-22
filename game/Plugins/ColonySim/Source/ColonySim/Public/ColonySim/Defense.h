@@ -96,6 +96,8 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
+    // The colony's allies (Fighters.h): their pawns count as the colony's own here.
+    void setAllies(std::function<bool(FactionId)> allied) { allied_ = std::move(allied); }
     // Ammunition: a turret whose def has a `fuel` block with `perUse` uses that much of it for every shot, and fires only
     // while it has it (colonists refuel it like any building, docs/design/fuel.md). Null: turrets never run dry.
     void setFuel(FuelSystem* fuel) { fuel_ = fuel; }
@@ -177,6 +179,7 @@ private:
     const GameTime& time_;
     DefenseNumbers numbers_;
     std::unique_ptr<DefenseModel> model_;
+    std::function<bool(FactionId)> allied_;
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     std::function<void(Entity)> beforeDestroy_;

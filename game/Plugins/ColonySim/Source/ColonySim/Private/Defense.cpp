@@ -179,7 +179,7 @@ bool DefenseSystem::isTrap(DefId def) const { return model_->trap(def) != nullpt
 FactionId DefenseSystem::factionOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Faction* f = reg.valid(pawn) ? reg.try_get<Faction>(pawn) : nullptr;
-    return f != nullptr ? f->id : kPlayerFaction;
+    return f != nullptr && !(allied_ && allied_(f->id)) ? f->id : kPlayerFaction;
 }
 
 void DefenseSystem::collectPawns() {

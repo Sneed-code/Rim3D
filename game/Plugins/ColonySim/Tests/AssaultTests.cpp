@@ -369,7 +369,7 @@ TEST_CASE("Assault: an allied faction's military aid fights on the colony's side
     const float goodwill = colony.trade().goodwill(ally);
     const AssaultRules rules = AssaultRules::read(colony.defs());
     CHECK(map->assaultCommand("allies", ally, why));
-    CHECK(colony.trade().goodwill(ally) == doctest::Approx(goodwill - rules.allyGoodwillCost));
+    CHECK(colony.trade().goodwill(ally) == doctest::Approx(goodwill - map->allies().rules().goodwillCost));
     CHECK(!map->assaultCommand("allies", ally, why));  // once each
     const auto aid = std::find_if(map->assault().coming.begin(), map->assault().coming.end(), [](const AssaultArrival& c) { return c.ally; });
     ASSAULT_REQUIRE(aid != map->assault().coming.end());

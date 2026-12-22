@@ -145,6 +145,7 @@ struct Options {
     std::string raidStrategy = "Assault";  // --raid-strategy NAME: Assault, Sappers, DropPods, Thieves, Kidnappers, Siege or Auto (F12, sieges.md)
     int battle = 0;      // --battle N: big battles of N a side, one per seed (docs/design/big-battles.md)
     int battleSeeds = 1;  // --seeds N: how many of them, from --seed on
+    int battleAllies = 0;  // --allies N: friends that come to help the first side
     bool battleCommanded = false;  // --commanded: the first side is the player's, under one squad order
     int battleCommanders = 3;  // --commander off|first|second|both: whose raid (or army) has a commander (docs/design/commander.md)
     std::string battleStyle;   // --style NAME: how the first side's commander fights, with --commanded
@@ -242,6 +243,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.battleSeeds = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--commanded") == 0) {
             out.battleCommanded = true;
+        } else if (std::strcmp(arg, "--allies") == 0 && hasValue) {
+            out.battleAllies = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--commander") == 0 && hasValue) {
             const std::string who = argv[++i];
             out.battleCommanders = who == "off" ? 0 : who == "first" ? 1 : who == "second" ? 2 : 3;
@@ -300,7 +303,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -771,7 +774,7 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "--battle needs the game's defs\n");
             return 2;
         }
-        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleCommanders, options.battleStyle, options.battleOrders, options.battleSteps, options.budget, defs);
+        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleAllies, options.battleCommanders, options.battleStyle, options.battleOrders, options.battleSteps, options.budget, defs);
     }
     if (options.perf) {
         if (!defs) {

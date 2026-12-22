@@ -123,7 +123,7 @@ void UColonyHudSubsystem::DrawLessons(USimSubsystem& Bridge, float Scale)
 		}
 		Context.bTameAnimal = Context.bTameAnimal || (bAnimal && View.faction == 1);
 		Context.bPrisoner = Context.bPrisoner || View.prisoner;
-		Context.bStrangers = Context.bStrangers || (!bAnimal && View.faction != 1 && View.faction != 100 && !View.visitor && !View.prisoner && !View.downed);
+		Context.bStrangers = Context.bStrangers || (!bAnimal && View.faction != 1 && View.faction != 100 && !View.ally && !View.visitor && !View.prisoner && !View.downed);
 	}
 	Context.bVisitors = !Snapshot.visits.empty();
 	Context.bCold = Snapshot.outdoorTemperature < 0.0f;

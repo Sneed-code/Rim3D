@@ -818,7 +818,8 @@ bool FighterSystem::sprinting(Entity pawn) const {
         return false;
     }
     if (f->mode == FightMode::Flee || f->mode == FightMode::Shelter) {
-        return !f->known.empty() || f->mode == FightMode::Flee;  // running from enemies it knows of, or routed
+        // Running from enemies it knows of, or routed; an ally going home when all is over just walks.
+        return !f->known.empty() || (f->mode == FightMode::Flee && (factionOf(pawn) == kPlayerFaction || !alliedWithPlayer(factionOf(pawn))));
     }
     if (f->mode != FightMode::Fight) {
         return false;

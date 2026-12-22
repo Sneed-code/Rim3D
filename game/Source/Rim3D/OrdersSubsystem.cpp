@@ -2782,14 +2782,15 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		const bool bPerson = Sim->colonistOf(Target.id) != nullptr || Sim->looksOf(Target.id) != nullptr;
 		// Animals are never taken prisoner (sneed 2026-12-10: "remove the ability to capture animals, you can't anyway").
 		const bool bAnimal = Target.lifeStage >= 0;
-		if (!bOurs && !Target.downed && !Target.prisoner && !Target.visitor)
+		// One who came to help is never attacked by a stray click: the menu asks.
+		if (!bOurs && !Target.ally && !Target.downed && !Target.prisoner && !Target.visitor)
 		{
 			return OrderAttackSelected(Target.id);  // an enemy on its feet: attacked at once, as before
 		}
 		if (Target.downed)
 		{
 			Add(FString::Printf(TEXT("Rescue %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Rescue));
-			if ((!bOurs || bPerson) && !bAnimal)
+			if ((!bOurs || bPerson) && !Target.ally && !bAnimal)
 			{
 				Add(FString::Printf(TEXT("Capture %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Capture));
 			}
@@ -2798,11 +2799,11 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		{
 			Add(FString::Printf(TEXT("Tend %s's wounds"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Tend));
 		}
-		if (!Target.downed && bPerson && !Target.prisoner)
+		if (!Target.downed && bPerson && !Target.ally && !Target.prisoner)
 		{
 			Add(FString::Printf(TEXT("Arrest %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Arrest));
 		}
-		Add(FString::Printf(TEXT("Attack %s"), *Name), 0);
+		Add(Target.ally ? FString::Printf(TEXT("Attack %s (they came to help you)"), *Name) : FString::Printf(TEXT("Attack %s"), *Name), 0);
 	}
 	else if (Target.category == colony::ThingCategory::Building && Target.maxHitPoints > 0)
 	{

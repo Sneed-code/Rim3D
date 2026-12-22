@@ -143,6 +143,7 @@ struct Squad {
     CellPos target;
     int64_t nextThink = 0;
     std::vector<Entity> members;  // in id order; the dead and those that left are dropped
+    bool standDown = false;  // its fight is over: AllySystem gives its people their orders. Set again by it after a load, so not saved here
 };
 
 // A raid that waits for an hour of the day (a night attack), started with the command's strategy then.
@@ -306,6 +307,12 @@ public:
     void setCommander(CommanderSystem* commander) { commander_ = commander; }
     // The raid pulls out: it gives up at its next look, whatever time it had left.
     void withdraw(uint32_t squad);
+    // The player's allies (Allies.h). Standing down: the squad gets no more orders here until it is told to go or fight on.
+    void standDown(uint32_t squad, bool on);
+    // `pawn` lifts its downed comrade and carries it off the map.
+    void carryOff(Entity pawn, Entity comrade);
+    // People of `faction` whose squad is gone walk off the map together. The new squad's id.
+    uint32_t homeSquad(const std::string& faction, const std::vector<Entity>& pawns);
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.

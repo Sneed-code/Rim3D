@@ -21,6 +21,7 @@
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Allies.h"
 #include "ColonySim/Commander.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/DangerMap.h"
@@ -770,6 +771,7 @@ struct SaveData {
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     AssaultState assault;              // section "assault" (assault.md)
+    AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
 };
 
@@ -1569,7 +1571,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, SquadCommand> ||
-                                            std::is_same_v<Type, CommanderCommand> ||
+                                            std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
                                             std::is_same_v<Type, PatchCommand> || std::is_same_v<Type, SetAlertCommand> ||
                                             std::is_same_v<Type, FocusCommand> || std::is_same_v<Type, SetFightResponseCommand> ||
@@ -1607,6 +1609,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("map", c.map);
         ar.text("action", c.action);
         ar.text("faction", c.faction);
+    } else if constexpr (std::is_same_v<Type, AllyCommand>) {
+        ar.value("map", c.map);
+        ar.text("action", c.action);
+        ar.text("faction", c.faction);
+        ar.text("pay", c.pay);
+        ar.value("size", c.size);
     } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         ar.value("building", c.building);
         ar.text("ore", c.ore);
@@ -3913,6 +3921,40 @@ void saveSquads(Ar& ar, SquadLayerState& s) {
 }
 
 template <typename Ar>
+void saveAllies(Ar& ar, AllyState& s) {
+    ar.value("nextId", s.nextId);
+    ar.value("seenSquad", s.seenSquad);
+    ar.value("nextThink", s.nextThink);
+    ar.list("contingents", s.contingents, [&](Contingent& c) {
+        ar.value("id", c.id);
+        ar.text("faction", c.faction);
+        ar.value("pay", c.pay);
+        ar.value("phase", c.phase);
+        ar.value("points", c.points);
+        ar.value("at", c.at);
+        ar.value("edge", c.edge);
+        ar.value("assault", c.assault);
+        ar.list("squads", c.squads, [&](uint32_t& id) { ar.value(nullptr, id); });
+        ar.value("started", c.started);
+        ar.value("lost", c.lost);
+        ar.value("lostToYou", c.lostToYou);
+        ar.value("accidents", c.accidents);
+        ar.value("lastHit", c.lastHit);
+        ar.value("quietSince", c.quietSince);
+        ar.value("fought", c.fought);
+        ar.value("broke", c.broke);
+        ar.value("fetched", c.fetched);
+    });
+    ar.list("memory", s.memory, [&](AllyMemory& m) {
+        ar.text("faction", m.faction);
+        ar.value("askAgainAt", m.askAgainAt);
+        ar.value("helped", m.helped);
+        ar.value("lost", m.lost);
+        ar.value("lostToYou", m.lostToYou);
+    });
+}
+
+template <typename Ar>
 void saveCommander(Ar& ar, CommanderState& s) {
     ar.value("nextId", s.nextId);
     ar.value("raidsOn", s.raidsOn);
@@ -5219,6 +5261,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.list("alliesCalled", a.alliesCalled, [&](std::string& f) { ar.text(nullptr, f); });
         ar.list("razed", d.razedTiles, [&](int& t) { ar.value(nullptr, t); });
     });
+    ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
     // New sections go here, at the end.
 }
 
@@ -7004,6 +7047,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.shuttleTrips.push_back(t);
     }
     d.assault = sim.assault_;
+    d.allies = sim.allies_->state();
     d.razedTiles = sim.razedTiles_;
     {
         const WeatherState state = sim.weather_->state();
@@ -7352,6 +7396,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.trade_->restore(std::move(d.trade), error)) {
         return false;
     }
+    if (!sim.allies_->restore(std::move(d.allies), error)) {
+        return false;
+    }
     // A quest keeps the ids of people who are gone (a butchered or burned body) as the running game does; dropping them here made a
     // loaded game hash differently from the one it was saved from. The quest checks each one is alive before using it.
     sim.quests_->state() = std::move(d.quests);
@@ -7375,6 +7422,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);

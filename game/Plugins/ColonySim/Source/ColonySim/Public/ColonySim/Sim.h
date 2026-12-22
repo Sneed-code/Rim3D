@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
@@ -548,6 +549,8 @@ public:
     const SquadSystem& squads() const { return *squads_; }
     CommanderSystem& commander() { return *commander_; }
     const CommanderSystem& commander() const { return *commander_; }
+    AllySystem& allies() { return *allies_; }
+    const AllySystem& allies() const { return *allies_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -663,6 +666,10 @@ public:
     void addAssaultDefenders(const std::vector<Entity>& pawns);
     // AssaultCommand on this map: "attack" (a settlement at peace) or "allies" (`faction`'s military aid). False, with why.
     bool assaultCommand(const std::string& action, const std::string& faction, std::string& error);
+    // AllyCommand on this map (docs/design/allies.md): asks a faction for fighters, or sends them home. False, with why.
+    bool allyCommand(const AllyCommand& command, std::string& error);
+    // What asking now would bring and cost here, or why it can't be done: for the window that asks.
+    AllyTerms allyTerms(const std::string& faction, AllyPay pay, int size) const;
 
     // Towns (towns step 2, SimTowns.cpp, docs/design/town-ai.md): stamps a town layout (a TownLayouts def's JSON, Def::json()) on
     // this map with the layout's (0, 0) at `origin`: roads, the town wall and gate, stand-in buildings with their beds and
@@ -800,6 +807,7 @@ private:
     void stepShuttleTrips();
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
+    bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
     void stepAssault();
     void razeSettlement(int tile);
     void noteAssaults(OtherMap& map);
@@ -950,6 +958,7 @@ private:
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
+    std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_

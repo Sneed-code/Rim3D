@@ -57,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
         return "Assault";
+    } else if constexpr (std::is_same_v<Type, AllyCommand>) {
+        return "Ally";
     } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
         return "Commander";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
@@ -567,6 +569,7 @@ const char* eventTypeName(EventType type) {
         case EventType::AssaultLineFell: return "AssaultLineFell";
         case EventType::AssaultArrived: return "AssaultArrived";
         case EventType::AssaultEnded: return "AssaultEnded";
+        case EventType::AllyNews: return "AllyNews";
     }
     return "?";
 }
