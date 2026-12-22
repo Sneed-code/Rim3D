@@ -17,12 +17,19 @@ pauldrons. Doors are 2.2 m high and one cell wide, so the tallest pawns touch th
 beside each model holds the numbers (`worn`: scale, sole, arm and leg offsets, `long`). Needed on the Unreal side: body scale and sole lift from
 the worn suit, hands 1.22 times larger, wider grips, the body hidden under the suit, no quad bike.
 
-**Not done:** women's fit, Warden robot in the new look, lower-detail versions (a suit is about 450k
-triangles), export as worn garments, damage, sounds, art steps. Nothing has been in Unreal.
+**Women:** `womens_fit.py` changes the trunk's shape on the finished thin suits (guard, trooper, gunner): same points, same paint, so a morph in
+the game. The bulky suits are the same for everyone.
+
+**Warden robot** (`warden.py`): rebuilt in the same look, with the part names and pivots the guard robot code already moves.
+
+**Lighter versions:** `lods.py` writes 45, 18 and 6 % copies beside each model.
+
+**Not done:** import into Unreal as worn garments (with the larger body, longer arms and bigger hands), the art steps for it. Nothing has been in
+Unreal, so size, fit in motion and speed are not proven.
 
 **How to remake:** `tools/imperial/run_paint.sh <work> Guard_torso Cataphract_helmetBlade Carbine CoilRifle ...` paints (two 4K pieces at a
 time at most, memory), `dress.py <shots.json>` poses and photographs, `quick.py` gives a fast look at a shape. `relief.py` is the toolkit
-(worn plates with trim, panel lines, rivets, dents). Scans come from ambientCG. Finished models: project files `v4wpke/models/legion`.
+(worn plates with trim, panel lines, rivets, dents). Scans come from ambientCG. Finished models: project files `v4wpke/models/concord` (clean paint inside the .glb, damaged and burnt sheets beside it).
 
 **Shared change:** `tools/robots/paint.py` bakes all parts as one object, can leave tarnish in gold (`patina`), takes `edge_reach` so thin
 plates aren't chipped bare, and `grit` for flaked paint, stains and runs.

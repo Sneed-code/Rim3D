@@ -272,7 +272,7 @@ def wear(rig, npz, fit=None):
     out = []
     for q in J.get("sets") or ("armour", "helmet"):
         f = os.path.join(J["out"], q)
-        g = [x for x in os.listdir(f) if x.endswith(".glb")][0]
+        g = [x for x in os.listdir(f) if x.endswith(".glb") and "_LOD" not in x][0]
         PI = json.load(open(os.path.join(f, "parts.json"))) if os.path.exists(os.path.join(f, "parts.json")) else None
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(f, g))
@@ -321,7 +321,7 @@ def bake(objs, M):
 
 def item(name, M):
     f = os.path.join(J["out"], name)
-    g = [x for x in os.listdir(f) if x.endswith(".glb")][0]
+    g = [x for x in os.listdir(f) if x.endswith(".glb") and "_LOD" not in x][0]
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(f, g))
     for o in set(bpy.data.objects) - before:
@@ -445,7 +445,7 @@ def main():
             figure(q)
         for q in S.get("machines", []):
             f = os.path.join(J["out"], q["name"])
-            g = [x for x in os.listdir(f) if x.endswith(".glb")][0]
+            g = [x for x in os.listdir(f) if x.endswith(".glb") and "_LOD" not in x][0]
             before = set(bpy.data.objects)
             bpy.ops.import_scene.gltf(filepath=os.path.join(f, g))
             M = Matrix.Translation(TURN @ Vector(q["at"])) @ Matrix.Rotation(math.radians(q.get("yaw", 0)), 4, "Z") @ rot("x", q.get("roll", 0))

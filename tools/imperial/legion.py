@@ -41,7 +41,7 @@ HEAD = ("Helmet", "Crest")
 FAMILY = {
     "Breaker": dict(heavy=1, head="goggles", steel=0, stripe="shell", mask="armour", cans=1, sash=1, plates=1, cloth=("Tabard", "SkirtL", "SkirtR", "SkirtBack"), swap=[(("Vambrace",), "armour", "shell")], keep=("VambraceL",), arch=0),
     "Trooper": dict(heavy=0, head="goggles", steel=1, stripe=None, mask="steel", cans=0, off=("Sash", "ThighNavy", "Wrap"), cloth=(), swap=[(("Thigh",), "frame", "armour"), (("UpperArm",), "frame", "carbon"), (("Greave", "Boot"), "frame", "gun"), (("Pack",), "frame", "armour")]),
-    "Assault": dict(heavy=1, head="plate", steel=1, stripe=None, mask="gun", cans=0, plates=1, missiles=1, cloth=(), swap=[(("Knee", "Greave", "Boot"), "armour", "shell")], arch=0),
+    "Assault": dict(heavy=1, head="plate", steel=1, stripe=None, mask="gun", cans=0, plates=1, missiles=1, cloth=(), swap=[(("PauldronL",), "armour", "shell"), (("Knee", "Greave", "Boot"), "armour", "shell")], arch=0),
     "Gunner": dict(heavy=0, head="plate", steel=1, stripe="shell", mask="gun", cans=1, webbing=1, off=("Sash",), cloth=("Tabard", "SkirtL", "SkirtR", "SkirtBack"), rag=1,
                    swap=[(("Chest", "Gorget", "Pauldron", "Vambrace", "Elbow", "Knee", "Greave", "Boot", "Harness", "Hand"), "armour", "shell"), (("Thigh", "UpperArm", "Pack"), "frame", "gun"), (("Greave", "Boot"), "frame", "gun")]),
 }
