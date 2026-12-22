@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
@@ -58,6 +59,9 @@ struct SiteAsk {
     std::string guards;        // Remnant, Pirate, Chitinid, None or another faction with people in SiteRules; empty: the kind's choice
     std::vector<Item> items;   // in the deepest room
     std::vector<Clue> clues;   // from the entrance inwards, the last in the deepest room
+    std::vector<GuestInfo> captives;  // people held in the deepest room, set free by walking up to them once it is clear
+    std::string captiveSide;   // whose people they are (Factions); empty for nobody's
+    std::string leader;        // what the first of its guards is called, when they are people
     // On the home map: how far from the map's middle. Where nothing fits between them, the farthest place that does.
     float minDistanceM = 130.0f;
     float maxDistanceM = 230.0f;
@@ -76,6 +80,11 @@ struct SiteStatus {
     bool cleared = false;    // the deepest room was reached and no guard is left standing
     std::vector<std::string> cluesRead;   // the quest's ids
     std::vector<std::string> itemsTaken;
+    bool found = false;      // somebody has been near it
+    bool manned = false;     // its guards have been chosen: too late to change who is there
+    bool claimed = false;    // the colony's own now
+    int captivesFreed = 0;
+    int captivesDead = 0;
 };
 
 struct SiteGuard {
@@ -107,6 +116,14 @@ struct SiteClue {
     bool read = false;
 };
 
+struct SiteCaptive {
+    GuestInfo who;
+    CellPos cell;
+    Entity pawn = kNoEntity;  // while on the map and not free
+    bool freed = false;
+    bool dead = false;
+};
+
 struct SiteRoomInfo {
     std::string role;
     CellRect rect;
@@ -134,6 +151,11 @@ struct Site {
     std::vector<SiteLoot> loot;
     std::vector<SiteItem> items;
     std::vector<SiteClue> clues;
+    std::vector<SiteCaptive> captives;
+    std::string captiveSide;
+    std::string leader;
+    bool claimed = false;     // the colony's own: its walls, beds, shelves and stock are theirs, and nobody guards it
+    int64_t returnAt = 0;     // those who held it come to take it back at this game second (0: they don't)
 };
 
 struct SitePromise {  // an ask for a map that may not exist yet
@@ -169,6 +191,19 @@ public:
     // Builds what was asked for here; false, with a reason, if nothing fits anywhere.
     bool build(const SiteAsk& ask, uint64_t seed, std::string& error);
 
+    // The colony takes over the cleared place at `cell`: its buildings and stock are the colony's, its traps work for it, it
+    // is part of the home area, and whoever held it may come back for it. False, with a reason, if it can't be done.
+    bool claim(CellPos cell, std::string& error);
+    // Why the place can't be claimed now; empty when it can.
+    static std::string whyNotClaim(const Site& site);
+    // For a place asked for by a quest: more or fewer guards (times `factor`; 0 for nobody at all). False when its guards have
+    // been chosen already. A quest's captives can be called off too.
+    static bool changeGuards(Site& site, float factor);
+    void dropCaptives(const std::string& key);
+    // Off the map with everything it carries, as if it had never been there.
+    void putAway(Entity pawn);
+    std::vector<Site>& sitesForQuests() { return state_.sites; }
+
     // One game second. Pushes its events.
     void step();
     const SiteState& state() const { return state_; }
@@ -196,6 +231,8 @@ private:
     void wake(Site& site);
     void sleep(Site& site);
     Entity makeGuard(const Site& site, const SiteGuard& guard, uint64_t seed);
+    void wakeCaptives(Site& site);
+    void watchCaptives(Site& site, bool near);
     void watchItems(Site& site);
     void readClues(Site& site);
     void spotTraps(const Site& site);

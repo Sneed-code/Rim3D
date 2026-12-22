@@ -473,6 +473,12 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 				Event.thing, !Event.message.empty());
 			break;
 		}
+		case colony::EventType::QuestChoice:
+			AddAlert(TEXT("A choice waits"), TEXT("QuestChoice"), FString::Printf(TEXT("%s: open Quests to answer."), *PCapital(Event.message)), 0);
+			break;
+		case colony::EventType::SiteClaimed:
+			AddAlert(TEXT("Place claimed"), TEXT("SiteClaimed"), TEXT("The place is yours now, with everything in it."), 3);
+			break;
 		case colony::EventType::QuestOffered:
 		case colony::EventType::QuestAccepted:
 		case colony::EventType::QuestDeclined:

@@ -628,7 +628,7 @@ void USimSubsystem::HandleEvents()
 		{
 			// What happens at a place to explore comes with the colony's events too (Sites.h): once is enough.
 			const bool bTold = Event.type == colony::EventType::SiteEntered || Event.type == colony::EventType::SiteClueRead ||
-				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared ||
+				Event.type == colony::EventType::SiteItemTaken || Event.type == colony::EventType::SiteCleared || Event.type == colony::EventType::SiteClaimed ||
 				(Event.type == colony::EventType::Letter && Record.valid() && Event.def == Record);
 			if (!bTold)
 			{
@@ -1150,7 +1150,8 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
 		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
-		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command);
+		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
+		std::holds_alternative<colony::ClaimPlaceCommand>(Command);
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
 		Air && Air->action == colony::AircraftAction::Travel)

@@ -11,6 +11,7 @@
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "OverseerMapSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "ProtagonistSubsystem.h"
@@ -195,7 +196,8 @@ void UQuestPanelSubsystem::ResetForNewSim()
 	OpenLogName.clear();
 	PageName.clear();
 	PageLeft = 0.0f;
-	MarkedTile = -1;
+	MarkedPlaces.Reset();
+	GivingUp = 0;
 	Stats.CommandsSent = 0;
 }
 
@@ -337,6 +339,61 @@ bool UQuestPanelSubsystem::Decline(uint32 Quest)
 	return true;
 }
 
+bool UQuestPanelSubsystem::Choose(uint32 Quest, const std::string& Option)
+{
+	const colony::QuestView* View = FindQuest(Quest);
+	const bool bCan = View && View->state == QuestActive && std::any_of(View->options.begin(), View->options.end(),
+		[&Option](const colony::QuestView::Option& Each) { return Each.id == Option && Each.whyNot.empty(); });
+	if (!bCan)
+	{
+		return false;
+	}
+	colony::QuestCommand Command;
+	Command.action = "choose";
+	Command.quest = Quest;
+	Command.kind = Option;
+	Submit(std::move(Command));
+	return true;
+}
+
+bool UQuestPanelSubsystem::Abandon(uint32 Quest)
+{
+	const colony::QuestView* View = FindQuest(Quest);
+	if (!View || View->state != QuestActive || !View->errand)
+	{
+		return false;
+	}
+	colony::QuestCommand Command;
+	Command.action = "abandon";
+	Command.quest = Quest;
+	Submit(std::move(Command));
+	return true;
+}
+
+bool UQuestPanelSubsystem::Claim(const colony::KnownPlaceView& Place)
+{
+	if (!Place.canClaim || !Place.placed)
+	{
+		return false;
+	}
+	colony::ClaimPlaceCommand Command;
+	Command.tile = Place.home ? -1 : Place.tile;
+	Command.cell = colony::CellPos{FMath::FloorToInt32(Place.x), FMath::FloorToInt32(Place.y), 0};
+	Submit(std::move(Command));
+	return true;
+}
+
+bool UQuestPanelSubsystem::HasChoice() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return false;
+	}
+	const std::vector<colony::QuestView>& Quests = Bridge->GetCurrentSnapshot().quests;
+	return std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return !Quest.options.empty(); });
+}
+
 const colony::QuestView* UQuestPanelSubsystem::GetChapter() const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -448,6 +505,8 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		Stats.FinishedRows = 0;
 		Stats.StorySteps = 0;
 		Stats.LogRows = 0;
+		Stats.ChoiceRows = 0;
+		Stats.PlaceRows = 0;
 		QpText(TEXT("Quests"));
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Close"))
@@ -458,7 +517,8 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		}
 		// Before the lists: opening a log can step the sim, which makes a new snapshot.
 		DrawStory(Bridge, Scale);
-		const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
+		// A copy: an answer given while the game is paused steps the sim, which replaces the snapshot under these loops.
+		const std::vector<colony::QuestView> Quests = Bridge.GetCurrentSnapshot().quests;
 		const uint32 ChapterId = GetChapter() ? GetChapter()->id : 0;
 
 		ImGui::SeparatorText("Waiting for an answer");
@@ -488,6 +548,8 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		{
 			QpTextColored(QpGrey, TEXT("Nothing under way."));
 		}
+
+		DrawPlaces(Bridge, Scale);
 
 		// Finished ones, newest first (the sim keeps them in id order).
 		int32 Finished = 0;
@@ -522,9 +584,13 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	ImGui::SameLine();
 	QpTextColored(QpStateColor(Quest.state), FString::Printf(TEXT("  %s"), UTF8_TO_TCHAR(QpStateWord(Quest.state))));
 
+	if (Quest.errand)
+	{
+		DrawErrand(Quest, Now, Scale);
+	}
 	if (Quest.state == QuestOffered || Quest.state == QuestActive)
 	{
-		if (Def)
+		if (Def && !Quest.errand)
 		{
 			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Def->text("text").c_str()));
 		}
@@ -578,6 +644,10 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 			Decline(Quest.id);
 		}
 	}
+	else if (Quest.errand)
+	{
+		// Its own lines say how long is left and how it ended.
+	}
 	else if (Quest.state == QuestActive && Quest.deadline > 0)
 	{
 		// The raid comes `deadlineHours` before the deadline.
@@ -603,24 +673,179 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	ImGui::PopID();
 }
 
-void UQuestPanelSubsystem::MarkPlaces()
+void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now, float Scale)
 {
-#if QUEST_PANEL_TRAVEL_MARKS
-	// The world map marks the chapter's place, with a button that plans the trip there.
-	UTravelPanelSubsystem* Travel = GetWorld()->GetSubsystem<UTravelPanelSubsystem>();
-	const colony::QuestView* Chapter = GetChapter();
-	const int32 Tile = Chapter && !Chapter->siteHome ? Chapter->siteTile : -1;
-	if (!Travel || Tile == MarkedTile)
+	if (Quest.state != QuestOffered && Quest.state != QuestActive)
+	{
+		QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Quest.now.c_str()));
+		return;
+	}
+	QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Quest.text.c_str()));
+	const TCHAR* Danger = Quest.points < 180.0f ? TEXT("a little") : Quest.points < 400.0f ? TEXT("a fair bit") : Quest.points < 650.0f ? TEXT("a lot") : TEXT("bring everyone");
+	QpTextColored(QpGrey, Quest.goodwill > 0
+		? FString::Printf(TEXT("For %s (goodwill +%d).   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill, Danger)
+		: FString::Printf(TEXT("For %s.   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Danger));
+	if (Quest.state != QuestActive)
 	{
 		return;
 	}
-	MarkedTile = Tile;
-	TArray<FTravelPlace> Places;
-	if (Tile >= 0)
+	for (const colony::QuestView::Step& Step : Quest.steps)
 	{
-		Places.Add(FTravelPlace{Tile, QpCapital(Chapter->siteName)});
+		const FString Count = Step.need > 1 && !Step.done ? FString::Printf(TEXT("  (%d of %d)"), Step.have, Step.need) : FString();
+		QpTextWrapped(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
+			FString::Printf(TEXT("%s  %s%s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str()), *Count));
 	}
-	Travel->SetMarkedPlaces(Places);
+	if (Quest.siteTile >= 0)
+	{
+		QpTextColored(QpGrey, FString::Printf(TEXT("%s is marked on the world map."), *QpCapital(Quest.siteName)));
+	}
+	if (Quest.options.empty())
+	{
+		QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s left."), *QpSpan(FMath::Max<int64>(0, Quest.deadline - Now))));
+		ImGui::SameLine();
+		if (ImGui::SmallButton(GivingUp == Quest.id ? "Give up: sure?" : "Give up"))
+		{
+			if (GivingUp == Quest.id)
+			{
+				GivingUp = 0;
+				Abandon(Quest.id);
+			}
+			else
+			{
+				GivingUp = Quest.id;
+			}
+		}
+		return;
+	}
+	// A choice: the question, and a button for each answer with what comes of it.
+	ImGui::Dummy(ImVec2(1.0f, 4.0f * Scale));
+	QpTextWrapped(ColonyHud::Ember(), UTF8_TO_TCHAR(Quest.now.c_str()));
+	for (const colony::QuestView::Option& Option : Quest.options)
+	{
+		ImGui::PushID(Option.id.c_str());
+		ImGui::BeginDisabled(!Option.whyNot.empty());
+		if (ImGui::Button(Option.label.c_str()))
+		{
+			Choose(Quest.id, Option.id);
+		}
+		ImGui::EndDisabled();
+		ImGui::Indent(14.0f * Scale);
+		if (!Option.does.empty())
+		{
+			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Option.does.c_str()));
+		}
+		if (!Option.whyNot.empty())
+		{
+			QpTextWrapped(ColonyHud::Bad(), UTF8_TO_TCHAR(Option.whyNot.c_str()));
+		}
+		ImGui::Unindent(14.0f * Scale);
+		ImGui::PopID();
+		++Stats.ChoiceRows;
+	}
+	QpTextColored(QpGrey, FString::Printf(TEXT("Without an answer the first one that can be done is taken in %s."), *QpSpan(FMath::Max<int64>(0, Quest.decideBy - Now))));
+}
+
+void UQuestPanelSubsystem::DrawPlaces(USimSubsystem& Bridge, float Scale)
+{
+	const std::vector<colony::KnownPlaceView> Places = Bridge.GetCurrentSnapshot().knownPlaces;  // a copy, like the quests
+	if (Places.empty() || !ImGui::CollapsingHeader(TCHAR_TO_UTF8(*FString::Printf(TEXT("Places you know (%d)###Places"), static_cast<int32>(Places.size()))), ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		return;
+	}
+	int32 Row = 0;
+	for (const colony::KnownPlaceView& Place : Places)
+	{
+		ImGui::PushID(++Row);
+		const TCHAR* State = TEXT("heard of");
+		switch (Place.state)
+		{
+			case colony::KnownPlaceState::Found: State = TEXT("found"); break;
+			case colony::KnownPlaceState::Entered: State = TEXT("not cleared yet"); break;
+			case colony::KnownPlaceState::Cleared: State = TEXT("cleared"); break;
+			case colony::KnownPlaceState::Claimed: State = TEXT("yours"); break;
+			default: break;
+		}
+		QpText(QpCapital(Place.name));
+		ImGui::SameLine();
+		QpTextColored(Place.state == colony::KnownPlaceState::Claimed ? ColonyHud::Good() : QpGrey,
+			FString::Printf(TEXT("  %s, %s"), Place.kind == "Town" ? TEXT("a town") : State, Place.home ? TEXT("near your colony") : TEXT("on the world map")));
+		const int32 Viewed = Bridge.GetViewedTile();
+		UOverseerMapSubsystem* Map = GetWorld()->GetSubsystem<UOverseerMapSubsystem>();
+		if (Map && Place.placed && (Place.home ? Viewed < 0 : Place.tile == Viewed))
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Show it"))
+			{
+				Map->LookAt(Place.x, Place.y);
+			}
+		}
+		if (Place.canClaim)
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Make it yours"))
+			{
+				Claim(Place);
+			}
+			ColonyHud::Tip(TEXT("Its walls, beds, stores and traps become the colony's and it joins your home area. Whoever held it may come back for it."));
+		}
+		ImGui::PopID();
+		++Stats.PlaceRows;
+	}
+}
+
+void UQuestPanelSubsystem::DrawErrandLines(const USimSubsystem& Bridge)
+{
+	for (const colony::QuestView& Quest : Bridge.GetCurrentSnapshot().quests)
+	{
+		if (!Quest.errand || Quest.state != QuestActive)
+		{
+			continue;
+		}
+		QpTextColored(ColonyHud::Accent(), QpCapital(Quest.label));
+		if (!Quest.options.empty())
+		{
+			QpTextColored(ColonyHud::Ember(), TEXT("Waits for your answer: overseer view, Quests."));
+			continue;
+		}
+		for (const colony::QuestView::Step& Step : Quest.steps)
+		{
+			if (!Step.done)
+			{
+				QpText(UTF8_TO_TCHAR(Step.label.c_str()));
+				break;
+			}
+		}
+	}
+}
+
+void UQuestPanelSubsystem::MarkPlaces()
+{
+#if QUEST_PANEL_TRAVEL_MARKS
+	// The world map marks every place you know of away from home, with a button that plans the trip there.
+	UTravelPanelSubsystem* Travel = GetWorld()->GetSubsystem<UTravelPanelSubsystem>();
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Travel || !Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	TArray<FTravelPlace> Places;
+	FString Now;
+	for (const colony::KnownPlaceView& Place : Bridge->GetCurrentSnapshot().knownPlaces)
+	{
+		if (Place.home || Place.tile < 0)
+		{
+			continue;
+		}
+		const FString Name = QpCapital(Place.name) + (Place.state == colony::KnownPlaceState::Claimed ? TEXT(" (yours)")
+			: Place.state == colony::KnownPlaceState::Cleared ? TEXT(" (cleared)") : TEXT(""));
+		Places.Add(FTravelPlace{Place.tile, Name});
+		Now += FString::Printf(TEXT("%d:%s;"), Place.tile, *Name);
+	}
+	if (Now != MarkedPlaces)
+	{
+		MarkedPlaces = Now;
+		Travel->SetMarkedPlaces(Places);
+	}
 #endif
 }
 
@@ -727,20 +952,28 @@ void UQuestPanelSubsystem::DrawLogBook(USimSubsystem& Bridge, float Scale)
 
 void UQuestPanelSubsystem::DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale)
 {
-	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	if (!Chapter.siteHome || Bridge.GetViewedTile() >= 0 || !PC || !PC->PlayerCameraManager)
+	if (Chapter.siteHome && Bridge.GetViewedTile() < 0)  // off the home map there is nothing to point at
 	{
-		return;  // off the home map there is nothing to point at
+		DrawPlaceMarker(Bridge, Chapter.siteName, Chapter.siteX, Chapter.siteY, Chapter.siteRadius, Scale);
 	}
-	const FVector Place = Bridge.SimToWorld(Chapter.siteX, Chapter.siteY, 0) + FVector(0.0, 0.0, 700.0);
+}
+
+void UQuestPanelSubsystem::DrawPlaceMarker(const USimSubsystem& Bridge, const std::string& Name, float X, float Y, float Radius, float Scale)
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	const FVector Place = Bridge.SimToWorld(X, Y, 0) + FVector(0.0, 0.0, 700.0);
 	const double Far = FVector::Dist2D(PC->PlayerCameraManager->GetCameraLocation(), Place) / 100.0;
 	FVector2D Screen;
-	if (Far < Chapter.siteRadius + 4.0 || !PC->ProjectWorldLocationToScreen(Place, Screen, true))
+	if (Far < Radius + 4.0 || !PC->ProjectWorldLocationToScreen(Place, Screen, true))
 	{
 		return;  // there already, or behind you
 	}
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const FString Text = FString::Printf(TEXT("%s  %.0f m"), *QpCapital(Chapter.siteName), Far - Chapter.siteRadius);
+	const FString Text = FString::Printf(TEXT("%s  %.0f m"), *QpCapital(Name), Far - Radius);
 	const FTCHARToUTF8 Utf8(*Text);
 	const ImVec2 Size = ImGui::CalcTextSize(Utf8.Get(), Utf8.Get() + Utf8.Length());
 	const float Pad = 5.0f * Scale;
@@ -769,7 +1002,9 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const colony::QuestView* Chapter = GetChapter();
 	const colony::Def* Page = PageLeft > 0.0f ? Bridge.GetSim()->defs().find("StoryLogs", PageName) : nullptr;
 	PageLeft = FMath::Max(0.0f, PageLeft - DeltaTime);
-	if (!Chapter && !Page)
+	const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
+	const bool bErrand = std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return Quest.errand && Quest.state == QuestActive; });
+	if (!Chapter && !Page && !bErrand)
 	{
 		return;
 	}
@@ -786,27 +1021,41 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
 	ColonyHud::ApplyFrameStyle(Scale);
 	const ImGuiWindowFlags Flags = QpFlags() | ImGuiWindowFlags_NoInputs;
-	if (Chapter)
+	if (Chapter || bErrand)
 	{
-		DrawMarker(Bridge, *Chapter, Scale);
+		if (Chapter)
+		{
+			DrawMarker(Bridge, *Chapter, Scale);
+		}
+		for (const colony::KnownPlaceView& Place : Bridge.GetCurrentSnapshot().knownPlaces)
+		{
+			if (Place.quest != 0 && Place.placed && !Place.home && Place.tile == Bridge.GetViewedTile())
+			{
+				DrawPlaceMarker(Bridge, Place.name, Place.x, Place.y, Place.radius, Scale);
+			}
+		}
 		// What to do next, under the health and stamina bars.
 		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + 12.0f * Scale, Viewport->Pos.y + 110.0f * Scale), ImGuiCond_Always);
 		ImGui::SetNextWindowBgAlpha(0.45f);
 		if (ImGui::Begin("##StoryTracker", nullptr, Flags))
 		{
-			QpTextColored(ColonyHud::Accent(), QpCapital(Chapter->label));
-			for (const colony::QuestView::Step& Step : Chapter->steps)
+			if (Chapter)
 			{
-				if (!Step.done)
+				QpTextColored(ColonyHud::Accent(), QpCapital(Chapter->label));
+				for (const colony::QuestView::Step& Step : Chapter->steps)
 				{
-					QpText(Step.need > 1 ? FString::Printf(TEXT("%s  %d/%d"), UTF8_TO_TCHAR(Step.label.c_str()), Step.have, Step.need) : FString(UTF8_TO_TCHAR(Step.label.c_str())));
+					if (!Step.done)
+					{
+						QpText(Step.need > 1 ? FString::Printf(TEXT("%s  %d/%d"), UTF8_TO_TCHAR(Step.label.c_str()), Step.have, Step.need) : FString(UTF8_TO_TCHAR(Step.label.c_str())));
+					}
+				}
+				const FString Where = WhereIs(Bridge, *Chapter);
+				if (!Where.IsEmpty())
+				{
+					QpTextColored(QpGrey, Where);
 				}
 			}
-			const FString Where = WhereIs(Bridge, *Chapter);
-			if (!Where.IsEmpty())
-			{
-				QpTextColored(QpGrey, Where);
-			}
+			DrawErrandLines(Bridge);
 			++Stats.TrackerFrames;
 		}
 		ImGui::End();

@@ -1098,7 +1098,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				// "Quests (2)" while offers wait for an answer; ember until the window has been opened since the newest one.
 				const int32 Waiting = Quests->CountOffered();
 				Label = Waiting > 0 ? FString::Printf(TEXT("Quests (%d)"), Waiting) : Label;
-				bEmber = Quests->HasUnseenOffer() && Open != EHudTab::Quests;
+				bEmber = (Quests->HasUnseenOffer() || Quests->HasChoice()) && Open != EHudTab::Quests;
 			}
 			if (bEmber)
 			{

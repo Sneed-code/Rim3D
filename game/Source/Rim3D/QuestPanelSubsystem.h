@@ -24,6 +24,9 @@ struct FQuestPanelStats
 	/** The main story: steps of the chapter under way and log book entries drawn in the last frame the window was open. */
 	int32 StorySteps = 0;
 	int32 LogRows = 0;
+	/** Quests that use the world: answers offered and places listed in the last frame the window was open. */
+	int32 ChoiceRows = 0;
+	int32 PlaceRows = 0;
 	/** Frames the walking view's story lines, its marker over the place, and a page just found were drawn. */
 	int32 TrackerFrames = 0;
 	int32 MarkerFrames = 0;
@@ -46,6 +49,10 @@ struct FQuestPanelStats
  * place is and how far, and the log book of everything written that was found. In the walking view the open steps stand
  * under your health bar, the place is marked in the world with its distance, and a page just found is shown to read.
  *
+ * Quests that use the world (docs/design/world-quests.md) show who asks, their steps, and, when one waits for an answer, the
+ * question with a button for each choice and what comes of it. Under them, Places you know lists every place on the maps
+ * (UOverseerMapSubsystem and the world map mark them) with a button to look at it and, once cleared, one to make it yours.
+ *
  * The window only draws while the overseer view is the one in use. Console: Quests.UI 0|1, Quests.Open.
  */
 UCLASS()
@@ -67,6 +74,13 @@ public:
 	/** Sends QuestCommand "accept" / "decline". False (nothing sent) if the quest is not an offer waiting for an answer. */
 	bool Accept(uint32 Quest);
 	bool Decline(uint32 Quest);
+	/** Answers the choice a quest waits for (an option's id) / gives an accepted one up. False if it can't be. */
+	bool Choose(uint32 Quest, const std::string& Option);
+	bool Abandon(uint32 Quest);
+	/** Makes a cleared place the colony's own; false (nothing sent) if this one can't be. */
+	bool Claim(const colony::KnownPlaceView& Place);
+	/** A quest waits for a choice. */
+	bool HasChoice() const;
 
 	/** Offers waiting for an answer / quests under way, from the snapshot. */
 	int32 CountOffered() const;
@@ -107,9 +121,14 @@ private:
 	/** The walking view: the open steps, the marker over the place, and the page just found. */
 	void DrawWalking(USimSubsystem& Bridge, float DeltaTime);
 	void DrawMarker(const USimSubsystem& Bridge, const colony::QuestView& Chapter, float Scale);
+	void DrawPlaceMarker(const USimSubsystem& Bridge, const std::string& Name, float X, float Y, float Radius, float Scale);
 	/** "120 m away", "3 tiles away on the world map"; empty if the story has no place now. */
 	FString WhereIs(const USimSubsystem& Bridge, const colony::QuestView& Chapter) const;
 	void DrawQuest(USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
+	void DrawErrand(const colony::QuestView& Quest, int64 Now, float Scale);
+	void DrawPlaces(USimSubsystem& Bridge, float Scale);
+	/** The walking view's lines for quests under way: what to do next, and whether one waits for an answer. */
+	void DrawErrandLines(const USimSubsystem& Bridge);
 
 	bool bOpen = false;
 	bool bUnseenOffer = false;
@@ -118,7 +137,10 @@ private:
 	std::string OpenLogName;
 	std::string PageName;
 	float PageLeft = 0.0f;
-	int32 MarkedTile = -1;
+	/** The places last handed to the world map, as one text to compare with. */
+	FString MarkedPlaces;
+	/** The quest whose Give up button was pressed once; the second press does it. */
+	uint32 GivingUp = 0;
 	int32 ContentGeneration = -1;
 
 	FDelegateHandle EventHandle;

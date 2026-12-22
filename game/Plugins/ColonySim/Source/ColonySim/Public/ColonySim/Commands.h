@@ -1434,6 +1434,12 @@ struct SetCombatOptionsCommand {
     bool recoveryTurnLock = true;
 };
 
+// Makes a cleared place to explore the colony's own, to live in (docs/design/explore-sites.md "Claiming one").
+struct ClaimPlaceCommand {
+    int tile = -1;  // the world tile it is on; -1 for the colony's own map
+    CellPos cell;   // any cell of it, on that map
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1476,7 +1482,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand>;
+                             SetCombatOptionsCommand, ClaimPlaceCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

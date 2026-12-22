@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Errands.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 
@@ -25,7 +26,7 @@ struct GameTime;
 // Quests (task Q1). See docs/design/quests.md.
 //
 // A quest is an offer from outside the colony: it says what is asked and what comes of it, waits a few days, and the player
-// accepts or declines it (RimWorld's quest tab). Four kinds need no world travel: Refugees (people run to the colony with
+// accepts or declines it (RimWorld's quest tab). Four kinds need no world travel (the others, errands, are in Errands.h): Refugees (people run to the colony with
 // raiders behind them), Wanderer (one person asks to join), Stash (a cache of goods is dropped for the colony) and Defend (a
 // raid is coming; beat it and be paid). The narrator offers quests through `QuestSystem::offer` / `offerRandom`, or the
 // QuestCommand "offer".
@@ -70,6 +71,7 @@ struct Quest {
     std::vector<uint8_t> stepsDone;
     std::vector<int> stepsHave;  // how far each is, as last counted (counting looks at every building)
     int64_t stepAt = 0;
+    Errand errand;  // a quest of the kind Errand (Errands.h, docs/design/world-quests.md): what was drawn for it
 };
 
 // Something written that the player has found (a StoryLogs def): a ship's log, or an entry of the Cold Primer.
@@ -133,6 +135,10 @@ struct QuestSystemState {
     uint32_t next = 1;
     bool storyBegun = false;     // the story's first chapter has started (or was found to be missing)
     std::vector<FoundLog> logs;  // in the order they were found
+    // What the errands leave behind: raids and jobs still to come, and the names of the places they asked for.
+    std::vector<ErrandRaid> errandRaids;
+    std::vector<ErrandDue> errandsDue;
+    std::vector<ErrandPlace> errandPlaces;
 };
 
 // The numbers (QuestRules in data/defs/Rules/QuestRules.json). All ours: RimWorld's quests are far more varied.
@@ -174,6 +180,16 @@ public:
     // The player's answers. False, with a reason, if the quest isn't an open offer or can't be carried out now.
     bool accept(uint32_t id, std::string& error);
     bool decline(uint32_t id, std::string& error);
+    // An errand's choice, and giving one up (Errands.h).
+    bool choose(uint32_t id, const std::string& option, std::string& error);
+    bool abandon(uint32_t id, std::string& error);
+    // Without it no quest of the kind Errand is offered.
+    void setErrands(ErrandSystem* errands) { errands_ = errands; }
+    // What the offer says, and what the quest is called.
+    std::string offerText(const Quest& quest) const;
+    std::string titleOf(const Quest& quest) const;
+    // The name of a place of the story by its key; empty when it is none.
+    std::string storyPlaceName(const std::string& key) const;
 
     // ---- The main story (Story.cpp) -------------------------------------------------------------
 
@@ -217,6 +233,7 @@ public:
     void hashState(StateHasher& h) const;
 
 private:
+    friend class ErrandSystem;  // runs the quests of the kind Errand with the same tools
     int64_t now() const;
     Quest* findMutable(uint32_t id);
     void emit(EventType type, const Quest& quest, const char* message) const;
@@ -225,6 +242,7 @@ private:
     CellPos colonyCentre() const;
     bool nearbyCells(CellPos around, size_t wanted, std::vector<CellPos>& out) const;
     bool edgeCells(size_t wanted, std::vector<CellPos>& out) const;
+    bool offerKind(const std::string& kind, const ErrandDue* again, uint32_t& id, std::string& error);
     bool pay(const Quest& quest);
     bool launchRaid(Quest& quest);
     bool alive(Entity pawn) const;
@@ -258,6 +276,7 @@ private:
     SiteReader siteReader_;
     FoodCounter cropCounter_;
     XpGiver xpGiver_;
+    ErrandSystem* errands_ = nullptr;
     std::vector<Event>* events_ = nullptr;
 };
 

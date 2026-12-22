@@ -13,6 +13,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Farming.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Fuel.h"
@@ -497,6 +498,8 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
     site.kind = kindName;
     site.seed = seed;
     site.points = ask.points;
+    site.captiveSide = ask.captiveSide;
+    site.leader = ask.leader;
     // Whose place it is now.
     site.guards = ask.guards;
     if (site.guards.empty()) {
@@ -698,6 +701,13 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
         site.items.push_back(std::move(item));
     }
 
+    for (size_t i = 0; i < ask.captives.size(); ++i) {
+        SiteCaptive captive;
+        captive.who = ask.captives[i];
+        captive.cell = place(plan.deep[(ask.items.size() + i) % plan.deep.size()]);
+        site.captives.push_back(std::move(captive));
+    }
+
     // The tale: one that fits the kind and whoever is here now, told from the way in to the deepest room.
     Rng rng(seed ^ 0x74616C65ULL);
     std::vector<const Def*> fits;
@@ -785,7 +795,7 @@ void SiteSystem::tell(Site& site, const SiteAsk& ask, const SitePlan& plan, Cell
 void SiteSystem::say(const char* what, const Site& site, const std::string& id, CellPos cell) {
     Event e;
     const std::string name = what;
-    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : EventType::SiteCleared;
+    e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : EventType::SiteCleared;
     e.def = sim_.defs_->idOf("SiteKinds", site.kind);
     e.cell = cell;
     e.message = id.empty() ? site.key : site.key + "/" + id;
@@ -1008,7 +1018,93 @@ void SiteSystem::wake(Site& site) {
         }
         g.pawn = makeGuard(site, g, splitMix64(site.seed ^ 0x7065727321ULL ^ (static_cast<uint64_t>(i) << 40)));
         g.gone = g.pawn == kNoEntity;
+        if (Colonist* who = i == 0 && !g.gone && !site.leader.empty() ? sim_.things_->registry().try_get<Colonist>(g.pawn) : nullptr) {
+            who->nickName = site.leader;
+        }
     }
+    wakeCaptives(site);
+}
+
+// Somebody held there sits in the deepest room, nobody's enemy, until one of the player's people comes for them.
+void SiteSystem::wakeCaptives(Site& site) {
+    entt::registry& reg = sim_.things_->registry();
+    for (SiteCaptive& c : site.captives) {
+        if (c.freed || c.dead || c.pawn != kNoEntity) {
+            continue;
+        }
+        c.pawn = sim_.makeQuestGuest(c.cell, c.who);
+        if (c.pawn == kNoEntity) {
+            continue;  // tried again when somebody comes back
+        }
+        std::string ignored;
+        const uint32_t side = site.captiveSide.empty() ? 0 : sim_.raids_->factionId(site.captiveSide);
+        reg.remove<WorkSettings>(c.pawn);
+        sim_.fighters_->setFaction(c.pawn, side == 0 ? kWildFaction : side, ignored);
+        reg.emplace_or_replace<Visitor>(c.pawn);
+        Fighter& f = sim_.fighters_->enlist(c.pawn, "held");
+        f.mode = FightMode::Flee;
+        f.advances = false;
+        f.hasGoal = true;
+        f.goal = c.cell;
+        sim_.fighters_->replan(c.pawn);
+    }
+}
+
+void SiteSystem::watchCaptives(Site& site, bool near) {
+    entt::registry& reg = sim_.things_->registry();
+    for (SiteCaptive& c : site.captives) {
+        if (c.freed || c.dead || c.pawn == kNoEntity) {
+            continue;
+        }
+        const Health* h = reg.valid(c.pawn) ? reg.try_get<Health>(c.pawn) : nullptr;
+        const Position* at = h != nullptr ? reg.try_get<Position>(c.pawn) : nullptr;
+        if (h == nullptr || h->dead) {
+            c.dead = true;
+            c.pawn = kNoEntity;
+            continue;
+        }
+        if (at == nullptr || !near) {
+            continue;
+        }
+        bool reached = false;
+        for (const auto [e, who, pos] : reg.view<const Colonist, const Position>().each()) {
+            (void)who;
+            const float dx = at->x - pos.x;
+            const float dy = at->y - pos.y;
+            if (e == c.pawn || pos.level != at->level || std::hypot(dx, dy) > rules().read || sim_.fighters_->factionOf(e) != kPlayerFaction ||
+                sim_.health_->incapacitated(e)) {
+                continue;
+            }
+            reached = reached || sim_.map_.walkable(CellPos{static_cast<int>(std::floor(pos.x + dx * 0.5f)), static_cast<int>(std::floor(pos.y + dy * 0.5f)), pos.level});
+        }
+        if (!reached) {
+            continue;
+        }
+        std::string ignored;
+        const Colonist* who = reg.try_get<Colonist>(c.pawn);
+        reg.remove<Visitor>(c.pawn);
+        sim_.fighters_->setFaction(c.pawn, kPlayerFaction, ignored);
+        reg.emplace_or_replace<WorkSettings>(c.pawn, sim_.jobs_->defaultWorkSettings(who != nullptr ? who->disabledWorkTags : std::vector<std::string>{}));
+        c.freed = true;
+        c.pawn = kNoEntity;
+    }
+}
+
+// Off the map with everything it carries, as if it had never been there.
+void SiteSystem::putAway(Entity pawn) {
+    if (const Gear* gear = sim_.things_->registry().try_get<Gear>(pawn)) {
+        std::vector<Entity> carried = gear->apparel;
+        carried.insert(carried.end(), gear->stowed.begin(), gear->stowed.end());
+        carried.insert(carried.end(), gear->inventory.begin(), gear->inventory.end());
+        carried.push_back(gear->weapon);
+        for (const Entity item : carried) {
+            sim_.things_->destroy(item);
+        }
+    }
+    sim_.jobs_->forget(pawn);
+    sim_.raids_->forget(pawn);
+    sim_.fighters_->forget(pawn);
+    sim_.things_->destroy(pawn);
 }
 
 // Everybody has left: guards who are well and at ease are put away until somebody comes back.
@@ -1031,20 +1127,14 @@ void SiteSystem::sleep(Site& site) {
         if (g.pawn == kNoEntity || sim_.health_->incapacitated(g.pawn)) {
             continue;
         }
-        if (const Gear* gear = reg.try_get<Gear>(g.pawn)) {
-            std::vector<Entity> carried = gear->apparel;
-            carried.insert(carried.end(), gear->stowed.begin(), gear->stowed.end());
-            carried.insert(carried.end(), gear->inventory.begin(), gear->inventory.end());
-            carried.push_back(gear->weapon);
-            for (const Entity item : carried) {
-                sim_.things_->destroy(item);
-            }
-        }
-        sim_.jobs_->forget(g.pawn);
-        sim_.raids_->forget(g.pawn);
-        sim_.fighters_->forget(g.pawn);
-        sim_.things_->destroy(g.pawn);
+        putAway(g.pawn);
         g.pawn = kNoEntity;
+    }
+    for (SiteCaptive& c : site.captives) {
+        if (c.pawn != kNoEntity && reg.valid(c.pawn) && !c.freed && !c.dead) {
+            putAway(c.pawn);
+            c.pawn = kNoEntity;
+        }
     }
 }
 
@@ -1162,9 +1252,15 @@ void SiteSystem::step() {
         if (site.stocked) {
             watchItems(site);
         }
+        if (site.returnAt > 0 && nearest <= r.activate && sim_.time_.seconds >= site.returnAt) {
+            site.returnAt = 0;  // whoever held it wants it back
+            std::string ignored;
+            sim_.raids_->startRaid(site.guards, std::clamp(site.points, r.minPoints, r.maxPoints), -1, ignored);
+        }
         if (!site.awake) {
             continue;
         }
+        watchCaptives(site, nearest <= r.spot);
         if (nearest <= r.spot && sim_.time_.steps % (3 * kSitesEvery) == 0) {
             spotTraps(site);
         }
@@ -1205,6 +1301,90 @@ void SiteSystem::step() {
             site.cleared = true;
             say("cleared", site, std::string(), site.deep);
         }
+    }
+}
+
+// ---- Making it the colony's --------------------------------------------------------------------------------------------
+
+std::string SiteSystem::whyNotClaim(const Site& site) {
+    return site.claimed ? "it is the colony's already" : !site.cleared ? "reach its deepest room and leave no guard standing first" : std::string();
+}
+
+bool SiteSystem::claim(CellPos cell, std::string& error) {
+    const auto it = std::find_if(state_.sites.begin(), state_.sites.end(), [&](const Site& s) { return sitesIn(s.rect, cell); });
+    if (it == state_.sites.end()) {
+        error = "there is no place to claim there";
+        return false;
+    }
+    Site& site = *it;
+    error = whyNotClaim(site);
+    if (!error.empty()) {
+        return false;
+    }
+    site.claimed = true;
+    const Rules r = rules();
+    entt::registry& reg = sim_.things_->registry();
+    std::vector<Entity> theirs;
+    for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (thing.def != r.record && sitesIn(site.rect, cellOf(pos)) && reg.any_of<Unowned, SiteStock, Rigged>(e)) {
+            theirs.push_back(e);
+        }
+    }
+    std::sort(theirs.begin(), theirs.end());
+    for (const Entity e : theirs) {
+        if (reg.all_of<SiteStock>(e)) {
+            reg.remove<Forbidden>(e);
+        }
+        if (reg.all_of<Rigged>(e)) {
+            if (Trap* trap = reg.try_get<Trap>(e)) {
+                trap->known.clear();  // the colony's own, which nobody else knows of
+            }
+        }
+        if (Fuel* fuel = reg.try_get<Fuel>(e)) {
+            fuel->autoRefuel = true;
+        }
+        reg.remove<Unowned, SiteStock, Rigged>(e);
+    }
+    // Part of the home area, so it is cleaned, repaired and its fires put out; whether that area grows by itself stays as it was.
+    const bool grows = sim_.fire_->autoHome();
+    sim_.fire_->setHome(site.rect, true);
+    sim_.fire_->setAutoHome(grows);
+    // People who held it may come back for it; machines and insects don't.
+    if (r.def != nullptr && r.def->count(("people." + site.guards).c_str()) > 0) {
+        Rng rng(site.seed ^ 0x636C61696DULL);
+        if (static_cast<double>(rng.unit()) < r.def->number("returnChance", 0.5)) {
+            const double from = r.def->numberAt("returnDays", 0, 2.0);
+            const double to = std::max(from, r.def->numberAt("returnDays", 1, 5.0));
+            site.returnAt = sim_.time_.seconds + static_cast<int64_t>((from + (to - from) * static_cast<double>(rng.unit())) * static_cast<double>(kSecondsPerDay));
+        }
+    }
+    say("claimed", site, std::string(), site.deep);
+    return true;
+}
+
+bool SiteSystem::changeGuards(Site& site, float factor) {
+    if (site.manned || site.entered) {
+        return false;
+    }
+    if (factor <= 0.0f) {
+        site.guards = kSitesNobody;
+    } else {
+        site.points *= factor;
+    }
+    return true;
+}
+
+void SiteSystem::dropCaptives(const std::string& key) {
+    for (Site& site : state_.sites) {
+        if (site.key != key) {
+            continue;
+        }
+        for (const SiteCaptive& c : site.captives) {
+            if (!c.freed && !c.dead && c.pawn != kNoEntity && sim_.things_->registry().valid(c.pawn)) {
+                putAway(c.pawn);
+            }
+        }
+        std::erase_if(site.captives, [](const SiteCaptive& c) { return !c.freed && !c.dead; });
     }
 }
 
@@ -1253,6 +1433,15 @@ void SiteSystem::hashState(StateHasher& h) const {
         h.add(s.points);
         for (const bool b : {s.stocked, s.awake, s.manned, s.entered, s.reached, s.cleared}) {
             h.add(b);
+        }
+        if (s.claimed) {
+            h.add(s.returnAt);
+        }
+        for (const SiteCaptive& c : s.captives) {
+            h.add(c.who.seed);
+            h.add(entt::to_integral(c.pawn));
+            h.add(c.freed);
+            h.add(c.dead);
         }
         for (const SiteGuard& g : s.guardList) {
             text(g.kind);
@@ -1411,6 +1600,13 @@ std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
             out.radiusM = std::hypot(static_cast<float>(s.rect.sizeX), static_cast<float>(s.rect.sizeY)) * 0.5f;
             out.entered = s.entered;
             out.cleared = s.cleared;
+            out.found = s.stocked;
+            out.manned = s.manned || s.entered;
+            out.claimed = s.claimed;
+            for (const SiteCaptive& c : s.captives) {
+                out.captivesFreed += c.freed ? 1 : 0;
+                out.captivesDead += c.dead ? 1 : 0;
+            }
             for (const SiteClue& c : s.clues) {
                 if (c.read && !c.id.empty()) {
                     out.cluesRead.push_back(c.id);
@@ -1425,6 +1621,29 @@ std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
         return out;
     }
     return std::nullopt;
+}
+
+bool Sim::changeSiteGuards(const std::string& key, float factor) {
+    for (SitePromise& p : sites_->stateForAsks().asked) {
+        if (p.ask.key != key) {
+            continue;
+        }
+        if (!p.built) {
+            if (factor <= 0.0f) {
+                p.ask.guards = kSitesNobody;
+            } else {
+                p.ask.points *= factor;
+            }
+            return true;
+        }
+        Sim* map = world_ == nullptr || p.tile == world_->startTile() ? this : otherMap(p.tile);
+        for (Site& s : map != nullptr ? map->sites_->sitesForQuests() : sites_->sitesForQuests()) {
+            if (s.key == key) {
+                return SiteSystem::changeGuards(s, factor);
+            }
+        }
+    }
+    return false;
 }
 
 void Sim::buildAskedSites(int tile, Sim& map) {
@@ -1448,7 +1667,7 @@ void Sim::relaySiteEvents(const Sim& map) {
     const DefId record = defs_->idOf("Things", "SiteRecord");
     for (const Event& e : map.events()) {
         const bool ours = e.type == EventType::SiteEntered || e.type == EventType::SiteClueRead || e.type == EventType::SiteItemTaken ||
-                          e.type == EventType::SiteCleared || (e.type == EventType::Letter && e.def == record);
+                          e.type == EventType::SiteCleared || e.type == EventType::SiteClaimed || (e.type == EventType::Letter && e.def == record);
         if (ours) {
             Event here = e;
             here.cell = CellPos{};  // a place on the other map

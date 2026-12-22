@@ -157,6 +157,15 @@ void QuestSystem::setStory(std::string first) {
     }
 }
 
+std::string QuestSystem::storyPlaceName(const std::string& key) const {
+    for (const auto& [name, label] : storyPlaceNames_) {
+        if (name == key) {
+            return label;
+        }
+    }
+    return std::string();
+}
+
 std::vector<QuestSystem::StoryPlace> QuestSystem::storyPlaces() const {
     std::vector<StoryPlace> out;
     for (const auto& [key, label] : storyPlaceNames_) {

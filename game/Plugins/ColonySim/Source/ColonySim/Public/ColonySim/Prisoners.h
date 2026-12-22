@@ -249,6 +249,7 @@ public:
     void hashThing(Entity e, StateHasher& h) const;
 
 private:
+    friend class ErrandSystem;  // a quest's guest walks off the same way (Errands.h)
     int64_t now() const;
     float moodOf(Entity pawn) const;
     CellPos edgeGoal(Entity pawn) const;

@@ -26,6 +26,7 @@ constexpr const char* kQuestStash = "Stash";
 constexpr const char* kQuestDefend = "Defend";
 // The main story's chapters (Story.cpp), and how often their steps are looked at (game seconds).
 constexpr const char* kStoryQuestType = "Story";
+constexpr const char* kErrandQuestType = "Errand";
 constexpr int64_t kStoryCheckSeconds = 10;
 
 // A number between the def's two-number range `path` (inclusive), or `fallback` if it has none.
@@ -243,6 +244,9 @@ std::vector<std::string> QuestSystem::available() const {
         if (def.flag("story")) {
             continue;  // the main story's: never offered
         }
+        if (def.text("questType") == kErrandQuestType && (errands_ == nullptr || !errands_->canOffer(def))) {
+            continue;
+        }
         if (time_.day() < def.integer("earliestDay", 0) || colonists < def.integer("minColonists", 1)) {
             continue;
         }
@@ -256,6 +260,41 @@ std::vector<std::string> QuestSystem::available() const {
 }
 
 bool QuestSystem::offer(const std::string& kind, uint32_t& id, std::string& error) {
+    return offerKind(kind, nullptr, id, error);
+}
+
+std::string QuestSystem::offerText(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    const std::string own = errands_ != nullptr && def != nullptr && def->text("questType") == kErrandQuestType ? errands_->offerText(quest) : std::string();
+    return !own.empty() || def == nullptr ? own : def->text("text");
+}
+
+std::string QuestSystem::titleOf(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    const std::string own = errands_ != nullptr && def != nullptr && def->text("questType") == kErrandQuestType ? errands_->title(quest) : std::string();
+    return !own.empty() ? own : def != nullptr ? def->label() : quest.kind;
+}
+
+bool QuestSystem::choose(uint32_t id, const std::string& option, std::string& error) {
+    Quest* quest = findMutable(id);
+    if (quest == nullptr || quest->state != QuestState::Active || quest->errand.decision.empty() || errands_ == nullptr) {
+        error = "that quest has no choice waiting";
+        return false;
+    }
+    return errands_->choose(*quest, option, error);
+}
+
+bool QuestSystem::abandon(uint32_t id, std::string& error) {
+    Quest* quest = findMutable(id);
+    const Def* def = quest != nullptr ? defs_.find("Quests", quest->kind) : nullptr;
+    if (def == nullptr || quest->state != QuestState::Active || def->text("questType") != kErrandQuestType || errands_ == nullptr) {
+        error = "that quest can't be given up";
+        return false;
+    }
+    return errands_->abandon(*quest, error);
+}
+
+bool QuestSystem::offerKind(const std::string& kind, const ErrandDue* again, uint32_t& id, std::string& error) {
     id = 0;
     const Def* def = defs_.find("Quests", kind);
     if (def == nullptr) {
@@ -287,6 +326,9 @@ bool QuestSystem::offer(const std::string& kind, uint32_t& id, std::string& erro
         if (r.count > 0 && defs_.idOf("Things", r.thing).valid()) {
             q.rewards.push_back(std::move(r));
         }
+    }
+    if (type == kErrandQuestType && !errands_->draw(q, *def, again, error)) {
+        return false;
     }
     id = q.id;
     state_.quests.push_back(std::move(q));
@@ -366,6 +408,10 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
     } else if (type == kQuestStash) {
         if (!pay(*quest)) {
             error = "there is no room to deliver the goods";
+            return false;
+        }
+    } else if (type == kErrandQuestType) {
+        if (errands_ == nullptr || !errands_->accept(*quest, error)) {
             return false;
         }
     }
@@ -457,6 +503,12 @@ void QuestSystem::step() {
         }
         const Def* def = defs_.find("Quests", quest.kind);
         const std::string type = def != nullptr ? def->text("questType") : std::string();
+        if (type == kErrandQuestType) {
+            if (errands_ != nullptr) {
+                errands_->step(quest);
+            }
+            continue;
+        }
         if (type == kStoryQuestType) {
             if (now() % kStoryCheckSeconds == 0) {
                 stepStory(quest);
@@ -497,6 +549,9 @@ void QuestSystem::step() {
     if (finishedStory != 0) {
         finishStory(finishedStory);
     }
+    if (errands_ != nullptr) {
+        errands_->stepAll();  // may add an offer to the list
+    }
     trim();
 }
 
@@ -528,6 +583,29 @@ void QuestSystem::hashState(StateHasher& h) const {
             h.add(static_cast<int>(done));
         }
         h.add(q.stepAt);
+        const Errand& e = q.errand;
+        if (e.seed == 0) {
+            continue;
+        }
+        h.add(e.seed);
+        for (const std::string* text : {&e.giver, &e.foe, &e.placeKey, &e.placeKind, &e.cargo, &e.twist, &e.decision, &e.ending}) {
+            h.add(text->data(), text->size());
+        }
+        h.add(e.town);
+        h.add(e.cargoCount);
+        h.add(e.guestOut);
+        h.add(e.twistAt);
+        h.add(e.decideBy);
+        h.add(e.payFactor);
+    }
+    for (const ErrandRaid& raid : state_.errandRaids) {
+        h.add(raid.faction.data(), raid.faction.size());
+        h.add(raid.share);
+        h.add(raid.at);
+    }
+    for (const ErrandDue& due : state_.errandsDue) {
+        h.add(due.job.data(), due.job.size());
+        h.add(due.at);
     }
     h.add(state_.storyBegun);
     for (const FoundLog& log : state_.logs) {
