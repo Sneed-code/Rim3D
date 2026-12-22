@@ -26,12 +26,15 @@ broom and shovel in both fists, the rod's float on the water and the ukulele in 
 new lift, the pick and hammer in the new swings, blends between clip and walk, tall and short
 bodies at a bench, clothes in the new poses. Smokes: `load`, `hud`, `newgame`, `motion`.
 
-**Overlaps with other jobs** (dry-run merges):
-- 716 (ef3uyw): merges clean, no shared function changed by both except far-apart parts of `PawnActor.cpp`.
-- 638 (tob2st): no conflict in shared files, but the same functions: `UpdateFromSim` (its bed approach `bBedApproach`,
+**Overlaps with other jobs** (dry-run merges 12-22, only what this branch adds to a merge):
+- Clean: 716 (ef3uyw), 650 (3gj9u7), 1xmd9u, ymm3x2, cqaosk, ce4ogk, ce4ogk-looks, ce4ogk-city, hiry0r, g1dxmi, dugvkj, bhmdtz, c8ivgi, v48lmi, eetunu.
+- 638 (tob2st): no text conflict, but the same functions: `UpdateFromSim` (its bed approach `bBedApproach`,
   `bCarriedStep`) and `UpdateMoreMoves` (`bBusy`). Its new `bBusy` also stops our clips while it walks a pawn to its bed,
   which is right; read both functions once after merging.
-- 650 (3gj9u7): no shared pawn code.
-- 7n9xzd (riding): one conflict in `PawnActor.cpp` (both insert before `UpdateMoreMoves`: keep both), rows in
-  `assets/animations.json` (keep one of each name).
-- ce4ogk-art: `assets/codex_art.json` (both add a row) and the same clip rows; sqqub6 and 58ea81 are inside this branch.
+- 7n9xzd (riding): `PawnActor.cpp` (both insert before `UpdateMoreMoves`: keep both), rows in `assets/animations.json`
+  (keep one of each name).
+- wmwmr7: `PawnSubsystem.h`; one include each: keep both.
+- 2v93nl, nwsebb, ttf5kw: end of `RecreationActivities.json`: keep the rows of both.
+- 80c2db, xziuoc: an include line in `RecreationJobs.cpp`: keep both.
+- ce4ogk-art, tzogm3 (`assets/codex_art.json`), btlxe6 (`assets/polyhaven_models.json`): rows added side by side: keep both.
+- sqqub6 and 58ea81 are inside this branch.
