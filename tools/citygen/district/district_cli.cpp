@@ -113,7 +113,7 @@ int main(int argc, char** argv) {
     if (highway.is_object()) {
         for (const json& p : highway.at("pieces")) {
             const std::string mesh = p.value("meshId", "");
-            if (mesh == "CT_X_Deck" || mesh == "CT_X_Ramp") {
+            if (mesh == "CT_X_Deck" || mesh == "CT_X_Joint" || mesh == "CT_X_Ramp") {
                 in.decks.push_back({p["x"], p["y"], p["yawDeg"], p["lengthM"], p["widthM"], p["z"]});
             }
         }
