@@ -200,6 +200,26 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-nullrhi"]}]
     },
     {
+      "name": "concord-pack",
+      "what": "Check the Concord's finished suits, weapons and robot and lay them out for the import",
+      "inputs": ["tools/imperial/install_pack.py", "assets/concord_art.json"],
+      "raw": ["{codex}/_claude_concord"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/imperial/install_pack.py", "{codex}/_claude_concord"]}]
+    },
+    {
+      "name": "concord-models",
+      "what": "Turn the Concord's weapons, shield and robot into game files in Blender",
+      "inputs": ["tools/codex_prep.py", "assets/concord_art.json", "assets/robots_art.json"],
+      "after": ["concord-pack", "robot-models"],
+      "raw": ["assets/raw/concord"],
+      "needs": ["blender"],
+      "run": [
+        {"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/concord", "-List=assets/concord_art.json"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/concord", "-List=assets/robots_art.json", "Robot_Warden"]}
+      ]
+    },
+    {
       "name": "placeholder-art",
       "what": "Placeholder meshes",
       "inputs": ["assets/placeholder_art.json"],
@@ -541,6 +561,28 @@
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
     {
+      "name": "suit-art",
+      "what": "Bring the Concord's suits into the game on the body's own skeleton",
+      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp"],
+      "after": ["concord-pack", "makehuman-bodies"],
+      "raw": ["assets/raw/suits"],
+      "makes": ["game/Content/Rim3D/Generated/Suits"],
+      "run": [{"commandlet": "SuitArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "concord-art",
+      "what": "The Concord's weapons, shield and robot",
+      "inputs": ["assets/concord_art.json", "assets/robots_art.json"],
+      "after": ["concord-models", "gun-art", "robot-art"],
+      "raw": ["assets/raw/codex/Gun_ConcordCarbine", "assets/raw/codex/Gun_ConcordRotaryCannon", "assets/raw/codex/Gun_ConcordCoilRifle", "assets/raw/codex/Gun_ConcordPlasmaGun", "assets/raw/codex/Gun_ConcordPistol", "assets/raw/codex/Gun_ConcordMachineGun", "assets/raw/codex/Gun_ConcordShotgun", "assets/raw/codex/Melee_ConcordSaber", "assets/raw/codex/Melee_ConcordPowerSword", "assets/raw/codex/Melee_ConcordHammer", "assets/raw/codex/Melee_ConcordCleaver", "assets/raw/codex/Shield_ConcordTower", "assets/raw/codex/Robot_Warden"],
+      "commandletSource": "GunArt",
+      "run": [
+        {"commandlet": "GunArt", "args": ["-List=assets/guns.json", "-Guns=Gun_ConcordCarbine,Gun_ConcordRotaryCannon,Gun_ConcordCoilRifle,Gun_ConcordPlasmaGun,Gun_ConcordPistol,Gun_ConcordMachineGun,Gun_ConcordShotgun,Melee_ConcordSaber,Melee_ConcordPowerSword,Melee_ConcordHammer,Melee_ConcordCleaver", "-nullrhi"]},
+        {"commandlet": "GunArt", "args": ["-List=assets/concord_art.json", "-nullrhi"]},
+        {"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-Guns=Robot_Warden", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "shuttle-art",
       "what": "The shuttle and its flames",
       "inputs": ["assets/shuttle.json"],
@@ -684,7 +726,7 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {

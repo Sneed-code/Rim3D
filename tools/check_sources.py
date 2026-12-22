@@ -14,6 +14,7 @@ SURGERY = "comes out of a body in surgery (SurgeryJobs)"
 FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
 QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
 NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
+CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
 
 EXCEPTIONS = {
@@ -32,6 +33,7 @@ EXCEPTIONS = {
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
+    "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,
     "Apparel_PsychicFoilHelmet": NOT_SIMULATED,
     "Apparel_Bandolier": NOT_SIMULATED, "Apparel_PackBroadshield": NOT_SIMULATED, "Apparel_Gunlink": NOT_SIMULATED,
     "Apparel_VisageMask": NOT_SIMULATED, "Apparel_Crown": NOT_SIMULATED,

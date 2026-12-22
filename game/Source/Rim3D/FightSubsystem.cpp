@@ -1746,7 +1746,7 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 				float Knock = 0.0f;
 				if (Actor && Tracer.MomentumKgMs > 0.0f && StaggerBridge && StaggerBridge->GetDefs() && HitView && HitView->def.valid())
 				{
-					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetBodyScale());
+					Knock = Tracer.MomentumKgMs / colony::bodyMassKg(StaggerBridge->GetDefs()->get(HitView->def), Actor->GetOwnScale());
 					Strength = FMath::Max(Strength, FMath::Clamp(Knock / FightMomentumFullReactMs, 0.0f, 1.0f));
 				}
 				if (Actor)
@@ -3324,7 +3324,7 @@ void UFightSubsystem::SyncPawns()
 			}
 			if (Bridge->GetDefs() && View.def.valid())
 			{
-				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetBodyScale()));  // body-weights.md
+				Actor->SetBodyMassKg(colony::bodyMassKg(Bridge->GetDefs()->get(View.def), Actor->GetOwnScale()));  // body-weights.md
 			}
 			Actor->StartRagdoll(Impulse);
 			if (Actor->IsRagdoll())

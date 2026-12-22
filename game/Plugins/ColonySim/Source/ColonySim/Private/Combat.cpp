@@ -2885,6 +2885,10 @@ bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
         why = "that is not a weapon lying on the map";
         return false;
     }
+    if (!biocodeAllows(pawn, item)) {
+        why = "it is locked to its owner: nobody else can use it";
+        return false;
+    }
     if (!oneHandMelee(reg.get<Thing>(item).def)) {
         why = "only a one-handed melee weapon goes in the off hand";
         return false;
@@ -2906,6 +2910,7 @@ bool CombatSystem::equipOffhand(Entity pawn, Entity item, std::string& why) {
     after.inventory.push_back(item);
     reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
     after.offhand = item;
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -4207,6 +4212,19 @@ void CombatSystem::dropGear(Entity pawn) {
     reg.remove<Gear>(pawn);
 }
 
+bool CombatSystem::biocodeAllows(Entity pawn, Entity item) const {
+    const entt::registry& reg = things_.registry();
+    const Biocode* lock = reg.valid(item) ? reg.try_get<Biocode>(item) : nullptr;
+    return lock == nullptr || lock->owner == pawn;
+}
+
+void CombatSystem::biocodeTo(Entity pawn, Entity item) {
+    entt::registry& reg = things_.registry();
+    if (!reg.all_of<Biocode>(item) && things_.defs().get(reg.get<Thing>(item).def).flag("biocoded")) {
+        reg.emplace<Biocode>(item, Biocode{pawn});
+    }
+}
+
 bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
     entt::registry& reg = things_.registry();
     const auto fail = [why](const char* message) {
@@ -4226,6 +4244,9 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
             return true;
         }
         return fail("someone else has that");
+    }
+    if (!biocodeAllows(pawn, item)) {
+        return fail("it is locked to its owner: nobody else can use it");
     }
     const DefId def = reg.get<Thing>(item).def;
     const CombatModel::Apparel* wear = model_->wear(def);
@@ -4288,6 +4309,7 @@ bool CombatSystem::equip(Entity pawn, Entity item, std::string* why) {
         after.apparel.push_back(item);
     }
     reg.emplace<EquippedBy>(item, EquippedBy{pawn});
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -4318,6 +4340,9 @@ bool CombatSystem::carryWeapon(Entity pawn, Entity item, std::string* why) {
     if (const EquippedBy* by = reg.try_get<EquippedBy>(item)) {
         return by->pawn == pawn ? true : fail("someone else has that");
     }
+    if (!biocodeAllows(pawn, item)) {
+        return fail("it is locked to its owner: nobody else can use it");
+    }
     WeaponSlot slot = WeaponSlot::Primary;
     if (!weaponSlot(reg.get<Thing>(item).def, slot)) {
         return fail("that is not a weapon");
@@ -4345,6 +4370,7 @@ bool CombatSystem::carryWeapon(Entity pawn, Entity item, std::string* why) {
         after.stowed.push_back(item);
     }
     reg.emplace<EquippedBy>(item, EquippedBy{pawn});
+    biocodeTo(pawn, item);
     return true;
 }
 
@@ -4527,6 +4553,9 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     if (const WeaponSwitch* change = reg.try_get<WeaponSwitch>(e)) {
         h.add(entt::to_integral(change->to));
         h.add(change->stepsLeft);
+    }
+    if (const Biocode* lock = reg.try_get<Biocode>(e)) {  // only when there is one, so older replays keep their hashes
+        h.add(reg.valid(lock->owner) ? entt::to_integral(lock->owner) : entt::to_integral(kNoEntity));
     }
     if (const EquippedBy* by = reg.try_get<EquippedBy>(e)) {
         h.add(entt::to_integral(by->pawn));

@@ -54,6 +54,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
@@ -114,6 +115,8 @@ namespace
 	constexpr float PawnTurnSpeed = 30.0f;
 	// Farther than this in one frame is a jump (spawn, load), not a walk.
 	constexpr float PawnTeleportDistance = 300.0f;
+	// How fast a body grows into a suit or back (1/s): there in about half a second.
+	constexpr float PawnSuitGrowRate = 8.0f;
 	// The action animation: blend in, hold, blend out (seconds at 1x).
 	constexpr float PawnActionBlendIn = 0.25f;
 	constexpr float PawnActionHold = 0.35f;
@@ -671,6 +674,8 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		}
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}
+	UpdateSuitBody(Bridge.GetDefs().get(), SeatAnim && SeatAnim->IsSeated() ? colony::SuitPlace::Seated : (Now.posture == colony::PawnPosture::Lie ? colony::SuitPlace::Lying : colony::SuitPlace::Standing),
+		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
@@ -1321,7 +1326,7 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 	bHasLooks = true;
 
 	// Height: the whole pawn, MetaHuman and horns included, scales with the mannequin.
-	Body->SetRelativeScale3D(FVector(Looks.Height));
+	Body->SetRelativeScale3D(FVector(GetBodyScale()));
 	if (Looks.MakeHuman != AppliedMakeHuman || bMetaHumanHeadMesh != bAppliedHeadMesh)
 	{
 		ApplyMakeHuman(Pawns);
@@ -2268,6 +2273,79 @@ void ASimPawnActor::UpdateJetFlames(bool bBurning, float DeltaSeconds)
 	}
 }
 
+bool ASimPawnActor::MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piece)
+{
+	// All of it or none: with a piece missing the def's cuts or head model stand in, on the pawn's own body.
+	if (Piece.SuitMeshes.IsEmpty() || !MakeHumanMesh)
+	{
+		return false;
+	}
+	TArray<USkeletalMesh*, TInlineAllocator<4>> Meshes;
+	for (const FString& Name : Piece.SuitMeshes)
+	{
+		USkeletalMesh* Mesh = Pawns.GetSuitMesh(Name);
+		if (!Mesh)
+		{
+			return false;
+		}
+		Meshes.Add(Mesh);
+	}
+	for (USkeletalMesh* Mesh : Meshes)
+	{
+		// Made on the man's skeleton, but skinned by bone name to whichever body leads it: every plate rides its own bone.
+		USkeletalMeshComponent* Component = NewObject<USkeletalMeshComponent>(this);
+		Component->SetSkeletalMeshAsset(Mesh);
+		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Component->SetCanEverAffectNavigation(false);
+		Component->bReceivesDecals = false;
+		Component->SetupAttachment(MakeHumanMesh);
+		Component->RegisterComponent();
+		Component->SetLeaderPoseComponent(MakeHumanMesh);
+		WornMeshes.Add(Component);
+		WornMeshItems.Add(Piece.Item);
+	}
+	if (Piece.SuitBody.changes())
+	{
+		SuitTarget = Piece.SuitBody;
+		SuitBackCm = Piece.SuitBackCm;
+		bSuitDrawn = true;
+	}
+	return true;
+}
+
+void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce)
+{
+	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
+	if (!SuitBody.changes() && !Target.changes())
+	{
+		return;
+	}
+	Target.scale = Defs ? colony::suitScaleFor(*Defs, GetOwnScale(), Target, Place) : 1.0f;
+	const float Before = SuitBody.scale;
+	colony::SuitBody Now = colony::suitBodyToward(SuitBody, Target, bAtOnce ? 1.0f : 1.0f - FMath::Exp(-PawnSuitGrowRate * FMath::Max(0.0f, DeltaTime)));
+	if (bRagdoll)
+	{
+		Now.scale = Before;  // a limp body's physics parts keep the size they were made at
+	}
+	SuitBody = Now;
+	if (SuitBody.scale != Before)
+	{
+		Body->SetRelativeScale3D(FVector(GetBodyScale()));
+	}
+	if (UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr)
+	{
+		Anim->SetSuitBody(SuitBody);
+	}
+	// A wooden or bionic limb is inside the suit's own plates.
+	for (USkeletalMeshComponent* Limb : LimbMeshes)
+	{
+		if (Limb && Limb->IsVisible() == bSuitDrawn)
+		{
+			Limb->SetVisibility(!bSuitDrawn);
+		}
+	}
+}
+
 void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnApparel& Wanted)
 {
 	const FString Base = Looks.MakeHuman;
@@ -2276,8 +2354,15 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		DestroyWorn();
 		GarmentCuts.Reset();
 		++ApparelRebuilds;
+		bSuitDrawn = false;
+		SuitBackCm = 0.0f;
 		for (const FSimWornPiece& Piece : Wanted.Pieces)
 		{
+			if (MakeSuit(Pawns, Piece))
+			{
+				GarmentCuts.Add(Piece.Item, TEXT("Suit"));
+				continue;
+			}
 			if (UStaticMeshComponent* Prop = MakeHeadProp(Pawns, Piece))
 			{
 				GarmentCuts.Add(Piece.Item, TEXT("HeadProp"));
@@ -2326,6 +2411,24 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (Cover && Cover->CoverBit >= 0 && Cover->CoverBit < MakeHumanCrotchCoverBit)
 			{
 				CoverBits |= 1u << Cover->CoverBit;
+			}
+		}
+		// The body inside a suit: the skin under the garments it names, and the arms, hands, legs and feet whole.
+		for (const FSimWornPiece& Piece : Wanted.Pieces)
+		{
+			if (!bSuitDrawn || Piece.SuitHides.IsEmpty() || GarmentCuts.FindRef(Piece.Item) != TEXT("Suit"))
+			{
+				continue;
+			}
+			CoverBits |= 0xFu << MakeHumanLimbCoverBit;
+			for (const FString& Hide : Piece.SuitHides)
+			{
+				USkeletalMesh* HideMesh = Pawns.GetGarmentMesh(Base, Hide);
+				const UGarmentCoverData* Cover = HideMesh ? HideMesh->GetAssetUserData<UGarmentCoverData>() : nullptr;
+				if (Cover && Cover->CoverBit >= 0 && Cover->CoverBit < MakeHumanCrotchCoverBit)
+				{
+					CoverBits |= 1u << Cover->CoverBit;
+				}
 			}
 		}
 		GarmentCoverBits = CoverBits;
@@ -2521,6 +2624,14 @@ void ASimPawnActor::SyncGarmentMorphs()
 					}
 				}
 			}
+			// A thin suit's own change of shape for a woman (the bulky ones have none and ignore it).
+			if (Looks.bFemale && bSuitDrawn)
+			{
+				for (USkeletalMeshComponent* Follower : Followers)
+				{
+					Follower->SetMorphTarget(MakeHumanSuitWomanMorph, 1.0f, false);
+				}
+			}
 			GarmentBendWeights.Reset();  // cleared with the rest: UpdateGarmentBends sets them again
 			return;
 		}
@@ -2562,6 +2673,11 @@ void ASimPawnActor::SyncGarmentMorphs()
 		for (const TPair<FName, float>& Morph : Curves)
 		{
 			Follower->SetMorphTarget(Morph.Key, Morph.Value, false);
+		}
+		// A thin suit's own change of shape for a woman (the bulky ones have none and ignore it).
+		if (Looks.bFemale && bSuitDrawn)
+		{
+			Follower->SetMorphTarget(MakeHumanSuitWomanMorph, 1.0f, false);
 		}
 	}
 	GarmentBendWeights.Reset();  // cleared with the rest: UpdateGarmentBends sets them again
@@ -3342,7 +3458,7 @@ FVector ASimPawnActor::MotionSetBack(double Ahead) const
 	const USimPawnAnimInstance* Anim = GetAnim();
 	// The mannequin faces +Y in its own space and the actor +X, so the mesh's +Y is the actor's +X and its -X the
 	// actor's +Y (right); the body is scaled by the pawn's height, and so is its hips' travel.
-	const float Height = bHasLooks ? Looks.Height : 1.0f;
+	const float Height = GetBodyScale();
 	double TotalWeight = 0.0;
 	const auto SetBack = [Height, Ahead, &TotalWeight](const FAnimMontageInstance& Playing, const UAnimSequence& PlayingAsset, int32 Pelvis, const FVector& PelvisStart)
 	{
@@ -3449,7 +3565,7 @@ void ASimPawnActor::RefreshTraverseSetBack()
 		}
 	}
 	// The lowest joint sits about its own thickness over the ground (an ankle over the sole, a shoulder blade's back).
-	const double Margin = 9.0 * (bHasLooks ? Looks.Height : 1.0f);
+	const double Margin = 9.0 * GetBodyScale();
 	if (bOtherMove)
 	{
 		// A fall (or any other move) as drawn: remembered, for a landing that follows it.
@@ -3905,7 +4021,7 @@ void ASimPawnActor::KickZone(const USimSubsystem& Bridge, int32 Part, const FVec
 	else
 	{
 		// By where it landed: how far up the body (as it stands, crouches or lies), and how far to a side.
-		const float Height = (bHasLooks ? Looks.Height : 1.0f) * 180.0f * StanceHeight;
+		const float Height = GetBodyScale() * 180.0f * StanceHeight;
 		const FVector Local = GetActorTransform().InverseTransformPositionNoScale(AtWorld);
 		const float Up = Height > 1.0f ? static_cast<float>(Local.Z) / Height : 0.6f;
 		const bool bRightSide = Local.Y > 0.0;
@@ -3917,7 +4033,7 @@ void ASimPawnActor::KickZone(const USimSubsystem& Bridge, int32 Part, const FVec
 		{
 			Zone = bRightSide ? ESimPawnZone::LegRight : ESimPawnZone::LegLeft;
 		}
-		else if (FMath::Abs(Local.Y) > 18.0 * (bHasLooks ? Looks.Height : 1.0f))
+		else if (FMath::Abs(Local.Y) > 18.0 * GetBodyScale())
 		{
 			Zone = bRightSide ? ESimPawnZone::ArmRight : ESimPawnZone::ArmLeft;
 		}
@@ -4017,7 +4133,7 @@ void ASimPawnActor::UpdateCrawl(const colony::ThingView& Now, float GameDelta)
 	}
 	else
 	{
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const float Height = GetBodyScale();
 		// Turning, the hands and knees walk the body round (sneed 2026-11-30: it spun sliding on the spot): the drawn
 		// facing's turn counts as the hands' path round the hips, PawnCrawlTurnReach out.
 		if (!bCrawling)
@@ -4062,7 +4178,7 @@ void ASimPawnActor::UpdateCrawl(const colony::ThingView& Now, float GameDelta)
 	{
 		const double At = FMath::Fmod(static_cast<double>(Shown->GetPosition()), static_cast<double>(CrawlClip->GetPlayLength()));
 		const FVector Travel = PawnMotionBoneAt(*CrawlClip, CrawlPelvisBone, At) - CrawlPelvisStart;
-		CrawlOffset = FVector(-Travel.Y, Travel.X, 0.0) * Shown->GetWeight() * (bHasLooks ? Looks.Height : 1.0f);
+		CrawlOffset = FVector(-Travel.Y, Travel.X, 0.0) * Shown->GetWeight() * GetBodyScale();
 	}
 	else
 	{
@@ -4813,7 +4929,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		// Hand over hand: the clip's hips climb by TraverseLoopRise a cycle, so it plays as fast as the sim climbs (the
 		// hands and feet keep their holds), and the body is set back by the hips' own climb so the sim's height is
 		// the body's (the clip's travel is in its hips, not its root).
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const float Height = GetBodyScale();
 		const float ClimbCmPerSecond = (T.pullZ - T.catchZ) * 100.0f / FMath::Max(T.loopSeconds, 0.01f);
 		const float ClipCmPerSecond = TraverseLoopRise * Height / TraverseLoopClip->GetPlayLength();
 		const float Rate = ClipCmPerSecond > 5.0f ? FMath::Clamp(ClimbCmPerSecond / ClipCmPerSecond, 0.3f, 3.0f) : 1.0f;
@@ -4840,7 +4956,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		const float ClipTime = FMath::Lerp(From, To, U);
 		Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
 		Anim->Montage_SetPosition(TraverseMontage.Get(), ClipTime);
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const float Height = GetBodyScale();
 		const FVector Travel = PawnMixamoHipsTravel(*TraverseClip, ClipTime);
 		// Ground travel: all of it is the sim's. Height: hangs, pull-ups and climbs down are the sim's too; a wall run and a
 		// slide keep the clip's rise and dip over the sim's ground.
@@ -4963,7 +5079,7 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 	{
 		return false;
 	}
-	const float Height = bHasLooks ? Looks.Height : 1.0f;
+	const float Height = GetBodyScale();
 	// How far the hips rise in one hand-over-hand cycle, for this body.
 	const float CycleCm = static_cast<float>(PawnMixamoHipsTravel(*TraverseLoopClip, TraverseLoopClip->GetPlayLength()).Z) * Height;
 	if (CycleCm < 20.0f)
@@ -5512,7 +5628,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		return;
 	}
 	const float Length = Want->GetPlayLength();
-	const float Height = bHasLooks ? Looks.Height : 1.0f;
+	const float Height = GetBodyScale();
 	if (bHold)
 	{
 		Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
@@ -5926,7 +6042,7 @@ void ASimPawnActor::ApplyBodyPose(float GameDelta, bool bBlocking)
 	{
 		const FVector Axis = FVector::CrossProduct(FVector::UpVector, RollDirection).GetSafeNormal();
 		RollWorld = FQuat(Axis, FMath::DegreesToRadians(RollAngle));
-		const float Height = bHasLooks ? Looks.Height : 1.0f;
+		const float Height = GetBodyScale();
 		const float PivotZ = 90.0f * Height;
 		const float Duck = FMath::Sin(PI * RollProgress) * 22.0f * Height;
 		const FVector World = FVector(0.0, 0.0, PivotZ) - RollWorld.RotateVector(FVector(0.0, 0.0, PivotZ)) - FVector(0.0, 0.0, Duck);
@@ -6204,7 +6320,7 @@ void ASimPawnActor::StopRagdoll()
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->AttachToComponent(Root, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	Body->SetRelativeLocationAndRotation(FVector::ZeroVector, PawnBodyRelativeRotation);
-	Body->SetRelativeScale3D(FVector(bHasLooks ? Looks.Height : 1.0f));
+	Body->SetRelativeScale3D(FVector(GetBodyScale()));
 	if (RagdollFloor)
 	{
 		RagdollFloor->DestroyComponent();
