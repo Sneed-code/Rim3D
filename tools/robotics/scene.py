@@ -96,8 +96,9 @@ def surroundings(src):
     nt.links.new(img("sparse_grass", "diff").outputs[0], mix.inputs["A"])
     nt.links.new(img("leafy_grass", "diff").outputs[0], mix.inputs["B"])
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Value"].default_value = 0.8
-    hsv.inputs["Saturation"].default_value = 1.1
+    hsv.inputs["Value"].default_value = 0.75
+    hsv.inputs["Hue"].default_value = 0.545
+    hsv.inputs["Saturation"].default_value = 1.0
     nt.links.new(mix.outputs["Result"], hsv.inputs["Color"])
     nt.links.new(hsv.outputs[0], bs.inputs["Base Color"])
     nt.links.new(img("brown_mud_leaves_01", "rough", True).outputs[0], bs.inputs["Roughness"])
@@ -135,8 +136,8 @@ def surroundings(src):
     scatter("calathea_orbifolia_01", 110, (2.5, 14), 1.0, far)
     scatter("anthurium_botany_01", 90, (2.5, 14), 1.1, far)
     scatter("shrub_02", 170, (5, 26), 2.2, far)
-    scatter("island_tree_01", 34, (14, 34), 11, far)
-    scatter("island_tree_02", 34, (13, 34), 9, far)
+    scatter("island_tree_01", 60, (9, 30), 11, lambda x, y: y > 11 or abs(x) > 24)
+    scatter("island_tree_02", 60, (8, 30), 10, lambda x, y: y > 11 or abs(x) > 24)
 
 
 def build(tex, src, out):
