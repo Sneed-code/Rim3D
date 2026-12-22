@@ -19,39 +19,63 @@ def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
     m.face(q, mat)
 
 
-def lantern_post(slim=.72):
-    """Chest-high concrete post with a small lit panel set into each face near its head (concept A2, right foreground)."""
+def lantern_post():
+    """Hip-high guard post: a stump of cast concrete, a dark weathered head with a small lit panel sunk into two of its
+    faces, a steel cap, a cable pipe down its back (concept A2, right foreground). Slim on purpose: it stands near the eye."""
+    r = random.Random(8)
     m = Mesh()
-    bevel_box(m, -.29, .29, -.29, .29, 0, .1, "CONCFINE", .02)
-    bevel_box(m, -.25, .25, -.25, .25, .1, 1.04, "CONCFINE", .03)
-    bevel_box(m, -.29, .29, -.29, .29, 1.04, 1.14, "CONCFINE", .03)
+    bevel_box(m, -.17, .17, -.17, .17, 0, .05, "CONCFINE", .02)
+    bevel_box(m, -.15, .15, -.15, .15, .05, .53, "CONCFINE", .022)
+    m.box(-.125, .125, -.125, .125, .53, .55, "DARK")  # shadow gap
+    m.box(-.118, .118, -.118, .118, .55, .9, "CONCDARK")
+    for sx in (-1, 1):  # corner posts of the head, so the panels lie deep
+        for sy in (-1, 1):
+            bevel_box(m, sx * .13 - .022, sx * .13 + .022, sy * .13 - .022, sy * .13 + .022, .55, .9, "CONCDARK", .006)
+    for z0, z1 in ((.55, .6), (.86, .9)):
+        bevel_box(m, -.148, .148, -.148, .148, z0, z1, "CONCDARK", .006)
+    bevel_box(m, -.162, .162, -.162, .162, .9, .918, "IRON", .005)
     for turn in range(4):
         c, sn = (1, 0, -1, 0)[turn], (0, 1, 0, -1)[turn]
 
+        def at(x, y, z):
+            return (x * c - y * sn, x * sn + y * c, z)
+
         def put(x0, x1, y0, y1, z0, z1, mat):
-            p, q = (x0 * c - y0 * sn, x0 * sn + y0 * c), (x1 * c - y1 * sn, x1 * sn + y1 * c)
+            p, q = at(x0, y0, 0), at(x1, y1, 0)
             m.box(min(p[0], q[0]), max(p[0], q[0]), min(p[1], q[1]), max(p[1], q[1]), z0, z1, mat)
-        put(-.13, .13, -.258, -.24, .6, .94, "LANTERNGLASS")
-        for x in (-.15, .13):
-            put(x, x + .02, -.275, -.24, .58, .96, "BRONZE")
-        for z in (.58, .94):
-            put(-.15, .15, -.275, -.24, z, z + .02, "BRONZE")
-    m.v = [(x * slim, y * slim, z) for x, y, z in m.v]
+        if turn in (0, 3):  # lit: seeded glass in a thin brass frame with a screw at each corner
+            m.face([at(-.092, -.124, .612), at(.092, -.124, .612), at(.092, -.124, .848), at(-.092, -.124, .848)], "PANELGLASS")
+            for x0, x1, z0, z1 in ((-.104, -.09, .6, .86), (.09, .104, .6, .86), (-.09, .09, .6, .614), (-.09, .09, .846, .86)):
+                put(x0, x1, -.136, -.12, z0, z1, "BRONZE")
+            for x in (-.097, .097):
+                for z in (.607, .853):
+                    m.ball(*at(x, -.137, z), .005, .005, .005, "IRON", 6, 4)
+        else:  # a steel hatch with a pull and rivets
+            put(-.098, .098, -.13, -.118, .608, .852, "IRON")
+            m.tube([at(-.03, -.13, .74), at(-.03, -.148, .74), at(.03, -.148, .74), at(.03, -.13, .74)], .005, "IRON", 5)
+    m.tube([(.06, .16, 0), (.06, .162, .3), (.06, .158, .6), (.05, .14, .64)], .011, "IRON", 7)
+    for z in (.12, .42):
+        m.box(.04, .08, .148, .176, z, z + .018, "IRON")
+    for _ in range(7):  # bits broken off the stump's foot
+        g = r.uniform(0, TAU)
+        m.ball(.21 * math.cos(g), .21 * math.sin(g), .006, r.uniform(.006, .016), r.uniform(.006, .014), .008, "CONCFINE", 6, 4)
     return m
 
 
 def cage_lantern():
-    """Paper-lit cage hung from a stall's pole: bamboo hoops and staves round a glowing drum (concept A2, over the cook)."""
+    """Storm lantern hung from a stall's pole: a small glass drum in a wire cage under a tin hood (concept A2, over the cook)."""
     m = Mesh()
-    m.tube([(0, 0, 0), (0, 0, -.16)], .007, "ROPE", 5)
-    lathe(m, 0, 0, -.2, [(.13, 0), (.14, .02), (.05, .05), (.02, .05)], "IRON", 14)
-    lathe(m, 0, 0, -.56, [(.02, 0), (.12, .01), (.15, .07), (.155, .18), (.14, .3), (.11, .36)], "LANTERNGLASS", 16)
-    for k in range(12):
-        g = TAU * k / 12
+    m.tube([(0, 0, 0), (.004, 0, -.07), (0, 0, -.13)], .004, "ROPE", 5)
+    m.tube([(.022 * math.cos(TAU * k / 12), 0, -.15 + .022 * math.sin(TAU * k / 12)) for k in range(13)], .003, "IRON", 5)
+    lathe(m, 0, 0, -.215, [(.1, 0), (.104, .006), (.07, .028), (.03, .04), (.016, .055), (.0, .056)], "IRON", 18)
+    lathe(m, 0, 0, -.41, [(.03, 0), (.068, .008), (.082, .05), (.084, .11), (.076, .165), (.06, .195)], "LANTERNGLASS", 18)
+    lathe(m, 0, 0, -.435, [(.0, 0), (.05, .002), (.062, .014), (.05, .026), (.0, .027)], "IRON", 14)
+    for k in range(8):
+        g = TAU * k / 8
         c, sn = math.cos(g), math.sin(g)
-        m.tube([(.12 * c, .12 * sn, -.19), (.172 * c, .172 * sn, -.32), (.168 * c, .168 * sn, -.47), (.12 * c, .12 * sn, -.575)], .0065, "WOODPOLE", 5)
-    for z, q in ((-.27, .163), (-.39, .176), (-.5, .162), (-.575, .122)):
-        m.tube([(q * math.cos(TAU * k / 20), q * math.sin(TAU * k / 20), z) for k in range(21)], .0065, "WOODPOLE", 5)
+        m.tube([(.088 * c, .088 * sn, -.212), (.099 * c, .099 * sn, -.27), (.099 * c, .099 * sn, -.35), (.058 * c, .058 * sn, -.425)], .0028, "IRON", 5)
+    for z, q in ((-.25, .097), (-.31, .101), (-.37, .094)):
+        m.tube([(q * math.cos(TAU * k / 24), q * math.sin(TAU * k / 24), z) for k in range(25)], .0028, "IRON", 5)
     return m
 
 
@@ -83,17 +107,21 @@ def hanging_meat():
 
 
 def rail_run():
-    """2.27 m of heavy tube rail between two lantern posts."""
+    """2.04 m of guard rail between two lantern posts: one heavy worn tube, square uprights, a foot rail, clamps and end sleeves."""
     m = Mesh()
     L = 1.02
-    for z, r in ((1.0, .036), (.62, .024), (.3, .024)):
-        m.tube([(-L, 0, z), (0, 0, z - .004), (L, 0, z)], r, "BRONZE", 12)
-    for x in (-L + .1, 0, L - .1):
-        m.tube([(x, 0, 0), (x, 0, 1.0)], .03, "BRONZE", 10)
-        lathe(m, x, 0, 0, [(.075, 0), (.075, .015), (.04, .03), (.036, .08)], "BRONZE", 10)
-        for z in (.3, .62):
-            m.ball(x, 0, z, .042, .042, .036, "BRONZE", 10, 6)
-        m.ball(x, 0, 1.0, .05, .05, .045, "BRONZE", 10, 6)
+    m.tube([(-L, 0, .86), (0, 0, .857), (L, 0, .86)], .032, "BRONZE", 14)
+    m.tube([(-L, 0, .16), (L, 0, .16)], .018, "BRONZE", 10)
+    for x in (-L + .06, L - .06):
+        m.tube([(x - .035, 0, .86), (x + .035, 0, .86)], .039, "IRON", 14)
+        m.ball(x, -.038, .86, .008, .006, .008, "IRON", 6, 4)
+    for x in (-L + .14, -.34, .34, L - .14):
+        bevel_box(m, x - .019, x + .019, -.019, .019, .012, .83, "BRONZE", .004)
+        bevel_box(m, x - .055, x + .055, -.055, .055, 0, .014, "IRON", .004)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                m.ball(x + .04 * sx, .04 * sy, .016, .008, .008, .006, "IRON", 6, 4)
+        bevel_box(m, x - .024, x + .024, -.024, .024, .142, .178, "IRON", .004)
     return m
 
 
@@ -205,18 +233,45 @@ def wok_range():
     m.tube([(-.7, -.2, 1.12), (-.45, -.02, 1.02)], .012, "WOOD", 6)
     # coals and skewers
     m.box(.15, 1.05, -.36, .08, .84, .9, "IRON")
-    m.box(.19, 1.01, -.32, .04, .9, .905, "COALS")
+    m.box(.19, 1.01, -.32, .04, .872, .876, "COALS")
+    for i in range(330):  # charcoal: lumps grey with ash, the glow only in the gaps between them
+        a = r.uniform(.014, .026)
+        shade = r.choice((.02, .035, .06, .14, .22))
+        m.ball(r.uniform(.2, 1.0), r.uniform(-.31, .03), .878 + r.uniform(0, .012), a, a * r.uniform(.7, 1.1), a * .7, "GOODS", 6, 4, (shade, shade * .92, shade * .86))
     for i in range(16):
         x = .2 + .8 * i / 15
         m.bar((x, -.42, .955), (x + .01, .1, .955), .003, "WOOD")
         for k in range(5):
             c = r.choice(((.32, .1, .03), (.4, .14, .04), (.25, .07, .02)))
             m.ball(x, -.26 + .06 * k, .957, .021, .026, .017, "GOODS", 7, 5, c)
-    for i in range(26):  # leaves of the wrapped parcels
-        x, y = r.uniform(.2, 1.05), r.uniform(.16, .4)
-        m.ball(x, y, .87 + r.uniform(0, .05), .07, .035, .025, "GOODS", 7, 5, (.06, r.uniform(.14, .22), .03))
-    for i in range(3):
-        lathe(m, -1.0 + .02 * i, .3 - .2 * i, .84, [(.05, 0), (.07, .03), (.075, .09), (.07, .09), (.05, .03)], "CERAMIC", 12)
+    for side in (-1, 1):  # the ends are boarded too: one of them faces whoever walks past
+        for i in range(4):
+            y0 = -.35 + .19 * i
+            bevel_box(m, min(side * 1.08, side * (1.1 + .004 * i)), max(side * 1.08, side * (1.1 + .004 * i)), y0 + .003, y0 + .187, r.uniform(.03, .07), .78, "PLANKS", .005)
+        m.box(min(side * 1.1, side * 1.13), max(side * 1.1, side * 1.13), -.36, .4, .6, .66, "WOOD")
+
+    def tray(x0, x1, y0, y1, z):
+        m.box(x0, x1, y0, y1, z, z + .006, "IRON")
+        m.tube([(x0, y0, z + .012), (x1, y0, z + .012), (x1, y1, z + .012), (x0, y1, z + .012), (x0, y0, z + .012)], .006, "IRON", 5)
+
+    def parcel(x, y, z, turn, long):
+        """Rice in a folded banana leaf, tied with a strip."""
+        c, sn = math.cos(turn), math.sin(turn)
+        shade = r.uniform(.75, 1.2)
+        for k, (off, up, w) in enumerate(((0, 0, .034), (.012, .012, .026), (-.012, .013, .024))):
+            m.ball(x - off * sn, y + off * c, z + .018 + up, long * (abs(c) * .5) + w * abs(sn), long * (abs(sn) * .5) + w * abs(c), .0125, "GOODS", 10, 6,
+                   ((.075 + .02 * k) * shade, (.105 + .028 * k) * shade, .026 * shade))
+        m.tube([(x + .036 * sn, y - .036 * c, z + .012), (x, y, z + .052), (x - .036 * sn, y + .036 * c, z + .012)], .003, "GOODS", 4, (.3, .28, .1))
+    tray(.18, 1.08, .13, .42, .84)
+    tray(-1.12, -.76, -.4, .06, .84)
+    for i in range(18):
+        parcel(r.uniform(.26, 1.0), r.uniform(.18, .37), .846 + .028 * (i // 9), r.uniform(-.35, .35), r.uniform(.12, .16))
+    for i in range(12):
+        parcel(-.94 + r.uniform(-.1, .1), -.34 + .066 * (i % 6) + r.uniform(-.01, .01), .846 + .03 * (i // 6), r.uniform(-.25, .25), r.uniform(.15, .19))
+    lathe(m, -.98, .24, .836, [(.09, 0), (.096, .01), (.096, .15), (.102, .155), (.09, .155), (.088, .06), (0, .06)], "IRON", 20)  # pot of ladles
+    for i in range(4):
+        g = 1.1 + i * 1.3
+        m.tube([(-.98 + .03 * math.cos(g), .24 + .03 * math.sin(g), .9), (-.98 + .09 * math.cos(g), .24 + .09 * math.sin(g), 1.13)], .005, "IRON", 5)
     return m
 
 

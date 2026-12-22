@@ -279,6 +279,26 @@ def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
     n.mat.cycles.emission_sampling = sampling
 
 
+def lamp_glass(name, edge, core, dim, hot, panel):
+    """Glass with the flame showing through: hot where the bulb sits, dim amber towards the frame, seeds and soot in it."""
+    n = Nodes(name)
+    if panel:  # the face's own UV
+        uv = n.new("ShaderNodeUVMap")
+        d = n.new("ShaderNodeVectorMath", operation="DISTANCE")
+        n.link(uv.outputs[0], d.inputs[0])
+        d.inputs[1].default_value = (.5, .42, 0)
+        near = n.ramp(d.outputs["Value"], .02, .42, 1, 0)
+    else:  # round glass: hot where one looks through the middle of it
+        lw = n.new("ShaderNodeLayerWeight")
+        lw.inputs["Blend"].default_value = .5
+        near = n.ramp(lw.outputs["Facing"], .06, .62, 1, 0)
+    near = n.math("POWER", near, 2.2)
+    seeds = n.ramp(n.noise(n.pos(), 60 if panel else 40, 4, .6), .3, .72, .72, 1.12)
+    s = n.math("MULTIPLY", n.math("ADD", dim, n.math("MULTIPLY", near, hot)), seeds)
+    n.bsdf((.3, .2, .1), .18, emit=n.mix(near, edge, core), strength=s)
+    n.mat.cycles.emission_sampling = "FRONT" if panel else "NONE"  # a panel lights what stands before it by itself
+
+
 def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
     n = Nodes(name)
     g = n.new("ShaderNodeNewGeometry")
@@ -330,7 +350,7 @@ def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     p = n.pos()
-    weave, _ = n.scan("rough_linen" if not tarp else "hessian_230", .5 if not tarp else .9, p, rough=False)
+    weave, _ = n.scan("rough_linen" if not tarp else "hessian_230", .5 if not tarp else .34, p, rough=False)
     col = n.palette(palette)
     vc = n.new("ShaderNodeVertexColor", layer_name="Col")
     col = n.mix(1.0, col, vc.outputs[0], "MULTIPLY")
@@ -817,8 +837,8 @@ def build_all(night=1.0, wet=.6):
     scan_mat("G_SUIT", "hessian_230", .12, (.075, .08, .09), rough=.75, grime=.2, strength=.9)
     scan_mat("G_GOLD", "concrete_wall_008", .3, (1.25, .78, .3), rough=.4, metal=.95, grime=.25)
     simple("G_VISOR", (.012, .012, .014), .08, 0.0)
-    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.2, .19, .18), fine=4.0)
-    scan_mat("BRONZE", "concrete_wall_008", .5, (.8, .52, .27), rough=.42, metal=.9, grime=.45)
+    stained_concrete("CONCFINE", "concrete_wall_008", "concrete_layers_02", 1.0, (.36, .34, .31), fine=4.0)
+    scan_mat("BRONZE", "concrete_wall_008", .5, (.8, .63, .43), rough=.3, metal=1.0, grime=.5)
     scan_mat("IRON", "rusty_metal_04", .5, (.22, .2, .19), rough=.6, metal=.8, grime=.2)
     scan_mat("BRICK", "concrete_block_wall_02", .8, (.8, .42, .3), grime=.7)
     scan_mat("SOIL", "dirty_concrete", .7, (.16, .1, .06), rough=1.0, grime=.4)
@@ -828,8 +848,10 @@ def build_all(night=1.0, wet=.6):
     glow("TRAILRED", (1, .1, .05), 3 * e)
     glow("TRAILBLUE", (.3, .5, 1), 3 * e)
     flame("FLAME", 2.6)
-    glow("COALS", (1, .2, .03), 6.0)
-    glow("LANTERNGLASS", (1, .32, .06), .5 * e)
+    glow("COALS", (1, .2, .03), 2.6)
+    lamp_glass("LANTERNGLASS", (1, .3, .055), (1, .55, .2), .32 * e, 3.2 * e, False)
+    lamp_glass("PANELGLASS", (1, .27, .045), (1, .5, .16), .3 * e, 2.6 * e, True)
+    stained_concrete("CONCDARK", "concrete_layers_02", "concrete_wall_008", .9, (.24, .22, .2), fine=6.0)
     glow("TERRACEGLOW", (1, .66, .36), 1.6 * e)
     ground("PAVING", "rectangular_paving", 2.2, wet, "slab_tiles")
     ground("LANE", "rectangular_paving", 2.4, wet + .2, "concrete_pavement_02", dark=.95, slabs=(1.1, .7))

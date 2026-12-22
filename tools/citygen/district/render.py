@@ -281,7 +281,7 @@ def lights(d, origin, scene, eye, reach, night):
         key = (kind, k)
         if key not in cache:
             la = bpy.data.lights.new("%s%d" % (kind, k), "POINT")
-            la.energy = w * night * (9.0 if kind == "lantern" else 5.0)
+            la.energy = w * night * {"lantern": 4.2, "bulb": 2.4, "lamp": 2.6, "under": 3.6, "fire": 4.0}.get(kind, 4.4)  # a thousand add up: more washes all pale
             la.color = kelvin(k)
             la.shadow_soft_size = .3 if kind == "lamp" else .16 if kind == "lantern" else .05
             if kind == "tube":
@@ -290,7 +290,7 @@ def lights(d, origin, scene, eye, reach, night):
         ob = bpy.data.objects.new("l", cache[key])
         ob.location = (x - origin[0], y - origin[1], z)
         ob.visible_camera = False
-        ob.visible_glossy = kind in ("lamp",)
+        ob.visible_glossy = kind in ("lamp", "lantern", "bulb")  # their golden streaks on the wet stones
         scene.collection.objects.link(ob)
         n += 1
     return n

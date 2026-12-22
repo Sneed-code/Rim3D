@@ -93,7 +93,6 @@ void checkpoint(Yard& y, Rng& rng) {
     const int run[][2] = {{0, 1}, {0, 2}, {2, 3}};
     for (const auto& p : post) {
         y.piece("DX_LanternPost", p[0], p[1], 0.0, rng, 12.0).lit = 1.0f;
-        y.light("lantern", p[0] - 0.4, p[1] - 0.3, 0.75, 2250, 0.12);
     }
     for (const auto& k : run) {
         const double da = post[k[1]][0] - post[k[0]][0];

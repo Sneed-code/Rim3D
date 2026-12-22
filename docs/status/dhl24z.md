@@ -20,6 +20,8 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
 - **Walkable since 2026-12-22**: one coastal town of every world is Thalassa, its map is this district (`CityGround.h`, rules doc "On a
   tile's map"), with 60 living people round the square. Developer travel (branch dugvkj, merged in here) lands on the square. Tests:
   `CityGroundTests.cpp`. PC smoke: `devtravel` has a new phase `devtravel_city`; the drawing over the map has never been run.
+- Close-up pass: lamp posts, guard rail, storm lanterns, cook's counter, rope lashings. Still off beside the art: rail and post tops too
+  dark, people's poses and clothes, white hanging light panels, highway light trail. The guards wait for the imperial armour job.
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.
 - `tools/signs/fonts.json`: LuckiestGuy moved to `apache/` upstream, link and licence fixed.

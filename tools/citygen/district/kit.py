@@ -455,8 +455,12 @@ def stall_frame():
         m.tube([(-1.6, y, z), (0, y, z - .03), (1.6, y, z)], .022, "WOODPOLE", 7)
     m.tube([(-1.45, 0, 1.75), (-1.0, 0, 2.36)], .014, "WOODPOLE", 6)
     m.tube([(1.45, 0, 1.75), (1.0, 0, 2.36)], .014, "WOODPOLE", 6)
-    for x in (-1.45, 1.45):  # lashings
-        m.tube([(x, -.0, 2.3), (x, 0, 2.4)], .042, "ROPE", 8)
+    for x in (-1.45, 1.45):  # lashings, wound turn by turn, and the knuckles of the pole
+        for z0, turns in ((2.29, 8), (1.72, 5), (1.16, 6), (.34, 4)):
+            m.tube([(x + .01 + .037 * math.cos(g), .004 + .037 * math.sin(g), z0 + .013 * g / 6.283) for g in [k * .7 for k in range(int(turns * 9))]], .0068, "ROPE", 5)
+            m.tube([(x + .046, -.01, z0 + .03), (x + .06, -.03, z0 - .02), (x + .052, -.028, z0 - .07)], .004, "ROPE", 4)
+        for z in (.2, .62, .98, 1.46, 1.98):
+            m.tube([(x + .012, .006, z - .008), (x + .012, .006, z), (x + .012, .006, z + .008)], [.033, .038, .033], "WOODPOLE", 9)
     for _ in range(4):
         x = r.uniform(-1.3, 1.3)
         m.tube([(x, 0, 2.36), (x + .02, -.02, 2.1), (x + .01, -.01, r.uniform(1.7, 2.0))], .005, "ROPE", 4)

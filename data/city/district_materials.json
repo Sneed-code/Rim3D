@@ -43,20 +43,20 @@
  },
  "BRONZE": {
   "base": false,
-  "grime": 0.45,
+  "grime": 0.5,
   "kind": "scan_mat",
-  "metal": 0.9,
+  "metal": 1.0,
   "name": "BRONZE",
   "palette": null,
-  "rough": 0.42,
+  "rough": 0.3,
   "sid": "concrete_wall_008",
   "spec": 0.4,
   "strength": 0.5,
   "tile": 0.5,
   "tint": [
    0.8,
-   0.52,
-   0.27
+   0.63,
+   0.43
   ]
  },
  "CABLE": {
@@ -187,7 +187,7 @@
   "name": "COALS",
   "palette": null,
   "sampling": "NONE",
-  "strength": 6.0
+  "strength": 2.6
  },
  "CONC": {
   "base": true,
@@ -207,6 +207,19 @@
    0.82
   ]
  },
+ "CONCDARK": {
+  "fine": 6.0,
+  "kind": "stained_concrete",
+  "name": "CONCDARK",
+  "second": "concrete_wall_008",
+  "sid": "concrete_layers_02",
+  "tile": 0.9,
+  "tint": [
+   0.24,
+   0.22,
+   0.2
+  ]
+ },
  "CONCFINE": {
   "fine": 4.0,
   "kind": "stained_concrete",
@@ -215,9 +228,9 @@
   "sid": "concrete_wall_008",
   "tile": 1.0,
   "tint": [
-   0.2,
-   0.19,
-   0.18
+   0.36,
+   0.34,
+   0.31
   ]
  },
  "DARK": {
@@ -696,21 +709,19 @@
     0.03
    ]
   ],
-  "paper": true,
+  "paper": 1,
   "strength": 1.35
  },
  "LANTERNGLASS": {
-  "attr": null,
   "colour": [
    1,
-   0.32,
-   0.06
+   0.45,
+   0.13
   ],
   "kind": "glow",
-  "name": "LANTERNGLASS",
   "palette": null,
-  "sampling": "NONE",
-  "strength": 0.5
+  "paper": 3,
+  "strength": 1.5
  },
  "LEAF": {
   "canopy": false,
@@ -792,6 +803,17 @@
    0.56,
    0.45
   ]
+ },
+ "PANELGLASS": {
+  "colour": [
+   1,
+   0.42,
+   0.11
+  ],
+  "kind": "glow",
+  "palette": null,
+  "paper": 2,
+  "strength": 1.2
  },
  "PAVING": {
   "dark": 0.75,

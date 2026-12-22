@@ -60,8 +60,7 @@ Recipe for any hard surface (`materials.py`, `stained_concrete` is the full exam
 7. Roughness from the scan, lower where it is wet.
 
 Wet paving: flagstones of 1.1 x 0.7 m, each its own shade; puddles cover about a third; lowest roughness 0.055, and a very
-weak ripple so lamps make long streaks instead of a perfect mirror. When a pale piece looks lit from within, list the lamps within 5 m of it before touching its own lamp: the checkpoint posts were lit by the cook's
-stall across the path, and their concrete was too pale. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
+weak ripple so lamps make long streaks instead of a perfect mirror. Full mirrors look like a flooded floor. Relief of 3 to 5 cm between stones and a fine ripple break lamps into golden streaks.
 
 Sources, in this order: Megascans (`megascans-fab.md`), Poly Haven, ambientCG. The ones that worked best:
 `concrete_wall_007` and `_008` (nearly everything pale), `concrete_layers_02` (broken concrete), `rectangular_paving`,
@@ -83,6 +82,17 @@ blotches), `rusty_painted_metal` as brass (red pipes), `slab_tiles` for a square
 - Picture finishing (`grade.py`): at dusk exposure 1.42, crispness 0.34, contrast curve 0.46, colour 1.08, glow 7 %,
   haze distance 2400 m.
   Too much glow and haze is what makes a render look like a dull game from 2010.
+
+Close to the camera (within about 10 m), learned on the checkpoint posts, which looked like plain glowing blocks for three rounds:
+- Cut the reference to the near piece and put it beside the same cut of the render. The wide picture hides these faults.
+- Real lamp posts are slim (0.3 m), dark and weathered. The glass is a small panel sunk in a thin metal frame, never the whole side.
+- Lamp glass is hot where the bulb sits and dim amber at the frame (`lamp_glass`). One even brightness looks like plastic.
+- No hidden helper lamp in front of a piece: it turns the piece itself pale. Let the glass light what stands before it.
+- When a pale piece looks lit from within, list every lamp within 5 m, then add up the rest: a thousand small lamps together
+  wash everything pale. Turn all of them down (about a third) before darkening the piece.
+- Let the lamps show in wet reflections; that makes the golden streaks. A lit piece without its streak looks pasted in.
+- Joints get their fastening: rope round poles, clamps on rails, hatch and cable on posts. One plain block beside detailed
+  pieces is the first thing sneed sees.
 
 ## 5. Placing by rules
 
@@ -116,6 +126,7 @@ solid pieces of more than 300 triangles use Nanite instead and need only the fir
 
 - [ ] Same camera, lens and horizon as the reference, side by side
 - [ ] No plain colour anywhere larger than a hand
+- [ ] Everything within 10 m of the camera checked in a close cut beside the same cut of the reference
 - [ ] No mirror floor, no black corners, no burnt-out lamps
 - [ ] Every lamp stands or hangs from something; every cable ends somewhere
 - [ ] Nothing floats, pokes through or repeats side by side

@@ -171,7 +171,9 @@ def material_table():
         setattr(materials, kind, spy)
     materials.build_all(1.0, .6)
     # The few made node by node, in the same words.
-    table["LANTERN"] = {"kind": "glow", "colour": [1, .3, .07], "palette": materials.LANTERNS, "paper": True, "strength": 1.35}
+    table["LANTERN"] = {"kind": "glow", "colour": [1, .3, .07], "palette": materials.LANTERNS, "paper": 1, "strength": 1.35}
+    table["PANELGLASS"] = {"kind": "glow", "colour": [1, .42, .11], "palette": None, "paper": 2, "strength": 1.2}   # lamp_glass, flat
+    table["LANTERNGLASS"] = {"kind": "glow", "colour": [1, .45, .13], "palette": None, "paper": 3, "strength": 1.5}  # lamp_glass, round
     table["SIGNGLOW"] = {"kind": "glow", "colour": [1, .5, .2], "palette": materials.SIGNS, "strength": .95}
     table["GOODS"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .55, "metal": 0.0}  # the colour is in the model
     table["ICE"] = {"kind": "simple", "colour": [.6, .66, .7], "rough": .14, "metal": 0.0}
