@@ -22,7 +22,8 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   `CityGroundTests.cpp`. PC smoke: `devtravel` has a new phase `devtravel_city`; the drawing over the map has never been run.
 - Close-up pass: lamp posts, brass rail, storm lanterns, cook's counter, food, light panels, fluted towers, 62 preview people from real
   motions (`people.py`; pictures only, the game uses live pawns). Second round: golden
-  streaks, lower paler housing, lamp-wound palms mid-square (`DX_TrunkLamps0/1` follow the library palms' trunks). The guards wait for the imperial armour job.
+  streaks, lower paler housing, lamp-wound palms mid-square (`DX_TrunkLamps0/1` follow the library palms' trunks). Two Concord city guards (branch v4wpke) stand at the railing in the picture; in the
+  game they are living pawns who wear that armour, not wired up here.
 - sneed 2026-12-22: the empire is spacer, not medieval, so no crowns. Out of shop names, a shop icon, a street mark, one street and the
   district "Crown Centre" (now Concord Core). The count's palace is planned as Concord Governance
   (`city-buildings.md`); the layout tools still call its plot `Palace`.

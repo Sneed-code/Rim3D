@@ -49,4 +49,4 @@ If a setting is too slow, first look at: the 1,300 to 1,450 draws (kinds times m
 | Palms' trunk lamps | they follow the cloud copy of the palms | the palm mid-square |
 | Walking | the solids are tested in the sim; whether the drawing stands exactly on them is not | smoke `devtravel`, phase `devtravel_city` |
 
-Not in the Unreal view yet: shop signs, water, people sitting or serving; the imperial guards wait for the janissary job.
+Not in the Unreal view yet: shop signs, water, people sitting or serving; the Concord guards (armour on branch v4wpke, worn by living pawns).

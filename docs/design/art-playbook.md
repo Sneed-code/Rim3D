@@ -181,8 +181,8 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).
 
-People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `guards.py` wraps body, helmet and gun
-models; shells are the farthest point of the body in each direction at each height plus 2 to 4 cm, with straps and seams.
+People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `concord_guards.py` poses the finished armour of
+`tools/imperial` (janissary job). When only one corner of a picture changed, render it with `--border` and put it in with `paste.py`: 7 minutes instead of 25.
 
 ## 9. Machine notes
 
