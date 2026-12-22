@@ -510,15 +510,6 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
-      "name": "wet-look",
-      "what": "Rain makes everything wet (after any material is remade)",
-      "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
-                "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
-      "makes": ["game/Content/Rim3D/Generated/Weather"],
-      "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
-    },
-    {
       "name": "district-art",
       "what": "The city district kit: buildings, stalls, towers, highway parts and props with their scanned materials",
       "inputs": ["data/city/district_pieces.json", "data/city/district_materials.json"],
@@ -526,6 +517,15 @@
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/District"],
       "run": [{"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
+    },
+    {
+      "name": "wet-look",
+      "what": "Rain makes everything wet (after any material is remade)",
+      "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
+                "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
+                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
+      "makes": ["game/Content/Rim3D/Generated/Weather"],
+      "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
     }
   ]
 }
