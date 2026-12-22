@@ -1234,6 +1234,7 @@ bool UColonyHudSubsystem::StartNewColony(bool bPickSite)
 	Options.WildAnimals = 100;
 	Options.bWorld = true;
 	Options.WorldSeed = 0;
+	Options.WorldGenerator = 0;  // a new game gets the newest kind of world, whatever the last one had
 	Options.WorldStartTile = -1;
 	Options.DayMinutes = USimSubsystem::GetSavedDayMinutes();
 	bNarratorPending = true;

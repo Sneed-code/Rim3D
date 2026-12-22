@@ -213,7 +213,8 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
     if (w.seed == 0) {
         w.seed = settings.seed;
     }
-    auto world = std::make_unique<World>(World::generate(defs, w.seed, w.width, w.height));
+    auto world = std::make_unique<World>(World::generate(defs, w.seed, w.width, w.height, w.generator > 0 ? w.generator : World::kPlanetGenerator));
+    w.generator = world->empty() ? w.generator : world->generator();
     w.width = world->width();
     w.height = world->height();
     if (world->empty()) {
@@ -288,6 +289,15 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
+    if (site && site->planet) {
+        // The world's rivers, where the world has them (docs/design/world-map.md "What a tile gives its map").
+        map.worldRiver.on = true;
+        map.worldRiver.out = site->riverFlowsTo == kNoDirection ? -1 : site->riverFlowsTo;
+        map.worldRiver.cross = site->riverCross;
+        for (size_t dir = 0; dir < 8; ++dir) {
+            map.worldRiver.size[dir] = static_cast<uint8_t>(site->riverEdges[dir]);
+        }
+    }
     if (const Def* biome = defs.find("Biomes", biomeName)) {
         map.river = static_cast<float>(biome->number("mapGen.river", 1.0));
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));

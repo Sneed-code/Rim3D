@@ -433,6 +433,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.world.width = Options.WorldWidth;
 	Settings.world.height = Options.WorldHeight;
 	Settings.world.startTile = Options.WorldStartTile;
+	Settings.world.generator = Options.WorldGenerator;
 	Settings.dayMinutes = FMath::Clamp(Options.DayMinutes, colony::kBaseDayMinutes, colony::kMaxDayMinutes);
 	Sim = Defs ? std::make_unique<colony::Sim>(Settings, Defs) : std::make_unique<colony::Sim>(Settings);
 	for (const std::string& Problem : Sim->setupErrors())
@@ -989,6 +990,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.WorldWidth = Settings.world.width;
 	StartOptions.WorldHeight = Settings.world.height;
 	StartOptions.WorldStartTile = Settings.world.startTile;
+	StartOptions.WorldGenerator = Settings.world.generator;
 	StartOptions.DayMinutes = Sim->dayMinutes();  // the save's day length
 	StartOptions.Scenario = UTF8_TO_TCHAR(Settings.scenario.c_str());
 	StartOptions.bTitle = false;  // a loaded game is a game, not the title's backdrop

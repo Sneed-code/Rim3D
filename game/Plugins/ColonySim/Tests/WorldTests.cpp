@@ -301,7 +301,7 @@ TEST_CASE("a colony cannot start next to a settlement, two tiles away is fine") 
 }
 
 TEST_CASE("tropicsExtraTiles widens the hot, wet belt around the equator") {
-    // The game's WorldGen def, with the extra tiles set to 0 for the narrow world.
+    // The game's WorldGen def, the new planet's extra tiles set to 0 for the narrow world.
     auto build = [](const char* replaceFrom, const char* replaceWith) {
         std::vector<DefSource> sources;
         const std::filesystem::path root = std::filesystem::path(COLONY_DATA_DIR) / "defs";
@@ -337,8 +337,8 @@ TEST_CASE("tropicsExtraTiles widens the hot, wet belt around the equator") {
         CHECK(errors.empty());
         return db;
     };
-    const auto narrow = build("\"tropicsExtraTiles\": 2", "\"tropicsExtraTiles\": 0");
-    const auto wide = build("\"tropicsExtraTiles\": 2", "\"tropicsExtraTiles\": 2");
+    const auto narrow = build("\"tropicsExtraTiles\": 4", "\"tropicsExtraTiles\": 0");
+    const auto wide = build("\"tropicsExtraTiles\": 4", "\"tropicsExtraTiles\": 4");
     const World a = World::generate(*narrow, 42);
     const World b = World::generate(*wide, 42);
     CHECK(!a.empty());

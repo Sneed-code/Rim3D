@@ -55,6 +55,12 @@ world tile gets more hills". Maps under 192 m (the test maps) are unchanged.
 
 ## Rivers
 
+**Rivers from the world.** A tile of a planet made by the newest generator gets the world's own river
+(`Map::carveWorldRiver`, `MapWorldRiver` from `WorldSite::riverEdges`): it comes in over the sides where
+the world's tributaries do, at the crossing point both neighbours share, as wide as the world says,
+joins on the map and leaves downstream. World north is the map's y 0. A tile without a river on the world
+has none here. Everything below is for maps without a world, and for worlds made by the old generator.
+
 One river on a map, two on a map of 768 m or more. A river runs from one edge to the other (along x
 or y, from the seed; the second runs the same way, at least 30% of the width away). Its middle line
 wanders (noise at 200 m and 50 m), and its width varies: the deep channel is 0 to 3.5 m each side,

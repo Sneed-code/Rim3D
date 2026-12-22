@@ -148,6 +148,9 @@ struct WorldSettings {
     uint64_t seed = 0;   // 0: the sim's seed
     int width = 0;       // tiles; 0 takes the WorldGen def's
     int height = 0;
+    // How the world is made (World::kNoiseGenerator, kPlanetGenerator). 0: the newest, then stored here, so an older
+    // game keeps the world it began on.
+    int generator = 0;
     // The colony's tile. -1: picked when the sim is made, by the scenario's biome, and then stored
     // here, so a save or replay always names the tile.
     int startTile = -1;
@@ -159,7 +162,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= 2 &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 

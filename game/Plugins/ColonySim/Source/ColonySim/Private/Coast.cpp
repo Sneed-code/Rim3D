@@ -223,6 +223,9 @@ void Map::shapeCoast() {
                 flow_[i * 2] = 0;  // the sea is still; a river's current stops at its mouth
                 flow_[i * 2 + 1] = 0;
             }
+            if (!flowing_.empty() && h.s > 0.0f) {
+                flowing_[i] = 0;  // no watermill in the still sea
+            }
         }
     }
 }
