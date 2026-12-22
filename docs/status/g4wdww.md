@@ -6,3 +6,8 @@ the page you just found. The opening: after the landing film the ship goes down 
 falling for a few minutes, each crash heard late. Contains branches c8ivgi (character profile) and
 80c2db (places to explore: the wreck is one of its crashed ships); marks the far half on the travel map when branch 6ul6be is in
 too, and burns with branch n2t2mo's entry heating when that is. **Not yet compiled or played in Unreal.**
+
+**Paused 2026-12-22 10:35 QLD (usage limit).** Before the places branch was merged in, the 7 story tests passed. Not yet run
+since: the story tests (with a new one that walks the real wreck on three 512 m world maps), the full test suite and the
+simrun checks. The library compiled; the last test files were still compiling. Next: finish the build, run `story*`, then
+everything, then wait for the PR line to be clear.
