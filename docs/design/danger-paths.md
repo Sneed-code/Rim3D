@@ -56,7 +56,7 @@ as one does when the regions change.
 
 ## Saves and hash
 
-Section `danger` (1): the change count and each side's non-zero blocks. Section `paths` 2 adds each request's
+Section `danger` (1): the change count and each side's non-zero blocks. Section `paths` 3 adds each request's
 `avoid`. Both are in `Sim::stateHash`. A loaded game redoes a half-done search on the saved maps, so a fight goes on
 exactly as it would have.
 

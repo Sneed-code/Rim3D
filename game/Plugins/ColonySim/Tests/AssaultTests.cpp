@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace colony;
@@ -576,10 +577,20 @@ TEST_CASE("Assault: a stamped town holds its own gate and towers, and its brain 
         ASSAULT_REQUIRE(map->assaultCommand("attack", "", error));
     }
     ASSAULT_REQUIRE(assaultStepUntil(*map, EventType::AssaultStarted, 1200));
-    // Long enough for the town to turn hostile, the workers to take up arms and the brain's hour to turn at least once.
+    // Each guard lost makes the brain plan the hour again and share its guard posts out anew.
+    std::vector<Entity> guards;
+    for (const TownResident& person : map->towns()->towns().front().residents) {
+        if (person.role == TownRole::Guard && person.pawn != 0) {
+            guards.push_back(static_cast<Entity>(static_cast<std::underlying_type_t<Entity>>(person.pawn)));
+        }
+    }
+    ASSAULT_REQUIRE(guards.size() >= 3);
     bool heldPosts = true;
     size_t most = 0;
-    for (int i = 0; i < kSecondsPerHour + 600 && map->assault().phase == AssaultPhase::UnderAttack && !map->assault().routed; ++i) {
+    for (int i = 0; i < 600 && map->assault().phase == AssaultPhase::UnderAttack && !map->assault().routed; ++i) {
+        if (i == 200 || i == 400) {
+            assaultRemove(*map, guards[i == 200 ? 0 : 1]);
+        }
         map->step();
         const AssaultState& a = map->assault();
         most = std::max(most, a.posts.size());
