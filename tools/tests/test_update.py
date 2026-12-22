@@ -319,6 +319,21 @@ class PlayFolderOnly(unittest.TestCase):
     def test_no_game_folder_copies_nothing(self):
         self.assertEqual(update.seed_play_only(["game/Saved/Mocap"], self.c, self.p / "nope"), 0)
 
+    def test_clip_lists_point_at_this_folder(self):
+        m = self.c / "game/Saved/Mocap/Mixamo"
+        m.mkdir(parents=True)
+        (m / "mixamo.json").write_text('{"skeleton": "C:/Dev/Rim3D-bodies/game/Saved/Mocap/Mixamo/Rig.fbx", "clips": ['
+                                       '{"fbx": "C:\\\\Dev\\\\Rim3D\\\\game\\\\Saved\\\\Mocap\\\\Sleep\\\\S1.fbx"}, '
+                                       '{"fbx": "game/Saved/Mocap/Kick/Kick.fbx"}, {"fbx": "C:/Other/x.fbx"}]}', encoding="utf-8")
+        self.assertEqual(update.relative_play_only(["game/Saved/Mocap"], self.c), 1)
+        import json
+        j = json.loads((m / "mixamo.json").read_text(encoding="utf-8"))
+        self.assertEqual(j["skeleton"], "game/Saved/Mocap/Mixamo/Rig.fbx")
+        self.assertEqual([c["fbx"] for c in j["clips"]],
+                         ["game/Saved/Mocap/Sleep/S1.fbx", "game/Saved/Mocap/Kick/Kick.fbx", "C:/Other/x.fbx"])
+        self.assertTrue((m / "mixamo.json.before-relative").exists())
+        self.assertEqual(update.relative_play_only(["game/Saved/Mocap"], self.c), 0)  # once is enough
+
     def test_real_list_names_the_mocap(self):
         self.assertIn("game/Saved/Mocap", update.load_play_only())
 
@@ -499,6 +514,26 @@ class ConsolePythonTest(unittest.TestCase):
             self.assertEqual(update.consolePython(Path(tmp) / "python.exe"), str(Path(tmp) / "python.exe"))
             os.remove(Path(tmp) / "python.exe")
             self.assertEqual(update.consolePython(Path(tmp) / "pythonw.exe"), str(Path(tmp) / "pythonw.exe"))
+
+
+class ArtCacheWhole(unittest.TestCase):
+    """A step that rebuilds only the part of its output that changed (hair-grow) caches all of it."""
+
+    def test_a_part_rebuilding_step_keeps_all_its_files(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root, cache = Path(tmp.name) / "repo", Path(tmp.name) / "cache"
+        out = root / "out" / "hair"
+        out.mkdir(parents=True)
+        (out / "old.abc").write_text("grown earlier", encoding="utf-8")
+        before = update.cache_listing({"cacheDirs": ["out/hair"]}, root)
+        (out / "new.abc").write_text("grown now", encoding="utf-8")
+        part = {"name": "p", "cacheDirs": ["out/hair"]}
+        self.assertEqual(update.cache_store(part, "k", before, root, cache), 1)
+        self.assertEqual(update.cache_store(dict(part, name="w", cacheWhole=True), "k", before, root, cache), 2)
+        hair = next(s for s in update.load_steps() if s["name"] == "hair-grow")
+        self.assertTrue(hair.get("cacheWhole"))  # it grows only the styles that changed
+
 
 if __name__ == "__main__":
     unittest.main()

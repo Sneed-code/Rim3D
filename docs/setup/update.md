@@ -67,7 +67,8 @@ folders in `assets/codex_art.json`, so Megascans and the Astra work folders in R
 Codex chain (2026-12-21). A step that ends well but leaves something in its `makes` missing (or a `makes` folder with
 no files) counts as failed. `playFolderOnly` in `art_steps.json` names hand-made inputs that are not in Git and that no step
 makes (`game/Saved/Mocap`): any other copy (a PR test copy) gets the files it lacks from the game folder before the steps
-plan, and never overwrites its own. An Unreal step starts 15 s after the last one ended and is tried again (twice, 30 s
+plan, and never overwrites its own; absolute paths into such a folder in its JSON clip lists (`mixamo.json`) are made
+relative to the repo, in every folder (a list copied from another folder pointed there). An Unreal step starts 15 s after the last one ended and is tried again (twice, 30 s
 apart) only when it died on Unreal's busy cache state (`ZenServerState.cpp`, `!m_IsReadOnly`). The fingerprints of the last successful runs live in `game/Saved/ArtSteps/stamps.json` on each PC. A step
 runs when its fingerprint changed, when a step it comes `after` ran in this update, or when something it `makes` is
 missing. A step `coveredBy` another is done by that one when both would run (the full `MakeHumanArt` run also makes the
@@ -113,7 +114,9 @@ key is the step's own inputs plus the keys of the steps it comes after or reads 
 is in the cache, the files are copied back instead (`copied from the art cache` in the log): the PC queue's warm test
 copy and the game update after a merge reuse each other's Blender work. Each update also stores up-to-date output the
 cache doesn't have yet; `--seed-art-cache` does only that. The newest 2 keys of each step are kept. Give a new slow
-Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept).
+Blender step `cacheDirs` too (the folders it writes into; only files it changed are kept). A step that rebuilds only
+the part of its output whose inputs changed (hair-grow) also needs `"cacheWhole": true`: it keeps every file in its
+`cacheDirs`, because the part it wrote here alone would leave a copy that is further behind with old files under new keys.
 
 ## Stopping an update part way
 
