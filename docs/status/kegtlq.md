@@ -25,7 +25,9 @@ project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biom
 14. In a heat wave nobody slept for as long as it lasted: any room hotter than a pawn can stand counted as on fire (arid 512
    seed 7 day 18 on, all five at no rest).
 15. Loading in the middle of a solar flare lit the power for a second and drained batteries (tundra 256 seed 4 day 59).
-16. A colonist halfway over a turret dropped its job, "no way there" (tropical swamp 384 seed 6 day 7).
+16. Colonists with no rest left stood at their posts through a day-long alarm (tropical swamp 384 seed 6 day 23, nine mad
+   cobras 70 m out). They go to sleep now, unless an enemy is near, and come back with 30% rest.
+17. A colonist halfway over a turret dropped its job, "no way there" (tropical swamp 384 seed 6 day 7).
 
 123 test files ran their `*_REQUIRE` condition twice, which silently ended some tests: now once. That uncovered number 11,
 the visited-town saves and twelve out-of-date tests, all corrected.

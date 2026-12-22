@@ -2140,7 +2140,15 @@ void RaidSystem::thinkAlarm() {
 bool RaidSystem::excusedToEat(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Needs* needs = reg.try_get<Needs>(pawn);
-    if (needs == nullptr || !(needs->food < rules_.alarmEatBelow)) {
+    if (needs == nullptr) {
+        return false;
+    }
+    const Worker* worker = reg.try_get<Worker>(pawn);
+    const JobType doing = worker != nullptr ? worker->job.type : JobType::None;
+    // Dead on its feet it is let off to sleep in the same way, for a few hours at least: nine mad cobras 70 m out kept the
+    // alarm on for a day, and two colonists stood at their posts with no rest left (soak, tropical swamp 384 seed 6 day 23).
+    const bool tired = needs->rest < (doing == JobType::LayDown ? rules_.alarmSleptEnough : rules_.alarmSleepBelow);
+    if (!(needs->food < rules_.alarmEatBelow) && !tired) {
         return false;
     }
     // Not with an enemy close by that can see it (keepWorkingRadius, the distance a Keep working colonist stops at): in
@@ -2152,8 +2160,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     }
     // One already on its way to a meal goes on unless the enemy is much closer (or aims at it): with a single distance a
     // hungry Medic 20 m from a mad hare was let off and called back every few seconds, 600 times an hour, and never ate.
-    const Worker* worker = reg.try_get<Worker>(pawn);
-    const bool eating = worker != nullptr && worker->job.type == JobType::Ingest;
+    const bool eating = doing == JobType::Ingest || doing == JobType::LayDown;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||

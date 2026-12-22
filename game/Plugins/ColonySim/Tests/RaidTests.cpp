@@ -740,6 +740,34 @@ TEST_CASE("Raids: a colonist too hungry to stand at its post leaves the alarm to
     CHECK(sim->raids().excusedToEat(hungry));
 }
 
+TEST_CASE("Raids: a colonist with no rest left leaves the alarm to sleep, and is not called back at once") {
+    auto sim = raidTestSim(21, 160);
+    const std::vector<Entity> colonists = raidTestColonists(*sim);
+    RAID_REQUIRE(colonists.size() == 6);
+    for (const Entity c : colonists) {
+        raidTestArm(*sim, c);
+    }
+    sim->stepMany(5);
+    sim->submit(SoundAlarmCommand{true});
+    sim->stepMany(40);
+    entt::registry& reg = sim->things().registry();
+    const Entity tired = colonists[1];  // the first is the player's own, who never tires
+    RAID_REQUIRE(reg.all_of<Fighter>(tired));
+    reg.get<Needs>(tired).food = 0.9f;
+    reg.get<Needs>(tired).rest = 0.05f;
+    CHECK_FALSE(sim->raids().excusedToEat(tired));  // tired, but it still stands
+    reg.get<Needs>(tired).rest = 0.0f;
+    sim->stepMany(120);
+    CHECK_FALSE(reg.all_of<Fighter>(tired));
+    CHECK(reg.get<Worker>(tired).job.type == JobType::LayDown);
+    sim->stepMany(3600);
+    CHECK(reg.get<Worker>(tired).job.type == JobType::LayDown);  // an hour on it still sleeps
+    CHECK(reg.get<Needs>(tired).rest > 0.01f);
+    reg.get<Needs>(tired).rest = 0.5f;
+    sim->stepMany(40);
+    CHECK(reg.all_of<Fighter>(tired));
+}
+
 TEST_CASE("Raids: an alarm with no enemy seen for hours ends, so nobody stands guard until it drops") {
     // Three mad monkeys that stood in a far corner kept a colony at its posts for a day, until it dropped.
     auto sim = raidTestSim(21, 160);
