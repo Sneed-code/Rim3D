@@ -128,6 +128,11 @@ BaseWear::BaseWear(const Map& map, Things& things, const Floors& floors, const D
     : map_(map), things_(things), floors_(floors), defs_(defs), numbers_(BaseWearNumbers::read(defs)), seed_(splitMix64(seed ^ 0xBA5E3EA2ULL)) {
     stuff_.assign(defs.size(), WearStuff::Other);
     sootCap_.assign(defs.size(), 0.0f);
+    floorKind_.assign(defs.size(), 0);
+    for (const DefId id : defs.idsOfKind("Terrain")) {
+        const std::string step = defs.get(id).text("visual.sound.step");
+        floorKind_[id.value] = step == "Step_Wood" ? 1 : step == "Step_Tile" || step == "Step_Stone" ? 2 : step == "Step_Metal" ? 3 : 0;
+    }
     const Def* rules = defs.find("Rules", "BaseWearRules");
     for (const DefId id : defs.idsOfKind("Things")) {
         const Def& d = defs.get(id);
@@ -606,6 +611,45 @@ bool BaseWear::writeTexels(int level, std::vector<uint8_t>& pieces, std::vector<
         }
     }
     return true;
+}
+
+uint8_t BaseWear::floorKind(CellPos c) const {
+    DefId def = floors_.at(c);
+    if (!def.valid() && c.level > 0) {
+        def = map_.upperFloorStyle(c);
+    }
+    if (!def.valid() || def.value >= floorKind_.size()) {
+        return map_.upperFloor(c) ? uint8_t{4} : uint8_t{0};
+    }
+    // A floor of cloth (carpet) has no kind: it is not hard enough to show any of this.
+    const DefId stuff = floors_.stuffAt(c);
+    if (floorKind_[def.value] != 0 && stuff.valid() && stuff.value < stuff_.size() && stuff_[stuff.value] != WearStuff::Other) {
+        return static_cast<uint8_t>(static_cast<int>(stuff_[stuff.value]) + 1);
+    }
+    return floorKind_[def.value];
+}
+
+bool BaseWear::writeKinds(int level, std::vector<uint8_t>& out) const {
+    if (level < 0 || level >= Map::kLevels) {
+        return false;
+    }
+    out.assign(static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height()), 0);
+    bool any = level == 0;
+    for (int y = 0; y < map_.height(); ++y) {
+        for (int x = 0; x < map_.width(); ++x) {
+            const CellPos c{x, y, level};
+            if (level > 0 && !map_.hasUpperChunk(c)) {
+                x |= Map::kUpperChunk - 1;  // nothing built in the rest of this chunk's row
+                continue;
+            }
+            const Entity there = map_.buildingAt(c);
+            const int kind = there == kNoEntity ? 0 : static_cast<int>(stuffOf(there)) + 1;
+            const int code = kind + 8 * static_cast<int>(floorKind(c));
+            out[static_cast<size_t>(map_.index(c))] = static_cast<uint8_t>(code);
+            any = any || code != 0;
+        }
+    }
+    return any;
 }
 
 void BaseWear::writePaths(std::vector<float>& out) const {

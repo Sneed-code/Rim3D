@@ -321,15 +321,17 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 		Phases.Add(MoveTemp(Edits));
 	}
 
-	// The same base ageing (docs/design/base-wear.md): with its wear switched off, after a season and after a year of
+	// The same base ageing (docs/design/base-wear.md): without any detail or wear, as new, after a season and after a year of
 	// tropical weather, aged by the sim's own rules. The pictures show it, the frame rates what it costs.
 	struct FBigBaseAge
 	{
 		const TCHAR* Name;
 		int32 Days;
 		float Setting;
+		float Detail;
 	};
-	const FBigBaseAge Ages[] = {{TEXT("new"), 0, 0.0f}, {TEXT("season"), 15, 2.0f}, {TEXT("year"), 45, 2.0f}};
+	const FBigBaseAge Ages[] = {
+		{TEXT("plain"), 0, 0.0f, 0.0f}, {TEXT("new"), 0, 0.0f, 2.0f}, {TEXT("season"), 15, 2.0f, 2.0f}, {TEXT("year"), 45, 2.0f, 2.0f}};
 	for (const FBigBaseAge& Age : Ages)
 	{
 		FPhase P;
@@ -345,6 +347,7 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 				return;
 			}
 			BigBaseSmokeSet(TEXT("Gfx.BaseWear"), Age.Setting);
+			BigBaseSmokeSet(TEXT("Gfx.SurfaceDetail"), Age.Detail);
 			BigBaseSmokeSet(TEXT("Terrain.Roofs"), 1.0f);
 			for (int32 Hour = 0; Hour < Age.Days * 24; ++Hour)
 			{
@@ -363,7 +366,7 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 				return;
 			}
 			Notes.Add(FString::Printf(TEXT("bigbase wear %s: %s"), Age.Name, *Wear->Describe()));
-			if (Age.Days > 0 && (!Wear->IsReady() || Wear->GetUploads() == 0))
+			if (Age.Detail > 0.0f && (!Wear->IsReady() || Wear->GetUploads() == 0))
 			{
 				Fail(FString::Printf(TEXT("bigbase wear %s: nothing was sent to the materials (%s)"), Age.Name, *Wear->Describe()));
 			}

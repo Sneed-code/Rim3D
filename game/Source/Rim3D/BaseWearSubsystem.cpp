@@ -13,6 +13,7 @@
 #endif
 
 #include "ColonySim/BaseWear.h"
+#include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
@@ -24,6 +25,9 @@ namespace
 	TAutoConsoleVariable<int32> GBaseWearLevel(
 		TEXT("Gfx.BaseWear"), 2,
 		TEXT("Wear on bases (rain streaks, moss, rust, scuffs, soot): 0 Off, 1 Low (faint), 2 High (as strong as the weather makes it)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GBaseWearDetail(
+		TEXT("Gfx.SurfaceDetail"), 2,
+		TEXT("Surface detail of what is built, from new: 0 Off, 1 Low (grain, tone, seams), 2 High (also dents and scratches that catch the light)."), ECVF_Default);
 	TAutoConsoleVariable<float> GBaseWearStrength(
 		TEXT("Wear.Strength"), 1.0f, TEXT("Multiplies the wear drawn on bases, for looking at (1 normal, 0 to 2)."), ECVF_Default);
 
@@ -154,16 +158,35 @@ void UBaseWearSubsystem::WriteHeights(const colony::Map& Map)
 {
 	const int32 W = Map.width();
 	const int32 H = Map.height();
-	TArray<float> Metres;
-	Metres.SetNumUninitialized(W * H);
+	GroundSteps.SetNumUninitialized(W * H);
 	for (int32 Y = 0; Y < H; ++Y)
 	{
 		for (int32 X = 0; X < W; ++X)
 		{
-			Metres[Y * W + X] = Map.groundHeight(X, Y);
+			GroundSteps[Y * W + X] = FMath::RoundToFloat(Map.groundHeight(X, Y) * 128.0f) * 64.0f;
 		}
 	}
-	Put(Heights, reinterpret_cast<const uint8*>(Metres.GetData()), W, H, 0, 0);
+}
+
+void UBaseWearSubsystem::WriteKinds(const colony::Sim& Sim, int32 Level, int32 X, int32 Y)
+{
+	const int32 W = Sim.map().width();
+	const int32 H = Sim.map().height();
+	if (Sim.baseWear().writeKinds(Level, LevelKinds))
+	{
+		Packed.SetNumUninitialized(W * H);
+		for (int32 Cell = 0; Cell < W * H; ++Cell)
+		{
+			Packed[Cell] = static_cast<float>(LevelKinds[Cell]) + (Level == 0 ? GroundSteps[Cell] : 0.0f);
+		}
+		Put(Heights, reinterpret_cast<const uint8*>(Packed.GetData()), W, H, X, Y);
+		bKindsShown[Level] = true;
+	}
+	else if (bKindsShown[Level])
+	{
+		Clear(Heights, W, H, X, Y);
+		bKindsShown[Level] = false;
+	}
 }
 
 void UBaseWearSubsystem::WriteLevel(const colony::Sim& Sim, int32 Level)
@@ -190,6 +213,7 @@ void UBaseWearSubsystem::WriteLevel(const colony::Sim& Sim, int32 Level)
 		Clear(Ground, W, H, X, Y);
 		bLevelShown[Level] = false;
 	}
+	WriteKinds(Sim, Level, X, Y);
 	++Writes;
 	LastWriteMs = static_cast<float>((FPlatformTime::Seconds() - Start) * 1000.0);
 }
@@ -198,14 +222,17 @@ void UBaseWearSubsystem::PushParameters()
 {
 	const int32 Setting = FMath::Clamp(GBaseWearLevel.GetValueOnGameThread(), 0, 2);
 	const float Strength = (Setting == 0 ? 0.0f : (Setting == 1 ? 0.55f : 1.0f)) * FMath::Clamp(GBaseWearStrength.GetValueOnGameThread(), 0.0f, 2.0f);
-	if (Strength == WrittenStrength && Stride == WrittenStride)
+	const int32 DetailSetting = FMath::Clamp(GBaseWearDetail.GetValueOnGameThread(), 0, 2);
+	const float Detail = DetailSetting == 0 ? 0.0f : (DetailSetting == 1 ? 0.6f : 1.0f);
+	if (Strength == WrittenStrength && Detail == WrittenDetail && Stride == WrittenStride)
 	{
 		return;
 	}
 	if (UMaterialParameterCollectionInstance* Instance = GetWorld()->GetParameterCollectionInstance(Collection))
 	{
 		// Where cell (0, 0) lies is in CoverMap, which UWetnessSubsystem keeps up to date.
-		Instance->SetVectorParameterValue(WetnessShared::WearMapParam, FLinearColor(Strength, static_cast<float>(Stride), 0.0f, 0.0f));
+		Instance->SetVectorParameterValue(WetnessShared::WearMapParam, FLinearColor(Strength, static_cast<float>(Stride), Detail, 0.0f));
+		WrittenDetail = Detail;
 		WrittenStrength = Strength;
 		WrittenStride = Stride;
 	}
@@ -232,19 +259,21 @@ void UBaseWearSubsystem::Tick(float DeltaTime)
 		Stride = FMath::Max(Map.width(), Map.height()) <= WetnessShared::CoverSize / 2 ? WetnessShared::CoverSize / 2 : 0;
 		Clear(Pieces, WetnessShared::CoverSize, WetnessShared::CoverSize, 0, 0);
 		Clear(Ground, WetnessShared::CoverSize, WetnessShared::CoverSize, 0, 0);
-		WearChanges = BuildingChanges = EarthChanges = ~0ULL;
+		Clear(Heights, WetnessShared::CoverSize, WetnessShared::CoverSize, 0, 0);
+		WearChanges = BuildingChanges = EarthChanges = FloorChanges = ~0ULL;
 		NextLevel = colony::Map::kLevels;
 		SinceWrite = BaseWearInterval;
 	}
 	PushParameters();
-	if (WrittenStrength <= 0.0f)
+	if (WrittenStrength <= 0.0f && WrittenDetail <= 0.0f)
 	{
 		return;
 	}
 	SinceWrite += DeltaTime;
 	const colony::BaseWear& Wear = Sim->baseWear();
+	const uint64 Floors = Sim->floors().changes() + Map.upperFloorChanges();
 	if (NextLevel >= colony::Map::kLevels && SinceWrite >= BaseWearInterval &&
-		(Wear.changes() != WearChanges || Map.buildingChanges() != BuildingChanges || Map.earthChanges() != EarthChanges))
+		(Wear.changes() != WearChanges || Map.buildingChanges() != BuildingChanges || Map.earthChanges() != EarthChanges || Floors != FloorChanges))
 	{
 		if (Map.earthChanges() != EarthChanges)
 		{
@@ -253,6 +282,7 @@ void UBaseWearSubsystem::Tick(float DeltaTime)
 		WearChanges = Wear.changes();
 		BuildingChanges = Map.buildingChanges();
 		EarthChanges = Map.earthChanges();
+		FloorChanges = Floors;
 		NextLevel = 0;
 		SinceWrite = 0.0f;
 	}
@@ -270,7 +300,7 @@ FString UBaseWearSubsystem::Describe() const
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
-	return FString::Printf(TEXT("textures %s, strength %.2f, %d cells of buildings and %d of floors and paths marked, wet spell %.2f, %d writes (last %.2f ms), %d uploads"),
-		bUsable ? TEXT("ready") : TEXT("MISSING"), WrittenStrength, Sim ? static_cast<int32>(Sim->baseWear().pieceCount()) : 0,
+	return FString::Printf(TEXT("textures %s, strength %.2f, detail %.1f, %d cells of buildings and %d of floors and paths marked, wet spell %.2f, %d writes (last %.2f ms), %d uploads"),
+		bUsable ? TEXT("ready") : TEXT("MISSING"), WrittenStrength, WrittenDetail, Sim ? static_cast<int32>(Sim->baseWear().pieceCount()) : 0,
 		Sim ? static_cast<int32>(Sim->baseWear().groundCount()) : 0, Sim ? Sim->baseWear().wetSpell() : 0.0f, Writes, LastWriteMs, Uploads);
 }

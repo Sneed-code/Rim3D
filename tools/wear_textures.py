@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scanned moss, rust, mud, leaks, grime and scratches for the wear on bases (docs/design/base-wear.md): downloads the
-free (CC0) ambientCG scans in assets/wear_textures.json and packs them into two stacks of square BGRA layers in
-game/Content/ThirdParty/WearTextures/ (wear_layers.bin colour + height, wear_masks.bin four masks a layer, wear.json their
+free (CC0) ambientCG scans in assets/wear_textures.json and packs them into three stacks of square BGRA layers in
+game/Content/ThirdParty/WearTextures/ (wear_layers.bin colour + height, wear_masks.bin four masks a layer, wear_bumps.bin surface detail, wear.json their
 sizes). The WetLook commandlet imports them as texture arrays.
 
   python tools/wear_textures.py [folder]     [folder] other than the project's, for previews
@@ -34,12 +34,12 @@ ROOT = Path(__file__).resolve().parent.parent
 LIST = ROOT / "assets" / "wear_textures.json"
 DEST = ROOT / "game" / "Content" / "ThirdParty" / "WearTextures"
 AGENT = {"User-Agent": "Rim3D-wear-textures"}
-KINDS = ("Color", "Opacity", "Displacement")
+KINDS = ("Color", "Opacity", "Displacement", "NormalDX", "Roughness")
 
 
 def fetch(scan, raw):
     """The scan's maps in raw/, downloaded once."""
-    done = raw / f"{scan}.done"
+    done = raw / f"{scan}.v2"
     if done.exists():
         return
     url = f"https://ambientcg.com/get?file={scan}_1K-JPG.zip"
@@ -80,13 +80,27 @@ def layer(raw, scan, size):
     return np.dstack([colour[..., ::-1], stretch(grey(raw, scan, "Displacement", size), 0.5, 99.5)])
 
 
+def level(a, spread):
+    """A map as differences from its own middle: grey 128, about `spread` of the range either way."""
+    a = a.astype(np.float32)
+    a = (a - a.mean()) / max(float(a.std()), 1.0)
+    return np.clip(128.0 + a * spread * 127.0, 0, 255).astype(np.uint8)
+
+
+def bump(raw, scan, size):
+    normal = np.asarray(Image.open(raw / f"{scan}_NormalDX.jpg").convert("RGB").resize((size, size), Image.LANCZOS), dtype=np.uint8)
+    dull = grey(raw, scan, "Roughness", size)
+    dark = grey(raw, scan, "Color", size)
+    return np.dstack([level(dull, 0.33), level(normal[..., 1], 0.3), level(normal[..., 0], 0.3), level(dark, 0.33)])
+
+
 def main():
     spec = json.loads(LIST.read_text(encoding="utf-8"))
     dest = Path(sys.argv[1]) if len(sys.argv) > 1 else DEST
     raw = dest / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     size = int(spec["size"])
-    scans = sorted(set(spec["layers"]) | {m.lstrip("-").split(":")[0] for four in spec["masks"] for m in four})
+    scans = sorted(set(spec["layers"]) | set(spec["bumps"]) | {m.lstrip("-").split(":")[0] for four in spec["masks"] for m in four})
     for scan in scans:
         fetch(scan, raw)
     with open(dest / "wear_layers.bin", "wb") as f:
@@ -96,8 +110,11 @@ def main():
         for four in spec["masks"]:
             r, g, b, a = (mask(raw, m, size) for m in four)
             f.write(np.dstack([b, g, r, a]).tobytes())
-    (dest / "wear.json").write_text(json.dumps({"size": size, "layers": len(spec["layers"]), "masks": len(spec["masks"])}))
-    print(f"wear textures: {len(scans)} scans, {len(spec['layers'])} colour layers, {4 * len(spec['masks'])} masks in {dest}")
+    with open(dest / "wear_bumps.bin", "wb") as f:
+        for scan in spec["bumps"]:
+            f.write(bump(raw, scan, size).tobytes())
+    (dest / "wear.json").write_text(json.dumps({"size": size, "layers": len(spec["layers"]), "masks": len(spec["masks"]), "bumps": len(spec["bumps"])}))
+    print(f"wear textures: {len(scans)} scans, {len(spec['layers'])} colour layers, {4 * len(spec['masks'])} masks, {len(spec['bumps'])} bump layers in {dest}")
 
 
 if __name__ == "__main__":

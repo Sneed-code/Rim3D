@@ -20,7 +20,9 @@ namespace colony { class Map; class Sim; }
  * wear and there is nothing per instance: however big the base, it is a few textures rewritten once a game hour, a storey a
  * frame and only the rows that changed.
  *
- * Graphics option Gfx.BaseWear (Off, Low, High: how strongly it shows). Console: Wear.Dump, Wear.Strength (for looking at).
+ * It also says what each cell is made of, for the surface detail new builds have before any weather.
+ *
+ * Graphics options Gfx.SurfaceDetail and Gfx.BaseWear (Off, Low, High: how strongly each shows). Console: Wear.Dump, Wear.Strength (for looking at).
  */
 UCLASS()
 class RIM3D_API UBaseWearSubsystem : public UTickableWorldSubsystem
@@ -59,6 +61,8 @@ private:
 	static void Clear(FSheet& Sheet, int32 Width, int32 Height, int32 X, int32 Y);
 	void Send(FSheet& Sheet, UTexture2D* Texture);
 	void WriteHeights(const colony::Map& Map);
+	/** What each cell of a storey is made of, with the ground's height, into the height sheet at X, Y. */
+	void WriteKinds(const colony::Sim& Sim, int32 Level, int32 X, int32 Y);
 	void WriteLevel(const colony::Sim& Sim, int32 Level);
 	void PushParameters();
 
@@ -79,19 +83,26 @@ private:
 
 	std::vector<uint8_t> LevelPieces;
 	std::vector<uint8_t> LevelGround;
+	std::vector<uint8_t> LevelKinds;
+	/** The ground's height by cell as it goes into the texture (WetnessShared.h), and a storey ready to be put there. */
+	TArray<float> GroundSteps;
+	TArray<float> Packed;
 	int32 BuiltGeneration = -1;
 	uint64 WearChanges = ~0ULL;
 	uint64 BuildingChanges = ~0ULL;
 	uint64 EarthChanges = ~0ULL;
+	uint64 FloorChanges = ~0ULL;
 	/** The next storey to write, one a frame; kLevels when all are up to date. */
 	int32 NextLevel = 0;
 	/** Cells between the storeys' parts of the textures; 0 on a map too big for more than the ground level. */
 	int32 Stride = 0;
 	float SinceWrite = 0.0f;
 	float WrittenStrength = -1.0f;
+	float WrittenDetail = -1.0f;
 	int32 WrittenStride = -1;
 	int32 Uploads = 0;
 	int32 Writes = 0;
 	float LastWriteMs = 0.0f;
 	bool bLevelShown[4] = {false, false, false, false};
+	bool bKindsShown[4] = {false, false, false, false};
 };

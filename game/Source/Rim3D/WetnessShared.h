@@ -31,7 +31,8 @@ namespace WetnessShared
 	constexpr int32 DamageDataIndex = 7;
 
 	/** Wear on bases (docs/design/base-wear.md), written by UBaseWearSubsystem and read by the WetLookWear node: two textures
-	 * of marks (blended, B8G8R8A8), the ground's height (single floats) and where they lie. All CoverSize across, cell (0, 0)
+	 * of marks (blended, B8G8R8A8), the ground's height with what each cell
+	 * is made of (single floats: kind + 64 x height in 1/128 m) and where they lie. All CoverSize across, cell (0, 0)
 	 * at CoverMap's corner; the storeys lie WearMap.y cells apart, two by two. */
 	inline const TCHAR* const WearPiecesName = TEXT("T_WearPieces");
 	inline const TCHAR* const WearGroundName = TEXT("T_WearGround");
@@ -42,7 +43,9 @@ namespace WetnessShared
 	/** The scanned moss, rust, earth and grime (tools/wear_textures.py), as texture arrays. */
 	inline const TCHAR* const WearLayersName = TEXT("TA_WearLayers");
 	inline const TCHAR* const WearMasksName = TEXT("TA_WearMasks");
-	/** x how strong the wear is drawn (0 none), y cells between the storeys' parts of the textures (0: ground level only). */
+	inline const TCHAR* const WearBumpsName = TEXT("TA_WearBumps");
+	/** x how strong the wear is drawn (0 none), y cells between the storeys' parts of the textures (0: ground level only),
+	 * z how much surface detail new builds have (0 none, 0.6 low, 1 high). */
 	inline const FName WearMapParam(TEXT("WearMap"));
 	/** Custom primitive data slot that says "a piece of a base, draw its wear": materials are shared with guns and animals. */
 	constexpr int32 BasePieceDataIndex = 35;

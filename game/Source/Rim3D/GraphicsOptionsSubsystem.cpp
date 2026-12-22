@@ -50,7 +50,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
-		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"),
+		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
 	};
 
 	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
@@ -68,6 +68,7 @@ namespace
 		{"Mud tracks", TEXT("Gfx.MudTracks"), 2, "walking wears muddy paths into the ground; High updates every second, Low every 4"},
 		{"Ground cover", TEXT("Gfx.GroundCover"), 2, "grass tufts, weeds and dead leaves; Low is half as many (rebuilds the ground)"},
 		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
+		{"Surface detail", TEXT("Gfx.SurfaceDetail"), 2, "grain, dents, seams, screws and nails on what you build, from new; Low leaves out the small dents"},
 		{"Base wear", TEXT("Gfx.BaseWear"), 2, "rain streaks, moss, rust, scuffs and soot on your buildings as they age; Low is fainter"},
 	};
 

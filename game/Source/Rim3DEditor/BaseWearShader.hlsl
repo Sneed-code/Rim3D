@@ -1,17 +1,25 @@
-// How bases age (docs/design/base-wear.md): the body of the WetLookWear node that -run=WetLook puts into every building
+// The surface of what players build, new and as it ages (docs/design/base-wear.md): the body of the WetLookWear node that -run=WetLook puts into every building
 // material. tools/wear_preview runs this same file, so keep it to what HLSL and GLSL ES share (no functions, no implicit
 // casts, the WEAR_ macros for textures).
 //
 // In: Base, Rough, Metal (the material as it is), P world position cm, N vertex normal, Eye camera position cm,
-//   Map (xyz world cm of cell (0,0), w 1/1024), WearMap (x strength, y cells between levels in the state textures),
-//   On (1 for a piece of a base), Pieces (R stain, G moss, B touch, A soot), Ground (R worn floor, G damp of open cells,
-//   B soot, A roof age), Height (ground height, metres), Layers (moss 0-3, rust 4-9, earth 10-11; height in alpha),
-//   Masks (0-1 streaks, 2 drips, 3 splashes, 4-5 grime, 6 handling, 7 scratches).
-// Out: the colour, OutRough, OutMetal.
+//   Map (xyz world cm of cell (0,0), w 1/1024), WearMap (x strength of the wear, y cells between levels in the state textures),
+//   and z the surface detail new builds have: 0 none, 0.6 low, 1 high), Nrm the normal as it is, Flat (1 for the plain
+//   surfaces walls, floors and roofs are made in, 0 for models, which have their own seams, -1 for
+//   models whose own material has its detail already), On (1 for a piece of a
+//   base), Pieces (R stain, G moss, B touch, A soot), Ground (R worn floor, G damp of open cells,
+//   B soot, A roof age), Height (what each cell is
+//   made of + 64 x the ground's height in 1/128 m), Layers (moss 0-3, rust 4-9, earth 10-11; height in alpha),
+//   Masks (0-1 streaks, 2 drips, 3 splashes, 4-5 grime, 6 handling, 7 scratches),
+//   Bumps (R, G slopes, B dullness, A darkness: wood 0-2, stone 3-5, metal 6-8, the rest 9-11, moss 12, rust 13).
+// Out: the colour, OutRough, OutMetal, OutNormal.
 OutRough = Rough;
 OutMetal = Metal;
+OutNormal = Nrm;
 float wearOn = saturate(On) * WearMap.x;
-if (wearOn <= 0.0) { return Base; }
+float wearAway = length(P - Eye);
+float fresh = Flat < -0.5 ? 0.0 : saturate(On) * WearMap.z * saturate(1.6 - wearAway * 0.0005);
+if (wearOn + fresh <= 0.0) { return Base; }
 
 float3 wn = normalize(N);
 float3 wm = (P - Map.xyz) * 0.01;
@@ -27,7 +35,9 @@ if (wearSide > 0.0)
 {
     if (wearFaceX) { wearOwn.x = floor(wearOwn.x) + 0.5; } else { wearOwn.y = floor(wearOwn.y) + 0.5; }
 }
-float wearGround = WEAR_POINT(Height, (floor(wearOwn) + 0.5) * Map.w).r;
+float wearPacked = WEAR_POINT(Height, (floor(wearOwn) + 0.5) * Map.w).r;
+float wearKind = wearPacked - 64.0 * floor(wearPacked / 64.0);
+float wearGround = floor(wearPacked / 64.0) / 128.0;
 // A wall's top edge is still its own storey, a floor's top already the one it belongs to.
 float wearNudge = wearSide > 0.0 ? -0.06 : 0.08;
 float wearZ = wm.z - wearGround + wearNudge;
@@ -35,6 +45,11 @@ float wearLevel = clamp(floor(wearZ / 3.0), 0.0, 3.0);
 if (WearMap.y <= 0.0) { wearLevel = 0.0; }
 float wh = wearZ - wearNudge - wearLevel * 3.0;
 float2 wearLift = float2(wearLevel - 2.0 * floor(wearLevel * 0.5), floor(wearLevel * 0.5)) * WearMap.y;
+if (wearLevel > 0.0)
+{
+    wearPacked = WEAR_POINT(Height, (floor(wearOwn) + 0.5 + wearLift) * Map.w).r;
+    wearKind = wearPacked - 64.0 * floor(wearPacked / 64.0);
+}
 float4 wearMarks = WEAR_STATE(Pieces, (wearOwn + wearLift) * Map.w) * wearOn;
 float4 wearHere = WEAR_STATE(Ground, (wearOwn + wearLift) * Map.w);
 float4 wearFront = wearHere;
@@ -61,23 +76,109 @@ float wearMoss = max(saturate(wearMarks.g) * max(wearOut, 0.15), wearRoof * wear
 float wearTouch = saturate(wearMarks.b);
 float wearSoot = saturate(wearMarks.a);
 wearMoss *= 1.0 - 0.85 * wearTouch;  // nothing grows where hands and boots keep rubbing
-if (wearStain + wearMoss + wearTouch + wearSoot + wearFloor + wearFloorSoot < 0.004) { return Base; }
+bool wearAny = wearStain + wearMoss + wearTouch + wearSoot + wearFloor + wearFloorSoot >= 0.004;
+if (!wearAny && fresh <= 0.0) { return Base; }
 
 // Across and down the face, metres; how blurred the scans may be at this distance.
 float2 wuv = wearSide > 0.5 ? float2(wearFaceX ? wm.y : wm.x, -wm.z) : wm.xy;
+float wearAlong = wuv.x;
 if (wearSide > 0.5) { wuv.x += wearFaceX ? 13.7 : 0.0; }
-float wearMip = max(0.0, log2(max(length(P - Eye), 1.0) * 0.0075));
+float wearMip = max(0.0, log2(max(wearAway, 1.0) * 0.0075));
 
 // Slow patches: which of a layer's four scans shows where, so no two stretches of wall look alike.
 float4 wearSlow = saturate((WEAR_SCAN(Masks, wuv * float2(0.071, 0.093) + 0.31, 4.0, max(wearMip, 5.0)) - 0.42) * 2.6 + 0.5);
 float4 wearPick = wearSlow * wearSlow;
 wearPick = wearPick * wearPick * wearSlow + 0.003;
 wearPick /= dot(wearPick, float4(1.0, 1.0, 1.0, 1.0));
-float wearBlot = dot(WEAR_SCAN(Masks, wuv * 0.46, 4.0, wearMip), wearPick);
 
 float3 colour = Base;
 float rough = Rough;
 float metal = Metal;
+float2 slope = float2(0.0, 0.0);  // how the surface tips along wuv
+// What it is like the day it is built: grain, tool marks and small dents from scans of the same stuff, seams, screws and
+// nails, and no two pieces quite the same. Not dirt: that comes with the weather, below.
+if (fresh > 0.0)
+{
+    float kind = wearKind - 8.0 * floor(wearKind / 8.0);
+    if (wn.z > 0.7 && wh < 0.35) { kind = floor(wearKind / 8.0); }
+    if (wn.z > 0.25 && wh >= 2.0) { kind = metal > 0.3 ? 3.0 : 4.0; }
+    if (wn.z > 0.25 && wearRoof > 0.0) { kind = metal > 0.3 ? 3.0 : 4.0; }
+    if (kind > 3.5 && metal > 0.3) { kind = 3.0; }
+    if (kind > 0.5)
+    {
+        float first = (kind - 1.0) * 3.0;
+        // Wood's grain lies along the boards: level on a wall, the other way on a floor.
+        bool across = kind < 1.5 && wn.z > 0.7;
+        float2 guv = across ? wuv.yx : wuv;
+        float2 tip = float2(0.0, 0.0);
+        float4 grain = WEAR_SCAN(Bumps, guv * 1.37, first, wearMip) - 0.5;
+        if (WearMap.z > 0.9)
+        {
+            grain = lerp(grain, WEAR_SCAN(Bumps, guv * 1.09 + 0.37, first + 1.0, wearMip) - 0.5, saturate(wearSlow.r * 2.0 - 0.5));
+            grain += (WEAR_SCAN(Bumps, guv * 0.41 + 0.19, first + 2.0, wearMip) - 0.5) * 0.7;
+            tip = grain.rg * (kind > 2.5 && kind < 3.5 ? 0.35 : 0.9) * fresh;
+            slope += across ? tip.yx : tip;
+        }
+        float deep = kind < 2.5 ? 0.62 : 0.30;
+        colour *= 1.0 + grain.a * deep * fresh;
+        rough = saturate(rough + grain.b * 0.34 * fresh);
+        // Slow drifts of tone and warmth over a wall, and a little from one piece to the next.
+        float3 tone = 1.0 + (wearSlow.r - 0.5) * float3(0.16, 0.14, 0.11) + (wearSlow.b - 0.5) * float3(0.05, 0.0, -0.06);
+        colour *= lerp(float3(1.0, 1.0, 1.0), tone, fresh);
+
+        // Seams and fixings, only where they are big enough to see and only on plain surfaces.
+        float wearClose = fresh * Flat * saturate(1.7 - wearAway * 0.0011) * wearSide;
+        if (wearClose > 0.0)
+        {
+            float2 at = float2(wearAlong, wh);
+            float boards = P.z * 0.045;  // a wood surface's boards lie level, nine to two metres
+            float2 piece = kind < 1.5 ? float2(floor(at.x * 0.5), floor(boards)) : float2(floor(at.x + 0.5), floor(at.y / 1.5));
+            float luck = frac(sin(dot(piece, float2(127.1, 311.7))) * 43758.5453);
+            colour *= 1.0 + (luck - 0.5) * (kind > 1.5 && kind < 2.5 ? 0.0 : 0.14) * wearClose;
+            if (kind > 2.5 && kind < 3.5)
+            {
+                // Sheets a metre wide: a groove at each join, a row of screws either side (the scan has its own cross joints).
+                float edge = at.x - floor(at.x + 0.5);
+                float gap = saturate(1.0 - abs(edge) / 0.007) * wearClose;
+                colour *= 1.0 - 0.62 * gap;
+                rough = lerp(rough, 0.85, gap * 0.6);
+                slope.x -= saturate(1.0 - abs(abs(edge) - 0.011) / 0.006) * sign(edge) * 0.35 * wearClose;
+                float2 screw = float2(abs(edge) - 0.045, at.y - 0.3 * floor(at.y / 0.3) - 0.15);
+                float round_ = length(screw) / 0.0095;
+                float head = saturate((1.0 - round_) * 5.0) * wearClose;
+                slope += float2(screw.x * sign(edge), -screw.y) / 0.0095 * head * 0.9;
+                colour *= 1.0 - 0.55 * saturate(1.0 - abs(round_ - 1.12) * 5.0) * wearClose;
+                colour = lerp(colour, colour * 1.18, head);
+            }
+            else if (kind < 1.5)
+            {
+                // Two nails a board at every stud, half a metre apart, each a little off its place.
+                float lane = 0.5 * (floor(at.x / 0.5) + 0.5);
+                float row = (floor(boards * 2.0) + 0.5) * 0.5;
+                float jig = frac(sin(dot(float2(lane, row), float2(269.5, 183.3))) * 43758.5453) - 0.5;
+                float2 nail = float2(at.x - lane - jig * 0.03, (boards - row) / 4.5 - jig * 0.02);
+                float head = saturate((1.0 - length(nail) / 0.0055) * 3.0) * wearClose;
+                colour = lerp(colour, float3(0.09, 0.08, 0.075), head * 0.85);
+                rough = lerp(rough, 0.45, head);
+                colour *= 1.0 - 0.3 * saturate(1.0 - length(nail * float2(1.0, 0.45)) / 0.014) * wearClose;
+            }
+        }
+        // Hands have been on it: a faint change of shine at hand height, no dirt.
+        if (WearMap.z > 0.9 && wearSide > 0.0)
+        {
+            float held = dot(WEAR_SCAN(Masks, wuv * 1.15, 6.0, wearMip), wearPick) * saturate(1.0 - abs(wh - 1.15) * 1.8);
+            rough = saturate(rough - held * 0.14 * fresh);
+        }
+    }
+}
+if (!wearAny)
+{
+    OutRough = rough;
+    OutNormal = WEAR_NORMAL(slope);
+    return colour;
+}
+float wearBlot = dot(WEAR_SCAN(Masks, wuv * 0.46, 4.0, wearMip), wearPick);
+
 float wearStreak = 0.0;
 
 if (wearStain > 0.004)
@@ -118,6 +219,7 @@ if (wearRustable > 0.02)
     colour = lerp(colour, rust.rgb * float3(0.62, 0.66, 0.7), amount);
     rough = lerp(rough, 0.88, amount);
     metal *= 1.0 - amount;
+    if (amount > 0.02) { slope = lerp(slope, (WEAR_SCAN(Bumps, wuv * 0.83, 13.0, wearMip).rg - 0.5) * 1.1, amount * 0.85); }
 }
 
 // Mud the rain splashes up from the ground.
@@ -150,6 +252,7 @@ if (wearMoss > 0.01)
     moss.rgb = lerp(dot(moss.rgb, float3(0.3, 0.59, 0.11)) * float3(1.05, 1.0, 0.55), moss.rgb, 0.6);
     float cover = saturate((grows + (moss.a - 0.5) * 0.42 + (wearBlot - 0.4) * 0.35 - 0.54) * 4.5) * saturate(wearMoss * 4.0);
     colour = lerp(colour * (1.0 - 0.35 * saturate(cover * 4.0) * (1.0 - cover)), moss.rgb * (0.35 + 0.5 * moss.a), cover);
+    if (cover > 0.02) { slope = lerp(slope, (WEAR_SCAN(Bumps, wuv * 1.05, 12.0, wearMip).rg - 0.5) * 2.0, cover); }
     rough = lerp(rough, 0.97, max(cover, algae * 0.4));
     metal *= 1.0 - cover;
 }
@@ -191,4 +294,5 @@ if (wearBlack > 0.004)
 
 OutRough = rough;
 OutMetal = metal;
+OutNormal = WEAR_NORMAL(slope);
 return colour;

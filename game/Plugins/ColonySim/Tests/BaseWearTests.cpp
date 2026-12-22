@@ -302,6 +302,27 @@ TEST_CASE("BaseWear: the texels carry the marks on past the end of a wall") {
     CHECK(at(ground, 22, 24, 1) == 0);
 }
 
+TEST_CASE("BaseWear: the materials know what each cell is made of from the start") {
+    auto sim = baseWearTestSim();
+    baseWearRow(*sim, 10, 12, 20, "BlocksGranite");
+    baseWearRow(*sim, 13, 15, 20, "Steel");
+    baseWearRow(*sim, 16, 18, 20, "WoodLog");
+    baseWearPut(*sim, "Campfire", CellPos{30, 30, 0}, nullptr);
+    sim->floors().set(CellPos{20, 21, 0}, sim->defs().idOf("Terrain", "WoodFloor"));
+    sim->floors().set(CellPos{21, 21, 0}, sim->defs().idOf("Terrain", "StoneTile"), sim->defs().idOf("Things", "BlocksGranite"));
+    std::vector<uint8_t> kinds;
+    CHECK_FALSE(sim->baseWear().writeKinds(1, kinds));
+    BASEWEAR_REQUIRE(sim->baseWear().writeKinds(0, kinds));
+    const auto at = [&](int x, int y) { return static_cast<int>(kinds[static_cast<size_t>(sim->map().index(CellPos{x, y, 0}))]); };
+    CHECK(at(11, 20) == 2);
+    CHECK(at(14, 20) == 3);
+    CHECK(at(17, 20) == 1);
+    CHECK(at(30, 30) == 4);
+    CHECK(at(20, 21) == 8);
+    CHECK(at(21, 21) == 16);
+    CHECK(at(5, 5) == 0);
+}
+
 TEST_CASE("BaseWear: marks are saved and go on the same after a load") {
     auto sim = baseWearTestSim();
     baseWearRow(*sim, 20, 26, 20, "BlocksGranite");

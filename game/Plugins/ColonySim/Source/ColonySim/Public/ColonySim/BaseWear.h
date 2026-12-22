@@ -160,6 +160,10 @@ public:
     //   ground: R tread of a laid or upper floor, G damp of a cell in the open beside something built, B soot, A roof age (over the eaves too).
     // False (nothing written) on a level with nothing marked, for an upper level.
     bool writeTexels(int level, std::vector<uint8_t>& pieces, std::vector<uint8_t>& ground) const;
+    // What each cell of a level is made of, for the surface detail new builds have from the start: a byte a cell, the kind of
+    // the building there (0 none, 1 wood, 2 stone, 3 metal, 4 anything else) plus 8 times the kind of its floor. False
+    // (nothing written) on an upper level with nothing on it.
+    bool writeKinds(int level, std::vector<uint8_t>& out) const;
     // The worn paths of the bare ground, one number a cell of the ground level.
     void writePaths(std::vector<float>& out) const;
 
@@ -176,6 +180,7 @@ private:
     void walk();
     void minute();
     WearMarks* piece(CellPos c);
+    uint8_t floorKind(CellPos c) const;
 
     const Map& map_;
     Things& things_;
@@ -186,6 +191,7 @@ private:
     const Fire* fire_ = nullptr;
     const FuelSystem* fuel_ = nullptr;
     std::vector<WearStuff> stuff_;   // by def id: what a stuff is
+    std::vector<uint8_t> floorKind_;  // by def id: a floor of no stuff, by the sound of a step on it
     std::vector<float> sootCap_;     // by def id: how sooty a lit one makes what is beside it (BaseWearRules `soot`)
     std::map<int, WearMarks> pieces_;
     std::map<int, GroundWear> ground_;
