@@ -4456,6 +4456,10 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         h.add(st->stepsLeft);
     }
+    if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
+        h.add(uint64_t{0xB1A57});
+        h.add(punted->stepsLeft);
+    }
     if (const Poise* poise = reg.try_get<Poise>(e)) {
         h.add(uint64_t{0x9015E});
         h.add(poise->immuneLeft);
