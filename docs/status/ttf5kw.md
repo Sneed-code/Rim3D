@@ -18,5 +18,5 @@ one landing for pops (people's feet, roofs coming on at 3 m, wall patterns stayi
 **Merging:** the travel screens branch (6ul6be) and the planet branch (5jsgwm) also change `WorldScreenSubsystem.cpp`; the
 dead-ends branch (eetunu) changes trader stock and its source check can drop the lift parts from its exceptions.
 
-**Next (paused 12-22 to save usage):** turning, roofs and people aboard are in; all unit tests pass, `check_defs` and `uecheck` are clean.
-Still to run in the cloud: the simulation runs (`ctest -E "^unit$" -j2`) after merging 2v93nl. Then the PC compile and smokes when the line is clear.
+**Next:** nothing left in the cloud: all unit tests and all 41 other test runs pass on this branch (2v93nl merged in), `check_defs` and
+`uecheck` are clean. When the line is clear: PR, PC compile, smokes skyhull, aircraft, shuttletrip, othermap.
