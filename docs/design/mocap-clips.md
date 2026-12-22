@@ -74,7 +74,8 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 12 | Feeding a patient or prisoner (`FeedPawn`) | nothing | dropped: in two videos the spoon never reached the patient |
 | 13 | Scanner, deep drill (`Scan`, `Drill`) | nothing | WorkControls |
 | 14 | Butchering a kill where it lies | a crouch | FieldButcher |
-| 15 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+| 15 | Getting on and off a horse (asked for by the riding work) | nothing | MountHorse, DismountHorse |
+| 16 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
 
 Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
 kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin
