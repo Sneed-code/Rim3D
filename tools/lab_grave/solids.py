@@ -37,8 +37,6 @@ def hull(P, lo, hi, most=14):
 
 B = 9.0
 P = points("MassGrave")
-names = P[(P[:, 2] > .9)]
-back = float(np.sign(names[:, 1].mean()))
 grave = []
 for ax in (0, 1):
     for s in (-1, 1):
@@ -47,10 +45,10 @@ for ax in (0, 1):
             lo[ax], hi[ax] = (1.02, B) if s > 0 else (-B, -1.02)
             o = 1 - ax
             lo[o], hi[o] = (0, B) if half > 0 else (-B, 0)
-            grave.append(hull(P[P[:, 2] < .55], lo, hi))
+            grave.append(hull(P[P[:, 2] < (.80 if (ax, s) == (1, 1) else .55)], lo, hi))  # the heap at the north side is higher
 for s in (-1, 1):  # the marker's posts and boards
-    grave.append(hull(P, [min(s * .36, s * .56), -B, .9], [max(s * .36, s * .56), B, B], 10))
-grave.append(hull(P, [-B, -B, 1.0], [B, B, 1.40], 10))
+    grave.append(hull(P, [min(s * .36, s * .56), 1.12, .78], [max(s * .36, s * .56), B, B], 10))
+grave.append(hull(P, [-B, 1.12, 1.0], [B, B, 1.40], 10))
 grave.append(hull(P, [-.98, -.98, -.02], [.98, .98, .08], 8))
 P = points("Pyre")
 P = P[(np.abs(P[:, 0]) < 1.0) & (np.abs(P[:, 1]) < 1.0)]
