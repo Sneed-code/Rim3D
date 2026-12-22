@@ -1,14 +1,37 @@
 #include "ColonySim/Talents.h"
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace colony {
+
+namespace {
+
+constexpr double kTalentStepsPerSecond = 30.0;
+
+int talentSteps(double seconds) { return std::max(0, static_cast<int>(std::lround(seconds * kTalentStepsPerSecond))); }
+
+std::vector<double> talentList(const Def& def, const std::string& path) {
+    std::vector<double> out;
+    for (size_t i = 0; i < def.count(path.c_str()); ++i) {
+        out.push_back(def.number((path + "." + std::to_string(i)).c_str()));
+    }
+    return out;
+}
+
+}  // namespace
+
+double TalentMove::at(const std::vector<double>& list, int rank) {
+    return list.empty() || rank <= 0 ? 0.0 : list[std::min(list.size(), static_cast<size_t>(rank)) - 1];
+}
 
 TalentRules TalentRules::read(const DefDatabase& defs) {
     TalentRules r;
@@ -21,6 +44,9 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
     r.xpGrowthPerPoint = std::max<int64_t>(0, rules->integer("xpGrowthPerPoint", r.xpGrowthPerPoint));
     r.maxPoints = std::max(0, static_cast<int>(rules->integer("maxPoints", r.maxPoints)));
     r.minFactor = rules->number("minFactor", r.minFactor);
+    r.killSteps = talentSteps(rules->number("killSeconds", r.killSteps / kTalentStepsPerSecond));
+    r.stillSteps = std::max(1, talentSteps(rules->number("stillSeconds", r.stillSteps / kTalentStepsPerSecond)));
+    r.hurtBelow = rules->number("hurtBelow", r.hurtBelow);
     for (size_t i = 0; i < rules->count("trees"); ++i) {
         const std::string at = "trees." + std::to_string(i);
         Tree tree;
@@ -45,6 +71,22 @@ TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(th
         t.maxRank = std::max(1, static_cast<int>(def.integer("maxRank", 1)));
         t.cost = std::max(1, static_cast<int>(def.integer("cost", 1)));
         t.story = def.text("story");
+        t.treeRanks = std::max(0, static_cast<int>(def.integer("treeRanks", 0)));
+        const std::string when = def.text("when");
+        t.when = when == "kill" ? TalentWhen::Kill : when == "still" ? TalentWhen::Still : when == "hurt" ? TalentWhen::Hurt : TalentWhen::Always;
+        t.isMove = def.has("move");
+        if (t.isMove) {
+            t.move.cooldown = talentList(def, "move.cooldown");
+            t.move.seconds = talentList(def, "move.seconds");
+            t.move.heal = talentList(def, "move.heal");
+            t.move.barrier = talentList(def, "move.barrier");
+            t.move.radius = talentList(def, "move.radius");
+            t.move.knockSeconds = talentList(def, "move.knockSeconds");
+            for (const std::string& stat : def.keys("move.stats")) {
+                t.move.stats.emplace_back(stat, talentList(def, "move.stats." + stat));
+            }
+            std::sort(t.move.stats.begin(), t.move.stats.end());
+        }
         for (const std::string& key : def.keys("requires")) {
             t.needs.emplace_back(key, static_cast<int>(def.integer(("requires." + key).c_str(), 1)));
         }
@@ -116,6 +158,18 @@ int TalentSystem::rank(Entity pawn, const std::string& talent) const {
     return it == s->ranks.end() ? 0 : it->second;
 }
 
+int TalentSystem::treeRanks(Entity pawn, const std::string& tree) const {
+    int sum = 0;
+    if (const TalentState* s = state(pawn)) {
+        for (const auto& [name, rank] : s->ranks) {
+            if (const TalentDef* t = find(name); t != nullptr && t->tree == tree && !t->isMove) {
+                sum += rank;
+            }
+        }
+    }
+    return sum;
+}
+
 bool TalentSystem::addXp(Entity pawn, int64_t amount, std::vector<Event>& events, std::string& error) {
     if (!eligible(pawn)) {
         error = "only the protagonist has talents";
@@ -164,12 +218,139 @@ bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& er
             return false;
         }
     }
+    if (treeRanks(pawn, t->tree) < t->treeRanks) {
+        error = t->defName + " needs " + std::to_string(t->treeRanks) + " ranks in its tree";
+        return false;
+    }
     if (pointsFree(pawn) < t->cost) {
         error = "not enough talent points for " + t->defName;
         return false;
     }
     states_[pawn].ranks[talent] += 1;
     return true;
+}
+
+bool TalentSystem::useMove(Entity pawn, const std::string& talent, std::vector<Event>& events, std::string& error) {
+    if (!eligible(pawn)) {
+        error = "only the protagonist has talents";
+        return false;
+    }
+    const TalentDef* t = find(talent);
+    if (t == nullptr || !t->isMove) {
+        error = "no talent move '" + talent + "'";
+        return false;
+    }
+    const std::string& label = defs_.get(t->def).label();
+    const int rankNow = rank(pawn, talent);
+    if (rankNow <= 0) {
+        error = "you haven't learned " + label;
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Health* health = reg.try_get<Health>(pawn);
+    if (!things_.spawned(pawn) || (health != nullptr && health->incapacitated()) || reg.any_of<KnockedDown, Stunned>(pawn)) {
+        error = "you can't do that now";
+        return false;
+    }
+    TalentState& s = states_[pawn];
+    TalentMoveState& m = s.moves[talent];
+    if (m.cooldown > 0) {
+        error = label + " isn't ready yet";
+        return false;
+    }
+    m.active = talentSteps(TalentMove::at(t->move.seconds, rankNow));
+    m.cooldown = m.cooldownFrom = std::max(1, talentSteps(TalentMove::at(t->move.cooldown, rankNow) * statFactor(pawn, "moveCooldown")));
+    if (const double barrier = TalentMove::at(t->move.barrier, rankNow); barrier > 0.0) {
+        s.barrier = static_cast<float>(barrier);
+    }
+    MoveEffect effect;
+    effect.heal = static_cast<float>(TalentMove::at(t->move.heal, rankNow));
+    effect.radius = static_cast<float>(TalentMove::at(t->move.radius, rankNow));
+    effect.knockSteps = talentSteps(TalentMove::at(t->move.knockSeconds, rankNow));
+
+    const Position& at = reg.get<Position>(pawn);
+    Event event;
+    event.type = EventType::TalentMoveUsed;
+    event.thing = pawn;
+    event.def = t->def;
+    event.amount = effect.radius;
+    event.count = m.active;
+    event.x = at.x;
+    event.y = at.y;
+    event.cell = cellOf(at);
+    events.push_back(std::move(event));
+    if (moveHook_ && (effect.heal > 0.0f || effect.radius > 0.0f)) {
+        moveHook_(pawn, effect);
+    }
+    return true;
+}
+
+bool TalentSystem::counts(const TalentState& s, TalentWhen when) const {
+    switch (when) {
+        case TalentWhen::Kill: return s.killLeft > 0;
+        case TalentWhen::Still: return s.stillFor >= rules_.stillSteps;
+        case TalentWhen::Hurt: return s.hurt;
+        case TalentWhen::Always: break;
+    }
+    return true;
+}
+
+void TalentSystem::step() {
+    const entt::registry& reg = things_.registry();
+    for (auto& [pawn, s] : states_) {
+        if (!things_.exists(pawn)) {
+            continue;
+        }
+        for (auto it = s.moves.begin(); it != s.moves.end();) {
+            TalentMoveState& m = it->second;
+            if (m.active > 0 && --m.active == 0) {
+                if (const TalentDef* t = find(it->first); t != nullptr && !t->move.barrier.empty()) {
+                    s.barrier = 0.0f;
+                }
+            }
+            m.cooldown = std::max(0, m.cooldown - 1);
+            it = m.active <= 0 && m.cooldown <= 0 ? s.moves.erase(it) : std::next(it);
+        }
+        s.killLeft = std::max(0, s.killLeft - 1);
+        if (const Position* at = reg.try_get<Position>(pawn)) {
+            const float dx = at->x - s.lastX;
+            const float dy = at->y - s.lastY;
+            s.stillFor = dx * dx + dy * dy > 1e-6f ? 0 : std::min(s.stillFor + 1, rules_.stillSteps);
+            s.lastX = at->x;
+            s.lastY = at->y;
+        }
+        const Health* health = reg.try_get<Health>(pawn);
+        s.hurt = health != nullptr && !health->zones.empty() &&
+                 *std::min_element(health->zones.begin(), health->zones.end()) < static_cast<float>(rules_.hurtBelow);
+    }
+}
+
+void TalentSystem::noteKill(Entity killer) {
+    if (const auto it = states_.find(killer); it != states_.end()) {
+        it->second.killLeft = rules_.killSteps;
+    }
+}
+
+float TalentSystem::absorb(Entity pawn, float amount) {
+    const auto it = states_.find(pawn);
+    if (it == states_.end() || it->second.barrier <= 0.0f) {
+        return amount;
+    }
+    const float taken = std::min(it->second.barrier, amount);
+    it->second.barrier -= taken;
+    return amount - taken;
+}
+
+float TalentSystem::barrierFull(Entity pawn) const {
+    const TalentState* s = state(pawn);
+    if (s != nullptr && s->barrier > 0.0f) {
+        for (const auto& [name, m] : s->moves) {
+            if (const TalentDef* t = find(name); t != nullptr && m.active > 0 && !t->move.barrier.empty()) {
+                return static_cast<float>(TalentMove::at(t->move.barrier, rank(pawn, name)));
+            }
+        }
+    }
+    return 0.0f;
 }
 
 void TalentSystem::awardJobXp(const std::vector<Event>& events, size_t from, std::vector<Event>& out) {
@@ -205,8 +386,19 @@ double TalentSystem::statFactor(Entity pawn, const char* stat) const {
     double factor = 1.0;
     for (const auto& [name, rank] : s->ranks) {
         const TalentDef* t = find(name);
-        if (t != nullptr && t->stat == stat) {
-            factor += t->perRank * rank;
+        if (t == nullptr) {
+            continue;
+        }
+        if (!t->isMove) {
+            if (t->stat == stat && counts(*s, t->when)) {
+                factor += t->perRank * rank;
+            }
+        } else if (const auto m = s->moves.find(name); m != s->moves.end() && m->second.active > 0) {
+            for (const auto& [changed, byRank] : t->move.stats) {
+                if (changed == stat) {
+                    factor += TalentMove::at(byRank, rank);
+                }
+            }
         }
     }
     return std::max(rules_.minFactor, factor);
@@ -232,6 +424,18 @@ void TalentSystem::hashState(StateHasher& h) const {
             h.add(name.data(), name.size());
             h.add(rank);
         }
+        h.add(static_cast<uint64_t>(s.moves.size()));
+        for (const auto& [name, m] : s.moves) {
+            h.add(name.data(), name.size());
+            h.add(m.active);
+            h.add(m.cooldown);
+        }
+        h.add(s.barrier);
+        h.add(s.killLeft);
+        h.add(s.stillFor);
+        h.add(s.lastX);
+        h.add(s.lastY);
+        h.add(s.hurt);
     }
 }
 

@@ -6,10 +6,13 @@
     "xpGrowthPerPoint": 25,
     "maxPoints": 40,
     "minFactor": 0.1,
+    "killSeconds": 6,
+    "stillSeconds": 1,
+    "hurtBelow": 0.5,
     "trees": [
-      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: aim, reloads, plating."},
+      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: aim, fast guns, plating."},
       {"name": "Biology", "label": "biology", "description": "The body they rebuilt: speed, strength, healing."},
-      {"name": "Psy", "label": "psy", "description": "The mind behind the wall: foresight and will."},
+      {"name": "Psy", "label": "psy", "description": "The mind behind the wall: calm, foresight, will."},
       {"name": "Engineering", "label": "engineering", "description": "Weapons made to your measure: rounds, recoil, blasts."}
     ],
     "jobXp": {
@@ -34,6 +37,9 @@
       "maxPoints",
       "trees",
       "minFactor",
+      "killSeconds",
+      "stillSeconds",
+      "hurtBelow",
       "jobXp"
     ]
   }

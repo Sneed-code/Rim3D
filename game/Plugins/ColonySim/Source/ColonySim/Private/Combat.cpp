@@ -1414,7 +1414,16 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
         shooter->speedFactor = 1.0f;
     }
-    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
+    // The first shot from a full gun, for the talent about it (a gun without a store is always full).
+    float opening = talentFactor(pawn, "openingShot");
+    if (opening != 1.0f && shooter != nullptr && shooter->storeGun == weapon && shooter->stored >= 0) {
+        CombatModel::Gun moddedGun;
+        const CombatModel::Gun* gun = combatGunOf(*model_, reg, weapon, moddedGun);
+        if (gun != nullptr && gun->store && shooter->stored < gun->burst) {
+            opening = 1.0f;
+        }
+    }
+    const float damageFactor = opening * rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
@@ -4460,7 +4469,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     WeaponSwitch& change = reg.get_or_emplace<WeaponSwitch>(pawn);
     change.to = item;
-    change.stepsLeft = model_->switchSteps[static_cast<int>(slot)];
+    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime"))));
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::PawnAction;

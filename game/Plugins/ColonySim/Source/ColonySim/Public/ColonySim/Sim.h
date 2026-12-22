@@ -442,6 +442,8 @@ public:
     KillSide killSideOf(Entity pawn) const;
     // The short name a feed line shows: a person's nickname or first name, a tame animal's name, else its kind ("Deer").
     std::string feedName(Entity pawn) const;
+    // What a talent move does at once (docs/design/talents.md): mending, and throwing down the enemies round her.
+    void talentMoveEffect(Entity pawn, float heal, float radius, int knockSteps);
     // Names the killer on every PawnDied event of this step that has none. Runs at the end of every step; tests call it.
     void creditKills();
     // How a humanlike pawn looks (docs/design/looks.md), or null for other things.

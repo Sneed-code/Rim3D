@@ -328,6 +328,7 @@
   {"defName": "Swing_Saber", "label": "plasma sword swing", "loop": false, "volume": 0.6, "range": 25, "near": 2, "priority": 1, "tone": {"wave": "saw", "hz": 180, "seconds": 0.3}},
   {"defName": "Saber_Hum", "label": "plasma sword hum", "loop": true, "volume": 0.3, "range": 10, "near": 1.5, "priority": 2, "tone": {"wave": "saw", "hz": 90, "seconds": 1.0}},
   {"defName": "Saber_Hit", "label": "plasma sword strike", "loop": false, "volume": 0.75, "range": 60, "near": 2, "priority": 1, "tone": {"wave": "saw", "hz": 300, "seconds": 0.2}},
+  {"defName": "Talent_Surge", "label": "adrenal surge: a fast, deep heartbeat", "loop": false, "volume": 0.6, "range": 12, "near": 2, "priority": 1, "tone": {"wave": "sine", "hz": 55, "seconds": 0.45}},
   {"defName": "Charge_Up", "label": "charge lance charging", "loop": false, "volume": 0.6, "range": 40, "near": 3, "priority": 1, "tone": {"wave": "saw", "hz": 400, "seconds": 2.0}},
   {"defName": "Shot_ChargeLance", "label": "charge lance blast", "loop": false, "volume": 0.95, "range": 1400, "near": 8, "priority": 0, "tone": {"wave": "saw", "hz": 300, "seconds": 0.3}},
   {"defName": "Zeus_Hum", "label": "zeushammer core hum, a low electric crackle (sneed 2026-12-01, made for Rim3D with Stable Audio 3 Medium: game/Content/Rim3D/Sounds/cues/Zeus_Hum, one at random)", "loop": true, "volume": 0.35, "range": 12, "near": 1.5, "priority": 2, "tone": {"wave": "saw", "hz": 60, "seconds": 1.0}},

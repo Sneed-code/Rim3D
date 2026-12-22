@@ -641,6 +641,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
+        case EventType::TalentMoveUsed: {
+            const Def* talent = soundDef(db, e.def);
+            const std::string cue = talent != nullptr ? talent->text("move.sound") : std::string();
+            if (!cue.empty() && db.find("SoundCues", cue) != nullptr) out.push_back(soundOn(cue, e.thing));
+            break;
+        }
         case EventType::GrenadeThrown: out.push_back(soundAt("Grenade_Throw", e.x, e.y, e.z)); break;
         case EventType::GrenadeLanded: {
             // The Projectiles def's `landed` (a molotov's bottle shatters), else a grenade's clunk.
