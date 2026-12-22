@@ -2,6 +2,7 @@
 #include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
@@ -337,6 +338,10 @@ Entity PawnCarrier::pickable(Entity pawn) const {
     for (const Entity other : near) {
         std::string why;
         if (!canCarry(pawn, other, why)) {
+            continue;
+        }
+        // Dead enemies all over a battlefield are not offered, unless the player gave an order for one (burials.md).
+        if (reg.get<Health>(other).dead && ownSide_ && !ownSide_(other) && !reg.all_of<BodyMark>(other)) {
             continue;
         }
         // Someone who can still be helped before the dead.

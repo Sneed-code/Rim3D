@@ -4408,6 +4408,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.facingX = posture->facingX;
                 view.facingY = posture->facingY;
             }
+            if (const Worker* guest = reg.try_get<Worker>(entity); guest != nullptr && guest->job.type == JobType::Funeral &&
+                                                                    things_->spawned(guest->job.thing) &&
+                                                                    cellOf(reg.get<Position>(entity)) == guest->job.cell) {
+                const Position& graveAt = reg.get<Position>(guest->job.thing);
+                const float gx = graveAt.x - view.x;
+                const float gy = graveAt.y - view.y;
+                const float gd = std::hypot(gx, gy);
+                if (gd > 0.1f) {
+                    view.atGraveside = true;
+                    view.facingX = gx / gd;
+                    view.facingY = gy / gd;
+                }
+            }
             view.shotReadyIn = combat_->shotReadyIn(entity);
             view.rounds = combat_->roundsLeft(entity);
             view.magazineSize = combat_->magazineSize(entity);
