@@ -267,7 +267,7 @@ void dressCommons(const Commons& g, const Input& in, Output& out, std::uint64_t 
             s += w + (chance(rng, 0.2) ? 2.0 : 0.3);
         }
         for (double s = -g.halfLength + 8.0; s < end - 3.0; s += 9.0) {
-            if (cover(s, side * 6.6)) {
+            if (cover(s, side * 6.6) || cover(s - 5.0, side * 6.6) || cover(s + 5.0, side * 6.6)) {  // the crown needs room
                 continue;
             }
             e.piece("DX_Palm" + std::to_string(pick(rng, 4)), s, side * 6.6, 0.3, rng, 360.0 * rng.unit());
@@ -396,6 +396,17 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                 if (street.width >= 11.5 && near(s, rules.detailRadius) && open(s, side * (kerb - 1.0))) {
                     e.piece("covered_car", s, side * (kerb - 1.15), 0.02, rng, 90.0 + 180.0 * pick(rng, 2)).style = static_cast<float>(pick(rng, 5));
                 }
+            }
+        }
+        for (double s = 2.0; s < len - 2.0; s += 0.6 + 2.4 * rng.unit()) {  // hardly any cars, so people walk in the road
+            if (!near(s, rules.detailRadius)) {
+                continue;
+            }
+            const double y = (rng.unit() * 2.0 - 1.0) * (kerb - 1.2);
+            const double way = chance(rng, 0.5) ? 90.0 : -90.0;
+            e.person("walk", s, y, 0.0, way + 24.0 * (rng.unit() - 0.5), rng);
+            if (chance(rng, 0.35)) {  // in pairs
+                e.person("walk", s + 0.15, y + 0.75, 0.0, way + 8.0 * (rng.unit() - 0.5), rng);
             }
         }
         for (double s = 9.0; s < len; s += 31.0) {

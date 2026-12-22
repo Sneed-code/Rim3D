@@ -239,6 +239,35 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
             e.piece(chance(rng, 0.5) ? "UR_Plant" : "UR_Weed", x, 0.7, z, rng, 360.0 * rng.unit());
         }
     }
+    // People live up here: washing lines, a vegetable bed, a second hut at the back, a lamp over the chairs.
+    if (chance(rng, 0.6)) {
+        const double y = d * (0.35 + 0.25 * rng.unit());
+        e.cable(0.6, y, z + 2.3, w - 0.6, y, z + 2.3, 0.12, 0.008);
+        for (double x = 1.0; x < w - 1.6; x += 0.8 + 0.7 * rng.unit()) {
+            e.piece("DX_Cloth" + std::to_string(pick(rng, 8)), x, y, z + 2.25, rng).style = static_cast<float>(pick(rng, 10));
+        }
+        for (const double x : {0.6, w - 0.6}) {
+            e.piece("DX_PipeV", x, y, z, rng, 0, 0.5, 0.5, 0.78);
+        }
+    }
+    if (chance(rng, 0.45)) {
+        const double y = d - 1.0;
+        for (double x = 0.8; x < w * 0.7; x += 0.7) {
+            e.piece(chance(rng, 0.6) ? "UR_Plant" : "UR_Weed", x, y - 0.8 * rng.unit(), z, rng, 360.0 * rng.unit(), 1.3, 1.3, 1.3);
+        }
+    }
+    if (d > 10 && chance(rng, 0.35)) {
+        Instance& hut = e.piece("DX_Shack", w * (0.3 + 0.4 * rng.unit()), d - 3.0, z, rng, 180, 0.8, 1.0, 0.9);
+        hut.style = static_cast<float>(pick(rng, 4));
+        hut.lit = chance(rng, 0.6) ? 0.8f : 0.0f;
+    }
+    if (chance(rng, 0.5)) {
+        const double x = 1.0 + rng.unit() * (w - 2.0);
+        e.piece("plastic_monobloc_chair_01", x, d * 0.4, z, rng, 360.0 * rng.unit());
+        e.piece("plastic_monobloc_chair_01", x + 0.9, d * 0.4 + 0.3, z, rng, 360.0 * rng.unit());
+        e.piece("DX_Bulb", x + 0.4, d * 0.4 + 0.2, z + 2.3, rng);
+        e.light("bulb", x + 0.4, d * 0.4 + 0.2, z + 2.0, 2500, 25);
+    }
 }
 
 void composeFrame(const Lot& lot, Emit& e, Output& out, Rng& rng) {

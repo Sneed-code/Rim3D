@@ -30,7 +30,7 @@ VIEWS = {
     "market_side": ((8, -2.4, 1.6), (22, 4.2, 2.3), 58, "night"),
     "bridge": ((119, -6.5, 1.65), (165, -1.5, 13.0), 82, "dusk"),
     "street": ((29.5, 38.0, 1.65), (-8, 112, 7.5), 68, "dusk"),
-    "roof": ((-95, 45, 46), (120, 0, 22), 58, "dusk"),
+    "roof": ((-95, 45, 44), (120, 0, 45), 62, "dusk"),
 }
 MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
@@ -250,7 +250,7 @@ def people_rows(d, lib, eye):
              "walk": ["walk"], "sit": ["sit"]}
     out = {}
     for x, y, z, yaw, action, seed in d.get("people", []):
-        if math.hypot(x - eye[0], y - eye[1]) < 3.4 and abs(z - eye[2]) < 2.5:
+        if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
             continue  # nobody stands in front of the lens
         for a in alias.get(action, [action]):
             pool = [n for n in names if n.startswith("P_%s_" % a)]
