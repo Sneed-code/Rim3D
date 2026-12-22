@@ -1900,7 +1900,8 @@ void Facilities::stepMinute(int64_t now) {
         const float fall = static_cast<float>(def->number("severityFallPerDay", 1.0)) / 1440.0f;
         std::vector<Entity> have;
         for (const auto [e, health] : reg.view<const Health>().each()) {
-            if (!health.dead && std::any_of(health.environment.begin(), health.environment.end(), [&](const EnvironmentHediff& x) { return x.def == id; })) {
+            if (!health.dead && !inStasis(e) &&
+                std::any_of(health.environment.begin(), health.environment.end(), [&](const EnvironmentHediff& x) { return x.def == id; })) {
                 have.push_back(e);
             }
         }
