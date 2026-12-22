@@ -33,7 +33,7 @@ def material(name, atlas):
         n = N("ShaderNodeTexImage")
         n.image = image(f"{atlas}/{tex}_{suffix}", data)
         return n
-    c = img("diff.png" if kind == "leaf" else "diff.jpg")
+    c = img("diff.png")
     col = c.outputs[0]
     info = N("ShaderNodeObjectInfo")
     hs = N("ShaderNodeHueSaturation")
