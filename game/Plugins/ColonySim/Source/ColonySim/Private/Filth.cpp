@@ -343,8 +343,12 @@ void Filth::hashState(StateHasher& h) const {
             h.add(pile.wetAt);
         }
     }
-    h.add(static_cast<uint64_t>(carriers_.size()));
+    h.add(static_cast<uint64_t>(std::count_if(carriers_.begin(), carriers_.end(),
+                                              [&](const auto& e) { return things_.registry().valid(static_cast<Entity>(e.first)); })));
     for (const auto& [id, carrier] : carriers_) {
+        if (!things_.registry().valid(static_cast<Entity>(id))) {
+            continue;  // as in state(): a loaded game doesn't have it
+        }
         h.add(id);
         h.add(carrier.lastCell);
         for (const uint8_t n : carrier.carried) {
@@ -363,6 +367,9 @@ FilthState Filth::state() const {
         }
     }
     for (const auto& [id, carrier] : carriers_) {
+        if (!things_.registry().valid(static_cast<Entity>(id))) {
+            continue;  // left or died since the last step; a map nobody is on any more never steps again to forget it
+        }
         FilthState::Carrier c;
         c.pawn = id;
         c.lastCell = carrier.lastCell;
@@ -399,9 +406,7 @@ bool Filth::restore(const FilthState& state, std::string& error) {
     }
     for (const FilthState::Carrier& c : state.carriers) {
         if (!things_.registry().valid(static_cast<Entity>(c.pawn))) {
-            error = "the save file has a pawn carrying filth that is not there";
-            carriers_.clear();
-            return false;
+            continue;  // saves made before 2026-12-22 may still name a pawn that had just left
         }
         FilthCarrier carrier;
         carrier.lastCell = c.lastCell;
