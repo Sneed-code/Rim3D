@@ -4999,12 +4999,13 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 namespace
 {
 	/** The clips by what is climbed: on, off, and the side of the mount they were made on (1 its left, -1 its right); the
-	 *  other side has the mirrored clip (tools/mocap/mirror_clip.py). A horse without its own clips borrows the quad's. */
-	struct FRideClimbSet { const TCHAR* On; const TCHAR* Off; int8 Side; };
-	constexpr FRideClimbSet RideClimbHorse = {TEXT("MountHorse"), TEXT("DismountHorse"), 1};
-	constexpr FRideClimbSet RideClimbQuad = {TEXT("MountQuad"), TEXT("DismountQuad"), -1};
-	constexpr FRideClimbSet RideClimbBike = {TEXT("MountBike"), TEXT("DismountBike"), -1};
-	constexpr FRideClimbSet RideClimbCar = {TEXT("EnterBuggy"), TEXT("ExitBuggy"), -1};
+	 *  other side has the mirrored clip (tools/mocap/mirror_clip.py). A horse without its own clips borrows the quad's.
+	 *  OnFrom to OnTo: the part of the getting-on clip that is the climb itself, without the walk up to it. */
+	struct FRideClimbSet { const TCHAR* On; const TCHAR* Off; int8 Side; double OnFrom; double OnTo; };
+	constexpr FRideClimbSet RideClimbHorse = {TEXT("MountHorse"), TEXT("DismountHorse"), 1, 0.33, 0.85};
+	constexpr FRideClimbSet RideClimbQuad = {TEXT("MountQuad"), TEXT("DismountQuad"), -1, 0.15, 1.0};
+	constexpr FRideClimbSet RideClimbBike = {TEXT("MountBike"), TEXT("DismountBike"), -1, 0.25, 1.0};
+	constexpr FRideClimbSet RideClimbCar = {TEXT("EnterBuggy"), TEXT("ExitBuggy"), -1, 0.15, 1.0};
 	constexpr float RideClimbBlendIn = 0.15f;
 	constexpr float RideClimbBlendOut = 0.25f;
 	constexpr double RideClimbTallCm = 190.0;  // a seat higher than this is climbed to first (its foot loops, its rope ladder)
@@ -5079,6 +5080,7 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 	USimPawnAnimInstance* Anim = GetAnim();
 	const colony::Sim* Sim = Bridge.GetSim();
 	UAnimSequence* Main = nullptr;
+	const FRideClimbSet* Set = &RideClimbHorse;
 	const bool bOn = Now.climbing > 0;
 	const bool bBeast = Now.mount != colony::kNoEntity || Now.climbMount != colony::kNoEntity;
 	if (Now.climbing != 0 && Anim && Sim)
@@ -5086,13 +5088,18 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 		if (bBeast)
 		{
 			Main = RideClimbLoad(RideClimbHorse, bOn, Now.climbSide);
-			Main = Main ? Main : RideClimbLoad(RideClimbQuad, bOn, Now.climbSide);
+			if (!Main)
+			{
+				Set = &RideClimbQuad;
+				Main = RideClimbLoad(*Set, bOn, Now.climbSide);
+			}
 		}
 		else
 		{
 			const colony::Aircraft* Machine = Sim->aircraft().find(bOn ? Now.riding : Now.climbCraft);
 			const colony::AircraftSpec* Spec = Machine ? Sim->aircraft().spec(Machine->def) : nullptr;
-			Main = RideClimbLoad(Spec && Spec->lean ? RideClimbBike : RideClimbCar, bOn, Now.climbSide);
+			Set = Spec && Spec->lean ? &RideClimbBike : &RideClimbCar;
+			Main = RideClimbLoad(*Set, bOn, Now.climbSide);
 		}
 	}
 	if (!Main)
@@ -5134,6 +5141,8 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 	}
 	const double Height = bHasLooks ? Looks.Height : 1.0;
 	const double Length = Main->GetPlayLength();
+	const double ClipStart = bOn ? Set->OnFrom * Length : 0.0;
+	const double ClipEnd = bOn ? Set->OnTo * Length : Length;
 	const double SeatYaw = SeatFrame.Rotator().Yaw;
 	const FVector Ahead = FRotator(0.0, SeatYaw, 0.0).Vector();
 	const FVector OutTo = FVector(-Ahead.Y, Ahead.X, 0.0) * -static_cast<double>(Now.climbSide);  // from the mount to where it climbs
@@ -5146,7 +5155,7 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 		TraverseLoopClip = LoadObject<UAnimSequence>(nullptr, PawnTraverseLoopPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
 	const double SeatUpCm = SeatHip.Z - Ground.Z;
-	const double Sat = RideClimbBone(*Main, TEXT("pelvis"), bOn ? Length : 0.0).Z * Height;
+	const double Sat = RideClimbBone(*Main, TEXT("pelvis"), bOn ? ClipEnd : 0.0).Z * Height;
 	const double Rise = bBeast && SeatUpCm > RideClimbTallCm && TraverseLoopClip ? FMath::Max(0.0, Hips.Z - Ground.Z - Sat - 30.0) : 0.0;
 	const double Part = Rise > 0.0 ? FMath::Clamp(Rise / (Rise + 120.0), 0.2, 0.6) : 0.0;
 	FVector Spot = Ground;
@@ -5181,17 +5190,17 @@ bool ASimPawnActor::UpdateRideClimb(const USimSubsystem& Bridge, const colony::T
 	else
 	{
 		const double U = FMath::Clamp(bOn ? (Share - Part) / (1.0 - Part) : Share / (1.0 - Part), 0.0, 1.0);
-		const double From = bOn && Rise > 0.0 ? 0.4 * Length : 0.0;
-		const double To = !bOn && Rise > 0.0 ? 0.7 * Length : Length;
+		const double From = bOn && Rise > 0.0 ? FMath::Lerp(ClipStart, ClipEnd, 0.4) : ClipStart;
+		const double To = !bOn && Rise > 0.0 ? 0.7 * Length : ClipEnd;
 		ClipTime = FMath::Lerp(From, To, U);
-		const double ClipYaw = SeatYaw - RideClimbHipYaw(*Main, bOn ? Length : 0.0);
+		const double ClipYaw = SeatYaw - RideClimbHipYaw(*Main, bOn ? ClipEnd : 0.0);
 		const FRotator Turn(0.0, ClipYaw, 0.0);
 		const auto HipsAt = [&](double Time) { return Turn.RotateVector(RideClimbBone(*Main, TEXT("pelvis"), Time)) * Height; };
 		// The clip as it is from (or to) where the body stands, then as far as it misses the seat, eased in over its middle.
 		const FVector Foot = Spot + FVector(0.0, 0.0, Rise);
 		const FVector Stood = HipsAt(bOn ? From : To);
 		const FVector ClipRoot(Foot.X - Stood.X, Foot.Y - Stood.Y, Foot.Z);
-		const FVector Misses = Hips - (ClipRoot + HipsAt(bOn ? Length : 0.0));
+		const FVector Misses = Hips - (ClipRoot + HipsAt(bOn ? ClipEnd : 0.0));
 		const double Flat = bOn ? RideClimbEase(0.0, 0.8, U) : 1.0 - RideClimbEase(0.15, 0.95, U);
 		const double Tall = bOn ? RideClimbEase(0.3, 0.85, U) : 1.0 - RideClimbEase(0.1, 0.65, U);
 		const FVector H = HipsAt(ClipTime);
