@@ -18,6 +18,7 @@ namespace colony {
 
 struct AnimalCare;
 class CombatSystem;
+class Fire;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -226,6 +227,7 @@ public:
 
     // Wakes a sleeping animal (something hurt it, or scared it).
     void wake(Entity animal);
+    void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about (fire.md "Pawns on fire")
     // Keeps an animal where it is until the game second: a handler is with it (Husbandry::hold).
     void hold(Entity animal, int64_t until);
 
@@ -433,11 +435,14 @@ private:
     bool hasBiome_ = false;
     std::vector<Event>* events_ = nullptr;
     Husbandry* husbandry_ = nullptr;
+    Fire* fire_ = nullptr;
+    void panic(Entity animal);
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
     CombatSystem* combat_ = nullptr;
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
+    std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed
 };

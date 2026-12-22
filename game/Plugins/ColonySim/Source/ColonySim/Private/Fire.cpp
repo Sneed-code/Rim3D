@@ -1,6 +1,7 @@
 // Fire (task E4, docs/design/fire.md).
 #include "ColonySim/Fire.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
@@ -846,12 +847,17 @@ bool Fire::panicStep(Entity pawn, int64_t now) {
     const CellPos here = cellOf(reg.get<Position>(pawn));
     std::vector<CellPos> open;
     std::vector<CellPos> cool;
+    const bool animal = reg.all_of<Animal>(pawn);
     for (int dy = -1; dy <= 1; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
             if (dx == 0 && dy == 0) {
                 continue;
             }
             const CellPos c{here.x + dx, here.y + dy, here.level};
+            if (animal && (map_.blocksAnimals(c) || (dx != 0 && dy != 0 && (map_.blocksAnimals(CellPos{here.x + dx, here.y, here.level}) ||
+                                                                             map_.blocksAnimals(CellPos{here.x, here.y + dy, here.level}))))) {
+                continue;  // no doors, no fences
+            }
             if (!map_.walkable(c) || (dx != 0 && dy != 0 && (!map_.walkable(CellPos{here.x + dx, here.y, here.level}) ||
                                                               !map_.walkable(CellPos{here.x, here.y + dy, here.level})))) {
                 continue;

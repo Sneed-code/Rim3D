@@ -22,6 +22,7 @@ class CombatSystem;
 class DefDatabase;
 class DefenseSystem;
 class ExplosiveSystem;
+class Fire;
 class HealthSystem;
 class JobSystem;
 class Lights;
@@ -315,6 +316,7 @@ public:
     void runAway(Entity pawn, float seconds);
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Grenades (F9): fighters throw the ones on their belts and dive away from ones about to go off.
+    void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about instead of fighting
     void setExplosives(ExplosiveSystem* explosives) { explosives_ = explosives; }
     // Traps (F11, docs/design/defense.md): fighters of a side that knows where armed traps are keep their spots off
     // those cells and walk round them. Without it nobody does.
@@ -547,6 +549,7 @@ private:
     std::vector<Entity> order_;
     std::vector<Incoming> incoming_;     // scratch: projectiles in flight this step, by id
     ExplosiveSystem* explosives_ = nullptr;
+    Fire* fire_ = nullptr;
     std::vector<GrenadeDanger> blasts_;  // scratch: grenades about to go off this step, by id
     std::vector<Event>* events_ = nullptr;
     MeleeSystem* melee_ = nullptr;
