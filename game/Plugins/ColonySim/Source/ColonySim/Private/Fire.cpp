@@ -490,8 +490,8 @@ void Fire::step(int64_t now, size_t from) {
         homeStarted_ = true;
         if (autoHome_) {
             for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-                (void)e;
-                if (thing.category == ThingCategory::Building) {
+                // A ruin or a hive somewhere on the map is not home: nobody is to clean it or fight its fires.
+                if (thing.category == ThingCategory::Building && !reg.all_of<Unowned>(e)) {
                     stampHome(footprint.origin, numbers_.autoHomeRadius);
                 }
             }
@@ -510,7 +510,7 @@ void Fire::step(int64_t now, size_t from) {
             if (type == EventType::ThingSpawned) {
                 const Entity thing = (*events_)[i].thing;
                 if (autoHome_ && reg.valid(thing) && reg.all_of<Thing, Footprint>(thing) &&
-                    reg.get<Thing>(thing).category == ThingCategory::Building) {
+                    reg.get<Thing>(thing).category == ThingCategory::Building && !reg.all_of<Unowned>(thing)) {
                     stampHome(reg.get<Footprint>(thing).origin, numbers_.autoHomeRadius);
                 }
             } else if (type == EventType::Explosion && burnType_.valid() && (*events_)[i].def == burnType_) {

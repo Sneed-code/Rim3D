@@ -2320,6 +2320,9 @@ HighwayOutput generateHighways(const HighwaySceneInput &input,
                 const double rad = st.yawDeg * kHwGenDegToRad;
                 const Vec2 leftN{-std::sin(rad), std::cos(rad)};
                 const double off = side * (0.5 * rt.widthM - 1.0);
+                if (mergesAt(rIdx, st, off)) {
+                    continue;  // a road joins here: the post would stand in its lane
+                }
                 HighwayLightInstance lgt;
                 lgt.id = rt.id + "@" + std::to_string(static_cast<int>(std::round(st.chainageM)));
                 lgt.channel = isMaglev ? "maglev" : (isRamp ? "ramp" : "highway");

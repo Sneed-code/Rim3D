@@ -356,6 +356,21 @@ TEST_CASE("Cleaning: a colonist cleans indoor filth a layer at a time, and leave
     CHECK_FALSE(sim.filth().has(CellPos{12, 12, 0}));
 }
 
+TEST_CASE("Cleaning: a roofed place outside the home area is left dirty") {
+    Sim sim = rsSim();
+    rsRing(sim, 10, 10, 16, 16);
+    rsColonist(sim, CellPos{11, 11, 0});
+    sim.stepMany(5);
+    RS_REQUIRE(sim.fire().home(CellPos{13, 13, 0}));
+    sim.submit(SetHomeAreaCommand{CellRect{12, 12, 2, 2, 0}, false});
+    sim.stepMany(2);
+    sim.filth().add(CellPos{12, 12, 0}, "Dirt", 1);
+    sim.filth().add(CellPos{15, 15, 0}, "Dirt", 1);
+    sim.stepMany(900);
+    CHECK(sim.filth().has(CellPos{12, 12, 0}));
+    CHECK_FALSE(sim.filth().has(CellPos{15, 15, 0}));
+}
+
 TEST_CASE("Beauty need: a colonist starts at what it sees, and filth drags it down slowly") {
     Sim sim = rsSim();
     rsRing(sim, 10, 10, 16, 16);

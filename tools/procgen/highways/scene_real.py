@@ -621,7 +621,7 @@ if fac:
     for _ in range(400):
         a, q = rr.uniform(-1.1, 1.1), rr.uniform(14, 130)
         v = EYE + (heading * math.cos(a) + side * math.sin(a)) * q
-        if any(math.hypot(v.x - x, v.y - y) < ww / 2 + 9 for x, y, ww in roads) or any(math.hypot(v.x - x, v.y - y) < r2 + 2 for x, y, r2 in done):
+        if any(math.hypot(v.x - x, v.y - y) < ww / 2 + (17 if EYE.z > 6 else 9) for x, y, ww in roads) or any(math.hypot(v.x - x, v.y - y) < r2 + 2 for x, y, r2 in done):
             continue
         if any((abs(v.x - s["points"][0][0]) if abs(s["points"][0][0] - s["points"][-1][0]) < 1 else abs(v.y - s["points"][0][1])) < s["widthM"] / 2 + 1.5 for s in P["streets"]):
             continue

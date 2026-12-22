@@ -150,7 +150,6 @@ struct SimSettings {
     int pawns = 0;      // Hauling test: pawns start at a stockpile zone in the middle
     int items = 0;      // and haul items scattered over the reachable map to it
     bool flatMap = false;               // all soil at height 0, for tests
-    bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
     std::string pawnDef = "Human";      // Things defs the hauling test spawns
     std::string haulItemDef = "Steel";
     // Record a state hash every this many game seconds (0: never), for replays to compare.
@@ -171,6 +170,7 @@ struct SimSettings {
     // (docs/design/day-length.md). SetDayLengthCommand changes it in play; the save keeps the
     // current one in its "clock" section.
     int dayMinutes = kBaseDayMinutes;
+    bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
 struct SimStats {

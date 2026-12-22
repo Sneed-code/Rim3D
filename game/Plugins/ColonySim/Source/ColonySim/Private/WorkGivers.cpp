@@ -1057,7 +1057,7 @@ public:
 };
 
 // Cleaning filth (RimWorld's WorkGiver_CleanFilth, in the Cleaning work type): any cell indoors with
-// filth in it. Outdoor filth waits for the home area, which RimWorld's cleaners are limited to.
+// filth in it, in the home area (the fire system's, docs/design/fire.md), as in RimWorld. Filth outdoors is left.
 class CleanFilthGiver final : public WorkGiver {
 public:
     const char* task() const override { return "CleanFilth"; }
@@ -1073,6 +1073,10 @@ public:
             (void)piles;
             const CellPos cell = jobs.map().cellAt(index);
             if (cell.level != at.level || !rooms->indoors(cell)) {
+                continue;
+            }
+            // A cave or a ruin across the map has a roof too, but it is not home.
+            if (jobs.fire() != nullptr && !jobs.fire()->home(CellPos{cell.x, cell.y, 0})) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;

@@ -636,7 +636,7 @@ for p in P["pieces"]:
                 me = parts[r.randrange(len(parts))]
                 k = size / max(A.dims(me))
                 o = A.place(me, (r.gauss(0, 0.16 if not flat else 0.3), r.gauss(0, 0.1 if not flat else 0.3), 0), r.uniform(0, 360), k)
-                if flat and r.random() < 0.7:
+                if flat:
                     d3 = A.dims(me)  # knocked over: the thinnest side ends up facing up
                     thin = min(range(3), key=lambda a: d3[a])
                     if thin == 0:

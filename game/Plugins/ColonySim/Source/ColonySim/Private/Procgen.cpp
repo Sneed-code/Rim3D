@@ -279,7 +279,9 @@ void Procgen::buildRuins(Map& map, Things& things, Plants& plants, Floors& floor
         for (const ruins::LootHook& hook : site.lootHooks_) {
             const std::string table = loot.hasTable(hook.lootTable_) ? hook.lootTable_ : std::string("RuinStash");
             Rng rng = loot.rngFor(site.seed_ ^ static_cast<uint64_t>(++salt), 0);
-            loot.drop(loot.roll(table, hook.pointsHint_, rng), CellPos{hook.cellX_, hook.cellY_, 0});
+            for (const Entity item : loot.drop(loot.roll(table, hook.pointsHint_, rng), CellPos{hook.cellX_, hook.cellY_, 0})) {
+                things.registry().emplace_or_replace<Forbidden>(item);  // as in RimWorld: nobody walks off for it until told
+            }
         }
     }
 }
@@ -405,7 +407,9 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
 void Procgen::placeHives(Map& map, Things& things) {
     for (const auto& [x, y] : hives_) {
         const CellPos c{x, y, 0};
-        if (map.inBounds(c) && map.buildingAt(c) == kNoEntity && things.spawn("Hive", c) != kNoEntity) {
+        const Entity hive = map.inBounds(c) && map.buildingAt(c) == kNoEntity ? things.spawn("Hive", c) : kNoEntity;
+        if (hive != kNoEntity) {
+            things.registry().emplace_or_replace<Unowned>(hive);  // not home: colonists have no business there
             ++counts_.hives;
         }
     }
