@@ -556,6 +556,11 @@ public:
     static constexpr int kFireBedRadius = 2;  // fire this close to a bed keeps a pawn out of it and wakes one in it (ours)
     // A downed colonist on its own side, or a downed prisoner, that no bed holds and no fighter is fetching to cover (F10).
     bool needsRescue(Entity pawn) const;
+    // Whether `pawn` had better not go to this patient by itself: it lies outside a bed with an enemy or a brood mound near
+    // (FieldCareRules.rescueEnemyRadius, RimWorld's GenAI.EnemyIsNear). A medic on duty in an alarm has its own rules
+    // (FieldCare::dutyAllows), and an order of the player's is carried out all the same.
+    bool tooRiskyToReach(Entity pawn, Entity patient) const;
+    void setDangerNear(std::function<bool(float, float)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
     // A colonist the FeedPatients work brings food to (PrisonerJobs.cpp).
@@ -1058,6 +1063,7 @@ private:
 
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
+    std::function<bool(float, float)> dangerNear_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;

@@ -307,6 +307,10 @@ public:
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
+    // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
+    // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
+    bool dangerNear(float x, float y, float radius);
+    void forgetDangers() { dangersKnown_ = false; }
     // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
     void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -482,6 +486,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
+    std::vector<std::pair<float, float>> dangers_;  // cache: shelterDangers this step
+    bool dangersKnown_ = false;
     std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;

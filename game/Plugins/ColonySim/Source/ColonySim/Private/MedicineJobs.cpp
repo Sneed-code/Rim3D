@@ -7,6 +7,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Facilities.h"
+#include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/MentalBreaks.h"
@@ -141,7 +142,8 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
         if (faction != nullptr && faction->id != kPlayerFaction) {
             continue;
         }
-        if (needsRescue(patient) || (health_.urgentlyNeedsTending(patient) && medicine_->careOf(patient) != MedicalCare::NoCare)) {
+        if ((needsRescue(patient) || (health_.urgentlyNeedsTending(patient) && medicine_->careOf(patient) != MedicalCare::NoCare)) &&
+            !tooRiskyToReach(pawn, patient)) {
             someone = true;
             break;
         }
@@ -184,6 +186,12 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
     out.thing = pawn;
     out.site = kNoEntity;  // tending never uses medicine (sneed 2026-12-07)
     return true;
+}
+
+bool JobSystem::tooRiskyToReach(Entity pawn, Entity patient) const {
+    const Position* at = things_.registry().try_get<Position>(patient);
+    return dangerNear_ && at != nullptr && pawn != patient && !lyingInBed(patient) &&
+           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(at->x, at->y);
 }
 
 bool JobSystem::needsRescue(Entity pawn) const {
