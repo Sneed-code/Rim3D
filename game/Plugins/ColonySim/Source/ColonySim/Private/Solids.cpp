@@ -442,7 +442,7 @@ void SolidLayer::removeFromCells(int index) {
     }
 }
 
-void SolidLayer::set(Entity building, std::vector<SolidPlate> plates, const Map& map) {
+void SolidLayer::set(Entity building, std::vector<SolidPlate> plates, Map& map) {
     if (width_ <= 0) {
         return;
     }
@@ -508,6 +508,16 @@ void SolidLayer::set(Entity building, std::vector<SolidPlate> plates, const Map&
         }
     }
     ++changes_;
+    if (dirty[0][2] >= 0) {
+        refreshTrunkSteps(map, dirty[0][0] - 1, dirty[0][1] - 1, dirty[0][2] + 1, dirty[0][3] + 1);
+    }
+}
+
+void SolidLayer::walkableChanged(CellPos c, const Map& map) {
+    if (any(c.level)) {
+        refreshCells(c.x - 1, c.y - 1, c.x + 1, c.y + 1, c.level, map);
+        ++changes_;
+    }
 }
 
 const std::vector<int>& SolidLayer::platesInCell(CellPos c) const {
