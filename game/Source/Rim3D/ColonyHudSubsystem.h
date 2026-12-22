@@ -26,6 +26,8 @@ namespace colony
 class DefDatabase;
 class Sim;
 struct Colonist;
+struct ColonyReport;
+struct Department;
 }
 
 /** The tabs of the bottom bar, left to right (docs/design/ui-layout.md). */
@@ -45,6 +47,8 @@ enum class EHudTab : uint8
 	Inventory,
 	/** Saved blueprints (UBlueprintSubsystem draws its box; sneed 2026-12-05). */
 	Blueprint,
+	/** Departments, stock targets and what is short, idle or stuck (docs/design/departments.md). Shows from eight people on. */
+	Colony,
 	Count
 };
 
@@ -314,6 +318,12 @@ private:
 	void DrawMechsTab(USimSubsystem& Bridge, float Scale);
 	void DrawResearchTab(USimSubsystem& Bridge, float Scale);
 	void DrawInventoryTab(USimSubsystem& Bridge, float Scale);
+	// The Colony tab (ColonyHudColony.cpp).
+	void DrawColonyTab(USimSubsystem& Bridge, float Scale);
+	void DrawColonyOverview(const colony::Sim& Sim, const colony::ColonyReport& Report, float Scale);
+	void DrawDepartmentPage(const colony::Sim& Sim, const colony::Department& Department, float Scale);
+	void DrawStockPage(const colony::Sim& Sim, float Scale);
+	void SubmitColony(const colony::DepartmentCommand& Command);
 	/** Puts the next window centred above the bar, at most `WidthShare` of the screen wide. */
 	void PlaceTabWindow(float Scale, float Width, float MaxHeightShare = 0.7f) const;
 
@@ -341,6 +351,14 @@ private:
 	FString ResearchPicked;
 	// The Inventory tab's search box.
 	char InventorySearch[64] = {};
+	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
+	int32 ColonyPage = 0;
+	uint32 DepartmentPicked = 0;
+	TSharedPtr<colony::ColonyReport> ColonyReportNow;
+	double ColonyReportAt = 0.0;
+	int32 ColonyReportGeneration = -1;
+	char NewDepartment[25] = {};
+	char StockSearch[64] = {};
 	// The Animals and Wildlife tabs: name being typed.
 	colony::Entity RenamingAnimal = colony::kNoEntity;
 	char AnimalName[32] = {};

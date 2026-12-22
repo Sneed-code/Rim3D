@@ -1776,6 +1776,42 @@ void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& ta
     candidates_.clear();
 }
 
+std::string JobSystem::workTypeOfTask(const std::string& task) const {
+    for (const WorkType& type : workTypes_) {
+        for (const WorkGiver* giver : type.givers) {
+            if (task == giver->task()) {
+                return type.defName;
+            }
+        }
+    }
+    return std::string();
+}
+
+int JobSystem::waitingWork(size_t workType, Entity pawn, int most, CellPos& at) {
+    entt::registry& reg = things_.registry();
+    if (workType >= workTypes_.size() || !reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
+        return 0;
+    }
+    int found = 0;
+    for (WorkGiver* giver : workTypes_[workType].givers) {
+        candidates_.clear();
+        giver->scan(*this, pawn, candidates_);
+        for (const WorkCandidate& c : candidates_) {
+            if (found >= most) {
+                break;
+            }
+            if (reservedByOther(c.target, kNoEntity)) {
+                continue;
+            }
+            if (found++ == 0) {
+                at = jobsCandidateCell(reg, c);
+            }
+        }
+    }
+    candidates_.clear();
+    return found;
+}
+
 std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, CellPos cell) {
     std::vector<WorkHereOption> options;
     entt::registry& reg = things_.registry();

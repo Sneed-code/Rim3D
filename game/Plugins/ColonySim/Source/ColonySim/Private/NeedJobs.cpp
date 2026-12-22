@@ -138,6 +138,9 @@ bool JobSystem::makeShelterJob(Entity pawn, Job& out) {
     for (int pass = 0; pass < 2; ++pass) {
         const float lo = pass == 0 ? comfortMin : safeMin;
         const float hi = pass == 0 ? comfortMax : safeMax;
+        if (!temperature_->mayBeBetween(lo, hi)) {
+            continue;
+        }
         for (int ring = 1; ring <= kNeedJobsShelterRadius; ++ring) {
             for (int dy = -ring; dy <= ring; ++dy) {
                 for (int dx = -ring; dx <= ring; ++dx) {

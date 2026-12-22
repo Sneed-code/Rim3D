@@ -141,6 +141,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         return j;
     }
+    if (const auto* department = std::get_if<DepartmentCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(department->action);
+        j["id"] = department->id;
+        j["pawn"] = entt::to_integral(department->pawn);
+        j["text"] = department->text;
+        j["value"] = department->value;
+        j["value2"] = department->value2;
+        return j;
+    }
     if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(road->action);
         j["kind"] = road->kind;
@@ -817,7 +826,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2329,6 +2338,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return r.fail(where + ".order must be 0 to 3");
             }
             out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
+            return true;
+        }
+        if (type == "Department") {
+            DepartmentCommand c;
+            int action = 0;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "id", c.id, where) || !r.integer(j, "pawn", pawn, where) ||
+                !r.text(j, "text", c.text, where) || !r.integer(j, "value", c.value, where) || !r.integer(j, "value2", c.value2, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(DepartmentAction::OrderPause)) {
+                return r.fail(where + ".action must be 0 to " + std::to_string(static_cast<int>(DepartmentAction::OrderPause)));
+            }
+            c.action = static_cast<DepartmentAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
             return true;
         }
         if (type == "Road") {

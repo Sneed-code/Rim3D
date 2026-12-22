@@ -1451,6 +1451,30 @@ struct RoadCommand {
     bool on = true;
 };
 
+// Departments and stock orders (docs/design/departments.md, sneed 2026-12-22: a colony of hundreds). `id` is the department's
+// (or the order's, for Order...). What the rest means by action:
+// SetUp: the suggested departments for the colony's size, with everyone placed. Create, Rename: `text` the name. Delete.
+// Work: `text` a WorkTypes defName, `value` its priority (0 off). Helps: `value` 0 or 1. Hour: `value` the hour, `value2` a
+// ScheduleKind. Shifts: `value`. Area: `value` the area's id (-1 Home, 0 none). Outfit: `value` its id (0: each their own).
+// Drugs: `text` a policy (empty: each their own). Rule: `text` a Skills defName (empty: anyone), `value` the lowest level,
+// `value2` whether people join by rule. Share: `value`. Head: `pawn` (kNoEntity: picked by itself). Join: `pawn` into `id`
+// (0: out). Match: `pawn` follows its department in everything again. Shift: `pawn`, `value`. Placing: `value` whether new
+// people are placed. EvenOut: people move from departments over their share to ones under it.
+// OrderAdd: `text` a Things defName, `value` how many, `value2` 1 for every 10 people. OrderSet: `value`, `value2` the same.
+// OrderRemove. OrderPause: `value` 0 or 1.
+enum class DepartmentAction : uint8_t {
+    SetUp, Create, Rename, Delete, Work, Helps, Hour, Shifts, Area, Outfit, Drugs, Rule, Share, Head, Join, Match, Shift, Placing, EvenOut,
+    OrderAdd, OrderSet, OrderRemove, OrderPause
+};
+struct DepartmentCommand {
+    DepartmentAction action = DepartmentAction::SetUp;
+    uint32_t id = 0;
+    Entity pawn = kNoEntity;
+    std::string text;
+    int value = 0;
+    int value2 = 0;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1493,7 +1517,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, RoadCommand>;
+                             SetCombatOptionsCommand, RoadCommand, DepartmentCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.
