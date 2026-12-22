@@ -12,12 +12,14 @@
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace colony {
 
+enum class ShotPhase : uint8_t;  // Combat.h
 class CombatSystem;
 class DefDatabase;
 class DefenseSystem;
@@ -285,6 +287,14 @@ struct FighterRules {
     int flushAfterSteps = 300;
 };
 
+// A guard robot or drone to shoot at: where to aim (metres), and how high it is off the ground.
+struct FighterMachine {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float height = 0.0f;
+};
+
 class COLONY_API FighterSystem {
 public:
     FighterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
@@ -294,6 +304,9 @@ public:
     FighterSystem& operator=(const FighterSystem&) = delete;
 
     const FighterRules& rules() const { return rules_; }
+    // The nearest guard robot or drone hostile to a side within a range (AircraftSystem::nearestHostile, robots.md).
+    using MachineFinder = std::function<bool(FactionId side, float x, float y, float range, FighterMachine& out)>;
+    void setMachines(MachineFinder machines) { machines_ = std::move(machines); }
     // Bleeding under 1500 blood with body zones (falls back to patch whatever the odds).
     bool bleedingLow(Entity pawn) const;
     // Hurt badly enough to fall back: bleeding low, or pain, blood loss or Moving past the FighterRules limits.
@@ -460,6 +473,8 @@ private:
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
     // Whether the fighter takes on turrets: only one with a gun that isn't set on melee.
     bool shootsTurrets(Entity pawn) const;
+    bool shootMachine(Entity pawn, Fighter& f, ShotPhase phase);
+    MachineFinder machines_;
     // `live`: read everyone's position now rather than at the last plan (a fighter's burst under way).
     bool friendInLine(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool live = false) const;
     void walkToSpot(Entity pawn, Fighter& f);

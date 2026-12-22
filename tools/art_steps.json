@@ -148,6 +148,26 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
+      "name": "robot-models",
+      "what": "Turn the guard robots and gun drones Claude modelled into game files in Blender, and put their sounds in the game",
+      "inputs": ["tools/codex_prep.py", "tools/robots/install_sounds.py", "assets/robots_art.json", "data/defs/SoundCues/Robots.json"],
+      "raw": ["{codex}/_claude_robots"],
+      "needs": ["blender", "codex"],
+      "run": [
+        {"python": ["tools/robots/install_sounds.py", "{codex}/_claude_robots"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}/_claude_robots", "-List=assets/robots_art.json"]}
+      ]
+    },
+    {
+      "name": "robot-art",
+      "what": "Guard robots and gun drones",
+      "inputs": ["assets/robots_art.json"],
+      "after": ["robot-models"],
+      "raw": ["assets/raw/codex/Robot_Picket", "assets/raw/codex/Robot_Akrite", "assets/raw/codex/Drone_Magpie", "assets/raw/codex/Drone_Halcyon", "assets/raw/codex/Drone_Buzzard"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-nullrhi"]}]
+    },
+    {
       "name": "placeholder-art",
       "what": "Placeholder meshes",
       "inputs": ["assets/placeholder_art.json"],

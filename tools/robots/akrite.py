@@ -14,21 +14,19 @@ def shellplate(pts, th, b=0.006):
 
 def build():
     M = Model("Robot_Akrite")
-    M.palette = {"shell": dict(PALETTE["shell"], tint=(142, 141, 134)), "frame": dict(PALETTE["frame"], tint=(34, 36, 39), rough=0.42), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(70, 165, 180))}
+    M.palette = {"shell": dict(PALETTE["shell"], scan="PaintedMetal004", tile=0.62, tint=(112, 108, 100), detail=1.0, rough=0.5, rvar=1.0, bump=0.0001), "frame": dict(PALETTE["frame"], tint=(34, 36, 39), rough=0.42), "glow": dict(PALETTE["glow"], tint=(120, 170, 175), emit=(70, 165, 180))}
     b = M.part("Body")
     # ---- core: a dark machined frame inside a ceramic shell in separate plates, gaps showing the works ----
     core = loft([(-0.56, 0.16, 0.56, 0.74, 5), (-0.48, 0.23, 0.50, 0.80, 5), (0.0, 0.26, 0.47, 0.82, 5), (0.42, 0.22, 0.50, 0.79, 5), (0.56, 0.13, 0.56, 0.72, 5)], 40, 5, sub=3)
     b.add(core, None, "frame")
     for x in np.linspace(-0.44, 0.40, 15):
         b.add(box((0.012, 0.545 - 0.25 * abs(x) ** 2, 0.20), 0.003, 1), T(x, 0, 0.645), "frame")
-    top = lambda x0, x1, w0, w1, y0: [(x0, y0), (x1, y0), (x1, w1), (x0, w0)]
     for s in (-1, 1):
         # back plates: thick curved-looking slabs in three facets each side of a spine channel
         for (x0, x1, a0, a1) in ((0.19, 0.52, 0.20, 0.13), (-0.16, 0.175, 0.235, 0.215), (-0.53, -0.175, 0.16, 0.235)):
             m = T(0, 0, 0.838) @ R("x", -9 * s)
             pts = [(x0, 0.035 * s), (x1, 0.035 * s), (x1, a1 * s), (x0, a0 * s)]
-            b.add(moved(shellplate(pts, 0.026), R("x", 90)) if False else moved(shellplate([(p[0], p[1]) for p in pts], 0.026), R("x", 90)), m, "shell")
-            q = 0.235
+            b.add(moved(shellplate(pts, 0.026), R("x", -90)), m, "shell")
             pts = [(x0, -0.135), (x1, -0.135), (x1, 0.0), (x0, 0.0)] if abs(x0 + x1) < 0.1 else [(x0 + (0.05 if x0 > 0 else 0.10), -0.13), (x1 - (0.10 if x0 > 0 else 0.05), -0.13), (x1, 0.0), (x0, 0.0)]
             yaw = (0 if abs(x0 + x1) < 0.1 else (-12 if x0 > 0 else 12)) * s
             cx = (x0 + x1) / 2
@@ -116,15 +114,14 @@ def build():
     u.add(cut(shellplate([(-0.10, 1.03), (0.12, 1.03), (0.15, 1.07), (0.13, 1.125), (0.02, 1.15), (-0.11, 1.135)], 0.125, 0.012), [moved(box((0.08, 0.085, 0.048), 0.008, 2), T(0.142, 0, 1.078))]), None, "shell")
     u.lathe([(0.021, 0), (0.021, 0.022), (0.018, 0.024), (0.017, 0.008), (0, 0.012)], (0.106, 0.018, 1.080), "x", "glass", 36)
     u.lathe([(0.011, 0), (0.011, 0.020), (0, 0.016)], (0.106, -0.022, 1.080), "x", "glow", 28)
-    for i in range(5):
-        u.box((0.006, 0.090, 0.05), (-0.115 - 0.0 * i + 0.0, 0, 1.085), "frame", 0.002) if i == 0 else None
+    u.box((0.006, 0.090, 0.05), (-0.115, 0, 1.085), "frame", 0.002)
     for s in (-1, 1):
         y = 0.165 * s
         rec = prism([(-0.26, 1.035), (0.16, 1.030), (0.19, 1.050), (0.19, 1.095), (0.15, 1.112), (-0.05, 1.120), (-0.24, 1.112), (-0.28, 1.080)], 0.078, 0.009, 3)
         u.add(rec, T(0, y, 0), "frame")
         u.add(shellplate([(-0.22, 1.075), (0.13, 1.075), (0.16, 1.095), (0.12, 1.128), (-0.05, 1.136), (-0.23, 1.126), (-0.25, 1.10)], 0.092, 0.009), T(0, y, 0), "shell")
         for i in range(6):  # capacitor row seen through the housing's side
-            u.add(cyl(0.011, 0.088, 0.002, 18), T(-0.19 + i * 0.030, y, 1.052) @ AX["y"], "brass")
+            u.add(cyl(0.011, 0.088, 0.002, 18), T(-0.19 + i * 0.030, y, 1.052) @ AX["y"], "alloy")
         u.lathe([(0.030, 0), (0.030, 0.05), (0.024, 0.060), (0, 0.060)], (-0.265, y, 1.075), "-x", "alloy", 32)
         u.lathe([(0.019, 0.055), (0.019, 0.066), (0, 0.066)], (-0.265, y, 1.075), "-x", "glow", 28)
         u.tube([(-0.20, y - 0.030 * s, 1.03), (-0.20, y - 0.055 * s, 0.98), (-0.12, y - 0.085 * s, 0.945), (-0.06, y - 0.09 * s, 0.93)], 0.011, "cable", 12, ribs=0.010)
@@ -156,9 +153,10 @@ def build():
             c.add(cyl(0.008, 0.012, 0.002, 6), T(x, 0.312, z) @ AX["y"], "steel", smooth=False)
         c.add(box((0.03, 0.05, 0.03), 0.005, 1), T(x, 0.278, 0.62), "frame")
     M.like("PlateR", "PlateL", MIRROR, (0.0, -0.31, 0.70), shed=0.45)
-    M.info_mud, M.dirt, M.chips = 0.30, 0.75, -0.06
+    M.info_mud, M.dirt, M.chips = 0.34, 0.95, 0.02
     M.lift = 0.003
-    M.seams = [("Body", 0, v) for v in (-0.35, 0.02, 0.36)]
+    M.seams = [("Body", 0, v) for v in (-0.35, 0.02, 0.36)] + [("PlateL", 0, v) for v in (-0.11, 0.11)]
+    M.seam, M.rivets = 0.0011, 0.03
     M.seam = 0.0014
     M.muzzles = [("BarrelL", (0.60, 0.165, 1.072)), ("BarrelR", (0.60, -0.165, 1.072))]
     M.fx = {"smoke": [(-0.55, 0, 0.75)], "spark": [(LX, 0.3, HZ), (-LX, -0.3, HZ), (0.02, 0.1, 0.95)], "fire": [(-0.4, 0, 0.84)]}

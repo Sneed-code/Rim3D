@@ -1,0 +1,1022 @@
+{
+ "comment": "Made by tools/robots/make_config.py from the models; read by RobotSubsystem. Metres: [ahead, left, up].",
+ "robots": {
+  "Robot_Picket": {
+   "art": "Robot_Picket",
+   "sizeM": 1.61,
+   "trackPitchM": 0.065,
+   "trackWidthM": 0.8,
+   "muzzles": [
+    [
+     0.74,
+     0,
+     0.806
+    ]
+   ],
+   "smoke": [
+    [
+     -0.43,
+     0,
+     0.466
+    ]
+   ],
+   "spark": [
+    [
+     0.05,
+     0.12,
+     0.616
+    ],
+    [
+     -0.2,
+     0.2,
+     0.476
+    ],
+    [
+     0.3,
+     -0.2,
+     0.456
+    ]
+   ],
+   "fire": [
+    [
+     -0.4,
+     0,
+     0.456
+    ]
+   ],
+   "exhaust": [
+    [
+     -0.75,
+     0.225,
+     0.486
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      0.016
+     ]
+    },
+    {
+     "name": "TrackL0",
+     "role": "track",
+     "pivot": [
+      0.0,
+      0.4,
+      0.216
+     ]
+    },
+    {
+     "name": "TrackR0",
+     "role": "track",
+     "pivot": [
+      0.0,
+      -0.4,
+      0.216
+     ]
+    },
+    {
+     "name": "TrackL1",
+     "role": "track",
+     "pivot": [
+      0.0,
+      0.4,
+      0.216
+     ],
+     "amount": 1
+    },
+    {
+     "name": "TrackR1",
+     "role": "track",
+     "pivot": [
+      0.0,
+      -0.4,
+      0.216
+     ],
+     "amount": 1
+    },
+    {
+     "name": "TrackL2",
+     "role": "track",
+     "pivot": [
+      0.0,
+      0.4,
+      0.216
+     ],
+     "amount": 2
+    },
+    {
+     "name": "TrackR2",
+     "role": "track",
+     "pivot": [
+      0.0,
+      -0.4,
+      0.216
+     ],
+     "amount": 2
+    },
+    {
+     "name": "TrackL3",
+     "role": "track",
+     "pivot": [
+      0.0,
+      0.4,
+      0.216
+     ],
+     "amount": 3
+    },
+    {
+     "name": "TrackR3",
+     "role": "track",
+     "pivot": [
+      0.0,
+      -0.4,
+      0.216
+     ],
+     "amount": 3
+    },
+    {
+     "name": "SkirtL",
+     "pivot": [
+      0.0,
+      0.505,
+      0.346
+     ],
+     "shed": 0.7
+    },
+    {
+     "name": "SkirtR",
+     "pivot": [
+      0.0,
+      -0.505,
+      0.346
+     ],
+     "shed": 0.45
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      0.06,
+      0.0,
+      0.496
+     ]
+    },
+    {
+     "name": "AmmoBox",
+     "parent": "Turret",
+     "pivot": [
+      0.02,
+      0.27,
+      0.636
+     ],
+     "shed": 0.3
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      0.06,
+      0.0,
+      0.801
+     ]
+    },
+    {
+     "name": "Barrel",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.3,
+      0.0,
+      0.806
+     ],
+     "amount": 0.03
+    },
+    {
+     "name": "Antenna",
+     "role": "sway",
+     "parent": "Turret",
+     "pivot": [
+      -0.02,
+      -0.1,
+      0.591
+     ],
+     "amount": 1
+    }
+   ]
+  },
+  "Robot_Akrite": {
+   "art": "Robot_Akrite",
+   "sizeM": 1.92,
+   "energy": true,
+   "wheelRadiusM": 0.221,
+   "muzzles": [
+    [
+     0.6,
+     0.165,
+     1.075
+    ],
+    [
+     0.6,
+     -0.165,
+     1.075
+    ]
+   ],
+   "smoke": [
+    [
+     -0.55,
+     0,
+     0.753
+    ]
+   ],
+   "spark": [
+    [
+     0.4,
+     0.3,
+     0.623
+    ],
+    [
+     -0.4,
+     -0.3,
+     0.623
+    ],
+    [
+     0.02,
+     0.1,
+     0.953
+    ]
+   ],
+   "fire": [
+    [
+     -0.4,
+     0,
+     0.843
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      0.003
+     ]
+    },
+    {
+     "name": "LegFL",
+     "role": "leg",
+     "pivot": [
+      0.4,
+      0.3,
+      0.623
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelFL",
+     "role": "wheel",
+     "parent": "LegFL",
+     "pivot": [
+      0.74,
+      0.6,
+      0.218
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegFR",
+     "role": "leg",
+     "pivot": [
+      0.4,
+      -0.3,
+      0.623
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelFR",
+     "role": "wheel",
+     "parent": "LegFR",
+     "pivot": [
+      0.74,
+      -0.6,
+      0.218
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegBL",
+     "role": "leg",
+     "pivot": [
+      -0.4,
+      0.3,
+      0.623
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelBL",
+     "role": "wheel",
+     "parent": "LegBL",
+     "pivot": [
+      -0.74,
+      0.6,
+      0.218
+     ],
+     "amount": 1
+    },
+    {
+     "name": "LegBR",
+     "role": "leg",
+     "pivot": [
+      -0.4,
+      -0.3,
+      0.623
+     ],
+     "amount": 1
+    },
+    {
+     "name": "WheelBR",
+     "role": "wheel",
+     "parent": "LegBR",
+     "pivot": [
+      -0.74,
+      -0.6,
+      0.218
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      0.02,
+      0.0,
+      0.883
+     ]
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      0.02,
+      0.0,
+      1.073
+     ]
+    },
+    {
+     "name": "BarrelL",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.18,
+      0.165,
+      1.075
+     ],
+     "amount": 0.035
+    },
+    {
+     "name": "BarrelR",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.18,
+      -0.165,
+      1.075
+     ],
+     "amount": 0.035
+    },
+    {
+     "name": "FinL",
+     "role": "heat",
+     "pivot": [
+      -0.3,
+      0.045,
+      0.878
+     ],
+     "amount": 1
+    },
+    {
+     "name": "FinR",
+     "role": "heat",
+     "pivot": [
+      -0.3,
+      -0.045,
+      0.878
+     ],
+     "amount": 1
+    },
+    {
+     "name": "PlateL",
+     "pivot": [
+      0.0,
+      0.31,
+      0.703
+     ],
+     "shed": 0.7
+    },
+    {
+     "name": "PlateR",
+     "pivot": [
+      0.0,
+      -0.31,
+      0.703
+     ],
+     "shed": 0.45
+    }
+   ]
+  },
+  "Drone_Magpie": {
+   "art": "Drone_Magpie",
+   "sizeM": 1.23,
+   "rpm": 5200,
+   "muzzles": [
+    [
+     0.435,
+     0,
+     0.19
+    ]
+   ],
+   "smoke": [
+    [
+     -0.02,
+     0,
+     0.463
+    ]
+   ],
+   "spark": [
+    [
+     0.16,
+     0.13,
+     0.373
+    ],
+    [
+     -0.16,
+     -0.13,
+     0.373
+    ],
+    [
+     -0.2,
+     0,
+     0.423
+    ]
+   ],
+   "fire": [
+    [
+     -0.02,
+     0,
+     0.463
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      0.003
+     ]
+    },
+    {
+     "name": "ArmFL",
+     "pivot": [
+      0.16,
+      0.13,
+      0.368
+     ],
+     "shed": 0.35
+    },
+    {
+     "name": "ArmFR",
+     "pivot": [
+      0.16,
+      -0.13,
+      0.368
+     ],
+     "shed": 0.35
+    },
+    {
+     "name": "ArmBL",
+     "pivot": [
+      -0.16,
+      0.13,
+      0.368
+     ],
+     "shed": 0.2
+    },
+    {
+     "name": "ArmBR",
+     "pivot": [
+      -0.16,
+      -0.13,
+      0.368
+     ],
+     "shed": 0.2
+    },
+    {
+     "name": "RotorFL",
+     "role": "spin",
+     "parent": "ArmFL",
+     "pivot": [
+      0.38,
+      0.42,
+      0.403
+     ],
+     "amount": 1
+    },
+    {
+     "name": "RotorFR",
+     "role": "spin",
+     "parent": "ArmFR",
+     "pivot": [
+      0.38,
+      -0.42,
+      0.403
+     ],
+     "amount": -1
+    },
+    {
+     "name": "RotorBL",
+     "role": "spin",
+     "parent": "ArmBL",
+     "pivot": [
+      -0.38,
+      0.42,
+      0.403
+     ],
+     "amount": -1
+    },
+    {
+     "name": "RotorBR",
+     "role": "spin",
+     "parent": "ArmBR",
+     "pivot": [
+      -0.38,
+      -0.42,
+      0.403
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      0.02,
+      0.0,
+      0.283
+     ]
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      0.02,
+      0.0,
+      0.218
+     ]
+    },
+    {
+     "name": "Barrel",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.29,
+      0.0,
+      0.19
+     ],
+     "amount": 0.012
+    },
+    {
+     "name": "Sensor",
+     "role": "scan",
+     "pivot": [
+      0.215,
+      0.0,
+      0.275
+     ],
+     "amount": 1
+    }
+   ]
+  },
+  "Drone_Halcyon": {
+   "art": "Drone_Halcyon",
+   "sizeM": 1.85,
+   "ringDegrees": 24,
+   "gearDegrees": -84,
+   "energy": true,
+   "muzzles": [
+    [
+     0.635,
+     0,
+     0.453
+    ]
+   ],
+   "smoke": [
+    [
+     -0.3,
+     0,
+     0.733
+    ]
+   ],
+   "spark": [
+    [
+     -0.05,
+     0.34,
+     0.603
+    ],
+    [
+     -0.05,
+     -0.34,
+     0.603
+    ],
+    [
+     0.1,
+     0,
+     0.533
+    ]
+   ],
+   "fire": [
+    [
+     -0.2,
+     0,
+     0.723
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      -0.017
+     ]
+    },
+    {
+     "name": "GearL",
+     "role": "gear",
+     "pivot": [
+      0.24,
+      0.1,
+      0.535
+     ],
+     "amount": 1
+    },
+    {
+     "name": "GearR",
+     "role": "gear",
+     "pivot": [
+      0.24,
+      -0.1,
+      0.535
+     ],
+     "amount": 1
+    },
+    {
+     "name": "GearB",
+     "role": "gear",
+     "pivot": [
+      -0.36,
+      0.0,
+      0.535
+     ],
+     "amount": 1
+    },
+    {
+     "name": "RingL",
+     "role": "tilt",
+     "pivot": [
+      -0.05,
+      0.6,
+      0.603
+     ],
+     "amount": 1
+    },
+    {
+     "name": "RingR",
+     "role": "tilt",
+     "pivot": [
+      -0.05,
+      -0.6,
+      0.603
+     ],
+     "amount": 1
+    },
+    {
+     "name": "VaneL",
+     "role": "vane",
+     "pivot": [
+      -0.58,
+      0.04,
+      0.683
+     ],
+     "amount": 1
+    },
+    {
+     "name": "VaneR",
+     "role": "vane",
+     "pivot": [
+      -0.58,
+      -0.04,
+      0.683
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      0.12,
+      0.0,
+      0.518
+     ]
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      0.12,
+      0.0,
+      0.458
+     ]
+    },
+    {
+     "name": "Barrel",
+     "role": "recoil",
+     "parent": "Gun",
+     "pivot": [
+      0.3,
+      0.0,
+      0.453
+     ],
+     "amount": 0.03
+    },
+    {
+     "name": "PlateL",
+     "pivot": [
+      -0.15,
+      0.11,
+      0.733
+     ],
+     "shed": 0.6
+    },
+    {
+     "name": "PlateR",
+     "pivot": [
+      -0.15,
+      -0.11,
+      0.733
+     ],
+     "shed": 0.4
+    }
+   ]
+  },
+  "Drone_Buzzard": {
+   "art": "Drone_Buzzard",
+   "sizeM": 5.34,
+   "rpm": 1500,
+   "ringDegrees": 30,
+   "muzzles": [
+    [
+     2.56,
+     0,
+     0.546
+    ]
+   ],
+   "smoke": [
+    [
+     -1.0,
+     0,
+     1.456
+    ],
+    [
+     -1.3,
+     0.3,
+     1.256
+    ]
+   ],
+   "spark": [
+    [
+     1.32,
+     0.75,
+     1.006
+    ],
+    [
+     -1.32,
+     -0.75,
+     1.006
+    ],
+    [
+     -0.6,
+     0.45,
+     1.156
+    ]
+   ],
+   "fire": [
+    [
+     -1.0,
+     0,
+     1.406
+    ]
+   ],
+   "exhaust": [
+    [
+     -1.45,
+     0.33,
+     1.316
+    ],
+    [
+     -1.45,
+     -0.33,
+     1.316
+    ]
+   ],
+   "parts": [
+    {
+     "name": "Body",
+     "pivot": [
+      0.0,
+      0.0,
+      -0.244
+     ]
+    },
+    {
+     "name": "GearL",
+     "role": "gear",
+     "pivot": [
+      0.0,
+      0.36,
+      0.806
+     ],
+     "amount": 1
+    },
+    {
+     "name": "GearR",
+     "role": "gear",
+     "pivot": [
+      0.0,
+      -0.36,
+      0.806
+     ],
+     "amount": 1
+    },
+    {
+     "name": "DuctFL",
+     "role": "tilt",
+     "pivot": [
+      1.32,
+      1.52,
+      1.006
+     ],
+     "amount": 1
+    },
+    {
+     "name": "FanFL",
+     "role": "spin",
+     "parent": "DuctFL",
+     "pivot": [
+      1.32,
+      1.52,
+      1.066
+     ],
+     "amount": 1
+    },
+    {
+     "name": "DuctFR",
+     "role": "tilt",
+     "pivot": [
+      1.32,
+      -1.52,
+      1.006
+     ],
+     "amount": 1
+    },
+    {
+     "name": "FanFR",
+     "role": "spin",
+     "parent": "DuctFR",
+     "pivot": [
+      1.32,
+      -1.52,
+      1.066
+     ],
+     "amount": -1
+    },
+    {
+     "name": "DuctBL",
+     "role": "tilt",
+     "pivot": [
+      -1.32,
+      1.52,
+      1.006
+     ],
+     "amount": 1
+    },
+    {
+     "name": "FanBL",
+     "role": "spin",
+     "parent": "DuctBL",
+     "pivot": [
+      -1.32,
+      1.52,
+      1.066
+     ],
+     "amount": -1
+    },
+    {
+     "name": "DuctBR",
+     "role": "tilt",
+     "pivot": [
+      -1.32,
+      -1.52,
+      1.006
+     ],
+     "amount": 1
+    },
+    {
+     "name": "FanBR",
+     "role": "spin",
+     "parent": "DuctBR",
+     "pivot": [
+      -1.32,
+      -1.52,
+      1.066
+     ],
+     "amount": 1
+    },
+    {
+     "name": "Turret",
+     "role": "yaw",
+     "pivot": [
+      1.55,
+      0.0,
+      0.756
+     ]
+    },
+    {
+     "name": "Gun",
+     "role": "pitch",
+     "parent": "Turret",
+     "pivot": [
+      1.55,
+      0.0,
+      0.556
+     ]
+    },
+    {
+     "name": "Barrels",
+     "role": "barrels",
+     "parent": "Gun",
+     "pivot": [
+      1.8,
+      0.0,
+      0.546
+     ],
+     "amount": 1
+    },
+    {
+     "name": "PodL",
+     "pivot": [
+      0.0,
+      0.62,
+      0.656
+     ],
+     "shed": 0.55
+    },
+    {
+     "name": "PodR",
+     "pivot": [
+      0.0,
+      -0.62,
+      0.656
+     ],
+     "shed": 0.4
+    },
+    {
+     "name": "CowlL",
+     "pivot": [
+      -1.05,
+      0.4,
+      1.006
+     ],
+     "shed": 0.75
+    },
+    {
+     "name": "CowlR",
+     "pivot": [
+      -1.05,
+      -0.4,
+      1.006
+     ],
+     "shed": 0.6
+    }
+   ]
+  }
+ }
+}

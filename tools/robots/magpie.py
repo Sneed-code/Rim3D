@@ -6,7 +6,7 @@ MX, MY, MZ, RR = 0.38, 0.42, 0.40, 0.235
 
 def build():
     M = Model("Drone_Magpie")
-    M.palette = {"armour": dict(PALETTE["armour"], tint=(74, 76, 74), rough=0.66), "frame": dict(PALETTE["frame"], tint=(40, 41, 42)), "brass": dict(PALETTE["brass"], tint=(112, 72, 44), rough=0.4)}
+    M.palette = {"armour": dict(PALETTE["armour"], tint=(74, 76, 74), rough=0.66), "frame": dict(PALETTE["frame"], tint=(40, 41, 42)), "brass": dict(PALETTE["brass"], tint=(74, 50, 36), rough=0.5)}
     b = M.part("Body")
     # ---- hull: two carbon plates with the shell between, battery on top ----
     hull = loft([(-0.30, 0.050, 0.335, 0.385), (-0.27, 0.090, 0.318, 0.405), (-0.12, 0.118, 0.308, 0.422), (0.10, 0.118, 0.308, 0.424), (0.22, 0.095, 0.312, 0.412), (0.30, 0.055, 0.330, 0.390), (0.325, 0.030, 0.345, 0.372)], 36, 3.4)
@@ -135,5 +135,5 @@ def build():
     M.seams = [("Body", 0, v) for v in (-0.2, 0.0, 0.2)] + [("Body", 2, 0.35)]
     M.muzzles = [("Barrel", (0.435, 0, 0.187))]
     M.fx = {"smoke": [(-0.02, 0, 0.46)], "spark": [(0.16, 0.13, 0.37), (-0.16, -0.13, 0.37), (-0.2, 0, 0.42)], "fire": [(-0.02, 0, 0.46)]}
-    M.decals = [("M-22", "Body", (0.03, 0.119, 0.378), "y", 0.034), ("M-22", "Body", (0.03, -0.119, 0.378), "-y", 0.034)]
+    M.decals = [("M-22", "Body", (0.0, 0.119, 0.378), "y", 0.034), ("M-22", "Body", (0.0, -0.119, 0.378), "-y", 0.034)]
     return M

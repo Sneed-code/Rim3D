@@ -646,6 +646,34 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         return fighters_->factionOf(pawn) != static_cast<FactionId>(faction);
     });
+    // A robot's line to its target: a wall, a rock or a roof between holds its fire (robots.md). Near the ground pawns' own
+    // cover answers it; from the air, the highest thing under the line every metre and a half.
+    aircraft_->setMap(map_);
+    aircraft_->setSees([this](float x0, float y0, float z0, float x1, float y1, float z1) {
+        if (z0 - z1 < 2.5f) {
+            return map_.cover().lineOfSight(Viewpoint{x0, y0, 0, Stance::Standing}, Viewpoint{x1, y1, 0, Stance::Standing});
+        }
+        const float len = std::hypot(x1 - x0, y1 - y0);
+        const int n = std::min(48, static_cast<int>(len / 1.5f));
+        for (int i = 1; i < n; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(n);
+            int level = 0;
+            float top = 0.0f;
+            bool floor = true;
+            if (parkour_->surfaceBelow(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1.0e6f, level, top, floor) && top > z0 + (z1 - z0) * t + 0.3f) {
+                return false;
+            }
+        }
+        return true;
+    });
+    fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        HostileMachine machine;
+        if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
+            return false;
+        }
+        out = FighterMachine{machine.x, machine.y, machine.z, machine.height};
+        return true;
+    });
     aircraft_->setCanRide([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
         return reg.valid(pawn) && reg.all_of<Position>(pawn) && !health_->incapacitated(pawn);

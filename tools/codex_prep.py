@@ -2,7 +2,7 @@
 
 Run from the repo root (Blender 5.x, no window):
   blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]
-With no names it does every model listed in assets/codex_art.json ("prep").
+With no names it does every model listed in assets/codex_art.json ("prep"), or in the list given as -List=<file>.
 
 For each model it reads <Rim3D_Codex>/<Name>/<Name>.glb and writes assets/raw/codex/<Name>/ (not in Git):
   <Name>_Game.fbx        the mesh, Blender metres; Unreal's FBX import makes it cm and turns Blender -Y into Unreal +Y
@@ -530,6 +530,13 @@ def prep(src_root, name, entry):
     show_all()
     bpy.context.view_layer.update()  # matrix_world is stale until then
     FRAME[0] = mathutils.Matrix.Identity(4)
+    # "copyFiles": files beside the GLB copied as they are (a robot's damaged and burnt maps, GunArt "extraTextures").
+    if entry.get("copyFiles"):
+        import glob as globs
+        os.makedirs(os.path.join(OUT, name), exist_ok=True)
+        for pattern in entry["copyFiles"]:
+            for f in globs.glob(os.path.join(src_root, src_name, pattern)):
+                shutil.copyfile(f, os.path.join(OUT, name, os.path.basename(f)))
     parts = entry.get("parts", [])
     sampled, rest, bake = sample_actions(parts, int(entry.get("animSubframes", 1))) if parts else ({}, {}, {})
     drop = set(entry.get("drop", []))
@@ -759,8 +766,10 @@ def main():
     if not args:
         print("usage: blender -b --factory-startup -P tools/codex_prep.py -- <Rim3D_Codex folder> [Name ...]")
         return
+    config = next((os.path.join(ROOT, a[6:]) for a in args if a.startswith("-List=")), CONFIG)
+    args = [a for a in args if not a.startswith("-List=")]
     src, names = args[0], args[1:]
-    with open(CONFIG) as f:
+    with open(config) as f:
         table = json.load(f)["prep"]
     ok = 0
     for name in names or list(table):

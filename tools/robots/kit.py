@@ -351,7 +351,7 @@ class Model:
 # Which scan each surface is, how it is tinted (sRGB 0-255), how rough, how big a tile is (metres). No safety colours (sneed).
 PALETTE = {
     "armour": dict(scan="PaintedMetal004", tile=0.7, tint=(88, 90, 74), detail=0.5, rough=0.62, rvar=0.6, paint=1, bump=0.00012),
-    "frame": dict(scan="PaintedMetal016", tile=0.6, tint=(47, 49, 48), detail=0.5, rough=0.55, rvar=0.6, paint=1, bump=0.0001),
+    "frame": dict(scan="PaintedMetal004", tile=0.55, tint=(47, 49, 48), detail=0.5, rough=0.55, rvar=0.6, paint=1, bump=0.0001),
     "steel": dict(scan="Metal032", tile=0.4, tint=(128, 124, 118), detail=0.8, rough=0.42, metal=1, bump=0.00006),
     "gun": dict(scan="Metal012", tile=0.3, tint=(58, 58, 60), detail=0.7, rough=0.40, metal=1, bump=0.00004),
     "rubber": dict(scan="Rubber004", tile=0.3, tint=(38, 37, 36), detail=0.7, rough=0.86, bump=0.0002),

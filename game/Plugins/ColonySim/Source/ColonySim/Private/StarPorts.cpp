@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 #include <vector>
 
 namespace colony {
@@ -152,8 +153,69 @@ bool StarPortSystem::freePadNear(float x, float y, float maxM, StarPad& pad) con
     return found;
 }
 
+// A robotics facility's cell (robots.md) needs no pad: the finished robot stands at its `roboticsFacility.output` metres
+// (forward, left) from its middle, on open floor.
+bool StarPortSystem::robotOutput(Entity bench, float& x, float& y, float& yaw) const {
+    const entt::registry& reg = things_.registry();
+    if (!things_.spawned(bench) || !reg.all_of<Thing, Position, Footprint>(bench)) {
+        return false;
+    }
+    const Def& def = defs_.get(reg.get<Thing>(bench).def);
+    if (!def.has("roboticsFacility")) {
+        return false;
+    }
+    const float f = static_cast<float>(def.numberAt("roboticsFacility.output", 0, 3.0));
+    const float l = static_cast<float>(def.numberAt("roboticsFacility.output", 1, 0.0));
+    // Forward is the way the building faces: north as built, turned clockwise.
+    yaw = 1.5707964f - 1.5707964f * static_cast<float>(static_cast<int>(reg.get<Footprint>(bench).rotation));
+    const Position& pos = reg.get<Position>(bench);
+    x = pos.x + std::cos(yaw) * f - std::sin(yaw) * l;
+    y = pos.y + std::sin(yaw) * f + std::cos(yaw) * l;
+    return true;
+}
+
+// Where a new robot goes to stand guard: the first free place in rows of four before the output.
+void StarPortSystem::robotPost(Entity bench, float& x, float& y, float yaw) const {
+    const entt::registry& reg = things_.registry();
+    const float radius = static_cast<float>(defs_.get(reg.get<Thing>(bench).def).number("roboticsFacility.outputRadius", 3.0));
+    const float ox = x;
+    const float oy = y;
+    for (int i = 0; i < 24; ++i) {
+        const float f = radius + 2.0f + 3.0f * static_cast<float>(i / 4);
+        const float l = (static_cast<float>(i % 4) - 1.5f) * 3.0f;
+        const float px = ox + std::cos(yaw) * f - std::sin(yaw) * l;
+        const float py = oy + std::sin(yaw) * f + std::cos(yaw) * l;
+        const CellPos cell{static_cast<int>(std::floor(px)), static_cast<int>(std::floor(py)), 0};
+        if (!map_.inBounds(cell) || !map_.walkable(cell)) {
+            continue;
+        }
+        const bool taken = std::any_of(aircraft_.all().begin(), aircraft_.all().end(), [&](const Aircraft& a) {
+            return (a.padX - px) * (a.padX - px) + (a.padY - py) * (a.padY - py) < 4.0f || (a.cx - px) * (a.cx - px) + (a.cy - py) * (a.cy - py) < 4.0f;
+        });
+        if (!taken) {
+            x = px;
+            y = py;
+            return;
+        }
+    }
+}
+
 bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* why) const {
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
+        return true;
+    }
+    float ox = 0.0f;
+    float oy = 0.0f;
+    float oyaw = 0.0f;
+    if (recipe.aircraft.valid() && robotOutput(bench, ox, oy, oyaw)) {
+        for (const Aircraft& a : aircraft_.all()) {
+            if (a.phase != AircraftPhase::Wreck && (a.x - ox) * (a.x - ox) + (a.y - oy) * (a.y - oy) < 4.0f) {
+                if (why != nullptr) {
+                    *why = "a machine is standing where the robot comes out";
+                }
+                return false;
+            }
+        }
         return true;
     }
     StarPad pad;
@@ -189,6 +251,17 @@ bool StarPortSystem::finish(Entity bench, const Recipe& recipe, std::string& err
         return false;
     }
     if (!recipe.aircraft.valid() && recipe.repairAircraft <= 0.0f) {
+        return true;
+    }
+    if (float x = 0.0f, y = 0.0f, yaw = 0.0f; recipe.aircraft.valid() && robotOutput(bench, x, y, yaw)) {
+        uint32_t id = 0;
+        if (!aircraft_.spawn(recipe.aircraft, x, y, yaw, kPlayerFaction, id, error)) {
+            return false;
+        }
+        robotPost(bench, x, y, yaw);  // out of the way of the next one, by itself
+        std::string ignored;
+        aircraft_.guard(id, x, y, yaw, ignored);
+        ++made_;
         return true;
     }
     StarPad pad;

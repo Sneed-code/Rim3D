@@ -161,6 +161,7 @@ say("masks ready")
 vi = np.flatnonzero(have)
 P, NR, occ, mt, pt = P.reshape(-1, 3)[vi], NR.reshape(-1, 3)[vi], occ.reshape(-1, 3)[vi], mat.ravel()[vi], prt.ravel()[vi]
 NR /= np.linalg.norm(NR, axis=1, keepdims=True) + 1e-9
+NR[~(np.abs(NR).max(1) > 0.1)] = (0, 0, 1)  # a sliver of a face has no direction, and one bad number spoils the whole sheet
 ao, edge, crev = occ[:, 0].copy(), (1 - occ[:, 1]), 1 - occ[:, 2]
 W = np.abs(NR) ** 6; W /= W.sum(1, keepdims=True)
 cache = {}
@@ -252,6 +253,15 @@ for text, part, at, face, size in getattr(M, "decals", []):
     a = np.zeros(len(s), np.float32); a[ok] = nd.map_coordinates(im, (v[ok], u[ok]), order=1)
     worn = step(tri(scan("SurfaceImperfections013", "Opacity", True), 0.5, s) + midn[s] * 0.5, 0.95, 0.45)
     C[s] = mix(C[s], np.broadcast_to(lin(np.array(pal["stencil"], np.float32) / 255), (len(s), 3)), a * 0.8 * worn)
+# heat: muzzles and exhausts go straw, brown, then blue-grey, with soot at the very end
+hot = [(q, 0.16) for _, q in M.muzzles] + [(q, 0.30) for q in M.fx.get("exhaust", [])]
+if hot:
+    t = np.zeros(len(vi), np.float32)
+    for q, r in hot: t = np.maximum(t, 1 - np.linalg.norm(mp - np.array(q, np.float32), axis=1).astype(np.float32) / r)
+    t = np.clip(t + 0.22 * (midn - 0.5) * (t > 0), 0, 1); m1 = (Me > 0.5).astype(np.float32)
+    for a0, a1, tint, k in ((0.10, 0.35, (1.10, 0.86, 0.58), 0.8), (0.40, 0.62, (0.66, 0.52, 0.50), 0.8), (0.62, 0.80, (0.62, 0.74, 0.96), 0.7)):
+        C = mix(C, C * np.array(tint, np.float32), step(t, a0, a1) * k * m1)
+    k = step(t, 0.72, 1.0) * 0.8 * (0.6 + 0.8 * midn).clip(0, 1); C = mix(C, np.full_like(C, 0.012), k); Ro = mix(Ro, np.full_like(Ro, 0.9), k)
 base = [C.copy(), Ro.copy(), Me.copy(), H.copy()]
 def wear(chips, dirt, seed=0):
     C, Ro, Me, H = [x.copy() for x in base]
