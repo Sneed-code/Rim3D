@@ -46,3 +46,7 @@ the visited-town saves and twelve out-of-date tests, all corrected.
 - `diseaseOnsetMtbDays` in the medicine rules is not used. Mechanites, organ decay and animals' diseases are not in the game;
   their share of the outbreaks doesn't come.
 - Cold bog seed 10 and extreme desert seed 12 find no start tile.
+
+**PAUSED (usage).** Next: finish the full unit run on the last commit (first 15 of 36 blocks were green) and the other 41 ctest checks
+(green one alarm fix earlier, not since the mad animal fix), read the long games still going (rainforest 256 seed 16, 1024 seed 17,
+384 seed 18; temperate 256 seed 15), then report the ranked list. The animals' temperatures (9fcbe7f) go as their own fast-lane PR.
