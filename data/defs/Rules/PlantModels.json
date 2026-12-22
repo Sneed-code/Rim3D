@@ -655,25 +655,25 @@
           {"mesh": "SM_LogMushrooms_grown_2", "top": 0.089, "bottom": -0.005, "radius": 0.172, "tris": [40700, 14232, 4054, 1206], "materials": ["bark_pdvv2"]}]}},
     "Mangrove": {"attach": "Ground", "ages": {
         "young": [
-          {"mesh": "SM_Mangrove_young_0", "top": 1.785, "bottom": -0.181, "radius": 1.079, "tris": [1542, 548, 170, 92], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_young_1", "top": 2.037, "bottom": -0.181, "radius": 1.163, "tris": [2034, 664, 186, 100], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_young_2", "top": 2.104, "bottom": -0.181, "radius": 0.777, "tris": [2024, 658, 186, 100], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+          {"mesh": "SM_Mangrove_young_0", "top": 1.785, "bottom": -0.182, "radius": 1.079, "tris": [1542, 548, 170, 92], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_young_1", "top": 2.037, "bottom": -0.183, "radius": 1.163, "tris": [2034, 664, 186, 100], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_young_2", "top": 2.104, "bottom": -0.182, "radius": 0.777, "tris": [2024, 658, 186, 100], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
         "grown": [
-          {"mesh": "SM_Mangrove_grown_0", "top": 6.75, "bottom": -0.189, "radius": 4.425, "tris": [14100, 3390, 936, 560], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_grown_1", "top": 7.751, "bottom": -0.189, "radius": 4.453, "tris": [12964, 3080, 900, 564], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_grown_2", "top": 7.702, "bottom": -0.19, "radius": 4.0, "tris": [13314, 3140, 900, 540], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+          {"mesh": "SM_Mangrove_grown_0", "top": 6.75, "bottom": -0.195, "radius": 4.425, "tris": [14172, 3414, 948, 572], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_grown_1", "top": 7.751, "bottom": -0.192, "radius": 4.453, "tris": [12892, 3056, 888, 552], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_grown_2", "top": 7.702, "bottom": -0.193, "radius": 4.0, "tris": [13098, 3068, 864, 504], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
         "old": [
-          {"mesh": "SM_Mangrove_old_0", "top": 9.826, "bottom": -0.195, "radius": 5.206, "tris": [24444, 6310, 1882, 1232], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_old_1", "top": 10.288, "bottom": -0.198, "radius": 6.072, "tris": [27336, 6840, 1954, 1224], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_old_2", "top": 11.047, "bottom": -0.197, "radius": 6.094, "tris": [25550, 6502, 1922, 1256], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
+          {"mesh": "SM_Mangrove_old_0", "top": 9.826, "bottom": -0.202, "radius": 5.206, "tris": [24372, 6286, 1870, 1220], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_old_1", "top": 10.288, "bottom": -0.207, "radius": 6.072, "tris": [27840, 7008, 2038, 1308], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_old_2", "top": 11.047, "bottom": -0.203, "radius": 6.094, "tris": [25694, 6550, 1946, 1280], "materials": ["bark_bark_willow", "leaf_s_mangrove", "bark_bark_willowm"]}],
         "dying": [
-          {"mesh": "SM_Mangrove_dying_0", "top": 7.043, "bottom": -0.191, "radius": 4.111, "tris": [7414, 1952, 608, 416], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_dying_1", "top": 7.621, "bottom": -0.191, "radius": 3.676, "tris": [7586, 1982, 620, 428], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_dying_2", "top": 6.841, "bottom": -0.189, "radius": 3.445, "tris": [7424, 1958, 552, 352], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]}],
+          {"mesh": "SM_Mangrove_dying_0", "top": 7.043, "bottom": -0.197, "radius": 4.111, "tris": [7342, 1928, 596, 404], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dying_1", "top": 7.621, "bottom": -0.197, "radius": 3.676, "tris": [7370, 1910, 584, 392], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dying_2", "top": 6.841, "bottom": -0.196, "radius": 3.445, "tris": [7712, 2054, 600, 400], "materials": ["bark_bark_willow", "leaf_s_mangrove_dying", "bark_bark_willowm"]}],
         "dead": [
-          {"mesh": "SM_Mangrove_dead_0", "top": 5.506, "bottom": -0.188, "radius": 3.065, "tris": [4072, 1246, 378, 264], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_dead_1", "top": 5.549, "bottom": -0.189, "radius": 2.624, "tris": [4536, 1266, 390, 276], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
-          {"mesh": "SM_Mangrove_dead_2", "top": 5.05, "bottom": -0.19, "radius": 3.136, "tris": [4192, 1246, 366, 252], "materials": ["bark_bark_willow", "bark_bark_willowm"]}]}},
+          {"mesh": "SM_Mangrove_dead_0", "top": 5.506, "bottom": -0.194, "radius": 3.065, "tris": [4216, 1294, 402, 288], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dead_1", "top": 5.549, "bottom": -0.192, "radius": 2.624, "tris": [4752, 1338, 426, 312], "materials": ["bark_bark_willow", "bark_bark_willowm"]},
+          {"mesh": "SM_Mangrove_dead_2", "top": 5.05, "bottom": -0.195, "radius": 3.136, "tris": [4768, 1438, 462, 348], "materials": ["bark_bark_willow", "bark_bark_willowm"]}]}},
     "MangroveArch": {"attach": "TrunkBase", "ages": {
         "grown": [
           {"mesh": "SM_MangroveArch_grown_0", "top": 1.541, "bottom": -0.188, "radius": 1.35, "tris": [864, 280, 128, 48], "materials": ["bark_bark_willowm"]},

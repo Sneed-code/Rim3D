@@ -1,12 +1,12 @@
-# Jungle plant library (branch claude/project-thread-zpm2gg) - PAUSED 2026-12-22 00:35 UTC to save usage
+# Jungle plant library (branch claude/project-thread-zpm2gg), 2026-12-22
 
-Done:
-- `tools/plants/`: leaf cutter (`atlas.py`), barks, leafy-branch maker (`sprays.py`), mesh kit with 4 detail levels (`kit.py`), recipes, scans list, `build.py`, `render.py`. Full build made 99 kinds, 773 models, 129 texture sets.
-- `data/defs/Rules/PlantModels.json` (what was built) and `PlantLibrary.json` (climate, soil, wetness, salt, shade, altitude per kind).
-- `colony::PlantLibrary` + `PlantLibraryTests.cpp`: 8 of 8 new tests pass on their own. The full sim build and full test run have NOT finished yet; uecheck not run (no game/Source change).
+99 kinds of plant, 770 models from young to dead with four detail levels each, chosen for every spot by climate, soil, wetness,
+shade, salt and height. How it works: `docs/design/plant-library.md`.
 
-Stopped at:
-- `tools/plants/preview/scene.py` (eye-level jungle scenes: forest, mangrove, cloud, river; uses `pick.cpp`, the game's own picker) crashes with a segmentation fault after about 4 s, before rendering. Not yet debugged. Its paths point at the cloud container's `/home/user/jp`.
-- Real reference photos were being fetched from Wikimedia Commons to `/home/user/jp/photos` (rate limited, list.txt has licence and author).
-
-Next: fix the scene, compare with real photos, show sneed; licence list per scan; `docs/design/plants.md`; Unreal import commandlet and TerrainSubsystem use; full tests; ship models to the PC (never into this public repo: Fab licence). No PR until the coordinator says the line is clear.
+- Cloud checks: all 42 sim test groups, `check_defs.py` and `uecheck.py` pass.
+- Finished models and textures (1.2 GB) are on sneed's PC in `Rim3D_Codex\PlantLibrary`; never in this public repo (Fab licence).
+- **Not yet compiled or run in Unreal**: the `PlantArt` commandlet, `UTerrainSubsystem::LoadPlantLibrary`, the new `Dry` / `Hang` parameters
+  of `M_FoliageTex`. On the first PC test look at the import's time and memory, components and fps with the library on and off
+  (`Terrain.PlantLibrary`), wind on vines, and leaf colour against the old plants.
+- Forest props (vines, epiphytes, logs) are wired by the forest generator's thread.
+- No PR until the coordinator says the line is clear.

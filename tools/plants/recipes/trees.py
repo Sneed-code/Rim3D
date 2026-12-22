@@ -230,13 +230,16 @@ def mangrove(b, r, age):
                  step=0.28 if big else 0.16, tint="dying" if age == "dying" else "", leafy=0.5 if age == "dying" else 1)[0]
     b.stamp(sub, [kit.matrix(v3(0, 0, lift), UP, 0, 1.0)])
     foot = trunk[0] + UP * lift  # the trunk hangs on its stilts and ends in a point among them
-    b.tube([foot + UP * 0.02, foot - UP * lift * 0.12, foot - UP * lift * 0.3], (R * 1.5, R * 1.1, R * 0.15), "bark:bark_willow", 14)
+    b.tube([foot + UP * 0.02, foot - UP * lift * 0.06, foot - UP * lift * 0.12], (R * 1.5, R * 1.0, R * 0.15), "bark:bark_willow", 14)
     for i in range(roots):  # stilts spring from the trunk, arch over and down into the mud, some forking
         a, z = i * GOLD + r.uniform(-0.2, 0.2), lift + r.uniform(-0.05, 0.28) * h * 0.6
+        low = i < roots // 2  # half of them start right at the trunk's foot, thick, so it melts into its stilts
+        if low:
+            z = lift - 0.3 * min(1, lift) * r.uniform(0.2, 1.0)
         reach = r.uniform(0.5, 1.25) * z * 0.95 + 0.1
         c = v3(*(np.interp(max(0, z - lift), trunk[:, 2], trunk[:, k]) for k in (0, 1)), 0)
         pts = [c * (1 - t) + polar(a, 0) * reach * t ** 0.75 + UP * (z * (1 - t ** 2.1) + 0.12 * z * math.sin(math.pi * t) - 0.18 * t ** 6) for t in np.linspace(0, 1, 11)]
-        rr = max(0.008, R * r.uniform(0.22, 0.38))
+        rr = max(0.008, R * (r.uniform(0.42, 0.62) if low else r.uniform(0.22, 0.38)))
         b.tube(pts, np.linspace(rr * 1.15, rr * 0.85, 11), "bark:bark_willowm" if i % 3 else "bark:bark_willow", 8, bump=0.06, rnd=r)
         if big and r.random() < 0.5:
             q, e = pts[5], polar(a + r.choice((-0.8, 0.8)), 0)

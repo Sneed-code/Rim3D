@@ -5,17 +5,17 @@ S,out=sys.argv[1:3]; W,H,SPP=[int(a) for a in (sys.argv[3:6] or (1600,900,64))]
 J='/home/user/jp'; T=J+'/out/textures'; rnd=random.Random(S)
 def noise(x,y,s): return (np.sin(x/s*1.7+y/s*.9+1.3)+np.sin(-x/s*1.1+y/s*1.9+4.1)+np.sin(x/s*3.1+y/s*2.3+.4)*.5)/2.5
 C=dict(
- forest=dict(site=(26,2600,.6,1.05,.8,0,5),hdri='monks_forest_2k',env=.9,sun=(.35,.55,-1),sp=5.5,expo=1.15,fog=(150,(.42,.55,.42)),floor='forest_floor',
+ forest=dict(site=(26,2600,.6,1.05,.8,0,5),hdri='monks_forest_2k',env=3.0,sun=(.30,-.62,-1),sp=16,expo=1.75,fog=(260,(.50,.60,.36)),floor='forest_floor',
    canopy={'Plant_TreeTeak':4,'Plant_TreeKapok':1.2,'Plant_TreePalm':1.2},cs=(5.6,15,27),sub={'Plant_TreePalm':3,'Plant_TreeFern':3,'Plant_TreeCecropia':1},ss=(4.0,4,9),
    und={'Plant_Bush':5,'Plant_Alocasia':2.5,'UnderstoryAccent':3},us=1.25,gr={'Plant_Fern':5,'UnderstoryAccent':1.5,'Plant_Chokevine':1,'LeafLitterDecal':2.2},gs=.62,
    epi=2.6,liana=1.4,logs=5,cam=((0,-1.5,1.65),(.6,12,2.7)),lens=24,trail=1.1),
- mangrove=dict(site=(27,2300,.95,.7,.3,.8,.3),hdri='kloofendal_misty_morning_puresky_2k',env=1.0,sun=(-.5,.55,-.7),sp=4.0,expo=.35,fog=(320,(.62,.72,.76)),floor='brown_mud_leaves_01',
-   canopy={'Plant_TreeMangrove':1},cs=(4.6,5,11),sub={'Plant_TreeMangrove':1},ss=(3.2,2.5,5),und={'MangroveRoot':1},us=2.6,gr={'MangroveRoot':1,'Plant_SwampReed':.35},gs=1.7,
-   epi=.25,liana=0,logs=2,cam=((0,-3,1.65),(1.5,12,2.1)),lens=24,trail=2.6,water=-.12),
- cloud=dict(site=(18.5,3200,.7,.9,.65,0,24),hdri='kloofendal_misty_morning_puresky_2k',env=1.0,sun=(.4,.6,-.9),sp=1.2,expo=.75,fog=(34,(.72,.78,.79)),floor='forrest_ground_01',
+ mangrove=dict(site=(27,2300,.95,.7,.3,.8,.3),hdri='kloofendal_misty_morning_puresky_2k',env=1.0,sun=(-.6,-.35,-.75),sp=6.5,expo=.75,fog=(420,(.66,.74,.70)),gt=(.34,.36,.33),floor='brown_mud_leaves_01',
+   canopy={'Plant_TreeMangrove':1},cs=(4.6,5,11),sub={'Plant_TreeMangrove':1},ss=(3.2,2.5,5),und={'Plant_SwampReed':1},us=4.2,gr={'MangroveRoot':1,'Plant_SwampReed':.25},gs=1.5,
+   epi=.25,liana=0,logs=2,cam=((0,-3,1.65),(1.5,12,2.1)),lens=24,trail=2.4,water=-.02),
+ cloud=dict(site=(18.5,3200,.7,.9,.65,0,24),hdri='kloofendal_misty_morning_puresky_2k',env=1.5,sun=(.4,-.5,-.9),sp=5.0,expo=.95,fog=(62,(.80,.86,.85)),floor='forrest_ground_01',
    canopy={'Plant_TreeCloudLaurel':1},cs=(4.8,7,13),sub={'Plant_TreeFern':3,'Plant_Bamboo':.4},ss=(3.4,3,6.5),und={'Plant_Bush':2,'Plant_Alocasia':1,'Plant_Fern':2},us=1.3,
    gr={'Plant_Fern':6,'Plant_Moss':3,'Plant_Chokevine':1,'LeafLitterDecal':1},gs=.55,epi=4.5,liana=.8,logs=5,cam=((0,-1.5,1.65),(-.4,12,2.6)),lens=24,trail=1.0),
- river=dict(site=(26,2400,.72,1.15,.3,0,2),hdri='kloofendal_misty_morning_puresky_2k',env=1.0,sun=(.55,.45,-.75),sp=4.2,expo=.4,fog=(260,(.6,.7,.7)),floor='brown_mud_leaves_01',
+ river=dict(site=(26,2400,.72,1.15,.3,0,2),hdri='kloofendal_misty_morning_puresky_2k',env=1.0,sun=(-.45,-.5,-.8),sp=9,expo=1.1,fog=(500,(.66,.74,.62)),gt=(.75,.68,.6),floor='brown_mud_leaves_01',
    canopy={'Plant_TreePalm':2,'Plant_TreeCecropia':2,'Plant_TreeTeak':1.5,'Plant_TreeKapok':.5},cs=(6,12,24),sub={'Plant_Bamboo':1.6,'Plant_TreePalm':1.5,'Plant_TreeFern':1,'Plant_TreeCecropia':1},ss=(3.6,4,10),
    und={'Plant_Alocasia':4,'Plant_Bush':3,'Plant_SwampReed':1.5},us=1.2,gr={'Plant_Fern':3,'Plant_TallGrass':2,'Plant_SwampReed':1.5,'Plant_Chokevine':1},gs=.62,
    epi=1.5,liana=1.0,logs=3,cam=((0,-3,1.6),(.3,14,3.0)),lens=24,trail=4.2,water=-.35),
@@ -38,7 +38,7 @@ def zat(x,y):
     z=.35*noise(np.asarray(x,float),np.asarray(y,float),7.)+.10*noise(np.asarray(x,float)+9,np.asarray(y,float),1.6)
     c=C['trail']; px=1.6*np.sin(np.asarray(y)/9.)+.0; d=np.abs(x-px); k=np.clip((d-c*.55)/(c*.9),0,1); k=k*k*(3-2*k)
     if S=='river': return (z+.55)*k-1.0*(1-k)+ .02*np.clip(d-8,0,40)
-    if S=='mangrove': return z*.45*(.35+.65*k)-.10*(1-k)
+    if S=='mangrove': return z*.4*(.35+.65*k)+.10*k-.45*(1-k)
     return z*(.45+.55*k)-.12*(1-k)
 def off(x,y): return abs(x-1.6*math.sin(y/9.))
 GL={}
@@ -59,6 +59,7 @@ def glb(mesh,lod):
         mats.append(kind+':'+rest); o+=len(P)
     class B: pass
     B=B(); B.mats=mats; arr=tuple(np.concatenate(z) for z in (V,Nn,U,F,M)); B.arrays=lambda:arr
+    print(mesh,lod,arr[0].shape,arr[1].shape,arr[3].max(),arr[3].shape,arr[4].shape,mats,flush=True) if len(GL)<2 else 0
     new=[m for m in mats if m not in R.CACHE]; me=R.mesh(B,T,mesh)
     for m in new: fogmat(R.CACHE[m])
     bark=np.concatenate([V[i] for i in range(len(V)) if mats[i].startswith('bark')]) if any(m.startswith('bark') for m in mats) else np.zeros((0,3))
@@ -105,7 +106,7 @@ trees=[]
 cs=C['cs']; pts=scatter(cs[0],62,lambda x,y:off(x,y)>tr+1.1 and math.dist((x,y),cam[:2])>3.6 and (inview(x,y) or math.dist((x,y),cam[:2])<16))
 rows=[row(choose(C['canopy']),x,y,rnd.uniform(*cs[1:]),rnd.choices([0,1,2,3,4],[.05,.68,.2,.03,.04])[0],shade=.3) for x,y in pts]
 for (x,y),p in zip(pts,picks(rows)):
-    if p: trees.append((x,y,p))
+    if p: trees.append((x,y,p)) if '_young' not in p[1] or math.dist((x,y),cam[:2])>9 else 0
 occ=[(x,y) for x,y,_ in trees]
 ss=C['ss']; pts=scatter(ss[0],38,lambda x,y:off(x,y)>tr*1.0+.7 and inview(x,y) and math.dist((x,y),cam[:2])>3.4 and all((a-x)**2+(b-y)**2>3.2 for a,b in occ))
 sub=[(x,y,p) for (x,y),p in zip(pts,picks([row(choose(C['sub']),x,y,rnd.uniform(*ss[1:]),shade=.5) for x,y in pts])) if p]
@@ -155,7 +156,7 @@ def under(sp,R0,w,ed,hh,lodk):
     pts=scatter(sp,R0,lambda x,y:off(x,y)>tr*ed and inview(x,y) and math.dist((x,y),cam[:2])>1.7 and all((a-x)**2+(b-y)**2>.35 for a,b in occ))
     ds=[choose(w) for _ in pts]
     for (x,y),dr,p in zip(pts,ds,picks([row(dr,x,y,0,shade=C['site'][4]*(.75 if off(x,y)<3 else 1)) for dr,(x,y) in zip(ds,pts)])):
-        if p is None: continue
+        if p is None or p[0]=='MangroveArch': continue
         d=math.dist((x,y),cam[:2]); size=max(p[4],p[5]*2)
         if size*.55>d-1.0 or (off(x,y)<p[5]*.75+tr*.45 and S!='river'): continue
         p=(p[0],p[1],p[2]*rnd.uniform(.8,1.2),*p[3:]); put(p,x,y,float(zat(x,y))-.02,None,lodk)
@@ -163,7 +164,10 @@ under(C['us'],30,C['und'],1.0,0,1.0); under(C['gs'],17,C['gr'],.62,0,1.0)
 if S=='river':
     pts=[(1.6*math.sin(y/9)+rnd.uniform(-3.0,3.0),y) for y in (3.5,4.6,6,8,9.5,12,14)]
     for (x,y),p in zip(pts,picks([row('WaterPlant',x,y,0,1,wet=1,shade=.1) for x,y in pts])): put(p,x,y,C['water']+.01)
-g=R.ground(f'{J}/hdri/{C["floor"]}',size=70,tile=2.4,height=lambda x,y:zat(x,y),n=500); fogmat(g.data.materials[0])
+g=R.ground(f'{J}/hdri/{C["floor"]}',size=70,tile=2.4,height=lambda x,y:zat(x,y),n=500); 
+if 'gt' in C:
+    t=g.data.materials[0].node_tree; p=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); l=p.inputs['Base Color'].links[0]; mx=t.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs[0].default_value=1; src=l.from_socket; t.links.new(src,mx.inputs[6]); mx.inputs[7].default_value=(*C['gt'],1); t.links.new(mx.outputs[2],p.inputs['Base Color'])
+fogmat(g.data.materials[0])
 if 'water' in C:
     me=bpy.data.meshes.new('w'); me.from_pydata([(-200,-60,0),(200,-60,0),(200,200,0),(-200,200,0)],[],[(0,1,2,3)]); m=bpy.data.materials.new('w'); m.use_nodes=True; t=m.node_tree
     p=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED'); p.inputs['Base Color'].default_value=(.045,.05,.03,1) if S=='river' else (.10,.09,.065,1); p.inputs['Roughness'].default_value=.04; p.inputs['IOR'].default_value=1.33
