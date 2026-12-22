@@ -95,6 +95,16 @@ class Keys(unittest.TestCase):
             self.assertFalse(hair_keys.may_adopt(d, str(stamps), "other", [str(body)]))
             os.utime(body, (time.time() + 60, time.time() + 60))  # body made after the hair
             self.assertFalse(hair_keys.may_adopt(d, str(stamps), "fp", [str(body)]))
+            # the body came back from the art cache with its first build's time: the stamps show the hair after it
+            hair = {"done": "fp", "when": "2026-12-22 14:00"}
+            body_stamp = {"done": "b", "when": "2026-12-22 13:40"}
+            stamps.write_text(json.dumps({"hair-grow": hair, "creator-bodies": body_stamp, "metahuman-hair-export": body_stamp}))
+            self.assertTrue(hair_keys.may_adopt(d, str(stamps), "fp", [str(body)]))
+            stamps.write_text(json.dumps({"hair-grow": hair, "creator-bodies": dict(body_stamp, when="2026-12-22 14:05"),
+                                          "metahuman-hair-export": body_stamp}))  # body built again after the hair
+            self.assertFalse(hair_keys.may_adopt(d, str(stamps), "fp", [str(body)]))
+            stamps.write_text(json.dumps({"hair-grow": hair, "creator-bodies": body_stamp}))  # a step never stamped
+            self.assertFalse(hair_keys.may_adopt(d, str(stamps), "fp", [str(body)]))
             os.utime(body, (0, 0))
             Path(d, hair_keys.KEYS_FILE).write_text("{}")  # keys already here: nothing to adopt
             self.assertFalse(hair_keys.may_adopt(d, str(stamps), "fp", [str(body)]))

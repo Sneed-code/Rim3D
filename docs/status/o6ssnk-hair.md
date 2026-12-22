@@ -18,3 +18,12 @@ changed, so a cache entry would have held the new keys and only the changed groo
 folder after several merges) would then have got the new keys with its old grooms, and nothing would have flagged it.
 Art steps can now set `"cacheWhole": true`, which keeps every file in their cacheDirs, and hair-grow sets it. It doesn't
 change the step's fingerprint, so nothing rebuilds because of it.
+
+## Adopting hair after an art-cache restore (2026-12-22)
+
+The first hair-grow with the wrapper keeps the grooms already there if the last hair-grow had the old fingerprint and
+the hair is newer than the body. The art cache restores files with the times of their first build. So a body built
+again with the same key, followed by hair from the cache, could look newer than its hair, and every style would grow
+again for nothing (slow, never stale). The adoption now also accepts the stamps' order: hair-grow done after
+creator-bodies and metahuman-hair-export. The hair's cache key holds the body's, so hair stamped after the body was
+grown on that same body.

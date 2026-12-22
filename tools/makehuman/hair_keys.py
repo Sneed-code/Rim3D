@@ -106,18 +106,26 @@ def legacy_fingerprint(git_blobs):
     return h.hexdigest()
 
 
-def may_adopt(out_dir, stamps_path, legacy_print, newer_inputs):
+def may_adopt(out_dir, stamps_path, legacy_print, newer_inputs, before_steps=("creator-bodies", "metahuman-hair-export")):
     """True when the grooms already in out_dir (no grow_keys.json yet) were grown from today's inputs: the last
-    successful hair-grow here had the old step's fingerprint for today's files, and grooms.json is newer than every
-    input outside Git (the body FBX, the MetaHuman files). Anything less and every style grows again."""
+    successful hair-grow here had the old step's fingerprint for today's files, and the hair came after its inputs
+    outside Git (the body FBX, the MetaHuman files). Either grooms.json is newer than every one of those files, or the
+    stamps show hair-grow done after every step that makes them (before_steps). The stamps cover a body that came back
+    from the art cache with its first build's file time while its hair did not: the hair's cache key holds the body's,
+    so hair stamped after the body was grown on that same body. Anything less and every style grows again."""
     manifest = os.path.join(out_dir, "grooms.json")
     if os.path.exists(os.path.join(out_dir, KEYS_FILE)) or not os.path.exists(manifest):
         return False
-    done = load_json(stamps_path, {}).get("hair-grow", {}).get("done")
-    if not done or done != legacy_print:
+    stamps = load_json(stamps_path, {})
+    hair = stamps.get("hair-grow", {})
+    if not hair.get("done") or hair["done"] != legacy_print:
         return False
     made = os.path.getmtime(manifest)
-    return all(os.path.getmtime(p) <= made for p in newer_inputs if os.path.exists(p))
+    if all(os.path.getmtime(p) <= made for p in newer_inputs if os.path.exists(p)):
+        return True
+    when = hair.get("when")
+    befores = [stamps.get(n, {}) for n in before_steps]
+    return bool(when) and all(b.get("done") and b.get("when") and b["when"] <= when for b in befores)
 
 
 def prune(out_dir, manifest_path, wanted_jobs):
