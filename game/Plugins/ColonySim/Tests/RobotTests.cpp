@@ -8,7 +8,9 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -283,6 +285,27 @@ TEST_CASE("robots: a ground robot goes to a new post round a wall and turns to f
     }
     CHECK(std::hypot(a->x - 58.0f, a->y - 60.0f) < 1.5f);
     CHECK(std::fabs(a->yaw - 1.5f) < 0.1f);
+}
+
+TEST_CASE("robots: standing machines are solid by their measured shape, flying ones are not") {
+    auto sim = robotSim();
+    const uint32_t id = robotSpawn(*sim, "Robot_Picket", 60.0f, 60.0f);
+    const uint32_t drone = robotSpawn(*sim, "Drone_Buzzard", 40.0f, 40.0f);
+    sim->step();
+    const SolidLayer& solids = sim->map().solids();
+    CHECK(solids.hits(60.0f, 60.0f, 0.2f, 0));          // in its hull
+    CHECK(solids.hits(60.7f, 60.0f, 0.2f, 0));          // its nose, 0.8 m ahead of the middle
+    CHECK_FALSE(solids.hits(60.0f, 60.9f, 0.2f, 0));    // beside it, half a metre of hull and the body's own radius
+    CHECK(solids.hits(40.0f, 40.0f, 0.2f, 0));
+    sim->aircraft().remove(id);
+    sim->step();
+    CHECK_FALSE(solids.hits(60.0f, 60.0f, 0.2f, 0));
+    CHECK(sim->aircraft().find(drone) != nullptr);
+    robotFoe(*sim, 60, 40, "Gun_AssaultRifle");
+    for (int i = 0; i < 300; ++i) {
+        sim->step();
+    }
+    CHECK_FALSE(solids.hits(40.0f, 40.0f, 0.2f, 0));    // it took off
 }
 
 TEST_CASE("robots: a saved fight plays on the same") {
