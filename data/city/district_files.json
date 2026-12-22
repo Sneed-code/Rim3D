@@ -1,0 +1,4837 @@
+{
+"about": "Made by tools/citygen/district/pack.py; do not edit.",
+"parts": [
+[
+"part-00-0.bin",
+12512236,
+"066a7d2e3bc1c99d70e97642824668bf53e6253bf698e394700eaa6fd2d3d6a1"
+],
+[
+"part-01-0.bin",
+12545304,
+"e596554b8b8f02d97dee9aea6065cb8e42aa1bce93d81f3d82df3d0bdb8341d9"
+],
+[
+"part-02-0.bin",
+8636700,
+"a1a42b71e413a4d54ad7f747184844daf62e4b9e767e47d4c78f9be372f4ea64"
+],
+[
+"part-03-0.bin",
+19330796,
+"f6ed364aaf4166c2985d48b9941c51791b0fb866014d23636d58c9a5a72e1dae"
+],
+[
+"part-04-0.bin",
+13494700,
+"556f91d7452ab321d46e819e5e0361f1f1f30539334439ca86bac5d66d415034"
+],
+[
+"part-05-0.bin",
+10530252,
+"f2908fa961786f3788ee5af144377bf3a17a80d7c86ed3ffed1633fc732c397a"
+],
+[
+"part-06-0.bin",
+11083168,
+"a2cdeebda4d1f28bbcad3d6c4beb95b276cd836c02e338cd3f2a039c40fd76b3"
+],
+[
+"part-07-0.bin",
+11343032,
+"f128584f7bca52d25bac76dde808e0f49fb3b3e75ec764b94fdee1c40702537f"
+],
+[
+"part-08-0.bin",
+24000000,
+"72fd5be093fe24a9ff467410ba2586b15c8e57abb81e39262dd7bfeb993d1d7a"
+],
+[
+"part-08-1.bin",
+15046468,
+"cf6adf6abb36799829af7fd4e49eacc11fc6fee6992dcd4e7e96159802032e70"
+],
+[
+"part-09-0.bin",
+24000000,
+"49b4219b9fbd2cf180e324eff1d52e66f4e398ca00dcb4a6133017d8c48ffed9"
+],
+[
+"part-09-1.bin",
+24000000,
+"e84e65fb2db50ad061dfce452f29297156a0bf612d5b31780a822c5a5a0cc2a2"
+],
+[
+"part-09-2.bin",
+11846576,
+"2de06d71d8a4132aa4044e2b7a49dfda1d0581e6d6182f476bfc86ad6d4048c1"
+],
+[
+"part-10-0.bin",
+24000000,
+"fa36ab346468afa97f798ca600861fa379487efec620c81bc333e5d7dd7a295d"
+],
+[
+"part-10-1.bin",
+24000000,
+"64e9af8cf7ee039d21ae4f2d31d40ee81ade63c16137e75016476eafeef3a404"
+],
+[
+"part-10-2.bin",
+12088164,
+"eb551555054d157b5f00b4f3bc76175a26690c2aba09d75605765a84ae331931"
+],
+[
+"part-11-0.bin",
+24000000,
+"0a8b33b59c99e150da7576978e88bfbe6a0b24c0738c0bc3a900329d2b78daca"
+],
+[
+"part-11-1.bin",
+24000000,
+"5c6fe27bcf967d5871ee61f12dd053e85d3f1ec277a8b8e203390270024a9454"
+],
+[
+"part-11-2.bin",
+11723408,
+"e397ec4d003e3784077134a6a30cae1642181f9581908f5570a4066785562448"
+],
+[
+"part-12-0.bin",
+24000000,
+"a970fd7b9d57cafef970aaf9788d99f4302daa935aff69b42d48d735ea3f745c"
+],
+[
+"part-12-1.bin",
+24000000,
+"fd4df1c507538d2f7d6b65e2d43b660223044b0f3d8ee440916c5e01be91cba9"
+],
+[
+"part-12-2.bin",
+13047368,
+"9aa623dece63d2ee1b969e3b23221deeb0bc782b8a796d22a5aabb6e18679152"
+],
+[
+"part-13-0.bin",
+24000000,
+"e79d8352e11f8b8e726da46d1427823e5f3222c6ee2640d2a6d91508389c1b6c"
+],
+[
+"part-13-1.bin",
+24000000,
+"029affc91c6b96e35193e7e659a30cf954f01518e0ddca1ba0a5cdd42cff1268"
+],
+[
+"part-13-2.bin",
+14039468,
+"2563e1117aaeae6f6f013949176457838dd2af9fe22119989dc938986693f7a1"
+],
+[
+"part-14-0.bin",
+1959132,
+"1c21090a21b861ebefe3eba11a1b35ad7268e9651c6c648784f5d58c6d113361"
+]
+],
+"files": {
+"kit/DX_BalconySlab3_LOD0.glb": [
+4680,
+"fc094fc6dcef7016839960e104f6eb335a277670b63b671721c91ee5a4f0ef40"
+],
+"kit/DX_BalconySlab3_LOD1.glb": [
+4680,
+"c02e23524db1fdf2a5fada9c9c2a2818e05cb357b01fb03d307c24d2e5b32a8b"
+],
+"kit/DX_BalconySlab3_LOD2.glb": [
+4680,
+"74d8916b1586358ea45eacad0ea3fda02c20eea929b961891d6545a5029d2dfc"
+],
+"kit/DX_BalconySlab3_LOD3.glb": [
+4680,
+"edc4b3456087d5aeb8ab696a5017289bd8df03a3a34000bd15fe2e281fe13cb5"
+],
+"kit/DX_Bar_LOD0.glb": [
+28224,
+"f1233fce83e4faf90d572feda861ecbe59f616621a74ee0b5acf98db0cad7d31"
+],
+"kit/DX_Bar_LOD1.glb": [
+17688,
+"9bdfae693d5cdb372ae6fb46452efade518afdc2762dd1c63b6db16a602b8e18"
+],
+"kit/DX_Bar_LOD2.glb": [
+6852,
+"3c71559ae496c7b2c1383e95ca0e3bdbfdc436256b1cb551ac7cd9229074c831"
+],
+"kit/DX_Bar_LOD3.glb": [
+6472,
+"c91fa7c4314512f1351b72c8b23b74df14cdc29e476a8154268423326c27650f"
+],
+"kit/DX_Barrier_LOD0.glb": [
+2532,
+"01bf97abc93586268c0225a0f291c4718917a61b10ad608dc869a210e3ce3bad"
+],
+"kit/DX_Barrier_LOD1.glb": [
+2532,
+"1fae79e7ff2090e34f9a7514f229dea813bf27a1139496bcb9824ce895c8aaf3"
+],
+"kit/DX_Barrier_LOD2.glb": [
+2532,
+"3019d4ee3caf2c999a93b983eefc84655c2b1edf0fa214b8b9daadf86b7fcb50"
+],
+"kit/DX_Barrier_LOD3.glb": [
+2532,
+"6fc099cf11260bab204e802867463007964e97ee5ec9ea7dd33227a31f2d6de5"
+],
+"kit/DX_BasketBananas_LOD0.glb": [
+326680,
+"3d3ee90fe863ee013a8062a3eacc0aae45324621336a253e8c9d05183f0cbb2d"
+],
+"kit/DX_BasketBananas_LOD1.glb": [
+183144,
+"0e87b938b411214ecdefd678270644adfe37e46bbf64e98a45c42c91487eb3d5"
+],
+"kit/DX_BasketBananas_LOD2.glb": [
+76312,
+"f16f16198ce2b7316d8085ac7c2d5377f2d810d68624739265119e817604833a"
+],
+"kit/DX_BasketBananas_LOD3.glb": [
+34080,
+"b7f80766877e7dac1c6a450b4286d97d8a8b61a9be4e3697811e844460c5d88b"
+],
+"kit/DX_BasketLamp_LOD0.glb": [
+278012,
+"6cb1cb137bde8501b6dd930764abedaa51288af1c68b8e8807f41977b310a8a6"
+],
+"kit/DX_BasketLamp_LOD1.glb": [
+144984,
+"46bf459b6946ee16cb169fb4df1fe4e807beedbe56f020f01c643e5d2beaceac"
+],
+"kit/DX_BasketLamp_LOD2.glb": [
+70348,
+"2e7d7ed32810429c7442bf3f971b4488a8e493757074fbe85df340b9c1fb642d"
+],
+"kit/DX_BasketLamp_LOD3.glb": [
+59132,
+"47c37d5c7ec17a7d1b9e166762593bef8dd3edca5f857f1aa0139347dd871fd3"
+],
+"kit/DX_BasketMango_LOD0.glb": [
+381812,
+"e3b962487588634d1786d790e8929450de8f1f69d968415b6959a8773a8d8367"
+],
+"kit/DX_BasketMango_LOD1.glb": [
+191652,
+"76cfe5ecfc7f10745467f099e508975ffbe11573866964c7a4904dfb3f4a03aa"
+],
+"kit/DX_BasketMango_LOD2.glb": [
+83440,
+"7ad0ee726dc2e1b315e5609e628b81bf0832d6b658dcd0e59f61a58e58454704"
+],
+"kit/DX_BasketMango_LOD3.glb": [
+36572,
+"0dacc20bea362387ff48803795225f911a3a9030f35a81138e2b9e8b5d930487"
+],
+"kit/DX_BasketPineapple_LOD0.glb": [
+572600,
+"ddda2a043725a7ce584c35f9020871c3d181e06f7814a6096b9c701ce8b0f8c5"
+],
+"kit/DX_BasketPineapple_LOD1.glb": [
+349592,
+"57b4b65e2676e5fcf573da4305c447fbfa805c17e29c237eaba7947a567749c1"
+],
+"kit/DX_BasketPineapple_LOD2.glb": [
+178536,
+"8530e39a98a85195b9a627a4280f5a7f4690270889932db9ddb1e13842633034"
+],
+"kit/DX_BasketPineapple_LOD3.glb": [
+53060,
+"976acb40841d781272bef2eb21795f1889e593cea7377a9719276c02d42b4a33"
+],
+"kit/DX_Beam_LOD0.glb": [
+2356,
+"1e7a3b5e557c59826387b0e3a2a3c567006599c990b2481bfdd2152bd8af3ee3"
+],
+"kit/DX_Beam_LOD1.glb": [
+2356,
+"d50276024586e010a1eeba8404d8a93cefb2c62c192226b2458f93546cf0d570"
+],
+"kit/DX_Beam_LOD2.glb": [
+2356,
+"bacccb143793a33790b41132cf362acc3215fd65b05adac4d5d80ad722dee93e"
+],
+"kit/DX_Beam_LOD3.glb": [
+2356,
+"12e6bc30c67ad29405cf942d59e26e81e398f1ad05cfb4b9be68ecadb83790f2"
+],
+"kit/DX_BladeSign_LOD0.glb": [
+19096,
+"6c82014f0d42f9e1a100d17103afea44306dffcf1d10fa8e891b22f82b92a334"
+],
+"kit/DX_BladeSign_LOD1.glb": [
+13644,
+"a05646eed91e94111430e340450e21e7ecf83544387a1f4071d61aa67fa30272"
+],
+"kit/DX_BladeSign_LOD2.glb": [
+8580,
+"666c5f70c6bbcfc9f75e34ddd041e57fc28d5d692dec6aebfc1e8c2f8e3a3a0c"
+],
+"kit/DX_BladeSign_LOD3.glb": [
+4344,
+"e1f05bc643e8fbf983031ba258738f9d9305ed313d7b5cc8f6779780d79318d4"
+],
+"kit/DX_Block0_LOD0.glb": [
+975496,
+"f0da6488f7ed3e2c0159d584dc2a72bca434608f344dd8f519796dccf20545cb"
+],
+"kit/DX_Block0_LOD1.glb": [
+597372,
+"a9089c5c627e8cf306a0dfe1b907501031e3f6257081c37a6fc32f3b444ee04b"
+],
+"kit/DX_Block0_LOD2.glb": [
+310664,
+"d97139c4c717f59c204f2428004f26540249a49452f34ae658ae7cf6e14f0807"
+],
+"kit/DX_Block0_LOD3.glb": [
+310664,
+"42dc6838844ad64174dbadfed7270345d004f6a99089803099e1c29658078393"
+],
+"kit/DX_Block1_LOD0.glb": [
+942024,
+"ac7200a17f57e554c0a133262daa823e8e56692adeb588c5d2190fd23c963a70"
+],
+"kit/DX_Block1_LOD1.glb": [
+586332,
+"ae0bf190a727d5cb2322ca287e372a52d1cb4862e8795d200b7fcb6a120ada53"
+],
+"kit/DX_Block1_LOD2.glb": [
+264708,
+"4e04bca73a92a3e68d11f660d14fe8efc499877a94f54461b2d49f21fb847010"
+],
+"kit/DX_Block1_LOD3.glb": [
+264708,
+"ae9c610e8217f980853be567d47699f3c4d1bb46f7dbda9cb2a9731f080628e1"
+],
+"kit/DX_Block2_LOD0.glb": [
+1121844,
+"3dd79fd1a4d6464324fc09065d58f539b744303039829e329a53fb55e485c091"
+],
+"kit/DX_Block2_LOD1.glb": [
+703912,
+"04b369df4693471633c57425c12c61a8f655232779616255b7cd5b891e8a624e"
+],
+"kit/DX_Block2_LOD2.glb": [
+346032,
+"c47ec4ed7877607ca2b7e6293193755e9840ee83e265264708ac3f7848047551"
+],
+"kit/DX_Block2_LOD3.glb": [
+346032,
+"c183edf8c00ed24af07bafd88a65e34c86146f8a3391d68f59f5a1f15ec3fd56"
+],
+"kit/DX_Block3_LOD0.glb": [
+698624,
+"e4a387985f56540e2a70ef81db1011ccf41ea206f397297cfa299278eeb162ee"
+],
+"kit/DX_Block3_LOD1.glb": [
+446264,
+"d32fac3241d7d0caacb35e1c5f0c4491778c9c9fbdb9ac82fd19a9719edfc8a1"
+],
+"kit/DX_Block3_LOD2.glb": [
+184484,
+"87b1f91b8e6b1c7fb52b0b6483a0210b9f955bdaee765b5ba0e5765f7e0f9fde"
+],
+"kit/DX_Block3_LOD3.glb": [
+184484,
+"af5edb7d1980e6db05d587889a164d11a58cd6518f36bc2487daf7a00c1857ab"
+],
+"kit/DX_Bulb_LOD0.glb": [
+12924,
+"9e821baa7d729585ff8c734fedff5a475e4402164c77b01ba131fb2e0c8e871d"
+],
+"kit/DX_Bulb_LOD1.glb": [
+8432,
+"df925587900dd0a866ff019f3d1ae158c9ba39c5284fb3e18d658f8504f3e51a"
+],
+"kit/DX_Bulb_LOD2.glb": [
+5716,
+"799164c99fc053c25c121465cf2338312b673bcc553ab50e6879d46b01f773ea"
+],
+"kit/DX_Bulb_LOD3.glb": [
+4156,
+"370881af853a965c4e35b738f4daff5d41d5929b1136920f41af525f1e1750fe"
+],
+"kit/DX_Cage3_LOD0.glb": [
+47792,
+"2cfc7dcc0a70776b5471e94a0341c617243ae4f6d24ed93c6775fab81990d31f"
+],
+"kit/DX_Cage3_LOD1.glb": [
+24404,
+"8466c036a21565e7e0e70c1322a94bdf81b0fefe1706ba5bd3cfe0316aa1c737"
+],
+"kit/DX_Cage3_LOD2.glb": [
+11196,
+"fd26e49daf7354648ad77c405b7b18eef4965d941811b4bfe3e41ab2433ef44c"
+],
+"kit/DX_Cage3_LOD3.glb": [
+9336,
+"9a9e15a00b0e552b19ca363b5ba3ed8b6007d2648d997d5cabc6c2ddf6c949c8"
+],
+"kit/DX_CageLamp_LOD0.glb": [
+28848,
+"5bd35f78da3e1ae285bae5b75e3178d44fe63b4fb5954440b7df2c8d79028dd9"
+],
+"kit/DX_CageLamp_LOD1.glb": [
+15536,
+"01d4f6765593165418b0f626f531facaddff75eb39765d59dfb6a8004ee135fc"
+],
+"kit/DX_CageLamp_LOD2.glb": [
+8488,
+"4eb95f50f4eb528eebbc365d38eeaea86fbcf0bffc10ec55d6c9781538418efa"
+],
+"kit/DX_CageLamp_LOD3.glb": [
+7676,
+"dcd73f6a3b1a535e5095e31c8211e086b61c5d92be4d34a433b2b042f4e96c0a"
+],
+"kit/DX_CageLantern_LOD0.glb": [
+60708,
+"3f31ee397cf9ed471acfcd8264cb3fe53c963df06b1136b4d07dd317b306e1e9"
+],
+"kit/DX_CageLantern_LOD1.glb": [
+31244,
+"50f3533fb22d4f232bc363aa8bc74728ad2b38f7328113358efc970f7fb14334"
+],
+"kit/DX_CageLantern_LOD2.glb": [
+16976,
+"5c21b311606920c8924b0e239a9ca85dc20cdf2821837e8b423e0c8179be1375"
+],
+"kit/DX_CageLantern_LOD3.glb": [
+11104,
+"faf318c5d48128bb0390169aefbce5222d33142906676dc7b11906f4ee206637"
+],
+"kit/DX_Cloth0_LOD0.glb": [
+116792,
+"38b3bd16fcbefe42c3b04c197cdd60509289a38e2c30a8a27012da53e8d0fe32"
+],
+"kit/DX_Cloth0_LOD1.glb": [
+55260,
+"048223fb8bfc38566e62dc903fac02c378d1a25f8430f391dacf75167c8c1586"
+],
+"kit/DX_Cloth0_LOD2.glb": [
+24592,
+"926c410695296fc4f9c4b0ed3e096da6150f8d0592184bf4d2955532b6cd86da"
+],
+"kit/DX_Cloth0_LOD3.glb": [
+10200,
+"b22ba3a8a6913af38518db97946c6e72f29183b30cd4fde3db641af6cc475f36"
+],
+"kit/DX_Cloth1_LOD0.glb": [
+84192,
+"258cae509009fd5967372b7d88b9baf9efc4ac56a6f042c9dda5fb6f847b1f69"
+],
+"kit/DX_Cloth1_LOD1.glb": [
+40664,
+"53e5540484c2086844fb9773b86af870fb314259b41d367db369c24d4f8c20de"
+],
+"kit/DX_Cloth1_LOD2.glb": [
+18792,
+"54568e8dc3677f728eb7cdac33a6fbb2ac8c11a9ebcd0b5fc51d88ff9c18055f"
+],
+"kit/DX_Cloth1_LOD3.glb": [
+8300,
+"fcff43a7a73bffc1071ad157f0000476f16af66731e5e19c41dd0a65b3a71ac8"
+],
+"kit/DX_Cloth2_LOD0.glb": [
+108060,
+"a9fa19d76b14f6703c890a1eb1dce7c6b91284a83daa7d9d20a45b717224f431"
+],
+"kit/DX_Cloth2_LOD1.glb": [
+51936,
+"28cace42eb31c298eb5511de8d095ed55a230440e38f425cac4e60ab9a518243"
+],
+"kit/DX_Cloth2_LOD2.glb": [
+23252,
+"b66182552491a2732c05e34b7ec02ebc80933829c2cc3a457e0ee5f1dda9d445"
+],
+"kit/DX_Cloth2_LOD3.glb": [
+9896,
+"d3550f110d767fa0b84c3b58cd6920b68792a3aa443f693afc7343ee40c80dc6"
+],
+"kit/DX_Cloth3_LOD0.glb": [
+116796,
+"aea2aad729d515c7fca9f90692445484c2d4ea8da719a12f41c18a4140f13d3b"
+],
+"kit/DX_Cloth3_LOD1.glb": [
+55604,
+"a1ff114f3ad697c4b604d38a4b12fdaee1551e9142e5034cbf8d99eaf938fc8b"
+],
+"kit/DX_Cloth3_LOD2.glb": [
+24752,
+"cce3d99f4623e727e229aff59f2deeee7990eb728c632221fd38ed1b10b85538"
+],
+"kit/DX_Cloth3_LOD3.glb": [
+10240,
+"179ca9b7fd9d98d3c627c9fa016121ef300ddac64eee19d17fd6c30f25f2016f"
+],
+"kit/DX_Cloth4_LOD0.glb": [
+116796,
+"d12f7608d64fdcbbc207956e04b81b4f82e35fcbe34aaccb407f6f48806753ef"
+],
+"kit/DX_Cloth4_LOD1.glb": [
+55544,
+"a75c5b0748f38dfa5d02db5dc0bb7b8e9a2758ad67c4f3626b73fc0f8c2b34c2"
+],
+"kit/DX_Cloth4_LOD2.glb": [
+24716,
+"c86ad8db30bfbee8194083d35fb5886e9b2acaef522594ea640473be69d17a9b"
+],
+"kit/DX_Cloth4_LOD3.glb": [
+10156,
+"075cab19d2de16a63153f9e3078f28575c7f3a3346bd66cc02572c02ec59597f"
+],
+"kit/DX_Cloth5_LOD0.glb": [
+84192,
+"70c395fdfca4748aa15b3cd2bd81958f804607b6c8dd8041e0775b6809fb971b"
+],
+"kit/DX_Cloth5_LOD1.glb": [
+40620,
+"80f70026fb86ab87c5098674e0b3547dd4f7758caade9979ad48dc8c2c0ac351"
+],
+"kit/DX_Cloth5_LOD2.glb": [
+18716,
+"032e54f652e3d8ab97d3f1c7cdb93a8dd54b5d7b4fd758961fe83190cee778d8"
+],
+"kit/DX_Cloth5_LOD3.glb": [
+8260,
+"138b79260c8e5567c2a1b7613b5fa2f3c57b76c620c52d75f8e14318496ba75e"
+],
+"kit/DX_Cloth6_LOD0.glb": [
+116792,
+"717c2973587c8b411df46bd47f99fc4d2ff491506218783a4c2d895857fb6b25"
+],
+"kit/DX_Cloth6_LOD1.glb": [
+55700,
+"d30d85803597f2b8a71d95e148b1e6f74ad85600a7b988d5ec21f07b43e651b1"
+],
+"kit/DX_Cloth6_LOD2.glb": [
+24704,
+"a51654a0afc708f5885f70a9e6d0813fce042e2e50a3fc72f5dbeff47137d1d8"
+],
+"kit/DX_Cloth6_LOD3.glb": [
+10200,
+"6d8b3b8e1d7df6d51792f93c5454cff4e3478bd6e24a5ea7bf984cbef48ee185"
+],
+"kit/DX_Cloth7_LOD0.glb": [
+84192,
+"babd7351f83d907d891f7355f290de5f774e2ff7dc5e75f4bd74b94e7eb5294e"
+],
+"kit/DX_Cloth7_LOD1.glb": [
+40704,
+"66da500f81f267aeaee8c1dee07db0b7c776a1f817e201de0263bc27bd9dcfc3"
+],
+"kit/DX_Cloth7_LOD2.glb": [
+18760,
+"076a98ec9027033be844515e44ae435ce58e4dd6d8e93b2f70815a7ce199ead1"
+],
+"kit/DX_Cloth7_LOD3.glb": [
+8348,
+"dfb2835c6799b7249e24449beaf42d00e92a1d11d6d4cae252247a1bb2418e2a"
+],
+"kit/DX_Column_LOD0.glb": [
+2372,
+"d58d7c26b2ca5ed1084744c62212f3d2675e538224ca8e6f2331774edb7b8d83"
+],
+"kit/DX_Column_LOD1.glb": [
+2372,
+"2fa93b174d23578b1e97742a8da7e787bd1dbdb746ab4685fd08c4c7c99b1689"
+],
+"kit/DX_Column_LOD2.glb": [
+2372,
+"1ecb653643822538c7213c1a0070e43db6dd7b6aa7a7923ef81071c0e99fa014"
+],
+"kit/DX_Column_LOD3.glb": [
+2372,
+"43bb04a266b979900d9297d68f6ecd89c705679cfe0223ae810ed0bef084037d"
+],
+"kit/DX_DeckLantern_LOD0.glb": [
+39536,
+"670cd6841713b11dc615fe69b17808cf9c7ac6de19323138d623a2ef477cba5e"
+],
+"kit/DX_DeckLantern_LOD1.glb": [
+21900,
+"4bce28db1d751a77858e85ffc61fdf81e84f44a9164659038733349cd151c313"
+],
+"kit/DX_DeckLantern_LOD2.glb": [
+11172,
+"96175d6bf4242f6d6457775de01a2326cf89b1ed1c945a8f00b3070c8b296a31"
+],
+"kit/DX_DeckLantern_LOD3.glb": [
+11172,
+"e85496efab5b8caad0e80d4edb4ced3df84ab954e4b91576aaf6e212d784c6e3"
+],
+"kit/DX_DeckRibs_LOD0.glb": [
+77312,
+"01126f7fd7fbde21a0135acab7b0845889e7d3babdd884b620a6717145c93263"
+],
+"kit/DX_DeckRibs_LOD1.glb": [
+38808,
+"1527a25a1d946f4fa5956d89fe4f9e972768d82dfca06598ab58afd64abc3bfd"
+],
+"kit/DX_DeckRibs_LOD2.glb": [
+18584,
+"14be9ab554c8bba76325e9d1c1acf01b71d658b9d0067796199505b7282eae27"
+],
+"kit/DX_DeckRibs_LOD3.glb": [
+8384,
+"bb7e44e1ce584def3b3a305f4c114aa58a1b9e81dd6a843f62c8a84da92b2b19"
+],
+"kit/DX_DoorWall3_LOD0.glb": [
+29064,
+"cd5d488fba9825ea65c6d64ce754cc8d50106a8480cda7edb599299b2df5acce"
+],
+"kit/DX_DoorWall3_LOD1.glb": [
+21632,
+"5b3527a8be459e25f62796cb267e8c72f0e3cb97810d0aa5771ff2316b9445f6"
+],
+"kit/DX_DoorWall3_LOD2.glb": [
+14548,
+"6e3754217d2f1546a9004cc3d06fbee0233349c9c4922e1fa1444038af72553d"
+],
+"kit/DX_DoorWall3_LOD3.glb": [
+14548,
+"d5d7218ef3be691d7032d95141c601baf6194f115e3be31ae1d933e6aaf4a8b2"
+],
+"kit/DX_Drain_LOD0.glb": [
+12748,
+"3c760b25dd161741d3daa7dae70ecef54cdf5e6a0bd43c1c912ff253b8e0f5a5"
+],
+"kit/DX_Drain_LOD1.glb": [
+8668,
+"7dbff66fb71455a2b85632e3d1c5eeceb45c25ee6f1c2188e85da82f0ba22d4a"
+],
+"kit/DX_Drain_LOD2.glb": [
+3688,
+"8127facb1215a7d479fecae891983f06963ba5d8f696e24a737090ae4bbb4f4a"
+],
+"kit/DX_Drain_LOD3.glb": [
+3688,
+"f60567e6f6b805c62b061c5b75f12a303dea96d7d3a6f134e08647f3c99e713e"
+],
+"kit/DX_Entry3_LOD0.glb": [
+30424,
+"d6c17d527a093f756c6bd067ca9f479b8e88aba343d628201477cbce63f66c49"
+],
+"kit/DX_Entry3_LOD1.glb": [
+20936,
+"064c03ebff21f52f9c42f3b7165a8c96f1799d8da0d4aeab05cb1a678dd3faa6"
+],
+"kit/DX_Entry3_LOD2.glb": [
+15056,
+"53fc1b7f171abed6ac66761bdb6a02109bbda33278039ff6a250ae4cd2003f40"
+],
+"kit/DX_Entry3_LOD3.glb": [
+15056,
+"618c509e0bc1a6971d07e858f303769ddbdcb37cdec6ddf4d62339023a46731e"
+],
+"kit/DX_Far_LOD0.glb": [
+2128,
+"44dc34c5501a90f0131d8e241835c68962b2c63008622c4e50d5ca66f8c4a27a"
+],
+"kit/DX_Far_LOD1.glb": [
+2128,
+"553c2df3182cc9878f09c7792b47e613ab007362c74a2a9d2ecf42e34e6050a4"
+],
+"kit/DX_Far_LOD2.glb": [
+2128,
+"83ea516d86f450f09d3cec46b1ed0b78eefc8c4e0b166623d1a5fe13bad139d7"
+],
+"kit/DX_Far_LOD3.glb": [
+2128,
+"ccf3cac70061bac4180e5ae4570ee399a533a55377b275292b8c5f88d89320ca"
+],
+"kit/DX_FishTray0_LOD0.glb": [
+899552,
+"599af6ca0cb023390eba44bc18930ddd78a49a600fe131e0d17f550e786ae1c0"
+],
+"kit/DX_FishTray0_LOD1.glb": [
+439568,
+"3ba3a06dd6de812bc9d1f7c6ad71b812029a4c3376229a28af2ad512043321c2"
+],
+"kit/DX_FishTray0_LOD2.glb": [
+194384,
+"2cab999b9a0073e884d73de4a71e4a97abbf7e1b30418c6c48be46b2769aef0c"
+],
+"kit/DX_FishTray0_LOD3.glb": [
+59532,
+"c437b3327fcaf055d50874f131964d9818537ed1ea479b7c045b2343617e6b17"
+],
+"kit/DX_FishTray1_LOD0.glb": [
+909568,
+"5a06012fc64e3fbb4a4b1ab3559d226b8e5736f1c1403aa66077ea3ddfc971ea"
+],
+"kit/DX_FishTray1_LOD1.glb": [
+448820,
+"bdcf45640a8b96f0d6fd6117cac17ee8dce3b694baeb7cd3ee7729a2630627dc"
+],
+"kit/DX_FishTray1_LOD2.glb": [
+200028,
+"00998b1b09a10f04e4a8e3a440682cac96d9b3aba682b1804818c598d8f4b289"
+],
+"kit/DX_FishTray1_LOD3.glb": [
+61728,
+"5b89655e2c0bf24615f6939aa9db55b811516355c85eb99713786e6ba12948f3"
+],
+"kit/DX_FishTray2_LOD0.glb": [
+928160,
+"60b2432721a526d66c3fae51a93aada99e3e6ba1c613872ce56683b185fbe9b6"
+],
+"kit/DX_FishTray2_LOD1.glb": [
+469412,
+"12e678dd151e3945f54cf726fa7e93a672a2c84860fc450608ce57d54bcfc1a3"
+],
+"kit/DX_FishTray2_LOD2.glb": [
+213404,
+"705a67dd8ad2acad407503ccbbfd12be14c91e15024494fc3bd1d8c538ae4c74"
+],
+"kit/DX_FishTray2_LOD3.glb": [
+65456,
+"4c1ff6c50611e8532cb8011f56a1a5360df8b11786d297c4e6774c5be13f7bbf"
+],
+"kit/DX_FoldedCloth_LOD0.glb": [
+27112,
+"c1801639834688fdb87ec609effadeea06bea98d38215b68edda6c83c37c1735"
+],
+"kit/DX_FoldedCloth_LOD1.glb": [
+14756,
+"f8c19292f53d24252f0a95ddc091642007e5791453ed6b3efb3b41e7602a09e3"
+],
+"kit/DX_FoldedCloth_LOD2.glb": [
+8452,
+"2c8b20742c608a799f84d1844557bae98f7718f7534085ae04671a5622b8ef03"
+],
+"kit/DX_FoldedCloth_LOD3.glb": [
+4112,
+"269fcbd61adcdf3462a3d6a4edc475cfc6ac21581497bd9d7244783b574a9fc9"
+],
+"kit/DX_Grille3_LOD0.glb": [
+21144,
+"9e81450918ca311906b069dd50934f961ddd4a904934618808699d087bfe2aad"
+],
+"kit/DX_Grille3_LOD1.glb": [
+10244,
+"d62af9221c1e7e7effb2d166d517e223c76bfe0e3f5d635da6e37d3d4a805384"
+],
+"kit/DX_Grille3_LOD2.glb": [
+4972,
+"6aeffb9914268c871859798b4d708d092cf9f8f4c36cf487c376f9e088a5208e"
+],
+"kit/DX_Grille3_LOD3.glb": [
+4028,
+"3167c2f301b858f166477696907c8c8a070b27c87a36355843b0487a6a6665b0"
+],
+"kit/DX_HangingMeat_LOD0.glb": [
+237448,
+"ae1f80b7550d85246305be01db4d3d8d3322a0d759cce937dd6f50bc90318d2b"
+],
+"kit/DX_HangingMeat_LOD1.glb": [
+132816,
+"3413ff258efebf84da3d1143de637662e9f00b240c5de1ea6dbde8e2e9aa8ff6"
+],
+"kit/DX_HangingMeat_LOD2.glb": [
+61492,
+"3d1d50a0ba11280e7d254a67702087d16d9efaf2673e51e0688847e31870fda3"
+],
+"kit/DX_HangingMeat_LOD3.glb": [
+27768,
+"4e0e56b8769f9dfae91a069fc4fb58c6221caf2ad8a11097cf8d5d9861838603"
+],
+"kit/DX_Hood3_LOD0.glb": [
+34804,
+"2945c29375ac515ac46a7ca1e1dba8ef8750719b2b8b35bb20ff19b8b5e1ba76"
+],
+"kit/DX_Hood3_LOD1.glb": [
+21044,
+"0bcb46bd3ae40e09b8f56ec2834beaabf9ccdc680cba6c57ca20970032e5cb54"
+],
+"kit/DX_Hood3_LOD2.glb": [
+10072,
+"1101a78fae66aa574b1779f6d0da22b1c15ecb2150dc7630230bcf036484ad83"
+],
+"kit/DX_Hood3_LOD3.glb": [
+4960,
+"ce42286dfd2d2d60970f96644bd74005e97fcea8a474a107e83389f2afc0abda"
+],
+"kit/DX_LanternPost_LOD0.glb": [
+81152,
+"ebbf3134b1b76b94c9d668600d5952f9e56bb90da3b7966cd53b8448ffbbc387"
+],
+"kit/DX_LanternPost_LOD1.glb": [
+56176,
+"5182d88221b2498d550f4f82328d4063833c954dbb7ba6c0bf891f0de472c3bd"
+],
+"kit/DX_LanternPost_LOD2.glb": [
+34776,
+"835c7ab88747c4e57aec00e06d12b85bab1aea92b72cc5576fc5c6825c27c175"
+],
+"kit/DX_LanternPost_LOD3.glb": [
+14016,
+"e2b61af5ddf37a048189aea89ccc6c34cc23d146e1346195cfc7c285de73e551"
+],
+"kit/DX_LightPanel_LOD0.glb": [
+10156,
+"6fcb6dd530d5c1665d0b9682dd57abe3884e4ac764b1141f9c0a4ada028c46cc"
+],
+"kit/DX_LightPanel_LOD1.glb": [
+7760,
+"ddcbcbccf9eb95aa9edbfe2c91a7b03b14807f83e012c35283d79af0139bd734"
+],
+"kit/DX_LightPanel_LOD2.glb": [
+5064,
+"51bf5eada0e649efd133e13482c18563c3080123fc6846c36137bd6a66117d16"
+],
+"kit/DX_LightPanel_LOD3.glb": [
+2904,
+"850c0116875ea703f9df4a1e9ccee0e525fff7f0cd39a9c818082aeca0cc0e71"
+],
+"kit/DX_LightTrail_LOD0.glb": [
+10748,
+"01f5345848568c426581064305167d1b7748d48ece0a71250771027f3c840b0f"
+],
+"kit/DX_LightTrail_LOD1.glb": [
+6612,
+"d1ce676e5c30fff5d39f82cd925f0ebe641999edbe708129e7ad24557fbec7e6"
+],
+"kit/DX_LightTrail_LOD2.glb": [
+3688,
+"95cb75964e5f849563aac26d69bd05bd392dbf4a65dd40b3dd7cc7cb7598c91f"
+],
+"kit/DX_LightTrail_LOD3.glb": [
+2812,
+"f386f69542c6997da0eccf020f23694aadb725af062c04ddb2dc507b83f4f2cc"
+],
+"kit/DX_LoggiaA3_LOD0.glb": [
+37260,
+"21d2fb6910f13725a365772ee3e3f8492e4407f22f489976e6909bf9ea3916b9"
+],
+"kit/DX_LoggiaA3_LOD1.glb": [
+28176,
+"7cf6ca341944e91abe5c07b7e3b7bdaeccca2936dcd949e9763631ed14b9d985"
+],
+"kit/DX_LoggiaA3_LOD2.glb": [
+19996,
+"c31f036739f3d9d111e679299261fbf0c5ded97998059125338f5ede87ec74a2"
+],
+"kit/DX_LoggiaA3_LOD3.glb": [
+19996,
+"7820bd347fbd0d8d944546192c08c73491416e77c6cd49b1a976e5fea597fb59"
+],
+"kit/DX_LoggiaB3_LOD0.glb": [
+31036,
+"e3c2712b5a9ba0f0797fa3fa517cff1073f44ee3133f235ec789eff5bd8105ac"
+],
+"kit/DX_LoggiaB3_LOD1.glb": [
+23200,
+"11c0e813e06d6fc8bbf8084b0187d09c7ba5788d23387bdeac6ddb6cd3c5a71b"
+],
+"kit/DX_LoggiaB3_LOD2.glb": [
+14844,
+"b000dfc3a04123a97069d541849f042cc67db2f274a952c0f4452ef6f795fac7"
+],
+"kit/DX_LoggiaB3_LOD3.glb": [
+14844,
+"fd5dc941733029fa78261287e73158defd8771efcbf7c2ca271b2dc71390df68"
+],
+"kit/DX_Louvre3_LOD0.glb": [
+37872,
+"04e4d210a79cc107e0e3e22b7ecbc70408719c22cb78031dbb2cf7c445a44ed5"
+],
+"kit/DX_Louvre3_LOD1.glb": [
+22596,
+"c19b719457f0e6c8a35f269fbdb055872acd70ce961cbd6921da472707449c79"
+],
+"kit/DX_Louvre3_LOD2.glb": [
+14472,
+"e23f1828da2363cb42abdd6914ba122630241b060e4a7f991ac344b3245f14b5"
+],
+"kit/DX_Louvre3_LOD3.glb": [
+14472,
+"69e4c5e40d881f78100316715c38d59487d1561eb06ebb86a6cc57aa0a39f2ce"
+],
+"kit/DX_MarketHall_LOD0.glb": [
+4531096,
+"3d226f5a3a5c4bd37cd05498d38da68eea7157fac8b86c241bde0bd7ea32b9c4"
+],
+"kit/DX_MarketHall_LOD1.glb": [
+1463428,
+"fe9b708b6996d57bbc4435695b95c07cb6d0637242fe9a62dabe31b023f300c6"
+],
+"kit/DX_MarketHall_LOD2.glb": [
+426412,
+"136ad226fad313011c7640923e40c46e8935d353c1a0fdf1f80496f2148de14f"
+],
+"kit/DX_MarketHall_LOD3.glb": [
+277432,
+"ee34faaa35b0ee009340ca87904a8aafc47310fb569f19ef0ba7f86995e6f7d1"
+],
+"kit/DX_MetalTable_LOD0.glb": [
+23100,
+"a6acb24aed41e7c0318fe4cca84b57684419d8abd5721eeb48fb1f46f1c37e92"
+],
+"kit/DX_MetalTable_LOD1.glb": [
+13856,
+"6ea29deb1cbd7bf9a19e965f2b5b4f6875320994ab1e7026c6aec01576693d8e"
+],
+"kit/DX_MetalTable_LOD2.glb": [
+8480,
+"0c0dd1f9bcae55314de12bbf02075b70b7258eaec828aeea4b84336bb4fbd08b"
+],
+"kit/DX_MetalTable_LOD3.glb": [
+8480,
+"00ec9746038e03b81cd3d8d9614c000942756454179c4d4949835f6635eb2de5"
+],
+"kit/DX_MistBank_LOD0.glb": [
+2468,
+"bf5d9ffdbe71df72b3c7420bd72e1bcd9abceef20c3d22a959bc9c7e87fa505d"
+],
+"kit/DX_MistBank_LOD1.glb": [
+2468,
+"d0c2689a5781fda5a4d1af86cab3d6419575b2ee4aaf1ca1582c49a1a802713b"
+],
+"kit/DX_MistBank_LOD2.glb": [
+2468,
+"c8dfdfbfaf50d905ac761230a0a8b90a0d01f77e912593ab8c6b72f46fbd1d04"
+],
+"kit/DX_MistBank_LOD3.glb": [
+2468,
+"772f5b15ac317d3f7c4105ab8c1911eec197eb55db10db972d65e3f63e32e9ac"
+],
+"kit/DX_Palm0_LOD0.glb": [
+1021992,
+"a236dd86a62eb186aaad9947852dfd30a2da89fb2c75c6b0ef22fc97189978cc"
+],
+"kit/DX_Palm0_LOD1.glb": [
+723696,
+"7c2bda9f267abb21596f2bc61e691143b218c5c0be7db43fee137f6d0c1028c6"
+],
+"kit/DX_Palm0_LOD2.glb": [
+344116,
+"5181c531133fdf385a6b32f17567693ffd1815ce9de01c345e0b3fc52a9db1c9"
+],
+"kit/DX_Palm0_LOD3.glb": [
+64608,
+"c6ea96fb12a678d753d144a773fab3d6824a9f8749bdee0bd95be69f6543c612"
+],
+"kit/DX_Palm1_LOD0.glb": [
+1023436,
+"d849e6971f98df068955daf41303fe7bda2d8ff06a85cf66e76856dea6c1af4b"
+],
+"kit/DX_Palm1_LOD1.glb": [
+726256,
+"0a21b81cfc2b7b3e9263c4b6b039ffec0914cdb5291c9ce5306850d3cee1ec9f"
+],
+"kit/DX_Palm1_LOD2.glb": [
+344064,
+"fa51529c9a49322c1aebe9ab880ab873efb574544b63e6953c10f9cea2028bcf"
+],
+"kit/DX_Palm1_LOD3.glb": [
+64692,
+"ef22f0f74b216b51e48c7d1944d309ae27efa5f7aa12de880323032e38773ee7"
+],
+"kit/DX_Palm2_LOD0.glb": [
+1026556,
+"9cdebfdba89a30c2f7344c3b151f1ec639dcaa3693274dc4d2fce47277c3b509"
+],
+"kit/DX_Palm2_LOD1.glb": [
+726576,
+"2f998e874b368e57a34031dcba005aa6542b9adee426c70dfff28fbf3ccdf19a"
+],
+"kit/DX_Palm2_LOD2.glb": [
+345280,
+"6f5815fad54669aedb1f725c3d5b9262c7a4916d456d312c9d2ef1b39b62ee41"
+],
+"kit/DX_Palm2_LOD3.glb": [
+65572,
+"9a12669836c5305f48e9f0233fefc6718e8806732731588e6a0c398440320252"
+],
+"kit/DX_Palm3_LOD0.glb": [
+1028112,
+"4a1f6045ef536134fe4b82cd3a96dc5798ee6c3a3caf8a8d24a26852b4e10fb5"
+],
+"kit/DX_Palm3_LOD1.glb": [
+728056,
+"10af61af044fba44b73dedb38994104698aff374a6d77586d2edcadd1e9cdd09"
+],
+"kit/DX_Palm3_LOD2.glb": [
+344032,
+"eaaf8f46155968c1b3ef69464d6e5a7b3e6538f6b1a0b5bfd2812ba7bff20b5e"
+],
+"kit/DX_Palm3_LOD3.glb": [
+64448,
+"b7a266e16ddfed1aca12ecfc495c0181da40e1c1d5410aa92c80e543f22134b5"
+],
+"kit/DX_PaperLantern_LOD0.glb": [
+129872,
+"f2db00cc35c8a95bcdcbf493c2d030c2aabbe74f1b76e2222b479ca08d0840d4"
+],
+"kit/DX_PaperLantern_LOD1.glb": [
+63572,
+"6c533560c6d9366675afb75468403e625383bfd18c3ed9a7f9ec43ae617f2a04"
+],
+"kit/DX_PaperLantern_LOD2.glb": [
+29864,
+"1b6f3b1f3ec3f9e00a3ac1cf1146ebb0665194d4be5170a4aeec1ffa93c1dc3c"
+],
+"kit/DX_PaperLantern_LOD3.glb": [
+14184,
+"a068ebc8179346d7c6763e6239ff65a7c1195bfa933146d8566d25b7e416ce43"
+],
+"kit/DX_Parapet_LOD0.glb": [
+4212,
+"eb35473e9e3dc7124d8ba9863b428449cbdd57a3386ad83d1cff76ebe86138ea"
+],
+"kit/DX_Parapet_LOD1.glb": [
+4212,
+"c445e3e8e7d8ee13da2e4b51f069db96eae10a578c66020d042b49621cc76f85"
+],
+"kit/DX_Parapet_LOD2.glb": [
+4212,
+"f412d2ca66e1edd867d437ce9a938f852db0bcb7507910d08ce54598d5cf536a"
+],
+"kit/DX_Parapet_LOD3.glb": [
+4212,
+"41e31901d0c7427d531613088546064ee39a5f2eae83fc5017af2145cd7dad35"
+],
+"kit/DX_Pavement_LOD0.glb": [
+4368,
+"e25bafcd1123920daefd7892e2d3ab817d4aae356e2941d3a283712cf9c11005"
+],
+"kit/DX_Pavement_LOD1.glb": [
+4368,
+"cb507e382d6102c21879d8082b613d8404e47404cd02fb404cc052f506109f93"
+],
+"kit/DX_Pavement_LOD2.glb": [
+4368,
+"b60784213bb636af9209efc807587b6f9bfbf59a1c317456d5be0821e38b7768"
+],
+"kit/DX_Pavement_LOD3.glb": [
+4368,
+"c5d0625982e2b77e2d5316ee01d92115f4879ede0408850d56846f76b3454d5a"
+],
+"kit/DX_PipeBig_LOD0.glb": [
+11248,
+"12eeffb10c74fc460b9741ecf05893257c7e8688efc21ea8f55498e6464cafa1"
+],
+"kit/DX_PipeBig_LOD1.glb": [
+9052,
+"3361e8a231aa140a1079894e5b65efa55858a63fcceec14467075fd1aa55fe2f"
+],
+"kit/DX_PipeBig_LOD2.glb": [
+4928,
+"70350462faa3149dc5af4ba60c0b712f6c3db545890b7e9d44125c99e09a4bfa"
+],
+"kit/DX_PipeBig_LOD3.glb": [
+2988,
+"e6fcf4eff77fafef02546a5dda3ed5cb480c85272dfe4c6f1c69326be922ebe6"
+],
+"kit/DX_PipeH_LOD0.glb": [
+7944,
+"d5fa52b8716fd953be11d68b60b785abde0f1801f229a4d912003e67f927be1a"
+],
+"kit/DX_PipeH_LOD1.glb": [
+5212,
+"9f3ce48ec51fa166402d2ef5aff2494716e7d34af1ac55dd57ac865409971ccf"
+],
+"kit/DX_PipeH_LOD2.glb": [
+3880,
+"49b939fa30619b6c3a3e1b3344b3765d21ff5d5de482ff4c3044feef4504a2d8"
+],
+"kit/DX_PipeH_LOD3.glb": [
+2736,
+"ea7e94c97661c2211c2f7be670af80fc871415d9797932f6bc1caa7c4563fe22"
+],
+"kit/DX_PipeV_LOD0.glb": [
+11244,
+"3c9b788a169359ea3e3f884d7f2d321d540378f936474366b202c26a03d46a27"
+],
+"kit/DX_PipeV_LOD1.glb": [
+7284,
+"5ac2c3727acee89584220d8bdf5b0134cb0f51df2585966f44c22407ce2d2084"
+],
+"kit/DX_PipeV_LOD2.glb": [
+4608,
+"528fa70ed9c1af749ff968f9544488dcf56f0c01120fec85844db4ccda5b53b7"
+],
+"kit/DX_PipeV_LOD3.glb": [
+2988,
+"cd02db4ec5857ab83baacbc5cabf3d4439ca64df3770188261c4331768c6efa4"
+],
+"kit/DX_PlankTable_LOD0.glb": [
+25124,
+"4dc5f4e069b5639d7d916b063b6e4ff2795e562d3bd729151d49bdfc0ff8aafa"
+],
+"kit/DX_PlankTable_LOD1.glb": [
+12716,
+"b0ff026129c51d312d94cfb2a795234b411247de7de32be9c4609c6a7a0364a0"
+],
+"kit/DX_PlankTable_LOD2.glb": [
+5544,
+"2952f4d8393884873316c090ffcdd8a99e474e5f908df5d07b609a034e7f69f1"
+],
+"kit/DX_PlankTable_LOD3.glb": [
+5160,
+"d0072c2da50f3d1eb4f2a10193839a5a1b9530006e65d8f8d2baee5bb194ffaa"
+],
+"kit/DX_Planter_LOD0.glb": [
+54432,
+"d351dba7a6042e66dcd77f3414a097c1848fd641b4774dd1463c38abfef82362"
+],
+"kit/DX_Planter_LOD1.glb": [
+27692,
+"ec731c676662dbcc4509f65f0dccefec7ef982fa4850e0cdfe0f320652319e0e"
+],
+"kit/DX_Planter_LOD2.glb": [
+14064,
+"3c0fa6cc3aafed93c5d337ee19ebaffa6069d7ab897dd88da96477d9decd63b0"
+],
+"kit/DX_Planter_LOD3.glb": [
+7380,
+"ec831e3852457563447208a8657439ee6bb53995c1269a6255f0acdd52d56c7e"
+],
+"kit/DX_PlanterBox_LOD0.glb": [
+17768,
+"5075e4e93115eb007b083e302a99e3c053d1104d5dfb229b21010953b6c02983"
+],
+"kit/DX_PlanterBox_LOD1.glb": [
+12776,
+"07769a05adc9c6d3a068127c54f1b448790cece2b51e05b6fcf85fa8021be79c"
+],
+"kit/DX_PlanterBox_LOD2.glb": [
+8088,
+"c8d9684b225e1fc4959777bd0aaf60ff8837336736b555f82beb257b993cd3ff"
+],
+"kit/DX_PlanterBox_LOD3.glb": [
+8088,
+"d613c58ee7c54edf24988c22f880d22be00ed2ec5dec2307cf26573a4e363146"
+],
+"kit/DX_PlanterRing_LOD0.glb": [
+16300,
+"6e4de38a9c65b1de6ec944b2c6461dd8face6b2623726c2d5943c018ab79a9bd"
+],
+"kit/DX_PlanterRing_LOD1.glb": [
+9336,
+"f7c47080deb173857f97dfcb862edc9fe5b641d3199ec579840979980840151f"
+],
+"kit/DX_PlanterRing_LOD2.glb": [
+6472,
+"2c598c15ba03b65ebc3953a42a58d95fdeec481b0116b1c15e484d5f9b6c0b24"
+],
+"kit/DX_PlanterRing_LOD3.glb": [
+3780,
+"49c37b1fca7720890149117e74af45ae46f66c1ef6a83cda6cb0dfe0c87d6338"
+],
+"kit/DX_Pole3_LOD0.glb": [
+4120,
+"3ecd5bbe0fe7c02332c519feabd6f43fcc75f8d54ec3d564872852b245dd0d00"
+],
+"kit/DX_Pole3_LOD1.glb": [
+4120,
+"6d91a04ceecf330ce291fb3020d3a4800f68a7946dfe00e015dc33d4fd4bada9"
+],
+"kit/DX_Pole3_LOD2.glb": [
+4120,
+"afc52bec2f51749432c1250038baed132f6a8f803f8a2c846362f0a4bad670db"
+],
+"kit/DX_Pole3_LOD3.glb": [
+4120,
+"73942eddad1601bf866d29bc1b1c1ebbee50dc4fbe1ed1ee11406507312d091b"
+],
+"kit/DX_ProduceBox_LOD0.glb": [
+8268,
+"0809696c386a7bde381b167748c9ccd57a96a9a6ab11c058a6054c4ef1065e98"
+],
+"kit/DX_ProduceBox_LOD1.glb": [
+8236,
+"971542fa21ff73dfc440606c46519b1562968eb6cfa30af3478b277c5a410a4c"
+],
+"kit/DX_ProduceBox_LOD2.glb": [
+8236,
+"7d27bb69c8f321aa28a8633150d67fd8c9afdd98464b70a3eb4263fc608fbdc9"
+],
+"kit/DX_ProduceBox_LOD3.glb": [
+8236,
+"6a0ac4c0d284eb35429714e8f50d411fc72b8ab2895dafb5e9771ac9a2b61491"
+],
+"kit/DX_RailBars_LOD0.glb": [
+11160,
+"9eb86682780004784a4d303d2f642f3f5fcad6c85a049632b82205047cbf2c0b"
+],
+"kit/DX_RailBars_LOD1.glb": [
+6000,
+"c6597c4b004f819b46c136f809a932f8733d373451afd9bb1f35b2584431c020"
+],
+"kit/DX_RailBars_LOD2.glb": [
+3132,
+"7842d9d57698fe73962a47a997c302daa74282aab3482acbe1833dba0234cb74"
+],
+"kit/DX_RailBars_LOD3.glb": [
+2720,
+"6b8d5203d3f02eccaa618cc60550edf4bd9474372c16c0843c467cdf048245d3"
+],
+"kit/DX_RailConcrete_LOD0.glb": [
+9588,
+"6eab1061c6120568d7fb70e507e803ceb987b9fe8375d1f5b556faa8bd128a01"
+],
+"kit/DX_RailConcrete_LOD1.glb": [
+6080,
+"895154bacf7339a0b250a597d88385632894b710c901f6d13a23a317adf4cecf"
+],
+"kit/DX_RailConcrete_LOD2.glb": [
+2344,
+"cb52f009bf8812dab519745807c85d30849ecb154d3420cb2242cd918285af33"
+],
+"kit/DX_RailConcrete_LOD3.glb": [
+2344,
+"acb8540b2b744eae22e68fc6ff6b38445928dcb020d8cac76e50b0f6ff762cc3"
+],
+"kit/DX_RailMesh_LOD0.glb": [
+28620,
+"dead3971f24643d647af2e8fb935862b010daa2056370fd989b1304e1b7424ff"
+],
+"kit/DX_RailMesh_LOD1.glb": [
+15156,
+"98f007d0aed65d5a85d1ee08cb7b031d9ae62903f235c3e501bc26440a2be361"
+],
+"kit/DX_RailMesh_LOD2.glb": [
+15156,
+"f380a3c9d0c5b393bf4dfe1d2d909abd1fa46bc6723302ad9696832898c9253d"
+],
+"kit/DX_RailMesh_LOD3.glb": [
+15156,
+"fec62016b2855156fccd066264b53043f2c74d0db07843d4154d601589fb8a4b"
+],
+"kit/DX_RailRun_LOD0.glb": [
+80844,
+"73176659ba85812fd03fc3951e1767c35fcc31f4c1279ee62a80341d4c6990d6"
+],
+"kit/DX_RailRun_LOD1.glb": [
+52644,
+"1d681f6d7c38ec1432ee040a79e0155e70012573bc3411731c71bb602379738a"
+],
+"kit/DX_RailRun_LOD2.glb": [
+28740,
+"a6429c8f63cd5375baa21b318e976059a4ef0802660d9b3f70a9deed6ae2c7ce"
+],
+"kit/DX_RailRun_LOD3.glb": [
+11704,
+"5b996e9f2aef2940e55013d6dbeaab7303764f3cb0ecd12a9fc00f4b33ae816d"
+],
+"kit/DX_RailSheet_LOD0.glb": [
+9704,
+"38f2ee41430cb53cb18c53ce7cbe73726c0a8865aabc188eb2ff0ce7f3fac160"
+],
+"kit/DX_RailSheet_LOD1.glb": [
+5828,
+"b2534f7e8e6cdcb10c004a2b99e5ccf821be6c09faafc1e6170c66fe9dc67997"
+],
+"kit/DX_RailSheet_LOD2.glb": [
+3752,
+"9dabc1527b85bb3705a5ee26a7aec5cf6e66bf10edfef43723f75c76afaf1ee0"
+],
+"kit/DX_RailSheet_LOD3.glb": [
+2912,
+"a9c1304de5d3dd5962d66b93a4563bd512e20e15852ac28e9b2bd00e1652a4ed"
+],
+"kit/DX_RailSide_LOD0.glb": [
+10800,
+"153dcf3492708918190a10873b625713002333e63f608d58079412e6976b0962"
+],
+"kit/DX_RailSide_LOD1.glb": [
+5584,
+"e1179997fd70e36efe0bf1fee82887418d3ef4a350659384ede1e80e57c68165"
+],
+"kit/DX_RailSide_LOD2.glb": [
+3008,
+"fa49e3cf251bd429d6be1a610145fdc1694a18ff02d4c4840e6efc5858c950e7"
+],
+"kit/DX_RailSide_LOD3.glb": [
+2732,
+"114ac2041e48ffa8c479b217945cbabd539487b6efe0bf482638b0fa537c44fb"
+],
+"kit/DX_RingPier_LOD0.glb": [
+301788,
+"4a57c2c184e9089d3936b3caedcdc55f99b93e13f0b8d443b4b403f3d220c6e8"
+],
+"kit/DX_RingPier_LOD1.glb": [
+148880,
+"77beaa86f47d46bc11ec719377a500e558ee673ebf7451c5d5c8046a2b0ee60e"
+],
+"kit/DX_RingPier_LOD2.glb": [
+74660,
+"e94d4394bde1712e52bec18618e8ead381b4f7e0c19527be2b37ab71079fc18a"
+],
+"kit/DX_RingPier_LOD3.glb": [
+29104,
+"0fc2f4fc991bf3271819c84a0b643d9a77d3adaf5c32e4530353f2140e98571e"
+],
+"kit/DX_Roof_LOD0.glb": [
+2340,
+"1c9d8dd654e03936ecd8e890a0b97267b7247959af11c926bcad6b941cf2077e"
+],
+"kit/DX_Roof_LOD1.glb": [
+2340,
+"3294c977e2c6e3356cbdfbab889a17f17a7d883e7d1ab044307abbc5ea72acbf"
+],
+"kit/DX_Roof_LOD2.glb": [
+2340,
+"9a25b643191adb6b04ce7e34eeb180e6469368da118f3146b2f88c4eb1686d0f"
+],
+"kit/DX_Roof_LOD3.glb": [
+2340,
+"db5f1736042f702104612a51c3c09b7716fbc87f4989a2726af142e8a71bd47c"
+],
+"kit/DX_Shack_LOD0.glb": [
+86136,
+"01deb4e758faefa496365dd2a3e932f80740c7999bd4e117628e52593ed72c6d"
+],
+"kit/DX_Shack_LOD1.glb": [
+50248,
+"4dce955c68d6eadabd7a1928400beea9d640f8057c107460197fb1c771a4e267"
+],
+"kit/DX_Shack_LOD2.glb": [
+26200,
+"f05e30a1047eb9e5252f02087a68476de98022036268c1a6f7edb954d2868ffb"
+],
+"kit/DX_Shack_LOD3.glb": [
+14144,
+"f5e52d92f0875a44edcf4b9c043e68ec60a233d0dca222600c3250d625d0b8ef"
+],
+"kit/DX_Sheet3_LOD0.glb": [
+21348,
+"d11a833e8d8500e3368ab7084abd2a07dd74eda1dc0ea0d0ec07a11bd042afa8"
+],
+"kit/DX_Sheet3_LOD1.glb": [
+11216,
+"df52cef8664f1a9addc42f312a8ea313e5afaea7451f6e070e814cc79ee322a3"
+],
+"kit/DX_Sheet3_LOD2.glb": [
+6076,
+"0c6e2e25557489be9b3fa4d9f4e0d428d6c658a8c166cd6ccf247bf092547ae0"
+],
+"kit/DX_Sheet3_LOD3.glb": [
+3864,
+"8cdfc9b20da5cc2480243a71a597039754f4253932ac3b949f3c624163fe0523"
+],
+"kit/DX_Shell_LOD0.glb": [
+2132,
+"6fd3e31c0fda7af77fabebf25aea1922aa1e4013cbbb791bd827838c2742d850"
+],
+"kit/DX_Shell_LOD1.glb": [
+2132,
+"354f030942437eb720342a230ef04a8c94714254604c2c58ddac0a30c87a8ed2"
+],
+"kit/DX_Shell_LOD2.glb": [
+2132,
+"198d699c1e0a4003412da63392eedaaad2e25e1d6864c7345d3eda567842d963"
+],
+"kit/DX_Shell_LOD3.glb": [
+2132,
+"1d4e14d06c1842e9877217b94ed023edd8b2b5c974c8d9824e281a8001ff79c9"
+],
+"kit/DX_ShopOpen0_LOD0.glb": [
+242356,
+"fbc88a4be221d85c6a4e39b0418e7833088548db46258ecb048b8f21ed1b72e2"
+],
+"kit/DX_ShopOpen0_LOD1.glb": [
+143860,
+"2aad59e7fc9daf64aef8b39ea650542da2c562b2e1b4e41a64a0e549b4dcaf99"
+],
+"kit/DX_ShopOpen0_LOD2.glb": [
+41328,
+"1c91c656d1c27c1ce318a2e023a7dd7f462496690dca44dd7369ceb1ee0af388"
+],
+"kit/DX_ShopOpen0_LOD3.glb": [
+41200,
+"a47eb9a2ff98dea5d42b989d928d38b7f89b96649233f06f5d8c6ee25223a22d"
+],
+"kit/DX_ShopOpen1_LOD0.glb": [
+240292,
+"9b8bb66686af7bec7daca7fb318713a08c752a6c28185d184b7b4d153852cf34"
+],
+"kit/DX_ShopOpen1_LOD1.glb": [
+142680,
+"3af9c6748f22304db28d55d21cc5f06c564d09cbc46d0228c01bed6379beb64c"
+],
+"kit/DX_ShopOpen1_LOD2.glb": [
+41212,
+"dd38964737b5f45dc912eabb9ed1be287e76a867fe2c30963b4fbc6dd902a7ef"
+],
+"kit/DX_ShopOpen1_LOD3.glb": [
+41212,
+"f0e6c76b7cf95a22cd0950d44acfe91f4ed5bbf902478df6b614b7834e8f99e5"
+],
+"kit/DX_ShopOpen2_LOD0.glb": [
+233072,
+"d5a8258386a8beeaaf3c097f08343e2889e380a7aed15a2a7c5db500576222ac"
+],
+"kit/DX_ShopOpen2_LOD1.glb": [
+137912,
+"473039886f18df8d4fa69c8f56b962410ba1af927a9c8b015f1c0681b3af1418"
+],
+"kit/DX_ShopOpen2_LOD2.glb": [
+40328,
+"6dc078d380320435fe62148ff89c1d12226f2de13ea373757435079ae9be4f0f"
+],
+"kit/DX_ShopOpen2_LOD3.glb": [
+39824,
+"291954697a5e741ad0620f26b0a69a495a99c86c4e19779a8c272d9933903683"
+],
+"kit/DX_ShopOpen3_LOD0.glb": [
+236164,
+"d36f07801a75e9ba07e79acd7b6d4ad557e671afe689988d3522ed21b3fe9e7a"
+],
+"kit/DX_ShopOpen3_LOD1.glb": [
+140512,
+"7b08880c43d425daa902378154ca6aa0933a4028d6ad19818479071ee3f7c9f0"
+],
+"kit/DX_ShopOpen3_LOD2.glb": [
+40708,
+"50bd0af3bbdd2be4fb75c5511ec5eb9555c97684813a9ad7903d10e6325a7e6c"
+],
+"kit/DX_ShopOpen3_LOD3.glb": [
+40444,
+"f259e9a552cb730c6b7dc70d492b474f6f11d4383e9fa557789e64b9d07c498e"
+],
+"kit/DX_Shutter3_LOD0.glb": [
+29380,
+"c59bf5100ff75e57f40fbf6698eec86fd52a9c73c9e44c979e5b929ba33da99d"
+],
+"kit/DX_Shutter3_LOD1.glb": [
+17348,
+"f2182b98a1049bc7481169bc12c3205e5bed269df30bae349491a605b71225d2"
+],
+"kit/DX_Shutter3_LOD2.glb": [
+10528,
+"38e5eeb99d7c9332fcc6490441e290bd6c83fdd1b725713c67c3a1b53eb7ccf7"
+],
+"kit/DX_Shutter3_LOD3.glb": [
+6972,
+"cfe32e864e1411d2cd906f7442d763775601c35151d1ca92181cfc5266475c8e"
+],
+"kit/DX_StallFrame_LOD0.glb": [
+184532,
+"6fbe604af04013b4f059f208896d55b5f1f82c119fa15a58857c980490242d41"
+],
+"kit/DX_StallFrame_LOD1.glb": [
+93812,
+"7a2ec27352180f0f237dd67529177024c170f393a8b114898adde4b0b400027d"
+],
+"kit/DX_StallFrame_LOD2.glb": [
+38504,
+"85a9af2fd5f49ca78ce64365fcae695c2f6b3e1504210e616fee38929137c41c"
+],
+"kit/DX_StallFrame_LOD3.glb": [
+14276,
+"943e5c5d8d0850f1cc86b52dcc6b4dd98398d75e226e3fcc55cf39614c0fcffb"
+],
+"kit/DX_Steam_LOD0.glb": [
+1868,
+"ea7388ff41cadf4abba8cd75985aa7fa7cb1673ac2faaf9eef994588fd613721"
+],
+"kit/DX_Steam_LOD1.glb": [
+1868,
+"1bae780c7753feb0529c98013745118b786da72ac5866e5b72a5b7b5a06d6f9e"
+],
+"kit/DX_Steam_LOD2.glb": [
+1868,
+"a78f5289da89239f48eb9ecc150b39680239c4632cb07f4992934b98154c4255"
+],
+"kit/DX_Steam_LOD3.glb": [
+1868,
+"df56ef07a6d765efa14449ce6ccbc977be9e3eb2a499480323f47e83a50a3331"
+],
+"kit/DX_StreetLamp_LOD0.glb": [
+13148,
+"868be76fcb0f9c6eede59814813ade14054561e9cc2410387d125e081c3ee272"
+],
+"kit/DX_StreetLamp_LOD1.glb": [
+8712,
+"14eb3c94736ca5dfe41cf1cf43ff1ae8fb7b369da24d1b28e2d93f4a63de4305"
+],
+"kit/DX_StreetLamp_LOD2.glb": [
+5976,
+"a27a5b8b3c077b271bf6e4e24028736120d4aeae8eabeaac5cb3cae4c3695f33"
+],
+"kit/DX_StreetLamp_LOD3.glb": [
+4056,
+"c964d523f89862c93590e9d66b73b3dc5f02d9b784a73650442f8d4a0d9f8289"
+],
+"kit/DX_StringBulb_LOD0.glb": [
+6512,
+"9a614bc403ce673ed9c5532b966568a002f654e99ee316b34d9969d977605199"
+],
+"kit/DX_StringBulb_LOD1.glb": [
+4660,
+"a41a4e492713923a398e076d9215842fb3c63a1ca6ce1ea32344cb2d664d421e"
+],
+"kit/DX_StringBulb_LOD2.glb": [
+3412,
+"7894a2c793ee14ad06ee65d5ab94ae49f335499e9d953046d9535ad5f65ec004"
+],
+"kit/DX_StringBulb_LOD3.glb": [
+2796,
+"5d0760e3afbb7cf0f2a07f16ce4f71a965d20f91fadc778e9144146174cf9a47"
+],
+"kit/DX_Strip_LOD0.glb": [
+2320,
+"c1f19433bb973a3dfdf316a7eb2ebaa7688ad9a3a8ee4d9bed62cdd7b637a56c"
+],
+"kit/DX_Strip_LOD1.glb": [
+2320,
+"5f342dfe678a15e79b5f496641064c4094870af32c14c3ac2ddb023cf9b61610"
+],
+"kit/DX_Strip_LOD2.glb": [
+2320,
+"2a21d1c1808228307c8c09fedc3e6107a587b5b896e2f74cd4740df27b9c81e3"
+],
+"kit/DX_Strip_LOD3.glb": [
+2320,
+"5b19430af75181e31e2cf1951f2083f27f33627c09b0baaf12f55335bf9df239"
+],
+"kit/DX_Tarp0_LOD0.glb": [
+524968,
+"509f1120e3c9a37ea56a3b5672773f030d61cabdbd1348dcdf2649d3bf210460"
+],
+"kit/DX_Tarp0_LOD1.glb": [
+242980,
+"61b43cb269214ce82358cf34c49f56f63239508a21a2675940b6271e990e4b88"
+],
+"kit/DX_Tarp0_LOD2.glb": [
+101392,
+"33561212978f7f0cddd5c1d3187818c13739b32d89ee7cc7802b775fc13c042d"
+],
+"kit/DX_Tarp0_LOD3.glb": [
+26964,
+"9edcc6f5c559f1deaaa85afa5ef8cd670660ba6a97ecde0390d9bf4857865ace"
+],
+"kit/DX_Tarp1_LOD0.glb": [
+526820,
+"c9a941331b62b38a9f7fb48aab910d2636d9b771c4e739530dfa177a4aceffcc"
+],
+"kit/DX_Tarp1_LOD1.glb": [
+244036,
+"27e29be74305caffd0389d17b0216f0ee57666bdb2f077155541bfb04bcd0239"
+],
+"kit/DX_Tarp1_LOD2.glb": [
+101740,
+"93a427cdf49695a33ac2618d9475738ebe1b611c84192e25fb4b4f2ddc2c767b"
+],
+"kit/DX_Tarp1_LOD3.glb": [
+26764,
+"b18f2672ff258af05f500e1765bd7353cba67ece90f2f407394e3562cc3ddd62"
+],
+"kit/DX_Tarp2_LOD0.glb": [
+529528,
+"68a5f6f0430840acb79013a989ed0f8a8698d2888888039fa143e5c934c92a0b"
+],
+"kit/DX_Tarp2_LOD1.glb": [
+245484,
+"c4ad0e8fb7399a39605b64f7be8ed4942ac8ed30c5291151130915c6d7d8a53b"
+],
+"kit/DX_Tarp2_LOD2.glb": [
+102428,
+"3473dd8bb1f6121a469eddee7677e33c26403a64967ba723e621020cc47e12ed"
+],
+"kit/DX_Tarp2_LOD3.glb": [
+26672,
+"93944c1442db9103ad33e0c3228456097387198bfd4079336b524a2aa8707443"
+],
+"kit/DX_Tarp3_LOD0.glb": [
+527204,
+"cf40a4fe686fe5bc159e1f8e3ec2eb38828954eaf6faa114f834ce9395bd725b"
+],
+"kit/DX_Tarp3_LOD1.glb": [
+243896,
+"bc88a66e3153cea69b8c73e9ebf21920a6ea34b97debd28003778ca030a61f24"
+],
+"kit/DX_Tarp3_LOD2.glb": [
+101488,
+"d5da5a6360c361b5d0e89329b8e99937422dd4b366ae64588943544a0bf29eff"
+],
+"kit/DX_Tarp3_LOD3.glb": [
+26408,
+"dd134ca2a0319689fb7db6ae9b51cdad18f5dbd7b97a2c2f06e2f2c8e9808eeb"
+],
+"kit/DX_Tarp4_LOD0.glb": [
+528336,
+"786244aae86091d216359d4abef1a4f992cd0366b005d31e7875e238be800d9a"
+],
+"kit/DX_Tarp4_LOD1.glb": [
+244668,
+"b701c66e9199143860a837c4170a92ce9ad402652c4773d09d2c536cb0b9a331"
+],
+"kit/DX_Tarp4_LOD2.glb": [
+102032,
+"89c31ab87095be0e869979d935d4adbb9d5d7db2d3d4acc8f87f707f3a46b414"
+],
+"kit/DX_Tarp4_LOD3.glb": [
+27048,
+"9890f7e63a63163211f933a031cb3ae647491b7d427b0820b8bcd7a99bca3602"
+],
+"kit/DX_Tower0_LOD0.glb": [
+15289920,
+"c7662858fc77ef15d8f9004926d47edbb68a93d5100c5cac0cb3102d4da34ac7"
+],
+"kit/DX_Tower0_LOD1.glb": [
+6867256,
+"dcb611361e7549790f5b2d86ee93352c4efea5a415e0c232dae56f4b737b16f8"
+],
+"kit/DX_Tower0_LOD2.glb": [
+2352644,
+"af1349312000dfba1383d0887c45a2d7f4f1c1ba8aeeeac300420d346507de51"
+],
+"kit/DX_Tower0_LOD3.glb": [
+744212,
+"3ed5b9ea231490120803dc9f153da903157ec6ab80128ebde7712b65946c36f5"
+],
+"kit/DX_Tower1_LOD0.glb": [
+13100616,
+"78773df62698c9e1e169001844107e9562458e0a908e8e12c1f4531af97fa8ca"
+],
+"kit/DX_Tower1_LOD1.glb": [
+5820208,
+"38b8ea2bead48b4472fc2ee1e0a8ceb4298c34928aeedf587414b4f848e19d1f"
+],
+"kit/DX_Tower1_LOD2.glb": [
+1985560,
+"f04849a48f9f4e7e73282081f9928a1f0a23d2f1ad6d3fe2dfbc00c2838fe853"
+],
+"kit/DX_Tower1_LOD3.glb": [
+424596,
+"d020dd8abe4244122627778ec225f9a9689ff1f4899b96c1eae59d9056c19304"
+],
+"kit/DX_Tower2_LOD0.glb": [
+15038452,
+"8a7b9bc55cf9f87e98e730476490f02bb76ec42db0112947abf6af242cb9668c"
+],
+"kit/DX_Tower2_LOD1.glb": [
+6698672,
+"526a56f20cb0878c2d91eef2d723130c828a3befe51a5a1256c72c003be210fe"
+],
+"kit/DX_Tower2_LOD2.glb": [
+2239132,
+"7ac629710b480910ee141817805567c250d5feb617761c0c48c12e5eb04d229f"
+],
+"kit/DX_Tower2_LOD3.glb": [
+856156,
+"6ae8b4ebd0e7283c9c1de8d11d221c22672039485a58712a6fbc3ac68e13bbb1"
+],
+"kit/DX_Tower3_LOD0.glb": [
+13952804,
+"82c32dafbc88cdfbda99d02cea493526d95280b3cb2cc78c3938341796fb1312"
+],
+"kit/DX_Tower3_LOD1.glb": [
+6332384,
+"325ea0fa4f52ab85b18e6b479d8025012e420bbb66bab1ad68c87c7e8a6b6a6b"
+],
+"kit/DX_Tower3_LOD2.glb": [
+2119536,
+"8b1fba64762610ed9a80ed2fb2a555598d9b11d0b10731f960bc46f344e52010"
+],
+"kit/DX_Tower3_LOD3.glb": [
+393832,
+"8528dbb08287b4312333d2bedb5cfe136df7a09fd30d8718d8c57eb6282b86c0"
+],
+"kit/DX_TrunkLamps0_LOD0.glb": [
+222664,
+"a63c74a368858595c575f35372ccebd47b553345831e7220f09a1e20f105681b"
+],
+"kit/DX_TrunkLamps0_LOD1.glb": [
+133080,
+"c3b0b184f5dc4f0b20225f9b3be7a4c17a1c517ca2689b3133b63ef738c90dd2"
+],
+"kit/DX_TrunkLamps0_LOD2.glb": [
+39056,
+"1039b99970139a0a5b617cb58321b0927bf6e62acac219a4aff15a51d26db247"
+],
+"kit/DX_TrunkLamps0_LOD3.glb": [
+17708,
+"ab68c4fefafa5670f6585b65aff8b54d511ff9c449b2aeb4a3d433dad6f9db3e"
+],
+"kit/DX_TrunkLamps1_LOD0.glb": [
+222672,
+"36c3b58e4792ca501b723266bc10f105a51213fd3e92e9cd8b711853f6d97682"
+],
+"kit/DX_TrunkLamps1_LOD1.glb": [
+132124,
+"58014f7e41ce500fa55ea32057d7b9bf445d076e8d1dc4a64f57e97280e847bf"
+],
+"kit/DX_TrunkLamps1_LOD2.glb": [
+39056,
+"ef958d515af7b66f17e1b26c8e98b6331bb85a04d13a4f7b87ececcbdb04b1d2"
+],
+"kit/DX_TrunkLamps1_LOD3.glb": [
+16440,
+"1f66762c638a45d29760bc16f76745a5096d45f0d00566fe6d6da5568eaef68a"
+],
+"kit/DX_UtilityPole_LOD0.glb": [
+19988,
+"b8c5427e91bc7d9474965761ca86f49d9420860cb91e342b15f9bb237a9cdf6d"
+],
+"kit/DX_UtilityPole_LOD1.glb": [
+13196,
+"b7fb27eba0c7d56513aade6b6f06f0ccbedb8bd39ad7574b6e2abbff94057e27"
+],
+"kit/DX_UtilityPole_LOD2.glb": [
+8492,
+"226d8f21a27e8321b1d6bb411b3a8d7ad15c23f05ead22bc50bb9d2558f3ac10"
+],
+"kit/DX_UtilityPole_LOD3.glb": [
+4544,
+"3a0844ed8b999aa82f37ca86dd32d2c676f596d1f40629de14cf8825c6f714c9"
+],
+"kit/DX_VentSteam_LOD0.glb": [
+1872,
+"4748dafbc020ba79e74dcf798b04804bdc9e7587359a9259e596851d48088497"
+],
+"kit/DX_VentSteam_LOD1.glb": [
+1872,
+"ce1c72376eddb2230051a5b9279da5a10aade6b2b731ae81bda56e583da4f6d7"
+],
+"kit/DX_VentSteam_LOD2.glb": [
+1872,
+"f701deacc1e879455c6796ef7a69b8b59fdc08cbf8ca511e8d72c1a2b3b9f7b1"
+],
+"kit/DX_VentSteam_LOD3.glb": [
+1872,
+"775272c7a6e29dc8189d248dabfc0bfa195c75973932f040e09747c0174cf302"
+],
+"kit/DX_Vine0_LOD0.glb": [
+162176,
+"ce940a4bd3cf79fd8ccd90b398f3dbea0dfb06e643900ec3346b3e15ba5a7657"
+],
+"kit/DX_Vine0_LOD1.glb": [
+119016,
+"fb676decd6f33f2e53dc3c0c3200778bce0ea93aaa9189939dfc0cd4171bfe99"
+],
+"kit/DX_Vine0_LOD2.glb": [
+50624,
+"f98ea197db21fd065719f5449ec6783dfd26caf675cc69a90dcf983a12c2401e"
+],
+"kit/DX_Vine0_LOD3.glb": [
+18384,
+"517524098c2570e51c60f4f2f330fc4af30927137045c350004f3a7b4517381f"
+],
+"kit/DX_Vine1_LOD0.glb": [
+194652,
+"9ec4aaefa2354d83bf5cded5d7cb66deb62ee0f387cc09d167799d1e2f31e6ac"
+],
+"kit/DX_Vine1_LOD1.glb": [
+142904,
+"072146e8f53189dc62d897bf29ab990823ede345e342c73cbfd5adc13239a764"
+],
+"kit/DX_Vine1_LOD2.glb": [
+60400,
+"8c5c1571afa288d901e9573b1f6f2a8ef7234902653796c2c41664fb5d3636cc"
+],
+"kit/DX_Vine1_LOD3.glb": [
+21876,
+"ca88288acb5a8454f121ea0f4239ad9a29bdf800f9fd54634df0eb42d09bcb99"
+],
+"kit/DX_Vine2_LOD0.glb": [
+178020,
+"81810327cf0e0889b525060d32781c24a8e48f83cfb2c82ab1e634f64ff4e409"
+],
+"kit/DX_Vine2_LOD1.glb": [
+130824,
+"fb57c825c3d9f0c71507e9347a879114d3d1005cf3ec56ad188f39a69788e873"
+],
+"kit/DX_Vine2_LOD2.glb": [
+55208,
+"e87e180e271d28aa5eeee60a9f74ac86c59091cc75996e4253988f705e63b080"
+],
+"kit/DX_Vine2_LOD3.glb": [
+20148,
+"52e14414a39d4b4339fce4c9d04cbb0e6a6663c949173da82f690a141bbc439f"
+],
+"kit/DX_Vine3_LOD0.glb": [
+171944,
+"aec62323c7fb0b5d613a3bdbf76a0202a9fd10e568c5547de02d8697ba6659aa"
+],
+"kit/DX_Vine3_LOD1.glb": [
+126252,
+"4f031ba43a738f2b96ac807342abea2c463845d26c00cd023d288218c6d81ee2"
+],
+"kit/DX_Vine3_LOD2.glb": [
+53748,
+"6025fac72aad18565ef505e4d02afad7e85cba62e42b6b4d97db1d5986e766af"
+],
+"kit/DX_Vine3_LOD3.glb": [
+19796,
+"239f214dc2733423cbd395a34c9e20c6b3cca9c7c75a68519f550206ce61d967"
+],
+"kit/DX_Wall3_LOD0.glb": [
+4188,
+"19d72ab18c9216c0e1ab8ff8f32c46b7c1527ab5182f764a37e29a028458ab63"
+],
+"kit/DX_Wall3_LOD1.glb": [
+4188,
+"0dc1569e3e2c73739d83b156f122192f9095789c40e87791dd6dafdb38073cdd"
+],
+"kit/DX_Wall3_LOD2.glb": [
+4188,
+"86fb4c6617e951eab02baa4f0cec0ed9504157808fe9196800e22ed3adca830b"
+],
+"kit/DX_Wall3_LOD3.glb": [
+4188,
+"d35e2bd77b640b8f12cefcbd45330985af2c0ea80733a27bae2677f28bd69aab"
+],
+"kit/DX_WindowA3_LOD0.glb": [
+17136,
+"569c5ebef79a0305179e5544c7b1c5211dea4dadb35576bf3333cac9d61d1b26"
+],
+"kit/DX_WindowA3_LOD1.glb": [
+11308,
+"5f6cbc71aa85dfdd7ea8cc9fec75a407408073a3294fb97f84ce58e8c6c2acf5"
+],
+"kit/DX_WindowA3_LOD2.glb": [
+9832,
+"7543fe950ef1203d99072c500d34200aa13b307579c7742dcc9135eb7239aa46"
+],
+"kit/DX_WindowA3_LOD3.glb": [
+9832,
+"9f0ef04e79ba104a93def2a2dc4dae87818ab0a9883d6d9a0d5ac4f9fb97d862"
+],
+"kit/DX_WindowB3_LOD0.glb": [
+44576,
+"d96d53e5eaaf3aa33f131b39000e11604a8d40b43be31e4c28466828b9d89a46"
+],
+"kit/DX_WindowB3_LOD1.glb": [
+26592,
+"de0d80462cc717ebee869db93fc8bf8d48d3196300ee9bbd17cc737898f24666"
+],
+"kit/DX_WindowB3_LOD2.glb": [
+18152,
+"df947cff299479fe1e7a58bc728d9f3f96b4d32a87b6455c6725295e198d60ca"
+],
+"kit/DX_WindowB3_LOD3.glb": [
+18152,
+"b02a8cd189c4643a8b09420534206a280e1979f3570bae536afc5f173f61aeb7"
+],
+"kit/DX_WindowS_LOD0.glb": [
+10892,
+"a7ff4ec5ca9ff2dd9c742464699f98cc98108d86f923a30caad358f87c8b3cb5"
+],
+"kit/DX_WindowS_LOD1.glb": [
+7556,
+"b1d8d43569f8c09929e128ca93f96155916fc8634bcdaf2ab1a681a4b34f34c7"
+],
+"kit/DX_WindowS_LOD2.glb": [
+5980,
+"e694e63648b81bdb69d437d58b01359c6f13dff7f9a132d313eb5e7353e0b0bf"
+],
+"kit/DX_WindowS_LOD3.glb": [
+5980,
+"0c3fba095d20c98208d184e627110a37ac442c7f2dcb451c27dfdd57413be28e"
+],
+"kit/DX_WokRange_LOD0.glb": [
+2175000,
+"14f5f22bb2ba6980b6d219fb6f6381b98127412559cab9c13f6d8f643eae5fbe"
+],
+"kit/DX_WokRange_LOD1.glb": [
+936308,
+"7313c90423b76f3928a4a6226bed80f81728dc7ba0d5f78bd8aa0388f92cfa23"
+],
+"kit/DX_WokRange_LOD2.glb": [
+308220,
+"1a45ae70946d1ae9bdf33cd2cf4395285d1fdccfa624f04fe68e042d538adc15"
+],
+"kit/DX_WokRange_LOD3.glb": [
+62776,
+"3d1f883cf704fa242a8a6dae1bf2db3f1610242d9676dc106ba000df36c05f27"
+],
+"kit/HW_AbutmentWall_LOD0.glb": [
+2144,
+"252e3edd4cf96bbf01db39d82a756effdf00a3cc3e0282132392fc4d8d216331"
+],
+"kit/HW_AbutmentWall_LOD1.glb": [
+2144,
+"07197b9baa5d24ab226e0feb3276ab6960c9ade6cedc4db3cad09ef981efda3f"
+],
+"kit/HW_AbutmentWall_LOD2.glb": [
+2144,
+"6eaba400465b14cde3c0f629939dca64085d1adb17b87bdf307a9a48e7229b24"
+],
+"kit/HW_AbutmentWall_LOD3.glb": [
+2144,
+"d3222e602e684ab46a1ffaa369a47ae69a4367734f9a79d0aae1c335cc2ddd71"
+],
+"kit/HW_GoreAttenuator_LOD0.glb": [
+2152,
+"96cbd3c5856c47021132e829aed077d4393a4a441cdd4499b0abf655d3db5698"
+],
+"kit/HW_GoreAttenuator_LOD1.glb": [
+2152,
+"9f377e9e404dea6130268f2f052105867de0c10689309e885ad2d9d6d4f3a2f4"
+],
+"kit/HW_GoreAttenuator_LOD2.glb": [
+2152,
+"1ef0d6f3740d955831375ad9d21f9b2c9dc2461b293b252393665390d52a1f15"
+],
+"kit/HW_GoreAttenuator_LOD3.glb": [
+2152,
+"75b863c874d674ccb37c779c4187d021592fac1a2ca93079b6cc3a109e43cc5d"
+],
+"kit/HW_HammerheadCap_LOD0.glb": [
+2148,
+"d3656bc5dfc10cd6879a73d1007429dfe153152f9532eb00160043405ce265a8"
+],
+"kit/HW_HammerheadCap_LOD1.glb": [
+2148,
+"575e6f328d5756e267ac5c925175c3474607474f76e64d6467534471b0f65c5a"
+],
+"kit/HW_HammerheadCap_LOD2.glb": [
+2148,
+"d4dd78848572380a178fa26fba5fd10b85456d0c17f2060027a8b137ba141151"
+],
+"kit/HW_HammerheadCap_LOD3.glb": [
+2148,
+"ecade70e0b6a861d7d3575d721125ad05546ef97c2274dc0defac8d47a2696fb"
+],
+"kit/HW_NoiseWallPanel_LOD0.glb": [
+8336,
+"d1c389b3f9a499862e3a69480c74c21ae8c04602fd50cb3a8e13d30c134677f5"
+],
+"kit/HW_NoiseWallPanel_LOD1.glb": [
+8336,
+"ed59d331a49d2c0eb72c8d89d4a70728da45d2ae440e412bc73aa4ccf2148c32"
+],
+"kit/HW_NoiseWallPanel_LOD2.glb": [
+8336,
+"61e0e558f0536ac62e2435b9fee51dff7bf42dd39f320bd3fba6b6566f4bf1e0"
+],
+"kit/HW_NoiseWallPanel_LOD3.glb": [
+8336,
+"ff610ae37a5b01a3cbf5bb931ebdacc29786f2ef2a4b5b5ef075932e433620c6"
+],
+"kit/HW_PortalStraddle_LOD0.glb": [
+2148,
+"f8675d74fb91380d2fadec0c7876c3421feff7dedc7bd904f53a5042b6e4f197"
+],
+"kit/HW_PortalStraddle_LOD1.glb": [
+2148,
+"449ea78bebf5e476a7cb766a0b135802f8f5bb3d093aa17d4954d3baeef3ed23"
+],
+"kit/HW_PortalStraddle_LOD2.glb": [
+2148,
+"f52d2e0f2479d23148657c3bd745b99ef8f6c8d47000370236206a1f98d28da1"
+],
+"kit/HW_PortalStraddle_LOD3.glb": [
+2148,
+"aeb2a41b1f77e4ef6734b9db21187129068d74acd031cc0e101b312fcb8b508c"
+],
+"kit/TR_Car_LOD0.glb": [
+20080,
+"36d6d9c4df78d8737538cbe910b6e5e406613590d0c2c84217df0917d3008871"
+],
+"kit/TR_Car_LOD1.glb": [
+13072,
+"77a93b052fbd8e8dc166396fc4cab1fff5d7e138ebf3ff6bb3bef688a500e2d5"
+],
+"kit/TR_Car_LOD2.glb": [
+9020,
+"e35801d20964242892343dc81e8ca4246896a17183547a790dea8d5d072ce9ee"
+],
+"kit/TR_Car_LOD3.glb": [
+5636,
+"a8c67278e416c5eccdeac8b190cb823627cf2bd19d4819d7a129ebb414ae17c0"
+],
+"borrowed/borrowed.json": [
+189865,
+"c9a4173f94967f44891535dad57b6015756604078ca092b0605a3d5577a9581c"
+],
+"borrowed/Barrel_01_LOD0.glb": [
+77732,
+"43ae226d2b8396ba90c9da21119b238d9cfc0795be997ded4974ae65355b38ae"
+],
+"borrowed/Barrel_01_LOD1.glb": [
+46716,
+"ecbc637657857675d6910452ab779efc5d45c4babae63e33d5c762c74c0891b4"
+],
+"borrowed/Barrel_01_LOD2.glb": [
+22304,
+"37837c242bdad848105467c1d355a1bedce9e180e16b3aa0875479b7d85bb6b7"
+],
+"borrowed/Barrel_01_LOD3.glb": [
+9680,
+"1cd74406f32e886e06d042f8b5d47e7768f460bfc995d26a6449b2d84e731205"
+],
+"borrowed/CT_X_Deck_LOD0.glb": [
+6896996,
+"334d5d1a72d12bf6d04d543b27b5e6892260346da065d2c44ff7295d48d1a463"
+],
+"borrowed/CT_X_Deck_LOD1.glb": [
+3024996,
+"482feeb37f8ba4536a6f3bcce4267d3d8630fc3b6d00ad9ef51137a9fe52cfa8"
+],
+"borrowed/CT_X_Deck_LOD2.glb": [
+875824,
+"e519ff7bd9b1f9686bdd3b6918984406f6b25acc3502160bacb901b216aefedb"
+],
+"borrowed/CT_X_Deck_LOD3.glb": [
+511360,
+"cc435444b76ab00d2064a3dbe8ea06b5398fe76788e890f3fcae96ca802b428e"
+],
+"borrowed/CT_X_Gantry_LOD0.glb": [
+4730640,
+"9ad6ded8c6f6058d7cd6d29231f9424b2f5e42e36ab48809859722561560dcf6"
+],
+"borrowed/CT_X_Gantry_LOD1.glb": [
+2055828,
+"7643ce73a029f58a7dd097950d4c8800ed1cb15388f2bd22c0eaf41cc178a671"
+],
+"borrowed/CT_X_Gantry_LOD2.glb": [
+813752,
+"24fd4a849ddbda062cc1a24c294f0f517c19775c83da199571832e0bf1d93140"
+],
+"borrowed/CT_X_Gantry_LOD3.glb": [
+323060,
+"0559c85579f44a7419b74b04f41b27dfbf581b44c93ad8babe8bc342f8a408ae"
+],
+"borrowed/CT_X_Joint_LOD0.glb": [
+6029796,
+"bec5918d239a048b0b58c80cdf7e5a831958f939efa9479228ce3f12f872814d"
+],
+"borrowed/CT_X_Joint_LOD1.glb": [
+2664160,
+"505f0adadd19cd449d6e88d5d6bdc6576afd49e645dd683200a91fc829964c7d"
+],
+"borrowed/CT_X_Joint_LOD2.glb": [
+828316,
+"1e701639c15fd8af7fb1d9974a24bbac5f430cb3d34d61198a6a035d800b7ce9"
+],
+"borrowed/CT_X_Joint_LOD3.glb": [
+661872,
+"0f0f2d668b7ce25bd54addff38e9158897fa515d89d63b1a7505463cdbf33b01"
+],
+"borrowed/CT_X_Pier_LOD0.glb": [
+3922656,
+"8a05640fab74048400c3369eb866ad64f6c6bbdac11df06159f93559a977a154"
+],
+"borrowed/CT_X_Pier_LOD1.glb": [
+1818608,
+"e49d0e1ac7a684ae8f1c7243d00ce28426364026fffd2a11cda56b48c3991441"
+],
+"borrowed/CT_X_Pier_LOD2.glb": [
+728364,
+"6d43bcf0a47b48645d7d07e12e30998630ecbb7f0fbb9dbdf3a6409bb275c146"
+],
+"borrowed/CT_X_Pier_LOD3.glb": [
+246324,
+"9b085f3c015a743df33a6f30f2a5377ef300ebb81926f668bc3e5c858f7042f7"
+],
+"borrowed/CT_X_Ramp_LOD0.glb": [
+6321388,
+"378eb662e4463191dc0e28e67098ff6809491f5593cb5fd1b5362c5e9d3f0ffd"
+],
+"borrowed/CT_X_Ramp_LOD1.glb": [
+2766636,
+"94c7ab37796246e60ce54c4a80ee84710b303894c9265af6da8b2071ac58ed6b"
+],
+"borrowed/CT_X_Ramp_LOD2.glb": [
+874332,
+"62b87e3256353d2177720c3e6ddbd7c4889ddd86fc8d4807368fa997ddbab61e"
+],
+"borrowed/CT_X_Ramp_LOD3.glb": [
+360140,
+"86612825af1a0b2f5338c8717f8b85807a606abafcabc44eb5367fba5bcf26fb"
+],
+"borrowed/DX_Heap_bananas_LOD0.glb": [
+91016,
+"54e8d10606a40923e11ce7bf57c4703d0a398273c8f642ce4d629b24355cf4b2"
+],
+"borrowed/DX_Heap_bananas_LOD1.glb": [
+44560,
+"4781a16fe82002a696c82a8a5f13f47bf0b3719f662a572e981b6c5b2f65c09b"
+],
+"borrowed/DX_Heap_bananas_LOD2.glb": [
+21460,
+"cc62c4622744508c868bd1dbed9ef501cf2205db51856dfafc406a15b57b78dc"
+],
+"borrowed/DX_Heap_bananas_LOD3.glb": [
+10192,
+"9e2b195735d529fc9814601a7916c6057c068eb4ba245bd2eba673b34ed414ff"
+],
+"borrowed/DX_Heap_food_apple_01_LOD0.glb": [
+885148,
+"b3b35eca0d507ac726813fda24b002c8e79cccbe8c332176b7b3ed833c592aaa"
+],
+"borrowed/DX_Heap_food_apple_01_LOD1.glb": [
+420772,
+"c62a66f58e14e7023ba86995bb1bbceef1c548f70a3a7e43fbea62d724af3077"
+],
+"borrowed/DX_Heap_food_apple_01_LOD2.glb": [
+223236,
+"6973bbefc829ce8247a30f67577b30c87daa66202cf7f5fd941127d8623bf02b"
+],
+"borrowed/DX_Heap_food_apple_01_LOD3.glb": [
+211248,
+"1299afaeba97c82ec4fdac37577daffc45cbcab60c9715f8fae465bcc954426f"
+],
+"borrowed/DX_Heap_food_avocado_01_LOD0.glb": [
+301020,
+"775dcabe140b171a21db93088a4869579a3904bb38739516742186dc48b40910"
+],
+"borrowed/DX_Heap_food_avocado_01_LOD1.glb": [
+155852,
+"cb056bc15a582cf1162ff40cbe4a20b16de9bc73064b231aa01d0499953ec2b7"
+],
+"borrowed/DX_Heap_food_avocado_01_LOD2.glb": [
+71940,
+"f25969cf1296447fa244370306a04509f6327267291d790303152be00e12025a"
+],
+"borrowed/DX_Heap_food_avocado_01_LOD3.glb": [
+46920,
+"cab9bff555c9a312b9c9fe11834ff8b44101df05d1050ac2deaed5bf37e20233"
+],
+"borrowed/DX_Heap_food_kiwi_01_LOD0.glb": [
+992476,
+"4cf4d9893d7672ec2c203b4f4c101c4f21314b1fbb4a1271c6f5be4bbac138e5"
+],
+"borrowed/DX_Heap_food_kiwi_01_LOD1.glb": [
+495968,
+"dea6fd1d347732b4965c8b74071db0fd20f87e552d47f0b1ee971b5fc550a9e8"
+],
+"borrowed/DX_Heap_food_kiwi_01_LOD2.glb": [
+228928,
+"aaded0a628247f007c2a4c9a96218206fb40cfdbb89ca76f6c990ff033539482"
+],
+"borrowed/DX_Heap_food_kiwi_01_LOD3.glb": [
+177416,
+"d7868f8549768392628e9df901513425d97c108919e58fd62c3e859ac6e2332b"
+],
+"borrowed/DX_Heap_food_lime_01_LOD0.glb": [
+1553624,
+"a1f8a619798202e12a297dd558d5958757dc499e3bce159ea108446c8f15c1d5"
+],
+"borrowed/DX_Heap_food_lime_01_LOD1.glb": [
+685308,
+"938a8cc7ce1bd59ddaa245df3b2af452b2e4dddc4ba981245a002de37bacd3e9"
+],
+"borrowed/DX_Heap_food_lime_01_LOD2.glb": [
+235748,
+"2a1bf4faa12982a66875c597d87117375630ea025d43fa08629d89ce21eb86e6"
+],
+"borrowed/DX_Heap_food_lime_01_LOD3.glb": [
+233752,
+"1b7f69de24b6ab701ab722fb61533bda7853e70ab90b2e03f263ec76e442ee2e"
+],
+"borrowed/DX_Heap_food_lychee_01_LOD0.glb": [
+4775692,
+"2427b43c3006a2fe8b0cd3ab1c820510cadc8ea7dbee37c8a714acebd1520830"
+],
+"borrowed/DX_Heap_food_lychee_01_LOD1.glb": [
+794180,
+"1260350830ec193d9855faf2e39a38d4007eb006c700550f31bab31c541baeeb"
+],
+"borrowed/DX_Heap_food_lychee_01_LOD2.glb": [
+504408,
+"3820b735c7619e44ed917a8421d4d1d0f74bdff038f5dfa08635f196bf0d054f"
+],
+"borrowed/DX_Heap_food_lychee_01_LOD3.glb": [
+504408,
+"f4adec7279ac58734b12adda7b849d75ee4b647d49caeba7fea384880cad8385"
+],
+"borrowed/DX_Heap_food_pomegranate_01_LOD0.glb": [
+527616,
+"e120b75336639b70d70d30507e8cff59669f346baccb5719e498015855457574"
+],
+"borrowed/DX_Heap_food_pomegranate_01_LOD1.glb": [
+249620,
+"cb370989edd5c72a5951c3495334d208edf72a6922946b6a55707e62a53ebfef"
+],
+"borrowed/DX_Heap_food_pomegranate_01_LOD2.glb": [
+125072,
+"8633b4685f154e422fbc76d927dc1c184e37cc9585b1bfffda444b57c49e85cb"
+],
+"borrowed/DX_Heap_food_pomegranate_01_LOD3.glb": [
+110564,
+"0cb461d02413b1841b3f749d458cda7e904809846395f97902d8d440e145144f"
+],
+"borrowed/DX_Heap_lemon_LOD0.glb": [
+762080,
+"546a247934a1475291c97524048596e8233e7dd759bdc06f832a9682009bd0c9"
+],
+"borrowed/DX_Heap_lemon_LOD1.glb": [
+377548,
+"359db4ae6af3a7b3d01c1dc0b85233446ba5b5855f70930928243ffa5b9b95a4"
+],
+"borrowed/DX_Heap_lemon_LOD2.glb": [
+179304,
+"ba6577511685de22db7d010580eb651bfa9a28e58c65e04e549db5c84658df26"
+],
+"borrowed/DX_Heap_lemon_LOD3.glb": [
+70304,
+"938cd5bb22ba80075c922a49c62d23caa021da710535d5ca5fc8d5e29f2a0e3e"
+],
+"borrowed/DX_Heap_sweet_potato_LOD0.glb": [
+621216,
+"5e3bd424bcd3f8027467b2208dac5fb5cb4090311cd9c799421c4c224712d7c0"
+],
+"borrowed/DX_Heap_sweet_potato_LOD1.glb": [
+307608,
+"0628392c37c9efeb2f4a9b57d0a1c36ba028ddfc6414ea680dad96014b5ab5b2"
+],
+"borrowed/DX_Heap_sweet_potato_LOD2.glb": [
+147812,
+"84fcfd55a51f2315c9368061f1d36a511e1da1a9400addb1819f2c778f713c80"
+],
+"borrowed/DX_Heap_sweet_potato_LOD3.glb": [
+64212,
+"615e51e26e39913957106a8509c0e5de02c901e5d0b3495f8ac1390fe0af4315"
+],
+"borrowed/DX_Heap_yellow_onion_LOD0.glb": [
+1294472,
+"50a71b372354c207c37ffd8141157a5a632c67e4a1d43794d502166607816eef"
+],
+"borrowed/DX_Heap_yellow_onion_LOD1.glb": [
+685628,
+"a338071c47a141b67ad28d3a9fe2d4b5c49bcefa595bcb4c7782614e0bf1d48c"
+],
+"borrowed/DX_Heap_yellow_onion_LOD2.glb": [
+310252,
+"d0c7d9e87f5c850fb4c7efa30b804f87b7344961c3f8a986f83849fae40c2f76"
+],
+"borrowed/DX_Heap_yellow_onion_LOD3.glb": [
+310252,
+"29da4fc66db35035ad1d2e592ac4eb24eebb8eac2cc4dbdb5656bbe01dab4c5f"
+],
+"borrowed/Lantern_01_LOD0.glb": [
+823308,
+"c35cfc388c96d6ab27232fb9cffd00f8f4791e1ac377a25b570dda21ac7d861b"
+],
+"borrowed/Lantern_01_LOD1.glb": [
+466836,
+"7adf775a053b29ba2199daa21e8aebad2710859d4a77fcdd40cad5a345c57e95"
+],
+"borrowed/Lantern_01_LOD2.glb": [
+174468,
+"5a47515ad170a9f2f471bb3868d952610a970159425711790089c895d174fae1"
+],
+"borrowed/Lantern_01_LOD3.glb": [
+57840,
+"426ac9aec795098c24faa8d6e2917eef0a97849025b2c719e3f811a7bca96f3c"
+],
+"borrowed/SR_AC_A_LOD0.glb": [
+2044928,
+"20e2424a8a99bff502f398fb202ccab0752bec4c5677c4688cd6c08b5d524b6d"
+],
+"borrowed/SR_AC_A_LOD1.glb": [
+1019184,
+"43d97f75b0c0ea28009d5e93b56f368c2e70f835e7af60422dcfd6ed123b7783"
+],
+"borrowed/SR_AC_A_LOD2.glb": [
+298444,
+"a415b511b7a5945e52964d92884b3500cf9fbb7e1a016383e51376c33030a2a0"
+],
+"borrowed/SR_AC_A_LOD3.glb": [
+69344,
+"3cd3034a9dc0bc875e16b1a21f16b3235bf5928c41fb3a0e600600954281a179"
+],
+"borrowed/SR_AC_B_LOD0.glb": [
+1678024,
+"91d357eb739189b3fede7c5bf8e55dd4c9bef267b29e5cb903415e33aa17c74a"
+],
+"borrowed/SR_AC_B_LOD1.glb": [
+846960,
+"055c40952426ac0d5a3c1f4534f15d1548883bc1cb93d3dfb1efae707380dae8"
+],
+"borrowed/SR_AC_B_LOD2.glb": [
+350088,
+"1e8daadb2b737d389ebf4802b411ff20a60f173d5a6fccede6c360f5d1c8a233"
+],
+"borrowed/SR_AC_B_LOD3.glb": [
+62128,
+"a86853917e9af03b8f966c2c303f3155b25589ffa171b0514df9c59c256131a2"
+],
+"borrowed/SR_Aerial_LOD0.glb": [
+6280964,
+"91cb08c139413026cd73a2626d28a619870f358cff865000fa3d8a062fa5d1b3"
+],
+"borrowed/SR_Aerial_LOD1.glb": [
+3003920,
+"165f12fd63127ec7b1cb2efe2857aaf6eba46695154bd5002fccd1f6ee152629"
+],
+"borrowed/SR_Aerial_LOD2.glb": [
+753904,
+"8a17950322c56dc3c704e0e6d4f1209be55b83a57776350e7e0a90ab2a92776d"
+],
+"borrowed/SR_Aerial_LOD3.glb": [
+123864,
+"2aede591fb67407fb7fdadcbc2c59a94ff73d71feae8e60d96bdee393af3c045"
+],
+"borrowed/SR_BagPile_LOD0.glb": [
+1431712,
+"e65b3ca72a58f8f772615e78f66d815d5f8322447d9679c5203c4372b3d5b4b6"
+],
+"borrowed/SR_BagPile_LOD1.glb": [
+693416,
+"a4e3d00f8ad2548297bc187677b5ea60d8b499d48bd13c63aa59b2902953d7af"
+],
+"borrowed/SR_BagPile_LOD2.glb": [
+330420,
+"885d015c3f358499e3ef5b7f09081f009370ea2b6dff791985d214b99fa8717e"
+],
+"borrowed/SR_BagPile_LOD3.glb": [
+74652,
+"ce92c39aad60ebee9c2c4a47416040f30c5efb3c55577723622a08c7bb18e8cb"
+],
+"borrowed/SR_Balcony_A_LOD0.glb": [
+6205016,
+"91a706888408defe78eb5574e5aeba1510e6f7ed9fb8a332423d65e7fd813a27"
+],
+"borrowed/SR_Balcony_A_LOD1.glb": [
+2722900,
+"318afa2f5c045b4931ac6d2ba248fede01ca88835ff2aa3d67986883c9a061da"
+],
+"borrowed/SR_Balcony_A_LOD2.glb": [
+754592,
+"2c478fbd29decd1a6cf2f4f23f95f305db824dc407bc54fd7668428a40df665c"
+],
+"borrowed/SR_Balcony_A_LOD3.glb": [
+104888,
+"6eee39084590e5917a4ac3bc55107f70129226c7caee05dd51bc510c273a9f92"
+],
+"borrowed/SR_Balcony_B_LOD0.glb": [
+7644288,
+"e9abbe53adaf6ace7c670c0fece523c20023d9b7013553cd1207cea4e176b1dd"
+],
+"borrowed/SR_Balcony_B_LOD1.glb": [
+3005844,
+"98dac49403795d507261b3fe93180457b887ccc8ef82d6a88dd8c469826e7fcd"
+],
+"borrowed/SR_Balcony_B_LOD2.glb": [
+755180,
+"a19c5b59faf54d8616cc039d5b7131db7414bde1787095c474f2e2ef1ca9f524"
+],
+"borrowed/SR_Balcony_B_LOD3.glb": [
+138500,
+"82fd53eaedc078c4f1b9b16e31190f78f5de75500ba714cc8885d5730c17990a"
+],
+"borrowed/SR_CableDrop_LOD0.glb": [
+1393156,
+"28ee18aad28005cbb1bdf8cfc9430736eaae828117df1497ca568ee2f57cf0a1"
+],
+"borrowed/SR_CableDrop_LOD1.glb": [
+798104,
+"029b4325f08f60a95a98f79eafd4ecde492842c04c6fcd16ba7e4eb8d67e9281"
+],
+"borrowed/SR_CableDrop_LOD2.glb": [
+356148,
+"2c9af36291c8427c1e025c20ffa157962fceeef032c62599aa70f19e94b84bcb"
+],
+"borrowed/SR_CableDrop_LOD3.glb": [
+199476,
+"c37618b0c86d7dfb1feb4d49049ad7fe60ca917daa176a01d0cd83fe23d297fa"
+],
+"borrowed/SR_CableRun_LOD0.glb": [
+1244816,
+"81e27f192ab66538ef61cf49946859e28bd33f9cd68869d5365771ef0b7f749e"
+],
+"borrowed/SR_CableRun_LOD1.glb": [
+417292,
+"0df60cc20d5ff3235efeb95026043e0231cac87d41c4fa8c0e837c188dea9251"
+],
+"borrowed/SR_CableRun_LOD2.glb": [
+204736,
+"99ecc971bd8dd1c00edb91b02d37388390eafd64ab5814b704315894db817991"
+],
+"borrowed/SR_CableRun_LOD3.glb": [
+105576,
+"d56e73db02131765e316c1df09f1f7c7c2b69c7e8876a47b062295d7659d21ea"
+],
+"borrowed/SR_Crates_LOD0.glb": [
+2055888,
+"88da3dd976b36605f1768c02162772777517fd8a651d23950c1d4d031ea8625f"
+],
+"borrowed/SR_Crates_LOD1.glb": [
+1109912,
+"cb58ee99fa3bc21826c05ebc646549ce578b1768cd01bc230467ff3328dbcdcf"
+],
+"borrowed/SR_Crates_LOD2.glb": [
+507532,
+"c63dc55288132ac758221d1155f28ca3b24b80426da5b9603c6ca8186a082618"
+],
+"borrowed/SR_Crates_LOD3.glb": [
+102776,
+"53a21886666f93054600ab0ff796c8bf0bfa483234ba607ee82b8174d8cf18f5"
+],
+"borrowed/SR_Downpipe_LOD0.glb": [
+1286664,
+"ddea85ddb7131008d54cd0c9c1e416fdb8c2f6cd5c19dfc874c373b9ebaf57b3"
+],
+"borrowed/SR_Downpipe_LOD1.glb": [
+596948,
+"7faea1e4b2f1c55362b72884d494f6720c346b555a1c05ae54adaf4934ebd88f"
+],
+"borrowed/SR_Downpipe_LOD2.glb": [
+240840,
+"c4053806b5044d23674afc5b1a554504c0768a684b57f083452427544e891d3b"
+],
+"borrowed/SR_Downpipe_LOD3.glb": [
+196436,
+"d25db935b3b44a451d2c2fbc163bfa32ea8f63e1d40e7a782f1aea7ba00828c6"
+],
+"borrowed/SR_GasCage_LOD0.glb": [
+1313616,
+"2871aa756164599cba7e75328389492f105a6cf27c6d7f5b93609086b2c84f62"
+],
+"borrowed/SR_GasCage_LOD1.glb": [
+742860,
+"71b45500a45782e7931c17a340bd4ab6c20a2e5bbfea125d1eff903925abce98"
+],
+"borrowed/SR_GasCage_LOD2.glb": [
+338752,
+"bba8942f22ef72bea0bca09a74c0daf6756feaba60cd9ec0cabb08c4d12c293f"
+],
+"borrowed/SR_GasCage_LOD3.glb": [
+88284,
+"c8397ddd5242afce62d8bea45d254095ac1b3cff7053c84ff1cb59e87599d879"
+],
+"borrowed/SR_Grille_A_LOD0.glb": [
+2371520,
+"0ae145b33a92b2a5515eeb5b8c13cff1c356ae68d982ca6d9bd98001b14abfa7"
+],
+"borrowed/SR_Grille_A_LOD1.glb": [
+1068020,
+"12410db078805542dcf1fa32d511e8e8b340bc79ecc1c5b4be8f8610d0a15fe2"
+],
+"borrowed/SR_Grille_A_LOD2.glb": [
+427824,
+"749e10a4bd129915f20191cc18119c0a4ccdbe7c0c149670762e348b37b48510"
+],
+"borrowed/SR_Grille_A_LOD3.glb": [
+121520,
+"72da621e6f8675d9b9502b0eb22e15a57b3d15467b09ea4ca4bf04047411538b"
+],
+"borrowed/SR_Grille_B_LOD0.glb": [
+5130040,
+"10d5bdf933a63f27e65a5ca3faaf2bacc17e0f794f4abbed84f2f44ed8c26eb8"
+],
+"borrowed/SR_Grille_B_LOD1.glb": [
+2350852,
+"63e0f165c557386b21c6dab568aa402f061ac52086b0668a53ce9d5bddb58577"
+],
+"borrowed/SR_Grille_B_LOD2.glb": [
+752728,
+"a5149e93ecd93c5ca79f6dc03d52558f07361097d9527ad2719bf07b45837845"
+],
+"borrowed/SR_Grille_B_LOD3.glb": [
+117004,
+"35fcd4095c1475d6122aaea66b9e0dc43c4ad185fbb72a656843a1ca127a248e"
+],
+"borrowed/SR_MeterBank_LOD0.glb": [
+2766608,
+"fb340b08f5884b94e03adfb1e9bb7765fc59809b8b560e31667bdb5b58bd8c0b"
+],
+"borrowed/SR_MeterBank_LOD1.glb": [
+1241356,
+"0d2c6d3f969599210c75780ea4f8c29bdf780ddc7828a2d78366e5ab787f8ea9"
+],
+"borrowed/SR_MeterBank_LOD2.glb": [
+351632,
+"e29b2c3c7129dbf92bf81aa779158814e980aaec59f6c18dfacc158cece58d83"
+],
+"borrowed/SR_MeterBank_LOD3.glb": [
+153132,
+"2921c2bd83c59d2331a2622b864567e98552efeb2efd578c507e6a7736bef3f4"
+],
+"borrowed/SR_PipeRun_LOD0.glb": [
+545620,
+"4fed153dd604410d3782f21d66dcbefc352de99d5c4b2e7807db9758e183974d"
+],
+"borrowed/SR_PipeRun_LOD1.glb": [
+300584,
+"34ea16228a06086b47d55dd1df9ab94f3864eea9a46b8906d5b7c2a921fd9517"
+],
+"borrowed/SR_PipeRun_LOD2.glb": [
+123124,
+"72fb28f756f078f25aa48cb34dd68bb32fd7efe80ff81fee79d789fd5b5dc651"
+],
+"borrowed/SR_PipeRun_LOD3.glb": [
+48664,
+"e754046683ebf4721833a3f88bbf9deb5ab62a617483f96a1085a189af8f1e0d"
+],
+"borrowed/SR_PotGroup_LOD0.glb": [
+3636900,
+"7dbb9ceccc6da74b68400c82ea05424c15377582903e8395cfa22750fb0ee769"
+],
+"borrowed/SR_PotGroup_LOD1.glb": [
+1508628,
+"311ea4199a7adffc2320881e0b5c061306388cad561cec78f032114571b730a8"
+],
+"borrowed/SR_PotGroup_LOD2.glb": [
+488872,
+"cdfe5fc72bc4cc029179166f76d0a59119cae48988d54ad229c1326ebe691489"
+],
+"borrowed/SR_PotGroup_LOD3.glb": [
+380688,
+"da35e22a9434e4a94ae88a5bf48ea2ea86e9f3d613421ad1ba422e7deb4e16a4"
+],
+"borrowed/SR_RoofHut_LOD0.glb": [
+6165688,
+"2bb3274cc51f3800ddab75cb6c467b0bcc89331453f1c4f1944a178b356f8667"
+],
+"borrowed/SR_RoofHut_LOD1.glb": [
+3007608,
+"9b50fa5c5817e9db864a51594ec920c915160406e676100bd2f1887f08396480"
+],
+"borrowed/SR_RoofHut_LOD2.glb": [
+757652,
+"00638c27b9930ab91c536192cd123f1f012c4d0148a0ba214ead1128b3b790a1"
+],
+"borrowed/SR_RoofHut_LOD3.glb": [
+123544,
+"1bc16ba07ab878e999d5e136d0eee220cce67b08edc4bcaf9bc79600276bfdad"
+],
+"borrowed/SR_Scooter_LOD0.glb": [
+3241664,
+"10f84f9ab611958867e7155a32a5c730e253f5a346697edffac93a5f12d10892"
+],
+"borrowed/SR_Scooter_LOD1.glb": [
+1521936,
+"d09c7bf436a080f60ec33b90f1976d0cbeba0f3330914b36878670ef9c58f366"
+],
+"borrowed/SR_Scooter_LOD2.glb": [
+500444,
+"bc2ca1d15e660c32572a3953b5f87848767843178bc1ad5dbd04dc3a3bc8384e"
+],
+"borrowed/SR_Scooter_LOD3.glb": [
+174832,
+"ed50080e94428026ba446e3a57e173f417729ab03f1325085a63391388f26fe3"
+],
+"borrowed/SR_Sill_A_LOD0.glb": [
+65032,
+"1088ad7492597106dd5b790120460fe896b9ceead843dcc4dd2e35c789def142"
+],
+"borrowed/SR_Sill_A_LOD1.glb": [
+36824,
+"a51b087ff0d831aa280a5e6ebf130a194d40345a0945b968bf035500d61fb816"
+],
+"borrowed/SR_Sill_A_LOD2.glb": [
+23448,
+"777a1d40c2ff0249af282f15ef57b50e40ac42f89c82bdd5a3b19a18f9095869"
+],
+"borrowed/SR_Sill_A_LOD3.glb": [
+23448,
+"d4fc3cb0f3de05c7f85252419c9ceeae904cfacd4f5bb0d766a34800fb7da935"
+],
+"borrowed/SR_Sill_B_LOD0.glb": [
+6759960,
+"6db3d532bd13c1f5ad88a735e7400d00d561e2af0462e2659641b4764b059312"
+],
+"borrowed/SR_Sill_B_LOD1.glb": [
+3004828,
+"abd6caf30227c7488b65a5ca9bdb48554c6aac43ea68120b452b957a609b0f80"
+],
+"borrowed/SR_Sill_B_LOD2.glb": [
+754804,
+"d3eaf8b88ea08d9743f2aba434f46a00b14e9fd8f33d3bc6920e3e1e4b4bfaca"
+],
+"borrowed/SR_Sill_B_LOD3.glb": [
+116660,
+"9f02390f74eda2cd0fc282756f877898610f14d10d89ea6051d7c943cde91ac1"
+],
+"borrowed/SR_SlabEdge_A_LOD0.glb": [
+68028,
+"1a238440590bb8f4000579dee76978a61bbb2779f9461f9bc087563bcf4183ea"
+],
+"borrowed/SR_SlabEdge_A_LOD1.glb": [
+34116,
+"5d7cbba9d32e24ec64861919b081b9a9e483ce7795dfef3b834d7f3f620e7aa6"
+],
+"borrowed/SR_SlabEdge_A_LOD2.glb": [
+15288,
+"3c2066c0584a17bbfa2299e7080eb0eb3a3dc7643d0033525b32e349f531ef11"
+],
+"borrowed/SR_SlabEdge_A_LOD3.glb": [
+8100,
+"4287cd3e1c561f550fb812921c6c48d1f00091b544385355ffc5cb980950dea1"
+],
+"borrowed/SR_Wall_A_LOD0.glb": [
+350028,
+"51d30fe03ff5e46d2f598c041d87b128ee1505a9b0e8f2476992e2d61a3188e0"
+],
+"borrowed/SR_Wall_A_LOD1.glb": [
+350028,
+"b64d5313b130d2afbb0c0ff40f0c93991503df957aba663d9f98d8c0da70e3e2"
+],
+"borrowed/SR_Wall_A_LOD2.glb": [
+350028,
+"cae54ff1bcc4351bd672c16228749273b9fed00cb4f7cde7ebb9e5ad315349da"
+],
+"borrowed/SR_Wall_A_LOD3.glb": [
+91136,
+"e54e9043633ecf57fe59a6058f0ee1d4509ac0b6e6473a7519235b762d8a1197"
+],
+"borrowed/SR_Wall_B_LOD0.glb": [
+818344,
+"9669bd9f3fd1c1fc113926aa62b5833dfd99b23808ec60b7cd1e861bcc1dbada"
+],
+"borrowed/SR_Wall_B_LOD1.glb": [
+790280,
+"e73513222a03c8c9b0304a0e2736782892217be219cb31b526530bdef8e82e17"
+],
+"borrowed/SR_Wall_B_LOD2.glb": [
+704244,
+"e6ad7dc55738fdc205ad03d1c738c9608ad6d27dba8e1dc6a1cba110211622af"
+],
+"borrowed/SR_Wall_B_LOD3.glb": [
+290240,
+"56fefe9106abf3dbf2c888c0608e391422c70b33e3087a1158e38b56ee6b13b7"
+],
+"borrowed/SR_Wall_C_LOD0.glb": [
+747608,
+"1e5d649dd181385a9b650714d51e32d900245ce373e455ee671ea26e29c581f1"
+],
+"borrowed/SR_Wall_C_LOD1.glb": [
+663800,
+"c730993561ab55d782cba5015d7c902be68ae4f592cecd49c0a0520401ca81f2"
+],
+"borrowed/SR_Wall_C_LOD2.glb": [
+291168,
+"452caa3c6e30c603cca39fddf1cad04a8285ce5cf669da29b587395cab4ccbc1"
+],
+"borrowed/SR_Wall_C_LOD3.glb": [
+101408,
+"f826d905fc5819fb5ec8cb3b53bf46d4d4879ac6d0d633d6b1a640de6fced58a"
+],
+"borrowed/SR_WaterTank_LOD0.glb": [
+12048984,
+"d90107847575d45758f49f4e55f2fe79f6f8bfd2db96897bcdf081692cd15750"
+],
+"borrowed/SR_WaterTank_LOD1.glb": [
+3003940,
+"1c10ddaeed41d52ae61aad73ccc742b8ba4a66213f0f8ed2c7506a8a7968a89e"
+],
+"borrowed/SR_WaterTank_LOD2.glb": [
+753900,
+"f96ccf5cf4b3c590fae14ad858caedba53da5b27dd8608e16fcb824de05c284f"
+],
+"borrowed/SR_WaterTank_LOD3.glb": [
+115324,
+"09076af617da02c16ac46d70573ea0725b1916d6a41335cd80558d8b81b7031e"
+],
+"borrowed/SR_Window_A_LOD0.glb": [
+914916,
+"0e2919fc330f0106b431cff6178f458c46c1fba5819c3cc67bcfb612ef4832fc"
+],
+"borrowed/SR_Window_A_LOD1.glb": [
+602824,
+"0c4fac0a19160f5e4b6061536a6a6836f0c7ff1b9cc29b1b04ca197ca84cae4c"
+],
+"borrowed/SR_Window_A_LOD2.glb": [
+485012,
+"59f3e15fb0fcbd5a4bbf43714d3773778f9a29c42cac540aafbc76a2e77a8571"
+],
+"borrowed/SR_Window_A_LOD3.glb": [
+124640,
+"1643a81114258301d154e7607164a6a7eab173a66236b5cb8b2ea4b4b2919e31"
+],
+"borrowed/SR_Window_B_LOD0.glb": [
+2161456,
+"8f744dce4f3f58bb5b41821866cdc9152e52f84f12b01df3e1a6ae6b59b7c913"
+],
+"borrowed/SR_Window_B_LOD1.glb": [
+1372108,
+"d2c6b033d85e8bf4531af2b764c5423ff8d8b364333a8832e3a9bfe40c507994"
+],
+"borrowed/SR_Window_B_LOD2.glb": [
+742196,
+"ef1a20fe130c5aa5c52a436149296867cdea1f4463bbcb37d50273b01fe79c61"
+],
+"borrowed/SR_Window_B_LOD3.glb": [
+124648,
+"03d10ea69777ffe120ed00d979a3fa969ad5fe8ea79779d2ac0a8e4cc7828a72"
+],
+"borrowed/SR_Window_C_LOD0.glb": [
+576932,
+"94fa5b5f9d644c10ed5e820636775d6191d62cc5dc5b8ca094d59369f8b2d722"
+],
+"borrowed/SR_Window_C_LOD1.glb": [
+520896,
+"55891377c631bce4c5972c8b6d28b46dc178b3d96702cb6024f6d1ffdeafbea4"
+],
+"borrowed/SR_Window_C_LOD2.glb": [
+221204,
+"9de686008ee782e136a2270d39a28af6f43a43cca46ce9d33a337ff33c2b8433"
+],
+"borrowed/SR_Window_C_LOD3.glb": [
+79628,
+"8818776cfcc0970ffacb1e9ae6e44c41f90a6c55ff4c1a24e3e9e5d5cfd207f2"
+],
+"borrowed/TC_Bent_LOD0.glb": [
+13985772,
+"ba944d1362b674b9acae9957bb6e7888baef6c1e06d989e3a4f51c9101a34ec6"
+],
+"borrowed/TC_Bent_LOD1.glb": [
+3483940,
+"224846039235bfa6708540c611aa83623a36a4c91a96a7e0a7f7922fec60ee26"
+],
+"borrowed/TC_Bent_LOD2.glb": [
+874284,
+"1071f01ff6d3a5c3a63450a9ce7e0844d47e76522b95a6eddc8c49eff4478d76"
+],
+"borrowed/TC_Bent_LOD3.glb": [
+173660,
+"401ede12f2e9d0710d708fb3a6cf48ba5cb66670f0d0fc45fa69afaba2994b7c"
+],
+"borrowed/TC_Crosshead_LOD0.glb": [
+26020592,
+"1329a0f5514f1e3a04f04ff3745f2c02bab73b7405ec96c68ee2a9a9ebf780ec"
+],
+"borrowed/TC_Crosshead_LOD1.glb": [
+3467172,
+"99607e2c938a60716d54a16e9a94dc9de0f0fd73ad3fd0efe125ca888860d4a2"
+],
+"borrowed/TC_Crosshead_LOD2.glb": [
+873940,
+"eac8283209b66b6a67be35fdb1a06501019dcd8a2515e273edbcd4f23bbfd19a"
+],
+"borrowed/TC_Crosshead_LOD3.glb": [
+636512,
+"b7558c64540a01e60d6d32eb656a4185d9a1f2ac6aa7c94658354881d7bd91e2"
+],
+"borrowed/TC_Stockpot_LOD0.glb": [
+9701304,
+"f76c75022a3a1eee19c954afd03217b78e3aa25179ba57ec63a03ef9f55737bb"
+],
+"borrowed/TC_Stockpot_LOD1.glb": [
+3472996,
+"6d3dfc1123df0a6e3967a279bdabef3b1d11f3a88fefcce6109a7e8c68a3dd8b"
+],
+"borrowed/TC_Stockpot_LOD2.glb": [
+867892,
+"088c80232167794da19740c507529dcf05b63dc4658b6e4495b29a6f1c27ff52"
+],
+"borrowed/TC_Stockpot_LOD3.glb": [
+194616,
+"268d3559e56d909f00770dbf2e7fd0a0a1d7f829eca69553e3cef58d885a0c82"
+],
+"borrowed/UR_Bags_LOD0.glb": [
+7620300,
+"f58c0cd1bbecb2ef1f98ec1d683150e8baab39432bd4dc698f9e2fdd5cf07678"
+],
+"borrowed/UR_Bags_LOD1.glb": [
+3008048,
+"238d9c981e2159916f20623f2a041c843574071a49c2d3d67c0269ecac4040af"
+],
+"borrowed/UR_Bags_LOD2.glb": [
+754284,
+"a877869fe106b853ca643f482498858f0ec8e53c8d2b853f6022d4123b77bf12"
+],
+"borrowed/UR_Bags_LOD3.glb": [
+216348,
+"59885cd2f4e5f9e5fcb1883b39bf271851e48af14a44f8755a51d3406133f282"
+],
+"borrowed/UR_Crates_LOD0.glb": [
+4904156,
+"f093d2cce734527cdf84fadd1905f55e129c48269d09cf31fefc4f9096f3cd1f"
+],
+"borrowed/UR_Crates_LOD1.glb": [
+2504332,
+"58fd3a0dc915859544a7c9825f9d3239c1d4fe340eac57e1d426762aa3b1d0b6"
+],
+"borrowed/UR_Crates_LOD2.glb": [
+736188,
+"46e9d571ce5618a21fe8ce832626abf1a4affa6787bc34d931188c141c6c9f67"
+],
+"borrowed/UR_Crates_LOD3.glb": [
+79996,
+"babce5fc98fe621a2ae6e6296b2f47d0de2eef8e73a7d4dcc73a4e2172d51703"
+],
+"borrowed/UR_Palm_LOD0.glb": [
+19468888,
+"02eb15400b98f655c2904862714cae8112f0961e51d16a079b647140354f17ac"
+],
+"borrowed/UR_Palm_LOD1.glb": [
+4582540,
+"b20308e97e75dceed29bbeb50fee3727f35998af0686712c6b118bb28dedf415"
+],
+"borrowed/UR_Palm_LOD2.glb": [
+4582540,
+"4e12f22fbb407b274ce5d6cd4ad832e88fcf47a4cbc5498b3044eac0a53f1e2a"
+],
+"borrowed/UR_Palm_LOD3.glb": [
+4582540,
+"357f292412488bc10200441433624cd64e938a62f62e4f0c43369ade3d1d8813"
+],
+"borrowed/UR_Plant_LOD0.glb": [
+13519700,
+"6015c5b6c993fc1914a3f8669599bdb1f9e6d09147e85c6889b9cb33a06d93b1"
+],
+"borrowed/UR_Plant_LOD1.glb": [
+3267560,
+"8ed7eb2c734832c0cd5e661d95d1b7b5ca5b0a11d7961d7e7752b8f55d92ce2d"
+],
+"borrowed/UR_Plant_LOD2.glb": [
+810920,
+"2c504e9a57cf5c4f085f9f4199cc232c374c6c79d70fe54cabf9db7112d0b074"
+],
+"borrowed/UR_Plant_LOD3.glb": [
+354360,
+"ec5e067c22f9426aaf1f0704ae5b9a4ee611046a1f97651d2857c48ae60a79db"
+],
+"borrowed/UR_Tank_LOD0.glb": [
+15322736,
+"609738983fac94626eab3b3cd8eb750d8bd6156f6cfbc87cf6df0c132a5f8baa"
+],
+"borrowed/UR_Tank_LOD1.glb": [
+3420120,
+"dbd9d9940753f9cf984293bde5538496fcff93a9b3f664664db6d73115441bc7"
+],
+"borrowed/UR_Tank_LOD2.glb": [
+848312,
+"d47fa015f2068535c60a36df66492b7abc11543cf9c719edb151461f6e7bb15d"
+],
+"borrowed/UR_Tank_LOD3.glb": [
+411168,
+"8b6d8276d3f91ab96e05e760ae0fadc4b2b5226239649c6c89854e8776694ad7"
+],
+"borrowed/UR_Weed_LOD0.glb": [
+15793600,
+"cff6e8fa98552739834c418a9773008d9504c61bdab0721688c7f154c62401f6"
+],
+"borrowed/UR_Weed_LOD1.glb": [
+3474380,
+"698b80654889707c7447326357d4cb1d6b738e62a9b19dce7c31623fca1b80ee"
+],
+"borrowed/UR_Weed_LOD2.glb": [
+930792,
+"6d3421f7cf0f21ba1967a8826fa67456a46d9814e1672d2e9ae56f67939b1c68"
+],
+"borrowed/UR_Weed_LOD3.glb": [
+917372,
+"36587896605724944f5b2ca3e4375de9c81c37ec85effc0bff6291933e440e8c"
+],
+"borrowed/anthurium_botany_01_LOD0.glb": [
+405212,
+"e92f110edb4f1c91c51c5ee617ccec51e137c56700efac552c1494ee35f07347"
+],
+"borrowed/anthurium_botany_01_LOD1.glb": [
+184372,
+"24de34eb6a4ec96409345f8b395c2ba8e6249d2106a94a7327aca48b51d4e5ae"
+],
+"borrowed/anthurium_botany_01_LOD2.glb": [
+77316,
+"dbde6b4e50d4479bbbbc5dfb6b884b8b2c062a23bbc6f5dcdb62a6201c5f5e0a"
+],
+"borrowed/anthurium_botany_01_LOD3.glb": [
+27732,
+"4ae24078c116c72f6b241b666ba92bbe7c1108c0d1e10a4d67350f410f7714a5"
+],
+"borrowed/brass_pan_01_LOD0.glb": [
+109356,
+"0b3e422026971850dd1fe7e3128e2cc91adf8be4062a52505ae8a45da577860d"
+],
+"borrowed/brass_pan_01_LOD1.glb": [
+54700,
+"11069cbcbdc629947da59292a5b7a57ed7d1cb567a38d2e7387c216817740db5"
+],
+"borrowed/brass_pan_01_LOD2.glb": [
+24884,
+"e8ee0c53df0b045c75de830db1719f1c4341cd57c9f8c9ac47438f0905ea3a0d"
+],
+"borrowed/brass_pan_01_LOD3.glb": [
+10552,
+"00db32624004c7adf52ebe6eaa21012d89accf25eb0b046f3ddc736fa6333caa"
+],
+"borrowed/brass_pot_01_LOD0.glb": [
+94192,
+"cbe5ab84aadbf7b9acc0aa87cd1c804bc0c41b880fc655a7218eb3582fff2ef9"
+],
+"borrowed/brass_pot_01_LOD1.glb": [
+44128,
+"453aa5688c36eb9d7cb2bcc91feaf97488ff779e3bbb870599b302067259c19c"
+],
+"borrowed/brass_pot_01_LOD2.glb": [
+20296,
+"4e38b915db7e4561d68d466d9f6d86137b949b68bf8bb0cb4222211d310ea544"
+],
+"borrowed/brass_pot_01_LOD3.glb": [
+9088,
+"d05f37464b0db0f527d1e5d8ec485d2fb47c47fe95084da56648e2d8271887a3"
+],
+"borrowed/brass_pot_02_LOD0.glb": [
+87620,
+"64ff2bdd4786596b740ec5a06a6f53f1a769d683c2750353d34bf64c0912ec26"
+],
+"borrowed/brass_pot_02_LOD1.glb": [
+46072,
+"7bb11fa6dab0a06c08ea31e9fb4b0e520469b24d61f8660046ac1109c9f9f3ca"
+],
+"borrowed/brass_pot_02_LOD2.glb": [
+22004,
+"36de3b9185594c4fb93cc60528554450a84b145191df4919a59f411d654e0e1e"
+],
+"borrowed/brass_pot_02_LOD3.glb": [
+9684,
+"7dad85fdc8d00349b12459bed933e84e74e6af62682abc6332a0850a4dae54a6"
+],
+"borrowed/calathea_orbifolia_01_LOD0.glb": [
+145344,
+"acf730885ccb14fdf9fe5013c210f56ed0cccaf8b2dc15c16bddca0afc1b48cc"
+],
+"borrowed/calathea_orbifolia_01_LOD1.glb": [
+70932,
+"4dac94559c4609efe0d1488d27ae6f27b55048918b6dd826293b06f9f4af36ea"
+],
+"borrowed/calathea_orbifolia_01_LOD2.glb": [
+32684,
+"9d25be1c58f1bfeb5938f2a182535949f100888371c77b15ecc68d09034ec107"
+],
+"borrowed/calathea_orbifolia_01_LOD3.glb": [
+13716,
+"d710a0d72052b98fd08bd9ab3abc53f78604505c403997df7dae90b209aeaf14"
+],
+"borrowed/cardboard_box_01_LOD0.glb": [
+383188,
+"7836fd23453576f55297d59e67cba1d95af4a408c8c6cd3a3f6e5a6be752dfe2"
+],
+"borrowed/cardboard_box_01_LOD1.glb": [
+176168,
+"51bd30f4763f9ca1aab87351650bf14c432c456789ba4e3d1527d9d46fb7d1f3"
+],
+"borrowed/cardboard_box_01_LOD2.glb": [
+73292,
+"e30dcc69ae8d820bdf960a6f489f6442d6003e424c0eb1dc989979658041771d"
+],
+"borrowed/cardboard_box_01_LOD3.glb": [
+21636,
+"ece91fd3f6b5ef8ecde48920dfccd3c77b046b163a1c8042f6a5280f75b59a7f"
+],
+"borrowed/ceramic_vase_02_LOD0.glb": [
+295016,
+"32fe5bc3569f4dffffc2acf54b2aa60811933f59a6c64b054022dabc76a75730"
+],
+"borrowed/ceramic_vase_02_LOD1.glb": [
+131616,
+"ff8700b3c22a8ad8eac3b3a9970b87c7d84e889e570ea080b9d0c0f573fa882c"
+],
+"borrowed/ceramic_vase_02_LOD2.glb": [
+52464,
+"7c0b9236974bd26c5f5a0164e13038a3b2d06c0a213e0b96ba58f6d1d7b13dfa"
+],
+"borrowed/ceramic_vase_02_LOD3.glb": [
+20252,
+"b1762953a0d64acd2049459421fb231b7495ddf9ef85e6cf3dcb5fa061b587e3"
+],
+"borrowed/covered_car_LOD0.glb": [
+422572,
+"7e56780fc3e0e00329a692b9ab1193b58a3bffeef67ecf496080b74557096655"
+],
+"borrowed/covered_car_LOD1.glb": [
+219880,
+"dbe07c4083d68bb9ba830c5fecf59a5332e40f78986b3bd3b4ae7906e52569e7"
+],
+"borrowed/covered_car_LOD2.glb": [
+102912,
+"92ff2e70db022f4d244c5a921339aca3f58700a59a3b69e03db01bd2848ed2d9"
+],
+"borrowed/covered_car_LOD3.glb": [
+38536,
+"c616d313f832766afecb9f11cf7ecd2b9afc0a4d8256bbc4abc39955bcaa557a"
+],
+"borrowed/exterior_aircon_unit_LOD0.glb": [
+278120,
+"69e5d13a5fe6c4c84b6771a7a2ca21220e5fb143763540efce0f23e1346c0e25"
+],
+"borrowed/exterior_aircon_unit_LOD1.glb": [
+144168,
+"ae96925da70143ad668dbae94655654fd00dfc5c1b3821e53df597e6915c7ec2"
+],
+"borrowed/exterior_aircon_unit_LOD2.glb": [
+65044,
+"84d90e071d1afdb555b3bbbb34c096e0bbf85f17def6304284013066b1c47481"
+],
+"borrowed/exterior_aircon_unit_LOD3.glb": [
+31552,
+"86ea8ba06188c90bc8e723bb841e84a6cdc395729a9c520b774c18c8f130e225"
+],
+"borrowed/fern_02_LOD0.glb": [
+68648,
+"b82e660038ba57cd6e114922a7d363b4e0ac2c4f82f8225b87a5846d12682d00"
+],
+"borrowed/fern_02_LOD1.glb": [
+34068,
+"2eeb0728e0ea62dc2925e1ef3eff90703a9ac8e436cad815c06613c823df51d3"
+],
+"borrowed/fern_02_LOD2.glb": [
+16572,
+"20df4c02fbac01a1df3b88782b25b386699797240e736ef7fea8c624ffc7a732"
+],
+"borrowed/fern_02_LOD3.glb": [
+7916,
+"c73f1a49d83a832135b191f364d2c5218f15d77194f624f2bdd1f3323ea1adfb"
+],
+"borrowed/industrial_pastic_container_LOD0.glb": [
+376096,
+"cfa6ae64144572dee05054dc49b19c1e1b92e3043b11da59e90bbe7cc359f519"
+],
+"borrowed/industrial_pastic_container_LOD1.glb": [
+246820,
+"deca9e8a1a3e94730d0c31dd534ac9067dcac569ba76f5c72616bade42df8318"
+],
+"borrowed/industrial_pastic_container_LOD2.glb": [
+123160,
+"f169e6bba45cc3da893f89761f7bad3cd7c505db4b483c41f56ec786da2b0825"
+],
+"borrowed/industrial_pastic_container_LOD3.glb": [
+83736,
+"ad8530d13dbdd8b3faa26f3368ad98edc9e8918148bd8e9e0dd4fa50d75bf0b7"
+],
+"borrowed/jug_01_LOD0.glb": [
+138276,
+"97731d622b31d8ccb361798b65de4c35ea86e787519ab817c5b3efda802232f8"
+],
+"borrowed/jug_01_LOD1.glb": [
+64752,
+"9da55dcce8b8e91396263b3812c10d295e47dab00396feceb7d951d10a0639f3"
+],
+"borrowed/jug_01_LOD2.glb": [
+28452,
+"5a5ab4946e07436f31b8b08f1dde5f72258e9fc35c6acbaadbaccb57897f2b05"
+],
+"borrowed/jug_01_LOD3.glb": [
+11596,
+"63222f7ddf6d245b4a1b77433ea11d0c033837d14ba098ef805725fa42483be6"
+],
+"borrowed/pachira_aquatica_01_LOD0.glb": [
+665680,
+"0b711b378bb153a748daa0bcfacd38adbbb97509cf85dc9c5081eb4caba1ff11"
+],
+"borrowed/pachira_aquatica_01_LOD1.glb": [
+356448,
+"def4f61744d984cd304cb9f0f1917c2d6cfc4d7aaed1fbae1b822f26f5d50989"
+],
+"borrowed/pachira_aquatica_01_LOD2.glb": [
+168172,
+"b991f5316b014981f74a91c3a95c070288ee4642c0b6fcec33c71e6441d05097"
+],
+"borrowed/pachira_aquatica_01_LOD3.glb": [
+31212,
+"e0d5b515e88108b8bf7c1d7d9e0188987500a8ab05f4be3636fd6432bbd9b6bf"
+],
+"borrowed/planter_pot_clay_LOD0.glb": [
+79340,
+"f492ae50beb9af7db0a60f3eef2fecb6f7cf487c97388e9c0fdf6d61da53a3d9"
+],
+"borrowed/planter_pot_clay_LOD1.glb": [
+38280,
+"5f6f7f9c892a6c46e15b1e0425b93d3479bded5a708c7d675b4d065d653fe93c"
+],
+"borrowed/planter_pot_clay_LOD2.glb": [
+17540,
+"61a5d8377aa8c1567a09c031fbe5367a8b4959888f2bf9b241263b193049cb4c"
+],
+"borrowed/planter_pot_clay_LOD3.glb": [
+7860,
+"f85ee1e8b1b20ce6c2eca16c4f07731e09ae617d50c9fb0a0120922860cb2d95"
+],
+"borrowed/plastic_crate_01_LOD0.glb": [
+852476,
+"e598d6497151c30f6e35cf7788b3e6e9b6bae3523275a4c511cbd5b940ff140d"
+],
+"borrowed/plastic_crate_01_LOD1.glb": [
+660536,
+"bd8f1800b991e6cc596daaae27c27bd8b67b53c0c54dd04a339ef2937df3fb5b"
+],
+"borrowed/plastic_crate_01_LOD2.glb": [
+315864,
+"fa7e1269a283ac2ec6c14a14329292ca3d27971d39193b2a0bfe0a389a77b370"
+],
+"borrowed/plastic_crate_01_LOD3.glb": [
+282168,
+"d28428867a7e7be0bcb02c6aa77d65437c7462410db5202259163d22c16d369f"
+],
+"borrowed/plastic_crate_02_LOD0.glb": [
+198772,
+"ab71c21ab8060d1468bde241e8d2126a0976e01ba68fd7877f225f2ef84cfcfd"
+],
+"borrowed/plastic_crate_02_LOD1.glb": [
+122220,
+"d15f4174ab8c410bc851340c80414e3be5cd7e40c1bfecdd254917121fdafb37"
+],
+"borrowed/plastic_crate_02_LOD2.glb": [
+58700,
+"69a2864023294d7c9e746352003fe51ac8c1a1c5414871c21440b5a42fdc9634"
+],
+"borrowed/plastic_crate_02_LOD3.glb": [
+27884,
+"6849962d9ee000219027efed88f83e378d48039f6c003055bd44bb3c710f6190"
+],
+"borrowed/plastic_crate_03_LOD0.glb": [
+906732,
+"30ef6a849b53dd672b44ddd3a18834be781d82c9e5833467f511c0a301fe7714"
+],
+"borrowed/plastic_crate_03_LOD1.glb": [
+636244,
+"0631b5fde4986f7b81ba3f4e9dddebd2e8fd49358639c3c4dd9811500efa5b16"
+],
+"borrowed/plastic_crate_03_LOD2.glb": [
+359880,
+"896468cf41bdd2c1b6f41bff636638fb583d75cb0584137dffb917d4cae52408"
+],
+"borrowed/plastic_crate_03_LOD3.glb": [
+359880,
+"513c38e062add26d3be4229e3f7d3cfcfd6f4ad8f44f6f84b6b2db6b637ff4fd"
+],
+"borrowed/plastic_jerrycan_LOD0.glb": [
+199716,
+"e6dce44711d0d5b5fd3598f1f6feaea5a972e363821c5c74342e6505d0e94ef8"
+],
+"borrowed/plastic_jerrycan_LOD1.glb": [
+97860,
+"bb25e221b256a87ff5a446db0e09ea59f80f38a77c5d8a967bc33cb431cdc882"
+],
+"borrowed/plastic_jerrycan_LOD2.glb": [
+44192,
+"5efa496b1f074401b95ec07caaefb64363f377e02d9e4f0227c1f96e023eed14"
+],
+"borrowed/plastic_jerrycan_LOD3.glb": [
+18668,
+"6be89f9ba2e2090582eee00514417df363da3b95d892e51c0706da272ae9609e"
+],
+"borrowed/plastic_monobloc_chair_01_LOD0.glb": [
+122436,
+"cdd8923c612d5d7c7a332ed2c50f9f50980258b0dcdffe00e1ef3a6c9b45e2e1"
+],
+"borrowed/plastic_monobloc_chair_01_LOD1.glb": [
+62640,
+"2a8532a334d2c9c2b0cd9b43ef8cf07115dac0f8b4b13284951fbd771486f238"
+],
+"borrowed/plastic_monobloc_chair_01_LOD2.glb": [
+29900,
+"cf3305de48bff2b07446514d0c13aad5459e8dceb0f48f3227b7da89971a9316"
+],
+"borrowed/plastic_monobloc_chair_01_LOD3.glb": [
+12144,
+"38ccf6439e13368598d1db66fb817b32583a6dfa50b5541a21990be944cfd4a9"
+],
+"borrowed/pot_enamel_01_LOD0.glb": [
+271660,
+"9469cfdf8544daba272c91a05324d9d40a0904c4211fad3090f3c2732a54837e"
+],
+"borrowed/pot_enamel_01_LOD1.glb": [
+125420,
+"1b63228d32f1bcde9ce955521f02ceb6fa2cf56012aed406dd3cded0b548142f"
+],
+"borrowed/pot_enamel_01_LOD2.glb": [
+54032,
+"9a6122b0d9a68c969e9b3047938da7cb0a67920429bb353b66a832aff11fbc4d"
+],
+"borrowed/pot_enamel_01_LOD3.glb": [
+21000,
+"28760171bbb8638aab28e502dd421c7f8d027ede6f59092413e8e0a8adacf94b"
+],
+"borrowed/potted_plant_01_LOD0.glb": [
+1951724,
+"9f7c1e92b1a85096fa6fd902720e9b200fd67455518d80f2f7febf1e10064d5e"
+],
+"borrowed/potted_plant_01_LOD1.glb": [
+761056,
+"260c345a157a7df0e531c97dca91072ffc84aab5b4185201e98e31e1ee679890"
+],
+"borrowed/potted_plant_01_LOD2.glb": [
+288204,
+"bd047351ade4c4b2ca1932e9f026944a590bab0c1eb24c2f02b3024830148326"
+],
+"borrowed/potted_plant_01_LOD3.glb": [
+160044,
+"125ebde2a1a5d4a1efd3ed9fdd3bc6f53e11f94b82843150904a870fabc47b98"
+],
+"borrowed/potted_plant_02_LOD0.glb": [
+1635224,
+"566c419fb722b440882add30d594a832e2cf435146050049a0e357213004f144"
+],
+"borrowed/potted_plant_02_LOD1.glb": [
+618856,
+"87d7f7f95d85e0395e60c3ea3ac7eb6f2a116e22d449f331b907e3fb999aa5a9"
+],
+"borrowed/potted_plant_02_LOD2.glb": [
+204632,
+"2356dabd1c1d69ec886eef5e3b3da3358f5c80db4b79d48a076860bc0fd9e669"
+],
+"borrowed/potted_plant_02_LOD3.glb": [
+42560,
+"1beb1e4054990017608ab1e858a38e79982c51d7e807c37777a07caea595c03a"
+],
+"borrowed/potted_plant_04_LOD0.glb": [
+243016,
+"be0a4d26ab6a8e1e620d47c855c76a3a50eeff92456fb7b19e6127bb1ec405ba"
+],
+"borrowed/potted_plant_04_LOD1.glb": [
+115856,
+"7d69aad22468d56dce5c189f87003bc0cbe34f54ceb1b7369c35259476ce84b7"
+],
+"borrowed/potted_plant_04_LOD2.glb": [
+53800,
+"377eabe3342be0ca62d61347f1341f47bcb7a8b5dac6b529056f45df2c6d8558"
+],
+"borrowed/potted_plant_04_LOD3.glb": [
+23296,
+"4642011f6b88f5700fe6f88e4f7672e04d204945e8a6151c0b945128115f55cd"
+],
+"borrowed/power_box_01_LOD0.glb": [
+751612,
+"fa48a25bb5fd76eb4f9d034fbcd3de51f62e374939565b3cd3068bb71900ce65"
+],
+"borrowed/power_box_01_LOD1.glb": [
+533412,
+"1014e3f6e031ececb4ce235d86fe78ea6f12e574acbdfdd955af380ed542f373"
+],
+"borrowed/power_box_01_LOD2.glb": [
+245532,
+"2e66d0c66565fd9eb69d01064b0fd0a8cd2d031270649cbc111d2268adb2d014"
+],
+"borrowed/power_box_01_LOD3.glb": [
+69720,
+"c03235b99d59aa386e5e3678083eae6c1d9af4d203265f695f7dd0754c35b0ec"
+],
+"borrowed/propane_tank_LOD0.glb": [
+188328,
+"64bef29802bf09fb777a2fa11e4eede2a873fda69489a0233c564d12252d5b33"
+],
+"borrowed/propane_tank_LOD1.glb": [
+92544,
+"acc88498ad2c8d9931a5608239d666371b981da0d2f276db0a67cd56baa9305b"
+],
+"borrowed/propane_tank_LOD2.glb": [
+41156,
+"03f0d66f4df48c9b2e51cdace7e7d669ec9d0d6a41503b712838bf58dc173f13"
+],
+"borrowed/propane_tank_LOD3.glb": [
+15144,
+"0f25f76d705bdd62128d7754746e825a119f570799e6dc4317524c1b2f6253c3"
+],
+"borrowed/small_lpg_tank_LOD0.glb": [
+367980,
+"7aa5dcb73829e794454345996bde32ce8469149648547ebaed30f259b5738e66"
+],
+"borrowed/small_lpg_tank_LOD1.glb": [
+194160,
+"01fa5fb7184907505dabdfc26245ae6425be25d7615400da0e71e4b68a80ec47"
+],
+"borrowed/small_lpg_tank_LOD2.glb": [
+86328,
+"58c4153e2871e40b52aeee1dcf4f5a98bb6c1f1e87d8cf4bc6a58f38f73f22d6"
+],
+"borrowed/small_lpg_tank_LOD3.glb": [
+30212,
+"d06fe5731db929683944cbfa59ccf31174067f7240b1db8ac58c6922c6e319c5"
+],
+"borrowed/tea_set_01_LOD0.glb": [
+933692,
+"61ec27664dba02c227d5e5e83a9c15ba5e6ab3df81feaef991924aad2568b8c8"
+],
+"borrowed/tea_set_01_LOD1.glb": [
+450372,
+"1fb3ba5693698c768c6a82c1e167682256dd05a1519f2e8f93dbf182371617a0"
+],
+"borrowed/tea_set_01_LOD2.glb": [
+138232,
+"8243cf95b336d8e7f2857a5b78d8fbf555220aa20652b7e21a59c5028e79b979"
+],
+"borrowed/tea_set_01_LOD3.glb": [
+30616,
+"51793b1d008ac3b6dab6831598d65d46db120dbe955917afefe2d8dfa23e0e65"
+],
+"borrowed/trashbag_LOD0.glb": [
+107528,
+"072b05f472b1abb700b9a2d80808136eadc3fdf7746af78686a05a0b0a04b10f"
+],
+"borrowed/trashbag_LOD1.glb": [
+50732,
+"8126953524917cdb6e1fa7b0ff0207b7527077124472c790216775451fdd3269"
+],
+"borrowed/trashbag_LOD2.glb": [
+22440,
+"ce12e3f19c0216001cab742844ef3c4f3842fe88358561c2529d37e1c7166ad3"
+],
+"borrowed/trashbag_LOD3.glb": [
+9096,
+"2e8125e7bc5c302d15f7c84fa0e7e73d825e855f3664e6cb5fdd1ae3456920c5"
+],
+"borrowed/utility_box_01_LOD0.glb": [
+145232,
+"06d8210879705e79d825615dc6150a5af10550d0058e8072d87cc2b2e23477b0"
+],
+"borrowed/utility_box_01_LOD1.glb": [
+84892,
+"94af7487da33ef7036ff8839c4a2b047dfc65801e36167df00c051c08dbd606a"
+],
+"borrowed/utility_box_01_LOD2.glb": [
+42584,
+"f38b07d4dc30483a42ec0189d36c48d72526a1a08d6b9852653c673dcd65a1f1"
+],
+"borrowed/utility_box_01_LOD3.glb": [
+20588,
+"1fbe7338f2d98359b22a6fe56f289b82e16c66f6b3274cd3555ef5c7d51338fc"
+],
+"borrowed/water_manhole_cover_LOD0.glb": [
+203580,
+"2572ce6608559a9c192bf8acae0ce75c164fe56b766e94645e2618b1feca0b13"
+],
+"borrowed/water_manhole_cover_LOD1.glb": [
+124600,
+"ced0327f9f9a9e9cac0266fd564847ffc5241c9ad63d477f3c29a91aba205fe5"
+],
+"borrowed/water_manhole_cover_LOD2.glb": [
+66328,
+"eecfe4caa29f0ca4066414605df845442b2a53cb957f2eb88d153cb61d1c4ad0"
+],
+"borrowed/water_manhole_cover_LOD3.glb": [
+27832,
+"196796af6b3421f98ea90906d1294641de37813a86f7e91814f74722e598357e"
+],
+"borrowed/wicker_basket_01_LOD0.glb": [
+628384,
+"da4b7374cbd20b2af4fa5c422c67a9bdfcf6dcb160d960f59f3d8307d709b50d"
+],
+"borrowed/wicker_basket_01_LOD1.glb": [
+307688,
+"989e530bf92cfc8f9e0791667bc871158a1be3196daf92e0144b0af1762b20e3"
+],
+"borrowed/wicker_basket_01_LOD2.glb": [
+138048,
+"d2f528976721200ff3d5a0e35a991cb3bf107219d1f84fe51446b90138d089a6"
+],
+"borrowed/wicker_basket_01_LOD3.glb": [
+92428,
+"b6f412661ad06dd27d6a0c045db0e74b097c86773e57595e325911c983803066"
+],
+"borrowed/wicker_basket_02_LOD0.glb": [
+433816,
+"360ebe53b7df93d47f87fce73c8ee419b8b3b960acd704b908d8e83cc3db6b35"
+],
+"borrowed/wicker_basket_02_LOD1.glb": [
+205196,
+"bbe3e223ddaae3994d3761cde3d488d2ef28fde8fa2ada2787c3a8f68cbd257e"
+],
+"borrowed/wicker_basket_02_LOD2.glb": [
+91408,
+"062ce8c7a053f400b339469794828cebf68c89d341c1e7d878b05bd27df8916d"
+],
+"borrowed/wicker_basket_02_LOD3.glb": [
+29212,
+"6f28658a4cbdb0f92491a28f40af7cd4d7f80cb64083ccaa1acfdf89af93a7cf"
+],
+"borrowed/wine_bottles_01_LOD0.glb": [
+632656,
+"6d0cac679cf750e604355c1b3344cdd9eb536d35b292a70f99c776bd523d80c9"
+],
+"borrowed/wine_bottles_01_LOD1.glb": [
+404188,
+"b5984ed6efbff91d9ae5963f7c4795ad64f34215b4b15423c122d2d7285794a1"
+],
+"borrowed/wine_bottles_01_LOD2.glb": [
+204324,
+"d5f683d7d9f701ee1813efe6c1fa8f9f244da0e5b6c22a343619e444776abd15"
+],
+"borrowed/wine_bottles_01_LOD3.glb": [
+133116,
+"00259fb5e66280404c5054efc24ee96aba18d12004c5f991ae971c574fb897d0"
+],
+"borrowed/wooden_barrels_01_LOD0.glb": [
+447840,
+"187431903d1e92ebeac918b4005934e31d57c1920eec0d81d5456a22158b7d6d"
+],
+"borrowed/wooden_barrels_01_LOD1.glb": [
+219028,
+"a34f5f42f088a84a4085d306182b4871f0218a7b731998b3123fee971c0801a1"
+],
+"borrowed/wooden_barrels_01_LOD2.glb": [
+95824,
+"7e14ce988407f2dbb2973414ea38d5c7a50ea4c3649ef615db90ff1ce592d1f7"
+],
+"borrowed/wooden_barrels_01_LOD3.glb": [
+36644,
+"7129fc564ba91c54b1aae37d6a5b2b2ca7f2d2a1f762656204844ea04e616b90"
+],
+"borrowed/wooden_bowl_01_LOD0.glb": [
+322252,
+"4f0c86c956888047b1a7210a7e0e8086e66819b47143ec4f4a48596035814bd2"
+],
+"borrowed/wooden_bowl_01_LOD1.glb": [
+148704,
+"03b6f11147f654aea4234cd465955a414a8aa041748c16aa0b0b2ae7e55a8eed"
+],
+"borrowed/wooden_bowl_01_LOD2.glb": [
+62264,
+"0be57fe6a901226ca0aa0bd6335cf717833c147837ad03067e1cfd9bfc4b0735"
+],
+"borrowed/wooden_bowl_01_LOD3.glb": [
+21672,
+"8ae826b9bf229547cff44b2a7c85916d346b2dbb7ff3a5524ee85107b7c08cc1"
+],
+"borrowed/wooden_bowl_02_LOD0.glb": [
+117388,
+"fb230dfdd92e32485b7fa8f257489df3e5121bd2ffac13d69c2d2e4fbb6f536a"
+],
+"borrowed/wooden_bowl_02_LOD1.glb": [
+57868,
+"342cd12a5d1927406e6665172301c5705775715f12c3357778b23e89a4c6db3f"
+],
+"borrowed/wooden_bowl_02_LOD2.glb": [
+26844,
+"d87951549f20163239c83241ca29f16348f1f23b51c96b868d5c223b126be527"
+],
+"borrowed/wooden_bowl_02_LOD3.glb": [
+11900,
+"1fb80341bb77bea50c453a9ac44fc2adc1994e174572a79c0ecafac142096e1e"
+],
+"borrowed/wooden_bucket_01_LOD0.glb": [
+159080,
+"937c3f5a029aa6819796a9bba6375d5a0dae9ac28735204dd45b5f56a2c40ae5"
+],
+"borrowed/wooden_bucket_01_LOD1.glb": [
+84452,
+"d7adf20d55a96fa577ae9af556267d0e535f47df9866e3eb26e67b926e14ee8c"
+],
+"borrowed/wooden_bucket_01_LOD2.glb": [
+42340,
+"9c049d80a31de973ba4786117568d930e7fd443f75adb74f41bb15d62bc91cff"
+],
+"borrowed/wooden_bucket_01_LOD3.glb": [
+19128,
+"679d750c75ced54b7ec71340d7f1f505d4e36fa4f54b723cb7cb58c6334697d7"
+],
+"borrowed/wooden_crate_01_LOD0.glb": [
+190400,
+"c2ce58c0928e6c72ba21b6103192363c83224a77906cb5303c19f24f598b7631"
+],
+"borrowed/wooden_crate_01_LOD1.glb": [
+92612,
+"c300f32248d92e713a1f606d85c1c7568d86a9b088dd77bddbdaaaea1348b9d1"
+],
+"borrowed/wooden_crate_01_LOD2.glb": [
+46112,
+"7aa536f635ea6ce0bd8e39e8c451d48169fd910fdeea502cb94c3ce922973161"
+],
+"borrowed/wooden_crate_01_LOD3.glb": [
+18980,
+"7c4ff3ebbabf2f6955480bbf56fc2927a747421a1cce58248832c2577733bdaf"
+],
+"borrowed/wooden_crate_02_LOD0.glb": [
+151460,
+"6c5a39ffcd84c3306ee5b4fce7ab9facd848321802e7e31dbce9aed5bd1ac51c"
+],
+"borrowed/wooden_crate_02_LOD1.glb": [
+75836,
+"0ccf2fabc2584ab7462386695bd4009469e76cbdf85432b09f19bceac50b5cd9"
+],
+"borrowed/wooden_crate_02_LOD2.glb": [
+36628,
+"23195b12591c1e808abd71ab807c16d6f2ec2221b3018a593491bd7defaad30c"
+],
+"borrowed/wooden_crate_02_LOD3.glb": [
+15940,
+"412b789f7936f12c753a0cba6bc6d44232c1a6444727b53b19ba6e661e8299d9"
+],
+"borrowed/wooden_stool_01_LOD0.glb": [
+275964,
+"5121c50373a60c88b20449778f79b736e40196bda04afd755ccd04e4b9ce730d"
+],
+"borrowed/wooden_stool_01_LOD1.glb": [
+131244,
+"5e2d3f70e183e971441982b9e45f69ec4f9b77e7a22232604ba8c55cc556459a"
+],
+"borrowed/wooden_stool_01_LOD2.glb": [
+59568,
+"33c6d32b339747fcdf45eed4407e78a0fa7fc627c4d6147aca1afca7c9e69615"
+],
+"borrowed/wooden_stool_01_LOD3.glb": [
+23544,
+"baaef9967ba657633c014ffd4b15290a3b349f079d9c1978223530ea97c8ea35"
+],
+"borrowed/wooden_stool_02_LOD0.glb": [
+269292,
+"1d0350e40a90e4430ea1884088e9e04230974e144365b68b2bd96d47552087fd"
+],
+"borrowed/wooden_stool_02_LOD1.glb": [
+130452,
+"c6fa5c8273efc6da3787aa57c8959dda4eb8ccd7433dd7ed0081125ac3d643bc"
+],
+"borrowed/wooden_stool_02_LOD2.glb": [
+57960,
+"7a32178524d873b0bb2cf2fce4aeef272b6377d589796d3482dddd801cb75a45"
+],
+"borrowed/wooden_stool_02_LOD3.glb": [
+23812,
+"0482c08e56f4ce63030b9dbbd38820873d029b8bef4d7fb07bd0704652ca43d1"
+],
+"borrowed/textures/Barrel_01_explosive_diff.jpg": [
+179308,
+"a7e5a7b03bbe0c9c56bf1ac09b24121a5d19148428e9e6eac326c803fc297098"
+],
+"borrowed/textures/Barrel_01_explosive_metallic-Barrel_01_explosive_roughness.jpg": [
+243594,
+"eab507df7719f0e7a3615bd22bb7bc0c09fed83bfc44e72a51451f8069c2d374"
+],
+"borrowed/textures/Barrel_01_explosive_nor_gl.jpg": [
+185578,
+"fa4750d64c6f568c8de3e36bc631348710329cf2d6d9c8c87bd2e47a96bc4fcb"
+],
+"borrowed/textures/Lantern_01_brass_diff.jpg": [
+140998,
+"d19d4c9417719a89ad824ce3a142f38f5e58c47b8640edca5eacca66918b608e"
+],
+"borrowed/textures/Lantern_01_brass_metallic-Lantern_01_brass_roughness.jpg": [
+229054,
+"479e7105b170713373fdcca0c2f7dcce81913990f60cd4cfba1631f80f550191"
+],
+"borrowed/textures/Lantern_01_brass_nor_gl.jpg": [
+180646,
+"95f89554c659712c7591a2a3d61178c9c0c0ef2c26e133005f24e2366a10f9b8"
+],
+"borrowed/textures/T_CT_20_Paper_BaseColor.jpg": [
+204289,
+"e78ee0ba4cf3b9e2111d15287e41524abc3a163c8e1f3a6902491b6729bf0d29"
+],
+"borrowed/textures/T_CT_20_Paper_Normal.jpg": [
+52788,
+"f18be47fd3a706ff6ef3eda17dfc3750e8b3b6781e05410f8ae5894498f858f9"
+],
+"borrowed/textures/T_CT_20_Paper_ORM.jpg": [
+55806,
+"612bafb7e93f5e10f1bdc912424b3253bc463c5e4faf5b40f7af8e270d9e3ddc"
+],
+"borrowed/textures/T_CT_20_Runoff_BaseColor.jpg": [
+226631,
+"cd8188e8dc7660bff3214e0fb0a4afab286bc6d387f1d00924d0093cf2b8feed"
+],
+"borrowed/textures/T_CT_20_Runoff_Normal.jpg": [
+54403,
+"7a30d869779b6700a558208a10736f63e0ed7a8e02c050baeba925463653a451"
+],
+"borrowed/textures/T_CT_20_Runoff_ORM.jpg": [
+132847,
+"3dba908c104977d45d7f86352fa37183e3f3e52916bca6c80701decb76125293"
+],
+"borrowed/textures/T_CT_8_Marine_BaseColor.jpg": [
+231629,
+"4d1b8f8f6821f9039109a8e1aedd51b8620e3b4fdf7d4feb25c8ca3d2ba077e6"
+],
+"borrowed/textures/T_CT_8_Marine_Normal.jpg": [
+59104,
+"1fe453830d4b291d43f82ac8dcbd76cfb17b061917f87cafd1820be1be4b272a"
+],
+"borrowed/textures/T_CT_8_Marine_ORM.jpg": [
+133802,
+"93e66a4eb9dd47a94bae6afc1234b9eb84f2d5f93a72dab616b5235628a22ee1"
+],
+"borrowed/textures/T_SR_Block_BaseColor.jpg": [
+212086,
+"ce7167f5ad64a4903b91656bce6e2b20703a3722d82147e857902911d3460700"
+],
+"borrowed/textures/T_SR_Block_Normal.jpg": [
+200830,
+"134cb362fc21636ebbcd4643b0310cb1928e3259cd4107f5110b55ec397d3d17"
+],
+"borrowed/textures/T_SR_Block_ORM.jpg": [
+136730,
+"95927521c9bd8c852ade928e237712c0869065256c9665543fb012a0093f5a8d"
+],
+"borrowed/textures/T_SR_CapSheet_BaseColor.jpg": [
+225300,
+"5c92c06ad7a4b14025f2d09852f3db4a458c615dab084bb1c493bf57551287b0"
+],
+"borrowed/textures/T_SR_CapSheet_Emissive.jpg": [
+22075,
+"57848f0f5d92cec3fd196f76078b01308774531f1cecf3b47fe214dbfc081c9f"
+],
+"borrowed/textures/T_SR_CapSheet_Normal.jpg": [
+197209,
+"fd2dcfa61376e31f861981abb471e4f8003e4151992c005de133f918648b0335"
+],
+"borrowed/textures/T_SR_CapSheet_ORM.jpg": [
+97890,
+"25ebe190d4fc233db58fe6079991e4ee65ab9cbbac4dc9cf59600ca19392899b"
+],
+"borrowed/textures/T_SR_Concrete_BaseColor.jpg": [
+167794,
+"13f0f7ca16cd968d822ad2bd02120999393a37acc0c3903ddb83d4055f1d29e8"
+],
+"borrowed/textures/T_SR_Concrete_Normal.jpg": [
+181811,
+"96055368cba098a806c0fc9a50b1f9cd63d1d76cdfb6d5b81add47297a22a8d6"
+],
+"borrowed/textures/T_SR_Concrete_ORM.jpg": [
+185703,
+"2d42907fdbae72be8ec543dda2ba1efad3a981bdebb9631dd33780da86905da3"
+],
+"borrowed/textures/T_SR_Decal_BaseColor.png": [
+2045382,
+"160f35d803949de8d92f170c8eeb5f71bbbf5b6cc37eff2620beaaa408fb19a3"
+],
+"borrowed/textures/T_SR_Decal_Normal.jpg": [
+28427,
+"e1a6c43691ab18a1901462d50d8e31176bf31b0800f4f0f71582d7e99e1dc6a8"
+],
+"borrowed/textures/T_SR_Decal_ORM.jpg": [
+162314,
+"dc99ae8df4394f5cb5c79176f6bbe391dafafe51e25827bf6318d2d08c80e6f1"
+],
+"borrowed/textures/T_SR_Domestic_BaseColor.jpg": [
+159436,
+"04f06f51a67c68fe2b9aa88a0accb9ec56cfb502f7a9122e9166b7039ee4e94f"
+],
+"borrowed/textures/T_SR_Domestic_Normal.jpg": [
+147105,
+"fa485631afc00aa1006312cbbdb4061b5eb62a128495d403510da3aece1566f9"
+],
+"borrowed/textures/T_SR_Domestic_ORM.jpg": [
+144690,
+"2b7a3775a86302fae4cdbefbcfed4aba88966ebc233e31328ca28583edf89e41"
+],
+"borrowed/textures/T_SR_Enamel_BaseColor.jpg": [
+97377,
+"b1c65948a76e684ed14c966bf17e1cf1e29524837f93209bf9907a09052248e0"
+],
+"borrowed/textures/T_SR_Enamel_Emissive.jpg": [
+33919,
+"a114ebb2c9aa9a3396dde4c20e89a70dffb6939fb9447b077ae23d976d485a91"
+],
+"borrowed/textures/T_SR_Enamel_Normal.jpg": [
+63384,
+"8c72e94e32390422ffb45cc842e4e7663398d866d27f5eb4e6b658caf1c15a0b"
+],
+"borrowed/textures/T_SR_Enamel_ORM.jpg": [
+46283,
+"457c71673de2c36b17e6731177fd6a4165bdd0ea624593f549de43ce072998ac"
+],
+"borrowed/textures/T_SR_Foundry_BaseColor.jpg": [
+151595,
+"6a1bc7e98c0d8d62d514cd145af414360efb368c36a692958f9b24e14ee38aae"
+],
+"borrowed/textures/T_SR_Foundry_Normal.jpg": [
+86715,
+"cc92ae9a7e73ba93d85219694d8dff92fb43a25ef9e5d6d6ea84c8c859630511"
+],
+"borrowed/textures/T_SR_Foundry_ORM.jpg": [
+141301,
+"eb519fcc5a07e9075dde1c58e9eccd8ce0f591fce9e2a429d1695d29820212f5"
+],
+"borrowed/textures/T_SR_Glass_BaseColor.png": [
+1780907,
+"f8fb0392163d6d9b1a07bf5fd3af41315462864391ef93fbe4c1489704f9d898"
+],
+"borrowed/textures/T_SR_Glass_Normal.jpg": [
+21439,
+"1996540457b98ac6a5baf13c1da0290e1964712433165c74e66cdd4803a72967"
+],
+"borrowed/textures/T_SR_Glass_ORM.jpg": [
+90048,
+"208edae1a00a7e32e31da7426565cdc39ee2cb91f36479d340f7f4a08c9bde72"
+],
+"borrowed/textures/T_SR_Hardware_BaseColor.jpg": [
+138950,
+"060513c00d1e8bfc0da63f0237972be2a42b49e63a30b58bb0fa657a86a14078"
+],
+"borrowed/textures/T_SR_Hardware_Normal.jpg": [
+62484,
+"f165c08b9c2a401c43efaa77777d4b2e1a777750216072bea6dac24f41ce8da1"
+],
+"borrowed/textures/T_SR_Hardware_ORM.jpg": [
+175151,
+"57c4964ae3fa1717c462e5d2c307e80f658e0ff7d03fafde1efc1eb41f67d749"
+],
+"borrowed/textures/T_SR_Market_BaseColor.jpg": [
+142807,
+"ce330626a39758dc5be02d48d5555fcb9e5537ef18b1148a5a28373ed2834880"
+],
+"borrowed/textures/T_SR_Market_Normal.jpg": [
+141332,
+"c5fed89c82258855e1b692e9e5b392c681e6e158938c0b372668b6e07eb8b23f"
+],
+"borrowed/textures/T_SR_Market_ORM.jpg": [
+132672,
+"a4d244b870d8768beb0ef09f270595d36d6bfa88786fef0651946dd9ae72a5d3"
+],
+"borrowed/textures/T_SR_Moulded_BaseColor.jpg": [
+131632,
+"87b882d7c91b4d04c7d6a1ac3eb987da848e553d8b8f764f1c92838cebfa14e5"
+],
+"borrowed/textures/T_SR_Moulded_Normal.jpg": [
+79498,
+"4b967f907b3f74e17759355f71fd57887465defb20b1660d4e95fd2b7a6624aa"
+],
+"borrowed/textures/T_SR_Moulded_ORM.jpg": [
+128545,
+"0b5ec886be1b55323bca121c8322f3e50d0e9a42ec8a50c70e4303858cb35627"
+],
+"borrowed/textures/T_SR_Plant_BaseColor.jpg": [
+121995,
+"e717c97c970449101c8df20ed7c3443e88c58848b27195eda9ab8cb455d27a4c"
+],
+"borrowed/textures/T_SR_Plant_Normal.jpg": [
+83424,
+"b7406701aae3f7e81276e0f0ffbafa9bceecaeff93492109670cd654dbce823b"
+],
+"borrowed/textures/T_SR_Plant_ORM.jpg": [
+49779,
+"9cf473ac21b04b459c16c6219cd0a4d9f1037686c65afc7dd19f67493abfaa26"
+],
+"borrowed/textures/T_SR_Poly_BaseColor.jpg": [
+90874,
+"365b2dad6bbc0f2db3e071308514c55473ebaa1fe196849f54f2d4d0bdf037f1"
+],
+"borrowed/textures/T_SR_Poly_Normal.jpg": [
+41271,
+"249dc2d381eeca90bab5dbe7c0e69b6bcb2d5d2fd6bae0f016eb430d4c224a13"
+],
+"borrowed/textures/T_SR_Poly_ORM.jpg": [
+80975,
+"f0718e6d8a8c93d96be5d71bcfc266f29a6b12d3b00992fba6477a0a29f2b113"
+],
+"borrowed/textures/T_SR_Render_BaseColor.jpg": [
+144193,
+"8b6a1695890fd698da047762e2151a4e1aaed6ba4742f086b13a6e1d6a894f3f"
+],
+"borrowed/textures/T_SR_Render_Normal.jpg": [
+145525,
+"9129015ff2958bbc7246abbf1a988a2c699e0cd737d158c1e26ecadb5573a827"
+],
+"borrowed/textures/T_SR_Render_ORM.jpg": [
+219130,
+"f6a5e04e50f21aacf59d0c8b963efc160977fb5680f93ad45117132bba6e0d43"
+],
+"borrowed/textures/T_SR_Trim_BaseColor.jpg": [
+203818,
+"d1f9d0884e5979e1624fe59122c0e0d714e989d8b10e70aec78e017b710f48d8"
+],
+"borrowed/textures/T_SR_Trim_Normal.jpg": [
+78879,
+"b4d8cc0875d0ab1f9a3638ff9eed6ec2fa9829b503b45e1b896cb103a1f00344"
+],
+"borrowed/textures/T_SR_Trim_ORM.jpg": [
+217644,
+"204e46e64dd2ffcd47bc4411f00d4d9834b886bb1aaffaec77e0096837c6b769"
+],
+"borrowed/textures/T_UR_Fibre_BaseColor.jpg": [
+125248,
+"946bb9ae52d4420cfd3536277d10c3f3c8f15ac87cb1346f8a804def154e9665"
+],
+"borrowed/textures/T_UR_Fibre_Normal.jpg": [
+52788,
+"f18be47fd3a706ff6ef3eda17dfc3750e8b3b6781e05410f8ae5894498f858f9"
+],
+"borrowed/textures/T_UR_Fibre_ORM.jpg": [
+55806,
+"612bafb7e93f5e10f1bdc912424b3253bc463c5e4faf5b40f7af8e270d9e3ddc"
+],
+"borrowed/textures/T_UR_Glass_BaseColor.jpg": [
+25078,
+"debb327ca1b216eb1ce8d36feb7d072e6fa57220d6f9dd7778cdfcafaccd783b"
+],
+"borrowed/textures/T_UR_Glass_Normal.jpg": [
+17026,
+"805bf783b692a5827bfac0eae2662fd5981ab7fdd3c0491f7cf72f3ae15094e6"
+],
+"borrowed/textures/T_UR_Glass_ORM.png": [
+18578,
+"82625fa08961e9f5ac5a8dd2b6d89607f5359eb50c72a35f6cae57c449bd5c6a"
+],
+"borrowed/textures/T_UR_Grain_BaseColor.jpg": [
+189683,
+"b319781636a5b8b8f826c34a158c9fa9984f59702e441bebbc1e1326ee729a8e"
+],
+"borrowed/textures/T_UR_Grain_Normal.jpg": [
+102248,
+"bc3ec461def4e609ba77afeef9646c8a76be75998a849c20a12b58a849d82c09"
+],
+"borrowed/textures/T_UR_Grain_ORM.jpg": [
+84217,
+"f342d43cd0b49017ab60072cc324d4b55913d950d719ef47c57862cdcbf47f56"
+],
+"borrowed/textures/T_UR_Green_BaseColor.jpg": [
+159720,
+"4a687bfa7b1990d1498320955e6042bc583abcb579b108c597e4ef410d070514"
+],
+"borrowed/textures/T_UR_Green_Normal.jpg": [
+95369,
+"7e3ce1102ee9c4c0656d8e9cd7302d34b90b84839f7ab64393323df88c33772a"
+],
+"borrowed/textures/T_UR_Green_ORM.jpg": [
+138585,
+"5b679b542345153b95ff4688312990fbe66cab05d8142f85d53177600748bfc3"
+],
+"borrowed/textures/T_UR_Light_Emissive.jpg": [
+72994,
+"0203ddd7324049a084c1cddc3ebaadeafe3f15314aa7371cadab7ec6be2a0b04"
+],
+"borrowed/textures/T_UR_Mineral_BaseColor.jpg": [
+212923,
+"0b15a04355f3c7184eea5b56718a8b1449cddc709c084d63e15becb5606d9deb"
+],
+"borrowed/textures/T_UR_Mineral_Normal.jpg": [
+47696,
+"a928f4a7494702311630404619ff0596e781bc3507122bddb6b5adf942c2eefc"
+],
+"borrowed/textures/T_UR_Mineral_ORM.jpg": [
+129156,
+"9531556f6eced3c602eabc244bc716d2ac2a670fa977bb94ea2b208e44f42a10"
+],
+"borrowed/textures/T_UR_Porcelain_BaseColor.jpg": [
+94849,
+"c64713c47674d018f9314b43c3fe81ec91a921338bafc9bfb9e2525c7899c87b"
+],
+"borrowed/textures/T_UR_Porcelain_Normal.jpg": [
+21318,
+"10269fadec8306db29dbdd06eef6b53adba3329358320db8e0820f6a1f2de348"
+],
+"borrowed/textures/T_UR_Porcelain_ORM.jpg": [
+92255,
+"e2c34aff27ad4b9546f624c71164476058aa2344feb312bd43b1aaba30c157f3"
+],
+"borrowed/textures/T_UR_Road_BaseColor.jpg": [
+222155,
+"65c913624ecb0c35ea610c9e84f47a3cf3a41963585bd5afabb89332ba849587"
+],
+"borrowed/textures/T_UR_Road_Normal.jpg": [
+100667,
+"c6444dee90fa12632b059ec99121a93c0b6d3024a9b19f5daa99ed63c9fc1348"
+],
+"borrowed/textures/T_UR_Road_ORM.jpg": [
+158331,
+"036509c3a631ff80c9cd8894901c137e13f6288a41f41ea3f913864c3b76f89c"
+],
+"borrowed/textures/T_UR_Trim_BaseColor.jpg": [
+128265,
+"c8018fa8781f047f1ee4a0006ef10c92eb041f47a4265e31f539886bf9f131c7"
+],
+"borrowed/textures/T_UR_Trim_Normal.jpg": [
+22546,
+"a97febd562e2a7d6bf4364e5b4f4926cd936b3cac50a5ef13929915a4a57ab22"
+],
+"borrowed/textures/T_UR_Trim_ORM.png": [
+465263,
+"c31903b1184d76a9d075f86f5a38bad747a22cc5195a11df1cf888354c823171"
+],
+"borrowed/textures/anthurium_botany_01_diff.jpg": [
+448508,
+"f759421f00e848d7d2915b409d98c6311cc601e4be17d4155e0852429fa4993e"
+],
+"borrowed/textures/anthurium_botany_01_nor_gl.jpg": [
+494107,
+"f0cf940590733a2a5a9b0db362bd093c39b28405c66b1d084aa203efe6f0d3fc"
+],
+"borrowed/textures/anthurium_botany_01_rough.jpg": [
+542795,
+"88d9ce05e4b301ae9cd5b479459262c4690a3ee2de80a8f5e18a288ff5e96bee"
+],
+"borrowed/textures/bananas_diff.jpg": [
+497595,
+"b659aca29f68d038c942cf37f3a89c206c8fea81ff69a5c89d6d7b139bdca6d9"
+],
+"borrowed/textures/bananas_nor_gl.jpg": [
+319878,
+"e760512ee4ed3135d23e7b87c995a4c8ec6a2b7fd767689deb11b6dd1e50e9a5"
+],
+"borrowed/textures/bananas_rough.jpg": [
+564855,
+"f5b9a110b75545bec9d80279b02f38c995a257eea5ae5a1f6f6c39e601d4c8a5"
+],
+"borrowed/textures/brass_pan_01_diff.jpg": [
+595029,
+"e8beb65e8a9e52207934d63a684d5104322238e2693e0f0447bd298c14bc3418"
+],
+"borrowed/textures/brass_pan_01_metal-brass_pan_01_rough.jpg": [
+549721,
+"6ffa6a7690e2b3a302bff6f354763ebf3a6deae00b22f815223be4229abe5e60"
+],
+"borrowed/textures/brass_pan_01_nor_gl.jpg": [
+359170,
+"d391d6970b7b2ede721a52d60953eac15afe96504c2316edee2a758f9bd8e2c1"
+],
+"borrowed/textures/brass_pot_01_diff.jpg": [
+648842,
+"6694da42ed8df023265a8245e125fb5048ea6ff998fdc8fc0ece6d61ca359780"
+],
+"borrowed/textures/brass_pot_01_metal-brass_pot_01_rough.jpg": [
+463572,
+"c99e0f27b65919eb1f378bcbce897114f3907d2f6175a120466b119bfa3825e6"
+],
+"borrowed/textures/brass_pot_01_nor_gl.jpg": [
+313819,
+"1de8554794d82812bd35b68655c38d81bea1554736d3cba4b1b28bdd911c6c5f"
+],
+"borrowed/textures/brass_pot_02_diff.jpg": [
+548206,
+"723ec51238cc800cf18bb85a91c406600ea5e9a91ec4a2af2bc1d7ba73bd2634"
+],
+"borrowed/textures/brass_pot_02_metal-brass_pot_02_rough.jpg": [
+444849,
+"6ff681c075ce8b5c597f987e214939c2da0b4b1b8321a60dc60bcff45ff78c27"
+],
+"borrowed/textures/brass_pot_02_nor_gl.jpg": [
+329928,
+"8eb46dc1588ffbe0a2d535aa15a33f8dc366a1006a7401120af1f510eb14e5b1"
+],
+"borrowed/textures/calathea_orbifolia_01_diff.jpg": [
+455819,
+"a105a093d74317a3853319a06fdc78cad2a13e353962298d2094195720b9b4a0"
+],
+"borrowed/textures/calathea_orbifolia_01_nor_gl.jpg": [
+581558,
+"52aac88c18bf42c369aad9b2b5e41dbe58b015ca2fac7ff6ed4cb21147cb49c8"
+],
+"borrowed/textures/calathea_orbifolia_01_rough.jpg": [
+421555,
+"df4ea4dfc74a6965476200cffea69886ac26d3c089f356a7b69518149ef585e0"
+],
+"borrowed/textures/cardboard_box_01_diff.jpg": [
+567741,
+"122c7ba8c5935e289804a730b480677a4bffdf74a45c91970cba682df92e171c"
+],
+"borrowed/textures/cardboard_box_01_nor_gl.jpg": [
+817424,
+"d2d1f529a851966b65411b5094510dd9eba03cd5c0a89921f79325c377a8e8eb"
+],
+"borrowed/textures/cardboard_box_01_rough.jpg": [
+398433,
+"5db63828d0f904c6a8d9c83afc912260b2a27261c15a28d06360519384574d2b"
+],
+"borrowed/textures/ceramic_vase_02_diff.jpg": [
+98894,
+"12320e404c744095945b164293e522baadb6a0b393648f5908bfea2903f7fcc0"
+],
+"borrowed/textures/ceramic_vase_02_nor_gl.jpg": [
+164130,
+"29fc2dc6f236d29d403367517249a32c87eb7ce4b70d79ba9ee22d7571eb153f"
+],
+"borrowed/textures/ceramic_vase_02_rough.jpg": [
+190645,
+"137ffbd61551654d94aebfd5f0b18fe9d85ed5c1515d32cca65c9db62fccd01b"
+],
+"borrowed/textures/covered_car_diff.jpg": [
+558004,
+"c4616a5c7c1327e4bc127b600e59d9dcb2123f8926f1570a1ca4a068d97f4d34"
+],
+"borrowed/textures/covered_car_metal-covered_car_rough.jpg": [
+745781,
+"e77f73234311701dd8088ec572e61d4ec7838bd28e9ea13ffe5e28f79da8e085"
+],
+"borrowed/textures/covered_car_nor_gl.jpg": [
+641340,
+"6769694abe28c53e5c35ad1cefdd462b56416e7d89a6bcf5a9d9f6c922b46d05"
+],
+"borrowed/textures/exterior_aircon_unit_01_diff.jpg": [
+506664,
+"2ae5005b4836d2c91d1e712d9acf425c7dcc4973b7c0fc6f23da9afaa6381da6"
+],
+"borrowed/textures/exterior_aircon_unit_01_metal-exterior_aircon_unit_01_rough.jpg": [
+651293,
+"14671920f716691dc3b8940432f7aba5c469e3b466441ff8ad500de92d3178fb"
+],
+"borrowed/textures/exterior_aircon_unit_01_nor_gl.jpg": [
+472088,
+"e5a6f3c135b942d6efe62a24496c575d03f6a4316188efe65079035d7faf1c38"
+],
+"borrowed/textures/exterior_aircon_unit_02_diff-exterior_aircon_unit_01_opacity.jpg": [
+333675,
+"c19feb434c2b01923fbb3e16ace3aa6d9cb16b05c2a5c479ad237759b2d331d6"
+],
+"borrowed/textures/exterior_aircon_unit_02_metal-exterior_aircon_unit_02_rough.jpg": [
+484026,
+"1cdfa2d1c938c3af61a5f06510b0d94aeddddd4bdc1832008b3826240dd1535d"
+],
+"borrowed/textures/exterior_aircon_unit_02_nor_gl.jpg": [
+942230,
+"864c0fb1e55aff910d826a8c1f6a2ad459f7db0124b5846445d466cabf0cadf5"
+],
+"borrowed/textures/fern_02_diff-fern_02_alpha.jpg": [
+315705,
+"a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+],
+"borrowed/textures/fern_02_nor_gl.jpg": [
+367222,
+"45bce132c6e96a0864bc89ab5da51361ab3f4afa83a6669ae499ab5ca811f621"
+],
+"borrowed/textures/fern_02_rough.jpg": [
+280359,
+"ebfb5d76ce9cbdaec20bcd22dce9b755f0b1b8650ef29ca13555e3e6961025d7"
+],
+"borrowed/textures/food_apple_01_diff.jpg": [
+183791,
+"b7fc17cfb5013958167bbc089ea4d1c193fb1c61ea4f3c974a9894ed9ba82e8a"
+],
+"borrowed/textures/food_apple_01_nor_gl.jpg": [
+63513,
+"c81b1e51ce7e789b65bfde2f046dcb5ba5773b5c6be3e572313be0600c51721b"
+],
+"borrowed/textures/food_apple_01_rough.jpg": [
+53123,
+"2e5a503af38df7b570b0e81cc9563125f0913b466e01140d4e24ea5ebdbec587"
+],
+"borrowed/textures/food_avocado_01_diff.jpg": [
+120451,
+"b6953e91378f491d7aadde14f6dd9e83b22d37b160dcdb944c3f7b35454bae44"
+],
+"borrowed/textures/food_avocado_01_nor_gl.jpg": [
+148148,
+"325b29fb90b621687507eb099993597dd160a43666c2556f0bd717d217902231"
+],
+"borrowed/textures/food_avocado_01_rough.jpg": [
+133935,
+"c830a9276d3069fb0a587d8630b0d8771724279e0e105afb67bf63ab923ca5e0"
+],
+"borrowed/textures/food_kiwi_01_diff.jpg": [
+227414,
+"92ac003a0475505d265712e5d9e8e36db3dd7c591cef74ff7432b41aba4e8786"
+],
+"borrowed/textures/food_kiwi_01_nor_gl.jpg": [
+156902,
+"8ad52c5ac4226e38bab45f49228fa4795cfeef1abb09d45c91c6f8669c48f3a8"
+],
+"borrowed/textures/food_kiwi_01_rough.jpg": [
+223133,
+"2a6f2eeb5eab0848db45eff7d4bef1f89e261c786dd82bb631d8e94852f6b3de"
+],
+"borrowed/textures/food_lime_01_diff.jpg": [
+150868,
+"7091c1a130c317f13ff6c43c60b13d23b3303b687c90845f2d9d87e5bc043cc3"
+],
+"borrowed/textures/food_lime_01_nor_gl.jpg": [
+132792,
+"badf6365c08a237dcb99dc881de4e697022db22d090496e9533aeb9216b30d6d"
+],
+"borrowed/textures/food_lime_01_rough.jpg": [
+104346,
+"d3cfc62bd5337f5bdafe5a07d8b550636b661c81a4f16e5221c43a0ceafe40fc"
+],
+"borrowed/textures/food_lychee_01_diff.jpg": [
+188081,
+"e9075ea75d43a988c6a2b38321bf03e7966041fdb89970195097b0f4c57c5314"
+],
+"borrowed/textures/food_lychee_01_nor_gl.jpg": [
+250477,
+"e43f2b4dc649dbb816239e7fd101833e02d0c3392a9e8f1493c05c00da38ec46"
+],
+"borrowed/textures/food_lychee_01_rough.jpg": [
+172668,
+"5d05a3309d3a9faf6548f35a62273ea9e58357f70c0437bb6541e94191441c4d"
+],
+"borrowed/textures/food_pomegranate_01_diff.jpg": [
+164205,
+"b5223d9988b083d850404faf995a23c607ecbcc6ddefed341f67d20fc4a495aa"
+],
+"borrowed/textures/food_pomegranate_01_nor_gl.jpg": [
+93096,
+"1e040ab1af8c27f390eaf70d0dbef973554df31ecac6395375f1aed9d2d64df9"
+],
+"borrowed/textures/food_pomegranate_01_rough.jpg": [
+154956,
+"9d7de886f101623d0d5beec5067734eed455a760445d27fbc7cdf4c7a9704898"
+],
+"borrowed/textures/industrial_pastic_container_diff.jpg": [
+184497,
+"dd4711467c6976f521983c56116dbcfa68f6ae8bdf02352212fa1468f73b81bc"
+],
+"borrowed/textures/industrial_pastic_container_metal-industrial_pastic_container_rough.jpg": [
+881895,
+"41e9b8f374013fc5e552f48de06e3dbdb86cfd3e0ee24576c499e6b4689c363c"
+],
+"borrowed/textures/industrial_pastic_container_nor_gl.jpg": [
+125304,
+"608ccf9fd66eed1cf4c41f30e104e3fc535513e4c67b4912a16d9c6903c72a84"
+],
+"borrowed/textures/jug_01_diff.jpg": [
+423757,
+"c716b455f46c1fa06745383f4237bb587a196c919e0af8b19fe207db192b74e4"
+],
+"borrowed/textures/jug_01_metal-jug_01_rough.jpg": [
+578188,
+"ca3559de912341bf0661ea89d2b33c8b804344124e1f0ba65f1d34cd2859f947"
+],
+"borrowed/textures/jug_01_nor_gl.jpg": [
+86094,
+"f06aef6c2cbb434beee5323ce28b30c9f03bbc72bc1bfe291f6a2db926e027d7"
+],
+"borrowed/textures/lemon_diff.jpg": [
+410970,
+"8b77be29d3032852bc6c1e327aefcc83377c405dcd437f85d2aac8b33f921618"
+],
+"borrowed/textures/lemon_nor_gl.jpg": [
+900796,
+"6b82679555281f5addc4b8ba8c89aa0a44163354bb3db906aeec79ff6ce478a4"
+],
+"borrowed/textures/lemon_rough.jpg": [
+441578,
+"35e70eae295a4ce3a2572101740da2db00d28ecfc59d529588ea167b99e58491"
+],
+"borrowed/textures/pachira_aquatica_01_leaves_diff-pachira_aquatica_01_leaves_alpha.jpg": [
+320484,
+"b3211c240dd2ea7913326e7f21f9db9d029ee487b5e59d58d0e10c8cc77d203f"
+],
+"borrowed/textures/pachira_aquatica_01_leaves_nor_gl.jpg": [
+490166,
+"3a442aa75df0e6f37bb7410f8ae09927b419d2dba202943cda40f52a7194804c"
+],
+"borrowed/textures/pachira_aquatica_01_leaves_rough.jpg": [
+372937,
+"42824afde27e7f0111a2e673f0a7cfe0b18bc21d2201b85d9737fce48c1016a3"
+],
+"borrowed/textures/planter_pot_clay_diff.jpg": [
+596319,
+"4f2962fd238401e49fd400596fdccd1ee9e2cca9ed21e44bb924dca3076f524c"
+],
+"borrowed/textures/planter_pot_clay_nor_gl.jpg": [
+506446,
+"25a564e55b247a94863b513853b1aeaad5c894dd78e92e1fd89e794b83b483c4"
+],
+"borrowed/textures/planter_pot_clay_rough.jpg": [
+613484,
+"68e9e509db4e330b48924c606d4a9a99b54e105c1fe1690ff2811a05d95a0def"
+],
+"borrowed/textures/plastic_crate_01_diff.jpg": [
+518288,
+"d9109a42e397e39bbd7f42976d93122dbd5ccdef8ff64bce353571e1c1b994f6"
+],
+"borrowed/textures/plastic_crate_01_metal-plastic_crate_01_rough.jpg": [
+993636,
+"9a4af28d6fe8d5459a3c1a8706c0f8877221873ac9b83de580e6cfa63c3ecaa0"
+],
+"borrowed/textures/plastic_crate_01_nor_gl.jpg": [
+884228,
+"6f0c44778216d50672d6a23660b22dec8b96bb6e71518d699c24630c34cf9217"
+],
+"borrowed/textures/plastic_crate_02_diff-plastic_crate_02_opacity.jpg": [
+492862,
+"f153478d5f44f39ab27a967850caac27b35ee8f04185d0d4eaf7ad501742fb15"
+],
+"borrowed/textures/plastic_crate_02_nor_gl.jpg": [
+558561,
+"492b4cb03b043fb30a21b5de1cdf91dfbcd9bb7d080957af69a333d622050f30"
+],
+"borrowed/textures/plastic_crate_02_rough.jpg": [
+597561,
+"f0c667358c7afd46be37b40c30435b63ae3dba8432b45c507f3298fc6f163418"
+],
+"borrowed/textures/plastic_crate_03_diff.jpg": [
+730169,
+"fb7f0b70da651e260aec7ee3506ecdc8aad62e65d2bf9341609e2a18749591bd"
+],
+"borrowed/textures/plastic_crate_03_nor_gl.jpg": [
+772566,
+"a7d01166ab720a51036e9390cb6aa2f8ef057b9d976062bf78205a089100e087"
+],
+"borrowed/textures/plastic_crate_03_rough.jpg": [
+937207,
+"b102504f012af9f5b8d3e229a106f6cd74df485f3650558e03fad22b33147452"
+],
+"borrowed/textures/plastic_jerrycan_diff.jpg": [
+670067,
+"7b37ad8d4d24844fd9a53f1684cb99772aa8a93b3be1e09af8e83a9528c785f0"
+],
+"borrowed/textures/plastic_jerrycan_nor_gl.jpg": [
+647099,
+"e23c53dfd3182cfa83a819f47260374ce3bf2deeb3a88d42f268927187e3bf56"
+],
+"borrowed/textures/plastic_jerrycan_rough.jpg": [
+977009,
+"dd23cdb12c6c1524bdddf9ea7863957062a3398a6ea68a8fad784866e26da9f8"
+],
+"borrowed/textures/plastic_monobloc_chair_01_diff.jpg": [
+560823,
+"fdd1255a02bf684cfcff2eae75c0e3eea0db1fb5ecbfbd8c4f9beab8fd83ff6c"
+],
+"borrowed/textures/plastic_monobloc_chair_01_metal-plastic_monobloc_chair_01_rough.jpg": [
+634320,
+"78a67659a19a9df9efc0ef71789de0c949a727db62ade4c4c8887cd2c803c1a2"
+],
+"borrowed/textures/plastic_monobloc_chair_01_nor_gl.jpg": [
+630024,
+"9ffa876b37d72ae1c0aed84d4dc1f62c956c844b3efec1f786f9080c10f63c9e"
+],
+"borrowed/textures/pot_enamel_01_diff.jpg": [
+538938,
+"b8b15e6cbdeebc49034f06418f5daf097fd954a4df1e63f1efbc85c96dec2c7d"
+],
+"borrowed/textures/pot_enamel_01_metal-pot_enamel_01_rough.jpg": [
+497109,
+"e8ab66b9a9f3e136d78dc393d30a9436b53570a4aaea26d5ae46913752bf15fe"
+],
+"borrowed/textures/pot_enamel_01_nor_gl.jpg": [
+434214,
+"e489edcf2014fa96c3dfca2c966a5b3bb8c0d02e88c9adeea96465d44662f56e"
+],
+"borrowed/textures/potted_plant_01_leaves_diff.jpg": [
+124730,
+"b73891a0a606e139d0fcdd9e6fe503cd1210be3fc9c55fbd033941288231ccaa"
+],
+"borrowed/textures/potted_plant_01_leaves_nor_gl.jpg": [
+177105,
+"2faa756e0ee2b8341c752b283b93599157bf56f4083a9f61b825cdfa0c7138ff"
+],
+"borrowed/textures/potted_plant_01_leaves_rough.jpg": [
+91706,
+"765e3bd1bfdad39dd0d1cd755eafd1f9f1d46cbbb6013988cbfd1197de27a1f9"
+],
+"borrowed/textures/potted_plant_01_pot_diff.jpg": [
+204900,
+"51c9d80e8abe585bd3dbcebe7cba1d3ed1a22b137c7cb66baf0e462c08dca312"
+],
+"borrowed/textures/potted_plant_01_pot_nor_gl.jpg": [
+200349,
+"ec02e51751e0822d229d48bea1373b06e2675c3725ff04fd1f87ac516719e620"
+],
+"borrowed/textures/potted_plant_01_pot_rough.jpg": [
+173192,
+"1256199fe3a88a0534bcd4c8bf141cfa9a28b68fce3f286193d0713796fd8561"
+],
+"borrowed/textures/potted_plant_02_leaves_diff.jpg": [
+167700,
+"3643dce6e6c0a9f40129bd837ec1a11802e8f43ea43cb29e58219d82e0ac632b"
+],
+"borrowed/textures/potted_plant_02_leaves_nor_gl.jpg": [
+127232,
+"e0fe090ff7a511729c9bbe59df7288b400430fdab178529443dec75e0f06007d"
+],
+"borrowed/textures/potted_plant_02_leaves_rough.jpg": [
+102396,
+"ac8959f70c0e91e77f3cd6fd3f73578b8aed64ac6c33fc34ac027a4e88276960"
+],
+"borrowed/textures/potted_plant_02_pot_diff.jpg": [
+155244,
+"684949bf24821d7e951d46915366b5a388d2e4ccaaa9d5284e718c83604705e9"
+],
+"borrowed/textures/potted_plant_02_pot_nor_gl.jpg": [
+108343,
+"981a68721c8b7b9ac26b96d0210334599d5e8f529362f505082c071a0a58e86c"
+],
+"borrowed/textures/potted_plant_02_pot_rough.jpg": [
+114886,
+"4e92ad8ee0f098050785d9a025e2c5a7d55bc7a7f7e1916cc7627fc7824a938f"
+],
+"borrowed/textures/potted_plant_04_diff.jpg": [
+577545,
+"8693a971557fbafb12a24a2e23c1a04ab6b04ecdc4d26808c5ad3516a4971f24"
+],
+"borrowed/textures/potted_plant_04_nor_gl.jpg": [
+817786,
+"66e4627f6691a2d8104a6c53a39b41daddbd5bad8103e73f372c39166a3dcb07"
+],
+"borrowed/textures/potted_plant_04_rough.jpg": [
+478413,
+"7f3288345570ef700c851ea382ed267490ffc8c901ccc31f2ec5507e4d098e48"
+],
+"borrowed/textures/power_box_01_diff.jpg": [
+490782,
+"845c425ebc0ded263a7d49909e2c26710dd6160da11c0ca44aebd723f4f6f168"
+],
+"borrowed/textures/power_box_01_metal-power_box_01_rough.jpg": [
+801803,
+"4601e901e2f7c1584ab5ecf65e0e192a99a4be86da505527f1622658e1b1e527"
+],
+"borrowed/textures/power_box_01_nor_gl.jpg": [
+646545,
+"199b6fe93776aa0934f7bc36d8c82f1b4db9be9243e82e0cb3727bbcf25d85f1"
+],
+"borrowed/textures/propane_tank_diff.jpg": [
+702492,
+"09ae9f12f41ed0c8c7fb8e22f16871727b9b6ed7e06cde98ec9b8052395f46a4"
+],
+"borrowed/textures/propane_tank_metal-propane_tank_rough.jpg": [
+675391,
+"c56b34618f8d3a2681f559e66bbd4616010ba092b8266ee4249940e1dfecf820"
+],
+"borrowed/textures/propane_tank_nor_gl.jpg": [
+659305,
+"e17827f800150fb069dbe36ff4464eaf9f8c4d2d4608f1cc87a48dea0fe3d8f0"
+],
+"borrowed/textures/small_lpg_tank_diff.jpg": [
+712049,
+"7c998ddf9bf0824d5e7d7e0ba4dc171b2f39c6ac124f583d98dc0e8bb62d4f1b"
+],
+"borrowed/textures/small_lpg_tank_metal-small_lpg_tank_rough.jpg": [
+926422,
+"419ece07a7dd6800e25b38357c0ac55f94664aa4d3253234abf78b3225a094a1"
+],
+"borrowed/textures/small_lpg_tank_nor_gl.jpg": [
+750461,
+"1e6690a7e7c64da080b2047fb316c5a439cbd3c720729f686f0b07d02ae8122f"
+],
+"borrowed/textures/sweet_potato_diff.jpg": [
+633542,
+"f236b36b78fd82fa6861c7e256435885bb72c4f4d7c8137989061cdda14a3d69"
+],
+"borrowed/textures/sweet_potato_nor_gl.jpg": [
+617315,
+"58e724f0cd776b898ab479f49edfae441b5f97d02a4941112f91106898135140"
+],
+"borrowed/textures/sweet_potato_rough.jpg": [
+465796,
+"74e4d5b33dd0ffa0217a3c65e99e7464d72b16d2c00aafe88d837dd606a6a37a"
+],
+"borrowed/textures/tea_set_01_diff.jpg": [
+509631,
+"110eb0aa11b6f532792e8b161cbe8e7a9a2b94694f217b4d9745fe32f3945ed8"
+],
+"borrowed/textures/tea_set_01_metal-tea_set_01_rough.jpg": [
+559750,
+"160661eccada2ab02a78d4957ca804921d31633489433517f20f34f0db7ef502"
+],
+"borrowed/textures/tea_set_01_nor_gl.jpg": [
+255598,
+"0b3d5998d1d60a46a9807ccdbc8245464de4ba479bbca3eda6257575dc25b342"
+],
+"borrowed/textures/trashbag_diff.jpg": [
+332301,
+"676e01cbeef39b51c9ecd67315c952a605c8db9c11544fbe11e14dcbd00be27f"
+],
+"borrowed/textures/trashbag_nor_gl.jpg": [
+573449,
+"33ddb9711bb3ab2ff1ed19fa361a4251909643fada7e5579a28f6346a58b4daf"
+],
+"borrowed/textures/trashbag_rough.jpg": [
+684660,
+"95e69ba47bc7b84f342cdbe4385cfab670295827740fb09407b967ea2114c0aa"
+],
+"borrowed/textures/utility_box_01_diff.jpg": [
+558681,
+"6a703a4cdf20c3fc3d0400fa815e5a1834836c96c207bdb57ba9e4a5db3a5532"
+],
+"borrowed/textures/utility_box_01_metal-utility_box_01_rough.jpg": [
+716061,
+"e65428774e94b6a8aeb7a23802e0af8f1568952ea79e21a7a3475b957e34956b"
+],
+"borrowed/textures/utility_box_01_nor_gl.jpg": [
+557001,
+"1c4e377906c13e864c9c7ffbd31a7d86075f28b948bf54872d6ad3ab38a08124"
+],
+"borrowed/textures/water_manhole_cover_diff.jpg": [
+448420,
+"cb78919f60c929125317f19f9ecbba9f21089b7c0d6e0428c68f6fa401e6e720"
+],
+"borrowed/textures/water_manhole_cover_metal-water_manhole_cover_rough.jpg": [
+669586,
+"6d5856a467c9286fc993f2bd80bb5c30464fd8a127c8418fc8fc6c34bc54231d"
+],
+"borrowed/textures/water_manhole_cover_nor_gl.jpg": [
+1008913,
+"e2c1eac759b8c7430ffc8c59a45f4db98f890f9a22c3d968605a81e99e92bf43"
+],
+"borrowed/textures/wicker_basket_01_diff.jpg": [
+679110,
+"15156c7855d5642f6bb594edfad5bcdcfe11f87f3e109956cb9e8fdb15fef921"
+],
+"borrowed/textures/wicker_basket_01_nor_gl.jpg": [
+549218,
+"d06024a37ef330d05bf128b8488f72769af05e72d266ffbc810d7f09ea2b32f9"
+],
+"borrowed/textures/wicker_basket_01_rough.jpg": [
+874111,
+"5150638cbcd8f1bc07b76af3b60b31a4c5e7d38ce66ac8906b9c3192f3283b9a"
+],
+"borrowed/textures/wicker_basket_02_diff.jpg": [
+867277,
+"c03525c27579160bcd71054aa17796570a074ff4cdd560bfed3fb9770c9ba975"
+],
+"borrowed/textures/wicker_basket_02_nor_gl.jpg": [
+1041220,
+"d3de9d9ec34955ed866a819763eb323a0dee571f55b02f5b4c44b0fc34cf2376"
+],
+"borrowed/textures/wicker_basket_02_rough.jpg": [
+718943,
+"641013be798757f4bf2c82cf335b80db2b6d2b52f8fbf0b1f1e2e22196bc60ee"
+],
+"borrowed/textures/wine_bottles_01_diff.jpg": [
+110230,
+"f440b6364c87eb440c9ca201759cfdaf2735e3147488eadc24be334f1e457a09"
+],
+"borrowed/textures/wine_bottles_01_label_clearwater_crystals_01_diff-wine_bottles_01_label_clearwater_crystals_01_alpha.jpg": [
+148172,
+"fca5e598c73d877c636e3c28345254fb9f6320e765fdd0b923fdb4ead5769ccf"
+],
+"borrowed/textures/wine_bottles_01_label_clearwater_crystals_01_rough.jpg": [
+148023,
+"67041443fc09702bc93c9481d1492aeaad659cdb9a5a5dab478a86f41017e83c"
+],
+"borrowed/textures/wine_bottles_01_label_ftero_vinea_01_diff.jpg": [
+323568,
+"3d1f02a201c8d573b155b2ea2265b31bf1d532e4c9a7baf2dfe54e2633e5e9c0"
+],
+"borrowed/textures/wine_bottles_01_label_ftero_vinea_01_rough.jpg": [
+214807,
+"5808aed6b27b1812bbead8c6d733d412c1ed56adf587770dedf5f5e9d2e5310f"
+],
+"borrowed/textures/wine_bottles_01_label_ftero_vinea_02_diff-wine_bottles_01_label_ftero_vinea_02_alpha.jpg": [
+207588,
+"5a35e83b08e3be62ae42773727d94d5c41da3df55b79fd7e53fca3fadc382a17"
+],
+"borrowed/textures/wine_bottles_01_label_ftero_vinea_02_rough.jpg": [
+152387,
+"c07bcbd4cde7bf713b0512d52345b949c4684ec0735c5798ac79a0fb4719b92c"
+],
+"borrowed/textures/wine_bottles_01_label_intertwine_01_diff-wine_bottles_01_label_intertwine_01_alpha.jpg": [
+143130,
+"e5571a24e0f025361dfeecd7a09f4c3ee9be36dadf817177ee75919078002513"
+],
+"borrowed/textures/wine_bottles_01_label_intertwine_01_rough.jpg": [
+104730,
+"712d20fa4caabdf830e454ddc240643319700843e3bda349ae0c3c98dccbd582"
+],
+"borrowed/textures/wine_bottles_01_metal-wine_bottles_01_rough.jpg": [
+464325,
+"c3deadf0db4c9c98ad39f389e95fe2b09d8df0e3abb95a47f01478f31fd261a9"
+],
+"borrowed/textures/wine_bottles_01_nor_gl.jpg": [
+194721,
+"ed92387b827b7aebf4602e655c8e9cbaf53bbed24b7228106b04b3456e2d779c"
+],
+"borrowed/textures/wine_bottles_01_paper_nor_gl.jpg": [
+980529,
+"b05b6f021b942032d45f23e46066da715c4f9624acea7d8db77928a90076a049"
+],
+"borrowed/textures/wooden_barrels_01_barrel02_diff.jpg": [
+618495,
+"c75f506a0c31093d4d3d425d4c979f49fce2dc99a8e6caefb50809fcf329845e"
+],
+"borrowed/textures/wooden_barrels_01_barrel02_metal-wooden_barrels_01_barrel02_rough.jpg": [
+848051,
+"970de5e9f682d4ac2a2098c88dafc1e5a6c27cf1dbe31eb7ed3f8bc2a92eb58f"
+],
+"borrowed/textures/wooden_barrels_01_barrel02_nor_gl.jpg": [
+555954,
+"57c3d5682f299c97270228e3ec08f6c982fb2c2696ec30a74d0edbfe067235dd"
+],
+"borrowed/textures/wooden_bowl_01_diff.jpg": [
+450565,
+"7c33269d85411cf905d5bb53d95bd148c174b26a3cfb86ee58a26735123098b1"
+],
+"borrowed/textures/wooden_bowl_01_nor_gl.jpg": [
+597196,
+"f25955450f21c80e8db34b4621ceec3778199f73c8d5c3350367640cac8cc214"
+],
+"borrowed/textures/wooden_bowl_01_rough.jpg": [
+451613,
+"206e84e320ebc4eb538a1509d3a59cfce5feb96596f7cae3700382d1a0790c81"
+],
+"borrowed/textures/wooden_bowl_02_diff.jpg": [
+805338,
+"a3bb80f6ea747491fe91628badc0b98d320fc6d427682564095aba6033a523dc"
+],
+"borrowed/textures/wooden_bowl_02_nor_gl.jpg": [
+816221,
+"1951d9aae111412f4bd262c18e232b0b11962f33145e46acb936e314a442ec7d"
+],
+"borrowed/textures/wooden_bowl_02_rough.jpg": [
+770851,
+"0715dde81d3a8acbdf67031702c80e994e0b418a9973237f2964f1d0be9f4645"
+],
+"borrowed/textures/wooden_bucket_01_diff.jpg": [
+698083,
+"d9a8ec311099bc94510abdc4b246b67c893df5e829ada4a1014021dbc7c84561"
+],
+"borrowed/textures/wooden_bucket_01_metal-wooden_bucket_01_rough.jpg": [
+777463,
+"3f093ca45792584632bbcc94fcc6a6521e5338a19202545f143303de6f6e8f17"
+],
+"borrowed/textures/wooden_bucket_01_nor_gl.jpg": [
+693440,
+"ae12106f8dd1e69813d42d714e9c99b70af3b5fcce6953cfbf8d8a741b4da40f"
+],
+"borrowed/textures/wooden_crate_01_diff.jpg": [
+711292,
+"16653f4abaf4c1d9bca94bde3bd8c54d0ea9a5298d1648abcf57de1f7ecc34cc"
+],
+"borrowed/textures/wooden_crate_01_metal-wooden_crate_01_rough.jpg": [
+776699,
+"cd0b031c3924905e16ffd78ead062c2cc274148c4104d09635310097738b4679"
+],
+"borrowed/textures/wooden_crate_01_nor_gl.jpg": [
+594076,
+"f4ea44c7dc1686123d337039cb713d74e8a2dbc6d1bd2beeac276d06f5df3fab"
+],
+"borrowed/textures/wooden_crate_02_diff.jpg": [
+716110,
+"a6e57123110d2899af9493c22b1918174f1c96c707e7126ac67738d98ee10c07"
+],
+"borrowed/textures/wooden_crate_02_metal-wooden_crate_02_rough.jpg": [
+819577,
+"a76af97005a66fe8c7cdcabf20174f06813e6a6d5cd9502157c93a57f3c89d5a"
+],
+"borrowed/textures/wooden_crate_02_nor_gl.jpg": [
+546319,
+"59342f730c9f336950f796ef5e4c3b8c794ce5adbd54d98a2ecb679a7e4ae5e8"
+],
+"borrowed/textures/wooden_stool_01_diff.jpg": [
+233863,
+"cb5c7ec2e27f5ad2ced7791da5e2cc9f1d03ab2c6ffbb63df8256dc271869206"
+],
+"borrowed/textures/wooden_stool_01_nor_gl.jpg": [
+230812,
+"10b587d76b74e752f15d03d2c4725cddb439b174dcddae2444e1534de61d77dc"
+],
+"borrowed/textures/wooden_stool_01_rough.jpg": [
+203406,
+"23b43e05961731de864e4902a14c614b33d804fd91821c284fa90a8d2ca23fe1"
+],
+"borrowed/textures/wooden_stool_02_diff.jpg": [
+829284,
+"591d92444c37bc2e7ba106e4f4e267f55d43cea517ac8ea6f54cd5bfadd5cbca"
+],
+"borrowed/textures/wooden_stool_02_nor_gl.jpg": [
+854910,
+"463af01cee188aaaeb2b89298b6f3b814ef3991315fafa5ea2e66c2e8402c570"
+],
+"borrowed/textures/wooden_stool_02_rough.jpg": [
+699298,
+"dc346290637bc0ae074e8662b62b00a70d0852f2b1857bc03a751998ad69cf2c"
+],
+"borrowed/textures/yellow_onion_diff.jpg": [
+455175,
+"ad28b9926c9190398f1006fcf0b89c44255eb41aee5d52391a41ad5fc0f13e80"
+],
+"borrowed/textures/yellow_onion_nor_gl.jpg": [
+715114,
+"f471dbeb82baaf3d743f28a254ed94587f83bd6131f03e656655c6d48717f137"
+],
+"borrowed/textures/yellow_onion_rough.jpg": [
+492495,
+"77398ea7072602555a86510bfe37a7427a22932efc13de799c6fe2bbe62d2b8d"
+],
+"scans/asphalt_02/diff.jpg": [
+3075676,
+"28f5ba8690553f192c0e5e1a5ff40f34765b4b93f4cc7059b1a3e9c795b6c28c"
+],
+"scans/asphalt_02/nor.jpg": [
+4943950,
+"ffe49db71a0fd34c1e259625df66a302a237597d6ef655307987ec4e45bc6f21"
+],
+"scans/asphalt_02/rough.jpg": [
+2230457,
+"b9a516b61b7040a9245ac206642d5f767ad9589a0169c4a1668221429e8a998c"
+],
+"scans/blue_plaster_weathered/diff.jpg": [
+2736265,
+"eed0bd3b1484730adb8e79ee767ba9119beeb14ea80d348e4f4ac35e0c530ed9"
+],
+"scans/blue_plaster_weathered/nor.jpg": [
+2984372,
+"3865f6257ca1b74ad0a83e5e3be6a20d135003fa93abad5e7a730270a1f835cf"
+],
+"scans/blue_plaster_weathered/rough.jpg": [
+1083651,
+"7a126bd5b8edb2d8ef3f053cbb184bc924c9f2b208a2e6dd31d9faa4870c65f2"
+],
+"scans/concrete_block_wall_02/diff.jpg": [
+3204559,
+"6e9dba180d626c87a38647c05f720ee44c4220f7297504b8e34918b67f4be854"
+],
+"scans/concrete_block_wall_02/nor.jpg": [
+4233222,
+"461d9ae679a4dbd4326273348af5f629f1797f29619fc489e51db66355b1f048"
+],
+"scans/concrete_block_wall_02/rough.jpg": [
+1631178,
+"aa2fcc9fd87456c79f9eb71321d717daa8422c3bd4ebb703b77ab20cce61d24b"
+],
+"scans/concrete_layers_02/diff.jpg": [
+2555097,
+"f70070187573ad05457c65c3efe7fb25fe1e071a5490c760e5b90f845aab9b91"
+],
+"scans/concrete_layers_02/nor.jpg": [
+3389363,
+"6985e0782adb226423d81cdd080b0e06012fdfb20eb3952d2459218fdd3977e9"
+],
+"scans/concrete_layers_02/rough.jpg": [
+1920563,
+"d90cfb52d690c4ac843e29e05ffc3d67f510f6a5aa1ef0f0f467d693d7d958b7"
+],
+"scans/concrete_pavement_02/diff.jpg": [
+4215026,
+"a634f169ef1bb928585340f7feac69375b2bbbdfc0448e316dbaebe03bd5bf89"
+],
+"scans/concrete_pavement_02/nor.jpg": [
+5429141,
+"5bd05a222f82cceb6001847dcdf3b75b623ddb38b9cd00acbf4663299553c366"
+],
+"scans/concrete_pavement_02/rough.jpg": [
+2243259,
+"788dcdd015bafdf8759b83294628dc6cce464a5d38bc98e8f4458373941f8bc7"
+],
+"scans/concrete_slab_wall_02/diff.jpg": [
+2424125,
+"2ee81d2e6e08888a7790ee7dc32460e26b68542c95b762aaf4a7f16030178268"
+],
+"scans/concrete_slab_wall_02/nor.jpg": [
+2653379,
+"4d9d1a69acea36c79e90be6eda32abb962a1ccbb947afd54d72a0dd7c36d08d2"
+],
+"scans/concrete_slab_wall_02/rough.jpg": [
+2027024,
+"ace09d4455719adb03b9d6dbcc5b18cee4a9da2540673d6d34d742c3aee3795d"
+],
+"scans/concrete_wall_005/diff.jpg": [
+2129710,
+"5329e73ac835b448ddea3682c78122354ff9050d5726cc36fd312d282e3fe0d5"
+],
+"scans/concrete_wall_005/nor.jpg": [
+3081537,
+"298f9dab38c06bc7d2124db5996b43798baf19cf82055a10e49ad7b6b4363bb7"
+],
+"scans/concrete_wall_005/rough.jpg": [
+1016713,
+"a1c0f6bec0e592479c42af82896b69944445d200a1c29cb42fc2f34ea49943a9"
+],
+"scans/concrete_wall_007/diff.jpg": [
+2926629,
+"6399f39d4937d07b41a10f592eef5b4c955810545b889c0ba808fae77e394de4"
+],
+"scans/concrete_wall_007/nor.jpg": [
+2572385,
+"5ac45b016bcb9bac58c82b5c81bd4b2d49e14cb704795e6cc6b0e82a2db42969"
+],
+"scans/concrete_wall_007/rough.jpg": [
+2361386,
+"be1f42159a6ee3bb061404580b568cf3ae1fb336ec045529eb181e14ae406379"
+],
+"scans/concrete_wall_008/diff.jpg": [
+2666189,
+"a3eb7b24c5cf6f113ec9b3be8ab1715360ef3cbf4b1699979414e44341f54846"
+],
+"scans/concrete_wall_008/nor.jpg": [
+2342650,
+"58ce9b818772d37fe16e1154ea0278f3ab423ed34073357e786ef44f9ceef052"
+],
+"scans/concrete_wall_008/rough.jpg": [
+1458273,
+"f88aab6f11e0cbe3d366a2beb4ea1e50468e8e31da32bf1ea4a098b3be2f984e"
+],
+"scans/cracked_concrete_wall/diff.jpg": [
+4359623,
+"8e5939548a3362b70fd90e612222f8ab4c0e743c1409fdd244a77cf701c93b5e"
+],
+"scans/cracked_concrete_wall/nor.jpg": [
+3854036,
+"f0e2733a606c5076201dc5db17295a4b3fe7717ff625908fb24f2a2262ecb103"
+],
+"scans/cracked_concrete_wall/rough.jpg": [
+2534561,
+"5b52a84cff1272ad923b6566b8dd3555d5c3f8abd4d4b238e1848ca1deb76e5b"
+],
+"scans/dirty_concrete/diff.jpg": [
+2952697,
+"774ed7fec21f4fe14d625b3d21d3fd882a766a7f63e16217f32f8513b93f78bc"
+],
+"scans/dirty_concrete/nor.jpg": [
+1507149,
+"c41502c1d07f7644428ad6c2141cc131ff04319672bf74b7dc8d5c3fe5f60610"
+],
+"scans/dirty_concrete/rough.jpg": [
+1273849,
+"daab680ba06253257879a9ec9775d2d232abe70da56db4997d97ca74e6076d53"
+],
+"scans/distressed_painted_planks/diff.jpg": [
+1422193,
+"d774c704ab449a860ae6620c4472fd75a01d48ac93a5bdd79d414b16e56bca30"
+],
+"scans/distressed_painted_planks/nor.jpg": [
+1705372,
+"e5ec24e42ca30f7b66d23d74b409ce0a66998bffd17929f1d751af7e47d275ef"
+],
+"scans/distressed_painted_planks/rough.jpg": [
+1338592,
+"b191ba00038c74a77f115e7cd5b926b679abc617344b102e8e7799ee34c68984"
+],
+"scans/hessian_230/diff.jpg": [
+3828573,
+"1c1d66e3764dded1cfafa5147ea56a28ef7648e3c5cae6892b8dada92d408685"
+],
+"scans/hessian_230/nor.jpg": [
+3759284,
+"a285b3716eed4e7c8eddbe9412d35049c2e05e85d9dc78d6052ab74db5041204"
+],
+"scans/hessian_230/rough.jpg": [
+3755640,
+"6c5be8aff1a36df639bf690e5acdc9116d12389614fb0db26a75ea31b65dd597"
+],
+"scans/painted_metal_shutter/diff.jpg": [
+2474114,
+"0aa6835b7da52960dd371897f1777166210ca07386a2872eb162ab8398595997"
+],
+"scans/painted_metal_shutter/nor.jpg": [
+3097249,
+"2757f76146b522c9a0e5c057bd8fcac6600861def33a814c63b8b8e1f6a1d97f"
+],
+"scans/painted_metal_shutter/rough.jpg": [
+2304207,
+"69baaf22e4be633912567d8518a607b5bcfdca68f5cb049d3c956e81700b8008"
+],
+"scans/peeling_painted_wall/diff.jpg": [
+1742944,
+"49e438e8a0195c20b1ac73fa2a4763409ec7d6bc005fb48d53f30a1ec5d73d05"
+],
+"scans/peeling_painted_wall/nor.jpg": [
+4067269,
+"62d09e8db4ef1969f1f50986081af0dbbac64d3784adc0ff09ff020bf1ab9c91"
+],
+"scans/peeling_painted_wall/rough.jpg": [
+514284,
+"6f0dd514a4dcad7fd23bdec501b6443c31b3b4cf56a5c37d1516aa3d48fd75a5"
+],
+"scans/rectangular_paving/diff.jpg": [
+2899518,
+"8b53fa4454f561e6578e6322f69b426f6beaa832aa4eec341785534c6af24c90"
+],
+"scans/rectangular_paving/nor.jpg": [
+3059539,
+"f5248ba369183c22c75ad5ded7af22a3541ad799acc026ce11185fdf81432470"
+],
+"scans/rectangular_paving/rough.jpg": [
+1903464,
+"fa45652282a49496eec3608e102887626182f1dfa5d2ccc4ff90752c7fca364d"
+],
+"scans/rough_linen/diff.jpg": [
+3607181,
+"e71016e08dfebea1dd4e8a2a675e3b617a889a782af782f1abb795906f4db1b4"
+],
+"scans/rough_linen/nor.jpg": [
+3849356,
+"c5733ad50cfe0f90c546f3d4076590c1c78a4fd1a83c967cc9c92dc8175b99e6"
+],
+"scans/rough_linen/rough.jpg": [
+4655974,
+"48400d48fa203882bf5d984d5beb2f95edb1550309924601c018f2c4f3f80731"
+],
+"scans/rusty_metal_04/diff.jpg": [
+3463347,
+"dc17baa7c113af0a8db59a7166dbebd1d8bc842e69b1f07b89d9e90531ebbd22"
+],
+"scans/rusty_metal_04/nor.jpg": [
+3582694,
+"b230568d198778afbf3d104d2951e2e2306ddb276bc1ed2f441b9040c58af537"
+],
+"scans/rusty_metal_04/rough.jpg": [
+2548882,
+"b59cb33b478c70404b14294e39979c7a12db25e8f7fac3688cf665fcb0fdd19d"
+],
+"scans/rusty_painted_metal/diff.jpg": [
+1930544,
+"883118fafabb56304f9e33ea2da3c183379b1c1b1c5a4702fdc335b0cf84614f"
+],
+"scans/rusty_painted_metal/nor.jpg": [
+2293576,
+"2289c10422d5082aea3cf37661008b281c4aec20f6d0b574df6d7887573eb70c"
+],
+"scans/rusty_painted_metal/rough.jpg": [
+1342923,
+"17e6a4cab6d42576ce0bffecc53ba364d18a40b5d941471273b947e6f347a3b5"
+],
+"scans/slab_tiles/diff.jpg": [
+1982779,
+"4d783b04cbe612f292871cd98514e9d13db1892cb0378e65aeefddff47524d1e"
+],
+"scans/slab_tiles/nor.jpg": [
+2411980,
+"69764ef7c91f12508930112356dd8e5edc4bed8f50e07aa9a4322af6807bc62c"
+],
+"scans/slab_tiles/rough.jpg": [
+2828823,
+"5892d9e64b2d2338451819d9d1ebb33d895541b895d4f6966ab894f6e6618db2"
+],
+"scans/square_tiled_wall/diff.jpg": [
+2211553,
+"4738c360c14c7b04f5dee07ef5ba724ab6ed8aeb0627ba0491468a79ba006314"
+],
+"scans/square_tiled_wall/nor.jpg": [
+3378250,
+"12967d41753ccc96129692fc9746a6a09a8978e9cc2ab0e4f82f854eac9e8f63"
+],
+"scans/square_tiled_wall/rough.jpg": [
+1527270,
+"ff4b5ac825c0b29dc7e8f6a2046edbec449e16a130cec6e286a940c87b9ddf39"
+],
+"scans/wood_textured_concrete/diff.jpg": [
+2416133,
+"c37f3d6b3f1ef99b4053cbb9629bffb0f938cc40d726f70acb80e309dbb3882f"
+],
+"scans/wood_textured_concrete/nor.jpg": [
+3110818,
+"87a9aec54c2d20ea283be1c296d1d50289ad726f59ac9e3171cc27694f47885c"
+],
+"scans/wood_textured_concrete/rough.jpg": [
+1609932,
+"e4ef8a79a985df46dd04e9113e02cb8dffe72c79af24cce95c577a2f49f08516"
+],
+"scans/worn_asphalt/diff.jpg": [
+3573942,
+"8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de"
+],
+"scans/worn_asphalt/nor.jpg": [
+5863366,
+"114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e"
+],
+"scans/worn_asphalt/rough.jpg": [
+1823718,
+"71572c4d7f3b4f33bd45f2b25368b853101e58c85c826a7109bab851eb847a6a"
+],
+"scans/worn_corrugated_iron/diff.jpg": [
+3254293,
+"523a3d07e3d5b3aabae8c8ed5f3e7dfb79df7ea01be5bc8b9826b12827f4fa0c"
+],
+"scans/worn_corrugated_iron/nor.jpg": [
+4264832,
+"5a2ab6a4c4e117097d6d786e1b955b9c84d6d17a8c76b3f41538796f5fc1028f"
+],
+"scans/worn_corrugated_iron/rough.jpg": [
+2207801,
+"b6a5a922d00f2b0cd451fa68e64c74e5eb4d2eabec3d03c5969101f65c0f8a83"
+],
+"scans/worn_mossy_plasterwall/diff.jpg": [
+3987892,
+"b55a5ac7b045d64d7615c30cc47d8c2f630127877ddf686585722c178fab4b4c"
+],
+"scans/worn_mossy_plasterwall/nor.jpg": [
+3874111,
+"f7057359fa854bf8bda43d16c9d69a8da27f557f33270270b0b87043cb6e8775"
+],
+"scans/worn_mossy_plasterwall/rough.jpg": [
+2601005,
+"ef28f4ea25072e0e756ac43b38b16d25f009c001e72427f1f26ee444829644bb"
+],
+"scans/worn_planks/diff.jpg": [
+3653098,
+"68c330c041860c7d6fdf1d20f5f7101afe32d04b452d8d23d3d72efb77447245"
+],
+"scans/worn_planks/nor.jpg": [
+2109303,
+"7b5a44a3dc85ff2bd7ad1081be301be80f28eb4fabae7503b869650656665e38"
+],
+"scans/worn_planks/rough.jpg": [
+3408666,
+"9dfdd82f361b6bcde99745a8a5d9c302840a6b025b5555144935de4c4a68f088"
+],
+"scans/worn_plaster_wall/diff.jpg": [
+3096042,
+"1cf28fcd1a0aa5873055fbfaf791e4a1528e03d3eeea8f66af23aba651e71f54"
+],
+"scans/worn_plaster_wall/nor.jpg": [
+2935964,
+"ffc110c57a6f98416a9cec390aeee80e1c6a3e6be627cfabfa041a55ccf96546"
+],
+"scans/worn_plaster_wall/rough.jpg": [
+1012956,
+"1063b53b2cba33f791b895f0d7ac0ee5f3434a54a674164e53405d9cf358f7b1"
+],
+"scans/yellow_plaster_02/diff.jpg": [
+2845220,
+"101b98b10be9b973613956724c95a7c2c21456f7fe6bf54ccd253f20d848af75"
+],
+"scans/yellow_plaster_02/nor.jpg": [
+4422094,
+"c8aae77dc7d480c34340362c5e27163d2516db965c821de5258694add4e34d4d"
+],
+"scans/yellow_plaster_02/rough.jpg": [
+1958598,
+"4e93452f5615765b04b7b01916e9f8302f3ecd22faf48b88f9fcc55bb3bf913b"
+]
+}
+}

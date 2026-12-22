@@ -110,12 +110,15 @@ public:
     // Fingerprint of every def (after inheritance and tuning) and the tuning values. Replays
     // record it so a run with different data files says so. The empty database's is fixed.
     uint64_t contentHash() const { return contentHash_; }
+    // The data folder it was read from, for files too big to be defs (data/city); empty when built from texts.
+    const std::string& dataRoot() const { return dataRoot_; }
 
 private:
     struct Lookup;
     std::vector<Def> defs_;
     std::unique_ptr<Lookup> lookup_;
     uint64_t contentHash_ = 0;
+    std::string dataRoot_;
 };
 
 }  // namespace colony

@@ -458,11 +458,12 @@ def bake_paint(p, fid, idx, out_dir, out_list):
         lw = max(3, w // 18)
         cx, cy, r = w / 2, h * 0.6, min(w, h) * 0.32
         d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=255, width=lw)
-        # A three-point crown over the circle.
+        # A small ship climbing out of the circle, two strokes of exhaust under it.
         top = cy - r - h * 0.05
-        pts = [(cx - r * 0.8, top), (cx - r * 0.5, top - h * 0.18), (cx - r * 0.15, top - h * 0.04), (cx, top - h * 0.22),
-               (cx + r * 0.15, top - h * 0.04), (cx + r * 0.5, top - h * 0.18), (cx + r * 0.8, top)]
+        pts = [(cx - r * 0.45, top - h * 0.03), (cx, top - h * 0.22), (cx + r * 0.45, top - h * 0.03), (cx, top - h * 0.08), (cx - r * 0.45, top - h * 0.03)]
         d.line(pts, fill=255, width=lw, joint="curve")
+        for side in (-1, 1):
+            d.line([(cx + side * r * 0.16, top - h * 0.03), (cx + side * r * 0.16, top + h * 0.02)], fill=255, width=max(2, lw // 2))
         f = font(fname, int(r * 1.2))
         d.text((cx, cy), text or "X", font=f, fill=255, anchor="mm")
         m = spray(drips(m, rng, 2, h * 0.25, max(1, lw // 2)), rng, 2)

@@ -46,6 +46,10 @@ add_executable(soundscape Tools/soundscape/main.cpp)
 target_link_libraries(soundscape PRIVATE colonysim)
 target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# Runs the city district rules on a layout tile and writes the placement as JSON (tools/citygen/district/README.md).
+add_executable(district Tools/district/main.cpp)
+target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
+
 enable_testing()
 add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)

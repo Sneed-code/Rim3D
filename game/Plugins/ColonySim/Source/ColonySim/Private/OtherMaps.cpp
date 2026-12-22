@@ -5,6 +5,7 @@
 #include "ColonySim/OtherMaps.h"
 
 #include "ColonySim/Caravans.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -68,6 +69,9 @@ std::string Sim::placeName(int tile) const {
         return std::string();
     }
     const WorldTile& t = world_->tile(tile);
+    if (t.settlement != kNoSettlement && tile == cityTile(*world_, *defs_)) {
+        return CityRules::read(*defs_).name;
+    }
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
     }
@@ -97,6 +101,11 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         s.world.visit = true;
         s.startSecond = time_.seconds;
         s.dayMinutes = time_.dayMinutes;
+        if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+            s.mapSize = CityRules::read(*defs_).mapSize;
+            s.flatMap = true;
+            s.wildAnimals = 0;
+        }
         auto sim = std::make_unique<Sim>(s, defs_);
         if (!sim->setupErrors().empty() || sim->site() == nullptr) {
             error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());

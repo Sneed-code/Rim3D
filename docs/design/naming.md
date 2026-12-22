@@ -116,7 +116,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | (none: the world's big city, a Concord vassal city) | | Thalassa | `Thalassa` |
 | (none: the seven vassal cities of this world's coast) | | the Seven Shores | |
 | (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
-| (none: a count's seat over a city's Sleeper core) | | the Palatine | |
+| (none: a governor's seat over a city's Sleeper core) | | the Palatine | |
 | (none: the lessons played to frozen sleepers; sneed's "Ordo") | | the Cold Primer | |
 | (none: the Concord's secret order that hunts what the Sleepers touch) | | the Vigil | `Vigil` |
 | (none: where the Vigil studies such people) | | the Still House | |

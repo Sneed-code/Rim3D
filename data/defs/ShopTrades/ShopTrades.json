@@ -295,7 +295,7 @@
  {
   "defName": "RationDepot", "parent": "ShopTradeBase", "label": "Concord ration depot",
   "words": ["Ration Depot", "Paste Hall", "Ration Office", "Allotment Store"],
-  "icon": "crown", "hours": [6, 18], "civic": true,
+  "icon": "star", "hours": [6, 18], "civic": true,
   "fronts": { "GrilleGate": 3, "CounterHatch": 3 },
   "signs": { "BrassPlaque": 2, "FasciaLightbox": 3, "LedTicker": 2 },
   "districts": { "HA": 0.5, "CC": 0.5, "ST": 2, "NA": 0.3, "DC": 0.5, "FU": 1, "HG": 0, "PA": 0, "GB": 0.3 }
@@ -303,7 +303,7 @@
  {
   "defName": "GuildOffice", "parent": "ShopTradeBase", "label": "guild office",
   "words": ["Guild Hall", "Factors", "Shipping Agents", "Notary", "Brokers", "Assessors", "Counting House"],
-  "icon": "crown", "hours": [8, 18], "civic": true,
+  "icon": "star", "hours": [8, 18], "civic": true,
   "fronts": { "StoneArcade": 3, "Vitrine": 2 },
   "signs": { "BrassPlaque": 4, "ChannelLetters": 3, "FasciaPanel": 1 },
   "districts": { "HA": 0.3, "CC": 3, "ST": 0, "NA": 1, "DC": 0, "FU": 0.2, "HG": 2, "PA": 3, "GB": 0 }

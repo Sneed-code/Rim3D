@@ -1,0 +1,73 @@
+// Internal to the district rules: geometry helpers and the lot packer (Lots.cpp).
+#pragma once
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "ColonySim/Random.h"
+#include "ColonySim/CityDistrict.h"
+
+namespace colony::district {
+
+inline constexpr double kStorey = 3.0;
+inline constexpr double kGroundStorey = 3.6;
+inline constexpr int kFinishes = 8;
+
+std::uint64_t seedFor(std::uint64_t seed, const std::string& id);
+
+struct Frame {
+    double x, y, yaw, c, s;
+    Frame(double ox, double oy, double yawDeg);
+    Vec2 at(double lx, double ly) const;
+};
+
+struct Box {
+    double cx = 0, cy = 0, ux = 1, uy = 0, hx = 0, hy = 0;
+    static Box fromCentre(double cx, double cy, double yawDeg, double halfX, double halfY);
+    bool overlaps(const Box& o, double slack) const;
+    bool contains(double px, double py) const;
+};
+
+class BoxField {
+public:
+    void add(const Box& b, int tag);
+    bool hits(const Box& b, int ignoreTag, double slack) const;
+    bool covers(double x, double y, int ignoreTag) const;
+
+private:
+    static int key(double v);
+    std::vector<Box> boxes_;
+    std::vector<int> tags_;
+    std::map<std::pair<int, int>, std::vector<int>> cells_;
+};
+
+Box lotBox(const Lot& l);
+
+class Packer {
+public:
+    Packer(const Input& in, const Rules& rules, std::uint64_t seed);
+    std::vector<Lot> pack();
+    const BoxField& streets() const { return streets_; }
+    const BoxField& blocked() const { return blocked_; }
+    const BoxField& taken() const { return taken_; }
+    int sightCap(double x, double y) const;
+    double halfRoad(const Street& s) const;
+
+private:
+    bool fits(const Lot& l, int streetTag) const;
+    bool onWater(double x, double y) const;
+    int storeysNear(double x, double y, Rng& rng) const;
+    void marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide, int segment, std::vector<Lot>& out);
+    void fillBlocks(std::vector<Lot>& lots);
+
+    const Input& in_;
+    const Rules& rules_;
+    std::uint64_t seed_;
+    BoxField streets_;
+    BoxField blocked_;
+    BoxField taken_;
+};
+
+}  // namespace colony::district

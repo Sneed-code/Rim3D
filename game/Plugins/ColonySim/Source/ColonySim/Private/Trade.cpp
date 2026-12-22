@@ -910,7 +910,19 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
         }
         infos.push_back(std::move(info));
     }
-    const std::vector<CellPos> cells = cellsAround(spot, bring.size());
+    std::vector<CellPos> cells;
+    if (crowdPlaces_.empty()) {
+        cells = cellsAround(spot, bring.size());
+    } else {
+        cells.push_back(spot);  // the trader, or whoever is first
+        std::set<int> taken{map_.index(spot)};
+        for (size_t tries = 0; tries < bring.size() * 40 && cells.size() < bring.size(); ++tries) {
+            const CellPos c = crowdPlaces_[rng_.below(static_cast<uint32_t>(crowdPlaces_.size()))];
+            if (map_.walkable(c) && taken.insert(map_.index(c)).second) {
+                cells.push_back(c);
+            }
+        }
+    }
     if (cells.size() < bring.size()) {
         error = "no room in the settlement for its people";
         return false;
@@ -991,6 +1003,12 @@ void TradeSystem::setVisitStock(uint32_t id, std::vector<TradeLine> stock, int s
 }
 
 bool TradeSystem::settlementCell(const Visit& visit, CellPos& out) const {
+    for (int attempt = 0; attempt < 8 && !crowdPlaces_.empty(); ++attempt) {
+        const CellPos c = crowdPlaces_[rng_.below(static_cast<uint32_t>(crowdPlaces_.size()))];
+        if (nearestFree(tradeCentre(c.x), tradeCentre(c.y), visit.spot, 2, out)) {
+            return true;
+        }
+    }
     for (int attempt = 0; attempt < 8; ++attempt) {
         const float x = tradeCentre(visit.spot.x) + (rng_.unit() * 2.0f - 1.0f) * static_cast<float>(visit.range);
         const float y = tradeCentre(visit.spot.y) + (rng_.unit() * 2.0f - 1.0f) * static_cast<float>(visit.range);
