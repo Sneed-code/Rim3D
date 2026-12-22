@@ -113,6 +113,12 @@ public:
 	float GetDoorShown(colony::Entity Door) const;
 	/** The slide of the door's moving leaf from its closed place along its length, cm; 0 for no such door. */
 	float GetDoorLeafOffsetCm(colony::Entity Door) const;
+	/** A building being built or taken apart (docs/design/build-stages.md): the foot and top of its finished look over the
+	 *  footprint's foot (cm), and whether its bare frame is drawn already (a wall kit's studs, visual.frameMesh). False if
+	 *  the def has no picture. UBuildSiteSubsystem dresses the site by it. */
+	bool GetSiteLook(const colony::ThingView& View, float& OutFootCm, float& OutTopCm, bool& bOutOwnFrame) const;
+	/** How far a building's work looks: the share of it done, going back again while it is taken apart. */
+	static float WorkShown(const colony::ThingView& View);
 	/** How high a building or item of this def is drawn, in cm (0 if it has no picture), for picking. */
 	float GetDrawnHeightCm(colony::DefId Def) const;
 	/** Instance components that currently hold at least one instance and use the ghost material. */
@@ -187,7 +193,10 @@ public:
 		int32 OutsideY = 1;  // +1 east
 		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
 		FTransform Placed;
-		uint64 Signature = 0;  // changes when anything above does
+		uint64 Signature = 0;  // changes when anything above or below does
+		/** How much of it is laid (docs/design/build-stages.md): 1 a finished wall, less while it is built or taken apart. */
+		float Grown = 1.0f;
+		uint64 PlaceSignature = 0;  // Signature without Grown
 	};
 	/** The kit walls as of the last snapshot, by entt id, and a count that changes whenever any of them does. */
 	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
@@ -202,6 +211,10 @@ private:
 	TSet<uint32> HoleDrawn;
 	TMap<uint32, FKitWall> KitWalls;
 	uint64 KitWallsSignature = 0;
+	/** A model's materials as their building-site twins, slot by slot (null: that slot stays as it is); empty for a model
+	 *  that has none, which is drawn squashed to its height instead. */
+	const TArray<UMaterialInterface*>& SiteMaterialsOf(UStaticMesh* Mesh);
+	TMap<UStaticMesh*, TArray<UMaterialInterface*>> SiteMaterials;
 	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
@@ -470,6 +483,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;
+	UPROPERTY()
+	TArray<TObjectPtr<UMaterialInterface>> KeepMaterials;
 
 	/** The stuffs' surface materials by stuff def (null where a stuff has none or it is not made yet). */
 	UPROPERTY()

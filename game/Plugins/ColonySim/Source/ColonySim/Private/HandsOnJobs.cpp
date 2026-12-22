@@ -487,6 +487,11 @@ float JobSystem::jobProgress(Entity pawn) const {
             }
             break;
         }
+        case JobType::Deconstruct:
+            if (reg.valid(job.thing) && reg.all_of<Thing>(job.thing)) {
+                fraction = static_cast<double>(job.progress) / std::max(1.0, static_cast<double>(construction_.deconstructWork(job.thing)));
+            }
+            break;
         case JobType::ButcherField:
             if (husbandry_ != nullptr) {
                 fraction = static_cast<double>(job.progress) / std::max(0.1, husbandry_->rules().fieldButcherSeconds);

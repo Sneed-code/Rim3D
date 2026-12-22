@@ -7265,6 +7265,141 @@
     "RoboticsFacility__Frame"
    ],
    "animSubframes": 4
+  },
+  "BuildSite_Stake": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Line": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PileTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PileSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PileStone": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PileParts": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_SillTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_SillSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_SillMasonry": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_ArmTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_ArmSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_ArmMasonry": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_JoistTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_JoistSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PostTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_PostSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_RailTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_RailSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Base": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Scaffold": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Ladder": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_CableCoil": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Toolbox": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_OffcutsTimber": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_OffcutsSteel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_OffcutsStone": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
+  },
+  "BuildSite_Dust": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures"
   }
  },
  "buildings": [
@@ -19415,6 +19550,330 @@
      "assets/raw/codex/RoboticsFacility/RoboticsFacility__Frame_Game.fbx"
     ],
     "partBoxCollision": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Stake",
+    "fbx": "assets/raw/codex/BuildSite_Stake/BuildSite_Stake_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Line",
+    "fbx": "assets/raw/codex/BuildSite_Line/BuildSite_Line_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PileTimber",
+    "fbx": "assets/raw/codex/BuildSite_PileTimber/BuildSite_PileTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PileSteel",
+    "fbx": "assets/raw/codex/BuildSite_PileSteel/BuildSite_PileSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PileStone",
+    "fbx": "assets/raw/codex/BuildSite_PileStone/BuildSite_PileStone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PileParts",
+    "fbx": "assets/raw/codex/BuildSite_PileParts/BuildSite_PileParts_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_SillTimber",
+    "fbx": "assets/raw/codex/BuildSite_SillTimber/BuildSite_SillTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_SillSteel",
+    "fbx": "assets/raw/codex/BuildSite_SillSteel/BuildSite_SillSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_SillMasonry",
+    "fbx": "assets/raw/codex/BuildSite_SillMasonry/BuildSite_SillMasonry_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_ArmTimber",
+    "fbx": "assets/raw/codex/BuildSite_ArmTimber/BuildSite_ArmTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_ArmSteel",
+    "fbx": "assets/raw/codex/BuildSite_ArmSteel/BuildSite_ArmSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_ArmMasonry",
+    "fbx": "assets/raw/codex/BuildSite_ArmMasonry/BuildSite_ArmMasonry_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_JoistTimber",
+    "fbx": "assets/raw/codex/BuildSite_JoistTimber/BuildSite_JoistTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_JoistSteel",
+    "fbx": "assets/raw/codex/BuildSite_JoistSteel/BuildSite_JoistSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PostTimber",
+    "fbx": "assets/raw/codex/BuildSite_PostTimber/BuildSite_PostTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_PostSteel",
+    "fbx": "assets/raw/codex/BuildSite_PostSteel/BuildSite_PostSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_RailTimber",
+    "fbx": "assets/raw/codex/BuildSite_RailTimber/BuildSite_RailTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_RailSteel",
+    "fbx": "assets/raw/codex/BuildSite_RailSteel/BuildSite_RailSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Base",
+    "fbx": "assets/raw/codex/BuildSite_Base/BuildSite_Base_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Scaffold",
+    "fbx": "assets/raw/codex/BuildSite_Scaffold/BuildSite_Scaffold_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Ladder",
+    "fbx": "assets/raw/codex/BuildSite_Ladder/BuildSite_Ladder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_CableCoil",
+    "fbx": "assets/raw/codex/BuildSite_CableCoil/BuildSite_CableCoil_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Toolbox",
+    "fbx": "assets/raw/codex/BuildSite_Toolbox/BuildSite_Toolbox_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_OffcutsTimber",
+    "fbx": "assets/raw/codex/BuildSite_OffcutsTimber/BuildSite_OffcutsTimber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_OffcutsSteel",
+    "fbx": "assets/raw/codex/BuildSite_OffcutsSteel/BuildSite_OffcutsSteel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_OffcutsStone",
+    "fbx": "assets/raw/codex/BuildSite_OffcutsStone/BuildSite_OffcutsStone_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "BuildSite_Dust",
+    "fbx": "assets/raw/codex/BuildSite_Dust/BuildSite_Dust_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
    }
   }
  ]

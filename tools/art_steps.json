@@ -524,6 +524,13 @@
                 "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "build-look",
+      "what": "Buildings close up piece by piece while they are built: a cut-away twin of every building material (docs/design/build-stages.md)",
+      "inputs": ["data/defs/Things/*.json"],
+      "after": ["wet-look", "building-detail"],
+      "run": [{"commandlet": "BuildLook", "args": ["-nullrhi"]}]
     }
   ]
 }

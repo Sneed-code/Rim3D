@@ -2,6 +2,8 @@
 
 #include "ColonySim/WallKit.h"
 
+#include "ColonySim/BuildStages.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -740,6 +742,74 @@ std::vector<Piece> layout(const Spec& spec, const Cell& cell, const Query& query
     }
     wkCutOpening(me, pieces);
     return pieces;
+}
+
+std::vector<Piece> laidSoFar(const std::vector<Piece>& pieces, float share) {
+    if (share >= 1.0f) {
+        return pieces;
+    }
+    // When each piece goes on: its turn (0 frame, 1 cover, 2 trim), then its foot, then as laid out.
+    struct Turn {
+        int turn;
+        float foot;
+        int index;
+    };
+    std::vector<Turn> order;
+    int counts[3] = {0, 0, 0};
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const Piece& p = pieces[i];
+        if (p.attach >= 0) {
+            continue;  // goes on with what it lies behind
+        }
+        int turn = 1;
+        switch (p.kind) {
+            case Kind::Stud:
+            case Kind::Plate:
+            case Kind::Post:
+            case Kind::Rail: turn = 0; break;
+            case Kind::CornerBoard:
+            case Kind::EndBoard:
+            case Kind::CornerAngle: turn = 2; break;
+            default: break;
+        }
+        ++counts[turn];
+        // In steps of 5 cm, so the pieces of one course keep the order they are laid out in.
+        order.push_back(Turn{turn, std::floor((p.box.centre.z - p.box.half.z) * 20.0f + 0.5f), static_cast<int>(i)});
+    }
+    std::stable_sort(order.begin(), order.end(), [](const Turn& a, const Turn& b) { return a.turn != b.turn ? a.turn < b.turn : a.foot < b.foot; });
+    size_t standing = 0;
+    const float framed = counts[0] > 0 ? stages::kFrameShare : 0.0f;
+    if (share < framed) {
+        standing = static_cast<size_t>(std::ceil(std::max(0.0f, share) / framed * static_cast<float>(counts[0])));
+    } else {
+        const int rest = counts[1] + counts[2];
+        standing = static_cast<size_t>(counts[0]) + static_cast<size_t>(std::floor((share - framed) / (1.0f - framed) * static_cast<float>(rest)));
+    }
+    std::vector<bool> up(pieces.size(), false);
+    for (size_t i = 0; i < std::min(standing, order.size()); ++i) {
+        up[static_cast<size_t>(order[i].index)] = true;
+    }
+    // Kept in the order laid out, with each fill pointing at its block's new place.
+    std::vector<int> place(pieces.size(), -1);
+    int kept = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const int behind = pieces[i].attach;
+        if (up[i] || (behind >= 0 && static_cast<size_t>(behind) < pieces.size() && up[static_cast<size_t>(behind)])) {
+            place[i] = kept++;
+        }
+    }
+    std::vector<Piece> out;
+    out.reserve(static_cast<size_t>(kept));
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        if (place[i] < 0) {
+            continue;
+        }
+        out.push_back(pieces[i]);
+        if (pieces[i].attach >= 0) {
+            out.back().attach = static_cast<int16_t>(place[static_cast<size_t>(pieces[i].attach)]);
+        }
+    }
+    return out;
 }
 
 wallfx::Pattern holePattern(Style style) {

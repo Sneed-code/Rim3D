@@ -252,19 +252,21 @@ public:
                 return;
             }
             CellPos stand;
-            if (!jobs.construction().workCell(s.rect(), cellOf(at), stand)) {
+            if (jobs.builderPlace(site, pawn, nullptr) < 0 || !jobs.construction().workCell(s.rect(), cellOf(at), stand)) {
                 return;
             }
-            out.push_back(WorkCandidate{JobTarget{site, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
+            out.push_back(WorkCandidate{JobTarget{site, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand, true});
         });
     }
 
-    bool makeJob(JobSystem&, Entity, const WorkCandidate& candidate, Job& out) override {
+    bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate& candidate, Job& out) override {
         out = Job{};
         out.type = JobType::BuildFrame;
         out.thing = candidate.target.thing;
-        out.cell = candidate.reach;
-        return true;
+        std::vector<CellPos> others;
+        out.count = jobs.builderPlace(out.thing, pawn, &others);
+        return out.count >= 0 &&
+               jobs.construction().buildCell(out.thing, cellOf(jobs.things().registry().get<Position>(pawn)), others, false, out.cell);
     }
 };
 

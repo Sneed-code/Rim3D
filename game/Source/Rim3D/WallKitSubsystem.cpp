@@ -572,7 +572,7 @@ void UWallKitSubsystem::Relay()
 		Cell.storey = Wall.Level;
 		Cell.outsideX = Wall.OutsideX;
 		Cell.outsideY = Wall.OutsideY;
-		const std::vector<wk::Piece> Pieces = wk::layout(Kits[Wall.Kit].Spec, Cell, Query);
+		const std::vector<wk::Piece> Pieces = wk::laidSoFar(wk::layout(Kits[Wall.Kit].Spec, Cell, Query), Wall.Grown);
 		FLaid L;
 		L.Kit = Wall.Kit;
 		L.Level = Level;
@@ -582,6 +582,7 @@ void UWallKitSubsystem::Relay()
 		L.Sides = Wall.Sides;
 		L.Stuff = Wall.Stuff;
 		L.WallSignature = Wall.Signature;
+		L.bWhole = Wall.Grown >= 1.0f;
 		L.World = Wall.Placed * ActorWorld;
 		L.Chunk = Level * 1000000 + FMath::FloorToInt32(static_cast<float>(Wall.X) / WallKitChunkCells) * 1000 + FMath::FloorToInt32(static_cast<float>(Wall.Y) / WallKitChunkCells);
 		uint64 H = WallKitMix(static_cast<uint64>(Wall.Kit) + 1ULL, static_cast<uint64>(FMath::RoundToInt64(L.World.GetLocation().Z)));
@@ -726,7 +727,7 @@ void UWallKitSubsystem::RebuildProxies(int32 ChunkKey, FChunkDraw& Chunk)
 	for (const uint32 Id : ChunkWalls.FindChecked(ChunkKey))
 	{
 		const FLaid* Wall = Laid.Find(Id);
-		if (!Wall || !Kits.IsValidIndex(Wall->Kit))
+		if (!Wall || !Wall->bWhole || !Kits.IsValidIndex(Wall->Kit))
 		{
 			continue;
 		}

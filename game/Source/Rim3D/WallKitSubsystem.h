@@ -103,6 +103,7 @@ private:
 		colony::wallkit::Cell Cell;
 		colony::wallkit::CellSides Sides;
 		colony::DefId Stuff;
+		bool bWhole = true;        // finished: a wall being built has no light stand-in
 		uint64 WallSignature = 0;  // UBuildingSubsystem::FKitWall::Signature it was laid from
 		FTransform World;
 		TArray<colony::wallkit::Piece> Pieces;

@@ -11,12 +11,14 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
+#include "BuildLookShared.h"
 #include "IsmDiff.h"
 #include "LevelsSubsystem.h"
 #include "PropAnims.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/BuildStages.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/DrawBudget.h"
@@ -58,15 +60,14 @@ namespace
 	constexpr int32 BldCableArm = 6;  // a modelled cable's run to a side (visual.cableArt)
 	constexpr int32 BldCableHub = 7;  // and its coupling in the middle
 	constexpr int32 BldFrameArt = 8;  // a kit piece's bare frame while it is built (visual.frameMesh)
-	constexpr int32 BldVariants = 9;  // batch and component keys are Look * BldVariants + variant
+	constexpr int32 BldCover = 9;     // the finished model closing over the frame (BuildLookShared.h)
+	constexpr int32 BldVariants = 10;  // batch and component keys are Look * BldVariants + variant
 	// Moving parts (visual.moving) have keys of their own, past every look's: base + def * 16 + part.
 	constexpr int32 BldMovingKeyBase = 1 << 29;
 	constexpr int32 BldMaxMovingParts = 16;
 
 	// A frame is drawn this fraction of its height with nothing delivered, and a full height when it is done.
 	constexpr float BldFrameMinScale = 0.1f;
-	// Frame heights come in this many steps, so a chunk is not rebuilt for every second of work.
-	constexpr int32 BldFrameSteps = 10;
 	// What stands beside what is worked out again after this many refreshes even if nothing seems to have changed.
 	constexpr int32 BldLinksAnyway = 120;
 	// Items are not drawn beyond this (cm), starting to vanish at 80% of it.
@@ -112,12 +113,21 @@ namespace
 		return FMath::Clamp(FMath::CeilToInt32(Fill * static_cast<float>(MaxPieces)), 1, MaxPieces);
 	}
 
-	/** A frame's height as a fraction of the finished building's: from the materials delivered, then the work done. */
-	float BldFrameScale(const colony::ThingView& View)
+	/** A building being taken apart: drawn as the site it was, going backwards (docs/design/build-stages.md). */
+	bool BldTakingDown(const colony::ThingView& View)
 	{
-		const float Materials = View.materialsNeeded > 0 ? FMath::Clamp(static_cast<float>(View.materialsHave) / static_cast<float>(View.materialsNeeded), 0.0f, 1.0f) : 1.0f;
-		const float Done = BldFrameMinScale + (1.0f - BldFrameMinScale) * (0.25f * Materials + 0.75f * FMath::Clamp(View.buildProgress, 0.0f, 1.0f));
-		return static_cast<float>(FMath::FloorToInt32(Done * BldFrameSteps)) / static_cast<float>(BldFrameSteps);
+		return View.stage == colony::ConstructionStage::Built && View.takenDown > 0.0f && !View.toppled;
+	}
+
+	/** How a building site looks now, in steps, so its chunk is not drawn again for every second of work. */
+	colony::stages::Look BldSiteLook(const colony::ThingView& View)
+	{
+		if (BldTakingDown(View))
+		{
+			return colony::stages::takenDownLook(View.takenDown);
+		}
+		const float Materials = View.materialsNeeded > 0 ? static_cast<float>(View.materialsHave) / static_cast<float>(View.materialsNeeded) : 1.0f;
+		return colony::stages::lookOf(Materials, FMath::Min(View.buildProgress, 0.999f));
 	}
 
 	/** Whether a door's leaf runs along y: the walls it sits in are to its north and south. Otherwise the door's facing says. */
@@ -405,6 +415,7 @@ namespace
 		bool bGhost = false;
 		bool bItem = false;
 		bool bShadow = true;
+		TArray<UMaterialInterface*> SiteMaterials;  // slot by slot, null leaves the mesh's own (a building site)
 		UMaterialInterface* Override = nullptr;  // over every slot (a door's leaf in its stuff), null for the mesh's own
 		TArray<FTransform> Transforms;
 		TArray<float> Damage;  // per instance, 0 whole .. 1 nearly gone (custom data WetnessShared::DamageDataIndex)
@@ -523,6 +534,8 @@ void UBuildingSubsystem::Teardown()
 	LinkSignature = 0;
 	RefreshesSinceLinks = 0;
 	KitWalls.Reset();
+	SiteMaterials.Reset();
+	KeepMaterials.Reset();
 	const int32 FullBuilds = Stats.FullBuilds;
 	Stats = FBuildingStats();
 	Stats.FullBuilds = FullBuilds;
@@ -587,6 +600,60 @@ float UBuildingSubsystem::GetDoorLeafOffsetCm(colony::Entity Door) const
 {
 	const FDoorSlot* Slot = DoorSlots.Find(static_cast<uint32>(Door));
 	return Slot ? Slot->Shown * Slot->SlideCm : 0.0f;
+}
+
+float UBuildingSubsystem::WorkShown(const colony::ThingView& View)
+{
+	return BldTakingDown(View) ? FMath::Clamp(1.0f - View.takenDown, 0.01f, 0.999f)
+		: (View.stage == colony::ConstructionStage::Built ? 1.0f : FMath::Clamp(View.buildProgress, 0.0f, 0.999f));
+}
+
+bool UBuildingSubsystem::GetSiteLook(const colony::ThingView& View, float& OutFootCm, float& OutTopCm, bool& bOutOwnFrame) const
+{
+	const FDefLook* Look = LookOfDef(View.def);
+	if (!Look)
+	{
+		return false;
+	}
+	OutFootCm = 0.0f;
+	OutTopCm = FMath::Max(Look->HeightCm, 1.0f);
+	if (Look->ArtMesh && (!Look->bDoor || Look->LeafMesh))
+	{
+		const FBox Bounds = Look->ArtMesh->GetBoundingBox();
+		OutFootCm = static_cast<float>(Bounds.Min.Z * Look->ArtScale + Look->ArtAtCm.Z);
+		OutTopCm = static_cast<float>(Bounds.Max.Z * Look->ArtScale + Look->ArtAtCm.Z);
+	}
+	bOutOwnFrame = Look->FrameMesh != nullptr || KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
+	return true;
+}
+
+const TArray<UMaterialInterface*>& UBuildingSubsystem::SiteMaterialsOf(UStaticMesh* Mesh)
+{
+	if (const TArray<UMaterialInterface*>* Found = SiteMaterials.Find(Mesh))
+	{
+		return *Found;
+	}
+	TArray<UMaterialInterface*> Twins;
+	bool bAny = false;
+	for (const FStaticMaterial& Slot : Mesh->GetStaticMaterials())
+	{
+		UMaterialInterface* Twin = Slot.MaterialInterface
+			? LoadObject<UMaterialInterface>(nullptr, *BuildLookShared::TwinPath(*Slot.MaterialInterface), nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+		Twins.Add(Twin);
+		bAny |= Twin != nullptr;
+	}
+	if (!bAny)
+	{
+		Twins.Reset();
+	}
+	for (UMaterialInterface* Twin : Twins)
+	{
+		if (Twin)
+		{
+			KeepMaterials.Add(Twin);
+		}
+	}
+	return SiteMaterials.Add(Mesh, MoveTemp(Twins));
 }
 
 float UBuildingSubsystem::GetDrawnHeightCm(colony::DefId Def) const
@@ -1368,7 +1435,9 @@ void UBuildingSubsystem::Refresh()
 		{
 			const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
 			const FDefLook* Look = View.category == colony::ThingCategory::Building ? LookOfDef(View.def) : nullptr;
-			if (!Look || !(Look->bLink || Look->bWallFitting) || View.stage != colony::ConstructionStage::Built || ScanLinks[I] < 0 ||
+			// A wall being built is laid from its kit too, as far as the work has got (Grown, ScanThings).
+			const bool bLaid = View.stage == colony::ConstructionStage::Built || (View.stage == colony::ConstructionStage::Frame && Look && Look->bLink);
+			if (!Look || !(Look->bLink || Look->bWallFitting) || !bLaid || ScanLinks[I] < 0 ||
 				(ScanLinks[I] & BldLinkDiagonal) != 0 || View.toppled)
 			{
 				continue;
@@ -1453,8 +1522,11 @@ void UBuildingSubsystem::Refresh()
 			H = BldCombine(H, (Wall.Sides.window.on ? 1ULL : 0ULL) + (Wall.OutsideX > 0 ? 2ULL : 0ULL) + (Wall.OutsideY > 0 ? 4ULL : 0ULL));
 			H = BldCombine(H, static_cast<uint64>(FMath::RoundToInt32(static_cast<float>(Wall.Placed.GetLocation().Z))));
 			H = BldCombine(H, static_cast<uint64>(FMath::RoundToInt32(Wall.Sides.window.sill * 100.0f)) * 1009ULL + Wall.Stuff.value);
-			Wall.Signature = H;
-			Signature += H;
+			const FKitWall* Before = KitWalls.Find(Pair.Key);
+			Wall.Grown = Before ? Before->Grown : 1.0f;  // ScanThings brings it up to date
+			Wall.PlaceSignature = H;
+			Wall.Signature = BldCombine(H, static_cast<uint64>(FMath::RoundToInt32(Wall.Grown * 1000.0f)));
+			Signature += Wall.Signature;
 		}
 		KitWalls = MoveTemp(Kits);
 		KitWallsSignature = Signature;
@@ -1510,11 +1582,34 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 					break;
 				case colony::ConstructionStage::Frame:
 					++Frames;
-					H = BldCombine(H, static_cast<uint64>(BldFrameScale(View) * 1000.0f));
 					break;
 				case colony::ConstructionStage::Blueprint:
 					++Blueprints;
 					break;
+			}
+			if (View.stage == colony::ConstructionStage::Frame || View.takenDown > 0.0f)
+			{
+				const colony::stages::Look Site = BldSiteLook(View);
+				if (!KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id))))
+				{
+					H = BldCombine(H, 0x5173ULL + static_cast<uint64>(FMath::RoundToInt32(Site.frame * 100.0f)) * 1000ULL + static_cast<uint64>(FMath::RoundToInt32(Site.cover * 100.0f)));
+				}
+				H = BldCombine(H, static_cast<uint64>(Site.stage) + (BldTakingDown(View) ? 8ULL : 0ULL));
+			}
+			if (Look->bLink)
+			{
+				// A kit wall is laid as far as its work has got, and whole again when it is done (or left standing after all).
+				if (FKitWall* Kit = KitWalls.Find(static_cast<uint32>(entt::to_integral(View.id))))
+				{
+					const float Grown = View.stage == colony::ConstructionStage::Frame || BldTakingDown(View) ? colony::stages::stepped(WorkShown(View)) : 1.0f;
+					if (Grown != Kit->Grown)
+					{
+						KitWallsSignature -= Kit->Signature;
+						Kit->Grown = Grown;
+						Kit->Signature = BldCombine(Kit->PlaceSignature, static_cast<uint64>(FMath::RoundToInt32(Grown * 1000.0f)));
+						KitWallsSignature += Kit->Signature;
+					}
+				}
 			}
 			if (Look->bDoor && View.stage == colony::ConstructionStage::Built)
 			{
@@ -1778,10 +1873,19 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		FVector Location(View.x * 100.0f, View.y * 100.0f, Base * 100.0f);
 		// A finished wall's window (docs/design/windows.md); plans and frames are drawn whole.
 		const int32 Window = View.stage == colony::ConstructionStage::Built ? static_cast<int32>(View.window) : 0;
-		const bool bKitWall = View.stage == colony::ConstructionStage::Built && Link >= 0 && KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
+		const bool bKitWall = View.stage != colony::ConstructionStage::Blueprint && Link >= 0 && KitWalls.Contains(static_cast<uint32>(entt::to_integral(View.id)));
 		if (bKitWall && Window == 0)
 		{
 			++KitLaidHere;  // all of it is laid by UWallKitSubsystem (counted as drawn: one instance in the stats)
+			if (View.stage == colony::ConstructionStage::Frame)
+			{
+				const int32 WholeId = GetLook(View.def, View.stuff, Link, 0, false);
+				if (WholeId >= 0 && Looks[WholeId].All)
+				{
+					Add(WholeId, BldGhost, Looks[WholeId].All, true, false, false,
+						FTransform(FRotator(0.0, Yaw, 0.0), Location, FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift)));
+				}
+			}
 			continue;
 		}
 		const int32 LookId = GetLook(View.def, View.stuff, Link, Window, bKitWall);
@@ -1867,7 +1971,9 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			}
 			Placed.SetLocation(FVector(Location.X, Location.Y, Top * 100.0f + 2.5f + 3.0f));
 		}
-		switch (View.stage)
+		// Being taken apart: drawn as a site again (a kit wall's window keeps its frame till the end).
+		const colony::ConstructionStage DrawnStage = BldTakingDown(View) && !bKitWall ? colony::ConstructionStage::Frame : View.stage;
+		switch (DrawnStage)
 		{
 			case colony::ConstructionStage::Built:
 			{
@@ -1970,29 +2076,60 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			}
 			case colony::ConstructionStage::Frame:
 			{
-				// The part-built building inside the ghost of the whole. The ghost stands a hair outside it: drawn on the
-				// same faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
-				FTransform Part = Placed;
-				Part.SetScale3D(FVector(1.0, 1.0, BldFrameScale(View)));
-				if (DefLook->FrameMesh && Look.Fixed && Look.Fixed == DefLook->ArtMesh)
+				// The bare frame, then the finished building closing over it from the bottom up (a floor or roof across), inside
+				// the ghost of the whole (docs/design/build-stages.md). The ghost stands a hair outside it: drawn on the same
+				// faces, it z-fought the part-built walls and flickered (sneed 2026-12-08).
+				const colony::stages::Look Site = BldSiteLook(View);
+				// A door with a model of its whole frame shows that (its leaf comes last); any other door its plain shapes.
+				const bool bWholeModel = !DefLook->bDoor || DefLook->LeafMesh != nullptr;
+				const bool bOwnModel = bWholeModel && Look.Fixed && Look.Fixed == DefLook->ArtMesh;
+				UStaticMesh* Cover = Look.bArt && Look.Fixed && bWholeModel ? Look.Fixed : Look.All;
+				if (!Cover)
 				{
-					// A kit piece (visual.frameMesh): its bare frame stands whole, and the finished model rises round it with
-					// the materials and work, its ghost showing the whole.
-					FTransform Ghost = Placed;
-					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
-					Add(LookId, BldFrameArt, DefLook->FrameMesh, false, false, true, Placed);
-					if (BldFrameScale(View) > BldFrameMinScale + 0.01f)
-					{
-						Add(LookId, BldFixed, Look.Fixed, false, false, true, Part);
-					}
-					Add(LookId, BldGhost, Look.Fixed, true, false, false, Ghost);
+					break;
 				}
-				else if (Look.All)
+				FTransform CoverPlaced = Placed;
+				if (Cover == Look.Fixed && Look.bArt)
 				{
-					FTransform Ghost = Placed;
-					Ghost.SetScale3D(FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
-					Add(LookId, BldAll, Look.All, false, false, true, Part);
-					Add(LookId, BldGhost, Look.All, true, false, false, Ghost);
+					if (bOwnModel && DefLook->ArtScale != 1.0f)
+					{
+						CoverPlaced.SetScale3D(Placed.GetScale3D() * DefLook->ArtScale);
+					}
+					if (DefLook->ArtYaw != 0.0f || !DefLook->ArtAtCm.IsNearlyZero())
+					{
+						CoverPlaced = FTransform(FRotator(0.0, DefLook->ArtYaw, 0.0), DefLook->ArtAtCm) * CoverPlaced;
+					}
+				}
+				if (DefLook->FrameMesh && bOwnModel && Site.frame >= 0.4f)
+				{
+					Add(LookId, BldFrameArt, DefLook->FrameMesh, false, false, true, CoverPlaced);
+				}
+				if (Site.cover > 0.0f)
+				{
+					const TArray<UMaterialInterface*>& Twins = SiteMaterialsOf(Cover);
+					if (Twins.IsEmpty())
+					{
+						// No twins of its materials here (-run=BuildLook): it rises squashed, as it always did.
+						FTransform Part = CoverPlaced;
+						Part.SetScale3D(CoverPlaced.GetScale3D() * FVector(1.0, 1.0, FMath::Max(BldFrameMinScale, Site.cover)));
+						Add(LookId, BldAll, Cover, false, false, true, Part);
+					}
+					else
+					{
+						const FBox Bounds = Cover->GetBoundingBox().TransformBy(CoverPlaced);
+						const float OriginZ = static_cast<float>(BuiltOrigin.Z);
+						const bool bSlab = Bounds.GetSize().Z < 45.0 || BuiltSim->defs().get(View.def).flag("building.upperFloor");
+						const float Shown = bSlab ? BuildLookShared::Across(Site.cover)
+							: BuildLookShared::Up(OriginZ + static_cast<float>(Bounds.Min.Z), OriginZ + static_cast<float>(Bounds.Max.Z), Site.cover);
+						Add(LookId, BldCover, Cover, false, false, true, CoverPlaced, Shown);
+						Batches.FindOrAdd(LookId * BldVariants + BldCover).SiteMaterials = Twins;
+					}
+				}
+				if (View.stage == colony::ConstructionStage::Frame)
+				{
+					FTransform Ghost = CoverPlaced;
+					Ghost.SetScale3D(CoverPlaced.GetScale3D() * FVector(BldFrameGhostGrow, BldFrameGhostGrow, BldFrameGhostLift));
+					Add(LookId, BldGhost, Cover, true, false, false, Ghost);
 				}
 				break;
 			}
@@ -2084,6 +2221,13 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	{
 		FBldBatch& Batch = Pair.Value;
 		UInstancedStaticMeshComponent* Component = GetComponent(Chunk, Pair.Key, Batch.Mesh, Batch.bGhost, Batch.bItem, Batch.bShadow, Batch.Override);
+		for (int32 Slot = 0; Slot < Batch.SiteMaterials.Num(); ++Slot)
+		{
+			if (Batch.SiteMaterials[Slot] && Component->GetMaterial(Slot) != Batch.SiteMaterials[Slot])
+			{
+				Component->SetMaterial(Slot, Batch.SiteMaterials[Slot]);
+			}
+		}
 		{
 			const int32 BatchDef = Pair.Key >= BldMovingKeyBase ? (Pair.Key - BldMovingKeyBase) / BldMaxMovingParts
 				: (Looks.IsValidIndex(Pair.Key / BldVariants) ? Looks[Pair.Key / BldVariants].DefValue : -1);

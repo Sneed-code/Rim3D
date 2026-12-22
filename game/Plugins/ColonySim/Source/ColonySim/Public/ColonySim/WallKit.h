@@ -122,6 +122,11 @@ struct Cell {
 // The pieces this cell draws. `query` must answer for this cell and its neighbours along each run.
 COLONY_API std::vector<Piece> layout(const Spec& spec, const Cell& cell, const Query& query);
 
+// The pieces standing when `share` of the wall's work is done (docs/design/build-stages.md): the studs, plates, posts and
+// rails first (all up at stages::kFrameShare), then the boards, sheets, blocks or logs from the bottom up, trims last.
+// Stone and logs have no frame and go up course by course all the way. 1 or more gives them all.
+COLONY_API std::vector<Piece> laidSoFar(const std::vector<Piece>& pieces, float share);
+
 // The pattern its holes are cut in, and the laid boxes for WallFracture's makeKitLaid (fill and trims left out; they
 // come back when the wall is whole again).
 COLONY_API wallfx::Pattern holePattern(Style style);

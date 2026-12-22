@@ -4207,7 +4207,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 const Def& building = defs_->get(reg.get<Thing>(worker->job.thing).def);
                 view.workHigh = building.number("fillPercent", 0.0) >= 0.75 && view.jobProgress >= 0.5f;
                 const ConstructionSite* site = reg.try_get<ConstructionSite>(worker->job.thing);
-                view.welding = site != nullptr && simIsMetal(*defs_, site->stuff) &&
+                view.welding = site != nullptr && simIsMetal(*defs_, construction_->mainMaterial(building.id(), site->stuff)) &&
                                view.jobProgress >= static_cast<float>(jobs_->workToolRules().weldFrom);
             }
             if (view.atWork && worker->job.type == JobType::RepairBuilding && reg.valid(worker->job.thing)) {
@@ -4671,6 +4671,18 @@ void Sim::writeSnapshot(Snapshot& out) const {
                                          [](const ThingView& view, Entity value) { return view.id < value; });
         if (it != out.things.end() && it->id == carrier.carryingPawn) {
             it->carriedBy = carrier.id;
+        }
+    }
+
+    // How far a building being taken down is (docs/design/build-stages.md), from the pawn at it.
+    for (const ThingView& builder : out.things) {
+        if (builder.job != JobType::Deconstruct || !builder.atWork || builder.jobTarget == kNoEntity) {
+            continue;
+        }
+        const auto it = std::lower_bound(out.things.begin(), out.things.end(), builder.jobTarget,
+                                         [](const ThingView& view, Entity value) { return view.id < value; });
+        if (it != out.things.end() && it->id == builder.jobTarget) {
+            it->takenDown = std::max(it->takenDown, builder.jobProgress);
         }
     }
 
