@@ -21,5 +21,9 @@ def oursRunning():
 
 
 mod.game_running = oursRunning
-sys.argv = [os.path.join(root, "tools", "update.py")] + sys.argv[2:]
+args = sys.argv[2:]
+if "--art-from" in args and not hasattr(mod, "adopt_art"):  # the game folder's update.py is older than this line
+    i = args.index("--art-from")
+    del args[i:i + 2]
+sys.argv = [os.path.join(root, "tools", "update.py")] + args
 sys.exit(mod.main())
