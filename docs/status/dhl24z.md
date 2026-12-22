@@ -14,3 +14,6 @@ together, matched to the concept art, with textured street-level pictures). Clou
   the `DX_*` pieces and materials are not Unreal assets yet, `HW_*` pieces stand in for highway parts the kits lack,
   and the crowd is posed figures where the game would have live pawns. Frame rate has not been measured.
 - Next: bake the `DX_*` pieces to meshes, feed the placements into the city's instanced meshes, measure frame rate.
+- **Paused 2026-12-22 10:35 QLD to save usage.** Test renders of all four views look right against the concept art.
+  Left to do: the four full-size pictures (views `street`, `market`, `bridge`, `roof` at 1672 x 941, about 40 samples,
+  one at a time; the first was rendering at the pause), compare them side by side with the concept art, show sneed.
