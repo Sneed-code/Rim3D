@@ -7,6 +7,7 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Snapshot.h"
 
 class UMaterialInstanceDynamic;
 
@@ -19,7 +20,7 @@ class UPoseSearchDatabase;
 class UStaticMesh;
 class USimSubsystem;
 class USkeletalMesh;
-namespace colony { class DefDatabase; class Sim; struct PawnLooksView; struct Snapshot; struct ThingView; }
+namespace colony { class DefDatabase; class Sim; }
 
 /** A tattoo or scar on the skin (the sim's LooksMark): a body region (colony::BodyRegion), a style index, where on the
  *  region (0 to 1 around and along it) and a size factor. */
@@ -285,6 +286,18 @@ private:
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimPawnActor>> Pawns;
 	TMap<uint32, FSimPawnLooks> LooksOverrides;
+	/** What a pawn's sim looks came to, kept until any of them change (docs/design/crowd-fps.md): working it out again
+	 *  every frame read the creator's text and rolled the whole random person for every pawn. */
+	struct FLooksMemo
+	{
+		bool bRandomPeople = false;
+		colony::PawnLooksView View;
+		FSimPawnLooks Looks;
+		/** The creator look to put on (empty: none). */
+		FString CreatorText;
+	};
+	TMap<uint32, TUniquePtr<FLooksMemo>> LooksMemos;
+	void WorkOutLooks(const colony::PawnLooksView& View, const colony::DefDatabase* Defs, bool bRandomPeople, FLooksMemo& Out) const;
 	TMap<uint32, TArray<FString>> ApparelPreviews;
 	/** The character screen hides the landing pods its people sit in (they stand on the spot there, crash-landing.md). */
 	bool bHidingPregamePods = false;

@@ -49,7 +49,7 @@ namespace
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"),
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -342,8 +342,19 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
+	{
+		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
+		if (ImGui::Checkbox("Simpler movement for faraway people (faster in big battles)##Gfx", &bFarBodies))
+		{
+			GfxSetInt(TEXT("Pawns.FarBodiesSlow"), bFarBodies ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
+		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);

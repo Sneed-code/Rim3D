@@ -20,6 +20,7 @@
 #include "BuildingSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "CrowdTiming.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -36,6 +37,7 @@
 #include "ColonySim/Snapshot.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimPawns, Log, All);
+CSV_DEFINE_CATEGORY(RimCrowd, true);
 
 namespace
 {
@@ -55,6 +57,14 @@ namespace
 		TEXT("Look.SkinSpecular"), -1.0f, TEXT("Skin specular for every pawn (0.5 is the engine's default); negative uses data/look.json \"skin\"."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnsShowDetail(
 		TEXT("Pawns.ShowDetail"), 0, TEXT("1 marks each pawn's animation detail over its head: green full, yellow near, red far."), ECVF_Default);
+
+	TAutoConsoleVariable<int32> GPawnsCrowdSavings(
+		TEXT("Pawns.CrowdSavings"), 1,
+		TEXT("1 keeps what a pawn's drawing worked out (looks, clothes' shapes, weapon grips, unseen faces) until it changes, 0 works it out ")
+		TEXT("every frame. Looks the same; for measuring (docs/design/crowd-fps.md)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnsFarBodies(
+		TEXT("Pawns.FarBodiesSlow"), 0,
+		TEXT("1 poses the bodies of pawns past Pawns.NearDistance 8 times a second, like the hidden animation they copy; 0 every frame."), ECVF_Default);
 
 	constexpr float PawnNearTickInterval = 1.0f / 20.0f;
 	constexpr float PawnFarTickInterval = 1.0f / 8.0f;
@@ -794,7 +804,38 @@ void USimPawnSubsystem::RemoveAll()
 		}
 	}
 	Pawns.Reset();
+	LooksMemos.Reset();
 	DetailCounts = FSimPawnDetailCounts();
+}
+
+bool CrowdTiming::SavingsOn()
+{
+	return GPawnsCrowdSavings.GetValueOnGameThread() != 0;
+}
+
+void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const colony::DefDatabase* Defs, bool bRandomPeople, FLooksMemo& Out) const
+{
+	Out.bRandomPeople = bRandomPeople;
+	Out.View = View;
+	Out.Looks = MakeLooks(View, Defs);
+	// A colonist from the character screen (docs/design/new-game.md): drawn as the creator's MakeHuman person.
+	Out.CreatorText = View.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(View.creator.c_str()));
+	if (Out.CreatorText.IsEmpty() && bRandomPeople)
+	{
+		// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
+		// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
+		// is the same person every time it is drawn, after a load too.
+		Out.CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(View), View.female ? 1 : 0);
+	}
+	CreatorPeople::FLook Look;
+	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
+	{
+		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
+	}
+	else
+	{
+		Out.CreatorText.Reset();
+	}
 }
 
 void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
@@ -814,6 +855,7 @@ void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 
 void USimPawnSubsystem::Tick(float DeltaTime)
 {
+	RIM_CROWD_SCOPE(PawnTick);
 	USimSubsystem* Bridge = GetWorld()->GetSubsystem<USimSubsystem>();
 	if (!Bridge || !Bridge->GetSim())
 	{
@@ -904,7 +946,10 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			const float Cruise = MetresPerStep > 0.0 ? static_cast<float>(MetresPerStep * colony::kStepsPerRealSecondAt1x * 100.0) : 400.0f;
 			Pawn->Setup(*this, View.id, Cruise, bMetaHumans);
 		}
-		Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), DeltaTime, Bridge->GetSpeed());
+		{
+			RIM_CROWD_SCOPE(PawnMove);
+			Pawn->UpdateFromSim(*Bridge, View, Before.find(View.id), DeltaTime, Bridge->GetSpeed());
+		}
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
@@ -915,27 +960,25 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		}
 		else if (View.looks >= 0 && View.looks < static_cast<int32>(Now.looks.size()))
 		{
+			RIM_CROWD_SCOPE(PawnLooks);
 			const colony::PawnLooksView& LooksView = Now.looks[static_cast<size_t>(View.looks)];
-			FSimPawnLooks Looks = MakeLooks(LooksView, Defs);
-			// A colonist from the character screen (docs/design/new-game.md): drawn as the creator's MakeHuman person.
-			CreatorPeople::FLook Look;
-			FString CreatorText = LooksView.creator.empty() ? FString() : FString(UTF8_TO_TCHAR(LooksView.creator.c_str()));
-			if (CreatorText.IsEmpty() && GPawnsRandomPeople.GetValueOnGameThread() != 0)
+			const bool bRandomPeople = GPawnsRandomPeople.GetValueOnGameThread() != 0;
+			TUniquePtr<FLooksMemo>& Kept = LooksMemos.FindOrAdd(Key);
+			const bool bNew = !Kept.IsValid();
+			if (bNew)
 			{
-				// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
-				// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
-				// is the same person every time it is drawn, after a load too.
-				CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(LooksView), LooksView.female ? 1 : 0);
+				Kept = MakeUnique<FLooksMemo>();
 			}
-			const bool bCreator = !CreatorText.IsEmpty() && CreatorPeople::Decode(CreatorText, Look);
-			if (bCreator)
+			FLooksMemo& Memo = *Kept;
+			if (bNew || !CrowdTiming::SavingsOn() || Memo.bRandomPeople != bRandomPeople || !(Memo.View == LooksView))
 			{
-				Looks = CreatorPeople::LooksFor(Look, Looks);
+				WorkOutLooks(LooksView, Defs, bRandomPeople, Memo);
 			}
-			Pawn->ApplyLooks(*this, Looks);
-			if (bCreator)
+			// Both only compare when nothing changed; the creator look is tried again until its body is there to take it.
+			Pawn->ApplyLooks(*this, Memo.Looks);
+			if (!Memo.CreatorText.IsEmpty())
 			{
-				Pawn->ApplyCreatorLook(CreatorText);
+				Pawn->ApplyCreatorLook(Memo.CreatorText);
 			}
 		}
 		// Worn clothes (U16): rebuilt only when what is worn, or how torn it is, changed.
@@ -980,8 +1023,11 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 				Pawn->ApplyApparel(*this, MakeApparel(Now, View, Defs), WornKey);
 			}
 		}
-		Pawn->SyncGarmentMorphs();
-		Pawn->UpdateGarmentBends();
+		{
+			RIM_CROWD_SCOPE(PawnGarments);
+			Pawn->SyncGarmentMorphs();
+			Pawn->UpdateGarmentBends();
+		}
 	}
 	for (auto It = Pawns.CreateIterator(); It; ++It)
 	{
@@ -991,6 +1037,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			{
 				It.Value()->Destroy();
 			}
+			LooksMemos.Remove(It.Key());
 			It.RemoveCurrent();
 		}
 	}
@@ -1019,6 +1066,7 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 	const int32 FullCount = FMath::Max(0, GPawnsFullDetail.GetValueOnGameThread());
 	const double Near = FMath::Square(GPawnsNearDistance.GetValueOnGameThread() * 100.0);
 	const bool bShow = GPawnsShowDetail.GetValueOnGameThread() != 0;
+	const float FarBodyInterval = GPawnsFarBodies.GetValueOnGameThread() != 0 ? PawnFarTickInterval : 0.0f;
 	DetailCounts = FSimPawnDetailCounts();
 	for (int32 i = 0; i < ByDistance.Num(); ++i)
 	{
@@ -1038,7 +1086,7 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 		}
 		else
 		{
-			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval);
+			Pawn->SetDetail(ESimPawnDetail::Simple, PawnFarTickInterval, FarBodyInterval);
 			++DetailCounts.Far;
 			Mark = FColor::Red;
 		}
