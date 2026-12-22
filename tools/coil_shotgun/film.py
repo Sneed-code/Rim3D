@@ -1,6 +1,6 @@
-"""Frames for the show video: blender -b --python film.py -- <first> <last> [step]
+"""Frames for the show video: blender -b --python film.py -- <first> <last> [step]   or   -- list <frame> ...
 Timeline and cue times live here; cut.py adds the sound."""
-import sys, os
+import sys, os, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import motion
 from math import sin, cos, pi, exp
@@ -22,35 +22,40 @@ def state(f):
 
 
 def camera(f):
-    if f >= ACT: a = -pi/2+.62+2*pi*(f-ACT)/TURN; return (145+1500*cos(a), 1500*sin(a), 430), (145, 0, 80), 1240
+    if f >= ACT: a = -pi/2+.62+2*pi*(f-ACT)/TURN; return (145+1500*cos(a), 1500*sin(a), 430), (145, 0, 70), 1130
     cell = 1/(1+exp(-(f-292)/4)) - 1/(1+exp(-(f-352)/5))          # drop to the cell for the reload
-    p, q = (820, -1180, 330), (520, -900, 60); u, v = (215, 0, 95), (170, 0, 40); k = lambda a, b: tuple(x+(y-x)*cell for x, y in zip(a, b))
-    return k(p, q), k(u, v), 1000-330*cell
+    p, q = (880, -1240, 330), (520, -900, 60); u, v = (270, 0, 70), (170, 0, 25); k = lambda a, b: tuple(x+(y-x)*cell for x, y in zip(a, b))
+    return k(p, q), k(u, v), 1190-500*cell
 
 
 def main():
     import bpy, bmesh, random, studio, rig
     from mathutils import Matrix, Vector
-    a, b, *st = [int(x) for x in sys.argv[1:] if x.isdigit()]
+    nums = [int(x) for x in sys.argv[1:] if x.isdigit()]; todo = nums if 'list' in sys.argv else range(nums[0], nums[1]+1, (nums+[1])[2])
     bpy.ops.wm.open_mainfile(filepath=W+'rigged.blend'); s = bpy.context.scene; r = bpy.data.objects['Gun_CoilShotgun_Rig']; studio.setup(10); s.cycles.max_bounces = 4
     r.animation_data_clear()
-    # flash: a light at the muzzle and twelve bright pellet streaks; only for the video
+    # flash: a light at the muzzle and twelve bright pellet streaks inside a ragged burst; only for the video
     l = bpy.data.lights.new('flash', 'POINT'); l.color = (.35, .65, 1); l.shadow_soft_size = .03; lo = bpy.data.objects.new('flash', l); s.collection.objects.link(lo); lo.location = (.69, 0, .132)
     m = bpy.data.materials.new('streak'); m.use_nodes = True; p = m.node_tree.nodes['Principled BSDF']; p.inputs['Base Color'].default_value = (0, 0, 0, 1); p.inputs['Emission Color'].default_value = (.12, .5, 1, 1); streaks = []
     rnd = random.Random(12)
-    for i in range(12):
+    for i in range(26):
         bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1); me = bpy.data.meshes.new('s'); bm.to_mesh(me); bm.free(); me.materials.append(m); o = bpy.data.objects.new('s', me); s.collection.objects.link(o)
-        th = 2*pi*i/12+rnd.random()*.4; q = .05+.11*rnd.random(); d = Vector((1, q*cos(th), q*sin(th))).normalized(); streaks.append((o, d, rnd.uniform(.8, 1.2), Vector((.61, .02*cos(th), .132+.02*sin(th)))))
-    for f in range(a, b+1, (st or [1])[0]):
+        th = 2*pi*i/12+rnd.random()*.4; burst = i > 11; q = rnd.uniform(.25, 1.1) if burst else .05+.11*rnd.random(); d = Vector((1, q*cos(th), q*sin(th))).normalized(); streaks.append((o, d, rnd.uniform(.7, 1.5) if burst else rnd.uniform(.8, 1.2), Vector((.61, .02*cos(th), .132+.02*sin(th))), burst))
+    last = None
+    for f in todo:
         c, k, g, shot, full = state(f); rig.pose(r, c, k); kick = 0
         if shot is not None: kick = (1. if full else .5)*(shot/2 if shot < 2 else exp(-(shot-2)/2.6))
         r.location = (-.030*kick, 0, 0); r.rotation_euler = (0, -.05*kick, 0); studio.stage(g)
         e = {0: 1., 1: .8, 2: .3, 3: .08}.get(shot, 0)*(1 if full else .45); l.energy = 26*e
-        for o, d, v, h in streaks:
-            on = shot is not None and shot < 3; o.hide_render = not on
-            if on: L = .06*v*(1.6 if full else 1); o.matrix_world = Matrix.Translation(h+d*(.02+.16*v*(shot+.35))) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4() @ Matrix.Diagonal((L, .0022, .0022, 1))
-        p.inputs['Emission Strength'].default_value = 30*e
-        cp, ct, w = camera(f); studio.shot(W+f'film/{f:04d}.png', cp, ct, w, (1280, 720), scale=.75)
+        for o, d, v, h, burst in streaks:
+            on = shot is not None and shot < (2 if burst else 3)
+            o.scale = (0, 0, 0)
+            if on and burst: L = .035*v*(1.4 if full else .9)*(1-.5*shot); o.matrix_world = Matrix.Translation(h+d*L*.8) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4() @ Matrix.Diagonal((L, .0028, .0028, 1))
+            elif on: L = .06*v*(1.6 if full else 1); o.matrix_world = Matrix.Translation(h+d*(.02+.16*v*(shot+.35))) @ d.to_track_quat('X', 'Z').to_matrix().to_4x4() @ Matrix.Diagonal((L, .0015, .0015, 1))
+        p.inputs['Emission Strength'].default_value = 7*e
+        cp, ct, w = camera(f); key = repr((sorted((b, motion.ease(q, k)) for b, q in c.items()) if c else 0, sorted(g.items()), shot, [round(x) for x in (*cp, *ct, w)])); out = W+f'film/{f:04d}.png'
+        if key == last: shutil.copy(W+f'film/{f-1:04d}.png', out); continue      # nothing moved
+        last = key; studio.shot(out, cp, ct, w, (1280, 720), scale=.75)
 
 
 if __name__ == '__main__': main()

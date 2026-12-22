@@ -1,15 +1,17 @@
-# Coil shotgun (Claude's model and sound test beside Astra) - PAUSED 2026-12-22 10:35 QLD, usage limit
+# Coil shotgun (Claude's model and sound test beside Astra) - finished in the cloud, NOT in the game
 
-New gun `Gun_CoilShotgun`, a variant of Astra's `Gun_ChainShotgun` (Astra's `Gun_TechShotgun` already exists and stays). No PR.
+New gun `Gun_CoilShotgun`, a variant of Astra's `Gun_ChainShotgun`. Astra's guns are untouched. No PR yet, never tested in Unreal.
 
-- `tools/coil_shotgun/shape.py`: new geometry, done, all parts closed (231,704 tris + 85,352 kept from Astra).
-- `base.py`: cuts Astra's GLB down to receiver, grip, stock, action. Never writes to the original.
-- `paint.py`: unwrap + bake, runs clean at 1024 (95 s). NOT looked at yet. Final bake is `-- 4096`.
-- `preview.py`: quick flat-colour renders. Run as `blender -b --python <file> -- <args>`; work folder `~/work` (= /root/work) (`COIL_WORK`).
-- `sounds/`: 11 cues, 32 files, measured, not heard by a person. Output in project files `enc39q/sounds`, demos in `enc39q/demo`.
+- Model: 317,056 tris (231,704 new, 85,352 kept from Astra), one new 4K set beside Astra's two, rigid rig, 10 clips at 30 fps.
+  GLB, maps and `manifest.json` (bones, S_/G_ points, clips, glow keys) are in project files `enc39q/model`.
+- Checked: all new parts closed; GLB read back with every clip matching the plan (557 samples, 0.0 mm off).
+- Glow has four slots (`_Glow1.._Glow3`, `_GlowCell`), so stages can light in turn; the brightness keys are in `manifest.json`
+  because glTF does not carry them. The game's `chargeFx` lights everything together today, so wiring needs a small change for that.
+- Sounds: `enc39q/sounds` (set 1) and `enc39q/sounds_v2` (set 2, buckshot). Measured, not heard by Claude. Both kept.
+- Sources and licences: `tools/coil_shotgun/sources.json` (all CC0 except six CC-BY Freesound files that need credit).
 
-Inputs for a fresh machine: PC `Rim3D_Codex/_claude_techshotgun/x/guns.tar` -> `~/work/astra`; ambientCG 2K JPG sets named in `paint.py` SPEC/scans -> `~/work/tex/<asset>/`.
+Rebuild (work folder `COIL_WORK`, scripts run as `blender -b --python <file> -- <args>`):
+`paint.py 4096` (about 20 min on 4 cores) -> `rig.py` -> `look.py` / `pair.py` stills, `film.py 0 510` + `cut.py` video.
+Inputs: Astra's GLBs in `work/astra` (PC `Rim3D_Codex/_claude_techshotgun/x/guns.tar`), ambientCG 2K JPG sets in `work/tex/<asset>/`.
 
-Next: look at the paint, fix, bake 4K. Rig bones Root Body Trigger Safety MagRelease Bolt Extractor ChargingHandle BoltRelease JawTop JawBottom Coil1-3 Charge1-3 Cell CellGlow Radiator + S_/G_ points.
-Clips at 30 fps: Charge (36 f, coils lock at 0.36 / 0.74 / 1.12 s like the sound; strokes in `COIL_RUN`), ChargeHold, Overcharge, Fire, FireFull, CellOut, CellIn, Prime, Dry, Reload.
-Then compare renders with Astra's gun in the same light, turntable/animation with sound, honest score, sources.json with licences from `used.json`.
+Next, if sneed picks it: def + sound cues + install step, hold it in the gun range, one PC proof when the line is clear.
