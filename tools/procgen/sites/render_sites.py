@@ -398,7 +398,7 @@ class Builder:
         if G.have(d):
             # The game's own model, where its file is at hand.
             G.put(d, (x, y, 0), yaw + 180)
-            light = {"GrowthVat": (1.1, (0.55, 0.9, 0.35), 5), "DeskComputer": (1.1, (0.35, 0.9, 0.75), 3), "ST_TubeLamp": (2.44, self.look["lamp"], self.look["power"] * 0.75), "StandingLamp": (1.45, self.look["lamp"], 25)}.get(d)
+            light = {"GrowthVat": (1.1, (0.55, 0.9, 0.35), 5), "DeskComputer": (1.1, (0.35, 0.9, 0.75), 3), "ST_TubeLamp": (2.44, (0.82, 0.93, 0.9), self.look["power"] * 0.75), "StandingLamp": (1.45, self.look["lamp"], 25)}.get(d)
             if light:
                 fx, fy = (math.sin(math.radians(-yaw)) * 0.55, math.cos(math.radians(yaw)) * 0.55) if d not in ("StandingLamp", "ST_TubeLamp") else (0, 0)
                 self.light((x + fx, y + fy, light[0]), light[1], light[2])
@@ -832,6 +832,7 @@ def main():
     ap.add_argument("--eye", type=float, nargs="+")
     ap.add_argument("--look", type=float, nargs="+")
     ap.add_argument("--lens", type=float, default=21)
+    ap.add_argument("--samples", type=int, default=110)
     ap.add_argument("--fast", action="store_true")
     ap.add_argument("--outside", action="store_true", help="the jungle round it too (always for ships and temples; heavy)")
     ap.add_argument("--exposure", type=float, default=0.0)
@@ -842,7 +843,7 @@ def main():
     b = Builder(plan, plan["seed"])
     eye, look = (a.eye, a.look) if a.eye else best_view(b, a.room)
     print("eye", eye, "look", look, flush=True)
-    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
+    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else a.samples, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
     b.shell()
     b.props()
     b.litter()

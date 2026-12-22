@@ -5,6 +5,7 @@ the same way) and the two shared wear sheets in RIM_WEAR (tools/prop_detail.py).
 game/Source/Rim3DEditor/PropMaterials.h, node by node: change both together.
 """
 import json
+import math
 import os
 import struct
 import sys
@@ -12,7 +13,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render"))
 import assetlib as A  # noqa: E402
 import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 GLB = os.environ.get("RIM_GLB", "/work/codexsrc")
 WEAR = os.environ.get("RIM_WEAR", "/work/pd")
@@ -325,5 +326,16 @@ def load(name):
 
 
 def put(name, at, yaw, scale=1.0):
+    turned = round(yaw) % 360 if abs(yaw - round(yaw)) < 0.01 and round(yaw) % 90 == 0 else 0
+    if turned:
+        # Blender's box projection goes by a face's direction before the object is turned, and the wear lies in world
+        # places: a quarter turn would smear it. So that turn is put into the mesh.
+        if (name, turned) not in _models:
+            _models[name, turned] = [m.copy() for m in load(name)]
+            for m in _models[name, turned]:
+                m.transform(Matrix.Rotation(math.radians(turned), 4, "Z"))
+        for m in _models[name, turned]:
+            A.place(m, at, 0.0, scale)
+        return
     for m in load(name):
         A.place(m, at, yaw, scale)
