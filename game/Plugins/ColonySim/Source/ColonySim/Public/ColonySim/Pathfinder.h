@@ -200,6 +200,10 @@ private:
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
     float treeCost_ = 0.0f;
+    uint64_t solidsChangeCount_ = 0;  // SolidLayer::changes when the search in hand began
+    // The regions or a building's shape changed since the search in hand began: the next update starts
+    // it again. Saves and the hash already count it as not begun, since a loaded game can't redo it on the map of before.
+    bool stale() const;
 
     // Region passes, indexed by region id, plus the goal node at goalNode_. The route pass fills
     // them with the cost from the start and the entry point, the guide pass then with the cost to
