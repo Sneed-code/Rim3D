@@ -2165,7 +2165,16 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		const int32 Flashes = Sky->GetFlashes();
 		if (SeenFlashes >= 0 && Flashes > SeenFlashes)
 		{
-			ThunderAt.Add(Now + Random.FRandRange(0.4f, 2.5f));
+			// Sound takes about three seconds a kilometre, and past 20 km thunder is not heard at all.
+			const float ThunderKm = Sky->GetLastFlashKm();
+			if (ThunderKm < 0.0f)
+			{
+				ThunderAt.Add(Now + Random.FRandRange(0.4f, 2.5f));
+			}
+			else if (ThunderKm < 20.0f)
+			{
+				ThunderAt.Add(Now + Sky->GetThunderDelay());
+			}
 		}
 		SeenFlashes = Flashes;
 	}

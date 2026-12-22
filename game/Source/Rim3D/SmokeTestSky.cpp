@@ -587,6 +587,45 @@ void USmokeTestSubsystem::BuildSkyPhases()
 	};
 	Phases.Add(MoveTemp(Morning));
 
+	// A thunderstorm coming in, seen from the ground 14 km ahead of it: the one picture that shows the storm clouds, the
+	// anvil and the rain under them, and what they cost (docs/design/tropical-sky.md).
+	FPhase Front;
+	Front.Name = TEXT("sky_storm_front");
+	Front.WarmupSeconds = 8.0f;
+	Front.MeasureSeconds = 3.0f;
+	Front.Setup = [=, this]()
+	{
+		Reset();
+		SetClock(15.5f, SkySmokeMidsummer);
+		SkySmokeSet(TEXT("Sky.StormAt"), 14.0f);
+		const USkySubsystem* S = Sky();
+		const colony::WindDirection Toward = S ? S->GetScene().travel : colony::WindDirection{};
+		const float Yaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-Toward.y, -Toward.x)));
+		const FVector Eye = Bridge()->SimToWorld(State->Home.x + 0.5f, State->Home.y + 0.5f, 0) + FVector(0.0, 0.0, 260.0);
+		ViewFrom(Eye, FRotator(16.0f, Yaw, 0.0f));
+	};
+	Front.OnFrame = [=]() { Watch(); };
+	Front.Verify = [=, this]()
+	{
+		SkySmokeSet(TEXT("Sky.StormAt"), -1.0f);
+		const USkySubsystem* S = Sky();
+		if (!S)
+		{
+			return;
+		}
+		Notes.Add(FString::Printf(TEXT("sky_storm_front: storm %.1f km off (coming %.2f), storm clouds level %d drawn %d, %d flashes so far, the last %.1f km off (thunder %.0f s later)"),
+			S->GetScene().stormKm, S->GetScene().stormComing, S->GetStormLevel(), S->AreStormCloudsDrawn() ? 1 : 0, S->GetFlashes(), S->GetLastFlashKm(), S->GetThunderDelay()));
+		if (S->GetStormLevel() > 0 && !S->AreStormCloudsDrawn())
+		{
+			Fail(TEXT("sky_storm_front: the storm clouds are not drawn (the sky-art step has not made M_TropicalSky?)"));
+		}
+		if (S->GetScene().stormKm < 13.0 || S->GetScene().stormKm > 15.0)
+		{
+			Fail(FString::Printf(TEXT("sky_storm_front: the storm stands %.1f km off, wanted 14"), S->GetScene().stormKm));
+		}
+	};
+	Phases.Add(MoveTemp(Front));
+
 	FPhase Overcast;
 	Overcast.Name = TEXT("sky_horizon_rain");
 	Overcast.WarmupSeconds = 14.0f;

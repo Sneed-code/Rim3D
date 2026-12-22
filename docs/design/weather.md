@@ -52,6 +52,9 @@ HUD names `Weather::shown()`: the old weather until the new one is half way in (
 words match the rain and cloud on screen. The dev
 command `SetWeatherCommand{weather, hours}` forces a kind (the weather's usual length if hours is 0).
 
+**Weather cycle (ours, 2026-12-22)**: the tropical biomes scale those commonalities by hour and season, averaging 1, so storms
+come mostly on wet-season afternoons; see [tropical-sky.md](tropical-sky.md).
+
 ### What it does
 
 Only to things **under the open sky**: a cell with no roof, thin or thick (`weather().outdoors(cell)`).

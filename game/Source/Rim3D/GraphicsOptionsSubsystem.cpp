@@ -48,8 +48,22 @@ namespace
 
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
+		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
+	};
+
+	// The tropical sky's parts (docs/design/tropical-sky.md): each Off, Low or High.
+	struct FGfxSkyPart
+	{
+		const char* Label;
+		const TCHAR* Variable;
+		const char* Help;
+	};
+	const FGfxSkyPart GfxSkyParts[] = {
+		{"Storm clouds", TEXT("Sky.Storms"), "towering storms you see coming, lit by their lightning; Off is the plain clouds"},
+		{"Light through trees", TEXT("Sky.LightShafts"), "sun shafts under the jungle canopy (needs overall quality High)"},
+		{"Mist and haze", TEXT("Sky.Mist"), "morning mist and steam after rain; almost free"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -342,8 +356,33 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	for (const FGfxSkyPart& SkyPart : GfxSkyParts)
+	{
+		int32 SkyLevel = FMath::Clamp(GfxGetInt(SkyPart.Variable, 2), 0, 2);
+		ImGui::PushID(SkyPart.Label);
+		ImGui::TextUnformatted(SkyPart.Label);
+		ImGui::SameLine(150.0f * Scale * ColonyHud::TextGrow());
+		bool bSkyPart = GfxRadio("Off", SkyLevel, 0);
+		ImGui::SameLine();
+		bSkyPart |= GfxRadio("Low", SkyLevel, 1);
+		ImGui::SameLine();
+		bSkyPart |= GfxRadio("High", SkyLevel, 2);
+		ImGui::SameLine();
+		ImGui::TextColored(Grey, "(%s)", SkyPart.Help);
+		ImGui::PopID();
+		if (bSkyPart)
+		{
+			GfxSetInt(SkyPart.Variable, SkyLevel);
+			bChanged = true;
+		}
+	}
+
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
+		for (const FGfxSkyPart& SkyPart : GfxSkyParts)
+		{
+			GfxSetInt(SkyPart.Variable, 2);
+		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);
