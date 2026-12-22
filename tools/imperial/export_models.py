@@ -1,9 +1,10 @@
-"""The imperial ship as game models: every piece, gun part and room as GLB with four detail levels, and the whole ship far away.
+"""The imperial ship as game models: every piece, gun part and room as GLB, and the whole ship far away in three detail levels.
 
     python3 export_models.py <out folder> [--only bow,IS_TurretHeavy_Yaw] [--part 0/3]     then once: python3 export_models.py <out folder> --join
 
 Slots are named by material (IS_White ...); the sheets of make_sheets.py and make_detail.py go on them. The second and third UV
-layers (Plate, PlateSize) place the shared plate detail, so close levels keep them. ship.json lists each piece with its
+layers (Plate, PlateSize) place the shared plate detail, which the art commandlet reads.
+Nanite picks the detail of the pieces by itself, so they are written once, at their finest. ship.json lists each piece with its
 triangles and size, and where every copy stands (4 x 3 numbers, metres, front to -Y); a mirrored copy has a negative side.
 """
 import argparse
@@ -20,8 +21,6 @@ import inside  # noqa: E402
 import scene  # noqa: E402
 import ship  # noqa: E402
 
-LEVELS = (1.0, .45, .18, .06)                                                            # share of the triangles
-SCREEN = (1.0, .45, .18, .06)                                                            # used from this share of the screen's height
 FAR = 9000                                                                              # triangles of the whole ship seen from the city
 
 
@@ -88,7 +87,7 @@ def write(me, name, path):
     for q in bpy.context.view_layer.objects:
         q.select_set(q is o)
     bpy.context.view_layer.objects.active = o
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_materials="PLACEHOLDER",
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_materials="EXPORT",                                 # PLACEHOLDER drops the slots' names
                               export_vertex_color="ACTIVE", export_all_vertex_colors=True)
     bpy.data.objects.remove(o)
 
@@ -99,11 +98,8 @@ def rows(m):
 
 def one(name, me, out):
     size = [max(v.co[i] for v in me.vertices) - min(v.co[i] for v in me.vertices) for i in range(3)]
-    full, got = tris(me), []
-    for n, share in enumerate(LEVELS):
-        q = me if n == 0 else thin(me, share * full, max(size) * (0, .006, .016, .035)[n])
-        got.append(tris(q))
-        write(q, name, f"{out}/{name}_LOD{n}.glb")
+    got = [tris(me)]
+    write(me, name, f"{out}/{name}_LOD0.glb")
     print(name, got, flush=True)
     return dict(triangles=got, size=[round(v, 2) for v in size])
 
@@ -154,6 +150,17 @@ def far(out):
     return dict(triangles=got)
 
 
+def rooms():
+    """The lamps of each room: place, size, way it shines, watts of the preview, colour."""
+    out = {}
+    for r, f in inside.ROOMS.items():
+        inside.LAMPS.clear()
+        f()
+        out[r] = dict(model=f"IS_Room_{r}", lamps=[dict(at=[round(v, 2) for v in p], size=[round(x, 2), round(y, 2)], way=[round(v, 3) for v in d], watts=round(w, 1), colour=list(c))
+                                                 for p, x, y, d, w, c in inside.LAMPS])
+    return out
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out")
@@ -168,8 +175,8 @@ def main():
             got.update(json.load(open(f)))
         pieces, guns, _ = ship.layout()
         G = {g: {q: dict(model=k.name if k.f else None, pivot=[round(v, 3) for v in piv], on=par) for q, (k, piv, par) in f().items()} for g, f in ship.GUNS.items()}
-        json.dump(dict(screen=SCREEN, models=got, pieces=[dict(model="IS_" + n, at=rows(m)) for n, m in pieces if n != "fighter"],
-                       guns=[dict(gun=g, name=t, at=rows(m)) for g, m, _, _, t in guns], gunParts=G), open(f"{a.out}/ship.json", "w"), indent=1)
+        json.dump(dict(models=got, fire=[dict(at=[round(v, 3) for v in p], radius=r, power=w) for p, r, w in ship.fires()], fighterFire=dict(at=[1.95, 4.6, .1], radius=.42, power=1.6), rooms=rooms(), pieces=[dict(model="IS_" + n, at=rows(m)) for n, m in pieces if n != "fighter"],
+                       guns=[dict(gun=g, name=t, at=rows(m)) for g, m, _, _, t in guns], gunParts=G), open(f"{a.out}/ship.json", "w"), separators=(",", ":"))
         near = sum(got["IS_" + n]["triangles"][0] for n, _ in pieces if n != "fighter")
         print("models", len(got), "placed pieces", len(pieces), "guns", len(guns), "triangles of the pieces up close", near)
         return

@@ -1027,6 +1027,12 @@ def layout(run=(hull_gun, hull_hangar, "ribs", hull_hangar)):
     return out, gun, d
 
 
+def fires():
+    """The ship's own engine jets: nozzle point, radius, brightness."""
+    d = layout()[2]
+    return [((8.6 * s, 176.9 + d, 6.4), 4.9, .9) for s in (1, -1)] + [((22 * s, 171.1 + d, -.9), 3.3, .9) for s in (1, -1)]
+
+
 def blocks(d=0.0):
     """The ship as a few boxes ((x0, y0, z0), (x1, y1, z1)): guns never fire through them. Kept inside the drawn hull."""
     half = [((0, 2, 1), (8.0, 11, 10.2)), ((0, 11, -5), (8.0, 31, 10.2)), ((8.0, 14, -2), (12.0, 31, 8.0)), ((0, 31, -6), (14.6, 98 + d, 8.0)), ((0, 31, 8), (9.0, 98 + d, 12.0)),
