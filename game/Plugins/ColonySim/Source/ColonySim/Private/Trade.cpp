@@ -1754,6 +1754,9 @@ void TradeSystem::step(const std::vector<Event>& events) {
             }
             for (const Entity m : gone) {
                 visit.members.erase(std::find(visit.members.begin(), visit.members.end(), m));
+                if (visit.trader == m) {
+                    visit.trader = kNoEntity;  // or a save made in the next seconds names someone who is gone
+                }
                 raids_.leaveMap(m);
             }
             over = visit.members.empty();

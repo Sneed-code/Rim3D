@@ -373,13 +373,18 @@ TEST_CASE("Trade: a trade caravan walks in with a trader and guards, nobody shoo
     const bool restored = sim.trade().restore(state, error);
     TRD_REQUIRE(restored);
     bool left = false;
+    bool ghost = false;
     for (int i = 0; i < 4000 && sim.trade().find(id) != nullptr; ++i) {
         sim.step();
+        // A trader who has walked off is no longer named by the visit, not even until its next look: the loader refuses such a save.
+        const Visit* leaving = sim.trade().find(id);
+        ghost = ghost || (leaving != nullptr && leaving->trader != kNoEntity && !reg.valid(leaving->trader));
         for (const Event& e : sim.events()) {
             left = left || e.type == EventType::VisitLeft;
         }
     }
     CHECK(left);
+    CHECK_FALSE(ghost);
     CHECK(sim.trade().find(id) == nullptr);
     CHECK_FALSE(reg.valid(trader));
     CHECK(reg.view<Visitor>().empty());
