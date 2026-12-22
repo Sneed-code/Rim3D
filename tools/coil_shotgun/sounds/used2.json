@@ -1,0 +1,231 @@
+{
+ "freesound/362975.mp3": [
+  "Charge",
+  "HoldLoop",
+  "Shot_Full"
+ ],
+ "freesound/210878.mp3": [
+  "Charge",
+  "HoldLoop",
+  "Shot_Full"
+ ],
+ "oga-firearms/Prepared SFX Library/Model 12/K_17P.wav": [
+  "Charge",
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_004.ogg": [
+  "Charge",
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_003.ogg": [
+  "Charge"
+ ],
+ "freesound/160421.mp3": [
+  "Charge",
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Model 12/K_22P.wav": [
+  "Charge",
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_002.ogg": [
+  "Charge"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_000.ogg": [
+  "Charge"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_001.ogg": [
+  "Charge",
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_004.ogg": [
+  "Charge"
+ ],
+ "oga-firearms/Prepared SFX Library/Tikka/W_24P.wav": [
+  "Charge"
+ ],
+ "kenney-impact/Audio/impactPlate_heavy_002.ogg": [
+  "Charge"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_003.ogg": [
+  "Charge",
+  "PelletHits_Metal"
+ ],
+ "oga-firearms/Prepared SFX Library/Mossberg/N_26P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Nova/O_21P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/CD/H_16P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Nova/O_17P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Mossberg/N_30P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/CD/H_21P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "freesound/450768.mp3": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/Mosin Nagant/M_26P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "oga-firearms/Prepared SFX Library/SKS/U_19P.wav": [
+  "Shot_Full",
+  "Shot_Low"
+ ],
+ "freesound/266106.mp3": [
+  "Shot_Full"
+ ],
+ "freesound/621003.mp3": [
+  "Shot_Full"
+ ],
+ "kenney-impact/Audio/impactPlate_light_002.ogg": [
+  "PelletHits_Metal",
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMetal_light_002.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactTin_medium_000.ogg": [
+  "PelletHits_Metal"
+ ],
+ "freesound/423106.mp3": [
+  "PelletHits_Metal"
+ ],
+ "freesound/423107.mp3": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactPlate_light_003.ogg": [
+  "PelletHits_Metal",
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMetal_light_000.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactMetal_light_004.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactMetal_light_001.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactMetal_light_003.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactTin_medium_002.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactTin_medium_001.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactMetal_medium_000.ogg": [
+  "PelletHits_Metal"
+ ],
+ "freesound/30932.mp3": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactTin_medium_003.ogg": [
+  "PelletHits_Metal"
+ ],
+ "kenney-impact/Audio/impactPlate_light_000.ogg": [
+  "PelletHits_Metal",
+  "PelletHits_Stone"
+ ],
+ "freesound/381617.mp3": [
+  "PelletHits_Stone"
+ ],
+ "freesound/319228.mp3": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactGeneric_light_003.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactGeneric_light_000.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactPlate_light_001.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactGeneric_light_002.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMining_000.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMining_003.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMining_001.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMining_002.ogg": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactMining_004.ogg": [
+  "PelletHits_Stone"
+ ],
+ "freesound/319223.mp3": [
+  "PelletHits_Stone"
+ ],
+ "kenney-impact/Audio/impactPlate_light_004.ogg": [
+  "PelletHits_Stone"
+ ],
+ "freesound/150838.mp3": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_snow_002.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_001.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_000.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_grass_002.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_002.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "freesound/150839.mp3": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_grass_003.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_grass_004.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_grass_001.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/impactSoft_medium_003.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_grass_000.ogg": [
+  "PelletHits_Dirt"
+ ],
+ "freesound/150837.mp3": [
+  "PelletHits_Dirt"
+ ],
+ "kenney-impact/Audio/footstep_snow_000.ogg": [
+  "PelletHits_Dirt"
+ ]
+}
