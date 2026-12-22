@@ -511,6 +511,8 @@ struct SaveEntity {
     std::optional<Rider> rider;             // section "riding" (riding.md)
     std::optional<Mount> mount;             // section "riding"
     std::optional<MountUp> mountUp;         // section "riding"
+    std::optional<GotOff> gotOff;           // section "riding"
+    std::optional<Saddled> saddled;         // section "riding"
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
@@ -4753,7 +4755,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(f.fuel) && f.fuel >= 0.0f, "the save file has a bad jump pack");
         });
     });
-    ar.section("riding", 1, [&] {  // riders, their mounts and those on the way to one (docs/design/riding.md)
+    ar.section("riding", 2, [&] {  // riders, their mounts and those on the way to one (docs/design/riding.md)
         ar.value("trips", d.riding.trips);
         ar.value("playersCraft", d.riding.playersCraft);
         saveParts(ar, "riders", e, &SaveEntity::rider, [&](Rider& r) {
@@ -4776,6 +4778,14 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("fy", r.fy);
             ar.value("boost", r.boost);
             ar.value("inputAt", r.inputAt);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("boarding", r.boarding);
+                ar.value("boardSteps", r.boardSteps);
+                ar.value("side", r.side);
+                ar.value("fromX", r.fromX);
+                ar.value("fromY", r.fromY);
+                ar.require(std::isfinite(r.fromX) && std::isfinite(r.fromY) && r.boarding >= 0 && r.boarding <= r.boardSteps, "the save file has a bad rider");
+            }
             ar.require(std::isfinite(r.headX) && std::isfinite(r.headY) && std::isfinite(r.pace) && r.pace >= 0.0f && std::isfinite(r.lift) &&
                            std::isfinite(r.aim) && std::isfinite(r.wind) && std::isfinite(r.fx) && std::isfinite(r.fy),
                        "the save file has a bad rider");
@@ -4788,6 +4798,17 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("trip", m.trip);
             ar.value("until", m.until);
         });
+        if (ar.sectionVersion() >= 2) {
+            saveParts(ar, "gettingOff", e, &SaveEntity::gotOff, [&](GotOff& g) {
+                ar.value("mount", g.mount);
+                ar.value("craft", g.craft);
+                ar.value("seat", g.seat);
+                ar.value("side", g.side);
+                ar.value("left", g.left);
+                ar.value("steps", g.steps);
+            });
+            saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
+        }
     });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
@@ -5590,6 +5611,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const MountUp* mountUp = reg.try_get<MountUp>(e)) {
         out.mountUp = *mountUp;
     }
+    if (const GotOff* gotOff = reg.try_get<GotOff>(e)) {
+        out.gotOff = *gotOff;
+    }
+    if (reg.all_of<Saddled>(e)) {
+        out.saddled = Saddled{};
+    }
     if (const Perch* perch = reg.try_get<Perch>(e)) {
         out.perch = *perch;
     }
@@ -6325,6 +6352,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.mountUp) {
         reg.emplace<MountUp>(entity, *e.mountUp);
+    }
+    if (e.gotOff) {
+        reg.emplace<GotOff>(entity, *e.gotOff);
+    }
+    if (e.saddled) {
+        reg.emplace<Saddled>(entity);
     }
     if (e.perch) {
         reg.emplace<Perch>(entity, *e.perch);

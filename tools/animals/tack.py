@@ -1,11 +1,12 @@
 """Saddles, bridles and harness for the animals pawns ride (docs/design/riding.md "Tack").
 
-    blender -b -P tools/animals/tack.py -- <model> [--size 4096] [--out DIR] [--blend FILE] [--no-bake]
+    blender -b -P tools/animals/tack.py -- <model> [--body FILE] [--size 4096] [--out DIR] [--blend FILE] [--no-bake]
 
 Builds the tack straight onto the animal's own body (rays find its skin), skins it to the animal's bones, bakes scanned
 leather, cloth, rope and metal (ambientCG and Poly Haven, CC0) with wear into one set of maps, and writes
-<file's folder>/<Model>_Tack.glb: the animal's skeleton with the mesh `Tack` (saddle and bridle), `Tack_ReinsHeld` (reins
-up in the rider's hands) and `Tack_ReinsRest` (reins lying on the neck, both hands on a gun).
+assets/raw/tack/<Model>_Tack.glb: the animal's skeleton with the mesh `Tack` (saddle and bridle), `Tack_ReinsHeld` (reins
+up in the rider's hands), `Tack_ReinsRest` (reins lying on the neck, both hands on a gun), and `Tack_Mid` and `Tack_Far`
+(the saddle with fewer triangles).
 What is worn and where is `tack` on the model's entry in assets/animal_art.json. Metres; the animal faces -Y, its left is +X.
 """
 import json
@@ -23,6 +24,7 @@ from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 CACHE = os.path.join(ROOT, "assets", "raw", "tack_textures")
+OUT = os.path.join(ROOT, "assets", "raw", "tack")
 
 # name: (source, asset, picture size in metres, colour multiplier (r, g, b), roughness offset)
 SURFACES = {
@@ -86,6 +88,9 @@ class Beast:
 
     def __init__(self, path, skip, posed):
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        if path.endswith(".json"):
+            self.from_dump(path)
+            return
         bpy.ops.import_scene.gltf(filepath=path)
         self.arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
         self.meshes = [o for o in bpy.data.objects if o.type == "MESH" and any(m.type == "ARMATURE" for m in o.modifiers)]
@@ -131,6 +136,34 @@ class Beast:
         w = self.arm.matrix_world
         self.moved = {b.name: w @ b.matrix @ self.arm.data.bones[b.name].matrix_local.inverted() @ w.inverted() for b in self.arm.pose.bones}
 
+    def from_dump(self, path):
+        """A pack's animal, written out by Unreal (-run=AnimalBody): places in metres, facing -Y, as it stands."""
+        d = json.load(open(path, encoding="utf-8"))
+        names = [b["name"] for b in d["bones"]]
+        data = bpy.data.armatures.new("Armature")
+        self.arm = bpy.data.objects.new("Armature", data)
+        bpy.context.scene.collection.objects.link(self.arm)
+        bpy.context.view_layer.objects.active = self.arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        made = []
+        for b in d["bones"]:
+            e = data.edit_bones.new(b["name"])
+            e.head = b["at"]
+            e.tail = Vector(b["at"]) + Vector((0, 0, 0.05))
+            e.parent = made[b["parent"]] if b["parent"] >= 0 else None
+            made.append(e)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        self.verts = [Vector(v) for v in d["verts"]]
+        self.faces = d["faces"]
+        self.groups = [{names[i]: w for i, w in v if w > 0.001} for v in d["weights"]]
+        self.tree = self.furred = BVHTree.FromPolygons(self.verts, self.faces)
+        self.moved = {n: Matrix() for n in names}
+        me = bpy.data.meshes.new("Body")
+        me.from_pydata([tuple(v) for v in self.verts], [], self.faces)
+        body = bpy.data.objects.new("Body", me)
+        bpy.context.scene.collection.objects.link(body)
+        self.meshes = [body]
+
     def nearest(self, p):
         q, n, i, d = self.tree.find_nearest(p)
         return q, n, i, d
@@ -164,7 +197,7 @@ class Barrel:
 
     N = 240
 
-    def __init__(self, beast, y0, y1, axis, soft=3.0, dy=0.02, fur=False):
+    def __init__(self, beast, y0, y1, axis, soft=3.0, dy=0.02, fur=False, reach=0.9):
         self.ys = np.arange(y0, y1 + dy, dy)
         self.axis = axis
         tree = beast.furred if fur else beast.tree
@@ -177,7 +210,7 @@ class Barrel:
                 # From outside in, past an arm of the leg: the first skin met going out from the middle.
                 over = fur and math.cos(a) > -0.1  # its fur only counts on the back
                 hit = None if over else beast.tree.ray_cast(c, d, 2.0)[0]
-                far = (tree if over else beast.tree).ray_cast(c + d * 0.9, -d, 0.9)[0]
+                far = (tree if over else beast.tree).ray_cast(c + d * reach, -d, reach)[0]
                 p = far if hit is None or (far is not None and (far - c).length < (hit - c).length + 0.10) else hit
                 if p is not None:
                     r[i, j] = (p - c).length
@@ -769,8 +802,11 @@ def mix(a, b, t):
 # ---- For the big ones: a rug, a girthed frame or pad, foot loops ----------------------------------------------------------
 
 def trunk_weights(beast, back):
+    keep = getattr(beast, "trunk", None)  # the bones down its middle, where it was measured
+
     def f(p, i=0):
-        w = {g: x for g, x in beast.weights(p).items() if not any(k in g.lower() for k in ("neck", "head", "leg", "sholder", "foot", "arm", "thigh"))}
+        w = {g: x for g, x in beast.weights(p).items()
+             if (g in keep if keep else not any(k in g.lower() for k in ("neck", "head", "leg", "sholder", "foot", "arm", "thigh")))}
         k = sum(w.values())
         return {g: x / k for g, x in w.items()} if k > 0.05 else {back: 1.0}
     return f
@@ -821,8 +857,8 @@ def girth(b, c, y, wide, thick, mat, weights, off=0.012, dip=0.0, start=0.0):
     return line, normals
 
 
-def foot_loop(b, c, y, s0, tread, side, x0, weights, mat="strap", wood=True):
-    """A stirrup on a long strap from the saddle's side."""
+def foot_loop(b, c, y, s0, tread, side, x0, weights, mat="strap", wood=True, over=None):
+    """A stirrup on a long strap from the saddle's side (lying on all that is `over` the skin, where that is given)."""
     top = c.at(y, side * s0, 0.055)
     out = Vector((x0 + side * tread[0], tread[1], tread[2]))
     hang = out + Vector((0, 0, 0.19))
@@ -831,15 +867,220 @@ def foot_loop(b, c, y, s0, tread, side, x0, weights, mat="strap", wood=True):
         z = top.z + (hang.z - top.z) * k / 8
         far = top.lerp(hang, k / 8)  # down the side of the body, clear of the rug, then straight
         pts.append(Vector((x0 + side * max(c.half(far.y, z, side) + 0.052, abs(far.x - x0)), far.y, z)))
+    if over:
+        pts = [c.at(y, side * q, over(q) + 0.014) for q in np.arange(s0, 2.0, 0.05)]
+        pts = [p for p in pts if abs(p.x - x0) < abs(hang.x - x0) - 0.02 and p.z > hang.z + 0.02]
     pts.append(hang)
     line = smooth_line(pts, 0.02)
     n = [Vector((side, 0, 0.15)).normalized()] * len(line)
+    if over:
+        n = [((p - c.at(y, side * min(1.9, s0 + 0.02 * i), -0.4)).normalized()) for i, p in enumerate(line)]
     b.strap(line, n, 0.042, 0.005, mat, weights)
     b.buckle(line[len(line) // 2] + Vector((side * 0.012, 0, 0)), n[0], Vector((0, 0, 1)), 0.044, "brass", weights)
     loop = [out + Vector((math.cos(w) * 0.068, 0, 0.012 + 0.150 * math.sin(w) ** 0.75)) for w in np.linspace(0, math.pi, 25)]
     grid = [[p + Vector((0, q * (0.022 + 0.014 * (1 - math.sin(math.pi * i / 24)) ** 1.5), 0)) for q in np.linspace(-1, 1, 5)][::-1] for i, p in enumerate(loop)]
     b.sheet(grid, 0.009, "wood" if wood else "steel", weights)
     b.sheet([[out + Vector((x, q, 0.012)) for q in np.linspace(-0.04, 0.04, 7)] for x in np.linspace(-0.07, 0.07, 9)], 0.012, "wood" if wood else "steel", weights)
+
+
+def bag(b, c, by, side, s0, s1, wide, back, off=0.052, fat=0.095, up=0.18):
+    """A full woven bag on the animal's side, hung on two straps, tassels along its foot."""
+    grid, under = [], []
+    for i in range(21):
+        u = -1 + 2 * i / 20
+        row, low = [], []
+        for j in range(21):
+            w = -1 + 2 * j / 20
+            k = (1 - abs(u) ** 4) ** 0.45 * (1 - abs(w) ** 3) ** 0.45 * (0.72 + 0.28 * w)
+            s = side * ((s0 + s1) / 2 + w * (s1 - s0) / 2)
+            row.append(c.at(by + u * wide * (1 + 0.05 * w), s, off + fat * k + 0.004 * math.sin(u * 9 + w * 5)))
+            low.append(c.at(by + u * wide * (1 + 0.05 * w), s, off - 0.008))
+        grid.append(row if side < 0 else row[::-1])
+        under.append(low if side < 0 else low[::-1])
+    b.sheet(grid, 0.006, "rug2", back, under=under, round_edge=False)
+    fringe(b, c, by - wide * 0.9, by + wide * 0.9, side, s1 - 0.01, off + 0.014, 0.11, back, step=0.030)
+    for u in (-0.55, 0.55):
+        line = [c.at(by + u * wide, side * q, off + 0.048 + fat * 0.58 * bump(q, s0 + 0.16, 0.14)) for q in np.linspace(s0 - up, s0 + 0.20, 14)]
+        b.strap(line, [(p - c.at(by + u * wide, side * s0, -0.05)).normalized() for p in line], 0.026, 0.004, "strap", back)
+
+
+def measure(beast):
+    """Where an animal's legs, back and tail are, for one nobody has measured by hand: (front legs y, hind legs y, middle
+    of the body z, top of the back z, root of the tail)."""
+    v = np.array([tuple(p) for p in beast.verts])
+    feet = v[v[:, 2] < 0.12 * v[:, 2].max()]
+    feet = feet[np.abs(feet[:, 0]) > 0.1]  # not the trunk
+    cut = (feet[:, 1].min() + feet[:, 1].max()) / 2
+    fore, hind = float(feet[feet[:, 1] < cut, 1].mean()), float(feet[feet[:, 1] >= cut, 1].mean())
+    mid = (fore + hind) / 2
+    top = beast.tree.ray_cast(Vector((0, mid, 9)), Vector((0, 0, -1)))[0].z
+    low = beast.tree.ray_cast(Vector((0, mid, 0)), Vector((0, 0, 1)))[0].z
+    tail = None
+    for z in np.arange(top, low, -0.02):  # the first height at which something sticks out behind, down the middle
+        hits = [beast.tree.ray_cast(Vector((x, 9, z)), Vector((0, -1, 0)))[0] for x in (0.0, 0.16, -0.16)]
+        if all(hits) and hits[0].y - max(hits[1].y, hits[2].y) > 0.05 and min(hits[1].y, hits[2].y) > hind + 0.12 * (hind - fore):
+            tail = hits[0]
+            break
+    bones = {q.name: beast.arm.matrix_world @ q.head_local for q in beast.arm.data.bones}
+    span = hind - fore
+    beast.trunk = {n for n, p in bones.items() if abs(p.x) < 0.08 and p.z > low and fore - 0.25 * span < p.y < hind + 0.15 * span}
+    return fore, hind, (top + low) / 2, top, tail
+
+
+def pad_saddle(beast, t, body, reins):
+    """An elephant's: a rug, a thick stuffed pad roped on, a saddle on it with a grab bar, foot loops, a rope ladder up its
+    left side, bags, and a rope to the root of the tail. Placed by the animal's own measures."""
+    fore, hind, mid, top, tail = measure(beast)
+    span = hind - fore
+    c = Barrel(beast, fore - 0.4 * span, hind + 0.35 * span, (0.0, mid), t.get("soft", 9), reach=1.7)
+    b = Build(beast, "Tack")
+    y0, y1 = fore + 0.10 * span, fore + 0.82 * span
+    seat_y = fore + t["seatAt"] * span
+    at_seat = beast.weights(c.at(seat_y, 0.0))
+    back = max({g: x for g, x in at_seat.items() if g in beast.trunk} or at_seat, key=at_seat.get)
+    trunk = trunk_weights(beast, back)
+    drop, half = t["drop"], t["pad"]
+    print("TACK measures fore %.2f hind %.2f middle %.2f top %.2f tail %s back %s trunk %s" % (fore, hind, mid, top, tail and [round(q, 2) for q in tail], back, sorted(beast.trunk)))
+    drape(b, c, y0 - 0.02, y1 + 0.04, drop - 0.10, 0.016, 0.012, "felt", trunk, amp=0.0)
+    drape(b, c, y0 - 0.07, y1 + 0.09, drop, 0.030, 0.008, "rug", trunk, amp=0.012, nu=61, nv=91, skew=0.04)
+    for side in (1, -1):
+        fringe(b, c, y0 - 0.06, y1 + 0.08, side, drop - 0.005, 0.040, 0.10, trunk, step=0.028)
+    # The pad: two layers of stuffed canvas, quilted with rope.
+    thick = 0.085
+    for off, wide, long, tall in ((0.040, half, 1.0, thick), (0.040 + thick * 0.9, half * 0.62, 0.90, 0.060)):
+        ya, yb = (y0 + y1) / 2 - (y1 - y0) / 2 * long + 0.05, (y0 + y1) / 2 + (y1 - y0) / 2 * long - 0.05
+        grid, under = [], []
+        for i in range(57):
+            u = -1 + 2 * i / 56
+            row, low = [], []
+            for j in range(57):
+                s = -1 + 2 * j / 56
+                k = (1 - abs(u) ** 8) ** 0.5 * (1 - abs(s) ** 8) ** 0.5
+                quilt = 0.016 * (abs(math.cos(u * math.pi * 3)) ** 0.6 * abs(math.cos(s * math.pi * 2.5)) ** 0.6 - 0.6)
+                y = (ya + yb) / 2 + u * (yb - ya) / 2
+                row.append(c.at(y, s * wide, off + tall * k + quilt * k))
+                low.append(c.at(y, s * wide, off - 0.004))
+            grid.append(row[::-1])
+            under.append(low[::-1])
+        b.sheet(grid, 0.01, "canvas", trunk, under=under, round_edge=False)
+    deck = 0.040 + thick * 0.9 + 0.060
+
+    def over(s):  # off the skin, over all of that, `s` metres round from the top
+        s = abs(s)
+        return 0.016 + 0.034 * (1 - ease(drop - 0.02, drop + 0.10, s)) + (thick + 0.002) * (1 - ease(half - 0.03, half + 0.07, s)) + 0.055 * (1 - ease(half * 0.62 - 0.03, half * 0.62 + 0.06, s))
+    for y in (fore + 0.27 * span, fore + 0.66 * span):
+        line, normals = girth(b, c, y, 0.095, 0.008, "cinch", trunk, over)
+        for side in (1, -1):
+            s = drop + 0.05
+            p = c.at(y, side * s, over(s) + 0.012)
+            n = (p - c.at(y, side * s, -0.1)).normalized()
+            b.ring(p, n, 0.052, 0.007, "steel", trunk)
+        for q in (-0.035, 0.035):
+            girth(b, c, y + q, 0.022, 0.005, "strap", trunk, lambda s: over(s) + 0.008)
+    # The saddle: a seat between two bolsters, a wooden bow at each end, a grab bar in front.
+    sy0, sy1 = seat_y - 0.30, seat_y + 0.30
+    tall = t["seatUp"]
+    grid, under = [], []
+    for i in range(33):
+        u = -1 + 2 * i / 32
+        row, low = [], []
+        for j in range(33):
+            s = -1 + 2 * j / 32
+            k = (1 - abs(u) ** 6) ** 0.5 * (1 - abs(s) ** 6) ** 0.5
+            y = (sy0 + sy1) / 2 + u * (sy1 - sy0) / 2
+            wide = 0.205 + 0.055 * (u + 1) / 2
+            base = c.at(y, 0.0, deck)
+            rise = tall * k + 0.045 * k * abs(u) ** 2.2 - 0.05 * k * abs(s) ** 2
+            row.append(base + Vector((s * wide * (1.12 - 0.12 * k), 0, rise)))
+            low.append(Vector((s * wide * 1.12, y, min(base.z - 0.01, c.at(y, s * wide, deck - 0.02).z))))
+        grid.append(row[::-1])
+        under.append(low[::-1])
+    b.sheet(grid, 0.008, "saddle", back, under=under, round_edge=False)
+    grid = [[p + Vector((0, 0, 0.012)) for p in row[5:28]] for row in grid[4:29]]
+    b.sheet(grid, 0.014, "cushion", back)
+    for side in (1, -1):
+        line = [c.at(sy0 - 0.03 + (sy1 - sy0 + 0.06) * k / 14, side * 0.335, deck - 0.01) for k in range(15)]
+        b.tube(line, [0.058 * (1 - abs(k / 7 - 1) ** 6 * 0.6) for k in range(15)], "dark", back, sides=16)
+        for y in (sy0 + 0.05, (sy0 + sy1) / 2, sy1 - 0.05):
+            at = c.at(y, side * 0.335, deck - 0.01)
+            turns = [at + Vector((math.sin(w) * 0.062, 0.010 * (w / 6.28 - 1), math.cos(w) * 0.062)) for w in np.linspace(0, 6.28 * 2, 40)]
+            b.tube(turns, 0.0045, "rope", back, sides=6)
+    for y, high, lean in ((sy0 - 0.03, tall + 0.20, -0.05), (sy1 + 0.03, tall + 0.10, 0.06)):
+        foot = [c.at(y, q * 0.30, deck - 0.03) for q in (1, -1)]
+        peak = c.at(y, 0.0, deck).z + high
+        line = smooth_line([foot[0], Vector((0.24, y + lean * 0.5, (foot[0].z * 0.4 + peak * 0.6))), Vector((0.13, y + lean, peak)), Vector((-0.13, y + lean, peak)),
+                            Vector((-0.24, y + lean * 0.5, (foot[1].z * 0.4 + peak * 0.6))), foot[1]], 0.025)
+        b.tube(line, 0.021, "wood", back, sides=12)
+        if y < seat_y:
+            hold = [p for p in line if abs(p.x) < 0.14]
+            turns = []
+            for k in range(130):
+                q = hold[0].lerp(hold[-1], k / 129)
+                w = k * 0.8
+                turns.append(q + Vector((0, math.sin(w) * 0.026, math.cos(w) * 0.026)))
+            b.tube(turns, 0.0050, "rope", back, sides=6)
+            grab = Vector((0.10, y + lean + 0.01, peak + 0.03))
+        for q in foot:
+            turns = [q + Vector((math.cos(w) * 0.030, math.sin(w) * 0.030, 0.012 + 0.034 * w / 30)) for w in np.linspace(0, 30, 90)]
+            b.tube(turns, 0.0045, "rope", back, sides=6)
+    # Loops for the rider's feet, against the pad's shoulders, and the ladder up the left side.
+    fy = seat_y - 0.24
+    tread = c.at(fy, t["footRound"], 0.17)
+    for side in (1, -1):
+        foot_loop(b, c, fy, 0.30, (tread.x, fy, tread.z), side, 0.0, back, over=over)
+    ly = seat_y + 0.40
+    ropes = []
+    for q in (-0.15, 0.15):
+        pts, far = [], 0.0
+        for s in np.linspace(half * 0.35, half + 0.05, 8):
+            pts.append(c.at(ly + q, s, over(s) + 0.022))
+        far = pts[-1].x
+        for z in np.arange(pts[-1].z - 0.10, 0.95 * top / 2.9, -0.07):
+            far = max(far, c.half(ly + q, z, 1) + 0.085)
+            pts.append(Vector((far, ly + q, z)))
+        line = smooth_line(pts, 0.03)
+        ropes.append(line)
+        b.tube(line, 0.011, "rope", trunk, sides=8)
+        b.tube([line[-1] + Vector((0, 0, 0.02)), line[-1] - Vector((0, 0, 0.02)), line[-1] - Vector((0, 0, 0.05))], [0.012, 0.02, 0.012], "rope", trunk, sides=8)
+    for z in np.arange(1.02 * top / 2.9, c.at(ly, half, 0.1).z - 0.12, 0.30):
+        ends = [min(line, key=lambda p: abs(p.z - z) + (0 if p.x > half * 0.6 else 1)) for line in ropes]
+        lead = (ends[1] - ends[0]).normalized() * 0.045
+        b.tube([ends[0] - lead, ends[0], ends[0].lerp(ends[1], 0.5), ends[1], ends[1] + lead], [0.015, 0.018, 0.0195, 0.018, 0.015], "wood", trunk, sides=10)
+        for p in ends:
+            turns = [p + Vector((math.cos(w) * 0.021, (w / 6.28 - 1.5) * 0.009, math.sin(w) * 0.021)) for w in np.linspace(0, 6.28 * 3, 45)]
+            b.tube(turns, 0.0042, "rope", trunk, sides=5)
+    # Bags behind the rider and a roll across the back of the pad.
+    for side in (1, -1):
+        bag(b, c, y1 - 0.20, side, half - 0.02, half + 0.40, 0.19, trunk, off=0.055, fat=0.13, up=0.34)
+    roll = y1 - 0.17
+    line = [c.at(roll, u * half * 0.75, over(u * half * 0.75) + 0.10 + 0.004 * math.sin(k * 1.7)) for k, u in enumerate(np.linspace(-1, 1, 45))]
+    b.tube(line, [0.088 + 0.002 * math.sin(k * 2.3) for k in range(45)], "canvas", trunk, sides=22)
+    for k in (9, 22, 35):
+        axis = (line[k + 1] - line[k - 1]).normalized()
+        a = axis.orthogonal().normalized()
+        e = axis.cross(a)
+        b.tube([line[k] + (a * math.cos(w) + e * math.sin(w)) * 0.092 + axis * (0.011 * (w / 6.28 - 1)) for w in np.linspace(0, 6.28 * 3, 80)], 0.0055, "rope", trunk, sides=6)
+    if tail is not None:
+        root = c.at(min(tail.y - 0.10, c.ys[-1] - 0.03), 0.0, 0.0)
+        for side in (1, -1):
+            pts = [c.at(y1 - 0.03, side * 0.30, over(0.30)), c.at(y1 + 0.10, side * 0.27, 0.05), c.at((y1 + root.y) / 2 + 0.03, side * 0.17, 0.02),
+                   root + Vector((side * 0.09, 0, 0)), Vector((side * 0.085, tail.y - 0.03, tail.z - 0.02)), Vector((0.0, tail.y + 0.035, tail.z - 0.09))]
+            line, normals = lay(beast, pts, 0.02, 0.016)
+            line = [p + n * (over(0.30) - 0.016) * (1 - ease(y1 - 0.02, y1 + 0.12, p.y)) for p, n in zip(line, normals)]
+            b.tube(line, 0.015, "rope", "skin", sides=8)
+            b.tube(line[int(len(line) * 0.62):], 0.027, "dark", "skin", sides=10)
+    # Where its rider sits, for the game: bones nothing hangs on.
+    sit = c.at(seat_y, 0.0, deck)
+    add = {"Rider_Seat": Vector((0, seat_y, sit.z + tall + 0.02)), "Rider_Foot": Vector((tread.x, fy, tread.z + 0.03)), "Rider_Hand": grab}
+    bpy.context.view_layer.objects.active = beast.arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, at in add.items():
+        e = beast.arm.data.edit_bones.new(name)
+        e.head, e.tail = at, at + Vector((0, 0, 0.05))
+        e.parent = beast.arm.data.edit_bones[back]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print("TACK rider", {n: [round(q, 2) for q in p] for n, p in add.items()})
+    return b
 
 
 def frame_saddle(beast, t, body, reins):
@@ -903,24 +1144,7 @@ def frame_saddle(beast, t, body, reins):
     # Woven bags hanging from the side bars behind the rider's legs, and a roll behind the rear post.
     by = aft - 0.02
     for side in (1, -1):
-        s0, s1, wide = 0.40, 0.78, 0.165
-        grid, under = [], []
-        for i in range(21):
-            u = -1 + 2 * i / 20
-            row, low = [], []
-            for j in range(21):
-                w = -1 + 2 * j / 20
-                k = (1 - abs(u) ** 4) ** 0.45 * (1 - abs(w) ** 3) ** 0.45 * (0.72 + 0.28 * w)
-                s = side * ((s0 + s1) / 2 + w * (s1 - s0) / 2)
-                row.append(c.at(by + u * wide * (1 + 0.05 * w), s, 0.052 + 0.095 * k + 0.004 * math.sin(u * 9 + w * 5)))
-                low.append(c.at(by + u * wide * (1 + 0.05 * w), s, 0.044))
-            grid.append(row if side < 0 else row[::-1])
-            under.append(low if side < 0 else low[::-1])
-        b.sheet(grid, 0.006, "rug2", back, under=under, round_edge=False)
-        fringe(b, c, by - wide * 0.9, by + wide * 0.9, side, s1 - 0.01, 0.066, 0.11, back, step=0.030)
-        for u in (-0.55, 0.55):
-            line = [c.at(by + u * wide, side * q, 0.10 + 0.055 * bump(q, 0.56, 0.14)) for q in np.linspace(0.22, 0.60, 14)]
-            b.strap(line, [(p - c.at(by + u * wide, side * 0.4, -0.05)).normalized() for p in line], 0.026, 0.004, "strap", back)
+        bag(b, c, by, side, 0.40, 0.78, 0.165, back)
     line = [c.at(aft + 0.115, u * 0.36, 0.036 + 0.072 + 0.004 * math.sin(k * 1.7)) for k, u in enumerate(np.linspace(-1, 1, 37))]
     b.tube(line, [0.066 + 0.002 * math.sin(k * 2.3) for k in range(37)], "canvas", back, sides=20)
     for k in (8, 28):
@@ -1315,6 +1539,23 @@ def to_bind(beast, ob):
             v.co = inv @ ((m * (1 / total)).inverted() @ (ob.matrix_world @ v.co))
 
 
+def lighter(ob):
+    """The same piece with fewer triangles, on the same maps, for further off: Tack_Mid and Tack_Far."""
+    out = []
+    for name, share in (("Tack_Mid", 0.22), ("Tack_Far", 0.05)):
+        o = ob.copy()
+        o.data = ob.data.copy()
+        o.name = o.data.name = name
+        bpy.context.scene.collection.objects.link(o)
+        m = o.modifiers.new("Fewer", "DECIMATE")
+        m.ratio = share
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        print("TACK", name, sum(len(p.vertices) - 2 for p in o.data.polygons), "triangles")
+        out.append(o)
+    return out
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     model = args[0]
@@ -1322,13 +1563,13 @@ def main():
     art = json.load(open(os.path.join(ROOT, "assets", "animal_art.json"), encoding="utf-8"))
     entry = [e for e in art["imports"] if e["model"] == model][0]
     t = entry["tack"]
-    path = os.path.join(ROOT, t.get("from") or entry["file"])
+    path = os.path.join(ROOT, opt.get("--body") or t.get("body") or entry["file"])
     beast = Beast(path, t.get("skip", []), t.get("pose"))
-    body = Barrel(beast, t["span"][0], t["span"][1], t["axis"], t.get("soft", 4), fur=t.get("overHair", False))
-    kind = {"stock": stock_saddle, "frame": frame_saddle}[t["kind"]]
+    body = Barrel(beast, t["span"][0], t["span"][1], t["axis"], t.get("soft", 4), fur=t.get("overHair", False)) if "span" in t else None
+    kind = {"stock": stock_saddle, "frame": frame_saddle, "pad": pad_saddle}[t["kind"]]
     main_ = kind(beast, t, body, True)
-    builds = [main_] + bridle(beast, main_, t)
-    if t["kind"] != "stock":
+    builds = [main_] + (bridle(beast, main_, t) if "head" in t else [])
+    if t["kind"] == "frame":
         print("TACK seat top", [round(v, 3) for v in body.at(sum(t["arches"]) / 2, 0.0, 0.105)])
     names = sorted({m for b in builds for m in b.mat})
     bands = t.get("bands", [])
@@ -1336,10 +1577,11 @@ def main():
     objects = [b.object({n: m[0] for n, m in mats.items()}) for b in builds]
     for o in objects:
         print("TACK", o.name, len(o.data.vertices), "vertices", sum(len(p.vertices) - 2 for p in o.data.polygons), "triangles")
-    folder = opt.get("--out") or os.path.join(os.path.dirname(path))
+    folder = opt.get("--out") or OUT
     os.makedirs(folder, exist_ok=True)
     if "--no-bake" not in args:
         bake(objects, mats, int(opt.get("--size", 4096)), CACHE, model + "_Tack")
+    objects += lighter(objects[0])
     for o in objects:
         to_bind(beast, o)
         o.parent = beast.arm

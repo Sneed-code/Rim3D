@@ -453,6 +453,9 @@ void FighterSystem::rideShoot(Entity pawn, Fighter& f) {
     const Position& pos = reg.get<Position>(pawn);
     const PawnInfo* target = info(f.target);
     f.canFire = false;
+    if (riding_->boarding(pawn)) {
+        return;  // climbing up
+    }
     if (target == nullptr || !(target->able || f.forcedTarget == target->pawn) || panicked(pawn, f)) {
         return;
     }

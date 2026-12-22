@@ -1711,6 +1711,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "carrying someone: put them down first");
             return;
         }
+        if (actor != kNoEntity && riding_->boarding(actor)) {
+            commandFailed(id, "riding: still getting on");
+            return;
+        }
+        riding_->cutGettingOff(actor);
         if (actor != kNoEntity && std::holds_alternative<ShootCommand>(command) && riding_->shootsOwnGun(actor)) {
             const ShootCommand& shot = std::get<ShootCommand>(command);
             if (shot.target == kNoEntity && !riding_->inArc(actor, shot.x, shot.y)) {
@@ -1729,6 +1734,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     // Jump packs and flying machines (docs/design/aircraft.md); a rider's walking moves are the machine's.
     if (std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
         std::holds_alternative<PilotCommand>(command)) {
+        if (const auto* early = std::get_if<PilotCommand>(&command); early != nullptr && riding_->boarding(early->pawn)) {
+            return;  // not in the saddle yet
+        }
         if (const auto* reins = std::get_if<PilotCommand>(&command); reins != nullptr && riding_->onAnimal(reins->pawn)) {
             std::string ignored;
             riding_->pilot(reins->pawn, reins->fx, reins->fy, reins->boost, ignored);
@@ -1738,7 +1746,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     if (const auto* riderMove = std::get_if<DirectMoveCommand>(&command); riderMove != nullptr &&
-        (aircraft_->ridden(riderMove->pawn) != nullptr || riding_->of(riderMove->pawn) != nullptr)) {
+        (aircraft_->ridden(riderMove->pawn) != nullptr || riding_->of(riderMove->pawn) != nullptr || riding_->gettingOff(riderMove->pawn))) {
         return;
     }
     if (const auto* ride = std::get_if<RideCommand>(&command)) {

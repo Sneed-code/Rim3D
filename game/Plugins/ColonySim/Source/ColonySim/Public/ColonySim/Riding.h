@@ -54,6 +54,13 @@ struct Rider {
     int idle = 0;              // steps it has sat there with nothing to do
     int stuck = 0;             // a driver: steps held up, then steps backing off
     int backing = 0;
+    // Climbing up (it is on the mount already; it and the mount do nothing else until it sits): steps left and in all, the
+    // side it came from (1 the mount's left, -1 its right), and where it stood.
+    int boarding = 0;
+    int boardSteps = 0;
+    int8_t side = 1;
+    float fromX = 0.0f;
+    float fromY = 0.0f;
     // The player's hands on an animal's reins (PilotCommand).
     float fx = 0.0f;
     float fy = 0.0f;
@@ -72,6 +79,19 @@ struct Mount {
     Entity rider = kNoEntity;
 };
 
+// On a pawn climbing down: it stands beside the mount already, and stays there until this is over. Every field is saved.
+struct GotOff {
+    Entity mount = kNoEntity;
+    uint32_t craft = 0;
+    uint8_t seat = 0;
+    int8_t side = 1;   // as Rider::side
+    int left = 0;      // steps
+    int steps = 0;
+};
+
+// On an animal that wears its saddle and bridle: from its first rider until it next sleeps.
+struct Saddled {};
+
 // On a pawn on its way to a mount: it gets on when it is near enough. Every field is saved.
 struct MountUp {
     Entity mount = kNoEntity;
@@ -87,6 +107,8 @@ struct RideSpec {
     float seatHeight = 1.5f;   // metres over the ground, of an adult of the usual size
     float reach = 2.0f;        // how near a pawn must stand to get on
     float caravanSpeed = 1.0f; // RimWorld's riding speed factor in a caravan
+    int onSteps = 75;          // climbing up and down (`mountSteps`, `dismountSteps`; 30 a second)
+    int offSteps = 57;
 };
 
 // The numbers (RidingRules in data/defs/Rules/RidingRules.json; RimWorld rides only in caravans, so all ours).
@@ -130,6 +152,9 @@ struct RidingRules {
     float tripOff = 4.0f;        // gets off this near the end
     int tripEvery = 45;          // steps between looks
     int tripWaitSeconds = 1800;  // game seconds the animal waits where it was left
+    int craftOnSteps = 75;       // climbing onto or into a vehicle, and out again
+    int craftOffSteps = 63;
+    float offSpeed = 2.0f;       // off something going faster than this (metres a second) it just jumps
     int idleSteps = 90;          // sat there this long with nothing to do, a colonist gets off
 };
 
@@ -186,6 +211,9 @@ public:
     // of one whose wheel fires a gun of its own.
     bool shootsOwnGun(Entity pawn) const;
     bool inArc(Entity pawn, float x, float y) const;
+    bool boarding(Entity pawn) const;     // on its way up: neither rides nor shoots yet
+    bool gettingOff(Entity pawn) const;   // on its way down: stays where it is
+    void cutGettingOff(Entity pawn);      // it has something quicker to do (a shot, a jump)
     // The gun it fights with from there: its reach in metres (its vehicle's own for a gun truck's driver).
     float range(Entity pawn) const;
     DefId mountedGun(Entity pawn) const;  // that vehicle's gun; none for anyone else
@@ -215,6 +243,8 @@ private:
     int64_t now() const;
     void settle(Entity pawn, Rider& r);           // lift and heading as it gets on
     void letGo(Entity pawn, const Rider& r);      // the mount's side of getting off
+    void startOn(Entity pawn, Rider& r, float fromX, float fromY) const;  // the climb up...
+    void startOff(Entity pawn, const Rider& r);   // ...and down, once it stands beside the mount
     void lookForTrips();
     void tryMountUp(Entity pawn, const MountUp& up);
     void rideAnimal(Entity pawn, Rider& r);

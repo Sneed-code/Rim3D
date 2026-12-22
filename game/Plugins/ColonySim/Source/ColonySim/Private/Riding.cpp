@@ -133,6 +133,9 @@ RidingRules ridingRulesFrom(const DefDatabase& defs) {
     count("tripEvery", r.tripEvery);
     count("tripWaitSeconds", r.tripWaitSeconds);
     count("idleSteps", r.idleSteps);
+    count("craftOnSteps", r.craftOnSteps);
+    count("craftOffSteps", r.craftOffSteps);
+    num("offSpeed", r.offSpeed);
     r.accel = std::max(0.5f, r.accel);
     r.brake = std::max(0.5f, r.brake);
     r.gallopSeconds = std::max(0.1f, r.gallopSeconds);
@@ -199,6 +202,8 @@ const RideSpec* RidingSystem::spec(DefId def) const {
     s.seatHeight = static_cast<float>(d.number("riding.seatHeight", s.seatHeight));
     s.reach = std::max(0.5f, static_cast<float>(d.number("riding.reach", s.reach)));
     s.caravanSpeed = static_cast<float>(d.number("riding.caravanSpeed", s.caravanSpeed));
+    s.onSteps = std::max(0, static_cast<int>(d.number("riding.mountSteps", s.onSteps)));
+    s.offSteps = std::max(0, static_cast<int>(d.number("riding.dismountSteps", s.offSteps)));
     specs_.emplace_back(def, s);
     return s.valid ? &specs_.back().second : nullptr;
 }
@@ -287,11 +292,14 @@ bool RidingSystem::mount(Entity pawn, Entity animal, bool near, std::string& err
         error = "not in here";
         return false;
     }
+    const float stoodX = pos.x;
+    const float stoodY = pos.y;
     pos.x = at.x;
     pos.y = at.y;
     pos.level = at.level;
     reg.remove<Perch>(pawn);
     reg.remove<MountUp>(pawn);
+    reg.remove<GotOff>(pawn);
     Rider r;
     r.mount = animal;
     if (const Posture* p = reg.try_get<Posture>(animal)) {
@@ -300,7 +308,11 @@ bool RidingSystem::mount(Entity pawn, Entity animal, bool near, std::string& err
     }
     r.way = (splitMix64(entt::to_integral(pawn) * 0x9E3779B97F4A7C15ULL) & 1u) != 0 ? 1 : -1;
     settle(pawn, r);
+    if (near) {
+        startOn(pawn, r, stoodX, stoodY);
+    }
     animals_.wake(animal);
+    reg.emplace_or_replace<Saddled>(animal);
     Mover& beast = reg.get<Mover>(animal);
     rideClearRoute(beast, at);
     beast.hold = false;
@@ -365,6 +377,8 @@ bool RidingSystem::mountCraft(Entity pawn, uint32_t craft, uint8_t seat, bool ne
         error = "too far from it";
         return false;
     }
+    const float stoodX = pos.x;
+    const float stoodY = pos.y;
     pos.x = a->x;
     pos.y = a->y;
     pos.level = 0;
@@ -373,6 +387,7 @@ bool RidingSystem::mountCraft(Entity pawn, uint32_t craft, uint8_t seat, bool ne
     }
     reg.remove<Perch>(pawn);
     reg.remove<MountUp>(pawn);
+    reg.remove<GotOff>(pawn);
     Rider r;
     r.craft = craft;
     r.seat = static_cast<uint8_t>(pick);
@@ -380,6 +395,9 @@ bool RidingSystem::mountCraft(Entity pawn, uint32_t craft, uint8_t seat, bool ne
     r.headY = std::sin(a->yaw);
     r.way = (splitMix64(static_cast<uint64_t>(craft) * 0x9E3779B97F4A7C15ULL) & 1u) != 0 ? 1 : -1;
     settle(pawn, r);
+    if (near) {
+        startOn(pawn, r, stoodX, stoodY);
+    }
     reg.emplace<Rider>(pawn, r);
     Mover& mover = reg.get<Mover>(pawn);
     mover.fromX = pos.x;
@@ -408,6 +426,71 @@ void RidingSystem::settle(Entity pawn, Rider& r) {
     }
     const size_t at = r.seat > 0 ? static_cast<size_t>(r.seat - 1) * 3 + 2 : 0;
     r.lift = (r.seat == 0 ? s->seat[2] : at < s->seats.size() ? s->seats[at] : hip) - hip;
+}
+
+void RidingSystem::startOn(Entity pawn, Rider& r, float fromX, float fromY) const {
+    const entt::registry& reg = things_.registry();
+    const Aircraft* a = r.craft != 0 ? aircraft_.find(r.craft) : nullptr;
+    const Position& at = reg.get<Position>(r.mount != kNoEntity ? r.mount : pawn);
+    const float x = a != nullptr ? a->x : at.x;
+    const float y = a != nullptr ? a->y : at.y;
+    const RideSpec* s = r.mount != kNoEntity ? spec(reg.get<Thing>(r.mount).def) : nullptr;
+    r.boardSteps = r.boarding = s != nullptr ? s->onSteps : rules_.craftOnSteps;
+    r.fromX = fromX;
+    r.fromY = fromY;
+    r.side = r.headX * (fromY - y) - r.headY * (fromX - x) >= 0.0f ? 1 : -1;  // y is to the left of x, as headings turn
+}
+
+void RidingSystem::startOff(Entity pawn, const Rider& r) {
+    entt::registry& reg = things_.registry();
+    if (!things_.spawned(pawn) || !reg.all_of<Position, Mover>(pawn) || health_.incapacitated(pawn) || reg.any_of<KnockedDown, Stunned>(pawn) ||
+        r.pace * kRideStepsPerSecond > rules_.offSpeed || r.boarding > 0) {
+        return;
+    }
+    float x = 0.0f;
+    float y = 0.0f;
+    int steps = rules_.craftOffSteps;
+    if (r.mount != kNoEntity) {
+        if (!reg.valid(r.mount) || !reg.all_of<Position, Thing>(r.mount) || health_.incapacitated(r.mount)) {
+            return;
+        }
+        x = reg.get<Position>(r.mount).x;
+        y = reg.get<Position>(r.mount).y;
+        const RideSpec* s = spec(reg.get<Thing>(r.mount).def);
+        steps = s != nullptr ? s->offSteps : steps;
+        if (Animal* a = reg.try_get<Animal>(r.mount)) {  // it stands still for it
+            a->until = a->nextThink = time_.seconds + steps;
+        }
+    } else {
+        const Aircraft* a = aircraft_.find(r.craft);
+        if (a == nullptr || !rideMachineRuns(*a)) {
+            return;
+        }
+        x = a->x;
+        y = a->y;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    if (steps <= 0 || pos.level != 0 || rideDist(pos.x, pos.y, x, y) > 3.5f) {
+        return;  // put down somewhere else
+    }
+    const int8_t side = r.headX * (pos.y - y) - r.headY * (pos.x - x) >= 0.0f ? 1 : -1;
+    reg.emplace_or_replace<GotOff>(pawn, GotOff{r.mount, r.craft, r.seat, side, steps, steps});
+}
+
+bool RidingSystem::boarding(Entity pawn) const {
+    const Rider* r = of(pawn);
+    return r != nullptr && r->boarding > 0;
+}
+
+bool RidingSystem::gettingOff(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    return reg.valid(pawn) && reg.all_of<GotOff>(pawn);
+}
+
+void RidingSystem::cutGettingOff(Entity pawn) {
+    if (gettingOff(pawn)) {
+        things_.registry().remove<GotOff>(pawn);
+    }
 }
 
 bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int seat, std::string& error) {
@@ -576,6 +659,7 @@ bool RidingSystem::dismount(Entity pawn, std::string& error) {
         mover->vx = 0.0f;
         mover->vy = 0.0f;
     }
+    startOff(pawn, r);
     return true;
 }
 
@@ -682,6 +766,9 @@ DefId RidingSystem::mountedGun(Entity pawn) const {
 
 float RidingSystem::movePace(Entity pawn) const {
     const Rider* r = of(pawn);
+    if (r == nullptr && gettingOff(pawn)) {
+        return 0.0f;
+    }
     return r == nullptr ? -1.0f : r->mount == kNoEntity ? 0.0f : r->pace;
 }
 
@@ -794,7 +881,7 @@ void RidingSystem::lookForTrips() {
     std::string ignored;
     const std::vector<Entity> walkers = order_;
     for (const Entity pawn : walkers) {
-        if (!things_.spawned(pawn) || reg.any_of<Animal, Fighter, PlayerControl, Rider, MountUp, Prisoner, Visitor, CaravanMember, Outing, KnockedDown, Stunned>(pawn) ||
+        if (!things_.spawned(pawn) || reg.any_of<Animal, Fighter, PlayerControl, Rider, MountUp, GotOff, Prisoner, Visitor, CaravanMember, Outing, KnockedDown, Stunned>(pawn) ||
             fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn) || (busy_ && busy_(pawn))) {
             continue;
         }
@@ -910,6 +997,24 @@ void RidingSystem::prepare() {
         letGo(gone, was);
     }
     order_.clear();
+    for (const auto [e, off] : reg.view<GotOff>().each()) {
+        if (--off.left <= 0 || !things_.spawned(e) || health_.incapacitated(e) || reg.any_of<KnockedDown, Stunned>(e)) {
+            order_.push_back(e);
+        }
+    }
+    for (const Entity e : order_) {
+        reg.remove<GotOff>(e);
+    }
+    order_.clear();
+    for (const Entity e : reg.view<Saddled>()) {
+        if (!reg.all_of<Mount>(e) && animals_.asleep(e)) {
+            order_.push_back(e);  // unsaddled for the night
+        }
+    }
+    for (const Entity e : order_) {
+        reg.remove<Saddled>(e);
+    }
+    order_.clear();
     for (const Entity e : reg.view<MountUp>()) {
         order_.push_back(e);
     }
@@ -943,7 +1048,9 @@ void RidingSystem::prepare() {
             const Aircraft* a = aircraft_.find(r.craft);
             const AircraftSpec* s = a != nullptr ? aircraft_.spec(a->def) : nullptr;
             if (r.seat == 0 && (a == nullptr || a->rider != pawn)) {
-                reg.remove<Rider>(pawn);  // the machine let it off, or threw it, itself
+                const Rider was = r;  // the machine let it off, or threw it, itself
+                reg.remove<Rider>(pawn);
+                startOff(pawn, was);
                 continue;
             }
             if (s == nullptr || !rideMachineRuns(*a) || (out && r.seat > 0) || (s->lean && reg.all_of<KnockedDown>(pawn))) {
@@ -952,6 +1059,15 @@ void RidingSystem::prepare() {
             }
         }
         Mover& mover = reg.get<Mover>(pawn);
+        if (r.boarding > 0) {
+            --r.boarding;
+            r.pace = 0.0f;
+            r.idle = 0;
+            mover.vx = 0.0f;
+            mover.vy = 0.0f;
+            mover.pace = 0.0f;
+            continue;
+        }
         const Fighter* f = reg.try_get<Fighter>(pawn);
         if (reg.all_of<PlayerControl>(pawn) || f != nullptr) {
             r.trip = false;
@@ -1123,6 +1239,15 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
     if (f == nullptr && !r.trip) {
         return;
     }
+    for (const auto [e, other] : reg.view<const Rider>().each()) {
+        if (other.craft == r.craft && other.boarding > 0) {  // someone is still getting in
+            std::string waits;
+            AircraftInput still;
+            still.steerYaw = aircraft_.find(r.craft)->yaw;
+            aircraft_.pilot(pawn, still, waits);
+            return;
+        }
+    }
     const Aircraft& a = *aircraft_.find(r.craft);
     const AircraftSpec& s = *aircraft_.spec(a.def);
     Mover& mover = reg.get<Mover>(pawn);
@@ -1292,7 +1417,12 @@ void RidingSystem::sync() {
         }
         Rider r;
         r.craft = a.id;
+        r.headX = std::cos(a.yaw);
+        r.headY = std::sin(a.yaw);
         settle(a.rider, r);
+        // It got on during this step; where it stood is where it last stood still or walked from.
+        const Position& stood = reg.get<Position>(a.rider);
+        startOn(a.rider, r, stood.x, stood.y);
         reg.emplace<Rider>(a.rider, r);
     }
     order_.clear();
@@ -1401,9 +1531,27 @@ void RidingSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(r->fy);
         h.add(r->boost);
         h.add(r->inputAt);
+        if (r->boardSteps != 0) {
+            h.add(r->boarding);
+            h.add(r->boardSteps);
+            h.add(static_cast<int>(r->side));
+            h.add(r->fromX);
+            h.add(r->fromY);
+        }
     }
     if (const Mount* m = reg.try_get<Mount>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(m->rider)));
+    }
+    if (const GotOff* off = reg.try_get<GotOff>(e)) {
+        h.add(static_cast<uint64_t>(entt::to_integral(off->mount)));
+        h.add(off->craft);
+        h.add(static_cast<int>(off->seat));
+        h.add(static_cast<int>(off->side));
+        h.add(off->left);
+        h.add(off->steps);
+    }
+    if (reg.all_of<Saddled>(e)) {
+        h.add(true);
     }
     if (const MountUp* up = reg.try_get<MountUp>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(up->mount)));

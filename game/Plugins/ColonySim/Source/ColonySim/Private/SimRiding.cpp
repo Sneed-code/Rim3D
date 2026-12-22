@@ -174,12 +174,34 @@ void Sim::writeRiders(Snapshot& out) const {
         const auto it = std::lower_bound(out.things.begin(), out.things.end(), e, [](const ThingView& tv, Entity value) { return tv.id < value; });
         return it != out.things.end() && it->id == e ? &*it : nullptr;
     };
+    for (const auto [e, off] : reg.view<const GotOff>().each()) {
+        if (ThingView* view = viewOf(e)) {
+            view->climbing = -1;
+            view->climbSide = off.side;
+            view->climbShare = 1.0f - static_cast<float>(off.left) / static_cast<float>(std::max(1, off.steps));
+            view->climbMount = off.mount;
+            view->climbCraft = off.craft;
+            view->rideSeat = off.seat;
+        }
+    }
+    for (const Entity e : reg.view<const Saddled>()) {
+        if (ThingView* view = viewOf(e)) {
+            view->tacked = true;
+        }
+    }
     for (const auto [e, r] : reg.view<const Rider>().each()) {
         ThingView* view = viewOf(e);
         if (view == nullptr) {
             continue;
         }
         view->rideSeat = r.seat;
+        if (r.boarding > 0) {
+            view->climbing = 1;
+            view->climbSide = r.side;
+            view->climbShare = 1.0f - static_cast<float>(r.boarding) / static_cast<float>(std::max(1, r.boardSteps));
+            view->climbFromX = r.fromX;
+            view->climbFromY = r.fromY;
+        }
         view->posture = PawnPosture::Sit;
         const Posture* posture = reg.try_get<Posture>(e);
         if (posture != nullptr) {

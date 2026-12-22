@@ -28,3 +28,14 @@ Akhal_Teke_Horse_uv0.glb` must be in the tested folder (it is in `C:\Dev\Rim3D`)
 **Clashes to expect**: `Fighters.*` with `1xmd9u` and the squads group; `Commands.h`, `Bridge`, `Replay`, `Save`, `Sim.cpp` with
 every branch that adds a command; `AircraftSubsystem`, `WeaponDrawSubsystem`, `FightSubsystem`, `ProtagonistSubsystem` on the
 Unreal side with 638, 648 and 716.
+
+## Tack and getting on and off (paused 2026-12-22 4:50 pm QLD, half done)
+
+- Done: `tools/animals/tack.py` (horse, camel, elephant; writes `assets/raw/tack/<Model>_Tack.glb` with Tack, Tack_Mid, Tack_Far and,
+  for horse and camel, two sets of reins); `tools/mocap/mirror_clip.py` (mirrored clips are in project files `7n9xzd/clips`).
+- Written but NOT compiled or tested yet: the sim's getting on and off (`Rider::boarding`, `GotOff`, `Saddled`, snapshot `climbing...`
+  and `tacked`, save section "riding" v2).
+- Next, in this order: build and run the riding tests (add new ones for boarding, getting off, saves); a commandlet that writes the elephant's body to
+  `game/Saved/AnimalBodies/Elephant.json` for tack.py; import the tack in `AnimalArtCommandlet` with the body's own bone poses; draw tack and reins in
+  `AnimalActor`; play MountBike/EnterBuggy/MountHorse and their mirrors in `PawnActor` with a weight on the seat; `art_steps.json`; docs; CI.
+- The elephant's tack was only tried on a stand-in body: its real fit is proven on the PC.

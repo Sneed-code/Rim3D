@@ -154,6 +154,17 @@ struct ThingView {
     uint8_t rideSeat = 0;
     float twist = 0.0f;
     float rideWind = 1.0f;
+    // Getting on (`climbing` 1: the mount as above, the pawn's own place already the seat) or off (-1: it stands beside
+    // `climbMount` or `climbCraft`, whose seat `rideSeat` it left): `climbShare` 0 to 1 of the way through, `climbSide`
+    // which side of the mount (1 its left, -1 its right), getting on also where it stood. An animal with a saddle on: `tacked`.
+    int8_t climbing = 0;
+    int8_t climbSide = 1;
+    float climbShare = 0.0f;
+    float climbFromX = 0.0f;
+    float climbFromY = 0.0f;
+    Entity climbMount = kNoEntity;
+    uint32_t climbCraft = 0;
+    bool tacked = false;
     // A worn jump pack's fuel (aircraft.md "Jump pack"): 0 to 1 of a full tank, -1 without one; `jumpPackJumps` the
     // leaps left in it.
     float jumpPackFuel = -1.0f;
