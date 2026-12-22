@@ -13,7 +13,7 @@ the growing body can't be seen.** How it all works: [lab-grave-art.md](../design
 
 - Cloud checks 12-22: full build, all 2,185 unit tests, the other 41 test programs, 293 tool tests, `check_defs.py`, `uecheck.py`.
 
-**Before the PR's slot:** copy project files `qkc8rh/models/<Name>/` to `Rim3D_Codex\<Name>\` on the PC (37 folders; `GrowthVat` replaces the one there), not while another PR tests.
+**Before the PR's slot:** copy project files `qkc8rh/models/<Name>/` to `Rim3D_Codex\<Name>\` on the PC (60 folders, nothing there is replaced), not while another PR tests.
 
 ## Only the PC can prove
 
@@ -21,8 +21,9 @@ the growing body can't be seen.** How it all works: [lab-grave-art.md](../design
 from the vat's file); how the earth, embers and glass look in the game's light; flames at the right height on the pyre; far versions of the
 serums; frame rate beside a full mass grave (12 bodies of 45,000 triangles, Nanite). Smokes: `load`, `binders`.
 
-## Warning stripes (12-22, later)
+## Warning stripes (12-23)
 
-- The vat is repainted without its yellow and black stripes. There are now **37** folders to copy: `GrowthVat` replaces the PC's file.
-- Five more lab buildings have stripes in their pictures and 19 could not be seen; their files are only on the PC. List and method:
-  `docs/design/lab-grave-art.md`, "No safety colours".
+- 24 lab buildings repainted without stripes and safety yellow (`docs/design/lab-grave-art.md`, "No safety colours").
+- Project files `qkc8rh/models/` now holds **60** folders: 36 new models and 24 with only a `<Name>_NoStripes.glb`, which goes beside the
+  original in `Rim3D_Codex\<Name>\`. Nothing is replaced. Not on the PC yet; until then the import uses the old, striped files.
+- `codex_prep.py` and `codex_art.json` changed, so the codex-models step runs again. The import of four of them was run in the cloud.

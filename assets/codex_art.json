@@ -257,6 +257,7 @@
   },
   "MultiAnalyzer": {
    "kind": "building",
+   "file": "MultiAnalyzer_NoStripes.glb",
    "def": "MultiAnalyzer",
    "size": [
     2,
@@ -2150,6 +2151,7 @@
   },
   "ShipLandingBeacon": {
    "kind": "building",
+   "file": "ShipLandingBeacon_NoStripes.glb",
    "def": "ShipLandingBeacon",
    "size": [
     0.4,
@@ -2456,6 +2458,7 @@
   },
   "NeuralSupercharger": {
    "kind": "building",
+   "file": "NeuralSupercharger_NoStripes.glb",
    "def": "NeuralSupercharger",
    "size": [
     1.0,
@@ -2465,6 +2468,7 @@
   },
   "BiosculpterPod": {
    "kind": "building",
+   "file": "BiosculpterPod_NoStripes.glb",
    "def": "BiosculpterPod",
    "size": [
     1.9,
@@ -2557,6 +2561,7 @@
   },
   "MechRecharger": {
    "kind": "building",
+   "file": "MechRecharger_NoStripes.glb",
    "def": "MechRecharger",
    "size": [
     2.0,
@@ -2636,6 +2641,7 @@
   },
   "MechGestator": {
    "kind": "building",
+   "file": "MechGestator_NoStripes.glb",
    "def": "MechGestator",
    "size": [
     3.0,
@@ -2645,6 +2651,7 @@
   },
   "SubcoreEncoder": {
    "kind": "building",
+   "file": "SubcoreEncoder_NoStripes.glb",
    "def": "SubcoreEncoder",
    "size": [
     3.0,
@@ -2654,6 +2661,7 @@
   },
   "BandNode": {
    "kind": "building",
+   "file": "BandNode_NoStripes.glb",
    "def": "BandNode",
    "size": [
     2.0,
@@ -2663,6 +2671,7 @@
   },
   "ToxifierGenerator": {
    "kind": "building",
+   "file": "ToxifierGenerator_NoStripes.glb",
    "def": "ToxifierGenerator",
    "size": [
     2.0,
@@ -2672,6 +2681,7 @@
   },
   "WastepackAtomizer": {
    "kind": "building",
+   "file": "WastepackAtomizer_NoStripes.glb",
    "def": "WastepackAtomizer",
    "size": [
     3.0,
@@ -2711,6 +2721,7 @@
   },
   "GrowthVat": {
    "kind": "building",
+   "file": "GrowthVat_NoStripes.glb",
    "def": "GrowthVat",
    "size": [
     1,
@@ -2723,6 +2734,7 @@
   },
   "GeneAssembler": {
    "kind": "building",
+   "file": "GeneAssembler_NoStripes.glb",
    "def": "GeneAssembler",
    "size": [
     2,
@@ -2735,6 +2747,7 @@
   },
   "GeneExtractor": {
    "kind": "building",
+   "file": "GeneExtractor_NoStripes.glb",
    "def": "GeneExtractor",
    "size": [
     2,
@@ -2759,6 +2772,7 @@
   },
   "SubcoreSoftscanner": {
    "kind": "building",
+   "file": "SubcoreSoftscanner_NoStripes.glb",
    "def": "SubcoreSoftscanner",
    "size": [
     2,
@@ -2771,6 +2785,7 @@
   },
   "SubcoreRipscanner": {
    "kind": "building",
+   "file": "SubcoreRipscanner_NoStripes.glb",
    "def": "SubcoreRipscanner",
    "size": [
     3,
@@ -2795,6 +2810,7 @@
   },
   "HoldingPlatform": {
    "kind": "building",
+   "file": "HoldingPlatform_NoStripes.glb",
    "def": "HoldingPlatform",
    "size": [
     3,
@@ -2804,6 +2820,7 @@
   },
   "MechBooster": {
    "kind": "building",
+   "file": "MechBooster_NoStripes.glb",
    "def": "MechBooster",
    "size": [
     2,
@@ -2816,6 +2833,7 @@
   },
   "GeneBank": {
    "kind": "building",
+   "file": "GeneBank_NoStripes.glb",
    "def": "GeneBank",
    "size": [
     2,
@@ -3033,6 +3051,7 @@
   },
   "Autobong": {
    "kind": "building",
+   "file": "Autobong_NoStripes.glb",
    "def": "Autobong",
    "size": [
     1,
@@ -3150,6 +3169,7 @@
   },
   "CryptosleepCasket": {
    "kind": "building",
+   "file": "CryptosleepCasket_NoStripes.glb",
    "def": "CryptosleepCasket",
    "size": [
     1,
@@ -3171,6 +3191,7 @@
   },
   "SerumCentrifuge": {
    "kind": "building",
+   "file": "SerumCentrifuge_NoStripes.glb",
    "def": "SerumCentrifuge",
    "size": [
     2,
@@ -3872,6 +3893,7 @@
   },
   "VacBarrier": {
    "kind": "building",
+   "file": "VacBarrier_NoStripes.glb",
    "def": "VacBarrier",
    "size": [
     1,
@@ -3884,6 +3906,7 @@
   },
   "OxygenPump": {
    "kind": "building",
+   "file": "OxygenPump_NoStripes.glb",
    "def": "OxygenPump",
    "turn": "none",
    "mount": {
@@ -3920,6 +3943,7 @@
   },
   "OrbitalScanner": {
    "kind": "building",
+   "file": "OrbitalScanner_NoStripes.glb",
    "def": "OrbitalScanner",
    "size": [
     2,
