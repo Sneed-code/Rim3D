@@ -884,6 +884,9 @@ public:
             if (urgent && !bleeds) {
                 continue;
             }
+            if (jobs.tooRiskyToReach(pawn, patient)) {
+                continue;
+            }
             if (bleeds && !urgent) {
                 urgent = true;
                 out.resize(first);  // the ones found so far are not urgent
@@ -959,7 +962,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient)) {
+            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
                 continue;
             }
             out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});
@@ -1019,9 +1022,11 @@ public:
             return;
         }
         const Entity under = jobs.bedUnder(pawn);
-        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under))) {
-            // Already on a bed that will do: rest there.
-            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, cellOf(reg.get<Position>(pawn))});
+        const CellPos here = cellOf(reg.get<Position>(pawn));
+        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under)) && !jobs.bedOccupied(here, pawn) &&
+            !jobs.reservedByOther(JobTarget{kNoEntity, here}, pawn)) {
+            // Already on a bed that will do: rest there. Not on top of whoever lies in it (it may only be walking over it).
+            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, here});
             return;
         }
         Entity bed = kNoEntity;

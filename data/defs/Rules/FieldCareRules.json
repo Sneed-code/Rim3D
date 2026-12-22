@@ -4,6 +4,7 @@
     "thinkEvery": 15,
     "exposureRange": 45,
     "keepAway": 10,
+    "rescueEnemyRadius": 40,
     "rallyBehind": 6,
     "rallySearch": 8,
     "selfDefenseRadius": 8,
@@ -14,6 +15,6 @@
     "routeStep": 1.5,
     "ours": ["thinkEvery", "exposureRange", "keepAway", "rallyBehind", "rallySearch", "selfDefenseRadius", "dragRadius",
              "dragEnemyRadius", "dragMaxExposure", "dragDistance", "routeStep"],
-    "notes": "Medic and Firefighter defense roles and fighters dragging the downed to cover (docs/design/field-care.md). RimWorld has no alarm roles, so every number is ours."
+    "notes": "Medic and Firefighter defense roles and fighters dragging the downed to cover (docs/design/field-care.md). RimWorld has no alarm roles, so every number is ours, except rescueEnemyRadius, which is the 40 cells of WorkGiver_RescueDowned (from memory, unverified)."
   }
 ]
