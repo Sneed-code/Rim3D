@@ -205,8 +205,9 @@ void FighterSystem::chooseRole(Entity pawn, Fighter& f, const PawnInfo& self, co
         role = TeamRole::Push;
     } else if (f.fallingBack) {
         role = TeamRole::FallBack;
-    } else if (target != nullptr && target->able && f.forcedTarget != target->pawn && !f.moveOrdered) {
-        // (The player's own move or attack order wins: such a fighter holds where it was told, as before.)
+    } else if (target != nullptr && target->able && f.forcedTarget != target->pawn && (!f.moveOrdered || f.advances)) {
+        // (The player's own move or attack order wins: such a fighter holds where it was told, as before. A squad told to
+        // attack-move is the exception, its order is to fight: its members suppress, flank and push like anyone.)
         const bool keepsHead = now() < f.suppressedUntil;
         // Push: the bold nearly always, the timid now and then; pinned down, less.
         const float pushChance = 0.3f + 0.65f * bold - (keepsHead ? 0.3f : 0.0f);
