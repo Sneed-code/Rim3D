@@ -34,6 +34,8 @@ project files `soak-kegtlq/`. Seeds below are for `--scenario year` with `--biom
     in 30 days). They count from the first chance of a shot now; same save, 27 kills before, 41 after; the whole game again, 93 given up before, 20 after.
 20. When a wall went up or fell, colonists indoors felt another room's comfort for a moment, and a loaded game a different one
     (rainforest `--start CrashlandedRainforest` 384 seed 18 day 43).
+21. A tame animal put in a fenced pen only went in if it stood in front of the gate; from anywhere else it stood still for good
+    (found by a repaired test in `HusbandryTests.cpp`). It walks round to the gate now.
 
 123 test files ran their `*_REQUIRE` condition twice, which silently ended some tests: now once. That uncovered number 11,
 the visited-town saves and twelve out-of-date tests, all corrected.
@@ -51,6 +53,6 @@ temperatures; they had 0 to 40 C, and 105 froze in tundra 256 seed 4.
 - A 51 C heat wave killed two in the rainforest too (256 seed 16 day 72), again with no coolers: no wood left to build them.
 - Some worlds have no start tile of a biome: cold bog seeds 10 and 20, extreme desert seeds 12 and 21 to 160.
 
-**Checks on the last commit:** all 2 141 unit tests and the other 41 checks pass.
+**Checks on the last commit:** all 2 160 unit tests and the other 41 checks pass.
 
 **The save fixes (number 1)** merged first, as PR 722.

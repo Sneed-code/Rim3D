@@ -660,7 +660,7 @@ TEST_CASE("Husbandry: an obedient animal follows a drafted colonist, one without
     HusbFixture f;
     const Entity pawn = f.addColonist(CellPos{10, 10, 0}, 10);
     const Entity obedient = f.animal("Husky", CellPos{30, 10, 0});
-    const Entity plain = f.animal("Husky", CellPos{10, 30, 0});
+    const Entity plain = f.animal("Husky", CellPos{10, 45, 0});  // too far to stray near the colonist by itself
     HUSB_REQUIRE(f.tameNow(obedient));
     HUSB_REQUIRE(f.tameNow(plain));
     for (int i = 0; i < 10; ++i) {
@@ -900,6 +900,37 @@ TEST_CASE("Husbandry: a failed taming can turn a cougar on its handler, never a 
         f.hu().finishTame(handler, cow, 0);
         CHECK(f.reg().get<Animal>(cow).temper == AnimalTemper::Calm);
         f.sim.step();
+    }
+}
+
+TEST_CASE("Husbandry: a tame animal finds the gate of its pen from any side, and no way in without one") {
+    // People's paths go over fences, so an animal that didn't stand in front of the gate used to stay outside for good.
+    for (const bool gate : {true, false}) {
+        for (const CellPos from : {CellPos{42, 21, 0}, CellPos{46, 33, 0}, CellPos{33, 46, 0}, CellPos{20, 34, 0}}) {
+            HusbFixture f;
+            f.addColonist(CellPos{5, 5, 0}, 10);
+            husbFenceRing(f, gate);
+            if (!gate) {
+                f.sim.things().spawn("Fence", CellPos{33, 29, 0});  // the ring leaves a gap there
+                f.sim.stepMany(5);
+            }
+            const AnimalZoneId zone = f.hu().createZone(CellRect{30, 30, 7, 7});
+            HUSB_REQUIRE(zone != kNoAnimalZone);
+            const Entity cow = f.animal("Cow", from);
+            HUSB_REQUIRE(f.tameNow(cow));
+            std::string error;
+            HUSB_REQUIRE(f.hu().assignZone(cow, zone, error));
+            bool onFence = false;
+            const bool in = f.runUntil(gate ? 6000 : 1500, [&] {
+                f.sim.animals().addFood(cow, 0.01f);
+                const CellPos c = f.cellOfThing(cow);
+                onFence = onFence || (f.sim.map().isFence(c) && !f.sim.map().isFenceGate(c));
+                return f.hu().zoneAt(c) == zone;
+            });
+            INFO("from ", from.x, ",", from.y);
+            CHECK(in == gate);
+            CHECK_FALSE(onFence);
+        }
     }
 }
 
