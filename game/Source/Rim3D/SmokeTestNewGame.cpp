@@ -749,6 +749,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 					const float Weight = Mesh->GetMorphTarget(TEXT("MetaHumanHead"));
 					*MhMeshSeen |= 1 | ((Mh ? Weight >= 0.99f : Weight <= 0.01f) ? 2 : 0);
 				}
+				// With the box ticked the pawn wears the MetaHuman-layout mesh (SK_MH_<base>MH, mh_headtopo.py); the
+				// MetaHuman body form (mh_bodyform.py) is on with it and off without.
+				if (Asset && Asset->GetName().EndsWith(TEXT("MH")))
+				{
+					*MhMeshSeen |= 4;
+				}
+				if (Asset && Asset->FindMorphTarget(TEXT("MetaHumanBody")) != nullptr)
+				{
+					const float BodyWeight = Mesh->GetMorphTarget(TEXT("MetaHumanBody"));
+					*MhMeshSeen |= 8 | ((Mh ? BodyWeight >= 0.99f : BodyWeight <= 0.01f) ? 16 : 0);
+				}
 			};
 			Phase.Verify = [=, this]()
 			{
@@ -763,22 +774,17 @@ void USmokeTestSubsystem::BuildNewGamePhases()
 				{
 					Fail(FString::Printf(TEXT("%s: the MetaHuman head should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
-				// With the box ticked the pawn wears the MetaHuman-layout mesh (SK_MH_<base>MH, mh_headtopo.py) and the
-				// MetaHuman body form (mh_bodyform.py) is on.
-				const bool bLayout = Asset && Asset->GetName().EndsWith(TEXT("MH"));
-				const bool bBodyForm = Asset && Asset->FindMorphTarget(TEXT("MetaHumanBody")) != nullptr;
-				const float BodyWeight = Mesh ? Mesh->GetMorphTarget(TEXT("MetaHumanBody")) : 0.0f;
-				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: mesh %s, MetaHuman layout %d, body form %d weight %.2f"), *PhaseName,
-					Asset ? *Asset->GetName() : TEXT("none"), bLayout ? 1 : 0, bBodyForm ? 1 : 0, BodyWeight);
-				if (Mh && !bLayout)
+				UE_LOG(LogTemp, Display, TEXT("NEWGAME %s: MetaHuman layout mesh %d, body form %d, its weight as wanted %d"), *PhaseName,
+					(Seen & 4) ? 1 : 0, (Seen & 8) ? 1 : 0, (Seen & 16) ? 1 : 0);
+				if (Mh && !(Seen & 4))
 				{
 					Fail(FString::Printf(TEXT("%s: the pawn should wear the MetaHuman-layout head mesh (creator-bodies + makehuman-bodies steps)"), *PhaseName));
 				}
-				if (!bBodyForm)
+				if (!(Seen & 8))
 				{
 					Fail(FString::Printf(TEXT("%s: the body has no MetaHumanBody shape (creator-bodies step)"), *PhaseName));
 				}
-				else if (Mh ? BodyWeight < 0.99f : BodyWeight > 0.01f)
+				else if (!(Seen & 16))
 				{
 					Fail(FString::Printf(TEXT("%s: the MetaHuman body form should be %s"), *PhaseName, Mh ? TEXT("on") : TEXT("off")));
 				}
