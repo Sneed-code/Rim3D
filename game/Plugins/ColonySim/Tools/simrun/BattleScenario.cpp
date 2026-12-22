@@ -249,6 +249,9 @@ int run(uint64_t firstSeed, int seeds, int perSide, bool commanded, int allies, 
                         fight.left[side] += std::find(sides[side].begin(), sides[side].end(), e.thing) != sides[side].end() ? 1 : 0;
                     }
                 }
+                if (orders && e.type == EventType::AllyNews) {
+                    std::printf("     %5.1f s  %s\n", static_cast<double>(i) / 30.0, e.message.c_str());
+                }
                 if (orders && e.type == EventType::ArmyOrder) {
                     std::printf("     %5.1f s  raid %u: %s (%d on their feet)\n", static_cast<double>(i) / 30.0, e.squad, e.message.c_str(), e.count);
                 }

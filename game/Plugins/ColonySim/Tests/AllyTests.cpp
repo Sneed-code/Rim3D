@@ -327,6 +327,7 @@ TEST_CASE("Allies: when nobody is left to fight they carry their wounded home") 
     ALLY_REQUIRE(friends.size() >= 3);
     allyCripple(*sim, friends.front());
     ALLY_REQUIRE(sim->health().incapacitated(friends.front()));
+    sim->things().registry().get<Raider>(friends[1]).cornered = true;  // one that had turned to fight to the death
     const float before = sim->trade().goodwill(kFriend);
     bool carried = false;
     CHECK(allyRun(*sim, 3 * static_cast<int>(kSecondsPerHour), log, [&] {

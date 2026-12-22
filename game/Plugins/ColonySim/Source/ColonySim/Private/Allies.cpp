@@ -583,6 +583,7 @@ void AllySystem::think(Contingent& c) {
             if (!able.empty()) {  // back on their feet with nobody to follow: they go home by themselves
                 const uint32_t squad = raids_.homeSquad(c.faction, able);
                 c.squads.insert(std::upper_bound(c.squads.begin(), c.squads.end(), squad), squad);
+                c.phase = AllyPhase::Leaving;
                 break;
             }
             if (downed.empty() || foes > 0 || now() < c.at || c.fetched) {

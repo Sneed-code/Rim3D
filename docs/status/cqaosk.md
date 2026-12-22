@@ -17,5 +17,12 @@ and `dugvkj` (developer travel, "Nobody turns hostile") at any point before this
 **Unreal side not compiled yet.** Changed: TradePanel, Fight (marks), Letters, Orders (the click menu), HandsOn, WeaponDraw (melee aim),
 Sound (music), ColonyHudLessons. New smoke: `allies` (with its rule in `smoke_map.json`).
 
+**Speed** (`simrun --battle N --allies M`, cloud machine; the budget is 33 ms a step at 1x): 200 a side takes 12.8 ms a step on average
+(dearest second 20.9, worst single step 45.3); with 100 friends besides, 500 fighters in all, 14.5 ms (24.7, 46.3). 40 a side with 28
+friends takes 1 to 2 ms. In those fights every friend able to go had gone home by the end, and the colony's side hit none of them.
+
+**Old bug found and fixed here (also in main):** a downed crawler thrown by a blast lies still for 2.5 s, and that rest wasn't saved, so
+a game saved at that moment went on a little differently. Save section `patch` is now version 2. `SaveSoakTests` caught it.
+
 **Overlaps to expect when merging:** `TradePanelSubsystem` and `OrdersSubsystem` (6ul6be, xziuoc), `FightSubsystem` and `WeaponDrawSubsystem`
 (638, 648, 716), `Commands.h`, `Replay.cpp`, `Save.cpp`, `Bridge.cpp` (every branch adds at the same ends: keep both).
