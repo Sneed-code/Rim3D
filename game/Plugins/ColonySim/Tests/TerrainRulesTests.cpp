@@ -347,13 +347,15 @@ TEST_CASE("Terrain rules: dry plots, unchanged plain and hill grades at 1 km") {
         CHECK(b >= a - 1);
         CHECK(ms(t2 - t1) - ms(t1 - t0) < 4500);
         double dressing = ms(t3 - t2);
-        if (dressing >= 1600) {  // a busy machine: the time that counts is the undisturbed one
+        // 1.6 s, or on a slow machine about three times what that machine takes for the plain map.
+        const double limit = std::max(1600.0, 3.2 * ms(t1 - t0));
+        if (dressing >= limit) {  // a busy machine: the time that counts is the undisturbed one
             const auto again = Clock::now();
             TerrainDress second;
             second.build(after, r, seed);
             dressing = std::min(dressing, ms(Clock::now() - again));
         }
-        CHECK(dressing < 1600);
+        CHECK(dressing < limit);
         CHECK(before.waterfalls().size() == after.waterfalls().size());
         int changed = 0, plain = 0, ranges = 0;
         float steepBefore = 0, steepAfter = 0;
