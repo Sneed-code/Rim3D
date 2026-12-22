@@ -338,3 +338,20 @@ def shrub(b, r, age):
 def bougainvillea(b, r, age):
     n, h = {"young": (4, 0.7), "grown": (10, 2.0), "old": (16, 3.0)}[age]
     twiggy(b, r, "s_blossom", n, h, 0.02, True, 0.3 + 0.1 * h, "", 0.9)
+
+
+@recipe("AngelBegonia", "young grown old dying", 2)
+def begonia(b, r, age):
+    """Bamboo-like canes with spotted wing leaves held out on both sides."""
+    n, h = {"young": (3, 0.3), "grown": (6, 0.75), "old": (9, 1.15), "dying": (5, 0.7)}[age]
+    wings = [("ubxlafeja", k) for k in (34, 39, 37, 40, 33, 39)]
+    for i in range(n):
+        a = i * GOLD
+        d, hh, c = polar(a, r.uniform(1.15, 1.45)), h * r.uniform(0.65, 1.05), r.choice((30, 31))
+        path = [polar(a, 0) * 0.05 + d * hh * f + polar(a, 0) * 0.18 * hh * f * f - UP * 0.03 for f in np.linspace(0, 1, 8)]
+        b.tube(path, np.linspace(0.008, 0.004, 8), "leaf:ubxlafeja", 6, piece=("ubxlafeja", c))
+        for j in range(2, 8):
+            for s in (-1, 1):
+                if r.random() < 0.8:
+                    b.leaf(*r.choice(wings), path[j], polar(a + s * r.uniform(0.6, 1.6), 0.3), 0.19 * r.uniform(0.75, 1.15), droop=0.7, fold=0.12, rows=5, petiole=0.05, pet_r=0.003,
+                           tint="dying" if age == "dying" and r.random() < 0.6 else "", always=b.lod.n < 1, sag=0.6)

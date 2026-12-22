@@ -1,8 +1,23 @@
-{
-  "_comment": "Made by tools/plants/build.py. Sizes in metres at natural scale; tris per detail level.",
+[
+ {
+  "defName": "PlantModels",
+  "source": "ours: made by tools/plants/build.py, never by hand. Sizes in metres at natural scale; triangles per detail level.",
   "tints": {"yellow": {"amount": 0.45, "colour": [2.3, 1.9, 0.45]}, "dying": {"amount": 0.62, "colour": [2.1, 1.45, 0.5]}, "dead": {"amount": 0.9, "colour": [1.35, 0.92, 0.55]}, "young": {"amount": 0.25, "colour": [1.7, 2.3, 0.7]}, "red": {"amount": 0.7, "colour": [2.6, 0.55, 0.42]}, "orange": {"amount": 0.75, "colour": [3.4, 1.35, 0.25]}, "deep": {"amount": 0.6, "colour": [0.75, 1.1, 0.4]}, "lichen": {"amount": 0.8, "colour": [1.5, 1.75, 1.15]}, "pink": {"amount": 0.3, "colour": [2.6, 0.9, 1.2]}},
-  "textures": ["bark_brown_02", "bark_brown_02m", "bark_platanus", "bark_platanusm", "bark_willow", "bark_willowm", "eucalyptus_barkm", "fever_tree_bark", "japanese_camphor_bark", "japanese_camphor_barkm", "khchy2", "khcix2", "ojll32", "ojqwebph2", "olzl62", "palm_bark", "palm_tree_bark", "pcobfcih2", "pdvv2", "pf5gzrs2", "pgend2", "pgfhf2", "pjah72", "pjaho2", "qfahc2", "qfahg2", "qfahu2", "qffkh2", "qfxjl2", "qfxkd2", "qfxkv2", "qgjjk2", "qgkgb2", "qgohr2", "qgokg2", "qgwk32", "qgwk72", "qiblk2", "qijj72", "qijkn2", "qirh02", "qirhd2", "qirht2", "qirhx2", "qletl", "rbrka", "rbtnz", "rbtpo", "rdkeg", "rhdso", "rifshnp2", "rkeit", "rkqjj", "rmasg", "s_bamboo", "s_blossom", "s_broad", "s_broaddead", "s_cecropia", "s_feather", "s_fig", "s_hibiscus", "s_kapok", "s_laurel", "s_mangrove", "s_narrow", "sbsly", "sd0bddrh2", "sd0bdifh2", "sdbej0h2", "sdiffiih2", "sdigdazh2", "sdjbtvh2", "sdjcqfh2", "sdjdz0h2", "sdjg0jh2", "sdvdbbuh2", "sdzxfgmh2", "seeow", "selns", "semhdjrh2", "semhfc3h2", "sesmj", "sfkfacah2", "sfqns", "sgbmm", "sgbms", "shdmr", "shkckqo", "siroz", "sjli7", "sjllx", "sjskm", "sklku", "tf2p30l", "tf3oz3h", "tf3payh", "tf3qwcl", "tfhjaeju", "tfhjaejum", "tfynwbh", "thzleddu", "tjejafeia", "tjrtcibda", "tkytbjdia", "uc2jdibia", "uc2kajgia", "uchmfdyia", "ud0mcinia", "ud4geejja", "ud5fffgja", "ue1ifg0fa", "ue4gfiuga", "ufefdakga", "ukgkcilia", "ulrtcjsia", "vczndjqja", "vdknafgha", "vdknbbuha", "vdtmcbeia", "vlkhcbxia", "vmkpdbeia", "wdbncfq", "wdvlditia", "wfypeifha", "wiljearqx", "xfcnebhqx", "xffhfekia"],
+  "textures": ["bark_brown_02", "bark_brown_02m", "bark_platanus", "bark_platanusm", "bark_willow", "bark_willowm", "eucalyptus_barkm", "fever_tree_bark", "japanese_camphor_bark", "japanese_camphor_barkm", "khchy2", "khcix2", "ojll32", "ojqwebph2", "olzl62", "palm_bark", "palm_tree_bark", "pcobfcih2", "pdvv2", "pf5gzrs2", "pgend2", "pgfhf2", "pjah72", "pjaho2", "qfahc2", "qfahg2", "qfahu2", "qffkh2", "qfxjl2", "qfxkd2", "qfxkv2", "qgjjk2", "qgkgb2", "qgohr2", "qgokg2", "qgwk32", "qgwk72", "qiblk2", "qijj72", "qijkn2", "qirh02", "qirhd2", "qirht2", "qirhx2", "qletl", "rbrka", "rbtnz", "rbtpo", "rdkeg", "rhdso", "rifshnp2", "rkeit", "rkqjj", "rmasg", "s_bamboo", "s_blossom", "s_broad", "s_broaddead", "s_cecropia", "s_feather", "s_fig", "s_hibiscus", "s_kapok", "s_laurel", "s_mangrove", "s_narrow", "sbsly", "sd0bddrh2", "sd0bdifh2", "sdbej0h2", "sdiffiih2", "sdigdazh2", "sdjbtvh2", "sdjcqfh2", "sdjdz0h2", "sdjg0jh2", "sdvdbbuh2", "sdzxfgmh2", "seeow", "selns", "semhdjrh2", "semhfc3h2", "sesmj", "sfkfacah2", "sfqns", "sgbmm", "sgbms", "shdmr", "shkckqo", "siroz", "sjli7", "sjllx", "sjskm", "sklku", "tf2p30l", "tf3oz3h", "tf3payh", "tf3qwcl", "tfhjaeju", "tfhjaejum", "tfynwbh", "thzleddu", "tjejafeia", "tjrtcibda", "tkytbjdia", "ubxlafeja", "uc2jdibia", "uc2kajgia", "uchmfdyia", "ud0mcinia", "ud4geejja", "ud5fffgja", "ue1ifg0fa", "ue4gfiuga", "ufefdakga", "ukgkcilia", "ulrtcjsia", "vczndjqja", "vdknafgha", "vdknbbuha", "vdtmcbeia", "vlkhcbxia", "vmkpdbeia", "wdbncfq", "wdvlditia", "wfypeifha", "wiljearqx", "xfcnebhqx", "xffhfekia"],
   "species": {
+    "AngelBegonia": {"attach": "Ground", "ages": {
+        "young": [
+          {"mesh": "SM_AngelBegonia_young_0", "top": 0.251, "bottom": -0.09, "radius": 0.374, "tris": [3352, 960, 92, 56], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_young_1", "top": 0.271, "bottom": -0.104, "radius": 0.371, "tris": [3552, 960, 92, 56], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "grown": [
+          {"mesh": "SM_AngelBegonia_grown_0", "top": 0.728, "bottom": -0.033, "radius": 0.632, "tris": [6104, 1488, 152, 112], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_grown_1", "top": 0.665, "bottom": -0.033, "radius": 0.575, "tris": [6004, 1488, 152, 112], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "old": [
+          {"mesh": "SM_AngelBegonia_old_0", "top": 1.062, "bottom": -0.033, "radius": 0.827, "tris": [9156, 2196, 228, 180], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]},
+          {"mesh": "SM_AngelBegonia_old_1", "top": 1.125, "bottom": -0.033, "radius": 0.742, "tris": [9156, 2196, 228, 180], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2"]}],
+        "dying": [
+          {"mesh": "SM_AngelBegonia_dying_0", "top": 0.675, "bottom": -0.033, "radius": 0.528, "tris": [5320, 1348, 136, 100], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2", "leaf_qfxkv2_dying", "leaf_ubxlafeja_dying"]},
+          {"mesh": "SM_AngelBegonia_dying_1", "top": 0.633, "bottom": -0.033, "radius": 0.535, "tris": [5420, 1348, 136, 100], "materials": ["leaf_ubxlafeja", "leaf_qfxkv2_dying", "leaf_ubxlafeja_dying", "leaf_qfxkv2"]}]}},
     "ArchingFern": {"attach": "Ground", "ages": {
         "young": [
           {"mesh": "SM_ArchingFern_young_0", "top": 0.631, "bottom": 0.0, "radius": 0.989, "tris": [1322, 325, 9, 9], "materials": ["leaf_rmasg"]},
@@ -1215,4 +1230,5 @@
           {"mesh": "SM_ZamiaPalm_dead_0", "top": 0.431, "bottom": 0.0, "radius": 0.358, "tris": [8038, 1722, 973, 4], "materials": ["leaf_ulrtcjsia_dead"]},
           {"mesh": "SM_ZamiaPalm_dead_1", "top": 0.525, "bottom": 0.0, "radius": 0.833, "tris": [36298, 7907, 4191, 7], "materials": ["leaf_ulrtcjsia_dead"]}]}}
   }
-}
+ }
+]

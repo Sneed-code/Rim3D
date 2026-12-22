@@ -3,7 +3,7 @@ Builds the whole plant library: every recipe and every scanned plant, all ages, 
 
   python3 -I tools/plants/build.py --atlas <atlas folder> --src <scan folders> --out <folder> [--only Name...]
 writes meshes/SM_<Name>_<age>_<n>_LOD<0-3>.glb, textures/<atlas>_diff.png, _nor.jpg, _rough.jpg (only the ones used), and
-assets/plant_models.json in the repo: sizes, triangles and materials of every model.
+data/defs/Rules/PlantModels.json: sizes, triangles and materials of every model.
 """
 import argparse
 import glob
@@ -161,7 +161,7 @@ def main():
     for a in ("--atlas", "--src", "--out"):
         ap.add_argument(a, required=True)
     ap.add_argument("--only", nargs="*")
-    ap.add_argument("--models", default=os.path.join(HERE, "../../assets/plant_models.json"))
+    ap.add_argument("--models", default=os.path.join(HERE, "../../data/defs/Rules/PlantModels.json"))
     o = ap.parse_args()
     os.makedirs(o.out + "/meshes", exist_ok=True)
     os.makedirs(o.out + "/textures", exist_ok=True)
@@ -174,7 +174,7 @@ def main():
             res.append(f.result())
         for f in c:
             res += f.result()
-    lib = json.load(open(o.models)) if o.only and os.path.exists(o.models) else {"species": {}}
+    lib = json.load(open(o.models))[0] if o.only and os.path.exists(o.models) else {"species": {}}
     for name, _, _ in res:
         info = RECIPES[name]["attach"] if name in RECIPES else {**SCANS, **SOLIDS}[name][1]
         lib["species"][name] = {"attach": info, "ages": {}}
@@ -189,13 +189,13 @@ def main():
     lib["tints"] = {k: {"amount": a, "colour": list(col)} for k, (a, col) in kit.TINTS.items()}
     # One model per line keeps the file readable and its diffs small.
     with open(o.models, "w") as f:
-        f.write('{\n  "_comment": "Made by tools/plants/build.py. Sizes in metres at natural scale; tris per detail level.",\n  "tints": ' + json.dumps(lib["tints"]) + ',\n  "textures": ' + json.dumps(tex) + ',\n  "species": {\n')
+        f.write('[\n {\n  "defName": "PlantModels",\n  "source": "ours: made by tools/plants/build.py, never by hand. Sizes in metres at natural scale; triangles per detail level.",\n  "tints": ' + json.dumps(lib["tints"]) + ',\n  "textures": ' + json.dumps(tex) + ',\n  "species": {\n')
         rows = []
         for n in sorted(lib["species"]):
             s = lib["species"][n]
             ages = ",\n".join(f'        "{a}": [\n' + ",\n".join("          " + json.dumps(e) for e in v) + "]" for a, v in s["ages"].items())
             rows.append(f'    "{n}": {{"attach": "{s["attach"]}", "ages": {{\n{ages}}}}}')
-        f.write(",\n".join(rows) + "\n  }\n}\n")
+        f.write(",\n".join(rows) + "\n  }\n }\n]\n")
     m = sum(len(v) for s in lib["species"].values() for v in s["ages"].values())
     print(len(lib["species"]), "species,", m, "models,", len(tex), "texture sets")
 

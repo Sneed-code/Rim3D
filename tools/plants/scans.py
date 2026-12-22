@@ -6,7 +6,7 @@ dead ones are the same plants dried out by their material.
 ALL = "young grown old dying dead"
 LIVE = "young grown old dying"
 SCANS = {
-    "SpiderPlant": ("sjskm", "Ground", LIVE), "FeatherPalmSeedling": ("ukgkcilia", "Ground", LIVE), "AngelBegonia": ("ubxlafeja", "Ground", LIVE),
+    "SpiderPlant": ("sjskm", "Ground", LIVE), "FeatherPalmSeedling": ("ukgkcilia", "Ground", LIVE),
     "BeechFern": ("vmkpdbeia", "Ground", ALL), "BirdOfParadise": ("wfypeifha", "Ground", LIVE), "BrackenFern": ("seeow", "Ground", ALL),
     "CannaLily": ("ud0mcinia", "Ground", ALL), "PinkWaterLily": ("uc2jdibia", "Water", LIVE), "WhiteWaterLily": ("uc2kajgia", "Water", LIVE),
     "BroadBlade": ("shdmr", "Ground", LIVE), "CatPalm": ("tjejafeia", "Ground", ALL), "SlenderFanPalm": ("ud4geejja", "Ground", ALL),
