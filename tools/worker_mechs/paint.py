@@ -190,12 +190,16 @@ def scan(asset, kind, gray=False):
         im = Image.open(f"{TEX}/{asset}/{asset}_2K-JPG_{kind}.jpg")
         cache[k] = np.asarray(im.convert("L" if gray else "RGB"))
     return cache[k]
-def tri(img, tile, sel=None, turn=0.0):
-    """The scan seen from three sides at those points, tile metres across, 0 to 1."""
+def tri(img, tile, sel=None, turn=0.0, along=None):
+    """The scan seen from three sides at those points, tile metres across, 0 to 1. along = (axis, "u" or "v"): the scan's
+    grain, which runs across (u) or up (v) the picture, is laid along that axis of the machine (0 forward, 1 left, 2 up)."""
     p = P if sel is None else P[sel]; w = W if sel is None else W[sel]
     h, ww = img.shape[:2]
     out = 0
     for a, (u, v) in enumerate(((1, 2), (0, 2), (0, 1))):
+        if along and (1, 0, 2)[along[0]] != a:
+            g = (1, 0, 2)[along[0]]; o = 3 - a - g
+            u, v = (g, o) if along[1] == "u" else (o, g)
         x = (p[:, u] / tile + 0.37 * a + turn) * ww; y = (-p[:, v] / tile + 0.21 * a) * h
         x0 = np.floor(x); y0 = np.floor(y); fx = (x - x0).astype(np.float32); fy = (y - y0).astype(np.float32)
         x0 = x0.astype(int); y0 = y0.astype(int)
@@ -218,24 +222,37 @@ pal = dict(kit.PALETTE); pal.update(getattr(M, "palette", {}))
 C = np.zeros((len(vi), 3), np.float32); Ro = np.full(len(vi), 0.6, np.float32); Me = np.zeros(len(vi), np.float32); H = np.zeros(len(vi), np.float32); E = np.zeros((len(vi), 3), np.float32)
 paint = np.zeros(len(vi), np.float32)
 low = noise(0.35, seed=1); midn = noise(0.05, seed=2); fine = noise(0.012, seed=3)
-for i, mn in enumerate(kit.MATS):
-    s = np.flatnonzero(mt == i)
-    if not len(s):
-        continue
+def surface(mn, s):
+    """Colour, roughness, height, metal, paint and glow of a surface at the points s."""
     q = pal[mn]
     img = scan(q["scan"], "Color")
-    c = lin(tri(img, q["tile"], s))
+    al = q.get("along")
+    c = lin(tri(img, q["tile"], s, along=al))
     lum = c @ np.array([.2126, .7152, .0722], np.float32)
     if q.get("tint") is not None:
         d = (lum / lum.mean()) ** q.get("detail", 0.6)
         c = lin(np.array(q["tint"], np.float32) / 255)[None] * d[:, None]
-    r = tri(scan(q["scan"], "Roughness", True), q["tile"], s)
+    r = tri(scan(q["scan"], "Roughness", True), q["tile"], s, along=al)
     r = np.clip(q["rough"] + (r - r.mean()) * q.get("rvar", 0.8), 0.04, 1)
-    h = (tri(scan(q["scan"], "Displacement", True), q["tile"], s) - 0.5) * q.get("bump", 0.00015)
-    C[s], Ro[s], H[s], Me[s] = c, r, h, q.get("metal", 0)
-    paint[s] = q.get("paint", 0)
+    h = (tri(scan(q["scan"], "Displacement", True), q["tile"], s, along=al) - 0.5) * q.get("bump", 0.00015)
+    e = np.zeros((len(s), 3), np.float32)
     if q.get("emit"):
-        E[s] = lin(np.array(q["emit"], np.float32) / 255)[None] * np.clip(0.25 + 1.3 * noise(0.0016, s, 9) * noise(0.006, s, 10) * 2, 0.15, 1)[:, None]  # emitters behind a coated lens, not a flat light
+        e = lin(np.array(q["emit"], np.float32) / 255)[None] * np.clip(0.25 + 1.3 * noise(0.0016, s, 9) * noise(0.006, s, 10) * 2, 0.15, 1)[:, None]  # emitters behind a coated lens, not a flat light
+        if q.get("veins"):
+            e *= (0.18 + 1.5 * np.clip(1 - np.abs(2 * noise(q["veins"], s, 11) - 1) * 3.2, 0, 1) ** 2)[:, None]
+    return c, r, h, q.get("metal", 0), q.get("paint", 0), e
+for i, mn in enumerate(kit.MATS):
+    s = np.flatnonzero(mt == i)
+    if len(s):
+        C[s], Ro[s], H[s], Me[s], paint[s], E[s] = surface(mn, s)
+# one surface going over into another with soft edges: (from, to, how much of it at each point 0 to 1)
+for a, b, amount in getattr(M, "soft", []):
+    s = np.flatnonzero(mt == kit.MI[a])
+    if len(s):
+        k = np.clip(amount(P[s], NR[s], lambda size, seed: noise(size, s, 40 + seed), step), 0, 1).astype(np.float32)
+        s, k = s[k > 0], k[k > 0]
+        for sheet_, v in zip((C, Ro, H, Me, paint, E), surface(b, s)):
+            sheet_[s] = mix(sheet_[s], v, k)
 say("surfaces laid")
 # colour drifts: sun-faded tops, darker patches
 up = np.clip(NR[:, 2], 0, 1)
@@ -333,6 +350,10 @@ C1, R1, M1, H1 = wear(getattr(M, "chips", 0.0), getattr(M, "dirt", 1.0))
 aoo = np.clip(0.25 + 0.75 * ao ** 1.2, 0, 1) * (1 - 0.35 * step(crev, 0.4, 0.95))
 def normals(H):
     h = fill(sheet(H)); gy, gx = np.gradient(h / TEXEL)
+    if getattr(M, "relief", 0):  # how steep the rougher tenth of the surface is to be: photo scans' own heights are too shy to see
+        k = np.clip(M.relief / (np.percentile(np.hypot(gx, gy)[have][::7], 90) + 1e-6), 1, 60)
+        gx = np.clip(gx * k, -1.2, 1.2); gy = np.clip(gy * k, -1.2, 1.2)
+        say(f"relief x{k:.1f}")
     v = np.stack([-gx, gy, np.ones_like(gx)], -1); v[~have] = (0, 0, 1); v /= np.linalg.norm(v, axis=-1, keepdims=True)
     return v * 0.5 + 0.5
 assert np.isfinite(C1).all() and np.isfinite(R1).all() and C1.mean() > 0.01, "the paint went bad"
