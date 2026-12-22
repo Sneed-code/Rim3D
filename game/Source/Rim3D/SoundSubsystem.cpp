@@ -1751,7 +1751,7 @@ void USoundSubsystem::UpdateSteps(const colony::Sim& Sim, const colony::Snapshot
 	const colony::Entity Me = ControlledPawn();
 	for (const colony::ThingView& View : Snap.things)
 	{
-		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me)
+		if (View.category != colony::ThingCategory::Pawn || View.dead || View.id == Me || View.riding != 0 || View.mount != colony::kNoEntity)  // a rider's feet are off the ground
 		{
 			continue;
 		}

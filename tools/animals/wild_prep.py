@@ -5,7 +5,9 @@ Why: the free Sketchfab and Fab animals come in every shape: skeletons in centim
 stray plants, half a million triangles, one long clip, a walk but no idle. Each one gets the same treatment:
 
   - parts named in `drop` (by material) and the importer's helpers go; the rest is joined into one skinned mesh
-  - it is thinned to `tris` triangles, its textures to 2048 px
+  - it is thinned to `tris` triangles, its textures to 2048 px; parts named in `thin` (by material: triangles) come down first
+    (an eye of 24,000 triangles); `mendMap` true puts right the triangles that thinning left across two scraps of the map
+    and shades the thinned skin as the full one
   - it is turned to face the same way (`turn`, degrees), stood on the ground over its origin, and scaled to `lengthM`
     metres, nose to tail, with every node's scale at 1
   - each clip in `clips` is played and written again on the clean skeleton, by its role (Idle, Walk ...): a clip's name,
@@ -34,6 +36,8 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -337,6 +341,70 @@ def fourbeat(rig, frames, rules):
     return out
 
 
+def skin_colours(mesh):
+    """The colour map of each material slot as rows of pixels, or None."""
+    maps = []
+    for mat in mesh.materials:
+        found = None
+        for node in (mat.node_tree.nodes if mat and mat.node_tree else []):
+            if node.type == "TEX_IMAGE" and node.image and any(link.to_socket.name == "Base Color" for sock in node.outputs for link in sock.links):
+                image = node.image
+                px = np.empty(len(image.pixels), dtype=np.float32)
+                image.pixels.foreach_get(px)
+                found = px.reshape(image.size[1], image.size[0], -1)[:, :, :3]
+        maps.append(found)
+    return maps
+
+
+class Original:
+    """The skin before thinning, to see which of the thinned triangles took their colour from the wrong scrap of the map."""
+
+    def __init__(self, mesh):
+        mesh.calc_loop_triangles()
+        uv = mesh.uv_layers.active.data
+        self.points = [v.co.copy() for v in mesh.vertices]
+        self.tris = [tuple(t.vertices) for t in mesh.loop_triangles]
+        self.uvs = [tuple(Vector((*uv[i].uv, 0.0)) for i in t.loops) for t in mesh.loop_triangles]
+        self.maps = skin_colours(mesh)
+        self.slot = [t.material_index for t in mesh.loop_triangles]
+        self.tree = BVHTree.FromPolygons(self.points, self.tris)
+
+    def colour(self, slot, uv):
+        px = self.maps[slot]
+        h, w = px.shape[:2]
+        return px[min(h - 1, max(0, int((uv[1] % 1.0) * h))), min(w - 1, max(0, int((uv[0] % 1.0) * w)))]
+
+    def mend(self, mesh, most=0.16):
+        """A map cut into thousands of scraps leaves some thinned triangles across two of them (a black hole in a neck):
+        those take their place on the map from the skin that was there."""
+        uv = mesh.uv_layers.active.data
+        mended = 0
+        for face in mesh.polygons:
+            if len(face.vertices) != 3 or self.maps[face.material_index] is None:
+                continue
+            corners = [mesh.vertices[v].co for v in face.vertices]
+            here = [Vector((*uv[i].uv, 0.0)) for i in face.loop_indices]
+            wrong = 0.0
+            for a, b, c in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4)):
+                n = a + b + c
+                _, _, near, _ = self.tree.find_nearest((corners[0] * a + corners[1] * b + corners[2] * c) / n)
+                if near is None or self.slot[near] != face.material_index:
+                    continue
+                spot = barycentric_transform((corners[0] * a + corners[1] * b + corners[2] * c) / n, *[self.points[v] for v in self.tris[near]], *self.uvs[near])
+                gap = np.abs(self.colour(face.material_index, spot) - self.colour(face.material_index, (here[0] * a + here[1] * b + here[2] * c) / n))
+                wrong = max(wrong, float(gap.max()))
+            if wrong < most:
+                continue
+            _, _, near, _ = self.tree.find_nearest((corners[0] + corners[1] + corners[2]) / 3)
+            if near is None or self.slot[near] != face.material_index:
+                continue
+            middle = sum(self.uvs[near], Vector((0.0, 0.0, 0.0))) / 3
+            for i, old in zip(face.loop_indices, self.uvs[near]):
+                uv[i].uv = (middle.lerp(old, 0.8))[:2]
+            mended += 1
+        return mended
+
+
 def prepare(entry):
     prep = entry["prep"]
     model = entry["model"]
@@ -414,6 +482,16 @@ def prepare(entry):
     for obj in list(scene.objects):
         if obj != arm and obj not in meshes:
             bpy.data.objects.remove(obj)
+    for start, most in prep.get("thin", {}).items():
+        for obj in meshes:
+            count = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+            if count > most and any(m and m.name.startswith(start) for m in obj.data.materials):
+                for mod in list(obj.modifiers):
+                    obj.modifiers.remove(mod)
+                bpy.context.view_layer.objects.active = obj
+                part = obj.modifiers.new("Part", "DECIMATE")
+                part.ratio = most / count
+                bpy.ops.object.modifier_apply(modifier=part.name)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in meshes + [arm]:
         obj.select_set(True)
@@ -434,6 +512,12 @@ def prepare(entry):
     body.select_set(True)
     bpy.context.view_layer.objects.active = body
     if tris > want * 1.05:
+        before = Original(body.data) if prep.get("mendMap") else None
+        full = None
+        if before is not None:
+            full = body.copy()
+            full.data = body.data.copy()
+            scene.collection.objects.link(full)
         # Split seams are welded first, or thinning would tear the skin open along them.
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
@@ -442,9 +526,32 @@ def prepare(entry):
         thin = body.modifiers.new("Thin", "DECIMATE")
         thin.ratio = min(1.0, want / sum(len(p.vertices) - 2 for p in body.data.polygons))
         bpy.ops.object.modifier_apply(modifier=thin.name)
+        if prep.get("mendMap"):
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.dissolve_degenerate(threshold=max(body.dimensions) * 1e-4)
+            bpy.ops.mesh.quads_convert_to_tris()
+            bpy.ops.object.mode_set(mode="OBJECT")
+        if before is not None:
+            say(model, "triangles whose colour was mended:", before.mend(body.data))
         if body.data.has_custom_normals:
             bpy.ops.mesh.customdata_custom_splitnormals_clear()
         bpy.ops.object.shade_smooth()
+        if full is not None:
+            # Light falls on it as on the full skin: a triangle folded by the thinning would else show as a black spot.
+            shade = body.modifiers.new("Shade", "DATA_TRANSFER")
+            shade.object = full
+            shade.use_loop_data = True
+            shade.data_types_loops = {"CUSTOM_NORMAL"}
+            shade.loop_mapping = "POLYINTERP_NEAREST"
+            bpy.ops.object.modifier_apply(modifier=shade.name)
+            bpy.data.objects.remove(full)
+            normals = [n.vector.copy() for n in body.data.corner_normals]
+            for face in body.data.polygons:
+                for i in face.loop_indices:
+                    if normals[i].dot(face.normal) < 0.3:
+                        normals[i] = face.normal.copy()
+            body.data.normals_split_custom_set(normals)
     unbind = {n: (old_world @ old_rest[n]).inverted() for n in names}
 
     # What each clip does to the skin, then the size, the turn and the place, from how it stands in its idle.
