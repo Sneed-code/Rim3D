@@ -16,7 +16,7 @@ has a vertex per cell corner at `Map::groundHeight`, and Unreal already stands a
 under it, so once the corners are level the ground is flat and every wall on that base has the same top.
 
 - **Fixed steps.** A base is always a whole number of `Map::kLevelStepM` (0.25 m): the lowest corner under the
-  footprint, rounded to the nearest step. On flat ground that moves a corner at most 12.5 cm.
+  footprint, rounded to the nearest step. Corners a structure beside it already dug to its base don't count. On flat ground that moves a corner at most 12.5 cm.
 - **Joining.** If a levelled cell next to the footprint (8 around it, or the footprint itself) has a base
   within `Map::kLevelJoinM` (1 m) of that, the new structure takes it (the nearest one, the lower on a tie). So
   a run of walls shares one base and lines up; a wall running up a hill keeps the base until the ground is a

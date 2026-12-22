@@ -99,6 +99,9 @@ void SoakWatch::issue(const Sim& sim, const std::string& kind, const std::string
             }
             std::string error;
             writeSaveFile(dumpBase_ + "." + file + ".save", saveSim(sim), error);
+            if (!lastSave_.empty()) {
+                writeSaveFile(dumpBase_ + "." + file + ".before.save", lastSave_, error);  // up to reloadHours_ earlier: play on from it
+            }
         }
     }
     it.last = text;
@@ -140,8 +143,8 @@ void SoakWatch::runCopy(Sim& sim) {
         }
     }
     if (now % (reloadHours_ * kSecondsPerHour) == 0) {
-        const std::vector<uint8_t> bytes = saveSim(sim);
-        SaveLoadResult loaded = loadSim(bytes, defs_);
+        lastSave_ = saveSim(sim);
+        SaveLoadResult loaded = loadSim(lastSave_, defs_);
         ++loads_;
         copy_.reset();
         if (!loaded.sim) {
@@ -158,7 +161,7 @@ void SoakWatch::runCopy(Sim& sim) {
             ++saveTroubles_;
             return;
         }
-        if (saveSim(*loaded.sim) != bytes) {
+        if (saveSim(*loaded.sim) != lastSave_) {
             issue(sim, "save of the copy is another file", "");
             ++saveTroubles_;
         }
@@ -185,6 +188,8 @@ void SoakWatch::events(const Sim& sim) {
                 about += reg.all_of<Fighter>(e.target) ? " fighting)" : ")";
             }
             ++jobFails_[who + " " + jobTypeName(e.job) + ": " + e.message + about];
+        } else if (e.type == EventType::PawnDied && reg.valid(e.thing) && std::string(sideOf(sim, e.thing)) == "colonist") {
+            issue(sim, "colonist died of " + e.message, say("%u", static_cast<unsigned>(entt::to_integral(e.thing))));
         }
     }
 }

@@ -757,7 +757,10 @@ void RaidSystem::giveGear(Entity pawn, CellPos cell, const std::string& thing, c
     if (item == kNoEntity) {
         return;
     }
-    const DefId made = stuff.empty() ? DefId{} : defs_.idOf("Things", stuff);
+    // Clothes its kind names no fabric for are of cloth: without one they would keep neither cold nor blows off.
+    const Def& def = defs_.get(reg.get<Thing>(item).def);
+    const bool plainClothes = stuff.empty() && def.flag("stuffRequired") && def.text("gear.kind") == "Clothing";
+    const DefId made = stuff.empty() && !plainClothes ? DefId{} : defs_.idOf("Things", plainClothes ? "Cloth" : stuff);
     if (made.valid()) {
         // Made of its stuff, with the hit points that gives (docs/design/shields.md).
         reg.emplace_or_replace<MadeOf>(item, MadeOf{made});

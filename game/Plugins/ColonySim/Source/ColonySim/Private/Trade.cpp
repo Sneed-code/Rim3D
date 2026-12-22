@@ -515,7 +515,10 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     for (const KindInfo::Wear& wear : kind.apparel) {
         if (rng_.unit() < wear.chance) {
             const Entity item = things_.spawn(wear.thing, cell);
-            const DefId stuff = wear.stuff.empty() ? DefId{} : defs_.idOf("Things", wear.stuff);
+            // As for raiders (RaidSystem::giveGear): clothes no fabric is named for are of cloth.
+            const Def* def = defs_.find("Things", wear.thing);
+            const bool plainClothes = wear.stuff.empty() && def != nullptr && def->flag("stuffRequired") && def->text("gear.kind") == "Clothing";
+            const DefId stuff = wear.stuff.empty() && !plainClothes ? DefId{} : defs_.idOf("Things", plainClothes ? "Cloth" : wear.stuff);
             if (item != kNoEntity && stuff.valid()) {
                 entt::registry& wreg = things_.registry();
                 wreg.emplace_or_replace<MadeOf>(item, MadeOf{stuff});

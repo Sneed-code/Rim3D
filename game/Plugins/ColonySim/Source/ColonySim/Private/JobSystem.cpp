@@ -19,6 +19,7 @@
 #include "ColonySim/Solids.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Fuel.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
@@ -354,6 +355,9 @@ bool jobsCandidateAfter(const WorkCandidate& a, const WorkCandidate& b) {
     if (a.target.cell.y != b.target.cell.y) return a.target.cell.y > b.target.cell.y;
     return a.target.cell.x > b.target.cell.x;
 }
+
+// The work a pawn does by lying down: it needs no hands.
+bool jobsPatientWork(const std::string& workType) { return workType == "Patient" || workType == "PatientBedRest"; }
 
 }  // namespace
 
@@ -1529,6 +1533,12 @@ void JobSystem::step() {
             interruptForCold(pawn);
             interruptForEmergency(pawn);
         }
+        // Its hands gave out over the work (frozen stiff, both arms gone): it lets go instead of standing there at no speed.
+        if (const Job& job = reg.get<Worker>(pawn).job;
+            job.type != JobType::None && job.workType.valid() && reg.all_of<Colonist>(pawn) && !canUseHands(pawn) &&
+            !jobsPatientWork(defs_.get(job.workType).defName())) {
+            endJob(pawn, JobEnd::Interrupted, "it can't use its hands");
+        }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
             for (const ThinkNode node : kThinkList) {
                 Job job;
@@ -1541,6 +1551,18 @@ void JobSystem::step() {
         if (reg.get<Worker>(pawn).job.type != JobType::None) {
             tickJob(pawn);
             reg.get<Mover>(pawn).hold = jobHoldsStill(reg.get<Worker>(pawn).job);
+        }
+    }
+    // A patient on its feet stands still for the doctor at work on it, whatever it was walking to: it used to walk off in the
+    // middle and be followed until the doctor gave up. One that fights or is steered by the player goes where it likes.
+    for (const Entity pawn : order_) {
+        const Worker* worker = reg.valid(pawn) ? reg.try_get<Worker>(pawn) : nullptr;
+        if (worker == nullptr || worker->job.type != JobType::TendPatient || worker->job.walk != 2 || !jobHoldsStill(worker->job)) {
+            continue;
+        }
+        const Entity patient = worker->job.thing;
+        if (reg.valid(patient) && reg.all_of<Mover>(patient) && !reg.any_of<PlayerControl, Fighter>(patient)) {
+            reg.get<Mover>(patient).hold = true;
         }
     }
 }
@@ -1559,6 +1581,8 @@ bool JobSystem::thinkWork(Entity pawn, Job& out) {
 
 bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork, int onlyWork) {
     entt::registry& reg = things_.registry();
+    // RimWorld's work needs working hands: without them the job would stand at no speed for good.
+    const bool noHands = reg.all_of<Colonist>(pawn) && !canUseHands(pawn);
     const WorkSettings* settings = reg.try_get<WorkSettings>(pawn);
     if (settings == nullptr) {
         return false;
@@ -1574,7 +1598,8 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
                 const bool wanted = dutyWork >= 0
                                         ? static_cast<int>(w) == dutyWork && priority == 1 && pass == 0
                                         : entry.priority == priority && (workTypes_[w].naturalPriority >= kJobsUrgentWorkFrom) == (pass == 0);
-                if (entry.disabled || !wanted || (onlyWork >= 0 && static_cast<int>(w) != onlyWork)) {
+                if (entry.disabled || !wanted || (onlyWork >= 0 && static_cast<int>(w) != onlyWork) ||
+                    (noHands && !jobsPatientWork(workTypes_[w].defName))) {
                     continue;
                 }
                 for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {

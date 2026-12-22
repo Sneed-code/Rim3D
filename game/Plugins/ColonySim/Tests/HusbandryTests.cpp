@@ -350,11 +350,17 @@ TEST_CASE("Husbandry: a tame animal eats hay, a hungry one far from food is fed 
     CHECK(f.runUntil(3000, [&] { return f.sim.animals().foodShare(cow) > 0.2f; }));
     CHECK(f.itemsOnMap("Hay") < hay);
 
-    // Out of the animal's own reach, the Handling colonist carries it food.
+    // Out of the animal's own reach, the Handling colonist carries it food (the first cow has eaten most of the hay).
+    f.spawn("Hay", CellPos{12, 10, 0}, 60);
     const Entity cow2 = f.animal("Cow", CellPos{50, 50, 0});
     HUSB_REQUIRE(f.tameNow(cow2));
     f.reg().get<Animal>(cow2).food = 0.0f;
-    CHECK(f.runUntil(6000, [&] { return f.sim.animals().foodShare(cow2) > 0.2f; }));
+    bool fed = false;
+    CHECK(f.runUntil(6000, [&] {
+        fed = fed || f.reg().get<Worker>(f.colonist).job.type == JobType::FeedAnimal;
+        return f.sim.animals().foodShare(cow2) > 0.2f;
+    }));
+    CHECK(fed);
 }
 
 TEST_CASE("Husbandry: a tame animal with no food at all starves after the grace period") {
@@ -527,7 +533,8 @@ TEST_CASE("Husbandry: saving and loading keeps zones, marks, training and the ga
     HUSB_REQUIRE(f.hu().assignZone(husky, zone, error));
     HUSB_REQUIRE(f.hu().markTame(muffalo, true, error));
     f.spawn("Hay", CellPos{14, 10, 0}, 60);
-    f.sim.stepMany(1500);
+    f.sim.stepMany(200);
+    HUSB_REQUIRE(f.hu().care(muffalo)->markTame);  // still marked: the mark goes through the save too
 
     const std::vector<uint8_t> bytes = saveSim(f.sim);
     SaveLoadResult loaded = loadSim(bytes, husbDefs());
@@ -541,7 +548,7 @@ TEST_CASE("Husbandry: saving and loading keeps zones, marks, training and the ga
     CHECK(copy.husbandry().zones().size() == 1);
     CHECK(copy.husbandry().steps(husky, Trainable::Obedience) == f.hu().steps(husky, Trainable::Obedience));
     CHECK(copy.husbandry().care(husky)->zone == zone);
-    CHECK(copy.husbandry().care(muffalo)->markTame);
+    CHECK(copy.husbandry().care(muffalo)->markTame == f.hu().care(muffalo)->markTame);
     CHECK(copy.husbandry().isPen(zone) == f.hu().isPen(zone));
 
     // On from the save the two games stay the same, through taming, walking to the zone and feeding.

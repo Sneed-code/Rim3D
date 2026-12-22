@@ -3634,8 +3634,8 @@ void Sim::setOutdoorOverride(std::optional<float> celsius) {
     temperature_->setGround(groundTemperature());
 }
 
-// RimWorld dresses raiders and visitors for the weather they walk into: a warm coat and hat, cloth first and wool when that
-// isn't enough, until the coldest hour of the next two days is safe. Armour stays on.
+// RimWorld dresses raiders and visitors for the weather they walk into: until the coldest hour of the next two days is safe,
+// a warm coat, a hat and trousers of cloth where it wears nothing as warm. Armour stays on.
 void Sim::dressForCold(Entity pawn) {
     float coldest = outdoorTemperature();
     if (!outdoorOverride_) {
@@ -3643,43 +3643,38 @@ void Sim::dressForCold(Entity pawn) {
             coldest = std::min(coldest, outdoorTemperatureAt(time_.seconds + hour * kSecondsPerHour));
         }
     }
-    const auto freezing = [&] {
-        float min = 0.0f;
-        float max = 0.0f;
-        return temperature_->safeRange(pawn, min, max) && coldest < min;
-    };
     entt::registry& reg = things_->registry();
     const DefId cloth = defs_->idOf("Things", "Cloth");
-    const DefId wool = defs_->idOf("Things", "WoolMuffalo");
-    for (const char* piece : {"Apparel_Parka", "Apparel_Tuque"}) {
+    for (const char* piece : {"Apparel_Tuque", "Apparel_Parka", "Apparel_Pants"}) {
+        float min = 0.0f;
+        float max = 0.0f;
         const DefId def = defs_->idOf("Things", piece);
-        for (const DefId stuff : {cloth, wool}) {
-            if (!def.valid() || !stuff.valid() || !reg.all_of<Position>(pawn) || !freezing()) {
-                continue;
-            }
-            const Entity item = apparel_->make(def, stuff, -1, cellOf(reg.get<Position>(pawn)));
-            if (item == kNoEntity) {
-                continue;
-            }
-            // It takes the place of a thinner coat or hat, but not of something as warm.
-            bool clash = false;
-            std::vector<Entity> thinner;
-            const float warmth = apparel_->stats().insulationCold(reg, item);
-            if (const Gear* gear = reg.try_get<Gear>(pawn)) {
-                for (const Entity worn : gear->apparel) {
-                    if (apparel_->conflicts(item, worn)) {
-                        clash = clash || apparel_->stats().insulationCold(reg, worn) >= warmth;
-                        thinner.push_back(worn);
-                    }
+        if (!def.valid() || !cloth.valid() || !reg.all_of<Position>(pawn) || !temperature_->safeRange(pawn, min, max) ||
+            coldest >= min) {
+            continue;
+        }
+        const Entity item = apparel_->make(def, cloth, -1, cellOf(reg.get<Position>(pawn)));
+        if (item == kNoEntity) {
+            continue;
+        }
+        // It takes the place of something thinner, but not of something as warm.
+        bool clash = false;
+        std::vector<Entity> thinner;
+        const float warmth = apparel_->stats().insulationCold(reg, item);
+        if (const Gear* gear = reg.try_get<Gear>(pawn)) {
+            for (const Entity worn : gear->apparel) {
+                if (apparel_->conflicts(item, worn)) {
+                    clash = clash || apparel_->stats().insulationCold(reg, worn) >= warmth;
+                    thinner.push_back(worn);
                 }
             }
-            for (size_t i = 0; i < thinner.size() && !clash; ++i) {
-                combat_->unequip(pawn, thinner[i]);
-                things_->destroy(thinner[i]);
-            }
-            if (clash || !combat_->equip(pawn, item)) {
-                things_->destroy(item);
-            }
+        }
+        for (size_t i = 0; i < thinner.size() && !clash; ++i) {
+            combat_->unequip(pawn, thinner[i]);
+            things_->destroy(thinner[i]);
+        }
+        if (clash || !combat_->equip(pawn, item)) {
+            things_->destroy(item);
         }
     }
 }

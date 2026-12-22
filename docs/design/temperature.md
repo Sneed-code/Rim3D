@@ -132,6 +132,17 @@ leaves it; eating, sleeping, tending and refuelling finish first. Cells are rese
 room the pawn carries on: out of the safe range the illness grows, in it the illness shrinks (0.9 a day), so a colonist
 that goes in and out of a warm room lives where one that stays out dies. Tests: `ColdAndArmsTests.cpp`.
 
+From the extreme stage on (0.62) nothing is left of its Manipulation: it lets go of its work and takes none but bed rest until
+its hands work again (`JobSystem::step`, `thinkWorkPass`; any colonist without Manipulation). It used to stand at a frame at
+no speed until it died.
+
+## Dressed for the weather
+
+Raiders, visitors and caravans come dressed for it (`Sim::dressForCold`, called when the pawn is made): until the coldest hour
+of the next two days is inside its safe range it gets a cloth tuque, parka and trousers, each only where it wears nothing as
+warm. Every garment is worth 10 degrees (`apparel.md`), so a dressed guest is safe down to about -24. Clothes a pawn kind names
+no `stuff` for are of cloth; before, they were of nothing and kept nobody warm.
+
 ## Unreal sees
 
 `Snapshot::outdoorTemperature` and `RoomView::temperature` (degrees Celsius). Health reports show

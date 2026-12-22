@@ -65,6 +65,7 @@ private:
     int reloadHours_ = 0;
     std::string dumpBase_;
     std::unique_ptr<colony::Sim> copy_;
+    std::vector<uint8_t> lastSave_;  // what the last copy was loaded from
     int64_t copyFrom_ = 0;
     int64_t fineFrom_ = -1;
     int saveTroubles_ = 0;
