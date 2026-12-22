@@ -6765,6 +6765,30 @@
    "sharedSlots": "SX_Textures",
    "seeThrough": true
   },
+  "SX_PewOld": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_BedOld": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_DresserOld": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
+  "SX_EndTableOld": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "SX_Textures",
+   "seeThrough": true
+  },
   "SX_RackOpen": {
    "kind": "building",
    "keepOrigin": true,
@@ -17868,6 +17892,54 @@
    "art": {
     "name": "SX_GlassShards_A",
     "fbx": "assets/raw/codex/SX_GlassShards_A/SX_GlassShards_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_PewOld",
+   "credit": "the Pew model, altered by Claude; textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_PewOld",
+    "fbx": "assets/raw/codex/SX_PewOld/SX_PewOld_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_BedOld",
+   "credit": "the Bed model, altered by Claude; textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_BedOld",
+    "fbx": "assets/raw/codex/SX_BedOld/SX_BedOld_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_DresserOld",
+   "credit": "the Dresser model, altered by Claude; textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_DresserOld",
+    "fbx": "assets/raw/codex/SX_DresserOld/SX_DresserOld_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SX_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "SX_EndTableOld",
+   "credit": "the EndTable model, altered by Claude; textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "SX_EndTableOld",
+    "fbx": "assets/raw/codex/SX_EndTableOld/SX_EndTableOld_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/SX_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Sites/Materials",

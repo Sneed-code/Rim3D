@@ -25,14 +25,14 @@ OUTSIDE, WALL, FLOOR, DOOR, GAP = range(5)
 EYE = 1.65
 
 LOOKS = {
-    "Bunker": dict(high=3.1, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "hangar_concrete_floor"], roof="concrete_moss",
-                   trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.76, 0.5), power=130, pipes=True),
+    "Bunker": dict(high=3.1, wall=["concrete_wall_006", "concrete_wall_003"], floor=["damaged_concrete_floor", "damaged_concrete_floor"], roof="concrete_moss",
+                   trim="green_metal_rust", grime=0.75, moss=0.25, lamp=(1.0, 0.8, 0.58), power=230, pipes=True),
     "HiddenLab": dict(high=3.1, wall=["peeling_painted_wall", "peeling_painted_wall"], hues=[(0.0, 0.42), (0.58, 0.55)], floor=["worn_tile_floor", "worn_tile_floor"], roof="concrete_wall_008",
                       trim="blue_metal_plate", grime=0.7, moss=-0.12, lamp=(0.78, 0.92, 1.0), power=110, pipes=True),
-    "CrashedShip": dict(high=3.3, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "rusty_metal_grid"], roof="metal_plate_02",
+    "CrashedShip": dict(high=3.3, wall=["green_metal_rust", "metal_plate_02"], floor=["metal_plate", "metal_plate"], roof="metal_plate_02",
                         trim="rusty_metal_04", grime=0.6, moss=0.3, lamp=(1.0, 0.6, 0.36), power=110, pipes=True),
     "Temple": dict(high=4.6, wall=["mossy_stone_wall", "large_sandstone_blocks_01"], floor=["monastery_stone_floor", "patterned_slate_tiles"], roof="mossy_sandstone",
-                   trim="large_sandstone_blocks_01", grime=0.5, moss=0.8, lamp=(1.0, 0.55, 0.22), power=150, pipes=False),
+                   trim="large_sandstone_blocks_01", grime=0.5, moss=0.8, lamp=(1.0, 0.55, 0.22), power=380, pipes=False),
 }
 
 
@@ -1074,7 +1074,7 @@ def main():
                 for _ in range(2 if r["role"] == "hall" else 1):
                     hx, hy, hr = b.rng.uniform(x + 1, x + w - 1), b.rng.uniform(y + 1, y + h - 1), b.rng.uniform(1.3, 2.3)
                     b.holes |= {(i, j) for i in range(x, x + w) for j in range(y, y + h) if math.hypot(i + 0.5 - hx, j + 0.5 - hy) < hr}
-    A.setup_render(1600 if a.fast else 1600, 900 if a.fast else 900, 20 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
+    A.setup_render(960 if a.fast else 1600, 540 if a.fast else 900, 24 if a.fast else 110, hdri="rainforest_trail", hdri_strength=a.sky, exposure=a.exposure, look="AgX - Base Contrast")
     b.shell()
     if plan["kind"] == "CrashedShip":
         b.hull()

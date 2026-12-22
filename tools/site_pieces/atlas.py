@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""The two shared texture sheets of the dirt and litter in places to explore (docs/design/explore-sites.md "Dressing").
+"""The shared texture sheets of the dirt and litter in places to explore (docs/design/explore-sites.md "Dressing").
 
   python tools/site_pieces/atlas.py <out folder> [<folder the scans are kept in>]
 
-Writes T_SX_Stains_* (4096: dirt along walls, puddles, stains, cracks, leaks, to lie flat on a surface, see-through) and
+Also SX_OldWood and SX_OldLinen, tiling, for the old furniture (furniture.py). Writes T_SX_Stains_* (4096: dirt along walls, puddles, stains, cracks, leaks, to lie flat on a surface, see-through) and
 T_SX_Litter_* (2048: broken tile, plaster, concrete, papers, leaves, cable, for the small solid pieces), each with
 BaseColor (opacity in alpha), Normal (OpenGL) and ORM. Everything comes from free (CC0) ambientCG and Poly Haven scans,
 downloaded once; the shapes are laid out by rules, always the same. tools/site_pieces/build.py makes the models that use them.
@@ -187,7 +187,7 @@ def stains(out):
         m = stretch(acg(scan, "Opacity"))
         a = m * step(u, 0, 0.3) * step(1 - u, 0, 0.3) * step(v, 0.0, 0.06) * step(0.45 + 0.55 * noise(N, 5), 0.3, 0.8)
         colour = ((0.11, 0.055, 0.02), (0.05, 0.05, 0.035), (0.075, 0.055, 0.035))[i]
-        s.put(cx * N, cy * N, grade(soil, colour, 0.85), a * 0.75, a * 0.1, 0.55 + 0.3 * (1 - m), 4)
+        s.put(cx * N, cy * N, grade(soil, colour, 0.85), a * 0.5, a * 0.1, 0.55 + 0.3 * (1 - m), 4)
     s.save(out, "SX_Stains")
 
 
@@ -291,6 +291,52 @@ def litter(out):
     s.save(out, "SX_Litter")
 
 
+def tiling(size, cells, octaves=4, long=1.0):
+    """Noise that meets itself at the edges, 0 to 1; `long`: how many times longer than wide its bumps are (up the picture)."""
+    out = np.zeros((size, size), np.float32)
+    amp = 1.0
+    for o in range(octaves):
+        across = min(size, int(cells * 2 ** o))
+        up = max(2, int(across / long))
+        g = np.pad(RNG.random((up, across)).astype(np.float32), 3, mode="wrap")
+        big = Image.fromarray(g, "F").resize((size + 2 * round(3 * size / across), size + 2 * round(3 * size / up)), Image.BICUBIC)
+        x, y = round(3 * size / across), round(3 * size / up)
+        out += amp * np.asarray(big)[y:y + size, x:x + size]
+        amp *= 0.55
+    return stretch(out, 1, 99)
+
+
+def boards(out):
+    """SX_OldWood: grey weathered wood with the old varnish still on it in patches. SX_OldLinen: a mattress years in the damp."""
+    k = 2048
+    wood = ph("rough_wood", "Diffuse", k)
+    deep = ph("rough_wood", "Displacement", k)
+    rough = ph("rough_wood", "Rough", k)
+    fibre = stretch(deep - blur(deep, 24))
+    left = step(0.5 * tiling(k, 5, 6, 3.5) + 0.35 * fibre + 0.15 * tiling(k, 60, 3, 8.0), 0.47, 0.55)[..., None] * 0.85
+    grain = (wood / wood.mean()) ** 1.25
+    varnish = np.array((0.17, 0.095, 0.052), np.float32) * grain
+    grey = grade(wood, (0.3, 0.26, 0.21), 0.55, 0.9)
+    s = Sheet(k)
+    dark = (1 - 0.45 * step(tiling(k, 3, 5, 2.0), 0.55, 1.0))[..., None]
+    s.put(0, 0, np.clip((grey * (1 - left) + varnish * left) * dark, 0, 1), np.ones((k, k), np.float32), deep + left[..., 0] * 0.02, np.clip(rough * (1 - 0.35 * left[..., 0]) + 0.05, 0, 1), 26)
+    s.save(out, "SX_OldWood")
+    k = 1024
+    weave = ph("rough_linen", "Displacement", k)
+    luma = stretch(ph("rough_linen", "Diffuse", k).mean(axis=2))
+    a, c = tiling(k, 3, 5), tiling(k, 4, 5)
+    damp = step(a, 0.45, 0.75)
+    ring = np.exp(-((a - 0.5) / 0.035) ** 2) + 0.7 * np.exp(-((c - 0.62) / 0.03) ** 2)
+    mould = step(tiling(k, 90, 3), 0.55, 0.8) * step(c, 0.45, 0.95)
+    col = np.array((0.5, 0.45, 0.35), np.float32) * (0.8 + 0.3 * luma)[..., None]
+    col *= 1 - damp[..., None] * np.array((0.12, 0.2, 0.3), np.float32)
+    col *= 1 - np.clip(ring, 0, 1)[..., None] * np.array((0.22, 0.34, 0.46), np.float32)
+    col = col * (1 - 0.35 * mould)[..., None]
+    s = Sheet(k)
+    s.put(0, 0, np.clip(col, 0, 1), np.ones((k, k), np.float32), weave * 0.6 + a * 0.5, np.full((k, k), 0.93, np.float32), 6)
+    s.save(out, "SX_OldLinen")
+
+
 if __name__ == "__main__":
     dest = Path(sys.argv[1])
     dest.mkdir(parents=True, exist_ok=True)
@@ -298,4 +344,5 @@ if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     stains(dest)
     litter(dest)
+    boards(dest)
     print("sheets in", dest)

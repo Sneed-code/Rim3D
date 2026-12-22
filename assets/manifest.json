@@ -269,6 +269,24 @@
       "installedTo": "game/Content/ThirdParty/BreakInside/ (not in Git); the BreakArt commandlet makes /Game/Rim3D/Generated/Breakable/Materials/MI_Inside_*",
       "usedFor": "the cracked faces of broken buildings (docs/design/breakage.md)",
       "reinstall": "tools/update.py runs the break-inside-textures and breakables steps"
+    },
+    {
+      "name": "Shared wear for furniture and machines (ambientCG)",
+      "source": "https://ambientcg.com scans named in tools/prop_detail.py",
+      "licence": "CC0 (public domain)",
+      "version": "as downloaded 2026-12-22, 1K",
+      "installedTo": "assets/raw/prop_detail/ (not in Git), imported to /Game/Rim3D/Generated/Guns by the GunArt commandlet",
+      "usedFor": "scratches, smears, grime, chips and rust on every furniture and machine model (docs/design/prop-surfaces.md)",
+      "reinstall": "python tools/prop_detail.py, then the GunArt commandlet with -List=assets/codex_art.json (tools/update.py does both)"
+    },
+    {
+      "name": "Dirt, litter and old furniture of places to explore (ours; ambientCG and Poly Haven scans)",
+      "source": "made by tools/site_pieces/ from the scans named in atlas.py and from the game's own models",
+      "licence": "models ours; scans CC0 (public domain)",
+      "version": "2026-12-22, 41 models SX_*",
+      "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/SX_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "docs/design/explore-sites.md \"Dressing\"",
+      "reinstall": "python3 tools/site_pieces/atlas.py <sheets> <scans>, python3 tools/site_pieces/build.py -- <Rim3D_Codex> <out> <sheets>, copy <out> into Rim3D_Codex"
     }
   ]
 }

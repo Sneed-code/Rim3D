@@ -445,5 +445,8 @@ if __name__ == "__main__":
             leaves(l)
             cable(l)
         glass_shards("A")
+    from furniture import furniture
     from machines import machines
+    if SHEETS:
+        furniture(sys.modules[__name__])
     machines(sys.modules[__name__])

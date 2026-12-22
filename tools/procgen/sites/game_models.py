@@ -250,7 +250,7 @@ def plain(mat, see_through):
 
 
 # Which of the game's materials a slot has when its model carries no pictures of its own (SX_ pieces on shared sheets).
-SHARED = {"SX_Stains": "SX_EdgeDirt_A", "SX_Litter": "SX_Grit_A", "ServerRack_0": "ServerRack", "GrowthVat_0": "GrowthVat", "GrowthVat_1": "GrowthVat"}
+SHARED = {"SX_Stains": "SX_EdgeDirt_A", "SX_Litter": "SX_Grit_A", "SX_OldWood": "SX_PewOld", "SX_OldLinen": "SX_BedOld", "ServerRack_0": "ServerRack", "GrowthVat_0": "GrowthVat", "GrowthVat_1": "GrowthVat"}
 SLOTS = {("ServerRack", "Main"): "ServerRack_0", ("GrowthVat", "Industrial"): "GrowthVat_0", ("GrowthVat", "Glass"): "GrowthVat_1"}
 
 

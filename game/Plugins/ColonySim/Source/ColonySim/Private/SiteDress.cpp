@@ -198,7 +198,7 @@ std::vector<SiteDressPiece> dressSite(const Sim& sim, const Site& site) {
             if (def->text("thingClass") == "Building_Door") {
                 return SiteDressCell::Door;
             }
-            if (def->has("visual.link")) {
+            if (def->has("visual.link") && def->number("fillPercent") > 0.9) {  // not a fence: marks would hang in the air
                 return SiteDressCell::Wall;
             }
             return SiteDressCell::Taken;

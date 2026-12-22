@@ -14,6 +14,7 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SiteDress.h"
 #include "ColonySim/SiteGen.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Jobs.h"
@@ -26,10 +27,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 // No exceptions here, so doctest's own REQUIRE is not to be had: note it and leave the test.
@@ -639,4 +642,155 @@ TEST_CASE("sites: a caravan finds the asked place on the next tile, and the colo
     INFO(loaded.error);
     SITE_REQUIRE(loaded.sim != nullptr);
     CHECK(loaded.sim->siteByKey(ask.key)->cluesRead.size() == 2);
+}
+
+TEST_CASE("sites: worn machines stand where the whole ones would, and change nothing else in a plan") {
+    const DefDatabase& defs = *siteTestDefs();
+    int swapped = 0;
+    int whole = 0;
+    for (const DefId id : defs.idsOfKind("SiteKinds")) {
+        const Def& kind = defs.get(id);
+        INFO(kind.defName());
+        std::map<std::string, std::string> fresh;  // the worn building, and what it stands in for
+        for (const std::string& from : kind.keys("worn")) {
+            const Def* a = defs.find("Things", from);
+            SITE_REQUIRE(a != nullptr);
+            for (size_t i = 0; i < kind.count(("worn." + from).c_str()); ++i) {
+                const std::string to = kind.textAt(("worn." + from).c_str(), i);
+                INFO(to);
+                const Def* b = defs.find("Things", to);
+                SITE_REQUIRE(b != nullptr);
+                CHECK(a->numberAt("size", 0, 1.0) == b->numberAt("size", 0, 1.0));
+                CHECK(a->numberAt("size", 1, 1.0) == b->numberAt("size", 1, 1.0));
+                // Found, never built.
+                CHECK(b->text("designationCategory").empty());
+                fresh[to] = from;
+            }
+        }
+        for (uint64_t seed = 0; seed < 60; ++seed) {
+            CAPTURE(seed);
+            const SitePlan plan = makeSitePlan(defs, kind, seed);
+            const SitePlan again = makeSitePlan(defs, kind, seed);
+            SITE_REQUIRE(plan.props.size() == again.props.size());
+            for (size_t i = 0; i < plan.props.size(); ++i) {
+                CHECK(plan.props[i].def == again.props[i].def);
+                swapped += fresh.count(plan.props[i].def) > 0 ? 1 : 0;
+                whole += kind.count(("worn." + plan.props[i].def).c_str()) > 0 ? 1 : 0;
+            }
+        }
+    }
+    MESSAGE(swapped << " worn machines, " << whole << " whole ones");
+    CHECK(swapped > 50);
+    CHECK(whole > 50);
+}
+
+TEST_CASE("sites: dirt and litter lie by rule: on the floor, not in doorways, and one wall down changes only what is beside it") {
+    const DefDatabase& defs = *siteTestDefs();
+    for (const char* name : kSiteTestKinds) {
+        INFO(std::string(name));
+        const Def* kind = defs.find("SiteKinds", name);
+        SITE_REQUIRE(kind != nullptr);
+        const SitePlan plan = makeSitePlan(defs, *kind, 11);
+        std::map<std::pair<int, int>, std::string> taken;
+        for (const SiteProp& p : plan.props) {
+            for (int y = 0; y < p.sizeY; ++y) {
+                for (int x = 0; x < p.sizeX; ++x) {
+                    taken[{p.cell.x + x, p.cell.y + y}] = p.def;
+                }
+            }
+        }
+        CellPos gone{-1, -1, 0};
+        SiteDressSight sight;
+        sight.cell = [&](int x, int y) {
+            if (x == gone.x && y == gone.y) {
+                return SiteDressCell::Outside;
+            }
+            switch (plan.at(x, y)) {
+                case SiteCell::Wall: return SiteDressCell::Wall;
+                case SiteCell::Door: return SiteDressCell::Door;
+                case SiteCell::Floor: return taken.count({x, y}) > 0 ? SiteDressCell::Taken : SiteDressCell::Floor;
+                default: return SiteDressCell::Outside;
+            }
+        };
+        sight.thing = [&](int x, int y) {
+            const auto it = taken.find({x, y});
+            return it != taken.end() ? it->second : std::string();
+        };
+        const CellRect area{0, 0, plan.width, plan.height};
+        const auto keys = [&](uint64_t seed) {
+            std::multiset<std::string> out;
+            for (const SiteDressPiece& p : dressSite(defs, name, area, seed, sight)) {
+                out.insert(std::to_string(p.x) + " " + std::to_string(p.y) + " " + std::to_string(p.z) + " " + std::to_string(p.yaw) + " " + std::to_string(p.scale) + " " + p.mesh);
+            }
+            return out;
+        };
+        const std::vector<SiteDressPiece> pieces = dressSite(defs, name, area, 5, sight);
+        const int floors = static_cast<int>(std::count(plan.cells.begin(), plan.cells.end(), SiteCell::Floor));
+        CHECK(static_cast<int>(pieces.size()) > floors / 2);
+        CHECK(static_cast<int>(pieces.size()) < floors * 4);
+        std::set<std::string> meshes;
+        for (const SiteDressPiece& p : pieces) {
+            meshes.insert(p.mesh);
+            const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
+            // Middles are on the floor, or at the face of the wall beside it; never in a doorway.
+            CHECK((plan.at(c.x, c.y) == SiteCell::Floor || plan.at(c.x, c.y) == SiteCell::Wall));
+            CHECK((p.z >= 0.0f && p.z < 3.0f));
+            CHECK((p.scale > 0.3f && p.scale < 2.5f));
+        }
+        CHECK(meshes.size() >= 12);
+        CHECK(meshes.size() <= 40);  // one draw call each
+        const std::multiset<std::string> before = keys(5);
+        CHECK(before.size() == pieces.size());
+        CHECK(before == keys(5));
+        CHECK(before != keys(6));
+
+        // Take down a wall with floor on one side of it.
+        for (int y = 1; y < plan.height - 1 && gone.x < 0; ++y) {
+            for (int x = 1; x < plan.width - 1 && gone.x < 0; ++x) {
+                if (plan.at(x, y) == SiteCell::Wall && plan.at(x + 1, y) == SiteCell::Floor) {
+                    gone = CellPos{x, y, 0};
+                }
+            }
+        }
+        SITE_REQUIRE(gone.x >= 0);
+        const std::multiset<std::string> after = keys(5);
+        std::vector<std::string> changed;
+        std::set_symmetric_difference(before.begin(), before.end(), after.begin(), after.end(), std::back_inserter(changed));
+        CHECK(!changed.empty());
+        for (const std::string& piece : changed) {
+            INFO(piece);
+            const size_t space = piece.find(' ');
+            CHECK(std::abs(std::stof(piece) - (static_cast<float>(gone.x) + 0.5f)) < 2.1f);
+            CHECK(std::abs(std::stof(piece.substr(space + 1)) - (static_cast<float>(gone.y) + 0.5f)) < 2.1f);
+        }
+    }
+}
+
+TEST_CASE("sites: a place on a map is dressed from the map as it stands, and a load dresses it the same") {
+    Sim sim(siteTestSettings(4242), siteTestDefs());
+    std::string error;
+    SITE_REQUIRE(sim.askSite(siteTestAsk("HiddenLab"), error));
+    const Site* site = siteTestFind(sim, "test.HiddenLab");
+    SITE_REQUIRE(site != nullptr);
+    const uint64_t hash = sim.stateHash();
+    const std::vector<SiteDressPiece> pieces = dressSite(sim, *site);
+    CHECK(pieces.size() > 300);
+    CHECK(sim.stateHash() == hash);  // only looks
+    for (const SiteDressPiece& p : pieces) {
+        const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
+        const Entity e = sim.map().buildingAt(c);
+        const Thing* thing = e != kNoEntity ? sim.things().registry().try_get<Thing>(e) : nullptr;
+        CHECK((thing == nullptr || sim.defs().get(thing->def).text("thingClass") != "Building_Door"));
+    }
+    SaveLoadResult loaded = loadSim(saveSim(sim), siteTestDefs());
+    SITE_REQUIRE(loaded.sim != nullptr);
+    const Site* kept = siteTestFind(*loaded.sim, "test.HiddenLab");
+    SITE_REQUIRE(kept != nullptr);
+    const std::vector<SiteDressPiece> again = dressSite(*loaded.sim, *kept);
+    SITE_REQUIRE(again.size() == pieces.size());
+    bool same = true;
+    for (size_t i = 0; i < again.size(); ++i) {
+        same = same && again[i].mesh == pieces[i].mesh && again[i].x == pieces[i].x && again[i].y == pieces[i].y && again[i].yaw == pieces[i].yaw;
+    }
+    CHECK(same);
 }

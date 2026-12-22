@@ -768,6 +768,10 @@ private:
             Rng own(splitMix64(seed_ ^ 0x776F726EULL ^ (static_cast<uint64_t>(idx(p.cell.x, p.cell.y)) << 20)));
             if (static_cast<double>(own.unit()) < share) {
                 p.def = kind_.textAt(list.c_str(), own.below(static_cast<uint32_t>(choices)));
+                const Def* made = defs_.find("Things", p.def);
+                if (made == nullptr || made->count("stuffCategories") == 0) {
+                    p.stuff.clear();  // the worn ones are made of what they are made of
+                }
             }
         }
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The wear every furniture and machine model shares (docs/design/prop-surfaces.md): two texture sheets packed from free
-(CC0) ambientCG scans, laid over each model's own textures by the materials of the GunArt commandlet (PropMaterials.cpp).
+(CC0) ambientCG scans, laid over each model's own textures by the materials of the GunArt commandlet (PropMaterials.h).
 
   python tools/prop_detail.py [<out folder>] [<folder the scans are kept in>]
 

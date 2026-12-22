@@ -76,8 +76,36 @@ Events reach the colony's sim whichever map it happens on, with `message` = key 
 `SiteItemTaken`, `SiteCleared`. The text of a clue also comes as a `Letter` with def `SiteRecord`.
 `Snapshot::sites` has them for the map screen.
 
+## Dressing
+
+What makes a place look left behind. Three parts, all of them in the game and not only in the preview pictures:
+
+- **Floors** of their own: `SX_OldTile` (hidden lab, medbays), `SX_OldConcrete` (bunker, power rooms, stores) and
+  `SX_OldDeck` (crashed ship). Scanned surfaces, no costs, so nobody can lay them.
+- **Worn machines**: a kind's `worn` map (`data/defs/SiteKinds`) names what may stand in for a building, `wornChance` how
+  often: `SX_RackOpen`, `SX_RackGutted` for a server rack, `SX_VatDry` for a growth vat, and `SX_PewOld`,
+  `SX_BedOld`, `SX_DresserOld`, `SX_EndTableOld` for the furniture (nobody can sleep or store anything in them). Same footprint, picked by a number
+  of each spot's own, so the rest of a plan does not change. A prop with `"late": true` is placed after everything else for
+  the same reason: use it to add furniture to a kind without redrawing every existing plan.
+- **Dirt and litter**: `Rules/SiteDressRules.json` says which piece lies where (along walls, in corners, on open floor in
+  patches, beside certain machines, down a wall). `colony::dressSite` works it out from the place's seed and the map as it
+  stands: never saved, nothing in the sim reads it, and a wall taken down changes only the cells beside it.
+  `USiteDressSubsystem` draws it within 60 m of the camera, one instanced mesh for each kind of piece.
+
+The pieces (`SX_*`) are made by `tools/site_pieces/` from CC0 scans: `atlas.py` makes the two shared sheets, `build.py` the
+flat marks and small solid pieces, `machines.py` the racks and the dry vat out of the game's own ServerRack and GrowthVat,
+`furniture.py` the old furniture: the game's models with their wood swapped for one shared weathered board.
+Order: `python3 tools/site_pieces/atlas.py <sheets> <scans>`, then
+`python3 tools/site_pieces/build.py -- <Rim3D_Codex> <out> <sheets>`. `SX_EdgeDirt_A`, `SX_Grit_A`, `SX_PewOld` and
+`SX_BedOld` carry the sheets for all the others, so they come first in `assets/codex_art.json`. In a model, back is to the north at yaw 0; Unreal adds 180.
+
+Cost, counted and not measured in Unreal: a place has 430 to 1,060 pieces of 23 to 32 kinds (one draw call a kind; 100,000 to 270,000
+triangles if all were in view),
+no shadows, no collision, litter gone at 25 m and marks at 45 m. The shared sheets take about 100 MB of
+video memory, once, for every place together.
+
 ## Not done yet
 
-- Unreal draws the buildings and items with the models they already have. There is no marker for a known site on the
+- The preview pictures' pipes, ceiling lamps, beams, wall scans and the ship's outer skin are not game pieces. There is no marker for a known site on the
   minimap or world map.
 - There is no way to claim a place: its shelves, beds and chairs stay nobody's until taken down.
