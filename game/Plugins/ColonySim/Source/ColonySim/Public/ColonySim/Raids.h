@@ -327,6 +327,8 @@ public:
     // raider rides off the map with it.
     void setMounts(std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts) { mounts_ = std::move(mounts); }
     void setLeaves(std::function<void(Entity)> leaves) { leaves_ = std::move(leaves); }
+    // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
+    void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
     void setTraitPoints(int points) { traitPoints_ = points; }
     // A bullet or blow hurt `victim` (CombatSystem's hurt hook): a routed raider caught by its attacker fights back.
@@ -507,6 +509,7 @@ private:
     std::function<bool(CellPos)> unsafe_;
     std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;
     std::function<void(Entity)> leaves_;
+    std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;
     std::vector<std::pair<Entity, Entity>> underFire_;  // (colonist, attacker) hurt this step; emptied by takeFire
