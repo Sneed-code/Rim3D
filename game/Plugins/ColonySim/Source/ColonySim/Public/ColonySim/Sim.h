@@ -758,8 +758,6 @@ public:
     const ErrandSystem& errands() const { return *errands_; }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
-    // What a tile is called: its settlement (the big city: Thalassa), else its biome.
-    std::string placeName(int tile) const;
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
