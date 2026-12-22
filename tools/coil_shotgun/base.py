@@ -23,9 +23,9 @@ def load(glb):
 def cut(glb, name='Base'):
     "keep only the wanted shells; vertex group = bone"
     import bmesh
-    o, l, keep, bone, co = load(glb)
+    old = set(bpy.data.objects); o, l, keep, bone, co = load(glb)
     for x in list(bpy.data.objects):
-        if x is not o and x.type != 'ARMATURE': bpy.data.objects.remove(x)
+        if x is not o and x not in old and x.type != 'ARMATURE': bpy.data.objects.remove(x)
     rig = o.parent; m = o.matrix_world.copy(); o.modifiers.clear(); o.parent = None; o.matrix_world = m
     if rig: bpy.data.objects.remove(rig)
     bm = bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table()

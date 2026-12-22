@@ -1,0 +1,951 @@
+{
+ "note": "Every recording and scan mixed into the coil shotgun. No game audio.",
+ "sounds": [
+  {
+   "file": "cues/Gun_Switch/0.wav",
+   "title": "kenney-rpg/Audio beltHandle/clothBelt",
+   "licence": "CC0",
+   "cues": [
+    "CellIn"
+   ],
+   "author": "Kenney RPG Audio",
+   "page": "https://kenney.nl/assets/rpg-audio"
+  },
+  {
+   "file": "cues/Gun_Switch/1.wav",
+   "title": "kenney-rpg/Audio beltHandle/clothBelt",
+   "licence": "CC0",
+   "cues": [
+    "CellOut"
+   ],
+   "author": "Kenney RPG Audio",
+   "page": "https://kenney.nl/assets/rpg-audio"
+  },
+  {
+   "file": "cues/Gun_Switch/2.wav",
+   "title": "kenney-rpg/Audio beltHandle/clothBelt",
+   "licence": "CC0",
+   "cues": [
+    "CellIn",
+    "CellOut"
+   ],
+   "author": "Kenney RPG Audio",
+   "page": "https://kenney.nl/assets/rpg-audio"
+  },
+  {
+   "file": "freesound/150837.mp3",
+   "title": "Bullet_Impact_1",
+   "author": "toxicwafflezz",
+   "licence": "CC-BY 3.0",
+   "page": "https://freesound.org/s/150837/",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "freesound/150838.mp3",
+   "title": "Bullet_Impact_2",
+   "author": "toxicwafflezz",
+   "licence": "CC-BY 3.0",
+   "page": "https://freesound.org/s/150838/",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "freesound/150839.mp3",
+   "title": "Bullet_Impact_3",
+   "author": "toxicwafflezz",
+   "licence": "CC-BY 3.0",
+   "page": "https://freesound.org/s/150839/",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "freesound/160421.mp3",
+   "title": "Electrical Shock (Zap).wav",
+   "author": "BigKahuna360",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/160421/",
+   "cues": [
+    "CellIn",
+    "Charge",
+    "Prime",
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "freesound/186937.mp3",
+   "title": "engine2_loop.wav",
+   "author": "ReadeOnly",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/186937/",
+   "cues": [
+    "Charge",
+    "HoldLoop",
+    "Overcharge",
+    "OverchargeLoop"
+   ]
+  },
+  {
+   "file": "freesound/210878.mp3",
+   "title": "highvoltagearc.wav",
+   "author": "Sclolex",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/210878/",
+   "cues": [
+    "Charge",
+    "Dry",
+    "HoldLoop",
+    "Overcharge",
+    "OverchargeLoop",
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "freesound/266106.mp3",
+   "title": "sparks.wav",
+   "author": "Marregheriti",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/266106/",
+   "cues": [
+    "Charge",
+    "Dry",
+    "HoldLoop",
+    "Overcharge",
+    "OverchargeLoop",
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "freesound/30932.mp3",
+   "title": "bullet ricochet.wav",
+   "author": "aust_paul",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/30932/",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "freesound/319223.mp3",
+   "title": "Single Rock Hitting wood 3.wav",
+   "author": "worthahep88",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/319223/",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "freesound/319228.mp3",
+   "title": "Single Rock hitting wood 2.wav",
+   "author": "worthahep88",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/319228/",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "freesound/362975.mp3",
+   "title": "Big Tesla coil sound cut.wav",
+   "author": "follytowers",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/362975/",
+   "cues": [
+    "Charge",
+    "Dry",
+    "HoldLoop",
+    "Overcharge",
+    "OverchargeLoop",
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "freesound/381617.mp3",
+   "title": "snd_ImpactSmallWood01.wav",
+   "author": "dorian.mastin",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/381617/",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "freesound/423106.mp3",
+   "title": "Guns & Explosions Album - Bullet Impact 21",
+   "author": "OGsoundFX",
+   "licence": "CC-BY 4.0",
+   "page": "https://freesound.org/s/423106/",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "freesound/423107.mp3",
+   "title": "Guns & Explosions Album - Bullet Impact 14",
+   "author": "OGsoundFX",
+   "licence": "CC-BY 4.0",
+   "page": "https://freesound.org/s/423107/",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "freesound/441373.mp3",
+   "title": "Heavy Artillery Shot",
+   "author": "LilMati",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/441373/",
+   "cues": [
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "freesound/450768.mp3",
+   "title": "plasmapistol_shot.wav",
+   "author": "Tycoh",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/450768/",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "freesound/621003.mp3",
+   "title": "Cannon explosion sound 4",
+   "author": "SamsterBirdies",
+   "licence": "CC0",
+   "page": "https://freesound.org/s/621003/",
+   "cues": [
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "freesound/79577.mp3",
+   "title": "Welding Torch.wav",
+   "author": "Razzvio",
+   "licence": "CC-BY 3.0",
+   "page": "https://freesound.org/s/79577/",
+   "cues": [
+    "CellOut",
+    "Overcharge",
+    "OverchargeLoop",
+    "Shot_Full",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_grass_000.ogg",
+   "title": "footstep_grass_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_grass_001.ogg",
+   "title": "footstep_grass_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_grass_002.ogg",
+   "title": "footstep_grass_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_grass_003.ogg",
+   "title": "footstep_grass_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_grass_004.ogg",
+   "title": "footstep_grass_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_snow_000.ogg",
+   "title": "footstep_snow_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/footstep_snow_002.ogg",
+   "title": "footstep_snow_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactGeneric_light_000.ogg",
+   "title": "impactGeneric_light_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactGeneric_light_002.ogg",
+   "title": "impactGeneric_light_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactGeneric_light_003.ogg",
+   "title": "impactGeneric_light_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_light_000.ogg",
+   "title": "impactMetal_light_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_light_001.ogg",
+   "title": "impactMetal_light_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_light_002.ogg",
+   "title": "impactMetal_light_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_light_003.ogg",
+   "title": "impactMetal_light_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_light_004.ogg",
+   "title": "impactMetal_light_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_medium_000.ogg",
+   "title": "impactMetal_medium_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "CellOut",
+    "Charge",
+    "PelletHits_Metal",
+    "Prime",
+    "Shot_Full",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_medium_001.ogg",
+   "title": "impactMetal_medium_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "Charge",
+    "PelletHits_Metal",
+    "Prime",
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_medium_002.ogg",
+   "title": "impactMetal_medium_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "Charge",
+    "Prime",
+    "Shot_Full",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_medium_003.ogg",
+   "title": "impactMetal_medium_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "CellOut",
+    "Charge",
+    "PelletHits_Metal",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMetal_medium_004.ogg",
+   "title": "impactMetal_medium_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "Charge",
+    "PelletHits_Metal",
+    "Prime",
+    "Shot_Full",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMining_000.ogg",
+   "title": "impactMining_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMining_001.ogg",
+   "title": "impactMining_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMining_002.ogg",
+   "title": "impactMining_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMining_003.ogg",
+   "title": "impactMining_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactMining_004.ogg",
+   "title": "impactMining_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_heavy_000.ogg",
+   "title": "impactPlate_heavy_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "Charge",
+    "Prime",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_heavy_001.ogg",
+   "title": "impactPlate_heavy_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "Charge",
+    "Shot_Full",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_heavy_002.ogg",
+   "title": "impactPlate_heavy_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "Charge",
+    "Prime",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_heavy_003.ogg",
+   "title": "impactPlate_heavy_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "Charge",
+    "Prime",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_heavy_004.ogg",
+   "title": "impactPlate_heavy_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "Charge",
+    "Prime",
+    "Shot_Full"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_light_000.ogg",
+   "title": "impactPlate_light_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "PelletHits_Metal",
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_light_001.ogg",
+   "title": "impactPlate_light_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_light_002.ogg",
+   "title": "impactPlate_light_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellIn",
+    "PelletHits_Metal",
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_light_003.ogg",
+   "title": "impactPlate_light_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal",
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactPlate_light_004.ogg",
+   "title": "impactPlate_light_004.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Stone"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactSoft_medium_000.ogg",
+   "title": "impactSoft_medium_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactSoft_medium_001.ogg",
+   "title": "impactSoft_medium_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactSoft_medium_002.ogg",
+   "title": "impactSoft_medium_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "CellOut",
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactSoft_medium_003.ogg",
+   "title": "impactSoft_medium_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Dirt"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactTin_medium_000.ogg",
+   "title": "impactTin_medium_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactTin_medium_001.ogg",
+   "title": "impactTin_medium_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactTin_medium_002.ogg",
+   "title": "impactTin_medium_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactTin_medium_003.ogg",
+   "title": "impactTin_medium_003.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "PelletHits_Metal"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactWood_medium_000.ogg",
+   "title": "impactWood_medium_000.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "Dry"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactWood_medium_001.ogg",
+   "title": "impactWood_medium_001.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "Dry"
+   ]
+  },
+  {
+   "file": "kenney-impact/Audio/impactWood_medium_002.ogg",
+   "title": "impactWood_medium_002.ogg",
+   "author": "Kenney Impact Sounds",
+   "licence": "CC0",
+   "page": "https://kenney.nl/assets/impact-sounds",
+   "cues": [
+    "Dry"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/CD/H_16P.wav",
+   "title": "H_16P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/CD/H_21P.wav",
+   "title": "H_21P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Model 12/K_17P.wav",
+   "title": "K_17P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "CellIn",
+    "CellOut",
+    "Charge",
+    "Dry",
+    "Prime",
+    "Shot_Full",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Model 12/K_22P.wav",
+   "title": "K_22P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "CellIn",
+    "CellOut",
+    "Charge",
+    "Prime",
+    "Shot_Full",
+    "Shot_Low",
+    "Vent"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Mosin Nagant/M_26P.wav",
+   "title": "M_26P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Mossberg/N_26P.wav",
+   "title": "N_26P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Mossberg/N_30P.wav",
+   "title": "N_30P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Nova/O_17P.wav",
+   "title": "O_17P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Nova/O_21P.wav",
+   "title": "O_21P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/SKS/U_19P.wav",
+   "title": "U_19P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Shot_Full",
+    "Shot_Low"
+   ]
+  },
+  {
+   "file": "oga-firearms/Prepared SFX Library/Tikka/W_24P.wav",
+   "title": "W_24P.wav",
+   "author": "The Free Firearm Sound Library",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "cues": [
+    "Charge",
+    "Dry",
+    "Vent"
+   ]
+  }
+ ],
+ "textures": [
+  {
+   "id": "Fabric061",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Fabric061"
+  },
+  {
+   "id": "Metal009",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Metal009"
+  },
+  {
+   "id": "Metal035",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Metal035"
+  },
+  {
+   "id": "Metal046A",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Metal046A"
+  },
+  {
+   "id": "PaintedMetal004",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/PaintedMetal004"
+  },
+  {
+   "id": "Plastic010",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Plastic010"
+  },
+  {
+   "id": "Rubber004",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Rubber004"
+  },
+  {
+   "id": "Scratches005",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/Scratches005"
+  },
+  {
+   "id": "SurfaceImperfections003",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/SurfaceImperfections003"
+  },
+  {
+   "id": "SurfaceImperfections013",
+   "author": "ambientCG",
+   "licence": "CC0",
+   "page": "https://ambientcg.com/a/SurfaceImperfections013"
+  }
+ ],
+ "geometry": "receiver, bolt, lower, grip, trigger and stock from Astra's Gun_ChainShotgun (our own); the rest modelled in shape.py"
+}
