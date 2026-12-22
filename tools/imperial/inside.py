@@ -1,9 +1,10 @@
-"""First pieces of the imperial ship's inside: hangar, one corridor, the bridge. Same kit, sheets and rules as the outside.
+"""The imperial ship's inside: hangar, one corridor, the bridge (the other rooms are in decks.py). Same kit, sheets and rules as the outside.
 
 Every room is its own set of pieces, so the game can load a section when somebody is near it. Metres, z = 0 the floor.
-    python3 tools/imperial/inside.py <sheets> <out.png> --room hangar|corridor|bridge [--w 1000] [--spp 12] [--view 2]
+    python3 tools/imperial/inside.py <sheets> <out.png> --room hangar|corridor|bridge|engine|quarters|mess|armoury [--w 1000] [--spp 12] [--view 2]
 """
 import argparse
+import glob
 import math
 import os
 import sys
@@ -15,93 +16,10 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furniture as fur  # noqa: E402
 import ornaments as orn  # noqa: E402
-from islib import R, S, T, Kit, basis  # noqa: E402
+import decks  # noqa: E402
+from islib import R, T, Kit, basis  # noqa: E402
+from roomkit import WARM, COOL, LAMPS, SCREEN, ceiling, crate, door, floor, lamp, wall  # noqa: E402
 from ship import under  # noqa: E402
-
-LAMPS = []                                                                              # (place, size x, size y, facing, watts, colour)
-WARM, COOL, SCREEN = (1.0, .80, .58), (.70, .85, 1.0), (.25, .75, 1.0)
-
-
-def lamp(k, p, sx, sy, face, watts, colour=WARM):
-    LAMPS.append((k.M @ Vector(p), sx, sy, (k.M.to_3x3() @ Vector(face)).normalized(), watts, colour))
-
-
-def wall(k, a, b, h, mat="IS_Grey", base=.9, z0=0.0, size=(1.3, 2.4), ribs=0.0):
-    """A lined wall from a to b (the room on the right hand), h tall: dark kick, bronze rail, plates, gold cornice."""
-    a, b = Vector((*a[:2], z0)), Vector((*b[:2], z0))
-    d = (b - a).normalized()
-    up = Vector((0, 0, 1))
-    n = d.cross(up)
-    L = (b - a).length
-    q = lambda x0, x1, y0, y1, o=0.0: [a + d * x0 + up * y0 + n * o, a + d * x1 + up * y0 + n * o, a + d * x1 + up * y1 + n * o, a + d * x0 + up * y1 + n * o]  # noqa: E731
-    under(k, q(0, L, 0, h))
-    k.plates(q(0, L, .12, base), "IS_Dark", (.9, 1.6), t=(.05, .09), detail=.3)
-    k.plates(q(0, L, base + .1, h - .3), mat, size, t=(.03, .06), detail=.15, mats=[("IS_White", .12)] if mat == "IS_Grey" else [("IS_Grey", .1)])
-    f = basis(a, n)
-    f = f if f.col[0].to_3d().dot(d) > 0 else f @ R(0, 0, 180)
-    with k.at(f):
-        k.box((L / 2, .06, .07), (L, .12, .14), "IS_Steel", .02)
-        k.box((L / 2, base + .05, .07), (L, .1, .13), "IS_Bronze", .025)
-        k.box((L / 2, h - .24, .09), (L, .1, .18), "IS_Gold", .03)
-        k.box((L / 2, h - .08, .12), (L, .16, .24), "IS_Dark", .03)
-        if ribs:
-            m = max(1, round(L / ribs))
-            for i in range(m + 1):
-                rib(k, min(L - .16, max(.16, L * i / m)), h)
-
-
-def rib(k, x, h, w=.3, out=.26):
-    """Upright pillar on a wall (x along, y up, z out): dark core, white face, gold cap and foot, slim lamp."""
-    k.box((x, h / 2, out / 2), (w, h, out), "IS_Dark", .04)
-    k.box((x, h / 2 + .05, out + .02), (w * .62, h - .9, .06), "IS_White", .02)
-    for y, s in ((.22, .44), (h - .24, .4)):
-        k.box((x, y, out / 2 + .03), (w + .1, s, out + .1), "IS_Gold" if y > 1 else "IS_Bronze", .04)
-    k.box((x, h * .56, out + .06), (.06, h * .3, .03), "IS_Lit", 0, .8)
-
-
-def door(k, w=1.7, h=2.35):
-    """Two sliding leaves in a gold frame, name board and lamp over it. Drawn in the wall's frame: x along, y up, z out."""
-    for s in (-1, 1):
-        k.box((s * w / 4, h / 2, .05), (w / 2 - .02, h, .1), "IS_Grey", .03)
-        k.box((s * w / 4, h * .7, .11), (w / 2 - .22, h * .42, .05), "IS_White", .025)
-        k.box((s * w / 4, h * .24, .11), (w / 2 - .22, h * .3, .05), "IS_Dark", .025)
-        k.box((s * .09, h * .47, .15), (.05, .42, .08), "IS_Bronze", .015)
-        k.box((s * (w / 2 + .11), h / 2, .15), (.22, h + .1, .34), "IS_Bronze", .04)
-        k.box((s * (w / 2 + .11), h / 2, .33), (.07, h, .03), "IS_Gold", .01)
-        k.box((s * (w / 2 + .3), h / 2, .1), (.18, h + .3, .22), "IS_Dark", .04)
-        with k.at(T(s * (w / 2 + .3), h * .58, .20)):
-            fur.display(k, .14, .22, "log", crop=(.2, .75))
-        for i in range(6):
-            k.cyl((s * (w / 2 + .11), .2 + i * (h - .4) / 5, .32), (s * (w / 2 + .11), .2 + i * (h - .4) / 5, .345), .028, "IS_Steel", 8, ch=.006)
-    k.box((0, h + .14, .17), (w + .66, .28, .38), "IS_Bronze", .05)
-    k.box((0, h + .14, .37), (w + .5, .08, .03), "IS_Gold", .01)
-    k.box((0, .04, .3), (w + .5, .05, .6), "IS_Deck", .01)
-    with k.at(T(0, h + .47, .08)):
-        orn.nameplate(k, w, .3, 1)
-    k.box((0, h - .02, .3), (w * .7, .05, .06), "IS_Lit", 0, .9)
-    lamp(k, (0, h - .08, .5), w * .7, .1, (0, -1, .3), 14)
-
-
-def crate(k, x, y, w=1.1, d=.8, h=.7, z=0.0, a=0.0, mat="IS_Dark"):
-    with k.at(T(x, y, z) @ R(0, 0, a)):
-        k.box((0, 0, h / 2), (w, d, h), mat, .04)
-        for s in (-1, 1):
-            k.box((s * w * .34, 0, h / 2), (.09, d + .05, h + .04), "IS_Steel", .02)
-            k.box((s * (w / 2 + .01), 0, h * .62), (.04, .3, .06), "IS_Bronze", .01)
-        k.box((0, -d / 2 - .012, h * .55), (w * .3, .02, h * .3), "IS_White", .004)
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                k.box((sx * (w / 2 - .06), sy * (d / 2 - .06), h), (.12, .12, .05), "IS_Bronze", .012)
-
-
-def floor(k, P, mat="IS_Floor", size=(1.1, 2.0), mats=None):
-    k.add([(x, y, -.03) for x, y in P], [tuple(range(len(P)))], "IS_Dark", .25)
-    k.plates([(x, y, -.03) for x, y in P], mat, size, t=(.025, .035), gap=.025, ch=.008, detail=0, spread=.12, mats=mats)
-
-
-def ceiling(k, P, z, mat="IS_Dark"):
-    k.add([(x, y, z + .12) for x, y in P][::-1], [tuple(range(len(P)))], "IS_Dark", .2)
-    k.plates([(x, y, z + .12) for x, y in P][::-1], mat, (1.2, 2.4), t=(.05, .1), detail=.2, mats=[("IS_Grey", .35)])
 
 
 # ---------------------------------------------------------------- rooms
@@ -487,8 +405,8 @@ def trial():
 
 
 TRIALS = {"trial": trial}
-ROOMS = {"corridor": corridor, "hangar": hangar, "bridge": bridge}
-VIEWS = {"trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62)],
+ROOMS = {"corridor": corridor, "hangar": hangar, "bridge": bridge, **decks.ROOMS}
+VIEWS = {**decks.VIEWS, "trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62)],
          "corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
          "hangar": [((9.6, -4.9, 1.7), (-7, 1.4, 2.6), 72), ((-9.4, 3.2, 4.8), (7, -1.2, 1.6), 70)],
          "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74), ((-1.75, 9.35, 1.68), (.12, 12.7, 1.42), 60)]}
@@ -501,6 +419,7 @@ def main():
     p.add_argument("out")
     p.add_argument("--room", required=True)
     p.add_argument("--view", type=int, default=1)
+    p.add_argument("--suits", default="")
     p.add_argument("--w", type=int, default=1000)
     p.add_argument("--spp", type=int, default=12)
     a = p.parse_args()
@@ -519,6 +438,21 @@ def main():
         scene.put(c.mesh(), T(), "cradle")
     scene.LIT.update({"IS_LitBig": ((1.0, .78, .5), 2.6), "IS_Lit": ((1.0, .62, .25), 4.0), "IS_Cyan": ((.25, .8, 1.0), 3.0)})
     scene.materials(a.tex)
+    if a.room == "armoury" and a.suits:                                                 # the guards' own suits (tools of branch v4wpke), only for the picture
+        for f_ in sorted(glob.glob(f"{a.suits}/Guard_*/*.glb")):
+            had = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=f_)
+            new = [o for o in bpy.data.objects if o not in had]
+            bpy.context.view_layer.update()
+            for o in new:
+                if o.type == "MESH":
+                    w_ = o.matrix_world.copy()
+                    for x, y, z in decks.SUITS:
+                        q_ = bpy.data.objects.new("suit", o.data)
+                        q_.matrix_world = T(x, y, z) @ w_
+                        sc.collection.objects.link(q_)
+            for o in new:
+                bpy.data.objects.remove(o)
     for q, sx, sy, d, w, c in LAMPS:
         ld = bpy.data.lights.new("l", "AREA")
         ld.shape, ld.size, ld.size_y, ld.energy, ld.color = "RECTANGLE", sx, sy, w, c

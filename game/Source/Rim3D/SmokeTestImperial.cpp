@@ -168,6 +168,10 @@ void USmokeTestSubsystem::BuildImperialPhases()
 		{TEXT("corridor"), {0.35, 0.7, 1.68}, {-0.1, 9.0, 1.45}, 68.0f, 12.0f},
 		{TEXT("hangar"), {9.6, -4.9, 1.7}, {-7.0, 1.4, 2.6}, 72.0f, 12.0f},
 		{TEXT("bridge"), {3.1, 3.4, 1.72}, {-1.2, 13.5, 1.45}, 74.0f, 12.0f},
+		{TEXT("engine"), {-5.6, 1.35, 5.1}, {0.9, 8.6, 2.7}, 78.0f, 12.0f},
+		{TEXT("quarters"), {0.55, 1.25, 1.68}, {-0.35, 8.0, 1.15}, 74.0f, 12.0f},
+		{TEXT("mess"), {3.0, 0.9, 1.68}, {-1.6, 7.6, 1.2}, 74.0f, 12.0f},
+		{TEXT("armoury"), {1.0, 0.75, 1.68}, {-0.6, 7.2, 1.25}, 74.0f, 12.0f},
 	};
 	for (const FImperialSmokeView& View : Rooms)
 	{

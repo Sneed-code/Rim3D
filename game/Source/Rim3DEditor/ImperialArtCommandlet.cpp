@@ -701,6 +701,7 @@ namespace
 			{TEXT("IS_Red"), FLinearColor(1.0f, 0.10f, 0.02f), 3.0f, 0.0f},
 			{TEXT("IS_Hot"), FLinearColor(1.0f, 0.22f, 0.04f), 1.6f, 0.0f},
 			{TEXT("IS_Jet"), FLinearColor(0.42f, 0.80f, 1.0f), 8.0f, 0.0f},
+			{TEXT("IS_Plasma"), FLinearColor(0.02f, 0.17f, 1.0f), 1.2f, 0.0f},
 			{TEXT("IS_JetRim"), FLinearColor(0.30f, 0.65f, 1.0f), 1.6f, 0.0f},
 			{TEXT("IS_Screen"), FLinearColor(0.16f, 0.55f, 0.80f), 0.5f, 2.0f},
 			{TEXT("IS_Display"), FLinearColor(1.0f, 1.0f, 1.0f), 0.5f, 3.0f},

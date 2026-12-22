@@ -15,10 +15,10 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ship  # noqa: E402
-from islib import R, S, T, Kit  # noqa: E402
+from islib import R, T  # noqa: E402
 
 LIT = {"IS_Lit": ((1.0, .50, .15), 3.0), "IS_LitBig": ((1.0, .42, .10), 1.5), "IS_Cyan": ((.25, .8, 1.0), 5.0), "IS_Red": ((1.0, .10, .02), 9.0),
-       "IS_Hot": ((1.0, .22, .04), 5.0), "IS_Jet": ((.42, .8, 1.0), 60.0), "IS_JetRim": ((.3, .65, 1.0), 5.0), "IS_Screen": ((.25, .75, 1.0), 2.0)}
+       "IS_Hot": ((1.0, .22, .04), 5.0), "IS_Jet": ((.42, .8, 1.0), 60.0), "IS_Plasma": ((.02, .17, 1.0), 3.4), "IS_JetRim": ((.3, .65, 1.0), 5.0), "IS_Screen": ((.25, .75, 1.0), 2.0)}
 
 
 def materials(tex):

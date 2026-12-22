@@ -43,7 +43,12 @@ Rooms are separate pieces so that the game loads only the one you are near.
   arms, and behind the head the mind link, an open ring with probes (sneed 2026-12-22: no goofy throne, no crowns).
   About 0.6 million triangles, a Nanite mesh.
 - Furniture is in `tools/imperial/furniture.py`; what the screens show is one sheet by `make_screens.py`.
-More rooms in the same style come next.
+- **Engine room** 17 x 15 x 7.6 m: burning gas in four magnet rings, feeds to the four engines, gallery and stairs, racks and desks.
+- **Crew quarters** 7 x 11 x 3.1 m: eight double berths with curtains and screens, lockers, table, wash place.
+- **Mess** 9.6 x 11 x 3.3 m: three long tables, nutrient paste machines, serving counter, open side to the sky, the star.
+- **Armoury** 7.4 x 10 x 3.3 m: six gun racks, mending bench, cage with five stands (`SUITS` in `decks.py`) for the guards' own suits,
+  which are not part of the room's model.
+- These four are in `decks.py`, 70 to 190 thousand triangles each; walls, floors and doors of all rooms are in `roomkit.py`.
 
 ## Still open
 What the ship does in the game besides floating and shooting is sneed's to decide.
