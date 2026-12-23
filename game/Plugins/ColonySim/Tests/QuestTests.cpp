@@ -1,6 +1,7 @@
 // Quests (task Q1, docs/design/quests.md).
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -160,6 +161,14 @@ TEST_CASE("quests: a wanderer who is accepted joins the colony") {
     CHECK(sim->quests().find(id)->state == QuestState::Completed);
     CHECK(questColonists(*sim) == before + 1);
     CHECK(sim->quests().find(id)->people.size() == 1);
+    // And comes dressed.
+    const entt::registry& reg = sim->things().registry();
+    const Entity joined = sim->quests().find(id)->people.front();
+    const Colonist* who = reg.try_get<Colonist>(joined);
+    QUEST_REQUIRE(who != nullptr);
+    const bool nudist = std::any_of(who->traits.begin(), who->traits.end(), [](const TraitRecord& t) { return t.def == "Nudist"; });
+    const Gear* gear = reg.try_get<Gear>(joined);
+    CHECK((nudist || (gear != nullptr && gear->apparel.size() >= 2)));
 }
 
 TEST_CASE("quests: a supply cache is delivered at once") {

@@ -127,7 +127,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
             const CellPos c{x, y, 0};
             const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
             const Terrain t = map.terrain(c);
-            mapGround_[i] = map.groundHeight(c) + (t == Terrain::Rock ? kOuterRockTopM : 0.0f);
+            mapGround_[i] = map.groundHeight(c) + (t == Terrain::Rock ? map.rockHeight(c) : 0.0f);
             const float surface = map.waterSurface(c);
             const bool wet = t == Terrain::Water || t == Terrain::ShallowWater;
             mapWater_[i] = wet ? surface : kOuterNaN;
@@ -176,7 +176,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
             const int gy = side == 2 ? h : side == 0 ? 0 : u;
             float exact = map.groundHeight(std::clamp(gx, 0, w - 1), std::clamp(gy, 0, h - 1));
             if (mapKind_[ei] == 2) {
-                exact += kOuterRockTopM;
+                exact += map.rockHeight(CellPos{cx, cy, 0});
             }
             s.exactGround[static_cast<size_t>(u)] = exact;
             s.exactWater[static_cast<size_t>(u)] = mapWater_[ei];
@@ -481,6 +481,19 @@ OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
     const double cluster = outerSmooth(0.42, 0.72, outerFbm(seed_ + 23, x / 11000.0, y / 11000.0, 3));
     const double land = elevation > 0.0f ? 1.0 : outerSmooth(-60.0, 0.0, elevation);
     double hill = amp * (cluster * ridge * 1.1 + 0.18 * ridge + 0.35 * rolling) * land;
+    // Distant ranges: long ridged mountains in some directions, crests about a kilometre up.
+    // The noise is read only where a range can be: the near land, where most samples are, skips it (range stays 0).
+    const double rangeIn = outerSmooth(settings_.distantRangeFromM, settings_.distantRangeFullM, outside);
+    double rangeRidge = 0.0;
+    double range = 0.0;
+    if (rangeIn > 0.0 && land > 0.0 && settings_.distantRangeM > 0.0f) {
+        const double rangeCluster = outerSmooth(0.42, 0.62, outerFbm(seed_ + 27, x / 30000.0, y / 30000.0, 3));
+        if (rangeCluster > 0.0) {
+            rangeRidge = outerRidged(seed_ + 26, x / 9000.0, y / 9000.0, 5);
+            range = settings_.distantRangeM * relief * rangeIn * rangeCluster * land;
+        }
+    }
+    hill += range * rangeRidge;
     // Small rolls like the map's plain, growing in from the edge.
     hill += (outerFbm(seed_ + 24, x / 160.0, y / 160.0, 3) - 0.5) * 3.0 * outerSmooth(0.0, 120.0, outside);
     f.ground = static_cast<float>(base + hill);
@@ -491,7 +504,8 @@ OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
     const double temp = temperature - 0.0065 * (heightAboveSea - elevation);
     f.snow = static_cast<float>(outerSmooth(-1.0, -7.0, temp));
     const double peak = cluster * ridge;
-    f.rock = static_cast<float>(std::max(outerSmooth(0.45, 0.8, peak) * std::min(1.0, amp / 250.0), outerSmooth(2500.0, 3500.0, heightAboveSea)));
+    f.rock = static_cast<float>(std::max({outerSmooth(0.45, 0.8, peak) * std::min(1.0, amp / 250.0), outerSmooth(2500.0, 3500.0, heightAboveSea),
+                                          outerSmooth(0.35, 0.7, rangeRidge) * std::min(1.0, range / 400.0)}));
     f.sand = static_cast<float>(std::max(outerSmooth(3.5, 0.5, above), outerSmooth(450.0, 150.0, rain)));
     f.fertility = static_cast<float>(std::clamp(rain / 1600.0, 0.5, 1.4));
     // Woods: the edge's own, more or less with the rain, none on rock, snow, sand, water or above the tree line.
@@ -512,7 +526,7 @@ bool OuterLand::regionAt(double x, double y, double outside, Far& out, double& s
     // 4 m block, eased in over a metre of hill), its lakes at the water table, beaches round them.
     const MapGenLand g = region_.at(x, y);
     out = Far{};
-    out.ground = g.ground + kOuterRockTopM * g.rock;
+    out.ground = g.ground + std::max(kOuterRockTopM * g.rock, g.mountainM);
     out.rock = g.rock;
     const float above = g.ground - g.waterTable;
     out.sand = static_cast<float>(outerSmooth(1.6, 0.6, above));

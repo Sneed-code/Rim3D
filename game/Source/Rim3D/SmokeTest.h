@@ -163,11 +163,30 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();
 	void WriteResultsAndQuit();
 	void Fail(const FString& Message);
+
+	/** Smoke switches (docs/setup/smoke-switches.md): on/off switches for the slow-frame allowances and the battle fps
+	 *  compare, read once per run from %LOCALAPPDATA%\\Rim3D\\SmokeSwitches.json (every copy on the PC shares it). A
+	 *  switch that is missing, or a missing file, is on; false turns that fix off and brings back the old strict check. */
+	void LoadSmokeSwitches();
+	bool SmokeSwitch(const TCHAR* Key) const;
+	/** The longer of this frame and the one before (s): a sim hit or a pose change seen this frame may have come from
+	 *  either, so the slow-frame allowances use the longer. */
+	float RecentFrameSeconds() const { return FMath::Max(LastFrameSeconds, PrevFrameSeconds); }
+	/** How busy the PC was in this phase so far: its mean frame length (the longest frame left out, a build's own hitch)
+	 *  over ReferenceMs, at least 1. Timing checks of our own code (a chunk build, the horizon's first build) scale their
+	 *  limits by it, so a PC running other work at a third of the frame rate gets three times the time. */
+	float PhaseBusyFactor(float ReferenceMs) const;
+	/** The battle smoke's frame rate against main's (SmokeTestBattle.cpp, switch battleFpsCompare): REPORT ONLY, never
+	 *  fails. Every run is written to %LOCALAPPDATA%\\Rim3D\\SmokeFps\\battle.jsonl; a run from a PR's copy on a PC with no
+	 *  builds, Blender or second Unreal running is compared with the newest such run of main, and a drop of over 10% is
+	 *  written into the notes and the log as an FPS WARNING. */
+	void BattleFpsCompare(double AvgFps);
 
 	void ViewFrom(const FVector& Location, const FRotator& Rotation);
 	void ClearSpawned();
@@ -190,6 +209,12 @@ private:
 	double StartSeconds = 0.0;
 	double TimeoutSeconds = 300.0;
 	bool bFinished = false;
+	TMap<FString, bool> SmokeSwitches;
+	float LastFrameSeconds = 0.0f;
+	float PrevFrameSeconds = 0.0f;
+	double PhaseFrameSum = 0.0;
+	float PhaseFrameMax = 0.0f;
+	int32 PhaseFrameCount = 0;
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camera;

@@ -38,7 +38,8 @@ open plain**, and the hills sit together in **a few big hill areas** instead of 
   more over the plain, always ground 14 m over it) is **bare rock** (a mountain with its own thick roof,
   mined for stone and ore; ore lumps follow the rock, as in RimWorld, so there is less than on the old
   maps, which were 15 to 30% rock).
-  No sheer cliffs: under 1% of the walkable ground is steeper than 0.6 (31 degrees), the steepest about 1.2
+  Mountain ranges, their cliffs and waterfalls come on top of this (docs/design/mountains.md, sneed 2026-12-16).
+  The hills themselves have no sheer cliffs: under 1% of the walkable ground is steeper than 0.6 (31 degrees), the steepest about 1.2
   (a short lake or hill side); the old maps had walkable drops of 10 m in a metre.
 - **Lakes**: about 2.5% of the map (times the biome's river, at most 1), a few round lakes sunk into
   the plain away from the hills, with sand up to 1.2 m over the water, shallows, then deep water.

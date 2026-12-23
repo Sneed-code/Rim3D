@@ -323,7 +323,7 @@ float ParkourSystem::topSurface(CellPos c) const {
     const CellPos below{c.x, c.y, c.level - 1};
     const float base = map_.groundHeight(below);
     if (below.level == 0 && map_.terrain(below) == Terrain::Rock) {
-        return base + rules_.rockTopM;
+        return base + std::max(rules_.rockTopM, map_.rockHeight(below));  // a mountain's rock stands taller
     }
     const Entity building = map_.buildingAt(below);
     if (building != kNoEntity && !parkourClimbBuilding(things_, building) &&
@@ -333,7 +333,7 @@ float ParkourSystem::topSurface(CellPos c) const {
     }
     const Roof roof = map_.roof(below);
     if (roof == Roof::Thick && below.level == 0) {
-        return base + rules_.rockTopM;
+        return base + std::max(rules_.rockTopM, map_.rockHeight(below));  // a mountain's rock stands taller
     }
     if (roof == Roof::Thin) {
         return base + Map::kLevelHeightM;
@@ -710,10 +710,24 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
     (void)level;
     const float mps = std::min(speed * kParkourStepsPerSecond, rules_.dropMaxSpeed);
     // Where it comes down: the run carries it on while it falls (at least clear of the edge).
-    float carry = rules_.dropMinCarryM;
+    float least = rules_.dropMinCarryM;
     int landLevel = 0;
     float landZ = 0.0f;
     bool floor = true;
+    if (!surfaceBelow(x + ux * least, y + uy * least, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
+        // Still over the top it runs off: a long step (a slow frame's half metre from the middle of a wall's top) crosses
+        // the edge from further back than the shortest carry. Without this the drop was refused and the body stood stuck
+        // on the wall while the player's own ran on ahead (parkour smoke, 2026-12-19: a metre, then snapped back).
+        float out = 2.0f;
+        if (std::fabs(ux) > 1.0e-6f) {
+            out = std::min(out, ((ux > 0.0f ? std::floor(x) + 1.0f : std::floor(x)) - x) / ux);
+        }
+        if (std::fabs(uy) > 1.0e-6f) {
+            out = std::min(out, ((uy > 0.0f ? std::floor(y) + 1.0f : std::floor(y)) - y) / uy);
+        }
+        least += std::max(0.0f, out);
+    }
+    float carry = least;
     bool found = false;
     for (int round = 0; round < 3; ++round) {
         if (!surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
@@ -721,7 +735,7 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
         }
         found = true;
         const float fallSeconds = std::sqrt(2.0f * std::max(0.0f, z - landZ) / rules_.gravity);
-        const float want = std::max(rules_.dropMinCarryM, mps * fallSeconds);
+        const float want = std::max(least, mps * fallSeconds);
         if (std::fabs(want - carry) < 0.05f) {
             break;
         }
@@ -731,7 +745,7 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
     while (!found || !surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
         found = false;
         carry -= 0.2f;
-        if (carry < rules_.dropMinCarryM - 0.01f) {
+        if (carry < least - 0.01f) {
             return false;
         }
         found = surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor);

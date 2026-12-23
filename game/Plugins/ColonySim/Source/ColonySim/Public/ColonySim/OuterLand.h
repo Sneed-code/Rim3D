@@ -36,6 +36,12 @@ struct OuterLandSettings {
     double coverBlendM = 140.0;
     // Height of the world's elevation differences (1 real).
     double reliefScale = 1.0;
+    // Distant mountain ranges on the horizon (sneed 2026-12-16, docs/design/mountains.md): ridges up to about this
+    // high (their crests reach about 1 km) on every kind of land, growing in from distantRangeFromM to
+    // distantRangeFullM past the edge, so the country round the map stays the map's own.
+    double distantRangeM = 1400.0;
+    double distantRangeFromM = 5000.0;
+    double distantRangeFullM = 14000.0;
     // Hills are this much lower at the edge and reach full height this far out, so the land next to the map stays
     // as flat as the map's own plain (docs/design/mapgen.md "Flat ground").
     double nearHillShare = 0.12;
