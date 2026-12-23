@@ -335,8 +335,9 @@ TEST_CASE("Nests: the order goes to those the player drafted, saves, and can be 
 TEST_CASE("Nests: people sent at a guarded mound fight the insects that come for them") {
     auto sim = nestSim();
     const Entity hive = sim->monsters().spawnHive(CellPos{60, 60, 0});
+    std::vector<Entity> insects;
     for (int i = 0; i < 3; ++i) {
-        sim->things().spawn("Megascarab", CellPos{58 + i, 57, 0});
+        insects.push_back(sim->things().spawn("Megascarab", CellPos{58 + i, 57, 0}));
     }
     for (int i = 0; i < 5; ++i) {
         nestColonist(*sim, CellPos{85 + i, 60, 0}, "Gun_AssaultRifle");
@@ -344,15 +345,17 @@ TEST_CASE("Nests: people sent at a guarded mound fight the insects that come for
     sim->step();
     std::string why;
     CHECK(sim->nests().order(hive, true, why));
-    int dead = 0;
     int destroyed = 0;
     for (int i = 0; i < 4000 && destroyed == 0; ++i) {
         sim->step();
         destroyed += nestNews(*sim, "destroyed");
-        for (const Event& e : sim->events()) {
-            dead += e.type == EventType::PawnDied ? 1 : 0;
-        }
     }
     CHECK(destroyed == 1);
-    CHECK(dead >= 2);
+    // Beaten is dead or lying wounded: which of the two is down to luck.
+    int beaten = 0;
+    for (const Entity insect : insects) {
+        const Health* health = sim->things().registry().try_get<Health>(insect);
+        beaten += health == nullptr || health->downed ? 1 : 0;
+    }
+    CHECK(beaten >= 2);
 }
