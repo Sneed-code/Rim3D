@@ -27,6 +27,7 @@ struct COLONY_API SkyDressRules {
         std::string species, age;  // PlantModels.json
         int models = 1;
         float weight = 1.0f;
+        float tallM = 1.0f;  // climbers: how much wall they need behind them
     };
     enum Group { Giant, Canopy, Mid, Small, Floor, Ledge, Wall, Brim, Hang, Drape, kGroups };
     bool on = false;

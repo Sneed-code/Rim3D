@@ -113,12 +113,28 @@ namespace
 		const auto Pulled = [&](int32 I) { return FMath::Clamp(FMath::Lerp(1.0f, In.Rules.color[static_cast<size_t>(I)] / 0.2f, In.Rules.pull), 0.3f, 2.0f); };
 		const FLinearColor RockTint(Pulled(0), Pulled(1), Pulled(2));
 		const FLinearColor SoilTint(0.72f, 0.86f, 0.6f);
+		// A giant is too far off for its scan to be seen: great streaks instead, dark water stains down the faces, pale new
+		// breaks, green where it stays damp. The near ones have the kit's scans.
+		const bool bGiant = In.Sky.rock(Id).kind == colony::SkyRockKind::Distant;
+		const auto Streak = [](const FVector& P, double WideM, double HighM, double Shift, float From, float To)
+		{
+			const FVector At(P.X * 0.01 / WideM + Shift, P.Y * 0.01 / WideM, P.Z * 0.01 / HighM);
+			const float N = 0.5f + 0.5f * (FMath::PerlinNoise3D(At) + 0.5f * FMath::PerlinNoise3D(At * 2.1) + 0.25f * FMath::PerlinNoise3D(At * 4.3));
+			return FMath::SmoothStep(From, To, N);
+		};
 		for (int32 I = 0; I < Num; ++I)
 		{
 			const FVector P = SkyCm(Mesh.position[static_cast<size_t>(I)]);
 			const FVector N = SkyDir(Mesh.normal[static_cast<size_t>(I)]);
 			const float Soil = FMath::SmoothStep(0.5f, 0.72f, static_cast<float>(N.Z));
-			const FLinearColor Tint = FMath::Lerp(RockTint, SoilTint, Soil) * 0.5f;
+			FLinearColor Face = RockTint;
+			if (bGiant)
+			{
+				Face *= FMath::Lerp(1.0f, 0.42f, Streak(P, 16.0, 120.0, 0.0, 0.5f, 0.72f));
+				Face = FMath::Lerp(Face, RockTint * 1.35f, 0.6f * Streak(P, 26.0, 60.0, 9.0, 0.58f, 0.75f));
+				Face = FMath::Lerp(Face, FLinearColor(0.3f, 0.46f, 0.13f), 0.75f * Streak(P, 22.0, 85.0, 4.0, 0.5f, 0.66f));
+			}
+			const FLinearColor Tint = FMath::Lerp(Face, SoilTint, Soil) * 0.5f;
 			FColor Color = FLinearColor(Tint.R, Tint.G, Tint.B, 0.0f).ToFColor(false);
 			Color.A = 0;
 			Out.Positions.Add(P);

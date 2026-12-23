@@ -161,7 +161,7 @@ void UWaterfallSubsystem::RebuildAll()
 		Fall.path = Water.path;
 		FWaterfallShape Shape;
 		Shape.bToMist = true;
-		Shape.StreamWidthM = Water.widthM * 1.1;
+		Shape.StreamWidthM = Water.widthM * 1.7;  // its edges run into the banks
 		// Fast enough to be past whatever stands out under the lip a third of the way down.
 		Shape.LipSpeed = FMath::Max(1.6, 1.25 * Water.outM / FMath::Sqrt(2.0 * FMath::Max(4.0, Water.dropM * 0.35) / WaterfallGravity));
 		BuildFall(Fall, Stats.Falls + Stats.SkyFalls, Shape, WaterMat, SheetMat, MistMat);
@@ -183,11 +183,24 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 	// Heard where it pours: at the foot, or at the lip of one that never lands.
 	Feet.Add(Shape.bToMist ? Lip : Foot);
 
+	// Where the bed turns steep for good the stream is white water: from there on it is drawn as the sheet's upper end.
+	int32 Rapids = FMath::Max(0, static_cast<int32>(Fall.path.size()) - 1);
+	while (Shape.bToMist && Rapids > 0)
+	{
+		const auto& Upper = Fall.path[static_cast<size_t>(Rapids - 1)];
+		const auto& Lower = Fall.path[static_cast<size_t>(Rapids)];
+		if (Upper[2] - Lower[2] <= 0.3f * FMath::Sqrt(FMath::Square(Upper[0] - Lower[0]) + FMath::Square(Upper[1] - Lower[1])))
+		{
+			break;
+		}
+		--Rapids;
+	}
+
 	// The stream over the rock: a ribbon along the path, a little over the rock, flowing down it.
-	if (WaterMat && Fall.path.size() >= 2)
+	if (WaterMat && Rapids >= 1)
 	{
 		FFallMesh Stream;
-		const int32 Points = static_cast<int32>(Fall.path.size());
+		const int32 Points = Rapids + 1;
 		for (int32 P = 0; P < Points; ++P)
 		{
 			const auto& A = Fall.path[static_cast<size_t>(FMath::Max(0, P - 1))];
@@ -222,6 +235,28 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 			const double Lift = Layer == 0 ? 0.0 : 0.08;
 			const uint8 Density = Layer == 0 ? 255 : 120;
 			double Along = 0.0;
+			int32 BedRows = 0;
+			for (int32 P = Rapids; P + 1 < static_cast<int32>(Fall.path.size()); ++P)
+			{
+				const auto& Here = Fall.path[static_cast<size_t>(P)];
+				const auto& Next = Fall.path[static_cast<size_t>(P + 1)];
+				const FVector From(Here[0], Here[1], Here[2]);
+				const FVector Step = FVector(Next[0], Next[1], Next[2]) - From;
+				const FVector Level = FVector(Step.X, Step.Y, 0.0).GetSafeNormal(UE_SMALL_NUMBER, Out);
+				const FVector Side(-Level.Y, Level.X, 0.0);
+				FVector Normal = FVector::CrossProduct(Side, Step.GetSafeNormal()).GetSafeNormal();
+				Normal = Normal.Z < 0.0 ? -Normal : Normal;
+				for (int32 C = 0; C <= WaterfallColumns; ++C)
+				{
+					const double U = static_cast<double>(C) / WaterfallColumns;
+					const double Edge = FMath::Clamp(FMath::Min(U, 1.0 - U) / 0.18, 0.0, 1.0);
+					const FVector Pos = From + Side * ((U - 0.5) * Fall.widthM * Spread) + Normal * (0.14 + Lift);
+					Sheet.Add(Pos * 100.0, Normal, FVector2D((U - 0.5) * Fall.widthM * Spread, Along), FVector2D(3.0, static_cast<double>(Layer)), FVector2D(0.0, Drop),
+						FColor(255, 255, 255, static_cast<uint8>(FMath::RoundToInt(Density * Edge))));
+				}
+				Along += Step.Size();
+				++BedRows;
+			}
 			FVector Prev = Lip;
 			for (int32 R = 0; R <= WaterfallRows; ++R)
 			{
@@ -251,7 +286,7 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 						FVector2D(Speed, static_cast<double>(Layer)), FVector2D(S, Drop), FColor(255, 255, 255, A));
 				}
 			}
-			Sheet.Grid(First, WaterfallRows, WaterfallColumns);
+			Sheet.Grid(First, BedRows + WaterfallRows, WaterfallColumns);
 		}
 		Sheet.Upload(NewMesh(FString::Printf(TEXT("WaterfallSheet%d"), Index)), SheetMat);
 		Stats.Sheets += 1;

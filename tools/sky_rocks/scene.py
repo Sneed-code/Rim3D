@@ -13,8 +13,10 @@ import importlib.util
 import json
 import math
 import os
+import struct
 import random
 import sys
+import tempfile
 
 import bpy
 import mathutils
@@ -37,6 +39,7 @@ def load(name, path):
     return module
 
 
+LAND, SUN = [], []
 DUMP, OUT, ASSETS, LIB = ARGV[0], ARGV[1], arg("--assets"), arg("--lib")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plants"))
 import render as plants  # noqa: E402
@@ -56,8 +59,10 @@ def scene():
     s.render.engine = "CYCLES"
     c = s.cycles
     c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", int(arg("--samples", 32)), True, 0.05
+    if arg("--textures"):  # an all-round picture sees everything at once: smaller scans keep it inside 15 GB
+        s.render.use_simplify, c.texture_limit_render = True, arg("--textures")
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 4, 2, 1, 2, 12
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 4, 2, 1, 2, 64
     c.caustics_reflective = c.caustics_refractive = False
     w, h = (int(v) for v in arg("--size", "1280x800").split("x"))
     s.render.resolution_x, s.render.resolution_y = w, h
@@ -66,6 +71,7 @@ def scene():
     s.view_layers[0].use_pass_z = True
     el, az = (math.radians(float(v)) for v in arg("--sun", "38,215").split(","))
     toward = Vector((math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el)))  # Blender's world
+    SUN[:] = [toward.x, -toward.y, toward.z]  # in the map's axes, for haze.py
     light = bpy.data.lights.new("Sun", "SUN")
     light.energy, light.angle, light.color = 4.2, 0.01, (1.0, 0.93, 0.82)
     o = bpy.data.objects.new("Sun", light)
@@ -111,7 +117,7 @@ def rock_mesh(r):
     return me
 
 
-def rock_material():
+def rock_material(far=False):
     """The rock itself: a tiling cliff scan on all sides, soil, litter and moss where it lies flat."""
     n = Nodes("sky_rock")
     pos = n.new("ShaderNodeNewGeometry").outputs["Position"]
@@ -128,6 +134,16 @@ def rock_material():
 
     rock = layer("xccibbi", 4.6)
     col, rough = C["rock_finish"](n, rock[0], rock[1], NO_TIDE, "sky", C["average"]("xccibbi"))
+    if far:  # a giant's great streaks: water stains down the faces, pale new breaks, green where it stays damp
+        def streak(wide, high, shift):
+            vec = n.new("ShaderNodeMapping")
+            vec.inputs["Scale"].default_value = (1 / wide, 1 / wide, 1 / high)
+            vec.inputs["Location"].default_value = (shift, 0, 0)
+            n.link(pos, vec.inputs["Vector"])
+            return n.noise(1.0, 7, vec.outputs["Vector"])
+        col = n.mix(n.ramp(streak(16.0, 120.0, 0.0), 0.5, 0.68, 0.0, 0.62), col, (0.045, 0.043, 0.038))
+        col = n.mix(n.ramp(streak(26.0, 60.0, 9.0), 0.58, 0.72, 0.0, 0.5), col, (0.42, 0.36, 0.28))
+        col = n.mix(n.ramp(streak(22.0, 85.0, 4.0), 0.5, 0.62, 0.0, 0.75), col, (0.045, 0.075, 0.018))
     jungle, leaf = layer("wdjkeed", 2.2), layer("vktfeilaw", 2.0)
     pick = n.ramp(n.noise(0.35, 5), 0.42, 0.58)
     soil = [n.mix(pick, jungle[k], leaf[k]) for k in range(3)]
@@ -143,7 +159,13 @@ def rock_material():
     return n.mat
 
 
+LATER = []
+
+
 def link(me, matrix, name="p"):
+    if name in ("plant", "canopy", "lawn", "scan"):  # by the ten thousand: after every mesh is read, as Blender slows with each
+        LATER.append((me, matrix))
+        return None
     o = bpy.data.objects.new(name, me)
     o.matrix_world = matrix
     bpy.context.scene.collection.objects.link(o)
@@ -168,6 +190,22 @@ def dress_plant(me, names):
             me.materials[k] = plants.material(f"{kind}:{tex}" + (f":{tint}" if tint else ""), f"{LIB}/textures")
 
 
+def slots(key, names):
+    """A plant mesh's materials in the order of its own file: the far ones leave some out."""
+    path = f"{LIB}/meshes/{key}.glb"
+    if not os.path.exists(path):
+        return names
+    with open(path, "rb") as f:
+        n = struct.unpack("<5I", f.read(20))[3]
+        g = json.loads(f.read(n))
+    seen = []
+    for part in g["meshes"][0]["primitives"]:
+        name = g["materials"][part["material"]]["name"]
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
 def plant_mesh(species, age, model, lod, models):
     entry = models[species]["ages"][age][model]["mesh"]
     key = f"{entry}_LOD{lod}"
@@ -178,7 +216,7 @@ def plant_mesh(species, age, model, lod, models):
         with bpy.data.libraries.load(kept) as (_, dst):
             dst.meshes = [key]
         me = dst.meshes[0]
-        dress_plant(me, models[species]["ages"][age][model]["materials"])
+        dress_plant(me, slots(key, models[species]["ages"][age][model]["materials"]))
         MESHES[key] = me
         return me
     path = f"{LIB}/meshes/{key}.glb"
@@ -201,7 +239,7 @@ def plant_mesh(species, age, model, lod, models):
         me.materials[k] = None
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     bpy.data.libraries.write(kept, {me})
-    dress_plant(me, models[species]["ages"][age][model]["materials"])
+    dress_plant(me, slots(key, models[species]["ages"][age][model]["materials"]))
     MESHES[key] = me
     return me
 
@@ -270,6 +308,17 @@ def root_material():
     return n.mat
 
 
+def rapids(path):
+    """Where a stream's bed turns steep for good: from there it is white water."""
+    k = len(path) - 1
+    while k > 0 and path[k - 1][2] - path[k][2] > 0.3 * math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]):
+        k -= 1
+    return k
+
+
+FLOW = []  # how far the water has run, in metres: a film moves it on
+
+
 def falls(j):
     """The falling water: one sheet that breaks into strands and spray as it drops, two layers of it, and its stream."""
     for index, f in enumerate(j["falls"]):
@@ -277,6 +326,19 @@ def falls(j):
         for layer, spread in enumerate((1.0, 1.45, 1.9)):
             rows, cols = 90, 16
             co, at = [], []
+            # First down the steep end of its bed, over the brow, then free.
+            bed, down = f["path"][rapids(f["path"]):], 0.0
+            for k in range(len(bed) - 1):
+                (ax, ay, az), (bx, by, bz) = bed[k], bed[k + 1]
+                along = math.hypot(bx - ax, by - ay) or 1.0
+                tx, ty = (bx - ax) / along, (by - ay) / along
+                for c in range(cols + 1):
+                    side = (c / cols - 0.5) * f["w"] * (0.95 + 0.12 * layer)
+                    lift = 0.12 + 0.1 * layer + 0.12 * math.sin(2.7 * side + 1.9 * k)
+                    co.append((ax - ty * side + tx * lift, -(ay + tx * side + ty * lift), az + lift * 0.6))
+                    at.append((side, down, abs(c / cols - 0.5) * 2, 0.0))
+                down += math.dist(bed[k], bed[k + 1])
+            before = len(co) // (cols + 1)
             for r in range(rows + 1):
                 s = r / rows
                 out = 0.15 + 0.12 * layer + (f["out"] + 1.6) * min(1.0, (time * s / 1.1)) ** 0.8
@@ -285,7 +347,8 @@ def falls(j):
                     side = u * f["w"] * spread * (1 + (0.5 + 0.6 * layer) * s)
                     ripple = 0.18 * math.sin(3 * side + 5 * layer + 9 * s) * (0.3 + s)
                     co.append((f["x"] + f["nx"] * (out + ripple) - f["ny"] * side, -(f["y"] + f["ny"] * (out + ripple) + f["nx"] * side), f["z"] + 0.1 - drop * s ** 1.7))
-                    at.append((side, drop * s ** 1.7, abs(u) * 2, s))
+                    at.append((side, down + drop * s ** 1.7, abs(u) * 2, s))
+            rows += before
             me = bpy.data.meshes.new("fall")
             me.from_pydata(co, [], [(r * (cols + 1) + c, r * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c) for r in range(rows) for c in range(cols)])
             me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
@@ -294,10 +357,12 @@ def falls(j):
             n = Nodes("fall")
             vec = n.new("ShaderNodeCombineXYZ")
             n.link(n.math("MULTIPLY", n.attr("fall_x"), 2.6 + layer), vec.inputs[0])
-            n.link(n.math("MULTIPLY", n.attr("fall_down"), 0.16), vec.inputs[1])
+            run = n.new("ShaderNodeValue")
+            FLOW.append(run.outputs[0])
+            n.link(n.math("MULTIPLY", n.math("SUBTRACT", n.attr("fall_down"), run.outputs[0]), 0.16), vec.inputs[1])
             n.link(3.7 * layer + 11.0 * index, vec.inputs[2])
             streak = n.noise(1.0, 9, vec.outputs[0])
-            thin = n.math("ADD", 0.34 + 0.09 * layer, n.math("ADD", n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.25), n.math("MULTIPLY", n.attr("fall_s"), 0.16)))
+            thin = n.math("ADD", 0.30 + 0.09 * layer, n.math("ADD", n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.25), n.math("MULTIPLY", n.attr("fall_s"), 0.16)))
             alpha = n.math("MULTIPLY", n.ramp(n.math("SUBTRACT", streak, thin), -0.05, 0.2), n.ramp(n.attr("fall_s"), 0.55, 1.0, 0.95 - 0.2 * layer, 0.12))
             n.link((0.86, 0.91, 0.93), n.bsdf.inputs["Base Color"])
             n.link(0.5, n.bsdf.inputs["Roughness"])
@@ -307,11 +372,11 @@ def falls(j):
             me.materials.append(n.mat)
             link(me, Matrix(), "fall")
         # The stream on the top, a hand over its bed.
-        path = np.array(f["path"], "f")
+        path = np.array(f["path"][:rapids(f["path"]) + 1], "f")
         if len(path) > 1:
             t = np.gradient(path[:, :2], axis=0)
             t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
-            half = f["w"] * 0.55
+            half = f["w"] * 0.85
             left = np.stack([path[:, 0] - t[:, 1] * half, -(path[:, 1] + t[:, 0] * half), path[:, 2] + 0.12], -1)
             right = np.stack([path[:, 0] + t[:, 1] * half, -(path[:, 1] - t[:, 0] * half), path[:, 2] + 0.12], -1)
             me = bpy.data.meshes.new("stream")
@@ -328,24 +393,28 @@ def falls(j):
             link(me, Matrix(), "stream")
 
 
+
+
 def land(size, level, models):
     """A stand-in for the map under the rocks: karst hills under jungle. In the game this is the map itself."""
     rng = np.random.default_rng(3)
-    n = 220
+    n = 420
     g = np.linspace(-1, 1, n)
     g = np.sign(g) * np.abs(g) ** 2.2 * 9000
     x, y = np.meshgrid(g + size / 2, g + size / 2)
 
     def height(x, y):
+        rough = 1 + 0.16 * np.sin(x / 61 + 2 * np.sin(y / 83)) * np.sin(y / 47 + 1.7 * np.sin(x / 71)) + 0.09 * np.sin(x / 23 + y / 31) * np.sin(y / 19 - x / 37)
         z = 6 * np.sin(x / 97) * np.cos(y / 83) + 3 * np.sin(x / 31 + y / 47)
         d = np.hypot(x - size / 2, y - size / 2)
         for k in range(150):
             a, r = hill[k, 0] * 2 * math.pi, 380 + 7000 * hill[k, 1] ** 1.4
-            cx, cy, w, h = size / 2 + r * math.cos(a), size / 2 + r * math.sin(a), 60 + 170 * hill[k, 2], 40 + 190 * hill[k, 3]
-            z = np.maximum(z, h * np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / w ** 2) ** 1.6) + z * 0.3)
+            cx, cy, w, h = size / 2 + r * math.cos(a), size / 2 + r * math.sin(a), 60 + 170 * hill[k, 2], (40 + 190 * hill[k, 3]) * min(1.0, 0.25 + r / 2600)
+            z = np.maximum(z, h * np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / w ** 2 * rough) ** 1.6) * rough + z * 0.3)
         return level + z * np.clip(d / 500, 0.25, 1)
 
     hill = rng.random((150, 4))
+    LAND[:] = [height]
     z = height(x, y)
     me = bpy.data.meshes.new("land")
     idx = np.arange(n * n).reshape(n, n)
@@ -355,7 +424,7 @@ def land(size, level, models):
     crowns = m.new("ShaderNodeTexVoronoi")
     crowns.inputs["Scale"].default_value = 0.085
     m.link(m.new("ShaderNodeNewGeometry").outputs["Position"], crowns.inputs["Vector"])
-    m.link(m.mix(m.noise(0.05, 6), (0.018, 0.035, 0.010), (0.055, 0.085, 0.022)), m.bsdf.inputs["Base Color"])
+    m.link(m.mix(m.noise(0.05, 6), (0.008, 0.017, 0.005), (0.026, 0.044, 0.011)), m.bsdf.inputs["Base Color"])
     m.link(0.85, m.bsdf.inputs["Roughness"])
     bump = m.new("ShaderNodeBump")
     bump.inputs["Distance"].default_value = 7.0
@@ -365,14 +434,31 @@ def land(size, level, models):
     link(me, Matrix(), "land")
     kinds = [("CanopyHardwood", "grown", 0), ("CanopyHardwood", "grown", 1), ("StranglerFig", "grown", 0), ("RainTree", "old", 0), ("CloudLaurel", "old", 0), ("CanopyHardwood", "grown", 2)]
     low = [("UnderstoreySapling", "old", 0), ("UnderstoreySapling", "old", 1), ("CloudLaurel", "grown", 1), ("TreeFern", "old", 0), ("Cecropia", "grown", 0), ("FeatherPalm", "grown", 0)]
-    count = 42000
-    r = rng.random(count) ** 0.62 * 1000
+    count = 74000
+    r = np.where(np.arange(count) < 46000, rng.random(count) ** 0.62 * 1000, 1000 + 3200 * rng.random(count) ** 0.8)
     a = rng.random(count) * 2 * math.pi
     px, py = size / 2 + r * np.cos(a), size / 2 + r * np.sin(a)
     pz = height(px, py)
+    open_ = [float(v) for v in arg("--lawn", "1e9,1e9,0").split(",")]
     for k in range(count):
+        if math.hypot(px[k] - open_[0], py[k] - open_[1]) < 38:
+            continue
         s, age, v = (low if k % 5 < 3 else kinds)[int(rng.integers(6))]
-        link(plant_mesh(s, age, v, 3, models), Matrix.LocRotScale((px[k], -py[k], pz[k] - 1), mathutils.Euler((0, 0, rng.random() * 6.28)), (0.8 + 0.6 * rng.random(),) * 3), "canopy")
+        link(plant_mesh(s, age, v, 3, models), Matrix.LocRotScale((px[k], -py[k], pz[k] - 1), mathutils.Euler((0, 0, rng.random() * 6.28)), (max(1.0, r[k] / 1150) * (0.8 + 0.6 * rng.random()),) * 3), "canopy")
+
+
+def lawn(at, models):
+    """Grass and ferns on the stand-in ground round a point (x, y, the clear radius in the middle), for a view at eye level."""
+    rng = np.random.default_rng(11)
+    ground = LAND[0]
+    kinds = [("MatGrass", 4), ("TuftGrass", 4), ("MatGrass", 4), ("TuftGrass", 4), ("SwordFern", 2), ("ShieldFern", 4), ("ShrubRoundleaf", 2)]
+    for k in range(26000):
+        r, a = at[2] + 75 * rng.random() ** 1.7, rng.random() * 2 * math.pi
+        x, y = at[0] + r * math.cos(a), at[1] + r * math.sin(a)
+        s, n = kinds[int(rng.integers(4 if r < 14 or rng.random() < 0.8 else 7))]
+        lod = 0 if r < 9 else 1 if r < 22 else 2
+        z = float(ground(np.array([x]), np.array([y]))[0])
+        link(plant_mesh(s, "grown", int(rng.integers(n)), lod, models), Matrix.LocRotScale((x, -y, z - 0.02), mathutils.Euler((0, 0, rng.random() * 6.28)), (0.7 + 0.8 * rng.random(),) * 3), "lawn")
 
 
 def person(at):
@@ -394,6 +480,18 @@ def main():
     j = json.load(open(f"{DUMP}/rocks.json"))
     models = json.load(open(os.path.join(ROOT, "data/defs/Rules/PlantModels.json")))[0]["species"]
     views = [(a.split(":")[0], [float(v) for v in a.split(":")[1].split(",")]) for a in ARGV[2:] if ":" in a and "," in a]
+    if arg("--film"):  # NAME:FRAMES: a flight through all the views, smooth, one picture a frame
+        name, frames = arg("--film").split(":")
+        keys = np.array([v + [30.0] * (7 - len(v)) for _, v in views])
+        keys = np.concatenate([2 * keys[:1] - keys[1:2], keys, 2 * keys[-1:] - keys[-2:-1]])
+        views = []
+        for f in range(int(frames)):
+            t = f / (int(frames) - 1) * (len(keys) - 3)
+            k = min(int(t), len(keys) - 4)
+            t -= k
+            a, b, c, d = keys[k:k + 4]
+            views.append((f"{name}{f:04d}", list(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))))
+        s.render.use_persistent_data = True
     eyes = np.array([v[:3] for _, v in views], "f")
     only = set(int(v) for v in arg("--rocks").split(",")) if arg("--rocks") else None
     scans = json.load(open(os.path.join(ROOT, "data/defs/Rules/CliffScans.json")))[0]["scans"]
@@ -407,17 +505,17 @@ def main():
             me.materials.clear()
             me.materials.append(mat)
             me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
-    skin = rock_material()
+    skin, giant = rock_material(), rock_material(True)
     roots = []
     counts = [0, 0]
     for r in j["rocks"]:
         if only is not None and r["id"] not in only:
             continue
         me = rock_mesh(r)
-        me.materials.append(skin)
+        me.materials.append(giant if r["kind"] == 3 else skin)
         link(me, Matrix(), "rock")
     for key, d in j["dress"].items():
-        if key != "roots" and only is not None and int(key) not in only:
+        if only is not None and (len(only) < 2 if key == "roots" else int(key) not in only):
             continue
         for p in d["scans"]:
             at, out, up = Vector(p[3:6]), Vector(p[6:9]), Vector(p[9:12])
@@ -442,12 +540,43 @@ def main():
             counts[1] += 1
         roots += d["strands"]
     strands(roots)
+    j["falls"] = [f for f in j["falls"] if only is None or f["rock"] in only]
     falls(j)
     if "--no-land" not in ARGV:
         land(j["size"], 17.0, models)
+    if arg("--lawn"):
+        lawn([float(v) for v in arg("--lawn").split(",")], models)
+    for name, v in views:
+        if name.startswith("pano"):  # its height is over the ground, and it looks level
+            v[2] += float(LAND[0](np.array([v[0]]), np.array([v[1]]))[0])
+            v[5] = v[2]
     if arg("--person"):
         person([float(v) for v in arg("--person").split(",")])
+    world = s.collection.objects
+    for k, (me, matrix) in enumerate(LATER):
+        o = bpy.data.objects.new(f"i{k}", me)
+        o.matrix_world = matrix
+        world.link(o)
     print("SCENE scans", counts[0], "plants", counts[1], "roots", len(roots), "meshes", len(MESHES), flush=True)
+    if arg("--save"):  # the dressed rocks as a file for another scene, their pictures inside; never for the public repo
+        most = int(arg("--save-px", 1024))
+        bpy.data.orphans_purge(do_recursive=True)
+        bpy.data.images.remove(s.world.node_tree.nodes["Environment Texture"].image)
+        s.world = None
+        scratch = tempfile.mkdtemp()
+        for k, image in enumerate(list(bpy.data.images)):
+            if not image.size[0]:
+                continue
+            clear = image.filepath.lower().endswith(".png") and "_diff" in image.filepath  # a leaf's cut-out is in its colour
+            if image.size[0] > most:
+                image.scale(most, max(1, image.size[1] * most // image.size[0]))
+            image.filepath_raw = f"{scratch}/{k}.{'png' if clear else 'jpg'}"
+            image.file_format = "PNG" if clear else "JPEG"
+            image.save(quality=88)
+            image.source = "FILE"
+            image.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(arg("--save")), compress=True)
+        return
     cam = bpy.data.cameras.new("C")
     cam.clip_start, cam.clip_end = 0.05, 40000
     o = bpy.data.objects.new("C", cam)
@@ -457,13 +586,20 @@ def main():
     s.render.image_settings.media_type = "MULTI_LAYER_IMAGE" if hasattr(s.render.image_settings, "media_type") else s.render.image_settings.file_format
     s.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
     s.render.image_settings.color_depth = "32"
-    for name, v in views:
+    for shot, (name, v) in enumerate(views):
+        for run in FLOW:
+            run.default_value = shot * 0.4 if arg("--film") else 0.0
+        if arg("--film") and os.path.exists(f"{OUT}/{name}.json"):
+            continue  # already flown
         o.location = (v[0], -v[1], v[2])
         o.rotation_euler = (Vector((v[3], -v[4], v[5])) - o.location).to_track_quat("-Z", "Y").to_euler()
         cam.lens = v[6] if len(v) > 6 else 30
+        if name.startswith("pano"):  # all round, the look in the middle
+            cam.type = "PANO"
+            cam.panorama_type = "EQUIRECTANGULAR"
         s.render.filepath = f"{OUT}/{name}.exr"
         bpy.ops.render.render(write_still=True)
-        json.dump({"eye": v[:3], "look": v[3:6], "lens": cam.lens, "size": [s.render.resolution_x, s.render.resolution_y]}, open(f"{OUT}/{name}.json", "w"))
+        json.dump({"eye": v[:3], "look": v[3:6], "lens": cam.lens, "size": [s.render.resolution_x, s.render.resolution_y], "sun": SUN}, open(f"{OUT}/{name}.json", "w"))
         print("SHOT", name, flush=True)
 
 

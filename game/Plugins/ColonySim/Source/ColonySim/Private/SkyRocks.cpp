@@ -275,7 +275,7 @@ SkyRocks::Column SkyRocks::column(int id, float x, float y) const {
     for (const Groove& g : s.grooves) {
         const float to = skyToPath(g.path, x, y);
         const float bed = std::max(skyClamp01(1.5f - to / g.half), skyClamp01(1.4f - skyDist(x, y, g.path.front()[0], g.path.front()[1]) / g.pool));
-        plateau -= 0.75f * skySmooth(skyClamp01(bed));
+        plateau -= 0.95f * skySmooth(skyClamp01(bed));
         // The water has worn the lip back.
         c.in -= 1.6f * skySmooth(skyClamp01(1.6f - to / g.half)) * skyClamp01(1.0f - c.in / s.brow);
     }
@@ -510,7 +510,7 @@ void SkyRocks::addStream(int id, uint64_t seed, const SkyRockRules& rules) {
         }
         const Shape& s = shapes_[static_cast<size_t>(id)];
         Groove g;
-        g.half = (main ? rng.range(1.5f, 2.6f) : rng.range(0.9f, 1.4f)) * (dirs.empty() ? 1.0f : 0.75f);
+        g.half = (main ? rng.range(2.0f, 3.4f) : rng.range(0.9f, 1.4f)) * (dirs.empty() ? 1.0f : 0.75f);
         g.pool = g.half * rng.range(1.8f, 2.6f);
         const float bend = rng.range(-0.35f, 0.35f);
         // From a third of the way out, wandering, to the edge.
@@ -758,7 +758,8 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
                 if (edge < kKinds[k].in || kept[cell] != 0 || tops.ground[cell] == 3 || (glade < 0.42f && edge > s.brow && k > 0)) {
                     continue;
                 }
-                bool room = true;
+                // Open sky over the lips of the falls, so the water is seen.
+                bool room = std::none_of(s.grooves.begin(), s.grooves.end(), [&](const Groove& g) { return skyDist(px, py, g.path.back()[0], g.path.back()[1]) < 5.0f + g.half * 2.0f; });
                 for (size_t i = first; i < trees_.size() && room; ++i) {
                     room = skyDist(px, py, trees_[i].x, trees_[i].y) >= std::max(kKinds[k].apart, 0.55f * kKinds[trees_[i].kind].apart);
                 }
@@ -798,13 +799,24 @@ void SkyRocks::layTops(const SkyRockRules& rules, uint64_t seed, Tops& tops) {
                 }
             }
             float water = 1.0e9f;
-            for (const std::array<float, 2>& p : line) {
+            for (size_t i = 0; i < line.size(); ++i) {
+                const std::array<float, 2>& p = line[i];
                 const Column c = column(r.id, p[0], p[1]);
                 const float z = c.in > 0.15f ? surfaceTop(r.id, c, r.topM + 5.0f) : kSkyNone;
                 if (z != z || (!f.path.empty() && z < f.path.back()[2] - 4.0f)) {
                     break;
                 }
-                water = std::min(water, z + 0.42f);  // it only runs down
+                // It only runs down, and stands no higher than its lower bank.
+                float high = z + 0.5f;
+                const std::array<float, 2>& from = line[i > 0 ? i - 1 : 0];
+                const std::array<float, 2>& to = line[std::min(i + 1, line.size() - 1)];
+                const float along = std::max(0.01f, skyDist(from[0], from[1], to[0], to[1]));
+                for (const float side : {-1.35f, 1.35f}) {
+                    const Column bank = column(r.id, p[0] - (to[1] - from[1]) / along * side * g.half, p[1] + (to[0] - from[0]) / along * side * g.half);
+                    const float top = bank.in > 0.15f ? surfaceTop(r.id, bank, r.topM + 5.0f) : kSkyNone;
+                    high = top == top ? std::min(high, top - 0.06f) : high;
+                }
+                water = std::min(water, std::max(high, z + 0.1f));
                 f.path.push_back({p[0], p[1], water});
             }
             if (f.path.size() < 5) {
