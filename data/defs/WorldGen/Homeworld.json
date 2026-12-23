@@ -12,7 +12,7 @@
       {"name": "Gallows Cay", "faction": "Pirate", "x": 79, "y": 22},
       {"name": "Ashfen", "faction": "ClanFierce", "x": 80, "y": 34}
     ],
-    "outlook": {"tileSpanM": 3500, "reliefScale": 0.75, "regionFullM": 1200, "regionFadeM": 3200, "hillRampM": 2200, "distantRangeM": 900},
+    "outlook": {"tileSpanM": 3500, "reliefScale": 0.75, "regionFullM": 1200, "regionFadeM": 3200, "hillRampM": 2200, "distantRangeM": 500, "worldReach": 9, "elevationShare": 0.35, "riverWanderM": 220, "peakScale": 2.7, "ridgeM": 4200, "rangeSolid": 0.9, "strayTiles": 1.3},
     "width": 120,
     "height": 60,
     "landFraction": 0.315,

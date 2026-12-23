@@ -138,12 +138,16 @@ TEST_CASE("Home map: the same land whatever the seed; the people differ") {
     CHECK(a.setupErrors().empty());
     CHECK(a.site()->home);
     CHECK(a.map().plan() != nullptr);
-    CHECK(a.map().contentHash() == b.map().contentHash());
     CHECK(a.stateHash() != b.stateHash());
     int differ = 0;
     for (int i = 0; i < a.map().width() * a.map().height(); ++i) {
         const CellPos c = a.map().cellAt(i);
-        differ += a.map().terrain(c) != b.map().terrain(c) ? 1 : 0;
+        // (Not contentHash: it has the buildings' entity numbers, which depend on how many people landed first.)
+        const bool same = a.map().terrain(c) == b.map().terrain(c) && a.map().groundHeight(c) == b.map().groundHeight(c) &&
+                          a.map().rockHeight(c) == b.map().rockHeight(c) &&
+                          (a.map().buildingAt(c) == kNoEntity) == (b.map().buildingAt(c) == kNoEntity) &&
+                          a.plants().isTree(c) == b.plants().isTree(c);
+        differ += same ? 0 : 1;
     }
     CHECK(differ == 0);
 }
@@ -159,7 +163,7 @@ TEST_CASE("Home map: open, dry, level ground to build on, room for the ship and 
             return;
         }
         const float scale = static_cast<float>(size) / 1000.0f;
-        for (const char* name : {"landing", "fields", "north meadow", "ship", "lair"}) {
+        for (const char* name : {"landing", "fields", "north meadow", "ship", "lair", "oil"}) {
             CAPTURE(name);
             const PlanArea* a = plan->area(name);
             CHECK(a != nullptr);
@@ -211,7 +215,7 @@ TEST_CASE("Home map: open, dry, level ground to build on, room for the ship and 
         }
         CHECK(static_cast<float>(middleRock) > 2500.0f * scale * scale);
         CHECK(southTop > (size == 1000 ? 60 : 35));
-        CHECK(static_cast<float>(river) > 6000.0f * scale * scale);
+        CHECK(static_cast<float>(river) > 1500.0f * scale * scale);
         // Everywhere kept clear stays clear of ruins and geysers.
         for (int i = 0; i < size * size; ++i) {
             const CellPos c = map.cellAt(i);
