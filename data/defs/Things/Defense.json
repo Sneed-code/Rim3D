@@ -79,7 +79,8 @@
     "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/Barricade/SM_Barricade.SM_Barricade", "parts": [{ "shape": "box", "size": [0.95, 0.4, 0.55], "stuff": true }] },
     "stats": { "maxHitPoints": 300, "workToBuild": 460.8, "flammability": 1.0, "beauty": -3 },
     "building": { "groundFit": "Conform" },
-    "ours": ["visual", "building.groundFit"],
+    "warCluster": { "role": "cover" },
+    "ours": ["visual", "building.groundFit", "warCluster"],
     "note": "Wiki-checked 2026-11-15: 5 metallic, woody or stony stuff, 300 HP (before the stuff's factor), 320 ticks of work (x 1.44 = 460.8 game seconds), cover 55% (fill), path cost 42, beauty -3, 100% flammable before the stuff, 1x1, pass through only, no research. The year run's defence posts are wood barricades (docs/design/colony-scenario.md)."
   },
   {"defName": "TrapIEDIncendiary", "constructionSkillPrerequisite": 3, "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/TrapIEDIncendiary/SM_TrapIEDIncendiary.SM_TrapIEDIncendiary"}, "label": "IED incendiary trap", "researchPrerequisite": "IEDs", "parent": "BuildingBase", "source": "RimWorld wiki", "size": [1, 1], "designationCategory": "Security", "costs": {"Steel": 7}, "stats": {"maxHitPoints": 40, "workToBuild": 900, "flammability": 1.0}, "building": {"groundFit": "Conform"}, "trap": {"explodes": true}, "explosion": {"damageDef": "Burn", "damage": 10, "armorPenetration": 0.0, "radius": 3.9}, "explodeWhenDestroyed": true, "unverified": ["costs", "stats"], "ours": ["costs: TrapIEDExplosive's (RimWorld uses two incendiary shells, which we don't have as items)", "trap", "explodeWhenDestroyed", "building.groundFit"], "note": "Wiki-checked 2026-11-30: flame damage 10, radius 3.9; sets things alight."},

@@ -308,7 +308,7 @@
    "bodyRadiusM": 0.9, "baseBodySize": 3.0, "massKg": 2400, "wreckRadiusM": 1.6,
    "baseHealthScale": 4.32,
    "combatPower": 400,
-   "weapon": "Gun_Minigun"
+   "weapon": "Gun_Minigun", "weapons": ["Gun_Minigun", "Gun_HeavyChargeBlaster", "Gun_InfernoCannon"]
   },
   "tools": [
    {

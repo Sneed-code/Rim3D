@@ -90,6 +90,15 @@ public:
     // Cells blight can't reach (a sealed glass house, docs/design/glass-houses.md). Not saved.
     void setShelter(std::function<bool(CellPos)> shelter) { shelter_ = std::move(shelter); }
 
+    // Conditions something on the map keeps up without an end of their own (a Remnant cluster's machines, MechClusters.h):
+    // whether one of this kind is on, and the drone's level on a colonist of a sex (-1 for none). Not saved here.
+    void setCauses(std::function<bool(DisasterKind)> causes, std::function<int(bool female)> drone) {
+        causes_ = std::move(causes);
+        drone_ = std::move(drone);
+    }
+    // One of this kind is on, whatever keeps it up.
+    bool felt(DisasterKind kind) const { return isActive(kind) || (causes_ && causes_(kind)); }
+
     // One game second, after the clock has advanced: ends the conditions that are over and works the rest.
     void step();
 
@@ -140,6 +149,8 @@ private:
     const GameTime& time_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(CellPos)> shelter_;
+    std::function<bool(DisasterKind)> causes_;
+    std::function<int(bool)> drone_;
     Rng rng_;
     DisasterState state_;  // the random stream in it is only filled in by state()
     std::unique_ptr<Numbers> numbers_;

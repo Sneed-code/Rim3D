@@ -252,6 +252,13 @@ enum class EventType : uint8_t {
                       // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
                       // they are the colony's enemies now, else 0
     AnimalNuzzled,   // the tame animal `thing` came to `target` to be petted, at `cell` (docs/design/animal-ways.md)
+    // Remnant clusters (docs/design/mech-clusters.md). SkyFallLanded: `thing` (a `def`; none if it broke up) struck the ground at
+    // (x, y, z), `amount` metres from its middle to its edge, `count` 1 if it rode down on another piece. ClusterNoticed: the
+    // sensor `thing` saw `target`; ClusterWoke: at `cell`, `message` why; ClusterBeaten. `count` is the cluster's id in those three.
+    SkyFallLanded,
+    ClusterNoticed,
+    ClusterWoke,
+    ClusterBeaten,
 };
 
 // What stopped a projectile (ProjectileHit).

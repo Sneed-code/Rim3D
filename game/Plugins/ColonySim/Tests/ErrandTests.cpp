@@ -415,6 +415,14 @@ TEST_CASE("errands: a rescue: into the place, home with whoever was held, and th
     const Site* site = errandTestSite(*map, key);
     ERRAND_REQUIRE(site != nullptr);
     ERRAND_REQUIRE(site->captives.size() == 1);
+    // The way in was fought clear: its turrets too, or they shoot whoever is led out.
+    std::vector<Entity> turrets;
+    for (const auto [e, turret] : map->things().registry().view<const Turret>().each()) {
+        turrets.push_back(e);
+    }
+    for (const Entity e : turrets) {
+        map->things().destroy(e);
+    }
     errandTestHold(sim, *map, lead, site->entrance, 60, [&] { return site->captives[0].pawn != kNoEntity; });
     const Entity held = site->captives[0].pawn;
     ERRAND_REQUIRE(held != kNoEntity);

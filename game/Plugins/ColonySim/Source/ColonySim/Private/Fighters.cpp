@@ -2,6 +2,7 @@
 
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
@@ -258,6 +259,11 @@ int64_t FighterSystem::now() const {
 FactionId FighterSystem::factionOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Faction* f = reg.valid(pawn) ? reg.try_get<Faction>(pawn) : nullptr;
+    if (f == nullptr && reg.valid(pawn)) {
+        if (const Rigged* rig = reg.try_get<Rigged>(pawn)) {
+            return rig->side;  // a turret or trap of some other side (Defense.h)
+        }
+    }
     return f != nullptr ? f->id : kPlayerFaction;
 }
 
@@ -631,7 +637,7 @@ void FighterSystem::step() {
         // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
         // Visitors and traders (C23) are nobody's target either.
         p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-                   reg.all_of<NobodysTarget>(e) || peace_;
+                   reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
         if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
             // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
             // others, its side, never saw it as an enemy (seed 42 of the year run).
@@ -659,9 +665,13 @@ void FighterSystem::step() {
         if (!things_.spawned(e) || reg.all_of<ConstructionSite>(e) || (hp != nullptr && hp->current <= 0)) {
             continue;
         }
+        const Rigged* rig = reg.try_get<Rigged>(e);
+        if (rig != nullptr && (rig->source == kNoEntity || !things_.spawned(rig->source))) {
+            continue;  // another side's turret with no power, or a cluster's still asleep: nobody's worry
+        }
         PawnInfo p;
         p.pawn = e;
-        p.faction = kPlayerFaction;
+        p.faction = rig != nullptr ? rig->side : kPlayerFaction;
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;

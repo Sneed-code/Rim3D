@@ -413,8 +413,8 @@ struct StartRaidCommand {
 };
 
 // Chitinid and Remnant threats (docs/design/monsters.md). `kind` is "Infestation" (brood mounds grow
-// near the colony and their insects hunt) or "RemnantCluster" (mechanoids walk in at `edge`, as for
-// StartRaidCommand), worth `points` (0: what the colony is worth now).
+// near the colony and their insects hunt), "RemnantCluster" (a fortress falls out of the sky, MechClusters.h),
+// "RemnantRaid" (war machines walk in at `edge`, as for StartRaidCommand) or "RemnantSkyRaid" (they drop near the colony), worth `points` (0: what the colony is worth now).
 struct StartThreatCommand {
     std::string kind = "Infestation";
     float points = 0.0f;

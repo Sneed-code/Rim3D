@@ -18,6 +18,7 @@
 #include "ColonySim/Trade.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -36,6 +37,7 @@ struct ArtilleryModel {
         float blastPenetration = 0.0f;
         DefId blastType;
         bool overhead = false;     // shells over everything (a mortar) rather than projectiles in a line
+        bool machine = false;     // fires by itself when told to (fireMachine): nobody mans it
         bool autoTarget = false;   // picks enemies by itself while manned
         bool crewScaled = false;   // the miss radius is times the crew's Mortar Miss Radius Multiplier
         bool spreadCells = false;  // each shot of a volley goes for a cell no other took
@@ -58,6 +60,7 @@ struct ArtilleryModel {
             Info& a = infos[id.value];
             a.gun = defs.idOf("Things", def.text("artillery.gun"));
             a.overhead = def.flag("artillery.overhead");
+            a.machine = def.flag("artillery.machine");
             a.autoTarget = def.flag("artillery.autoTarget");
             a.crewScaled = def.flag("artillery.crewScaled");
             a.spreadCells = def.flag("artillery.spreadCells");
@@ -276,6 +279,10 @@ bool ArtillerySystem::checkMan(Entity building, Entity pawn, std::string& error)
         return false;
     }
     const entt::registry& reg = things_.registry();
+    if (model_->info(reg.get<Thing>(building).def)->machine) {
+        error = "it answers to nobody";
+        return false;
+    }
     if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Worker>(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || reg.all_of<Prisoner>(pawn)) {
         error = "only a colonist can man it";
         return false;
@@ -710,10 +717,25 @@ void ArtillerySystem::fire(Entity building, Artillery& a, float x, float y, Rng&
     }
 }
 
+bool ArtillerySystem::fireMachine(Entity building, float x, float y, Rng& rng) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(building) || !reg.all_of<Artillery, Position, Thing>(building) || reg.all_of<Stunned>(building)) {
+        return false;
+    }
+    const ArtilleryModel::Info* info = model_->info(reg.get<Thing>(building).def);
+    const Position& pos = reg.get<Position>(building);
+    const float d = artilleryDistance(pos.x, pos.y, x, y);
+    if (info == nullptr || !info->machine || d < info->stats.minRange || d > info->stats.range || (info->overhead && coveredFromAbove(building))) {
+        return false;
+    }
+    fire(building, reg.get<Artillery>(building), x, y, rng);
+    return true;
+}
+
 void ArtillerySystem::stepBuilding(Entity building, Artillery& a, Rng& rng) {
     entt::registry& reg = things_.registry();
     const ArtilleryModel::Info* info = model_->info(reg.get<Thing>(building).def);
-    if (info == nullptr || reg.all_of<ConstructionSite>(building)) {
+    if (info == nullptr || info->machine || reg.all_of<ConstructionSite>(building)) {
         return;
     }
     if (crewGone(building, a)) {
@@ -845,7 +867,33 @@ void ArtillerySystem::stepShells() {
     std::sort(order_.begin(), order_.end());
     for (const Entity shell : order_) {
         ArtilleryShell& s = reg.get<ArtilleryShell>(shell);
-        if (++s.age < s.steps) {
+        const auto place = [&] {
+            float x = 0.0f, y = 0.0f, z = 0.0f, vx = 0.0f, vy = 0.0f, vz = 0.0f;
+            shellAt(s, x, y, z, vx, vy, vz);
+            return std::array<float, 3>{x, y, z};
+        };
+        const std::array<float, 3> was = place();
+        ++s.age;
+        const std::array<float, 3> is = place();
+        if (float t = 1.0f; skyShield_ && skyShield_(was, is, s.launcher, s.def, t)) {
+            // It bursts on a sky shield, high up (MechWarfare.h): nobody under it is touched.
+            Event e;
+            e.type = EventType::ProjectileHit;
+            e.thing = shell;
+            e.def = s.def;
+            e.hit = ProjectileHitKind::Gone;
+            e.x = was[0] + (is[0] - was[0]) * t;
+            e.y = was[1] + (is[1] - was[1]) * t;
+            e.z = was[2] + (is[2] - was[2]) * t;
+            e.cell = CellPos{static_cast<int>(std::floor(e.x)), static_cast<int>(std::floor(e.y)), s.level};
+            if (events_ != nullptr) {
+                events_->push_back(std::move(e));
+            }
+            reg.destroy(shell);
+            ++landed_;
+            continue;
+        }
+        if (s.age < s.steps) {
             continue;
         }
         const ArtilleryShell landed = s;

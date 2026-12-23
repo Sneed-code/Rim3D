@@ -159,6 +159,7 @@ private:
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
+	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp

@@ -198,7 +198,7 @@ TEST_CASE("Event scenarios: every raid strategy starts, ends, and saves and load
 }
 
 TEST_CASE("Event scenarios: mechanoids and chitinids come, fight, and save and load to the same game") {
-    for (const char* kind : {"Infestation", "RemnantCluster"}) {
+    for (const char* kind : {"Infestation", "RemnantRaid", "RemnantSkyRaid", "RemnantCluster"}) {
         CAPTURE(kind);
         auto sim = evScenarioSim(4);
         evScenarioRun(*sim, 300);

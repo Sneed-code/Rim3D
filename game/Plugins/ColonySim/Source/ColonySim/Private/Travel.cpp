@@ -10,6 +10,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
@@ -160,7 +161,7 @@ std::string TravelSystem::threat() const {
         return "something is on fire";
     }
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
-        if (faction.id == kPlayerFaction || !things_.spawned(pawn) || reg.all_of<Prisoner>(pawn) || reg.all_of<Animal>(pawn)) {
+        if (faction.id == kPlayerFaction || !things_.spawned(pawn) || clusterAsleep(reg, pawn) || reg.all_of<Prisoner>(pawn) || reg.all_of<Animal>(pawn)) {
             continue;
         }
         const Fighter* fighter = reg.try_get<Fighter>(pawn);

@@ -8,6 +8,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
@@ -58,7 +59,7 @@ public:
             const Health* h = reg.try_get<Health>(other);
             const Animal* wild = reg.try_get<Animal>(other);
             const Fighter* f = reg.try_get<Fighter>(other);
-            if (faction.id == kPlayerFaction || reg.all_of<Prisoner>(other) || (h != nullptr && (h->downed || h->dead)) ||
+            if (faction.id == kPlayerFaction || reg.all_of<Prisoner>(other) || clusterAsleep(reg, other) || (h != nullptr && (h->downed || h->dead)) ||
                 (wild != nullptr && wild->temper == AnimalTemper::Calm) || (f != nullptr && f->mode == FightMode::Flee)) {
                 continue;
             }

@@ -1284,6 +1284,13 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						const FTCHARToUTF8 Utf8(*Overlay);
 						ImGui::ProgressBar(static_cast<float>(View->hitPoints) / static_cast<float>(View->maxHitPoints), ImVec2(-1.0f, 0.0f), Utf8.Get());
 					}
+					if (!View->clusterNote.empty() && !View->dead)
+					{
+						// What this piece of a Remnant cluster does to the colony, and whether it is awake.
+						ImGui::PushTextWrapPos(0.0f);
+						ColonyHud::TextColored(ColonyHud::TextDim(), FString(UTF8_TO_TCHAR(View->clusterNote.c_str())));
+						ImGui::PopTextWrapPos();
+					}
 					switch (View->category)
 					{
 						case colony::ThingCategory::Pawn:

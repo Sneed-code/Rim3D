@@ -174,13 +174,14 @@ DisasterSystem::DisasterSystem(NarratorSystem& narrator, PowerGrid& power, Weath
     });
     // Mood: the drone, the soothe and the fallout are situations that hold while the condition is on.
     mood_.addSituation("psychicDrone", [this](Entity pawn) {
+        const Colonist* col = things_.registry().try_get<Colonist>(pawn);
+        int level = col != nullptr && drone_ ? drone_(col->female) : -1;
         for (const DisasterCondition& c : state_.active) {
-            const Colonist* col = things_.registry().try_get<Colonist>(pawn);
             if (c.kind == DisasterKind::PsychicDrone && col != nullptr && col->female == c.female) {
-                return c.level;
+                level = std::max(level, c.level);
             }
         }
-        return -1;
+        return level;
     });
     mood_.addSituation("psychicSoothe", [this](Entity pawn) {
         for (const DisasterCondition& c : state_.active) {
@@ -194,7 +195,7 @@ DisasterSystem::DisasterSystem(NarratorSystem& narrator, PowerGrid& power, Weath
     mood_.addSituation("toxicFallout", [this](Entity pawn) {
         const entt::registry& reg = things_.registry();
         const Position* pos = reg.try_get<Position>(pawn);
-        if (!isActive(DisasterKind::ToxicFallout) || pos == nullptr || !reg.all_of<Colonist>(pawn)) {
+        if (!felt(DisasterKind::ToxicFallout) || pos == nullptr || !reg.all_of<Colonist>(pawn)) {
             return -1;
         }
         return weather_.outdoors(cellOf(*pos)) ? 0 : -1;
@@ -279,7 +280,7 @@ void DisasterSystem::emit(int type, const DisasterCondition& c, const char* verb
 
 void DisasterSystem::applyConditions() {
     const int64_t now = time_.seconds;
-    power_.setBlackout(isActive(DisasterKind::SolarFlare));
+    power_.setBlackout(felt(DisasterKind::SolarFlare));
     float scale = 1.0f;
     for (const DisasterCondition& c : state_.active) {
         if (c.kind == DisasterKind::VolcanicWinter) {
@@ -419,7 +420,7 @@ void DisasterSystem::hourly() {
 // it). Whoever is sheltered, or after the fallout, shakes it off slowly.
 void DisasterSystem::toxicHour() {
     entt::registry& reg = things_.registry();
-    const bool fallout = isActive(DisasterKind::ToxicFallout);
+    const bool fallout = felt(DisasterKind::ToxicFallout);
     if (fallout) {
         for (int y = 0; y < map_.height(); ++y) {
             for (int x = 0; x < map_.width(); ++x) {

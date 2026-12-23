@@ -6,6 +6,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Prisoners.h"
@@ -205,7 +206,8 @@ void DefenseSystem::collectPawns() {
         // Turrets leave prisoners (C22), visitors (C23) and calm animals alone; a hostile animal (insects on the attack, a
         // manhunter) is shot like a raider, as in RimWorld. An insect killed four colonists by the gun post in the year run.
         const bool hostileAnimal = animals_ != nullptr && animals_->hostile(e);
-        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) || peace_;
+        p.animal = (reg.all_of<Animal>(e) && !hostileAnimal) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
+                   clusterAsleep(reg, e) || peace_;
         p.fighter = reg.all_of<Fighter>(e);
         pawns_.push_back(p);
     }
@@ -744,6 +746,9 @@ void DefenseSystem::queueBlast(Entity building, const Position& pos, bool fuse) 
     b.explosion.damage = blast->damage;
     b.explosion.damageType = blast->damageType;
     b.explosion.penetration = blast->penetration;
+    if (things_.defs().get(def).flag("explosion.emp")) {
+        b.explosion.sourceDef = def;  // Sim::empFromBlast reads its stun from it
+    }
     blasts_.push_back(std::move(b));
 }
 

@@ -160,3 +160,11 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | boomrat | `Boomrat` | popper rat | `PopperRat` |
 | thrumbo | `Thrumbo` | vellhorn | `Vellhorn` |
 | alphabeaver | `Alphabeaver` | gnawer | `Gnawer` |
+| mechanoid cluster | | remnant cluster | `RemnantCluster` |
+| toxic spewer, defoliator | | toxic spewer, defoliator | `ToxicSpewer`, `Defoliator` |
+| psychic suppressor | `PsychicSuppressor` | resonance suppressor | `ResonanceSuppressor` |
+| climate adjuster | | climate adjuster | `ClimateAdjuster` |
+| mechanoid capsule, mech drop beacon, mech node | | remnant capsule, remnant drop beacon, remnant node | `RemnantCapsule`, `RemnantBeacon`, `RemnantNode` |
+| proximity activator, countdown activator | | remnant proximity sensor, remnant countdown timer | `RemnantProximitySensor`, `RemnantCountdown` |
+| mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
+| centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |

@@ -478,6 +478,11 @@ struct ThingView {
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
     // (metres, 0 for none), how full it is (0 to 1; 0 while collapsed) and whether it is up; the thing its hack beam
     // holds now (kNoEntity none).
+    // A Remnant cluster's building or machine (docs/design/mech-clusters.md): asleep, its machine at work, and a line for its panel.
+    bool clusterPart = false;
+    bool clusterAsleep = false;
+    bool clusterWorking = false;
+    std::string clusterNote;
     bool stunned = false;
     float domeRadius = 0.0f;
     float domeFill = 0.0f;
@@ -1274,6 +1279,31 @@ struct BinderView {
     std::vector<Entity> binders;        // people with a binder link, by id
     std::vector<MachineView> machines;  // by id
 };
+// Something of the Remnant's on its way down out of the sky (docs/design/mech-clusters.md). It strikes the ground at (x, y, z), the
+// middle of where it will stand, on step `landsAt`; Unreal draws the fall from `startsAt` on.
+struct SkyFallView {
+    uint32_t id = 0;
+    uint32_t cluster = 0;  // 0: a raid's
+    DefId def;
+    DefId stuff;
+    bool machine = false;
+    bool rides = false;    // comes down on the piece before it, with no fire or crater of its own
+    Rot4 rot = Rot4::North;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    int64_t startsAt = 0;
+    int64_t landsAt = 0;
+};
+
+struct ClusterView {
+    uint32_t id = 0;
+    uint8_t phase = 0;  // ClusterPhase
+    float x = 0.0f;
+    float y = 0.0f;
+    int radius = 0;
+};
+
 // A place to explore the player knows of (docs/design/explore-sites.md): one of theirs has been near it.
 struct SiteView {
     std::string key;    // the quest's that asked for it, or empty
@@ -1300,6 +1330,8 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<SkyFallView> skyFalls;  // coming down now, by landing
+    std::vector<ClusterView> clusters;
     std::vector<SiteView> sites;    // places to explore found on this map
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
     std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView

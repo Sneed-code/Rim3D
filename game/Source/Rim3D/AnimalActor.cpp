@@ -816,9 +816,9 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Eat, 1.0f);
 	}
-	else if (Now.stunned && ExtraClip(TEXT("Stunned")))
+	else if ((Now.stunned || Now.clusterAsleep) && ExtraClip(TEXT("Stunned")))
 	{
-		SetPose(ESimAnimalPose::Stunned, 1.0f);  // shut down by an EMP or a hack: it sags, twitching
+		SetPose(ESimAnimalPose::Stunned, Now.stunned ? 1.0f : 0.25f);  // shut down by an EMP or a hack: it sags, twitching; asleep in a cluster, barely moving
 	}
 	else if (!Working.IsNone())
 	{
@@ -2400,7 +2400,7 @@ void ASimAnimalActor::UpdateMechLoops(const USimSubsystem& Bridge, const colony:
 	// What the machine sounds like now, from the sim's view of it.
 	const float Severity = Now.wholeHealth >= MachineHurtFxBelow ? 0.0f : 1.0f - FMath::Clamp(Now.wholeHealth / MachineHurtFxBelow, 0.0f, 1.0f);
 	float Gain[UE_ARRAY_COUNT(MechLoopStates)] = {};
-	const bool bAwake = !Now.stunned;
+	const bool bAwake = !Now.stunned && !Now.clusterAsleep;
 	Gain[static_cast<uint32>(EMechLoop::Idle)] = bAwake ? 1.0f : 0.0f;
 	Gain[static_cast<uint32>(EMechLoop::Stunned)] = Now.stunned ? 1.0f : 0.0f;
 	Gain[static_cast<uint32>(EMechLoop::Dome)] = Now.domeUp && Now.domeRadius > 0.0f ? 1.0f : 0.0f;
@@ -2521,6 +2521,10 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 		{
 			PlayMechCue(TEXT("reboot"));
 		}
+	}
+	if (Before->clusterAsleep && !Now.clusterAsleep && !Now.stunned && !PlayRole(TEXT("Stunned_Recover"), ESimAnimalPose::Hit))
+	{
+		PlayMechCue(TEXT("reboot"));  // its cluster woke
 	}
 	// It finds something to fight: its aggro (the clip carries its own roar at its first frame).
 	else if (Now.fightTarget != colony::kNoEntity && Before->fightTarget == colony::kNoEntity && !bOneShot && !Now.stunned)

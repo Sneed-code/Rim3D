@@ -1,0 +1,73 @@
+[
+{
+ "defName": "ClusterRules",
+ "source": "RimWorld wiki",
+ "note": "Remnant clusters (docs/design/mech-clusters.md). Distances in metres (cells), times in steps (30 a real second), real seconds or game days as named.",
+ "minPoints": 400,
+ "mechShare": 0.55,
+ "buildingShare": 0.45,
+ "causerChance": 0.8,
+ "pointsPerExtraCauser": 3000,
+ "mostBuildings": 22,
+ "mostMechs": 40,
+ "mostMechKinds": 3,
+ "gapCells": 2,
+ "nearM": 40,
+ "farM": 110,
+ "clearM": 14,
+ "fallSteps": 240,
+ "firstSteps": 90,
+ "staggerSteps": [
+  9,
+  26
+ ],
+ "crushDamage": 40,
+ "dropNearM": [
+  18,
+  45
+ ],
+ "proximityM": 12.9,
+ "proximitySeconds": 20,
+ "countdownDays": [
+  0.5,
+  14
+ ],
+ "causerDays": [
+  0,
+  3
+ ],
+ "mortarSeconds": 120,
+ "assemblerDays": 1,
+ "assemblerMost": 4,
+ "capsulePoints": 410,
+ "beaconPoints": [
+  350,
+  450
+ ],
+ "beaconRingM": [
+  10,
+  30
+ ],
+ "shieldDays": 10,
+ "shieldRestDays": 1,
+ "guardM": 30,
+ "assaultBelow": 0.5,
+ "buildNearCells": 2,
+ "defoliateM": 100,
+ "defoliateDays": 8,
+ "beatenKeepDays": 1,
+ "sparkSteps": 120,
+ "unverified": [
+  "defoliateDays",
+  "causerDays"
+ ],
+ "ours": [
+  "the shares, chances and layout",
+  "where it comes down (nearM, farM, clearM, dropNearM)",
+  "fallSteps, firstSteps, staggerSteps, crushDamage",
+  "countdownDays: most within days, average about 4.5 as the wiki's",
+  "guardM",
+  "beatenKeepDays"
+ ]
+}
+]
