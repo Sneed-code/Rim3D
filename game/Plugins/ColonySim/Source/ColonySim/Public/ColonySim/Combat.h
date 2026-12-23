@@ -684,6 +684,9 @@ public:
     // The point other pawns aim at on this pawn (its chest), world metres. False if not a pawn
     // on the map.
     bool aimPoint(Entity pawn, float& x, float& y, float& z) const;
+    // How high a pawn's feet are over the ground it is at: on a mount, in a beast's jaws, or up a pole (setAloft).
+    float liftOf(Entity pawn) const;
+    void setAloft(std::function<float(Entity)> aloft) { aloft_ = std::move(aloft); }
     // Heights above the ground of the pawn's muzzle and of the point others aim at (its chest) in `stance`, metres.
     void shotHeights(Entity pawn, Stance stance, float& muzzle, float& aim) const;
     // The pawn's hitboxes as they stand now; false if it has none (no Hitboxes def, dead).
@@ -856,6 +859,7 @@ private:
     mutable std::vector<float> defBodyRadius_;
     std::function<float(Entity)> performance_;
     std::function<float(Entity)> aimFactor_;
+    std::function<float(Entity)> aloft_;
     MagnetHook magnetHook_;
     bool magnetLaunching_ = false;
     std::vector<Entity> scratch_;

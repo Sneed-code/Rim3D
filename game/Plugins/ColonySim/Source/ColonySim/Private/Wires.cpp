@@ -393,15 +393,8 @@ std::string Wires::whyBlocked(const WireEnd& a, const WireEnd& b, const WireSpan
             return "it would leave the map";
         }
         // The highest floor under it.
-        float under = map_.heightAt(p.x, p.y, 0);
         int underLevel = 0;
-        for (int level = 1; level < Map::kLevels; ++level) {
-            const CellPos c{cx, cy, level};
-            if (map_.terrain(c) == Terrain::UpperFloor && map_.groundHeight(c) < p.z) {
-                under = map_.groundHeight(c);
-                underLevel = level;
-            }
-        }
+        const float under = wireGround(map_, p.x, p.y, p.z, &underLevel);
         const float room = p.z - under;
         clearance = std::min(clearance, room);
         const bool endCell = wireIn(a.rect, cx, cy) || wireIn(b.rect, cx, cy);
@@ -703,6 +696,22 @@ WireEnd Wires::end(const Wire& wire, int which) const {
     return endAt(here, towards);
 }
 
+float wireGround(const Map& map, float x, float y, float below, int* level) {
+    int on = 0;
+    float ground = map.heightAt(x, y, 0);
+    for (int up = 1; up < Map::kLevels; ++up) {
+        const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), up};
+        if (map.inBounds(c) && map.terrain(c) == Terrain::UpperFloor && map.groundHeight(c) < below) {
+            ground = map.groundHeight(c);
+            on = up;
+        }
+    }
+    if (level != nullptr) {
+        *level = on;
+    }
+    return ground;
+}
+
 WireSpan Wires::span(const Wire& wire) const {
     const auto i = static_cast<size_t>(&wire - wires_.data());
     return i < cached_.size() ? cached_[i].span : spanOf(end(wire, 0), end(wire, 1));
@@ -733,9 +742,8 @@ WireTail Wires::tailOf(const Wire& w, const Cached& c, int which) const {
     // It falls the way it was pulled, off the pole's foot, and is never quite straight on the ground.
     float footX = t.top.x + ux * 0.5f;
     float footY = t.top.y + uy * 0.5f;
-    const CellPos under{static_cast<int>(std::floor(footX)), static_cast<int>(std::floor(footY)), e.rect.level};
-    const int level = map_.inBounds(under) ? under.level : 0;
-    const float ground = map_.heightAt(footX, footY, level);
+    const float ground = wireGround(map_, footX, footY, t.top.z, &t.level);
+    const int level = t.level;
     const float drop = t.top.z - ground;
     if (t.length <= drop) {
         t.foot = WirePoint{t.top.x + ux * 0.15f, t.top.y + uy * 0.15f, t.top.z - t.length};
@@ -752,13 +760,14 @@ WireTail Wires::tailOf(const Wire& w, const Cached& c, int which) const {
         const float nx = footX + ux * run;
         const float ny = footY + uy * run;
         const CellPos cell{static_cast<int>(std::floor(nx)), static_cast<int>(std::floor(ny)), level};
-        if (!map_.inBounds(cell) || (map_.passage(cell) == Passage::Blocked && !e.rect.contains(cell))) {
+        if (!map_.inBounds(cell) || (map_.passage(cell) == Passage::Blocked && !e.rect.contains(cell)) ||
+            (level > 0 && map_.terrain(cell) != Terrain::UpperFloor)) {
             break;
         }
         x = nx;
         y = ny;
     }
-    t.tip = WirePoint{x, y, map_.heightAt(x, y, level)};
+    t.tip = WirePoint{x, y, wireGround(map_, x, y, t.top.z)};
     return t;
 }
 
@@ -895,7 +904,7 @@ bool Wires::dangerAt(float x, float y, int level) const {
         }
         for (int k = 0; k < 2; ++k) {
             const WireTail& t = cached_[i].tails[k];
-            if (!t.there || !t.onGround || cached_[i].ends[k].rect.level != level || takingDown(wires_[i]) || !live(wires_[i], k)) {
+            if (!t.there || !t.onGround || t.level != level || takingDown(wires_[i]) || !live(wires_[i], k)) {
                 continue;
             }
             float s = 0.0f, u = 0.0f;
@@ -1139,7 +1148,7 @@ void Wires::shockStep(int64_t now, Rng& rng) {
             if (!t.there || takingDown(wires_[i]) || !live(wires_[i], k)) {
                 continue;
             }
-            const int level = cached_[i].ends[k].rect.level;
+            const int level = t.level;
             // The water it lies in: spread from every wet cell along it.
             std::vector<CellPos> water;
             const float run = wireDist2D(t.foot.x, t.foot.y, t.tip.x, t.tip.y);
@@ -1229,7 +1238,7 @@ void Wires::dangerStep() {
         }
         for (int k = 0; k < 2; ++k) {
             const WireTail& t = cached_[i].tails[k];
-            if (!t.there || !t.onGround || cached_[i].ends[k].rect.level != 0 || !live(wires_[i], k)) {
+            if (!t.there || !t.onGround || t.level != 0 || !live(wires_[i], k)) {
                 continue;
             }
             any = true;

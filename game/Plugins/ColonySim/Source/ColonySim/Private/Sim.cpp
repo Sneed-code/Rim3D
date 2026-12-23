@@ -1970,6 +1970,10 @@ void Sim::wireFacilities() {
     wiring.health = health_.get();
     wiring.stun = [this](Entity pawn, int steps) { resonance_->stun(pawn, steps); };
     wires_->setLinks(std::move(wiring));
+    combat_->setAloft([this](Entity pawn) {
+        const OffPole* off = things_->registry().try_get<OffPole>(pawn);
+        return off != nullptr ? off->lift : jobs_->wirePose(pawn).lift;
+    });
     wires_->setExcused([this](Entity pawn, uint32_t wire) { return jobs_->wirePose(pawn).wire == wire; });
     wires_->setTreeHeight([this](DefId tree, int growth) {
         const float full = tree.valid() ? static_cast<float>(defs_->get(tree).number("visual.stem.height", 3.0)) : 3.0f;

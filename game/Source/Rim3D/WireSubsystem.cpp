@@ -458,9 +458,11 @@ void UWireSubsystem::StepRopes(const USimSubsystem& Bridge, float Seconds)
 	const UPawnSubsystem* Pawns = GetWorld()->GetSubsystem<UPawnSubsystem>();
 	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
 	UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
-	const colony::WireRope::Ground Ground = [&Map](float X, float Y)
+	// What the rope in hand comes down on: an upper floor under its fastened end, else the ground.
+	float RopeTop = 0.0f;
+	const colony::WireRope::Ground Ground = [&Map, &RopeTop](float X, float Y)
 	{
-		return Map.heightAt(FMath::Clamp(X, 0.0f, static_cast<float>(Map.width()) - 0.01f), FMath::Clamp(Y, 0.0f, static_cast<float>(Map.height()) - 0.01f), 0);
+		return colony::wireGround(Map, FMath::Clamp(X, 0.0f, static_cast<float>(Map.width()) - 0.01f), FMath::Clamp(Y, 0.0f, static_cast<float>(Map.height()) - 0.01f), RopeTop);
 	};
 	const colony::WireRopeRules Rules;
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -516,6 +518,7 @@ void UWireSubsystem::StepRopes(const USimSubsystem& Bridge, float Seconds)
 			Rope.bTorn = !bHoisted;
 			Rope.bLive = Tail.there && Tail.live;
 			Rope.Top = K == 0 ? Wire.span.a : Wire.span.b;
+			RopeTop = Rope.Top.z;
 			const bool bWasHeld = Rope.bHeld;
 			Rope.bHeld = bHoisted && Wire.carrier != colony::kNoEntity && Hands(Wire.carrier, Rope.End);
 			float Length = Tail.length;

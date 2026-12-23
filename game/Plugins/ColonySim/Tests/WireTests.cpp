@@ -352,6 +352,33 @@ TEST_CASE("Wires: a live torn end burns and stuns who touches it, and reaches fu
     CHECK(f.sim.wires().dangerLayer().empty());
 }
 
+TEST_CASE("Wires: a wire torn over an upper floor lies on that floor, and not past its edge") {
+    WireFixture f;
+    for (int y = 7; y <= 13; ++y) {
+        for (int x = 11; x <= 27; ++x) {
+            f.sim.editMap().setUpperFloor(CellPos{x, y, 1}, x < 16 || x > 23);
+        }
+    }
+    f.put("PowerPost", 13, 10, 1);
+    f.put("PowerPost", 25, 10, 1);
+    const uint32_t id = f.sim.wires().place(CellPos{13, 10, 1}, CellPos{25, 10, 1}, f.error);
+    CHECK_MESSAGE(id != 0, f.error);
+    f.sim.wires().finish(id);
+    f.run(2);
+    f.sim.wires().hurt(id, 1000.0f, 0.95f, "test");
+    f.run(2);
+    const Wire* w = f.sim.wires().find(id);
+    WIRE_REQUIRE(w != nullptr);
+    const WireTail tail = f.sim.wires().tail(*w, 0);
+    WIRE_REQUIRE(tail.onGround);
+    const float floor = f.sim.map().groundHeight(CellPos{14, 10, 1});
+    CHECK(tail.level == 1);
+    CHECK(tail.foot.z == doctest::Approx(floor));
+    CHECK(tail.tip.z == doctest::Approx(floor));
+    CHECK(tail.tip.x < 16.0f);
+    CHECK(wireGround(f.sim.map(), 20.5f, 10.5f, tail.top.z) == doctest::Approx(f.sim.map().heightAt(20.5f, 10.5f, 0)));
+}
+
 TEST_CASE("Wires: a blast, a falling tree, a fire and a lost pole each bring one down") {
     SUBCASE("blast") {
         WireFixture f;
@@ -439,6 +466,11 @@ TEST_CASE("Wires: the builder hurt on the pole falls, and one called away slides
         }
         WIRE_REQUIRE(f.sim.jobs().wirePose(ada).lift >= 2.0f);
         const entt::registry& reg = f.sim.things().registry();
+        // Whoever shoots at her aims up there, not at the foot of the pole.
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+        CHECK(f.sim.combat().aimPoint(ada, x, y, z));
+        const Position& where = reg.get<Position>(ada);
+        CHECK(z > f.sim.map().heightAt(where.x, where.y) + 2.0f + 0.5f);
         f.sim.jobs().interrupt(ada, "called away");
         CHECK(reg.all_of<OffPole>(ada));
         if (hurt) {

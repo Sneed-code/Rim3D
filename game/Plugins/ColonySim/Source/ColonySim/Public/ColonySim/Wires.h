@@ -100,7 +100,11 @@ struct WireTail {
     WirePoint tip;        // along the ground
     float length = 0.0f;
     bool onGround = false;
+    int level = 0;        // the floor it lies on or hangs over
 };
+
+// Height of what a loose wire comes down on at a point: the highest upper floor under `below`, else the ground.
+COLONY_API float wireGround(const Map& map, float x, float y, float below, int* level = nullptr);
 
 struct WireRules {
     float minClearM = 2.4f;
