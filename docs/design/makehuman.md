@@ -299,7 +299,7 @@ MetaHuman Creator's own scans: `scanned-skin.md`.
 
 ## Eyes, wrinkles, brows and lashes
 
-`M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
+Where they look: [eyes.md](eyes.md). `M_MH_Eye` (MakeHumanArt, for the eye slots; MetaHuman-style since 2026-11-28): the cornea bulges more than the
 eyeball (`EyeBulge`, its normal tilted out over the iris) and each pixel's view ray is bent through it (index 1.336) down
 to a flat iris plane `EyeDepth` (0.6) iris radii below (about 3.6 mm), so the iris sits deep and shifts with the view. The iris
 pattern is MetaHuman's (`/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt`, the Kellan import), coloured

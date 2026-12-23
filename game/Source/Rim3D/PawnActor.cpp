@@ -41,6 +41,7 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 
 #include "PawnExpressions.h"
+#include "PawnEyes.h"
 #include "PawnFaces.h"
 #include "PawnLooks.h"
 #include "PawnSubsystem.h"
@@ -3078,6 +3079,12 @@ void ASimPawnActor::UpdateSmoothOutline()
 	}
 }
 
+namespace
+{
+	// The most of a captured face's own blinks that is kept once the pawn blinks for itself: a sad or tired face's heavy lids.
+	constexpr float PawnCaptureLidMost = 0.25f;
+}
+
 void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta)
 {
 	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
@@ -3104,6 +3111,7 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 				Mesh->SetMorphTarget(Morph.Key, 0.0f, false);
 			}
 			Mesh->SetCustomPrimitiveDataVector4(8, FVector4(0.0, 0.0, 0.0, 0.0));
+			FPawnEyes().Show(*Mesh);
 			FaceBase.Reset();
 			FaceBaseMesh = nullptr;
 			if (PainFace > 0.0f || AngryFace > 0.0f)
@@ -3127,6 +3135,15 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	}
 	bLiveFaceActive = true;
 	const float Delta = FMath::Clamp(GameDelta, 0.0f, 0.1f);
+	// Its own eyes (colony::BodyLife, docs/design/eyes.md): what it looks at, its blinks and fright. The capture's eyes looked at
+	// something in the studio, and give way to them.
+	const colony::BodyLifePose EyeLife = GetAnim() && !bPreview ? GetAnim()->Inputs.Life : colony::BodyLifePose();
+	const auto Channel = [&Library](float (&Set)[FPawnFaceMocapLibrary::Channels], const TCHAR* Name) -> float&
+	{
+		static float Nothing = 0.0f;
+		const int32 Index = Library.ChannelIndex(Name);
+		return Index == INDEX_NONE ? Nothing : Set[Index];
+	};
 	// The face is worked out as ARKit's curves (the capture's and the made faces'), laid on the body's own ARKit shapes
 	// one to one, or on MakeHuman's units for a body built before it had them (docs/design/faces-mocap.md).
 	const bool bDirect = FPawnFaceMocapLibrary::HasDirectShapes(Mesh->GetSkeletalMeshAsset());
@@ -3201,6 +3218,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		}
 		LiveFace.Tick(Delta, Emotion, bTalking, LiveFaceRandom);
 		LiveFace.AddCurves(Curves, Amount);
+		for (const TCHAR* Lid : {TEXT("eyeBlinkLeft"), TEXT("eyeBlinkRight")})
+		{
+			float& Blink = Channel(Curves, Lid);
+			Blink = FMath::Lerp(Blink, FMath::Min(Blink, PawnCaptureLidMost), EyeLife.eyesOn);
+		}
 		LiveFace.AddRig(RigExtra, Amount);
 		if (bKissingNow)
 		{
@@ -3242,6 +3264,21 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 				LipSyncShare = FPawnLipSync::Apply(Library, *Track, VoiceSeconds, 1.0f, Curves);
 			}
 		}
+	}
+	// Where the eyes look, and the lids with them.
+	FPawnEyes Eyes = FPawnEyes::Take(Library, Curves);
+	Eyes.Yaw = Eyes.Yaw * (1.0f - EyeLife.eyesOn) + EyeLife.eyeYaw;
+	Eyes.Pitch = Eyes.Pitch * (1.0f - EyeLife.eyesOn) + EyeLife.eyePitch;
+	Eyes.Verge = Eyes.Verge * (1.0f - EyeLife.eyesOn) + EyeLife.eyeVerge;
+	Eyes.Fear = Now.dead && !bPreview ? 1.0f : FMath::Max(EyeLife.pupilFear, bPreview ? 0.0f : 0.6f * PainFace);
+	Eyes.Show(*Mesh);
+	for (const TCHAR* Lid : {TEXT("eyeBlinkLeft"), TEXT("eyeBlinkRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidShut);
+	}
+	for (const TCHAR* Lid : {TEXT("eyeWideLeft"), TEXT("eyeWideRight")})
+	{
+		Channel(Curves, Lid) = FMath::Max(Channel(Curves, Lid), EyeLife.lidWide);
 	}
 	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
 	float TongueSide = 0.0f;
@@ -3402,9 +3439,11 @@ void ASimPawnActor::ApplyFightFace()
 	{
 		float Curves[FPawnFaceMocapLibrary::Channels] = {};
 		Library.AddNamedCurves(PawnExpressionPain, 1.0f, Curves);
+		FPawnEyes::Take(Library, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, PainMorphs);
 		FMemory::Memzero(Curves, sizeof(Curves));
 		Library.AddNamedCurves(PawnExpressionAngry, 1.0f, Curves);
+		FPawnEyes::Take(Library, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, AngryMorphs);
 		if (Kin.Kin > 0)
 		{

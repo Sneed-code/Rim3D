@@ -17,8 +17,8 @@ struct Event;
 struct Snapshot;
 struct ThingView;
 
-// The small movements that make a body look alive (docs/design/body-life.md), one rule for everybody: the head turns to
-// what matters near by, a bang makes them duck and look, hard work and wounds make them breathe hard, and the body leans
+// The small movements that make a body look alive (docs/design/body-life.md), one rule for everybody: the eyes and
+// then the head turn to what matters near by, a bang makes them duck and look, hard work and wounds make them breathe hard, and the body leans
 // into a slope, the wind and a heavy load. Numbers: data/defs/Rules/BodyLife.json.
 //
 // Cosmetic: it is no part of the sim's state, only reads the sim, and has its own random numbers. Plain C++ so the rules
@@ -100,6 +100,28 @@ struct BodyLifeRules {
     float groomMin = 90.0f, groomMax = 260.0f;     // seconds of standing about before it licks a hand
     float groomSeconds = 6.0f;
     float groomStroke = 1.05f;    // seconds a stroke of the tongue
+    // Eyes (docs/design/eyes.md), for people and every kin alike
+    float eyeYawMax = 30.0f, eyeUpMax = 20.0f, eyeDownMax = 26.0f;  // degrees from straight ahead in the head
+    float eyeFirst = 9.0f;         // a look of this many degrees is shared half by the eyes and half by the head; less, mostly the eyes
+    float eyeJumpBase = 0.021f;    // a jump of the eyes takes this long plus eyeJumpPerDegree for each degree
+    float eyeJumpPerDegree = 0.0022f;
+    float eyeFollow = 45.0f;       // degrees a second they can follow something smoothly; faster and they jump after it
+    float faceMin = 0.35f, faceMax = 1.3f;     // seconds on one eye or the mouth of the one they talk with
+    float restMin = 0.7f, restMax = 2.6f;      // seconds on one spot otherwise
+    float awayMin = 2.5f, awayMax = 6.5f;      // seconds of a talk between brief looks away,
+    float awayForMin = 0.45f, awayForMax = 1.4f;  // and how long each lasts
+    float awayDegrees = 20.0f;
+    float idleDegrees = 13.0f;     // how far the eyes wander with nothing to look at
+    float handsDegrees = 15.0f;    // down at the hands while they work
+    float blinkMin = 2.0f, blinkMax = 6.5f;    // seconds between blinks
+    float blinkShut = 0.07f, blinkHeld = 0.03f, blinkOpen = 0.17f;
+    float blinkWithTurn = 0.55f;   // the chance of a blink with a jump of the eyes over blinkTurn degrees
+    float blinkTurn = 20.0f;
+    float blinkAiming = 2.6f;      // this many times rarer over the sights
+    float lidDown = 0.36f;         // how far the upper lid comes down with a look right down, as a share of a blink
+    float lidUp = 0.55f;           // and opens with a look right up
+    float lidFear = 0.45f;         // and with fear
+    float fearSeconds = 4.0f;      // a fright's wide pupils go back over this long
 
     COLONY_API static BodyLifeRules read(const DefDatabase& defs);
 };
@@ -118,6 +140,7 @@ struct BodyLifeBody {
     float viewYaw = 0.0f, viewPitch = 0.0f;
     bool tongue = false;                 // an animal's head (a kin): it pants and licks
     bool handFree = false;               // its left hand holds nothing and does nothing
+    float clipYaw = 0.0f, clipPitch = 0.0f;  // degrees the animation itself has the head turned: the eyes allow for it
 };
 
 // What to add to the animation, degrees.
@@ -136,6 +159,14 @@ struct BodyLifePose {
     float tongueUp = 0.0f;
     float tongueSide = 0.0f;  // the tip to its left (1) or right (-1)
     float groom = 0.0f;       // 0 to 1: the left hand is up at the mouth to be licked
+    // The eyes in the head: they jump to a thing before the head gets there and then stay on it while the head comes round.
+    float eyeYaw = 0.0f;      // to its right
+    float eyePitch = 0.0f;    // up
+    float eyeVerge = 0.0f;    // each turned in towards the nose for something close
+    float lidShut = 0.0f;     // 0 to 1: a blink, and the upper lid that goes down with the eye
+    float lidWide = 0.0f;     // 0 to 1: open further, looking up or afraid
+    float eyesOn = 0.0f;      // 0 to 1: how much of the eyes' own way of moving shows (0: whatever its face does)
+    float pupilFear = 0.0f;   // 0 to 1: the pupils opened by fright, pain or a threat (the light does the rest by itself)
 };
 
 class COLONY_API BodyLife {
@@ -192,9 +223,20 @@ private:
         float groomIn = 0.0f, groomLeft = 0.0f, groomShow = 0.0f, strokePhase = 0.0f;
         bool ate = false;
         std::vector<Seen> seen;
+        // The eyes. `toYaw`, `toPitch`, `toM`: the way to what it looks at, from its body's facing, and how far that is.
+        Rng eyeRng{1};
+        float toYaw = 0.0f, toPitch = 0.0f, toM = 0.0f;
+        LookWhy eyeWhy = LookWhy::Ahead;
+        float restYaw = 0.0f, restPitch = 0.0f, restIn = 0.0f;  // the spot on it (or, with nothing to look at, in the open)
+        float awayIn = 0.0f, awayLeft = 0.0f;
+        float gazeYaw = 0.0f, gazePitch = 0.0f;                 // the way it looks now
+        float jumpYaw = 0.0f, jumpPitch = 0.0f, jumpAt = 1.0f, jumpFor = 0.0f, settled = 0.0f;
+        float blinkIn = 0.0f, blinkAt = -1.0f, sinceBlink = 0.0f;
+        float fright = 0.0f, fear = 0.0f, verge = 0.0f;
     };
     void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
     void moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds);
+    void moveEyes(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float speed, float seconds);
     void turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds);
 
     BodyLifeRules rules_;

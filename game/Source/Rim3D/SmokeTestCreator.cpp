@@ -32,6 +32,7 @@
 #include "PawnSubsystem.h"
 #include "MakeHumanArt.h"
 #include "MetaHumanEyes.h"
+#include "PawnEyes.h"
 #include "SoftContactSubsystem.h"
 #include "StrandHair.h"
 #include "GroomComponent.h"
@@ -1325,6 +1326,7 @@ namespace
 		}
 		// A live face (facial capture, ASimPawnActor::UpdateLiveFace) moves the face units itself.
 		const bool bLiveFace = Pawn.IsLiveFaceActive();
+		const FPawnEyes Eyes = FPawnEyes::Take(Arkit, Curves);
 		for (int32 u = 0; u < CreatorUnitCount && !bLiveFace; ++u)
 		{
 			Set(*(FString(TEXT("Face_")) + CreatorUnits[u]), Face[u]);
@@ -1493,6 +1495,10 @@ namespace
 				Dynamic->SetVectorParameterValue(TEXT("KinEyesInner"), Linear(KinInner));
 				Dynamic->SetVectorParameterValue(TEXT("KinPupil"), FLinearColor(Animal.PupilHeight, Animal.PupilWidth, Animal.PupilNight));
 			}
+		}
+		if (!bLiveFace)
+		{
+			Eyes.Show(*Mesh);
 		}
 		// Beast-Strain parts (cat ears, claws, the furred tail) only on that kind; the fur in the hair's colour, shaded.
 		{

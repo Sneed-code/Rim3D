@@ -64,6 +64,7 @@ public:
 	{
 		FName Morph;           // Face_MR_<control>, None if it moves our head too little to have one
 		FName Between;         // Face_MI_<control>, None if it moves in a straight enough line
+		bool bTurnsEye = false; // turns an eyeball: left alone, the eye material turns the iris instead (PawnEyes.h)
 	};
 	struct FRigPsd
 	{

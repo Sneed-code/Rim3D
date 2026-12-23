@@ -55,5 +55,10 @@ inline const TCHAR* const EyeTurnCode = TEXT(
 	"    float3 n = float3(o.x * s.x, s.y, o.y * s.x); float3 e = float3(o.x * s.y, -s.x, o.y * s.y); float3 N = n * l.y + e * l.x; float3 E = e * l.y - n * l.x; float3 W = float3(w.x, 0.0, w.y);\n"
 	"    float3 X = normalize(E * d.x * a.y - W * d.y * s.x / r); float3 Y = E * d.y * a.y + W * d.x * s.x / r; Y = normalize(Y - X * dot(X, Y)); return float3x3(X, Y, N);\n"
 	"  }\n"
+	"  float3 ball(float2 UV, float Side) {\n"  // the way out to a spot on the painted ball itself (paint, backwards)
+	"    float2 q = UV - middle(Side); float r = max(length(q), 1e-6); float2 d = q / r; float c = 0.99182; float s = 0.12765 * Side;\n"
+	"    float lo = 0.0; float hi = 2.0; [unroll] for (int i = 0; i < 12; ++i) { float at = 0.5 * (lo + hi); if (painted(at) < r) lo = at; else hi = at; }\n"
+	"    float2 o = float2(d.x * c - d.y * s, -d.x * s - d.y * c); float2 t = 0; sincos(lo, t.x, t.y); return float3(o.x * t.x, t.y, o.y * t.x);\n"
+	"  }\n"
 	"  float2 paint(float3 m, float Side) { float s = max(length(m.xz), 1e-6); return middle(Side) + flat(m.xz / s, Side) * painted(acos(clamp(m.y, -1.0, 1.0))); }\n"
 	"} T;\n");
