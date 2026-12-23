@@ -347,6 +347,24 @@
   "name": "DIALGLASS",
   "strength": 0.95
  },
+ "EARTH": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "EARTH",
+  "palette": null,
+  "rough": 1.0,
+  "sid": "dirty_concrete",
+  "spec": 0.4,
+  "strength": 1.0,
+  "tile": 1.6,
+  "tint": [
+   0.2,
+   0.155,
+   0.11
+  ]
+ },
  "EYE": {
   "colour": [
    0.01,
@@ -360,114 +378,42 @@
   "spec": 0.5,
   "trans": 0.0
  },
- "FAR@0": {
-  "far": true,
-  "glow": 1.0,
-  "i": 0,
-  "kind": "plaster",
-  "name": "FAR@0"
- },
- "FAR@1": {
-  "far": true,
-  "glow": 1.0,
-  "i": 1,
-  "kind": "plaster",
-  "name": "FAR@1"
- },
- "FAR@2": {
-  "far": true,
-  "glow": 1.0,
-  "i": 2,
-  "kind": "plaster",
-  "name": "FAR@2"
- },
- "FAR@3": {
-  "far": true,
-  "glow": 1.0,
-  "i": 3,
-  "kind": "plaster",
-  "name": "FAR@3"
- },
- "FAR@4": {
-  "far": true,
-  "glow": 1.0,
-  "i": 4,
-  "kind": "plaster",
-  "name": "FAR@4"
- },
- "FAR@5": {
-  "far": true,
-  "glow": 1.0,
-  "i": 5,
-  "kind": "plaster",
-  "name": "FAR@5"
- },
- "FAR@6": {
-  "far": true,
-  "glow": 1.0,
-  "i": 6,
-  "kind": "plaster",
-  "name": "FAR@6"
- },
- "FAR@7": {
-  "far": true,
-  "glow": 1.0,
-  "i": 7,
-  "kind": "plaster",
-  "name": "FAR@7"
- },
  "FINISH@0": {
-  "far": false,
-  "glow": 1.0,
   "i": 0,
   "kind": "plaster",
   "name": "FINISH@0"
  },
  "FINISH@1": {
-  "far": false,
-  "glow": 1.0,
   "i": 1,
   "kind": "plaster",
   "name": "FINISH@1"
  },
  "FINISH@2": {
-  "far": false,
-  "glow": 1.0,
   "i": 2,
   "kind": "plaster",
   "name": "FINISH@2"
  },
  "FINISH@3": {
-  "far": false,
-  "glow": 1.0,
   "i": 3,
   "kind": "plaster",
   "name": "FINISH@3"
  },
  "FINISH@4": {
-  "far": false,
-  "glow": 1.0,
   "i": 4,
   "kind": "plaster",
   "name": "FINISH@4"
  },
  "FINISH@5": {
-  "far": false,
-  "glow": 1.0,
   "i": 5,
   "kind": "plaster",
   "name": "FINISH@5"
  },
  "FINISH@6": {
-  "far": false,
-  "glow": 1.0,
   "i": 6,
   "kind": "plaster",
   "name": "FINISH@6"
  },
  "FINISH@7": {
-  "far": false,
-  "glow": 1.0,
   "i": 7,
   "kind": "plaster",
   "name": "FINISH@7"
@@ -912,6 +858,24 @@
   ],
   "kind": "mist_bank",
   "name": "MISTBANK"
+ },
+ "MOSS": {
+  "base": false,
+  "grime": 0,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "MOSS",
+  "palette": null,
+  "rough": 1.0,
+  "sid": "moss_wood",
+  "spec": 0.4,
+  "strength": 1.0,
+  "tile": 0.9,
+  "tint": [
+   0.5,
+   0.55,
+   0.5
+  ]
  },
  "NOISEGLASS": {
   "colour": [
@@ -1654,6 +1618,7 @@
   "nor": "IS_Emblem_nor.jpg",
   "orm": "IS_Emblem_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_EMBLEMCLOTH": {
@@ -1666,6 +1631,7 @@
   "nor": "IS_EmblemCloth_nor.jpg",
   "orm": "IS_EmblemCloth_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_FAN": {
@@ -1770,6 +1736,7 @@
   "nor": "IS_White_nor.jpg",
   "orm": "IS_White_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_HULLDARK": {
@@ -1782,6 +1749,7 @@
   "nor": "IS_Dark_nor.jpg",
   "orm": "IS_Dark_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_HULLGREY": {
@@ -1794,6 +1762,7 @@
   "nor": "IS_Grey_nor.jpg",
   "orm": "IS_Grey_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_HULLSTEEL": {
@@ -1806,6 +1775,7 @@
   "nor": "IS_Steel_nor.jpg",
   "orm": "IS_Steel_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_LENS": {
@@ -1846,6 +1816,7 @@
   "nor": "IS_Medal_nor.jpg",
   "orm": "IS_Medal_orm.jpg",
   "power": 1.0,
+  "sheet": false,
   "spec": 0.5
  },
  "VN_MIRROR": {
@@ -2008,6 +1979,7 @@
   "nor": "VN_Screen_nor.jpg",
   "orm": "VN_Screen_orm.jpg",
   "power": 3.0,
+  "sheet": false,
   "spec": 0.2
  },
  "VN_SEAT": {
@@ -2141,6 +2113,19 @@
    1.0,
    1.0
   ]
+ },
+ "WALLSHEET": {
+  "diff": "T_WallSheet_diff.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "live": false,
+  "metal": false,
+  "name": "WALLSHEET",
+  "nor": "T_WallSheet_nor.jpg",
+  "orm": "T_WallSheet_orm.jpg",
+  "power": 0.55,
+  "sheet": true,
+  "spec": 0.35
  },
  "WATER": {
   "colour": [

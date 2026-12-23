@@ -210,7 +210,7 @@ def architrave(m, x0, x1, z0, z1, y, mat="CONC", w=.1, rise=0.0, r=.05, proud=1.
 
 # ---- weather ----------------------------------------------------------------------------------------------------------
 
-NEVER_OLD = {"LITWIN", "LITPANE", "PANE", "GOODS", "LEAF", "FISH", "CLOTH", "TARP", "AWNING", "DARK", "INTERIOR", "FAR"}
+NEVER_OLD = {"LITWIN", "LITPANE", "PANE", "GOODS", "LEAF", "FISH", "CLOTH", "TARP", "AWNING", "DARK", "INTERIOR", "MOSS"}
 RUNOFF, WORN, NOTHING = (.1, .6, 3.0), .8, 1.0
 
 
