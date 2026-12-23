@@ -45,7 +45,7 @@ else:
         p=TE(p); p=p if os.path.exists(p) else p.replace('CreatorMale','CreatorFemale'); O[k],nt=mesh(k,DD[k+'_co'].astype(float),faces(k),DD[k+'_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,p,False); b.inputs['Roughness'].default_value=.5
         if col: b.inputs['Base Color'].default_value=(*col,1); nt.links.new(t.outputs[1],b.inputs['Alpha'])
         else: nt.links.new(t.outputs[0],b.inputs['Base Color'])
-    O['hair'],nt=mesh('hair',hc,hf,hu); b=nt.nodes['Principled BSDF']; t=tex(nt,TE(hn+'_diffuse.png'),False); g_=no(nt,'ShaderNodeRGBToBW'); nt.links.new(t.outputs[0],g_.inputs[0]); rp=no(nt,'ShaderNodeMapRange'); rp.inputs[2].default_value=.6; rp.inputs[3].default_value=.0; rp.inputs[4].default_value=2.2; nt.links.new(g_.outputs[0],rp.inputs[0]); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); v.inputs[0].default_value=dict(man=(.055,.030,.017),woman=(.16,.070,.030))[who]; nt.links.new(rp.outputs[0],v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); nt.links.new(t.outputs[1],b.inputs['Alpha']); b.inputs['Roughness'].default_value=.42; b.inputs['Anisotropic'].default_value=.6
+    O['hair'],nt=mesh('hair',hc,hf,hu); b=nt.nodes['Principled BSDF']; t=tex(nt,TE(hn+'_diffuse.png'),False); g_=no(nt,'ShaderNodeRGBToBW'); nt.links.new(t.outputs[0],g_.inputs[0]); rp=no(nt,'ShaderNodeMapRange'); rp.inputs[2].default_value=.6; rp.inputs[3].default_value=.0; rp.inputs[4].default_value=2.2; nt.links.new(g_.outputs[0],rp.inputs[0]); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); v.inputs[0].default_value=dict(man=(.055,.030,.017),woman=(.13,.055,.022))[who]; nt.links.new(rp.outputs[0],v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); nt.links.new(t.outputs[1],b.inputs['Alpha']); b.inputs['Roughness'].default_value=.8; b.inputs['Specular IOR Level'].default_value=.12
     O['tank'],nt=mesh('tank',gv,gf,G['m0_uv']); b=nt.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.9; tc=no(nt,'ShaderNodeTexCoord'); w1=[no(nt,'ShaderNodeTexWave',bands_direction=x) for x in 'XZ']; nz=no(nt,'ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=9; nz.inputs['Detail'].default_value=8
     for x in w1: x.inputs['Scale'].default_value=170; x.inputs['Distortion'].default_value=.6; nt.links.new(tc.outputs['Generated'],x.inputs[0])
     h=math_(nt,'MULTIPLY',w1[0].outputs[1],w1[1].outputs[1]); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); v.inputs[0].default_value=dict(man=(.06,.075,.05),woman=(.10,.055,.045))[who]; nt.links.new(math_(nt,'ADD',.35,math_(nt,'ADD',math_(nt,'MULTIPLY',h,.5),nz.outputs[0])),v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.0006; nt.links.new(h,bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
@@ -55,9 +55,9 @@ else:
     A=Vector((eyeco.min(0)+eyeco.max(0))/2); area((A[0]-1.1,A[1]-1.5,A[2]+1),A,.35,34,(1,.95,.88)); area((A[0]+1.4,A[1]+.7,A[2]+.8),A,.9,30,(.85,.92,1))
     s.render.engine='CYCLES'; s.cycles.use_denoising=True; s.cycles.transparent_max_bounces=16; s.view_settings.view_transform='AgX'; s.view_settings.exposure=.35; cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); s.collection.objects.link(cam); s.camera=cam; cam.data.lens=85; cam.data.clip_start=.02
     norm=lambda W_:W_/np.maximum(W_.sum(1,keepdims=True),1e-6); bw=norm(DD['body_w'].astype(float)); bg=list(DD['body_g'])
-s.cycles.samples=int(SP); w_=int(WI); s.render.resolution_x,s.render.resolution_y=w_,w_*5//8//2*2; s.cycles.max_bounces=4; s.cycles.adaptive_threshold=.03; s.render.use_persistent_data=True; s.cycles.denoising_prefilter='FAST'
+s.cycles.samples=int(SP); w_=int(WI); s.render.resolution_x,s.render.resolution_y=w_,w_*5//8//2*2; s.cycles.max_bounces=2; s.cycles.diffuse_bounces=1; s.cycles.glossy_bounces=1; s.cycles.denoising_quality='BALANCED'; s.cycles.adaptive_threshold=.03; s.render.use_persistent_data=True; s.cycles.denoising_prefilter='FAST'
 s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=94
-ec=(eyeco.min(0)+eyeco.max(0))/2; EC=Vector(ec); d=dict(man=.50,woman=.46,fox=.70)[who]; yw=math.radians(dict(man=-12,woman=10,fox=-14)[who]); q=Vector((math.sin(yw),-math.cos(yw),.02)); at=EC+Vector((0,.03,dict(man=-.004,woman=.004,fox=-.010)[who])); cam.location=at+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler(); cam.data.dof.use_dof=True; cam.data.dof.focus_distance=d-.04; cam.data.dof.aperture_fstop=5.6
+ec=(eyeco.min(0)+eyeco.max(0))/2; EC=Vector(ec); d=dict(man=.50,woman=.46,fox=.70)[who]; yw=math.radians(dict(man=4,woman=10,fox=26)[who]); q=Vector((math.sin(yw),-math.cos(yw),.02)); at=EC+Vector((dict(man=0,woman=0,fox=.02)[who],.03,dict(man=-.004,woman=.004,fox=-.010)[who])); cam.location=at+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler(); cam.data.dof.use_dof=True; cam.data.dof.focus_distance=d-.04; cam.data.dof.aperture_fstop=5.6
 def glint(at,en,size):
     l=bpy.data.lights.new('g','AREA'); l.shape='DISK'; l.energy=en; l.size=size; o=bpy.data.objects.new('g',l); o.location=at; o.rotation_euler=(Vector(at)-EC).to_track_quat('Z','Y').to_euler(); s.collection.objects.link(o)
 glint(EC+q*.75+Vector((-.30,0,.34)),1.3 if not KIN else .9,.10)
@@ -108,6 +108,9 @@ def pose_kin(L):
     put(O['body'],lbs(q,bw,bg,p)); put(parts,lbs(K_,PW,VG,p))
     for sg in(1,-1): put(O['eye%d'%sg],SH[sg][0]@p.R['head'].T+p.T['head'])
     for o_,c,w0 in CL: put(o_,lbs(c,w0,bg,p))
+for m_ in bpy.data.materials:
+    for n_ in (m_.node_tree.nodes if m_.node_tree else ()):
+        if n_.type=='BSDF_PRINCIPLED': n_.subsurface_method='BURLEY'
 import time
 for f_ in range(int(A0),min(int(A1),len(ROW)),int(ST)):
     fn=f'{OUT}_{f_:03d}.jpg'
