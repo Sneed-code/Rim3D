@@ -118,7 +118,8 @@ class Mesh:
         me.polygons.foreach_set("use_smooth", self.smooth)
         uv = me.uv_layers.new(name="UVMap")
         co, cu = [], []
-        aged = detail.wear(self.v, self.f, self.m, self.mats, self.smooth)
+        # The venues (VN_*) bake their own weather into their colours; twice would be too much.
+        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith("VN_") else detail.wear(self.v, self.f, self.m, self.mats, self.smooth)
         for f, c, u, w in zip(self.f, self.c, self.uv, aged):
             for i in range(len(f)):
                 co += (c[0], c[1], c[2], w[i])
