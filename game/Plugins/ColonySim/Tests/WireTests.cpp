@@ -354,6 +354,11 @@ TEST_CASE("Wires: a live torn end burns and stuns who touches it, and reaches fu
 
 TEST_CASE("Wires: a wire torn over an upper floor lies on that floor, and not past its edge") {
     WireFixture f;
+    for (const int x : {11, 15, 24, 27}) {  // walls that carry it
+        for (int y = 7; y <= 13; ++y) {
+            f.put("Wall", x, y);
+        }
+    }
     for (int y = 7; y <= 13; ++y) {
         for (int x = 11; x <= 27; ++x) {
             f.sim.editMap().setUpperFloor(CellPos{x, y, 1}, x < 16 || x > 23);
