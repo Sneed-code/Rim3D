@@ -51,6 +51,8 @@ namespace
 		double LastYaw = 0.0;
 		int32 StillFrames = 0;
 		float StillSeconds = 0.0f;  // how long those frames lasted
+		bool bFroze = false;      // a frozen frame since the clip started
+		int32 Replays = 0;        // how often a freeze took the whole clip and it was played again
 		double MaxTurn = 0.0;     // how far the drawn body turned while the clip played (degrees)
 		int32 Skipped = 0;
 		bool bStallBefore = false;  // a stall one and two frames ago (the end-of-frame sample is a frame old)
@@ -263,7 +265,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 				State->LastYaw = Actor->GetActorRotation().Yaw;
 				// 30 frames, or half a second of slower ones: at 8 frames a second 30 took 3.8 s, and the clip after it could
 				// run past the phase's end.
-				State->StillSeconds = State->StillFrames > 0 ? State->StillSeconds + GetWorld()->GetDeltaSeconds() : 0.0f;
+				State->StillSeconds = State->StillFrames > 0 ? State->StillSeconds + FMath::Min(GetWorld()->GetDeltaSeconds(), 0.15f) : 0.0f;
 				const bool bStoodStill = State->StillFrames >= 30 || (State->StillFrames >= 4 && State->StillSeconds >= 0.5f);
 				if (!bStoodStill && PhaseTime < 6.0f)
 				{
@@ -285,6 +287,7 @@ void USmokeTestSubsystem::BuildMotionPhases()
 					State->IdleOffset = State->StillHips / static_cast<double>(State->StillHipsSamples);
 				}
 				State->bStarted = true;
+				State->bFroze = false;
 				State->Start = Actor->GetActorLocation();
 				State->StartYaw = Actor->GetActorRotation().Yaw;
 				return;
@@ -298,6 +301,22 @@ void USmokeTestSubsystem::BuildMotionPhases()
 			State->LastActor = At;
 			State->bHaveLast = true;
 			const bool bInClip = Actor->IsInMotionClip();
+			// The PC froze (PC run 2026-12-23: 5.8 s in one frame) and the sim caught up 0.4 s before the next picture: the whole
+			// sidestep, so no frame was drawn in which the actor could show it. Played again once it stands still, at most
+			// three times, and only after such a frozen frame: a clip the actor misses at a normal frame rate still fails.
+			State->bFroze |= GetWorld()->GetDeltaSeconds() > 0.2f;
+			const colony::ThingView* ClipNow = B->GetCurrentSnapshot().find(State->Pawn);
+			if (!State->bSeenClip && !bInClip && State->bFroze && ClipNow && !ClipNow->motionClip.valid() && State->Replays < 3 && PhaseTime < 4.5f)
+			{
+				++State->Replays;
+				State->bStarted = false;
+				State->bFroze = false;
+				State->bHaveLast = false;
+				State->StillFrames = 0;
+				State->StillSeconds = 0.0f;
+				Notes.Add(FString::Printf(TEXT("%s: a frozen frame took the whole clip before it could be drawn; played again (%d)"), *Name, State->Replays));
+				return;
+			}
 			// A stalled frame (the harness's screenshot, about 0.1 s) and the one after it, when the sim catches up,
 			// are left out: the actor and the animation move on in different orders across a stall.
 			// The sample is from the end of the last frame, so a stall shows a frame later: two frames after it are left out.

@@ -45,9 +45,14 @@ sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had nev
   and charge rifles' holds were on a knife's edge: nine guns re-fitted with room to spare, the hand lower on the grip.
   Detail: `weapon-hold.md` "Arms clear of the gun".
 
-**PC proof still needed:** all of it was worked out in the cloud (a model of the arm solver that matches the PC's own
-numbers for 13 guns, and the jump clips' own bones). Only the PC's smokes `jump`, `parkour`, `gunrange -GunRangeScript`,
-`melee`, `aircraft` and `motion` show it in the game.
+## Third PC test (2026-12-23, 11am): jump, gunrange, parkour, melee and aircraft pass; motion failed by chance
+
+- **gunrange**: 9 of 8350 hand-frames with an arm in the gun (limit 167), 15 off the grip. **jump**: nothing over a limit.
+- **motion** (`Motion_SidestepRight`: "the pawn actor never played the clip"): the PC froze for 5.8 s in one frame, the sim
+  caught up the 0.4 s it may, and that is the whole sidestep, so no picture was drawn during it. The smoke now plays a clip
+  again (at most three times) when a frozen frame took all of it; one missed at a normal frame rate still fails.
+- The same freezes (5 to 6 s, now and then) are in the logs of PRs 652 and 644 of 12-20 and 12-21, so they are not from here.
+  Cause unknown.
 
 **For PR 638:** the parkour fails in its runs (foot 50 cm in the wall, a metre's snap on the top) come from its settle
 layer, not from main: patch and merge notes in `/mnt/project-files/ef3uyw/`.
