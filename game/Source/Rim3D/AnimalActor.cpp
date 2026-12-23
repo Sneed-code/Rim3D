@@ -56,6 +56,7 @@ namespace
 	constexpr float MachineHurtFxBelow = 0.45f;         // whole health under which it spits sparks and smoke
 	constexpr float MachineHurtLeakFrom = 0.35f;        // hurt this badly (share of the way down) it leaks too
 	constexpr float MachineHurtFireFrom = 0.65f;        // and this badly it burns (as the Fx_Leak_n / Fx_Fire_n points)
+	constexpr int32 kMechCannonSteps = 225;            // the furnace's cannon winds up for 7.5 s (Mechanoids.json moves)
 	constexpr float MechLoopHearCm = 6000.0f;           // its loops are held this near the ears (cue range 40 m)
 	constexpr float MachineLimpBelow = 0.3f;            // whole health under which its walk stutters
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
@@ -651,7 +652,46 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(BurrowClip, ESimAnimalPose::Attack);
 		}
 	}
-	if (!Now.dead && !Now.downed && Before)
+	// A machine let out of a matriarch just now climbs up out of the dust (a new actor of a kind that has no burrow).
+	if (!Now.dead && !Now.downed && !Before && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(Model.Emerge, ESimAnimalPose::Attack);
+	}
+	// A war machine's own move (docs/design/mech-moves.md): its clip from the first frame, whatever it was doing. The sim
+	// times the blow to the clip and carries the body, so nothing here moves it.
+	if (!Now.dead && !Now.downed && !Now.stunned && !Now.mechMove.empty() && (!Before || Before->mechMoveSerial != Now.mechMoveSerial))
+	{
+		const FString MoveRole = UTF8_TO_TCHAR(Now.mechMove.c_str());
+		UAnimSequence* MoveClip = ExtraClip(*MoveRole);
+		const int32 AltAt = Model.AttackAltRoles.IndexOfByPredicate([&MoveRole](const FString& Alt) { return Alt == MoveRole; });
+		if (!MoveClip && Model.AttackAlts.IsValidIndex(AltAt))
+		{
+			MoveClip = Model.AttackAlts[AltAt];
+		}
+		if (!MoveClip && MoveRole == TEXT("Charge"))
+		{
+			MoveClip = Model.Charge;
+		}
+		if (MoveClip)
+		{
+			StrikeAtClip = -1.0f;
+			PlayOneShot(MoveClip, ESimAnimalPose::Attack);
+			++MechMovesPlayed;
+		}
+		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
+	}
+	// A long charge done: the clip of the shot itself.
+	else if (!MechMoveFollow.IsEmpty() && !Now.dead && !Now.downed && !bOneShot)
+	{
+		if (!Now.mechMove.empty() && !Now.stunned)
+		{
+			PlayRole(*MechMoveFollow, ESimAnimalPose::Shoot);
+		}
+		MechMoveFollow.Reset();
+	}
+	const bool bOwnMove = !Now.mechMove.empty() && bOneShot;
+	if (!Now.dead && !Now.downed && Before && !bOwnMove)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
 		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
@@ -2473,6 +2513,43 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 			Fx->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, From + Span * 0.5, Size, 0.2f, FLinearColor(0.4f, 1.0f, 0.6f), 2.5f,
 				Span.GetSafeNormal(), FMath::Max(1.0f, static_cast<float>(Span.Size()) / Size));
 			HackFxIn = 0.12f;
+		}
+	}
+	// A shot that takes seconds to wind up (the furnace's cannon): the glow in the mouth grows, arcs run into it, and the
+	// ground it is aimed at begins to shimmer, so whoever stands there can see it coming and walk off.
+	if (Fx && Now.mechMove == "Cannon_Charge" && Now.mechMoveSteps < kMechCannonSteps)
+	{
+		const float Built = FMath::Clamp(static_cast<float>(Now.mechMoveSteps) / static_cast<float>(kMechCannonSteps), 0.0f, 1.0f);
+		MoveFxIn -= DeltaTime;
+		if (MoveFxIn <= 0.0f)
+		{
+			MoveFxIn = FMath::Lerp(0.30f, 0.10f, Built);
+			const FName Mouth(TEXT("Fx_Cannon"));
+			const FVector From = Body && Body->GetBoneIndex(Mouth) != INDEX_NONE ? Body->GetSocketLocation(Mouth) : Location + FVector(0.0, 0.0, 190.0);
+			const FLinearColor Sun(1.0f, 0.5f, 0.16f);
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, FMath::Lerp(50.0f, 230.0f, Built), 0.45f, Sun, 1.0f + 4.0f * Built);
+			if (Built > 0.25f)
+			{
+				Fx->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, From, 120.0f + 160.0f * Built, 0.2f, Sun, 1.5f + 1.5f * Built);
+			}
+			const FVector Aim = Bridge.SimToWorld(Now.mechMoveX, Now.mechMoveY, 0);
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::MagneticField, Aim + FVector(0.0, 0.0, 30.0), 300.0f + 500.0f * Built, 0.6f, FLinearColor(1.0f, 0.4f, 0.15f), 0.3f + 0.7f * Built);
+		}
+	}
+	// Dead machines being called back to their feet: threads of red light from its raised hand to the place.
+	else if (Fx && Now.mechMove == "Raise")
+	{
+		MoveFxIn -= DeltaTime;
+		if (MoveFxIn <= 0.0f)
+		{
+			MoveFxIn = 0.14f;
+			const FName Hand(TEXT("Fx_Hand"));
+			const FVector From = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketLocation(Hand) : Location + FVector(0.0, 0.0, 260.0);
+			const FVector To = Bridge.SimToWorld(Now.mechMoveX, Now.mechMoveY, 0) + FVector(0.0, 0.0, 40.0);
+			const FVector Span = To - From;
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, From + Span * 0.5, 100.0f, 0.22f, FLinearColor(1.0f, 0.25f, 0.2f), 2.0f, Span.GetSafeNormal(),
+				FMath::Max(1.0f, static_cast<float>(Span.Size()) / 100.0f));
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, 70.0f, 0.3f, FLinearColor(1.0f, 0.2f, 0.15f), 2.0f);
 		}
 	}
 	if (!Before)

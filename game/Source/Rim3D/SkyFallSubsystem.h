@@ -67,6 +67,9 @@ private:
 		float ArcDebt = 0.0f;
 	};
 
+	/** The way over the ground the last piece drawn was flying: a landing throws its dust on along it. */
+	FVector FallWay = FVector::ZeroVector;
+
 	void OnSimEvent(const colony::Event& Event);
 	void DrawFalls(USimSubsystem& Bridge, const colony::Snapshot& Now, float DeltaTime);
 	void DrawClusters(USimSubsystem& Bridge, const colony::Snapshot& Now, float DeltaTime);

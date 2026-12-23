@@ -1,6 +1,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechClusters.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Procgen.h"
 
@@ -600,6 +601,8 @@ struct SaveEntity {
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
     std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
     std::optional<Biocode> biocode;              // section "biocode": the one pawn a locked weapon answers to
+    std::optional<MechMove> mechMove;    // section "mechMoves": a war machine's own moves (mech-moves.md)
+    std::optional<MechWreck> mechWreck;  // section "mechMoves": when a dead machine fell
     std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
 };
 
@@ -5834,6 +5837,36 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hackLeft", w.hackLeft);
         });
     });
+    ar.section("mechMoves", 1, [&] {  // war machines' own moves and the commanders called so far (mech-moves.md)
+        saveParts(ar, "moves", e, &SaveEntity::mechMove, [&](MechMove& m) {
+            ar.value("move", m.move);
+            ar.require(m.move >= -1 && m.move < static_cast<int>(kMostMechMoves), "the save file has a bad machine move");
+            ar.value("step", m.step);
+            ar.value("serial", m.serial);
+            ar.value("other", m.other);
+            ar.value("dirX", m.dirX);
+            ar.value("dirY", m.dirY);
+            ar.value("aimX", m.aimX);
+            ar.value("aimY", m.aimY);
+            ar.value("aimZ", m.aimZ);
+            ar.value("target", m.target);
+            ar.value("rest", m.rest);
+            ar.value("age", m.age);
+            ar.value("struck", m.struck);
+            for (int& w : m.wait) {
+                ar.value("wait", w);
+            }
+            for (int& c : m.charges) {
+                ar.value("charges", c);
+            }
+        });
+        saveParts(ar, "wrecks", e, &SaveEntity::mechWreck, [&](MechWreck& w) { ar.value("fellAt", w.fellAt); });
+        ar.list("bosses", d.clusters.bosses, [&](ClusterState::Boss& b) {
+            ar.text("def", b.def);
+            ar.value("called", b.called);
+            ar.value("fallen", b.fallen);
+        });
+    });
     ar.section("squads", 2, [&] {  // the RTS command layer (docs/design/squads.md)
         saveSquads(ar, d.squads);
     });
@@ -6202,6 +6235,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Biocode* lock = reg.try_get<Biocode>(e)) {
         out.biocode = Biocode{reg.valid(lock->owner) ? lock->owner : kNoEntity};
+    }
+    if (const MechMove* move = reg.try_get<MechMove>(e)) {
+        out.mechMove = *move;
+    }
+    if (const MechWreck* wreck = reg.try_get<MechWreck>(e)) {
+        out.mechWreck = *wreck;
     }
     if (const MechAbilityWait* wait = reg.try_get<MechAbilityWait>(e)) {
         out.mechAbilities = *wait;
@@ -6799,6 +6838,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.biocode) {
         reg.emplace<Biocode>(entity, *e.biocode);
+    }
+    if (e.mechMove) {
+        reg.emplace<MechMove>(entity, *e.mechMove);
+    }
+    if (e.mechWreck) {
+        reg.emplace<MechWreck>(entity, *e.mechWreck);
     }
     if (e.mechAbilities) {
         reg.emplace<MechAbilityWait>(entity, *e.mechAbilities);

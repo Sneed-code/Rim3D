@@ -23,6 +23,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyFallPath.h"
 #include "ColonySim/Snapshot.h"
@@ -213,6 +214,7 @@ void USkyFallSubsystem::DrawFalls(USimSubsystem& Bridge, const colony::Snapshot&
 		const colony::SkyFallPoint Next = colony::skyFallAt(FMath::Max(0.0f, Left - 0.05f), Group, LeadId);
 		const FVector Ground = Bridge.SimToWorld(Fall.x, Fall.y, 0);
 		const FVector Out = (Bridge.SimToWorld(Fall.x + At.dirX, Fall.y + At.dirY, 0) - Ground).GetSafeNormal2D();
+		FallWay = -Out;
 		const FVector Place = Ground + Out * static_cast<double>(At.backM * 100.0f) + FVector(0.0, 0.0, At.upM * 100.0f);
 		const FVector Ahead = Ground + Out * static_cast<double>(Next.backM * 100.0f) + FVector(0.0, 0.0, Next.upM * 100.0f);
 		const FVector Way = Left > 0.05f ? (Ahead - Place).GetSafeNormal() : FVector::DownVector;
@@ -276,8 +278,23 @@ void USkyFallSubsystem::OnSimEvent(const colony::Event& Event)
 	const float Size = FMath::Clamp(Event.amount, 0.3f, 3.5f);  // metres from its middle to its edge
 	if (UBlastFxSubsystem* Fx = World->GetSubsystem<UBlastFxSubsystem>())
 	{
-		Fx->SpawnBurrowBurst(Ground, 0.6f + 0.9f * Size);
-		Fx->AddSlamImpact(Ground, FVector::ForwardVector, 0.8f + Size, EImpactDust::Soil);
+		// Dust of the ground it strikes, thrown on along the way it came, lit by the heat still in it.
+		const colony::Sim* Sim = Bridge->GetSim();
+		const colony::CellPos Cell{FMath::FloorToInt32(Event.x), FMath::FloorToInt32(Event.y), 0};
+		EImpactDust Dust = EImpactDust::Soil;
+		if (Sim && Sim->map().inBounds(Cell))
+		{
+			switch (Sim->map().terrain(Cell))
+			{
+				case colony::Terrain::Sand: Dust = EImpactDust::Sand; break;
+				case colony::Terrain::Rock:
+				case colony::Terrain::RoughStone: Dust = EImpactDust::Stone; break;
+				case colony::Terrain::Marsh:
+				case colony::Terrain::Mud: Dust = EImpactDust::Mud; break;
+				default: break;
+			}
+		}
+		Fx->SpawnLanding(Ground, Size, FallWay, Dust, 0.8f);
 		Fx->AddSlamScorch(Ground, FVector::UpVector, 0.8f + 1.4f * Size, 0.8f);
 	}
 	if (USoundSubsystem* Sounds = World->GetSubsystem<USoundSubsystem>())

@@ -760,6 +760,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (clusters_) {
             clusters_->hurt(victim);
         }
+        if (MechMove* move = things_->registry().valid(victim) ? things_->registry().try_get<MechMove>(victim) : nullptr) {
+            move->struck = 90;  // three seconds of "under attack" for a move that answers one
+        }
     });
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
@@ -1238,7 +1241,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
-    disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return clusters_->droneOn(female); });
+    disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return std::max(clusters_->droneOn(female), mechDrone()); });
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
@@ -3616,6 +3619,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                         : threat->kind == "RemnantCluster" ? clusters_->drop(threat->points, error)
                         : threat->kind == "RemnantRaid"    ? monsters_->remnantCluster(threat->points, threat->edge, error)
                         : threat->kind == "RemnantSkyRaid" ? clusters_->raidFromSky(threat->points, error)
+                        : threat->kind.rfind("CallBoss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(9), true, error)
+                        : threat->kind.rfind("Boss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(5), false, error)
                                                            : (error = "no such threat '" + threat->kind + "'", false);
         if (!ok) {
             commandFailed(id, error);
@@ -4152,6 +4157,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
+    { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
@@ -5460,6 +5466,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suicideArmed = !suicide->fired;
         }
         view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
+        mechMoveView(entity, view);
         mechWarfareView(entity, view);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
@@ -6344,6 +6351,7 @@ uint64_t Sim::stateHash() const {
             h.add(guest->leaving);
         }
         clusters_->hashPart(e, h);
+        hashMechMove(e, h);
         if (reg.any_of<SiteStock, SitePost>(e)) {
             h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }

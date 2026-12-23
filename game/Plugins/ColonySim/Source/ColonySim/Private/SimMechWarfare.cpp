@@ -47,6 +47,15 @@ bool Sim::shieldStops(float x0, float y0, float z0, float x1, float y1, float z1
     if (domes.begin() == domes.end()) {
         return false;
     }
+    // A beam goes through (`projectile.passesDomes`: the searer's and the gazer's).
+    if (const Entity gun = !shell && launcher != kNoEntity && reg.valid(launcher) ? combat_->weaponIn(launcher, WeaponSlot::Primary) : kNoEntity;
+        gun != kNoEntity && reg.valid(gun)) {
+        const std::string bullet = defs_->get(reg.get<Thing>(gun).def).text("verbs.0.defaultProjectile");
+        const DefId id = bullet.empty() ? DefId{} : defs_->idOf("Projectiles", bullet);
+        if (id.valid() && defs_->get(id).flag("projectile.passesDomes")) {
+            return false;
+        }
+    }
     Entity best = kNoEntity;
     float bestT = maxT;
     float bestX = 0.0f, bestY = 0.0f, bestZ = 0.0f;

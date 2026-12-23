@@ -53,9 +53,21 @@ ring of light. Seven shared sheets (`RC_*`), soot licking up from the foot. All 
 
 The finished files must be in `Rim3D_Codex` on the PC before the art step `codex-models` runs (project storage `r1vdkm/`).
 
+## The landing
+
+`UBlastFxSubsystem::SpawnLanding`, dust of the ground it strikes (soil, sand, stone, mud), in three parts so it never reads as a
+ring of puffs: dark earth in seven uneven tongues, stronger ahead of the way it came; a low skirt born over a third of a second,
+small fast lumps in front and big slow ones behind, that the air stops within a second; a few thin billows that stand over the
+place and leave with the wind. The heat still in the piece lights the first moments. `fall_preview.py` `landing_dust` has the
+same numbers.
+
+## Colour
+
+sneed 2026-12-23: whitish, not like the colony's things. Off-white shell with dark primer showing where it is chipped and heat
+stains low down (`make_textures.py`), red watch lights. One rule dresses every plate (`dress()` in `pieces.py`): a groove, a
+vent, a lid, a junction box, ribs, a grab rail, screws or a tag, no two neighbours alike.
+
 ## What enemy machines still lack against RimWorld
 
-Done here: clusters and all their buildings, sleeping machines, drops from the sky, the centroid's three guns (`race.weapons`).
-Left, each needs its own model: tesseron, cyclops, and the bosses diabolus, war queen with its war urchins, apocriton.
-The Astra machines' special moves (slam, grab and throw, ram, parry, dodge) have clips but no rule in the sim picks them.
-A low shield lets thrown grenades through.
+Done: clusters and all their buildings, sleeping machines, drops from the sky, the centroid's three guns (`race.weapons`), and in
+`mech-moves.md` the last five machines, their commanders' attacks and the special moves.

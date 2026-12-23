@@ -121,8 +121,18 @@ struct ClusterState {
     std::vector<MechCluster> clusters;
     std::vector<SkyFall> falls;  // by id
 
-    bool empty() const { return clusters.empty() && falls.empty(); }
+    // Remnant commanders (BossRules): how often each was called and how many have fallen, by def name.
+    struct Boss {
+        std::string def;
+        int called = 0;
+        int fallen = 0;
+    };
+    std::vector<Boss> bosses;
+
+    bool empty() const { return clusters.empty() && falls.empty() && bosses.empty(); }
 };
+
+struct ClusterMech;  // MechClusters.cpp
 
 class COLONY_API ClusterSystem {
 public:
@@ -135,6 +145,14 @@ public:
     int dropMechs(float points, CellPos centre, float loM, float hiM, uint32_t cluster = 0);
     // A Remnant raid out of the sky, close to the colony.
     bool raidFromSky(float points, std::string& error);
+
+    // A commander and its escort come down on the colony, a bigger wave each time (BossRules). `asked`: a binder calls it, so
+    // the colony must have one, the commander before it must have fallen, and none may be about.
+    bool callBoss(const std::string& def, bool asked, std::string& error);
+    bool canCallBoss(const std::string& def, std::string& why) const;
+    void bossFell(Entity pawn);
+    // A Remnant machine with its weapon, on its feet and with nothing to do yet.
+    Entity makeMachine(DefId def, CellPos cell, uint32_t cluster);
 
     // Wakes a cluster now. `why` ends the sentence "The remnant cluster is awake: ...".
     void wake(uint32_t id, const char* why);
@@ -196,7 +214,7 @@ private:
     Entity stand(const SkyFall& fall, CellPos cell);
     void rouse(MechCluster& cluster, Entity e, Rng& rng);
     void release(uint32_t cluster, ClusterRole role, CellPos at, Rng& rng);  // a capsule's machines, a beacon's call
-    Entity makeMachine(DefId def, CellPos cell, uint32_t cluster);
+    int dropForce(const std::vector<ClusterMech>& force, CellPos centre, float loM, float hiM, uint32_t cluster);
     void watch(MechCluster& cluster, Rng& rng);
     void work(MechCluster& cluster, Entity e, Rng& rng);
     void assault(MechCluster& cluster);

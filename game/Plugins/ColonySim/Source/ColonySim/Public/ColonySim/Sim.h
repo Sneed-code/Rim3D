@@ -16,6 +16,7 @@
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/MechClusters.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/DangerMap.h"
@@ -35,6 +36,7 @@
 namespace colony {
 
 class ClusterSystem;
+struct Fighter;
 
 class TerrainDress;
 class Procgen;
@@ -835,6 +837,24 @@ private:
     void empFromBlast(const Explosion& ex);
     void collapseShield(Entity pawn);
     void mechWarfareView(Entity entity, ThingView& view) const;
+    // The war machines' own moves (SimMechMoves.cpp, docs/design/mech-moves.md).
+    void mechMovesStep(size_t eventsFrom);
+    const MechMoveSet& mechMovesOf(DefId def) const;
+    float moveGap(Entity a, Entity b) const;
+    std::vector<Entity> moveFoes(Entity machine, const Fighter& f, float reach, float arcCos, float dirX, float dirY) const;
+    void moveBlow(Entity machine, const MechMoveSpec& m, Entity victim, float dirX, float dirY, float push);
+    void startMechMove(Entity machine, MechMove& move, const MechMoveSet& set, int index, Entity target);
+    void endMechMove(Entity machine, MechMove& move);
+    void noteMechMove(Entity machine, const MechMoveSpec& m, float x, float y, float amount);
+    void strikeMechMove(Entity machine, const MechMoveSpec& m, size_t blow);
+    int raiseCost(DefId machine) const;
+    std::vector<Entity> raisableWrecks(FactionId side, float x, float y, int level, float reach) const;
+    void raiseWrecks(Entity machine, const MechMoveSpec& m, int index, float x, float y, const Fighter& f);
+    bool mechMoveFits(Entity machine, const MechMove& move, const MechMoveSet& set, size_t index, const Fighter& f, Entity& target) const;
+    int mechDrone() const;  // the strongest psychic drone an enemy machine gives off, -1 none
+    void mechMoveView(Entity entity, ThingView& view) const;
+    void hashMechMove(Entity e, StateHasher& h) const;
+    mutable std::vector<MechMoveSet> moveSets_;  // by Things def, read once; never saved
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();

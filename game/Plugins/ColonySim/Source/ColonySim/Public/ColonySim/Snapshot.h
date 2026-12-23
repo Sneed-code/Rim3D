@@ -489,6 +489,13 @@ struct ThingView {
     bool domeUp = false;
     Entity hackTarget = kNoEntity;
     int pulseWait = 0;  // a disruptor's steps until it may pulse again: it jumps up the step it pulses (0 for none)
+    // A war machine's own move under way (docs/design/mech-moves.md): the clip it plays (empty: none), the steps into it, a
+    // number that goes up with each one, and the spot it aims at (a shell's, a raising's).
+    std::string mechMove;
+    int mechMoveSteps = 0;
+    int mechMoveSerial = 0;
+    float mechMoveX = 0.0f;
+    float mechMoveY = 0.0f;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),

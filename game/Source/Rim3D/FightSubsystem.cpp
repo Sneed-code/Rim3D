@@ -519,6 +519,7 @@ void UFightSubsystem::EnsureEffects()
 	TracerInstances = MakeInstanced(MakeBox(1.6f, 1.6f, 100.0f, FLinearColor(1.0f, 0.78f, 0.3f), false));
 	// A beam (the charge lance): a blue sheath round a white-hot core, both 1 cm across and widened per instance.
 	BeamInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(0.35f, 0.75f, 1.0f), false));
+	HotBeamInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(1.0f, 0.24f, 0.05f), false));
 	BeamCoreInstances = MakeInstanced(MakeBox(1.0f, 1.0f, 100.0f, FLinearColor(0.92f, 0.97f, 1.0f), false));
 	ParticleInstances.Reset();
 	for (int32 Kind = 0; Kind < static_cast<int32>(EFightParticle::Count); ++Kind)
@@ -631,6 +632,10 @@ void UFightSubsystem::ResetEffects()
 	if (BeamCoreInstances)
 	{
 		BeamCoreInstances->ClearInstances();
+	}
+	if (HotBeamInstances)
+	{
+		HotBeamInstances->ClearInstances();
 	}
 	for (UInstancedStaticMeshComponent* Component : ParticleInstances)
 	{
@@ -854,6 +859,7 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 			if (BeamWidth > 0.0)
 			{
 				Tracer.bBeam = true;
+				Tracer.bHotBeam = Bridge->GetDefs()->get(Shooter->weapon).flag("visual.beam.hot");
 				Tracer.BeamWidthCm = static_cast<float>(BeamWidth * 100.0);
 			}
 			const colony::Def& WeaponDef = Bridge->GetDefs()->get(Shooter->weapon);
@@ -2184,6 +2190,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 	Transforms.Reserve(Tracers.Num());
 	TArray<FTransform> Beams;
 	TArray<FTransform> BeamCores;
+	TArray<FTransform> HotBeams;
 	TArray<TArray<FTransform>> ByArrowModel;
 	TArray<TPair<FVector, FLinearColor>> Glows;
 	TArray<float> GlowStrengths;
@@ -2196,7 +2203,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		GlowStrengths.Add(Strength);
 	};
 	ByArrowModel.SetNum(ArrowModels.Num());
-	const auto AddBeam = [&Beams, &BeamCores](const FVector& From, const FVector& To, float WidthCm)
+	const auto AddBeam = [&Beams, &BeamCores, &HotBeams](const FVector& From, const FVector& To, float WidthCm, bool bHot)
 	{
 		const FVector Line = To - From;
 		const double Length = Line.Size();
@@ -2205,7 +2212,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			return;
 		}
 		const FQuat Along = FRotationMatrix::MakeFromZ(Line / Length).ToQuat();
-		Beams.Add(FTransform(Along, From, FVector(WidthCm, WidthCm, Length / 100.0)));
+		(bHot ? HotBeams : Beams).Add(FTransform(Along, From, FVector(WidthCm, WidthCm, Length / 100.0)));
 		BeamCores.Add(FTransform(Along, From, FVector(WidthCm * 0.35f, WidthCm * 0.35f, Length / 100.0)));
 	};
 
@@ -2367,7 +2374,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 				Tracers.RemoveAtSwap(Index);
 				continue;
 			}
-			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm * (Tracer.BeamLinger / FightBeamLingerSeconds));
+			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm * (Tracer.BeamLinger / FightBeamLingerSeconds), Tracer.bHotBeam);
 			continue;
 		}
 		if (Tracer.bBeam && Tracer.bEnded && Tracer.Distance >= ChordLength)
@@ -2375,7 +2382,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 			++TracersArrived;
 			SpawnImpact(Tracer);
 			Tracer.BeamLinger = FightBeamLingerSeconds;
-			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm);
+			AddBeam(Tracer.Start, Tracer.End, Tracer.BeamWidthCm, Tracer.bHotBeam);
 			continue;
 		}
 		if (Tracer.ArrivedShow >= 0.0f || (Tracer.bEnded && Tracer.Distance >= ChordLength && Tracer.Model >= 0 && !Tracer.bStick &&
@@ -2439,7 +2446,7 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 
 		if (Tracer.bBeam)
 		{
-			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm);
+			AddBeam(Tracer.Start, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength), Tracer.BeamWidthCm, Tracer.bHotBeam);
 			FFightTracer Lit = Tracer;
 			Lit.bPlasma = !Tracer.bLaser;
 			AddGlow(Lit, Tracer.Start + Tracer.Dir * FMath::Min(Tracer.Distance, ChordLength) * 0.5f, FightTracerLightBeam);
@@ -2526,6 +2533,17 @@ void UFightSubsystem::UpdateTracers(float DeltaTime, float GameDelta)
 		if (!Beams.IsEmpty())
 		{
 			BeamInstances->AddInstances(Beams, false, true);
+		}
+		if (HotBeamInstances)
+		{
+			HotBeamInstances->ClearInstances();
+			if (!HotBeams.IsEmpty())
+			{
+				HotBeamInstances->AddInstances(HotBeams, false, true);
+			}
+		}
+		if (!BeamCores.IsEmpty())
+		{
 			BeamCoreInstances->AddInstances(BeamCores, false, true);
 		}
 	}

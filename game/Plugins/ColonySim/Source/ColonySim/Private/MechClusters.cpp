@@ -1,3 +1,4 @@
+#include "ColonySim/Binders.h"
 #include "ColonySim/MechClusters.h"
 
 #include "ColonySim/Animals.h"
@@ -35,16 +36,17 @@
 
 namespace colony {
 
-namespace {
-
-constexpr float kClusterTurn = 6.2831853f;
-constexpr int kClusterLookEvery = 30;  // steps between looks at who is near and what is built there
-
 struct ClusterMech {
     DefId def;
     float power = 0.0f;
     float radius = 0.4f;
 };
+
+namespace {
+
+constexpr float kClusterTurn = 6.2831853f;
+constexpr int kClusterLookEvery = 30;  // steps between looks at who is near and what is built there
+
 
 struct ClusterBuilding {
     DefId def;
@@ -77,7 +79,7 @@ std::vector<ClusterMech> clusterMechs(const DefDatabase& defs) {
     std::vector<ClusterMech> out;
     for (const DefId id : defs.idsOfKind("Things")) {
         const Def& def = defs.get(id);
-        if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0) {
+        if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0 && !def.flag("race.neverRaids")) {
             out.push_back(ClusterMech{id, static_cast<float>(def.number("race.combatPower")), static_cast<float>(def.number("race.bodyRadiusM", 0.4))});
         }
     }
@@ -652,9 +654,15 @@ bool ClusterSystem::drop(float points, std::string& error, const CellPos* at) {
 }
 
 int ClusterSystem::dropMechs(float points, CellPos centre, float loM, float hiM, uint32_t cluster) {
-    const Rules r = rules();
     Rng rng = takeRng();
     const std::vector<ClusterMech> force = clusterForce(*sim_.defs_, points, 3, 40, rng);
+    giveRng(rng);
+    return dropForce(force, centre, loM, hiM, cluster);
+}
+
+int ClusterSystem::dropForce(const std::vector<ClusterMech>& force, CellPos centre, float loM, float hiM, uint32_t cluster) {
+    const Rules r = rules();
+    Rng rng = takeRng();
     Map& map = sim_.map_;
     std::set<std::pair<int, int>> used;
     CellPos home;
@@ -711,6 +719,121 @@ bool ClusterSystem::raidFromSky(float points, std::string& error) {
         return false;
     }
     return true;
+}
+
+bool ClusterSystem::canCallBoss(const std::string& name, std::string& why) const {
+    const entt::registry& reg = sim_.things_->registry();
+    const Def* rules = sim_.defs_->find("Rules", "BossRules");
+    const auto fallen = [&](const std::string& def) {
+        return std::any_of(state_.bosses.begin(), state_.bosses.end(), [&](const ClusterState::Boss& b) { return b.def == def && b.fallen > 0; });
+    };
+    bool known = false;
+    for (size_t i = 0; rules != nullptr && i < rules->count("bosses"); ++i) {
+        const std::string at = "bosses." + std::to_string(i);
+        if (rules->text((at + ".boss").c_str()) != name) {
+            continue;
+        }
+        known = true;
+        if (const std::string after = rules->text((at + ".after").c_str()); !after.empty() && !fallen(after)) {
+            why = "it only answers whoever has beaten a " + sim_.defs_->get(sim_.defs_->idOf("Things", after)).label();
+            return false;
+        }
+    }
+    if (!known) {
+        why = "nobody answers to that name";
+        return false;
+    }
+    bool binder = false;
+    for (const auto [e, colonist] : reg.view<const Colonist>().each()) {
+        (void)colonist;
+        binder = binder || sim_.binders_->isBinder(e);
+    }
+    if (!binder) {
+        why = "only someone with a binder link can reach the Remnant's commanders";
+        return false;
+    }
+    for (const SkyFall& f : state_.falls) {
+        if (sim_.defs_->get(f.def).flag("race.boss")) {
+            why = "one is already on its way";
+            return false;
+        }
+    }
+    for (const auto [e, thing, health, faction] : reg.view<const Thing, const Health, const Faction>().each()) {
+        if (faction.id != kPlayerFaction && !health.dead && sim_.defs_->get(thing.def).flag("race.boss")) {
+            why = "one is still here";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ClusterSystem::callBoss(const std::string& name, bool asked, std::string& error) {
+    if (asked && !canCallBoss(name, error)) {
+        return false;
+    }
+    const Rules r = rules();
+    const Def* rules = sim_.defs_->find("Rules", "BossRules");
+    CellPos home;
+    if (rules == nullptr || !colonyMiddle(home)) {
+        error = "there is no colony to attack";
+        return false;
+    }
+    auto it = std::find_if(state_.bosses.begin(), state_.bosses.end(), [&](const ClusterState::Boss& b) { return b.def == name; });
+    const int called = it != state_.bosses.end() ? it->called : 0;
+    std::vector<ClusterMech> force;
+    for (size_t i = 0; i < rules->count("bosses"); ++i) {
+        const std::string at = "bosses." + std::to_string(i);
+        const size_t waves = rules->count((at + ".waves").c_str());
+        if (rules->text((at + ".boss").c_str()) != name || waves == 0) {
+            continue;
+        }
+        const std::string wave = at + ".waves." + std::to_string(std::min(static_cast<size_t>(called), waves - 1));
+        for (const std::string& kind : rules->keys(wave.c_str())) {
+            const DefId id = sim_.defs_->idOf("Things", kind);
+            if (!id.valid()) {
+                continue;
+            }
+            const Def& def = sim_.defs_->get(id);
+            for (int n = static_cast<int>(rules->integer((wave + "." + kind).c_str(), 0)); n > 0; --n) {
+                force.push_back(ClusterMech{id, static_cast<float>(def.number("race.combatPower")), static_cast<float>(def.number("race.bodyRadiusM", 0.4))});
+            }
+        }
+    }
+    if (force.empty()) {
+        error = "nobody answers to that name";
+        return false;
+    }
+    // The biggest find their place first.
+    std::stable_sort(force.begin(), force.end(), [](const ClusterMech& a, const ClusterMech& b) { return a.power > b.power; });
+    if (dropForce(force, home, r.dropNearM[0], r.dropNearM[1], 0) == 0) {
+        error = "no open ground near the colony to land on";
+        return false;
+    }
+    if (it == state_.bosses.end()) {
+        state_.bosses.push_back(ClusterState::Boss{name, 1, 0});
+    } else {
+        ++it->called;
+    }
+    letter("A Remnant commander answers. A " + sim_.defs_->get(sim_.defs_->idOf("Things", name)).label() + " and its escort are falling towards you.", home, 2);
+    return true;
+}
+
+// A commander is down: the next one can be called now, and what RimWorld's gives up lies beside it.
+void ClusterSystem::bossFell(Entity pawn) {
+    const entt::registry& reg = sim_.things_->registry();
+    const Def& def = sim_.defs_->get(reg.get<Thing>(pawn).def);
+    if (!def.flag("race.boss") || !reg.all_of<Position>(pawn) || !reg.all_of<Faction>(pawn) || reg.get<Faction>(pawn).id == kPlayerFaction) {
+        return;
+    }
+    const auto it = std::find_if(state_.bosses.begin(), state_.bosses.end(), [&](const ClusterState::Boss& b) { return b.def == def.defName(); });
+    if (it == state_.bosses.end()) {
+        state_.bosses.push_back(ClusterState::Boss{def.defName(), 0, 1});
+    } else {
+        ++it->fallen;
+    }
+    if (const std::string chip = def.text("race.drops"); !chip.empty()) {
+        sim_.things_->spawn(chip, cellOf(reg.get<Position>(pawn)));
+    }
 }
 
 // ---- Coming down ------------------------------------------------------------------------------
@@ -1496,6 +1619,11 @@ void ClusterSystem::hashState(StateHasher& h) const {
     h.add(state_.rngState);
     h.add(state_.rngIncrement);
     h.add(state_.nextId);
+    for (const ClusterState::Boss& b : state_.bosses) {
+        h.add(b.def.data(), b.def.size());
+        h.add(b.called);
+        h.add(b.fallen);
+    }
     for (const MechCluster& c : state_.clusters) {
         h.add(c.id);
         h.add(static_cast<uint8_t>(c.phase));

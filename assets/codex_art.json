@@ -684,6 +684,24 @@
   "Mech_Militor": {
    "kind": "creature"
   },
+  "Mech_Searer": {
+   "kind": "creature"
+  },
+  "Mech_Gazer": {
+   "kind": "creature"
+  },
+  "Mech_Furnace": {
+   "kind": "creature"
+  },
+  "Mech_Matriarch": {
+   "kind": "creature"
+  },
+  "Mech_Spiker": {
+   "kind": "creature"
+  },
+  "Mech_Regent": {
+   "kind": "creature"
+  },
   "Machine_Hauler": {
    "kind": "creature"
   },

@@ -415,6 +415,8 @@ struct StartRaidCommand {
 // Chitinid and Remnant threats (docs/design/monsters.md). `kind` is "Infestation" (brood mounds grow
 // near the colony and their insects hunt), "RemnantCluster" (a fortress falls out of the sky, MechClusters.h),
 // "RemnantRaid" (war machines walk in at `edge`, as for StartRaidCommand) or "RemnantSkyRaid" (they drop near the colony), worth `points` (0: what the colony is worth now).
+// "CallBoss:<def>" calls one of the Remnant's commanders down with its escort, as a binder does (fails with the reason when
+// it may not: ClusterSystem::canCallBoss); "Boss:<def>" does it without asking (dev).
 struct StartThreatCommand {
     std::string kind = "Infestation";
     float points = 0.0f;

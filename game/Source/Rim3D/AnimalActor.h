@@ -163,6 +163,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> OneShotClip;
 	int32 StrikeCount = 0;
+	/** A war machine's own moves (docs/design/mech-moves.md): clips played, the clip that follows a long charge, and the wait
+	 *  until the next flash of a move that glows while it builds. */
+	int32 MechMovesPlayed = 0;
+	FString MechMoveFollow;
+	float MoveFxIn = 0.0f;
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
@@ -380,6 +385,7 @@ public:
 	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }
+	int32 GetMechMovesPlayed() const { return MechMovesPlayed; }
 	int32 GetFlinches() const { return Flinches; }
 	/** Where in its clip the strike playing now is (seconds), and where its blow lands; -1 when none. */
 	float GetStrikeClipTime() const;

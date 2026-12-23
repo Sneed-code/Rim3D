@@ -276,7 +276,7 @@ struct MonsterSystem::Impl {
         std::vector<MonsterKind> kinds;
         for (const DefId id : defs.idsOfKind("Things")) {
             const Def& def = defs.get(id);
-            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0) {
+            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0 && !def.flag("race.neverRaids")) {
                 kinds.push_back(MonsterKind{def.defName(), static_cast<float>(def.number("race.combatPower")), def.text("race.weapon")});
             }
         }

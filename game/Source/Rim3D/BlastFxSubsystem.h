@@ -86,6 +86,15 @@ public:
 	bool SpawnNapalmStream(const FVector& Muzzle, const FVector& Target, float Seconds);
 	// A burrower digging in or bursting up (docs/design/monsters.md "Burrowers"): earth and stones flung up round the hole.
 	void SpawnBurrowBurst(const FVector& Ground, float Strength);
+	/**
+	 * Something heavy striking the ground from the sky (docs/design/mech-clusters.md "The landing"): earth thrown out in uneven
+	 * tongues, a skirt of dust that rolls out low and thins at its edge, and a slower cloud that stands over the place and
+	 * drifts off on the wind. `SizeM` from its middle to its edge, `Way` the way it came down, `Heat` (0 to 1) lights the first
+	 * moments from below.
+	 */
+	void SpawnLanding(const FVector& Ground, float SizeM, const FVector& Way, EImpactDust Dust, float Heat);
+	/** One war machine's own move striking (docs/design/mech-moves.md): dust, sparks, arcs, fire or steam by its kind. */
+	void MechMoveFx(const colony::Event& Event);
 	// The ridge of churned earth over a burrower tunnelling along under the ground (`Way` its heading on the ground).
 	void AddBurrowTrail(const FVector& Ground, const FVector& Way, float DeltaTime);
 	// A cruise missile's lift-off at its launcher: the booster's flame and a wall of smoke rolling out of the flame trench.

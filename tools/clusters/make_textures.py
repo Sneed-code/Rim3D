@@ -4,7 +4,7 @@
     python3 tools/clusters/make_textures.py <source folder> <out folder> [Name ...]
 
 RC_Shell and RC_ShellEdge are height-aligned: v 0..1 is z 0..SHELL_H metres. The foot is burnt black and brown by the fall, soot
-licks up from it, and the paint above is a dull blue-black worn to steel. The rest tile.
+licks up from it, and the paint above is a dirty off-white like the enemy machines', chipped through dark primer to steel. The rest tile.
 """
 import os
 import sys
@@ -20,8 +20,8 @@ SHELL_H = 5.0
 def shell(name, edge, seed=7):
     w, h, W, H = 2048, 3072, 3.0, SHELL_H
     v = K.height_axis(h)
-    a = K.tone(K.fit(K.ph("blue_metal_plate", "diff"), w, h, 1.5, W, H, (.13, 0)), K.rgb(58, 61, 66), .75)
-    b = K.tone(K.fit(K.ph("metal_plate_02", "diff"), w, h, 1.5, W, H, (.4, .2)), K.rgb(74, 69, 62), 1.0)
+    a = K.tone(K.fit(K.ph("blue_metal_plate", "diff"), w, h, 1.5, W, H, (.13, 0)), K.rgb(176, 173, 165), .9)
+    b = K.tone(K.fit(K.ph("metal_plate_02", "diff"), w, h, 1.5, W, H, (.4, .2)), K.rgb(150, 145, 134), 1.0)
     big = K.clouds(w, h, seed, (3, 6, 12, 24, 48), 1.6)
     col = K.mix(a, b, K.smooth(big, .42, .72) * .7)
     col *= (.86 + .24 * K.clouds(w, h, seed + 1, (16, 32, 64, 128), 1.6))[..., None]
@@ -37,7 +37,11 @@ def shell(name, edge, seed=7):
     else:
         gone = K.smooth(chip, .4, .8) * K.smooth(K.clouds(w, h, seed + 3, (4, 8, 16, 32), 1.6), .50, .78) * .85
     halo = np.clip(K.blur(gone, 9) * 1.6 - gone, 0, 1)
-    col = K.mix(col, np.broadcast_to(K.rgb(92, 62, 42), col.shape), halo * .5)
+    col = K.mix(col, np.broadcast_to(K.rgb(62, 58, 54), col.shape), halo * .75)   # the dark primer shows round every chip
+    # Whole patches scoured down to that primer, as on the machines.
+    bare = K.smooth(K.clouds(w, h, seed + 9, (6, 12, 24, 48, 96), 1.3), .60, .66) * (.55 if not edge else .85)
+    col = K.mix(col, K.tone(K.fit(K.ph("blue_metal_plate", "diff"), w, h, 1.0, W, H, (.6, .3)), K.rgb(70, 70, 70), 1.0), bare)
+    height += -.00025 * bare
     rust, rh = K.rust_layer(w, h, W, H)
     under = K.mix(steel, rust, K.smooth(K.clouds(w, h, seed + 4, (16, 32, 64, 128), 1.6), .5, .8) * .75)
     col = K.mix(col, under, gone)
@@ -46,14 +50,14 @@ def shell(name, edge, seed=7):
     height += -.0003 * gone
     # Oil and water down the faces.
     run = K.fit(K.ac("Leaking008", "Opacity"), w, h, 1.5, W, H, (.2, 0)) * K.smooth(K.clouds(w, h, seed + 5, (4, 8), .6), .3, .75)
-    col = K.mix(col, np.broadcast_to(K.rgb(24, 22, 20), col.shape), run * .55)
+    col = K.mix(col, np.broadcast_to(K.rgb(52, 44, 36), col.shape), run * .62)
     rough = K.mix(rough, .34, run * .5)
     # The fall: heat tint (straw, brown, blue) above, matt char below, licking up in tongues.
     tongue = K.clouds(w, h, seed + 6, (6, 12, 24, 48), .35)
     z = v * H
-    char = 1 - K.smooth(z - .75 * tongue, .05, .55)
-    tint = np.exp(-((z - .75 * tongue - .55) / .28) ** 2)
-    col = K.mix(col, col * K.rgb(255, 176, 104) * 1.25, tint * .55)
+    char = 1 - K.smooth(z - .55 * tongue, .02, .32)
+    tint = np.exp(-((z - .55 * tongue - .34) / .16) ** 2)
+    col = K.mix(col, col * K.rgb(196, 138, 88) * 1.15, tint * .45)
     burnt = K.tone(K.fit(K.ph("rust_coarse_01", "diff"), w, h, 1.0, W, H), K.rgb(38, 33, 30), 1.4)
     ash = K.smooth(K.clouds(w, h, seed + 8, (24, 48, 96, 192), 1.6), .55, .85)
     burnt = K.mix(burnt, np.broadcast_to(K.rgb(104, 98, 90), burnt.shape), ash * .4)

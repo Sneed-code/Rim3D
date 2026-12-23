@@ -26,6 +26,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Movement.h"
@@ -3202,9 +3203,25 @@ bool FighterSystem::afterLoad(std::string& error) {
 
 // ---- Pounce (sneed 2026-12-01: "a fast deadly predator robot") -------------------------------------------------------
 
+void FighterSystem::holdStill(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->walk != 0) {
+        stop(pawn, *f);
+        f->hasSpot = false;
+    }
+    if (Mover* mover = reg.try_get<Mover>(pawn)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = 0.0f;
+        mover->vy = 0.0f;
+    }
+    combat_.setStance(pawn, Stance::Standing);
+}
+
 bool FighterSystem::pouncing(Entity pawn) const {
     const Pounce* p = things_.registry().try_get<Pounce>(pawn);
-    return p != nullptr && p->stepsLeft > 0;
+    const MechMove* move = things_.registry().try_get<MechMove>(pawn);
+    return (p != nullptr && p->stepsLeft > 0) || (move != nullptr && move->move >= 0);
 }
 
 // A machine whose def has `pounce` springs at its melee target from between minRange and maxRange metres, on a clear

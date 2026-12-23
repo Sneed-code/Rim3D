@@ -79,6 +79,47 @@ def puffs(count, light, rough=1.0):
     return out
 
 
+def landing_dust(rnd, at, s, age, wind):
+    """What UBlastFxSubsystem::SpawnLanding throws up, `age` seconds after a piece of size `s` struck: (place, radius in
+    metres, cover, how dark). Same numbers as there, metres for centimetres."""
+    out, root = [], math.sqrt(s)
+    tongues = [((i + rnd.uniform(-.4, .4)) * 2 * math.pi / 7, rnd.uniform(.45, 1.0)) for i in range(7)]
+
+    def fly(v, drag, grav, t, w):
+        """Distance under drag, fall under gravity."""
+        k = (1 - math.exp(-drag * t)) / drag
+        return v * k + Vector((0, 0, -.5 * grav * t * t)) + wind * w * (t - k)
+
+    def put(p, v, drag, grav, w, r0, r1, life, fade, cover, dark, late=0.0):
+        t = age - late
+        if not 0 <= t < life:
+            return
+        u = t / life
+        q = p + fly(v, drag, grav, t, w)
+        if q.z < at.z - .2:
+            return
+        # the flipbook thins as it plays: nearly gone in its last third
+        out.append((q, .5 * (r0 + (r1 - r0) * math.sqrt(u)), cover * min(1, t / fade) * (1 - u) ** 1.3, dark))
+    for a, g in tongues:
+        for _ in range(3):
+            b = a + rnd.uniform(-.16, .16)
+            d = Vector((math.cos(b), math.sin(b), rnd.uniform(.45, 1.1))).normalized()
+            v = d * rnd.uniform(5.2, 9.0) * root * g
+            for k in range(9):  # the streak: small lumps one behind the other
+                put(at + Vector((d.x, d.y, 0)) * s * .7, v * (1 - .05 * k), .7, 9.8, 0, .14 * root, rnd.uniform(.22, .42) * root, rnd.uniform(.7, 1.3), .02, .6, rnd.uniform(.7, 1.0))
+    for _ in range(int(34 + 12 * s)):
+        a, g = tongues[rnd.integers(7)]
+        b, front = a + rnd.uniform(-.55, .55), rnd.random()
+        d = Vector((math.cos(b), math.sin(b), 0))
+        mix = lambda x, y: x + (y - x) * front
+        put(at + d * s * rnd.uniform(.5, 1.0) + Vector((0, 0, rnd.uniform(.05, .25))), d * mix(2.6, 9.0) * root * g + Vector((0, 0, rnd.uniform(.1, .7) * (1.2 - front))), rnd.uniform(2.2, 3.4), -.03, .8,
+            mix(.55, .22) * root, mix(3.3, 1.5) * root * rnd.uniform(.7, 1.3), mix(6.5, 2.6) * rnd.uniform(.75, 1.25), .04, mix(.50, .26), rnd.random() * .55, .3 * (1 - front) * rnd.random())
+    for _ in range(int(6 + 3 * s)):
+        o = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0))
+        put(at + o * s * .9 + Vector((0, 0, rnd.uniform(.2, .6) * root)), o * .6 + Vector((0, 0, rnd.uniform(.5, 1.5) * root)), .9, .02, 1.0, .9 * root, rnd.uniform(3.8, 5.6) * root, rnd.uniform(6, 10), .35, rnd.uniform(.16, .30), 0, rnd.uniform(.1, .7))
+    return out
+
+
 def stamp(img, pic, cx, cy, size, tint, cover, glow=None):
     import cv2
     s = int(size)
@@ -263,23 +304,17 @@ def main():
     # The hot skins and the fire bleed a little light into the lens.
     # Dust of pieces that struck in the last seconds, in front of what stands behind it.
     burst = []
-    soil = np.array((.30, .215, .15) if dusk else (.55, .43, .32))
+    soil = np.array((.40, .32, .25) if dusk else (.55, .43, .32))
     for q in falls:
         age = -q["left"]
         if q["rides"] or not 0 <= age < 4.5:
             continue
-        s = size(q)
-        for i in range(90):
-            a = rnd.uniform(0, 2 * math.pi)
-            low = i % 3 != 0            # most of it rolls out along the ground, the rest is thrown up
-            out_v, up_v = (rnd.uniform(.4, 1) * 6 * math.sqrt(s), rnd.uniform(.05, .5) * 2) if low else (rnd.uniform(0, .5) * 3 * math.sqrt(s), rnd.uniform(.2, 1) * 8 * math.sqrt(s))
-            stay = (1 - math.exp(-2.6 * age)) / 2.6
-            at = q["at"] + Vector((math.cos(a) * out_v * stay, math.sin(a) * out_v * stay, .2 + up_v * stay * (1 - .1 * age))) + wind * age * .5
-            burst.append((at, math.sqrt(s) * (.16 + .42 * math.sqrt(age)) * rnd.uniform(.6, 1.25), .42 * max(0, 1 - age / 4.5) ** 1.5))
-    burst = sorted((e for e in ((project(a), r, c) for a, r, c in burst) if e[0]), key=lambda e: -e[0][2])
-    dust = puffs(8, light, .35)
-    for c, r, cover in burst:
-        stamp(img, dust[rnd.integers(8)], c[0], c[1], r * focal / c[2] * 1.3, soil, cover)
+        burst += landing_dust(rnd, q["at"], size(q), age, wind)
+    burst = sorted((e for e in ((project(a), r, c, g) for a, r, c, g in burst) if e[0]), key=lambda e: -e[0][2])
+    dust = puffs(12, light, .22)
+    grit = soil * .5
+    for c, r, cover, dark in burst:
+        stamp(img, dust[rnd.integers(12)], c[0], c[1], r * focal / c[2], soil * (1 - dark) + grit * dark, cover)
     bright = np.clip(img - .9, 0, 6)
     img = img + .28 * cv2.GaussianBlur(bright, (0, 0), W / 260) + .16 * cv2.GaussianBlur(bright, (0, 0), W / 60)
     img = img / (1 + np.clip(img - .75, 0, None) * .55)

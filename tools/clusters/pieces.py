@@ -1,7 +1,8 @@
 """Remnant cluster kit (docs/design/mech-clusters.md): the 15 machines a cluster drops, built from a few shared parts.
 
 One family: a burnt heat-shield foot on splayed legs, a faceted body of dark plates bolted over a black frame, hoses, cooling
-gills, and a small cold light where it watches or works. Only the outline changes with the job. Front towards -Y, metres.
+gills, and a small red light where it watches. Whitish worn armour like the machines that come with them, and every large plate gets
+its fittings by one rule (`dress`). Only the outline changes with the job. Front towards -Y, metres.
 """
 import math
 import os
@@ -19,7 +20,7 @@ rflib.MATS.update({SHELL: (3, 5, "stand"), SHELL + "Edge": (3, 5, "stand"), IRON
                    BRONZE: (1, 1, "grain"), CHAR: (1, 1, "box"), COLD: (1, 1, "box"), PALE: (1, 1, "box"), EMBER: (1, 1, "box"), LENS: (1, 1, "box")})
 rflib.EDGE[SHELL] = SHELL + "Edge"
 rflib.EDGE[IRON] = STEEL
-rflib.GLOW.update({COLD: ((.16, .46, .80), 2.2), PALE: ((.62, .78, .95), 2.5), EMBER: ((1.0, .30, .07), 3.0)})
+rflib.GLOW.update({COLD: ((.95, .07, .03), 2.6), PALE: ((.62, .78, .95), 2.5), EMBER: ((1.0, .30, .07), 3.0)})
 rflib.FLAT.update({LENS: ((.006, .008, .012), .04)})
 SPIN = {}  # piece -> {part: axis}
 cos, sin, pi = math.cos, math.sin, math.pi
@@ -59,7 +60,109 @@ def plate(p, q, thick, mat=SHELL, ch=.012, bolts=True, sunk=.05):
         for c in q:
             d = mid - c
             p.bolt(c + d.normalized() * min(.09, d.length * .22) + n * thick, n, size, STEEL)
+    if mat == SHELL and p.name not in PLAIN:
+        dress(p, q, n, thick)
     return n
+
+
+PLAIN = set()   # pieces without fittings (tests)
+
+
+def dress(p, q, n, thick):
+    """The detail rule: what a plate of this size carries. Every machine gets it from the same few fittings, so they read as one make."""
+    u, v = q[1] - q[0], q[3] - q[0]
+    w, h = min((q[1] - q[0]).length, (q[2] - q[3]).length), min((q[3] - q[0]).length, (q[2] - q[1]).length)
+    small = min(w, h)
+    if small < .13:
+        return
+    rng = p.rng
+    top = [c + n * thick for c in q]
+    k = max(.5, min(1.3, small / .45))
+    # A black groove round the face, set in from the edge: two plates, not one slab.
+    e = min(.055 * k, small * .16)
+    fx, fy = e / w, e / h
+    f = cut(cut(top, fx, 1 - fx, 0), fy, 1 - fy, 1)
+    g = max(.004, .007 * k)
+    gx, gy = g / w, g / h
+    if small > .2:
+        for s in (cut(f, 0, gx, 0), cut(f, 1 - gx, 1, 0), cut(f, 0, gy, 1), cut(f, 1 - gy, 1, 1)):
+            p.add([tuple(c + n * .0015) for c in s], [(0, 1, 2, 3)], HOSE)
+    if small < .24:
+        return
+
+    def at(x, y):
+        a, b = f[0].lerp(f[1], x), f[3].lerp(f[2], x)
+        return a.lerp(b, y)
+
+    m = Matrix((u.normalized(), n.cross(u).normalized(), n)).transposed().to_4x4()
+
+    def here(x, y):
+        return T(*at(x, y)) @ m
+
+    kind = rng.random()
+    x, y = rng.uniform(.28, .72), rng.uniform(.30, .70)
+    if kind < .26:      # a slotted vent let into the plate
+        a, b = min(.34, .5 * w), min(.20, .5 * h)
+        with p.at(here(x, y)):
+            p.box((0, 0, .004), (a, b, .012), IRON, .004)
+            for i in range(4):
+                p.box((0, b * (i - 1.5) * .22, .012), (a * .84, b * .10, .014), SHELL + "Edge", .003, rot=(28, 0, 0))
+            for i in (-1, 1):
+                for j in (-1, 1):
+                    p.bolt((i * a * .45, j * b * .40, .010), (0, 0, 1), .009, STEEL)
+    elif kind < .48:    # an access lid with a latch and a hinge
+        a, b = min(.30, .52 * w), min(.26, .52 * h)
+        with p.at(here(x, y)):
+            p.box((0, 0, .008), (a, b, .018), SHELL, .006)
+            p.box((0, -b * .32, .02), (a * .34, .022, .016), STEEL, .004)
+            p.cyl((-a * .42, b * .5, .012), (a * .42, b * .5, .012), .010, IRON, 8)
+            p.bolt((a * .38, -b * .34, .016), (0, 0, 1), .010, STEEL)
+            p.bolt((-a * .38, -b * .34, .016), (0, 0, 1), .010, STEEL)
+    elif kind < .66:    # a junction box with two armoured cables running off under the edge
+        with p.at(here(x, y)):
+            p.box((0, 0, .03), (.12 * k, .16 * k, .06), IRON, .010)
+            p.box((0, 0, .062), (.08 * k, .10 * k, .012), SHELL + "Edge", .004)
+            for i in (-1, 1):
+                p.tube([(i * .03 * k, -.07 * k, .03), (i * .04 * k, -.13 * k, .045), (i * .09 * k, -.40 * h, .02), (i * .10 * k, -.52 * h, -.03)], .013 * k, HOSE, 8)
+                p.cyl((i * .03 * k, -.075 * k, .03), (i * .033 * k, -.10 * k, .036), .019 * k, BRONZE, 8)
+    elif kind < .82:    # three ribs pressed proud, with a bolt at each end
+        a = .56 * h
+        with p.at(here(.5, .5)):
+            for i in (-1, 0, 1):
+                p.box((i * min(.09, .18 * w), 0, .006), (.026 * k, a, .020), SHELL + "Edge", .006)
+                for j in (-1, 1):
+                    p.bolt((i * min(.09, .18 * w), j * a * .56, 0), (0, 0, 1), .008, STEEL)
+    else:               # a grab rail
+        a = min(.30, .5 * w)
+        with p.at(here(x, y)):
+            p.tube([(-a / 2, 0, -.01), (-a / 2, 0, .05), (a / 2, 0, .05), (a / 2, 0, -.01)], .011, STEEL, 8)
+            for i in (-1, 1):
+                p.cyl((i * a / 2, 0, -.002), (i * a / 2, 0, .012), .024, IRON, 10)
+    # A row of small screws along the longer side, and now and then a tag.
+    count = int(max(w, h) / .16)
+    for i in range(count):
+        s = (i + .5) / count
+        c = at(s, .035) if w >= h else at(.035, s)
+        p.bolt(c, n, .006, STEEL)
+    if rng.random() < .4:
+        with p.at(here(.86, .14)):
+            p.box((0, 0, .002), (.07, .035, .006), BRONZE, .002)
+
+
+def crest(p, rx, ry, z, n=8, turn=22.5, high=.34, wide=.26, lean=.45, skip=()):
+    """Blades of armour standing round a collar, like the hoods and lids of the machines: the Remnant's outline."""
+    for i in range(n):
+        if i in skip:
+            continue
+        a = 2 * pi * (i + .5) / n + math.radians(turn)
+        c, s = cos(a), sin(a)
+        grow = high * p.rng.uniform(.75, 1.15)
+        with p.at(T(rx * c, ry * s, z) @ R(0, 0, math.degrees(math.atan2(s / ry, c / rx))) @ R(0, math.degrees(lean), 0)):
+            for k, mat, off, size in ((1.0, SHELL, 0, 1.0), (.62, IRON, -.045, .8)):
+                w = wide * size / 2
+                p.prism([(-w, 0), (w, 0), (w * .86, grow * k * .55), (w * .10, grow * k), (-w * .10, grow * k), (-w * .86, grow * k * .55)], .034, mat, T(off, 0, -.02) @ R(90, 0, 90), .008)
+            p.bolt((.02, -wide * .28, .05), (1, 0, 0), .014, STEEL)
+            p.bolt((.02, wide * .28, .05), (1, 0, 0), .014, STEEL)
 
 
 def cut(q, t0, t1, axis):
@@ -201,6 +304,7 @@ def toxic_spewer():
     p = Piece("ToxicSpewer", (6, 5))
     shield_foot(p, 2.15, 1.72, .42, 12, 15, 6, .42, .2)
     plated(p, [(2.05, 1.62, .48), (2.12, 1.7, 1.0), (1.55, 1.25, 1.62), (1.12, 1.0, 1.72)], 12, 15, thick=.07, gill={(0, 2), (0, 3), (0, 8), (0, 9), (1, 8), (1, 9)})
+    crest(p, 1.50, 1.22, 1.60, 12, 15, .62, .46, 14, skip={0, 5, 6, 11})
     # The throat: a flared stack with a scorched, encrusted mouth, and five small ones round it.
     p.lathe([(.98, 1.6), (.96, 1.85, IRON), (.74, 2.1), (.66, 2.55, STEEL), (.70, 2.6), (.74, 2.95, STEEL), (.92, 3.16), (.98, 3.2, CHAR), (.90, 3.2, CHAR), (.72, 2.95, CHAR), (.60, 2.5, CHAR), (.55, 1.9, HOSE)],
             SHELL, 24, cap=(True, True))
@@ -231,6 +335,7 @@ def resonance_suppressor():
     p = Piece("ResonanceSuppressor", (6, 6))
     shield_foot(p, 1.95, 1.95, .42, 6, 0, 6, .55, .2)
     plated(p, [(1.85, 1.85, .48), (1.75, 1.75, .85), (1.05, 1.05, 1.35), (.80, .80, 1.42)], 6, 0, thick=.08, gill={(0, 1), (0, 4), (1, 0), (1, 2)})
+    crest(p, 1.10, 1.10, 1.32, 6, 0, .62, .60, 30)
     # The mast: broad thin plates threaded on a leaning spine, each turned a little against the last.
     lean = Vector((.10, .16, 1)).normalized()
     foot_at = Vector((0, 0, 1.3))
@@ -309,6 +414,7 @@ def defoliator():
     p = Piece("Defoliator", (3, 3))
     shield_foot(p, .82, .82, .30, 6, 0, 3, .38, .15)
     plated(p, [(.76, .76, .36), (.80, .80, .62), (.44, .44, .95), (.30, .30, 1.0)], 6, 0, thick=.05, gill={(0, 1), (0, 3), (0, 5)})
+    crest(p, .50, .50, .92, 6, 0, .46, .32, 22)
     # The spike: three twisted blades round a core that pulses.
     p.cyl((0, 0, .95), (0, 0, 2.3), .075, COLD, 14, .03, ch=0)
     for i in range(6):
@@ -370,6 +476,7 @@ def pedestal(p, r=.24, z1=.5, legs=3, reach=.12, n=6):
     """The small machines' foot: the same burnt shield and legs, half a metre across."""
     shield_foot(p, r, r, .15, n, 0, legs, reach, .06)
     plated(p, [(r * .95, r * .95, .20), (r * .92, r * .92, z1 - .1), (r * .6, r * .6, z1)], n, 0, .010, .022, split=.2, gill={(0, 1), (0, 4)})
+    crest(p, r * .80, r * .80, z1 - .06, n, 0, r * .95, r * .62, 20)
 
 
 def beacon():
@@ -517,6 +624,7 @@ def power_cell():
 
 # ---- turrets -------------------------------------------------------------------------------------------------------------------------
 def turntable(p, r, z):
+    crest(p, r * 1.16, r * 1.16, z - .03, 8, 22.5, r * .85, r * .55, 24, skip={5, 6})
     p.lathe([(r * .9, z), (r, z + .03, STEEL), (r, z + .09), (r * .9, z + .12)], IRON, 32)
     for k in range(12):
         a = 2 * pi * k / 12

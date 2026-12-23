@@ -56,6 +56,14 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | Legionary | `Mech_Legionary` | remnant sentinel (2026-12-10) | `Remnant_Sentinel` |
 | Centurion | `Mech_Centurion` | remnant bastion (2026-12-10) | `Remnant_Bastion` |
 | (ours, no RimWorld mech) | `Mech_Juggernaut` | remnant juggernaut (2026-12-10) | `Remnant_Juggernaut` |
+| Tesseron | `Mech_Searer` | remnant searer (2026-12-23) | `Remnant_Searer` |
+| Cyclops | `Mech_Gazer` | remnant gazer (2026-12-23) | `Remnant_Gazer` |
+| Diabolus | `Mech_Furnace` | remnant furnace (2026-12-23) | `Remnant_Furnace` |
+| War queen | `Mech_Matriarch` | remnant matriarch (2026-12-23) | `Remnant_Matriarch` |
+| War urchin | `Mech_Spiker` | remnant spiker (2026-12-23) | `Remnant_Spiker` |
+| Apocriton | `Mech_Regent` | remnant regent (2026-12-23) | `Remnant_Regent` |
+| hellsphere cannon | | sunfall cannon | `Gun_SunfallCannon` |
+| beam graser, beam repeater | | searer beam, gazer beam | `Gun_SearerBeam`, `Gun_GazerBeam` |
 | mechanitor | | binder | |
 | mechlink | `MechlinkImplant` | binder link | `BinderLink` |
 | lifter, constructoid, agrihand, cleansweeper | `Mech_Lifter`... | hauler, builder, farmhand, sweeper | `Machine_Hauler`, `Machine_Builder`, `Machine_Farmhand`, `Machine_Sweeper` |
