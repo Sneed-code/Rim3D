@@ -66,6 +66,7 @@ struct IncidentFiring {
     bool hasCell = false;   // where it happened, for the letter's jump-to button
     CellPos cell;
     uint32_t squad = 0;     // a raid's squad
+    bool silent = false;    // it happened, and nobody is told (scouts, a raid that creeps in: docs/design/factions.md)
     std::string error;      // why it could not happen (the worker returned false)
 };
 

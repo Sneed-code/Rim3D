@@ -272,6 +272,8 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    RaidDeed,        // a raid with a goal of its own did something about it (docs/design/factions.md): `squad`, `thing` who, `target` to what,
+                     // `def` its def, `cell` where, `message` "spotted", "charge", "blown", "ate", "scouted" or "done"
 };
 
 // What stopped a projectile (ProjectileHit).

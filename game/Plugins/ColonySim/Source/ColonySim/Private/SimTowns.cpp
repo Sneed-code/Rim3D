@@ -1242,7 +1242,7 @@ std::string Sim::townLayoutOf(int settlement) const {
     std::vector<Pick> candidates;
     for (size_t i = 0; i < all.size(); ++i) {
         const Def* faction = defs_->find("Factions", all[i].faction);
-        if (faction == nullptr || !townStyleOf(*defs_, all[i].faction).empty()) continue;  // it has towns of its own kind
+        if (faction == nullptr || faction->flag("noReputation") || !townStyleOf(*defs_, all[i].faction).empty()) continue;  // it has towns of its own kind
         const auto layouts = rules.worldLayouts.find(faction->text("techLevel", "Industrial"));
         if (layouts == rules.worldLayouts.end() || layouts->second.empty()) continue;
         const WorldTile& tile = world_->tile(all[i].tile);

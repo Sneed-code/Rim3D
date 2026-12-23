@@ -696,7 +696,7 @@ void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now,
 	QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Quest.text.c_str()));
 	const TCHAR* Danger = Quest.points < 180.0f ? TEXT("a little") : Quest.points < 400.0f ? TEXT("a fair bit") : Quest.points < 650.0f ? TEXT("a lot") : TEXT("bring everyone");
 	QpTextColored(QpGrey, Quest.goodwill > 0
-		? FString::Printf(TEXT("For %s (goodwill +%d).   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill, Danger)
+		? FString::Printf(TEXT("For %s (reputation +%d).   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill, Danger)
 		: FString::Printf(TEXT("For %s.   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Danger));
 	if (Quest.state != QuestActive)
 	{

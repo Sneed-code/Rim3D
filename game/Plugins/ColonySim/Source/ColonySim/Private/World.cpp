@@ -520,7 +520,8 @@ struct WorldBuilder {
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
             if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
-                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f) : 1.0f, 0});
+                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f)
+                                                                              : static_cast<float>(f.number("settlementWeight", 1.0)), 0});
             }
         }
         const int minTemp = static_cast<int>(num("settlements.minTemperature", -10));

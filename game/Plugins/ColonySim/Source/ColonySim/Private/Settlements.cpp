@@ -183,6 +183,21 @@ bool Sim::buildSettlement(std::string& error) {
     // ---- Where: the most open square, nearest the middle -----------------------------------------------------------
     int size = rules.baseSizeMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.baseSizeMax - rules.baseSizeMin + 1)));
     const int margin = 8;  // cells kept free at the map's edge, where caravans walk on
+    // Survivors are like the colony, each at its own level: a few huts or a walled place (docs/design/factions.md).
+    std::string tech = faction->text("techLevel", "Industrial");
+    int residentsMin = rules.residentsMin;
+    int residentsMax = rules.residentsMax;
+    if (const size_t levels = faction->count("settlementTech"); levels > 0) {
+        Rng level(splitMix64(settings_.world.seed ^ 0x7375727669766F72ULL ^ (static_cast<uint64_t>(tile) << 20)), 17);
+        const size_t pick = level.below(static_cast<uint32_t>(levels));
+        tech = faction->textAt("settlementTech", pick);
+        const int low = static_cast<int>(faction->numberAt("settlementSize", 0, size));
+        const int high = std::max(low, static_cast<int>(faction->numberAt("settlementSize", 1, low)));
+        size = low + static_cast<int>(level.below(static_cast<uint32_t>(high - low + 1)));
+        const int fewest = static_cast<int>(faction->numberAt("settlementPeople", 0, residentsMin));
+        const int most = std::max(fewest, static_cast<int>(faction->numberAt("settlementPeople", 1, residentsMax)));
+        residentsMin = residentsMax = high == low ? most : fewest + (most - fewest) * (size - low) / (high - low);  // a bigger place has more people
+    }
     size = std::min(size, std::min(w, h) - 2 * margin);
     if (size < 12) {
         error = "the map is too small for a settlement";
@@ -198,7 +213,6 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     // ---- What of: a stuff its tech level allows ---------------------------------------------------------------------
-    const std::string tech = faction->text("techLevel", "Industrial");
     const DefId wallDef = defs_->idOf("Things", "Wall");
     const auto pickStuff = [&](const std::map<std::string, std::vector<std::string>>& table, DefId forDef) {
         std::vector<DefId> fits;
@@ -562,7 +576,7 @@ bool Sim::buildSettlement(std::string& error) {
     }
 
     const int residents =
-        rules.residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(rules.residentsMax - rules.residentsMin + 1)));
+        residentsMin + static_cast<int>(rng.below(static_cast<uint32_t>(residentsMax - residentsMin + 1)));
     CellPos middleCell = spot;
     if (!map_.walkable(middleCell)) {
         for (int r = 1; r < size / 2 && !map_.walkable(middleCell); ++r) {

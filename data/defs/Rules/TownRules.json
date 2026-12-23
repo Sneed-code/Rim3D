@@ -943,7 +943,7 @@
    "layouts": {
     "Industrial": [
      "modern_town_a"
-    ]
+    ], "Modern": ["modern_town_a"]
    },
    "hilliness": [
     "Flat",

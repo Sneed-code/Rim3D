@@ -1779,7 +1779,7 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.group("cell", [&] { saveCell(ar, c.cell); });
         ar.text("style", c.style);
         ar.value("side", c.side);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(CommanderAction::RaidsOff), "the save file has a bad commander command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(CommanderAction::PlansOff), "the save file has a bad commander command");
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
         ar.value("action", c.action);
         ar.list("pawns", c.pawns, [&](Entity& e) { ar.value(nullptr, e); });
@@ -4271,6 +4271,22 @@ void saveRaids(Ar& ar, RaidState& r) {
         ar.group("target", [&] { saveCell(ar, s.target); });
         ar.value("nextThink", s.nextThink);
         ar.list("members", s.members, [&](Entity& m) { ar.value(nullptr, m); });
+        if (ar.sectionVersion() >= 6) {  // what it came for (docs/design/factions.md)
+            ar.group("mission", [&] {
+                RaidMission& m = s.mission;
+                ar.value("stage", m.stage);
+                ar.require(static_cast<int>(m.stage) <= static_cast<int>(MissionStage::Done), "the save file has a bad raid goal");
+                ar.value("hidden", m.hidden);
+                ar.value("thing", m.thing);
+                ar.group("cell", [&] { saveCell(ar, m.cell); });
+                ar.text("def", m.def);
+                ar.value("want", m.want);
+                ar.value("got", m.got);
+                ar.value("at", m.at);
+                ar.value("stops", m.stops);
+            });
+            ar.value("nerve", s.nerve);
+        }
         if (ar.sectionVersion() >= 5) {  // people still in a lander
             ar.value("aboard", s.aboard);
             ar.require(s.aboard >= 0 && s.aboard <= s.started, "the save file has a bad number of raiders in the air");
@@ -4416,6 +4432,9 @@ void saveCommander(Ar& ar, CommanderState& s) {
         ar.value("lastSent", a.lastSent);
         ar.value("probed", a.probed);
         ar.value("beaten", a.beaten);
+        if (ar.sectionVersion() >= 2) {
+            ar.value("tries", a.tries);
+        }
         ar.value("nextThink", a.nextThink);
         ar.list("groups", a.groups, [&](ArmyGroup& g) {
             ar.value("squad", g.squad);
@@ -4428,6 +4447,46 @@ void saveCommander(Ar& ar, CommanderState& s) {
             ar.value("helps", g.helps);
             ar.group("cell", [&] { saveCell(ar, g.cell); });
         });
+    });
+    if (ar.sectionVersion() < 2) {
+        return;
+    }
+    // What the factions know of the map (WarMemory.h).
+    const auto spots = [&](std::vector<WarSpot>& list) {
+        ar.list("spots", list, [&](WarSpot& w) {
+            ar.value("kind", w.kind);
+            ar.require(static_cast<int>(w.kind) <= static_cast<int>(WarSpotKind::Fallen), "the save file has a bad war memory");
+            ar.value("x", w.x);
+            ar.value("y", w.y);
+            ar.value("weight", w.weight);
+            ar.value("at", w.at);
+        });
+    };
+    ar.value("planning", s.planning);
+    ar.list("memories", s.memories, [&](WarMemory& m) {
+        ar.text("faction", m.faction);
+        spots(m.spots);
+        ar.value("people", m.people);
+        ar.value("raids", m.raids);
+        ar.value("beaten", m.beaten);
+        ar.value("lesson", m.lesson);
+        ar.require(static_cast<int>(m.lesson) < kWarLessonCount, "the save file has a bad war memory");
+        ar.value("scoutedAt", m.scoutedAt);
+        ar.value("lastRaid", m.lastRaid);
+    });
+    ar.list("notes", s.notes, [&](RaidNotes& n) {
+        ar.value("raid", n.raid);
+        ar.text("faction", n.faction);
+        ar.value("scouts", n.scouts);
+        ar.value("told", n.told);
+        ar.value("done", n.done);
+        ar.value("started", n.started);
+        ar.value("people", n.people);
+        ar.value("guns", n.guns);
+        ar.group("entry", [&] { saveCell(ar, n.entry); });
+        ar.group("target", [&] { saveCell(ar, n.target); });
+        spots(n.spots);
+        ar.list("fallen", n.fallen, [&](Entity& e) { ar.value(nullptr, e); });
     });
 }
 
@@ -4900,7 +4959,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("celsius", t.celsius);
         });
     });
-    ar.section("raids", 5, [&] {
+    ar.section("raids", 6, [&] {
         saveRaids(ar, d.raids);
         saveParts(ar, "defense", e, &SaveEntity::defense, [&](DefensePlan& p) {
             ar.value("role", p.role);
@@ -4918,6 +4977,10 @@ void saveSections(Ar& ar, SaveData& d) {
             }
             if (ar.sectionVersion() >= 4) {  // real-time combat: cornered raiders
                 ar.value("cornered", r.cornered);
+            }
+            if (ar.sectionVersion() >= 6) {
+                ar.value("frenzied", r.frenzied);
+                ar.value("busySince", r.busySince);
             }
         });
         if (ar.sectionVersion() >= 2) {
@@ -5402,6 +5465,16 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("at", g.at);
             });
         }
+    });
+    ar.section("grudges", 1, [&] {  // people who strike back on this map (docs/design/factions.md)
+        ar.list("grudges", d.trade.grudges, [&](Grudge& g) {
+            ar.text("faction", g.faction);
+            ar.value("strays", g.strays);
+            ar.value("lastHit", g.lastHit);
+            ar.value("until", g.until);
+            ar.value("nextWave", g.nextWave);
+            ar.value("waves", g.waves);
+        });
     });
     ar.section("arena", 1, [&] {  // the city's pit (docs/design/arena.md)
         ArenaState& a = d.arena;
@@ -6047,7 +6120,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("squads", 2, [&] {  // the RTS command layer (docs/design/squads.md)
         saveSquads(ar, d.squads);
     });
-    ar.section("commander", 1, [&] {  // armies under a commander (docs/design/commander.md)
+    ar.section("commander", 2, [&] {  // armies under a commander (docs/design/commander.md)
         saveCommander(ar, d.commander);
     });
     ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)

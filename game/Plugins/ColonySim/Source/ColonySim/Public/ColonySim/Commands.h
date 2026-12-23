@@ -1603,7 +1603,7 @@ struct AllyCommand {
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
 // raids get a commander or don't, all of them or those of `side`.
-enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff };
+enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff, PlansOn, PlansOff };
 struct CommanderCommand {
     CommanderAction action = CommanderAction::Attack;
     std::vector<Entity> pawns;

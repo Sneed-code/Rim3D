@@ -421,7 +421,7 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
     q.expiresAt = now() + static_cast<int64_t>(questRollFloat(*def, "offerDays", rng_, 3.0f) * tuned("offers.answerFactor") * static_cast<float>(kSecondsPerDay));
     const std::string type = def->text("questType");
     if (type == kQuestRefugees || type == kQuestDefend) {
-        q.faction = def->text("faction", "Pirate");
+        q.faction = raids_.foeNow(def->text("faction", "Pirate"));
         q.points = questRollFloat(*def, "points", rng_, 200.0f) * tuned("enemies.factor");
     }
     q.count = type == kQuestRefugees ? questRollInt(*def, "people", rng_, 2) : type == kQuestWanderer ? 1 : 0;

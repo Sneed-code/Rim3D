@@ -102,6 +102,19 @@ void cmdReadRules(const DefDatabase& defs, CommanderRules& r) {
         num("bearingRoll", r.bearingRoll);
         num("postRadius", r.postRadius);
         num("quietSeconds", r.quietSeconds);
+        whole("smallRaidMin", r.smallRaidMin);
+        whole("smallGroupMin", r.smallGroupMin);
+        whole("regroups", r.regroups);
+        num("regroupLost", r.regroupLost);
+        num("regroupSeconds", r.regroupSeconds);
+        num("spotDays", r.spotDays);
+        num("gunReach", r.gunReach);
+        num("fallenReach", r.fallenReach);
+        num("gunCost", r.gunCost);
+        num("fallenCost", r.fallenCost);
+        num("wayRoll", r.wayRoll);
+        whole("wayTries", r.wayTries);
+        num("seeRange", r.seeRange);
         static const char* const kCmdUnitKeys[kArmyUnitCount] = {"unitJobs.Foot", "unitJobs.Rider", "unitJobs.Vehicle", "unitJobs.Drone",
                                                                 "unitJobs.Mech"};
         for (size_t i = 0; i < r.unitJobs.size(); ++i) {
@@ -144,6 +157,8 @@ void cmdReadRules(const DefDatabase& defs, CommanderRules& r) {
     }
     r.raidMin = std::max(2, r.raidMin);
     r.groupMin = std::max(1, r.groupMin);
+    r.smallRaidMin = std::max(2, r.smallRaidMin);
+    r.smallGroupMin = std::max(1, r.smallGroupMin);
     r.thinkEvery = std::max(1, r.thinkEvery);
     r.arcStep = std::clamp(r.arcStep, 1, 6);
     r.standOff = std::max(5.0f, r.standOff);
@@ -366,6 +381,16 @@ int CommanderSystem::chooseBearing(const Army& army, CellPos from) const {
                 cost += rules_.threatCost * foe.weight * std::max(0.0f, (ex * dx + ey * dy) / d);
             }
         }
+        if (army.raid != 0) {
+            // The guns they know of from before, and where theirs fell.
+            for (const Squad& s : raids_.state().squads) {
+                if (s.id == army.raid) {
+                    CellPos start = cmdCell(ox + dx * rules_.standOff * 1.4f, oy + dy * rules_.standOff * 1.4f);
+                    start.level = army.objective.level;
+                    cost += 4.0f * rules_.threatCost * danger(s.faction, start, army.objective);
+                }
+            }
+        }
         // The straight way in: how much of it is walls, rock or water.
         const int length = static_cast<int>(rules_.standOff);
         int blocked = 0;
@@ -403,7 +428,7 @@ void CommanderSystem::split(Army& army, const CommanderRules::Style& style, int 
     const int mirror = rng.below(2) == 0 ? 1 : -1;
     for (const CommanderRules::Part& part : style.parts) {
         const int count = static_cast<int>(std::lround(part.share * static_cast<float>(n)));
-        if (part.job != ArmyJob::Main && count < rules_.groupMin) {
+        if (part.job != ArmyJob::Main && count < groupMinOf(army)) {
             continue;  // too few to be a group: they stay with the main one
         }
         if (part.job == ArmyJob::Main && (wants.empty() || wants[mainAt].job != ArmyJob::Main)) {
@@ -666,9 +691,10 @@ void CommanderSystem::adoptRaids() {
     }
     const entt::registry& reg = things_.registry();
     for (const Squad& squad : raids_.state().squads) {
-        const bool assaults = squad.strategy == RaidStrategy::Assault ||
+        const int least = raidMinOf(squad.faction);
+        const bool assaults = squad.strategy == RaidStrategy::Assault || squad.strategy == RaidStrategy::Frenzy ||
                               (squad.strategy == RaidStrategy::Siege && squad.siege.stage == SiegeStage::Assault);
-        if (!assaults || squad.aboard > 0 || squad.started < rules_.raidMin || squad.state == SquadState::Rout || !squad.hasTarget || squad.hasBreach ||
+        if (!assaults || squad.aboard > 0 || squad.started < least || squad.state == SquadState::Rout || !squad.hasTarget || squad.hasBreach ||
             squad.standDown || commandsRaid(squad.id) || std::binary_search(state_.without.begin(), state_.without.end(), squad.side)) {
             continue;
         }
@@ -683,7 +709,7 @@ void CommanderSystem::adoptRaids() {
                 army.members.push_back(m);
             }
         }
-        if (static_cast<int>(army.members.size()) < rules_.raidMin) {
+        if (static_cast<int>(army.members.size()) < least) {
             continue;
         }
         std::string why;
@@ -834,6 +860,7 @@ void CommanderSystem::holdBack(Army& army, size_t i) {
 
 void CommanderSystem::step() {
     if (now() % 15 == 0) {
+        watchRaids();
         adoptRaids();
     }
     if (state_.armies.empty()) {
@@ -1000,6 +1027,10 @@ void CommanderSystem::think(Army& army) {
         army.contactAt = army.contactAt == 0 ? now() : army.contactAt;
     }
 
+    if (army.phase == ArmyPhase::Withdraw && army.raid != 0) {
+        thinkRegroup(army);
+        return;
+    }
     if (army.phase == ArmyPhase::Withdraw) {
         // Back and quiet: the squads steady by themselves and hold there.
         if (std::all_of(army.groups.begin(), army.groups.end(), [&](const ArmyGroup& g) {
@@ -1025,8 +1056,14 @@ void CommanderSystem::think(Army& army) {
     const bool reserve = std::any_of(army.groups.begin(), army.groups.end(), [](const ArmyGroup& g) { return g.task == ArmyTask::Wait; });
     army.beaten = !reserve && against >= rules_.withdrawRatio * static_cast<float>(able_) ? army.beaten + 1 : 0;
     if (lost >= style.breakLost || army.beaten >= rules_.withdrawLooks) {
-        withdraw(army);
-        return;
+        if (style.breakLost > 1.0f) {
+            army.beaten = 0;  // they don't know the word (a frenzied pack)
+        } else if (lost < style.breakLost && regroup(army)) {
+            return;
+        } else {
+            withdraw(army);
+            return;
+        }
     }
     if (army.phase == ArmyPhase::FormUp) {
         thinkFormUp(army);
@@ -1339,6 +1376,38 @@ bool CommanderSystem::restore(CommanderState state, std::string& error) {
 
 void CommanderSystem::hashState(StateHasher& h) const {
     // Never used: nothing added, so the hashes of games from before stay as they were.
+    if (!state_.memories.empty() || !state_.notes.empty() || !state_.planning) {
+        h.add(state_.planning);
+        const auto spots = [&](const std::vector<WarSpot>& list) {
+            h.add(static_cast<uint64_t>(list.size()));
+            for (const WarSpot& s : list) {
+                h.add(static_cast<int>(s.kind));
+                h.add(s.x);
+                h.add(s.y);
+                h.add(s.weight);
+                h.add(s.at);
+            }
+        };
+        for (const WarMemory& m : state_.memories) {
+            h.add(m.faction.data(), m.faction.size());
+            h.add(m.people);
+            h.add(m.raids);
+            h.add(m.beaten);
+            h.add(static_cast<int>(m.lesson));
+            h.add(m.scoutedAt);
+            h.add(m.lastRaid);
+            spots(m.spots);
+        }
+        for (const RaidNotes& n : state_.notes) {
+            h.add(n.raid);
+            h.add(n.told);
+            h.add(n.done);
+            h.add(n.people);
+            h.add(n.guns);
+            h.add(static_cast<uint64_t>(n.fallen.size()));
+            spots(n.spots);
+        }
+    }
     if (state_.nextId == 1 && state_.raidsOn == rules_.raids && state_.without.empty()) {
         return;
     }
@@ -1369,6 +1438,7 @@ void CommanderSystem::hashState(StateHasher& h) const {
         h.add(a.lastSent);
         h.add(a.probed);
         h.add(a.beaten);
+        h.add(a.tries);
         h.add(a.nextThink);
         for (const ArmyGroup& g : a.groups) {
             h.add(g.squad);

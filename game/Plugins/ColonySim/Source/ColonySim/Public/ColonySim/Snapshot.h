@@ -712,11 +712,15 @@ struct SquadView {
     int members = 0;       // still with it: on the map, downed ones included
     int started = 0;
     CellPos target;        // the cell it goes for
-    uint8_t strategy = 0;  // RaidStrategy (F12): 0 Assault, 1 Sappers, 2 DropPods, 3 Thieves, 4 Kidnappers, 5 Siege
+    uint8_t strategy = 0;  // RaidStrategy (F12): 0 Assault, 1 Sappers, 2 DropPods, 3 Thieves, 4 Kidnappers, 5 Siege, 6 Saboteurs, 7 Abductors, 8 Frenzy, 9 Scouts
     bool breaching = false;  // sappers are digging through a wall...
     CellPos breach;          // ...this one
     uint8_t siegeStage = 0;  // a siege's SiegeStage (docs/design/sieges.md): 0 March, 1 Build, 2 Shell, 3 Assault
     CellPos camp;            // and its camp's middle
+    std::string factionDef;  // Factions defName
+    std::string after;       // what it came for, in plain words ("your battery"), empty when that is just the fight
+    uint8_t mission = 0;     // MissionStage: 0 on the way, 1 at it, 2 done and leaving
+    bool unseen = false;     // nobody in the colony has noticed it: don't show it
 };
 
 // A command squad (the RTS layer, docs/design/squads.md). `goal` is a SquadGoal (0 None, 1 Move, 2 AttackMove, 3 Hold,
@@ -864,6 +868,11 @@ struct GoodwillView {
     std::string faction;
     float goodwill = 0.0f;
     uint8_t relation = 1;
+    // docs/design/factions.md
+    bool emerged = true;       // false: nobody has met it yet
+    bool noReputation = false; // it keeps no score of the colony (survivors)
+    bool provoked = false;     // its people on this map fight back; `calmAt` the game second they let it rest
+    int64_t calmAt = 0;
 };
 // A quest, offered or finished (docs/design/quests.md): `state` is a QuestState (0 Offered, 1 Active, 2 Completed, 3 Failed, 4 Declined,
 // 5 Expired), `expiresAt` the game second an unanswered offer lapses, `deadline` the game second an active raid quest fails

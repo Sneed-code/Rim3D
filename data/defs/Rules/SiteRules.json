@@ -23,6 +23,8 @@
   "record": "SiteRecord",
   "people": {
    "Pirate": ["ScavengerGunner", "PirateGunner", "MercenaryGunner"],
+   "BlackBanner": ["BannerSergeant", "BannerArcher"],
+   "RedLedger": ["LedgerOperator", "LedgerBreacher", "LedgerMarksman"],
    "ClanSavage": ["ClanWarrior"],
    "ClanFierce": ["ClanWarrior"],
    "FreeHold": ["FreeHoldGunner"],
