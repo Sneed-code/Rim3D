@@ -7,6 +7,7 @@
  "again": ["The radio again, a voice you know.", "They liked how the last one went."],
 
  "givers": {
+  "BlackBanner": ["a Black Banner sergeant who would rather not say who is asking", "a Black Banner quartermaster with a wax seal and no wax", "a Banner knight between two feuds", "a Black Banner cook who can write"],
   "ValeWardens": ["a Vale warden with a hawk and no manners", "a Vale reeve counting sacks aloud", "a Vale smith who doesn't trust the handset", "a Vale abbot on a borrowed radio"],
   "SevenShores": ["a Seven Shores harbour officer", "a Seven Shores road engineer", "a Seven Shores garrison clerk", "a Seven Shores tax pilot"],
   "Survivors": ["somebody from the next crash over", "a settler who has eaten nothing but beans since spring", "a survivor with a home-made aerial", "two brothers who built a wall and ran out of nails"],
@@ -24,6 +25,7 @@
   "RedLedger": ["Red Ledger mercenaries", "a Red Ledger crew with a signed contract", "professionals from the Red Ledger"],
   "Gorewired": ["the Gorewired", "the Gorewired, what is left of them", "a Gorewired pack"],
   "HollowChoir": ["the Hollow Choir", "quiet people in masks", "singers of the Hollow Choir"],
+  "Survivors": ["settlers who have had enough of neighbours", "a survivor colony with its gate shut"],
   "ValeWardens": ["Vale wardens"],
   "SevenShores": ["Seven Shores soldiers"],
   "None": ["nobody anyone has seen"],

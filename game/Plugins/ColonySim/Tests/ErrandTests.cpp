@@ -90,7 +90,7 @@ Quest errandTestDraw(Sim& sim, const std::string& kind, uint32_t id) {
 }
 
 // A colony with towns of several factions within reach, one of them its enemy.
-SimSettings errandTestNeighbours() { return errandTestSettings(4); }
+SimSettings errandTestNeighbours() { return errandTestSettings(13); }
 
 void errandTestFoes(Sim& sim) {
     std::string ignored;

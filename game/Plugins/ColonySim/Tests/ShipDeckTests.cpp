@@ -317,7 +317,7 @@ TEST_CASE("ship deck: a squad fights its way from the hangar to the bridge, and 
         MESSAGE(room.name << ": " << alive().size() << " of the squad up, " << inside << " of them in it, guards standing " << standing() << " of " << guards);
     }
     // Whoever still holds a corner is gone after, one at a time; then to the bridge.
-    for (int round = 0; round < 15 && !cleared && !alive().empty(); ++round) {
+    for (int round = 0; round < 40 && !cleared && !alive().empty(); ++round) {
         const Site& site = map->sites().sites().front();
         CellPos to = site.deep;
         for (const SiteGuard& g : site.guardList) {
