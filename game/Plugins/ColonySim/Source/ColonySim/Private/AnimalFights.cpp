@@ -189,7 +189,7 @@ void AnimalSystem::hurt(Entity victim, Entity attacker) {
         return;
     }
     const float chance = manhunterChance(kind);
-    if (rng.unit() < chance) {
+    if (kind.tracker || rng.unit() < chance) {  // a hive insect always turns on them, and its nest with it (Nests.h)
         enrage(victim, AnimalTemper::Manhunter, attacker);
     } else if (kind.predator || kind.tusker) {
         // Fights back at the one who hurt it, for a while.
@@ -241,7 +241,7 @@ void AnimalSystem::scare(const std::vector<Event>& events, size_t from) {
         for (const Point& p : points) {
             near = near || fightDist2(pos.x, pos.y, p.x, p.y) <= std::max(p.run, p.hear) * std::max(p.run, p.hear);
         }
-        if (near) {
+        if (const Kind* own = near ? kindOf(e) : nullptr; own != nullptr && !own->tracker) {  // hive insects go for a noise (Nests.h)
             scared.push_back(e);
         }
     }
@@ -490,6 +490,9 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         }
         a.enemy = kNoEntity;
     }
+    if (kind.tracker && a.temper == AnimalTemper::Calm && searchStep(e, a, kind, now)) {
+        return true;  // on its way to a noise (AnimalTrack.cpp)
+    }
     switch (a.mode) {
         case AnimalMode::Flee:
             if (now < a.until && !mover.arrived() && !mover.gaveUp) {
@@ -661,6 +664,10 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     const float d = std::sqrt(fightDist2(pos.x, pos.y, target.x, target.y));
     // A burrower far off digs in and comes up beside it instead (AnimalBurrow.cpp).
     if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
+        return true;
+    }
+    // A hive insect goes round walls, and through a door it can't get past (AnimalTrack.cpp).
+    if (kind.tracker && trackChase(e, a, kind, enemy, now)) {
         return true;
     }
     const bool moved = fightDist2(static_cast<float>(a.goal.x) + 0.5f, static_cast<float>(a.goal.y) + 0.5f, target.x, target.y) >

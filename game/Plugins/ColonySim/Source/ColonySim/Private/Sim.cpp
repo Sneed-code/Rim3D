@@ -105,6 +105,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Topple.h"
@@ -780,6 +781,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     raids_->setCommander(commander_.get());
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
+    nests_ = std::make_unique<NestSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *defs_, time_, rng_);
+    nests_->setEventLog(&events_);
+    monsters_->setNests(nests_.get());
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
     prisoners_->setEventLog(&events_);
     prisoners_->setRooms(rooms_.get());
@@ -2329,6 +2333,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                                                                                   : GlassRoofStyle::Gable;
             if (footprint == nullptr || !glassHouses_->setStyle(footprint->origin, style)) {
                 commandFailed(id, "only a glass house's wall or door can choose its roof");
+            }
+            return;
+        }
+        if (mark->mark == ThingMark::DestroyNest) {
+            std::string why;
+            if (!nests_->order(thing, mark->on, why)) {
+                commandFailed(id, why);
             }
             return;
         }
@@ -4139,7 +4150,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             hp->current = std::max(1, static_cast<int>(std::lround(static_cast<float>(hp->max) * dropped.hpShare)));
         }
     }
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); nests_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -4867,6 +4878,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.uprightMarked = reg.all_of<UprightMarked>(entity);
             }
             view.unowned = reg.all_of<Unowned>(entity);
+            if (nests_->isHive(entity)) {
+                view.nestMarked = nests_->ordered(entity);
+                view.nestMood = nests_->mood(entity);
+            }
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;
                 view.moveTo = plan->to;
@@ -5888,6 +5903,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });
     out.burrows = animals_->burrows();
+    nests_->addDigging(out.burrows);  // and what is still on its way up beside a drill
     {
         const NarratorState state = narrator_->state();
         NarratorView& n = out.narrator;
@@ -5976,6 +5992,7 @@ uint64_t Sim::stateHash() const {
     raids_->hashState(h);
     squads_->hashState(h);
     commander_->hashState(h);
+    nests_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);

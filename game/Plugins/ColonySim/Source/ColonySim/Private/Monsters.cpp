@@ -9,6 +9,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -52,6 +53,7 @@ struct MonsterSystem::Impl {
     const DefDatabase& defs;
     const GameTime& time;
     Rng& rng;
+    const NestSystem* nests = nullptr;
     DefId hiveDef;
     DefId jellyDef;
     std::vector<DefId> insectDefs;
@@ -325,6 +327,50 @@ MonsterSystem::~MonsterSystem() {
 
 size_t MonsterSystem::hiveCount() const {
     return impl_->hives().size();
+}
+
+std::vector<Entity> MonsterSystem::hives() const {
+    return impl_->hives();
+}
+
+float MonsterSystem::threatPoints() const {
+    return impl_->raids.threatPoints();
+}
+
+void MonsterSystem::setNests(const NestSystem* nests) {
+    impl_->nests = nests;
+}
+
+int MonsterSystem::emerge(CellPos cell, float points, int most) {
+    Impl& s = *impl_;
+    if (s.insectDefs.empty()) {
+        return 0;
+    }
+    std::vector<MonsterKind> kinds;
+    for (const DefId id : s.insectDefs) {
+        const Def& def = s.defs.get(id);
+        kinds.push_back(MonsterKind{def.defName(), static_cast<float>(def.number("race.combatPower", 50.0)), ""});
+    }
+    const std::vector<Entity> colony = s.colonists();
+    int out = 0;
+    for (const size_t i : s.buy(kinds, points)) {
+        CellPos at;
+        const CellPos near{cell.x + static_cast<int>(s.rng.below(7)) - 3, cell.y + static_cast<int>(s.rng.below(7)) - 3, cell.level};
+        if (out >= most || (!s.freeCellNear(near, 3, at) && !s.freeCellNear(cell, 6, at))) {
+            break;
+        }
+        const Entity insect = s.things.spawn(kinds[i].defName, at);
+        if (insect == kNoEntity) {
+            continue;
+        }
+        ++out;
+        float d;
+        const Entity target = s.nearestOf(colony, static_cast<float>(at.x) + 0.5f, static_cast<float>(at.y) + 0.5f, d);
+        if (target != kNoEntity && d <= kMonsterWakeRange) {
+            s.animals.enrage(insect, AnimalTemper::Manhunter, target);
+        }
+    }
+    return out;
 }
 
 Entity MonsterSystem::spawnHive(CellPos cell) {
@@ -603,6 +649,16 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
             }
             return best;
         };
+        // A nest that is angry follows further (Nests.h).
+        const auto inLeash = [&](float x, float y) {
+            for (const Entity hive : hives) {
+                const Position& hp = reg.get<Position>(hive);
+                if (monsterDist(x, y, hp.x, hp.y) <= (s.nests != nullptr ? s.nests->leashOf(hive, kMonsterLeash) : kMonsterLeash)) {
+                    return true;
+                }
+            }
+            return false;
+        };
         for (const auto [e, animal, thing] : wreg.view<Animal, const Thing>().each()) {
             if (std::find(s.insectDefs.begin(), s.insectDefs.end(), thing.def) == s.insectDefs.end() || !s.things.spawned(e) ||
                 s.health.incapacitated(e)) {
@@ -614,11 +670,11 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
                 bool near = false;
                 for (const Entity c : colony) {
                     const Position& q = reg.get<Position>(c);
-                    near = near || moundDist(q.x, q.y) <= kMonsterLeash;
+                    near = near || inLeash(q.x, q.y);
                 }
                 if (animal.enemy != kNoEntity && reg.valid(animal.enemy) && reg.all_of<Position>(animal.enemy)) {
                     const Position& q = reg.get<Position>(animal.enemy);
-                    near = near && moundDist(q.x, q.y) <= kMonsterLeash;
+                    near = near && inLeash(q.x, q.y);
                 }
                 if (!near) {
                     animal.temperUntil = s.time.seconds;
@@ -629,6 +685,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
                 continue;
             }
             const Position& pos = reg.get<Position>(e);
+            const bool errand = s.animals.onErrand(e);  // gone to look at a noise, or on its way back
             animal.staysUntil = s.time.seconds + kSecondsPerDay;  // a mound's insect never walks off the map
             float d;
             const Entity target = s.nearestOf(colony, pos.x, pos.y, d);
@@ -638,7 +695,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
             const Position& tp = reg.get<Position>(target);
             if (hives.empty() ? d <= kMonsterWakeRange : moundDist(tp.x, tp.y) <= kMonsterDefendRange) {
                 s.animals.enrage(e, AnimalTemper::Manhunter, target);
-            } else if (!hives.empty() && animal.temper == AnimalTemper::Calm && moundDist(pos.x, pos.y) > kMonsterHomeRange) {
+            } else if (!errand && !hives.empty() && animal.temper == AnimalTemper::Calm && moundDist(pos.x, pos.y) > kMonsterHomeRange) {
                 Entity home = hives.front();
                 float best = 1e9f;
                 for (const Entity hive : hives) {

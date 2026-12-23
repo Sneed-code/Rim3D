@@ -98,7 +98,7 @@
     }
    ],
    "combatPower": 110,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {
@@ -181,7 +181,7 @@
     }
    ],
    "combatPower": 180,
-   "chitinid": true
+   "chitinid": true, "tracker": true
   },
   "tools": [
    {

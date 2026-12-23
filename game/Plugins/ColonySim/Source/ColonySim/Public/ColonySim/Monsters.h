@@ -17,6 +17,7 @@ class DefDatabase;
 class FighterSystem;
 class HealthSystem;
 class Map;
+class NestSystem;
 class RaidSystem;
 class Rng;
 class Things;
@@ -53,6 +54,12 @@ public:
     void step(const std::vector<Event>& events, size_t from);
 
     size_t hiveCount() const;
+    std::vector<Entity> hives() const;  // the mounds, by entity
+    // Insects worth `points` dig their way up round `cell` and go for whoever is near; no mound comes with them. How many did.
+    int emerge(CellPos cell, float points, int most);
+    float threatPoints() const;  // what the colony is worth now (the raid rule)
+    // Which nests are angry (they follow further from home). None: none is.
+    void setNests(const NestSystem* nests);
 
 private:
     struct Impl;

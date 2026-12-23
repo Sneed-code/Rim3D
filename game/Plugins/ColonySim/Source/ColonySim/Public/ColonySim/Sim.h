@@ -99,6 +99,7 @@ class SquadSystem;
 class CommanderSystem;
 class FieldCare;
 class MonsterSystem;
+class NestSystem;
 class Plants;
 class PowerGrid;
 class Regions;
@@ -602,6 +603,7 @@ public:
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    NestSystem& nests() { return *nests_; }
 
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
@@ -1064,6 +1066,7 @@ private:
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<NestSystem> nests_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system

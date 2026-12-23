@@ -40,6 +40,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
@@ -497,6 +498,7 @@ struct SaveEntity {
     std::optional<Raider> raider;           // section "raids"
     std::optional<Kidnapped> kidnapped;     // section "raids" 2 (F12)
     std::optional<AnimalCare> care;         // section "husbandry"
+    std::optional<InsectTrack> track;       // section "nests"
     std::optional<AnimalBreed> breed;       // section "breeding" (N4)
     std::optional<Hatching> hatching;       // section "breeding" (N4)
     std::optional<Young> young;             // section "breeding" version 3
@@ -747,6 +749,7 @@ struct SaveData {
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
     CommanderState commander;          // section "commander" (docs/design/commander.md)
+    NestState nests;                   // section "nests" (docs/design/monsters.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
@@ -1587,7 +1590,7 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("thing", c.thing);
             ar.value("mark", c.mark);
             ar.value("on", c.on);
-            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::GlassRoofDome), "the save file has a bad thing mark");
+            ar.require(static_cast<int>(c.mark) <= static_cast<int>(ThingMark::DestroyNest), "the save file has a bad thing mark");
         } else if constexpr (std::is_same_v<Type, SetRepairCommand>) {
             ar.value("thing", c.thing);
             ar.value("repair", c.repair);
@@ -4232,6 +4235,29 @@ void saveAllies(Ar& ar, AllyState& s) {
 }
 
 template <typename Ar>
+void saveNests(Ar& ar, NestState& s) {
+    ar.list("hives", s.hives, [&](NestHive& h) {
+        ar.value("hive", h.hive);
+        ar.value("noise", h.noise);
+        ar.group("heard", [&] { saveCell(ar, h.heard); });
+        ar.value("scoutAfter", h.scoutAfter);
+        ar.value("angryUntil", h.angryUntil);
+    });
+    ar.list("digs", s.digs, [&](NestDig& d) {
+        ar.group("cell", [&] { saveCell(ar, d.cell); });
+        ar.value("due", d.due);
+        ar.value("points", d.points);
+    });
+    ar.list("drills", s.drills, [&](NestDrill& d) {
+        ar.group("cell", [&] { saveCell(ar, d.cell); });
+        ar.value("until", d.until);
+    });
+    ar.list("marked", s.marked, [&](Entity& m) { ar.value(nullptr, m); });
+    ar.list("party", s.party, [&](Entity& m) { ar.value(nullptr, m); });
+    ar.list("called", s.called, [&](Entity& m) { ar.value(nullptr, m); });
+}
+
+template <typename Ar>
 void saveCommander(Ar& ar, CommanderState& s) {
     ar.value("nextId", s.nextId);
     ar.value("raidsOn", s.raidsOn);
@@ -5779,6 +5805,20 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("commander", 1, [&] {  // armies under a commander (docs/design/commander.md)
         saveCommander(ar, d.commander);
     });
+    ar.section("nests", 1, [&] {  // what brood mounds have heard, digs, the order against one, insects' paths (docs/design/monsters.md)
+        saveNests(ar, d.nests);
+        saveParts(ar, "tracks", e, &SaveEntity::track, [&](InsectTrack& t) {
+            ar.value("task", t.task);
+            ar.value("phase", t.phase);
+            ar.require(static_cast<int>(t.task) <= static_cast<int>(TrackTask::Home) && static_cast<int>(t.phase) <= static_cast<int>(TrackPhase::Break),
+                       "the save file has a bad insect path");
+            ar.value("pathSlot", t.path.slot);
+            ar.value("pathSerial", t.path.serial);
+            ar.group("goal", [&] { saveCell(ar, t.goal); });
+            ar.value("blocker", t.blocker);
+            ar.value("again", t.again);
+        });
+    });
     ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)
         ar.value("changes", d.danger.changes);
         ar.list("maps", d.danger.maps, [&](DangerSavedMap& m) {
@@ -6372,6 +6412,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const AnimalCare* care = reg.try_get<AnimalCare>(e)) {
         out.care = *care;
+    }
+    if (const InsectTrack* track = reg.try_get<InsectTrack>(e)) {
+        out.track = *track;
     }
     if (const AnimalBreed* breed = reg.try_get<AnimalBreed>(e)) {
         out.breed = *breed;
@@ -7156,6 +7199,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.care) {
         reg.emplace<AnimalCare>(entity, *e.care);
     }
+    if (e.track) {
+        reg.emplace<InsectTrack>(entity, *e.track);
+    }
     if (e.breed) {
         reg.emplace<AnimalBreed>(entity, *e.breed);
     }
@@ -7773,6 +7819,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.raids = sim.raids_->state();
     d.squads = sim.squads_->state();
     d.commander = sim.commander_->state();
+    d.nests = sim.nests_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();
     d.spoilageState = sim.spoilage_->state();
@@ -8125,6 +8172,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     if (!sim.commander_->restore(std::move(d.commander), error)) {
+        return false;
+    }
+    if (!sim.nests_->restore(std::move(d.nests), error)) {
         return false;
     }
     for (const Visit& visit : d.trade.visits) {

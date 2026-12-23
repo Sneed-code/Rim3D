@@ -34,7 +34,7 @@
     }
    ],
    "combatPower": 220,
-   "chitinid": true,
+   "chitinid": true, "tracker": true,
    "bodyRadiusM": 0.5
   },
   "tools": [
