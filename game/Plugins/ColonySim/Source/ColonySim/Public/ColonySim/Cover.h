@@ -85,6 +85,7 @@ struct Viewpoint {
     float y = 0.0f;
     int level = 0;
     Stance stance = Stance::Standing;
+    float lift = 0.0f;  // metres its feet are over the ground: on the wing (flight.md)
 
     static Viewpoint at(CellPos c, Stance stance = Stance::Standing) {
         return Viewpoint{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level, stance};

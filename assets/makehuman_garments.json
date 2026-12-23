@@ -317,6 +317,14 @@
       "mhclo": "{mh_user}/clothes/mindfront_helmet_kz45",
       "author": "Mindfront",
       "license": "CC-BY"
+    },
+    {
+      "name": "HarpyScraps",
+      "rule": "tools/harpy/scraps.py",
+      "sheets": {"color": "assets/raw/harpy/Scraps_BaseColor.jpg", "normal": "assets/raw/harpy/Scraps_Normal.png"},
+      "bases": ["CreatorFemale"],
+      "author": "CRASHLANDED (made by rule; scans by Poly Haven and ambientCG)",
+      "license": "CC0"
     }
   ]
 }

@@ -270,10 +270,33 @@ bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, Thr
         e.y = at.y;
         e.z = t.z;
         e.cell = cellOf(at);
-        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : "rider");
+        e.message = cause == ThrowCause::Beast ? "beast" : (cause == ThrowCause::Vehicle ? "vehicle" : (cause == ThrowCause::Rider ? "rider" : "flight"));
         events_->push_back(std::move(e));
     }
     return true;
+}
+
+bool ThrowSystem::seize(Entity prey, Entity by, float z) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(prey) || !reg.all_of<Position, Thing, Posture>(prey) || !things_.spawned(prey) || reg.any_of<Rider, Mount, Held, Thrown>(prey)) {
+        return false;
+    }
+    keepDown(prey);
+    reg.emplace<Held>(prey, Held{by, z, true});
+    tell(prey, by, "talons", 0.0f, map_.heightAt(reg.get<Position>(prey).x, reg.get<Position>(prey).y) + z);
+    return true;
+}
+
+void ThrowSystem::release(Entity prey, float vx, float vy, float vz, Entity by) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(prey) || !reg.all_of<Held>(prey)) {
+        return;
+    }
+    const float up = reg.get<Held>(prey).z;
+    letGoOf(prey);
+    if (things_.spawned(prey) && !health_.gibbed(prey)) {
+        fling(prey, vx, vy, vz, up, ThrowCause::Flight, by);
+    }
 }
 
 // ---- In the air -----------------------------------------------------------------------------------------------------
@@ -999,6 +1022,9 @@ void ThrowSystem::step(Rng& rng) {
     // Held by a beast that is no longer there: let go.
     order_.clear();
     for (const auto [e, h] : reg.view<const Held>().each()) {
+        if (h.flown) {
+            continue;  // FlightSystem's
+        }
         if (!grabbing(h.by) || reg.get<Grab>(h.by).prey != e) {
             order_.push_back(e);
         }
@@ -1052,6 +1078,7 @@ void ThrowSystem::hashThing(Entity e, StateHasher& h) const {
     if (const Held* held = reg.try_get<Held>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(held->by)));
         h.add(held->z);
+        h.add(held->flown);
     }
     if (const Grab* g = reg.try_get<Grab>(e)) {
         h.add(static_cast<uint64_t>(entt::to_integral(g->prey)));

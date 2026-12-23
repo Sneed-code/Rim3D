@@ -79,6 +79,9 @@ struct PawnLooks {
 // Makes the looks of a pawn of this gender and lineage from `seed` alone, with its own random
 // stream. Needs the Rules def LooksRules and the lineage's Lineages def; without them it fills in
 // plain defaults (an average body, mid skin) and returns false with the reason in `error`.
+// Whether a lineage has women only (Lineages `womenOnly`).
+COLONY_API bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage);
+
 // A lineage with `womenOnly` makes no men: a man who would be one is a Baseline human.
 COLONY_API bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& lineage,
                               PawnLooks& out, std::string& error);

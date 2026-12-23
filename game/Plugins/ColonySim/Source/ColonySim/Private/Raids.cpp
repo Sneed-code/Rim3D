@@ -1,5 +1,6 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/PawnCarry.h"
 
@@ -16,7 +17,9 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
@@ -26,6 +29,7 @@
 #include "ColonySim/Sites.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -38,6 +42,7 @@ namespace colony {
 namespace {
 
 // The part of keepWorkingRadius within which an enemy that isn't aiming at it still stops a hungry colonist's meal.
+constexpr float kRaidHomeReach = 7.0f;  // metres from its nest at which a raider is home
 constexpr float kRaidsEatingRadius = 0.6f;
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
@@ -488,7 +493,7 @@ std::vector<CellPos> RaidSystem::cellsFrom(CellPos from, size_t count) const {
         if ((c.x + c.y) % 2 == 0 && map_.obstacleDm(c) == 0 && !map_.isDoor(c)) {
             cells.push_back(c);
         }
-        const CellPos around[4] = {{c.x + 1, c.y, 0}, {c.x - 1, c.y, 0}, {c.x, c.y + 1, 0}, {c.x, c.y - 1, 0}};
+        const CellPos around[4] = {{c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
         for (const CellPos& n : around) {
             if (map_.walkable(n) && seen.insert(map_.index(n)).second) {
                 open.push_back(n);
@@ -712,6 +717,13 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
     const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault &&
                           (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
+    // A people that lives here sets out from its own nest.
+    CellPos nest;
+    const bool fromNest = strategy != RaidStrategy::DropPods && !byLander && homes_ && homes_(faction, target, nest);
+    if (fromNest) {
+        entry = nest;
+        found = true;
+    }
     if (!found && !byLander) {
         error = "no way in from that edge to the colony";
         return false;
@@ -840,6 +852,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         }
     } else {
         cells = cellsFrom(entry, chosen.size());
+        for (size_t i = 0; fromNest && !cells.empty() && cells.size() < chosen.size(); ++i) {
+            cells.push_back(cells[i]);  // a small nest: they stand close
+        }
     }
     if (squad.aboard > 0 && cells.size() < chosen.size()) {
         chosen.resize(cells.size());  // the rest are on their way down: whoever has no room on foot stays home
@@ -879,12 +894,15 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
     }
     // A whole person, made like a colonist; raiders who won't fight are made again.
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    const Def* kindDef = defs_.find("PawnKinds", kind);
+    const std::string lineage = kindDef != nullptr ? kindDef->text("lineage") : std::string();
     Colonist person;
     for (uint64_t tries = 0; tries < 20; ++tries) {
         std::string ignored;
         ColonistGenOptions options;
         options.category = "Raider";
         options.traitPoints = traitPoints_;
+        options.women = womenOnlyLineage(defs_, lineage);
         if (!generateColonist(defs_, base + tries, false, person, ignored, options)) {
             break;
         }
@@ -893,11 +911,44 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
         }
     }
     if (looks_) {
-        looks_(pawn, base, person.female);
+        looks_(pawn, base, person.female, lineage);
     }
     reg.emplace<Colonist>(pawn, std::move(person));
     reg.emplace<Faction>(pawn, Faction{squad.side});
     reg.emplace<Raider>(pawn, Raider{squad.id, kind, kNoEntity, kNoEntity, kidnapper});
+    return pawn;
+}
+
+// A people that lives on this map is home again: on its feet at its nest.
+bool RaidSystem::atHome(const Squad& squad, Entity pawn) const {
+    CellPos home;
+    const Position& p = things_.registry().get<Position>(pawn);
+    return homes_ && !aloftNow(things_.registry(), pawn) && homes_(squad.faction, cellOf(p), home) && p.level == home.level &&
+           raidDist(p.x, p.y, raidCentre(home.x), raidCentre(home.y)) <= kRaidHomeReach;
+}
+
+Entity RaidSystem::makeKeeper(const std::string& faction, const std::string& kind, CellPos cell) {
+    PawnKind k;
+    std::string ignored;
+    if (!readPawnKind(kind, k, ignored)) {
+        return kNoEntity;
+    }
+    Squad none;
+    none.faction = faction;
+    none.side = factionId(faction);
+    const Entity pawn = makeRaider(k.race, cell, none, k.defName, false);
+    if (pawn == kNoEntity) {
+        return kNoEntity;
+    }
+    things_.registry().remove<Raider>(pawn);
+    if (!k.weapons.empty()) {
+        giveGear(pawn, cell, k.weapons[rng_.below(static_cast<uint32_t>(k.weapons.size()))], std::string());
+    }
+    for (const PawnKind::Wear& wear : k.apparel) {
+        if (rng_.unit() < wear.chance) {
+            giveGear(pawn, cell, wear.thing, wear.stuff);
+        }
+    }
     return pawn;
 }
 
@@ -930,6 +981,9 @@ void RaidSystem::giveDefaultShield(Entity pawn, CellPos cell, const std::string&
         return;
     }
     const Def* factionDef = defs_.find("Factions", faction);
+    if (factionDef != nullptr && !factionDef->flag("shields", true)) {
+        return;  // nothing on the arm of one that flies
+    }
     const bool neolithic = factionDef != nullptr && factionDef->text("techLevel") == "Neolithic";
     giveGear(pawn, cell, "Apparel_ShieldMedium", neolithic ? "WoodLog" : "Steel");
 }
@@ -1206,7 +1260,7 @@ void RaidSystem::thinkSquad(Squad& squad) {
                 continue;
             }
             const CellPos here = cellOf(reg.get<Position>(m));
-            if (map_.regions().canReach(here, f->goal)) {
+            if ((wings_ && wings_(m)) || map_.regions().canReach(here, f->goal)) {
                 continue;
             }
             bool reachable = true;
@@ -1406,8 +1460,12 @@ void RaidSystem::thinkSquad(Squad& squad) {
 CellPos RaidSystem::exitCell(Entity pawn, const Squad& squad, bool* reachable) {
     const Position& p = things_.registry().get<Position>(pawn);
     const CellPos here = cellOf(p);
+    if (CellPos home; homes_ && homes_(squad.faction, here, home)) {
+        return home;
+    }
     const int w = map_.width();
     const int h = map_.height();
+    const bool flies = wings_ && wings_(pawn);
     struct Side {
         float d;
         int edge;
@@ -1424,7 +1482,7 @@ CellPos RaidSystem::exitCell(Entity pawn, const Squad& squad, bool* reachable) {
                                 : s.edge == 1 ? CellPos{w - 1, along, 0}
                                 : s.edge == 2 ? CellPos{along, 0, 0}
                                               : CellPos{0, along, 0};
-                if (map_.inBounds(c) && map_.walkable(c) && regions.canReach(here, c)) {
+                if (map_.inBounds(c) && (flies || (map_.walkable(c) && regions.canReach(here, c)))) {
                     return c;
                 }
             }
@@ -1501,7 +1559,7 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
             continue;  // a cornered raider fights on wherever it stands
         }
         const CellPos c = cellOf(reg.get<Position>(m));
-        if (atMapEdge(c, w, h)) {
+        if (atMapEdge(c, w, h) || atHome(squad, m)) {
             leaving.push_back(m);
         }
     }
@@ -1589,6 +1647,12 @@ void RaidSystem::leaveMap(Entity pawn) {
         raider->loot = kNoEntity;
         if (reg.valid(loot) && reg.all_of<Kidnapped>(loot)) {
             // One of its own that it brought home is no captive.
+            const Def* people = nullptr;
+            for (const Squad& s : state_.squads) {
+                people = s.id == raider->squad ? defs_.find("Factions", s.faction) : people;
+            }
+            CellPos nest;
+            const bool home = people != nullptr && homes_ && homes_(people->defName(), cellOf(reg.get<Position>(pawn)), nest);
             const bool own = reg.all_of<Raider>(loot) && fighters_.factionOf(loot) == fighters_.factionOf(pawn);
             if (events_ != nullptr) {
                 Event e;
@@ -1598,10 +1662,12 @@ void RaidSystem::leaveMap(Entity pawn) {
                 e.def = reg.get<Thing>(loot).def;
                 e.cell = cellOf(reg.get<Position>(pawn));
                 e.squad = raider->squad;
-                e.message = "left the map";
+                e.message = home ? "taken home" : "left the map";
                 events_->push_back(std::move(e));
             }
-            removeForGood(loot);
+            if (own || !home || !keeper_ || !keeper_(people->defName(), nest, loot)) {
+                removeForGood(loot);
+            }
         } else if (reg.valid(loot)) {
             reg.remove<Carrying>(pawn);
             things_.destroy(loot);
@@ -1688,7 +1754,7 @@ RaidStrategy RaidSystem::pickStrategy(float points, const std::string& faction) 
         artillery_ == nullptr) {
         weight[static_cast<int>(RaidStrategy::Siege)] = 0.0f;
     }
-    if (colonyWalledOff()) {
+    if (!(factionDef != nullptr && factionDef->flag("flies")) && colonyWalledOff()) {  // no wall stops those with wings
         weight[static_cast<int>(RaidStrategy::Assault)] = 0.0f;
         weight[static_cast<int>(RaidStrategy::Thieves)] = 0.0f;
         weight[static_cast<int>(RaidStrategy::Kidnappers)] = 0.0f;
@@ -1709,6 +1775,13 @@ RaidStrategy RaidSystem::pickStrategy(float points, const std::string& faction) 
     }
     if (raidFirstColonist(reg, fighters_, health_) == kNoEntity) {
         weight[static_cast<int>(RaidStrategy::Kidnappers)] = 0.0f;
+    }
+    if (factionDef != nullptr) {
+        // A people's own ways (Factions `raidWays`): times the usual weight.
+        for (int i = 0; i < kRaidStrategyCount; ++i) {
+            weight[i] *= std::max(0.0f, static_cast<float>(factionDef->number(
+                                            (std::string("raidWays.") + raidStrategyName(static_cast<RaidStrategy>(i))).c_str(), 1.0)));
+        }
     }
     float total = 0.0f;
     for (const float w : weight) {
@@ -1900,6 +1973,9 @@ void RaidSystem::thinkKidnap(Squad& squad) {
         }
     }
     Regions& regions = map_.regions();
+    // Some peoples only carry off men (the feral harpies: Factions `takes`), and never a child.
+    const Def* people = defs_.find("Factions", squad.faction);
+    const std::string takes = people != nullptr ? people->text("takes") : std::string();
     for (const Entity m : squad.members) {
         Raider& r = reg.get<Raider>(m);
         if (r.loot != kNoEntity || !things_.spawned(m) || health_.incapacitated(m)) {
@@ -1920,7 +1996,7 @@ void RaidSystem::thinkKidnap(Squad& squad) {
         float bestD = 0.0f;
         for (const auto [pawn, colonist, pos, health] : reg.view<const Colonist, const Position, const Health>().each()) {
             if (!health.downed || health.dead || colonist.protagonist || fighters_.factionOf(pawn) != kPlayerFaction ||
-                reg.all_of<Kidnapped>(pawn) || reg.all_of<HandCarried>(pawn) || reg.all_of<Animal>(pawn) ||
+                reg.any_of<Kidnapped, HandCarried, Animal, Held, Thrown>(pawn) || (takes == "men" && (colonist.female || colonist.age < 18)) ||
                 std::find(claimed.begin(), claimed.end(), pawn) != claimed.end()) {
                 continue;
             }
@@ -1928,7 +2004,7 @@ void RaidSystem::thinkKidnap(Squad& squad) {
             if (d > rules_.kidnapRange || (best != kNoEntity && (d > bestD || (d == bestD && pawn > best)))) {
                 continue;
             }
-            if (!regions.canReach(here, cellOf(pos))) {
+            if (!(wings_ && wings_(m)) && !regions.canReach(here, cellOf(pos))) {
                 continue;
             }
             best = pawn;
@@ -2039,7 +2115,7 @@ void RaidSystem::stepStrategies() {
                     dropLoot(m);
                     continue;
                 }
-                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot)) {
+                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot) && !aloftNow(reg, m)) {
                     // It came round and struggles free (RimWorld's kidnap ends once the captive isn't down). Carried on,
                     // it would walk its own way against the raider's and the two would stay on the map for good.
                     dropLoot(m);
@@ -2052,14 +2128,14 @@ void RaidSystem::stepStrategies() {
                     continue;
                 }
                 const Position& p = reg.get<Position>(m);
-                if (things_.spawned(r->loot) && reg.all_of<Kidnapped>(r->loot)) {
+                if (things_.spawned(r->loot) && reg.all_of<Kidnapped>(r->loot) && !reg.all_of<Held>(r->loot)) {
                     Position& v = reg.get<Position>(r->loot);
                     v.x = p.x;
                     v.y = p.y;
                     v.level = p.level;
                 }
                 const CellPos c = cellOf(p);
-                if (atMapEdge(c, w, h)) {
+                if (atMapEdge(c, w, h) || atHome(squad, m)) {
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
                 }
@@ -2077,6 +2153,7 @@ void RaidSystem::stepStrategies() {
             }
             const Position& gp = reg.get<Position>(goal);
             const float away = gp.level != p.level ? 1e9f : raidDist(gp.x, gp.y, p.x, p.y);
+            const bool aloft = aloftNow(reg, m);
             if (squad.strategy == RaidStrategy::Kidnappers) {
                 // Close to the downed colonist, or with no enemy near it, it stops fighting and goes to lift it; an
                 // enemy within seizeRange of a kidnapper still far from its captive makes it fight again.
@@ -2087,19 +2164,19 @@ void RaidSystem::stepStrategies() {
                         const Position& tp = reg.get<Position>(kf->target);
                         threatened = tp.level == p.level && raidDist(tp.x, tp.y, p.x, p.y) <= rules_.seizeRange;
                     }
-                    if (kf->mode == FightMode::Fight && (away <= rules_.seizeRange || !threatened)) {
+                    if (kf->mode == FightMode::Fight && (away <= rules_.seizeRange || !threatened || aloft)) {
                         kf->mode = FightMode::Seize;
                         kf->hasGoal = true;
                         kf->goal = cellOf(gp);
                         fighters_.replan(m);
-                    } else if (kf->mode == FightMode::Seize && away > rules_.seizeRange + 3.0f && threatened) {
+                    } else if (!aloft && kf->mode == FightMode::Seize && away > rules_.seizeRange + 3.0f && threatened) {
                         kf->mode = FightMode::Fight;
                         fighters_.replan(m);
                     }
                 }
             }
-            if (away > rules_.grabReach) {
-                continue;
+            if (aloft || away > rules_.grabReach) {
+                continue;  // one on its wings has to come down to them first (flight.md)
             }
             if (squad.strategy == RaidStrategy::Thieves) {
                 const DefId def = reg.get<Thing>(goal).def;
@@ -2139,6 +2216,9 @@ void RaidSystem::stepStrategies() {
                     continue;
                 }
                 reg.emplace<Kidnapped>(goal, Kidnapped{m});
+                if (lifter_) {
+                    lifter_(m, goal);  // one with wings takes them up in its feet
+                }
                 r->loot = goal;
                 r->goalThing = kNoEntity;
                 if (events_ != nullptr) {
@@ -2239,7 +2319,7 @@ bool RaidSystem::canSee(Entity watcher, Entity pawn) const {
     }
     const Posture* posture = reg.try_get<Posture>(pawn);
     const Stance stance = posture != nullptr ? posture->stance : Stance::Standing;
-    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing}, Viewpoint{b.x, b.y, b.level, stance});
+    return map_.cover().lineOfSight(Viewpoint{a.x, a.y, a.level, Stance::Standing, rideLift(reg, watcher)}, Viewpoint{b.x, b.y, b.level, stance, rideLift(reg, pawn)});
 }
 
 bool RaidSystem::colonyMiddle(float& x, float& y) const {

@@ -2963,6 +2963,8 @@ def fit_garments(basemesh, proxy, garments, place=lambda p: p, log=print):
     before = {o.name: _mask_groups(o) for o in (basemesh, proxy) if o is not None}
     out = []
     for g in garments:
+        if g.get("rule"):
+            continue  # make_rule_garments, once the skeleton is there
         path = place(g["mhclo"])
         if os.path.isdir(path):  # an asset folder: the .mhclo in it
             found = sorted(f for f in os.listdir(path) if f.lower().endswith(".mhclo"))
@@ -2978,6 +2980,73 @@ def fit_garments(basemesh, proxy, garments, place=lambda p: p, log=print):
     for o in (basemesh, proxy):
         if o is not None:
             _restore_mask_groups(o, before.get(o.name, {}), log=log)
+    return out
+
+
+def make_rule_garments(rig, body, garments, log=print):
+    """Garments made on the body by a rule instead of fitted to it ({"name", "rule": a Python file, "sheets": {"color",
+    "normal"}}; tools/harpy/scraps.py): the rule measures this body and gives the same points in the same order for every
+    body, so the variants' morphs line up like any garment's. What hangs (`hang` 0 to 1) moves with the hips and both
+    thighs together; follow_skin_weights and follow_skin_morphs see to the rest."""
+    import importlib.util
+    import numpy as np
+    out = []
+    for g in garments:
+        if not g.get("rule"):
+            continue
+        spec = importlib.util.spec_from_file_location("rule_" + g["name"], g["rule"])
+        rule = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rule)
+        mesh = body.data
+        mesh.calc_loop_triangles()
+        tris = np.array([t.vertices[:] for t in mesh.loop_triangles], dtype=np.int64)
+        pts = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+        mesh.vertices.foreach_get("co", pts)
+        m = np.array(body.matrix_world)
+        pts = pts.reshape(-1, 3).astype(np.float64) @ m[:3, :3].T + m[:3, 3]
+        # In metres, whatever the scene is in: a body is between one and three high.
+        unit = 100.0 if np.ptp(pts[:, 2]) > 10.0 else 1.0
+        joints = {b.name: np.array(rig.matrix_world @ b.head_local) / unit for b in rig.data.bones}
+        made = rule.build(pts / unit, tris, joints, np.array(_arm_skin(body)))
+        data = bpy.data.meshes.new("G_" + g["name"])
+        data.from_pydata((made["p"] * unit).tolist(), [], made["f"])
+        data.update()
+        loops = np.empty(len(data.loops), dtype=np.int64)
+        data.loops.foreach_get("vertex_index", loops)
+        data.uv_layers.new(name="UVMap").data.foreach_set("uv", made["uv"][loops].astype(np.float32).ravel())
+        data.polygons.foreach_set("use_smooth", [True] * len(data.polygons))
+        obj = bpy.data.objects.new("G_" + g["name"], data)
+        bpy.context.scene.collection.objects.link(obj)
+        obj["rim3d_garment"] = g["name"]
+        obj.parent = rig
+        obj.matrix_world.identity()
+        mat = bpy.data.materials.new(g["name"])
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+        for slot, key in (("Base Color", "color"), ("Normal", "normal")):
+            if not g["sheets"].get(key):
+                continue
+            tex = nodes.new("ShaderNodeTexImage")
+            tex.image = bpy.data.images.load(g["sheets"][key], check_existing=True)
+            if key == "normal":
+                tex.image.colorspace_settings.name = "Non-Color"
+                turn = nodes.new("ShaderNodeNormalMap")
+                links.new(tex.outputs[0], turn.inputs["Color"])
+                links.new(turn.outputs[0], shader.inputs[slot])
+            else:
+                links.new(tex.outputs[0], shader.inputs[slot])
+        data.materials.append(mat)
+        side = np.clip(0.5 + made["p"][:, 0] / 0.16, 0.0, 1.0)
+        thighs = 0.62 * made["hang"]
+        for bone, w in (("pelvis", 1.0 - thighs), ("thigh_l", thighs * side), ("thigh_r", thighs * (1.0 - side))):
+            group = obj.vertex_groups.new(name=bone)
+            for i in np.nonzero(w > 0.002)[0]:
+                group.add([int(i)], float(w[i]), "REPLACE")
+        mod = obj.modifiers.new("Armature", "ARMATURE")
+        mod.object = rig
+        out.append(obj)
+        log("garment by rule", g["name"], len(data.vertices), "vertices")
     return out
 
 

@@ -5,6 +5,7 @@
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/Movement.h"
@@ -704,7 +705,7 @@ void DefenseSystem::stepTraps(Rng& rng) {
         }
         for (const PawnInfo& p : pawns_) {
             if (p.level != a.cell.level || static_cast<int>(std::floor(p.x)) != a.cell.x ||
-                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn)) {
+                static_cast<int>(std::floor(p.y)) != a.cell.y || !reg.valid(p.pawn) || aloftNow(reg, p.pawn)) {
                 continue;
             }
             const Health* h = reg.try_get<Health>(p.pawn);

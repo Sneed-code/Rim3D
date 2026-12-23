@@ -60,5 +60,11 @@
 
   { "defName": "HarpyBody", "parent": "RaceGeneBase", "label": "harpy body", "category": "Cosmetic",
     "description": "Feathered wings on the back, a bird's scaled shins and taloned feet, and long ears swept back.",
-    "visual": { "harpyParts": true } }
+    "visual": { "harpyParts": true },
+    "flight": {
+      "bodyKg": 60, "glideSpeed": 11, "glideRatio": 9, "stallShare": 0.62, "climb": 3.0, "maxSpeed": 24, "turnLoad": 2.4,
+      "liftKg": 120, "carryKg": 105, "tireSeconds": 75, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 21, "stones": 3,
+      "talons": {"damage": "Cut", "power": 13, "penetration": 0.2}
+    },
+    "ours": ["flight: a very big soaring bird with a woman's weight (docs/design/flight.md)"] }
 ]

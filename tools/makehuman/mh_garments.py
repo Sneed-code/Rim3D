@@ -35,11 +35,18 @@ def garments_for(base, spec):
     for g in spec["garments"]:
         if g.get("bases") and base not in g["bases"]:
             continue  # a women's or men's cut
-        mhclo = g["mhclo"]
+        mhclo = g.get("mhclo")
         if isinstance(mhclo, dict):
             mhclo = mhclo.get(base)
         if mhclo:
             out.append({"name": g["name"], "mhclo": mhclo})
+        elif g.get("rule"):
+            # Made on the body by a rule of ours (the harpies' scraps: tools/harpy/scraps.py) instead of fitted to it.
+            sheets = {k: os.path.join(REPO, v) for k, v in g.get("sheets", {}).items()}
+            if all(os.path.isfile(f) for f in sheets.values()):
+                out.append({"name": g["name"], "rule": os.path.join(REPO, g["rule"]), "sheets": sheets})
+            else:
+                print("garments: no sheets for", g["name"], sheets)
     return out
 
 
