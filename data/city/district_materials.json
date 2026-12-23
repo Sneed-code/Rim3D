@@ -24,6 +24,24 @@
   "tarp": false,
   "translucent": 0.3
  },
+ "BANNER": {
+  "base": false,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "BANNER",
+  "palette": null,
+  "rough": 0.9,
+  "sid": "hessian_230",
+  "spec": 0.4,
+  "strength": 0.9,
+  "tile": 0.35,
+  "tint": [
+   0.42,
+   0.03,
+   0.025
+  ]
+ },
  "BELFRYGLASS": {
   "core": [
    1,

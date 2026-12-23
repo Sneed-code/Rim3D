@@ -1144,6 +1144,7 @@ def build_all(night=1.0, wet=.6):
         n.bsdf(t.outputs[0], .38, .5, n.bump(lum(n, t.outputs[0]), .3, .001))
     scan_mat("G_SUIT", "hessian_230", .12, (.075, .08, .09), rough=.75, grime=.2, strength=.9)
     scan_mat("BLANKET", "hessian_230", .5, (.34, .3, .26), rough=.95, grime=.3, strength=.8)
+    scan_mat("BANNER", "hessian_230", .35, (.42, .03, .025), rough=.9, grime=.5, strength=.9)
     glow("BOARDTEXT", (1, .5, .12), 3.2 * e)
     scan_mat("G_GOLD", "concrete_wall_008", .3, (1.25, .78, .3), rough=.4, metal=.95, grime=.25)
     simple("G_VISOR", (.012, .012, .014), .08, 0.0)

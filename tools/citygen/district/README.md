@@ -23,6 +23,7 @@ Rules: `docs/design/city-district-rules.md`.
 | `materials.py` | materials from Poly Haven photo scans with wear, damp and dyes |
 | `signs.py` | hangs the baked shop signs, awnings and paint |
 | `people.py`, `extract_poses.py` | crowd stand-ins: the game's own bodies and clothes posed from the project's mocap clips |
+| `emblem_pieces.py` | the empire emblem's models (branch bhmdtz) as library pieces `IS_Emblem`, `IS_Medal`, `IS_EmblemCloth` |
 | `render.py`, `grade.py` | Cycles picture, then haze, glow and film grade |
 
 `render.py` reads finished pieces from `$RIM3D_PIECES` (`blend/` building, street and highway kits, `ph/` Poly Haven
