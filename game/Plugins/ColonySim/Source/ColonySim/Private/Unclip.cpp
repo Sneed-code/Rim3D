@@ -1017,12 +1017,12 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         carryAll();
         look(false);
         const double least = std::max(worstOf[l].depth, 0.0) + 1e-3 * tuning.unit;
-        const V3 was = now[end];
-        const V3 from = normal(sub(was, now[end - 1]));
+        const V3 hung = now[end];
+        const V3 from = normal(sub(hung, now[end - 1]));
         const V3 to = normal(sub(at[end], now[end - 1]));
         const auto turned = [&](double part) {
             const V3 mid = add(mul(from, 1.0 - part), mul(to, part));
-            return dot(mid, mid) > 0.01 ? add(now[end - 1], mul(normal(mid), bone[end])) : was;
+            return dot(mid, mid) > 0.01 ? add(now[end - 1], mul(normal(mid), bone[end])) : hung;
         };
         double part = 0.0;
         for (double by = 0.5; by > 0.05; by *= 0.5) {
@@ -1031,7 +1031,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             look(false);
             part += worstOf[l].depth <= least ? by : 0.0;
         }
-        now[end] = part > 0.0 ? turned(part) : was;
+        now[end] = part > 0.0 ? turned(part) : hung;
     }
     // Kept from jumping: no joint moves off its animation faster than `speed`, nor further than its limb allows.
     for (size_t l = 0; l < limbs.size(); ++l) {
