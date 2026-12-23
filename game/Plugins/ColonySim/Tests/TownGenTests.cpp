@@ -1,4 +1,5 @@
 #include "ColonySim/Defense.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
@@ -173,6 +174,11 @@ TEST_CASE("faction towns: each stands on the map in its own stuff, with its peop
         }
         CHECK((guns > 0) == w.guns);
         CHECK(awake == (sim->trade().hostile(w.faction) ? guns : 0));
+        // Nobody takes their own town's guns for the enemy's.
+        for (const auto [e, f] : sim->things().registry().view<const Fighter>().each()) {
+            (void)e;
+            for (const KnownEnemy& k : f.known) CHECK(!sim->things().registry().all_of<Turret>(k.pawn));
+        }
     }
 }
 

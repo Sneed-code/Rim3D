@@ -117,6 +117,18 @@ void simTownGiveBed(entt::registry& reg, JobSystem& jobs, const Town& t, const T
     }
 }
 
+// A styled town's guns wake when it fights the colony and fall silent when it doesn't any more.
+void simTownGuns(entt::registry& reg, const Town& t) {
+    if (t.style.empty()) {
+        return;
+    }
+    for (const Entity e : reg.view<Rigged, const TownOwned, const Turret>()) {
+        if (reg.get<TownOwned>(e).town == t.id) {
+            reg.get<Rigged>(e).source = t.hostile ? e : kNoEntity;
+        }
+    }
+}
+
 }  // namespace
 
 bool Sim::stampTown(const std::string& layoutText, const std::string& faction, CellPos origin, uint64_t seed, uint32_t& townId,
@@ -551,9 +563,21 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             workers.push_back(r.id);
         }
     }
+    // The town of an enemy is at war from the first moment: everyone in it is one of its defenders, the workers too.
+    const bool war = trade_->hostile(faction);
+    town.hostile = war;
     for (const uint32_t resident : workers) {
         townMakeWorker(townId, resident);
+        const TownResident* r = town.resident(resident);
+        const Entity e = r != nullptr ? simTownEntity(r->pawn) : kNoEntity;
+        if (war && reg.valid(e) && things_->spawned(e)) {
+            Fighter& f = fighters_->enlist(e, "defending");
+            f.mode = FightMode::Fight;
+            f.leash = 12.0f;
+            reg.remove<Visitor>(e);
+        }
     }
+    simTownGuns(reg, town);
     // The stores are real goods in the warehouse.
     townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
@@ -687,8 +711,17 @@ void Sim::stepTowns() {
     const bool hourly = now % kSecondsPerHour == 0;
 
     for (const Town& tc : towns_->towns()) {
-        if (!tc.onMap || tc.ruined || !check) continue;
+        if (!tc.onMap || tc.ruined) continue;
         const uint32_t id = tc.id;
+        if (tc.hostile && !trade_->hostile(tc.faction)) {
+            // Peace with the colony: down arms at once, and back to the hour's plan.
+            towns_->reportPeace(id);
+            for (TownResident& r : towns_->town(id)->residents) {
+                r.shownSite = ~0u;  // no site: the plan counts as new
+            }
+            simTownGuns(reg, *towns_->town(id));
+        }
+        if (!check) continue;
         // Deaths on the map (T8).
         for (const TownResident& r : tc.residents) {
             if (!r.alive || r.pawn == 0) continue;
@@ -703,12 +736,7 @@ void Sim::stepTowns() {
         if (!t.hostile && trade_->hostile(t.faction)) {
             towns_->reportAttackByColony(id);
         }
-        if (!t.style.empty()) {
-            // Its guns wake when it fights the colony and fall silent when it doesn't any more.
-            for (const Entity e : reg.view<Rigged, const TownOwned, const Turret>()) {
-                if (reg.get<TownOwned>(e).town == id) reg.get<Rigged>(e).source = t.hostile ? e : kNoEntity;
-            }
-        }
+        simTownGuns(reg, t);
         // Hostiles inside the town, or just outside its wall (T6).
         const FactionId own = raids_->factionId(t.faction);
         int sizeX = 0, sizeY = 0;

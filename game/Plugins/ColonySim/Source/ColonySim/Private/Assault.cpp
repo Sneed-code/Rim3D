@@ -700,7 +700,8 @@ void Sim::stepAssault() {
     }
     const size_t used = assault_.line == kAssaultLines - 1
                             ? pts.size()
-                            : std::min(pts.size(), std::max<size_t>(2, (able.size() + 1) / 2));
+                            : std::min(std::max<size_t>(2, pts.size() - pts.size() / 4),  // however many they are, not the far side
+                                       std::max<size_t>(2, (able.size() + 1) / 2));
     pts.resize(used);
     std::vector<int> load(assault_.points.size(), 0);
     std::vector<AssaultPost> posts;

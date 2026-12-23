@@ -393,6 +393,7 @@ public:
     // Reports from the map while the town is live.
     void reportHostiles(uint32_t townId, int seen);                 // T6: hostiles near or inside the town
     void reportAttackByColony(uint32_t townId);                     // T6: the colony hurt a resident or building
+    void reportPeace(uint32_t townId);                              // the faction is not at war with the colony any more
     void reportDeath(uint32_t townId, uint32_t residentId);         // T8
     void reportInjury(uint32_t townId, uint32_t residentId, float share);
     void reportSiteDamage(uint32_t townId, uint32_t siteId, float hpShare, bool destroyed);
