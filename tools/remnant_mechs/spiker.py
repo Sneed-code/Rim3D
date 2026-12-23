@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 from kit import AX, MIRROR, R, T, box, cut, cyl, lathe, moved, prism, tube
 from family import guts, hoses, joint, super_surface, vent
-from war import armour, around, barrel, facet, fins, machine, redeye, same_leg, slab, walking_leg
+from war import armour, around, barrel, facet, fins, lid, machine, redeye, same_leg, slab, walking_leg
 
 HULL = [(-.21, [(0, .42), (.05, .415), (.10, .37), (.09, .30), (.04, .26), (0, .26)]),
         (-.07, [(0, .51), (.09, .50), (.18, .41), (.16, .29), (.07, .22), (0, .22)]),
@@ -33,8 +33,16 @@ def build():
             L = .11 + .05 * ((i * 3 + k * 5) % 4) / 3 + (.05 if 50 < a < 130 else 0)
             d = (n + Vector((-.65, 0, .05))).normalized()
             m = T(*(q + n * .012)) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4()
-            h.add(lathe([(0, -.02), (.016, -.02), (.016, .008), (.011, .014), (.009, .02), (.0055, L * .6), (0, L)], 7), m, "steel")
-            h.add(lathe([(.0165, -.006), (.020, -.004), (.020, .006), (.0165, .008)], 10), m, "gun")
+            # a bolted socket, a ribbed dark shank, then a ground five-sided point with a waist and three small barbs
+            h.add(lathe([(0, -.02), (.017, -.02), (.017, .006), (.013, .011), (.0105, .011), (.0105, .020), (0, .020)], 10), m, "gun")
+            h.add(lathe([(.0168, -.006), (.0205, -.004), (.0205, .004), (.0168, .006)], 6), m, "steel", smooth=False)
+            ribs = [(0, .012)] + [(r_, .020 + L * .30 * (j + e) / 5) for j in range(5) for r_, e in ((.0088, .05), (.0088, .60), (.0070, .68), (.0070, .97))] + [(0, .022 + L * .30)]
+            h.add(lathe(ribs, 10), m, "frame")
+            z0 = .018 + L * .30
+            h.add(lathe([(0, z0 - .004), (.0100, z0 - .002), (.0108, z0 + .006), (.0066, z0 + .016), (.0076, z0 + L * .20), (.0036, L * .84), (0, L)], 5), m, "steel", smooth=False)
+            for j in range(3):
+                b = m @ T(0, 0, z0 + L * (.14 + .11 * j)) @ R("z", 120 * j + 40 * i)
+                h.add(prism([(.004, .010), (.0145 - .002 * j, -.004), (.0125 - .002 * j, -.007), (.004, -.002)], .003, .0006, 1), b, "steel")
     fins(h, T(-.225, 0, .335) @ R("y", -90), .08, .10, 5, .025)
     # ---- the gun on its ball, eyes either side ----
     h.lathe([(0, 0), (.070, 0), (.078, .008), (.078, .024), (.064, .032), (0, .032)], (.205, 0, .335), "x", "gun", 30)
@@ -42,6 +50,13 @@ def build():
     g.add(lathe([(0, -.045), (.03, -.040), (.050, -.018), (.054, 0), (.050, .018), (.032, .038), (0, .04)], 28), T(.232, 0, .335) @ AX["x"], "steel")
     g.add(prism([(-.01, -.045), (.10, -.040), (.13, -.012), (.12, .035), (.06, .055), (-.01, .050)], .072, .007, 2), T(.245, 0, .335), "armour")
     g.add(prism([(.01, -.052), (.09, -.046), (.09, .045), (.02, .058)], .050, .005, 1), T(.245, 0, .335), "gun")
+    for e in (-1, 1):  # a hatch and a rail on each cheek
+        lid(g, T(.285, e * .0365, .335) @ AX["y" if e > 0 else "-y"], .058, .046, .005, "paint2", 3)
+        for x, z in ((.250, .308), (.250, .366), (.335, .322)):
+            g.bolt(T(x, e * .036, z) @ AX["y" if e > 0 else "-y"], .0038, .003)
+        g.add(tube([(.250, e * .038, .378), (.262, e * .046, .381), (.318, e * .046, .379), (.330, e * .038, .372)], .0032, 6, 3), None, "gun")
+    lid(g, T(.292, 0, .3865) @ R("y", 6), .050, .040, .005, "armour", 2)
+    g.add(box((.012, .050, .008), .002, 1), T(.350, 0, .392), "gun")
     barrel(g, (.355, 0, .330), .017, .15, rings=2, n=18)
     for s in (-1, 1):
         redeye(g, T(.352, s * .026, .372) @ R("z", s * 14) @ R("y", 84), .0125)

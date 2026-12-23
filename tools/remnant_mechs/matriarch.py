@@ -113,6 +113,20 @@ def build():
         p = M.part(n, (1.78, s * .13, 1.53), "Head")
         joint(p, (1.78, s * .13, 1.53), .060, .10, ax="z", bolts=5)
         p.add(prism([(0, -.05), (.18, -.10), (.42, -.06), (.60, .10), (.62, .14), (.40, .035), (.18, .02), (0, .05)], .066, .010, 2), T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90), "gun")
+        J = T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90)
+        for (x0, z0), (x1, z1) in (((.03, -.058), (.17, -.097)), ((.20, -.097), (.40, -.064)), ((.44, -.043), (.58, .082))):  # armour along the outer edge, in three lengths
+            L, a = math.hypot(x1 - x0, z1 - z0), math.degrees(math.atan2(z1 - z0, x1 - x0))
+            e = J @ T((x0 + x1) / 2, 0, (z0 + z1) / 2) @ R("y", -a)
+            p.add(box((L, .050, .018), .005, 2), e @ T(0, 0, -.006), "armour")
+            p.add(box((L * .62, .016, .010), .003, 1), e @ T(0, 0, -.016), "soot")
+            for x in (-.40, .40):
+                p.bolt(e @ T(x * L, 0, -.015) @ AX["-z"], .007, .006, washer=False)
+        for k in range(9):  # teeth of steel along the biting edge
+            t = k / 8
+            x = .20 + .38 * t
+            z = .022 + .016 * min(1, (x - .18) / .22) + .10 * max(0, (x - .40) / .22)
+            w = .020 - .004 * t
+            p.add(prism([(-w, -.012), (w, -.012), (w * .9, .012), (w * .35, .034), (-w * .5, .014)], .030, .003, 1), J @ T(x, 0, z) @ R("y", -8 - 18 * t), "steel")
         for f in (-1, 1):  # two lapped plates over each cheek of the jaw, a rib and pins
             q = T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90) @ T(0, f * .033, 0)
             p.add(slab([(.03, 0, -.045), (.18, 0, -.088), (.27, 0, -.075), (.27, 0, .010), (.17, 0, .008), (.03, 0, .036)], .012, .003, .06, (0, f, 0)), q, "armour")

@@ -71,3 +71,19 @@ vent, a lid, a junction box, ribs, a grab rail, screws or a tag, no two neighbou
 
 Done: clusters and all their buildings, sleeping machines, drops from the sky, the centroid's three guns (`race.weapons`), and in
 `mech-moves.md` the last five machines, their commanders' attacks and the special moves.
+
+## Shapes and surfaces (the third round)
+
+sneed: "id want to avoid simple shapes", "not everthing has to be dirty but fine grain etc is needed. dirt should be a wear etc thing".
+
+- **No bare cone, pyramid, box, flat clamp or flat glowing disc.** The shared parts do it: in `tools/remnant_mechs/war.py` `fin`
+  (bolted shoe, curved blade, steel edges, lapped plate, ribs), `claw` (hot clamp: lug, pin, ram, split cover, forked nose), `mouth`
+  (tiles, coils, vanes, cracked heart, curved grating), `lid`, `pad_foot`, `plate_on`; in `tools/clusters/pieces.py` `fin`, `lapped`,
+  `strakes`, `collar`, `hearth`. Use them before drawing a new shape.
+- **Glow is never one colour.** Mechs: `M.heat = [(surface, middle, reach)]`, hottest in the middle, breaking up into a dull red
+  crust. Clusters: `ember()` for burning things and `lit()` for tubes and slits in `make_textures.py`.
+- **Clean coat first, wear on top.** `M.wear` (0 to 1, default .35, or the environment's `WEAR`) and `M.mud` lay chips at edges, feet
+  and vents, a few hits, grease in corners and mud on the feet. At 0 the machine is new and must still look good: every loose piece
+  has its own tone and gloss, and the coat has a scan's grain. The cluster sheets take the same `WEAR`.
+- **Close-up grain** comes from the game itself (branch g39irc); previews lay it with `tools/worker_mechs/grain.py`.
+- `tools/check_surfaces.py` (g39irc) must pass: no plain part over a third of a model, no missing map, 100 pixels a metre at least.

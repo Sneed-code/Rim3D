@@ -62,7 +62,7 @@ def build():
     c.add(lathe([(.412, .668), (.418, .682), (.424, .682), (.426, .668)], 56), X, "steel")
     # the sun inside: far back behind a grating, a ring of vanes and coils, cracked and hottest in the middle
     mouth(c, T(1.60, 0, 1.86) @ AX["x"], .405, .50)
-    M.heat = [("glow", (1.16, 0, 1.86), .34)]
+    M.heat = [("glow", (1.27, 0, 1.86), .46)]
     for s in (-1, 1):  # feed pipes as thick as an arm
         hoses(h, [(.55, s * .60, 1.40), (.85, s * .82, 1.36), (1.12, s * .78, 1.50), (1.16, s * .60, 1.66)], .040, 2, ribs=.03)
         hoses(h, [(.60, s * .42, 2.66), (.92, s * .62, 2.62), (1.14, s * .62, 2.40), (1.16, s * .50, 2.22)], .034, 2, ribs=.03)

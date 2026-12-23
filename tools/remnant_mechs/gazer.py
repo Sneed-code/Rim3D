@@ -13,7 +13,7 @@ HULL = [(-.42, [(0, .98), (.09, .97), (.17, .91), (.16, .87), (.07, .79), (0, .7
 
 
 def build():
-    M = machine("Mech_Gazer", mud=.32, glow=dict(scan="Metal046B", tile=.2, tint=(40, 22, 16), detail=.9, rough=.3, rvar=.5, bump=.0001, emit=(20, 4, 2)))
+    M = machine("Mech_Gazer", wear=.2, mud=.25, glow=dict(scan="Metal046B", tile=.2, tint=(40, 22, 16), detail=.9, rough=.3, rvar=.5, bump=.0001, emit=(20, 4, 2)))
     M.legs = {}
     h = M.part("Hips", (0, 0, .85))
     facet(h, HULL)

@@ -289,7 +289,7 @@ def mouth(p, m, r, depth, bars=6, coils=3):
             p.add(box((r * .055, r * k * 6.283 / n * .86, depth * .22), r * .012, 1), m @ R("z", a) @ T(r * k, 0, z * depth) @ R("y", -14), "castiron" if (i * 5 + row * 3) % 7 else "soot")
     for i in range(coils):
         z, k = -(.30 + .26 * i) * depth, .86 - .10 * i
-        p.add(tube([(r * k * math.cos(math.tau * j / 28), r * k * math.sin(math.tau * j / 28), z) for j in range(29)], r * .030, 8, 1), m, "glow" if i == coils - 1 else "gun")
+        p.add(tube([(r * k * math.cos(math.tau * j / 28), r * k * math.sin(math.tau * j / 28), z) for j in range(29)], r * .030, 8, 1), m, "glow" if i >= coils - 2 else "gun")
     k = .60
     p.add(lathe([(r * k, -.84 * depth), (r * (k + .10), -.84 * depth), (r * (k + .12), -.72 * depth), (r * (k + .06), -.60 * depth), (r * k, -.62 * depth), (r * k, -.84 * depth)], 48), m, "gun")
     for i in range(16):
