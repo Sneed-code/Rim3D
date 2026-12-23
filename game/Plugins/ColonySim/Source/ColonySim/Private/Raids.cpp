@@ -2270,7 +2270,9 @@ void RaidSystem::thinkAlarm() {
     // while the sick lay untended (soak, 384 seed 7 day 1). Guards who follow somebody home are near the people there. The
     // same goes for angry animals: one colonist at a brood 180 m off kept a colony of eight at its posts, and its two
     // prisoners starved (384 seed 5 day 9).
-    const std::vector<Entity>& danger = spotted.empty() ? hostiles : spotted;
+    // Seen or not: with a raid on the map and only a mad animal in sight this second, the colony was called up and let go
+    // again with every glimpse, 170 times in an hour (soak, 512 seed 54 day 6).
+    const std::vector<Entity>& danger = hostiles;
     const bool strayOnly = !state_.manual && !danger.empty() &&
                             std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
     const auto farFrom = [&](Entity pawn) {
