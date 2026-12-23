@@ -1,5 +1,5 @@
 {
-  "comment": "Strand hair styles grown by tools/makehuman/grow_hair.py (docs/design/hair-physics.md 'Growing our own grooms'). Lengths in metres; 'to' names a height on the body the longest strands reach (waist, mid_back, shoulder, chin, ear) and overrides 'length'. part: middle, side, none (combed back) or gather (ponytail). count is the number of strands at full detail; Unreal thins them for its lower LODs.",
+  "comment": "Strand hair styles grown by tools/makehuman/grow_hair.py (docs/design/hair-physics.md 'Growing our own grooms'). Lengths in metres; 'to' names a height on the body the longest strands reach (waist, mid_back, shoulder, chin, ear) and overrides 'length'. part: middle, side, none (combed back) or gather (ponytail). count is the number of strands at full detail; Unreal thins them for its lower LODs. Every variant goes through check_hair.finish before guide selection.",
   "hat": {"comment": "Each style is also grown as <Style>Hat for wearing under a hat or helmet that leaves hair showing: above the brim (metres from the skull centre's height) it lies within gap of the scalp, below it hangs as usual.", "brim": -0.012, "gap": 0.004},
   "styles": {
     "LongStraight": {

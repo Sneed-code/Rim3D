@@ -33,6 +33,7 @@ from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import check_hair  # noqa: E402
 import mh_hair_import  # noqa: E402  (MetaHuman grooms moved onto the creator's heads)
 DOWN = np.array([0.0, 0.0, -1.0])
 BACK = np.array([0.0, 1.0, 0.0])  # MakeHuman bodies face -Y in Blender
@@ -455,6 +456,9 @@ def collision_shapes(body, budget=MAX_COLLISION_SHAPES, target=COLLISION_TARGET,
     # old 12 spheres at set places, 4 mm inside the skin, left dips of up to a centimetre between them, and the hair
     # sank into them as the head moved). The same greedy pick as the body's below, on the scalp only, nearer the skin.
     shapes.extend(head_collision(body, inside, HEAD_COLLISION_SHAPES, HEAD_MARGIN, rng))
+
+    if getattr(body, "eyes", None) is not None:
+        shapes.extend(check_hair.guards(body))  # count against the same 94 primitive budget
 
     # The skin below the head that hair can reach, each vertex with its part and normal.
     v = body.verts
@@ -1296,7 +1300,7 @@ def choose_guides(body, pts, end_idx, roots, rng, share=GUIDE_SHARE):
 
 # ---- writing --------------------------------------------------------------------------------------------------------------
 
-def make_curves(name, pts, end_idx, origin, style, guides=None):
+def make_curves(name, pts, end_idx, origin, style, guides=None, groups=None):
     """The strands as Blender hair curves (relative to `origin`). `guides` (indices): copies of those strands are added at
     the end with the curve attribute groom_guide 1 (the drawn strands have 0), which Unreal's groom import reads as the
     guides its physics moves (the HairGroomsCommandlet then uses them instead of picking its own)."""
@@ -1318,6 +1322,10 @@ def make_curves(name, pts, end_idx, origin, style, guides=None):
         flag = np.zeros(len(sizes), dtype=np.int32)
         flag[len(sizes) - len(guides):] = 1
         curves.attributes.new("groom_guide", "INT", "CURVE").data.foreach_set("value", flag)
+    if groups is not None:
+        # Unreal's groom import splits the hair by groom_group_id; a guide belongs to its strand's group.
+        group = np.concatenate([groups, groups[guides]]) if guides is not None and len(guides) else groups
+        curves.attributes.new("groom_group_id", "INT", "CURVE").data.foreach_set("value", group.astype(np.int32))
     obj = bpy.data.objects.new(name, curves)
     bpy.context.scene.collection.objects.link(obj)
     return obj, len(flat)
@@ -1552,13 +1560,37 @@ def main():
         if simulated:  # a still groom never moves, so it never meets the shapes: it stays where it was grown
             pts, moved = clear_of_shapes(pts, end_idx, shapes)
             log(name, "points moved clear of the body's collision shapes:", moved)
-        guides = choose_guides(body, pts, end_idx, roots, rng) if simulated else None
-        obj, npts = make_curves(name, pts, end_idx, head, style, guides)
+        # Last operation on the drawn polyline, including imported, hat, still and undercoat jobs.
+        if body.eyes is not None or a.body.lower().endswith(".fbx"):
+            counts = check_hair.finish(body, pts, end_idx)
+            log(name, "face curves/points before", counts, "after 0/0")
+        groups = None
+        face = 0
+        if simulated and body.eyes is not None:
+            # Strands that could fall onto the face are their own group, written first (group 0 in Unreal whichever way
+            # it orders groups), with their own guides; HairGrooms gives that group stiff roots (check_hair.face_frame).
+            front = check_hair.face_frame(body, pts, end_idx)
+            face = int(front.sum())
+            if 0 < face < len(pts):
+                order = np.r_[np.flatnonzero(front), np.flatnonzero(~front)]
+                pts, end_idx, roots = pts[order], end_idx[order], np.asarray(roots)[order]
+                groups = (np.arange(len(pts)) >= face).astype(np.int32)
+            else:
+                face = 0
+        if not simulated:
+            guides = None
+        elif groups is None:
+            guides = choose_guides(body, pts, end_idx, roots, rng)
+        else:
+            guides = np.concatenate([choose_guides(body, pts[:face], end_idx[:face], roots[:face], rng),
+                                     face + choose_guides(body, pts[face:], end_idx[face:], roots[face:], rng)])
+        obj, npts = make_curves(name, pts, end_idx, head, style, guides, groups)
         path = os.path.join(a.out, name + ".abc")
         export_abc(obj, path)
         lengths = (end_idx * seg_len)
         manifest["styles"][name] = {"file": name + ".abc", "strands": int(len(pts)), "points": int(npts),
                                     "guides": int(len(guides)) if guides is not None else 0,
+                                    "face_frame": face,
                                     "longest_cm": round(float(lengths.max()) * 100, 1),
                                     "lowest_tip_cm_below_head": round(float((head[2] - pts[np.arange(len(pts)), end_idx][:, 2]).max()) * 100, 1)}
         log(name, manifest["styles"][name])

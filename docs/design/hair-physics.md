@@ -1,5 +1,57 @@
 # Hair physics
 
+## The universal rule (2026-12-15)
+
+Start outside the face and body. Carry that shape with the head. Give the lengths a small, bounded response
+to movement through drag, with gravity and contact still active. The same final geometry check applies to every cut,
+both sexes, hats, undercoats and static hair. The sections below describe earlier settings.
+
+**Geometry.** In Blender metres, front is -Y. Measure both FBX eyes together. Protect +/-55 mm around their centre,
+from the chin (85.5% of stature) to 14 mm above the top of the eyeballs, from 35 mm behind their centre out to infinity
+in front. Test every straight segment against the box. Point counts alone missed segments with both ends outside.
+The style's fringe trim still defines the cut. After all fitting, hat pressure and combing, check_hair.py lifts short
+fringes and sweeps longer locks to one side at 66 mm, easing out below the chin. It projects embedded points onto
+the skin using a 2 mm ray grid followed by nearest triangles. A second plane constraint handles curled ends pressed
+back by hats. Keep the roots above the transition and choose guides after correction. Two 29 mm head capsules follow
+the eye columns to the jaw within the existing 94 shapes. Runtime subtracts the 2 mm guide radius. These rounded
+guards resist a swing toward the face. They cannot enforce the entire infinite box during simulation.
+
+**Motion.** UE 5.8 NiagaraDataInterfaceHairStrands.cpp differentiates the already scaled bone velocities. A 30 cm
+pop at 60 Hz with the previous 0.3 scale supplies 540 cm/s and then the opposite acceleration on the next frame.
+A 180 degree turn in one frame still supplied 2160 degrees/s at the old 0.2 spin floor. A changing spin scale itself
+created acceleration. In NiagaraStaticCollisionConstraint.ush friction acts on node velocity relative to the moving
+surface. NiagaraAngularSpringMaterial.ush damps the relative motion of neighbouring nodes. Neither bounds the
+incoming bone impulse. Rest points inside barriers repeatedly demand opposing contact and spring corrections.
+
+Replace chest space, the spin ramp and the moving teleport threshold with local head space, both bone scales zero
+and TeleportDistance zero. The component follows even a warp. The only extra force input is opposite head travel
+at 12%, limited to 60 cm/s, filtered over 120 ms and limited to 360 cm/s². Ignore samples at or above 1200 cm/s
+or 720 degrees/s and frames over 100 ms. Add weather at the single AirVelocity assignment. No velocity derivative
+of this input is sent to the bone solver. Moving damping is 0.055, rising to 0.08 after 0.6 s still over another
+0.6 s, easing out over 0.3 s. Keep friction 0.6 to 1.5, preload, ten substeps, ten iterations and 32 nodes.
+Hold bend at 0.08 for the first 35%, taper to 30% at the tip. Existing braid material overrides stay intact.
+
+**Refits.** The old minimum over all garment vertices always beat or tied the directional minimum, so a seam
+could suppress an entire outward fit. Take the median within 35 degrees, at least three vertices, plus puff and
+3 mm. Keep 4 cm normal and 11 cm armour growth limits. On a changed fit avoid SetPhysicsAsset, which calls
+ReleaseResources. NiagaraDataInterfacePhysicsAsset.cpp collects the asset every tick but refreshes extents only
+when primitive counts change. Alternate one scalp sphere with a 0.1 mm capsule to refresh extents without adding
+a primitive. Reuse the same variant while the fit key is unchanged. This depends on UE 5.8 internals.
+Keep forced LOD and distance hysteresis. Removed explicit ResetSimulation on show. UE still initializes at
+hidden-to-visible activation. Count rising reset flags during continuous visibility.
+
+**Evidence and limits.** The cached base cuts had 34,883 intersecting curves in 55 of 100 combinations. Replaying
+the correction cleared all 100 and 144 extra variants. Female LongStraight itself had zero at rest. A moving curtain
+cannot be diagnosed from that rest shape alone. Base-cut sampled worst skin depth went from 14.63 to 0.80 mm.
+The bare groom can intersect a vest by centimetres before collision. The revised shell still leaves some exposed
+garment vertices. A hand crossing the hair, extreme sliders, a moving collar, guide interpolation and activation
+still need the PC stress run. No new solver passes or guide budget. GPU time and in-game stability are unverified.
+
+The hair-grow step raises on failed face clearance. The hair-check step reopens both exported sets, checks counts,
+face and sampled skin depth and reports shirt/vest overlap before hair-grooms. For old files use Blender in background
+with --python-exit-code 1 --python tools/makehuman/check_hair.py -- BODY.fbx GROOM_DIR --preview-fix.
+Drop --preview-fix to check what was actually exported.
+
 sneed (2026-11-19): "the hair on my female character (long) clips through my body!! why?! how hard is it to have
 natural hair that obeys laws of physics?" Long hair must hang, swing and rest on the body, on every pawn and every
 hair style, without costing much when many pawns are on screen.
@@ -539,3 +591,35 @@ Long with bangs and Bob with bangs, "trim" for the pixie); otherwise a style wit
 down in front of the eyes is a bangs style and those strands are cut back to a 1.5 cm stub at their roots (the undercoat
 keeps the scalp covered), and one with fewer is only cut at the brows as before. The grow log prints each style's share.
 
+
+## Face frame group (2026-12-21, PR 652)
+
+Strands rooted round the face (root within 9.5 cm of the eye line sideways, in front of the eyes,
+long enough to reach the eyes) are grown as their own groom group (`groom_group_id` 0,
+`check_hair.face_frame`). The HairGrooms commandlet turns simulation OFF for that group: those
+strands keep the face-clear shape check_hair combed them into and move with the head, so no
+style can curtain the face. (Stiff roots, bend 0.6, were tried first: layered, low ponytail and
+messy hair still fell over the face on the PC.) The rest of the style simulates as before, and
+StrandHairSettle (damping floors, airflow, wind) looks only at the simulated groups.
+Wind reaching hair is capped at 100 cm/s (`Pawns.StrandHairWindCap`): a stirring breeze, never a gale
+that throws hair over the face. The `hair` smoke checks face cover as the median over frames where the head
+is within 25 degrees of upright and turning under 90 degrees a second (rolls, ragdolls and snap turns don't count), limit 5%.
+
+`assets/hair_physics.json` holds physics-only settings read by the HairGrooms commandlet alone (art step
+hair-grooms), so changing them re-imports the grooms in minutes and never regrows the hair. Its `bend`
+entries win over `hair_grooms.json`. The low ponytail is a rope like the braid ([0.5, 1.0]): tied at the
+nape, its loose back hair must not swing round the head onto the face.
+
+## Live PC findings (2026-12-23, PR 652)
+
+- With physics off every style is clear of the face: all face cover comes from the simulation.
+- Low ponytail: simulated, its crown strands creep forward over the face standing still (16-52 %); wind, head-travel
+  air and stiffness are not the cause (stiffer was worse). It is listed `still` in `assets/hair_physics.json` (physics
+  off, no regrow) until its own job finds why. Gravity is already turned into the head's frame by Unreal's solver graph:
+  turning it in code as well blew hair sideways off the head.
+- Layered bowing: 1-11 % run to run with the same settings, all just after standing up (hair falling back). The
+  `hair` smoke counts face cover only once the head has been upright for 1 s. `travelAir` in hair_physics.json can
+  scale a style's head-travel airflow (none listed).
+- Groom streaming reads (HairStrandsDatas.cpp FHairStreamingRequest) capture the asset's bulk data and nothing cancels
+  them when a groom is swapped or freed: the game keeps every groom it loads or swaps off for 60 s
+  (`Pawns.StrandHairHoldSeconds`, `StrandHairHold`).

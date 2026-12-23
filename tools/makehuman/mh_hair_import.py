@@ -246,7 +246,9 @@ def fringe_mode(style, share):
 
 
 def trim_fringe(arr, segs, body, log=print, style=None, seg_len=0.004):
-    """A fringe stays off the face (sneed 2026-12-03: the bangs of "Long with bangs" and "Bob with bangs" hung through
+    """First pass for the authored cut only. Hat compression and scalp fitting can move even
+    short stubs, so grow_hair calls check_hair.finish after ALL passes, including undercoats.
+    A fringe stays off the face (sneed 2026-12-03: the bangs of "Long with bangs" and "Bob with bangs" hung through
     the forehead and over the eyes; 2026-12-09: some styles still went into the forehead and face). The grooms were made
     on the MetaHuman's head, whose bangs stop at its brows; fitted to our heads by the cranium, the face under them sits
     differently and they came down over the eyes. Any strand that comes down in front of the face is cut: where it first

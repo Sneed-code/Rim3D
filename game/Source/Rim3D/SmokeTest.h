@@ -84,6 +84,10 @@ private:
 		/** Seconds into the measuring at which the screenshot is taken; under 0: a second in (or earlier in a short
 		 *  phase). For a phase whose result only shows late (the dismember phase: after the pieces have landed). */
 		float ScreenshotAt = -1.0f;
+		/** Most of the phase's clock one frame may use (seconds; 0: no limit). A frozen frame on a busy PC (2-6 s) then
+		 *  takes only this much of a short scripted scene instead of skipping it. Last, so the positional
+		 *  Phases.Add({...}) lists stay valid. */
+		float MaxFrameStep = 0.0f;
 	};
 
 	struct FFrameSample
@@ -130,6 +134,7 @@ private:
 	void BuildMotionPhases();       // SmokeTestMotion.cpp
 	void BuildIdlePhases();         // SmokeTestIdle.cpp
 	void BuildHurtPhases();         // SmokeTestHurt.cpp
+	void BuildHairPhases();        // SmokeTestHair.cpp
 	void BuildGorePhases();         // SmokeTestGore.cpp
 	void BuildClothesPhases();      // SmokeTestClothes.cpp
 	void BuildLevelsPhases();       // SmokeTestLevels.cpp

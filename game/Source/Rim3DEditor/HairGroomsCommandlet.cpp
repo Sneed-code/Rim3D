@@ -150,12 +150,24 @@ namespace
 	// A style's own bend stiffness (assets/hair_grooms.json "bend"): at the root, and the share of it left at the tips.
 	struct FGroomsBend
 	{
-		float Root = 0.05f;
-		float Tip = 0.15f;
+		float Root = 0.08f;
+		float Tip = 0.30f;
 	};
 
+	/** Text for a per-group array property: the same entry once per hair group. */
+	FString GroomsPerGroup(const UGroomAsset& Groom, const TCHAR* Entry)
+	{
+		FString Text = TEXT("(");
+		for (int32 Group = 0; Group < FMath::Max(1, Groom.GetNumHairGroups()); ++Group)
+		{
+			Text += Group ? TEXT(",") : TEXT("");
+			Text += Entry;
+		}
+		return Text + TEXT(")");
+	}
+
 	bool GroomsMake(const FString& File, const FString& Name, UMaterialInterface* HairMaterial, bool bSimulate, int32 FileGuides,
-		const FGroomsBend& BendSetting)
+		const FGroomsBend& BendSetting, int32 FaceFrame)
 	{
 		UGroomAsset* Groom = GroomsImport(File, Name);
 		if (!Groom)
@@ -168,13 +180,13 @@ namespace
 		// guides, a strand whose guides lay either side of the body (one over the shoulder, one down the back) was drawn
 		// straight through the chest (PC 2026-11-22, #450). A file with none (an older grow, a still style): made from the
 		// strands, one in 20.
-		GroomsSet(Groom, TEXT("HairGroupsInterpolation"), FileGuides > 0
-			? TEXT("((InterpolationSettings=(GuideType=Imported,bUseUniqueGuide=True)))")
-			: TEXT("((InterpolationSettings=(GuideType=Generated,HairToGuideDensity=0.05,bUseUniqueGuide=True)))"));
+		GroomsSet(Groom, TEXT("HairGroupsInterpolation"), *GroomsPerGroup(*Groom, FileGuides > 0
+			? TEXT("(InterpolationSettings=(GuideType=Imported,bUseUniqueGuide=True))")
+			: TEXT("(InterpolationSettings=(GuideType=Generated,HairToGuideDensity=0.05,bUseUniqueGuide=True))")));
 		// Full strands near; further off a second LOD with a third of the strands, a little thicker so it stays as full.
-		GroomsSet(Groom, TEXT("HairGroupsLOD"),
-			TEXT("((LODs=((CurveDecimation=1.000000,VertexDecimation=1.000000,ScreenSize=1.000000,ThicknessScale=1.000000),")
-			TEXT("(CurveDecimation=0.350000,VertexDecimation=0.500000,ScreenSize=0.400000,ThicknessScale=1.600000))))"));
+		GroomsSet(Groom, TEXT("HairGroupsLOD"), *GroomsPerGroup(*Groom,
+			TEXT("(LODs=((CurveDecimation=1.000000,VertexDecimation=1.000000,ScreenSize=1.000000,ThicknessScale=1.000000),")
+			TEXT("(CurveDecimation=0.350000,VertexDecimation=0.500000,ScreenSize=0.400000,ThicknessScale=1.600000)))")));
 		// The import makes no material slot (PC: "0 materials"): one slot, Hair, on the MetaHuman hair material, which
 		// every group draws with (so the pawn's hair colour reaches it).
 		if (HairMaterial)
@@ -191,9 +203,16 @@ namespace
 		{
 			Material.Material = HairMaterial;
 		}
+		// Strands that could fall onto the face (grow_hair.py writes them first, as their own group, check_hair.face_frame)
+		// are not simulated: they keep the combed, face-clear shape check_hair gave them and move with the head. Stiff roots
+		// (0.6) were not enough: on the PC (2026-12-21) layered, low ponytail and messy hair still curtained the face.
+		const bool bFaceGroup = FaceFrame > 0 && Groom->GetNumHairGroups() > 1;
+		int32 PhysicsGroup = 0;
 		for (FHairGroupsPhysics& Physics : Groom->GetHairGroupsPhysics())
 		{
-			Physics.SolverSettings.EnableSimulation = bSimulate;
+			const bool bFaceFrame = bFaceGroup && PhysicsGroup++ == 0;
+			const FGroomsBend& GroupBend = BendSetting;
+			Physics.SolverSettings.EnableSimulation = bSimulate && !bFaceFrame;
 			// Twice Unreal's default steps and iterations: at 5 and 5, long hair on bare skin could pass through the
 			// collision shell while the body turned on the spot mid-walk (PC, 2026-11-22) and end up in front or inside.
 			Physics.SolverSettings.SubSteps = 10;
@@ -209,9 +228,6 @@ namespace
 			// swings from there; the same for every style, so a new style needs nothing of its own. (Unreal's Groom Springs
 			// solver, the default; set by text so a renamed field is a log line, not a broken build.)
 			GroomsPhysicsSet(Physics, TEXT("SolverSettings"), TEXT("(GravityPreloading=1.0)"));
-			// Stiff near the scalp, as real hair is where it leaves the skin, softer towards the tips (5 times Unreal's
-			// default bend stiffness at the root, 3/4 of it at the tips), so the roots keep their lie as the head turns
-			// and stops while the lengths still swing.
 			// Each guide is StrandHairGuideRadiusCm thick to the collision, the whole of its length: Unreal's default tapers from
 			// 1 mm at the root to 0.1 mm at the tip, so long hair's lower half lay on the shapes themselves. The game makes
 			// its shapes that much smaller than grow_hair.py's barrier (StrandHair.cpp), so guide plus shape meet the barrier.
@@ -232,17 +248,20 @@ namespace
 			// with soft tips its guides relaxed out of the plait's zigzag, and every strand drawn from them took that
 			// change, so the plait came apart into waves until the next reset put it back. Its guides are stiff root to
 			// tip ("bend" in hair_grooms.json), so it swings as one plaited rope.
-			Bend.BendStiffness = BendSetting.Root;
+			Bend.BendStiffness = GroupBend.Root;
+			Bend.BendDamping = 0.055f;
+			Physics.MaterialConstraints.StretchConstraint.StretchDamping = 0.055f;
 			if (FRichCurve* Curve = Bend.BendScale.GetRichCurve())
 			{
-				const float Tip = FMath::Clamp(BendSetting.Tip, 0.0f, 1.0f);
+				const float Tip = FMath::Clamp(GroupBend.Tip, 0.0f, 1.0f);
 				Curve->Reset();
 				Curve->AddKey(0.0f, 1.0f);
-				Curve->AddKey(0.15f, FMath::Lerp(1.0f, Tip, 0.47f));
-				Curve->AddKey(0.4f, FMath::Lerp(1.0f, Tip, 0.88f));
+				Curve->AddKey(0.35f, 1.0f);
+				Curve->AddKey(0.7f, FMath::Lerp(1.0f, Tip, 0.55f));
 				Curve->AddKey(1.0f, Tip);
 			}
-			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to %.2f at the tips"), Bend.BendStiffness, BendSetting.Tip);
+			UE_LOG(LogHairGrooms, Display, TEXT("  physics bend stiffness %.3f, scale 1.0 at the root to %.2f at the tips%s"), Bend.BendStiffness, GroupBend.Tip,
+				bFaceFrame ? TEXT(" (strands round the face: not simulated)") : TEXT(""));
 		}
 		Groom->PostEditChange();
 		UE_LOG(LogHairGrooms, Display, TEXT("Groom %s from %s: %d groups, %d materials, physics %s"), *Groom->GetName(), *File, Groom->GetNumHairGroups(),
@@ -302,9 +321,13 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 		}
 	}
 	TMap<FString, FGroomsBend> Bends;  // per style: [root stiffness, share left at the tips]
-	const TSharedPtr<FJsonObject>* BendValues = nullptr;
-	if (Root->TryGetObjectField(TEXT("bend"), BendValues))
+	const auto ReadBends = [&Bends](const FJsonObject& From)
 	{
+		const TSharedPtr<FJsonObject>* BendValues = nullptr;
+		if (!From.TryGetObjectField(TEXT("bend"), BendValues))
+		{
+			return;
+		}
 		for (const auto& Pair : (*BendValues)->Values)
 		{
 			const TArray<TSharedPtr<FJsonValue>>* Pairs = nullptr;
@@ -314,6 +337,29 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 				Bend.Root = static_cast<float>((*Pairs)[0]->AsNumber());
 				Bend.Tip = static_cast<float>((*Pairs)[1]->AsNumber());
 				Bends.Add(FString(Pair.Key), Bend);
+			}
+		}
+	};
+	ReadBends(*Root);
+	// Physics-only settings (assets/hair_physics.json): read by this step alone, so changing them never regrows the hair.
+	// Its "bend" entries win over hair_grooms.json's.
+	{
+		FString PhysicsText;
+		TSharedPtr<FJsonObject> Physics;
+		const FString PhysicsFile = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/hair_physics.json")));
+		if (FFileHelper::LoadFileToString(PhysicsText, *PhysicsFile) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(PhysicsText), Physics) &&
+			Physics.IsValid())
+		{
+			ReadBends(*Physics);
+			// "still": styles imported with their physics off, like hair_grooms.json's "still" list, but without
+			// regrowing them (their strands keep the face-clear shape check_hair gave them, and move with the head).
+			const TArray<TSharedPtr<FJsonValue>>* PhysicsStill = nullptr;
+			if (Physics->TryGetArrayField(TEXT("still"), PhysicsStill))
+			{
+				for (const TSharedPtr<FJsonValue>& Value : *PhysicsStill)
+				{
+					Still.Add(Value->AsString());
+				}
 			}
 		}
 	}
@@ -349,6 +395,7 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 				}
 				// How many guides grow_hair.py wrote into the file (grooms.json), so the import uses them.
 				int32 FileGuides = 0;
+				int32 FaceFrame = 0;
 				{
 					FString Manifest;
 					TSharedPtr<FJsonObject> Grown;
@@ -359,10 +406,12 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 						Grown->TryGetObjectField(TEXT("styles"), GrownStyles) && (*GrownStyles)->TryGetObjectField(Style, Entry))
 					{
 						(*Entry)->TryGetNumberField(TEXT("guides"), FileGuides);
+						(*Entry)->TryGetNumberField(TEXT("face_frame"), FaceFrame);
 					}
 				}
+				const FGroomsBend* StyleBend = Bends.Find(StyleValue->AsString());
 				const bool bOk = GroomsMake(File, StrandHairGrownName(Base->AsString(), Style), HairMaterial, !bUnder && !Still.Contains(StyleValue->AsString()), FileGuides,
-					Bends.FindRef(StyleValue->AsString()));
+					StyleBend ? *StyleBend : Bends.FindRef(TEXT("default")), FaceFrame);
 				Made += bOk ? 1 : 0;
 				Failed += bOk ? 0 : 1;
 			}

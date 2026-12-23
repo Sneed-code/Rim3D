@@ -1,0 +1,6 @@
+{
+  "comment": "Strand hair physics, read by the HairGrooms commandlet (art step hair-grooms: re-imports the grooms in minutes, never regrows them). \"bend\": a style's bend stiffness [at the root, share of it left at the tips], winning over hair_grooms.json's. \"still\": styles imported with physics off (their strands keep the face-clear shape check_hair gave them and move with the head). The low ponytail is still: simulated, its crown strands crept forward over the face standing still (PC 2026-12-21..23, 16-52 percent face cover; stiffer made it worse, wind and gravity were not the cause; with physics off: 0). The strands round the face are a group of their own that never simulates (check_hair.face_frame); the FaceFrame entry in hair_grooms.json is no longer read.",
+  "still": [
+    "Hair_S_LowPonytail"
+  ]
+}

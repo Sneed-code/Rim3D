@@ -102,13 +102,24 @@
     {
       "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
       "what": "Grow the strand hair on the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
+      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/check_hair.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
       "after": ["creator-bodies", "metahuman-hair-export"],
       "needs": ["blender"],
       "makes": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"],
       "run": [
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
+      ]
+    },
+    {
+      "name": "hair-check",
+      "what": "Reopen the exported Alembics and check face clearance and sampled skin depth on both bodies",
+      "inputs": ["tools/makehuman/check_hair.py"],
+      "after": ["hair-grow", "garments-fit"],
+      "needs": ["blender"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/check_hair.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
+        {"blender": ["-b", "-noaudio", "--python-exit-code", "1", "--python", "tools/makehuman/check_hair.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
       ]
     },
     {
@@ -415,8 +426,8 @@
     {
       "name": "hair-grooms",
       "what": "Bring the grown strand hair into the game",
-      "inputs": ["assets/hair_grooms.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp", "game/Source/Rim3DEditor/HairColourMaterial.h"],
-      "after": ["hair-grow", "makehuman-bodies"],
+      "inputs": ["assets/hair_grooms.json", "assets/hair_physics.json", "game/Source/Rim3DEditor/HairGroomsCommandlet.cpp", "game/Source/Rim3DEditor/HairColourMaterial.h"],
+      "after": ["hair-grow", "hair-check", "makehuman-bodies"],
       "raw": ["game/Saved/Grooms"],
       "makes": ["game/Content/Rim3D/Generated/Grooms"],
       "run": [{"commandlet": "HairGrooms", "args": ["-nullrhi"]}]

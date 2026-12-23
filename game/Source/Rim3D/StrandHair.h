@@ -44,6 +44,12 @@ inline FString StrandHairGrownName(const FString& Base, const FString& Style) { 
  *  "Long", mapped through assets/hair_grooms.json), or null (no such style, or not imported). bUnderHat picks the
  *  style's under-a-hat version (pressed flat above the brim, hanging below it) where there is one. */
 UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyle, bool bUnderHat = false);
+/** Keeps Groom loaded for Pawns.StrandHairHoldSeconds (from now): Unreal may still be fetching its strand data from the
+ *  derived data cache, and a groom freed meanwhile crashed the game (PC 2026-12-23). The finders and every swap call it;
+ *  UStrandHairSubsystem's tick lets them go. */
+void StrandHairHold(UGroomAsset* Groom);
+/** Lets the held grooms go: those past their time, or all of them. */
+void StrandHairReleaseHeld(bool bAll);
 
 /** Puts our own groom (grown on the mesh Base's head) on Body, grown or shrunk with this person's head sliders (the
  *  skull change grow_hair.py measured per slider, game/Saved/Grooms/<base>/grooms.json). Existing is reused if given. */
@@ -106,9 +112,9 @@ public:
 	 *  copied onto it). False if Body wears no strands. */
 	bool GetHiddenWig(const USkeletalMeshComponent* Body, TArray<int32>& OutSections) const;
 
-	/** Frames (summed over wearers) a fast turn eased someone's hair off the body's spin (Pawns.StrandHairSpinEase), for notes. */
+	/** Frames (summed over wearers) with head rotation over 240 degrees/s, for notes. */
 	int32 GetTurnHoldFrames() const { return TurnHoldFrames; }
-	/** Times the strand hair was put back to its resting shape in play, for notes: none since 2026-12-07 (a hitch carries it instead). */
+	/** Engine reset edges during continuous strand visibility, excluding initialization. */
 	int32 GetHairResets() const { return HairResets; }
 
 	virtual void Tick(float DeltaTime) override;
@@ -128,9 +134,9 @@ private:
 		bool bStrands = false;
 		uint32 ClothKey = 0;  // the outfit (garments and puff) the strands' collision was made for
 		uint32 HeadKey = 0;  // the head and face sliders the strands were fitted to
-		FQuat LastFrame = FQuat::Identity;  // the simulation frame's bone (spine_03) last tick, world, for Pawns.StrandHairSpinEase
+		FVector MotionAir = FVector::ZeroVector;
 		bool bHaveFrame = false;
-		float Spin = 1.0f;  // the share of the frame's turning the hair feels now (eased; 1 standing or walking)
+		bool bResetLastTick = true;
 		FVector LastHead = FVector::ZeroVector;  // the head bone last tick, world, for Pawns.StrandHairStillSpeed
 		FQuat LastHeadTurn = FQuat::Identity;
 		float StillFor = 0.0f;  // seconds the head has been still

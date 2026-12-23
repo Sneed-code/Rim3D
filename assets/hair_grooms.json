@@ -87,7 +87,9 @@
     "Hair_S_UpdoBuns"
   ],
   "bend": {
-    "comment": "A style's own bend stiffness for its physics: [at the root, share of it left at the tips]. Default [0.05, 0.15]: stiff roots, soft swinging ends. The braid is a rope: soft ends let its guides relax out of the plait and the strands drawn from them came apart into waves (sneed 2026-11-30).",
+    "comment": "A style's own bend stiffness for its physics: [at the root, share of it left at the tips]. Default [0.08, 0.30] holds the first 35 percent at full stiffness before tapering. The braid is a rope: soft ends let its guides relax out of the plait and the strands drawn from them came apart into waves (sneed 2026-11-30). FaceFrame is the stiff bend of the strands rooted round the face (their own physics group, groom_group_id 0), so long front locks cannot fall forward over the face (sneed 2026-12-15 screenshot).",
+    "default": [0.08, 0.30],
+    "FaceFrame": [0.6, 0.9],
     "Braid": [
       0.5,
       1.0
