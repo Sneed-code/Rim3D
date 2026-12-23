@@ -124,7 +124,9 @@ int32 UBirdArtCommandlet::Main(const FString& Params)
 			for (UObject* Object : Task->GetObjects())
 			{
 				Mesh = Mesh ? Mesh : Cast<UStaticMesh>(Object);
-				Picture = Picture ? Picture : Cast<UTexture2D>(Object);
+				// The colour picture only: a normal or roughness map is not sRGB.
+				UTexture2D* Found = Cast<UTexture2D>(Object);
+				Picture = Picture || !Found || !Found->SRGB ? Picture : Found;
 			}
 			if (!Mesh)
 			{

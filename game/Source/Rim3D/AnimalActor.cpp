@@ -967,7 +967,7 @@ bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsyste
 float ASimAnimalActor::PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const
 {
 	const float* Lands = Model.StrikeAt.Find(TEXT("Charge"));
-	const colony::DefDatabase* Defs = Bridge.GetDefs();
+	const colony::DefDatabase* Defs = Bridge.GetDefs().get();
 	FVector Prey;
 	if (!Lands || !Defs || Now.meleeTarget == colony::kNoEntity || !Bridge.GetBlendedLocation(Now.meleeTarget, Prey))
 	{
