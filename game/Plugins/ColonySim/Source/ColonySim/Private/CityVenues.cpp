@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,6 +55,23 @@ void clearApproach(const Venue& v, const VenueInfo& info, Output& out) {
     };
     std::erase_if(out.cables, [&](const Cable& c) { return near(c.ax, c.ay, 1.4) || near(c.bx, c.by, 1.4); });
     std::erase_if(out.lights, [&](const Light& l) { return near(l.x, l.y, 2.6); });
+}
+
+constexpr double kElbowRoom = 1.8;  // metres round a guard that passers-by keep
+
+// Passers-by of the street (the first `streetFolk` people) who would walk into a guard at the gate.
+void keepOffGuards(Output& out, std::size_t streetFolk) {
+    std::vector<Vec2> guards;
+    for (std::size_t i = streetFolk; i < out.people.size(); ++i) {
+        if (out.people[i].action == "guard") {
+            guards.push_back({out.people[i].x, out.people[i].y});
+        }
+    }
+    const auto end = out.people.begin() + static_cast<std::ptrdiff_t>(streetFolk);
+    const auto kept = std::remove_if(out.people.begin(), end, [&](const Person& p) {
+        return std::any_of(guards.begin(), guards.end(), [&](const Vec2& g) { return std::hypot(g.x - p.x, g.y - p.y) < kElbowRoom; });
+    });
+    out.people.erase(kept, end);
 }
 
 }  // namespace
@@ -184,6 +202,7 @@ void dressVenues(const Input& in, Output& out, std::uint64_t seed) {
                    onVenue(v, 0.25 * c.ax + 0.75 * c.bx, 0.25 * c.ay + 0.75 * c.by);
         });
     });
+    const std::size_t streetFolk = out.people.size();
     for (const Venue& v : in.venues) {
         for (const VenueRow& r : venueTable()) {
             if (r.info.type == v.type) {
@@ -193,6 +212,7 @@ void dressVenues(const Input& in, Output& out, std::uint64_t seed) {
             }
         }
     }
+    keepOffGuards(out, streetFolk);
 }
 
 }  // namespace colony::district

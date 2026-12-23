@@ -122,6 +122,13 @@ TEST_CASE("the harbour's stadium and garrison keep off the square, the raised ro
     CHECK(venuePieces(s.out, "VN_Fan") > 2500);
     CHECK(venuePieces(s.out, "VN_ST_Stand") == 40);
     CHECK(venuePieces(s.out, "VN_GA_") > 100);
+    int bumped = 0;
+    for (const Person& g : s.out.people) {
+        for (const Person& p : s.out.people) {
+            bumped += g.action == "guard" && p.action != "guard" && std::hypot(g.x - p.x, g.y - p.y) < 1.8 ? 1 : 0;
+        }
+    }
+    CHECK(bumped == 0);  // nobody walks into a guard
     for (const Venue& v : s.in.venues) {
         VENUE_NEED(findVenue(v.type) != nullptr)
         for (const Commons& c : s.out.commons) {
