@@ -106,6 +106,7 @@ void cmdReadRules(const DefDatabase& defs, CommanderRules& r) {
         whole("smallGroupMin", r.smallGroupMin);
         whole("regroups", r.regroups);
         num("regroupLost", r.regroupLost);
+        num("regroupRatio", r.regroupRatio);
         num("regroupSeconds", r.regroupSeconds);
         num("spotDays", r.spotDays);
         num("gunReach", r.gunReach);
@@ -1058,7 +1059,7 @@ void CommanderSystem::think(Army& army) {
     if (lost >= style.breakLost || army.beaten >= rules_.withdrawLooks) {
         if (style.breakLost > 1.0f) {
             army.beaten = 0;  // they don't know the word (a frenzied pack)
-        } else if (lost < style.breakLost && regroup(army)) {
+        } else if (lost < style.breakLost && regroup(army, against)) {
             return;
         } else {
             withdraw(army);

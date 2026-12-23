@@ -134,6 +134,7 @@ struct CommanderRules {
     int smallRaidMin = 5;          // raids this small have one too
     int smallGroupMin = 2;         // ...and split into groups this small
     int regroups = 1;              // times a beaten attack is broken off and tried from another side...
+    float regroupRatio = 3.0f;     // ...and by no more than this many to one: then it is over
     float regroupLost = 0.3f;      // ...while it has lost no more than this
     float regroupSeconds = 20.0f;  // it gathers itself this long
     float spotDays = 25.0f;        // a gun seen, or a place where they fell, is worth less every day and forgotten after this
@@ -286,7 +287,7 @@ private:
     int worst(const Army& army, size_t except) const;
     void withdraw(Army& army);
     // Breaks a beaten attack off, to come again from another side. False when it is too late or it has tried already.
-    bool regroup(Army& army);
+    bool regroup(Army& army, float against);
     void thinkRegroup(Army& army);
     void watchRaids();
     RaidNotes* notesOf(uint32_t raid);

@@ -125,6 +125,8 @@ bool FighterSystem::rideStep(Entity pawn, Fighter& f) {
         // Nobody to fight: on to where its side is heading.
         if (f.hasGoal && f.goal.level == 0 && !f.drafted) {
             rideTo(pawn, f, f.goal, 4.0f);
+        } else if (f.moveOrdered && f.anchor.level == 0 && !f.drafted) {
+            rideTo(pawn, f, f.anchor, 3.0f);  // its place in a squad under a commander: the others wait for it
         } else if (f.walk != 0 || !mover.arrived()) {
             stop(pawn, f);
         }

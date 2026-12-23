@@ -8541,7 +8541,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     for (Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
-            const bool fighting = visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Defending;
+            const bool fighting = visit.phase == VisitPhase::Defending;
             if (!reg.valid(m) || (!fighting && !reg.all_of<Visitor>(m))) {
                 error = "the save has a visit with a pawn that isn't there";
                 return false;

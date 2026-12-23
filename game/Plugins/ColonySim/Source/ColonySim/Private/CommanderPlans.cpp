@@ -2,9 +2,12 @@
 // it picks from that, and attacks broken off to come again from another side. Part of CommanderSystem.
 #include "ColonySim/Commander.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
+#include "ColonySim/Defense.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
@@ -12,7 +15,6 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Squads.h"
 #include "ColonySim/Things.h"
-#include "ColonySim/Defense.h"
 
 #include <algorithm>
 #include <cmath>
@@ -277,15 +279,20 @@ void CommanderSystem::lookAround(uint32_t raid, Entity watcher) {
     const Position& at = reg.get<Position>(watcher);
     int people = 0;
     std::vector<std::pair<Entity, WarSpot>> seen;
-    for (const auto [e, faction, pos] : reg.view<const Faction, const Position>().each()) {
-        if (faction.id != kPlayerFaction || !things_.spawned(e) || pos.level != at.level || planDist(pos.x, pos.y, at.x, at.y) > rules_.seeRange ||
-            !map_.cover().lineOfSight(Viewpoint{at.x, at.y, at.level, Stance::Standing}, Viewpoint{pos.x, pos.y, pos.level, Stance::Standing})) {
-            continue;
-        }
-        if (reg.all_of<Turret>(e)) {
-            seen.emplace_back(e, WarSpot{WarSpotKind::Gun, pos.x, pos.y, 1.0f, time_.seconds});
-        } else if (!health_.incapacitated(e)) {
+    const auto sees = [&](const Position& pos) {
+        return pos.level == at.level && planDist(pos.x, pos.y, at.x, at.y) <= rules_.seeRange &&
+               map_.cover().lineOfSight(Viewpoint{at.x, at.y, at.level, Stance::Standing}, Viewpoint{pos.x, pos.y, pos.level, Stance::Standing});
+    };
+    for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category == ThingCategory::Pawn && fighters_.factionOf(e) == kPlayerFaction && things_.spawned(e) && !health_.incapacitated(e) &&
+            !reg.all_of<Animal>(e) && sees(pos)) {
             ++people;
+        }
+    }
+    for (const auto [e, turret, pos] : reg.view<const Turret, const Position>().each()) {
+        (void)turret;
+        if (things_.spawned(e) && !reg.all_of<Rigged>(e) && !reg.all_of<ConstructionSite>(e) && sees(pos)) {
+            seen.emplace_back(e, WarSpot{WarSpotKind::Gun, pos.x, pos.y, 1.0f, time_.seconds});
         }
     }
     std::sort(seen.begin(), seen.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -298,9 +305,10 @@ void CommanderSystem::lookAround(uint32_t raid, Entity watcher) {
 
 // ---- Coming again from another side ------------------------------------------------------------------------------------
 
-bool CommanderSystem::regroup(Army& army) {
+bool CommanderSystem::regroup(Army& army, float against) {
     const float lost = static_cast<float>(army.started - able_) / static_cast<float>(std::max(1, army.started));
-    if (!state_.planning || army.raid == 0 || army.tries >= rules_.regroups || lost > rules_.regroupLost) {
+    if (!state_.planning || army.raid == 0 || army.tries >= rules_.regroups || lost > rules_.regroupLost ||
+        against > rules_.regroupRatio * static_cast<float>(able_)) {
         return false;
     }
     std::string faction;

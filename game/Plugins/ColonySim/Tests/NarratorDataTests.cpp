@@ -76,7 +76,7 @@ TEST_CASE("narrator data: factions, pawn kinds and trader kinds") {
         CHECK_MESSAGE(db.find("Factions", name) != nullptr, name);
     }
     CHECK(db.find("Factions", "Pirate")->flag("permanentEnemy"));
-    CHECK(db.find("Factions", "ClanSavage")->flag("permanentEnemy"));
+    CHECK_FALSE(db.find("Factions", "ClanSavage")->flag("permanentEnemy"));  // at war, but peace can be won (factions.md)
     CHECK_FALSE(db.find("Factions", "FrayCompact")->flag("permanentEnemy"));
     CHECK(db.find("Factions", "FrayCompact")->number("startingGoodwill.0") <= db.find("Factions", "FrayCompact")->number("startingGoodwill.1"));
     CHECK(db.find("Factions", "FrayCompact")->count("traders.caravan") > 0);

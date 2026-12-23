@@ -545,7 +545,7 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
     for (const DefId id : defs_.idsOfKind("Factions")) {
         const Def& def = defs_.get(id);
         if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0 &&
-            !def.flag("neverHostile") && (f.forced || factionEmerged(def, day, strong))) {
+            !def.flag("neverHostile") && factionEmerged(def, day, strong)) {
             factions.push_back(&def);
         }
     }

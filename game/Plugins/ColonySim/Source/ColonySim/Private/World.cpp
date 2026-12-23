@@ -519,7 +519,11 @@ struct WorldBuilder {
         std::vector<Slot> slots;
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
-            if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
+            if (w.generator_ != World::kPlanetGenerator) {  // a world from before the wider cast: who lived there then
+                if (f.has("firstCastWeight")) {
+                    slots.push_back(Slot{f.defName(), static_cast<float>(f.number("firstCastWeight", 1.0)), 0});
+                }
+            } else if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
                 slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f)
                                                                               : static_cast<float>(f.number("settlementWeight", 1.0)), 0});
             }
@@ -677,7 +681,7 @@ World World::generate(const DefDatabase& defs, uint64_t seed, int width, int hei
     if (cfg == nullptr) {
         return w;
     }
-    w.generator_ = planet ? kPlanetGenerator : kNoiseGenerator;
+    w.generator_ = generator == kFirstCastPlanet || generator == kNoiseGenerator ? generator : kPlanetGenerator;
     w.seed_ = seed;
     w.width_ = width > 0 ? width : static_cast<int>(cfg->integer("width", 120));
     w.height_ = height > 0 ? height : static_cast<int>(cfg->integer("height", 60));

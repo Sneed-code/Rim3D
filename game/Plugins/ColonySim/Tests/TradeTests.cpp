@@ -144,7 +144,7 @@ TEST_CASE("Trade: goodwill starts inside each faction's range, moves within the 
     CHECK(error.find("Nobody") != std::string::npos);
 }
 
-TEST_CASE("Trade: goodwill drifts back toward where the faction started") {
+TEST_CASE("Trade: a grudge fades back toward where the faction started, what was earned stays") {
     Sim sim = trdSim();
     TradeSystem& trade = sim.trade();
     const float start = trade.goodwill("FrayCompact");
@@ -154,8 +154,11 @@ TEST_CASE("Trade: goodwill drifts back toward where the faction started") {
     CHECK(raised > start);
     sim.stepMany(86400 * 2 + 5);
     const float later = trade.goodwill("FrayCompact");
-    CHECK(later < raised);
-    CHECK(later == doctest::Approx(raised - 0.4f).epsilon(0.01));
+    CHECK(later == raised);
+    trade.adjustGoodwill("FrayCompact", start - 20.0f - later, error);
+    const float cross = trade.goodwill("FrayCompact");
+    sim.stepMany(86400 * 2 + 5);
+    CHECK(trade.goodwill("FrayCompact") == doctest::Approx(cross + 0.4f).epsilon(0.01));
 }
 
 TEST_CASE("Trade: factions that are hostile or don't trade or visit send nobody") {

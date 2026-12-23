@@ -30,7 +30,7 @@
     "bearingRoll": 3,
     "postRadius": 14,
     "quietSeconds": 15,
-    "smallRaidMin": 5, "smallGroupMin": 2, "regroups": 1, "regroupLost": 0.3, "regroupSeconds": 20,
+    "smallRaidMin": 14, "smallGroupMin": 2, "regroups": 1, "regroupLost": 0.3, "regroupRatio": 3, "regroupSeconds": 20,
     "spotDays": 25, "gunReach": 30, "fallenReach": 14, "gunCost": 1.0, "fallenCost": 0.8, "wayRoll": 0.6, "wayTries": 14, "seeRange": 60,
     "unitJobs": {"Rider": "Flank", "Vehicle": "Main", "Drone": "Scout", "Mech": "Main"},
     "styles": [

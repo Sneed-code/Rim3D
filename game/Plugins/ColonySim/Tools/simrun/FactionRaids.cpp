@@ -12,6 +12,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Squads.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -30,7 +31,6 @@ constexpr int kMid = kSize / 2;
 constexpr int kHalf = 13;             // the base is this many cells to each side of the middle
 constexpr int kLookSteps = 14400;     // a scouting party has this long
 constexpr int kRaidLimit = 21600;     // and a raid this
-constexpr int kPeople = 8;
 constexpr const char* kBases[] = {"open camp", "walled, one gate", "guns on one side"};
 
 struct Outcome {
@@ -89,7 +89,12 @@ void gunAt(Sim& sim, int x, int y, int inX, int inY) {
     sim.things().spawn("Turret_Mini", CellPos{x, y, 0});
 }
 
-void build(Sim& sim, int base) {
+// A colony about as strong as what comes for it.
+int peopleFor(float points) {
+    return std::clamp(static_cast<int>(points / 112.0f), 4, 40);
+}
+
+void build(Sim& sim, int base, float points) {
     const int a = kMid - kHalf;
     const int b = kMid + kHalf;
     Things& things = sim.things();
@@ -117,14 +122,18 @@ void build(Sim& sim, int base) {
         gunAt(sim, kMid - 3, a, 0, 1);
         gunAt(sim, kMid + 3, a, 0, 1);
         gunAt(sim, kMid + 9, a, 0, 1);
+        if (points >= 1500.0f) {
+            gunAt(sim, kMid - 6, a - 4, 0, 1);
+            gunAt(sim, kMid + 6, a - 4, 0, 1);
+        }
     }
 }
 
-void people(Sim& sim, uint64_t seed) {
+void people(Sim& sim, uint64_t seed, int count) {
     static constexpr const char* kGuns[] = {"Gun_AssaultRifle", "Gun_BoltActionRifle", "Gun_PumpShotgun", "Gun_Revolver"};
     entt::registry& reg = sim.things().registry();
-    for (int i = 0; i < kPeople; ++i) {
-        const CellPos at{kMid - 4 + 2 * (i % 5), kMid + (i < 5 ? 0 : 2), 0};
+    for (int i = 0; i < count; ++i) {
+        const CellPos at{kMid - 4 + 2 * (i % 5), kMid - 2 + (i / 5), 0};
         const Entity pawn = sim.things().spawn("Human", at);
         if (pawn == kNoEntity) {
             continue;
@@ -158,8 +167,9 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
     settings.mapSize = kSize;
     settings.flatMap = true;
     Sim sim(settings, defs);
-    build(sim, base);
-    people(sim, seed);
+    build(sim, base, points);
+    const int kin = peopleFor(points);
+    people(sim, seed, kin);
     sim.submit(CommanderCommand{planning ? CommanderAction::PlansOn : CommanderAction::PlansOff, {}, CellPos{}, std::string(), 0});
     sim.stepMany(30);
     std::string error;
@@ -219,11 +229,45 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
         }
     }
     sim.stepMany(60);  // the commander writes its lesson
-    out.stuckOn = over || out.wiped > 0 ? 0 : 1;
-    if (!over && out.wiped == 0) {
+    out.stuckOn = over || out.wiped > 0 || way == RaidStrategy::Siege ? 0 : 1;  // (a siege goes on for days)
+    if (out.stuckOn > 0) {
         for (const Squad& s : sim.raids().state().squads) {
             std::fprintf(stderr, "still on: %s %s on %s seed %llu, state %d stage %d hidden %d, %zu members\n", faction.c_str(), raidStrategyName(s.strategy), kBases[base],
                          static_cast<unsigned long long>(seed), static_cast<int>(s.state), static_cast<int>(s.mission.stage), s.mission.hidden ? 1 : 0, s.members.size());
+            const auto where = [&](const char* what, Entity e) {
+                if (!sim.things().spawned(e) || sim.health().incapacitated(e)) {
+                    return;
+                }
+                const Position& p = sim.things().registry().get<Position>(e);
+                const Fighter* f = sim.things().registry().try_get<Fighter>(e);
+                std::fprintf(stderr, "    %s at %.1f %.1f", what, p.x, p.y);
+                if (f != nullptr) {
+                    std::fprintf(stderr, " mode %d walk %d advances %d goal %d %d known %zu target %d anchor %d %d leash %.0f spot %d %d moveOrdered %d retreat %d hasSpot %d nextPlan %lld alert %d weapon %s moving %.2f pain %.2f\n", static_cast<int>(f->mode), static_cast<int>(f->walk), f->advances ? 1 : 0,
+                                 f->hasGoal ? f->goal.x : -1, f->hasGoal ? f->goal.y : -1, f->known.size(), f->target != kNoEntity ? 1 : 0, f->anchor.x, f->anchor.y, static_cast<double>(f->leash), f->spot.x, f->spot.y,
+                                 f->moveOrdered ? 1 : 0, f->retreat ? 1 : 0, f->hasSpot ? 1 : 0, static_cast<long long>(f->nextPlan), static_cast<int>(f->alert),
+                                 sim.things().exists(sim.things().registry().get<Gear>(e).weapon) ? sim.defs().get(sim.things().registry().get<Thing>(sim.things().registry().get<Gear>(e).weapon).def).defName().c_str() : "none",
+                                 static_cast<double>(sim.things().registry().get<Health>(e).movingFactor), static_cast<double>(sim.things().registry().get<Health>(e).pain));
+                } else {
+                    std::fprintf(stderr, "\n");
+                }
+            };
+            for (const Army& a : sim.commander().state().armies) {
+                std::fprintf(stderr, "    army style %s phase %s since %lld objective %d %d now %lld\n", a.style.c_str(), armyPhaseName(a.phase), static_cast<long long>(a.phaseSince),
+                             a.objective.x, a.objective.y, static_cast<long long>(sim.time().steps));
+                for (const ArmyGroup& g : a.groups) {
+                    const CommandSquad* led = sim.squads().find(g.squad);
+                    std::fprintf(stderr, "      job %d task %d bearing %d cell %d %d since %lld squad goal %d\n", static_cast<int>(g.job), static_cast<int>(g.task), g.bearing, g.cell.x,
+                                 g.cell.y, static_cast<long long>(g.taskSince), led != nullptr ? static_cast<int>(led->goal) : -1);
+                }
+            }
+            for (const Entity m : s.members) {
+                where("raider", m);
+            }
+            for (const auto [pawn, colonist] : sim.things().registry().view<const Colonist>().each()) {
+                if (sim.fighters().factionOf(pawn) == kPlayerFaction) {
+                    where("colonist", pawn);
+                }
+            }
         }
     }
     for (size_t i = 0; i < raiders.size(); ++i) {
@@ -239,8 +283,8 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
             alive += h != nullptr && !h->dead ? 1 : 0;
         }
     }
-    out.ownDown = kPeople - standing;
-    out.ownDead = std::max(0, kPeople - alive - out.taken);
+    out.ownDown = kin - standing;
+    out.ownDead = std::max(0, kin - alive - out.taken);
     out.stolen = std::max(0.0f, before - goodsOn(sim));
     out.regrouped = static_cast<int>(sim.commander().stats().regrouped);
     switch (way) {
@@ -249,7 +293,7 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
         case RaidStrategy::Kidnappers:
         case RaidStrategy::Abductors: out.goals = out.taken > 0 ? 1 : 0; break;
         case RaidStrategy::Frenzy: out.goals = ate || out.wiped > 0 ? 1 : 0; break;
-        default: out.goals = out.wiped > 0 || 2 * out.ownDown >= kPeople ? 1 : 0; break;
+        default: out.goals = out.wiped > 0 || 2 * out.ownDown >= kin ? 1 : 0; break;
     }
     known = sim.commander().state();
     return out;

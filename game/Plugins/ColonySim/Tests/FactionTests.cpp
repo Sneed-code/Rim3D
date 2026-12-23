@@ -1,3 +1,4 @@
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -131,7 +132,7 @@ TEST_CASE("Factions: the cast is what sneed asked for") {
             CHECK(f.numberAt("startingGoodwill", 1, 0.0) == 10.0);
             const Def* rival = defs.find("Factions", f.text("rival"));
             FCT_REQUIRE(rival != nullptr);
-            CHECK(rival->flag("hostile"));
+            CHECK(rival->numberAt("startingGoodwill", 1, 0.0) <= -50.0);
             CHECK_FALSE(rival->flag("permanentEnemy"));
             CHECK(rival->text("techLevel") == f.text("techLevel"));
         }
@@ -200,7 +201,7 @@ TEST_CASE("Factions: tech level isn't strength: skill and gear come from the fac
             }
             skill += static_cast<float>(best);
             const Gear& gear = sim->things().registry().get<Gear>(m);
-            if (const Quality* q = sim->things().registry().valid(gear.weapon) ? sim->things().registry().try_get<Quality>(gear.weapon) : nullptr) {
+            if (const auto* q = sim->things().registry().valid(gear.weapon) ? sim->things().registry().try_get<colony::Quality>(gear.weapon) : nullptr) {
                 quality += static_cast<float>(q->level);
                 ++pieces;
             }
@@ -293,10 +294,14 @@ TEST_CASE("Factions: attacking the Concord's people makes those here strike back
     std::string error;
     uint32_t visit = 0;
     FCT_REQUIRE(sim->trade().startVisit("Concord", VisitKind::Visitors, "", -1, visit, error));
+    for (int i = 0; i < 600 && sim->trade().state().visits.front().members.empty(); ++i) {
+        sim->step();
+    }
     sim->stepMany(60);
     const std::vector<Entity> guests = sim->trade().state().visits.front().members;
     const std::vector<Entity> ours = fctColonists(*sim);
-    FCT_REQUIRE(!guests.empty() && !ours.empty());
+    FCT_REQUIRE(!guests.empty());
+    FCT_REQUIRE(!ours.empty());
     const float before = sim->trade().goodwill("Concord");
     // Two strays are forgiven, the third isn't.
     for (int i = 0; i < 2; ++i) {
