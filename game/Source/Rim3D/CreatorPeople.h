@@ -81,7 +81,8 @@ namespace CreatorPeople
 
 	/**
 	 * Chosen cosmetics (never generated; docs/design/new-game.md): genital (-1 smaller .. 1 larger), pigment (0 .. 1, how
-	 * much darker the nipples and genitals are than the skin), chinShadow (0 .. 1, the dark crease under the lower lip), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
+	 * much darker the nipples and genitals are than the skin), chinShadow (0 .. 1, the dark crease under the lower lip), freckles, moles, veins, bodyHair (forearms and shins),
+	 * rosy (0 .. 1 each; these are generated, docs/design/skin-rules.md), jewel<j> (the piece's metal + 1; 0 or absent: not worn),
 	 * and up to four marks mark<m>Design (index into the designs, -1 none), mark<m>Area (index into MarkAreas),
 	 * mark<m>Size (cm), mark<m>Angle (degrees), mark<m>Opacity, mark<m>R/G/B (ink or paint, sRGB).
 	 */
