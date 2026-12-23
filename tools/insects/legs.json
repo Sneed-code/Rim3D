@@ -1,0 +1,880 @@
+{
+ "Chitinid_Ravager": [
+  {
+   "bones": [
+    "CoxaFL",
+    "FemurFL",
+    "TibiaFL",
+    "TarsusFL"
+   ],
+   "tip": [
+    0.048,
+    -0.2687
+   ],
+   "foot": [
+    0.599,
+    -0.479,
+    0.001
+   ]
+  },
+  {
+   "bones": [
+    "CoxaFR",
+    "FemurFR",
+    "TibiaFR",
+    "TarsusFR"
+   ],
+   "tip": [
+    0.048,
+    -0.2687
+   ],
+   "foot": [
+    -0.599,
+    -0.479,
+    0.001
+   ]
+  },
+  {
+   "bones": [
+    "CoxaBL",
+    "FemurBL",
+    "TibiaBL",
+    "TarsusBL"
+   ],
+   "tip": [
+    0.0487,
+    -0.2687
+   ],
+   "foot": [
+    0.599,
+    0.599,
+    0.001
+   ]
+  },
+  {
+   "bones": [
+    "CoxaBR",
+    "FemurBR",
+    "TibiaBR",
+    "TarsusBR"
+   ],
+   "tip": [
+    0.0487,
+    -0.2687
+   ],
+   "foot": [
+    -0.599,
+    0.599,
+    0.001
+   ]
+  }
+ ],
+ "Chitinid_Warrior": [
+  {
+   "bones": [
+    "CoxaFL",
+    "FemurFL",
+    "TibiaFL",
+    "TarsusFL"
+   ],
+   "tip": [
+    0.1948,
+    -0.22
+   ],
+   "foot": [
+    0.807,
+    -0.885,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "CoxaFR",
+    "FemurFR",
+    "TibiaFR",
+    "TarsusFR"
+   ],
+   "tip": [
+    0.2024,
+    -0.22
+   ],
+   "foot": [
+    -0.878,
+    -0.829,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "CoxaML",
+    "FemurML",
+    "TibiaML",
+    "TarsusML"
+   ],
+   "tip": [
+    0.1,
+    -0.1993
+   ],
+   "foot": [
+    0.88,
+    0.099,
+    0.001
+   ]
+  },
+  {
+   "bones": [
+    "CoxaMR",
+    "FemurMR",
+    "TibiaMR",
+    "TarsusMR"
+   ],
+   "tip": [
+    0.1271,
+    -0.1993
+   ],
+   "foot": [
+    -0.907,
+    0.032,
+    0.001
+   ]
+  },
+  {
+   "bones": [
+    "CoxaBL",
+    "FemurBL",
+    "TibiaBL",
+    "TarsusBL"
+   ],
+   "tip": [
+    0.219,
+    -0.2196
+   ],
+   "foot": [
+    0.877,
+    0.931,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "CoxaBR",
+    "FemurBR",
+    "TibiaBR",
+    "TarsusBR"
+   ],
+   "tip": [
+    0.219,
+    -0.2196
+   ],
+   "foot": [
+    -0.877,
+    0.931,
+    0.0
+   ]
+  }
+ ],
+ "Chitinid_Tunnelwyrm": [
+  {
+   "bones": [
+    "Leg01L",
+    "Leg01L_Tip"
+   ],
+   "tip": [
+    0.1328,
+    -0.272
+   ],
+   "foot": [
+    0.54,
+    -1.877,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg01R",
+    "Leg01R_Tip"
+   ],
+   "tip": [
+    0.1306,
+    -0.272
+   ],
+   "foot": [
+    -0.537,
+    -1.877,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg02L",
+    "Leg02L_Tip"
+   ],
+   "tip": [
+    0.1115,
+    -0.2652
+   ],
+   "foot": [
+    0.53,
+    -1.574,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg02R",
+    "Leg02R_Tip"
+   ],
+   "tip": [
+    0.1115,
+    -0.2652
+   ],
+   "foot": [
+    -0.53,
+    -1.574,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg03L",
+    "Leg03L_Tip"
+   ],
+   "tip": [
+    0.0968,
+    -0.2625
+   ],
+   "foot": [
+    0.515,
+    -1.193,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg03R",
+    "Leg03R_Tip"
+   ],
+   "tip": [
+    0.0968,
+    -0.2625
+   ],
+   "foot": [
+    -0.515,
+    -1.193,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg04L",
+    "Leg04L_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2629
+   ],
+   "foot": [
+    0.519,
+    -0.995,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg04R",
+    "Leg04R_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2629
+   ],
+   "foot": [
+    -0.519,
+    -0.995,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg05L",
+    "Leg05L_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2635
+   ],
+   "foot": [
+    0.52,
+    -0.799,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg05R",
+    "Leg05R_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2635
+   ],
+   "foot": [
+    -0.52,
+    -0.799,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg06L",
+    "Leg06L_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2641
+   ],
+   "foot": [
+    0.52,
+    -0.603,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg06R",
+    "Leg06R_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2641
+   ],
+   "foot": [
+    -0.52,
+    -0.603,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg07L",
+    "Leg07L_Tip"
+   ],
+   "tip": [
+    0.0956,
+    -0.2648
+   ],
+   "foot": [
+    0.516,
+    -0.413,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg07R",
+    "Leg07R_Tip"
+   ],
+   "tip": [
+    0.0956,
+    -0.2648
+   ],
+   "foot": [
+    -0.516,
+    -0.413,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg08L",
+    "Leg08L_Tip"
+   ],
+   "tip": [
+    0.1015,
+    -0.2656
+   ],
+   "foot": [
+    0.522,
+    -0.221,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg08R",
+    "Leg08R_Tip"
+   ],
+   "tip": [
+    0.1015,
+    -0.2656
+   ],
+   "foot": [
+    -0.522,
+    -0.221,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg09L",
+    "Leg09L_Tip"
+   ],
+   "tip": [
+    0.0955,
+    -0.2665
+   ],
+   "foot": [
+    0.515,
+    -0.021,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg09R",
+    "Leg09R_Tip"
+   ],
+   "tip": [
+    0.0955,
+    -0.2665
+   ],
+   "foot": [
+    -0.515,
+    -0.021,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg10L",
+    "Leg10L_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2674
+   ],
+   "foot": [
+    0.518,
+    0.181,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg10R",
+    "Leg10R_Tip"
+   ],
+   "tip": [
+    0.1004,
+    -0.2674
+   ],
+   "foot": [
+    -0.518,
+    0.181,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg11L",
+    "Leg11L_Tip"
+   ],
+   "tip": [
+    0.0968,
+    -0.2684
+   ],
+   "foot": [
+    0.514,
+    0.375,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg11R",
+    "Leg11R_Tip"
+   ],
+   "tip": [
+    0.0968,
+    -0.2684
+   ],
+   "foot": [
+    -0.514,
+    0.375,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg12L",
+    "Leg12L_Tip"
+   ],
+   "tip": [
+    0.0975,
+    -0.2695
+   ],
+   "foot": [
+    0.513,
+    0.564,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg12R",
+    "Leg12R_Tip"
+   ],
+   "tip": [
+    0.0955,
+    -0.2695
+   ],
+   "foot": [
+    -0.511,
+    0.567,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg13L",
+    "Leg13L_Tip"
+   ],
+   "tip": [
+    0.0969,
+    -0.2673
+   ],
+   "foot": [
+    0.499,
+    0.768,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg13R",
+    "Leg13R_Tip"
+   ],
+   "tip": [
+    0.0969,
+    -0.2673
+   ],
+   "foot": [
+    -0.499,
+    0.768,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg14L",
+    "Leg14L_Tip"
+   ],
+   "tip": [
+    0.0933,
+    -0.2649
+   ],
+   "foot": [
+    0.478,
+    0.959,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg14R",
+    "Leg14R_Tip"
+   ],
+   "tip": [
+    0.0933,
+    -0.2649
+   ],
+   "foot": [
+    -0.478,
+    0.959,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg15L",
+    "Leg15L_Tip"
+   ],
+   "tip": [
+    0.0896,
+    -0.2626
+   ],
+   "foot": [
+    0.456,
+    1.145,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg15R",
+    "Leg15R_Tip"
+   ],
+   "tip": [
+    0.0896,
+    -0.2626
+   ],
+   "foot": [
+    -0.456,
+    1.145,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg16L",
+    "Leg16L_Tip"
+   ],
+   "tip": [
+    0.0826,
+    -0.2604
+   ],
+   "foot": [
+    0.429,
+    1.322,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg16R",
+    "Leg16R_Tip"
+   ],
+   "tip": [
+    0.0826,
+    -0.2604
+   ],
+   "foot": [
+    -0.429,
+    1.322,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg17L",
+    "Leg17L_Tip"
+   ],
+   "tip": [
+    0.0823,
+    -0.2582
+   ],
+   "foot": [
+    0.407,
+    1.499,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg17R",
+    "Leg17R_Tip"
+   ],
+   "tip": [
+    0.0823,
+    -0.2582
+   ],
+   "foot": [
+    -0.407,
+    1.499,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg18L",
+    "Leg18L_Tip"
+   ],
+   "tip": [
+    0.0798,
+    -0.2561
+   ],
+   "foot": [
+    0.384,
+    1.658,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "Leg18R",
+    "Leg18R_Tip"
+   ],
+   "tip": [
+    0.0798,
+    -0.2561
+   ],
+   "foot": [
+    -0.384,
+    1.658,
+    -0.0
+   ]
+  }
+ ],
+ "Chitinid_Stalker": [
+  {
+   "bones": [
+    "LegI_coxa_L",
+    "LegI_trochanter_L",
+    "LegI_femur_L",
+    "LegI_patella_L",
+    "LegI_tibia_L",
+    "LegI_metatarsus_L",
+    "LegI_tarsus_L"
+   ],
+   "tip": [
+    0.113,
+    -0.0834
+   ],
+   "foot": [
+    0.8771,
+    -0.7633,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegI_coxa_R",
+    "LegI_trochanter_R",
+    "LegI_femur_R",
+    "LegI_patella_R",
+    "LegI_tibia_R",
+    "LegI_metatarsus_R",
+    "LegI_tarsus_R"
+   ],
+   "tip": [
+    0.113,
+    -0.0834
+   ],
+   "foot": [
+    -0.8771,
+    -0.7633,
+    -0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegII_coxa_L",
+    "LegII_trochanter_L",
+    "LegII_femur_L",
+    "LegII_patella_L",
+    "LegII_tibia_L",
+    "LegII_metatarsus_L",
+    "LegII_tarsus_L"
+   ],
+   "tip": [
+    0.1148,
+    -0.0808
+   ],
+   "foot": [
+    1.0215,
+    -0.397,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegII_coxa_R",
+    "LegII_trochanter_R",
+    "LegII_femur_R",
+    "LegII_patella_R",
+    "LegII_tibia_R",
+    "LegII_metatarsus_R",
+    "LegII_tarsus_R"
+   ],
+   "tip": [
+    0.1148,
+    -0.0808
+   ],
+   "foot": [
+    -1.0215,
+    -0.397,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegIII_coxa_L",
+    "LegIII_trochanter_L",
+    "LegIII_femur_L",
+    "LegIII_patella_L",
+    "LegIII_tibia_L",
+    "LegIII_metatarsus_L",
+    "LegIII_tarsus_L"
+   ],
+   "tip": [
+    0.1127,
+    -0.0751
+   ],
+   "foot": [
+    0.8322,
+    0.4894,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegIII_coxa_R",
+    "LegIII_trochanter_R",
+    "LegIII_femur_R",
+    "LegIII_patella_R",
+    "LegIII_tibia_R",
+    "LegIII_metatarsus_R",
+    "LegIII_tarsus_R"
+   ],
+   "tip": [
+    0.1127,
+    -0.0751
+   ],
+   "foot": [
+    -0.8322,
+    0.4894,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegIV_coxa_L",
+    "LegIV_trochanter_L",
+    "LegIV_femur_L",
+    "LegIV_patella_L",
+    "LegIV_tibia_L",
+    "LegIV_metatarsus_L",
+    "LegIV_tarsus_L"
+   ],
+   "tip": [
+    0.1229,
+    -0.0796
+   ],
+   "foot": [
+    0.442,
+    0.8022,
+    0.0
+   ]
+  },
+  {
+   "bones": [
+    "LegIV_coxa_R",
+    "LegIV_trochanter_R",
+    "LegIV_femur_R",
+    "LegIV_patella_R",
+    "LegIV_tibia_R",
+    "LegIV_metatarsus_R",
+    "LegIV_tarsus_R"
+   ],
+   "tip": [
+    0.1229,
+    -0.0796
+   ],
+   "foot": [
+    -0.442,
+    0.8022,
+    0.0
+   ]
+  }
+ ]
+}

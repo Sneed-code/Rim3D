@@ -379,7 +379,7 @@
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
       "after": ["animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/insects", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {

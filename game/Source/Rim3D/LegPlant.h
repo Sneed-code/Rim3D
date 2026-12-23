@@ -1,0 +1,52 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+#include "ColonySim/LegGait.h"
+
+class UPoseableMeshComponent;
+class USkeletalMesh;
+
+/** One leg of a creature whose feet are planted by rule: `rig.legs` on its entry in assets/animal_art.json. */
+struct FSimLegChain
+{
+	/** Hip to foot. */
+	TArray<FName> Bones;
+	/** Where the foot's tip is from its last bone at rest: metres outward from the hip, and up (tools/insects/legs.py). */
+	FVector2D Tip = FVector2D::ZeroVector;
+};
+
+/**
+ * A creature's feet (docs/design/insect-motion.md): the clip's pose goes in, the sim plugin's LegGait decides where each foot
+ * stands or swings, lays the body to the ground and bends the legs. Any number of legs. Cosmetic.
+ */
+class FSimLegPlant
+{
+public:
+	/** `Relative`: the drawn mesh in its actor's space, with its scale. False (and a warning) when a bone is missing. */
+	bool Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh& Mesh, const FTransform& Relative);
+	bool IsReady() const { return Gait.ready(); }
+
+	/**
+	 * Moves `Posed`, which holds the clip's pose, and bends its legs. `Actor`: where the creature stands, upright. `Jolt`: a
+	 * rock of the body on top. `Ground`: the height of the ground at a world place. `bHold`: a strike, the feet stay.
+	 */
+	void Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FRotator& Jolt, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta);
+
+	int32 GetStepsTaken() const { return StepsTaken; }
+	/** The furthest a foot's tip was drawn from where it should stand in the last frame, cm (for the smoke tests). */
+	float GetWorstMissCm() const { return WorstMissCm; }
+
+private:
+	struct FLeg
+	{
+		TArray<FName> Bones;
+		/** The tip in the last bone's own space. */
+		FVector Tip = FVector::ZeroVector;
+	};
+	TArray<FLeg> Legs;
+	colony::LegGait Gait;
+	int32 StepsTaken = 0;
+	float WorstMissCm = 0.0f;
+	double DrawnScale = 1.0;
+};

@@ -85,6 +85,7 @@ public:
 	 *  hidden), and its rig state; null and unready for the rest. */
 	UPoseableMeshComponent* GetPosed() const { return Posed; }
 	const FSimMachineRigState& GetRigState() const { return RigState; }
+	const FSimLegPlant& GetFeet() const { return Feet; }
 	/** A rigged war machine's muzzle now (world), where its shots start; false for the rest. */
 	bool GetMuzzleLocation(FVector& Out) const;
 	/** The scale the body is drawn at (model scale from the art table, life stage, body size). */
@@ -114,6 +115,10 @@ private:
 	TObjectPtr<UPoseableMeshComponent> Posed;
 
 	FSimMachineRigState RigState;
+	/** Its feet, planted by rule (docs/design/insect-motion.md); unready for a model without `rig.legs`. */
+	FSimLegPlant Feet;
+	bool bFeetTried = false;
+	bool bFeetPlaced = false;
 
 	void SetPose(ESimAnimalPose NewPose, float PlayRate);
 	/** Turns the mesh to face forward, or onto its side for a dead model with no death clip. */

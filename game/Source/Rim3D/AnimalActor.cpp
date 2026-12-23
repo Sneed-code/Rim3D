@@ -582,6 +582,31 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Aim at the chest of whatever it fights, not its feet.
 			AimAt.Z += 100.0;
 			RigState.Apply(*Posed, Location, bTeleported, bAim ? &AimAt : nullptr, bFired, !Now.dead && !Now.downed, DeltaTime * static_cast<float>(Speed));
+			// Feet that stay where they are put: up close only, on its own feet, not while it digs or lies down.
+			if (Model.Rig.Legs.Num() > 0 && !Now.dead && !Now.downed && Now.burrowPhase == 0 && (Detail == ESimAnimalDetail::Near || Detail == ESimAnimalDetail::Mid))
+			{
+				if (!bFeetTried)
+				{
+					bFeetTried = true;
+					Feet.Init(Model.Rig.Legs, *Model.Mesh, Posed->GetRelativeTransform());
+				}
+				if (Feet.IsReady())
+				{
+					const auto Ground = [&](double X, double Y)
+					{
+						// A foot's own bit of ground: the sim's height field a little to the side of where the creature is.
+						return Bridge.SimToWorld(Now.x + static_cast<float>((X - Location.X) / 100.0), Now.y + static_cast<float>((Y - Location.Y) / 100.0), Now.level).Z;
+					};
+					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit);
+					Feet.Apply(*Posed, FTransform(FRotator(0.0, Yaw, 0.0), Location), FRotator(JoltAngle.X, 0.0, JoltAngle.Y), Ground, bStrike,
+						bTeleported || !bFeetPlaced, DeltaTime * static_cast<float>(Speed));
+					bFeetPlaced = true;
+				}
+			}
+			else
+			{
+				bFeetPlaced = false;
+			}
 			// Parts lost to damage (sneed 2026-11-30), each in a burst of sparks and smoke as it goes.
 			TArray<FVector> Lost;
 			TArray<FName> LostBones;
