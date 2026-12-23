@@ -69,6 +69,7 @@ enum class ERim3DAction : uint8
 	TalentMove2,
 	TalentMove3,
 	TalentMove4,
+	NightVision,
 	Count
 };
 

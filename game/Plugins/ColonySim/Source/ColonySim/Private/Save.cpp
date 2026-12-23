@@ -1641,6 +1641,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             }
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
+            if (ar.sectionVersion() >= 15) {  // "commands" section 15: the charged jump
+                ar.value("charge", c.charge);
+                ar.value("dx", c.dx);
+                ar.value("dy", c.dy);
+                ar.value("speed", c.speed);
+            }
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, CoverCommand>) {
@@ -2926,7 +2932,7 @@ template <typename Ar>
 void saveTraversePart(Ar& ar, Traverse& t) {
     ar.value("kind", t.kind);
     ar.value("landing", t.landing);
-    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Jet) && t.kind != TraverseKind::None &&
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Leap) && t.kind != TraverseKind::None &&
                    static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
                "the save file has a bad parkour move");
     ar.value("x0", t.x0);
@@ -4686,7 +4692,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -7815,6 +7821,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         const auto talents = from.talents_->states().find(idOf[i].first);
         if (talents != from.talents_->states().end()) {
             to.talents_->states()[there] = talents->second;
+            to.talents_->applyLevel(there);  // before the refresh below
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -8223,6 +8230,41 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.farming_->restore(d.farming, error)) {
         return false;
     }
+    {
+        // Before the bodies are worked out: her level gives hit points and some talents change what wounds do to her.
+        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
+        sim.talents_->states().clear();
+        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
+            if (!sim.things_->exists(d.talentPawns[i])) {
+                continue;
+            }
+            TalentState state;
+            state.xp = std::max<int64_t>(0, d.talentXp[i]);
+            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
+                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
+                if (talent != nullptr && d.talentRanks[i][k] > 0) {
+                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
+                }
+            }
+            if (i < d.talentMoments.size()) {
+                const SaveData::TalentMoment& moment = d.talentMoments[i];
+                for (size_t k = 0; k < moment.moves.size(); ++k) {
+                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
+                    if (talent != nullptr && talent->isMove) {
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                    }
+                }
+                state.barrier = moment.barrier;
+                state.killLeft = moment.killLeft;
+                state.stillFor = moment.stillFor;
+                state.lastX = moment.lastX;
+                state.lastY = moment.lastY;
+                state.hurt = moment.hurt;
+            }
+            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
+            sim.talents_->applyLevel(d.talentPawns[i], false);
+        }
+    }
     sim.health_->refreshAll();
     if (!sim.sites_->restoreGround(d.sites, error)) {
         return false;
@@ -8584,39 +8626,6 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             std::sort(state.chemicals.begin(), state.chemicals.end(), [](const ChemicalState& a, const ChemicalState& b) { return a.chemical < b.chemical; });
             std::sort(state.last.begin(), state.last.end(), [](const DrugDose& a, const DrugDose& b) { return a.drug < b.drug; });
             sim.drugs_->states()[saved.pawn] = std::move(state);
-        }
-    }
-    {
-        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
-        sim.talents_->states().clear();
-        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
-            if (!sim.things_->exists(d.talentPawns[i])) {
-                continue;
-            }
-            TalentState state;
-            state.xp = std::max<int64_t>(0, d.talentXp[i]);
-            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
-                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
-                if (talent != nullptr && d.talentRanks[i][k] > 0) {
-                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
-                }
-            }
-            if (i < d.talentMoments.size()) {
-                const SaveData::TalentMoment& moment = d.talentMoments[i];
-                for (size_t k = 0; k < moment.moves.size(); ++k) {
-                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
-                    if (talent != nullptr && talent->isMove) {
-                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
-                    }
-                }
-                state.barrier = moment.barrier;
-                state.killLeft = moment.killLeft;
-                state.stillFor = moment.stillFor;
-                state.lastX = moment.lastX;
-                state.lastY = moment.lastY;
-                state.hurt = moment.hurt;
-            }
-            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
         }
     }
     sim.time_.seconds = d.seconds;

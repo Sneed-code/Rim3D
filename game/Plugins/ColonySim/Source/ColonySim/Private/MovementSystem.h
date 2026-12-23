@@ -36,6 +36,8 @@ public:
     // Fast walkers and joggers walk faster, slowpokes slower (docs/design/traits.md).
     void setTraits(const TraitBook* traits) { traits_ = traits; }
     // A load slows walking: the factor for a pawn, 1 if none set.
+    // Who walks at full pace in the dark besides those born to it (the dark vision talent).
+    void setDarkSight(std::function<bool(Entity)> sight) { darkSight_ = std::move(sight); }
     void setSpeedFactor(std::function<float(Entity)> factor) { speedFactor_ = std::move(factor); }
     // Rain, snow and the rest slow a pawn under the open sky (docs/design/weather.md).
     void setWeather(const Weather* weather) { weather_ = weather; }
@@ -90,6 +92,7 @@ private:
     DoorNumbers doors_;
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    std::function<bool(Entity)> darkSight_;
     std::function<float(Entity)> speedFactor_;
     const Weather* weather_ = nullptr;
     std::function<int(Entity)> doorSpeed_;

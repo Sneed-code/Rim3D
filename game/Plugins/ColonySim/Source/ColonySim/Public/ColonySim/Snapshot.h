@@ -1330,6 +1330,10 @@ struct TalentView {
     float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
     float barrierFull = 0.0f;
     bool killStreak = false;            // the moment after a kill in which some talents count
+    int traitPoints = 0;                // one a level, only counted so far
+    float hpFactor = 1.0f;              // times her base hit points at this level
+    float chargedJump = 1.0f;           // how many times its usual height a fully charged jump goes (1: no charging)
+    bool darkVision = false;            // sees better in the dark, and the night vision key works
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.

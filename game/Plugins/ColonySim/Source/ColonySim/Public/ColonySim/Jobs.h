@@ -488,6 +488,7 @@ public:
     SurgerySystem* surgery() const { return surgery_; }
     void setRoomStats(RoomStats* roomStats) { roomStats_ = roomStats; }
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     // Inspired colonists craft better and tend for free (docs/design/inspirations.md).
     void setInspirations(InspirationSystem* inspirations) { inspirations_ = inspirations; }
     // Hard workers work faster, fast learners learn faster, a great memory forgets slower (docs/design/traits.md).

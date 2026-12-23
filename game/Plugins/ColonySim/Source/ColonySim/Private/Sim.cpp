@@ -618,6 +618,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     lights_->setWeather(weather_.get());
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
+    movement_->setDarkSight([this](Entity pawn) { return talents_->statAdded(pawn, "darkVision") > 0.0; });
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
     // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
     // a tenth of a big fight's cost).
@@ -1173,6 +1174,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
         starshipOwner().starshipBlast(*this, ex);
     });
+    parkour_->setFallSpare([this](Entity pawn) { return static_cast<float>(talents_->statAdded(pawn, "fallSafe")); });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -1901,7 +1903,7 @@ const PawnGenes* Sim::genesOf(Entity pawn) const {
 
 float Sim::geneDebuff(Entity pawn) const {
     const PawnGenes* genes = genesOf(pawn);
-    return genes != nullptr ? genes->effects.debuffFactor : 1.0f;
+    return (genes != nullptr ? genes->effects.debuffFactor : 1.0f) * static_cast<float>(talents_->statFactor(pawn, "badEffects"));  // the resilient talent
 }
 
 bool Sim::sunlit(Entity pawn, const GeneEffects& fx) const {
@@ -2170,7 +2172,7 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
         return;
     }
     const ParkourRules& rules = parkour_->rules();
-    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - rules.hardFromM);
+    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - parkour_->hardFrom(pawn));
     const DefId blunt = health_->damageTypeId("Blunt");
     if (blunt.valid() && amount > 0.0f) {
         const std::vector<BodyPartInfo> parts = health_->bodyParts(reg.get<Thing>(pawn).def);
@@ -3400,6 +3402,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* jump = std::get_if<JumpCommand>(&command)) {
         if (!things_->exists(jump->pawn) || !things_->registry().all_of<PlayerControl>(jump->pawn)) {
             commandFailed(id, "that pawn isn't under direct control");
+        } else if (const double high = talents_->statFactor(jump->pawn, "jumpHeight"); jump->charge > 0.0f && high > 1.0) {
+            const PawnGenes* jumpGenes = genesOf(jump->pawn);
+            const float height = parkour_->rules().jumpHeightM * (jumpGenes != nullptr ? jumpGenes->effects.jumpHeight : 1.0f) *
+                                 (1.0f + static_cast<float>(high - 1.0) * std::clamp(jump->charge, 0.0f, 1.0f));
+            if (!parkour_->leap(jump->pawn, height, jump->dx, jump->dy, jump->speed, time_.steps, error)) {
+                commandFailed(id, error);
+            } else {
+                coverTaker_->leave(jump->pawn);
+            }
         } else if (!parkour_->jump(jump->pawn, error)) {
             commandFailed(id, error);
         } else {
@@ -4801,6 +4812,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.barrier = state != nullptr ? state->barrier : 0.0f;
         view.barrierFull = talents_->barrierFull(pawn);
         view.killStreak = state != nullptr && state->killLeft > 0;
+        view.traitPoints = talents_->traitPoints(pawn);
+        view.hpFactor = static_cast<float>(talents_->hpFactor(pawn));
+        view.chargedJump = static_cast<float>(talents_->statFactor(pawn, "jumpHeight"));
+        view.darkVision = talents_->statAdded(pawn, "darkVision") > 0.0;
         out.talents.push_back(std::move(view));
     }
     for (const ResearchProject& project : research_->projects()) {

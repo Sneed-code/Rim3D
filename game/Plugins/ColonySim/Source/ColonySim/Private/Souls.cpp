@@ -371,7 +371,8 @@ bool MeleeSystem::humanlike(Entity pawn) const {
 }
 
 float MeleeSystem::poiseMax(Entity pawn) const {
-    return humanlike(pawn) ? souls_.personPoise : std::max(souls_.minPoise, souls_.poisePerBodySize * bodySizeOf(pawn));
+    const float own = humanlike(pawn) ? souls_.personPoise : std::max(souls_.minPoise, souls_.poisePerBodySize * bodySizeOf(pawn));
+    return own * combat_.talentFactor(pawn, "poise");
 }
 
 float MeleeSystem::poiseShare(Entity pawn) const {
