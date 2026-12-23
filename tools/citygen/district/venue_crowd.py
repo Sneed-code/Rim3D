@@ -57,6 +57,29 @@ def shell(ob, paint, voxel, want):
     return row
 
 
+def cast(ob, want):
+    """A dressed figure as it is, thinned out but not melted into one skin: fingers, folds and hems stay. Lashes and eyes go."""
+    import bmesh
+    names = [m.name for m in ob.data.materials]
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    print("CAST", names, len(bm.faces), flush=True)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if any(k in names[f.material_index] for k in ("LASH", "TEETH"))], context="FACES")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=.0004)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    thin = bpy.data.meshes.new("cast")
+    count = len(bm.faces)
+    bm.to_mesh(thin)
+    lean = bpy.data.objects.new("cast", thin)
+    bpy.context.scene.collection.objects.link(lean)
+    dec = lean.modifiers.new("d", "DECIMATE")
+    dec.ratio = min(1.0, want / count)
+    bpy.context.view_layer.update()
+    got = bpy.data.meshes.new_from_object(lean.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    got.validate()  # thinning can leave the same face twice
+    return {"v": [round(c, 4) for v in got.vertices for c in v.co], "f": [list(p.vertices) for p in got.polygons]}
+
+
 def fans(folder):
     import json
     names = sorted(n for k in ("cheersit", "clapsit", "sit") for n in glob.glob(os.path.join(folder, "P_%s_*.blend" % k)))
@@ -91,7 +114,7 @@ def fans(folder):
     ob = dst.objects[0]
     bpy.context.scene.collection.objects.link(ob)
     ob.vertex_groups.clear()
-    out["Champion"] = shell(ob, None, .009, 9000)
+    out["Champion"] = cast(ob, 11000)
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "venue_figures.json"), "w") as f:
         json.dump(out, f, separators=(",", ":"))
 

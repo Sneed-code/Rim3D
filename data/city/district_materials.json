@@ -20,6 +20,7 @@
    ]
   ],
   "rough": 0.8,
+  "stripes": true,
   "tarp": false,
   "translucent": 0.3
  },
@@ -173,6 +174,7 @@
    ]
   ],
   "rough": 0.8,
+  "stripes": true,
   "tarp": false,
   "translucent": 0.25
  },
@@ -1231,6 +1233,7 @@
    ]
   ],
   "rough": 0.8,
+  "stripes": true,
   "tarp": true,
   "translucent": 0.45
  },
@@ -1439,6 +1442,7 @@
    ]
   ],
   "rough": 0.8,
+  "stripes": false,
   "tarp": false,
   "translucent": 0.25
  },
@@ -1600,6 +1604,7 @@
    ]
   ],
   "rough": 0.8,
+  "stripes": false,
   "tarp": false,
   "translucent": 0.5
  },

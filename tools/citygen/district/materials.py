@@ -385,7 +385,7 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
     n.bsdf(col, rough, normal=b.outputs[0], spec=.55)
 
 
-def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
+def cloth(name, palette, translucent=.25, rough=.8, tarp=False, stripes=True):
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     p = n.pos()
@@ -414,7 +414,7 @@ def cloth(name, palette, translucent=.25, rough=.8, tarp=False):
         col = n.mix(n.math("MULTIPLY", n.math("GREATER_THAN", sep.outputs[0], .66), .8), col, other)
         rims = [n.math("MULTIPLY", n.math("SUBTRACT", .5, n.math("ABSOLUTE", n.math("SUBTRACT", n.math("FRACT", cut[k]), .5))), size) for k, size in enumerate((1.08, 1.4))]
         seam = n.ramp(n.math("MINIMUM", *rims), .004, .014, 1.0, 0.0)
-    else:
+    elif stripes:
         stripe = n.new("ShaderNodeTexWave", bands_direction="Y")
         n.link(n.scale(uv.outputs[0], (1, 5.5, 1)), stripe.inputs["Vector"])
         has = n.math("GREATER_THAN", n.math("FRACT", n.math("MULTIPLY", n.attr("seed"), 7.7)), .66)
@@ -1005,8 +1005,8 @@ def build_all(night=1.0, wet=.6):
     scan_mat("VN_SEAT", "painted_concrete_02", .9, (1.0, 1.0, 1.0), rough=.6, grime=.3, palette=[(.07, .24, .25), (.42, .12, .06), (.48, .35, .14), (.40, .38, .32)], strength=.3)
     scan_mat("VN_SAND", "damp_sand", 2.3, (1.3, 1.2, 1.02), rough=1.0, grime=.25, strength=.9)
     scan_mat("VN_MAT", "rubber_tiles", 1.9, (2.6, 2.3, 2.0), rough=.8, grime=.6)
-    cloth("VN_SAIL", [(.74, .62, .42), (.62, .22, .1), (.68, .64, .54), (.12, .33, .34), (.70, .45, .16)], .5)
-    cloth("VN_FLAG", [(.05, .27, .30), (.52, .11, .05), (.60, .42, .12), (.10, .10, .26)], .25)
+    cloth("VN_SAIL", [(.74, .62, .42), (.62, .22, .1), (.68, .64, .54), (.12, .33, .34), (.70, .45, .16)], .5, stripes=False)
+    cloth("VN_FLAG", [(.05, .27, .30), (.52, .11, .05), (.60, .42, .12), (.10, .10, .26)], .25, stripes=False)
     glow("VN_NEON", (1.0, .30, .08), 9 * e)
     glow("VN_NEONBLUE", (.16, .62, 1.0), 6 * e)
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)

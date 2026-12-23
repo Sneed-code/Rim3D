@@ -20,7 +20,7 @@ Code: `ColonySim/CityVenues.h`, `Private/CityVenue*.cpp`. Tests: `Tests/CityVenu
 1. `CityVenue<Name>.cpp`: `void dress<Name>(VenueSite& s)`, in local metres. Declare it in `CityVenueKit.h`, add a row to the table in
    `CityVenues.cpp` (half width, half depth, half gate).
 2. Pieces: `tools/citygen/district/venue_<name>.py` with a `PIECES` dict, made from `venue_shapes.py`; list it in `kit.py`. Look
-   at one with `piece_view.py`. Export with `export_kit.py --only <names>`, then `--join` into the catalogue.
+   at one with `piece_view.py`. Export with `export_kit.py --only <names>`, then `--join --keep` into the catalogue.
 3. A line per piece in `CityDistrictDetail.cpp`, or it vanishes at 18 m on Low.
 4. Anything one walks through (gate, arcade, tunnel) needs `hull` or `oblong_hull` shapes: the automatic solid fills openings.
 5. A test that walks from the square through the gate to the heart of the place, and one that its walls hold.
@@ -28,7 +28,7 @@ Code: `ColonySim/CityVenues.h`, `Private/CityVenue*.cpp`. Tests: `Tests/CityVenu
 ## Harbour Bowl (`Stadium`, 132 x 128 m)
 
 A fighting pit, not a ball ground. Forty bays round an oblong sand pit: two straight sides of five, two round ends of fifteen. Ground
-arcade with stalls and betting windows, an open gallery above, leaning ribs that carry patched crimson sails (one in four is down to ropes and
+arcade with stalls and betting windows, an open gallery above, leaning ribs that carry patched sails in washed-out colours (one in four is down to ropes and
 rags), a four-sided screen hung over the ring. Four gates; the main one is ten metres wide and has turnstiles with two lanes open.
 In front a forecourt: curved rows of food stalls, ticket booths with queues, palms with bulbs between them, the champion's statue to one side.
 Tonight's bout stands in the ring. Spectators are the game's own bodies, cut down to about 700 triangles (`venue_crowd.py`).

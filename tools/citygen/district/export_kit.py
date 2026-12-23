@@ -203,10 +203,11 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--part", default="0/1")
     ap.add_argument("--join", action="store_true")
+    ap.add_argument("--keep", action="store_true", help="with --join: pieces not exported this time keep their row (after --only)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     if a.join:
-        rows = {}
+        rows = json.load(open(a.catalogue))["pieces"] if a.keep else {}
         for f in glob.glob(os.path.join(a.out, "catalogue.*.json")):
             rows.update(json.load(open(f)))
         head = {"about": "Made by tools/citygen/district/export_kit.py; do not edit.", "screen": SCREEN}
