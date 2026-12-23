@@ -678,6 +678,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
+	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
@@ -1491,6 +1492,8 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			bHeadwearDrawn = false;
 			GarmentCoverBits = 0;
 			bApparelApplied = false;
+			DestroyHarpy();
+			HarpyBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2320,6 +2323,7 @@ void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::Suit
 	{
 		return;
 	}
+	Target.sole = Harpy.bOn ? 0.0f : Target.sole;  // the boots are cut away with everything else below the scales
 	Target.scale = Defs ? colony::suitScaleFor(*Defs, GetOwnScale(), Target, Place) : 1.0f;
 	const float Before = SuitBody.scale;
 	colony::SuitBody Now = colony::suitBodyToward(SuitBody, Target, bAtOnce ? 1.0f : 1.0f - FMath::Exp(-PawnSuitGrowRate * FMath::Max(0.0f, DeltaTime)));
@@ -2460,6 +2464,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
@@ -2564,6 +2569,13 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 			Out.Add(Limb);  // an artificial limb follows the body's build like a garment
 		}
 	}
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		if (Leg)
+		{
+			Out.Add(Leg);
+		}
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2575,7 +2587,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty()))
 	{
 		return;
 	}

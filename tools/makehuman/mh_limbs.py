@@ -8,6 +8,8 @@
 #     weighted wholly to the bone (it is rigid, like the real thing);
 #   - the cuff and the overlay keep their spot on the skin and their distance off it (so they fit any build snugly) and
 #     take the skin's own weights, so they bend and breathe with it.
+# A model may bring sliders of its own as shape keys (the harpy's talon length, docs/design/harpies.md): they are fitted with
+# it, and add_own_keys gives them to the finished object as morphs beside the body's.
 # The objects come out as garments (G_Limb_<Def>_<L|R>, rim3d_garment Limb_<Def>_<L|R>) that mh_export.py writes like any
 # other, morphs and all; limb_cover_bits marks the natural limb's skin in the body's cover texture (bits 27-30), which the
 # game hides under a wooden, prosthetic or mechanical limb.
@@ -29,6 +31,42 @@ GIRTH_BONES = ("upperarm", "lowerarm", "thigh", "calf")
 # The skin of each limb, by its main bone (the cover hides it): the arm from the shoulder joint down, the leg from the hip.
 ARM_SKIN = ("upperarm", "lowerarm", "hand", "arm_soft", "index_", "middle_", "ring_", "pinky_", "thumb_")
 LEG_SKIN = ("thigh", "calf", "foot", "ball", "thigh_soft")
+
+
+# The fitted objects' own sliders: {object name: {slider: how far each point moves (object space, metres)}}.
+_OWN_KEYS = {}
+
+
+def _take_keys(obj):
+    """The model's own shape keys as {name: world points}, taken off it so the fitting moves its plain points."""
+    import numpy as np
+    keys = {}
+    if not obj.data.shape_keys:
+        return keys
+    basis = _world_points(obj)
+    m = np.array(obj.matrix_world)
+    for k in obj.data.shape_keys.key_blocks[1:]:
+        co = np.empty(len(obj.data.vertices) * 3, dtype=np.float64)
+        k.data.foreach_get("co", co)
+        keys[k.name] = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+    obj.shape_key_clear()
+    _set_points(obj, basis)
+    return keys
+
+
+def add_own_keys(limbs, log=print):
+    """Gives each fitted limb the model's own sliders as shape keys. Call after add_morphs and before prepare_for_unreal."""
+    import numpy as np
+    from mh_common import _add_shape_key
+    for obj in limbs:
+        for name, moved in _OWN_KEYS.get(obj.name, {}).items():
+            co = np.empty(len(obj.data.vertices) * 3, dtype=np.float32)
+            obj.data.vertices.foreach_get("co", co)
+            if len(moved) * 3 != len(co):
+                log("limb", obj.name, "slider", name, "left out: its points changed")
+                continue
+            _add_shape_key(obj, name, (co + moved.reshape(-1)).astype(np.float32))
+            log("limb", obj.name, "slider", name, "up to %.1f cm" % (float(np.linalg.norm(moved, axis=1).max(initial=0.0)) * 100))
 
 
 def _side_name(bone, side):
@@ -284,10 +322,14 @@ def fit_limbs(rig, body, limbs, ref_json, ref_glb, weights=True, log=print):
             bmap = maps[key]
             parts = _import_glb(limb["glb"])
             groups = []  # (object, [per-vertex [(bone, weight)]])
+            own = {}
             for o in parts:
+                keys = _take_keys(o)
                 pts = _world_points(o)
                 if side == "r":
                     pts[:, 0] *= -1.0
+                    for q in keys.values():
+                        q[:, 0] *= -1.0
                 bone = _side_name(o.name.split(".")[0], side)
                 if bone in bmap.maps:
                     moved = bmap.rigid(bone, pts)
@@ -297,6 +339,8 @@ def fit_limbs(rig, body, limbs, ref_json, ref_glb, weights=True, log=print):
                 # The cuff or the overlay: the same spot on this body's skin, the same distance off it.
                 spot_r, _, dist = _signed_offsets(ref_tree, pts)
                 mapped = bmap.blended(pts, ref_bones)
+                if len(parts) == 1:  # (joined parts would shift the numbering)
+                    own = {k: bmap.blended(q, ref_bones) - mapped for k, q in keys.items()}
                 spot_t, normal_t, _ = _signed_offsets(tgt_tree, bmap.blended(spot_r, ref_bones))
                 snug = spot_t + normal_t * dist[:, None]
                 t = np.clip((0.06 - np.abs(dist)) / 0.03, 0.0, 1.0)  # within 3 cm fully on the skin, 6 cm and out as mapped
@@ -331,6 +375,7 @@ def fit_limbs(rig, body, limbs, ref_json, ref_glb, weights=True, log=print):
             main.data.name = "G_" + name
             main["rim3d_garment"] = name
             main["rim3d_limb"] = limb["name"]
+            _OWN_KEYS[main.name] = own
             main.parent = rig
             main.matrix_parent_inverse = rig.matrix_world.inverted()
             if weights:

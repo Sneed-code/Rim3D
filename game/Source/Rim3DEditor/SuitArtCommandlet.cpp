@@ -11,6 +11,7 @@
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "HAL/FileManager.h"
+#include "HarpyMaterials.h"
 #include "IAssetTools.h"
 #include "ImageUtils.h"
 #include "MakeHumanArt.h"
@@ -153,6 +154,7 @@ namespace
 			TEXT("return lerp(A.r, B.r, Hurt);"), CMOT_Float1, 500, {{TEXT("A"), Maps[2]}, {TEXT("B"), Maps[6]}, {TEXT("Hurt"), Hurt}}), TEXT(""), MP_AmbientOcclusion);
 		UMaterialEditingLibrary::ConnectMaterialProperty(SuitArtCustom(Material, TEXT("SuitGlow"),
 			TEXT("return Glow.rgb * Strength * (1.0 - Hurt);"), CMOT_Float3, 700, {{TEXT("Glow"), Maps[3]}, {TEXT("Strength"), GlowStrength}, {TEXT("Hurt"), Hurt}}), TEXT(""), MP_EmissiveColor);
+		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
 		Material->PostEditChange();
 		return SuitArtSave(Material) ? Material : nullptr;
 	}

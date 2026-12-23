@@ -50,7 +50,8 @@ def limbs_config():
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_limbs.json"), encoding="utf-8"))
     limbs, ref_glb = [], ""
     for limb in spec["limbs"]:
-        folder = os.path.join(codex, limb["folder"])
+        # "path": a model of ours in this repo's own folders instead of the Codex one (the harpy's leg).
+        folder = os.path.join(REPO, limb["path"]) if limb.get("path") else os.path.join(codex, limb["folder"])
         glb = os.path.join(folder, limb["folder"] + "_Worn.glb")
         if not os.path.isfile(glb):
             print("limbs: not made yet", glb)

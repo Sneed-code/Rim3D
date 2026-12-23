@@ -890,6 +890,13 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 	CreatorPeople::FLook Look;
 	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
 	{
+		// One of the harpy lineage has the harpy's parts, unless her own look says otherwise (the sim makes only women harpies).
+		const colony::Def* Lineage = Defs && Look.bFemale && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (Lineage && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
 		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
 	}
 	else

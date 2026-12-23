@@ -10,6 +10,7 @@
     {"def": "BionicArm", "folder": "Limb_BionicArm", "slot": "arm", "overlay": true},
     {"def": "BionicLeg", "folder": "Limb_BionicLeg", "slot": "leg", "overlay": true},
     {"def": "ArchotechArm", "folder": "Limb_ArchotechArm", "slot": "arm", "overlay": true},
-    {"def": "ArchotechLeg", "folder": "Limb_ArchotechLeg", "slot": "leg", "overlay": true}
+    {"def": "ArchotechLeg", "folder": "Limb_ArchotechLeg", "slot": "leg", "overlay": true},
+    {"def": "HarpyLeg", "path": "assets/raw/harpy", "folder": "HarpyLeg", "slot": "leg", "overlay": true}
   ]
 }
