@@ -799,7 +799,7 @@
       "raw": ["{codex}/ConcordShuttle"],
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/ConcordShuttle"],
-      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-nullrhi"]}]
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
       "name": "building-detail",

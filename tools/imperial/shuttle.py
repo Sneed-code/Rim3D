@@ -418,7 +418,7 @@ def hull():
         strew(k, [(1.35, -3, .62), (1.35, 4.7, .62), (W, 4.7, 1.15), (W, -3, 1.15)], (0, 1, 2.2), 9, keep=[(q, .55) for q in LIFTS])
         strew(k, [(W, -3, 1.15), (W, HINGE, 1.15), (W, HINGE, 1.60), (W, -3, 1.60)], (0, 0, 1.3), 6, keep=[((W, y, 1.4), .8) for y in (-2.4, -1.2, 0)], margin=.10)
         strew(k, [(W, 1.1, 2.18), (W, HINGE, 2.18), (W, HINGE, 3.12), (W, 1.1, 3.12)], (0, 2, 2.6), 9, keep=[((W, y, 3.0), .75) for y in (1.6, 2.2, 2.8, 3.4, 4.0)])
-        strew(k, [(W, HINGE, 1.3), (W, TAIL - .05, 3.12), (W, HINGE, 3.12)], (0, 4, 2), 6)
+        strew(k, [(W, HINGE, 1.3), (W, TAIL - .05, 3.12), (W, HINGE, 3.12)], (0, 4, 2), 6, keep=[((W, y, 2.86), .40) for y in (4.95, 5.45, 5.95)])
         stencil(k, basis((W + .054, 5.45, 2.86), (1, 0, 0)) @ S(s, 1, 1), "C-214", .20)
         runs(k, [(W + .03, -2.95, 2.245), (W + .03, 1.2, 2.245)], 2, .034, .011, ("IS_Dark", "IS_Bronze"), clamps=.42)
         # portholes: heavy frame with bolts, reveal to the inside

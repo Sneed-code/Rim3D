@@ -29,6 +29,9 @@ def main():
     models = {}
     for n in a.only.split(",") if a.only else S.PIECES:
         me = S.PIECES[n]().mesh()
+        for i, m in enumerate(me.materials):
+            if m.name == "IS_Rubber":                                                   # the starship's seals have a sheet for it (tools/starship/marks.py)
+                me.materials[i] = bpy.data.materials.get("SS_Rubber") or bpy.data.materials.new("SS_Rubber")
         name, got = "CS_" + n, []
         for lod, share in enumerate(LEVELS.get(n, (1,))):
             q = E.thin(me, E.tris(me) * share, .1) if share < 1 else me
