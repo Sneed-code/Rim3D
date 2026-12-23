@@ -415,7 +415,7 @@ try:
             from mh_bend_shapes import add_bend_shapes
             add_bend_shapes(rig, body, garments, log=log)
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
-        if cfg.get("builds"):
+        if cfg.get("builds") and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_RAW")):   # (raw: to see what it does)
             from mh_build_keys import lift_in_poses
             lift_in_poses(rig, body, garments, cfg["builds"], os.path.join(garments_out, "cover.png"), log=log)
         if cfg.get("dump_fit"):   # build_check.py measures the fit instead of exporting it

@@ -25,6 +25,7 @@ BODIES = {
     "massive arms": {"Massive": 1.0, "MuscleArms": 1.0, "MuscleTorso": 1.0, "MuscleLegs": -0.5},
     "massive and obese": {"Massive": 0.85, "Obese": 0.75},
 }
+OVER = 0.006                 # metres a coat or a shirt keeps off the trousers under it
 LEAST, MOST = 0.003, 0.007   # metres the cloth keeps off the skin: as much as at rest, between these
 COAT_LIFT = 0.07             # ... of a coat, which has the trousers' lift to clear as well
 LIFT = 0.035                 # metres: no point is lifted further than this
@@ -165,21 +166,36 @@ def barycentric(c, spot):
     return np.clip(np.stack([1 - b1 - b2, b1, b2], axis=1), 0, 1)
 
 
-def spread(push, tris, rounds=3):
-    """The push of each cloth point eased into its neighbours (they come along; none is pushed less than asked)."""
-    size = np.linalg.norm(push, axis=1)
-    edges = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
-    edges = np.concatenate([edges, edges[:, ::-1]])
-    out = push.copy()
-    for _ in range(rounds):
-        total, count = np.zeros_like(out), np.zeros(len(out))
-        np.add.at(total, edges[:, 0], out[edges[:, 1]])
-        np.add.at(count, edges[:, 0], 1)
-        eased = total / np.maximum(count, 1)[:, None]
-        grow = np.linalg.norm(eased, axis=1) > np.linalg.norm(out, axis=1)
-        out[grow] = eased[grow]
-    out[size > 0] = np.where((np.linalg.norm(out, axis=1) >= size)[size > 0, None], out[size > 0], push[size > 0])
-    return out
+class Near:
+    """Each cloth point's neighbours in space, not along the weave: a buckle, a pocket or a button is its own little piece and
+    has to move with the cloth it sits on."""
+
+    def __init__(self, points, reach=0.03, count=20):
+        from mathutils.kdtree import KDTree
+        tree = KDTree(len(points))
+        for i, p in enumerate(points):
+            tree.insert(p, i)
+        tree.balance()
+        self.who = np.zeros((len(points), count), dtype=np.int64)
+        self.share = np.zeros((len(points), count))
+        for i, p in enumerate(points):
+            for j, (_, k, far) in enumerate(tree.find_n(p, count)):
+                self.who[i, j], self.share[i, j] = k, math.exp(-0.5 * (far / (0.5 * reach)) ** 2)
+        self.share /= self.share.sum(1, keepdims=True)
+
+    def eased(self, moves, rounds=1):
+        for _ in range(rounds):
+            moves = (moves[self.who] * self.share[:, :, None]).sum(1)
+        return moves
+
+    def spread(self, push, rounds=3):
+        """The push of each cloth point eased into its neighbours: they come along, and none is pushed less than asked."""
+        out = push
+        for _ in range(rounds):
+            soft = self.eased(out)
+            grow = np.linalg.norm(soft, axis=1) > np.linalg.norm(out, axis=1)
+            out = np.where(grow[:, None], soft, out)
+        return out
 
 
 def pushed(count, tri, place, way, short):
@@ -193,11 +209,9 @@ def pushed(count, tri, place, way, short):
 
 def legwear(fit, garment):
     """Trousers and the like: cloth that hangs on the legs and ends at the waist (FSimWornPiece::bLegwear)."""
-    bones = fit.meta["bones"]
-    tag = "g/" + garment
-    first = fit.d[tag + "/bones"][np.arange(len(fit.d[tag + "/bones"])), fit.d[tag + "/weights"].argmax(1)]
-    leg = np.array([b.startswith(("thigh", "calf", "foot", "ball")) for b in bones])[first]
-    return leg.mean() > 0.5 and fit.d[tag + "/base"][:, 2].max() < fit.d["heads"][bones.index("spine_03")][2]
+    high = fit.d["g/" + garment + "/base"][:, 2]
+    heads, bones = fit.d["heads"], fit.meta["bones"]
+    return high.min() < heads[bones.index("thigh_l")][2] - 0.2 and high.max() < heads[bones.index("spine_03")][2]
 
 
 def over_legwear(fit, garment, keys, worn):
@@ -309,8 +323,8 @@ def lift(fit, bits, keys, log=print):
             back[good] = np.linalg.inv(turn[good])
             frames[key] = a, back
         lifted = {k: np.zeros_like(fit.d[tag + "/base"], dtype=np.float64) for k in keys}
-        below, most = [], LIFT          # the trousers under a coat, followed the same way
-        if fit.d[tag + "/base"][:, 2].min() < hips - 0.10 and not legwear(fit, g):
+        below, most = [], LIFT          # the trousers under a coat or a shirt, followed the same way
+        if fit.d[tag + "/base"][:, 2].min() < hips + 0.10 and not legwear(fit, g):
             most = COAT_LIFT
             for legs in trousers:
                 cloth, legs_tris = fit.d["g/" + legs + "/base"].astype(np.float64), fit.d["g/" + legs + "/tris"].astype(np.int64)
@@ -322,7 +336,12 @@ def lift(fit, bits, keys, log=print):
             lifted = over_legwear(fit, g, keys, trousers)
             for k in keys:
                 fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
+        near = Near(fit.d[tag + "/base"].astype(np.float64))
         for sweep in range(SWEEPS + EXACT):
+            if sweep in (SWEEPS - 1, SWEEPS):       # cloth lies in long curves: what one spot asked for is shared out
+                for k in keys:
+                    lifted[k] = near.eased(lifted[k], 10 if below else 6)
+                    fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
             worst = 0.0
             for b, morphs in bodies.items():
                 shares = split(morphs, keys)
@@ -344,7 +363,7 @@ def lift(fit, bits, keys, log=print):
                             continue
                         which, face, place, short = found
                         push = pushed(len(p), face, place, n[which], short)
-                    worst = max(worst, float(short.max()))
+                    worst = max(worst, float(short.max(initial=0.0)))
                     if below and sweep < SWEEPS:
                         for legs, legs_tris, spot, over, place in below:
                             under_p = trouser_pose(legs, b, pose)
@@ -352,12 +371,14 @@ def lift(fit, bits, keys, log=print):
                             away = np.einsum("ij,ijk->ik", place, p[over]) - under_p[0][spot]
                             high = (away * way).sum(1)
                             aside = np.linalg.norm(away - way * high[:, None], axis=1)
-                            lack = np.where((aside < 0.05) & (high > -0.05), np.clip(LEAST - high, 0.0, 0.04), 0.0)
+                            lack = np.where((aside < 0.05) & (high > -0.05), np.clip(OVER - high, 0.0, 0.04), 0.0)
                             if lack.max(initial=0.0) > 5e-4:
                                 more = pushed(len(p), over, place, way, lack)
                                 bigger = np.linalg.norm(more, axis=1) > np.linalg.norm(push, axis=1)
                                 push[bigger] = more[bigger]
-                    push = spread(np.einsum("nij,nj->ni", back, push), cloth_tris)
+                    if not push.any():
+                        continue
+                    push = near.spread(np.einsum("nij,nj->ni", back, push))
                     for k, w in shares.items():
                         new = lifted[k] + push * w
                         size = np.linalg.norm(new, axis=1)

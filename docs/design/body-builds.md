@@ -61,14 +61,24 @@ so the bend shapes count up to 1.8 times (`clothBend`).
 `tools/makehuman/build_check.py` dresses the extreme bodies in every garment in 8 poses and measures the skin that shows through (cm2, only
 skin the game would draw). Run it after adding a garment or changing a shape. `build_show.py` makes pictures of any people in any clothes.
 
-Measured 2026-12-23, skin showing through one garment, mean over all garments (cm2; a palm is about 100):
+Measured 2026-12-23 (`build_check.py`: 9 bodies, both sexes, 30 to 32 garments, 8 poses; only what can be seen from outside counts).
+Skin showing through one garment, mean over all garments and poses, cm2 (a palm is about 100):
 
-| Body | Everyday poses (stand, aim, sit, run) | Worst single case |
-|---|---|---|
-| average | 2 to 3 | 65, hooded jacket, deep crouch |
-| obese | 6 to 7 | 171, sweater, arms overhead |
-| giant of muscle | 6 to 7 | 197, winter coat, arms overhead |
-| giant and obese | 10 to 12 | 328, sweater, arms overhead |
+| Body | Men | Women | Worst single case | Gaps, men / women |
+|---|---|---|---|---|
+| average (the old fit, unchanged) | 1.7 | 1.8 | 43, HoodedJacket, arms_up | 1.8 / 0.5 |
+| petite | 1.6 | 1.6 | 43, HoodedJacket, arms_up | 1.8 / 0.3 |
+| obese | 1.4 | 1.7 | 46, VikingTunic, crouch | 3.7 / 3.2 |
+| giant of muscle | 1.7 | 0.8 | 32, HoodedJacket, stand | 3.9 / 1.6 |
+| giant and obese | 2.2 | 1.2 | 54, WinterCoat, arms_up | 8.7 / 6.1 |
+
+Gaps are skin the cover mask cut away that comes into view. How: `mh_build_poses.py`, one rule for every garment. Every spot of drawn skin under a garment is followed through all the poses on all the big
+bodies, and the garment's build shapes are lifted by what is missing (at most 3.5 cm). Trousers go first; what hangs over them starts from their
+lift and has to clear them as well (at most 7 cm; shirts hang over the waistband the same way). It adds about a minute and a half per sex to garments-fit. Before it, the giant and obese man
+in a sweater with his arms overhead showed 328 cm2; now none.
+
+Left over: gaps. On the biggest bodies a coat or a blouse hangs open wider than on the average body, and the skin cut away under it can
+come into view (at most 60 to 90 cm2 in one garment, running or sitting, with nothing worn under it). The mask is one for all bodies.
 
 ## Suits of armour
 

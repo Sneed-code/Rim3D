@@ -213,15 +213,16 @@ def person(fit, bits, lib, who, scene):
         drawn = np.ones(len(fit.d[tag + "/tris"]), bool)
         if tag[2:] in fit.meta["cover"] and tag[2:] not in legs and legs:
             high = fit.d[tag + "/base"][:, 2]
-            if tag[2:].startswith(COATS):
+            coat = tag[2:].startswith(COATS)
+            if not coat:
+                drawn = high[fit.d[tag + "/tris"]].mean(axis=1) > waist - 0.03
+            if coat or high.min() < waist:
                 t = fit.d[tag + "/tris"]
                 n = np.zeros_like(p)
                 for i in range(3):
                     np.add.at(n, t[:, i], np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]))
                 n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-                p = p + n * (0.006 + 0.015 * np.clip((1.16 - high) / 0.12, 0, 1))[:, None]
-            else:
-                drawn = high[fit.d[tag + "/tris"]].mean(axis=1) > waist - 0.03
+                p = p + n * ((0.006 if coat else 0.0) + 0.015 * np.clip((1.16 - high) / 0.12, 0, 1))[:, None]
         p = (p - [0, 0, low]) * s @ spin.T + [*who["at"], 0.012 if wear and tag else 0.0]
         tri, uv = fit.d[tag + "/tris"], fit.d[tag + "/tri_uv"]
         tri, uv = (tri[~hide], uv[~hide]) if tag == "body" else (tri[drawn], uv[drawn])
