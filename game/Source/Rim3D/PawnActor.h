@@ -13,6 +13,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/PairFit.h"
 #include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
@@ -243,7 +244,11 @@ public:
 	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
 	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
 	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
-	bool IsPunted() const { return bPunt; }
+	bool IsPunted() const { return bPunt || bTossed; }
+	/** In a beast's jaws, flung through the air or lying where it landed (thrown-bodies.md): limp but alive, led by the sim. */
+	bool IsTossed() const { return bTossed; }
+	int32 GetTosses() const { return Tosses; }
+	int32 GetTossRecoveries() const { return TossRecoveries; }
 	/** A punted body the sim now has dead or out cold: stays limp as any other. */
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
@@ -343,6 +348,10 @@ public:
 	double DistanceToDrawnBodyCm(const FVector& Point) const;
 	/** The drawn head's middle this frame (world); false without the bones. For tests that aim at heads. */
 	bool GetDrawnHeadCentre(FVector& Out) const;
+	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
+	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The last pair fit (smoke tests, notes). */
+	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
 	 *  follows; no collision needed). False if it misses. */
 	bool TraceDrawnBody(const FVector& From, const FVector& To, FVector& OutHit);
@@ -380,6 +389,8 @@ public:
 	void RefreshMotionSetBack();
 	/** After the pose is worked out: a landing's body placed from the pose as drawn (parkour.md). */
 	void RefreshTraverseSetBack();
+	/** The body's bones are final for this frame: what is placed from the pose as drawn (a landing, a jump's feet). */
+	void OnBonesFinal();
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
@@ -397,9 +408,10 @@ public:
 	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
 	bool IsSuitDrawn() const { return bSuitDrawn; }
 	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
-	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
+	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend; }
+	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -664,6 +676,30 @@ private:
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
+	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
+	void EaseOutOfRagdoll(float Seconds);
+	float RecoverSeconds = 1.3f;
+	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
+	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
+	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld);
+	/** In the jaws its thighs leave the mouth sideways, never up into the head or down through the jaw (no-clipping.md). */
+	void KeepThighsInLane(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime);
+	bool bTossed = false;
+	bool bTossedInJaws = false;
+	float TossSeconds = 0.0f;
+	float TossSide = 1.0f;           // which way across the jaws its head hangs
+	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
+	 *  for a beast whose mouth isn't known. */
+	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
+	float TossSpin = 0.0f;           // radians a second it still has to be given
+	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
+	bool bGetUpFromFront = false;    // the get-up drawn after a throw: from its front, or its back
+	bool bGetUpPicked = false;
+	int32 Tosses = 0;
+	int32 TossRecoveries = 0;
 	bool bRagdollCarried = false;
 	bool bRagdollGlued = false;
 	float RagdollSeconds = 0.0f;
@@ -739,21 +775,34 @@ private:
 	float JumpStartLength = 0.0f;
 	bool bJumpFalling = false;
 	/** sneed 2026-11-28 ("whenever I jump the landing is messed up, I float then it glitches; make it 100% fluid"): the
-	 *  jump's timing read off its own clips (PawnJumpClipTimes). The body leaves the ground when the take-off clip's feet
+	 *  jump's timing read off its own clips (PawnJumpTakeOff, PawnLandingOf). The body leaves the ground when the take-off clip's feet
 	 *  do (JumpLiftDelay seconds in), the landing clip starts early enough that its feet touch down the moment the body
 	 *  does (bJumpLanding), and its legs stay the clip's until it has blended back out (JumpLandLegsLeft), so the walk's
 	 *  foot locks don't grab the feet half way. */
 	float JumpLiftDelay = 0.0f;
-	/** The lower foot's height in the mesh's own space when the jump began (cm): the ground the feet come back to. */
+	/** Heights of the lower foot in the mesh's own space (cm): when the jump began, and standing on the ground it comes
+	 *  back to. */
+	double JumpFootStart = 0.0;
 	double JumpFootGround = 0.0;
+	/** How far the body is moved (cm, up) to put the lower foot on the arc or the ground, as last set, and game seconds
+	 *  since the touch-down. */
+	double JumpFeetShift = 0.0;
+	float JumpSinceDown = 0.0f;
 	bool bJumpLanding = false;
 	float JumpLandLegsLeft = 0.0f;
-	/** The landing clip picked for this jump and when in it the feet touch down (seconds at play rate 1). */
+	/** The landing clip picked for this jump and when in it the legs start to fold under the weight (seconds at play rate
+	 *  1): the moment the body reaches the ground. */
 	TWeakObjectPtr<UAnimSequence> JumpLandClip;
-	float JumpLandContact = 0.0f;
+	float JumpLandFold = 0.0f;
+	/** JumpLandFold and JumpFootGround for the landing clip picked. */
+	void SetJumpLanding();
+	/** The shift (cm) that puts the lower foot of the pose the body has now where the jump wants it. */
+	double JumpFeetWanted() const;
+	/** Places the feet with this frame's pose (OnBonesFinal). */
+	void RefreshJumpFeet();
 	/** Seconds of game time the whole arc takes (lift delay plus the flight). */
 	float JumpTotalSeconds() const;
-	void StartJumpLanding(float Lead);
+	void StartJumpLanding(float Lead, float FrameSeconds);
 	/** The height (cm) a cancelled jump was at, eased to nought; and how far into that ease it is (game seconds). */
 	float JumpCancelHeight = 0.0f;
 	float JumpCancelAge = 0.0f;
@@ -807,6 +856,11 @@ private:
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
+	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
+	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	colony::pairfit::Follow PairFollow;
+	bool bPairFitOn = false;
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -991,10 +1045,11 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	FVector LandFadeOffset = FVector::ZeroVector;       // its placing at full weight (actor frame, cm)
 	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
 	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
 	FVector TraverseOffset = FVector::ZeroVector;
-	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
+	FDelegateHandle BonesFinalizedHandle;  // OnBonesFinal, when the body's bones are final
 	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them
 	bool bTraverseLandCarried = false;
 	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose

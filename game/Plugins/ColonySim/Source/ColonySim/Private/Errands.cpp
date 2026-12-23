@@ -626,7 +626,7 @@ int ErrandSystem::stepHave(Quest& quest, const std::string& goal, size_t step) {
             return 0;
         }
         for (const Visit& v : there->trade_->state().visits) {
-            if (v.kind == VisitKind::Settlement) {
+            if (v.kind == VisitKind::Settlement && v.range > 0) {  // not its market
                 return v.phase == VisitPhase::Defending && static_cast<int>(v.members.size()) * 3 <= v.started ? 1 : 0;
             }
         }

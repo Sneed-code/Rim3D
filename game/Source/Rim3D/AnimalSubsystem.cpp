@@ -195,6 +195,16 @@ void USimAnimalSubsystem::LoadArtTable()
 						Ride.RideBone = FName(*Bone);
 					}
 				}
+				if (const TSharedPtr<FJsonObject>* Mouth = nullptr; Entry->TryGetObjectField(TEXT("mouth"), Mouth))
+				{
+					FString HeadBone;
+					FString JawBone;
+					if ((*Mouth)->TryGetStringField(TEXT("head"), HeadBone) && (*Mouth)->TryGetStringField(TEXT("jaw"), JawBone))
+					{
+						Ride.MouthHead = FName(*HeadBone);
+						Ride.MouthJaw = FName(*JawBone);
+					}
+				}
 				ImportRides.Add(ModelName, Ride);
 			}
 			if (Entry->HasField(TEXT("tack")))
@@ -527,6 +537,8 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.TrotFrom = Ride->TrotFrom;
 			Model.TrotClipSpeed = Ride->TrotClipSpeed;
 			Model.GallopFrom = Ride->GallopFrom;
+			Model.MouthHead = Ride->MouthHead;
+			Model.MouthJaw = Ride->MouthJaw;
 		}
 		if (ImportTacks.Contains(ModelName))
 		{

@@ -30,7 +30,9 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -381,6 +383,11 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		Event.type == colony::EventType::EmpBlast || Event.type == colony::EventType::MechHacked)
 	{
 		MechWarfareFx(Event);
+		return;
+	}
+	if (Event.type == colony::EventType::MechMoveStruck)
+	{
+		MechMoveFx(Event);
 		return;
 	}
 	if (Event.type != colony::EventType::Explosion)
@@ -1883,6 +1890,60 @@ bool UBlastFxSubsystem::AddSurfaceImpact(const FVector& At, const FVector& Norma
 	return true;
 }
 
+void UBlastFxSubsystem::AddFootSpray(const FVector& Ground, const FVector& Going, float Strength, EImpactDust Dust)
+{
+	// Leaves plenty of room for blasts and fire: a crowd's feet never crowd them out.
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() / 2)
+	{
+		return;
+	}
+	const FImpactDustLook Look = BlastImpactLook(Dust);
+	const float S = FMath::Clamp(Strength, 0.1f, 3.0f);
+	const FVector Behind = -Going.GetSafeNormal2D();
+	// Heavy stuff (mud, drops, snow) flies as clumps; dry stuff hangs as a puff.
+	const bool bClumps = Dust == EImpactDust::Mud || Dust == EImpactDust::Water || Dust == EImpactDust::Snow;
+	const int32 Clumps = bClumps ? FMath::Clamp(FMath::RoundToInt32(2.0f + 3.0f * S), 2, 9) : FMath::RoundToInt32(1.5f * S);
+	for (int32 I = 0; I < Clumps; ++I)
+	{
+		FSprite& Grit = Add(EKind::Smoke);
+		const FVector Dir = (FVector::UpVector * 0.9f + Behind * 0.6f + Random.VRand() * 0.6f).GetSafeNormal();
+		Grit.Position = Ground + FVector(Random.FRandRange(-6.0f, 6.0f), Random.FRandRange(-6.0f, 6.0f), 2.0f);
+		Grit.Velocity = Dir * Random.FRandRange(90.0f, 210.0f) * FMath::Sqrt(S) * Look.Speed;
+		Grit.Drag = 0.8f;
+		Grit.Gravity = 980.0f;
+		Grit.Wind = 0.0f;
+		Grit.StartCm = Random.FRandRange(1.5f, 3.0f) * FMath::Sqrt(S);
+		Grit.EndCm = Grit.StartCm * 1.8f;
+		Grit.Life = Random.FRandRange(0.2f, 0.4f);
+		Grit.FadeIn = 0.0f;
+		Grit.Opacity = 0.9f;
+		Grit.FrameFrom = 3.0f;
+		Grit.FrameTo = 18.0f;
+		Grit.Roll = Random.FRandRange(0.0f, 360.0f);
+		Grit.Tint = Look.Grit * Random.FRandRange(0.85f, 1.1f);
+	}
+	if (Dust == EImpactDust::Mud || (Dust == EImpactDust::Water && S < 0.6f))
+	{
+		return;
+	}
+	FSprite& Puff = Add(EKind::Smoke);
+	Puff.Position = Ground + FVector(0.0, 0.0, 5.0);
+	Puff.Velocity = Behind * 35.0f * S + FVector(0.0, 0.0, 22.0) + Random.VRand() * 10.0f;
+	Puff.Drag = 2.2f;
+	Puff.Gravity = 6.0f;
+	Puff.Wind = 0.6f;
+	Puff.StartCm = 8.0f + 6.0f * S;
+	Puff.EndCm = 26.0f + 34.0f * S;
+	Puff.Life = Random.FRandRange(0.6f, 0.9f) + 0.35f * S;
+	Puff.FadeIn = 0.08f;
+	Puff.Opacity = FMath::Clamp(0.16f + 0.22f * S, 0.0f, 0.6f) * Look.Opacity;
+	Puff.FrameFrom = 6.0f;
+	Puff.FrameTo = 50.0f;
+	Puff.Roll = Random.FRandRange(0.0f, 360.0f);
+	Puff.Spin = Random.FRandRange(-25.0f, 25.0f);
+	Puff.Tint = Look.Dust * Random.FRandRange(0.9f, 1.05f);
+}
+
 bool UBlastFxSubsystem::AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust)
 {
 	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 120)
@@ -1919,6 +1980,198 @@ bool UBlastFxSubsystem::AddSlamImpact(const FVector& Ground, const FVector& Dire
 	AddSurfaceImpact(Ground, FVector::UpVector, (FVector::UpVector + Direction.GetSafeNormal2D() * 0.3f), 2.2f * S, Dust);
 	AddSurfaceImpact(Ground + Direction.GetSafeNormal2D() * 10.0f, FVector::UpVector, Direction.GetSafeNormal2D(), 1.4f * S, Dust);
 	return true;
+}
+
+void UBlastFxSubsystem::SpawnLanding(const FVector& Ground, float SizeM, const FVector& Way, EImpactDust Dust, float Heat)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 220)
+	{
+		return;
+	}
+	const FImpactDustLook Look = BlastImpactLook(Dust);
+	const float Size = FMath::Clamp(SizeM, 0.3f, 4.0f);
+	const float Root = FMath::Sqrt(Size);
+	const FVector Along = Way.GetSafeNormal2D();
+	// The ground never gives evenly: a handful of tongues, stronger ahead of the way it came, with thin places between.
+	constexpr int32 Tongues = 7;
+	float TongueAt[Tongues];
+	float TongueGain[Tongues];
+	for (int32 I = 0; I < Tongues; ++I)
+	{
+		TongueAt[I] = 2.0f * PI * (static_cast<float>(I) + Random.FRandRange(-0.4f, 0.4f)) / Tongues;
+		const FVector Out(FMath::Cos(TongueAt[I]), FMath::Sin(TongueAt[I]), 0.0f);
+		TongueGain[I] = Random.FRandRange(0.45f, 1.0f) * (1.0f + 0.45f * static_cast<float>(FVector::DotProduct(Out, Along)));
+	}
+	// 1. Clods and dark earth in short streaks along each tongue, up and out and down again.
+	for (int32 I = 0; I < Tongues; ++I)
+	{
+		for (int32 K = 0; K < 3; ++K)
+		{
+			const float Angle = TongueAt[I] + Random.FRandRange(-0.16f, 0.16f);
+			const float Steep = Random.FRandRange(0.45f, 1.1f);
+			const FVector Dir = FVector(FMath::Cos(Angle), FMath::Sin(Angle), Steep).GetSafeNormal();
+			FSprite& Streak = Add(EKind::Smoke);
+			Streak.Position = Ground + FVector(Dir.X, Dir.Y, 0.0) * (Size * 70.0f) + FVector(0.0, 0.0, 10.0);
+			Streak.Velocity = Dir * Random.FRandRange(520.0f, 900.0f) * Root * TongueGain[I];
+			Streak.Gravity = 980.0f;
+			Streak.Drag = 0.7f;
+			Streak.StartCm = 22.0f * Root;
+			Streak.EndCm = Random.FRandRange(60.0f, 110.0f) * Root;
+			Streak.Stretch = Random.FRandRange(1.8f, 2.8f);
+			Streak.Axis = Dir;
+			Streak.Life = Random.FRandRange(0.7f, 1.3f);
+			Streak.FadeIn = 0.02f;
+			Streak.Opacity = 0.9f * Look.Opacity;
+			Streak.FrameFrom = Random.FRandRange(4.0f, 20.0f);
+			Streak.FrameTo = 60.0f;
+			Streak.Flip = static_cast<float>(Random.RandRange(0, 3));
+			Streak.Tint = Look.Grit * Random.FRandRange(0.7f, 1.05f);
+			Streak.Glow = Heat * 0.5f;
+		}
+	}
+	const int32 Clods = FMath::RoundToInt32(10.0f + 8.0f * Size);
+	for (int32 I = 0; I < Clods; ++I)
+	{
+		const int32 T = Random.RandRange(0, Tongues - 1);
+		const float Angle = TongueAt[T] + Random.FRandRange(-0.35f, 0.35f);
+		FSprite& Clod = Add(EKind::Spark);
+		Clod.Position = Ground + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f) * (Size * 70.0f) + FVector(0.0, 0.0, 12.0);
+		Clod.Velocity = FVector(FMath::Cos(Angle), FMath::Sin(Angle), Random.FRandRange(0.5f, 1.8f)).GetSafeNormal() * Random.FRandRange(300.0f, 950.0f) * Root * TongueGain[T];
+		Clod.Gravity = 980.0f;
+		Clod.Drag = 0.25f;
+		Clod.Life = Random.FRandRange(0.7f, 1.5f);
+		Clod.StartCm = Clod.EndCm = Random.FRandRange(2.0f, 8.0f);
+		Clod.FireGain = 0.0f;
+		Clod.Tint = Look.Grit * 0.8f;
+	}
+	// 2. The skirt: thrown out hard, stopped by the air within a second, then only spreading and thinning. Born over the
+	// first third of a second, small lumps in front and larger ones behind, so its edge breaks up instead of making a ring.
+	const int32 Skirt = FMath::RoundToInt32(34.0f + 12.0f * Size);
+	for (int32 I = 0; I < Skirt; ++I)
+	{
+		const int32 T = Random.RandRange(0, Tongues - 1);
+		const float Angle = TongueAt[T] + Random.FRandRange(-0.55f, 0.55f);
+		const float Front = Random.FRand();  // 1: the thin leading edge
+		const FVector Out(FMath::Cos(Angle), FMath::Sin(Angle), 0.0f);
+		FSprite& Puff = Add(EKind::Smoke);
+		Puff.Age = -0.3f * (1.0f - Front) * Random.FRand();
+		Puff.Position = Ground + Out * (Size * Random.FRandRange(50.0f, 100.0f)) + FVector(0.0, 0.0, Random.FRandRange(5.0f, 25.0f));
+		Puff.Velocity = Out * FMath::Lerp(260.0f, 900.0f, Front) * Root * TongueGain[T] + FVector(0.0, 0.0, Random.FRandRange(10.0f, 70.0f) * (1.2f - Front));
+		Puff.Drag = Random.FRandRange(2.2f, 3.4f);
+		Puff.Gravity = -3.0f;
+		Puff.Wind = 0.8f;
+		Puff.StartCm = FMath::Lerp(55.0f, 22.0f, Front) * Root;
+		Puff.EndCm = FMath::Lerp(330.0f, 150.0f, Front) * Root * Random.FRandRange(0.7f, 1.3f);
+		Puff.Life = FMath::Lerp(6.5f, 2.6f, Front) * Random.FRandRange(0.75f, 1.25f);
+		Puff.FadeIn = 0.04f;
+		Puff.Opacity = FMath::Lerp(0.50f, 0.26f, Front) * Look.Opacity * Look.Haze;
+		Puff.FrameFrom = Random.FRandRange(2.0f, 14.0f);
+		Puff.FrameTo = 63.0f;
+		Puff.Roll = Random.FRandRange(0.0f, 360.0f);
+		Puff.Spin = Random.FRandRange(-14.0f, 14.0f);
+		Puff.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Puff.Tint = FMath::Lerp(Look.Dust, Look.Grit, Random.FRand() * 0.55f) * Random.FRandRange(0.8f, 1.12f);
+		Puff.Glow = Heat * (1.0f - Front) * 0.7f;
+	}
+	// 3. What stays: a few big thin billows over the place, slow, leaving with the wind.
+	const int32 Billows = FMath::RoundToInt32(6.0f + 3.0f * Size);
+	for (int32 I = 0; I < Billows; ++I)
+	{
+		const FVector Off(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), 0.0f);
+		FSprite& Cloud = Add(EKind::Smoke);
+		Cloud.Age = -Random.FRandRange(0.1f, 0.7f);
+		Cloud.Position = Ground + Off * (Size * 90.0f) + FVector(0.0, 0.0, Random.FRandRange(20.0f, 60.0f) * Root);
+		Cloud.Velocity = Off * 60.0f + FVector(0.0, 0.0, Random.FRandRange(50.0f, 150.0f) * Root);
+		Cloud.Drag = 0.9f;
+		Cloud.Gravity = 2.0f;
+		Cloud.Wind = 1.0f;
+		Cloud.StartCm = 90.0f * Root;
+		Cloud.EndCm = Random.FRandRange(380.0f, 560.0f) * Root;
+		Cloud.Life = Random.FRandRange(6.0f, 10.0f);
+		Cloud.FadeIn = 0.35f;
+		Cloud.Opacity = Random.FRandRange(0.16f, 0.30f) * Look.Haze;
+		Cloud.FrameFrom = Random.FRandRange(6.0f, 20.0f);
+		Cloud.FrameTo = 63.0f;
+		Cloud.Roll = Random.FRandRange(0.0f, 360.0f);
+		Cloud.Spin = Random.FRandRange(-6.0f, 6.0f);
+		Cloud.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Cloud.Tint = Look.Dust * Random.FRandRange(0.95f, 1.2f);
+		Cloud.Glow = Heat * 0.35f;
+	}
+	if (Heat > 0.3f)
+	{
+		SpawnFx(EFx::SparkShower, Ground + FVector(0.0, 0.0, 40.0), 180.0f * Root, 0.7f, FLinearColor::White, 1.2f);
+	}
+}
+
+void UBlastFxSubsystem::MechMoveFx(const colony::Event& Event)
+{
+	USimSubsystem* Source = Bridge.Get();
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector At = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
+	FVector Body = At;
+	Source->GetBlendedLocation(Event.thing, Body);
+	const FVector Way = (At - Body).GetSafeNormal2D();
+	const float Reach = FMath::Clamp(Event.amount, 0.5f, 8.0f);
+	switch (static_cast<colony::MechMoveKind>(Event.count))
+	{
+		case colony::MechMoveKind::Area:
+		{
+			if (Event.message == "Fire_Burst")
+			{
+				// Its vents all open at once: a low ring of fire out to its reach.
+				SpawnBlast(Body + FVector(0.0, 0.0, 60.0), Body, Reach * 0.6f, true);
+			}
+			else if (Event.message == "Arc_Zap")
+			{
+				SpawnFx(EFx::ElectricArc, Body + FVector(0.0, 0.0, 120.0), Reach * 160.0f, 0.45f, FLinearColor(0.6f, 0.85f, 1.0f), 2.5f);
+				SpawnFx(EFx::SparkShower, At + FVector(0.0, 0.0, 60.0), 200.0f, 0.6f);
+			}
+			else
+			{
+				AddSlamImpact(At, Way, 0.7f + 0.35f * Reach, EImpactDust::Soil);
+			}
+			break;
+		}
+		case colony::MechMoveKind::Ram:
+		case colony::MechMoveKind::Leap:
+		case colony::MechMoveKind::Away:
+		{
+			AddSlamImpact(At, Way, 1.0f, EImpactDust::Soil);
+			break;
+		}
+		case colony::MechMoveKind::Parry:
+		{
+			SpawnFx(EFx::SparkShower, At + FVector(0.0, 0.0, 130.0), 110.0f, 0.4f, FLinearColor::White, 1.6f);
+			break;
+		}
+		case colony::MechMoveKind::Shell:
+		{
+			// The shot itself is drawn as it flies; this is the flash and the dust it kicks up under the machine.
+			SpawnFx(EFx::PlasmaImpact, Body + (Way * 190.0) + FVector(0.0, 0.0, 185.0), 420.0f, 0.5f, FLinearColor(1.0f, 0.55f, 0.2f), 4.0f);
+			SpawnLanding(Body, 1.6f, -Way, EImpactDust::Soil, 0.6f);
+			break;
+		}
+		case colony::MechMoveKind::Brood:
+		{
+			for (int32 I = 0; I < 5; ++I)  // the hatch lets its warm air out
+			{
+				AddEntrySmoke(At + FVector(Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(-40.0f, 40.0f), 90.0), FVector(Random.FRandRange(-60.0f, 60.0f), Random.FRandRange(-60.0f, 60.0f), 40.0),
+					50.0f, 260.0f, 2.4f, 0.45f, FLinearColor(0.5f, 0.46f, 0.42f), 0.6f);
+			}
+			break;
+		}
+		case colony::MechMoveKind::Raise:
+		{
+			SpawnFx(EFx::MagneticField, At + FVector(0.0, 0.0, 80.0), 340.0f, 0.9f, FLinearColor(1.0f, 0.25f, 0.2f), 1.8f);
+			SpawnFx(EFx::ElectricArc, At + FVector(0.0, 0.0, 70.0), 220.0f, 0.7f, FLinearColor(1.0f, 0.35f, 0.3f), 2.2f);
+			break;
+		}
+		default: break;  // a kick, a throw or a step aside shows in the body itself
+	}
 }
 
 // ---------------------------------------------------------------------------

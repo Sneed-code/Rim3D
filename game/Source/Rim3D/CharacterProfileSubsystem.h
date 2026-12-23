@@ -127,7 +127,7 @@ private:
 	void DrawSkills(const FCpCanvas& C, const colony::Sim& Sim, const colony::ThingView& View);
 	void DrawTalents(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents);
 	// One tree's panel on the Talents page (`TreeName` as in the Talents defs' `tree`).
-	void DrawTalentTree(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, const std::string& TreeName,
+	void DrawTalentTree(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents, int32 TreeIndex, const std::string& TreeName,
 		const FString& Label, const FString& Description, float Left, float PanelWide);
 	/** The live picture in a rectangle of the 1920 x 1080 page; dragging it turns the character. */
 	void DrawPortrait(const FCpCanvas& C, float X, float Y, float W, float H);

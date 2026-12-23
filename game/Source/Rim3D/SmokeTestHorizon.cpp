@@ -104,14 +104,18 @@ void USmokeTestSubsystem::BuildHorizonPhases()
 		const FHorizonStats& S = H->GetStats();
 		Numbers(TEXT("setup"));
 		PhaseNumbers.Add(TEXT("firstBuildMs"), S.FirstBuildMs);
+		PhaseNumbers.Add(TEXT("busyFactor"), PhaseBusyFactor(1000.0f / 30.0f));
 		PhaseNumbers.Add(TEXT("setupMs"), S.SetupMs);
 		if (S.Tiles < 50 || S.FinestLevel != 0 || S.CoarsestLevel < 9)
 		{
 			Fail(FString::Printf(TEXT("horizon_setup: wanted 50+ tiles from 1 m to the horizon, got %d tiles, levels %d-%d"), S.Tiles, S.FinestLevel, S.CoarsestLevel));
 		}
-		if (S.FirstBuildMs > 8000.0)
+		// Switch horizonBuildTiming (12-19): the 8 s grows by how busy the PC was in this phase (its mean frame, the build's
+		// own frame left out, over 33 ms); on an idle PC it stays 8 s. Off: a flat 8 s.
+		const double BuildAllowed = SmokeSwitch(TEXT("horizonBuildTiming")) ? 8000.0 * PhaseBusyFactor(1000.0f / 30.0f) : 8000.0;
+		if (S.FirstBuildMs > BuildAllowed)
 		{
-			Fail(FString::Printf(TEXT("horizon_setup: the first build took %.0f ms (wanted under 8 s)"), S.FirstBuildMs));
+			Fail(FString::Printf(TEXT("horizon_setup: the first build took %.0f ms (wanted under %.0f)"), S.FirstBuildMs, BuildAllowed));
 		}
 		// The land just outside meets the map's own ground.
 		const colony::Map& Map = Bridge()->GetSim()->map();

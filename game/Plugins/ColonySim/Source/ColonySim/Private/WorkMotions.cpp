@@ -38,6 +38,24 @@ bool motionIs(int wanted, bool is) {
     return wanted < 0 || (wanted == 1) == is;
 }
 
+std::vector<pairfit::Touch> motionTouches(const Def& def) {
+    std::vector<pairfit::Touch> out;
+    for (size_t i = 0; i < def.count("touches"); ++i) {
+        const std::string at = "touches." + std::to_string(i) + ".";
+        pairfit::Touch t;
+        t.by = def.text((at + "by").c_str()) == "partner" ? 1 : 0;
+        t.hand = def.text((at + "hand").c_str()) == "right" ? 1 : 0;
+        t.on = pairfit::spotFrom(def.text((at + "on").c_str()));
+        t.side = def.text((at + "side").c_str()) == "right" ? 1 : 0;
+        t.from = static_cast<float>(def.number((at + "from").c_str(), 0.0));
+        t.to = static_cast<float>(def.number((at + "to").c_str(), 0.0));
+        if (t.on != pairfit::Spot::None && t.to > t.from) {
+            out.push_back(t);
+        }
+    }
+    return out;
+}
+
 JobType motionJob(const std::string& name) {
     for (int i = 0; i <= static_cast<int>(JobType::UnloadBag); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
@@ -96,6 +114,8 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.apart = static_cast<float>(def.number("apart", 0.0));
         m.leadTurn = static_cast<float>(def.number("leadTurn", 0.0));
         m.partnerTurn = static_cast<float>(def.number("partnerTurn", 0.0));
+        m.closer = static_cast<float>(def.number("closer", 0.0));
+        m.touches = motionTouches(def);
         for (size_t i = 0; i < def.count("jobs"); ++i) {
             const JobType job = motionJob(def.textAt("jobs", i));
             if (job != JobType::None) {
@@ -216,12 +236,13 @@ const WorkMotion* MotionBook::pair(DefId talk) const {
     return nullptr;
 }
 
-PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale, float maxStep) {
+PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale, float maxStep,
+                    float more) {
     PairPlace out;
     const float dx = partnerX - leadX;
     const float dy = partnerY - leadY;
     const float d = std::sqrt(dx * dx + dy * dy);
-    const float apart = motion.apart * scale;
+    const float apart = (motion.apart - motion.closer) * scale + more;
     if (d < 0.05f || std::fabs(d - apart) * 0.5f > maxStep) {
         return out;
     }

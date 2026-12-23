@@ -348,6 +348,10 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
             const Vec2 p = e.frame().at(s, y);
             return !packer.streets().covers(p.x, p.y, tag);
         };
+        const auto clear = [&](double s, double y) {  // nothing stands in front of a gate
+            const Vec2 p = e.frame().at(s, y);
+            return open(s, y) && !packer.gates().covers(p.x, p.y, -1);
+        };
         for (const double side : {1.0, -1.0}) {
             const double turn = side > 0 ? 0.0 : 180.0;  // local -Y of a piece faces the road
             for (double s = 0.5; s < len; s += 1.0) {
@@ -356,14 +360,14 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                 }
             }
             for (double s = 6.0 + 6.0 * rng.unit(); s < len - 3.0; s += 22.0) {
-                if (near(s, rules.detailRadius * 1.5) && open(s, side * (kerb + 0.6))) {
+                if (near(s, rules.detailRadius * 1.5) && clear(s, side * (kerb + 0.6))) {
                     e.piece("DX_StreetLamp", s, side * (kerb + 0.45), 0.12, rng, turn);
                     e.light("lamp", s, side * (kerb - 1.3), 6.3, 2900, 260);
                 }
             }
             double previous = -100.0;
             for (double s = 3.0; s < len - 3.0; s += 27.0) {
-                if (!near(s, rules.detailRadius) || !open(s, side * (kerb + 0.6))) {
+                if (!near(s, rules.detailRadius) || !clear(s, side * (kerb + 0.6))) {
                     continue;
                 }
                 e.piece("DX_UtilityPole", s, side * (kerb + 0.3), 0.12, rng, turn);
@@ -380,7 +384,7 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                 previous = s;
             }
             for (double s = 1.5; s < len - 1.0; s += 1.4 + 2.6 * rng.unit()) {
-                if (!near(s, rules.detailRadius) || !open(s, side * (kerb + 1.0))) {
+                if (!near(s, rules.detailRadius) || !clear(s, side * (kerb + 1.0))) {
                     continue;
                 }
                 const double inner = side * (kerb + 1.95 + 0.25 * rng.unit());
@@ -407,7 +411,7 @@ void dressStreet(const Street& street, const Input& in, const Rules& rules, cons
                 }
             }
             for (double s = 8.0 + 9.0 * rng.unit(); s < len - 6.0; s += 11.0 + 26.0 * rng.unit()) {
-                if (street.width >= 11.5 && near(s, rules.detailRadius) && open(s, side * (kerb - 1.0))) {
+                if (street.width >= 11.5 && near(s, rules.detailRadius) && clear(s, side * (kerb - 1.0))) {
                     e.piece("covered_car", s, side * (kerb - 1.15), 0.02, rng, 90.0 + 180.0 * pick(rng, 2)).style = static_cast<float>(pick(rng, 5));
                 }
             }

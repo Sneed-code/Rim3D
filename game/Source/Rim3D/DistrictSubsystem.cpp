@@ -1,5 +1,6 @@
 #include "DistrictSubsystem.h"
 
+#include "DistrictShared.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 
@@ -14,6 +15,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -337,11 +340,33 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 	return true;
 }
 
+void UDistrictSubsystem::TurnLampsWithSun()
+{
+	// The city lights up while the sun goes down: from 6 degrees over the horizon to 4 under it. By day nothing glows.
+	const USkySubsystem* const Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+	Night = Sky ? 1.0f - FMath::SmoothStep(-4.0f, 6.0f, Sky->GetState().SunElevation) : 1.0f;
+	if (!NightCollection)
+	{
+		NightCollection = LoadObject<UMaterialParameterCollection>(nullptr, DistrictShared::NightPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+	if (NightCollection)
+	{
+		if (UMaterialParameterCollectionInstance* const Instance = GetWorld()->GetParameterCollectionInstance(NightCollection))
+		{
+			Instance->SetScalarParameterValue(DistrictShared::NightParam, Night);
+		}
+	}
+}
+
 void UDistrictSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	FollowMap();
 	SinceLamps += DeltaTime;
+	if (SinceLamps >= 0.5f && Stage)
+	{
+		TurnLampsWithSun();
+	}
 	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
 	if (SinceLamps < 0.5f || Lights.IsEmpty() || !Player || !Player->PlayerCameraManager)
 	{
@@ -355,7 +380,7 @@ void UDistrictSubsystem::Tick(float DeltaTime)
 	{
 		Lights[I]->SetWorldLocation(Lamps[I].At);
 		Lights[I]->SetTemperature(Lamps[I].Kelvin);
-		Lights[I]->SetIntensity(Lamps[I].Lumens);
+		Lights[I]->SetIntensity(Lamps[I].Lumens * Night);
 	}
 	Stats.LitLamps = Lights.Num();
 }

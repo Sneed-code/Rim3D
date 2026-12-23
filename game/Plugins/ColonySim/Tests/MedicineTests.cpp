@@ -613,6 +613,33 @@ TEST_CASE("Medicine: a doctor whose hands barely work tends slowly, but not for 
     CHECK(job.progress - before >= 6.9f);  // a tenth of full speed, less for the dark
 }
 
+TEST_CASE("Medicine: a patient on bed rest and somebody who is down get their rest too") {
+    // They only grew more tired: a prisoner healing in bed was at no rest at all for a day (soak, 256 seed 51 day 10).
+    Sim sim = medSim();
+    MED_REQUIRE(sim.things().spawn("Bedroll", CellPos{20, 20, 0}) != kNoEntity);
+    const Entity patient = medPatient(sim, CellPos{20, 20, 0});
+    const Entity down = medPatient(sim, CellPos{30, 30, 0});
+    sim.step();
+    entt::registry& reg = sim.things().registry();
+    MedLog log;
+    medHit(sim, patient, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(patient, 0.5f);
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return reg.get<Worker>(patient).job.type == JobType::BedRest && reg.get<Worker>(patient).job.step >= 1; }));
+    medDownBleeding(sim, down);
+    sim.health().tendAll(down, 1.0f);
+    sim.stepMany(5);
+    MED_REQUIRE(sim.health().incapacitated(down));
+    for (const Entity pawn : {patient, down}) {
+        Needs& needs = reg.get_or_emplace<Needs>(pawn);
+        needs.food = 1.0f;
+        needs.rest = 0.3f;
+    }
+    sim.stepMany(600);
+    CHECK(sim.health().incapacitated(down));
+    CHECK(reg.get<Needs>(patient).rest > 0.3f);
+    CHECK(reg.get<Needs>(down).rest > 0.3f);
+}
+
 TEST_CASE("Medicine: a patient walking over a bed doesn't lie down on top of whoever is in it, and a shared booking goes back to who is left") {
     Sim sim = medSim();
     MED_REQUIRE(sim.things().spawn("Bedroll", CellPos{20, 20, 0}) != kNoEntity);

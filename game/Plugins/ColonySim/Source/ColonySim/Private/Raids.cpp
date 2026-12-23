@@ -1,5 +1,6 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
@@ -14,6 +15,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Landing.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
@@ -452,6 +454,158 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, s
     return startRaid(faction, points, edge, RaidStrategy::Assault, -1.0f, error);
 }
 
+bool RaidSystem::readPawnKind(const std::string& name, PawnKind& out, std::string& error) const {
+    const Def* kindDef = defs_.find("PawnKinds", name);
+    if (kindDef == nullptr) {
+        error = "there is no PawnKinds def '" + name + "'";
+        return false;
+    }
+    out = PawnKind{};
+    out.defName = kindDef->defName();
+    out.race = kindDef->text("race", "Human");
+    out.combatPower = static_cast<float>(kindDef->number("combatPower", 0.0));
+    for (size_t w = 0; w < kindDef->count("weapons"); ++w) {
+        out.weapons.push_back(kindDef->textAt("weapons", w));
+    }
+    for (size_t a = 0; a < kindDef->count("apparel"); ++a) {
+        const std::string ab = "apparel." + std::to_string(a);
+        out.apparel.push_back(PawnKind::Wear{kindDef->text((ab + ".thing").c_str()), static_cast<float>(kindDef->number((ab + ".chance").c_str(), 1.0)),
+                                             kindDef->text((ab + ".stuff").c_str())});
+    }
+    if (out.combatPower <= 0.0f || !defs_.idOf("Things", out.race).valid()) {
+        error = "pawn kind '" + out.defName + "' has no combat power or an unknown race";
+        return false;
+    }
+    return true;
+}
+
+std::vector<CellPos> RaidSystem::cellsFrom(CellPos from, size_t count) const {
+    std::vector<CellPos> cells;
+    std::vector<CellPos> open{from};
+    std::set<int> seen{map_.index(from)};
+    for (size_t head = 0; head < open.size() && cells.size() < count && open.size() < 20000; ++head) {
+        const CellPos c = open[head];
+        if ((c.x + c.y) % 2 == 0 && map_.obstacleDm(c) == 0 && !map_.isDoor(c)) {
+            cells.push_back(c);
+        }
+        const CellPos around[4] = {{c.x + 1, c.y, 0}, {c.x - 1, c.y, 0}, {c.x, c.y + 1, 0}, {c.x, c.y - 1, 0}};
+        for (const CellPos& n : around) {
+            if (map_.walkable(n) && seen.insert(map_.index(n)).second) {
+                open.push_back(n);
+            }
+        }
+    }
+    return cells;
+}
+
+int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry) {
+    const ShuttleCraft* craft = landing_ != nullptr ? landing_->factionCraft(squad.faction, "raid") : nullptr;
+    if (craft == nullptr) {
+        return 0;
+    }
+    int sent = 0;
+    const LandingRules& rules = landing_->rules();
+    for (int n = 0; n < rules.raidMaxLanders && !kinds.empty(); ++n) {
+        ShuttleOrder order;
+        order.craft = craft->def;
+        order.faction = squad.faction;
+        order.squad = squad.id;
+        order.nearX = raidCentre(squad.target.x);
+        order.nearY = raidCentre(squad.target.y);
+        order.useZone = false;
+        order.minM = rules.raidMinM;
+        order.maxM = rules.raidMaxM;
+        order.mustReach = true;
+        order.reach = squad.target;
+        order.stayS = rules.raidStayS;
+        const size_t load = std::min(kinds.size(), static_cast<size_t>(craft->seats));
+        for (size_t i = 0; i < load; ++i) {
+            order.passengers.push_back(ShuttlePassenger{kinds[i], 0});
+        }
+        uint32_t id = 0;
+        std::string why;
+        if (!landing_->land(order, id, why)) {
+            break;
+        }
+        if (sent == 0) {
+            entry = landing_->door(*landing_->find(id));
+        }
+        kinds.erase(kinds.begin(), kinds.begin() + static_cast<std::ptrdiff_t>(load));
+        sent += static_cast<int>(load);
+    }
+    return sent;
+}
+
+void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) {
+    entt::registry& reg = things_.registry();
+    const Entity pawn = makeRaider(kind.race, cell, squad, kind.defName, squad.strategy == RaidStrategy::Kidnappers);
+    if (pawn == kNoEntity) {
+        return;
+    }
+    if (!kind.weapons.empty()) {
+        giveGear(pawn, cell, kind.weapons[rng_.below(static_cast<uint32_t>(kind.weapons.size()))], std::string());
+    }
+    for (const PawnKind::Wear& wear : kind.apparel) {
+        if (rng_.unit() < wear.chance) {
+            giveGear(pawn, cell, wear.thing, wear.stuff);
+        }
+    }
+    if (coldDresser_) {
+        coldDresser_(pawn);
+    }
+    giveDefaultShield(pawn, cell, squad.faction);
+    const bool siege = squad.strategy == RaidStrategy::Siege;
+    Fighter& f = fighters_.enlist(pawn, "raiding");
+    f.advances = !siege;
+    f.mode = siege ? FightMode::Seize : f.mode;  // it walks to its camp first
+    f.squad = squad.id;
+    f.hasGoal = true;
+    f.goal = siege ? squad.siege.camp : squad.target;
+    squad.members.push_back(pawn);
+    if (squad.strategy == RaidStrategy::DropPods && events_ != nullptr) {
+        Event landed;
+        landed.type = EventType::DropPodLanded;
+        landed.thing = pawn;
+        landed.def = reg.get<Thing>(pawn).def;
+        landed.cell = cell;
+        landed.squad = squad.id;
+        events_->push_back(std::move(landed));
+    }
+}
+
+void RaidSystem::disembark(const Shuttle& lander) {
+    for (Squad& squad : state_.squads) {
+        if (squad.id != lander.squad) {
+            continue;
+        }
+        const int load = static_cast<int>(lander.passengers.size());
+        squad.aboard = std::max(0, squad.aboard - load);
+        if (squad.state == SquadState::Rout || squad.standDown || peace_) {
+            squad.started = std::max(static_cast<int>(squad.members.size()), squad.started - load);
+            return;  // it is over already: they stay in their seats and go home
+        }
+        const std::vector<CellPos> cells = cellsFrom(landing_->inside(lander), lander.passengers.size());
+        for (size_t i = 0; i < lander.passengers.size() && i < cells.size(); ++i) {
+            PawnKind kind;
+            std::string ignored;
+            if (readPawnKind(lander.passengers[i].kind, kind, ignored)) {
+                enlistRaider(squad, kind, cells[i]);
+            }
+        }
+        std::sort(squad.members.begin(), squad.members.end());
+        squad.nextThink = now();
+        return;
+    }
+}
+
+void RaidSystem::landerLost(const Shuttle& lander) {
+    for (Squad& squad : state_.squads) {
+        if (squad.id == lander.squad) {
+            squad.aboard = std::max(0, squad.aboard - static_cast<int>(lander.passengers.size()));
+        }
+    }
+}
+
 bool RaidSystem::startRaid(const std::string& faction, float points, int edge, RaidStrategy strategy, float hour,
                            std::string& error) {
     const Def* factionDef = defs_.find("Factions", faction);
@@ -463,8 +617,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         error = "nobody turns hostile (Developer options), so no raid";
         return false;
     }
-    if (edge < -1 || edge > 3) {
-        error = "the edge must be -1 (any) or 0 to 3";
+    const ShuttleCraft* lander = landing_ != nullptr && landing_->available() ? landing_->factionCraft(faction, "raid") : nullptr;
+    if (edge < (lander != nullptr ? kRaidByLander : -1) || edge > 3) {
+        error = edge == kRaidByLander ? "the " + factionDef->label() + " have no landers" : "the edge must be -1 (any) or 0 to 3";
         return false;
     }
     if (!(points >= 0.0f) || points > 1e6f) {
@@ -490,26 +645,8 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     std::vector<float> weights;
     for (size_t i = 0; i < factionDef->count("pawnKinds"); ++i) {
         const std::string base = "pawnKinds." + std::to_string(i);
-        const Def* kindDef = defs_.find("PawnKinds", factionDef->text((base + ".kind").c_str()));
-        if (kindDef == nullptr) {
-            error = "faction '" + faction + "' names a PawnKinds def that doesn't exist";
-            return false;
-        }
         PawnKind k;
-        k.defName = kindDef->defName();
-        k.race = kindDef->text("race", "Human");
-        k.combatPower = static_cast<float>(kindDef->number("combatPower", 0.0));
-        for (size_t w = 0; w < kindDef->count("weapons"); ++w) {
-            k.weapons.push_back(kindDef->textAt("weapons", w));
-        }
-        for (size_t a = 0; a < kindDef->count("apparel"); ++a) {
-            const std::string ab = "apparel." + std::to_string(a);
-            k.apparel.push_back(PawnKind::Wear{kindDef->text((ab + ".thing").c_str()),
-                                               static_cast<float>(kindDef->number((ab + ".chance").c_str(), 1.0)),
-                                               kindDef->text((ab + ".stuff").c_str())});
-        }
-        if (k.combatPower <= 0.0f || !defs_.idOf("Things", k.race).valid()) {
-            error = "pawn kind '" + k.defName + "' has no combat power or an unknown race";
+        if (!readPawnKind(factionDef->text((base + ".kind").c_str()), k, error)) {
             return false;
         }
         kinds.push_back(std::move(k));
@@ -543,7 +680,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     if (allied) {
         for (const auto [pawn, faction2, pos] : reg.view<const Faction, const Position>().each()) {
             if (!fighters_.alliedWithPlayer(faction2.id) && faction2.id != kWildFaction && !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) &&
-                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn)) {
+                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn) && !clusterAsleep(reg, pawn)) {
                 consider(pos);
             }
         }
@@ -567,12 +704,15 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         entry = target;
         found = true;
     } else {
-        found = pickEntry(edge, target, true, entry);
+        found = pickEntry(std::max(edge, -1), target, true, entry);
         if (!found && (strategy == RaidStrategy::Sappers || strategy == RaidStrategy::Siege)) {
             found = pickEntry(edge, target, false, entry);
         }
     }
-    if (!found) {
+    // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
+    const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault &&
+                          (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
+    if (!found && !byLander) {
         error = "no way in from that edge to the colony";
         return false;
     }
@@ -635,6 +775,45 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         chosen.push_back(cheapest);
     }
 
+    Squad squad;
+    squad.id = state_.nextSquad;
+    squad.faction = faction;
+    squad.side = factionId(faction);
+    squad.points = points;
+    squad.strategy = strategy;
+    squad.arrivedAt = now();
+    const float hourSeconds = static_cast<float>(kSecondsPerHour);
+    squad.giveUpAt = now() + static_cast<int64_t>((rules_.giveUpHoursMin + rng_.unit() * (rules_.giveUpHoursMax - rules_.giveUpHoursMin)) * hourSeconds);
+    squad.entry = entry;
+    squad.hasTarget = true;
+    squad.target = target;
+    squad.nextThink = now() + rules_.squadThinkEvery;
+    if (strategy == RaidStrategy::Siege) {
+        // It doesn't give up while it sits in its camp: the give-up clock starts when it assaults.
+        siege.endsAt = now() + static_cast<int64_t>(rules_.siegeDays * static_cast<float>(kSecondsPerDay));
+        squad.giveUpAt = siege.endsAt + static_cast<int64_t>(rules_.giveUpHoursMax * hourSeconds);
+        squad.siege = std::move(siege);
+    }
+    if (byLander) {
+        std::vector<std::string> aboard;
+        for (const size_t which : chosen) {
+            aboard.push_back(kinds[which].defName);
+        }
+        squad.aboard = sendLanders(squad, aboard, squad.entry);
+        if (squad.aboard == 0 && edge == kRaidByLander) {
+            error = "nowhere clear for their landers";
+            return false;
+        }
+        chosen.erase(chosen.begin(), chosen.begin() + squad.aboard);
+        if (!found) {
+            chosen.clear();  // no way in on foot for the rest
+        }
+        if (squad.aboard == 0 && chosen.empty()) {
+            error = "no way in to the colony";
+            return false;
+        }
+    }
+
     // Cells for them: round the target for drop pods, else around the entry, a metre apart (every other cell).
     std::vector<CellPos> cells;
     if (strategy == RaidStrategy::DropPods) {
@@ -660,86 +839,28 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
             entry = cells.front();
         }
     } else {
-        std::vector<CellPos> open{entry};
-        std::set<int> seen{map_.index(entry)};
-        for (size_t head = 0; head < open.size() && cells.size() < chosen.size() && open.size() < 20000; ++head) {
-            const CellPos c = open[head];
-            if ((c.x + c.y) % 2 == 0 && map_.obstacleDm(c) == 0 && !map_.isDoor(c)) {
-                cells.push_back(c);
-            }
-            const CellPos around[4] = {{c.x + 1, c.y, 0}, {c.x - 1, c.y, 0}, {c.x, c.y + 1, 0}, {c.x, c.y - 1, 0}};
-            for (const CellPos& n : around) {
-                if (map_.walkable(n) && seen.insert(map_.index(n)).second) {
-                    open.push_back(n);
-                }
-            }
-        }
+        cells = cellsFrom(entry, chosen.size());
+    }
+    if (squad.aboard > 0 && cells.size() < chosen.size()) {
+        chosen.resize(cells.size());  // the rest are on their way down: whoever has no room on foot stays home
     }
     if (cells.size() < chosen.size()) {
         error = strategy == RaidStrategy::DropPods ? "no room for the drop pods near the colony" : "no room at the edge for the raid";
         return false;
     }
 
-    Squad squad;
-    squad.id = state_.nextSquad++;
-    squad.faction = faction;
-    squad.side = factionId(faction);
-    squad.points = points;
-    squad.strategy = strategy;
-    squad.arrivedAt = now();
-    const float hourSeconds = static_cast<float>(kSecondsPerHour);
-    squad.giveUpAt = now() + static_cast<int64_t>((rules_.giveUpHoursMin + rng_.unit() * (rules_.giveUpHoursMax - rules_.giveUpHoursMin)) * hourSeconds);
-    squad.entry = entry;
-    squad.hasTarget = true;
-    squad.target = target;
-    squad.nextThink = now() + rules_.squadThinkEvery;
-    if (strategy == RaidStrategy::Siege) {
-        // It doesn't give up while it sits in its camp: the give-up clock starts when it assaults.
-        siege.endsAt = now() + static_cast<int64_t>(rules_.siegeDays * static_cast<float>(kSecondsPerDay));
-        squad.giveUpAt = siege.endsAt + static_cast<int64_t>(rules_.giveUpHoursMax * hourSeconds);
-        squad.siege = std::move(siege);
+    ++state_.nextSquad;
+    if (strategy == RaidStrategy::DropPods) {
+        squad.entry = entry;
     }
     for (size_t i = 0; i < chosen.size(); ++i) {
-        const PawnKind& kind = kinds[chosen[i]];
-        const CellPos cell = cells[i];
-        const Entity pawn = makeRaider(kind.race, cell, squad, kind.defName, strategy == RaidStrategy::Kidnappers);
-        if (pawn == kNoEntity) {
-            continue;
-        }
-        if (!kind.weapons.empty()) {
-            giveGear(pawn, cell, kind.weapons[rng_.below(static_cast<uint32_t>(kind.weapons.size()))], std::string());
-        }
-        for (const PawnKind::Wear& wear : kind.apparel) {
-            if (rng_.unit() < wear.chance) {
-                giveGear(pawn, cell, wear.thing, wear.stuff);
-            }
-        }
-        if (coldDresser_) {
-            coldDresser_(pawn);
-        }
-        giveDefaultShield(pawn, cell, faction);
-        Fighter& f = fighters_.enlist(pawn, "raiding");
-        f.advances = strategy != RaidStrategy::Siege;
-        f.mode = strategy == RaidStrategy::Siege ? FightMode::Seize : f.mode;  // it walks to its camp first
-        f.squad = squad.id;
-        f.hasGoal = true;
-        f.goal = strategy == RaidStrategy::Siege ? squad.siege.camp : target;
-        squad.members.push_back(pawn);
-        if (strategy == RaidStrategy::DropPods && events_ != nullptr) {
-            Event landed;
-            landed.type = EventType::DropPodLanded;
-            landed.thing = pawn;
-            landed.def = reg.get<Thing>(pawn).def;
-            landed.cell = cell;
-            landed.squad = squad.id;
-            events_->push_back(std::move(landed));
-        }
+        enlistRaider(squad, kinds[chosen[i]], cells[i]);
     }
     std::sort(squad.members.begin(), squad.members.end());
     if (mounts_ && strategy == RaidStrategy::Assault) {
         mounts_(squad.members, faction, points, squad.id);  // some come on horses or wheels (riding.md)
     }
-    squad.started = static_cast<int>(squad.members.size());
+    squad.started = static_cast<int>(squad.members.size()) + squad.aboard;
     if (squad.started == 0) {
         error = "the raiders couldn't be made";
         return false;
@@ -918,7 +1039,7 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     const entt::registry& reg = things_.registry();
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
         if (!fighters_.alliedWithPlayer(faction.id) && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
-            !health_.incapacitated(pawn)) {
+            !health_.incapacitated(pawn) && !clusterAsleep(reg, pawn)) {
             state_.suppressed = true;
             break;
         }
@@ -1020,6 +1141,9 @@ void RaidSystem::step() {
     // A squad with nobody left standing on the map is over (its downed stay where they fell).
     state_.squads.erase(std::remove_if(state_.squads.begin(), state_.squads.end(),
                                        [&](const Squad& s) {
+                                           if (s.aboard > 0) {
+                                               return false;  // the rest are still on their way down
+                                           }
                                            for (const Entity m : s.members) {
                                                if (things_.spawned(m) && !health_.incapacitated(m)) {
                                                    return false;
@@ -1141,11 +1265,12 @@ void RaidSystem::thinkSquad(Squad& squad) {
     SquadState next = squad.state;
     // The wounded count as part lost (ours): a squad whose able members are so hurt that they add up to less than half of what
     // came runs too, or two sides that are all hurt and none down would trade shots until the give-up time.
-    const float lost = std::max(static_cast<float>(squad.started - able), static_cast<float>(squad.started) - fit);
+    const int here = squad.started - squad.aboard;  // those in landers are neither lost nor here yet
+    const float lost = std::max(static_cast<float>(here - able), static_cast<float>(here) - fit);
     if (peace_) {
         next = SquadState::Rout;  // nobody is hostile any more: they walk off the map
         squad.gaveUp = true;
-    } else if (lost >= rules_.fleeLostFraction * static_cast<float>(squad.started) && lost > 0.0f) {
+    } else if (lost >= rules_.fleeLostFraction * static_cast<float>(here) && lost > 0.0f) {
         next = SquadState::Rout;
     } else if (now() >= squad.giveUpAt) {
         next = SquadState::Rout;
@@ -1704,7 +1829,7 @@ void RaidSystem::thinkBreach(Squad& squad) {
         e.type = EventType::SappersBreaking;
         e.cell = wall;
         e.squad = squad.id;
-        e.count = static_cast<int>(squad.members.size());
+        e.count = static_cast<int>(squad.members.size()) + squad.aboard;
         events_->push_back(std::move(e));
     }
 }
@@ -2074,7 +2199,7 @@ void RaidSystem::squadEvent(const Squad& squad, EventType type, std::string mess
     e.type = type;
     e.squad = squad.id;
     e.cell = squad.entry;
-    e.count = static_cast<int>(squad.members.size());
+    e.count = static_cast<int>(squad.members.size()) + squad.aboard;
     e.amount = squad.points;
     e.message = std::move(message);
     events_->push_back(std::move(e));
@@ -2187,7 +2312,7 @@ void RaidSystem::thinkAlarm() {
         // animals, until one goes mad.
         const Animal* wild = reg.try_get<Animal>(pawn);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
-            reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn)) {
+            reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn) || clusterAsleep(reg, pawn)) {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);
@@ -2270,7 +2395,9 @@ void RaidSystem::thinkAlarm() {
     // while the sick lay untended (soak, 384 seed 7 day 1). Guards who follow somebody home are near the people there. The
     // same goes for angry animals: one colonist at a brood 180 m off kept a colony of eight at its posts, and its two
     // prisoners starved (384 seed 5 day 9).
-    const std::vector<Entity>& danger = spotted.empty() ? hostiles : spotted;
+    // Seen or not: with a raid on the map and only a mad animal in sight this second, the colony was called up and let go
+    // again with every glimpse, 170 times in an hour (soak, 512 seed 54 day 6).
+    const std::vector<Entity>& danger = hostiles;
     const bool strayOnly = !state_.manual && !danger.empty() &&
                             std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
     const auto farFrom = [&](Entity pawn) {
@@ -2337,7 +2464,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
-            p.level != at->level || health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
+            p.level != at->level || health_.incapacitated(other) || clusterAsleep(reg, other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }
         if (const Fighter* theirs = reg.try_get<Fighter>(other); theirs != nullptr && theirs->mode == FightMode::Flee) {
@@ -2591,7 +2718,7 @@ std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
-            health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
+            health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other) || clusterAsleep(reg, other)) {
             continue;
         }
         danger.emplace_back(p.x, p.y);
@@ -2779,6 +2906,7 @@ void RaidSystem::hashState(StateHasher& h) const {
         h.add(s.side);
         h.add(s.points);
         h.add(s.started);
+        h.add(s.aboard);
         h.add(s.arrivedAt);
         h.add(s.giveUpAt);
         h.add(static_cast<int>(s.state));

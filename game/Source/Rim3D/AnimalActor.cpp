@@ -18,11 +18,14 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
@@ -56,11 +59,18 @@ namespace
 	constexpr float MachineHurtFxBelow = 0.45f;         // whole health under which it spits sparks and smoke
 	constexpr float MachineHurtLeakFrom = 0.35f;        // hurt this badly (share of the way down) it leaks too
 	constexpr float MachineHurtFireFrom = 0.65f;        // and this badly it burns (as the Fx_Leak_n / Fx_Fire_n points)
+	constexpr int32 kMechCannonSteps = 225;            // the furnace's cannon winds up for 7.5 s (Mechanoids.json moves)
 	constexpr float MechLoopHearCm = 6000.0f;           // its loops are held this near the ears (cue range 40 m)
 	constexpr float MachineLimpBelow = 0.3f;            // whole health under which its walk stutters
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
 	constexpr float MachineJoltDamping = 11.0f;
+	/** A grab (docs/design/thrown-bodies.md "The grab"), all ours: */
+	constexpr float GrabClipJumpSeconds = 0.25f;        // its clip this far off the sim's step is set there, not hurried there
+	constexpr float GrabEaseSeconds = 0.45f;            // out of a grab, however it ended, into what it does next
+	constexpr float GrabGapeDeg = 30.0f;                // its jaws part this far to let someone drop
+	constexpr int32 GrabFitFromStep = 20;               // its jaws are at the body from here: they fit themselves to it
+	constexpr float GrabReachCm = 140.0f;               // hinge to bite, a grown T-rex 12 m long
 	// A wreck's ragdoll (StartWreckRagdoll): the unseen slab it falls on (a 1 m engine cube scaled), as wide as this
 	// many times the machine, this thick (m), lifted this far (cm) over the ground so its plates rest on it, not in it.
 	constexpr float WreckFloorWidths = 3.0f;
@@ -484,6 +494,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
 	// Real time, not game time: physics runs while the game is paused, so it settles and freezes then too.
+	if (Now.dead || Now.downed)
+	{
+		HideEased();  // it falls from its clip's own pose
+	}
 	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime, bTeleported))
 	{
 		return;
@@ -651,7 +665,82 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(BurrowClip, ESimAnimalPose::Attack);
 		}
 	}
-	if (!Now.dead && !Now.downed && Before)
+	// Its grab (docs/design/thrown-bodies.md): the sim counts the steps, and the clip keeps to them to the frame, so the
+	// drawn jaws are where the sim holds the body.
+	UAnimSequence* GrabClip = ExtraClip(TEXT("AttackGrab"));
+	if (!Now.dead && !Now.downed && GrabClip)
+	{
+		DrawGrab(Bridge, Now, Now.grabStep > 0, bTeleported ? 1.0f : DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
+	if (!Now.dead && !Now.downed && Now.grabStep > 0)
+	{
+		if (GrabClip)
+		{
+			if (!bGrabbing)
+			{
+				bGrabbing = true;
+				StrikeAtClip = -1.0f;
+				PlayOneShot(GrabClip, ESimAnimalPose::Attack);
+				Single = Body->GetSingleNodeInstance();
+			}
+			if (Single)
+			{
+				const float Want = (static_cast<float>(Now.grabStep - 1) + Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+				const float Off = Want - Single->GetCurrentTime();
+				if (FMath::Abs(Off) > GrabClipJumpSeconds)
+				{
+					Single->SetPosition(Want, false);  // a game loaded with someone in its jaws: straight to where it is in it
+				}
+				Single->SetPlayRate(FMath::Abs(Off) > GrabClipJumpSeconds ? 1.0f : FMath::Clamp(1.0f + Off * 6.0f, 0.0f, 4.0f));
+			}
+			return;
+		}
+	}
+	else if (bGrabbing)
+	{
+		bGrabbing = false;
+		bOneShot = false;  // over, or cut short: back to what it was doing
+	}
+	// A machine let out of a matriarch just now climbs up out of the dust (a new actor of a kind that has no burrow).
+	if (!Now.dead && !Now.downed && !Before && Now.lifeStage < 0 && Now.burrowPhase == 0 && Model.Emerge && !Model.Burrow && !Model.Extra.IsEmpty())
+	{
+		StrikeAtClip = -1.0f;
+		PlayOneShot(Model.Emerge, ESimAnimalPose::Attack);
+	}
+	// A war machine's own move (docs/design/mech-moves.md): its clip from the first frame, whatever it was doing. The sim
+	// times the blow to the clip and carries the body, so nothing here moves it.
+	if (!Now.dead && !Now.downed && !Now.stunned && !Now.mechMove.empty() && (!Before || Before->mechMoveSerial != Now.mechMoveSerial))
+	{
+		const FString MoveRole = UTF8_TO_TCHAR(Now.mechMove.c_str());
+		UAnimSequence* MoveClip = ExtraClip(*MoveRole);
+		const int32 AltAt = Model.AttackAltRoles.IndexOfByPredicate([&MoveRole](const FString& Alt) { return Alt == MoveRole; });
+		if (!MoveClip && Model.AttackAlts.IsValidIndex(AltAt))
+		{
+			MoveClip = Model.AttackAlts[AltAt];
+		}
+		if (!MoveClip && MoveRole == TEXT("Charge"))
+		{
+			MoveClip = Model.Charge;
+		}
+		if (MoveClip)
+		{
+			StrikeAtClip = -1.0f;
+			PlayOneShot(MoveClip, ESimAnimalPose::Attack);
+			++MechMovesPlayed;
+		}
+		MechMoveFollow = MoveRole.EndsWith(TEXT("_Charge")) ? MoveRole.LeftChop(7) + TEXT("_Fire") : FString();
+	}
+	// A long charge done: the clip of the shot itself.
+	else if (!MechMoveFollow.IsEmpty() && !Now.dead && !Now.downed && !bOneShot)
+	{
+		if (!Now.mechMove.empty() && !Now.stunned)
+		{
+			PlayRole(*MechMoveFollow, ESimAnimalPose::Shoot);
+		}
+		MechMoveFollow.Reset();
+	}
+	const bool bOwnMove = !Now.mechMove.empty() && bOneShot;
+	if (!Now.dead && !Now.downed && Before && !bOwnMove)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;
 		const bool bShot = Model.Shoot && Model.Rig.bShootClip && bFired;
@@ -664,6 +753,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		{
 			StrikeAtClip = -1.0f;
 			PlayOneShot(Model.Charge, ESimAnimalPose::Attack);
+			PounceRate = Now.lifeStage >= 0 ? PounceClipRate(Bridge, Now) : 1.0f;
 		}
 		else if (bStrike)
 		{
@@ -671,9 +761,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			UAnimSequence* Clip = PickStrike(Now, StrikeAt);
 			// A blow at a body on the ground (sneed 2026-12-15: "the large one bipedal stomps a pawn as a melee attack if
 			// downed and the quad too"): the machine's stomp, crush or execution clip, timed the same way.
-			for (const TCHAR* Low : {TEXT("Stomp_Downed"), TEXT("Crush_Downed"), TEXT("Execute_Downed")})
+			// An animal tears at one that lies there, downed or knocked off its feet.
+			const colony::ThingView* Prey = Now.lifeStage >= 0 ? Bridge.GetCurrentSnapshot().find(Now.meleeTarget) : nullptr;
+			const bool bLow = Now.meleeLow || (Prey && (Prey->downed || Prey->knockedDown));
+			for (const TCHAR* Low : {TEXT("Stomp_Downed"), TEXT("Crush_Downed"), TEXT("Execute_Downed"), TEXT("Maul_Downed")})
 			{
-				if (!Now.meleeLow)
+				if (!bLow)
 				{
 					break;
 				}
@@ -744,7 +837,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 		else
 		{
-			Single->SetPlayRate(1.0f);
+			// A leap lasts as long as the sim carries it; the rest of the clip, its landing, goes at its own pace.
+			Single->SetPlayRate(Playing && Playing == Model.Charge && Now.pouncing ? PounceRate : 1.0f);
 		}
 		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
 		{
@@ -816,9 +910,9 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Eat, 1.0f);
 	}
-	else if (Now.stunned && ExtraClip(TEXT("Stunned")))
+	else if ((Now.stunned || Now.clusterAsleep) && ExtraClip(TEXT("Stunned")))
 	{
-		SetPose(ESimAnimalPose::Stunned, 1.0f);  // shut down by an EMP or a hack: it sags, twitching
+		SetPose(ESimAnimalPose::Stunned, Now.stunned ? 1.0f : 0.25f);  // shut down by an EMP or a hack: it sags, twitching; asleep in a cluster, barely moving
 	}
 	else if (!Working.IsNone())
 	{
@@ -866,6 +960,171 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
 	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+bool ASimAnimalActor::GetMouth(FVector& OutHinge, FVector& OutRight) const
+{
+	const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	const int32 Head = Mesh && !Model.MouthHead.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.MouthHead) : INDEX_NONE;
+	if (Head == INDEX_NONE || Mesh->GetRefSkeleton().FindBoneIndex(Model.MouthJaw) == INDEX_NONE)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+	FQuat Rest = FQuat::Identity;
+	for (int32 I = Head; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+	{
+		Rest = Ref.GetRefBonePose()[I].GetRotation() * Rest;
+	}
+	const bool bEased = Eased && Eased->IsVisible();
+	const FTransform HeadNow = bEased ? Eased->GetBoneTransformByName(Model.MouthHead, EBoneSpaces::WorldSpace) : Body->GetSocketTransform(Model.MouthHead);
+	OutHinge = bEased ? Eased->GetBoneLocationByName(Model.MouthJaw, EBoneSpaces::WorldSpace) : Body->GetSocketLocation(Model.MouthJaw);
+	// What was to its right in its rest pose, turned as its head has turned since.
+	const FVector RestRight = FRotator(0.0, Model.YawOffset, 0.0).Quaternion().UnrotateVector(FVector::RightVector);
+	OutRight = (HeadNow.GetRotation() * Rest.Inverse()).RotateVector(RestRight).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+	return true;
+}
+
+void ASimAnimalActor::HideEased()
+{
+	EaseLeft = 0.0f;
+	GapeAge = -1.0f;
+	bPreyInJaws = false;
+	if (!Eased || !Eased->IsVisible())
+	{
+		return;
+	}
+	Eased->SetVisibility(false);
+	Body->SetVisibility(true);
+	Body->VisibilityBasedAnimTickOption = GetDefault<USkeletalMeshComponent>()->VisibilityBasedAnimTickOption;
+	for (USceneComponent* Child : Body->GetAttachChildren())
+	{
+		USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(Child);
+		if (Part && Part->LeaderPoseComponent.Get() == Eased.Get())
+		{
+			Part->SetLeaderPoseComponent(Body, true);
+		}
+	}
+}
+
+void ASimAnimalActor::DrawGrab(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bGrabNow, float GameDelta)
+{
+	const bool bEnded = !bGrabNow && bGrabbing;
+	if (Body->bNoSkeletonUpdate || Model.MouthJaw.IsNone() || Body->GetBoneIndex(Model.MouthJaw) == INDEX_NONE || GameDelta >= 1.0f ||
+		!(bGrabNow || bEnded || EaseLeft > 0.0f))
+	{
+		HideEased();
+		return;
+	}
+	if (!Eased)
+	{
+		Eased = NewObject<UPoseableMeshComponent>(this, TEXT("Eased"));
+		Eased->SetupAttachment(Root);
+		Eased->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Eased->SetGenerateOverlapEvents(false);
+		Eased->SetCanEverAffectNavigation(false);
+		Eased->bReceivesDecals = true;
+		Eased->SetSkinnedAssetAndUpdate(Model.Mesh);
+		Eased->RegisterComponent();
+		Eased->SetVisibility(false);
+	}
+	const int32 Bones = Eased->GetNumBones();
+	if (!Eased->IsVisible())
+	{
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			Eased->SetMaterial(Slot, Body->GetMaterial(Slot));
+		}
+		Eased->SetBoundsScale(Body->BoundsScale);
+		Eased->CopyPoseFromSkeletalComponent(Body);
+		Eased->SetVisibility(true);
+		// The body keeps running its clips unseen, and what is drawn on its pose (its eyes) follows the copy.
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Body->SetVisibility(false);
+		for (USceneComponent* Child : Body->GetAttachChildren())
+		{
+			USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(Child);
+			if (Part && Part->LeaderPoseComponent.Get() == Body.Get())
+			{
+				Part->SetLeaderPoseComponent(Eased, true);
+			}
+		}
+	}
+	if (bEnded)
+	{
+		// From the pose it is in, whatever that is.
+		EaseFrom.SetNum(Bones);
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			EaseFrom[B] = Eased->GetBoneTransformByName(Eased->GetBoneName(B), EBoneSpaces::ComponentSpace);
+		}
+		EaseLeft = GrabEaseSeconds;
+		GapeAge = bPreyInJaws ? 0.0f : -1.0f;
+		bPreyInJaws = false;
+		JawFitDeg = 0.0f;
+	}
+	else if (bGrabNow)
+	{
+		EaseLeft = 0.0f;
+		GapeAge = -1.0f;
+	}
+	EaseLeft = FMath::Max(0.0f, EaseLeft - (bEnded ? 0.0f : GameDelta));
+	Eased->SetRelativeTransform(Body->GetRelativeTransform());
+	Eased->CopyPoseFromSkeletalComponent(Body);
+	if (EaseLeft > 0.0f && EaseFrom.Num() == Bones)
+	{
+		const float Old = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - EaseLeft / GrabEaseSeconds, 2.0f);
+		TArray<FTransform> Mixed;
+		Mixed.SetNum(Bones);
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Mixed[B].Blend(Eased->GetBoneTransformByName(Eased->GetBoneName(B), EBoneSpaces::ComponentSpace), EaseFrom[B], Old);
+		}
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Eased->SetBoneTransformByName(Eased->GetBoneName(B), Mixed[B], EBoneSpaces::ComponentSpace);
+		}
+	}
+
+	// The jaws: as wide as the body between them is thick, and wide open for a moment when they let go of one early.
+	float WantFit = 0.0f;
+	if (bGrabNow)
+	{
+		const colony::ThingView* Prey = Bridge.GetCurrentSnapshot().find(Now.grabPrey);
+		bPreyInJaws = Prey && Prey->heldBy == Thing;
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Pawn = Pawns && Prey && (bPreyInJaws || Now.grabStep > GrabFitFromStep) && !Prey->thrown ? Pawns->FindPawn(Now.grabPrey) : nullptr;
+		if (Pawn)
+		{
+			// Front to back at the waist, measured on five of our bodies: 25 cm at average height and weight, 3.5 cm either way
+			// for the heaviest and the thinnest. The clip closes on 24.5 cm.
+			const float Weight = Pawn->HasLooks() ? FMath::Clamp(Pawn->GetLooks().Weight, -1.0f, 1.0f) : 0.0f;
+			const float ThickCm = Pawn->GetBodyScale() * (25.0f + 3.5f * Weight);
+			WantFit = FMath::Clamp(FMath::RadiansToDegrees((ThickCm - 24.5f) * 1.25f / (GrabReachCm * FMath::Max(DrawScale / FMath::Max(ArtScale, 0.001f), 0.1f))), -3.0f, 12.0f);
+		}
+	}
+	JawFitDeg = FMath::FInterpTo(JawFitDeg, WantFit, GameDelta, 14.0f);
+	float Open = JawFitDeg;
+	if (GapeAge >= 0.0f)
+	{
+		GapeAge += GameDelta;
+		Open += GrabGapeDeg * FMath::SmoothStep(0.0f, 0.14f, GapeAge) * (1.0f - FMath::SmoothStep(0.35f, 0.75f, GapeAge));
+		if (GapeAge > 0.75f)
+		{
+			GapeAge = -1.0f;
+		}
+		EaseLeft = FMath::Max(EaseLeft, GapeAge >= 0.0f ? 0.001f : 0.0f);  // drawn until the mouth is shut
+	}
+	FVector Hinge;
+	FVector Right;
+	if (FMath::Abs(Open) > 0.05f && GetMouth(Hinge, Right))
+	{
+		// Turned about the hinge: about the way to its right, its front goes down, away from the snout.
+		const FTransform Jaw = Eased->GetBoneTransformByName(Model.MouthJaw, EBoneSpaces::WorldSpace);
+		FTransform Turned = Jaw;
+		Turned.SetRotation((FQuat(Right, FMath::DegreesToRadians(Open)) * Jaw.GetRotation()).GetNormalized());
+		Eased->SetBoneTransformByName(Model.MouthJaw, Turned, EBoneSpaces::WorldSpace);
+	}
 }
 
 void ASimAnimalActor::WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece)
@@ -959,6 +1218,21 @@ bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsyste
 	return true;
 }
 
+float ASimAnimalActor::PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const
+{
+	const float* Lands = Model.StrikeAt.Find(TEXT("Charge"));
+	const colony::DefDatabase* Defs = Bridge.GetDefs().get();
+	FVector Prey;
+	if (!Lands || !Defs || Now.meleeTarget == colony::kNoEntity || !Bridge.GetBlendedLocation(Now.meleeTarget, Prey))
+	{
+		return 1.0f;
+	}
+	const colony::Def& Def = Defs->get(Now.def);
+	const double Way = FVector::Dist2D(Prey, GetActorLocation()) / 100.0 - Def.number("pounce.landAt", 1.2);
+	const double Seconds = FMath::Max(Way / FMath::Max(Def.number("pounce.speed", 12.0), 1.0), 0.1);
+	return FMath::Clamp(static_cast<float>(*Lands / Seconds), 0.7f, 2.2f);
+}
+
 UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)
 {
 	const auto ByRole = [this](const FString& StrikeRole) -> UAnimSequence*
@@ -968,15 +1242,27 @@ UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& 
 			return Model.Attack;
 		}
 		const int32 Index = Model.AttackAltRoles.IndexOfByKey(StrikeRole);
-		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : nullptr;
+		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : ExtraClip(*StrikeRole);
 	};
 	FString StrikeRole = TEXT("Attack");
 	UAnimSequence* Clip = Model.Attack;
-	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool) && ByRole(Model.StrikeByTool[Now.meleeTool]))
+	// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both. "Attack|AttackSnap":
+	// several clips for one tool, any of them but never the same twice running (cosmetic; the sim's blow is the same).
+	TArray<FString> ToolRoles;
+	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool))
 	{
-		// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both.
-		StrikeRole = Model.StrikeByTool[Now.meleeTool];
+		Model.StrikeByTool[Now.meleeTool].ParseIntoArray(ToolRoles, TEXT("|"));
+	}
+	ToolRoles.RemoveAll([&ByRole](const FString& One) { return ByRole(One) == nullptr; });
+	if (ToolRoles.Num() > 1)
+	{
+		ToolRoles.Remove(LastStrikeRole);
+	}
+	if (ToolRoles.Num() > 0)
+	{
+		StrikeRole = ToolRoles[FMath::RandRange(0, ToolRoles.Num() - 1)];
 		Clip = ByRole(StrikeRole);
+		LastStrikeRole = StrikeRole;
 	}
 	else if (Model.AttackAlts.Num() > 0)
 	{
@@ -2400,7 +2686,7 @@ void ASimAnimalActor::UpdateMechLoops(const USimSubsystem& Bridge, const colony:
 	// What the machine sounds like now, from the sim's view of it.
 	const float Severity = Now.wholeHealth >= MachineHurtFxBelow ? 0.0f : 1.0f - FMath::Clamp(Now.wholeHealth / MachineHurtFxBelow, 0.0f, 1.0f);
 	float Gain[UE_ARRAY_COUNT(MechLoopStates)] = {};
-	const bool bAwake = !Now.stunned;
+	const bool bAwake = !Now.stunned && !Now.clusterAsleep;
 	Gain[static_cast<uint32>(EMechLoop::Idle)] = bAwake ? 1.0f : 0.0f;
 	Gain[static_cast<uint32>(EMechLoop::Stunned)] = Now.stunned ? 1.0f : 0.0f;
 	Gain[static_cast<uint32>(EMechLoop::Dome)] = Now.domeUp && Now.domeRadius > 0.0f ? 1.0f : 0.0f;
@@ -2475,6 +2761,43 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 			HackFxIn = 0.12f;
 		}
 	}
+	// A shot that takes seconds to wind up (the furnace's cannon): the glow in the mouth grows, arcs run into it, and the
+	// ground it is aimed at begins to shimmer, so whoever stands there can see it coming and walk off.
+	if (Fx && Now.mechMove == "Cannon_Charge" && Now.mechMoveSteps < kMechCannonSteps)
+	{
+		const float Built = FMath::Clamp(static_cast<float>(Now.mechMoveSteps) / static_cast<float>(kMechCannonSteps), 0.0f, 1.0f);
+		MoveFxIn -= DeltaTime;
+		if (MoveFxIn <= 0.0f)
+		{
+			MoveFxIn = FMath::Lerp(0.30f, 0.10f, Built);
+			const FName Mouth(TEXT("Fx_Cannon"));
+			const FVector From = Body && Body->GetBoneIndex(Mouth) != INDEX_NONE ? Body->GetSocketLocation(Mouth) : Location + FVector(0.0, 0.0, 190.0);
+			const FLinearColor Sun(1.0f, 0.5f, 0.16f);
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, FMath::Lerp(50.0f, 230.0f, Built), 0.45f, Sun, 1.0f + 4.0f * Built);
+			if (Built > 0.25f)
+			{
+				Fx->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, From, 120.0f + 160.0f * Built, 0.2f, Sun, 1.5f + 1.5f * Built);
+			}
+			const FVector Aim = Bridge.SimToWorld(Now.mechMoveX, Now.mechMoveY, 0);
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::MagneticField, Aim + FVector(0.0, 0.0, 30.0), 300.0f + 500.0f * Built, 0.6f, FLinearColor(1.0f, 0.4f, 0.15f), 0.3f + 0.7f * Built);
+		}
+	}
+	// Dead machines being called back to their feet: threads of red light from its raised hand to the place.
+	else if (Fx && Now.mechMove == "Raise")
+	{
+		MoveFxIn -= DeltaTime;
+		if (MoveFxIn <= 0.0f)
+		{
+			MoveFxIn = 0.14f;
+			const FName Hand(TEXT("Fx_Hand"));
+			const FVector From = Body && Body->GetBoneIndex(Hand) != INDEX_NONE ? Body->GetSocketLocation(Hand) : Location + FVector(0.0, 0.0, 260.0);
+			const FVector To = Bridge.SimToWorld(Now.mechMoveX, Now.mechMoveY, 0) + FVector(0.0, 0.0, 40.0);
+			const FVector Span = To - From;
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, From + Span * 0.5, 100.0f, 0.22f, FLinearColor(1.0f, 0.25f, 0.2f), 2.0f, Span.GetSafeNormal(),
+				FMath::Max(1.0f, static_cast<float>(Span.Size()) / 100.0f));
+			Fx->SpawnFx(UBlastFxSubsystem::EFx::PlasmaImpact, From, 70.0f, 0.3f, FLinearColor(1.0f, 0.2f, 0.15f), 2.0f);
+		}
+	}
 	if (!Before)
 	{
 		return;
@@ -2521,6 +2844,10 @@ void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colon
 		{
 			PlayMechCue(TEXT("reboot"));
 		}
+	}
+	if (Before->clusterAsleep && !Now.clusterAsleep && !Now.stunned && !PlayRole(TEXT("Stunned_Recover"), ESimAnimalPose::Hit))
+	{
+		PlayMechCue(TEXT("reboot"));  // its cluster woke
 	}
 	// It finds something to fight: its aggro (the clip carries its own roar at its first frame).
 	else if (Now.fightTarget != colony::kNoEntity && Before->fightTarget == colony::kNoEntity && !bOneShot && !Now.stunned)

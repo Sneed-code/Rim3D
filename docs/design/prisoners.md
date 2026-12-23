@@ -167,8 +167,9 @@ Slavery as in RimWorld's Ideology (sneed, 2026-11-19). Code: `Prisoners.h`, `Pri
 - **Freeing.** `SetPrisonerModeCommand` on a slave takes `Emancipate` (it becomes a free colonist with its full work) or
   `Release` (it goes back to its side and walks off the map). `SlaveEmancipated`, `PrisonerReleased` "slave".
 - **Snapshot:** `ThingView::will`, `slave`, `suppression`. **Save:** section `prisoners` version 4 adds `will` and the `slave` part.
+- **Buying and selling:** `slave-market.md`.
 - Not here: slave collars and body straps (suppression gear), the slave mood bonus and the "shares a bedroom with a slave" thought,
-  the Slavery precept, goodwill for emancipating, selling slaves, slaves fighting in a rebellion (they only run), melee suppression.
+  the Slavery precept, goodwill for emancipating, slaves fighting in a rebellion (they only run), melee suppression.
 
 ## Save
 
@@ -180,7 +181,7 @@ jobs reuse `thing`, `site`, `chair`, `cell`, `count`). Commands `SetPrisonerMode
 ## Not here
 
 A "was imprisoned" thought of its own, colonists who resist arrest, the rest of an arrested visitor's group turning on the colony (here they just leave),
-euthanasia, the "innocent prisoner died" thought, selling prisoners, wardens escorting a freed prisoner out, goodwill from a release, prisoners eating from a dispenser or
+euthanasia, the "innocent prisoner died" thought, wardens escorting a freed prisoner out, goodwill from a release, prisoners eating from a dispenser or
 food lying in their cell, the warden's opinion in the resistance formula and prisoner traits (C20), the prisoner tab in the
 panels (U18), prisoners breaking out by themselves (T3 calls `breakOut`), a prisoner's mental breaks (C19).
 

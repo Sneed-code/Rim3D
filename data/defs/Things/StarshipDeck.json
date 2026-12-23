@@ -1,0 +1,21 @@
+[
+ {
+  "defName": "SS_DeckDoor",
+  "source": "ours (the starship's inside, tools/starship/rooms.py; docs/design/starship.md)",
+  "parent": "BuildingBase",
+  "label": "bulkhead door",
+  "size": [1, 1],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "costs": {"Steel": 25},
+  "stats": {"maxHitPoints": 160, "workToBuild": 1224, "flammability": 0.0},
+  "building": {"holdsRoof": true, "keepFacing": true},
+  "notes": "One leaf of a ship's doorway, two side by side; it goes up into the lintel. A door's numbers (RimWorld's door: 25 stuff, 160 hit points, 850 ticks of work). Not in the build menu.",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Starship/Meshes/SS_InDoorSill.SS_InDoorSill",
+   "doorLeaf": {"motion": "lift", "mesh": "/Game/Rim3D/Generated/Starship/Meshes/SS_InDoorLeaf.SS_InDoorLeaf", "distance": 2.2},
+   "parts": [{"shape": "box", "size": [0, 0.12, 2.3], "color": [0.62, 0.62, 0.6]}],
+   "sound": {"hit": "SP_Hit_SteelPanel", "break": "SP_Break_Door", "debris": "SP_Debris_Steel", "open": "SP_Roller_Open", "close": "SP_Roller_Close"}
+  }
+ }
+]

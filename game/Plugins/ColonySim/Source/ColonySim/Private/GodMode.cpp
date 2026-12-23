@@ -12,6 +12,7 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/StarPorts.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -188,6 +189,9 @@ bool Sim::godModeMake(Entity building, const std::string& recipeName, std::strin
     }
     if (recipe->aircraft.valid() || recipe->repairAircraft > 0.0f) {
         return starPorts_->finish(building, *recipe, error);  // the machine on the star port's pad (star-port.md)
+    }
+    if (StarshipSystem::isShipWork(*recipe)) {
+        return starship_->finish(building, *recipe, error);  // a section of the starship (starship.md)
     }
     if (recipe->products.empty()) {
         error = recipe->label + " makes nothing to put down";

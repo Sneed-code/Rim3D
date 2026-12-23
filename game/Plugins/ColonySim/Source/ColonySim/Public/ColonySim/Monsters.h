@@ -22,6 +22,12 @@ class Rng;
 class Things;
 struct GameTime;
 
+class Def;
+
+// The gun an enemy machine comes with: `race.weapon`, or one of `race.weapons` where the kind has more than one (RimWorld's three
+// centipedes are one machine with three guns). Picked by the machine itself, so it takes no roll from anybody's Rng.
+COLONY_API std::string machineWeapon(const Def& def, Entity machine);
+
 // Mechanoids (the Remnant) and chitinid hives (task T3 part, docs/design/monsters.md).
 //
 // Two incidents the narrator or a dev command can call:

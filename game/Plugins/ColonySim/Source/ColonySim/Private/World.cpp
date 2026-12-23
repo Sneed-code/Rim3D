@@ -775,6 +775,14 @@ bool World::chooseVisitTile(int index) {
     return true;
 }
 
+bool World::boardTile(int index) {
+    if (index < 0 || index >= tileCount() || !tiles_[static_cast<size_t>(index)].water) {
+        return false;
+    }
+    startTile_ = index;
+    return true;
+}
+
 int World::suggestStartTile(const StartCriteria& c) const {
     std::vector<int> matches;
     for (int i = 0; i < tileCount(); ++i) {

@@ -71,28 +71,35 @@ namespace PropMaterials
 	// Solid things: c colour, r roughness, metalOut, bump (tangent space normal). Each output is a node of its own with the same
 	// code (the compiler keeps one copy), as everywhere else in these commandlets.
 	inline const TCHAR* const SolidCode = TEXT(
-		"float metal = saturate(Metal);\n"
+		// Many machines came with rust in their own paint. Where one is kept clean (OldRust 0), that rust turns into bare grey metal.
+		"float rusty = smoothstep(1.2, 1.5, Base.r / max(Base.g, 0.004)) * smoothstep(1.05, 1.25, Base.g / max(Base.b, 0.004));\n"
+		"rusty *= (1.0 - smoothstep(0.26, 0.4, Base.r)) * smoothstep(0.3, 0.45, Rough) * (1.0 - OldRust);\n"
+		"float3 paint = lerp(Base, float3(0.22, 0.22, 0.214) * (0.55 + 1.6 * Base.r), rusty);\n"
+		"float shine = lerp(Rough, 0.42, rusty);\n"
+		"float metal = saturate(max(Metal, rusty * 0.7));\n"
 		"float wall = 1.0 - smoothstep(0.5, 0.8, N.z);\n"
 		// Outer edges: how fast the mesh's own normal turns along the surface (rounded corners only, never on flat faces).
 		"float bend = saturate((length(turn) / max(length(abs(dx) + abs(dy)), 1e-4) - 25.0) / 90.0);\n"
 		"float dirt = saturate((1.0 - AO) * 2.2) * (0.45 + 0.55 * w.b) + w.b * w.b * 0.3 + (1.0 - wall) * step(0.0, N.z) * (0.18 + 0.3 * g.a) + wall * g.b * 0.22;\n"
-		"dirt = saturate(dirt * Amount);\n"
+		"dirt = saturate(dirt * Dirt);\n"
 		"float chip = smoothstep(0.62, 0.72, w.a * 0.62 + bend * 0.5 + g.a * 0.12) * saturate(Amount * 1.6) * saturate(metal * 1.4 + 0.25);\n"
-		"float rust = chip * smoothstep(0.35, 0.65, g.a) * saturate(metal * 1.4);\n"
+		"float rust = chip * smoothstep(0.35, 0.65, g.a) * saturate(metal * 1.4) * saturate(Dirt * 1.6);\n"
 		"float cut = w.r * saturate(Amount * 1.5);\n"
 		"float grease = smoothstep(0.25, 0.9, hand) * smoothstep(0.2, 0.7, w.b) * wall * Amount;\n"
-		"float3 c = Base;\n"
+		// Nothing is one even tone, however clean: soft patches as wide as a hand, a little lighter or darker, duller or shinier.
+		"float patchy = clamp((w.b - 0.28) * 1.2 + (g.a - 0.5), -0.6, 0.6);\n"
+		"float3 c = paint * (1.0 + 0.16 * patchy);\n"
 		"c = lerp(c, float3(0.33, 0.33, 0.32), cut * 0.3 * (0.4 + 0.6 * metal));\n"
 		"c = lerp(c, float3(0.36, 0.35, 0.335) * (0.8 + 0.4 * g.a), chip * 0.8);\n"
 		"c = lerp(c, lerp(float3(0.13, 0.045, 0.016), float3(0.30, 0.115, 0.038), g.a), rust * 0.85);\n"
 		"c = lerp(c, float3(0.085, 0.07, 0.052) * (0.75 + 0.5 * g.a), dirt * 0.62);\n"
 		"c *= 1.0 - 0.14 * grease;\n"
-		"float r = Rough;\n"
+		"float r = shine + 0.12 * patchy;\n"
 		"r = lerp(r, 0.34, cut * 0.35 * metal);\n"
 		"r = lerp(r, 0.36, chip * 0.6);\n"
 		"r = lerp(r, 0.88, max(rust, dirt * 0.85));\n"
 		"r = clamp(r + (grease * 0.24 - 0.06 * w.b) * (r < 0.5 ? 1.0 : -0.8), 0.06, 1.0);\n"
-		"float metalOut = saturate(lerp(Metal, 0.9, chip * step(0.25, metal)) * (1.0 - rust * 0.85) * (1.0 - dirt * 0.6));\n"
+		"float metalOut = saturate(lerp(metal, 0.9, chip * step(0.25, metal)) * (1.0 - rust * 0.85) * (1.0 - dirt * 0.6));\n"
 		// The bump leans the normal along the surface; put into the mesh's own tangent frame.
 		"float2 s = (g.rg * 2.0 - 1.0) * 0.55 * Amount;\n"
 		"float3 lean = a.z > max(a.x, a.y) ? float3(s.x, s.y, 0) : (a.x > a.y ? float3(0, s.x, s.y) : float3(s.x, 0, s.y));\n"
@@ -105,9 +112,9 @@ namespace PropMaterials
 		"float smear = smoothstep(0.2, 0.9, hand) * (0.35 + 0.65 * smoothstep(0.3, 0.7, w.b));\n"
 		"float film = saturate(w.b * 0.7 + g.a * 0.25 - 0.14);\n"
 		"float drip = g.b;\n"
-		"float dirt = saturate((smear * 0.3 + film * 0.4 + drip * 0.4 + w.r * 0.4) * Amount * 1.6);\n"
+		"float dirt = saturate((smear * 0.3 + w.r * 0.4) * Amount * 1.6 + (film + drip) * 0.4 * Dirt * 1.6);\n"
 		"float o = saturate(max(Alpha * 0.45, 0.05) + dirt * 0.55 + rim * 0.45);\n"
-		"float r = saturate(0.04 + smear * 0.3 + film * 0.35 + w.r * 0.2 - drip * 0.03);\n"
+		"float r = saturate(0.04 + (smear * 0.3 + w.r * 0.2) * saturate(Amount * 1.3) + (film * 0.35 - drip * 0.03) * saturate(Dirt * 1.3));\n"
 		"float3 c = lerp(Base, float3(0.42, 0.43, 0.39), dirt);\n");
 
 	// A vat's liquid: it thickens where the eye looks through more of it, is darker low down, and carries drifting matter.
@@ -218,8 +225,12 @@ namespace PropMaterials
 		auto* Facing = Node<UMaterialExpressionVertexNormalWS>(Material, -1100, 900);
 		auto* Wear = Sheet(TEXT("WearSheet"), 1000, Tex.Wear);
 		auto* Grain = Sheet(TEXT("GrainSheet"), 1200, Tex.Grain);
-		auto* Amount = Number(TEXT("WearAmount"), 0.75f, 1400);
 		const bool bSolid = Look == ELook::Solid || Look == ELook::Cutout;
+		// Two things apart: what use leaves (scratches, dents, chips, finger marks) and dirt. New things are clean but not plain;
+		// assets/micro_surfaces.json ("age") says which models are born old, and the base wear adds the rest as time passes.
+		auto* Amount = Number(TEXT("WearAmount"), 0.4f, 1400);
+		auto* Dirt = Number(TEXT("DirtAmount"), 0.12f, 1450);
+		auto* OldRust = bSolid ? Number(TEXT("OldRust"), 1.0f, 1475) : nullptr;
 		UMaterialExpression* Tangent = bSolid ? static_cast<UMaterialExpression*>(Node<UMaterialExpressionVertexTangentWS>(Material, -1100, 1500))
 			: static_cast<UMaterialExpression*>(Node<UMaterialExpressionCameraPositionWS>(Material, -1100, 1500));
 		const FString Body = FString(PlaceCode) + (bSolid ? SolidCode : Look == ELook::Glass ? GlassCode : FluidCode);
@@ -238,9 +249,11 @@ namespace PropMaterials
 			Input(Custom, TEXT("Grain"), Grain);
 			Input(Custom, TEXT("Base"), Base);
 			Input(Custom, TEXT("Amount"), Amount);
+			Input(Custom, TEXT("Dirt"), Dirt);
 			Input(Custom, bSolid ? TEXT("T") : TEXT("Eye"), Tangent);
 			if (bSolid)
 			{
+				Input(Custom, TEXT("OldRust"), OldRust);
 				Input(Custom, TEXT("Nm"), Normal);
 				Input(Custom, TEXT("AO"), Orm, 1);
 				Input(Custom, TEXT("Rough"), Orm, 2);

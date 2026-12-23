@@ -98,6 +98,7 @@ namespace
 		{
 			case 1: return "trade caravan";
 			case 2: return "trade ship";
+			case 3: return "town";
 			default: return "visitors";
 		}
 	}
@@ -464,6 +465,21 @@ bool UTradePanelSubsystem::MakeTrade()
 	return true;
 }
 
+bool UTradePanelSubsystem::TradePerson(colony::Entity Pawn, bool bBuy)
+{
+	if (!FindVisit(OpenVisit) || bGiftMode)
+	{
+		return false;
+	}
+	colony::TradePersonCommand Command;
+	Command.visit = OpenVisit;
+	Command.negotiator = GetNegotiator();
+	Command.pawn = Pawn;
+	Command.buy = bBuy;
+	Submit(Command);
+	return true;
+}
+
 float UTradePanelSubsystem::GiftGoodwill() const
 {
 	const USimSubsystem* Bridge = GetBridge();
@@ -592,9 +608,17 @@ void UTradePanelSubsystem::DrawStrip(USimSubsystem& Bridge, float Scale, float M
 			const colony::Def* Faction = Sim.defs().find("Factions", Visit.faction);
 			const FString FactionName = Faction ? TpCapital(Faction->label()) : UTF8_TO_TCHAR(Visit.faction.c_str());
 			const double HoursLeft = FMath::Max(0.0, static_cast<double>(Visit.leaveAt - Bridge.GetGameSeconds()) / colony::kSecondsPerHour);
-			const FString When = Visit.phase == 0 ? FString::Printf(TEXT("leaves in %.0f h"), HoursLeft) : FString(TEXT("leaving"));
+			const FString When = Visit.phase != 0 ? FString(TEXT("leaving")) : FString::Printf(TEXT("leaves in %.0f h"), HoursLeft);
+			const colony::Def* Kind = Visit.kind == 3 ? Sim.defs().find("TraderKinds", Visit.traderKind) : nullptr;
 			ImGui::PushID(static_cast<int>(Visit.id));
-			TpText(FString::Printf(TEXT("%s %s (%s)"), *FactionName, UTF8_TO_TCHAR(TpKindWord(Visit.kind)), *When));
+			if (Visit.kind == 3)  // a town and its slave market stay where they are
+			{
+				TpText(FString::Printf(TEXT("%s %s"), *FactionName, Kind ? UTF8_TO_TCHAR(Kind->label().c_str()) : UTF8_TO_TCHAR(TpKindWord(Visit.kind))));
+			}
+			else
+			{
+				TpText(FString::Printf(TEXT("%s %s (%s)"), *FactionName, UTF8_TO_TCHAR(TpKindWord(Visit.kind)), *When));
+			}
 			if (Visit.phase == 0)
 			{
 				if (Visit.kind != 0)
@@ -637,6 +661,56 @@ int32 UTradePanelSubsystem::CountSellable(USimSubsystem& Bridge, const colony::V
 		}
 	}
 	return Count;
+}
+
+void UTradePanelSubsystem::DrawPeople(USimSubsystem& Bridge, const colony::VisitView& Visit, bool bOurs)
+{
+	const colony::Sim& Sim = *Bridge.GetSim();
+	const colony::Visit* SimVisit = Sim.trade().find(Visit.id);
+	const colony::Entity Haggler = GetNegotiator();
+	bool bAny = false;
+	for (const colony::PersonForSaleView& Person : Visit.people)
+	{
+		const colony::Colonist* Who = Sim.colonistOf(Person.pawn);
+		if (Person.ours != bOurs || !Who || !SimVisit)
+		{
+			continue;
+		}
+		if (!bAny)
+		{
+			TpTextColored(ImVec4(0.75f, 0.75f, 0.75f, 1.0f), bOurs ? TEXT("Your prisoners and slaves") : TEXT("People"));
+			bAny = true;
+		}
+		// The two things this person does best.
+		std::vector<colony::SkillRecord> Skills = Who->skills;
+		std::sort(Skills.begin(), Skills.end(), [](const colony::SkillRecord& A, const colony::SkillRecord& B)
+		{
+			return (A.disabled ? -1 : A.level) > (B.disabled ? -1 : B.level);
+		});
+		FString Best;
+		for (size_t Index = 0; Index < Skills.size() && Index < 2; ++Index)
+		{
+			Best += FString::Printf(TEXT("%s%s %d"), Index > 0 ? TEXT(", ") : TEXT(""), UTF8_TO_TCHAR(Skills[Index].def.c_str()), Skills[Index].level);
+		}
+		const int32 Price = Sim.trade().personPrice(Person.pawn, !bOurs, *SimVisit, Haggler);
+		const bool bCanPay = bOurs ? Visit.silver >= Price : Sim.trade().silverOnMap() >= Price;
+		ImGui::PushID(static_cast<int>(entt::to_integral(Person.pawn)));
+		TpText(FString::Printf(TEXT("%s, %d   %d silver"), *NameOf(Person.pawn), Who->age, Price));
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!bCanPay || Haggler == colony::kNoEntity);
+		if (ImGui::SmallButton(bOurs ? "Sell" : "Buy"))
+		{
+			TradePerson(Person.pawn, !bOurs);
+		}
+		ImGui::EndDisabled();
+		if (!bCanPay)
+		{
+			ImGui::SameLine();
+			TpTextColored(ImVec4(0.95f, 0.65f, 0.30f, 1.0f), bOurs ? TEXT("the trader can't pay") : TEXT("not enough silver"));
+		}
+		TpTextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), TEXT("   ") + Best);
+		ImGui::PopID();
+	}
 }
 
 void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::VisitView& Visit, float Scale)
@@ -697,7 +771,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 
 		// The lists: as tall as their longer side needs, but leaving room for the totals and buttons under them.
 		const float RowHeight = ImGui::GetTextLineHeightWithSpacing() + ImGui::GetFrameHeightWithSpacing();
-		const int32 Rows = FMath::Max(static_cast<int32>(Visit.stock.size()), CountSellable(Bridge, SimVisit)) + 1;
+		const int32 Rows = FMath::Max(static_cast<int32>(Visit.stock.size()), CountSellable(Bridge, SimVisit)) + 2 + static_cast<int32>(Visit.people.size());
 		const float FooterHeight = 4.0f * ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().WindowPadding.y;
 		const float ListRoom = TradeMaxHeight - (ImGui::GetCursorPosY() + FooterHeight);
 		const float ListHeight = FMath::Max(3.0f * RowHeight, FMath::Min(RowHeight * static_cast<float>(Rows), ListRoom));
@@ -706,7 +780,8 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 		{
 			ImGui::TableNextColumn();
 			TpText(TEXT("They sell"));
-			if (Visit.stock.empty())
+			DrawPeople(Bridge, Visit, false);
+			if (Visit.stock.empty() && Visit.people.empty())
 			{
 				TpTextColored(ImVec4(0.6f, 0.6f, 0.6f, 1.0f), TEXT("Nothing."));
 			}
@@ -730,6 +805,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 
 			ImGui::TableNextColumn();
 			TpText(TEXT("You sell"));
+			DrawPeople(Bridge, Visit, true);
 			// What lies on the map that this trader takes.
 			TArray<FTpItem> Items;
 			TSet<FString> Seen;
@@ -937,7 +1013,7 @@ namespace
 	{
 		for (const colony::Visit& Visit : Sim.trade().state().visits)
 		{
-			if (Visit.kind == colony::VisitKind::Settlement)
+			if (Visit.kind == colony::VisitKind::Settlement && Visit.range > 0)  // not its market
 			{
 				return &Visit;
 			}

@@ -17,6 +17,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/TownGen.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/World.h"
@@ -146,7 +147,11 @@ bool Sim::buildSettlement(std::string& error) {
     }
     if (city_) {  // the town stands already; only its people come, to the crowd places round the square
         uint32_t stay = 0;
-        return trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
+        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error)) {
+            return false;
+        }
+        uint32_t market = 0;
+        return !city_->hasMarket || trade_->startSlaveMarket(home.faction, market, error);
     }
     // One of the world's towns (towns step 4, docs/design/town-ai.md): its layout, on the most open ground.
     if (const std::string layoutName = townLayoutOf(world_->tile(tile).settlement); !layoutName.empty()) {
@@ -161,6 +166,12 @@ bool Sim::buildSettlement(std::string& error) {
             }
         }
         // A map too small for the town: the faction's ordinary base.
+    }
+    // A clan, a pirate gang, the Concord: a town of its own kind, planned by its style (docs/design/faction-towns.md).
+    if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
+        uint32_t town = 0;
+        const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
+        return stampTown(plan.layout, home.faction, openSquare(plan.size, plan.size, 8), townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.

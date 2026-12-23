@@ -209,7 +209,7 @@ public:
 
     // Makes a thing that is not on the map yet, with the components its def asks for. Returns
     // kNoEntity if the def is not a Things def or its category is not Item, Building or Pawn.
-    Entity make(DefId def, int stackCount = 1);
+    COLONY_API Entity make(DefId def, int stackCount = 1);
 
     // Puts a thing that is not on the map at a cell. Items and pawns go to the cell's centre and
     // need walkable ground. A building's footprint starts at `cell` (lowest x and y corner),

@@ -473,17 +473,41 @@ struct ThingView {
     Entity meleeTarget = kNoEntity;
     bool blocking = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
+    // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
+    // now. In a beast's jaws: whose. `thrownLift`: the middle of the body over the ground, metres, for both. A beast at its grab: steps
+    // into it (0 not), and whom it is after or has.
+    bool thrown = false;
+    float thrownLift = 0.0f;
+    float thrownVx = 0.0f;
+    float thrownVy = 0.0f;
+    float thrownVz = 0.0f;
+    int thrownSteps = 0;
+    Entity heldBy = kNoEntity;
+    int grabStep = 0;
+    Entity grabPrey = kNoEntity;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
     // (metres, 0 for none), how full it is (0 to 1; 0 while collapsed) and whether it is up; the thing its hack beam
     // holds now (kNoEntity none).
+    // A Remnant cluster's building or machine (docs/design/mech-clusters.md): asleep, its machine at work, and a line for its panel.
+    bool clusterPart = false;
+    bool clusterAsleep = false;
+    bool clusterWorking = false;
+    std::string clusterNote;
     bool stunned = false;
     float domeRadius = 0.0f;
     float domeFill = 0.0f;
     bool domeUp = false;
     Entity hackTarget = kNoEntity;
     int pulseWait = 0;  // a disruptor's steps until it may pulse again: it jumps up the step it pulses (0 for none)
+    // A war machine's own move under way (docs/design/mech-moves.md): the clip it plays (empty: none), the steps into it, a
+    // number that goes up with each one, and the spot it aims at (a shell's, a raising's).
+    std::string mechMove;
+    int mechMoveSteps = 0;
+    int mechMoveSerial = 0;
+    float mechMoveX = 0.0f;
+    float mechMoveY = 0.0f;
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
@@ -738,6 +762,14 @@ struct StockView {
 
 // Visitors, a trade caravan or an orbital trader on the map (docs/design/trade.md). `kind` is a VisitKind (0 visitors, 1 caravan,
 // 2 orbital), `phase` a VisitPhase (0 staying, 1 leaving). The trader's `stock` is what the colony may buy; send a TradeCommand to trade.
+// A person who can change hands with a trader (docs/design/slave-market.md): its market value (the price is this times the same
+// factors as goods), and whether it is the colony's to sell or the trader's.
+struct PersonForSaleView {
+    Entity pawn = kNoEntity;
+    float value = 0.0f;
+    bool ours = false;
+};
+
 struct VisitView {
     uint32_t id = 0;
     uint8_t kind = 0;
@@ -750,9 +782,11 @@ struct VisitView {
     int members = 0;
     CellPos spot;               // where they gather and where goods are put down
     std::vector<StockView> stock;
+    bool buysPeople = false;    // the trader takes prisoners and slaves
+    std::vector<PersonForSaleView> people;
 };
 
-// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending) and `progress` runs 0 to
+// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
 // as. Unreal draws the flight path, the thrusters, the flames and the dust from these.
@@ -815,6 +849,13 @@ struct ShuttleView {
     float progress = 0.0f;
     uint32_t visit = 0;
     CellPos door;  // where people step out and board
+    std::string craft;    // its Things def: which shuttle to draw
+    std::string faction;  // whose it is, or empty
+    uint8_t purpose = 0;  // 0 a visit, 1 a raid or allies, 2 a quest
+    int aboard = 0;       // people still inside
+    float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to port and up positive
+    float gunPitch = 0.0f;
+    bool gunBusy = false;  // it has a target
 };
 
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).
@@ -1110,6 +1151,35 @@ struct ShipView {
     std::vector<std::pair<Entity, Entity>> aboard;  // casket and its rider, in boarding order (riders not yet checked for a beam)
 };
 
+// The colony's starship (docs/design/starship.md). `stage` is a StarshipStage number. While it is being built Unreal draws the
+// sections that stand at the dock; from stage 2 on it is machine `craft` in the aircraft of the map of tile `craftMap`.
+struct StarshipView {
+    struct Section {
+        std::string name;
+        std::string label;
+        int done = 0;
+        int units = 1;
+    };
+    struct Gun {
+        float yaw = 0.0f;    // degrees, as in ShipGunState
+        float pitch = 0.0f;
+        std::vector<float> recoil;  // metres back, for each barrel
+    };
+    uint8_t stage = 0;
+    float dockX = 0.0f, dockY = 0.0f, dockYaw = 0.0f;
+    std::vector<Section> sections;
+    int64_t warmUpLeft = 0;  // game seconds
+    int waves = 0;
+    float fuel = 0.0f, fuelMax = 0.0f;
+    bool orbit = false;
+    bool holdFire = false;
+    int escaped = 0;
+    uint32_t craft = 0;
+    int craftMap = -1;
+    std::string problem;     // why it can't take off, in plain words
+    std::vector<Gun> guns;   // in the order of the Ships def
+};
+
 // A caravan (docs/design/caravans.md). `state` is a CaravanState number: 0 forming on the map, 1 travelling,
 // 2 resting for the night, 3 waiting on a tile. Tiles are World tile indices (-1 none).
 struct CaravanView {
@@ -1233,6 +1303,16 @@ struct TalentRankView {
     int rank = 0;
 };
 
+// A talent move the protagonist has learned, for the bar and its keys. Real seconds at 1x.
+struct TalentMoveView {
+    DefId talent;  // a Talents def with a `move`
+    int rank = 0;
+    float activeLeft = 0.0f;    // 0 when it isn't working now
+    float activeFor = 0.0f;
+    float cooldownLeft = 0.0f;  // 0 when it is ready
+    float cooldownFor = 0.0f;   // what cooldownLeft started at
+};
+
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.
 struct TalentView {
     Entity pawn = kNoEntity;
@@ -1244,6 +1324,10 @@ struct TalentView {
     int64_t xpForThisLevel = 0;  // total XP at which this level began
     std::vector<TalentRankView> ranks;  // in Talents def order
     std::vector<DefId> storyLocked;     // talents that wait for a chapter of the story
+    std::vector<TalentMoveView> moves;  // the moves she has learned, in Talents def order
+    float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
+    float barrierFull = 0.0f;
+    bool killStreak = false;            // the moment after a kill in which some talents count
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.
@@ -1274,6 +1358,31 @@ struct BinderView {
     std::vector<Entity> binders;        // people with a binder link, by id
     std::vector<MachineView> machines;  // by id
 };
+// Something of the Remnant's on its way down out of the sky (docs/design/mech-clusters.md). It strikes the ground at (x, y, z), the
+// middle of where it will stand, on step `landsAt`; Unreal draws the fall from `startsAt` on.
+struct SkyFallView {
+    uint32_t id = 0;
+    uint32_t cluster = 0;  // 0: a raid's
+    DefId def;
+    DefId stuff;
+    bool machine = false;
+    bool rides = false;    // comes down on the piece before it, with no fire or crater of its own
+    Rot4 rot = Rot4::North;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    int64_t startsAt = 0;
+    int64_t landsAt = 0;
+};
+
+struct ClusterView {
+    uint32_t id = 0;
+    uint8_t phase = 0;  // ClusterPhase
+    float x = 0.0f;
+    float y = 0.0f;
+    int radius = 0;
+};
+
 // A place to explore the player knows of (docs/design/explore-sites.md): one of theirs has been near it.
 struct SiteView {
     std::string key;    // the quest's that asked for it, or empty
@@ -1300,6 +1409,8 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<SkyFallView> skyFalls;  // coming down now, by landing
+    std::vector<ClusterView> clusters;
     std::vector<SiteView> sites;    // places to explore found on this map
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
     std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
@@ -1385,6 +1496,7 @@ struct Snapshot {
     WeatherView weather;
     std::vector<AttunedView> attuned;      // see AttunedView
     ShipView ship;
+    StarshipView starship;
     NarratorView narrator;
     std::vector<CaravanView> caravans;  // by id
     std::vector<OtherMapView> otherMaps;  // in the order they were made

@@ -3,6 +3,14 @@
   "playFolderOnly": ["game/Saved/Mocap"],
   "steps": [
     {
+      "name": "lamp-art",
+      "what": "Make the material and textures of every lamp and headlight",
+      "inputs": ["game/Source/Rim3DEditor/LampShader.hlsl"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Lamps/M_RimLamp.uasset"],
+      "run": [{"commandlet": "LampArt", "args": ["-kit={codex}/RimLamp", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "sounds",
       "what": "Download any new sounds and cut the game's sound files",
       "inputs": ["tools/sound_assets.py", "assets/sound_sources.json", "assets/sound_picks.json", "assets/sound_freesound.json", "data/defs/SoundCues/*.json"],
@@ -30,6 +38,14 @@
       "inputs": ["tools/wear_textures.py", "assets/wear_textures.json"],
       "needs": ["internet"],
       "run": [{"python": ["tools/wear_textures.py"]}]
+    },
+    {
+      "name": "micro-surfaces",
+      "what": "Download the close-up grain every model shares: metal, paint, rubber, cloth, wood, stone (ambientCG, CC0)",
+      "inputs": ["tools/micro_surfaces.py", "tools/wear_textures.py", "assets/micro_surfaces.json"],
+      "needs": ["internet"],
+      "makes": ["game/Content/ThirdParty/MicroSurfaces/micro.bin"],
+      "run": [{"python": ["tools/micro_surfaces.py"]}]
     },
     {
       "name": "prop-detail",
@@ -174,16 +190,19 @@
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
       "after": ["astra-mechs", "worker-mechs"],
-      "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
+      "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
+      "cacheWhole": true,
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/concord_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
       "name": "robot-models",
       "what": "Turn the guard robots and gun drones Claude modelled into game files in Blender, and put their sounds in the game",
-      "inputs": ["tools/codex_prep.py", "tools/robots/install_sounds.py", "assets/robots_art.json", "data/defs/SoundCues/Robots.json"],
+      "inputs": ["tools/lamps/*", "tools/codex_prep.py", "tools/robots/install_sounds.py", "assets/robots_art.json", "data/defs/SoundCues/Robots.json"],
       "raw": ["{codex}/_claude_robots"],
       "needs": ["blender", "codex"],
       "run": [
@@ -195,7 +214,7 @@
       "name": "robot-art",
       "what": "Guard robots and gun drones",
       "inputs": ["assets/robots_art.json"],
-      "after": ["robot-models"],
+      "after": ["lamp-art", "robot-models"],
       "raw": ["assets/raw/codex/Robot_Picket", "assets/raw/codex/Robot_Akrite", "assets/raw/codex/Drone_Magpie", "assets/raw/codex/Drone_Halcyon", "assets/raw/codex/Drone_Buzzard"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-nullrhi"]}]
@@ -211,7 +230,7 @@
     {
       "name": "concord-models",
       "what": "Turn the Concord's weapons, shield and robot into game files in Blender",
-      "inputs": ["tools/codex_prep.py", "assets/concord_art.json", "assets/robots_art.json"],
+      "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/concord_art.json", "assets/robots_art.json"],
       "after": ["concord-pack", "robot-models"],
       "raw": ["assets/raw/concord"],
       "needs": ["blender"],
@@ -379,7 +398,7 @@
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
+      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
       "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
@@ -389,6 +408,22 @@
       "inputs": ["assets/animal_art.json", "game/Source/Rim3DEditor/AnimalRagdollsCommandlet.cpp"],
       "after": ["animal-art"],
       "run": [{"commandlet": "AnimalRagdolls", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "bird-prep",
+      "what": "Cut the free crow into one wingbeat and three ways of sitting (assets/raw/birds, docs/design/birds.md)",
+      "inputs": ["tools/animals/bird_prep.py", "assets/bird_art.json"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/birds/SM_Bird_Crow_Fly00.glb", "assets/raw/birds/SM_Bird_Crow_Sit0.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/bird_prep.py", "--"]}]
+    },
+    {
+      "name": "bird-art",
+      "what": "Background birds",
+      "inputs": ["assets/bird_art.json", "game/Source/Rim3DEditor/BirdArtCommandlet.cpp"],
+      "after": ["bird-prep"],
+      "raw": ["assets/raw/birds"],
+      "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "pawn-looks",
@@ -437,6 +472,16 @@
       "raw": ["game/Saved/MakeHuman"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "skin-rules",
+      "what": "Nails, creases, veins, freckles and the rest of every pawn's skin detail (docs/design/skin-rules.md; no bodies are remade, two minutes)",
+      "inputs": ["tools/makehuman/skin_rules.py", "tools/makehuman/skin_rules_mesh.npz"],
+      "after": ["makehuman-bodies"],
+      "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
+      "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
       "name": "metahuman-eyes",
@@ -556,7 +601,7 @@
       "name": "gun-art",
       "what": "Guns and melee weapons",
       "inputs": ["assets/guns.json"],
-      "after": ["codex-models"],
+      "after": ["lamp-art", "codex-models"],
       "raw": ["assets/raw/guns", "assets/raw/melee"],
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
@@ -583,7 +628,7 @@
       "name": "concord-art",
       "what": "The Concord's weapons, shield and robot",
       "inputs": ["assets/concord_art.json", "assets/robots_art.json"],
-      "after": ["concord-models", "gun-art", "robot-art"],
+      "after": ["lamp-art", "concord-models", "gun-art", "robot-art"],
       "raw": ["assets/raw/codex/Gun_ConcordCarbine", "assets/raw/codex/Gun_ConcordRotaryCannon", "assets/raw/codex/Gun_ConcordCoilRifle", "assets/raw/codex/Gun_ConcordPlasmaGun", "assets/raw/codex/Gun_ConcordPistol", "assets/raw/codex/Gun_ConcordMachineGun", "assets/raw/codex/Gun_ConcordShotgun", "assets/raw/codex/Melee_ConcordSaber", "assets/raw/codex/Melee_ConcordPowerSword", "assets/raw/codex/Melee_ConcordHammer", "assets/raw/codex/Melee_ConcordCleaver", "assets/raw/codex/Shield_ConcordTower", "assets/raw/codex/Robot_Warden"],
       "commandletSource": "GunArt",
       "run": [
@@ -597,6 +642,7 @@
       "what": "The shuttle and its flames",
       "inputs": ["assets/shuttle.json"],
       "raw": ["assets/raw/vehicles"],
+      "after": ["lamp-art"],
       "run": [
         {"commandlet": "GunArt", "args": ["-List=assets/shuttle.json", "-nullrhi"]},
         {"commandlet": "ShuttleArt"}
@@ -606,7 +652,7 @@
       "name": "codex-art",
       "what": "Codex buildings, items and weapons",
       "inputs": ["assets/codex_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
-      "after": ["codex-models", "prop-detail"],
+      "after": ["lamp-art", "codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
@@ -694,7 +740,7 @@
     {
       "name": "power-models",
       "what": "Turn the downloaded solar panel and wind turbine into game files in Blender",
-      "inputs": ["tools/fab_prep.py", "tools/codex_prep.py", "assets/power_art.json"],
+      "inputs": ["tools/lamps/*", "tools/fab_prep.py", "tools/codex_prep.py", "assets/power_art.json"],
       "raw": ["assets/raw/fab/wind-turbine", "assets/raw/fab/solar-rack"],
       "needs": ["blender"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/fab_prep.py", "--"]}]
@@ -703,7 +749,7 @@
       "name": "power-art",
       "what": "Solar panel and wind turbine",
       "inputs": ["assets/power_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
-      "after": ["power-models", "prop-detail"],
+      "after": ["lamp-art", "power-models", "prop-detail"],
       "raw": ["assets/raw/power"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/power_art.json", "-nullrhi"]}]
@@ -765,6 +811,7 @@
       "raw": ["{codex}/CityDistrict"],
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/District"],
+      "after": ["lamp-art"],
       "run": [{"python": ["tools/citygen/district/pack.py", "--check", "--into", "{codex}/CityDistrict"]},
               {"commandlet": "DistrictArt", "args": ["-kit={codex}/CityDistrict/kit", "-scans={codex}/CityDistrict/scans", "-borrowed={codex}/CityDistrict/borrowed", "-nullrhi"]}]
     },
@@ -775,7 +822,28 @@
       "raw": ["{codex}/ImperialShip"],
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/Imperial"],
+      "after": ["lamp-art"],
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ImperialShip", "-nullrhi"]}]
+    },
+    {
+      "name": "starship-art",
+      "what": "The colony's own starship: hull pieces, guns, dock, crane and the parts it is built from",
+      "inputs": ["data/ships/starship.json"],
+      "raw": ["{codex}/Starship"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Starship"],
+      "after": ["lamp-art"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-detail=SS_Detail", "-fine=SS_Fine", "-nullrhi"]}]
+    },
+    {
+      "name": "concord-shuttle-art",
+      "what": "The Concord's shuttles: hull, hold, ramp, engines and fittings with their 4K hull paint",
+      "inputs": ["data/ships/concord_shuttle.json"],
+      "raw": ["{codex}/ConcordShuttle"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/ConcordShuttle"],
+      "after": ["lamp-art"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
       "name": "building-detail",
@@ -787,11 +855,12 @@
     {
       "name": "wet-look",
       "what": "Rain makes everything wet and bases age (after any material is remade)",
-      "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
+      "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "harpy-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
-                "wear-textures"],
-      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json"],
+                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
+      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
+                 "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
     },

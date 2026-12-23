@@ -1545,6 +1545,20 @@ void TownBrain::reportAttackByColony(uint32_t townId) {
     raiseAlarm(*t);
 }
 
+void TownBrain::reportPeace(uint32_t townId) {
+    Town* t = town(townId);
+    if (t == nullptr || t->ruined || !t->hostile) {
+        return;
+    }
+    t->hostile = false;
+    t->quietHours = 0.0;
+    if (t->alarm == TownAlarm::Alarm) {
+        t->alarm = TownAlarm::Calm;
+        emit(TownEventKind::AllClear, *t);
+    }
+    planHour(*t);
+}
+
 void TownBrain::reportDeath(uint32_t townId, uint32_t residentId) {
     Town* t = town(townId);
     TownResident* r = t != nullptr ? t->resident(residentId) : nullptr;

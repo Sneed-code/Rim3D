@@ -22,12 +22,22 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   `CityGroundTests.cpp`. PC smoke: `devtravel` has a new phase `devtravel_city`; the drawing over the map has never been run.
 - Close-up pass: lamp posts, brass rail, storm lanterns, cook's counter, food, light panels, fluted towers, 62 preview people from real
   motions (`people.py`; pictures only, the game uses live pawns). Second round: golden
-  streaks, lower paler housing, lamp-wound palms mid-square (`DX_TrunkLamps0/1` follow the library palms' trunks). The guards wait for the imperial armour job.
+  streaks, lower paler housing, lamp-wound palms mid-square (`DX_TrunkLamps0/1` follow the library palms' trunks). Two Concord city guards (branch v4wpke) stand at the railing in the picture; in the
+  game they are living pawns of the Concord guard kind, suits on their own skeleton (`suit-body.md` on v4wpke), not wired up here.
 - sneed 2026-12-22: the empire is spacer, not medieval, so no crowns. Out of shop names, a shop icon, a street mark, one street and the
   district "Crown Centre" (now Concord Core). The count's palace is planned as Concord Governance
   (`city-buildings.md`); the layout tools still call its plot `Palace`.
 - Last look pass: spires stand on lit stepped buildings so their sweeping feet show, tarpaulin roofs with seams, folds and hems, smaller stones
   with worn joints. Far versions capped, pieces nobody can get near left out: triangles halved on High and Ultra.
+- **Finer shared pieces (12-23)**: windows with moulded frames, bars, sills and a real room behind the glass (three small kinds chosen by rule), cast lamp
+  posts, caged lamps, pear bulbs, a clock with a glass dial, figures and shaped hands. `tools/citygen/district/detail.py` holds the shapes, each drawn
+  anew for every detail level, so triangles round you stay the same; about 290 more draws. Far blocks have lit windows in the game now (they had none).
+- **Windows and weather (12-23, sneed's ask)**: about one room in five softly lit, none by day (`MPC_District`, Night follows the sun); unlit windows show
+  their room through dusty glass; runoff, rubbed edges and cracks by rule on every piece; brick patches, vents, tie plates, wiring, rain heads.
+- **Slave market (12-23)**: buying and selling people for any trader who deals in them, and a market one block from the square with cells, a stage and
+  a dealer. `docs/design/slave-market.md`. Fixed on the way: trades and gifts struck on another map went to the home colony.
+- **Empire emblem (12-23)**: the new ornate emblem (branch bhmdtz, `tools/imperial/emblem.py`) as a bronze medal over the slave market's gate and gold on
+  four crimson banners (`IS_Medal`, `IS_EmblemCloth`). The guards' armour carries it already. Under 0.1 M triangles, 3 draws.
 - **Ready for its first PC test: `docs/setup/district-pc-test.md`** (order, pack, cost, what only Unreal can prove).
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.

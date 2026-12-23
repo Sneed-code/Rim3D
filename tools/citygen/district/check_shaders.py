@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../game/Source/Rim3DEditor/DistrictArtCommandlet.cpp")
-TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "UV": "float2", "Time": "float"}
+TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float"}
 SIZES = {"CMOT_Float1": "float", "CMOT_Float2": "float2", "CMOT_Float3": "float3", "CMOT_Float4": "float4"}
 HEAD = """struct FMaterialPixelParameters { float TwoSidedSign; };
 float4 Texture2DSample(Texture2D t, SamplerState s, float2 uv) { return t.Sample(s, uv); }
@@ -34,9 +34,13 @@ def main():
     for m in re.finditer(r"const TCHAR\* const (DistrictArt\w+Code) = TEXT\((.*?)\);\n\n", cpp, re.S):
         codes[m.group(1)] = re.sub(r"\bNoise\.", "Noise", text(m.group(2)))
     bad = 0
-    for m in re.finditer(r"FDistrictArtCode Code\(Material, TEXT\(\"([^\"]+)\"\), (\w+), .*?\);(.*?)Code\.Finish\(\);", cpp, re.S):
+    found = list(re.finditer(r"FDistrictArtCode Code\(Material, TEXT\(\"([^\"]+)\"\), (\w+), .*?\);(.*?)Code\.Finish\(\);", cpp, re.S))
+    # A code with an #if is compiled both ways.
+    for m, on in [(m, k) for m in found for k in ((0, 1) if "#if DISTRICT_FAR" in codes[m.group(2)] else (0,))]:
         name, code, body = m.groups()
+        name += ", far" if on else ""
         args = ["FMaterialPixelParameters Parameters"]
+        body = body.replace("Code.Night();", 'Code.Scalar(TEXT("Night"), 1.0f);')
         for kind, what, rest in re.findall(r"Code\.(Add|Scalar|Vector|Data|Texture|Output)\((?:TEXT\(\"(\w+)\"\)|\*FString::Printf\(TEXT\(\"Paint%d\"\), I\)), ?(.*?)\);", body):
             if kind == "Vector" and not what:
                 args += ["float3 Paint%d" % i for i in range(10)]
@@ -50,7 +54,7 @@ def main():
         names = [a.split()[-1] for a in ", ".join(args).split(", ")]
         kinds = [a.split()[-2] for a in ", ".join(args).split(", ")]
         decl = "".join("%s g%s;\n" % (k, n) if k in ("Texture2D", "SamplerState") else "static %s g%s;\n" % (k, n) for k, n in zip(kinds, names))
-        src = HEAD + noise + "float3 Node(%s) {\n%s\n}\n%sfloat4 main(float4 at : SV_Position) : SV_Target { return float4(Node(%s), 1); }\n" % (
+        src = "#define DISTRICT_FAR %d\n" % on + HEAD + noise + "float3 Node(%s) {\n%s\n}\n%sfloat4 main(float4 at : SV_Position) : SV_Target { return float4(Node(%s), 1); }\n" % (
             ", ".join(args), codes[code], decl, ", ".join("g" + n for n in names))
         with tempfile.NamedTemporaryFile("w", suffix=".frag", delete=False) as f:
             f.write(src)

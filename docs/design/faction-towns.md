@@ -1,0 +1,105 @@
+# The factions' towns: clans, raiders, the Concord
+
+sneed, 2026-12-23: towns "of different levels adhering to faction and aesthetics", by universal rules. One planner and one look
+rule serve every faction; what differs is data. A new faction's towns are a new entry in `data/defs/Rules/TownStyles.json`,
+its wall and yard things, and its pieces.
+
+| Style | Factions | What it looks like |
+|---|---|---|
+| `ClanGentle` | gentle clans | open village: mat, cane and mud huts, steep thatch, a fire ground, gardens; no wall, no guns |
+| `ClanFierce` | fierce clans | the same people behind a palisade with a totem gate, banners and watch towers |
+| `ClanSavage` | savage clans | palisade, skulls and trophies |
+| `Pirate` | raiders | freight containers, sheet iron and planks along a crooked track, burn barrels, wrecks, a scrap wall with guns |
+| `Concord` | the imperial towns | white plate, dark glass and gold along an avenue, a command tower, banners, lit walls and guns |
+
+The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign is the one emblem of `tools/imperial/emblem.py`
+(`K.emblem` lays it: free, on a disc, or woven); nobody draws another.
+
+## The parts
+
+1. **Plan** (`TownGen.h`, `planTown(defs, style, tier, seed)`): picks sizes for the tier (three each), lays square, lanes, gate, town
+   wall, houses, fields, things and guns. The result is the same JSON as a hand-made `TownLayouts` def, so
+   [the town brain](town-ai.md) runs it like any other town. `townPlanSound` says whether everything is reachable, nothing overlaps
+   and every kind of building the style must have is there; the planner tries up to eight seeds until it is.
+2. **On the map** (`Sim::stampTown`): the ground inside is cleared and levelled, houses are built from the style's own walls (`TW_*`,
+   `data/defs/Things/FactionTowns.json`), people move in. Guns belong to the town and only fire while it is hostile.
+3. **The look** (`TownDress.h`, `dressTown(sim, town)`): faces on the walls, corners, doors, roofs (hip, gable, shed or flat with a
+   parapet), what hangs on walls and stands at their feet, the town wall and its gate. It is worked out from what stands *now*:
+   a wall that falls takes its face with it. Nothing of it is saved and nothing in the sim reads it.
+4. **Drawn** by `USiteDressSubsystem`, like the places to explore: one instanced mesh a kind, roofs hidden with the game's roofs.
+
+### Detail by rules
+
+sneed, 2026-12-23: "these need way more detail". A style's `dress` in `TownStyles.json` holds these lists; every one is seeded and local:
+
+| List | What it lays |
+|---|---|
+| `leaf` | which door (`TW_D_*`, real doors that swing) a kind of house gets |
+| `beside`, `under`, `foot`, `hang` | seats, crates, spears or lamps by a door; jars or planters under a window; what stands at a wall; what hangs on it |
+| `awning`, `crown`, `top` | a porch along a front; something big on a roof (a tank, a container lookout, a smoke vent) if there is `room` |
+| `across` | washing, wires or flags between two houses 2 to 7 cells apart, over everybody's head |
+| `edge`, `pave` | stones or kerbs where a path meets the land; the Concord's paving with its bands and wheels |
+| `litter` | husks, scrap, broken concrete, weeds, by where: at a wall, on bare ground, on a path, outside the wall (seven cells) |
+
+Dirt, streaks and moss are not in the pieces: they come from [base wear](base-wear.md), and a town starts old, as ruins do. Litter, edges
+and paving (`_G_`, `_E_`, `_Pave_`) are low enough to step over, cast no shadow and are drawn to 45 m; what hangs or stands at a wall to 70 m.
+Windows are dark glass: nothing shines out of them.
+
+### Inside the houses
+
+`TownRooms` (`furnishTownRoom`) stands the furniture when a town is stamped; the style's lists decide what:
+
+- `bed`: the style's own bed. Beds stand with their head to a wall, one for everybody the planner counted in.
+- `furnish`: per kind of house, the things that stand against the walls. `rooms.Middle`: tables and fires in the middle with a way round them, with
+  seats turned to them. `rooms.Corner`: lamps, laid first.
+- Nothing may close a room: after every piece each free cell must still be reachable from the door, and every piece touchable.
+
+`TownDress` then lines the walls (`dress.inside`, with a `default` and one entry per kind of house):
+
+| List | What it lays |
+|---|---|
+| `face`, `window`, `door`, `corner` | the lining of each cell of wall; the window's inside is where its outside is |
+| `stand` | full shelves, racks and maps, only where no furniture stands |
+| `foot`, `hang`, `beam`, `cove`, `ceiling` | small things on the floor, things on hooks, beams with hung things, the Concord's cornice and coffers |
+| `rug`, `strewn` | rugs in the middle; straw, papers, bottles on free floor |
+
+Inner pieces (`*_I_*`) keep within 0.37 m of the wall below 2.2 m, so nobody is ever stopped by one. The game draws them to 35 m and lays no
+outdoor dirt on them.
+
+A town's square is filled the same way: `things` with `where: "Square"` (stalls, a hoist, a grill, spool tables), then `where: "Beside"` with `of`
+(seats round the fire and the tables, crates and drums at the stalls), and `litter` with `on: "square"` (plates, duckboards, oil).
+
+On the world, a settlement of a faction with a style gets its planned town when a caravan walks in; the tier comes from the
+settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the plan without a map.
+
+## Pieces
+
+328 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
+carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
+roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_` things with a def. All are one metre wide.
+
+- A wall piece has the wall's outer face at y = 0 and its front to -Y. Corner and town wall pieces stand on the cell's middle.
+- A roof piece has its lower outer edge at the origin and rises to +Y. Suffixes: `_Slope`, `_Eave`, `_Hip`, `_EaveHip`, `_Verge_L/R`,
+  `_EaveVerge_L/R`, `_Tri_L/R` and `_Fill` (the gable's wall), `_Ridge`, `_Finial`, `_Top`, `_Flat`, `_Parapet`, `_ParapetCorner`.
+- Slots ending in `_Glow` shine.
+
+## Make and check
+
+```
+python3 tools/towns/sheets.py <sheets> <scans> <emblem>  # 41 sheets; <emblem>: project files bhmdtz/emblem
+python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about a minute for all
+python3 tools/towns/list_art.py <out>                   # assets/codex_art.json
+python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solids.json for the TW_ things
+./build/townplan all 1 --count 60                       # soundness of 60 towns of every style and tier
+./build/townplan Pirate 5 --tier 1 --json > t.json      # one plan with its look
+python3 tools/towns/preview.py t.json t.jpg --kit <out> --sheets <sheets> --scans <polyhaven> --eye 30 -6 1.8 --look 33 30 3
+```
+
+Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pirate den", "Concord garrison town".
+
+## Not yet
+
+- Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.
+- Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
+- The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
+- Houses have one floor; the Concord's command tower is a shape on the roof.

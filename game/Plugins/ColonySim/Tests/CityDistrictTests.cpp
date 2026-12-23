@@ -135,6 +135,28 @@ TEST_CASE("the view down the market stays open and ends in spires") {
     CHECK(close == 2);
 }
 
+TEST_CASE("most windows are dark, a few rooms are softly lit, and old walls show their years") {
+    int rooms = 0;
+    int lit = 0;
+    int years = 0;
+    for (const auto& [mesh, list] : built().pieces) {
+        const bool room = mesh.rfind("DX_Window", 0) == 0 || mesh.rfind("DX_Loggia", 0) == 0 || mesh.rfind("DX_DoorWall", 0) == 0;
+        const bool year = mesh.rfind("DX_BrickPatch", 0) == 0 || mesh.rfind("DX_WallVent", 0) == 0;
+        years += year ? static_cast<int>(list.size()) : 0;
+        for (const Instance& i : list) {
+            if (room) {
+                ++rooms;
+                lit += i.lit > 0.0f ? 1 : 0;
+                CHECK(i.lit <= 0.71f);
+            }
+        }
+    }
+    CHECK(rooms > 300);
+    CHECK(lit > rooms / 10);
+    CHECK(lit < rooms * 3 / 10);
+    CHECK(years > 40);
+}
+
 TEST_CASE("stalls leave the promised walkway clear") {
     int stalls = 0;
     for (const Instance& s : built().pieces.at("DX_StallFrame")) {
@@ -283,7 +305,7 @@ TEST_CASE("a lower graphics setting only takes filling away") {
         CHECK(n >= before);
         before = n;
         for (const auto& [mesh, list] : built().pieces) {
-            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall", 0) == 0 || mesh == "DX_StallFrame") {
+            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall3", 0) == 0 || mesh == "DX_StallFrame") {
                 CHECK(o.pieces.at(mesh).size() == list.size());
             }
         }
@@ -379,4 +401,53 @@ TEST_CASE("the Harbourside scene builds, and its highway stands with traffic but
             CHECK(std::hypot(p.x - q.x, p.y - q.y) >= 5.4f);
         }
     }
+}
+
+TEST_CASE("the slave market stands on a street near the square, its gate free, and can be left out") {
+    std::ifstream file(COLONY_DATA_DIR "/city/scenes/harbourside.json");
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    Input in;
+    Rules rules;
+    std::uint64_t seed = 0;
+    DISTRICT_NEED(readScene(text, in, rules, seed))
+    const Output o = build(in, rules, seed);
+    DISTRICT_NEED(o.slaveMarket.built)
+    const Lot& yard = o.slaveMarket.lot;
+    const double a = yard.yaw * 3.14159265358979 / 180.0;
+    const auto local = [&](double x, double y) {
+        const double dx = x - yard.x;
+        const double dy = y - yard.y;
+        return Vec2{dx * std::cos(a) + dy * std::sin(a), dy * std::cos(a) - dx * std::sin(a)};
+    };
+    // Its own three houses stand on the plot, nobody else's does.
+    int own = 0;
+    for (const Lot& l : o.lots) {
+        if (l.id.rfind("slavemarket", 0) == 0) {
+            ++own;
+        } else {
+            CHECK_FALSE(lotsOverlap(l, yard));
+        }
+    }
+    CHECK(own == 3);
+    CHECK(o.pieces.at("DX_HoldingCell").size() == 10);
+    CHECK(o.pieces.at("DX_MarketGate").size() == 1);
+    std::map<std::string, int> who;
+    for (const Person& p : o.people) {
+        ++who[p.action];
+    }
+    CHECK(who["captive"] == 11);  // one of them on the stage
+    CHECK(who["dealer"] == 1);
+    CHECK(who["warden"] == 4);
+    // Nothing on the pavement in front of the gate.
+    for (const char* clutter : {"SR_Scooter", "SR_Crates", "UR_Bags", "DX_StreetLamp", "DX_UtilityPole", "covered_car", "UR_Palm"}) {
+        const auto list = o.pieces.find(clutter);
+        for (std::size_t i = 0; list != o.pieces.end() && i < list->second.size(); ++i) {
+            const Vec2 p = local(list->second[i].x, list->second[i].y);
+            CHECK_FALSE((std::fabs(p.x - kSlaveYardWide * 0.5) < 3.0 && p.y < 0.0 && p.y > -5.0));
+        }
+    }
+    rules.slaveMarket = false;
+    const Output without = build(in, rules, seed);
+    CHECK_FALSE(without.slaveMarket.built);
+    CHECK(without.pieces.count("DX_HoldingCell") == 0);
 }

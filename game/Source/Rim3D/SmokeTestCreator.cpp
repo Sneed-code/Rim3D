@@ -574,6 +574,14 @@ namespace
 		float LabiaThick = 0.0f;  // a woman's outer lips: 1 thicker (any vulva, sneed 2026-12-03)
 		float Pigment = 0.5f;     // 0 .. 1: how much darker the areolae and genitals are than the skin
 		float ChinShadow = 0.0f;  // 0 .. 1: the scanned skin's dark crease under the lower lip, faded in (sneed 2026-11-30: off unless picked)
+		// The skin rules (docs/design/skin-rules.md), each 0 .. 1: M_MH_SkinDetail's SkinFreckles and so on.
+		float Freckles = 0.08f;
+		float Moles = 0.3f;
+		float Veins = 0.4f;       // muscle and age add to it (CreatorVeins)
+		float BodyHair = -1.0f;   // forearms and shins; below 0 the usual for their sex (CreatorBodyHair)
+		float Flush = 0.6f;       // how rosy fingertips, knuckles, elbows, knees, ears and nose are
+		float NailDirt = 0.15f;
+		float SkinSeed = 0.37f;   // where this person's freckles, moles and blotches sit
 		int32 Pubic = 0;          // 0 none (the default, sneed 2026-11-26), else grown pubic hair with the four controls below
 		float PubicCoverage = 1.0f;
 		float PubicDensity = 1.0f;
@@ -959,6 +967,39 @@ namespace
 		}
 	}
 
+	/** Hair on the forearms and shins: the slider, or the usual for their sex. */
+	float CreatorBodyHair(const FCreatorPerson& P)
+	{
+		return P.BodyHair >= 0.0f ? P.BodyHair : (P.bFemale ? 0.06f : 0.55f);
+	}
+
+	/** How much the veins show: thin, muscular and older people's more. */
+	float CreatorVeins(const FCreatorPerson& P)
+	{
+		return P.Veins <= 0.0f ? 0.0f : FMath::Clamp(P.Veins + 0.35f * FMath::Max(P.Muscle, 0.0f) + 0.25f * P.Older - 0.25f * P.Weight, 0.0f, 1.0f);
+	}
+
+	/**
+	 * A random person's own skin (docs/design/skin-rules.md): freckles (often on fair skin, mostly on red hair, hardly on
+	 * deep skin), moles, veins, body hair, how rosy they are. Never a scar, tattoo or jewel. By numbers of its own, so
+	 * the people every seed already gives stay who they are.
+	 */
+	void CreatorRandomSkinRules(FCreatorPerson& P, int32 Seed)
+	{
+		FRandomStream SkinRandom(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x5C1Du)));
+		const float Light = 0.3f * P.Skin[0] + 0.59f * P.Skin[1] + 0.11f * P.Skin[2];
+		const bool bRedHair = P.Hair[0] > 0.3f && P.Hair[0] > 1.7f * P.Hair[1];
+		const float FreckleChance = bRedHair ? 0.85f : FMath::GetMappedRangeValueClamped(FVector2f(0.55f, 0.85f), FVector2f(0.03f, 0.35f), Light);
+		const bool bFreckled = SkinRandom.FRand() < FreckleChance;
+		P.Freckles = bFreckled ? SkinRandom.FRandRange(0.35f, 0.85f) : SkinRandom.FRandRange(0.0f, 0.15f);
+		P.Moles = SkinRandom.FRandRange(0.1f, 0.6f);
+		P.Veins = SkinRandom.FRandRange(0.2f, 0.6f);
+		P.BodyHair = P.bFemale ? SkinRandom.FRandRange(0.0f, 0.15f) : SkinRandom.FRandRange(0.25f, 0.9f);
+		P.Flush = SkinRandom.FRandRange(0.4f, 0.8f);
+		P.NailDirt = SkinRandom.FRandRange(0.05f, 0.4f);
+		P.SkinSeed = SkinRandom.FRand();
+	}
+
 	/**
 	 * A random baseline human (sneed: every demo and test pawn comes from the creator's randomizer; baseline humans only
 	 * for now): build, age and proportions spread round the average, a hair style, then an ethnicity (2026-11-26: every
@@ -990,6 +1031,7 @@ namespace
 		Common.Add(3.0f);  // mixed
 		const auto Rand = [&R]() { return R.FRand(); };
 		CreatorSetEthnicity(P, CreatorPickWeighted(Common.GetData(), Common.Num(), Rand), Rand, true);
+		CreatorRandomSkinRules(P, R.GetCurrentSeed());
 	}
 
 
@@ -1069,6 +1111,17 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("Specular"), FMath::Lerp(0.35f, 0.5f, Deep));
 					Dynamic->SetScalarParameterValue(TEXT("Roughness"), FMath::Clamp(FMath::Lerp(0.55f, 0.47f, Deep) - 0.06f * Oily, 0.38f, 0.62f));
 					Dynamic->SetScalarParameterValue(TEXT("MicroStrength"), 0.4f + 0.3f * FMath::Clamp(P.Older, 0.0f, 1.0f));
+					// Nails, creases, veins, redness, freckles, moles, body hair, age lines (the SkinRules commandlet).
+					Dynamic->SetScalarParameterValue(TEXT("SkinFreckles"), P.Freckles);
+					Dynamic->SetScalarParameterValue(TEXT("SkinMoles"), P.Moles);
+					Dynamic->SetScalarParameterValue(TEXT("SkinVeins"), CreatorVeins(P));
+					Dynamic->SetScalarParameterValue(TEXT("SkinBodyHair"), CreatorBodyHair(P));
+					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), 1.5f * P.Flush);
+					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
+					Dynamic->SetScalarParameterValue(TEXT("SkinAge"), FMath::Clamp(P.Older, 0.0f, 1.0f));
+					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
+					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
+					Dynamic->SetVectorParameterValue(TEXT("SkinHairColour"), FLinearColor::FromSRGBColor(FLinearColor(P.Hair[0] * 0.8f, P.Hair[1] * 0.8f, P.Hair[2] * 0.8f).ToFColor(false)));
 				}
 				for (int32 m = 0; m < 4; ++m)
 				{
@@ -2784,6 +2837,16 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					}
 					ImGui::SliderFloat("Areola and genital pigment", &P.Pigment, 0.0f, 1.0f, "%.2f");
 					ImGui::SliderFloat("Shadow under the lip", &P.ChinShadow, 0.0f, 1.0f, "%.2f");
+					ImGui::SliderFloat("Freckles", &P.Freckles, 0.0f, 1.0f, "%.2f");
+					ImGui::SliderFloat("Moles", &P.Moles, 0.0f, 1.0f, "%.2f");
+					ImGui::SliderFloat("Veins", &P.Veins, 0.0f, 1.0f, "%.2f");
+					float ArmHair = CreatorBodyHair(P);
+					if (ImGui::SliderFloat("Arm and leg hair", &ArmHair, 0.0f, 1.0f, "%.2f"))
+					{
+						P.BodyHair = ArmHair;
+					}
+					ImGui::SliderFloat("Rosy skin", &P.Flush, 0.0f, 1.0f, "%.2f");
+					ImGui::SliderFloat("Dirt under the nails", &P.NailDirt, 0.0f, 1.0f, "%.2f");
 					if (ImGui::Button("Random skin tone"))
 					{
 						// Mostly fair, sometimes tanned, never dark (as CreatorRandomize; the colour picker still goes anywhere).
@@ -3073,6 +3136,11 @@ namespace
 		P.LabiaThick = FMath::Clamp(Look.Get(TEXT("labiaThick"), P.LabiaThick), 0.0f, 1.0f);
 		P.Pigment = FMath::Clamp(Look.Get(TEXT("pigment"), P.Pigment), 0.0f, 1.0f);
 		P.ChinShadow = FMath::Clamp(Look.Get(TEXT("chinShadow"), P.ChinShadow), 0.0f, 1.0f);
+		P.Freckles = FMath::Clamp(Look.Get(TEXT("freckles"), P.Freckles), 0.0f, 1.0f);
+		P.Moles = FMath::Clamp(Look.Get(TEXT("moles"), P.Moles), 0.0f, 1.0f);
+		P.Veins = FMath::Clamp(Look.Get(TEXT("veins"), P.Veins), 0.0f, 1.0f);
+		P.BodyHair = FMath::Clamp(Look.Get(TEXT("bodyHair"), CreatorBodyHair(P)), 0.0f, 1.0f);
+		P.Flush = FMath::Clamp(Look.Get(TEXT("rosy"), P.Flush), 0.0f, 1.0f);
 		for (int32 j = 0; j < CreatorJewelCount; ++j)
 		{
 			const int32 Worn = FMath::RoundToInt(Look.Get(*FString::Printf(TEXT("jewel%d"), j), 0.0f));  // metal + 1, 0 none
@@ -3260,6 +3328,11 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("labiaThick"), P.LabiaThick);
 	Keep(TEXT("pigment"), P.Pigment);
 	Keep(TEXT("chinShadow"), P.ChinShadow);
+	Keep(TEXT("freckles"), P.Freckles);
+	Keep(TEXT("moles"), P.Moles);
+	Keep(TEXT("veins"), P.Veins);
+	Keep(TEXT("bodyHair"), P.BodyHair);
+	Keep(TEXT("rosy"), P.Flush);
 	return Out;
 }
 

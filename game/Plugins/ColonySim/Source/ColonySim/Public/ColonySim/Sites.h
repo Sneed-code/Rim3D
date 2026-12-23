@@ -193,6 +193,11 @@ public:
     // Builds what was asked for here; false, with a reason, if nothing fits anywhere.
     bool build(const SiteAsk& ask, uint64_t seed, std::string& error);
 
+    // A place that stands already, on a map made for it (the imperial ship's deck, ShipDeck.h): its guards, loot and clues, nothing built.
+    void settle(const SitePlan& plan, const SiteAsk& ask, uint64_t seed);
+    // What a place is: a SiteKinds def, or for one that is nobody's to generate a PlaceKinds def (ShipDeck.h). Null if there is none.
+    static const Def* kindDef(const DefDatabase& defs, const std::string& kind);
+
     // The colony takes over the cleared place at `cell`: its buildings and stock are the colony's, its traps work for it, it
     // is part of the home area, and whoever held it may come back for it. False, with a reason, if it can't be done.
     bool claim(CellPos cell, std::string& error);

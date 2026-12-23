@@ -247,7 +247,38 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
     for (const CellPos& c : shut) {
         block(c, 0.1f);
     }
+    // Whoever stands in the slave market has a place of its own: the nearest cell one can stand on and walk to.
+    const auto marketCell = [&](const district::Person& p, CellPos& cell) {
+        const CellPos c{static_cast<int>(std::floor(p.x + ox)), static_cast<int>(std::floor(p.y + oy)), 0};
+        double closest = 1.6 * 1.6;
+        bool found = false;
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const CellPos n{c.x + dx, c.y + dy, 0};
+                const double ax2 = n.x + 0.5 - p.x - ox;
+                const double ay2 = n.y + 0.5 - p.y - oy;
+                if (ax2 * ax2 + ay2 * ay2 < closest && map.inBounds(n) && map.walkable(n) && regions.canReach(out.arrival, n)) {
+                    closest = ax2 * ax2 + ay2 * ay2;
+                    cell = n;
+                    found = true;
+                }
+            }
+        }
+        return found;
+    };
     for (const district::Person& p : city.people) {
+        if (p.action == "captive" || p.action == "dealer" || p.action == "warden") {
+            CellPos cell;
+            if (p.z < 0.5f && marketCell(p, cell)) {
+                if (p.action == "dealer") {
+                    out.market.dealer = cell;
+                    out.hasMarket = true;
+                } else {
+                    (p.action == "captive" ? out.market.stalls : out.market.guards).push_back(cell);
+                }
+            }
+            continue;
+        }
         CrowdPlace place;
         place.x = static_cast<float>(p.x + ox);
         place.y = static_cast<float>(p.y + oy);

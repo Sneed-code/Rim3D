@@ -7,6 +7,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Trade.h"
 
 #include <string>
 #include <vector>
@@ -50,6 +51,8 @@ struct CityGround {
     CellPos arrival;       // where the square opens, under the raised road
     float arrivalYaw = 0.0f;
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
+    bool hasMarket = false;
+    SlaveMarketSpots market;         // where the slave market's people stand (docs/design/slave-market.md)
     int blockedCells = 0;
     int shapes = 0;
 };

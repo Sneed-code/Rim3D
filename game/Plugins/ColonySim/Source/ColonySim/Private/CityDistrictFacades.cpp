@@ -15,6 +15,34 @@ const char* const kRails[] = {"DX_RailBars", "DX_RailBars", "DX_RailMesh", "DX_R
 
 std::string finished(const char* mesh, int finish) { return std::string(mesh) + "@" + std::to_string(finish); }
 
+// Backs and free sides mix three windows; only the lower storeys have grilles. No dice: the same bay always gets the same one.
+const char* plainWindow(int storey, int bay) {
+    const int k = (storey * 7 + bay * 13 + storey * bay * 3) % 9;
+    return k < 2 ? "DX_WindowS1" : k < 5 && storey < 5 ? "DX_WindowS2" : "DX_WindowS";
+}
+
+// What the years leave on a wall: render fallen off the bricks, vents, wiring, the iron plates of the rods that hold it.
+// x is the middle of a free stretch `wide` metres across, z its foot.
+void wallYears(Emit& e, double x, double y, double z, double wide, double high, double yaw, Rng& rng) {
+    const auto spread = [&](double keep) { return std::max(0.0, wide * 0.5 - keep) * (2.0 * rng.unit() - 1.0); };
+    const double along = yaw == 0.0 ? 1.0 : 0.0;  // the free sides run front to back
+    const auto put = [&](const char* mesh, double off, double up, double size) {
+        e.piece(mesh, x + off * along, y + off * (1.0 - along), z + up, rng, yaw, size, 1.0, size);
+    };
+    if (chance(rng, 0.24)) {
+        const char* const patches[] = {"DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2"};
+        const int kind = high < 1.2 ? 2 * pick(rng, 2) : pick(rng, 3);
+        const double size = high < 1.2 ? 0.75 + 0.3 * rng.unit() : 0.9 + 0.9 * rng.unit();
+        put(patches[kind], spread(0.7 * size), high * (0.4 + 0.2 * rng.unit()), size);
+    }
+    if (chance(rng, 0.22)) {
+        put("DX_WallVent", spread(0.3), high * 0.55, 1.0);
+    }
+    if (chance(rng, 0.1)) {
+        put("DX_TiePlate", spread(0.3), high * 0.5, 1.0);
+    }
+}
+
 // What a household keeps on its rail: washing, plants, itself.
 void balconyLife(Emit& e, double x, double y, double z, Rng& rng, bool market, int floor) {
     if (chance(rng, 0.52)) {
@@ -63,7 +91,7 @@ void airConditioner(Emit& e, double x, double z, Rng& rng) {
 }
 
 void frameCell(Emit& e, Bay bay, double x, double z, int finish, int floor, bool market, bool shallow, Rng& rng) {
-    const auto lit = [&rng] { return rng.unit() < 0.62f ? 0.35f + 0.65f * rng.unit() : 0.0f; };
+    const auto lit = [&rng] { return roomLight(rng); };
     const double mood = rng.unit();
     if (mood < 0.10) {  // somebody closed the bay in with sheet iron
         e.piece("DX_Sheet3", x, 0.0, z, rng).style = static_cast<float>(pick(rng, 4));
@@ -90,6 +118,9 @@ void frameCell(Emit& e, Bay bay, double x, double z, int finish, int floor, bool
         case Bay::Balcony: {
             Instance& b = e.piece(finished("DX_DoorWall3", finish), x, 0.0, z, rng);
             b.lit = lit();
+            if (chance(rng, 0.3)) {
+                e.piece("DX_Conduit3", x - 1.3, 0.0, z, rng);
+            }
             if (b.lit > 0.0f && market && floor < 6) {
                 e.light("room", x + 0.05, -0.35, z + 2.1, 2500, 9.0 * b.lit);
             }
@@ -107,6 +138,7 @@ void frameCell(Emit& e, Bay bay, double x, double z, int finish, int floor, bool
         case Bay::Window: {
             Instance& w = e.piece(finished(chance(rng, 0.5) ? "DX_WindowA3" : "DX_WindowB3", finish), x, 0.0, z, rng);
             w.lit = lit();
+            wallYears(e, x, 0.0, z, 2.6, 0.85, 0.0, rng);
             if (chance(rng, 0.45)) {
                 airConditioner(e, x - 0.9 + 1.7 * rng.unit(), z + 0.05, rng);
             }
@@ -133,6 +165,10 @@ void frameCell(Emit& e, Bay bay, double x, double z, int finish, int floor, bool
             break;
         case Bay::Blank:
             e.piece(finished("DX_Wall3", finish), x, 0.0, z, rng);
+            wallYears(e, x, 0.0, z, 2.8, 2.6, 0.0, rng);
+            if (chance(rng, 0.4)) {
+                e.piece("DX_Conduit3", x - 0.9, 0.0, z, rng);
+            }
             break;
     }
 }
@@ -142,6 +178,15 @@ void groundFloor(const Lot& lot, Emit& e, Rng& rng, double x0, int bays, bool ma
     const int door = pick(rng, bays);
     for (int b = 0; b < bays; ++b) {
         const double x = x0 + 1.5 + 3.0 * b;
+        if (lot.kind == LotKind::Office && b != door) {
+            const char* const closed[] = {"DX_WindowB3@", "DX_Louvre3@", "DX_WindowA3@", "DX_Wall3@"};
+            const int k = pick(rng, 4);
+            e.piece(closed[k] + f, x, 0.0, 0.0, rng, 0, 1.0, 1.0, kGroundStorey / 3.0).lit = roomLight(rng);
+            if (k != 1) {
+                e.piece("DX_Grille3", x, 0.0, 1.05, rng, 0, 1.0, 1.0, 1.15);
+            }
+            continue;
+        }
         if (b == door) {
             e.piece("DX_Entry3@" + f, x, 0.0, 0.0, rng).lit = 0.8f;
             e.piece("SR_MeterBank", x + 1.05, 0.0, 0.8, rng);
@@ -212,7 +257,7 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
         const double x = 0.4 + sw * 0.5 + rng.unit() * (w - sw - 0.8);
         Instance& s = e.piece("DX_Shack", x, 2.2 + rng.unit() * 2.0, z, rng, 0, sw / 4.0, 1.0, 0.9 + 0.2 * rng.unit());
         s.style = static_cast<float>(pick(rng, 4));
-        s.lit = chance(rng, 0.6) ? 0.8f : 0.0f;
+        s.lit = roomLight(rng);
     } else {
         e.piece("SR_RoofHut", w * 0.5, d * 0.6, z, rng, 90.0 * pick(rng, 4));
     }
@@ -265,7 +310,7 @@ void roof(const Lot& lot, Emit& e, Rng& rng) {
     if (d > 10 && chance(rng, 0.35)) {
         Instance& hut = e.piece("DX_Shack", w * (0.3 + 0.4 * rng.unit()), d - 3.0, z, rng, 180, 0.8, 1.0, 0.9);
         hut.style = static_cast<float>(pick(rng, 4));
-        hut.lit = chance(rng, 0.6) ? 0.8f : 0.0f;
+        hut.lit = roomLight(rng);
     }
     if (chance(rng, 0.5)) {
         const double x = 1.0 + rng.unit() * (w - 2.0);
@@ -348,7 +393,7 @@ void composeWalkup(const Lot& lot, Emit& e, Rng& rng) {
                 continue;
             }
             const int w = c == 4 ? 0 : c - 1;
-            e.piece(windows[w] + f, x, 0.13, z, rng).lit = chance(rng, 0.6) ? 0.4f + 0.6f * rng.unit() : 0.0f;
+            e.piece(windows[w] + f, x, 0.13, z, rng).lit = roomLight(rng);
             if (c == 4) {
                 e.piece(chance(rng, 0.6) ? "SR_Balcony_A" : "SR_Balcony_B", x, 0.0, z + 0.2, rng);
             } else if (chance(rng, 0.3)) {
@@ -370,6 +415,12 @@ void composeWalkup(const Lot& lot, Emit& e, Rng& rng) {
     }
     for (double z = 0.0; z < lot.height() - 0.2; z += 3.0) {
         e.piece("SR_Downpipe", 0.25, 0.0, z, rng, 0, 1, 1, std::min(1.0, (lot.height() - z) / 3.0));
+    }
+    e.piece("DX_RainHead", 0.25, 0.0, lot.height() - 0.42, rng);
+    for (int s = 1; s < lot.storeys; s += 2) {  // iron rods tie every second floor to its wall
+        for (double x = 1.5; x < lot.w; x += 4.0) {
+            e.piece("DX_TiePlate", x, 0.0, kGroundStorey + kStorey * s - 0.12, rng);
+        }
     }
     servicePipes(e, lot, {lot.w * 0.5}, rng);
 }
@@ -399,7 +450,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
         const double z = kGroundStorey + kStorey * (s - 1);
         for (int b = 0; b * 3 + 3 <= lot.w; ++b) {
             if (chance(rng, 0.8)) {
-                e.piece("DX_WindowS", 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
+                e.piece(plainWindow(s, b), 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = roomLight(rng);
             }
         }
         for (int side = 0; side < 2; ++side) {
@@ -408,11 +459,13 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
             }
             for (double y = 3.2; y < lot.d - 1.5; y += 3.4) {
                 if (chance(rng, 0.4)) {
-                    e.piece("DX_WindowS", side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
+                    e.piece(plainWindow(s, static_cast<int>(y) + side), side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = roomLight(rng);
                 } else if (chance(rng, 0.3)) {
                     e.piece(chance(rng, 0.5) ? "SR_AC_A" : "SR_AC_B", side == 0 ? 0.0 : lot.w, y, z + 1.0, rng, side == 0 ? -90 : 90);
                 } else if (chance(rng, 0.35)) {
                     hangingPlant(e, side == 0 ? -0.03 : lot.w + 0.03, y, z + 2.6, side == 0 ? -90.0 : 90.0, 2.5 + 2.5 * rng.unit(), rng);
+                } else {
+                    wallYears(e, side == 0 ? 0.0 : lot.w, y, z, 2.8, 2.6, side == 0 ? -90.0 : 90.0, rng);
                 }
             }
         }
@@ -434,7 +487,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
     }
     roof(lot, e, rng);
     // Shop fronts: one trade per 5 to 8 m, handed to ColonySim/ShopFronts for its sign, awning and paint.
-    if (lot.id.find(".back") != std::string::npos) {
+    if (lot.kind == LotKind::Office || lot.id.find(".back") != std::string::npos) {
         return;
     }
     const int fronts = std::max(1, lot.w / 6);

@@ -432,13 +432,19 @@ public:
     // Runs after the job system and before movement.
     void step();
 
+    // Springs at `target` if the pawn's def has `pounce`, the target is in its range on a clear straight line, and the last
+    // pounce was long enough ago. Fighters do it by themselves; an animal's chase asks (docs/design/animal-fights.md).
+    bool spring(Entity pawn, Entity target);
     // The pounces under way (struct Pounce): each springer moves along its line. Runs after movement.
     void pounceStep();
     // The suicide machines (struct Suicide): an armed one goes off when its fuse runs out, and one killed (a PawnDied in
     // `events` from `from` on, including deaths its own blast causes) goes off where it fell. Runs after pounceStep.
     void suicideStep(const std::vector<Event>& events, size_t from);
     // True while the pawn is in the air of a pounce.
+    // Or in one of its own moves (MechMoves.h): either way its plan and its ordinary blows wait.
     bool pouncing(Entity pawn) const;
+    // Drops its walk where it stands (a machine beginning a move).
+    void holdStill(Entity pawn);
 
     // Call before a thing is destroyed: drops its path request.
     void forget(Entity thing);
@@ -535,6 +541,7 @@ private:
     // stood while the next was found). True if it is running it down.
     bool runDown(Entity pawn, Fighter& f);
     bool startPounce(Entity pawn, Fighter& f);
+    void landPounce(Entity pawn, Entity target);
     bool startSuicide(Entity pawn, const Fighter& f);
     void detonate(Entity pawn);
     // Raises the shield at an attack it sees coming, lowers it to attack (docs/design/shields.md).

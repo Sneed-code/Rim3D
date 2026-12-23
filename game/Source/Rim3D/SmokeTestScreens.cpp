@@ -106,6 +106,7 @@ namespace
 
 void USmokeTestSubsystem::BuildScreensPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FScreensSmokeState> State = MakeShared<FScreensSmokeState>();
 	const auto AddPhase = [this](const TCHAR* Name, TFunction<void()> Setup, TFunction<void()> Check)
 	{

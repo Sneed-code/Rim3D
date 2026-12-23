@@ -13,6 +13,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <doctest.h>
 
@@ -402,6 +403,42 @@ TEST_CASE("Animal fights: an angry animal far off calls up the people near it, n
     CHECK_FALSE(homeCalled);
 }
 
+TEST_CASE("Animal fights: with a raider about, an angry animal coming in and out of sight doesn't call the colony up again and again") {
+    // Only the animal in sight: stand down. Nobody in sight: called up for the raider. One dropped what it did 170 times in an
+    // hour (soak, 512 seed 54 day 6).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs, 18, 7, 192);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity watcher = fightColonist(*sim, 60, 40);  // sees the wolf, and isn't on the work list: never called up
+    const Entity home = fightColonist(*sim, 170, 150, "Gun_AssaultRifle");
+    const Entity raider = fightColonist(*sim, 1, 190);  // in a corner out of everybody's sight
+    FIGHT_REQUIRE((wolf != kNoEntity && watcher != kNoEntity && home != kNoEntity && raider != kNoEntity));
+    entt::registry& reg = sim->things().registry();
+    (void)reg.get_or_emplace<Colonist>(home);
+    sim->jobs().addWorker(home, {});
+    sim->submit(SetFactionCommand{raider, 2});
+    fightSettle(*sim);
+    const bool enraged = sim->animals().enrage(wolf, AnimalTemper::Manhunter, watcher);
+    FIGHT_REQUIRE(enraged);
+    int changes = 0;
+    bool called = false;
+    bool alarm = false;
+    for (int i = 0; i < 600; ++i) {
+        const bool shown = (i / 20) % 2 == 0;
+        reg.get<Position>(wolf).x = shown ? 35.5f : 1.5f;
+        reg.get<Position>(wolf).y = shown ? 40.5f : 189.5f;
+        reg.get<Position>(raider).x = 1.5f;
+        reg.get<Position>(raider).y = 190.5f;
+        sim->step();
+        alarm = alarm || sim->raids().state().alarm;
+        const bool now = reg.all_of<Fighter>(home) && reg.get<Fighter>(home).defending;
+        changes += now != called ? 1 : 0;
+        called = now;
+    }
+    CHECK(alarm);
+    CHECK(changes <= 1);
+}
+
 TEST_CASE("Animal fights: a manhunter with a wall in its way goes round it instead of standing there") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);
@@ -562,6 +599,7 @@ TEST_CASE("Animal fights: a T-rex bites from where its mouth is, a young one fro
     sim->submit(DraftCommand{pawn, true});  // it stands its ground instead of running for shelter
     const bool enraged = sim->animals().enrage(rex, AnimalTemper::Manhunter, pawn);  // once: the macro reads its text twice
     FIGHT_REQUIRE(enraged);
+    sim->things().registry().emplace<Grab>(rex).readyAt = 1000000;  // this is about its bite: the grab has its own tests
     float bitFrom = 0.0f;
     for (int i = 0; i < 1500 && !fightInjured(*sim, pawn); ++i) {
         bitFrom = fightDistance(*sim, rex, pawn);
@@ -570,4 +608,69 @@ TEST_CASE("Animal fights: a T-rex bites from where its mouth is, a young one fro
     CHECK(fightInjured(*sim, pawn));
     CHECK(bitFrom > 2.0f);
     CHECK(bitFrom < 5.2f);
+}
+
+TEST_CASE("Animal fights: a raptor springs at someone from a few metres off, knocks them down, and bites them there") {
+    const auto defs = fightTestDefs();
+    for (const char* def : {"Raptor", "Utahraptor"}) {
+        CAPTURE(def);
+        auto sim = fightSim(defs);
+        entt::registry& reg = sim->things().registry();
+        const Entity raptor = fightSpawn(*sim, def, 40, 40);
+        const Entity pawn = fightColonist(*sim, 54, 40);
+        FIGHT_REQUIRE((raptor != kNoEntity && pawn != kNoEntity));
+        fightSettle(*sim);
+        sim->submit(DraftCommand{pawn, true});  // it stands its ground
+        const bool enraged = sim->animals().enrage(raptor, AnimalTemper::Manhunter, pawn);
+        FIGHT_REQUIRE(enraged);
+        int springs = 0;
+        int downs = 0;
+        int inAir = 0;
+        float from = 0.0f;
+        float to = 0.0f;
+        bool wasUp = false;
+        bool bitDown = false;
+        bool saved = false;
+        for (int i = 0; i < 400; ++i) {
+            sim->step();
+            const bool up = sim->fighters().pouncing(raptor);
+            if (up && !wasUp) {
+                ++springs;
+                from = fightDistance(*sim, raptor, pawn);
+                Snapshot shown;
+                sim->writeSnapshot(shown);
+                const ThingView* view = shown.find(raptor);
+                CHECK((view != nullptr && view->pouncing && view->meleeTarget == pawn));
+            }
+            if (!up && wasUp && springs == 1) {
+                to = fightDistance(*sim, raptor, pawn);
+                CHECK(reg.all_of<KnockedDown>(pawn));
+            }
+            inAir += up && springs == 1 ? 1 : 0;
+            wasUp = up;
+            for (const Event& ev : sim->events()) {
+                downs += ev.type == EventType::PawnKnockedDown && ev.thing == pawn && ev.message == "poise" ? 1 : 0;
+                bitDown = bitDown || (ev.type == EventType::MeleeHit && ev.target == pawn && reg.valid(pawn) && reg.all_of<KnockedDown>(pawn));
+            }
+            if (inAir == 5 && !saved) {
+                saved = true;  // a save in the middle of the leap goes on the same
+                const std::vector<uint8_t> bytes = saveSim(*sim);
+                SaveLoadResult loaded = loadSim(bytes, defs);
+                FIGHT_REQUIRE(loaded.sim != nullptr);
+                CHECK(saveSim(*loaded.sim) == bytes);
+                auto ahead = loadSim(bytes, defs);
+                loaded.sim->stepMany(60);
+                ahead.sim->stepMany(60);
+                CHECK(loaded.sim->stateHash() == ahead.sim->stateHash());
+            }
+        }
+        MESSAGE(def, ": springs ", springs, ", first from ", from, " m to ", to, " m in ", inAir, " steps, knockdowns ", downs);
+        CHECK(springs >= 1);
+        CHECK(springs <= 2);  // not again before its cooldown
+        CHECK(from > 2.5f);
+        CHECK(to < 3.2f);
+        CHECK(inAir >= 8);
+        CHECK(downs >= 1);
+        CHECK(bitDown);
+    }
 }

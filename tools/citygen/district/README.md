@@ -18,11 +18,12 @@ Rules: `docs/design/city-district-rules.md`.
 | File | What it does |
 |---|---|
 | `kit.py` | procedural pieces (`DX_*`) and simple stand-ins for highway parts the kits lack (`HW_*`) |
-| `landmarks.py`, `commons_kit.py`, `guards.py` | spires, market hall, road piers; stalls and square furniture; the armoured guards |
+| `landmarks.py`, `commons_kit.py`, `concord_guards.py` | spires, market hall, road piers; stalls and square furniture; the armoured guards |
 | `piece_view.py` | one piece alone, close up, in 30 seconds |
 | `materials.py` | materials from Poly Haven photo scans with wear, damp and dyes |
 | `signs.py` | hangs the baked shop signs, awnings and paint |
 | `people.py`, `extract_poses.py` | crowd stand-ins: the game's own bodies and clothes posed from the project's mocap clips |
+| `emblem_pieces.py` | the empire emblem's models (branch bhmdtz) as library pieces `IS_Emblem`, `IS_Medal`, `IS_EmblemCloth` |
 | `render.py`, `grade.py` | Cycles picture, then haze, glow and film grade |
 
 `render.py` reads finished pieces from `$RIM3D_PIECES` (`blend/` building, street and highway kits, `ph/` Poly Haven

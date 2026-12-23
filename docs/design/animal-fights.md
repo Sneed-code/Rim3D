@@ -90,13 +90,25 @@ How they attack, roar, sleep and die (2026-12-22). Any animal can have the same:
 - **Blows land with the jaw**: `strikeAt` in `assets/animal_art.json` is the second in each clip where the jaws shut or the claws
   hit; the clip is paced so that this moment comes on the sim's hit step. `strikes` picks the clip by the tool it uses: teeth
   bite, claws leap, the head rams. The T-rex has no foot attack any more (no clip for it): it bites or swings its head.
+- **The spring** (`pounce` on the def, all ours; the remnant reaper's, [monsters.md](monsters.md) "Pounce"): a grown raptor in
+  its chase leaps the last metres, from 3.2 to 6.5 m at 9 m/s (utahraptor 4.2 to 8 m at 10 m/s), at most every 9 s, on a clear
+  straight line, never at a rider. It comes down `landAt` from its prey. A person no more than `knockdownSize` times its own size
+  goes down for `knockdownSteps` (75 and 90), unless they are rolling or were knocked down in the last 10 s (souls-combat's
+  rule: knockdowns can't be chained). The landing itself does no damage; the bites that follow do, at the usual numbers.
+- **Several clips for one tool**: `strikes` may name more, `"Attack|AttackSnap"`; the game draws any but the last one again. The
+  sim's blow is the same. Raptor teeth: a coiled bite that tears, or a run-in with two snaps; claws: a high leap with both feet,
+  or a quicker raking one; head: the tackle. T-rex teeth: its own bite, or a scoop from low down that tosses its head up. Someone
+  on the ground gets `Maul_Downed`. `Charge` is the spring's clip, paced to the length of the leap.
+- **The grab** (T-rex): takes someone in its jaws, lifts, shakes and flings them: [thrown-bodies.md](thrown-bodies.md) "The grab".
 - **Clip roles** beside the usual ones: `LieDown` and `WakeUp` before and after `Sleep` or `Rest`, `Roar`, `Drink`, and `Sniff`
   and `Call` now and then while it stands about. A model without one simply skips it. Moving off cuts them short; one hit while
   it lies doesn't flinch standing, and one that dies lying stays lying.
 - **Sounds**: `sounds` in the same file plays a cue at a moment of a clip (the roar as the mouth opens).
 - **Where the clips come from**: the raptor's file has them all, made by its author. The T-rex's file has only an idle, a walk, a
   run and a bite, so its roar, head swing, flinch, sleep and fall are made on its own bones by `act` in
-  `tools/animals/wild_prep.py`. Better ones can replace them under the same names.
+  `tools/animals/wild_prep.py`. Better ones can replace them under the same names. The raptor's attacks are its author's clips,
+  driven harder by the same script: `bold` (spine, neck and tail move further), `fore` and `drop` (the body coils back and darts
+  out over planted feet), `low` (a leap's height), cut and joined.
 
 ## Numbers
 

@@ -191,6 +191,11 @@ public:
     // maps come roofed; a loaded save keeps what it had), after that by pawns. True roofs every new room at once
     // (tests about other things).
     void setInstantRoofs(bool instant) { instantRoofs_ = instant; }
+    // The map is the inside of a ship (ShipDeck.h): its ceilings are the hull's, up at once and held by nothing one could knock down.
+    void setHull(bool hull) {
+        hull_ = hull;
+        instantRoofs_ = hull || instantRoofs_;
+    }
     // Roofs every enclosed room at once now (a town stamped on the map comes built and roofed), then goes back
     // to pawn-built roofs. Only for a moment like that: it rebuilds the rooms twice.
     void roofAllNow() {
@@ -261,6 +266,7 @@ private:
     uint64_t roofAreaChanges_ = 0;
     std::vector<CellPos> roofWork_;
     bool instantRoofs_ = false;
+    bool hull_ = false;
     bool roofedOnce_ = false;
     std::vector<CellPos> unsupported_;  // thin roofs that lost their support, until RoofCollapse takes them
 };

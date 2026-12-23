@@ -17,91 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furniture as fur  # noqa: E402
 import ornaments as orn  # noqa: E402
 import decks  # noqa: E402
+import passages  # noqa: E402
 from islib import R, T, Kit, basis  # noqa: E402
-from roomkit import WARM, COOL, LAMPS, SCREEN, ceiling, crate, door, floor, lamp, wall  # noqa: E402
-from ship import under  # noqa: E402
+from roomkit import WARM, COOL, LAMPS, SCREEN, ceiling, crate, floor, lamp, wall  # noqa: E402
 
 
 # ---------------------------------------------------------------- rooms
-
-def corridor(L=16.0):
-    """Passage 3 m wide, 3.1 m high, eight sided; ribs every 2 m, grating down the middle, a door, shrines."""
-    k = Kit("IS_Corridor")
-    k.fine = 2.6
-    w, h, c = 1.5, 3.1, .75
-    floor(k, [(-w, 0), (w, 0), (w, L), (-w, L)])
-    for i in range(int(L / 1.0)):                                                       # grating with light under it
-        y = i + .5
-        k.box((0, y, .015), (.86, .94, .02), "IS_Dark", .005, .2)
-        for j in range(9):
-            k.box((-.36 + j * .09, y, .035), (.03, .92, .035), "IS_Steel", .004)
-        if i % 2:
-            k.box((0, y, .02), (.7, .05, .02), "IS_Lit", 0, .7)
-    for s in (-1, 1):
-        a, b = ((s * w, 0), (s * w, L)) if s < 0 else ((s * w, L), (s * w, 0))
-        wall(k, a, b, h - c, "IS_White", .8, size=(1.0, 1.9))
-        A = [Vector((s * w, y, z)) for y, z in ((0, h - c), (L, h - c))]                 # leaning shoulder with pipes along it
-        B = [Vector((s * (w - c), y, h)) for y in (0, L)]
-        Q = [A[0], A[1], B[1], B[0]] if s < 0 else [A[1], A[0], B[0], B[1]]
-        under(k, Q)
-        k.plates(Q, "IS_Grey", (.9, 1.8), t=(.03, .06), detail=.2, mats=[("IS_Dark", .3)])
-        for t, r, m in ((.2, .07, "IS_Steel"), (.42, .045, "IS_Bronze"), (.58, .06, "IS_Dark"), (.76, .04, "IS_Steel")):
-            p = A[0].lerp(B[0], t) + Vector((-s, 0, -1)).normalized() * .14
-            k.cyl(p, p + Vector((0, L, 0)), r, m, 10, ch=0)
-    ceiling(k, [(-(w - c), 0), (w - c, 0), (w - c, L), (-(w - c), L)], h)
-    n = round(L / 2)
-    for i in range(n + 1):
-        y = min(L - .16, max(.16, 2.0 * i))
-        with k.at(T(0, y, 0) @ R(90, 0, 0)):                                             # the rib as one arch: x across, y up
-            o, q = [(-w, 0), (-w, h - c), (-(w - c), h), (w - c, h), (w, h - c), (w, 0)], .24
-            I = [(-w + q, 0), (-w + q, h - c - .1), (-(w - c) + .1, h - q), (w - c - .1, h - q), (w - q, h - c - .1), (w - q, 0)]
-            for j in range(5):
-                k.solid([(*p, z) for p in (o[j], o[j + 1], I[j + 1], I[j]) for z in (-.17, .17)], "IS_Dark", .03, .5)
-                a_, b_ = Vector(I[j]), Vector(I[j + 1])
-                k.bar((*a_, 0), (*b_, 0), .16, .05, "IS_White" if j != 2 else "IS_Bronze", .015, (0, 0, 1))
-                m = max(2, round((b_ - a_).length / .3))
-                o_ = Vector((-(b_ - a_).y, (b_ - a_).x)).normalized() * -.03
-                for t in range(m):                                                      # bolts along the pale band
-                    p_ = a_.lerp(b_, (t + .5) / m)
-                    for e in (-.05, .05):
-                        k.cyl((*p_, e), (*(p_ + o_), e), .013, "IS_Steel", 6, ch=.004)
-        for s in (-1, 1):
-            k.box((s * (w - .14), y, .25), (.36, .44, .5), "IS_Bronze", .05)
-            k.box((s * (w - .15), y, h - c - .05), (.38, .44, .3), "IS_Gold", .05)
-        if i < n:
-            k.box((0, y + 1.0, h - .02), (.7, 1.1, .1), "IS_Bronze", .03)
-            k.box((0, y + 1.0, h - .08), (.52, .92, .04), "IS_LitBig", .01, .95)
-            lamp(k, (0, y + 1.0, h - .14), .5, .9, (0, 0, -1), 75)
-    with k.at(basis((-w + .06, 5.0, 0), (1, 0, 0))):
-        door(k)
-    with k.at(basis((w - .06, 9.0, 0), (-1, 0, 0))):
-        door(k)
-    for s, y in ((1, 5.0), (-1, 9.0), (1, 13.0)):                              # emergency lockers with cables between
-        with k.at(basis((s * (w - .07), y, 1.5), (-s, 0, 0))):
-            k.box((0, 0, .01), (.86, 1.72, .06), "IS_Dark", .02)
-            with k.at(T(0, 0, .02)):
-                fur.locker(k)
-        lamp(k, (s * (w - .5), y, 2.2), .3, .3, (s, 0, -.8), 5)
-    for s, y in ((1, 3.0), (-1, 7.0), (1, 11.0)):
-        with k.at(basis((s * (w - .06), y, 2.12), (-s, 0, 0))):
-            fur.cloth_panel(k, .95, 1.75)
-        lamp(k, (s * (w - .5), y, 2.3), .5, .1, (s, 0, -.9), 5)
-    for s, y in ((-1, 3.0), (1, 7.0), (-1, 11.0), (-1, 13.0)):
-        with k.at(basis((s * (w - .07), y, 0), (-s, 0, 0))):
-            k.box((-.35, 1.45, .12), (.5, .8, .24), "IS_Dark", .03)
-            with k.at(T(-.35, 1.6, .24)):
-                fur.display(k, .40, .32)
-            for i in range(4):
-                k.cyl((.05 + i * .13, .85, .06), (.05 + i * .13, 2.3, .06), .035, k.rng.choice(("IS_Steel", "IS_Bronze", "IS_Dark")), 8, ch=0)
-            k.box((.25, 1.3, .06), (.62, .07, .12), "IS_Steel", .01)
-            k.box((-.35, .4, .14), (.6, .55, .22), "IS_Grey", .03)
-            for i in range(5):
-                k.box((-.35, .24 + i * .08, .26), (.44, .025, .03), "IS_Steel", .005)
-    with k.at(basis((0, L, 0), (0, -1, 0))):                                             # end: the hangar's bulkhead door
-        k.box((0, h / 2, -.05), (2 * w, h, .1), "IS_Dark", .02)
-        door(k, 1.8, 2.3)
-    return k
-
 
 def hangar():
     """Hangar 23 m deep, 15 m wide, 7 m high: open to space at +x (doorway of force field), cradle, crane, control window."""
@@ -110,7 +31,7 @@ def hangar():
     X, Y, H = 11.5, 7.5, 6.6
     floor(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], "IS_Floor", (1.8, 3.2))
     ceiling(k, [(-X, -Y), (X, -Y), (X, Y), (-X, Y)], H + .5)
-    wall(k, (-X, -Y), (-X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
+    wall(k, (-X, -Y), (-X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3), doors=(Y,))
     wall(k, (-X, Y), (X, Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
     wall(k, (X, -Y), (-X, -Y), H + .5, "IS_White", 1.2, size=(1.6, 3))
     for i in range(6):                                                                  # great leaning ribs
@@ -159,7 +80,6 @@ def hangar():
     k.tube([(3.4, 1.4, 3.65), (3.4, 1.4, 3.45), (3.25, 1.4, 3.3), (3.35, 1.4, 3.12), (3.55, 1.4, 3.2)], [.05, .05, .05, .045, .03], "IS_Steel", 8)
     # back wall: door, control window, star
     with k.at(basis((-X + .08, 0, 0), (1, 0, 0))):
-        door(k, 2.6, 2.9)
         for s in (-1, 1):
             k.windows((s * 4.2 - 1.7, 3.5, .06), (s * 4.2 + 1.7, 3.5, .06), 1.1, 4, "IS_Gold", .16, "IS_LitBig", .08, (0, 1, 0), .16)
         with k.at(T(0, 5.25, .1)):
@@ -249,8 +169,8 @@ def bridge():
     for i in range(n):
         a, b = Vector(A[i]), Vector(A[(i + 1) % n])
         L = (b - a).length
-        if i in (9,):                                                                   # the back wall: door
-            wall(k, b, a, H, "IS_Grey", .9, ribs=2.4)
+        if i in (9,):                                                                   # the back wall: the way in
+            wall(k, b, a, H, "IS_Grey", .9, ribs=2.4, doors=(L / 2,))
             continue
         d = (b - a) / L
         nn = Vector((-d.y, d.x))                                                        # into the room
@@ -380,9 +300,6 @@ def bridge():
             with k.at(basis(Vector((s * x, y, 2.86)) + d * .235, d)):
                 fur.cloth_panel(k, .60, 1.95)
             lamp(k, Vector((s * x, y, 3.2)) + d * 1.0, .4, .2, -d + Vector((0, 0, -1.2)), 14)
-    back = A[10]
-    with k.at(basis((0, back[1] - .12, 0), (0, -1, 0))):
-        door(k, 2.0, 2.3)
     return k
 
 
@@ -398,6 +315,14 @@ def trial():
         fur.rack(k, ("guns", "log"))
     with k.at(T(-7.6, 0, 0) @ basis((0, 0, 2.4), (0, -1, 0))):
         fur.cloth_panel(k, .8, 1.9)
+    with k.at(T(-8.35, 0, 1.2) @ basis((0, 0, 0), (0, -1, 0))):                         # one of each metal and paint, with bolts
+        for i, m in enumerate(("IS_Bronze", "IS_White", "IS_Steel", "IS_Dark", "IS_Gold", "IS_Grey")):
+            with k.at(T(-.09 + .18 * (i % 2), .18 - .18 * (i // 2), 0)):
+                k.box((0, 0, 0), (.17, .17, .03), m, .006)
+                for x, y in ((-.055, -.055), (.055, .055)):
+                    with k.at(T(x, y, .015)):
+                        k.bolt(.014)
+                k.cyl((-.05, .03, .03), (.02, .03, .03), .013, "IS_Steel", 14, ch=.002)
     for x in (-7, -4, -1.2, 1.6, 4.4, 7):
         lamp(k, (x, -3.0, 3.4), 1.2, .5, (.1, 1.0, -.8), 130)
         lamp(k, (x + 1, 3.0, 3.0), 1.2, .5, (0, -1, -.6), 60, COOL)
@@ -405,11 +330,32 @@ def trial():
 
 
 TRIALS = {"trial": trial}
-ROOMS = {"corridor": corridor, "hangar": hangar, "bridge": bridge, **decks.ROOMS}
-VIEWS = {**decks.VIEWS, "trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62)],
+ROOMS = {"corridor": passages.corridor, "hangar": hangar, "bridge": bridge, **decks.ROOMS}
+VIEWS = {**decks.VIEWS, "trial": [((-2.2, -4.1, 1.7), (0, .35, 1.4), 50), ((2.6, 3.0, 2.0), (0, .4, 1.4), 48), ((2.9, -1.7, 1.75), (3.8, .3, .85), 48), ((-2.9, -2.6, 1.75), (-4.1, 0, 1.0), 52), ((5.0, -1.9, 1.5), (6.6, 0, 1.0), 62), ((-6.0, -2.4, 1.6), (-6.9, 0, 1.5), 62), ((-7.62, -.62, 1.02), (-7.90, 0, .92), 48), ((-8.2, -.5, 1.35), (-8.35, 0, 1.24), 48)],
          "corridor": [((.35, .7, 1.68), (-.1, 9, 1.45), 68), ((-.7, 10.5, 1.68), (.5, 3, 1.4), 65)],
          "hangar": [((9.6, -4.9, 1.7), (-7, 1.4, 2.6), 72), ((-9.4, 3.2, 4.8), (7, -1.2, 1.6), 70)],
          "bridge": [((-1.7, 18.6, 1.72), (.6, 5, 1.55), 72), ((3.1, 3.4, 1.72), (-1.2, 13.5, 1.45), 74), ((-1.75, 9.35, 1.68), (.12, 12.7, 1.42), 60)]}
+
+
+def aboard(scene, view):
+    """The whole deck as deck_plan.py lays it, with the leaves of its doors (the one looked at half up) and the lamps near the camera."""
+    import deck_plan
+    eye, at, _ = deck_plan.VIEWS[view]
+    got = deck_plan.pieces()
+    mesh = {n: k.mesh() for n, (k, _) in got.items()}
+    near = []
+    for n, m in deck_plan.places():
+        scene.put(mesh[n], m, n)
+        near += [(m @ Vector(p), sx, sy, (m.to_3x3() @ Vector(d)).normalized(), w, c) for p, sx, sy, d, w, c in got[n][1]]
+    for m in deck_plan.leaves():
+        c = m.translation - Vector(eye)
+        c.z = 0
+        ahead = c.normalized().dot((Vector(at) - Vector(eye)).normalized()) if c.length > .1 else 1
+        scene.put(mesh["IS_DoorSill"], m, "sill")
+        scene.put(mesh["IS_DoorLeaf"], T(0, 0, 2.2 if c.length < 1.2 or ("door" in view and ahead > .85 and c.length < 9) else 0) @ m, "leaf")
+    x, y, z, a = deck_plan.FIGHTER
+    scene.put(scene.piece("fighter")[0], deck_plan.place(x, y, a, z), "fighter")
+    LAMPS[:] = [q for q in near if (q[0] - Vector(eye)).length < 26]
 
 
 def main():
@@ -418,7 +364,7 @@ def main():
     p.add_argument("tex")
     p.add_argument("out")
     p.add_argument("--room", required=True)
-    p.add_argument("--view", type=int, default=1)
+    p.add_argument("--view", default="1", help="which of VIEWS; for the room \"deck\" (all of them joined) a name of deck_plan.VIEWS")
     p.add_argument("--suits", default="")
     p.add_argument("--w", type=int, default=1000)
     p.add_argument("--spp", type=int, default=12)
@@ -426,16 +372,14 @@ def main():
     t0 = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    k = {**ROOMS, **TRIALS}[a.room]()
-    scene.put(k.mesh(), T(), k.name)
+    if a.room == "deck":
+        aboard(scene, a.view)
+    else:
+        k = {**ROOMS, **TRIALS}[a.room]()
+        scene.put(k.mesh(), T(), k.name)
     if a.room == "hangar":
         scene.put(scene.piece("fighter")[0], T(.4, 0, 1.95) @ R(0, 0, 90), "fighter")
-        c = Kit("IS_Cradle")                                                            # what it stands on
-        for x, y in ((-3.6, 0), (2.6, -1.9), (2.6, 1.9)):
-            c.box((x, y, .12), (1.3, .9, .24), "IS_Steel", .05)
-            c.cyl((x, y, .2), (x, y, 1.15), .13, "IS_Steel", 12)
-            c.box((x, y, 1.2), (.9, .5, .14), "IS_Hazard", .03)
-        scene.put(c.mesh(), T(), "cradle")
+        scene.put(passages.cradle().mesh(), T(), "cradle")
     scene.LIT.update({"IS_LitBig": ((1.0, .78, .5), 2.6), "IS_Lit": ((1.0, .62, .25), 4.0), "IS_Cyan": ((.25, .8, 1.0), 3.0)})
     scene.materials(a.tex)
     if a.room == "armoury" and a.suits:                                                 # the guards' own suits (tools of branch v4wpke), only for the picture
@@ -478,7 +422,11 @@ def main():
     t.links.new(rp.outputs[0], bg.inputs[0])
     if not any(n.type == "OUTPUT_WORLD" for n in t.nodes):
         t.links.new(bg.outputs[0], t.nodes.new("ShaderNodeOutputWorld").inputs[0])
-    eye, at, fov = VIEWS[a.room][a.view - 1]
+    if a.room == "deck":
+        import deck_plan
+        eye, at, fov = deck_plan.VIEWS[a.view]
+    else:
+        eye, at, fov = VIEWS[a.room][int(a.view) - 1]
     cd = bpy.data.cameras.new("c")
     co = bpy.data.objects.new("c", cd)
     sc.collection.objects.link(co)
@@ -492,7 +440,7 @@ def main():
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
     sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "AgX - Medium High Contrast", .6
     r.image_settings.file_format, r.filepath = "PNG", a.out
-    print(a.room, "own triangles", k.tris(), "lamps", len(LAMPS), "built in", round(time.time() - t0), "s", flush=True)
+    print(a.room, "triangles", sum(len(o.data.polygons) for o in sc.objects if o.type == "MESH"), "lamps", len(LAMPS), "built in", round(time.time() - t0), "s", flush=True)
     bpy.ops.render.render(write_still=True)
     print("done", a.out, round(time.time() - t0), "s", flush=True)
 

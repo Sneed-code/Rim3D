@@ -77,6 +77,9 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** Its mouth as it is drawn (world), for whoever it holds: the hinge of its jaw, and to the right across it, which tips
+	 *  over with its head. False for a model with no `mouth` in the art table. */
+	bool GetMouth(FVector& OutHinge, FVector& OutRight) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
@@ -163,6 +166,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> OneShotClip;
 	int32 StrikeCount = 0;
+	/** A war machine's own moves (docs/design/mech-moves.md): clips played, the clip that follows a long charge, and the wait
+	 *  until the next flash of a move that glows while it builds. */
+	int32 MechMovesPlayed = 0;
+	FString MechMoveFollow;
+	float MoveFxIn = 0.0f;
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
@@ -174,6 +182,22 @@ private:
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
 	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
 	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
+	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	float PounceRate = 1.0f;
+	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
+	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
+	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
+	UPROPERTY()
+	TObjectPtr<UPoseableMeshComponent> Eased;
+	TArray<FTransform> EaseFrom;
+	float EaseLeft = 0.0f;
+	float GapeAge = -1.0f;     // seconds since it let go of someone before the fling, negative: it didn't
+	float JawFitDeg = 0.0f;    // opened this much wider (or, for someone small, closed further) than its clip has it
+	bool bPreyInJaws = false;
+	void DrawGrab(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bGrabNow, float GameDelta);
+	void HideEased();
+	FString LastStrikeRole;
 	/** Seconds until it next sniffs about or calls. */
 	float LookIn = 0.0f;
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one
@@ -380,6 +404,7 @@ public:
 	FString DescribeWreck() const;
 	/** Strikes started, flinches played (for the smokes). */
 	int32 GetStrikesPlayed() const { return StrikeCount; }
+	int32 GetMechMovesPlayed() const { return MechMovesPlayed; }
 	int32 GetFlinches() const { return Flinches; }
 	/** Where in its clip the strike playing now is (seconds), and where its blow lands; -1 when none. */
 	float GetStrikeClipTime() const;

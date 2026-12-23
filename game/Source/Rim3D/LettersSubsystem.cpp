@@ -8,6 +8,7 @@
 #include "InputCoreTypes.h"
 #include <imgui.h>
 #include "BlastFxSubsystem.h"
+#include "EntryFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
@@ -23,7 +24,9 @@
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyFallPath.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Trade.h"
 
 #include <string>
 
@@ -156,10 +159,9 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 
 namespace
 {
-	constexpr double LettersPodFallSeconds = 1.8;
+	constexpr double LettersPodFallSeconds = 3.4;
 	constexpr double LettersPodStaySeconds = 40.0;
 	constexpr double LettersPodSinkSeconds = 4.0;
-	constexpr float LettersPodFallHeightCm = 12000.0f;
 }
 
 void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
@@ -198,7 +200,7 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 	Params.ObjectFlags |= RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	const FVector Ground = Bridge.SimToWorld(static_cast<float>(CellX) + 0.5f, static_cast<float>(CellY) + 0.5f, 0);
-	AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Ground + FVector(0.0, 0.0, LettersPodFallHeightCm)), Params);
+	AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Ground + FVector(0.0, 0.0, 30000.0)), Params);
 	if (!Actor)
 	{
 		return;
@@ -218,6 +220,7 @@ void ULettersSubsystem::DropPod(USimSubsystem& Bridge, int32 CellX, int32 CellY)
 	Pod.Actor = Actor;
 	Pod.Ground = Ground;
 	Pod.Start = FPlatformTime::Seconds();
+	Pod.Seed = HashCombine(GetTypeHash(CellX), GetTypeHash(CellY));
 	Pods.Add(Pod);
 }
 
@@ -232,6 +235,10 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		const double Age = Now - Pod.Start;
 		if (!Actor || Age > LettersPodFallSeconds + LettersPodStaySeconds + LettersPodSinkSeconds)
 		{
+			if (UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>(); Entry && Pod.EntryHandle > 0)
+			{
+				Entry->End(Pod.EntryHandle);
+			}
 			if (Actor)
 			{
 				Actor->Destroy();
@@ -241,13 +248,30 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		}
 		if (Age < LettersPodFallSeconds)
 		{
-			// Falling faster and faster, a little off upright, smoke and flame behind.
-			const double T = Age / LettersPodFallSeconds;
-			const FVector At = Pod.Ground + FVector(0.0, 0.0, LettersPodFallHeightCm * (1.0 - T * T));
-			Actor->SetActorLocationAndRotation(At, FRotator(0.0, Age * 40.0, 8.0));
-			if (Fx)
+			// The one way things come out of the sky (SkyFallPath.h), hot from it (UEntryFxSubsystem), its braking rocket at the end.
+			const float Left = static_cast<float>(LettersPodFallSeconds - Age);
+			const colony::SkyFallPoint Point = colony::skyFallAt(Left, Pod.Seed, Pod.Seed);
+			const colony::SkyFallPoint Next = colony::skyFallAt(FMath::Max(0.0f, Left - 0.05f), Pod.Seed, Pod.Seed);
+			const FVector Out(Point.dirX, Point.dirY, 0.0);
+			const FVector At = Pod.Ground + Out * static_cast<double>(Point.backM * 100.0f) + FVector(0.0, 0.0, Point.upM * 100.0f);
+			const FVector Ahead = Pod.Ground + Out * static_cast<double>(Next.backM * 100.0f) + FVector(0.0, 0.0, Next.upM * 100.0f);
+			const FVector Way = Left > 0.05f ? (Ahead - At).GetSafeNormal() : FVector::DownVector;
+			const FQuat Tilt = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(FVector::DownVector, Way), FMath::Clamp(Left / 1.4f, 0.1f, 0.85f));
+			Actor->SetActorLocationAndRotation(At, Tilt);
+			UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>();
+			UMeshComponent* Body = Cast<UMeshComponent>(Actor->GetRootComponent());
+			if (Entry && Body && Pod.EntryHandle == 0)
 			{
-				Fx->AddTrail(At + FVector(0.0, 0.0, 120.0), FVector::UpVector, TEXT("rocket"), DeltaTime);
+				const int32 Handle = Entry->Begin(Body, 1.0f);
+				Pod.EntryHandle = Handle > 0 ? Handle : -1;  // full, or no art: don't ask every frame
+			}
+			if (Entry && Pod.EntryHandle > 0)
+			{
+				Entry->SetFlight(Pod.EntryHandle, Way, Point.speedMps, Point.altitudeM);
+			}
+			if (Fx && Left < 0.9f)
+			{
+				Fx->AddTrail(At, FVector::DownVector, TEXT("rocket"), DeltaTime);
 			}
 			continue;
 		}
@@ -255,12 +279,17 @@ void ULettersSubsystem::TickPods(float DeltaTime)
 		{
 			// It strikes: a burst of soil, the pod tipped where it hit.
 			Pod.bLanded = true;
-			Actor->SetActorLocationAndRotation(Pod.Ground - FVector(0.0, 0.0, 20.0), FRotator(0.0, Age * 40.0, 8.0));
+			Actor->SetActorLocationAndRotation(Pod.Ground - FVector(0.0, 0.0, 20.0), FRotator(0.0, static_cast<double>(Pod.Seed % 360u), 8.0));
+			if (UEntryFxSubsystem* Entry = GetWorld()->GetSubsystem<UEntryFxSubsystem>(); Entry && Pod.EntryHandle > 0)
+			{
+				Entry->End(Pod.EntryHandle);
+				Pod.EntryHandle = 0;
+			}
 			if (Fx)
 			{
-				Fx->AddDirtImpact(Pod.Ground, FVector::UpVector, 8.0f);
-				Fx->AddDirtImpact(Pod.Ground + FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
-				Fx->AddDirtImpact(Pod.Ground - FVector(60.0, 0.0, 0.0), FVector::UpVector, 5.0f);
+				Fx->SpawnBurrowBurst(Pod.Ground, 1.4f);
+				Fx->AddSlamImpact(Pod.Ground, FVector::ForwardVector, 1.6f, EImpactDust::Soil);
+				Fx->AddSlamScorch(Pod.Ground, FVector::UpVector, 1.8f, 0.7f);
 			}
 			continue;
 		}
@@ -579,6 +608,22 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			}
 			ImGui::PopStyleColor();
 			++Column;
+		}
+		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "By Concord shuttle");
+		if (ImGui::Button("Troops land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartRaidCommand{"Concord", 0.0f, colony::kRaidByLander});
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("An envoy visits##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartVisitCommand{"Concord", "Visitors", "", colony::kShuttleEdge});
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Traders land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartVisitCommand{"Concord", "Caravan", "", colony::kShuttleEdge});
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));

@@ -15,6 +15,7 @@
 
 namespace colony {
 
+class LandingSystem;
 class FighterSystem;
 class HealthSystem;
 class Map;
@@ -165,6 +166,12 @@ public:
 
     const QuestRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Quests whose people or goods come by shuttle (`shuttle` in the def: a craft, or a faction's own).
+    void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void shuttleLanded(uint32_t quest, CellPos inside, CellPos door, int people);
+    void shuttleLost(uint32_t quest);
+    // What a faction thinks of the colony (Relation as a number): 0 hostile, 1 neutral, 2 ally.
+    void setRelation(std::function<int(const std::string&)> relation) { relation_ = std::move(relation); }
     void setJoinMaker(JoinMaker maker) { joinMaker_ = std::move(maker); }
     // Is a Research project done? For kinds with `needsResearch` (never offered without this).
     void setResearchDone(std::function<bool(const std::string&)> done) { researchDone_ = std::move(done); }
@@ -259,6 +266,7 @@ private:
     int maxOffered() const;
     bool makeOffer(const Def& def, const ErrandDue* again, uint32_t& id, std::string& error);
     bool pay(const Quest& quest);
+    bool payAt(const Quest& quest, CellPos at);
     bool launchRaid(Quest& quest);
     bool alive(Entity pawn) const;
     bool peopleArrive(Quest& quest, int count);
@@ -286,6 +294,10 @@ private:
     QuestTuning tuning_;
     QuestSystemState state_;
     JoinMaker joinMaker_;
+    LandingSystem* landing_ = nullptr;
+    std::function<int(const std::string&)> relation_;
+    // Sends the quest's shuttle with that many people; false when it can't land or the def has none.
+    bool sendShuttle(const Quest& quest, const Def& def, int people);
     std::function<bool(const std::string&)> researchDone_;
     std::string story_;
     std::vector<std::pair<std::string, std::string>> storyPlaceNames_;  // key, label of every chapter's places

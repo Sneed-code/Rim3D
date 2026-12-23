@@ -59,6 +59,18 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    route was being worked out could also refuse to load; the route now starts again.
 28. A load redid a half-done route search before mined rock, roads and fires were back, so the loaded game began it again
    and drifted. It is redone last now (`Pathfinder::redoSearch`).
+29. Somebody climbing out of a stream against the current crept 4 cm a second, so a horse resting in the way held them for hours on the
+   way to dinner. Walking through the others now lasts long enough to get a metre on, and the current alone leaves 6% of the pace.
+30. A step that ended with toxic buildup or cold going up a stage walked one more step at the old pace, a loaded game did not: they
+   drifted apart. Paces and senses are worked out at the step's end now (`HealthSystem::settlePending`); going down still waits.
+31. Somebody poisoned to the brink (consciousness under 0.3: RimWorld lays them down, here they stay up) went on working at a tenth of
+   the speed; as a doctor they held their patient for three hours. They do nobody's work now (`JobSystem::fitToWork`).
+32. A patient on bed rest and somebody who is down only grew more tired: a prisoner healing in bed was at no rest at all for a day. They
+   sleep where they lie now, as in RimWorld (`NeedsSystem::step`).
+33. An animal that stopped inside a building (walking through it after being stuck) never found a walk that started there and stood in
+   it for days: a camel in a reliquary. It goes straight to the nearest free cell now (`AnimalSystem::walkOutOfSolid`).
+34. With a raider on the map out of sight and an angry animal coming in and out of it, the colony was called up and let go with every
+   glimpse, up to 170 times an hour. Whether only strays are about is judged by all enemies on the map now, seen or not (`Raids.cpp`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

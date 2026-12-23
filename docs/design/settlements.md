@@ -5,6 +5,9 @@ people. Sim only: Unreal sends `TradeCommand` and `GiftCommand` with `map` = the
 Code in `Settlements.cpp` (`Sim::buildSettlement`) and `Trade.cpp` (`TradeSystem::startSettlement`), numbers in
 `data/defs/Rules/SettlementRules.json` and `TradeRules`, tests `Tests/SettlementTests.cpp`, CTest `simrun_visit`.
 
+Settlements of the clans, the raiders and the Concord are planned towns with a look of their own: [faction-towns.md](faction-towns.md).
+What follows about the base is for the other factions.
+
 ## The base
 
 Built once, when the map is made, and kept as anything else on the map is (walls can be shot down, beds slept in).

@@ -60,6 +60,7 @@ namespace
 
 void USmokeTestSubsystem::BuildBigBasePhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FBigBaseSmokeState> State = MakeShared<FBigBaseSmokeState>();
 	State->Spec.corner = colony::CellPos{40, 45, 0};
 	TimeoutSeconds = FMath::Max(TimeoutSeconds, 540.0);
@@ -371,6 +372,14 @@ void USmokeTestSubsystem::BuildBigBasePhases()
 				Fail(FString::Printf(TEXT("bigbase wear %s: nothing was sent to the materials (%s)"), Age.Name, *Wear->Describe()));
 			}
 		};
+		if (Age.Detail > 0.0f)
+		{
+			P.Ready = [this]()
+			{
+				const UBaseWearSubsystem* Wear = GetWorld()->GetSubsystem<UBaseWearSubsystem>();
+				return Wear && Wear->IsReady() && Wear->GetUploads() > 0;
+			};
+		}
 		Phases.Add(MoveTemp(P));
 	}
 }
