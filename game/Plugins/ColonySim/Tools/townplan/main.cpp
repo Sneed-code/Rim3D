@@ -5,8 +5,10 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -79,6 +81,34 @@ Ground groundOf(const Json& j, const colony::TownDressPlan& plan, const std::str
     return g;
 }
 
+// What stands in the houses. `missing`: how many beds found no room.
+Json insideOf(const colony::DefDatabase& defs, const Json& j, const colony::TownBrain& brain, int& missing) {
+    std::string why;
+    const uint64_t seed = std::strtoull(j["seed"].get<std::string>().c_str(), nullptr, 10);
+    const std::string style = j["style"].get<std::string>();
+    const std::string look = colony::townStyleJson(defs, style);
+    const std::string bed = Json::parse(look, nullptr, false).value("bed", "Bed");
+    Json out = Json::array();
+    for (const colony::TownSite& s : brain.specFromLayout(j.dump(), seed, why).sites) {
+        if (s.preset.empty() || s.kind == colony::TownSiteKind::Gate) continue;
+        const char facing = s.facing.empty() ? 'S' : s.facing[0];
+        colony::CellPos door{s.x + s.w / 2, s.y + s.h / 2, 0};
+        if (facing == 'S') door.y = s.y;
+        if (facing == 'N') door.y = s.y + s.h - 1;
+        if (facing == 'W') door.x = s.x;
+        if (facing == 'E') door.x = s.x + s.w - 1;
+        const auto preset = brain.rules().presets.find(s.preset);
+        const int beds = preset != brain.rules().presets.end() ? preset->second.beds : 0;
+        int placed = 0;
+        for (const colony::TownRoomPiece& p : colony::furnishTownRoom(defs, colony::TownRoomAsk{style, colony::townSiteKindName(s.kind), s.plot, seed, colony::CellRect{s.x, s.y, s.w, s.h, 0}, {door}, beds})) {
+            placed += p.thing == bed ? 1 : 0;
+            out.push_back({{"thing", p.thing}, {"at", {p.cell.x, p.cell.y}}, {"rot", static_cast<int>(p.rot)}, {"house", s.plot}});
+        }
+        missing += std::max(0, beds - placed);
+    }
+    return out;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -116,8 +146,14 @@ int main(int argc, char** argv) {
                 ++bad;
                 if (count > 1) continue;
             }
-            if (count > 1) continue;
             Json j = Json::parse(plan.layout, nullptr, false);
+            int missing = 0;
+            j["inside"] = insideOf(*defs, j, brain, missing);
+            if (missing > 0) {
+                std::fprintf(stderr, "%s size %d seed %llu: %d beds found no room\n", style.c_str(), size, static_cast<unsigned long long>(seed), missing);
+                ++bad;
+            }
+            if (count > 1) continue;
             const colony::TownSpec spec = brain.specFromLayout(plan.layout, seed, why);
             colony::TownDressPlan dress;
             dress.style = style;
@@ -168,6 +204,10 @@ int main(int argc, char** argv) {
             } else {
                 Ground show = g;
                 for (const Json& t : j["things"]) {
+                    const std::string name = t["thing"].get<std::string>();
+                    show.cells[t["at"][1].get<size_t>()][t["at"][0].get<size_t>()] = name[name.rfind("TW_", 0) == 0 ? 3 : 0];
+                }
+                for (const Json& t : j["inside"]) {
                     const std::string name = t["thing"].get<std::string>();
                     show.cells[t["at"][1].get<size_t>()][t["at"][0].get<size_t>()] = name[name.rfind("TW_", 0) == 0 ? 3 : 0];
                 }

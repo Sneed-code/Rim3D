@@ -21,6 +21,8 @@ CUTS = {
     "TW_Wreck": (0.45, 0.95), "TW_Monument": (0.25, 0.55, 1.35, 2.2), "TW_LampPylon": (0.4, 2.2), "TW_BannerMast": (0.4, 2.0), "TW_StonePlanter": (0.55,),
     "TW_SupplyCrate": (), "TW_SkinFrame": (), "TW_SmokeRack": (1.75,), "TW_ToolRack": (0.4,), "TW_Pen": (1.05,), "TW_CrateStack": (0.6,), "TW_Workbench": (0.95,),
     "TW_Technical": (0.45, 1.05, 1.75), "TW_ScrapSeats": (0.45,), "TW_LightMast": (0.45, 2.5, 5.3),
+    "TW_BedClan": (0.4,), "TW_BedPirate": (0.5,), "TW_BedConcord": (0.45,), "TW_TableClan": (0.68,), "TW_TablePirate": (0.66,), "TW_TableConcord": (0.68,),
+    "TW_SeatClan": (), "TW_SeatPirate": (), "TW_SeatConcord": (0.46,), "TW_SpoolTable": (0.62,), "TW_DrumGrill": (), "TW_Hoist": (0.3, 1.5, 2.3), "TW_TarpStall": (0.9, 1.7),
 }
 
 

@@ -42,6 +42,7 @@ namespace
 	constexpr float SiteDressTownCullCm = 28000.0f;
 	constexpr float SiteDressTownFineCullCm = 7000.0f;    // what hangs on, stands by or runs between houses
 	constexpr float SiteDressTownLitterCullCm = 4500.0f;  // what lies on the ground
+	constexpr float SiteDressTownRoomCullCm = 3500.0f;    // the insides of houses: seen through a door or under a hidden roof
 	constexpr float SiteDressFloorCm = 1.0f;      // a laid floor's top over the ground (UBuildingSubsystem::FloorMeshOf)
 
 	float SiteDressDistance(const colony::CellRect& Rect, const FVector& Camera, const FVector& Origin)
@@ -76,6 +77,11 @@ namespace
 	bool SiteDressIsTownLitter(const FString& Name)
 	{
 		return SiteDressIsAnyOf(Name, {TEXT("_G_"), TEXT("_E_"), TEXT("_Pave_")});
+	}
+
+	bool SiteDressIsTownRoom(const FString& Name)
+	{
+		return Name.Contains(TEXT("_I_"), ESearchCase::CaseSensitive);
 	}
 
 	bool SiteDressIsTownFine(const FString& Name)
@@ -303,15 +309,16 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			const bool bTown = SiteDressIsTown(Name);
 			const bool bStructure = bTown || Name.StartsWith(TEXT("ST_"));
 			const bool bTownLitter = bTown && SiteDressIsTownLitter(Name);
+			const bool bTownRoom = bTown && SiteDressIsTownRoom(Name);
 			const bool bTownFine = bTown && SiteDressIsTownFine(Name);
 			Component->SetCastShadow(bStructure && !bTownLitter);
 			Component->bAffectDistanceFieldLighting = false;
 			Component->bReceivesDecals = false;
-			const float Cull = bTownLitter ? SiteDressTownLitterCullCm : bTownFine ? SiteDressTownFineCullCm : bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
+			const float Cull = bTownRoom ? SiteDressTownRoomCullCm : bTownLitter ? SiteDressTownLitterCullCm : bTownFine ? SiteDressTownFineCullCm : bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
 			Component->SetCullDistances(static_cast<int32>(Cull * 0.8f), static_cast<int32>(Cull));
 			Component->SetupAttachment(DrawActor->GetRootComponent());
 			Component->RegisterComponent();
-			if (bTown && !bTownLitter)
+			if (bTown && !bTownLitter && !bTownRoom)  // no rain and no mud under a roof
 			{
 				WetnessShared::MarkBasePiece(Component);  // dirt, streaks and moss as on every building (docs/design/base-wear.md)
 			}

@@ -1587,5 +1587,413 @@
    "everything"
   ],
   "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BedClan",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BedClan/SM_TW_BedClan.SM_TW_BedClan",
+   "sleepHeight": 0.36,
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "slung bed",
+  "description": "Cane, straw and three hides. The posts are carved with whoever slept in it first.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "Standable",
+  "building": {
+   "bed": true,
+   "sleepingSlots": 1
+  },
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.0,
+   "comfort": 0.7,
+   "bedRestEffectiveness": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BedPirate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BedPirate/SM_TW_BedPirate.SM_TW_BedPirate",
+   "sleepHeight": 0.43,
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "pipe cot",
+  "description": "Scaffold, rope and a mattress with a history.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "Standable",
+  "building": {
+   "bed": true,
+   "sleepingSlots": 1
+  },
+  "stats": {
+   "maxHitPoints": 130,
+   "flammability": 0.6,
+   "comfort": 0.7,
+   "bedRestEffectiveness": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BedConcord",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BedConcord/SM_TW_BedConcord.SM_TW_BedConcord",
+   "sleepHeight": 0.4,
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "garrison bed",
+  "description": "White shell, red blanket. The corners are inspected.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   2
+  ],
+  "passability": "Standable",
+  "building": {
+   "bed": true,
+   "sleepingSlots": 1
+  },
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 0.3,
+   "comfort": 0.75,
+   "bedRestEffectiveness": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TableClan",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TableClan/SM_TW_TableClan.SM_TW_TableClan",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "log table",
+  "description": "Four split logs. Supper is still on it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "building": {
+   "isTable": true
+  },
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TablePirate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TablePirate/SM_TW_TablePirate.SM_TW_TablePirate",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "door table",
+  "description": "A ship's door on two drums. Somebody was winning.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "building": {
+   "isTable": true
+  },
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TableConcord",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TableConcord/SM_TW_TableConcord.SM_TW_TableConcord",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "mess table",
+  "description": "A slab of pale stone, places laid to the finger's width.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "building": {
+   "isTable": true
+  },
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SeatClan",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SeatClan/SM_TW_SeatClan.SM_TW_SeatClan",
+   "seatHeight": 0.45,
+   "seatAnyWay": true,
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "carved stump",
+  "description": "A section of trunk with a hide over it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "building": {
+   "isSittable": true
+  },
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 1.0,
+   "comfort": 0.55
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SeatPirate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SeatPirate/SM_TW_SeatPirate.SM_TW_SeatPirate",
+   "seatHeight": 0.44,
+   "seatAnyWay": true,
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "crate seat",
+  "description": "A beer crate with a cushion cut from a car.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "building": {
+   "isSittable": true
+  },
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0,
+   "comfort": 0.55
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SeatConcord",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SeatConcord/SM_TW_SeatConcord.SM_TW_SeatConcord",
+   "seatHeight": 0.45,
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "shell chair",
+  "description": "White shell, red leather, one leg.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "Standable",
+  "building": {
+   "isSittable": true
+  },
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.3,
+   "comfort": 0.55
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SpoolTable",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SpoolTable/SM_TW_SpoolTable.SM_TW_SpoolTable",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "spool table",
+  "description": "A cable drum on its side. The dice are loaded.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "building": {
+   "isTable": true
+  },
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_DrumGrill",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_DrumGrill/SM_TW_DrumGrill.SM_TW_DrumGrill",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "drum grill",
+  "description": "Half a drum, a car's grille. Best not to ask what the meat is.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 0.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Hoist",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Hoist/SM_TW_Hoist.SM_TW_Hoist",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "engine hoist",
+  "description": "An engine on a chain. It has hung there for a year.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TarpStall",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TarpStall/SM_TW_TarpStall.SM_TW_TarpStall",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "loot stall",
+  "description": "Three tarps sewn into one, and under them what the last raid brought in.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.45,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 0.8
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands in a faction's town. Not built by anyone else."
  }
 ]

@@ -9,7 +9,9 @@ is clear, never compiled in Unreal**. Design, pieces and commands: `docs/design/
 - Unreal: `USiteDressSubsystem` draws towns too; three Debug scenes (townclan, townpirate, townconcord). uecheck clean.
 - **Second pass, far more detail** (sneed: "these need way more detail"): litter, path edges, porches, awnings, lines between houses, things on
   roofs, real doors, layered imperial fronts, carving, dark windows, the one ornate emblem, 2K sheets; all by the lists in `TownStyles.json`.
-- Art: 256 pieces, not in Git. Before the PC test unpack `sodt7p/town-kit.tar.gz` (project files) into `Rim3D_Codex`; then the usual
+- **Third pass, insides and the raiders' yard** (art baseline): every house is furnished by rules (own beds, tables, seats; walls, shelves, beams,
+  ceilings, rugs), and the yard has a stall, hoist, grill, tables and seats round the fire. New `TownRooms`, `dress.inside`, 13 new things.
+- Art: 328 pieces, not in Git. Before the PC test unpack `sodt7p/town-kit.tar.gz` (project files) into `Rim3D_Codex`; then the usual
   codex-models and codex-art steps make them.
 - PC smokes to run: buildings load sites. Look at one town of each kind by day and by night.
 - **Enemy towns**: everyone in one defends it (the outer line leaves a quarter of its posts, the far side, empty), peace ends the fight at once,

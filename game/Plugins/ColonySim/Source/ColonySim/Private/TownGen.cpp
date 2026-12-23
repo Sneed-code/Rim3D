@@ -502,6 +502,7 @@ private:
     // ---- things that stand about ----
     struct Spot {
         int x = 0, y = 0;
+        int rot = -1;  // -1: any way
     };
     void things() {
         const TownGenJson& list = townGenAt(style_, "things");
@@ -557,6 +558,24 @@ private:
             for (int k = 0; k < 4; ++k) {
                 for (const int side : {-1, 1}) out.push_back({gateX_ + side * (kTownGateWidth / 2 + 1 + k % 2 * 2), wall_.y + 2 + k});
             }
+        } else if (where == "Beside") {
+            // Round what stands there already (seats at a table, crates by a stall), looking at it.
+            const TownGenJson& of = townGenAt(t, "of");
+            for (const TownGenJson& e : things_) {
+                if (!of.is_array() || std::find(of.begin(), of.end(), townGenAt(e, "thing")) == of.end()) continue;
+                const TownGenJson& spot = townGenAt(e, "at");
+                const std::pair<int, int> size = sizeOf(townGenText(e, "thing"));
+                const int x = spot[0].get<int>(), y = spot[1].get<int>(), w = size.first, h = size.second;
+                for (int i = 0; i < w; ++i) {
+                    out.push_back({x + i, y - 1, 2});
+                    out.push_back({x + i, y + h, 0});
+                }
+                for (int i = 0; i < h; ++i) {
+                    out.push_back({x - 1, y + i, 1});
+                    out.push_back({x + w, y + i, 3});
+                }
+            }
+            for (size_t i = out.size(); i > 1; --i) std::swap(out[i - 1], out[rng_.below(static_cast<uint32_t>(i))]);
         } else if (where == "WallCorner") {
             for (const int d : {4, 5, 6}) {
                 out.push_back({wall_.x + d, wall_.y + 1});
@@ -577,18 +596,18 @@ private:
         return out;
     }
 
+    std::pair<int, int> sizeOf(const std::string& name) const {
+        const TownGenJson& own = townGenAt(townGenAt(style_, "sizes"), name.c_str());
+        return own.is_array() && own.size() == 2 ? std::pair(own[0].get<int>(), own[1].get<int>()) : std::pair(1, 1);
+    }
+
     bool put(const std::string& name, Spot s, const std::string& where, const TownGenJson& t) {
-        const TownGenJson& sizes = townGenAt(style_, "sizes");
-        int w = 1, h = 1;
-        if (const TownGenJson& own = townGenAt(sizes, name.c_str()); own.is_array() && own.size() == 2) {
-            w = own[0].get<int>();
-            h = own[1].get<int>();
-        }
+        const auto [w, h] = sizeOf(name);
         if (where == "SquareMiddle") {
             s.x -= w / 2;
             s.y -= h / 2;
         }
-        const bool onSquare = where.rfind("Square", 0) == 0;
+        const bool onSquare = where.rfind("Square", 0) == 0 || where == "Beside";
         for (int y = s.y; y < s.y + h; ++y) {
             for (int x = s.x; x < s.x + w; ++x) {
                 const TownGenCell c = at(x, y);
@@ -600,7 +619,7 @@ private:
         TownGenJson e = {{"thing", name}, {"at", {s.x, s.y}}};
         // Small things turn any way; along the avenue and at the gate everything faces the visitor.
         const bool turn = w == 1 && h == 1 && where != "Avenue" && where != "SquareEdge" && where != "Gate" && where != "WallCorner";
-        e["rot"] = turn ? static_cast<int>(rng_.below(4)) : 0;
+        e["rot"] = s.rot >= 0 && w == h ? s.rot : turn ? static_cast<int>(rng_.below(4)) : 0;
         if (const std::string stuff = townGenText(t, "stuff"); !stuff.empty()) e["stuff"] = stuff;
         if (townGenFlag(t, "turret")) e["turret"] = true;
         things_.push_back(std::move(e));

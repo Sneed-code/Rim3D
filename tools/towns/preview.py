@@ -8,6 +8,7 @@ left when one looks north, as in the game. Things that have a model of their own
 torches, turrets) are plain stand-ins, and plants are Poly Haven's. Only a preview: nothing in the game reads it.
 """
 import argparse
+import glob
 import json
 import math
 import os
@@ -34,6 +35,8 @@ P.add_argument("--exposure", type=float, default=0.0)
 P.add_argument("--glow", type=float, default=3.0)
 P.add_argument("--plants", type=float, default=1.0)
 P.add_argument("--person", nargs=4, action="append", default=[], metavar=("BLEND", "X", "Y", "YAW"), help="somebody for size, from a .blend with a figure standing at 0")
+P.add_argument("--near", type=float, default=1e9, help="leaves out what is further from the eye than this (a room needs no town)")
+P.add_argument("--fill", type=float, default=0, help="watts of soft light above the eye's room, for the light that comes in at its windows and door")
 A = P.parse_args()
 D = json.load(open(A.plan))
 N = D["size"][0]
@@ -145,8 +148,9 @@ def pictures(name, base, normal, arm, metres=None, tint=(1, 1, 1), worn=False):
 SHEETS = {}
 
 
-def sheet(name):
-    if name not in SHEETS:
+def sheet(name, indoors=False):
+    """`indoors`: no rain on it and no mud, so none of the game's base wear."""
+    if (name, indoors) not in SHEETS:
         if name.endswith("_Glow"):
             m = bpy.data.materials.new(name)
             m.use_nodes = True
@@ -155,11 +159,11 @@ def sheet(name):
             p.inputs["Base Color"].default_value = col
             p.inputs["Emission Color"].default_value = col
             p.inputs["Emission Strength"].default_value = A.glow * (3 if "Fire" in name else 1)
-            SHEETS[name] = m
+            SHEETS[name, indoors] = m
         else:
             f = os.path.join(A.sheets, f"T_{name}_")
-            SHEETS[name] = pictures(name, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", worn=name not in ("TN_Leaf", "TN_Rubber"))
-    return SHEETS[name]
+            SHEETS[name, indoors] = pictures(name, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", worn=not indoors and name not in ("TN_Leaf", "TN_Rubber"))
+    return SHEETS[name, indoors]
 
 
 def scan(name, metres, tint=(1, 1, 1)):
@@ -204,7 +208,7 @@ def model(name):
         for o in new:
             bpy.data.objects.remove(o)
         for i, m in enumerate(me.materials):
-            me.materials[i] = sheet(m.name.split(".")[0])
+            me.materials[i] = sheet(m.name.split(".")[0], "_I_" in name or name.startswith(("TW_Bed", "TW_Table", "TW_Seat")))
         MODELS[name] = me
     return MODELS[name]
 
@@ -219,7 +223,13 @@ def put(me, x, y, z=0.0, yaw=0.0, scale=1.0, tall=1.0):
     return o
 
 
+def far(x, y):
+    return math.hypot(x - A.eye[0], y - A.eye[1]) > A.near
+
+
 for mesh, x, y, z, yaw, scale, tall in D["dress"]:
+    if far(x, y):
+        continue
     me = model(mesh)
     if me is not None:
         put(me, x, y, z, yaw, scale, tall)
@@ -471,13 +481,69 @@ def lump(x, y, z, size, what, seed):
     o.data.materials.append(sheet(what))
 
 
-SIZE = {"TW_WatchTower": 2, "TW_WatchScrap": 2, "TW_WatchConcord": 2, "TW_Monument": 3}
-LONG = {"TW_Wreck": (2, 4), "TW_Technical": (2, 5), "TW_Workbench": (2, 1), "TW_Pen": (3, 2)}
+FLOORS = {"Pirate": ("TN_Concrete", {"shack": "TN_Wood", "bar": "TN_Wood"}), "Concord": ("TN_White", {"command": "TN_Marble"})}  # as the style's `floor` and `floorOf`
+for p in D["plots"]:
+    x, y, w, h = p["rect"]
+    if w > 5 and h > 3 and not far(x + w / 2, y + h / 2):
+        plain, own = FLOORS.get(D["style"], ("TN_Mud", {"hall": "TN_Wood", "trade": "TN_Wood"}))
+        what = own.get(p["id"].split("_")[0], plain)
+        f = os.path.join(A.sheets, f"T_{what}_")
+        m = pictures("floor" + what, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", 1.6 if what == "TN_White" else 2.0, tint=(0.5, 0.47, 0.43) if what == "TN_Concrete" else (0.62, 0.64, 0.66) if what == "TN_White" else (1, 1, 1))
+        cube((x + 0.45, y + 0.45, -0.05), (x + w - 0.45, y + h - 0.45, 0.002), m)
+
+SIZE = {}  # from the defs
+for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "defs", "Things", "*.json")):
+    SIZE.update({d["defName"]: d["size"] for d in json.load(open(f, encoding="utf-8")) if "size" in d and "defName" in d})
 warm = (1.0, 0.55, 0.22)
-for t in D["things"]:
+for mesh, x, y, *_ in D["dress"]:
+    if "_I_Hung_Lamp" in mesh and not far(x, y):
+        lampx(x, y, 2.2, 9 * A.glow, warm if CLAN else (1, 0.72, 0.42))
+    elif mesh == "CR_I_Beam" and not far(x, y):
+        lampx(x, y, 2.66, 5 * A.glow, (1, 0.82, 0.6), 0.3)
+if A.fill:
+    l = bpy.data.lights.new("fill", "AREA")
+    l.energy, l.size, l.color = A.fill, 5, (0.86, 0.93, 1.0)
+    o = bpy.data.objects.new("fill", l)
+    o.location = (-A.eye[0], A.eye[1], 2.6)
+    COL.objects.link(o)
+
+
+def stand_in(name, x, y, w, h, yaw):
+    """Furniture the game has its own model for and we have not here: its bulk in the right stuff."""
+    had = set(bpy.data.objects)
+    metal = sheet("TN_Grey" if hard or D["style"] == "Pirate" else "TN_Wood")
+    if "Shelf" in name:
+        for z in (0.05, 0.5, 0.95):
+            cube((-w / 2 + 0.04, -h / 2 + 0.05, z), (w / 2 - 0.04, h / 2 - 0.05, z + 0.04), metal)
+            for i in range(int(w * 3)):
+                a = -w / 2 + 0.2 + i * 0.32
+                cube((a, -0.2, z + 0.04), (a + 0.26, 0.2, z + 0.2 + 0.05 * (i % 3)), sheet(("TN_Wood", "TN_Cloth", "TN_Peel")[i % 3]))
+        for i in (-1, 1):
+            cube((i * (w / 2 - 0.06) - 0.02, -h / 2 + 0.05, 0), (i * (w / 2 - 0.06) + 0.02, h / 2 - 0.05, 1.35), metal)
+    elif name in ("StandingLamp",):
+        cube((-0.15, -0.15, 0), (0.15, 0.15, 0.03), sheet("TN_Dark"))
+        cube((-0.015, -0.015, 0), (0.015, 0.015, 1.6), sheet("TN_Gold"))
+        cube((-0.12, -0.12, 1.55), (0.12, 0.12, 1.85), sheet("TN_Linen"))
+    elif "chair" in name:
+        cube((-0.36, -0.34, 0.1), (0.36, 0.36, 0.44), sheet("TN_Hide"))
+        cube((-0.36, 0.2, 0.44), (0.36, 0.38, 0.95), sheet("TN_Hide"))
+        for i in (-1, 1):
+            cube((i * 0.36 - 0.07, -0.34, 0.1), (i * 0.36 + 0.07, 0.36, 0.62), sheet("TN_Hide"))
+    elif name not in ("CraftingSpot",):
+        tall = {"ServerRack": 2.0, "Dresser": 1.0, "ToolCabinet": 1.1, "PokerTable": 0.8, "FermentingBarrel": 0.95, "PlanterLong": 0.5}.get(name, 0.9)
+        cube((-w / 2 + 0.06, -h / 2 + 0.06, 0), (w / 2 - 0.06, h / 2 - 0.06, tall - 0.04), metal)
+        cube((-w / 2 + 0.03, -h / 2 + 0.03, tall - 0.04), (w / 2 - 0.03, h / 2 - 0.03, tall), sheet("TN_Dark" if hard else "TN_Wood"))
+    for o in bpy.data.objects:
+        if o not in had:
+            o.location, o.rotation_euler = (-x, y, 0), (0, 0, math.radians(-yaw))
+
+
+for t in D["things"] + D.get("inside", []):
     name, (x, y) = t["thing"], t["at"]
-    w = SIZE.get(name, 1)
-    w, h = LONG.get(name, (w, w))
+    if far(x, y):
+        continue
+    w, h = SIZE.get(name, (1, 1))
+    full = w, h
     if t.get("rot", 0) % 2:
         w, h = h, w
     cx, cy = x + w / 2, y + h / 2
@@ -488,6 +554,8 @@ for t in D["things"]:
         put(me, cx, cy, 0, 90 * t.get("rot", 0))
         if name == "TW_BurnBarrel":
             lampx(cx, cy, 1.3, 14 * A.glow, (1, 0.4, 0.1))
+        elif name == "TW_DrumGrill":
+            lampx(cx, cy, 0.95, 3 * A.glow, (1, 0.35, 0.1))
         elif name == "TW_LampPylon":
             lampx(cx, cy, 3.7, 3 * A.glow, (1, 0.7, 0.4))
     elif name == "Campfire":
@@ -513,6 +581,11 @@ for t in D["things"]:
     elif name in ("Skullspike", "GibbetCage"):
         cube((cx - 0.03, cy - 0.03, 0), (cx + 0.03, cy + 0.03, 1.6), sheet("TN_Bark"))
         cube((cx - 0.08, cy - 0.1, 1.55), (cx + 0.08, cy + 0.1, 1.76), sheet("TN_Bone"))
+
+    elif "house" in t:
+        stand_in(name, cx, cy, *full, 90 * t.get("rot", 0))
+        if name == "StandingLamp":
+            lampx(cx, cy, 1.95, 7 * A.glow, (1, 0.8, 0.55))
 
 for blend, x, y, yaw in A.person:
     with bpy.data.libraries.load(blend) as (src, dst):

@@ -23,6 +23,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -195,10 +196,10 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         if (styled && !construction_->buildable(def)) {
             // Its people's own work (a palisade, a totem): nobody else builds it, so it just stands there.
             const Def& own = defs_->get(def);
-            const int w = std::max(1, static_cast<int>(own.numberAt("size", 0, 1.0)));
-            const int h = std::max(1, static_cast<int>(own.numberAt("size", 1, 1.0)));
-            for (int y = 0; y < h; ++y) {
-                for (int x = 0; x < w; ++x) {
+            const CellRect under = footprintRect(cell, std::max(1, static_cast<int>(own.numberAt("size", 0, 1.0))),
+                                                 std::max(1, static_cast<int>(own.numberAt("size", 1, 1.0))), rot);
+            for (int y = 0; y < under.sizeY; ++y) {
+                for (int x = 0; x < under.sizeX; ++x) {
                     const CellPos c{cell.x + x, cell.y + y, 0};
                     if (!map_.inBounds(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity) return kNoEntity;
                 }
@@ -450,11 +451,17 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                 if (inside.contains(c)) keep.push_back(c);
             }
         }
-        // Beds in rows two cells apart, so there is a walkway between.
         int bedsLeft = 0;
         if (auto p = rules.presets.find(s.preset); p != rules.presets.end()) {
             bedsLeft = p->second.beds;
         }
+        if (styled) {
+            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft})) {
+                build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, p.cell, p.rot);
+            }
+            continue;
+        }
+        // Beds in rows two cells apart, so there is a walkway between.
         for (int y = inside.minY; y < inside.minY + inside.sizeY && bedsLeft > 0; y += 3) {
             for (int x = inside.minX; x < inside.minX + inside.sizeX && bedsLeft > 0; x += 2) {
                 const CellPos c{x, y, 0};
@@ -463,15 +470,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                 }
             }
         }
-        if (styled) {
-            if (const auto all = look.find("furnish"); all != look.end() && all->is_object()) {
-                if (const auto own = all->find(townSiteKindName(s.kind)); own != all->end() && own->is_array()) {
-                    for (const SimTownJson& thing : *own) {
-                        if (thing.is_string()) furnish(thing.get<std::string>(), inside, keep, 1);
-                    }
-                }
-            }
-        } else if (auto f = rules.furnish.find(townSiteKindName(s.kind)); f != rules.furnish.end()) {
+        if (auto f = rules.furnish.find(townSiteKindName(s.kind)); f != rules.furnish.end()) {
             for (const std::string& thing : f->second) {
                 furnish(thing, inside, keep, 1);
             }

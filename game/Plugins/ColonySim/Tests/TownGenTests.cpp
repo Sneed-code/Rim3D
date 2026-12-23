@@ -8,6 +8,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
@@ -148,7 +149,10 @@ TEST_CASE("faction towns: each stands on the map in its own stuff, with its peop
         int doors = townGenCount(*sim, "Door");  // of the style's own make, or the plain one
         for (const char* door : {"TW_D_Clan", "TW_D_Hall", "TW_D_Scrap", "TW_D_Plank", "TW_D_Concord"}) doors += townGenCount(*sim, door);
         CHECK(doors >= 9);
-        CHECK(townGenCount(*sim, "Bed") + townGenCount(*sim, "Bedroll") >= 10);
+        CHECK(townGenCount(*sim, "TW_BedClan") + townGenCount(*sim, "TW_BedPirate") + townGenCount(*sim, "TW_BedConcord") >= 10);
+        // Its houses are furnished: tables with seats at them, and none of it in the rock of a wall.
+        CHECK(townGenCount(*sim, "TW_TableClan") + townGenCount(*sim, "TW_TablePirate") + townGenCount(*sim, "TW_TableConcord") >= 2);
+        CHECK(townGenCount(*sim, "TW_SeatClan") + townGenCount(*sim, "TW_SeatPirate") + townGenCount(*sim, "TW_SeatConcord") >= 8);
         if (w.rampart[0] != '\0') {
             CHECK(townGenCount(*sim, w.rampart) >= 4 * 40 - 10);
             CHECK(t.wallW > 0);
@@ -253,9 +257,9 @@ TEST_CASE("faction towns: every town has its detail: litter, edges, porches, lin
         std::vector<std::string> parts;
     };
     const Want wants[] = {
-        {"ClanFierce", {"TW_D_Clan", "TW_D_Hall"}, {"TR_G_", "TR_E_", "TR_Hang_", "TR_Beside_", "TR_Crown_"}},
-        {"Pirate", {"TW_D_Scrap", "TW_D_Plank"}, {"PR_G_", "PR_E_", "PR_Hang_", "PR_Beside_", "PR_Awn_", "PR_Crown_"}},
-        {"Concord", {"TW_D_Concord"}, {"CR_G_", "CR_E_", "CR_Pave_", "CR_Hang_", "CR_Beside_", "CR_Under_"}},
+        {"ClanFierce", {"TW_D_Clan", "TW_D_Hall"}, {"TR_G_", "TR_E_", "TR_Hang_", "TR_Beside_", "TR_Crown_", "TR_I_Wall_", "TR_I_Window", "TR_I_Corner", "TR_I_Shelf_", "TR_I_Beam_End", "TR_I_Hung_", "TR_I_G_Rug_"}},
+        {"Pirate", {"TW_D_Scrap", "TW_D_Plank"}, {"PR_G_", "PR_E_", "PR_Hang_", "PR_Beside_", "PR_Awn_", "PR_Crown_", "PR_I_Wall_", "PR_I_Window", "PR_I_Corner", "PR_I_Shelf_", "PR_I_Beam_End", "PR_I_Hung_", "PR_I_G_Rug"}},
+        {"Concord", {"TW_D_Concord"}, {"CR_G_", "CR_E_", "CR_Pave_", "CR_Hang_", "CR_Beside_", "CR_Under_", "CR_I_Wall_", "CR_I_Window", "CR_I_Corner", "CR_I_Shelf_", "CR_I_Beam_End", "CR_I_Ceil_", "CR_I_G_Runner"}},
     };
     for (const Want& w : wants) {
         uint32_t id = 0;
@@ -274,6 +278,66 @@ TEST_CASE("faction towns: every town has its detail: litter, edges, porches, lin
         // Lines hang from a wall and over everybody's head.
         for (const SiteDressPiece& p : pieces) {
             if (p.mesh.find("_Line_") != std::string::npos) CHECK(p.overhead);
+        }
+    }
+}
+
+TEST_CASE("faction towns: every room is furnished so that one can live in it") {
+    const DefDatabase& defs = *townGenDefs();
+    struct Want {
+        const char* style;
+        const char* bed;
+    };
+    for (const Want& w : {Want{"ClanGentle", "TW_BedClan"}, Want{"Pirate", "TW_BedPirate"}, Want{"Concord", "TW_BedConcord"}}) {
+        for (const char* kind : {"Housing", "Barracks", "Seat", "Mess", "Workshop", "Storage", "Clinic"}) {
+            for (int k = 0; k < 24; ++k) {
+                TownRoomAsk ask;
+                ask.style = w.style;
+                ask.kind = kind;
+                ask.plot = "house_" + std::to_string(k);
+                ask.seed = static_cast<uint64_t>(k) * 7 + 1;
+                ask.rect = CellRect{30 + k, 40, 6 + k % 4 * 2, 6 + k / 4 % 3 * 2, 0};
+                ask.beds = k % 3 + 1;
+                const CellRect& r = ask.rect;
+                const CellPos sides[4] = {{r.minX + r.sizeX / 2, r.minY, 0}, {r.minX + r.sizeX - 1, r.minY + r.sizeY / 2, 0}, {r.minX + r.sizeX / 2, r.minY + r.sizeY - 1, 0}, {r.minX, r.minY + r.sizeY / 2, 0}};
+                ask.doors = {sides[k % 4]};
+                const std::vector<TownRoomPiece> room = furnishTownRoom(defs, ask);
+                INFO(w.style, " ", kind, " ", k);
+                CHECK(room.size() >= 2);
+                std::set<std::pair<int, int>> taken;
+                int beds = 0, wrong = 0;
+                for (const TownRoomPiece& p : room) {
+                    const Def* def = defs.find("Things", p.thing);
+                    TOWNGEN_REQUIRE(def != nullptr);
+                    beds += p.thing == w.bed ? 1 : 0;
+                    const CellRect f = footprintRect(p.cell, std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))), std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0))), p.rot);
+                    for (int y = f.minY; y < f.minY + f.sizeY; ++y) {
+                        for (int x = f.minX; x < f.minX + f.sizeX; ++x) {
+                            const bool in = x > r.minX && y > r.minY && x < r.minX + r.sizeX - 1 && y < r.minY + r.sizeY - 1;
+                            wrong += in && taken.insert({x, y}).second ? 0 : 1;
+                        }
+                    }
+                }
+                CHECK(wrong == 0);
+                CHECK(beds == ask.beds);
+                // On foot from the door: every cell that is left free can be reached.
+                std::set<std::pair<int, int>> seen;
+                std::vector<std::pair<int, int>> open{{ask.doors[0].x, ask.doors[0].y}};
+                while (!open.empty()) {
+                    const auto [x, y] = open.back();
+                    open.pop_back();
+                    for (const auto& [dx, dy] : {std::pair(1, 0), std::pair(-1, 0), std::pair(0, 1), std::pair(0, -1)}) {
+                        const std::pair<int, int> n{x + dx, y + dy};
+                        const bool in = n.first > r.minX && n.second > r.minY && n.first < r.minX + r.sizeX - 1 && n.second < r.minY + r.sizeY - 1;
+                        if (in && taken.count(n) == 0 && seen.insert(n).second) open.push_back(n);
+                    }
+                }
+                CHECK(seen.size() + taken.size() == static_cast<size_t>((r.sizeX - 2) * (r.sizeY - 2)));
+                // The same house has the same room.
+                const std::vector<TownRoomPiece> again = furnishTownRoom(defs, ask);
+                CHECK(again.size() == room.size());
+                CHECK(std::equal(room.begin(), room.end(), again.begin(), again.end(), [](const TownRoomPiece& a, const TownRoomPiece& b) { return a.thing == b.thing && a.cell == b.cell && a.rot == b.rot; }));
+            }
         }
     }
 }

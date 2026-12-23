@@ -45,12 +45,36 @@ Dirt, streaks and moss are not in the pieces: they come from [base wear](base-we
 and paving (`_G_`, `_E_`, `_Pave_`) are low enough to step over, cast no shadow and are drawn to 45 m; what hangs or stands at a wall to 70 m.
 Windows are dark glass: nothing shines out of them.
 
+### Inside the houses
+
+`TownRooms` (`furnishTownRoom`) stands the furniture when a town is stamped; the style's lists decide what:
+
+- `bed`: the style's own bed. Beds stand with their head to a wall, one for everybody the planner counted in.
+- `furnish`: per kind of house, the things that stand against the walls. `rooms.Middle`: tables and fires in the middle with a way round them, with
+  seats turned to them. `rooms.Corner`: lamps, laid first.
+- Nothing may close a room: after every piece each free cell must still be reachable from the door, and every piece touchable.
+
+`TownDress` then lines the walls (`dress.inside`, with a `default` and one entry per kind of house):
+
+| List | What it lays |
+|---|---|
+| `face`, `window`, `door`, `corner` | the lining of each cell of wall; the window's inside is where its outside is |
+| `stand` | full shelves, racks and maps, only where no furniture stands |
+| `foot`, `hang`, `beam`, `cove`, `ceiling` | small things on the floor, things on hooks, beams with hung things, the Concord's cornice and coffers |
+| `rug`, `strewn` | rugs in the middle; straw, papers, bottles on free floor |
+
+Inner pieces (`*_I_*`) keep within 0.37 m of the wall below 2.2 m, so nobody is ever stopped by one. The game draws them to 35 m and lays no
+outdoor dirt on them.
+
+A town's square is filled the same way: `things` with `where: "Square"` (stalls, a hoist, a grill, spool tables), then `where: "Beside"` with `of`
+(seats round the fire and the tables, crates and drums at the stalls), and `litter` with `on: "square"` (plates, duckboards, oil).
+
 On the world, a settlement of a faction with a style gets its planned town when a caravan walks in; the tier comes from the
 settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the plan without a map.
 
 ## Pieces
 
-256 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`; shared parts such as
+328 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
 carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
 roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_` things with a def. All are one metre wide.
 
@@ -76,5 +100,6 @@ Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pir
 ## Not yet
 
 - Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.
-- House insides are the town brain's stand-in rooms (beds, benches, stores), without decoration of their own.
+- Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
+- The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
 - Houses have one floor; the Concord's command tower is a shape on the roof.
