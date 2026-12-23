@@ -469,6 +469,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
+    movement_->setVaults([this](Entity pawn) { return walkerVaults(*things_, pawn); });
+    // Big bodies keep their own width from others and from furniture (docs/design/solids.md "Big bodies"; sneed 2026-12-15).
+    movement_->setBodyRadius([this](Entity pawn) { return combat_->motion().bodyRadius(pawn); });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;
@@ -3527,7 +3530,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); machineSolidsStep(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)

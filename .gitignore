@@ -57,3 +57,4 @@ assets/makehuman.local.json
 
 # Downloaded third-party models (Fab, Sketchfab, Codex copies): never in Git (public repo).
 assets/raw/
+data/local/

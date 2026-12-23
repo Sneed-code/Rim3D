@@ -366,7 +366,7 @@ void ToppleSystem::blast(float x, float y, int level, float radius, float damage
     near.erase(std::unique(near.begin(), near.end()), near.end());
     const entt::registry& reg = things_.registry();
     for (const Entity building : near) {
-        if (!reg.all_of<Position>(building)) {
+        if (!reg.valid(building) || !reg.all_of<Position>(building)) {  // a machine's plates (solidMachineKey) are no thing
             continue;
         }
         const Position& pos = reg.get<Position>(building);

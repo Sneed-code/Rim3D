@@ -492,9 +492,10 @@
     },
     {
       "name": "solid-shapes",
-      "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
+      "what": "Real collision and walking shape for every building model, measured from the model itself; any model whose content changed (or is new) is measured again, by content hash, not name (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
+      "raw": ["game/Content/Rim3D/Generated/Buildings", "game/Content/Rim3D/Generated/Art", "game/Content/Rim3D/Generated/PropAnims"],
+      "after": ["codex-models", "placeholder-art", "gun-art", "shuttle-art", "codex-art", "power-models", "power-art", "building-materials"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {

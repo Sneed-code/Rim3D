@@ -72,6 +72,7 @@ struct PathSavedRequest {
     CellPos start;
     CellPos goal;
     uint64_t askedAt = 0;
+    bool vaults = true;
     std::vector<CellPos> path;
 };
 
@@ -118,7 +119,9 @@ public:
     // Queues a path search from `start` to `goal`. A request that can't succeed (different
     // reachability groups, off the map) is Failed at once; start == goal is Found
     // at once with an empty path. Every ticket must be taken or cancelled to free its slot.
-    PathTicket request(CellPos start, CellPos goal);
+    // `vaults`: the walker vaults low furniture (people, docs/design/solids.md "Crossing furniture"); one that doesn't (an
+    // animal, a mech) goes round a cell full of furniture as it goes round anything too tall to vault.
+    PathTicket request(CellPos start, CellPos goal, bool vaults = true);
     PathStatus status(PathTicket ticket) const;
     // Moves a Found path into `out` (the cells after the start up to and including the goal) and
     // frees the ticket. Returns false, leaving `out` empty, for any other status; a Failed ticket
@@ -153,6 +156,7 @@ private:
     struct Request {
         uint32_t serial = 0;
         PathStatus status = PathStatus::Unknown;
+        bool vaults = true;
         CellPos start;
         CellPos goal;
         uint64_t askedAt = 0;  // update() count when requested
@@ -197,6 +201,7 @@ private:
     CellPos start_;
     CellPos goal_;
     bool corridorOnly_ = true;
+    bool vaults_ = true;  // the search in hand's walker vaults low furniture
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
     float treeCost_ = 0.0f;

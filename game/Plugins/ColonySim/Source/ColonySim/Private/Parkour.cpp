@@ -63,6 +63,8 @@ ParkourRules parkourRulesFrom(const DefDatabase& defs) {
     whole("vaultMinDm", r.vaultMinDm);
     whole("vaultMaxDm", r.vaultMaxDm);
     num("vaultMaxDepthM", r.vaultMaxDepthM);
+    num("vaultForcedDepthM", r.vaultForcedDepthM);
+    num("clamberBelowSpeed", r.clamberBelowSpeed);
     num("vaultReachM", r.vaultReachM);
     num("vaultLandM", r.vaultLandM);
     num("vaultMinSpeed", r.vaultMinSpeed);
@@ -294,24 +296,18 @@ bool ParkourSystem::vaultable(CellPos c, float& topZ) const {
     if (building == kNoEntity || map_.passage(c) == Passage::Door) {
         return false;
     }
-    const int dm = map_.obstacleDm(c);
-    if (dm < rules_.vaultMinDm || dm > rules_.vaultMaxDm) {
-        return false;
-    }
     const entt::registry& reg = things_.registry();
     const Thing* thing = reg.valid(building) ? reg.try_get<Thing>(building) : nullptr;
-    if (thing == nullptr || !thing->def.valid()) {
+    if (thing == nullptr || !thing->def.valid() || things_.defs().get(thing->def).has("building.climb")) {
         return false;
     }
-    const Def& def = things_.defs().get(thing->def);
-    if (def.text("passability") == "Standable" || def.has("building.climb")) {
+    // Its real shape (docs/design/solids.md): something to get over (taller than a step), low enough to vault. A taller one
+    // is walked round; one with no shape for walkers (a rug, a trap) is walked across.
+    const float top = map_.solids().blockingTop(building);
+    if (top <= 0.0f || top > kSolidVaultMaxTopM) {
         return false;
     }
-    // Too tall to vault for its real shape (docs/design/solids.md): it is solid to walkers instead.
-    if (!map_.solids().platesOf(building).empty()) {
-        return false;
-    }
-    topZ = map_.groundHeight(c) + static_cast<float>(dm) * 0.1f;
+    topZ = map_.groundHeight(c) + top;
     return true;
 }
 
@@ -470,6 +466,97 @@ float ParkourSystem::distanceToCell(float x, float y, float ux, float uy, int cx
 
 // ---- Starting moves --------------------------------------------------------------------------
 
+namespace {
+// A thing RimWorld lets people stand on (a bed, a chair): the player running into one bumps it (and knocks it over at a
+// run, ToppleSystem) rather than leaping it; a walker whose path crosses one clambers over.
+bool parkourStandable(const Things& things, Entity building) {
+    const entt::registry& reg = things.registry();
+    const Thing* thing = building != kNoEntity && reg.valid(building) ? reg.try_get<Thing>(building) : nullptr;
+    return thing != nullptr && thing->def.valid() && things.defs().get(thing->def).text("passability") == "Standable";
+}
+}  // namespace
+
+bool ParkourSystem::startClamber(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now) {
+    // A walker held at furniture its path crosses (docs/design/solids.md "Crossing furniture"): over it along the way to its
+    // next waypoint, measured on the shapes themselves (where the body first touches them, where it fits again past them),
+    // up to vaultForcedDepthM deep and only over what is low enough to vault. Never through it.
+    const int level = pos.level;
+    const SolidLayer& solids = map_.solids();
+    const float body = kPawnRadius * kSolidBodyShare;
+    // Never over the thing its walk ends at (the bed it is going to lie in): it walks into that one.
+    Entity goalThing = kNoEntity;
+    if (const Mover* mover = things_.registry().try_get<Mover>(pawn); mover != nullptr && !mover->arrived()) {
+        goalThing = map_.buildingAt(mover->path.back());
+    }
+    float in = -1.0f;
+    for (float s = 0.0f; s <= rules_.vaultReachM; s += 0.05f) {
+        if (solids.hits(pos.x + ux * s, pos.y + uy * s, body, level, goalThing)) {
+            in = s;
+            break;
+        }
+    }
+    if (in < 0.0f) {
+        return false;
+    }
+    float out = -1.0f;
+    float top = 0.0f;
+    for (float s = in; s <= in + rules_.vaultForcedDepthM; s += 0.05f) {
+        const float x = pos.x + ux * s;
+        const float y = pos.y + uy * s;
+        const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
+        if (!map_.inBounds(c) || !map_.walkable(c)) {
+            return false;  // a wall or water inside it: not a way over
+        }
+        const Entity under = map_.buildingAt(c);
+        if (under != kNoEntity) {
+            top = std::max(top, solids.blockingTop(under));
+        }
+        for (const int index : solids.platesInCell(c)) {
+            top = std::max(top, solids.plate(index).blocksWalkers() ? solids.plate(index).zMax : 0.0f);
+        }
+        if (!solids.hits(x, y, body, level, goalThing)) {
+            out = s;
+            break;
+        }
+    }
+    if (out < 0.0f || top <= kSolidStepOverM || top > kSolidVaultMaxTopM) {
+        return false;
+    }
+    const float land = out + rules_.vaultLandM;
+    const float x1 = pos.x + ux * land;
+    const float y1 = pos.y + uy * land;
+    if (!pawnFitsAt(map_, x1, y1, kPawnRadius, level) || !clearOfTrunks(map_, x1, y1, kTrunkBodyRadius, level)) {
+        return false;
+    }
+    const float z0 = map_.heightAt(pos.x, pos.y, level);
+    const float z1 = map_.heightAt(x1, y1, level);
+    if (std::fabs(z1 - z0) > rules_.stepDownM) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
+    Traverse t;
+    t.kind = TraverseKind::Vault;
+    t.x0 = pos.x;
+    t.y0 = pos.y;
+    t.z0 = z0;
+    t.x1 = x1;
+    t.y1 = y1;
+    t.z1 = z1;
+    t.level1 = level;
+    t.edge = in;
+    t.edgeFar = out;
+    t.topZ = map_.groundHeight(CellPos{static_cast<int>(std::floor(pos.x)), static_cast<int>(std::floor(pos.y)), level}) + top;
+    t.speed = std::max(speed, rules_.vaultMinSpeed);
+    t.steps = std::max(parkourSteps(rules_.vaultMinSeconds), static_cast<int>(std::ceil(land / std::max(0.01f, t.speed))));
+    t.started = now;
+    t.zNow = z0;
+    reg.emplace_or_replace<Traverse>(pawn, t);
+    melee_.spendStamina(pawn, rules_.vaultStamina);
+    ++vaults_;
+    ++clambers_;
+    return true;
+}
+
 bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float uy, float speed, int64_t now, bool player) {
     const int level = pos.level;
     const CellPos here = cellOf(pos);
@@ -488,7 +575,7 @@ bool ParkourSystem::startVault(Entity pawn, const Position& pos, float ux, float
             continue;
         }
         last = c;
-        if (vaultable(c, top)) {
+        if (vaultable(c, top) && !(player && parkourStandable(things_, map_.buildingAt(c)))) {
             in = distanceToCell(pos.x, pos.y, ux, uy, c.x, c.y);
             first = c;
             break;
@@ -1271,6 +1358,26 @@ void ParkourSystem::finish(Entity pawn, const Traverse& t) {
                 mover->next = 0;
                 mover->gaveUp = true;
             }
+            // Waypoints the vault went over (one in the furniture's own cell) are behind it now: going back for them it
+            // vaulted back and forth (parkour test, sandbags wall to wall).
+            if (t.kind == TraverseKind::Vault && !mover->arrived()) {
+                const float vdx = t.x1 - t.x0;
+                const float vdy = t.y1 - t.y0;
+                const float vlen = std::sqrt(vdx * vdx + vdy * vdy);
+                while (vlen > 1.0e-5f && mover->next + 1 < mover->path.size() && mover->path[mover->next].level == t.level1) {
+                    // Only those along the vault itself (between its start and where it landed): the path may turn back
+                    // after it, and those waypoints are still to walk.
+                    const CellPos w = mover->path[mover->next];
+                    const float rx = static_cast<float>(w.x) + 0.5f - t.x0;
+                    const float ry = static_cast<float>(w.y) + 0.5f - t.y0;
+                    const float along = (rx * vdx + ry * vdy) / vlen;
+                    const float aside = std::fabs(rx * vdy - ry * vdx) / vlen;
+                    if (along < -0.5f || along > vlen + 0.1f || aside > 0.8f) {
+                        break;
+                    }
+                    ++mover->next;
+                }
+            }
         }
         if (t.kind == TraverseKind::Vault) {
             // It keeps its pace: the run goes on.
@@ -1463,11 +1570,13 @@ void ParkourSystem::step(int64_t now) {
             melee_.spendStamina(pawn, rate / link->length * Map::kLevelHeightM * rules_.climbStaminaPerM);
         }
     }
-    // Walkers about to cross something low vault it (people only; animals still walk through as before).
+    // Walkers about to cross something low vault it; one held at furniture its path crosses clambers over it (people only:
+    // animals and mechs path round furniture, Pathfinder::request's vaults).
     order_.clear();
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
         const float v2 = mover.vx * mover.vx + mover.vy * mover.vy;
-        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond)) {
+        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond) ||
+            (!mover.arrived() && map_.solids().any(pos.level))) {
             order_.push_back(pawn);
         }
     }
@@ -1486,7 +1595,29 @@ void ParkourSystem::step(int64_t now) {
             continue;
         }
         const float speed = std::sqrt(mover.vx * mover.vx + mover.vy * mover.vy);
-        startVault(pawn, pos, mover.vx / speed, mover.vy / speed, speed, now, reg.all_of<PlayerControl>(pawn));
+        if (speed >= rules_.vaultMinSpeed / kParkourStepsPerSecond) {
+            if (startVault(pawn, pos, mover.vx / speed, mover.vy / speed, speed, now, reg.all_of<PlayerControl>(pawn))) {
+                continue;
+            }
+        }
+        // Held (slowed to a crawl) with its next waypoint across furniture: over it.
+        if (reg.all_of<PlayerControl>(pawn) || mover.arrived() || mover.next >= mover.path.size() ||
+            speed > rules_.clamberBelowSpeed / kParkourStepsPerSecond) {
+            continue;
+        }
+        // Aimed at the first waypoint past the furniture (the path goes straight over it), not at the furniture's own
+        // cell: aiming at the table's middle from beside it landed on the stool past its corner, so it never went over.
+        size_t past = mover.next;
+        while (past + 1 < mover.path.size() && mover.path[past].level == pos.level && map_.solids().cellState(mover.path[past]) == SolidCell::Full) {
+            ++past;
+        }
+        const CellPos way = mover.path[past];
+        const float wx = static_cast<float>(way.x) + 0.5f - pos.x;
+        const float wy = static_cast<float>(way.y) + 0.5f - pos.y;
+        const float wl = std::sqrt(wx * wx + wy * wy);
+        if (way.level == pos.level && wl > 1.0e-3f) {
+            startClamber(pawn, pos, wx / wl, wy / wl, mover.pace, now);
+        }
     }
     // A body left standing on a top that nobody controls gets down.
     order_.clear();

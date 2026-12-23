@@ -3409,6 +3409,9 @@ void savePaths(Ar& ar, PathSavedState& p) {
         ar.group("start", [&] { saveCell(ar, r.start); });
         ar.group("goal", [&] { saveCell(ar, r.goal); });
         ar.value("askedAt", r.askedAt);
+        if (ar.sectionVersion() >= 2) {  // the walker vaults low furniture (docs/design/solids.md "Crossing furniture")
+            ar.value("vaults", r.vaults);
+        }
         ar.list("path", r.path, [&](CellPos& c) { saveCell(ar, c); });
     });
     ar.list("freeSlots", p.freeSlots, [&](uint32_t& slot) { ar.value(nullptr, slot); });
@@ -4068,7 +4071,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("looks", 4, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
-    ar.section("paths", 1, [&] { savePaths(ar, d.paths); });
+    ar.section("paths", 2, [&] { savePaths(ar, d.paths); });
     ar.section("zones", 1, [&] {
         ar.value("nextZoneId", d.nextZoneId);
         ar.list("zones", d.zones, [&](SaveZone& z) { saveZone(ar, z); });

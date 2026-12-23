@@ -7,6 +7,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -187,7 +188,8 @@ TEST_CASE("Solids: a chair blocks bodies where it really is, and pawns walk roun
     for (int i = 0; i < 600; ++i) {
         sim.step();
         const Position& at = reg.get<Position>(pawn);
-        through = through || map.solids().hits(at.x, at.y, kPawnRadius * kSolidBodyShare * 0.9f, 0);
+        // (In the air over it, vaulting, is over it, not through it.)
+        through = through || (!reg.all_of<Traverse>(pawn) && map.solids().hits(at.x, at.y, kPawnRadius * kSolidBodyShare * 0.9f, 0));
     }
     CHECK_FALSE(through);
     const Position& at = reg.get<Position>(pawn);

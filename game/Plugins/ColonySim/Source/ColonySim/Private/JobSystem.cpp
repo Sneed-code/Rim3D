@@ -2301,7 +2301,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
     Mover& mover = reg.get<Mover>(pawn);
     switch (job.walk) {
         case 0:
-            job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
+            job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal, walkerVaults(things_, pawn));
             job.walk = 1;
             return StepResult::Running;
         case 1: {
@@ -2329,7 +2329,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
                 }
                 ++job.repaths;
                 ++stats_.repaths;
-                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
+                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal, walkerVaults(things_, pawn));
                 job.walk = 1;
                 return StepResult::Running;
             }
@@ -2341,7 +2341,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
                 // walk from here, so the next step doesn't fail for want of a cell (C25's moved landing found it).
                 ++job.repaths;
                 ++stats_.repaths;
-                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
+                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal, walkerVaults(things_, pawn));
                 job.walk = 1;
                 return StepResult::Running;
             }

@@ -304,7 +304,7 @@ TEST_CASE("Parkour: three storeys is too high, and nobody climbs out from under 
 
 TEST_CASE("Parkour: running at sandbags vaults them in stride, and so does a walker whose path crosses them") {
     auto sim = parkourSim();
-    for (int y = 4; y <= 16; ++y) {
+    for (int y = 0; y < 48; ++y) {  // wall to wall: no way round
         CHECK(sim->things().spawn("Sandbags", CellPos{12, y, 0}) != kNoEntity);
     }
     const Entity pawn = parkourPlayer(*sim, CellPos{8, 10, 0});
@@ -316,7 +316,7 @@ TEST_CASE("Parkour: running at sandbags vaults them in stride, and so does a wal
     }
     PARKOUR_REQUIRE(vaulted);
     const Traverse t = reg.get<Traverse>(pawn);
-    CHECK(t.topZ > sim->map().heightAt(12.5f, 10.5f) + 0.8f);
+    CHECK(t.topZ > sim->map().heightAt(12.5f, 10.5f) + 0.6f);  // the sandbags' real top (Solids: 0.75 m)
     CHECK(t.x1 > 13.0f);
     PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
     CHECK(reg.get<Position>(pawn).x > 13.2f);

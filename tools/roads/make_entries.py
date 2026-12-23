@@ -103,9 +103,9 @@ PROPS = {
     "RD_F_Trash_Bags": ("trash bags", [1, 1], {"Cloth": 4}, 20, 100, -4, "Standable", 0.2, "soft", "Wood", "", "", {"description": "Black bin bags piled on the kerb."}),
     "RD_F_Litter_Scatter": ("street litter", [2, 2], {"Cloth": 2}, 10, 60, -5, "Standable", 0.0, "soft", "Wood", "", "", {"description": "Cans, wrappers and cigarette ends scattered on the ground."}),
     "RD_F_AC_Unit_Wall": ("wall air conditioner", [1, 1], {"Steel": 30, "ComponentIndustrial": 1}, 80, 1000, -1, "Standable", 0.0, "metal", "Steel", "Impact_SheetSteel", "Electric_Sparks",
-                          {"building": {"wallMounted": True, "solid": False}, "description": "An outdoor air conditioner unit hung high on a wall. Needs a wall behind it."}),
+                          {"building": {"wallMounted": True}, "description": "An outdoor air conditioner unit hung high on a wall. Needs a wall behind it."}),
     "RD_F_Payphone_Wall": ("payphone", [1, 1], {"Steel": 25, "ComponentIndustrial": 1}, 80, 1000, 0, "Standable", 0.0, "metal", "Steel", "Impact_SheetSteel", "Electric_Sparks",
-                           {"building": {"wallMounted": True, "solid": False}, "description": "A battered payphone on a wall. Needs a wall behind it."}),
+                           {"building": {"wallMounted": True}, "description": "A battered payphone on a wall. Needs a wall behind it."}),
 }
 # The wall-mounted ones sit against the wall behind their cell (codex_prep "mount", as batch 22's wall decor).
 MOUNTS = {"RD_F_AC_Unit_Wall": {"backY": 0.75, "bottomZ": 2.2}, "RD_F_Payphone_Wall": {"backY": 0.75, "bottomZ": 1.0}}
@@ -167,8 +167,8 @@ def main():
              "size": size, "costs": costs, "passability": passability, "fillPercent": fill, "designationCategory": "Street",
              "stats": {"maxHitPoints": hp, "workToBuild": float(work), "flammability": 0.4 if break_as in ("wood", "soft", "plastic", "rubber") else 0.0,
                        "beauty": beauty},
-             "building": {"solid": False},
-             "ours": ["costs", "stats", "glower", "power", "building.solid false until the model is measured on the PC (SolidShapes)"]}
+             "building": {},
+             "ours": ["costs", "stats", "glower", "power"]}
         if hit:
             d["visual"]["sound"]["hit"] = hit
         if wrecked:

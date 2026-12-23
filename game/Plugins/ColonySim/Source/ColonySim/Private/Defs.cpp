@@ -352,6 +352,21 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
     return true;
 }
 
+std::string defsFileStamp(const std::string& text) {
+    uint64_t h = 1469598103934665603ULL;
+    for (const char c : text) {
+        h ^= static_cast<uint8_t>(c);
+        h *= 1099511628211ULL;
+    }
+    static const char* kHex = "0123456789abcdef";
+    std::string out(16, '0');
+    for (int i = 15; i >= 0; --i) {
+        out[static_cast<size_t>(i)] = kHex[h & 15u];
+        h >>= 4;
+    }
+    return out;
+}
+
 bool DefDatabase::loadDirectory(const std::string& dataRoot, DefDatabase& out, std::vector<std::string>& errors) {
     namespace fs = std::filesystem;
     const auto readFile = [](const fs::path& p, std::string& text) {
@@ -385,6 +400,27 @@ bool DefDatabase::loadDirectory(const std::string& dataRoot, DefDatabase& out, s
             continue;
         }
         sources.push_back(std::move(s));
+    }
+    // Measured on this machine (docs/design/solids.md "Kept current"): <dataRoot>/local/<Kind>/<file>.json stands in for
+    // defs/<Kind>/<file>.json while <file>.json.base holds defsFileStamp of that file as it is now (made from it; a newer
+    // one from Git wins until the measuring is done again). Not in Git.
+    for (DefSource& s : sources) {
+        const fs::path rel = fs::path(s.name.substr(5));  // past "defs/"
+        const fs::path local = fs::path(dataRoot) / "local" / rel;
+        fs::path basePath = local;
+        basePath += ".base";
+        std::string base;
+        std::string text;
+        if (!fs::exists(local, ec) || !readFile(basePath, base) || !readFile(local, text)) {
+            continue;
+        }
+        while (!base.empty() && (base.back() == '\n' || base.back() == '\r' || base.back() == ' ')) {
+            base.pop_back();
+        }
+        if (base == defsFileStamp(s.text)) {
+            s.text = std::move(text);
+            s.name = "local/" + rel.generic_string();
+        }
     }
     std::string tuningText;
     const fs::path tuningPath = fs::path(dataRoot) / "tuning.json";

@@ -133,7 +133,7 @@ def make_def(name, kind, size, entry):
         d["notes"] = "A door's numbers (RimWorld's door: 25 stuff, 160 hit points, 850 ticks of work); its outside keeps its side."
     elif kind == "floor":
         d.update({"passability": "Standable", "costs": {"Steel": 4}, "stats": {"workToBuild": 216.0},
-                  "building": {"upperFloor": True, "floorStyle": True, "dragShape": "Filled", "solid": False}})
+                  "building": {"upperFloor": True, "floorStyle": True, "dragShape": "Filled"}})
         box = {"shape": "box", "size": [0, 0, 0.2], "at": [0, 0, -0.2], "color": [0.32, 0.34, 0.36]}
         if name == "WS_F_WallBase":
             visual = {"hidden": True}
@@ -152,8 +152,7 @@ def make_def(name, kind, size, entry):
         d.update({"passability": "Standable" if name in STANDABLE else "PassThroughOnly", "fillPercent": 0.5,
                   "costs": {"Steel": 15 * cells}, "stats": {"maxHitPoints": 150 * cells, "workToBuild": 800.0 * cells, "flammability": 0.0}})
         box = {"shape": "box", "size": [0, 0, 1.0], "color": [0.32, 0.34, 0.36]}
-        d["building"] = {"solid": False}
-        d["ours"] = ["costs", "stats", "fillPercent", "building.solid: no measured shape yet (the kit's models are new; measure with SolidShapes later)"]
+        d["ours"] = ["costs", "stats", "fillPercent"]
         d["notes"] = "Set dressing of the workshop kit: no work done at it yet."
     visual["parts"] = [box]
     d["visual"] = visual

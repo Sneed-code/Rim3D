@@ -98,7 +98,7 @@ def make_def(name, kind, size, entry):
             # Concrete as RimWorld's Concrete floor (1 steel, 100 ticks a cell), sturdier as a poured slab.
             d.update({"passability": "Standable", "fillPercent": 0.0, "costs": {"Steel": cells},
                       "stats": {"maxHitPoints": 250 * cells, "workToBuild": 144.0 * cells, "flammability": 0.0},
-                      "building": {"solid": False, "groundFit": "Level"}})
+                      "building": {"groundFit": "Level"}})
             d["ours"] = ["stats.maxHitPoints: a poured slab, ours", "building.landingPad" if kind == "pad" else "passability"]
             if kind == "pad":
                 d["building"]["landingPad"] = True
@@ -108,7 +108,7 @@ def make_def(name, kind, size, entry):
             # Props: set dressing at the workshop kit's numbers; the bench works.
             d.update({"passability": "PassThroughOnly", "fillPercent": 0.5, "costs": {"Steel": 15 * cells},
                       "stats": {"maxHitPoints": 150 * cells, "workToBuild": 800.0 * cells, "flammability": 0.0},
-                      "building": {"solid": False}})
+                      "building": {}})  # solid in its real shape like everything (docs/design/solids.md)
             d["ours"] = ["costs", "stats", "fillPercent"]
             d["visual"]["parts"] = [{"shape": "box", "size": [0, 0, 1.0], "color": [0.32, 0.34, 0.36]}]
             d["notes"] = "Set dressing of the star port kit."
@@ -117,7 +117,6 @@ def make_def(name, kind, size, entry):
                           "costs": {"Steel": 150, "ComponentIndustrial": 6}, "power": {"consumption": 350},
                           "stats": {"maxHitPoints": 250, "workToBuild": 4320.0, "flammability": 0.2},
                           "starPort": {"bench": True, "reach": 30}})
-                d["building"] = {"solid": False}
                 d["notes"] = ("Where flying machines are built and mended (star-port.md): its bills put the machine on the pad "
                               "within starPort.reach metres. A machining table's work and hit points, more steel and components.")
             if name in POWER:

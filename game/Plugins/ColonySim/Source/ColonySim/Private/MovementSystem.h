@@ -48,6 +48,11 @@ public:
     // A body lying on the ground that is solid to walk into (a machine's wreck: sneed 2026-12-07, "I can still walk inside
     // mech corpses"): its radius, metres; 0 for one that is stepped over (people, animals). None if not set.
     void setSolidBody(std::function<float(Entity)> radius) { solidBody_ = std::move(radius); }
+    // Whether a walker vaults low furniture its path crosses (walkerVaults: people); others give a blocked walk up and path again.
+    void setVaults(std::function<bool(Entity)> vaults) { vaults_ = std::move(vaults); }
+    // A walker's own body radius, metres (BodyMotionSystem::bodyRadius: a machine's `race.bodyRadiusM`): pawns keep that far
+    // apart and off furniture (docs/design/solids.md "Big bodies"). Never less than kPawnRadius; unset: kPawnRadius for all.
+    void setBodyRadius(std::function<float(Entity)> radius) { bodyRadius_ = std::move(radius); }
     void step(entt::registry& registry, Map& map);
 
     // Pawns whose walk was held up by other pawns this step, for the stats simrun prints.
@@ -67,6 +72,7 @@ private:
         int level = 0;
         float vx = 0.0f;
         float vy = 0.0f;
+        float radius = 0.0f;  // its body, metres (setBodyRadius)
         float newVx = 0.0f;
         float newVy = 0.0f;
         int bucket = 0;
@@ -85,12 +91,14 @@ private:
     const Lights* lights_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> speedFactor_;
+    std::function<bool(Entity)> vaults_;
     const Weather* weather_ = nullptr;
     std::function<int(Entity)> doorSpeed_;
     std::function<bool(Entity, Entity)> doorOpensAhead_;
     void requestDoorsAhead(Entity pawn, const Mover& mover, float x, float y, int level, const Map& map);
     std::function<float(Entity)> bodyHeight_;
     std::function<float(Entity)> solidBody_;
+    std::function<float(Entity)> bodyRadius_;
     std::vector<Entity> doorRequests_;  // doors a pawn is in, waiting at or about to walk into this step
 };
 

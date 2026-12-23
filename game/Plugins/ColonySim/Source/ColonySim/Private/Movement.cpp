@@ -1,6 +1,7 @@
 #include "ColonySim/Movement.h"
 
 #include "ColonySim/Solids.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
 
 #include <algorithm>
@@ -117,6 +118,12 @@ float walkEffort(const Map& map, float x0, float y0, float x1, float y1) {
 
 bool pawnFitsAt(const Map& map, float x, float y, float radius, int level) {
     return pawnFitsCells(map, x, y, radius, level) && !map.solids().hits(x, y, radius * kSolidBodyShare, level);
+}
+
+bool walkerVaults(const Things& things, Entity pawn) {
+    const entt::registry& reg = things.registry();
+    const Thing* thing = reg.valid(pawn) ? reg.try_get<Thing>(pawn) : nullptr;
+    return thing != nullptr && thing->def.valid() && things.defs().get(thing->def).text("race.intelligence") == "Humanlike";
 }
 
 bool solidsClearFrom(const Map& map, float fromX, float fromY, float x, float y, float radius, int level, Entity ignoreA,

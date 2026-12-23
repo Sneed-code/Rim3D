@@ -123,7 +123,7 @@ are kept by the section of the system they belong to, as a list of (thing id, pa
 | `looks` | 1 | `looks` |
 | `fighters` | 2 | `faction`, `fighter` (version 2: its mode, `defending`, squad, goal and `retreat`, F6) |
 | `looks` | 2 | `looks`. Version 2 (V1) adds the face sliders, eyes, hair style, beard, body hair, tattoos and scars; version 1 loads with the defaults |
-| `paths` | 1 | the path queue |
+| `paths` | 2 | the path queue (2: whether each request's walker vaults furniture, docs/design/solids.md) |
 | `zones` | 1 | next zone id, stockpile zones |
 | `plants` | 1 | the plant layer |
 | `mining` | 1 | the rock layer and the designations |

@@ -1,4 +1,5 @@
 #include "ColonySim/Pathfinder.h"
+#include "ColonySim/Movement.h"
 
 #include "ColonySim/Hash.h"
 #include "ColonySim/Map.h"
@@ -18,7 +19,30 @@ namespace {
 constexpr float kPathDiagonalCost = 1.41421356f;
 // Building shapes in the way (docs/design/solids.md), in metres of flat walking (ours): a cell no walker can stand in
 // (furniture climbed over, as RimWorld's pawns walk over tables) and one with a shape beside its middle.
+// A cell full of low furniture: vaulted on the way, so any way round up to this much longer is better (a route into a
+// stove's cell and out of its side to the cook's spot can't be vaulted at all: colony scenario seed 7).
 constexpr float kPathSolidFullCost = 12.0f;
+// A cell nobody fits in with something too tall to vault (or full of furniture, for a walker that doesn't vault): walked
+// through only when there is no way round within this many metres; the walker then waits at it, never walks through it.
+constexpr float kPathSolidHighCost = 300.0f;
+
+// A walker's body can walk straight from cell a's free spot to cell b's without touching a shape.
+bool pathSolidStepClear(const Map& map, CellPos a, CellPos b) {
+    float ax = 0.0f;
+    float ay = 0.0f;
+    float bx = 0.0f;
+    float by = 0.0f;
+    cellWalkPoint(map, a, ax, ay);
+    cellWalkPoint(map, b, bx, by);
+    const float body = kPawnRadius * kSolidBodyShare;
+    for (int k = 0; k <= 8; ++k) {
+        const float t = static_cast<float>(k) / 8.0f;
+        if (map.solids().hits(ax + (bx - ax) * t, ay + (by - ay) * t, body, a.level)) {
+            return false;
+        }
+    }
+    return true;
+}
 constexpr float kPathSolidPartialCost = 0.4f;
 constexpr uint32_t kPathNone = 0xFFFFFFFFu;
 
@@ -75,7 +99,7 @@ void Pathfinder::sizeCellArrays(int levels) {
 // ---------------------------------------------------------------------------------------------
 // Queue
 
-PathTicket Pathfinder::request(CellPos start, CellPos goal) {
+PathTicket Pathfinder::request(CellPos start, CellPos goal, bool vaults) {
     ++stats_.requests;
     uint32_t slot;
     if (freeSlots_.empty()) {
@@ -92,6 +116,7 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal) {
     }
     r.start = start;
     r.goal = goal;
+    r.vaults = vaults;
     r.askedAt = updates_;
     r.path.clear();
     if (start == goal) {
@@ -183,6 +208,7 @@ void Pathfinder::update(int budget) {
         const uint32_t slot = queue_.front();
         if (phase_ == Phase::Idle) {
             const Request& r = requests_[slot];
+            vaults_ = r.vaults;
             if (!beginSearch(r.start, r.goal)) {
                 // The map changed since the request and the goal can't be reached any more.
                 queue_.pop_front();
@@ -224,6 +250,7 @@ void Pathfinder::hashState(StateHasher& h) const {
             h.add(c.level);
         }
         h.add(r.askedAt);
+        h.add(r.vaults ? 1 : 0);
         h.add(static_cast<uint64_t>(r.path.size()));
     }
     h.add(static_cast<uint64_t>(freeSlots_.size()));
@@ -244,7 +271,7 @@ PathSavedState Pathfinder::saveState() const {
     out.nextSerial = nextSerial_;
     out.updates = updates_;
     for (const Request& r : requests_) {
-        out.requests.push_back(PathSavedRequest{r.serial, r.status, r.start, r.goal, r.askedAt, r.path});
+        out.requests.push_back(PathSavedRequest{r.serial, r.status, r.start, r.goal, r.askedAt, r.vaults, r.path});
     }
     out.freeSlots = freeSlots_;
     out.queue.assign(queue_.begin(), queue_.end());
@@ -295,6 +322,7 @@ bool Pathfinder::loadState(PathSavedState state, std::string& error) {
         to.start = r.start;
         to.goal = r.goal;
         to.askedAt = r.askedAt;
+        to.vaults = r.vaults;
         to.path = std::move(r.path);
     }
     freeSlots_ = std::move(state.freeSlots);
@@ -341,6 +369,7 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
     if (start == goal) {
         return true;
     }
+    vaults_ = true;
     if (!beginSearch(start, goal)) {
         ++stats_.refused;
         return false;
@@ -668,7 +697,58 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
             float solid = 0.0f;
             if (solidLevel) {
                 const SolidCell state = solidGround != nullptr ? static_cast<SolidCell>(solidGround[i]) : solids.cellState(CellPos{nx, ny, level});
-                solid = state == SolidCell::Full ? kPathSolidFullCost : state == SolidCell::Partial ? kPathSolidPartialCost : 0.0f;
+                const SolidCell from = solidGround != nullptr && level == 0 ? static_cast<SolidCell>(solidGround[cy * w + cx]) : solids.cellState(CellPos{cx, cy, level});
+                // Between two cells a walker can stand in, beside furniture: the walk from one's free spot to the other's must be
+                // clear of every shape, or it is no way at all (a body pressed against a lamp's shade with its next waypoint
+                // behind it stood there for good: walk-into test, Skullspike).
+                // A diagonal step passes the corner of the two cells beside it, so a shape in either of those counts too (a lamp's
+                // leg reaching into the corner of the walkers' line: walk-into test, Lightball).
+                const auto sideState = [&](int sx, int sy) {
+                    return solidGround != nullptr && level == 0 ? static_cast<SolidCell>(solidGround[sy * w + sx]) : solids.cellState(CellPos{sx, sy, level});
+                };
+                const bool besideShape = diagonal && (sideState(nx, cy) != SolidCell::Clear || sideState(cx, ny) != SolidCell::Clear);
+                if ((state == SolidCell::Partial || from == SolidCell::Partial || besideShape) && state != SolidCell::Full && state != SolidCell::High &&
+                    from != SolidCell::Full && from != SolidCell::High && !pathSolidStepClear(map_, CellPos{cx, cy, level}, CellPos{nx, ny, level})) {
+                    solid += kPathSolidHighCost;
+                }
+                // Vaulting goes straight over: into furniture only where the far side (within 4 cells on) is open ground,
+                // and never turning inside it (a path into a table's cell and on to the bed beside it can't be vaulted,
+                // and the walker stood at it for good: colony scenario seed 3).
+                if (vaults_ && state == SolidCell::Full && n != goal) {
+                    bool farSide = false;
+                    for (int k = 1; k <= 4; ++k) {
+                        const int mx = nx + kDx[d] * k;
+                        const int my = ny + kDy[d] * k;
+                        if (mx < 0 || my < 0 || mx >= w || my >= h || regionOf[my * w + mx] == kNoRegion) {
+                            break;
+                        }
+                        const SolidCell beyond = sideState(mx, my);
+                        if (beyond == SolidCell::High) {
+                            break;
+                        }
+                        if (beyond != SolidCell::Full) {
+                            farSide = true;
+                            break;
+                        }
+                    }
+                    if (!farSide) {
+                        solid += kPathSolidHighCost;
+                    }
+                }
+                if (vaults_ && from == SolidCell::Full && c != cellKey(start_)) {
+                    const int pc = at(parent_, c);
+                    if (pc >= 0 && pc / perLevel == level) {
+                        const int px = (pc % perLevel) % w;
+                        const int py = (pc % perLevel) / w;
+                        if (cx - px != kDx[d] || cy - py != kDy[d]) {
+                            solid += kPathSolidHighCost;
+                        }
+                    }
+                }
+                solid += state == SolidCell::High || (state == SolidCell::Full && !vaults_) ? (n == goal ? kPathSolidFullCost : kPathSolidHighCost)
+                        : state == SolidCell::Full                                     ? kPathSolidFullCost
+                        : state == SolidCell::Partial                                  ? kPathSolidPartialCost
+                                                                                       : 0.0f;
             }
             const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
             relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road, nx, ny);

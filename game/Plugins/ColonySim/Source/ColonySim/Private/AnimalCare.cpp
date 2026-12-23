@@ -312,7 +312,7 @@ bool AnimalSystem::walkOrPath(Entity e, Animal& a, const Kind& kind, AnimalCare&
     if (pathfinder_ == nullptr || now < care.noPathUntil || care.path.valid()) {
         return false;
     }
-    const PathTicket ticket = pathfinder_->request(cellOf(pos), goal);
+    const PathTicket ticket = pathfinder_->request(cellOf(pos), goal, walkerVaults(things_, e));
     if (pathfinder_->status(ticket) == PathStatus::Failed) {
         pathfinder_->cancel(ticket);
         care.noPathUntil = now + static_cast<int64_t>(husbandry_->rules().repathSeconds);

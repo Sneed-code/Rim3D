@@ -683,6 +683,19 @@ private:
     void jumpPackStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
+    // Parked and stopped machines (vehicles, aircraft, wrecks) stand on the map in their real shape (docs/design/solids.md
+    // "Machines"): their plates follow them each step they stand still; a moving one has none.
+    void machineSolidsStep();
+    struct MachineSolidPose {
+        float x = 0.0f;
+        float y = 0.0f;
+        float z = 0.0f;
+        float yaw = 0.0f;
+        float pitch = 0.0f;
+        float roll = 0.0f;
+        int level = 0;
+    };
+    std::map<uint32_t, MachineSolidPose> machineSolids_;  // by machine id: where its plates were made (not saved: made again)
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // past 4 m/s, bruised by the fall (docs/design/vehicles.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed);

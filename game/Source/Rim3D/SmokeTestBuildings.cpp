@@ -30,6 +30,14 @@ namespace
 {
 	const FVector BuildingsSmokeOrigin(-600000.0, 0.0, 0.0);
 
+	/** Sim steps for this frame: `AtLeast` (what a fast PC's frame always did), more on a long frame so a slow PC (5-35 fps)
+	 *  gets as many steps a second as a 50 fps one; capped so one hitch can't stall the frame. */
+	int32 BuildingsSmokeSteps(const UWorld* World, int32 AtLeast)
+	{
+		const float Delta = World ? World->GetDeltaSeconds() : 0.0f;
+		return FMath::Clamp(FMath::RoundToInt(Delta * 50.0f * static_cast<float>(AtLeast)), AtLeast, AtLeast * 10);
+	}
+
 	// The room: 6 x 5 cells of wall around 4 x 3 of floor, a door in the south wall.
 	constexpr int32 RoomW = 6;
 	constexpr int32 RoomH = 5;
@@ -494,7 +502,8 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 			B->SetSpeed(0);
 			return;
 		}
-		for (int32 I = 0; I < 40; ++I)
+		// As many steps a second on a slow PC as on a fast one (sim steps by the frame's length, at least the old 40).
+		for (int32 I = 0, N = BuildingsSmokeSteps(GetWorld(), 40); I < N; ++I)
 		{
 			B->StepOnce();
 		}
@@ -544,7 +553,7 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 			B->SetSpeed(0);
 			return;
 		}
-		for (int32 I = 0; I < 60; ++I)
+		for (int32 I = 0, N = BuildingsSmokeSteps(GetWorld(), 60); I < N; ++I)
 		{
 			B->StepOnce();
 		}
@@ -673,8 +682,12 @@ void USmokeTestSubsystem::BuildBuildingsPhases()
 		{
 			return;
 		}
-		// One sim step a frame (about 10x real time here): the door's opening is drawn between snapshots.
-		B->StepOnce();
+		// One sim step a frame (about 10x real time here): the door's opening is drawn between snapshots. On a slow PC's long
+		// frame up to three, so the haul still fits the 25 s (at 5 fps one a frame gave it only ~125 steps).
+		for (int32 I = 0, N = FMath::Clamp(FMath::RoundToInt(GetWorld()->GetDeltaSeconds() * 30.0f), 1, 3); I < N; ++I)
+		{
+			B->StepOnce();
+		}
 		const float Shown = Buildings->GetDoorShown(State->Door);
 		if (PhaseTime > 0.0f && FMath::FloorToInt32(PhaseTime * 2.0f) != State->DoorLog.Num())
 		{
