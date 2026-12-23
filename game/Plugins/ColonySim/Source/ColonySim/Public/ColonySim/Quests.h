@@ -75,6 +75,11 @@ struct Quest {
     std::vector<uint8_t> stepsDone;
     std::vector<int> stepsHave;  // how far each is, as last counted (counting looks at every building)
     int64_t stepAt = 0;
+    // Under way at its place (docs/design/narrator.md "One thing at a time"): since when, when somebody was last there, and
+    // whether the player said "Start now". No event comes on top of it.
+    int64_t startedAt = 0;
+    int64_t seenAt = 0;
+    bool committed = false;
     Errand errand;  // a quest of the kind Errand (Errands.h, docs/design/world-quests.md): what was drawn for it
 };
 
@@ -215,6 +220,9 @@ public:
     // An errand's choice, and giving one up (Errands.h).
     bool choose(uint32_t id, const std::string& option, std::string& error);
     bool abandon(uint32_t id, std::string& error);
+    // Something is under way at home, so a raid that belongs to a quest waits (Sim::homeBusy).
+    void setBusy(std::function<bool()> busy) { busy_ = std::move(busy); }
+    bool holdLaunch(Quest& quest) const;  // it waits: moved a little later, and with it the deadline
     // Without it no quest of the kind Errand is offered.
     void setErrands(ErrandSystem* errands) { errands_ = errands; }
     // Without it nobody walks up to the colony with a quest of the kind Traveller.
@@ -340,6 +348,7 @@ private:
     HomeCounter homeCounter_;
     XpGiver xpGiver_;
     ErrandSystem* errands_ = nullptr;
+    std::function<bool()> busy_;
     std::vector<Event>* events_ = nullptr;
 };
 

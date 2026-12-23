@@ -21,7 +21,6 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
-#include "ColonySim/Narrator.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyFallPath.h"
@@ -554,18 +553,25 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			"For raids, packs and machine clusters your colony counts most, for quests your level does. "
 			"Better armed attackers come in smaller numbers. Change it all under Settings, Difficulty.");
 		ImGui::PopTextWrapPos();
-		const int64 NextThreat = Sim.narrator().nextThreatAt();
-		if (NextThreat >= 0)
+		if (!N.heldBy.empty())
 		{
-			const double Hours = static_cast<double>(NextThreat - Snap.gameSeconds) / 3600.0;
-			if (Hours > 0.0)
+			ImGui::Text("No events now: %s.", N.heldBy.c_str());
+		}
+		else
+		{
+			const auto Next = [&Snap](const char* What, int64 At)
 			{
-				ImGui::Text("Next big threat due in about %.0f hours", Hours);
-			}
-			else
-			{
-				ImGui::Text("A big threat is due now");
-			}
+				if (At >= 0)
+				{
+					ImGui::Text("Next %s event in about %.0f hours", What, FMath::Max(0.0, static_cast<double>(At - Snap.gameSeconds) / 3600.0));
+				}
+			};
+			Next("hostile", N.nextHostileAt);
+			Next("friendly", N.nextFriendlyAt);
+		}
+		if (N.buildUp > 0.005f)
+		{
+			ImGui::Text("Held-off events come %.0f%% faster", 100.0 * N.buildUp);
 		}
 		ImGui::Text("Events so far: %u", N.incidents);
 		for (const colony::NarratorConditionView& C : N.conditions)

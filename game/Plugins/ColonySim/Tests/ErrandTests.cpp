@@ -676,6 +676,45 @@ TEST_CASE("errands: a place is held against an attack that comes when somebody s
     CHECK(sim.siteByKey(key)->claimed);
 }
 
+TEST_CASE("errands: a quest's own raid waits for what is under way, and comes when it is asked for") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    uint32_t id = 0;
+    std::string error;
+    ERRAND_REQUIRE(sim.quests().offerNow("Refugees", id, error));
+    ERRAND_REQUIRE(sim.quests().accept(id, error));
+    Quest* quest = nullptr;
+    for (Quest& q : sim.quests().state().quests) {
+        quest = q.id == id ? &q : quest;
+    }
+    ERRAND_REQUIRE(quest != nullptr);
+    CHECK(quest->launchAt > sim.time().seconds);
+    // The main character is on another map: the raid that is due waits for them, and so does everything else.
+    Entity main = kNoEntity;
+    for (const Entity e : errandTestPeople(sim)) {
+        main = sim.things().registry().get<Colonist>(e).protagonist ? e : main;
+    }
+    if (main == kNoEntity) {
+        main = errandTestPeople(sim).front();
+        sim.things().registry().get<Colonist>(main).protagonist = true;
+    }
+    CHECK_FALSE(sim.mainAway());
+    quest->launchAt += 3 * kSecondsPerDay;
+    quest->deadline += 3 * kSecondsPerDay;
+    ERRAND_REQUIRE(errandTestCaravan(sim, {main}, {}, sim.world()->startTile()) != 0);
+    CHECK(sim.mainAway());
+    CHECK(sim.homeBusy());
+    for (Quest& q : sim.quests().state().quests) {
+        quest = q.id == id ? &q : quest;
+    }
+    const int64_t gap = quest->deadline - quest->launchAt;
+    quest->launchAt = sim.time().seconds;
+    quest->deadline = quest->launchAt + gap;
+    sim.stepMany(30);
+    CHECK_FALSE(quest->launched);
+    CHECK(quest->launchAt > sim.time().seconds);
+    CHECK(quest->deadline - quest->launchAt == gap);
+}
+
 TEST_CASE("errands: beating a hostile town down is noticed") {
     Sim sim(errandTestNeighbours(), errandTestDefs());
     errandTestFoes(sim);
@@ -881,13 +920,18 @@ TEST_CASE("quests: effort sets the enemies and the experience, and comes with th
     CHECK(sim.quests().questPointsFor(5) > 2.0f * sim.quests().questPointsFor(2));
     // On the first day a hunt is quick or fair, whatever its kind allows.
     for (uint32_t i = 0; i < 10; ++i) {
-        const Quest q = errandTestDraw(sim, "Errand_Hunt", 7000 + i);
+        uint32_t id = 0;
+        std::string error;
+        ERRAND_REQUIRE(sim.quests().offerNow("Errand_Hunt", id, error));
+        const Quest q = *sim.quests().find(id);
         CHECK(q.effort >= 1);
         CHECK(q.effort <= 2);
         CHECK(sim.quests().xpOf(q) == xp[q.effort - 1]);
     }
-    const Quest barter = errandTestDraw(sim, "Errand_Barter", 7100);
-    CHECK(barter.effort == 1);
+    uint32_t barter = 0;
+    std::string why;
+    ERRAND_REQUIRE(sim.quests().offerNow("Errand_Barter", barter, why));
+    CHECK(sim.quests().find(barter)->effort == 1);
 }
 
 TEST_CASE("quest tuning: the settings do what they say") {

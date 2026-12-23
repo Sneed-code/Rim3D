@@ -77,6 +77,8 @@ public:
 	/** Opening the window marks every offer as seen. */
 	void SetOpen(bool bInOpen);
 	void SetTuning(bool bInTuning) { bTuning = bInTuning; }
+	/** Opens the window on the page "Difficulty and tuning" (Developer options has a button for it). */
+	void OpenTuning();
 
 	// ---- What a click does (the window calls these; the smoke test calls them too) --------------
 	/** Sends QuestCommand "accept" / "decline". False (nothing sent) if the quest is not an offer waiting for an answer. */
@@ -85,6 +87,8 @@ public:
 	/** Answers the choice a quest waits for (an option's id) / gives an accepted one up. False if it can't be. */
 	bool Choose(uint32 Quest, const std::string& Option);
 	bool Abandon(uint32 Quest);
+	/** "Start now": the quest is under way from here on, and no event comes on top of it. False if it can't be. */
+	bool Start(uint32 Quest);
 	/** Makes a cleared place the colony's own; false (nothing sent) if this one can't be. */
 	bool Claim(const colony::KnownPlaceView& Place);
 	/** A quest waits for a choice. */
@@ -135,6 +139,8 @@ private:
 	void DrawQuest(USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);
 	void DrawErrand(const colony::QuestView& Quest, int64 Now, float Scale);
 	void DrawPlaces(USimSubsystem& Bridge, float Scale);
+	/** The button "Start now", or that the quest is under way. */
+	void DrawStart(const colony::QuestView& Quest);
 	/** The list down the right side, in both views: every quest under way with its steps. */
 	void DrawList(USimSubsystem& Bridge, bool bWalking);
 	void DrawListQuest(const USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale);

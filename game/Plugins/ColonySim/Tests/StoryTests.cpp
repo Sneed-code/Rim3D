@@ -287,6 +287,81 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     CHECK(sim->quests().accept(id, error));
 }
 
+TEST_CASE("story: one thing at a time: a quest at its place holds events, Start now commits, an attack comes first") {
+    auto sim = storySim();
+    StoryPlaces places;
+    places.attach(*sim);
+    sim->quests().prepareStory();
+    storyRun(*sim, 1);
+    STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 61);
+    const Quest* chapter = sim->quests().storyQuest();
+    STORY_REQUIRE(chapter != nullptr);
+    const uint32_t id = chapter->id;
+    CHECK(chapter->startedAt == 0);  // accepted, but nobody is there yet
+    CHECK_FALSE(sim->eventsHeld());
+    Snapshot snap;
+    const auto view = [&]() -> const QuestView& {
+        sim->writeSnapshot(snap);
+        return *std::find_if(snap.quests.begin(), snap.quests.end(), [&](const QuestView& q) { return q.id == id; });
+    };
+    CHECK(view().canStart);
+    CHECK_FALSE(view().started);
+
+    // Somebody walks up: it is under way, until an hour after they left.
+    const Entity her = storyMainCharacter(*sim);
+    Position& pos = sim->things().registry().get<Position>(her);
+    const Position before = pos;
+    pos.x = 40.0f;
+    pos.y = 75.0f;
+    sim->stepQuestPlaces();
+    std::string why;
+    CHECK(sim->eventsHeld(&why));
+    CHECK(why == "a quest is under way");
+    CHECK(sim->homeBusy());
+    CHECK(view().started);
+    sim->things().registry().get<Position>(her) = before;
+    storyRun(*sim, static_cast<int>(kSecondsPerHour) + 60);
+    CHECK_FALSE(sim->eventsHeld());
+
+    // While enemies are here nothing begins, and the button says why.
+    std::string error;
+    STORY_REQUIRE(sim->raids().startRaid("Pirate", 60.0f, -1, error));
+    CHECK(sim->homeAttacked());
+    CHECK(sim->eventsHeld(&why));
+    CHECK(why == "enemies are at the colony");
+    CHECK_FALSE(view().canStart);
+    CHECK_FALSE(view().startWhy.empty());
+    CHECK_FALSE(sim->startQuest(id, error));
+    std::vector<Entity> raiders;
+    for (const auto [e, raider] : sim->things().registry().view<const Raider>().each()) {
+        (void)raider;
+        raiders.push_back(e);
+    }
+    for (const Entity e : raiders) {
+        sim->submit(DestroyThingCommand{e});
+    }
+    storyRun(*sim, 120);
+    CHECK_FALSE(sim->homeAttacked());
+
+    // "Start now" commits, wherever they are, and saves; but not for ever.
+    sim->submit(QuestCommand{"start", id, ""});
+    storyRun(*sim, 1);
+    CHECK(sim->eventsHeld());
+    CHECK(view().started);
+    CHECK_FALSE(view().canStart);
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), storyDefs());
+    STORY_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->quests().find(id)->committed);
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    for (Quest& q : sim->quests().state().quests) {
+        if (q.id == id) {
+            q.startedAt -= 36 * kSecondsPerHour;
+        }
+    }
+    CHECK_FALSE(sim->eventsHeld());
+}
+
 TEST_CASE("story: what was read before its chapter still counts, and a refused place is asked for again") {
     auto sim = storySim();
     StoryPlaces places;
@@ -411,7 +486,7 @@ TEST_CASE("story: the wreck is held by a few of the ship's own machines, half br
         CHECK(guard.kind == "Mech_Militor");
         STORY_REQUIRE(guard.pawn != kNoEntity);
         standing += sim.health().incapacitated(guard.pawn) ? 0 : 1;
-        CHECK(sim.health().zoneHealth(guard.pawn, 0) < 0.85f);
+        CHECK_FALSE(sim.things().registry().get<Health>(guard.pawn).injuries.empty());
         CHECK(sim.fighters().factionOf(guard.pawn) != kPlayerFaction);
     }
     CHECK(standing == static_cast<int>(site()->guardList.size()));  // worn, not down
@@ -510,14 +585,15 @@ TEST_CASE("story: every chapter's data holds together") {
         ++chapters;
         INFO(def.defName());
         CHECK(def.flag("story"));
-        CHECK(def.integer("chapter", 0) > 0);
+        CHECK((def.integer("chapter", 0) > 0 || def.flag("side")));  // the insects' hole is no chapter
         CHECK(def.count("steps") > 0);
         for (size_t i = 0; i < def.count("steps"); ++i) {
             const std::string base = "steps." + std::to_string(i) + ".";
             const std::string goal = def.text((base + "goal").c_str());
-            CHECK((goal == "Build" || goal == "Crops" || goal == "Enter" || goal == "Read" || goal == "Clear"));
+            const bool counted = goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage";
+            CHECK((counted || goal == "Enter" || goal == "Read" || goal == "Clear"));
             const std::string site = def.text((base + "site").c_str());
-            bool known = site.empty() && (goal == "Build" || goal == "Crops");
+            bool known = site.empty() && counted;
             for (size_t n = 0; n < def.count("sites"); ++n) {
                 known = known || def.text(("sites." + std::to_string(n) + ".key").c_str()) == site;
             }

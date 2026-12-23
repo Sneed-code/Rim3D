@@ -897,6 +897,10 @@ struct QuestView {
     std::vector<Step> steps;
     // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
     // colony's own map (`siteHome`), its middle and radius in metres.
+    // Under way now, so no event comes on top of it; or it can be made so with QuestCommand "start" ("Start now").
+    bool started = false;
+    bool canStart = false;
+    std::string startWhy;  // why not, when it is one that has a "Start now"
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
@@ -1292,6 +1296,12 @@ struct NarratorView {
     float threatPoints = 0.0f;
     float questPoints = 0.0f;      // the same for a quest of fair effort
     uint32_t incidents = 0;
+    // When things happen (docs/design/narrator.md): game second the next event of each side is due if nothing holds it (-1
+    // none), what holds them now in plain words (empty: nothing), and how much faster they tick after having been held.
+    int64_t nextHostileAt = -1;
+    int64_t nextFriendlyAt = -1;
+    std::string heldBy;
+    float buildUp = 0.0f;
     std::vector<NarratorConditionView> conditions;  // T2: the spells in force now
 };
 

@@ -1864,22 +1864,18 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Narrator (docs/design/narrator.md): the letters it sent. A narrator with a threat cycle must have
-    // sent its first big threat in the cycle's first "on" days once the run has passed them.
+    // Narrator (docs/design/narrator.md): the letters it sent. Nothing hostile comes in the
+    // first days (only the first raid may, from day 3).
     if (!options.narrator.empty()) {
         std::printf("{\"narrator\":{\"name\":\"%s\",\"letters\":%d,\"bigThreats\":%d,\"firstThreatDay\":%.2f,"
                     "\"threatPoints\":%.0f,\"wealth\":%.0f}}\n",
                     options.narrator.c_str(), letters, threatLetters, firstThreatDay,
                     static_cast<double>(sim.narrator().threatPoints()), static_cast<double>(sim.raids().colonyWealth()));
         const colony::Def* def = sim.defs().find("Narrators", options.narrator);
-        if (options.check && def != nullptr && def->has("threatCycle.onDays")) {
-            const double first = def->number("threatCycle.firstThreatDay");
-            const double last = first + def->number("threatCycle.onDays");
-            if (options.days >= last && (firstThreatDay < first || firstThreatDay > last + 0.02)) {
-                std::fprintf(stderr, "check failed: the first big threat came on day %.2f, not between %.1f and %.1f\n",
-                             firstThreatDay, first, last);
-                return 1;
-            }
+        const double first = def != nullptr ? def->number("threatCycle.firstThreatDay") : 0.0;
+        if (options.check && firstThreatDay >= 0.0 && firstThreatDay < std::min(first, 3.0)) {
+            std::fprintf(stderr, "check failed: the first raid came on day %.2f\n", firstThreatDay);
+            return 1;
         }
     }
 

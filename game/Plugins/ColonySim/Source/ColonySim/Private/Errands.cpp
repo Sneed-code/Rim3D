@@ -658,7 +658,7 @@ int ErrandSystem::stepHave(Quest& quest, const std::string& goal, size_t step) {
             Rng rng(splitMix64(e.seed ^ 0x686F6C64ULL));
             quest.launchAt = now() + static_cast<int64_t>((1.0f + rng.unit()) * static_cast<float>(kSecondsPerHour));
         }
-        if (quest.launchAt > 0 && now() >= quest.launchAt) {
+        if (quest.launchAt > 0 && now() >= quest.launchAt && !sim_.homeAttacked()) {
             quest.launched = true;
             std::string ignored;
             const size_t before = there->raids_->state().squads.size();
@@ -781,7 +781,7 @@ void ErrandSystem::stepAll() {
     }
     QuestSystemState& state = sim_.quests_->state();
     for (size_t i = 0; i < state.errandRaids.size();) {
-        if (now() < state.errandRaids[i].at) {
+        if (now() < state.errandRaids[i].at || sim_.homeBusy()) {
             ++i;
             continue;
         }

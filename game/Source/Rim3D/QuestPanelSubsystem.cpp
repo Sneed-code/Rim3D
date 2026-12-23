@@ -393,6 +393,50 @@ bool UQuestPanelSubsystem::Abandon(uint32 Quest)
 	return true;
 }
 
+bool UQuestPanelSubsystem::Start(uint32 Quest)
+{
+	const colony::QuestView* View = FindQuest(Quest);
+	if (!View || !View->canStart)
+	{
+		return false;
+	}
+	colony::QuestCommand Command;
+	Command.action = "start";
+	Command.quest = Quest;
+	Submit(std::move(Command));
+	return true;
+}
+
+void UQuestPanelSubsystem::OpenTuning()
+{
+	SetOpen(true);
+	SetTuning(true);
+}
+
+void UQuestPanelSubsystem::DrawStart(const colony::QuestView& Quest)
+{
+	if (Quest.started)
+	{
+		QpTextColored(ColonyHud::Good(), TEXT("Under way: nothing else will happen meanwhile."));
+	}
+	if (!Quest.canStart && Quest.startWhy.empty())
+	{
+		return;
+	}
+	ImGui::BeginDisabled(!Quest.canStart);
+	if (ImGui::Button("Start now"))
+	{
+		Start(Quest.id);
+	}
+	ImGui::EndDisabled();
+	if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+	{
+		ImGui::SetTooltip("%s", Quest.canStart
+			? "It starts by itself when you get there. Start it now and no raid or other event comes until it is done, for a day and a half at most."
+			: Quest.startWhy.c_str());
+	}
+}
+
 bool UQuestPanelSubsystem::Claim(const colony::KnownPlaceView& Place)
 {
 	if (!Place.canClaim || !Place.placed)
@@ -542,6 +586,10 @@ void UQuestPanelSubsystem::DrawListQuest(const USimSubsystem& Bridge, const colo
 		QpTextWrapped(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
 			FString::Printf(TEXT("%s %s%s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str()), *Count));
 		++Stats.ListSteps;
+	}
+	if (Quest.started)
+	{
+		QpTextColored(ColonyHud::Good(), TEXT("Under way"));
 	}
 	if (const FString Where = Quest.siteName.empty() ? FString() : WhereIs(Bridge, Quest); !Where.IsEmpty())
 	{
@@ -872,6 +920,10 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 			QpTextColored(QpGrey, QpCapital(TCHAR_TO_UTF8(*Outcome)) + TEXT("."));
 		}
 	}
+	if (Quest.state == QuestActive)
+	{
+		DrawStart(Quest);
+	}
 	ImGui::Separator();
 	ImGui::PopID();
 }
@@ -1081,6 +1133,7 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 				}
 			}
 		}
+		DrawStart(*Chapter);
 	}
 	DrawLogBook(Bridge, Scale);
 }

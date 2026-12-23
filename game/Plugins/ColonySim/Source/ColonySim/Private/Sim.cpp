@@ -1280,6 +1280,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_ = std::make_unique<NarratorSystem>(*raids_, *defs_, time_, settings.seed);
     narrator_->setEventLog(&events_);
     narrator_->setBiome(biome_);
+    narrator_->setHold([this] { return eventsHeld(); });
+    narrator_->setTuning([this](const std::string& key, float usual) { return quests_->tuned(key, usual); });
     letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
     loot_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
@@ -1318,6 +1320,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
+    quests_->setBusy([this] { return homeBusy(); });
     travellers_ = std::make_unique<TravellerSystem>(*this);
     quests_->setTravellers(travellers_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
@@ -4025,6 +4028,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             ok = quests_->accept(quest->quest, error);
         } else if (quest->action == "decline") {
             ok = quests_->decline(quest->quest, error);
+        } else if (quest->action == "start") {
+            ok = startQuest(quest->quest, error);
         } else if (quest->action == "choose") {
             ok = quests_->choose(quest->quest, quest->kind, error);
         } else if (quest->action == "abandon") {
@@ -4036,7 +4041,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (quest->action == "advanceStory") {
             ok = quests_->advanceStory(error);
         } else {
-            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, choose, abandon, readLog, beginStory or advanceStory)";
+            error = "no quest action '" + quest->action + "' (offer, offerNow, accept, decline, start, choose, abandon, readLog, beginStory or advanceStory)";
         }
         if (!ok) {
             commandFailed(id, error);
@@ -4365,6 +4370,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         if (towns_) {
             SimLap lap(profile_, "towns");
             stepTowns();
+        }
+        if (time_.seconds % 60 == 0) {
+            stepQuestPlaces();
         }
         { SimLap lap(profile_, "quests"); quests_->step(); }
         { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
@@ -4708,7 +4716,243 @@ int Sim::mainLevel() const {
     return std::max(1, level);
 }
 
+namespace {
+
+// Numbers of NarratorRules `pace` that the Sim itself needs.
+float simPace(const DefDatabase& defs, const char* key, float usual) {
+    const Def* rules = defs.find("Rules", "NarratorRules");
+    return rules != nullptr ? static_cast<float>(rules->number((std::string("pace.") + key).c_str(), usual)) : usual;
+}
+
+int64_t simPaceSeconds(const DefDatabase& defs, const char* key, float usualHours) {
+    return static_cast<int64_t>(simPace(defs, key, usualHours) * static_cast<float>(kSecondsPerHour));
+}
+
+bool simHasRaidToCome(const Quest& quest) {
+    return quest.state == QuestState::Active && quest.errand.seed == 0 && quest.launchAt > 0 && !quest.launched;
+}
+
+}  // namespace
+
+int Sim::homeTile() const {
+    return world_ != nullptr ? world_->startTile() : -1;
+}
+
+bool Sim::homeAttacked() const {
+    const auto& squads = raids_->state().squads;
+    return std::any_of(squads.begin(), squads.end(), [&](const Squad& s) { return !s.standDown && !fighters_->alliedWithPlayer(s.side); });
+}
+
+bool Sim::mainAway() const {
+    const entt::registry& reg = things_->registry();
+    for (const auto [pawn, person] : reg.view<const Colonist>().each()) {
+        if (person.protagonist && !things_->spawned(pawn)) {
+            const auto& walking = caravans_->caravans();
+            const bool caravan = std::any_of(walking.begin(), walking.end(), [&](const Caravan& c) {
+                return std::any_of(c.members.begin(), c.members.end(), [&](const CaravanWalker& w) { return w.pawn == pawn; });
+            });
+            return caravan || std::any_of(shuttleTrips_.begin(), shuttleTrips_.end(), [&](const ShuttleTrip& t) {
+                return std::find(t.pawns.begin(), t.pawns.end(), pawn) != t.pawns.end();
+            });
+        }
+    }
+    for (const OtherMap& map : otherMaps_) {
+        const entt::registry& there = map.sim->things_->registry();
+        for (const auto [pawn, person] : there.view<const Colonist>().each()) {
+            const Health* health = person.protagonist ? there.try_get<Health>(pawn) : nullptr;
+            if (health != nullptr && !health->dead) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool Sim::questPlace(const Quest& quest, int& tile, float& x, float& y, float& radius) const {
+    if (quest.state != QuestState::Active) {
+        return false;
+    }
+    x = y = radius = 0.0f;
+    if (quest.errand.seed != 0) {
+        tile = quest.errand.town;
+        if (quest.errand.placeKey.empty()) {
+            return tile >= 0;
+        }
+        const std::optional<SiteStatus> site = siteByKey(quest.errand.placeKey);
+        if (!site) {
+            return tile >= 0;
+        }
+        tile = site->tile;
+        x = site->x;
+        y = site->y;
+        radius = site->radiusM;
+        return true;
+    }
+    StorySiteState site;
+    std::string label;
+    if (!quests_->storySite(quest, site, label)) {
+        return false;
+    }
+    tile = site.home ? homeTile() : site.tile;
+    x = site.x;
+    y = site.y;
+    radius = site.radius;
+    return true;
+}
+
+bool Sim::atQuestPlace(const Quest& quest) const {
+    int tile = -1;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    if (!questPlace(quest, tile, x, y, radius)) {
+        return false;
+    }
+    const bool home = tile == homeTile();
+    const Sim* there = home ? this : otherMap(tile);
+    if (there == nullptr || (home && radius <= 0.0f)) {
+        return false;
+    }
+    const float near = radius + simPace(*defs_, "questNear", 15.0f);
+    const entt::registry& reg = there->things_->registry();
+    for (const auto [pawn, person, pos] : reg.view<const Colonist, const Position>(entt::exclude<HouseGuest, Prisoner>).each()) {
+        (void)person;
+        if (there->fighters_->factionOf(pawn) == kPlayerFaction && !there->health_->incapacitated(pawn) &&
+            (!home || std::hypot(pos.x - x, pos.y - y) <= near)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool Sim::questHolds(const Quest& quest) const {
+    if (quest.state != QuestState::Active || quest.startedAt <= 0 ||
+        time_.seconds - quest.startedAt >= simPaceSeconds(*defs_, "questHoldHours", 36.0f)) {
+        return false;  // however long somebody camps at a place, the world does not wait for ever
+    }
+    if (!quest.committed && time_.seconds - quest.seenAt >= simPaceSeconds(*defs_, "questLeftHours", 1.0f)) {
+        return false;
+    }
+    int tile = -1;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    return questPlace(quest, tile, x, y, radius);
+}
+
+// A quest with a place begins when somebody of the colony gets there, unless the colony is under attack just then.
+void Sim::stepQuestPlaces() {
+    const bool attacked = homeAttacked();
+    for (Quest& quest : quests_->state().quests) {
+        if (quest.state != QuestState::Active) {
+            continue;
+        }
+        const int64_t over = simPaceSeconds(*defs_, "questHoldHours", 36.0f) + simPaceSeconds(*defs_, "questRestHours", 24.0f);
+        if (quest.startedAt > 0 && time_.seconds - quest.startedAt >= over) {
+            quest.startedAt = 0;
+            quest.committed = false;
+        }
+        if ((quest.startedAt > 0 || !attacked) && atQuestPlace(quest)) {
+            quest.seenAt = time_.seconds;
+            quest.startedAt = quest.startedAt > 0 ? quest.startedAt : time_.seconds;
+        }
+    }
+}
+
+bool Sim::homeBusy(std::string* why) const {
+    const auto because = [&](std::string text) {
+        if (why != nullptr) {
+            *why = std::move(text);
+        }
+        return true;
+    };
+    if (homeAttacked()) {
+        return because("enemies are at the colony");
+    }
+    if (narrator_->eventFresh()) {
+        return because("something has only just happened");
+    }
+    if (mainAway()) {
+        return because("the main character is away");
+    }
+    for (const Quest& quest : quests_->state().quests) {
+        if (questHolds(quest)) {
+            return because("a quest is under way");
+        }
+    }
+    return false;
+}
+
+bool Sim::eventsHeld(std::string* why) const {
+    if (homeBusy(why)) {
+        return true;
+    }
+    const auto& quests = quests_->state().quests;
+    const bool soon = std::any_of(quests.begin(), quests.end(), [&](const Quest& q) {
+        return simHasRaidToCome(q) && q.launchAt - time_.seconds < simPaceSeconds(*defs_, "raidDueHours", 6.0f);
+    });
+    if (soon && why != nullptr) {
+        *why = "a quest's raid is on its way";
+    }
+    return soon;
+}
+
+bool Sim::canStart(const Quest& quest, std::string& why) const {
+    int tile = -1;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    why.clear();
+    if (questHolds(quest) && quest.committed) {
+        return false;  // it is
+    }
+    if (simHasRaidToCome(quest)) {
+        if (quest.launchAt <= time_.seconds) {
+            return false;
+        }
+    } else if (!questPlace(quest, tile, x, y, radius)) {
+        return false;
+    }
+    if (homeAttacked()) {
+        why = "Not while the colony is under attack.";
+        return false;
+    }
+    for (const Quest& other : quests_->state().quests) {
+        if (other.id != quest.id && questHolds(other)) {
+            why = "Another quest is under way.";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool Sim::startQuest(uint32_t id, std::string& error) {
+    for (Quest& quest : quests_->state().quests) {
+        if (quest.id != id || quest.state != QuestState::Active) {
+            continue;
+        }
+        if (!canStart(quest, error)) {
+            if (error.empty()) {
+                error = "that quest needs no starting";
+            }
+            return false;
+        }
+        if (simHasRaidToCome(quest)) {
+            quest.deadline -= quest.launchAt - time_.seconds;
+            quest.launchAt = time_.seconds;
+            return true;
+        }
+        quest.startedAt = time_.seconds;
+        quest.seenAt = time_.seconds;
+        quest.committed = true;
+        return true;
+    }
+    error = "that quest is not under way";
+    return false;
+}
+
 void Sim::shareThreat(const Sim& home) {
+    home_ = &home;
     raids_->setLevel([&home] { return home.mainLevel(); });
     raids_->setThreatTuning([&home](const char* key, float usual) { return home.quests_->tuned(key, usual); });
 }
@@ -4739,6 +4983,8 @@ void Sim::writeQuests(Snapshot& out) const {
             }
         }
         view.main = quests_->isMain(quest);
+        view.started = questHolds(quest);
+        view.canStart = canStart(quest, view.startWhy);
         if (questDef != nullptr && questDef->text("questType") == TravellerSystem::kQuestType) {
             view.label = quests_->titleOf(quest);
             view.text = quests_->offerText(quest);
@@ -6392,6 +6638,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
         n.threatPoints = state.points;
         n.questPoints = state.points > 0.0f ? quests_->questPointsFor(2) : 0.0f;
         n.incidents = state.incidents;
+        n.nextHostileAt = narrator_->nextThreatAt();
+        n.nextFriendlyAt = narrator_->nextFriendlyAt();
+        n.buildUp = narrator_->buildUp();
+        n.heldBy.clear();
+        if (!state.narrator.empty()) {
+            eventsHeld(&n.heldBy);
+        }
         n.conditions.clear();
         for (const NatureCondition& c : nature_->active()) {
             n.conditions.push_back(NarratorConditionView{defs_->idOf("Incidents", c.incident), c.startsAt, c.endsAt});

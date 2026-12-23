@@ -1320,7 +1320,8 @@ void SiteSystem::step() {
         for (const Person& p : people) {
             nearest = std::min(nearest, sitesGap(site.rect, p.x, p.y));
         }
-        if (!site.awake && nearest <= r.activate) {
+        // While the colony is under attack a place keeps quiet, unless somebody walks right in.
+        if (!site.awake && nearest <= r.activate && (nearest <= 1.0f || !sim_.placesWait())) {
             wake(site);
         } else if (site.awake && nearest > r.deactivate) {
             sleep(site);

@@ -227,7 +227,16 @@ bool QuestSystem::offerTraveller(const std::vector<std::string>& kinds, uint32_t
     }
     error = "there is no traveller's quest";
     while (!defs.empty()) {
-        const size_t pick = rng_.below(static_cast<uint32_t>(defs.size()));
+        float total = 0.0f;
+        for (const Def* def : defs) {
+            total += tuned("kind." + def->defName());
+        }
+        float left = rng_.unit() * total;
+        size_t pick = 0;
+        while (pick + 1 < defs.size() && left >= tuned("kind." + defs[pick]->defName())) {
+            left -= tuned("kind." + defs[pick]->defName());
+            ++pick;
+        }
         if (makeOffer(*defs[pick], nullptr, id, error)) {
             return true;
         }
@@ -699,6 +708,17 @@ bool QuestSystem::payAt(const Quest& quest, CellPos at) {
     return true;
 }
 
+bool QuestSystem::holdLaunch(Quest& quest) const {
+    if (!busy_ || !busy_()) {
+        return false;
+    }
+    constexpr int64_t kQuestHeldSeconds = 600;
+    const int64_t later = now() + kQuestHeldSeconds;
+    quest.deadline += later - quest.launchAt;
+    quest.launchAt = later;
+    return true;
+}
+
 bool QuestSystem::launchRaid(Quest& quest) {
     std::string error;
     const size_t before = raids_.state().squads.size();
@@ -763,6 +783,9 @@ void QuestSystem::step() {
                 continue;
             }
             if (!quest.launched && now() >= quest.launchAt) {
+                if (holdLaunch(quest)) {
+                    continue;
+                }
                 if (!launchRaid(quest)) {
                     // Nobody could be sent: the people are the colony's, and the quest ends without a fight.
                     finish(quest, type == kQuestRefugees ? QuestState::Completed : QuestState::Expired, "no raid came");
@@ -809,6 +832,9 @@ void QuestSystem::hashState(StateHasher& h) const {
         h.add(q.acceptedAt);
         h.add(q.launchAt);
         h.add(q.deadline);
+        h.add(q.startedAt);
+        h.add(q.seenAt);
+        h.add(q.committed);
         h.add(q.launched);
         h.add(q.count);
         h.add(q.effort);

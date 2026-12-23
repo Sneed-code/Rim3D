@@ -297,7 +297,7 @@ void TravellerSystem::step(Quest& quest, const Def& def) {
                 break;
             }
             if (!quest.launched) {
-                if (now() < quest.launchAt) {
+                if (now() < quest.launchAt || sim_.quests_->holdLaunch(quest)) {
                     break;
                 }
                 const Def* side = sim_.defs_->find("Factions", quest.faction);

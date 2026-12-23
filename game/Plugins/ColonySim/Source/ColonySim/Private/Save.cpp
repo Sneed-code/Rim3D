@@ -4065,6 +4065,11 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         if (ar.sectionVersion() >= 3) {  // 3: quests that use the world
             ar.group("errand", [&] { saveErrand(ar, quest.errand); });
         }
+        if (ar.sectionVersion() >= 5) {  // 5: a quest under way holds events
+            ar.value("startedAt", quest.startedAt);
+            ar.value("seenAt", quest.seenAt);
+            ar.value("committed", quest.committed);
+        }
     });
     if (ar.sectionVersion() >= 3) {
         ar.list("errandRaids", q.errandRaids, [&](ErrandRaid& r) {
@@ -5050,15 +5055,27 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "artillery", e, &SaveEntity::artillery, [&](Artillery& a) { saveArtilleryPart(ar, a); });
         saveParts(ar, "shell", e, &SaveEntity::shell, [&](SaveShell& s) { saveShellPart(ar, s); });
     });
-    ar.section("narrator", 1, [&] {
+    ar.section("narrator", 2, [&] {
         d.hasNarrator = true;
         NarratorState& n = d.narrator;
         ar.text("narrator", n.narrator);
         ar.text("difficulty", n.difficulty);
         ar.value("rngState", n.rngState);
         ar.value("rngIncrement", n.rngIncrement);
-        ar.value("cycleStart", n.cycleStart);
-        ar.list("threats", n.threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        if (ar.sectionVersion() < 2) {  // the cycle older games planned their raids by: the clocks start anew
+            int64_t cycleStart = 0;
+            std::vector<int64_t> threats;
+            ar.value("cycleStart", cycleStart);
+            ar.list("threats", threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        } else {  // 2: a hostile and a friendly clock
+            ar.value("checkedAt", n.checkedAt);
+            ar.value("hostileLeft", n.hostileLeft);
+            ar.value("friendlyLeft", n.friendlyLeft);
+            ar.value("held", n.held);
+            ar.value("quietUntil", n.quietUntil);
+            ar.value("restUntil", n.restUntil);
+            ar.value("waiting", n.waiting);
+        }
         ar.list("fired", n.fired, [&](IncidentFired& f) {
             ar.text("incident", f.incident);
             ar.value("at", f.at);
@@ -5316,7 +5333,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 4, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 5, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
