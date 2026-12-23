@@ -49,6 +49,8 @@ struct COLONY_API PoseTurn {
 
 // One wing: three arm bones, eight feather guides, and the outer half of each guide (tools/harpy/wings.py BONES).
 inline constexpr int kWingBones = 19;
+// The wing mesh's name for one, without its side ("quill_0").
+COLONY_API const char* wingBoneName(int bone);
 struct WingPose {
     std::array<PoseVec, kWingBones> at{};     // from the wing's root on the back
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
@@ -105,5 +107,7 @@ private:
 // What the sim shows of a flyer, as the pose wants it.
 struct ThingView;
 COLONY_API FlightPoseIn flightPoseIn(const ThingView& view);
+// The same between two steps, `t` of the way from `before` to `now`.
+COLONY_API FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t);
 
 }  // namespace colony

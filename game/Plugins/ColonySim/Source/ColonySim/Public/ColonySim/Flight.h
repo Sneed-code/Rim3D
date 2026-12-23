@@ -163,6 +163,8 @@ public:
     void setSurface(std::function<float(float x, float y, float under)> surface) { surface_ = std::move(surface); }
     // Whether (x, y, z) is inside a rock that hangs in the air, and the way out of it (a unit vector). Unset: there are none.
     void setRocks(std::function<bool(float x, float y, float z, float& outX, float& outY)> rocks) { rocks_ = std::move(rocks); }
+    // Whether a floating rock hangs over (x, y) anywhere from `z` up to `upTo`, and the way out from under it.
+    void setRoofs(std::function<bool(float x, float y, float z, float upTo, float& outX, float& outY)> roofs) { roofs_ = std::move(roofs); }
     void setTrees(std::function<float(float x, float y)> trees) { trees_ = std::move(trees); }
 
     const FlightRules& rules() const { return rules_; }
@@ -245,6 +247,7 @@ private:
     std::function<float(float, float, float)> surface_;
     std::function<float(float, float)> trees_;
     std::function<bool(float, float, float, float&, float&)> rocks_;
+    std::function<bool(float, float, float, float, float&, float&)> roofs_;
     std::vector<Event>* events_ = nullptr;
     std::vector<Entity> order_;
     uint64_t takeOffs_ = 0;

@@ -8,6 +8,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -28,12 +29,64 @@ constexpr int kWingsCrownCells = 2;  // and its crown reaches this many cells ou
 void Sim::setUpFlight() {
     flight_ = std::make_unique<FlightSystem>(*things_, map_, *combat_, *melee_, *health_, *thrown_, *defs_, time_);
     flight_->setEventLog(&events_);
-    flight_->setSurface([this](float x, float y, float) {
+    flight_->setSurface([this](float x, float y, float under) {
+        float limit = 1.0e6f;
+        if (map_.hasSkyLevel()) {
+            // The top of a floating rock, seen from over it (sky-rocks.md); from under it, what is on the ground.
+            const float rock = map_.skyRocks().topAt(x, y, under);
+            if (rock == rock) {
+                const float walk = map_.heightAt(x, y, Map::kSkyLevel);
+                return std::fabs(walk - rock) < 2.0f ? std::max(walk, rock) : rock;
+            }
+            limit = map_.heightAt(x, y) + static_cast<float>(Map::kLevels + 1) * Map::kLevelHeightM + 10.0f;
+        }
         int level = 0;
         float z = 0.0f;
         bool floor = true;
-        return parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor) ? z : map_.heightAt(x, y) + Map::kLevelHeightM;
+        return parkour_->surfaceBelow(x, y, limit, level, z, floor) ? z : map_.heightAt(x, y) + Map::kLevelHeightM;
     });
+    if (map_.hasSkyLevel()) {
+        flight_->setRocks([this](float x, float y, float z, float& outX, float& outY) {
+            const SkyRocks& sky = map_.skyRocks();
+            if (!sky.solidAt(x, y, z)) {
+                return false;
+            }
+            // Out of it: away from the middles of what it is made of there, the nearest the most.
+            outX = outY = 0.0f;
+            for (const SkyLump& lump : sky.lumps()) {
+                const float dx = x - lump.x;
+                const float dy = y - lump.y;
+                const float dz = z - lump.z;
+                const float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 < lump.radius * lump.radius * 1.7f) {
+                    const float share = 1.0f / std::max(1.0f, d2);
+                    outX += dx * share;
+                    outY += dy * share;
+                }
+            }
+            const float n = std::sqrt(outX * outX + outY * outY);
+            outX = n > 1.0e-5f ? outX / n : 1.0f;
+            outY = n > 1.0e-5f ? outY / n : 0.0f;
+            return true;
+        });
+        flight_->setRoofs([this](float x, float y, float z, float upTo, float& outX, float& outY) {
+            const float top = map_.skyRocks().topAt(x, y, upTo);
+            if (!(top > z)) {
+                return false;
+            }
+            float nearest = 1.0e9f;
+            for (const SkyRock& rock : map_.skyRocks().rocks()) {
+                const float d = std::hypot(x - rock.x, y - rock.y) / std::max(1.0f, rock.radiusM);
+                if (rock.topM > z && rock.bottomM < upTo && d < nearest) {
+                    nearest = d;
+                    const float far = std::max(0.01f, std::hypot(x - rock.x, y - rock.y));
+                    outX = (x - rock.x) / far;
+                    outY = (y - rock.y) / far;
+                }
+            }
+            return nearest < 1.0e9f;
+        });
+    }
     flight_->setTrees([this](float x, float y) {
         const float ground = map_.heightAt(x, y);
         float top = ground;
@@ -61,6 +114,9 @@ void Sim::setUpFlight() {
     });
     raids_->setWings([this](Entity pawn) { return flight_->canFly(pawn); });
     nests_ = std::make_unique<NestSystem>(*this, splitMix64(settings_.seed ^ 0x6E65737473ULL));
+    for (const SkyNest& at : map_.skyRocks().nests()) {
+        nests_->place(CellPos{static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), Map::kSkyLevel}, at.radius);
+    }
     raids_->setHomes([this](const std::string& faction, CellPos from, CellPos& home) { return nests_->homeOf(faction, from, home); },
                      [this](const std::string& faction, CellPos home, Entity captive) { return nests_->keep(faction, home, captive); });
 }

@@ -5708,7 +5708,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Thrown* t = reg.try_get<Thrown>(entity)) {
             view.thrown = true;
-            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y));
+            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y, pos.level));
             view.thrownVx = t->vx;
             view.thrownVy = t->vy;
             view.thrownVz = t->vz;

@@ -11,7 +11,7 @@ reads them through `GeneEffects` (`ColonySim/Genes.h`). Data: `data/defs/Lineage
 | Impid | `Emberkin` (label "Impid") | heat, cold and fire do 10% of the harm; no heat injury or heat discomfort until 100 C past a human's; walks 5% faster | takes 5% more damage |
 | Orcoid | `Orcoid` | melee blows +10%; hit points and blood pool +10% (every blood-loss stage comes 10% later) | learns 10% slower, works 10% slower |
 | Drow | `Drow` | shots +10% damage; dark vision (no slower working or walking in the dark); works 10% faster in the dark (light under 0.3); never feels cooped up indoors (like an undergrounder); nocturnal schedule by default | sunlight sensitivity: outdoors while the sun is up, aim and work 10% worse |
-| Harpy | `Harpy` | wings, bird shins and talons, long swept ears (look only for now, [harpies.md](harpies.md)); women only (`womenOnly`: a man who would be one is a Baseline human) | none yet |
+| Harpy | `Harpy` | wings, bird shins and talons, long swept ears ([harpies.md](harpies.md)), and flies ([flight.md](flight.md)); women only (`womenOnly`: a man who would be one is a Baseline human) | none yet |
 | Cat-strain (beast-strain) | `CatStrain` | jumps twice as high; climbs walls twice as fast ([climbing.md](climbing.md)); 20% less fall and collapse damage | every penalty a third worse (below) |
 
 ## How each is read

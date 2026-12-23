@@ -1507,6 +1507,10 @@ namespace
 		// The panel's colour is as seen (sRGB); the skin material takes it linear, as FSimPawnLooks::Skin is.
 		const FLinearColor Skin = FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false));
 		Mesh->SetCustomPrimitiveDataVector3(PawnLooksSkinDataIndex, FVector(Skin.R, Skin.G, Skin.B));
+		// Last, on the finished body: a harpy's legs and wings (nothing is done when nothing changed).
+		FHarpyLook Bird = P.Harpy;
+		Bird.bOn = bHarpy;
+		Pawn.SetHarpy(Bird);
 	}
 
 	/** The game's animation clips (assets/animations.json, made by the MakeHumanArt commandlet with -Clips): A_<name>. */

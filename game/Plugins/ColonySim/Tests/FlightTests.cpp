@@ -8,6 +8,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Looks.h"
@@ -18,6 +19,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -596,4 +598,192 @@ TEST_CASE("nests: harpies raid only their own country, and no wall keeps them ou
     CHECK(elsewhere->nests().faction().empty());
     elsewhere->nests().place(CellPos{24, 24, 0}, 3.0f);
     CHECK(elsewhere->nests().nests().empty());
+}
+
+// ---- The floating rocks (sky-rocks.md) -----------------------------------------------------------------------------
+
+namespace {
+
+// A jungle whose map has rocks with places for nests.
+std::unique_ptr<Sim> flightTestSky() {
+    for (uint64_t seed = 3; seed < 12; ++seed) {
+        SimSettings s{seed, 384, 0, 0, false};
+        s.scenario = "TitleBackdrop";
+        s.world.enabled = true;
+        s.ruins = false;
+        auto sim = std::make_unique<Sim>(s, flightTestDefs());
+        if (sim->map().hasSkyLevel() && !sim->map().skyRocks().nests().empty()) {
+            return sim;
+        }
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+TEST_CASE("flight: she flies up to a floating rock, goes round its side, lands on its top, and leaves it again") {
+    auto sim = flightTestSky();
+    FLIGHT_REQUIRE(sim != nullptr);
+    const SkyRocks& sky = sim->map().skyRocks();
+    const SkyNest nest = sky.nests()[0];
+    const SkyRock& rock = sky.rock(nest.rock);
+    // From beside the rock and below its top, so that its side is in the way.
+    const float x = std::clamp(rock.x + rock.radiusM + 25.0f, 5.0f, 379.0f);
+    const float y = std::clamp(rock.y, 5.0f, 379.0f);
+    const Entity h = flightTestHarpy(*sim, x, y);
+    FLIGHT_REQUIRE(h != kNoEntity);
+    entt::registry& reg = sim->things().registry();
+    sim->step();
+    if (!flightTestUp(*sim, h, x, y)) {
+        flightTestSet(*sim, h, x, y, 12.0f, 11.0f);
+    }
+    flightTestSet(*sim, h, x, y, (rock.topM + rock.bottomM) * 0.5f - sim->map().heightAt(x, y), 11.0f);
+    bool inside = false;
+    bool down = false;
+    for (int i = 0; i < 6000 && !down; ++i) {
+        const Flight& f = *sim->flight().of(h);
+        const Position& at = reg.get<Position>(h);
+        const float d = std::hypot(at.x - nest.x, at.y - nest.y);
+        reg.get<Flight>(h).stamina = 1.0f;
+        if (f.phase == FlightPhase::Fly && d < 18.0f && f.z > nest.z + 2.0f) {
+            sim->flight().land(h, nest.x + 3.0f, nest.y, Map::kSkyLevel);
+        } else if (f.phase == FlightPhase::Fly && i % 30 == 0) {
+            sim->flight().flyTo(h, nest.x, nest.y, 8.0f);
+        }
+        sim->step();
+        inside = inside || (sim->flight().aloft(h) && sky.solidAt(at.x, at.y, sim->flight().of(h)->z + 1.0f));
+        down = i > 5 && !sim->flight().aloft(h);
+    }
+    CHECK_FALSE(inside);
+    FLIGHT_REQUIRE(down);
+    CHECK(reg.get<Position>(h).level == Map::kSkyLevel);
+    CHECK(std::fabs(sim->map().heightAt(reg.get<Position>(h).x, reg.get<Position>(h).y, Map::kSkyLevel) - nest.z) < 6.0f);
+    sim->stepMany(60);
+    reg.get<Flight>(h).stamina = 1.0f;
+    CHECK(flightTestUp(*sim, h, x, y));
+    CHECK(reg.get<Position>(h).level == 0);
+}
+
+TEST_CASE("flight: shot down over a floating rock she falls on it, not through it") {
+    auto sim = flightTestSky();
+    FLIGHT_REQUIRE(sim != nullptr);
+    const SkyNest nest = sim->map().skyRocks().nests()[0];
+    const Entity h = flightTestHarpy(*sim, 20.5f, 20.5f);
+    FLIGHT_REQUIRE(h != kNoEntity);
+    entt::registry& reg = sim->things().registry();
+    sim->step();
+    if (!flightTestUp(*sim, h, 40.0f, 20.5f)) {
+        flightTestSet(*sim, h, 20.5f, 20.5f, 12.0f, 11.0f);
+    }
+    flightTestSet(*sim, h, nest.x, nest.y, nest.z + 5.0f - sim->map().heightAt(nest.x, nest.y), 1.0f);
+    sim->step();
+    sim->submit(DamagePawnCommand{h, "Cut", 40.0f, -1});
+    float lowest = 1.0e6f;
+    for (int i = 0; i < 400; ++i) {
+        sim->step();
+        if (!reg.valid(h) || !sim->things().spawned(h)) {
+            break;
+        }
+        if (const Thrown* t = reg.try_get<Thrown>(h)) {
+            lowest = std::min(lowest, t->z);
+        }
+    }
+    CHECK(sim->thrown().flings() > 0);
+    CHECK(lowest > nest.z - 4.0f);
+    if (reg.valid(h) && sim->things().spawned(h)) {
+        CHECK(reg.get<Position>(h).level == Map::kSkyLevel);
+    }
+}
+
+TEST_CASE("nests: every place the floating rocks offer has one, on its top") {
+    auto sim = flightTestSky();
+    FLIGHT_REQUIRE(sim != nullptr);
+    const auto& places = sim->map().skyRocks().nests();
+    FLIGHT_REQUIRE(!places.empty());
+    if (sim->nests().faction().empty()) {
+        CHECK(sim->nests().nests().empty());  // nobody lives in this country
+        return;
+    }
+    FLIGHT_REQUIRE(sim->nests().nests().size() == places.size());
+    for (size_t i = 0; i < places.size(); ++i) {
+        const Nest& nest = sim->nests().nests()[i];
+        CHECK(nest.cell.level == Map::kSkyLevel);
+        CHECK(std::fabs(nest.z - places[i].z) < 3.0f);
+    }
+}
+
+// ---- The pose ------------------------------------------------------------------------------------------------------
+
+namespace {
+
+float flightTestTurnLength(const PoseTurn& t) { return std::sqrt(t.x * t.x + t.y * t.y + t.z * t.z + t.w * t.w); }
+
+float flightTestApart(const PoseTurn& a, const PoseTurn& b) {
+    return 2.0f * std::acos(std::min(1.0f, std::fabs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w)));
+}
+
+}  // namespace
+
+TEST_CASE("flight pose: whatever she does, every bone is a real turn and nothing jumps from one moment to the next") {
+    const FlightPoser poser(*flightTestDefs());
+    for (const FlightAttack attack : {FlightAttack::None, FlightAttack::Talons, FlightAttack::Weapon, FlightAttack::Grab}) {
+        for (const float armed : {0.0f, 1.0f}) {
+            FlightPose before;
+            float most = 0.0f;
+            for (int i = 0; i <= 480; ++i) {
+                const float t = static_cast<float>(i) / 120.0f;
+                FlightPoseIn in;
+                in.armed = armed;
+                in.beat = std::fmod(t * 2.4f, 1.0f);
+                in.flap = 0.5f + 0.5f * std::sin(t);
+                in.bank = 0.6f * std::sin(t * 1.3f);
+                in.slope = 0.7f * std::sin(t * 0.9f);
+                in.pitch = 0.7f + 0.6f * std::sin(t * 0.7f);
+                in.attack = attack;
+                in.blow = attack == FlightAttack::None ? -100.0f : t - 2.0f;
+                FlightPose pose;
+                poser.pose(in, pose);
+                for (size_t b = 0; b < pose.bone.size(); ++b) {
+                    CHECK(flightTestTurnLength(pose.bone[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                    if (i > 0) {
+                        most = std::max(most, flightTestApart(before.bone[b], pose.bone[b]));
+                    }
+                }
+                for (const WingPose& wing : pose.wing) {
+                    for (size_t b = 0; b < wing.turn.size(); ++b) {
+                        CHECK(flightTestTurnLength(wing.turn[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                        CHECK(std::fabs(wing.at[b].x) + std::fabs(wing.at[b].y) + std::fabs(wing.at[b].z) < 6.0f);
+                    }
+                }
+                CHECK(pose.toes >= -1.001f);
+                CHECK(pose.toes <= 1.001f);
+                before = pose;
+            }
+            CHECK(most < 0.6f);  // radians in a 120th of a second: a kick is quick, a jump is not one
+        }
+    }
+}
+
+TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs under her, and a shaft points where she goes") {
+    const FlightPoser poser(*flightTestDefs());
+    FlightPoseIn in;
+    in.attack = FlightAttack::Talons;
+    in.blow = 0.0f;
+    FlightPose pose;
+    poser.pose(in, pose);
+    CHECK((pose.foot[0].y + pose.foot[1].y) * 0.5f < pose.hips.y - 0.3f);  // ahead is -y
+    CHECK((pose.foot[0].z + pose.foot[1].z) * 0.5f > pose.hips.z - 0.75f);
+
+    in = FlightPoseIn{};
+    in.carries = 1.0f;
+    poser.pose(in, pose);
+    CHECK(pose.foot[0].z < pose.hips.z - 0.45f);
+    CHECK(pose.foot[0].z == doctest::Approx(pose.foot[1].z).epsilon(0.5));
+
+    in = FlightPoseIn{};
+    in.armed = 1.0f;
+    in.pitch = 1.3f;
+    poser.pose(in, pose);
+    const PoseVec shaft = pose.bone[static_cast<size_t>(PoseBone::HandR)].turn(PoseVec{0.39f, -0.84f, 0.38f});
+    CHECK(shaft.y < -0.7f);
 }

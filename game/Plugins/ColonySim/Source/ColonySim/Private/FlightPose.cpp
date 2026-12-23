@@ -297,6 +297,12 @@ const WingPose& FlightPoser::wingAtRest() {
     return rest;
 }
 
+const char* wingBoneName(int bone) {
+    static constexpr const char* kNames[kWingBones] = {"wing_01", "wing_02", "wing_03", "quill_0", "quill_1", "quill_2", "quill_3", "quill_4", "quill_5", "quill_6", "quill_7",
+                                                      "quilltip_0", "quilltip_1", "quilltip_2", "quilltip_3", "quilltip_4", "quilltip_5", "quilltip_6", "quilltip_7"};
+    return bone >= 0 && bone < kWingBones ? kNames[bone] : "";
+}
+
 void FlightPoser::foldedWing(float tight, WingPose& out) { wingBones(wingMix(kWingFolded, kWingTight, poseClamp(tight, 0.0f, 1.0f)), out); }
 
 void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
@@ -506,6 +512,30 @@ FlightPoseIn flightPoseIn(const ThingView& view) {
     }
     in.carries = fly.prey != kNoEntity ? 1.0f : 0.0f;
     return in;
+}
+
+FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t) {
+    const FlightPoseIn b = flightPoseIn(now);
+    if (!before.flying.on || !now.flying.on) {
+        return b;
+    }
+    const FlightPoseIn a = flightPoseIn(before);
+    FlightPoseIn out = t < 0.5f ? a : b;
+    out.lift = poseMix(a.lift, b.lift, t);
+    out.slope = poseMix(a.slope, b.slope, t);
+    out.bank = poseMix(a.bank, b.bank, t);
+    out.pitch = poseMix(a.pitch, b.pitch, t);
+    out.flap = poseMix(a.flap, b.flap, t);
+    out.spread = poseMix(a.spread, b.spread, t);
+    const float beat = poseMix(a.beat, b.beat < a.beat - 0.4f ? b.beat + 1.0f : b.beat, t);  // round to the next stroke
+    out.beat = beat >= 1.0f ? beat - 1.0f : beat;
+    if (a.phase == b.phase) {
+        out.seconds = poseMix(a.seconds, b.seconds, t);
+    }
+    if (a.attack == b.attack && b.attack != FlightAttack::None) {
+        out.blow = std::fabs(b.blow - a.blow) < 0.3f ? poseMix(a.blow, b.blow, t) : b.blow;
+    }
+    return out;
 }
 
 }  // namespace colony

@@ -196,7 +196,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/concord_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -606,6 +606,8 @@
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
+    {"name": "harpy-nest", "what": "Turn the harpies' nest into a game file in Blender", "inputs": ["tools/codex_prep.py", "assets/harpy_nest_art.json"], "raw": ["assets/raw/harpy/nest"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/harpy/nest", "-List=assets/harpy_nest_art.json"]}]},
+    {"name": "harpy-nest-art", "what": "The harpies' nest", "inputs": ["assets/harpy_nest_art.json"], "after": ["lamp-art", "harpy-nest"], "raw": ["assets/raw/codex/Harpy_Nest"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/harpy_nest_art.json", "-nullrhi"]}]},
     {
       "name": "harpy-art",
       "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
@@ -857,7 +859,7 @@
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "harpy-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "makehuman-garments", "harpy-art", "harpy-nest-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],

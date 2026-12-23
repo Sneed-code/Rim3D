@@ -12,6 +12,7 @@
 
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
 #include "ColonySim/WorkMotions.h"
@@ -320,6 +321,9 @@ public:
 	const FHarpyLook& GetHarpy() const { return Harpy; }
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
+	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
+	float GetFlightWeight() const { return FlightBody; }
+	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -595,12 +599,19 @@ private:
 	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> HarpyWings;
-	float HarpyWingFold = -1.0f;  // seconds into the wings' clip (HarpyArt.h); -1 not posed yet
+	float HarpyWingFold = -1.0f;  // HarpyArt.h: spread, folded, pulled in tight; -1 not posed yet
+	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
+	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
+	colony::FlightPoseIn FlightLast;
+	colony::FlightPose FlightPose;
+	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
+	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
+	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();
 	void SeatHarpyWings();
 	void PoseHarpyWings(float Fold);
 	void SetHarpyLine(UMeshComponent* Mesh) const;
-	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, float DeltaTime);
+	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool bFlies, float DeltaTime);
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -693,6 +704,8 @@ private:
 	float TossSide = 1.0f;           // which way across the jaws its head hangs
 	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
 	 *  for a beast whose mouth isn't known. */
+	/** The flyer whose feet hold it (docs/design/flight.md), else null: a beast's jaws, or nobody. */
+	const ASimPawnActor* TalonsOf(const colony::ThingView& Now) const;
 	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
 	float TossSpin = 0.0f;           // radians a second it still has to be given
 	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame

@@ -883,7 +883,7 @@ void FlightSystem::carry(Entity pawn, Flight& f, const FlightSpec&, Rng& rng) {
         letGo(pawn);
         return;
     }
-    if (f.lift - 0.7f >= rules_.dropHeight || now() >= f.dropAt) {
+    if (f.z - topAt(pos.x, pos.y, f.z + 1.0f) - 0.7f >= rules_.dropHeight || now() >= f.dropAt) {
         tell(pawn, prey, "dropped", f.lift);
         letGo(pawn);
     }
@@ -981,6 +981,24 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
         }
         // Over whatever lies ahead, and round a rock that hangs in the way.
         float least = topAt(pos.x, pos.y, f.z + 3.0f);
+        const float bound = z;
+        bool round = false;
+        if (roofs_ && bound > f.z + 2.0f) {
+            // Bound for higher up with a rock in between: never up into its belly, but round it, climbing past its edge.
+            for (int i = 0; i <= 5 && !round; ++i) {
+                const float t = 0.45f * static_cast<float>(i);
+                float outX = 0.0f;
+                float outY = 0.0f;
+                if (roofs_(pos.x + f.vx * t, pos.y + f.vy * t, f.z + 1.0f, bound, outX, outY)) {
+                    const float along = i == 0 ? 0.0f : (-outY * f.vx + outX * f.vy >= 0.0f ? 1.0f : -1.0f);
+                    x = pos.x + (outX * 0.6f - outY * along) * 25.0f;
+                    y = pos.y + (outY * 0.6f + outX * along) * 25.0f;
+                    z = i == 0 ? std::min(z, f.z) : z;  // right under it: out first
+                    slow = false;
+                    round = true;
+                }
+            }
+        }
         for (int i = 1; i <= 5; ++i) {
             const float t = 0.45f * static_cast<float>(i);
             const float px = pos.x + f.vx * t;
@@ -991,7 +1009,7 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
             }
             float outX = 0.0f;
             float outY = 0.0f;
-            if (rocks_ && rocks_(px, py, f.z + 1.0f, outX, outY)) {
+            if (!round && rocks_ && rocks_(px, py, f.z + 1.0f, outX, outY)) {
                 // Along its side, the way it is already going, and out.
                 const float along = -outY * f.vx + outX * f.vy >= 0.0f ? 1.0f : -1.0f;
                 x = pos.x + (outX * 0.9f - outY * along) * 25.0f;
@@ -1022,6 +1040,18 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
         f.vx *= 0.5f;
         f.vy *= 0.5f;
         f.vz = std::max(f.vz, 1.2f);
+        float ux = 0.0f;
+        float uy = 0.0f;
+        if (rock && rocks_(nx, ny, f.z + f.vz * kFlightDt + 1.0f, ux, uy)) {
+            // Under a lip of it: down and out instead of up into it.
+            f.vz = -1.2f;
+            nx = at.x + ox * 3.0f * kFlightDt;
+            ny = at.y + oy * 3.0f * kFlightDt;
+            if (rocks_(nx, ny, f.z + f.vz * kFlightDt + 1.0f, ux, uy)) {
+                nx = at.x;
+                ny = at.y;
+            }
+        }
         top = topAt(nx, ny, f.z + 2.5f);
         if (f.phase == FlightPhase::Dive || f.phase == FlightPhase::PullOut) {
             f.attack = FlightAttack::None;

@@ -707,7 +707,7 @@ void FMakeHumanSuitNode::FitLegs(const FTransform& ClipFootL, const FTransform& 
 	const FVector Sole(0.0, 0.0, bHarpyFeet ? 0.0 : 100.0 * Suit.sole);  // a boot's sole is under the whole foot
 	// Full while the body stands, walks or runs; gone by the time it sits or lies, where the hips rest on something.
 	const double HipZ = 0.5 * (LegT[0][0].GetLocation().Z + LegT[1][0].GetLocation().Z);
-	const double Standing = FMath::SmoothStep(0.62, 0.85, HipZ / RestHipZ);
+	const double Standing = FMath::SmoothStep(0.62, 0.85, HipZ / RestHipZ) * (1.0 - Aloft);
 	Lift.Z = Sole.Z + (Lift.Z - Sole.Z) * Standing;
 	// The foot turned as the clip has it, but no steeper than its own claws let it; its goal is the clip's own ankle, the heel's
 	// height above that, and behind the toes it rolls over.
@@ -826,6 +826,7 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	{
 		FitLegs(Pose(Foot[0]), Pose(Foot[1]), Pose(Ball[0]), Pose(Ball[1]), LegT, BallT, Lift);
 	}
+	Lift *= 1.0 - Aloft;  // the flight pose has the hips as high as these legs and heels want them
 	FTransform RootT = Pose(Root);
 	RootT.AddToTranslation(Lift);
 	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
@@ -2386,6 +2387,13 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 	{
 		ToComponent.LocalPose.SetLinkNode(&Retarget);
 		FAnimNode_Base* Previous = &ToComponent;
+		if (Asset)
+		{
+			Flight.Setup(Asset->GetRefSkeleton());
+			Flight.Alpha = 0.0f;
+			Flight.ComponentPose.SetLinkNode(Previous);
+			Previous = &Flight;
+		}
 		if (bSuitBones)
 		{
 			Suit.ComponentPose.SetLinkNode(Previous);
@@ -2467,6 +2475,15 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 			{
 				ArmsIK.Goals[Side] = MakeHuman->FreeHandGoals[Side];
 			}
+		}
+		// In the air on its own wings the arms are the flight pose's, whatever they held on to on the ground.
+		Flight.Alpha = MakeHuman->FlightWeight;
+		Suit.Aloft = MakeHuman->FlightWeight;
+		if (Flight.Alpha > 0.0f)
+		{
+			Flight.Pose = MakeHuman->FlightPose;
+			ArmsIK.Goals[0].Alpha *= 1.0f - Flight.Alpha;
+			ArmsIK.Goals[1].Alpha *= 1.0f - Flight.Alpha;
 		}
 		// Astride a seat: the saddle and pads into component space, and both hands on the grips (the torso bows to reach).
 		Seat.bOn = false;

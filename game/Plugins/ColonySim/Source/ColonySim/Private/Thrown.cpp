@@ -14,6 +14,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 
@@ -94,6 +95,7 @@ ThrowSpot throwJawsAt(const Position& at, const Posture& facing, const GrabSpec:
 }
 
 // The body parts a held person can be bitten in: the middle, which the grip is on, and what the shaking tears at.
+constexpr float kThrowOnRock = 25.0f;  // metres over the land: what it lies on is a floating rock
 constexpr const char* kThrowBiteParts[] = {"torso", "torso", "torso", "left arm", "right arm", "left leg", "right leg"};
 constexpr float kThrowDropMost = 3.0f;  // metres a second a body keeps of the jaws' own swing when it falls out of them
 
@@ -244,7 +246,7 @@ void ThrowSystem::keepDown(Entity pawn) {
 bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, ThrowCause cause, Entity by) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position, Thing, Posture>(pawn) || !things_.spawned(pawn) || reg.any_of<Rider, Mount, Held>(pawn) ||
-        reg.get<Position>(pawn).level != 0 || !std::isfinite(vx + vy + vz)) {
+        Map::footLevel(reg.get<Position>(pawn).level) != reg.get<Position>(pawn).level || !std::isfinite(vx + vy + vz)) {
         return false;
     }
     keepDown(pawn);
@@ -253,7 +255,7 @@ bool ThrowSystem::fling(Entity pawn, float vx, float vy, float vz, float up, Thr
     t.vx = vx / kThrowSteps;
     t.vy = vy / kThrowSteps;
     t.vz = vz / kThrowSteps;
-    t.z = map_.heightAt(at.x, at.y) + std::max(0.05f, up);
+    t.z = map_.heightAt(at.x, at.y, at.level) + std::max(0.05f, up);
     t.cause = cause;
     t.by = by;
     t.last = by;
@@ -310,6 +312,13 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     Thrown t = reg.get<Thrown>(body);  // a copy: hurting someone may move components about
     Position pos = reg.get<Position>(body);
     ++t.steps;
+    // Over the top of a floating rock that top is its ground (sky-rocks.md); off the edge it is the land far below.
+    if (map_.hasSkyLevel()) {
+        pos.level = map_.levelNear(pos.x, pos.y, t.z, pos.level);
+        if (pos.level != 0 && map_.heightAt(pos.x, pos.y, pos.level) < map_.heightAt(pos.x, pos.y) + kThrowOnRock) {
+            pos.level = 0;
+        }
+    }
     const CellPos far{-1, -1, 0};
     BounceRules skin;
     skin.restitution = rules_.groundBounce;
@@ -323,7 +332,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
         const float reach = level + rules_.bodyRadius;
         float px = pos.x;
         float py = pos.y;
-        float pz = std::max(t.z, map_.heightAt(pos.x, pos.y) + 0.3f);
+        float pz = std::max(t.z, map_.heightAt(pos.x, pos.y, pos.level) + 0.3f);
         float dx = t.vx / level * reach;
         float dy = t.vy / level * reach;
         float dz = 0.0f;
@@ -340,7 +349,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
         bool sideX = r == BounceResult::Bounced && hit.kind != ProjectileHitKind::Ground && dx * wasX < 0.0f;
         bool sideY = r == BounceResult::Bounced && hit.kind != ProjectileHitKind::Ground && dy * wasY < 0.0f;
         Entity struck = r == BounceResult::Bounced ? hit.thing : kNoEntity;
-        if (!sideX && !sideY && t.z - map_.heightAt(pos.x, pos.y) < 1.0f) {
+        if (!sideX && !sideY && t.z - map_.heightAt(pos.x, pos.y, pos.level) < 1.0f) {
             // Low down it meets the real shape of things, as walkers do (solids.md).
             const Entity solid = map_.solids().firstHitFrom(pos.x, pos.y, pos.x + t.vx, pos.y + t.vy, rules_.bodyRadius * kSolidBodyShare, pos.level);
             if (solid != kNoEntity) {
@@ -402,7 +411,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
             y = ny;
             z = t.z + t.vz - 0.5f * g;
             vz = t.vz - g;
-            const float ground = map_.heightAt(x, y) + 0.02f;
+            const float ground = map_.heightAt(x, y, pos.level) + 0.02f;
             if (z < ground) {
                 z = ground;
                 into = std::fabs(vz);
@@ -437,6 +446,23 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     }
     const float moving = std::sqrt(t.vx * t.vx + t.vy * t.vy + t.vz * t.vz) * kThrowSteps;
     t.still = moving < 0.35f ? t.still + 1 : 0;
+    if (t.still > 0 && pos.level == 0 && map_.hasSkyLevel() && t.z > map_.heightAt(pos.x, pos.y) + kThrowOnRock) {
+        // On a ledge of bare rock nobody can stand on: it slides off, away from the rock's middle.
+        const SkyRock* on = nullptr;
+        for (const SkyRock& rock : map_.skyRocks().rocks()) {
+            if (throwLen(pos.x - rock.x, pos.y - rock.y) <= rock.radiusM && t.z <= rock.topM + 3.0f && t.z >= rock.bottomM - 1.0f) {
+                on = &rock;
+                break;
+            }
+        }
+        if (on != nullptr) {
+            const float out = std::max(0.1f, throwLen(pos.x - on->x, pos.y - on->y));
+            t.vx = (pos.x - on->x) / out * 1.6f / kThrowSteps;
+            t.vy = (pos.y - on->y) / out * 1.6f / kThrowSteps;
+            t.vz = 1.2f / kThrowSteps;
+            t.still = 0;
+        }
+    }
     if (t.still > 0 && t.still <= kThrowSlideOff && !combat_.motion().fits(body, pos.x, pos.y, pos.level)) {
         // Lying on a table, a wall's top or against something: it slides off to the nearest open ground.
         float best = 1.0e9f;
@@ -459,7 +485,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
             const float go = std::min(d, 0.07f);
             pos.x += (bx - pos.x) / d * go;
             pos.y += (by - pos.y) / d * go;
-            t.z = std::max(map_.heightAt(pos.x, pos.y) + 0.02f, t.z - 0.08f);
+            t.z = std::max(map_.heightAt(pos.x, pos.y, pos.level) + 0.02f, t.z - 0.08f);
         }
     } else if (t.still > 0) {
         t.still = std::max(t.still, kThrowSlideOff);
