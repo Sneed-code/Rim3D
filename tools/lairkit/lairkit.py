@@ -171,7 +171,7 @@ def cocoon(k, tall, bent):
     # Never tight where arms and legs lie: long hollows between them.
     limbs = np.exp(-((np.abs(a + math.pi / 2) - 0.75) / 0.16) ** 2) * np.interp(vs[:, 2] / tall, [0.35, 0.45, 0.76, 0.80], [0, 1, 1, 0])
     limbs = limbs + np.exp(-((a + math.pi / 2) / 0.17) ** 2) * np.interp(vs[:, 2] / tall, [0.0, 0.1, 0.42, 0.50], [0.6, 1, 1, 0])
-    vs = vs + out * (0.024 * wind - 0.030 * limbs + 0.012 * C.fbm(vs, 0.12, seed, 3))[:, None]
+    vs = vs + out * (0.034 * wind - 0.030 * limbs + 0.012 * C.fbm(vs, 0.12, seed, 3))[:, None]
     fs = [((i - 1) * sides + j, (i - 1) * sides + (j + 1) % sides, i * sides + (j + 1) % sides, i * sides + j) for i in range(1, n) for j in range(sides)]
     fs += [tuple(range(sides))[::-1], tuple(range((n - 1) * sides, n * sides))]
     k.add(vs, fs, "silk", smooth=True)
@@ -501,8 +501,10 @@ def paint(m, kind, N, big):
         height = n.math("ADD", n.math("MULTIPLY", net, 0.9), n.math("MULTIPLY", scan("Leather021", "height"), 0.8))
         depth = 0.0014
     elif kind == "silk":  # wound strings, grey with earth
-        a, b = cloud(0.009, 5, 0.6, (0.07, 0.07, 1.0), (0.30, 0.42, 0)), cloud(0.011, 5, 0.6, (0.07, 0.07, 1.0), (-0.45, -0.28, 0))
-        line = n.math("MAXIMUM", a, b)
+        a, b = cloud(0.009, 5, 0.6, (0.07, 0.07, 1.0), (0.50, 0.85, 0)), cloud(0.013, 5, 0.6, (0.07, 0.07, 1.0), (-0.75, -0.55, 0))
+        # Wound to and fro: here one slant lies on top, there the other.
+        over = n.ramp(cloud(0.16, 4), 0.44, 0.56)
+        line = n.math("MAXIMUM", n.math("MULTIPLY", a, n.ramp(over, 0, 1, 0.80, 1.05)), n.math("MULTIPLY", b, n.ramp(over, 0, 1, 1.05, 0.80)))
         base = n.mix(n.ramp(line, 0.46, 0.66), (0.15, 0.125, 0.095), (0.50, 0.46, 0.375))
         base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.20, 7), 0.44, 0.62), 0.60), base, n.mix(1.0, base, (0.46, 0.36, 0.25), "MULTIPLY"))
         base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.11, 6), 0.60, 0.70), 0.65), base, (0.11, 0.048, 0.026))  # what has soaked through
@@ -542,13 +544,13 @@ def paint(m, kind, N, big):
         depth = 0.002
     elif kind == "pod":  # lit from inside: bright in the middle, dark along the veins and at the ends
         net = n.math("MAXIMUM", veins(0.040, 0.045), n.math("MULTIPLY", veins(0.016, 0.05), 0.5))
-        body = n.mix(n.ramp(cloud(0.05, 6), 0.36, 0.64), (0.50, 0.27, 0.06), (0.30, 0.13, 0.022))
+        body = n.mix(n.ramp(cloud(0.05, 6), 0.36, 0.64), (0.34, 0.15, 0.030), (0.17, 0.062, 0.012))
         base = n.mix(n.math("MULTIPLY", net, 0.75), body, (0.075, 0.032, 0.012))
         base = n.mix(n.math("MULTIPLY", hollow, 0.5), base, (0.10, 0.040, 0.012))
         rough = n.ramp(cloud(0.02, 6), 0.4, 0.6, 0.14, 0.34)
         height, depth = n.math("ADD", n.math("MULTIPLY", net, 0.8), n.math("MULTIPLY", scan("Leather021", "height"), 0.4)), 0.002
-        hot = n.math("MULTIPLY", n.ramp(cloud(0.045, 4), 0.32, 0.62, 0.10, 1.0), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", net, 0.85)))
-        light = n.mix(hot, (0.012, 0.003, 0.0004), (0.42, 0.165, 0.018))
+        hot = n.math("MULTIPLY", n.ramp(cloud(0.045, 4), 0.44, 0.70, 0.05, 1.0), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", net, 0.85)))
+        light = n.mix(hot, (0.010, 0.0025, 0.0003), (0.36, 0.115, 0.010))
     else:  # root
         base = n.mix(1.0, scan("bark_willow_02", "color"), (0.60, 0.48, 0.37), "MULTIPLY")
         base = n.mix(n.ramp(cloud(0.06, 7), 0.44, 0.62, 0, 0.6), base, (0.105, 0.068, 0.042))

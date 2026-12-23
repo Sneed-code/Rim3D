@@ -952,7 +952,7 @@ void InsectLair::dress(const LairRules& rules, uint64_t seed) {
         const Lay lays[] = {
             {LairPropKind::Comb, r.kind == LairRoomKind::Pocket || midden > 0.0f ? 0.8f : 3.2f + 3.0f * larder, 0.3f, 0.9f, 0.9f, 0.8f, 1.3f, true},
             {LairPropKind::Eggs, egg, 0.6f, 3.2f, 0.75f, 0.7f, 1.3f, false},
-            {LairPropKind::Cocoon, 0.5f + 7.0f * larder, 0.45f, 1.6f, 0.8f, 0.85f, 1.2f, true},
+            {LairPropKind::Cocoon, 0.5f + 7.0f * larder, 0.42f, 0.62f, 0.8f, 0.85f, 1.2f, true},
             {LairPropKind::Bones, 0.6f + 9.0f * midden + 1.5f * larder, 0.6f, 5.0f, 0.6f, 0.7f, 1.3f, false},
             {LairPropKind::Husks, rules.huskPer100M2 * (1.0f + 2.0f * midden), 0.5f, 6.0f, 0.5f, 0.7f, 1.3f, false},
             {LairPropKind::Resin, 3.0f, 0.3f, 0.8f, 0.8f, 0.8f, 1.4f, true},
