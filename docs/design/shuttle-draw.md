@@ -54,7 +54,7 @@ In the overseer view with roofs hidden (`Terrain.Roofs`), a landed shuttle's roo
   it is; they slow, grow and thin away over about 2.4 s. Instanced spheres on `M_JetDust` (lit, translucent, per-instance
   opacity). `Shuttle.Dust 0` turns it off.
 - **Grass**: below 20 m the plants within 14 m lean away from the shuttle and flutter, harder the lower and closer
-  (`MPC_Downwash` Wash0 and Wash1, x y radius strength, read in `M_Foliage` and `M_FoliageTex`'s world position offset;
+  (`MPC_Wind`'s Wash0 and Wash1, x y radius strength, read in `M_Foliage` and `M_FoliageTex`'s world position offset;
   two shuttles at once at most). The plants under the footprint are flattened by the sim on touchdown anyway.
 
 ## The landing zone tool
