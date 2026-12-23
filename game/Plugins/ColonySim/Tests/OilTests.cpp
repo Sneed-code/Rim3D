@@ -493,3 +493,35 @@ TEST_CASE("Oil: nets, valves, leaks and stores survive a save") {
     }
     CHECK(back->stateHash() == y.sim.stateHash());
 }
+
+TEST_CASE("Oil: the works of the smoke test and the preview run, every machine joined") {
+    // The layout of SmokeTestOil.cpp and tools/oil/works.py: raised, underground and valved lines, a depot, gas into power.
+    struct Part { const char* def; int x; int y; Rot4 rot; };
+    struct Run { int x0; int y0; int x1; int y1; };
+    const std::vector<Part> parts = {{"OilRefinery", 0, 0, Rot4::North}, {"PumpJack", -32, -2, Rot4::North}, {"PumpJack", -24, -1, Rot4::North}, {"PumpJack", -28, -11, Rot4::South}, {"CrudeTank", -18, -1, Rot4::North}, {"WaterPump", -10, 12, Rot4::North}, {"FuelTank", 15, -5, Rot4::North}, {"FuelTankSmall", 22, 2, Rot4::North}, {"FuelPump", 26, 2, Rot4::North}, {"GasTank", 11, 6, Rot4::North}, {"GasPowerPlant", 17, 10, Rot4::North}, {"PipePost", -13, -3, Rot4::East}, {"PipePost", -7, -3, Rot4::East}, {"PipeUnderground", -10, 9, Rot4::South}, {"PipeUnderground", -10, 6, Rot4::North}, {"PipeValve", -1, 1, Rot4::East}, {"PipeValve", -1, 4, Rot4::East}, {"PipeValve", 9, 1, Rot4::East}, {"PipeValve", 9, 4, Rot4::East}, {"PipeValve", -10, 11, Rot4::North}, {"PipeValve", 24, 1, Rot4::East}, {"PowerConduit", -33, 0, Rot4::North}, {"VanometricPowerCell", -34, 0, Rot4::North}, {"PowerConduit", -21, 0, Rot4::North}, {"VanometricPowerCell", -20, 0, Rot4::North}, {"PowerConduit", -29, -8, Rot4::North}, {"VanometricPowerCell", -30, -8, Rot4::North}, {"PowerConduit", 3, -1, Rot4::North}, {"VanometricPowerCell", 3, -3, Rot4::North}, {"PowerConduit", -8, 13, Rot4::North}, {"VanometricPowerCell", -7, 13, Rot4::North}};
+    const std::vector<Run> runs = {{-31, -3, -14, -3}, {-27, -4, -27, -4}, {-23, -2, -23, -2}, {-16, -2, -16, -2}, {-6, -3, -4, -3}, {-4, -3, -4, 1}, {-4, 1, -1, 1}, {-10, 11, -10, 10}, {-10, 5, -10, 4}, {-10, 4, -1, 4}, {9, 1, 26, 1}, {17, 0, 17, 0}, {9, 4, 13, 4}, {13, 5, 13, 5}, {13, 11, 16, 11}};
+    OilYard y(128);
+    const int ox = 64;
+    const int oy = 50;
+    y.water(ox - 20, oy + 15, 20, 12);
+    y.oil().addPatch(TarPatch{ox - 30.5f, oy + 4.5f, 2.4f, 5u});
+    y.oil().addPatch(TarPatch{ox - 22.5f, oy + 5.5f, 2.4f, 5u});
+    y.oil().addPatch(TarPatch{ox - 26.5f, oy - 10.5f, 2.4f, 5u});
+    Entity refinery = kNoEntity;
+    Entity plant = kNoEntity;
+    for (const Part& p : parts) {
+        const Entity e = y.put(p.def, ox + p.x, oy + p.y, p.rot);
+        INFO(p.def);
+        CHECK(e != kNoEntity);
+        refinery = std::string(p.def) == "OilRefinery" ? e : refinery;
+        plant = std::string(p.def) == "GasPowerPlant" ? e : plant;
+    }
+    for (const Run& r : runs) {
+        y.pipe(ox + r.x0, oy + r.y0, ox + r.x1, oy + r.y1);
+    }
+    y.seconds(3600);
+    CHECK(y.why(refinery) == "");
+    CHECK(y.part(refinery).throughput == doctest::Approx(30.0).epsilon(0.02));
+    CHECK(y.oil().powerShare(plant) > 0.3);
+    CHECK(y.oil().leaks().empty());
+}

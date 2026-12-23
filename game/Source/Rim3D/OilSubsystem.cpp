@@ -769,45 +769,30 @@ void UOilSubsystem::Pour(const colony::Map& Map, const colony::Snapshot& Current
 		}
 		++Stats.Leaks;
 		const FVector Middle = OilSpot(Map, Leak.cell.x, Leak.cell.y, Leak.cell.level);
-		// Where it comes out and which way: out of every stump that was joined to the break, or out of an open valve's free end.
+		// Where it comes out and which way: out of every stump that was joined to the break, or out of an open
+		// valve's free end (the leak is then the cell it pours into, `from` the valve).
 		TArray<TPair<FVector, FVector>, TInlineAllocator<4>> Jets;
-		if (Leak.outlet)
+		for (const colony::CellPos& From : Leak.from)
 		{
-			const int32* At = PipeAt.Find(FIntVector(Leak.cell.x, Leak.cell.y, Leak.cell.level));
-			const uint8 Arms = At ? Pipes[*At].Arms & 15 : 0;
-			for (int32 S = 0; S < 4; ++S)
+			const int32* At = PipeAt.Find(FIntVector(From.x, From.y, From.level));
+			const FVector2D Way = FVector2D(Leak.cell.x - From.x, Leak.cell.y - From.y).GetSafeNormal();
+			const int32 Step = FMath::Max(FMath::Abs(Leak.cell.x - From.x), FMath::Abs(Leak.cell.y - From.y));
+			if (!At || Way.IsZero())
 			{
-				const int32 Back = (S + 2) % 4;
-				if ((Arms & (1 << Back)) != 0 && (Arms & (1 << S)) == 0)
-				{
-					Jets.Emplace(OilSpot(Map, Leak.cell.x, Leak.cell.y, Leak.cell.level, S) + FVector(0.0, 0.0, OilPipeCm), FVector(OilSideX[S], OilSideY[S], 0.02));
-				}
+				continue;
 			}
-		}
-		else
-		{
-			for (const colony::CellPos& From : Leak.from)
+			const colony::OilRole Role = static_cast<colony::OilRole>(Pipes[*At].Role);
+			FVector Mouth = OilSpot(Map, From.x, From.y, From.level) + FVector(Way.X * 50.0, Way.Y * 50.0, OilPipeCm);
+			if (Role == colony::OilRole::Post)
 			{
-				const int32* At = PipeAt.Find(FIntVector(From.x, From.y, From.level));
-				const FVector2D Way = FVector2D(Leak.cell.x - From.x, Leak.cell.y - From.y).GetSafeNormal();
-				const int32 Step = FMath::Max(FMath::Abs(Leak.cell.x - From.x), FMath::Abs(Leak.cell.y - From.y));
-				if (!At || Way.IsZero())
-				{
-					continue;
-				}
-				const colony::OilRole Role = static_cast<colony::OilRole>(Pipes[*At].Role);
-				FVector Mouth = OilSpot(Map, From.x, From.y, From.level) + FVector(Way.X * 50.0, Way.Y * 50.0, OilPipeCm);
-				if (Role == colony::OilRole::Post)
-				{
-					Mouth.Z += OilRaisedCm;
-				}
-				else if (Role == colony::OilRole::Buried && Step > 1)
-				{
-					Jets.Emplace(Middle + FVector(0.0, 0.0, 5.0), FVector(0.1, 0.0, 1.0));  // its other end is torn: it wells up there
-					continue;
-				}
-				Jets.Emplace(Mouth, FVector(Way.X, Way.Y, 0.22));
+				Mouth.Z += OilRaisedCm;
 			}
+			else if (Role == colony::OilRole::Buried && Step > 1)
+			{
+				Jets.Emplace(Middle + FVector(0.0, 0.0, 5.0), FVector(0.1, 0.0, 1.0));  // its other end is torn: it wells up there
+				continue;
+			}
+			Jets.Emplace(Mouth, FVector(Way.X, Way.Y, Leak.outlet ? 0.02 : 0.22));
 		}
 		if (Jets.IsEmpty())
 		{

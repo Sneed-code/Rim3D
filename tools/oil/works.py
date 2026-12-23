@@ -37,7 +37,7 @@ RUNS = [((-31, -3), (-14, -3)), ((-27, -4), (-27, -4)), ((-23, -2), (-23, -2)), 
         ((-10, 11), (-10, 10)), ((-10, 5), (-10, 4)), ((-10, 4), (-1, 4)), ((9, 1), (26, 1)), ((17, 0), (17, 0)), ((9, 4), (13, 4)), ((13, 5), (13, 5)), ((13, 11), (16, 11))]
 VIEWS = {   # camera, target (cells x, y and metres up), lens
     "far": ((-7, 47, 17), (-3, 0, 1.5), 26), "field": ((-20.5, 17.5, 1.75), (-27.0, 0, 1.9), 24), "tar": ((-20.0, 9.0, 1.6), (-22.9, 4.9, .55), 26),
-    "front": ((1.5, 24.5, 1.75), (4.4, 3, 4.0), 24), "pipes": ((-3.2, 8.3, 1.7), (-1.8, 1.4, .5), 28), "raised": ((-14.6, 3.6, 1.7), (-9.5, -3.0, 2.0), 22),
+    "front": ((1.5, 24.5, 1.75), (4.4, 3, 4.0), 24), "pipes": ((-3.2, 8.3, 1.7), (-1.8, 1.4, .5), 28), "raised": ((-8.2, 3.4, 1.7), (-9.6, -3.0, 2.2), 20),
     "depot": ((27.5, 12.0, 1.75), (16, 0, 1.9), 24), "gas": ((9.0, 20, 1.75), (15.5, 9, 2.4), 22), "pump": ((-12.6, 16.4, 1.6), (-9.2, 12.6, .7), 28),
     "valve": ((-2.2, 5.9, 1.25), (-.6, 4.5, .55), 34),
 }
@@ -244,9 +244,11 @@ def ground(src, coll, blocked):
         return n.outputs["Result"]
     earth = img("brown_mud_leaves_01", "diff").outputs[0]
     col = mix(mask(.35, .42, .58, 0), img("sparse_grass", "diff").outputs[0], img("leafy_grass", "diff").outputs[0])
-    col = mix(mask(.16, .40, .54, 7), earth, col)
+    col = mix(mask(.16, .30, .46, 7), earth, col)
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Value"].default_value = .8
+    hsv.inputs["Value"].default_value = .62
+    hsv.inputs["Hue"].default_value = .55
+    hsv.inputs["Saturation"].default_value = 1.1
     lk(col, hsv.inputs["Color"])
     lk(hsv.outputs[0], bs.inputs["Base Color"])
     lk(img("brown_mud_leaves_01", "rough", True).outputs[0], bs.inputs["Roughness"])
@@ -302,12 +304,12 @@ def ground(src, coll, blocked):
             q.matrix_world = Matrix.Translation((x, y, z - .03)) @ Matrix.Rotation(rnd.uniform(0, 6.28), 4, "Z") @ Matrix.Scale(s, 4) @ t
             coll.objects.link(q)
             done += 1
-    tufts = lambda x, y: noise.noise(Vector((x * .22, y * .22, 3))) * .8 + noise.noise(Vector((x * .9, y * .9, 9))) * .5 > rnd.uniform(-.25, .5)
-    track = lambda x, y: abs(y + 3 + 14 * 0 - 6.8) > 0 and not (abs(x + 10 - .1 * y) < 1.9 and y > -13) and not (abs(y + 8.6 - .6 * math.sin(x * .2)) < 1.7)
-    scatter("grass_medium_01", 14000, -99, 38, .38, .35, keep=lambda x, y: tufts(x, y) and track(x, y))
-    scatter("fern_02", 420, -14, 46, 1.0, 2.2, keep=lambda x, y: tufts(x, y) and track(x, y))
-    scatter("shrub_02", 260, -7, 56, 2.0, 3.0, keep=track)
-    scatter("calathea_orbifolia_01", 160, -8, 40, .9, 2.0, keep=track)
+    tufts = lambda x, y: noise.noise(Vector((x * .22, y * .22, 3))) * .8 + noise.noise(Vector((x * .9, y * .9, 9))) * .5 > rnd.uniform(-.55, .3)
+    track = lambda x, y: not (abs(x + 10 - .1 * y) < 1.9 and y > -13) and not (abs(y + 8.6 - .6 * math.sin(x * .2)) < 1.7)
+    scatter("grass_medium_01", 26000, -99, 38, .42, .35, keep=lambda x, y: tufts(x, y) and track(x, y))
+    scatter("fern_02", 900, -14, 46, 1.0, 2.2, keep=lambda x, y: tufts(x, y) and track(x, y))
+    scatter("shrub_02", 420, -6, 56, 2.2, 3.0, keep=track)
+    scatter("calathea_orbifolia_01", 420, -8, 44, 1.0, 2.0, keep=track)
     trees = lambda x, y: y > 20 or abs(x + 3) > 40
     scatter("island_tree_01", 150, 8, 95, 11, 6, keep=trees)
     scatter("island_tree_02", 150, 6, 95, 10, 6, keep=trees)
