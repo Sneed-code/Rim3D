@@ -7956,7 +7956,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.commander_->restore(std::move(d.commander), error)) {
         return false;
     }
-    for (const Visit& visit : d.trade.visits) {
+    for (Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
             const bool fighting = visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Defending;
@@ -7966,8 +7966,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             }
         }
         if (visit.trader != kNoEntity && !reg.valid(visit.trader)) {
-            error = "the save has a trader that isn't there";
-            return false;
+            visit.trader = kNoEntity;  // walked off the map just before the save: games up to 2026-12-22 kept the name a while
         }
     }
     if (!sim.trade_->restore(std::move(d.trade), error)) {
