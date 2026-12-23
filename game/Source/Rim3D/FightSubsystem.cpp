@@ -3345,7 +3345,8 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 			Blast->AddSlamImpact(Ground, FVector::ZeroVector, 0.5f + 0.5f * Hard, Dust);
 		}
 	}
-	if (Sounds)
+	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
+	if (Sounds && (!bJaws || What == TEXT("snap")))
 	{
 		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
 		if (Event.amount > 1.5f || bJaws)

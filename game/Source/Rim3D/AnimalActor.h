@@ -77,6 +77,9 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** Its mouth as it is drawn (world), for whoever it holds: the hinge of its jaw, and to the right across it, which tips
+	 *  over with its head. False for a model with no `mouth` in the art table. */
+	bool GetMouth(FVector& OutHinge, FVector& OutRight) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;
@@ -183,6 +186,17 @@ private:
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
 	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
+	/** A grab is drawn on a poseable copy of the body: the jaws open as wide as whoever is between them is thick, and when the
+	 *  grab ends, on time or cut short, the copy eases from the pose it was in into whatever it does next. */
+	UPROPERTY()
+	TObjectPtr<UPoseableMeshComponent> Eased;
+	TArray<FTransform> EaseFrom;
+	float EaseLeft = 0.0f;
+	float GapeAge = -1.0f;     // seconds since it let go of someone before the fling, negative: it didn't
+	float JawFitDeg = 0.0f;    // opened this much wider (or, for someone small, closed further) than its clip has it
+	bool bPreyInJaws = false;
+	void DrawGrab(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bGrabNow, float GameDelta);
+	void HideEased();
 	FString LastStrikeRole;
 	/** Seconds until it next sniffs about or calls. */
 	float LookIn = 0.0f;

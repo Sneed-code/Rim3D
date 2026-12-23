@@ -19,7 +19,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
+#include <utility>
 
 // Thrown bodies: docs/design/thrown-bodies.md.
 
@@ -80,6 +82,21 @@ GrabSpec::Key throwJaws(const GrabSpec& s, float step) {
     return s.track.back();
 }
 
+// The jaws on the map: `left` is the beast's own left hand. The map's y runs to the right of its x as Unreal draws it (and the
+// clip the track was read from), so left of the way it faces is (facingY, -facingX).
+struct ThrowSpot {
+    float x = 0.0f;
+    float y = 0.0f;
+};
+
+ThrowSpot throwJawsAt(const Position& at, const Posture& facing, const GrabSpec::Key& jaws) {
+    return ThrowSpot{at.x + facing.facingX * jaws.ahead + facing.facingY * jaws.left, at.y + facing.facingY * jaws.ahead - facing.facingX * jaws.left};
+}
+
+// The body parts a held person can be bitten in: the middle, which the grip is on, and what the shaking tears at.
+constexpr const char* kThrowBiteParts[] = {"torso", "torso", "torso", "left arm", "right arm", "left leg", "right leg"};
+constexpr float kThrowDropMost = 3.0f;  // metres a second a body keeps of the jaws' own swing when it falls out of them
+
 }  // namespace
 
 ThrowSystem::ThrowSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, AircraftSystem& aircraft,
@@ -131,6 +148,7 @@ ThrowSystem::ThrowSystem(Things& things, Map& map, CombatSystem& combat, HealthS
         s.stepUp = throwNumber(def, "grab.stepUp", s.stepUp);
         s.bite = throwNumber(def, "grab.bite", s.bite);
         s.shakeDamage = throwNumber(def, "grab.shakeDamage", s.shakeDamage);
+        s.penetration = std::max(0.0f, throwNumber(def, "grab.penetration", s.penetration));
         for (const float at : throwNumbers(def, "grab.shakes")) {
             s.shakes.push_back(static_cast<int>(std::lround(at)));
         }
@@ -513,17 +531,107 @@ bool ThrowSystem::startGrab(Entity beast, Entity prey) {
     return true;
 }
 
-// Out of the jaws: `drop` straight down, else flung by its own fling() call after this.
-void ThrowSystem::letGoOf(Entity prey, bool drop, Entity by) {
+void ThrowSystem::letGoOf(Entity prey) {
     entt::registry& reg = things_.registry();
-    if (!reg.valid(prey) || !reg.all_of<Held>(prey)) {
+    if (reg.valid(prey) && reg.all_of<Held>(prey)) {
+        reg.remove<Held>(prey);
+    }
+}
+
+// The grip ends early (killed, burst, the beast struck down or hurt too much): what is left falls out of the jaws with a
+// little of their swing. Nobody is flung.
+void ThrowSystem::dropPrey(Entity beast, const GrabSpec& s, const Grab& g) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(g.prey) || !reg.all_of<Held>(g.prey)) {
         return;
     }
-    const float up = reg.get<Held>(prey).z;
-    reg.remove<Held>(prey);
-    if (drop) {
-        fling(prey, 0.0f, 0.0f, 0.0f, up, ThrowCause::Beast, by);
+    const float up = reg.get<Held>(g.prey).z;
+    letGoOf(g.prey);
+    if (!things_.spawned(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || health_.gibbed(g.prey)) {
+        return;  // nothing left to fall
     }
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+    if (reg.valid(beast) && reg.all_of<Position, Posture>(beast)) {
+        const Position& at = reg.get<Position>(beast);
+        const Posture& facing = reg.get<Posture>(beast);
+        const GrabSpec::Key a = throwJaws(s, static_cast<float>(g.step - 1));
+        const GrabSpec::Key b = throwJaws(s, static_cast<float>(g.step));
+        const ThrowSpot from = throwJawsAt(at, facing, a);
+        const ThrowSpot to = throwJawsAt(at, facing, b);
+        vx = (to.x - from.x) * kThrowSteps;
+        vy = (to.y - from.y) * kThrowSteps;
+        vz = (b.up - a.up) * kThrowSteps;
+        const float speed = std::sqrt(vx * vx + vy * vy + vz * vz);
+        const float keep = speed > kThrowDropMost ? kThrowDropMost / speed : 1.0f;
+        vx *= keep;
+        vy *= keep;
+        vz *= keep;
+    }
+    tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y) + up);
+    fling(g.prey, vx, vy, vz, up, ThrowCause::Beast, beast);
+}
+
+// The teeth go in: a melee blow like any other, on a part of the body, through its armour, with the wound, blood, sound and
+// severed limbs those have (Health, MeleeHit).
+void ThrowSystem::bite(Entity beast, Entity prey, const GrabSpec& s, float power, int nth, float z, Rng& rng) {
+    entt::registry& reg = things_.registry();
+    if (power <= 0.0f || !reg.all_of<Health>(prey)) {
+        return;
+    }
+    const DefId teeth = health_.damageTypeId("Bite");
+    const DefId type = teeth.valid() ? teeth : health_.damageTypeId("Blunt");
+    if (!type.valid()) {
+        return;
+    }
+    const uint64_t seed = splitMix64(static_cast<uint64_t>(time_.steps) * 0x9E3779B97F4A7C15ULL ^ (static_cast<uint64_t>(entt::to_integral(prey)) << 8) ^
+                                     static_cast<uint64_t>(nth));
+    const char* const where = nth == 0 ? kThrowBiteParts[0] : kThrowBiteParts[seed % std::size(kThrowBiteParts)];
+    int part = combat_.hitboxPart(prey, where);
+    if (part >= 0 && !health_.hasPart(prey, part)) {
+        part = combat_.hitboxPart(prey, kThrowBiteParts[0]);  // that limb is off already
+    }
+    const Position& from = reg.get<Position>(beast);
+    const Position& at = reg.get<Position>(prey);
+    Event e;
+    e.type = EventType::MeleeHit;
+    e.thing = beast;
+    e.def = reg.get<Thing>(beast).def;
+    e.target = prey;
+    e.hit = ProjectileHitKind::Pawn;
+    e.x = at.x;
+    e.y = at.y;
+    e.z = z;
+    e.cell = cellOf(at);
+    e.message = "hit";
+    e.amount = power;
+    if (part < 0) {
+        combat_.noteHurt(prey, beast);
+        if (events_ != nullptr) {
+            events_->push_back(std::move(e));
+        }
+        health_.applyDamage(prey, type, power, -1, rng);
+        return;
+    }
+    const PawnHitResult result = combat_.hitPawn(prey, part, type, power, s.penetration, seed, HitFrom{true, from.x, from.y});
+    e.part = result.part;
+    if (result.deflected) {
+        e.hit = ProjectileHitKind::Armor;
+        e.message = "deflected";
+        e.stopped = power;
+        e.amount = 0.0f;
+    } else {
+        e.amount = result.amount;
+    }
+    if (events_ != nullptr) {
+        events_->push_back(std::move(e));  // before the wound, as every blow's: what it kills or tears off comes after it
+    }
+    combat_.noteHurt(prey, beast);
+    if (!result.deflected) {
+        health_.applyHit(prey, result.damageType, result.amount, result.part);
+    }
+    combat_.wearApparel(prey, result);
 }
 
 void ThrowSystem::grabStep(Entity beast, Rng& rng) {
@@ -544,16 +652,19 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
     const bool gone = !reg.valid(g.prey) || !reg.all_of<Position, Posture, Thing>(g.prey) || !things_.spawned(g.prey);
     const bool stopped = !things_.spawned(beast) || !reg.all_of<Position, Posture>(beast) || health_.incapacitated(beast) || reg.any_of<Stunned, KnockedDown, Mount>(beast);
     if (stopped || (gone && g.step < s.flingStep)) {
-        if (!gone) {
-            letGoOf(g.prey, true, beast);
-        }
+        dropPrey(beast, s, g);
         over(s.cooldown);
         return;
     }
     throwStop(reg, beast);
     if (g.caught && g.step < s.flingStep && g.health - hitPointsOf(beast) >= s.letGo) {
-        letGoOf(g.prey, true, beast);  // hurt enough to open its mouth
-        tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y));
+        dropPrey(beast, s, g);  // hurt enough to open its mouth
+        over(s.cooldown);
+        return;
+    }
+    const auto finished = [&] { return !reg.valid(g.prey) || !reg.all_of<Health>(g.prey) || reg.get<Health>(g.prey).dead || health_.gibbed(g.prey); };
+    if (g.caught && g.step < s.flingStep && finished()) {
+        dropPrey(beast, s, g);  // killed as it hung there (a stray shot, blood loss)
         over(s.cooldown);
         return;
     }
@@ -576,8 +687,9 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
     const Position& at = reg.get<Position>(beast);
     const Posture facing = reg.get<Posture>(beast);
     const GrabSpec::Key jaws = throwJaws(s, static_cast<float>(g.step));
-    const float jx = at.x + facing.facingX * jaws.ahead - facing.facingY * jaws.left;
-    const float jy = at.y + facing.facingY * jaws.ahead + facing.facingX * jaws.left;
+    const ThrowSpot spot = throwJawsAt(at, facing, jaws);
+    const float jx = spot.x;
+    const float jy = spot.y;
     if (g.step == s.closeStep) {
         const Position& b = reg.get<Position>(g.prey);
         const bool there = b.level == at.level && throwLen(b.x - jx, b.y - jy) <= s.catchRadius && !reg.any_of<Rider, Held, Thrown>(g.prey) &&
@@ -596,9 +708,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         reg.emplace_or_replace<Held>(g.prey, Held{beast, jaws.up});
         reg.get<Grab>(beast) = g;
         tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy) + jaws.up);
-        const DefId bite = health_.damageTypeId("Bite");
-        combat_.noteHurt(g.prey, beast);
-        health_.applyDamage(g.prey, bite.valid() ? bite : health_.damageTypeId("Blunt"), s.bite, -1, rng);
+        bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy) + jaws.up, rng);
     }
     if (g.caught && g.step < s.flingStep && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
         // Carried with the head; a wall beside it pulls the body in toward the beast, never through.
@@ -615,18 +725,25 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         throwStop(reg, g.prey);
         if (std::find(s.shakes.begin(), s.shakes.end(), g.step) != s.shakes.end()) {
             tell(g.prey, beast, "shake", s.shakeDamage, map_.heightAt(x, y) + jaws.up);
-            hurt(g.prey, s.shakeDamage, beast, rng);
+            bite(beast, g.prey, s, s.shakeDamage, g.step, map_.heightAt(x, y) + jaws.up, rng);
+        }
+        // Killed or torn apart by the teeth: there is nobody left to fling. What is left falls, and the beast goes on to
+        // whatever it does next.
+        if (finished()) {
+            dropPrey(beast, s, g);
+            over(s.cooldown);
+            return;
         }
     }
     if (g.step == s.flingStep && g.caught && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
-        const float turn = s.flingLeft * 3.14159265f / 180.0f;
+        const float turn = -s.flingLeft * 3.14159265f / 180.0f;  // its own left, as in throwJawsAt
         const float c = std::cos(turn);
         const float sn = std::sin(turn);
         const float dirX = facing.facingX * c - facing.facingY * sn;
         const float dirY = facing.facingY * c + facing.facingX * sn;
         const float easy = std::clamp(std::sqrt(rules_.catchKg / std::max(1.0f, massKg(g.prey))), 0.4f, 1.3f);
         const float up = reg.get<Held>(g.prey).z;
-        letGoOf(g.prey, false, beast);
+        letGoOf(g.prey);
         fling(g.prey, dirX * s.flingSpeed * easy, dirY * s.flingSpeed * easy, s.flingUp * easy, up, ThrowCause::Beast, beast);
         g.caught = false;
     }
@@ -886,7 +1003,11 @@ void ThrowSystem::step(Rng& rng) {
             order_.push_back(e);
         }
     }
-    each([&](Entity e) { letGoOf(e, true, kNoEntity); });
+    each([&](Entity e) {
+        Grab lost;
+        lost.prey = e;
+        dropPrey(kNoEntity, GrabSpec{}, lost);
+    });
     order_.clear();
     for (const auto [e, c] : reg.view<Checked>().each()) {
         c.keep += 1.0f / kThrowSteps;  // back to its pace within a second
