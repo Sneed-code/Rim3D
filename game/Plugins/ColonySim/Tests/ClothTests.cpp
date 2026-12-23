@@ -374,6 +374,51 @@ TEST_CASE("Cloth: a model's plain sheet becomes a fine one in the same place, wi
         CHECK(p.cloth[4] == parts[0].points[0].cloth[4]);
     }
     CHECK(parts[2].points[0].cloth[2] == 0.0f);
+    // Of a slot that is also a pole, only what borders the whole cloth goes with it.
+    PieceRule bordered = rule;
+    bordered.along.clear();
+    bordered.trim = {"GOLD"};
+    for (const float high : {3.2f, 0.1f}) {
+        std::vector<ModelPart> gilded{clothQuad("RED", 1.4f, 3.2f, -0.2f), clothQuad("GOLD", 1.4f, high, -0.21f)};
+        CHECK(dressModel(bordered, clothRules(), gilded, 0).size() == 1);
+        CHECK((gilded[1].points[0].cloth[2] >= kPieceMark) == (high > 1.0f));
+    }
+    // The old sheet had folds, and an emblem that followed them: on the new sheet it lies flat on, clear of it everywhere, cut along the
+    // lines of the points that are simulated.
+    const auto folded = [](const char* slot, float width, float height, float ahead, int steps) {
+        ModelPart part;
+        part.slot = slot;
+        for (int j = 0; j <= steps; ++j) {
+            for (int i = 0; i <= steps; ++i) {
+                ModelPoint p;
+                const float x = width * (static_cast<float>(i) / static_cast<float>(steps) - 0.5f);
+                p.at = {x, 0.03f * std::sin(x * 9.0f) - ahead, 4.0f - 1.6f - height * (static_cast<float>(j) / static_cast<float>(steps) - 0.5f)};
+                p.normal = {0.0f, -1.0f, 0.0f};
+                part.points.push_back(p);
+                const int n = j * (steps + 1) + i;
+                if (i < steps && j < steps) {
+                    part.corners.insert(part.corners.end(), {n, n + steps + 1, n + 1, n + 1, n + steps + 1, n + steps + 2});
+                }
+            }
+        }
+        return part;
+    };
+    std::vector<ModelPart> waved{folded("RED", 1.4f, 3.2f, 0.0f, 40), folded("EMBLEM", 0.6f, 0.6f, 0.01f, 3)};
+    CLOTH_REQUIRE(dressModel(rule, clothRules(), waved, 0).size() == 1);
+    CHECK(waved[1].points.size() > 60);
+    for (const ModelPoint& p : waved[1].points) {
+        CHECK(p.at.y < waved[0].points[0].at.y - 0.003f);
+        CHECK(p.at.y > waved[0].points[0].at.y - 0.05f);
+        CHECK(p.cloth[3] > 0.03f);
+    }
+    for (size_t k = 0; k + 2 < waved[1].corners.size(); k += 3) {
+        float low = 1.0f, high = 0.0f;
+        for (size_t n = k; n < k + 3; ++n) {
+            low = std::min(low, waved[1].points[static_cast<size_t>(waved[1].corners[n])].cloth[0]);
+            high = std::max(high, waved[1].points[static_cast<size_t>(waved[1].corners[n])].cloth[0]);
+        }
+        CHECK(high - low < 1.1f / 23.0f);
+    }
     // Two alike on one model still differ, so that each has its own moment.
     rule.fresh = false;
     rule.along.clear();

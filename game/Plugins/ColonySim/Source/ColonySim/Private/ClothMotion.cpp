@@ -223,8 +223,12 @@ void Live::enter(Slot& slot, const Want& want, const WeatherNow& weather) {
     hang.drop *= up;
     hang.sag *= up;
     hang.wall = hang.wall >= 0.0f ? hang.wall * up : hang.wall;
+    const float across = want.piece.width * real / rules_->hangs[static_cast<size_t>(want.piece.hang)].width;
+    for (Vec& of : hang.boxes) {
+        of = {of.x * across, of.y * up, of.z * up};
+    }
     for (Hold& hold : hang.holds) {
-        hold.every *= hold.side == Side::Left || hold.side == Side::Right ? up : want.piece.width * real / rules_->hangs[static_cast<size_t>(want.piece.hang)].width;
+        hold.every *= hold.side == Side::Left || hold.side == Side::Right ? up : across;
     }
     const Fabric* fabric = rules_->fabric(hang.fabric);
     slot.sheet.hang(hang, fabric ? *fabric : Fabric{}, shape.cols, shape.rows, 7U + static_cast<uint32_t>(want.piece.hang));

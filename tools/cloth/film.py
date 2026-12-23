@@ -333,6 +333,18 @@ def main():
                     o.parent = root
             root.location = one["pivot"]
             root.rotation_euler[2] = one.get("yaw", 0.0)
+        elif "pole" in one:  # a plain post: thickness, height
+            radius, height = one["pole"]
+            for r, h, low in ((radius, height, 0.0), (radius * 3.2, 0.05, 0.0), (radius * 1.5, 0.03, height - 0.015)):
+                bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=r, depth=h, location=np.array(one["pivot"]) + (0, 0, low + h / 2))
+                o = bpy.context.object
+                o.data.materials.append(material(one["slot"]))
+                count = len(o.data.vertices)
+                o.data.attributes.new("Shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.ones(count * 4, np.float32))
+                bevel = o.modifiers.new("bevel", "BEVEL")
+                bevel.width = 0.004
+                bevel.limit_method = "ANGLE"
+                bpy.ops.object.shade_auto_smooth()
         else:
             bpy.ops.mesh.primitive_plane_add(size=one["plane"], location=one["pivot"])
             bpy.context.object.data.materials.append(material(one["slot"]))

@@ -9,6 +9,7 @@
 #include <map>
 #include <numeric>
 #include <tuple>
+#include <utility>
 
 namespace colony::cloth {
 
@@ -16,6 +17,8 @@ namespace {
 
 constexpr float kPiecePi = 3.14159265f;
 constexpr float kPieceHem = 0.024f;     // metres of doubled edge
+constexpr int kPieceCols = 23;          // steps between the points that are simulated (ClothMotion.h, FilmShape)
+constexpr int kPieceRows = 31;
 constexpr float kPieceProud = 0.0022f;  // how far the doubled edge stands off the cloth
 
 float pieceUnit(uint32_t seed, uint32_t n) {
@@ -287,9 +290,9 @@ private:
 
 void pieceBuild(ModelPart& part, const PieceFrame& frame, const Hang& hang, const PieceSkin& skin, bool right, int detail) {
     PieceSheet out(part, frame, skin, right);
-    const float step = 0.035f * static_cast<float>(1 << std::min(detail, 3));
-    const int cols = std::clamp(static_cast<int>(std::lround(frame.width / step)), 4, 64 >> std::min(detail, 3)) + 1;
-    const int rows = std::clamp(static_cast<int>(std::lround(frame.height / step)), 4, 80 >> std::min(detail, 3)) + 1;
+    // The points that are simulated and no others: what lies on it is cut along the same lines (pieceCut).
+    const int cols = (kPieceCols >> std::max(detail - 1, 0)) + 1;
+    const int rows = (kPieceRows >> std::max(detail - 1, 0)) + 1;
     // A rip is a line of the grid with a point for either side; they part a little towards the edge it came in from.
     std::vector<int> grid(static_cast<size_t>(cols * rows) * 4U, -1);
     const auto spot = [&](int i, int j, int side) -> int& { return grid[static_cast<size_t>((j * cols + i) * 4 + side)]; };
@@ -400,6 +403,145 @@ void pieceBuild(ModelPart& part, const PieceFrame& frame, const Hang& hang, cons
     }
 }
 
+// How long a triangle's edge on a moving cloth may be, metres: short enough to bend with it, or a patch lying on it would cut through it.
+float pieceEdge(const PieceFrame& frame, int detail) {
+    return std::clamp(std::min(frame.width, frame.height) / 14.0f, 0.02f, 0.05f) * static_cast<float>(1 << std::min(detail, 3));
+}
+// Halves every longer edge of the loose parts that have a limit (`longest`, 0: leave alone). Both sides of a seam split alike, so none opens.
+void pieceRefine(ModelPart& part, std::vector<int>& loose, const std::vector<float>& longest) {
+    for (int pass = 0; pass < 5; ++pass) {
+        std::map<std::pair<int, int>, int> middles;
+        std::vector<int> corners;
+        corners.reserve(part.corners.size());
+        for (size_t k = 0; k + 2 < part.corners.size(); k += 3) {
+            const int c[3] = {part.corners[k], part.corners[k + 1], part.corners[k + 2]};
+            const float limit = longest[static_cast<size_t>(loose[static_cast<size_t>(c[0])])];
+            int mid[3] = {-1, -1, -1};  // of the edge from corner n to the next
+            int many = 0;
+            for (int n = 0; n < 3 && limit > 0.0f; ++n) {
+                const int a = c[n], b = c[(n + 1) % 3];
+                if (distance(part.points[static_cast<size_t>(a)].at, part.points[static_cast<size_t>(b)].at) <= limit) {
+                    continue;
+                }
+                const auto [it, bNew] = middles.try_emplace({std::min(a, b), std::max(a, b)}, static_cast<int>(part.points.size()));
+                if (bNew) {
+                    const ModelPoint one = part.points[static_cast<size_t>(a)], two = part.points[static_cast<size_t>(b)];
+                    ModelPoint p;
+                    p.at = (one.at + two.at) * 0.5f;
+                    p.normal = unit(one.normal + two.normal);
+                    p.u = (one.u + two.u) * 0.5f;
+                    p.v = (one.v + two.v) * 0.5f;
+                    for (int m = 0; m < 4; ++m) {
+                        p.colour[m] = (one.colour[m] + two.colour[m]) * 0.5f;
+                    }
+                    part.points.push_back(p);
+                    loose.push_back(loose[static_cast<size_t>(a)]);
+                }
+                mid[n] = it->second;
+                ++many;
+            }
+            if (many == 0) {
+                corners.insert(corners.end(), {c[0], c[1], c[2]});
+            } else if (many == 3) {
+                corners.insert(corners.end(), {c[0], mid[0], mid[2], mid[0], c[1], mid[1], mid[2], mid[1], c[2], mid[0], mid[1], mid[2]});
+            } else {
+                // Turned so that the first edge is split, and with two, the third is not.
+                int turn = 0;
+                while (mid[turn] < 0 || (many == 2 && mid[(turn + 2) % 3] >= 0)) {
+                    ++turn;
+                }
+                const int a = c[turn], b = c[(turn + 1) % 3], d = c[(turn + 2) % 3], ab = mid[turn], bd = mid[(turn + 1) % 3];
+                if (many == 1) {
+                    corners.insert(corners.end(), {a, ab, d, ab, b, d});
+                } else {
+                    corners.insert(corners.end(), {ab, b, bd, a, ab, bd, a, bd, d});
+                }
+            }
+        }
+        part.corners = std::move(corners);
+        if (middles.empty()) {
+            return;
+        }
+    }
+}
+
+// Cuts loose parts along the lines of the points that are simulated: between two lines everything on a cloth bends alike, so what lies
+// on it, however it was modelled, neither floats off nor cuts through. `on`: the frame of each loose part, -1 leaves it alone.
+void pieceCut(ModelPart& part, std::vector<int>& loose, const std::vector<int>& on, const std::vector<PieceFrame>& frames) {
+    constexpr float kNear = 0.02f;  // of a line's distance to the next: closer than this is on it
+    for (const bool bDown : {false, true}) {
+        std::vector<float> across(part.points.size(), 0.0f);
+        for (size_t n = 0; n < part.points.size(); ++n) {
+            const int f = on[static_cast<size_t>(loose[n])];
+            if (f >= 0) {
+                float u = 0.0f, v = 0.0f, ahead = 0.0f;
+                frames[static_cast<size_t>(f)].find(part.points[n].at, u, v, ahead);
+                across[n] = bDown ? v * static_cast<float>(kPieceRows) : u * static_cast<float>(kPieceCols);
+            }
+        }
+        std::map<std::tuple<int, int, int>, int> cuts;
+        const auto cut = [&](int a, int b, int line) {
+            const auto [it, bNew] = cuts.try_emplace({std::min(a, b), std::max(a, b), line}, static_cast<int>(part.points.size()));
+            if (bNew) {
+                const bool bLow = across[static_cast<size_t>(a)] < across[static_cast<size_t>(b)];
+                const size_t from = static_cast<size_t>(bLow ? a : b), to = static_cast<size_t>(bLow ? b : a);
+                const float t = (static_cast<float>(line) - across[from]) / (across[to] - across[from]);
+                const ModelPoint one = part.points[from], two = part.points[to];
+                const auto mix = [t](float x, float y) { return x + (y - x) * t; };
+                ModelPoint p;
+                p.at = one.at + (two.at - one.at) * t;
+                p.normal = unit(one.normal + (two.normal - one.normal) * t);
+                p.u = mix(one.u, two.u);
+                p.v = mix(one.v, two.v);
+                for (int m = 0; m < 4; ++m) {
+                    p.colour[m] = mix(one.colour[m], two.colour[m]);
+                }
+                part.points.push_back(p);
+                loose.push_back(loose[from]);
+                across.push_back(static_cast<float>(line));
+            }
+            return it->second;
+        };
+        std::vector<int> done, todo;
+        for (size_t k = 0; k + 2 < part.corners.size(); k += 3) {
+            todo.assign(part.corners.begin() + static_cast<std::ptrdiff_t>(k), part.corners.begin() + static_cast<std::ptrdiff_t>(k + 3));
+            const bool bLeave = on[static_cast<size_t>(loose[static_cast<size_t>(todo[0])])] < 0;
+            while (!todo.empty()) {
+                int c[3];
+                for (int n = 2; n >= 0; --n) {
+                    c[n] = todo.back();
+                    todo.pop_back();
+                }
+                const float g[3] = {across[static_cast<size_t>(c[0])], across[static_cast<size_t>(c[1])], across[static_cast<size_t>(c[2])]};
+                const float least = std::min({g[0], g[1], g[2]}), most = std::max({g[0], g[1], g[2]});
+                const int line = static_cast<int>(std::floor(least + kNear)) + 1;
+                if (bLeave || static_cast<float>(line) >= most - kNear) {
+                    done.insert(done.end(), {c[0], c[1], c[2]});
+                    continue;
+                }
+                int side[3];
+                for (int n = 0; n < 3; ++n) {
+                    const float off = g[n] - static_cast<float>(line);
+                    side[n] = off > kNear ? 1 : off < -kNear ? -1 : 0;
+                }
+                int first = 0;  // the corner on the line, or else the one alone on its side of it
+                while (first < 2 && side[first] != 0) {
+                    ++first;
+                }
+                if (side[first] == 0) {
+                    const int a = c[first], b = c[(first + 1) % 3], d = c[(first + 2) % 3], m = cut(b, d, line);
+                    todo.insert(todo.end(), {a, b, m, a, m, d});
+                    continue;
+                }
+                first = side[0] == side[1] ? 2 : side[0] == side[2] ? 1 : 0;
+                const int a = c[first], b = c[(first + 1) % 3], d = c[(first + 2) % 3], ab = cut(a, b, line), ad = cut(a, d, line);
+                todo.insert(todo.end(), {a, ab, ad, ab, b, d, ab, d, ad});
+            }
+        }
+        part.corners = std::move(done);
+    }
+}
+
 std::vector<std::string> pieceNames(const nlohmann::json& at, const char* name) {
     std::vector<std::string> out;
     const auto it = at.find(name);
@@ -433,6 +575,7 @@ bool readPieceRules(const std::string& json, std::vector<PieceRule>& out, std::s
         rule.hang = hang != one.end() && hang->is_string() ? hang->get<std::string>() : std::string();
         rule.slots = pieceNames(one, "slots");
         rule.along = pieceNames(one, "along");
+        rule.trim = pieceNames(one, "trim");
         rule.fresh = pieceYes(one, "fresh", false);
         rule.split = pieceYes(one, "split", true);
         rule.backwards = pieceYes(one, "backwards", false);
@@ -469,6 +612,7 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
     }
     const Hang& hang = rules.hangs[static_cast<size_t>(index)];
     std::vector<PieceFrame> frames;
+    std::vector<std::vector<Vec>> olds;  // the sheets that fresh ones replace: across and down in metres, and how far out of the flat
     for (ModelPart& part : parts) {
         if (!pieceHas(rule.slots, part.slot) || part.points.empty()) {
             continue;
@@ -478,6 +622,17 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
         if (!rule.split) {
             std::fill(loose.begin(), loose.end(), 0);
             count = 1;
+        }
+        if (!rule.fresh) {
+            std::vector<std::vector<Vec>> spots(static_cast<size_t>(count));
+            for (size_t n = 0; n < loose.size(); ++n) {
+                spots[static_cast<size_t>(loose[n])].push_back(part.points[n].at);
+            }
+            std::vector<float> longest;
+            for (const std::vector<Vec>& all : spots) {
+                longest.push_back(pieceEdge(pieceFit(rule, hang, index, all), detail));
+            }
+            pieceRefine(part, loose, longest);
         }
         const std::vector<int> corners = part.corners;
         // Which way round this model winds its triangles: engines differ.
@@ -511,6 +666,14 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
             return one.width * one.height > two.width * two.height;
         });
         const size_t earlier = frames.size();
+        const auto replaced = [&](size_t f, int k) {
+            olds.resize(std::max(olds.size(), f + 1));
+            for (const Vec& p : places[static_cast<size_t>(k)]) {
+                float u = 0.0f, v = 0.0f, ahead = 0.0f;
+                frames[f].find(p, u, v, ahead);
+                olds[f].push_back({u * frames[f].width, v * frames[f].height, ahead});
+            }
+        };
         for (const int k : order) {
             const std::vector<const ModelPoint*>& all = members[static_cast<size_t>(k)];
             PieceFrame frame = fits[static_cast<size_t>(k)];
@@ -527,6 +690,7 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
             if (onto >= 0) {
                 if (rule.fresh) {
                     gone[static_cast<size_t>(k)] = 1;
+                    replaced(static_cast<size_t>(onto), k);
                     continue;
                 }
                 for (size_t n = 0; n < loose.size(); ++n) {
@@ -551,6 +715,7 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
             found.push_back({index, frame.width, frame.height, frame.yaw, frame.top, rule.fresh});
             if (rule.fresh) {
                 gone[static_cast<size_t>(k)] = 1;
+                replaced(frames.size() - 1, k);
                 pieceBuild(fresh, frame, hang, pieceSkin(frame, all), bRight, detail);
             } else {
                 for (size_t n = 0; n < loose.size(); ++n) {
@@ -590,11 +755,12 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
     }
     // What is sewn on goes with the piece it lies on.
     for (ModelPart& part : parts) {
-        if (!pieceHas(rule.along, part.slot) || part.points.empty() || frames.empty()) {
+        const bool bTrim = pieceHas(rule.trim, part.slot);
+        if ((!bTrim && !pieceHas(rule.along, part.slot)) || part.points.empty() || frames.empty()) {
             continue;
         }
         int count = 0;
-        const std::vector<int> loose = pieceParts(part, count);
+        std::vector<int> loose = pieceParts(part, count);
         std::vector<Vec> middle(static_cast<size_t>(count));
         std::vector<int> many(static_cast<size_t>(count), 0);
         for (size_t n = 0; n < loose.size(); ++n) {
@@ -616,13 +782,88 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
                 }
             }
         }
+        if (bTrim) {
+            // A border lies against its cloth all over and runs along most of it; a pole or a rod does not.
+            std::vector<float> high(on.size(), 1.0f), low(on.size(), 0.0f);
+            for (size_t n = 0; n < loose.size(); ++n) {
+                const size_t k = static_cast<size_t>(loose[n]);
+                if (on[k] >= 0) {
+                    const PieceFrame& frame = frames[static_cast<size_t>(on[k])];
+                    float u = 0.0f, v = 0.0f, ahead = 0.0f;
+                    frame.find(part.points[n].at, u, v, ahead);
+                    high[k] = std::min(high[k], v);
+                    low[k] = std::max(low[k], v);
+                    if (distance(part.points[n].at, frame.flat(u, v)) > 0.08f) {
+                        on[k] = -1;
+                    }
+                }
+            }
+            for (size_t k = 0; k < on.size(); ++k) {
+                on[k] = low[k] - high[k] > 0.5f ? on[k] : -1;
+            }
+        }
+        if (rule.fresh) {
+            pieceCut(part, loose, on, frames);
+        } else {
+            std::vector<float> longest(on.size(), 0.0f);
+            for (size_t k = 0; k < on.size(); ++k) {
+                longest[k] = on[k] >= 0 ? pieceEdge(frames[static_cast<size_t>(on[k])], detail) : 0.0f;
+            }
+            pieceRefine(part, loose, longest);
+        }
+        // How far each point lies in front of the cloth. A sheet that is replaced had its own folds, and what was sewn on followed them:
+        // it is measured from the old sheet there, not from the flat.
+        std::vector<Vec> lies(loose.size());
+        std::vector<int> ahead(on.size(), 0), behind(on.size(), 0);
         for (size_t n = 0; n < loose.size(); ++n) {
             const int f = on[static_cast<size_t>(loose[n])];
-            if (f >= 0) {
-                float u = 0.0f, v = 0.0f, ahead = 0.0f;
-                frames[static_cast<size_t>(f)].find(part.points[n].at, u, v, ahead);
-                pieceMark(part.points[n], frames[static_cast<size_t>(f)], u, v, ahead, !rule.fresh);
+            if (f < 0) {
+                continue;
             }
+            const PieceFrame& frame = frames[static_cast<size_t>(f)];
+            Vec& lie = lies[n];
+            frame.find(part.points[n].at, lie.x, lie.y, lie.z);
+            if (static_cast<size_t>(f) < olds.size()) {
+                float sum = 0.0f, weight = 0.0f, nearest = 1e9f, there = 0.0f;
+                for (const Vec& old : olds[static_cast<size_t>(f)]) {
+                    const float du = old.x - lie.x * frame.width, dv = old.y - lie.y * frame.height, far = du * du + dv * dv;
+                    if (far < 0.06f * 0.06f) {
+                        const float w = 1.0f / (far + 1e-4f);
+                        sum += old.z * w;
+                        weight += w;
+                    }
+                    if (far < nearest) {
+                        nearest = far;
+                        there = old.z;
+                    }
+                }
+                lie.z -= weight > 0.0f ? sum / weight : there;
+            }
+            ++(lie.z >= 0.0f ? ahead : behind)[static_cast<size_t>(loose[n])];
+        }
+        for (size_t n = 0; n < loose.size(); ++n) {
+            const size_t k = static_cast<size_t>(loose[n]);
+            if (on[k] < 0) {
+                continue;
+            }
+            // A patch on one face stays clear of the cloth; a rope through it goes on passing through.
+            const float least = detail < 2 ? kPieceProud + 0.0015f : 0.01f;
+            float out = lies[n].z;
+            // Which face is said by the whole part; one that has both (two borders sewn back to back) by each point's own.
+            const PieceFrame& frame = frames[static_cast<size_t>(on[k])];
+            const int most = ahead[k] > 4 * behind[k] ? 1 : behind[k] > 4 * ahead[k] ? -1 : 0;
+            const float face = most != 0 ? static_cast<float>(most) : dot(part.points[n].normal, frame.front(lies[n].y));
+            if (rule.fresh && face > 0.5f) {
+                out = std::max(out, least);
+            } else if (rule.fresh && face < -0.5f) {
+                out = std::min(out, -least);
+            }
+            if (rule.fresh) {
+                // From where it lay on the old folds to the same place on the flat sheet, which is what moves from now on.
+                const Vec front = frame.front(lies[n].y);
+                part.points[n].at = part.points[n].at + front * (out - dot(part.points[n].at - frame.flat(lies[n].x, lies[n].y), front));
+            }
+            pieceMark(part.points[n], frame, lies[n].x, lies[n].y, out, !rule.fresh);
         }
     }
     return found;

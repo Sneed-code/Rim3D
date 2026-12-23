@@ -15,6 +15,7 @@
       { "name": "Flag", "fabric": "nylon", "width": 2.1, "height": 1.3, "lie": "Down", "swivel": true, "mirror": true, "holds": [ { "side": "Left", "every": 0.43 } ],
         "rips": [ { "down": false, "at": 0.35, "from": 0.86, "to": 1.0 }, { "down": false, "at": 0.8, "from": 0.92, "to": 1.0 } ] },
       { "name": "Banner", "fabric": "wool", "width": 1.3, "height": 3.4, "lie": "Down", "gather": 0.93, "holds": [ { "side": "Top" } ], "rod": 0.25 },
+      { "name": "BannerPole", "fabric": "wool", "width": 1.3, "height": 3.4, "lie": "Down", "gather": 0.93, "mirror": false, "holds": [ { "side": "Top" } ], "rod": 0.25, "boxes": [ [ 0, 0.165, -1.7 ], [ 0.1, 0.065, 2.2 ] ] },
       { "name": "BannerWall", "fabric": "wool", "width": 1.3, "height": 3.2, "lie": "Down", "gather": 0.93, "wall": 0.12, "mirror": false, "holds": [ { "side": "Top" } ], "rod": 0.35 },
       { "name": "BannerTied", "fabric": "linen", "width": 1.4, "height": 3.2, "lie": "Down", "gather": 0.94, "slack": 0.03, "wall": 0.12, "mirror": false, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },
       { "name": "BannerMast", "fabric": "linen", "width": 1.4, "height": 3.5, "lie": "Down", "gather": 0.94, "slack": 0.03, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },

@@ -24,6 +24,7 @@ struct PieceRule {
     std::string mesh;                 // the model's name; '*' at the end: any that begins so
     std::vector<std::string> slots;   // material slots that are the cloth
     std::vector<std::string> along;   // slots that ride on it: emblems, ropes sewn on
+    std::vector<std::string> trim;    // slots that are also poles or fittings: only a loose part that borders the whole cloth rides on it
     std::string hang;
     bool fresh = false;               // put a fine sheet in place of what is there (a flat rectangle); else keep its own folds
     bool split = true;                // every loose part of the slots is a piece of its own; false: one piece
