@@ -409,6 +409,33 @@ bool FlightSystem::airReach(Entity pawn, AirReach& out) const {
     return true;
 }
 
+bool FlightSystem::reachesBy(const AirReach& reach, CellPos from, CellPos to) const {
+    const float along = std::hypot(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y));
+    const float rise = std::max(0.0f, map_.groundHeight(to) - map_.groundHeight(from));
+    return along <= reach.mostM && rise * reach.risePerM + along * reach.alongPerM <= reach.breath;
+}
+
+bool FlightSystem::reaches(Entity pawn, CellPos from, CellPos to) {
+    AirReach reach;
+    return airReach(pawn, reach) && reachesBy(reach, from, to);
+}
+
+bool FlightSystem::setOut(Entity pawn, CellPos to, CellPos& walk) {
+    const CellPos at = cellOf(things_.registry().get<Position>(pawn));
+    if (!planTrip(pawn, to)) {
+        return false;
+    }
+    walk = at;
+    if (!skyOver(at)) {
+        CellPos open;
+        if (!openSpot(at, open)) {
+            return false;
+        }
+        walk = open;  // out from under the roof first
+    }
+    return true;
+}
+
 bool FlightSystem::openSpot(CellPos near, CellPos& out) const {
     if (!map_.surface(near)) {
         return false;

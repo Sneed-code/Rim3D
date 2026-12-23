@@ -1,5 +1,4 @@
 #include "ColonySim/Jobs.h"
-#include "ColonySim/Flight.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Outland.h"
 
@@ -203,6 +202,7 @@ constexpr JobStepKind kJobsPartySteps[] = {JobStepKind::WalkToSpot, JobStepKind:
 constexpr JobStepKind kJobsHuntSteps[] = {JobStepKind::HuntWork};
 constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                 JobStepKind::DropCorpse};
+constexpr JobStepKind kJobsGoOverSteps[] = {JobStepKind::GotoCell};
 constexpr JobStepKind kJobsSpecialSteps[] = {JobStepKind::GotoCell, JobStepKind::SpecialStep};
 constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepKind::FacilityUse};
 constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
@@ -287,6 +287,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::Hunt: return {kJobsHuntSteps, static_cast<int>(std::size(kJobsHuntSteps))};
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
         case JobType::Special: return {kJobsSpecialSteps, static_cast<int>(std::size(kJobsSpecialSteps))};
+        case JobType::GoOver: return {kJobsGoOverSteps, static_cast<int>(std::size(kJobsGoOverSteps))};
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
         case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
         case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
@@ -423,6 +424,7 @@ const char* jobTypeName(JobType type) {
         case JobType::UnloadBag: return "UnloadBag";
         case JobType::UseFacility: return "UseFacility";
         case JobType::Special: return "Special";
+        case JobType::GoOver: return "GoOver";
         case JobType::CarryToFacility: return "CarryToFacility";
         case JobType::GraveWork: return "GraveWork";
         case JobType::Funeral: return "Funeral";
@@ -881,6 +883,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::Wait:
         case JobType::Party:  // a party spot is open ground, not reserved
         case JobType::Funeral:
+        case JobType::GoOver:
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
@@ -1064,37 +1067,54 @@ bool JobSystem::offLevel(int there, int here) const {
 
 namespace {
 
-// For as long as it decides for one pawn: how far its wings take it (none for most).
-class JobsAirScope {
+// For as long as it decides for one pawn: where its wings, a glider or a craft would take it (nowhere for most).
+class JobsAirScope final : public AirAsk {
 public:
-    JobsAirScope(Regions& regions, const FlightSystem* flight, Entity pawn, bool tops) : regions_(regions) {
-        if (tops && flight != nullptr && flight->airReach(pawn, reach_)) {
-            regions_.setAir(&reach_);
+    JobsAirScope(Regions& regions, const std::vector<WayOver*>& ways, Entity pawn, bool tops) : regions_(regions), ways_(ways), pawn_(pawn) {
+        if (tops && std::any_of(ways.begin(), ways.end(), [&](WayOver* way) { return way->has(pawn); })) {
+            regions_.setAir(this);
         }
     }
-    ~JobsAirScope() { regions_.setAir(nullptr); }
+    ~JobsAirScope() override { regions_.setAir(nullptr); }
     JobsAirScope(const JobsAirScope&) = delete;
     JobsAirScope& operator=(const JobsAirScope&) = delete;
+    bool reaches(CellPos from, CellPos to) const override {
+        return std::any_of(ways_.begin(), ways_.end(), [&](WayOver* way) { return way->has(pawn_) && way->reaches(pawn_, from, to); });
+    }
 
 private:
     Regions& regions_;
-    AirReach reach_;
+    const std::vector<WayOver*>& ways_;
+    Entity pawn_;
 };
 
 }  // namespace
 
+bool JobSystem::wayOver(Entity pawn, CellPos to) const {
+    const JobsAirScope air(map_.regions(), ways_, pawn, map_.hasSkyLevel());
+    return canReach(cellOf(things_.registry().get<Position>(pawn)), to);
+}
+
+bool JobSystem::underWay(Entity pawn) const {
+    return std::any_of(ways_.begin(), ways_.end(), [&](const WayOver* way) { return way->busy(pawn); });
+}
+
 void JobSystem::setOut(Entity pawn, Job& job, CellPos goal) {
     const CellPos at = cellOf(things_.registry().get<Position>(pawn));
     Regions& regions = map_.regions();
-    if (flight_ != nullptr && regions.air() != nullptr && !regions.canWalk(at, goal) && regions.canReach(at, goal) && flight_->planTrip(pawn, goal)) {
-        CellPos open;
-        if (flight_->skyOver(at)) {
-            job.path = PathTicket{};
-            job.walk = 3;
-            return;
-        }
-        if (flight_->openSpot(at, open)) {
-            goal = open;  // out from under the roof first
+    if (regions.air() != nullptr && !regions.canWalk(at, goal) && regions.canReach(at, goal)) {
+        for (WayOver* way : ways_) {
+            CellPos walk;
+            if (!way->has(pawn) || !way->reaches(pawn, at, goal) || !way->setOut(pawn, goal, walk)) {
+                continue;
+            }
+            if (walk == at) {
+                job.path = PathTicket{};
+                job.walk = 3;
+                return;
+            }
+            goal = walk;
+            break;
         }
     }
     job.path = pathfinder_.request(at, goal);
@@ -1102,8 +1122,10 @@ void JobSystem::setOut(Entity pawn, Job& job, CellPos goal) {
 }
 
 JobSystem::StepResult JobSystem::flyThere(Entity pawn, Job& job, std::string& why) {
-    if (flight_ != nullptr && flight_->travel(pawn)) {
-        return StepResult::Running;
+    for (WayOver* way : ways_) {
+        if (way->travel(pawn)) {
+            return StepResult::Running;
+        }
     }
     if (job.repaths >= maxRepaths_) {
         why = "it couldn't get up there";
@@ -1699,14 +1721,14 @@ void JobSystem::step() {
     // and finally idling. Player orders don't wait for a think: the command starts them.
     static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
                                                &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
-                                               &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkIdle};
+                                               &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkHome, &JobSystem::thinkIdle};
 
     for (const Entity pawn : order_) {
         // An earlier pawn's job this step may have taken this one off the map or destroyed it (a corpse lifted or butchered).
         if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
             continue;
         }
-        const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
+        const JobsAirScope air(map_.regions(), ways_, pawn, map_.hasSkyLevel());
         reg.get<Mover>(pawn).hold = false;
         autoEatFromBag(pawn);  // the protagonist snacks from its bag, steered or not
         // It is being carried to a prison bed by a warden (an arrest): the warden's job moves it.
@@ -1829,9 +1851,22 @@ void JobSystem::step() {
             endJob(pawn, JobEnd::Interrupted, canUseHands(pawn) ? "it is too ill to work" : "it can't use its hands");
         }
         // Up in the air with no errand there (its job ended on the way): down first, then it thinks.
-        if (flight_ != nullptr && flight_->aloft(pawn) && (reg.get<Worker>(pawn).job.type == JobType::None || reg.get<Worker>(pawn).job.walk != 3)) {
-            flight_->settle(pawn);
-            continue;
+        if (!ways_.empty() && (reg.get<Worker>(pawn).job.type == JobType::None || reg.get<Worker>(pawn).job.walk != 3)) {
+            const auto way = std::find_if(ways_.begin(), ways_.end(), [&](const WayOver* w) { return w->busy(pawn); });
+            if (way != ways_.end()) {
+                (*way)->comeDown(pawn);
+                continue;
+            }
+        }
+        if (CellPos to; calls_ && map_.regions().air() != nullptr && reg.get<Worker>(pawn).job.type != JobType::GoOver && calls_(pawn, to)) {
+            if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                endJob(pawn, JobEnd::Interrupted, "it was called");
+                dropCarried(pawn);
+            }
+            Job over;
+            over.type = JobType::GoOver;
+            over.cell = to;
+            startJob(pawn, std::move(over));
         }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
             const bool machine = reg.all_of<ColonyMech>(pawn);  // no wants of its own
@@ -2180,7 +2215,7 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
         error = "that pawn is drafted or steered";
         return false;
     }
-    const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
+    const JobsAirScope air(map_.regions(), ways_, pawn, map_.hasSkyLevel());
     // The closest work to the click wins (only the chosen task's, when the menu named one).
     std::vector<WorkCandidate> found;
     collectWorkHere(pawn, cell, task, found);
@@ -2264,6 +2299,21 @@ bool JobSystem::orderDraftJob(Entity pawn, Entity target, JobType type, std::str
     }
     error = found.empty() ? "there is nothing this pawn can do for that one now" : "this pawn can't do that for that one now";
     return false;
+}
+
+// Nothing left to do up on a floating top: home, while there is a way.
+bool JobSystem::thinkHome(Entity pawn, Job& out) {
+    const entt::registry& reg = things_.registry();
+    const CellPos at = cellOf(reg.get<Position>(pawn));
+    CellPos home;
+    if (!home_ || at.level != Map::kSkyLevel || map_.regions().air() == nullptr || !reg.all_of<Colonist>(pawn) || !home_(pawn, home) ||
+        home.level == at.level || !canReach(at, home)) {
+        return false;
+    }
+    out = Job{};
+    out.type = JobType::GoOver;
+    out.cell = home;
+    return true;
 }
 
 bool JobSystem::thinkIdle(Entity, Job& out) {
@@ -3335,7 +3385,7 @@ bool JobSystem::orderHaul(Entity pawn, Entity thing, std::string& error) {
         error = "another pawn is already using it";
         return false;
     }
-    const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
+    const JobsAirScope air(map_.regions(), ways_, pawn, map_.hasSkyLevel());
     if (!canReach(cellOf(reg.get<Position>(pawn)), cellOf(reg.get<Position>(thing)))) {
         error = "the pawn can't reach it";
         return false;

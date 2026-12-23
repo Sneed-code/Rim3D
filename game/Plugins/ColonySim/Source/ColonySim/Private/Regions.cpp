@@ -76,9 +76,7 @@ bool Regions::canFly(CellPos from, CellPos to) {
     if (groupCellCount(groupAt(from)) < kRegionsAirCells || groupCellCount(groupAt(to)) < kRegionsAirCells) {
         return false;
     }
-    const float along = std::hypot(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y));
-    const float rise = std::max(0.0f, map_.groundHeight(to) - map_.groundHeight(from));
-    return along <= air_->mostM && rise * air_->risePerM + along * air_->alongPerM <= air_->breath;
+    return air_->reaches(from, to);
 }
 
 const std::vector<RegionId>& Regions::regionsInBlock(int blockX, int blockY, int level) {

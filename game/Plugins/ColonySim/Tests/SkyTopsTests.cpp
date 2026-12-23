@@ -444,18 +444,14 @@ TEST_CASE("sky tops: what is too far for one breath is not offered to a flyer ei
     const Entity flyer = s.colonist(home, true);
     AirReach reach;
     TOPS_REQUIRE(s.sim->flight().airReach(flyer, reach));
-    Regions& regions = s.ways();
-    CHECK_FALSE(regions.canReach(home, mid));
-    regions.setAir(&reach);
-    CHECK(regions.canReach(home, mid));
-    CHECK_FALSE(regions.canWalk(home, mid));
+    CHECK_FALSE(s.ways().canReach(home, mid));  // nobody asks: on foot
+    CHECK(s.sim->jobs().wayOver(flyer, mid));
+    CHECK_FALSE(s.ways().canReach(home, mid));
+    CHECK(s.sim->flight().reachesBy(reach, home, mid));
     AirReach shorter = reach;
     shorter.mostM = 5.0f;
-    regions.setAir(&shorter);
-    CHECK_FALSE(regions.canReach(home, mid));
+    CHECK_FALSE(s.sim->flight().reachesBy(shorter, home, mid));
     shorter = reach;
     shorter.breath = 0.01f;
-    regions.setAir(&shorter);
-    CHECK_FALSE(regions.canReach(home, mid));
-    regions.setAir(nullptr);
+    CHECK_FALSE(s.sim->flight().reachesBy(shorter, home, mid));
 }
