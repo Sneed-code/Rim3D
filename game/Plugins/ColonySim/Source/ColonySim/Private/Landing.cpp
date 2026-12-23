@@ -186,7 +186,7 @@ bool LandingSystem::craftFits(const ShuttleCraft& craft, CellPos origin, Rot4 ro
             const CellPos c{x, y, 0};
             // Hard things stop it: off the map, deep water, rock, any building, a roof or upper floor, items, trees.
             if (!map_.onGround(c) || !map_.groundWalkable(c) || map_.buildingAt(c) != kNoEntity || map_.roof(c) != Roof::None ||
-                map_.floorAbove(c) || !things_.itemsAt(c).empty()) {
+                map_.floorAbove(c) || !things_.itemsAt(c).empty() || !map_.openToSky(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f)) {
                 return false;
             }
             if (plants_.has(c) && defs_.get(plants_.defAt(c)).flag("plant.isTree")) {

@@ -3,11 +3,13 @@
 #include "BuildingSubsystem.h"
 #include "Engine/World.h"
 #include "LevelsSubsystem.h"
+#include "SkyRocksSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 
 namespace
 {
@@ -137,12 +139,58 @@ namespace SimPicking
 		{
 			return false;
 		}
+		// A floating rock in the way (docs/design/sky-rocks.md), unless one floor is asked for by its level or the rocks are
+		// out of the overseer's sight.
+		double RockT = SimPickMaxDistance;
+		const colony::Map& RockMap = Bridge.GetSim()->map();
+		if (Level < 0 && RockMap.hasSkyLevel())
+		{
+			const FVector From = (Origin - Bridge.GetWorldOrigin()) / 100.0;
+			const double LongM = SimPickMaxDistance / 100.0;
+			const FVector To = From + Direction * LongM;
+			// Through the ones hidden from the overseer, to the first that is seen.
+			double StartM = 0.0;
+			for (int32 Try = 0; Try < 8 && StartM < LongM; ++Try)
+			{
+				const FVector Here = From + Direction * StartM;
+				float Share = 1.0f;
+				if (!RockMap.skyRocks().hit(static_cast<float>(Here.X), static_cast<float>(Here.Y), static_cast<float>(Here.Z), static_cast<float>(To.X),
+						static_cast<float>(To.Y), static_cast<float>(To.Z), &Share))
+				{
+					break;
+				}
+				StartM += (LongM - StartM) * Share;
+				const auto Point = [&](double M) { return From + Direction * M; };
+				if (USkyRocksSubsystem::IsShownAt(Bridge.GetWorld(), Point(StartM)))
+				{
+					RockT = StartM * 100.0;
+					break;
+				}
+				do
+				{
+					StartM += 3.0;
+				} while (StartM < LongM && RockMap.skyRocks().solidAt(static_cast<float>(Point(StartM).X), static_cast<float>(Point(StartM).Y), static_cast<float>(Point(StartM).Z)));
+			}
+		}
+		const auto HitRock = [&]()
+		{
+			OutDistance = RockT;
+			if (OutLevel)
+			{
+				*OutLevel = colony::Map::kSkyLevel;
+			}
+			return true;
+		};
 		double PreviousT = 0.0;
 		double PreviousAbove = 0.0;
 		bool bHavePrevious = false;
 		int32 HitLevel = 0;
 		for (double T = 0.0; T <= SimPickMaxDistance;)
 		{
+			if (T >= RockT)
+			{
+				return HitRock();
+			}
 			double Above = 0.0;
 			if (SimPickHeightAbove(Bridge, Origin + Direction * T, Above, Level, TopLevel, HitLevel))
 			{
@@ -192,7 +240,7 @@ namespace SimPicking
 		FSimPick Result;
 		FVector Direction = InDirection;
 		double GroundT = 0.0;
-		Level = FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
+		Level = FMath::Clamp(Level, 0, Bridge.GetSim() ? Bridge.GetSim()->map().levels() - 1 : 0);
 		if (!Bridge.GetSim() || !Direction.Normalize() || !RayHitGround(Bridge, Origin, Direction, GroundT, Level, Level))
 		{
 			return Result;
@@ -219,7 +267,7 @@ namespace SimPicking
 		{
 			FBox Box;
 			double T = 0.0;
-			if (View.level <= TopLevel && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T < BestThingT)
+			if (ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T < BestThingT)
 			{
 				BestThingT = T;
 				Result.Kind = ESimPickKind::Thing;
@@ -287,7 +335,7 @@ namespace SimPicking
 		{
 			FBox Box;
 			double T = 0.0;
-			if (View.level <= TopLevel && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T <= Limit)
+			if (ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T <= Limit)
 			{
 				Hits.Add({T, View.id});
 			}

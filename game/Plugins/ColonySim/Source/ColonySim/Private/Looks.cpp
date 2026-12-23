@@ -95,6 +95,10 @@ LooksColor looksMelaninColor(const Def& rules, float melanin) {
     return before;
 }
 
+bool looksWomenOnly(const Def* lineage) {
+    return lineage != nullptr && lineage->flag("womenOnly");
+}
+
 // Skin and hair as drawn: the colour of the lineage's last skin gene over the melanin colour, a
 // little darker for darker skin so the shading between pawns of one lineage stays.
 void looksApplyLineage(const DefDatabase& defs, const Def* rules, const Def* lineage, PawnLooks& out) {
@@ -252,8 +256,13 @@ const char* bodyTypeName(BodyType body) {
     return kLooksBodyNames[std::min<size_t>(static_cast<size_t>(body), 3)];
 }
 
-bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& lineage, PawnLooks& out,
+bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage) {
+    return !lineage.empty() && looksWomenOnly(defs.find("Lineages", lineage));
+}
+
+bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& wanted, PawnLooks& out,
                    std::string& error) {
+    const std::string lineage = !female && looksWomenOnly(defs.find("Lineages", wanted)) ? "Baseline" : wanted;
     out = PawnLooks{};
     out.female = female;
     out.lineage = lineage;
@@ -399,6 +408,10 @@ bool setLineage(const DefDatabase& defs, const std::string& lineage, PawnLooks& 
     const Def* lineageDef = defs.find("Lineages", lineage);
     if (lineageDef == nullptr) {
         error = "no Lineages def '" + lineage + "'";
+        return false;
+    }
+    if (!looks.female && looksWomenOnly(lineageDef)) {
+        error = "only women can be " + lineageDef->text("label", lineage);
         return false;
     }
     looks.lineage = lineage;

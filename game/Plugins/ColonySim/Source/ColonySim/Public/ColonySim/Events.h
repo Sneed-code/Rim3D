@@ -274,6 +274,13 @@ enum class EventType : uint8_t {
     ClusterBeaten,
     TravelPointFound,  // the player's character can fast travel here from now on (docs/design/fast-travel.md): `message` the
                        // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
+    // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
+    // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
+    // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
+    PawnFlew,
+    // Nests (docs/design/harpies.md "Nests"): `thing` who, `cell` the nest, `count` its id, `message` "roused" (its flock came
+    // out at somebody), "captive" (`thing` was brought to it) or "freed".
+    NestNews,
 };
 
 // What stopped a projectile (ProjectileHit).

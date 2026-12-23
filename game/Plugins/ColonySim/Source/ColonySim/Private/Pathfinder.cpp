@@ -98,7 +98,7 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal, FactionId avoid) {
     r.path.clear();
     if (start == goal) {
         r.status = PathStatus::Found;
-    } else if (!map_.regions().canReach(start, goal)) {
+    } else if (!map_.regions().canWalk(start, goal)) {
         r.status = PathStatus::Failed;
         ++stats_.refused;
     } else {
@@ -389,7 +389,7 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
 
 bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     Regions& regions = map_.regions();
-    if (!regions.canReach(start, goal)) {  // rebuilds dirty blocks first
+    if (!regions.canWalk(start, goal)) {  // rebuilds dirty blocks first
         return false;
     }
     regionsChangeCount_ = regions.changeCount();
@@ -401,7 +401,9 @@ bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     start_ = start;
     goal_ = goal;
     int levels = 1;
-    for (int level = 1; level < map_.levels(); ++level) {
+    // The floating tops only when the way starts on one: nothing leads there from below.
+    const int reach = start.level == Map::kSkyLevel ? map_.levels() : std::min(map_.levels(), Map::kLevels);
+    for (int level = 1; level < reach; ++level) {
         if (regions.regionIdsOnLevel(level) != nullptr) {
             levels = level + 1;
         }
@@ -609,8 +611,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
     const int goal = cellKey(goal_);
     const Regions& regions = map_.regions();
     // Per level, kNoRegion where a cell can't be walked; null for a level with nothing built on it.
-    const RegionId* regionOfLevel[Map::kLevels];
-    for (int level = 0; level < Map::kLevels; ++level) {
+    const RegionId* regionOfLevel[Map::kAllLevels];
+    for (int level = 0; level < Map::kAllLevels; ++level) {
         regionOfLevel[level] = regions.regionIdsOnLevel(level);
     }
     if (regionOfLevel[goal_.level] == nullptr) {

@@ -57,6 +57,8 @@ public:
     // for a def that is not mineable or a cell off the map. For tests and map generation; the
     // game itself never builds rock.
     bool place(CellPos c, DefId def);
+    // The rare ores on the floating rocks (docs/design/sky-rocks.md), once the map is made.
+    void placeSkyOres(const DefDatabase& defs);
 
     // Deals damage. When the hit points reach 0 the cell is mined: the layer forgets it and the
     // terrain becomes RoughStone (regions and cover are told). Returns true if it was mined.
@@ -96,7 +98,8 @@ private:
     };
 
     bool map_inBounds(CellPos c) const;
-    size_t indexOf(CellPos c) const;
+    size_t indexOf(CellPos c) const;  // the ground's cells, then the floating tops' (Map::kSkyLevel)
+    CellPos cellOfIndex(size_t i) const;
     int kindOfDef(DefId def) const;
     uint64_t cellHash(size_t i) const;
     void set(size_t i, uint8_t kind, uint16_t hp);

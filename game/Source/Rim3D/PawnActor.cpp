@@ -498,6 +498,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
+	else if (Now.flying.on && !bRagdoll)
+	{
+		// On its own wings (docs/design/flight.md): the way it flies, turned at the sim's own rate.
+		const float From = Before && Before->flying.on ? Before->flying.yaw : Now.flying.yaw;
+		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.flying.yaw) * Alpha);
+		bHoldFacing = true;
+	}
 	else if (Now.atGraveside && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// At a funeral: standing still, facing the grave (docs/design/burials.md).
@@ -690,6 +697,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
+	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), UpdateFlight(Bridge, Now, Before, bTeleported, DeltaTime), DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
@@ -1658,6 +1666,8 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			bHeadwearDrawn = false;
 			GarmentCoverBits = 0;
 			bApparelApplied = false;
+			DestroyHarpy();
+			HarpyBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2483,6 +2493,8 @@ bool ASimPawnActor::MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piec
 void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce)
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
+	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
+	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
@@ -2627,6 +2639,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
@@ -2731,6 +2744,13 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 			Out.Add(Limb);  // an artificial limb follows the body's build like a garment
 		}
 	}
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		if (Leg)
+		{
+			Out.Add(Leg);
+		}
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2742,7 +2762,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty()))
 	{
 		return;
 	}
@@ -6959,6 +6979,9 @@ namespace
 	 *  one another's middle (cm, at average size). Found with tools/clipping on the no-clipping branch. */
 	constexpr float PawnTossLaneCosine = 0.985f;
 	constexpr double PawnTossThighsApartCm = 9.0;
+	/** Hanging from talons: each upper arm this far from the middle between the feet, and this far under the ankles (cm). */
+	constexpr double PawnTossTalonsApartCm = 17.0;
+	constexpr double PawnTossTalonsOverCm = 9.0;
 
 	/** The limbs that kick and flail, how hard (radians a second), how often (per second) and when each starts. */
 	struct FPawnTossLimb
@@ -7033,6 +7056,12 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 			bTossedInJaws = true;
 			const FVector Along = (Body->GetSocketLocation(TEXT("spine_03")) - Body->GetSocketLocation(TEXT("pelvis"))).GetSafeNormal();
 			TossSide = FVector::DotProduct(JawsAcross(Bridge, Now, Middle), Along) >= 0.0 ? 1.0f : -1.0f;
+			if (FVector Hold, Shoulders; TalonsOf(Now) && TalonsOf(Now)->GetTalonHold(Hold, Shoulders))
+			{
+				// By the shoulders instead, whichever way round it was facing: its own right to one foot or the other.
+				const FVector Right = Body->GetSocketLocation(TEXT("upperarm_r")) - Body->GetSocketLocation(TEXT("upperarm_l"));
+				TossSide = FVector::DotProduct(Right, Shoulders) >= 0.0 ? 1.0f : -1.0f;
+			}
 		}
 		else if (!bHeld && (bTossedInJaws || TossSeconds <= DeltaTime * 1.5f))
 		{
@@ -7046,7 +7075,7 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 		{
 			StruggleTossed(Now, DeltaTime, bHeld);
 		}
-		if (bHeld)
+		if (bHeld && !TalonsOf(Now))
 		{
 			KeepThighsInLane(Bridge, Now, Middle, DeltaTime);  // last, over the kicking; a limp body's too
 		}
@@ -7093,6 +7122,13 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	bTossed = false;
 	EaseOutOfRagdoll(PawnTossRecoverSeconds);
 	++TossRecoveries;
+}
+
+const ASimPawnActor* ASimPawnActor::TalonsOf(const colony::ThingView& Now) const
+{
+	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Bird = Pawns ? Pawns->FindPawn(Now.heldBy) : nullptr;
+	return Bird && Bird->GetHarpy().bOn ? Bird : nullptr;
 }
 
 FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const
@@ -7142,6 +7178,23 @@ void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::Thing
 		const FVector Want = Going + Off * FMath::Min(Pull, 1.0f / DeltaTime);
 		Part.SetLinearVelocity(Want.GetClampedToMaxSize(PawnTossLeadSpeed), false);
 	};
+	if (FVector Hold, Shoulders; bHeld && TalonsOf(Now) && TalonsOf(Now)->GetTalonHold(Hold, Shoulders))
+	{
+		// In a flyer's talons (docs/design/flight.md): a foot round each upper arm at the shoulder, where they are drawn; the
+		// rest of it hangs, trails and swings.
+		const float Size = GetBodyScale();
+		const FName Arms[] = {TEXT("upperarm_l"), TEXT("upperarm_r")};
+		const FVector Across = Shoulders * (TossSide * PawnTossTalonsApartCm * Size);
+		for (int32 I = 0; I < 2; ++I)
+		{
+			FBodyInstance* Arm = Body->GetBodyInstance(Arms[I]);
+			if (Arm && Arm->IsInstanceSimulatingPhysics())
+			{
+				Lead(*Arm, Hold + Across * (I == 0 ? -1.0 : 1.0) - FVector(0.0, 0.0, PawnTossTalonsOverCm * Size), 22.0f);
+			}
+		}
+		return;
+	}
 	if (bHeld)
 	{
 		// Between the jaws: hips and chest held to either side of the bite, across it; the rest hangs, swings and whips.

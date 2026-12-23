@@ -890,6 +890,13 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 	CreatorPeople::FLook Look;
 	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
 	{
+		// One of the harpy lineage has the harpy's parts, unless her own look says otherwise (the sim makes only women harpies).
+		const colony::Def* Lineage = Defs && Look.bFemale && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (Lineage && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
 		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
 	}
 	else
@@ -1013,7 +1020,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
-		Pawn->SetCutAway(View.level > TopLevel || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);

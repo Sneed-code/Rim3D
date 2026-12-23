@@ -6,6 +6,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Filth.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -374,7 +375,7 @@ bool Fire::igniteRadius(float x, float y, int level, float radius, float chance,
         (void)health;
         const float dx = pos.x - x;
         const float dy = pos.y - y;
-        if (pos.level == level && dx * dx + dy * dy <= radius * radius) {
+        if (pos.level == level && dx * dx + dy * dy <= radius * radius && !aloftNow(reg, pawn)) {
             pawns.push_back(pawn);
         }
     }
@@ -1126,7 +1127,7 @@ void Fire::pass(int64_t now) {
     // ---- Pawns standing in the fire (or in a room that is too hot) catch.
     std::vector<Entity> candidates;
     for (const auto [pawn, pos, health] : reg.view<const Position, const Health>().each()) {
-        if (!health.dead && !reg.all_of<Burning>(pawn)) {
+        if (!health.dead && !reg.all_of<Burning>(pawn) && !aloftNow(reg, pawn)) {
             candidates.push_back(pawn);
             (void)pos;
         }

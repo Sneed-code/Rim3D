@@ -1,6 +1,7 @@
 #include "ColonySim/Filth.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -247,7 +248,7 @@ void Filth::step(int64_t now) {
     for (const auto [entity, mover, thing, pos] : reg.view<const Mover, const Thing, const Position>().each()) {
         (void)mover;
         (void)pos;
-        if (thing.category == ThingCategory::Pawn && filthRate_[thing.def.value] > 0.0f) {
+        if (thing.category == ThingCategory::Pawn && filthRate_[thing.def.value] > 0.0f && !aloftNow(reg, entity)) {
             pawns.push_back(entity);
         }
     }

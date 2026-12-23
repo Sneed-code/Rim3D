@@ -23,6 +23,7 @@
 #include "ColonySim/Traits.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Trade.h"
@@ -656,6 +657,7 @@ void FighterSystem::step() {
         if (const Mover* mover = reg.try_get<Mover>(e)) {
             p.speed = std::sqrt(mover->vx * mover->vx + mover->vy * mover->vy);
         }
+        p.lift = aloftNow(reg, e) ? rideLift(reg, e) : 0.0f;
         pawns_.push_back(p);
     }
     // Turrets, the colony's and those of a town or an old place on their own side, stand among the enemies a raider sees and shoots at, as in RimWorld; a bullet
@@ -744,6 +746,9 @@ void FighterSystem::step() {
                 f.nextPlan = now();  // out again, it looks round at once
                 continue;
             }
+        }
+        if (flight_ != nullptr && flyStep(pawn, f)) {
+            continue;  // on the wing, or about to be (flight.md)
         }
         if (reg.all_of<Rider>(pawn) && rideStep(pawn, f)) {
             continue;  // from the saddle, the wheel or a seat (riding.md)
@@ -1010,7 +1015,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
     const float sightRange =
         rules_.sightRange * (weather_ != nullptr ? weather_->sightAt(CellPos{static_cast<int>(std::floor(self.x)), static_cast<int>(std::floor(self.y)), self.level}) : 1.0f);
     const float range2 = sightRange * sightRange;
-    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing};
+    const Viewpoint eye{self.x, self.y, self.level, Stance::Standing, self.lift};
     const Posture& posture = reg.get<Posture>(pawn);
     const float cone = wide ? stealth_.alertedConeDegrees : stealth_.coneDegrees;
     size_t next = 0;  // walks f.known alongside pawns_, both in id order
@@ -1052,7 +1057,7 @@ void FighterSystem::see(Entity pawn, Fighter& f, const PawnInfo& self) {
         bool seen = false;
         if (d2 <= reach * reach && (d2 <= close2 || stealthInCone(posture.facingX, posture.facingY, dx, dy, cone))) {
             ++sightChecks_;
-            seen = map_.cover().lineOfSight(eye, Viewpoint{p.x, p.y, p.level, shows});
+            seen = map_.cover().lineOfSight(eye, Viewpoint{p.x, p.y, p.level, shows, p.lift});
         }
         if (!seen) {
             // Not seen, but near enough to hear it walk (a crouched pawn makes no sound).
@@ -1154,6 +1159,9 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
         if (p == nullptr || (p->turret && !turrets)) {
             continue;
         }
+        if (melee && p->lift > kFlyerOutOfReach && self.lift <= 0.0f) {
+            continue;  // on the wing, over its head: it doesn't run about under them (flight.md)
+        }
         // Kidnappers (F12) carry the downed off instead of shooting them, and nobody shoots a colonist being carried off.
         if (!p->able && raider != nullptr && (raider->sparesDowned || raider->goalThing == k.pawn || reg.all_of<Kidnapped>(k.pawn))) {
             continue;
@@ -1183,7 +1191,7 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
 
 bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target) {
     ++sightChecks_;
-    return map_.cover().lineOfSight(Viewpoint::at(cell, stance), Viewpoint{target.x, target.y, target.level, target.stance});
+    return map_.cover().lineOfSight(Viewpoint::at(cell, stance), Viewpoint{target.x, target.y, target.level, target.stance, target.lift});
 }
 
 // The shot's own line clears the ground: from the muzzle to the target's chest, aimed kFightShotClearance low at
@@ -2164,7 +2172,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
         // steep slope can hide what the middle sees, and the plan and this check then disagreed for good: a colonist
         // 6 m from a raider uphill held its fire for ten minutes with a shot planned at every plan (the year run, C25).
         const Viewpoint eye = Viewpoint::at(here, f.fireStance);
-        const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance};
+        const Viewpoint targetEye{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
         const bool sees = map_.cover().lineOfSight(eye, targetEye);
         // Hidden only by smoke (sneed 2026-12-10: "pawns cannot see through it so they have to guess to shoot"): it fires
         // blind at where it last saw the target, give or take.
@@ -2226,7 +2234,7 @@ bool FighterSystem::backpedal(Entity pawn, Fighter& f) {
         combat_.setStance(pawn, Stance::Standing);
         const Position& pos = things_.registry().get<Position>(pawn);
         const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing};
-        if (map_.cover().lineOfSight(eye, Viewpoint{rusher->x, rusher->y, rusher->level, rusher->stance}) &&
+        if (map_.cover().lineOfSight(eye, Viewpoint{rusher->x, rusher->y, rusher->level, rusher->stance, rusher->lift}) &&
             !friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, *rusher) && fireAt(pawn, *rusher)) {
             return true;
         }

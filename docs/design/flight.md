@@ -1,0 +1,63 @@
+# Flight
+
+sneed, 2026-12-23: harpies fly, fight and carry people off from the air, realistically, with real motion capture where there is any. One
+rule for every creature with wings of its own: a Things def or a lineage gene with a `flight` block flies; nothing in the code knows a harpy.
+
+RimWorld's flyers only hop over obstacles, so every number here is ours (`FlightRules.json`, and each creature's `flight` block).
+
+## The rule (`Flight.h`, sim)
+
+A flyer is a glider with a motor.
+
+- **Lift and drag.** Speed, how hard it turns and how fast it climbs decide how much it must beat its wings (`flap`). Slower than its stall
+  speed it has to hover, the dearest flying there is. Weight carried (gear, a man) costs climb and speed.
+- **Breath.** Beating the wings tires it, gliding rests it a little, standing rests it well. Spent, it sinks and comes down.
+- **Turns** are flown by banking; the bank follows from the speed and the turn.
+- **A dive** is an arc that ends level at its target, so its speed comes from the height it gives up and carries it up again. The path is
+  set 9 steps before the blow: until then it follows its target, after that it can be sidestepped.
+- **Shot in the air:** a hard hit makes the wings miss; a very hard one, or being downed or killed, turns it into a thrown body
+  ([thrown-bodies.md](thrown-bodies.md)) with the speed it had. It falls, bounces and is hurt like anybody else.
+- **Over and round things.** It keeps clear of the ground, roofs, trees and the floating rocks ([sky-rocks.md](sky-rocks.md)). Bound for the top of a
+  rock from below, it goes out from under it and climbs round its side. It lands on open ground or on a rock's top, which is a map level.
+
+## Up for work
+
+A colonist with wings goes up to the floating tops for work, and down again, by itself. While the job system decides for it, `Regions`
+is told how far its wings take it (`FlightSystem::airReach`, `Regions::setAir`), so `canReach` is true between the ground and a
+top when the climb and the way together take at most `workBreath` (80 %, ours) of a full breath and it is no more than
+`workTrip` (500 m, ours) off. `canWalk` is the old test, and paths use only that. For everybody else nothing changes: such
+work is never offered, so nothing fails. Work on its own level comes first (60 m in hand, ours).
+
+`JobSystem::setOut` then plans the trip instead of a path (`Job::walk` 3): out from under a roof first, wait for breath,
+leap, fly, land on the nearest open spot the place can be walked to from (`planTrip`, `travel`). What it carries weighs
+on the climb. If its job ends on the way it comes down where it can (`settle`). A place under a rock is reached over a clear spot
+beside the rock, kept until it is below it (`rockUnder`). Out of breath over a rock, it lands on the rock's top and rests.
+
+## Attacks
+
+| Attack | What happens |
+|---|---|
+| Talons | A dive, feet first. Its momentum is shared by weight: the target is knocked away, the flyer loses speed |
+| Weapon | It sweeps past and strikes with what is in its hand, harder the faster it goes |
+| Grab | It takes hold, lifts, and lets go at 7 m or after 8 s. The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
+| Stones | Dropped from above, led by the target's walk |
+
+`FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
+
+## The body in the air (`FlightPose.h`)
+
+One function from the flight's numbers to a whole pose: speed lays the body down, hovering stands it up, turns bank it, each stroke lifts and drops
+it. A landing brings the feet forward, a take-off crouches first. Over that lie two recorded moves (`FlightClips.json`, made by
+`tools/harpy/flight_clips.py`): a karate kick for the feet (CMU 135_04) and a sword cut for the weapon arm (CMU 02_08). They are timed to the sim's
+blow, and the body comes round for them and goes back to flying. The wings are 19 bones a side; every stroke folds them on the way up.
+
+In the game: `FPawnFlightNode` puts the pose on the skeleton before legs, suits, arms, hair and soft parts are worked out, so any body and any
+clothes work as on the ground. `UHarpyWingAnimInstance` poses the wings. Someone in the talons hangs by the upper arms as a live ragdoll (`SteerTossed`).
+The preview films use the same C++.
+
+## Giving another creature wings
+
+A `flight` block on its def: `bodyKg`, `glideSpeed`, `glideRatio`, `climb`, `liftKg`, `carryKg`, tiring and resting seconds, cruise height. The movement, attacks and
+falls then work. An animal model needs its own drawing: `ThingView::flying` has everything (beat, bank, pitch, spread, blow).
+
+Tests: `FlightTests.cpp`. Smoke test: `flight`.

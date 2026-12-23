@@ -14,6 +14,7 @@ namespace colony {
 
 class AircraftSystem;
 class CombatSystem;
+class FallRule;
 class FighterSystem;
 class HealthSystem;
 class Map;
@@ -26,7 +27,7 @@ struct GameTime;
 // beast's grab, a vehicle that runs someone down and a rider thrown off all give a body a speed; from there it flies, strikes
 // walls, furniture, people and the ground, bounces, slides, is hurt by how hard it struck each, lies there and gets up.
 
-enum class ThrowCause : uint8_t { Beast, Vehicle, Rider };
+enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight };
 
 // On a body in the air or still tumbling. Its Position moves with it. Every field is saved.
 struct Thrown {
@@ -42,10 +43,11 @@ struct Thrown {
     int bounces = 0;
 };
 
-// On a pawn in a beast's jaws: carried about with the head. Saved.
+// On a pawn in a beast's jaws, carried about with the head, or in a flyer's feet (`flown`: FlightSystem moves it). Saved.
 struct Held {
     Entity by = kNoEntity;
     float z = 0.0f;  // the middle of the body, metres above the ground under it
+    bool flown = false;
 };
 
 // On a beast whose def has a `grab` block. Every field is saved.
@@ -139,6 +141,9 @@ public:
     // metres a second. False for one that can't be thrown (off the map, riding, not on the ground level).
     bool fling(Entity pawn, float vx, float vy, float vz, float up, ThrowCause cause, Entity by);
     bool flying(Entity pawn) const;
+    // A flyer takes hold of a body, and lets it go again with the speed it has (metres a second). `z` as Held's.
+    bool seize(Entity prey, Entity by, float z);
+    void release(Entity prey, float vx, float vy, float vz, Entity by);
     bool held(Entity pawn) const;
 
     // A beast tries to grab `prey` (AnimalFights' chase). True when the grab has begun.
@@ -146,6 +151,8 @@ public:
     bool grabbing(Entity beast) const;
     const GrabSpec* grabSpec(Entity beast) const;
 
+    // Heights that kill, and water that saves (Falls.h). Unset: neither.
+    void setFalls(const FallRule* falls) { falls_ = falls; }
     // The hurt of striking something at `speed` metres a second.
     float impactDamage(float speed) const;
 
@@ -194,6 +201,7 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     ThrowRules rules_;
+    const FallRule* falls_ = nullptr;
     std::unordered_map<uint32_t, GrabSpec> grabSpecs_;  // by DefId value
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;

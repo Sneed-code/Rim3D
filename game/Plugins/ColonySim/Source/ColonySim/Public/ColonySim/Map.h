@@ -25,6 +25,8 @@ class Flood;
 class OuterLand;
 class Regions;
 class Rooms;
+class SkyRocks;
+struct SkyRockRules;
 class SolidLayer;
 
 // Placeholder terrain types until terrain defs are loaded from data/defs. Rock is solid until
@@ -96,6 +98,10 @@ struct MapSettings {
     // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
     // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
     float mountains = 0.0f;
+    // Floating rocks (docs/design/sky-rocks.md): the chance that this map has them (a biome's mapGen.skyRocks) and their
+    // rules, borrowed for generation only. None without both.
+    float skyRocks = 0.0f;
+    const SkyRockRules* skyRules = nullptr;
     const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
     // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
     // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
@@ -235,6 +241,11 @@ public:
 
     // Levels the map can hold: the ground and the upper levels above it.
     static constexpr int kLevels = 4;
+    // The tops of the floating rocks (docs/design/sky-rocks.md) are one level more, on maps that have them: real ground
+    // with its own height per cell, hung far over everything. Nothing leads there from the storeys below, and nothing is
+    // built up to it. kAllLevels sizes whatever is kept by level.
+    static constexpr int kSkyLevel = kLevels;
+    static constexpr int kAllLevels = kLevels + 1;
     // How far each level is above the one below, in metres (ours: RimWorld has no levels).
     static constexpr float kLevelHeightM = 3.0f;
     // Side of an upper-level storage chunk, in cells; the same as a region block.
@@ -249,9 +260,53 @@ public:
     const std::vector<uint64_t>& terrainBlocks() const { return terrainBlocks_; }
     int width() const { return width_; }
     int height() const { return height_; }
-    int levels() const { return kLevels; }
+    int levels() const { return levels_; }
+    // The floating rocks: empty() on a map without them.
+    const SkyRocks& skyRocks() const { return *sky_; }
+    bool hasSkyLevel() const { return levels_ > kSkyLevel; }
+    // Ground under the open sky: level 0, and the floating tops. What keeps one entry per cell of it (floors, light,
+    // felled trees) goes by `surfaceIndex`: the ground's cells first, then the tops'; -1 for a storey or off the map.
+    bool surface(CellPos c) const { return inBounds(c) && (c.level == 0 || (c.level == kSkyLevel && hasSkyLevel())); }
+    int surfaceIndex(CellPos c) const { return surface(c) ? index(c) + (c.level == 0 ? 0 : width_ * height_) : -1; }
+    CellPos surfaceCell(int i) const {
+        const int ground = width_ * height_;
+        return i < ground ? cellAt(i) : cellAt(i - ground, kSkyLevel);
+    }
+    int surfaceCells() const { return width_ * height_ * (hasSkyLevel() ? 2 : 1); }
+
+    // Made ground on a floating top (docs/design/sky-rocks.md "Building on the tops"): the rock isn't dug, stone and earth
+    // are laid on it until what is built stands level. `skyNatural` is the rock's own height at a corner, `skyBase` the
+    // height a cell was made level at; NaN where there is none.
+    float skyNatural(int corner) const;
+    float skyBase(CellPos c) const;
+    // The highest corner of the rock itself in a cell of a top.
+    float skyCellTop(CellPos c) const;
+    // Fills the cells up to `base` metres (whole centimetres). A corner of the rock that stands higher stays as it is.
+    void fillSky(const std::vector<CellPos>& cells, float base);
+    // Every corner made higher (corner, centimetres) and every cell made level (cell index, centimetres), for saves and drawing.
+    struct SkyFill {
+        std::map<int, int> corners;
+        std::map<int, int> cells;
+    };
+    const SkyFill& skyFill() const { return skyFill_; }
+    uint64_t skyFillChanges() const { return skyFillChanges_; }
+    // Puts back a save's. False, changing nothing, if a corner or cell isn't on a top.
+    bool restoreSkyFill(const SkyFill& fill);
+    // The passage of a cell of a top whose tree was felled (or stands again).
+    void setSkyTree(CellPos c, bool standing);
+    // The level to read heights at for someone's feet where only the ground and the floating tops matter.
+    static constexpr int footLevel(int level) { return level == kSkyLevel ? kSkyLevel : 0; }
+    // Whether something on level `a` can meet something on level `b` by their true heights: always on one level, and
+    // between the floating tops and whatever flies or stands below them.
+    static constexpr bool levelsMeet(int a, int b) { return a == b || a == kSkyLevel || b == kSkyLevel; }
+    // The level a blast or a fall at a height belongs to: the floating top's when it is by one, else `level` as it was.
+    int levelNear(float x, float y, float z, int level) const;
+    // False where a floating rock hangs over the point: nothing comes down from the sky there.
+    bool openToSky(float x, float y) const;
+    // Puts a floating top's cell down by hand (tests and test scenes): ground of a kind at a height.
+    void setSkyCell(CellPos c, Terrain terrain, float metres);
     bool inBounds(CellPos c) const {
-        return c.level >= 0 && c.level < kLevels && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
+        return c.level >= 0 && c.level < levels_ && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
     }
     // In bounds and on the ground level. Systems that only know the ground so far (plants, zones,
     // filth, lights, cover...) use this instead of inBounds (docs/design/levels.md).
@@ -336,11 +391,17 @@ public:
     // plus kLevelHeightM per level above it (an upper floor runs parallel to the ground under it).
     // The cell must be in bounds.
     float groundHeight(CellPos c) const {
+        if (c.level == kSkyLevel) {
+            return skyHeight(c);
+        }
         return groundHeight_[static_cast<size_t>(index(c))] + static_cast<float>(c.level) * kLevelHeightM;
     }
     Terrain terrain(CellPos c) const {
         if (c.level == 0) [[likely]] {
             return terrain_[static_cast<size_t>(index(c))];
+        }
+        if (c.level == kSkyLevel) {
+            return skyTerrain_[static_cast<size_t>(index(c))];
         }
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr && chunk->floor[upperSlot(c)] != 0 ? Terrain::UpperFloor : Terrain::Air;
@@ -446,6 +507,9 @@ public:
         if (c.level == 0) [[likely]] {
             return terrain_[static_cast<size_t>(index(c))] == Terrain::Rock ? uint8_t{255}
                                                                             : obstacle_[static_cast<size_t>(index(c))];
+        }
+        if (c.level == kSkyLevel && skyTerrain_[static_cast<size_t>(index(c))] == Terrain::Rock) {
+            return 255;
         }
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr ? chunk->obstacle[upperSlot(c)] : uint8_t{0};
@@ -697,6 +761,9 @@ private:
     // The stored roof of a cell, for Rooms to write.
     Roof& roofSlot(CellPos c);
 
+    void raiseSkyRocks(const MapSettings& settings);
+    void makeSkyLevel();
+    float skyHeight(CellPos c) const;
     void generate(const TerrainRules* rules, const MapWorldRiver& river);
     std::vector<float> generateFlatLand();
     void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
@@ -714,6 +781,13 @@ private:
 
     int width_;
     int height_;
+    int levels_ = kLevels;
+    std::unique_ptr<SkyRocks> sky_;
+    std::vector<float> skyCorner_;     // per ground corner, the floating tops' height, NaN where there is none; empty without them
+    SkyFill skyFill_;
+    std::map<int, float> skyRock_;  // the rock's own height at the corners filled over
+    uint64_t skyFillChanges_ = 0;
+    std::vector<Terrain> skyTerrain_;  // per cell, Air off the tops
     uint64_t seed_;
     std::vector<float> groundHeight_;
     std::vector<Terrain> terrain_;

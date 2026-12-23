@@ -1508,7 +1508,7 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 			{
 				Pawn->StepLevel(1);
 			}
-			ColonyHud::Tip(TEXT("Look at the level above (Page Up)"));
+			ColonyHud::Tip(TEXT("Look at the level above, then at the floating mountains (Page Up)"));
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Down") && Pawn)
 			{
@@ -1570,7 +1570,7 @@ void UColonyHudSubsystem::UpdateHoverCell(USimSubsystem& Bridge)
 	{
 		return;
 	}
-	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::TopShownLevel(World));
+	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::LookedAtLevel(World));
 	if (Pick.Kind == ESimPickKind::Cell && Bridge.GetSim()->map().inBounds(Pick.Cell))
 	{
 		HoverCell = Pick.Cell;
@@ -1924,6 +1924,7 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ColonyHud::Text(TEXT("WASD  pan the camera        Q / E  turn        wheel  zoom        middle drag  orbit"));
 	ColonyHud::Text(TEXT("Click  select        F  centre on selection        Home  reset view        Esc  deselect"));
 	ColonyHud::Text(TEXT("Page Up / Page Down  level above / below        R  draft colonist / turn building"));
+	ColonyHud::Text(TEXT("Hold Z / X  raise / sink the view freely        Page Up over the top floor  the floating mountains"));
 	ColonyHud::Text(FString::Printf(TEXT("Right click  order a drafted colonist        %s  take control of the selected colonist"),
 		*Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)));
 	ColonyHud::Text(TEXT("Space  pause        1, 2, 3  speed        M  world map"));
