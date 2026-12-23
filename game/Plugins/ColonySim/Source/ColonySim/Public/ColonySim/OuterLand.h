@@ -146,6 +146,10 @@ private:
     bool regionAt(double x, double y, double outside, Far& out, double& share, float& lake) const;
     void tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const;
     OuterLandPoint mapPoint(int x, int y) const;
+    OuterLandPoint landAt(double x, double y) const;  // without the railway
+    void railOn(double x, double y, OuterLandPoint& p) const;
+
+    std::vector<MapRailExit> railExits_;
 
     OuterLandSettings settings_;
     int width_ = 0;

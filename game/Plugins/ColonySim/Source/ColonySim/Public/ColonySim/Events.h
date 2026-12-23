@@ -272,6 +272,9 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
+    // "leaves"; `cell` where its middle is.
+    Train,
 };
 
 // What stopped a projectile (ProjectileHit).

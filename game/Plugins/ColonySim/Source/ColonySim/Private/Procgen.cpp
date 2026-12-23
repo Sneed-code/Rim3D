@@ -107,7 +107,7 @@ void Procgen::planRuins(Map& map) {
         grid.heights_[i] = map.groundHeight(c);
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None ? 1 : 0;
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;  // no ruin on the railway
     }
     plan_ = ruins::generateMapRuins(grid, rules, splitMix64(seed_ ^ kProcgenRuinSalt));
 
@@ -458,8 +458,8 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.runoff[i] = map.runoff(c);
         in.fertility[i] = plants.fertility(c);
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
-        // No jungle under a mountain or in a cave.
-        in.footprintMask[i] = map.roof(c) != Roof::None ? 1 : 0;
+        // No jungle under a mountain, in a cave or on the railway.
+        in.footprintMask[i] = map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;
     }
     const auto keepClear = [&](int x, int y) {
         if (map.inBounds(CellPos{x, y, 0})) {

@@ -58,6 +58,7 @@
 #include "PowerScenario.h"
 #include "WorldMap.h"
 #include "RaidSoak.h"
+#include "RailMaps.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Breeding.h"
 #include "ColonySim/Caravans.h"
@@ -154,6 +155,7 @@ struct Options {
     std::string shopFronts;        // --shopfronts FILE: dress frontages with shop fronts, signs and graffiti, write JSON
     std::string shopFrontsIn;      // --shopfronts-in FILE: the frontages (else a test street)
     std::string shopFrontsStreet = "HA:30";  // --shopfronts-street DISTRICT[:COUNT]
+    std::string railDir;   // --rail DIR: pictures of the railway's maps (RailMaps.h)
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
@@ -249,6 +251,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.shopFrontsStreet = argv[++i];
         } else if (std::strcmp(arg, "--shoprow-lots") == 0 && hasValue) {
             out.shopRowLots = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--rail") == 0 && hasValue) {
+            out.railDir = argv[++i];
         } else if (std::strcmp(arg, "--world") == 0 && hasValue) {
             out.worldPng = argv[++i];
         } else if (std::strcmp(arg, "--world-size") == 0 && hasValue) {
@@ -378,7 +382,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--world FILE [--world-size WxH] [--world-scale N]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--world FILE [--world-size WxH] [--world-scale N]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -1029,6 +1033,9 @@ int main(int argc, char** argv) {
         return runShopFronts(options, defs.get());
     }
 
+    if (!options.railDir.empty()) {
+        return railmaps::run(options.seed, options.railDir, options.check, defs);
+    }
     // The world map: its own thing, no colony map.
     if (!options.worldPng.empty()) {
         return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.worldScale, options.check, defs);

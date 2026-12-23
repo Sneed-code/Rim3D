@@ -99,6 +99,8 @@ class TalentSystem;
 class TraitBook;
 class TravelSystem;
 class OuterLand;
+class TrainSystem;
+struct RailLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
@@ -803,6 +805,9 @@ public:
     bool changeSiteGuards(const std::string& key, float factor);
     // Quests that use the world (Errands.h).
     const ErrandSystem& errands() const { return *errands_; }
+    // The railway over this map and its trains (Railway.h, Trains.h); null where none runs.
+    const RailLayout* railway() const { return railway_.get(); }
+    const TrainSystem* trains() const { return trains_.get(); }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
     // The imperial ship's deck this map is (ShipDeck.h); null on every other map.
@@ -1057,6 +1062,14 @@ private:
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
+    // The railway of this map, laid into its ground (SimRailway.cpp); null where none runs. For the constructor.
+    std::unique_ptr<RailLayout> makeRailway();
+    // Trains move, people wait for them to pass.
+    void stepTrains();
+    // How many metres a side the town on this tile takes up, 0 without one.
+    int townSizeHere() const;
+    // Where a town of this size goes: beside its station, else on the most open ground.
+    CellPos townSquare(int sizeX, int sizeY, int margin) const;
     void makeNameUnique(Colonist& colonist, uint64_t seed) const;
     // Makes (again) the genes of a pawn that has looks, from its lineage.
     void giveGenes(Entity pawn);
@@ -1075,6 +1088,7 @@ private:
     std::unique_ptr<Procgen> procgen_;
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
+    std::unique_ptr<RailLayout> railway_;  // shaped into the map before anything reads it
     std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
@@ -1204,6 +1218,7 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::unique_ptr<TrainSystem> trains_;       // null without a railway
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back

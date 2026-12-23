@@ -1,6 +1,7 @@
 #include "ColonySim/World.h"
 
 #include "Planet.h"
+#include "WorldRoutes.h"
 
 #include "ColonySim/Hash.h"
 #include "ColonySim/Random.h"
@@ -149,6 +150,8 @@ Hilliness worldHillinessFromName(const std::string& name, Hilliness fallback) {
     return fallback;
 }
 
+}  // namespace
+
 int worldRoadStepCost(const WorldTile& t) {
     if (t.water || t.hilliness == Hilliness::Impassable) {
         return -1;
@@ -168,6 +171,8 @@ int worldRoadStepCost(const WorldTile& t) {
     }
     return cost;
 }
+
+namespace {
 
 const char* const kWorldSyllablesA[] = {"Ar", "Bel", "Cor", "Dun", "Eld", "Fal", "Gor", "Har", "Ith", "Jor", "Kel", "Lor", "Mar",
                                         "Nor", "Or", "Pel", "Quen", "Ros", "Sar", "Tor", "Ul", "Ver", "Wyn", "Yor", "Zan"};
@@ -684,6 +689,9 @@ World World::generate(const DefDatabase& defs, uint64_t seed, int width, int hei
     WorldBuilder builder(w, defs, *cfg);
     builder.planet = planet;
     builder.run();
+    if (planet) {
+        layWorldRoutes(w, defs, *cfg);
+    }
     return w;
 }
 
@@ -827,6 +835,7 @@ WorldSite World::siteFor(int index) const {
     s.temperature = t.temperature;
     s.rainfall = t.rainfall;
     s.elevation = t.elevation;
+    s.port = index == portTile();
     s.planet = generator_ != kNoiseGenerator;
     if (s.planet && t.river != RiverSize::None) {
         for (int dir = 0; dir < 8; ++dir) {
@@ -853,6 +862,9 @@ WorldSite World::siteFor(int index) const {
                 s.riverCross[d] = dir % 2 == 0 ? 0.27f + 0.46f * r : (kNeighbourDx[dir] > 0 ? 1.0f - corner : corner);
             }
         }
+    }
+    if (s.planet) {
+        worldRouteSides(*this, index, s);
     }
     s.mapSeed = splitMix64(seed_ ^ (static_cast<uint64_t>(index) + 1) * 0x9E3779B97F4A7C15ULL);
     return s;
@@ -884,6 +896,14 @@ uint64_t World::hash() const {
         h.add(r.tileA);
         h.add(r.tileB);
         h.add(static_cast<int>(r.kind));
+    }
+    for (const WorldRail& r : rails_) {
+        h.add(r.tileA);
+        h.add(r.tileB);
+    }
+    for (const WorldRailStop& r : railStops_) {
+        h.add(r.tile);
+        h.add(r.port);
     }
     return h.value();
 }

@@ -112,6 +112,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
     width_ = map.width();
     height_ = map.height();
     seed_ = outerHash(seed ^ 0x4F757465724C616EULL);
+    railExits_ = map.railExits();
     const int w = width_;
     const int h = height_;
     const size_t cells = static_cast<size_t>(w) * static_cast<size_t>(h);
@@ -551,7 +552,40 @@ OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     return p;
 }
 
+// The railway runs on past the edge on its own bank or in its own cutting, then fades into the land.
+void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
+    for (const MapRailExit& e : railExits_) {
+        const double dx = x - e.x;
+        const double dy = y - e.y;
+        const double ahead = dx * e.dirX + dy * e.dirY;
+        const double side = std::fabs(dy * e.dirX - dx * e.dirY);
+        if (ahead < -1.0 || ahead > 1100.0 || side > 60.0) {
+            continue;
+        }
+        const double out = std::max(0.0, side - 5.0);
+        const double keep = 1.0 - outerSmooth(700.0, 1100.0, ahead);
+        const float low = static_cast<float>(e.ground - out / 1.6);
+        const float high = static_cast<float>(e.ground + std::max(0.0, out - 2.5) / 1.6);
+        p.ground = outerLerp(p.ground, std::clamp(p.ground, low, high), keep);
+        const double near = keep * outerSmooth(11.0, 7.0, side);
+        p.trees = static_cast<float>(p.trees * (1.0 - near));
+        p.rock = static_cast<float>(p.rock * (1.0 - near));
+        p.gravel = std::max(p.gravel, static_cast<float>(keep * outerSmooth(6.5, 4.5, side)));
+        if (p.waterLevel < p.ground) {
+            p.waterLevel = kOuterNaN;
+        }
+    }
+}
+
 OuterLandPoint OuterLand::at(double x, double y) const {
+    OuterLandPoint p = landAt(x, y);
+    if (!railExits_.empty() && p.outside > 0.0f) {
+        railOn(x, y, p);
+    }
+    return p;
+}
+
+OuterLandPoint OuterLand::landAt(double x, double y) const {
     OuterLandPoint p;
     if (width_ <= 0) {
         p.waterLevel = kOuterNaN;

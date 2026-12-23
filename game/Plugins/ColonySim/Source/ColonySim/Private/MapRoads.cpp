@@ -2,6 +2,7 @@
 
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Mineables.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
@@ -30,6 +31,10 @@ constexpr int kMapRoadRockBlocked = 4;   // rock cells that close a block
 constexpr int kMapRoadDeepCost = 12;     // per deep-water cell: a bridge is long work
 constexpr int kMapRoadShallowCost = 8;
 constexpr int kMapRoadWetCost = 1;       // marsh and mud
+constexpr int kMapRoadCutCost = 45;      // per rock cell in a block a planet's road is cut through
+constexpr int kMapRoadFineCut = 160;     // per metre of rock cut
+constexpr int kMapRoadRailCost = 14;     // per cell of railway in a block: over it square on, never along it
+constexpr int kMapRoadFineRail = 90;
 constexpr int kMapRoadBankCost = 25;     // a dry block within kMapRoadBankBlocks of water
 constexpr int kMapRoadBankBlocks = 2;
 constexpr int kMapRoadCorridor = 10;     // metres either side of the coarse route the fine one may go
@@ -72,7 +77,7 @@ const char* mapRoadFloor(RoadKind kind) {
 
 class MapRoadGrid {
 public:
-    explicit MapRoadGrid(const Map& map) : map_(map), nx_(map.width() / kMapRoadNode), ny_(map.height() / kMapRoadNode) {
+    MapRoadGrid(const Map& map, bool cut) : map_(map), nx_(map.width() / kMapRoadNode), ny_(map.height() / kMapRoadNode), cut_(cut) {
         cost_.assign(static_cast<size_t>(nx_ * ny_), 0);
         wet_.assign(static_cast<size_t>(nx_ * ny_), 0);
         for (int by = 0; by < ny_; ++by) {
@@ -192,6 +197,7 @@ private:
     const Map& map_;
     int nx_;
     int ny_;
+    bool cut_;  // through rock too
     std::vector<int> cost_;  // 0: closed
     std::vector<uint8_t> wet_;  // 1 where the block has deep or shallow water
 
@@ -200,6 +206,7 @@ private:
         int deep = 0;
         int shallow = 0;
         int wet = 0;
+        int rail = 0;
         float lo = 1.0e9f;
         float hi = -1.0e9f;
         for (int y = by * kMapRoadNode; y < (by + 1) * kMapRoadNode; ++y) {
@@ -213,6 +220,7 @@ private:
                     case Terrain::Mud: ++wet; break;
                     default: break;
                 }
+                rail += map_.onRailway(c) ? 1 : 0;
                 if (map_.terrain(c) != Terrain::Water && map_.terrain(c) != Terrain::ShallowWater) {
                     lo = std::min(lo, map_.groundHeight(c));
                     hi = std::max(hi, map_.groundHeight(c));
@@ -220,22 +228,25 @@ private:
             }
         }
         wet_[static_cast<size_t>(by * nx_ + bx)] = deep + shallow > 0 ? 1 : 0;
-        if (rock >= kMapRoadRockBlocked) {
+        if (rock >= kMapRoadRockBlocked && !cut_) {
             return 0;
         }
         const int rise = hi > lo ? static_cast<int>((hi - lo) * 10.0f) : 0;
-        return kMapRoadBase + rise * kMapRoadRiseCost + rock * kMapRoadRockCost + deep * kMapRoadDeepCost +
+        return kMapRoadBase + rise * kMapRoadRiseCost + rock * (cut_ ? kMapRoadCutCost : kMapRoadRockCost) + rail * kMapRoadRailCost + deep * kMapRoadDeepCost +
                shallow * kMapRoadShallowCost + wet * kMapRoadWetCost;
     }
 };
 
 // Where a road from direction `dir` (World::kNeighbourDx/Dy) comes onto the map: the middle stretch of that side,
 // or near the corner for a diagonal. Map y grows to the south, like the world's rows.
-MapRoadPoint mapRoadEntry(const Map& map, int dir, Rng& rng) {
+MapRoadPoint mapRoadEntry(const Map& map, int dir, float cross, Rng& rng) {
     const float w = static_cast<float>(map.width());
     const float h = static_cast<float>(map.height());
     const int dx = World::kNeighbourDx[dir];
     const int dy = World::kNeighbourDy[dir];
+    if (cross > 0.0f) {  // where the neighbour has it: on the north or south side for a diagonal
+        return dy != 0 ? MapRoadPoint{w * cross, dy > 0 ? h - 0.5f : 0.5f} : MapRoadPoint{dx > 0 ? w - 0.5f : 0.5f, h * cross};
+    }
     if (dx != 0 && dy != 0) {
         const float along = rng.range(0.08f, 0.2f);
         const bool onSide = rng.below(2) == 0;  // on the east/west side, else on the north/south side
@@ -320,7 +331,7 @@ void mapRoadPaint(const Map& map, const std::vector<MapRoadPoint>& line, RoadKin
 // water costs more (so the road keeps off a bank it runs beside), cells already on a road cost little. Returns the
 // cells' middles from the first coarse point to the last, thinned to every kMapRoadThin-th cell; empty if no route.
 std::vector<MapRoadPoint> mapRoadRefine(const Map& map, const std::vector<MapRoadPoint>& coarse, RoadKind kind,
-                                        const std::vector<uint8_t>& roads) {
+                                        const std::vector<uint8_t>& roads, bool cut) {
     const int w = map.width();
     const int h = map.height();
     std::vector<uint8_t> corridor(static_cast<size_t>(w * h), 0);
@@ -357,7 +368,7 @@ std::vector<MapRoadPoint> mapRoadRefine(const Map& map, const std::vector<MapRoa
         const CellPos c{x, y, 0};
         const Terrain t = map.terrain(c);
         if (t == Terrain::Rock) {
-            return 0;
+            return cut ? kMapRoadFineCut : 0;
         }
         if (roads[static_cast<size_t>(y * w + x)] != 0) {
             return kMapRoadOnRoad;
@@ -368,7 +379,7 @@ std::vector<MapRoadPoint> mapRoadRefine(const Map& map, const std::vector<MapRoa
         if (t == Terrain::ShallowWater) {
             return kMapRoadFineShallow;
         }
-        int cost = kMapRoadBase;
+        int cost = kMapRoadBase + (map.onRailway(c) ? kMapRoadFineRail : 0);
         if (t == Terrain::Marsh || t == Terrain::Mud) {
             cost += kMapRoadFineWet;
         }
@@ -487,7 +498,7 @@ std::vector<MapRoadPoint> mapRoadRefine(const Map& map, const std::vector<MapRoa
 }  // namespace
 
 MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& floors, const std::array<RoadKind, 8>& roadEdges,
-                            uint64_t seed) {
+                            uint64_t seed, const MapRoadWays& ways) {
     MapRoadCounts counts;
     const DefDatabase& defs = things.defs();
     const DefId bridgeDef = defs.idOf("Things", "AncientBridge");
@@ -495,11 +506,15 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
         return counts;
     }
     Rng rng(seed ^ 0x726F616473ULL);
-    MapRoadGrid grid(map);
+    MapRoadGrid grid(map, ways.rock != nullptr);
     // Where the roads meet: near the middle (the middle itself is where the colony lands).
     const float w = static_cast<float>(map.width());
     const float h = static_cast<float>(map.height());
-    const MapRoadPoint meet{w * rng.range(0.4f, 0.6f), h * rng.range(0.4f, 0.6f)};
+    MapRoadPoint meet{w * rng.range(0.4f, 0.6f), h * rng.range(0.4f, 0.6f)};
+    if (ways.town.x >= 0) {
+        meet = MapRoadPoint{static_cast<float>(ways.town.x) + 0.5f * static_cast<float>(ways.townSize),
+                            static_cast<float>(ways.town.y) + 0.5f * static_cast<float>(ways.townSize)};
+    }
     const int meetNode = grid.nearestOpen(mapRoadNodeAt(grid, meet));
     std::vector<uint8_t> marks(static_cast<size_t>(map.width() * map.height()), 0);
     std::vector<uint8_t> centre(static_cast<size_t>(map.width() * map.height()), 0);
@@ -514,7 +529,7 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
                      [&](int a, int b) { return roadEdges[static_cast<size_t>(a)] > roadEdges[static_cast<size_t>(b)]; });
     for (const int dir : dirs) {
         const RoadKind kind = roadEdges[static_cast<size_t>(dir)];
-        MapRoadPoint entry = mapRoadEntry(map, dir, rng);
+        MapRoadPoint entry = mapRoadEntry(map, dir, ways.rock != nullptr ? ways.cross[static_cast<size_t>(dir)] : 0.0f, rng);
         int from = mapRoadNodeAt(grid, entry);
         std::vector<int> nodes;
         if (meetNode >= 0 && grid.open(from)) {
@@ -560,7 +575,7 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
             grid.markRoad(node);
         }
         // The fine route, metre by metre, in a corridor round the coarse one: it keeps off banks and crosses water square on.
-        std::vector<MapRoadPoint> line = mapRoadRefine(map, coarse, kind, marks);
+        std::vector<MapRoadPoint> line = mapRoadRefine(map, coarse, kind, marks, ways.rock != nullptr);
         if (line.size() < 2) {
             line = std::move(coarse);
         }
@@ -568,6 +583,26 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
         ++counts.roads;
     }
 
+    if (ways.rock != nullptr) {
+        // Rock on the road and a metre either side is cut away, open to the sky.
+        for (int i = 0; i < map.width() * map.height(); ++i) {
+            const CellPos c = map.cellAt(i);
+            if (map.terrain(c) != Terrain::Rock) {
+                continue;
+            }
+            bool on = false;
+            for (int y = std::max(0, c.y - 1); y <= std::min(map.height() - 1, c.y + 1); ++y) {
+                for (int x = std::max(0, c.x - 1); x <= std::min(map.width() - 1, c.x + 1); ++x) {
+                    on = on || marks[static_cast<size_t>(y * map.width() + x)] != 0;
+                }
+            }
+            if (on) {
+                ways.rock->hit(c, std::numeric_limits<int>::max());
+                map.setTerrain(c, Terrain::RoughStone);
+                map.setThickRoof(c, false);
+            }
+        }
+    }
     DefId floorDefs[4];
     for (int k = 1; k < 4; ++k) {
         floorDefs[k] = defs.idOf("Terrain", mapRoadFloor(static_cast<RoadKind>(k)));

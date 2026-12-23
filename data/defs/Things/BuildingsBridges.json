@@ -26,5 +26,14 @@
     "building": { "bridge": "Ancient" }, "mapFeature": true,
     "ours": ["stats.maxHitPoints", "the whole def: RimWorld lays wooden bridge floors where a road crosses water"],
     "note": "Laid by map generation where a road crosses water (docs/design/roads-bridges.md). Not built by anyone; can be blown up, shot to pieces and repaired."
+  },
+  {
+    "defName": "RailBridge", "parent": "BuildingBase", "label": "railway bridge",
+    "visual": {"parts": [{"shape": "box", "size": [0, 0, 0.5], "at": [0, 0, -0.5], "color": [0.42, 0.42, 0.43]}]},
+    "passability": "Standable", "fillPercent": 0,
+    "stats": { "maxHitPoints": 1500, "flammability": 0 },
+    "building": { "bridge": "Ancient" }, "mapFeature": true,
+    "ours": ["everything"],
+    "note": "Laid by map generation where the railway crosses water, as high as the line lies (docs/design/railway.md). Not built by anyone; can be blown up and repaired. While a cell of it is gone no train comes."
   }
 ]

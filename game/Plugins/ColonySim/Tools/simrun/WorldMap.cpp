@@ -2,6 +2,7 @@
 
 #include "ColonySim/World.h"
 #include "ColonySim/WorldPicture.h"
+#include "ColonySim/WorldRailMap.h"
 
 #include <stb_image_write.h>
 
@@ -58,6 +59,12 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
                 world.settlements().size(), world.roads().size(), static_cast<unsigned long long>(world.hash()));
     for (size_t b = 0; b < perBiome.size(); ++b) {
         std::printf("  %-20s %d\n", world.biomeNames()[b].c_str(), perBiome[b]);
+    }
+    std::printf("railway: %zu stretches, %zu lines\n", world.rails().size(), world.railLines().size());
+    for (const colony::WorldRailStop& s : world.railStops()) {
+        const int32_t n = world.tile(s.tile).settlement;
+        std::printf("  stop %s tile %d (%d,%d)%s%s\n", n >= 0 ? world.settlements()[static_cast<size_t>(n)].name.c_str() : "?", s.tile, world.tileX(s.tile),
+                    world.tileY(s.tile), s.city ? "  the city" : "", s.port ? "  port" : "");
     }
     if (start >= 0) {
         const colony::WorldSite site = world.siteFor(start);
@@ -125,9 +132,33 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
                 blend(centreX(r.tileA) * (1.0f - k) + centreX(r.tileB) * k, centreY(r.tileA) * (1.0f - k) + centreY(r.tileB) * k, per * 0.03f, c);
             }
         }
+        // The railway: a dark line with light sleepers' gaps, as maps draw them.
+        const std::vector<std::vector<colony::WorldRailPoint>> rails = colony::worldRailCurves(world);
+        for (int pass = 0; pass < 2; ++pass) {
+            for (const std::vector<colony::WorldRailPoint>& line : rails) {
+                const int n = static_cast<int>(line.size()) * 12;
+                for (int s = 0; s <= n; ++s) {
+                    const float k = static_cast<float>(s) / static_cast<float>(n) * static_cast<float>(line.size() - 1);
+                    const size_t i = std::min(static_cast<size_t>(k), line.size() - 2);
+                    const float u = k - static_cast<float>(i);
+                    if (pass == 1 && (i & 1U) != 0) {
+                        continue;
+                    }
+                    blend((line[i].x + (line[i + 1].x - line[i].x) * u) * per, (line[i].y + (line[i + 1].y - line[i].y) * u) * per,
+                          per * (pass == 0 ? 0.055f : 0.022f), pass == 0 ? WorldRgb{16, 16, 20} : WorldRgb{236, 232, 220});
+                }
+            }
+        }
         for (const colony::WorldSettlement& s : world.settlements()) {
             blend(centreX(s.tile), centreY(s.tile), per * 0.20f, {20, 8, 8});
             blend(centreX(s.tile), centreY(s.tile), per * 0.15f, {214, 52, 44});
+        }
+        for (const colony::WorldRailStop& s : world.railStops()) {
+            const float x = centreX(s.tile);
+            const float y = centreY(s.tile);
+            blend(x, y, per * (s.city ? 0.30f : 0.22f), {16, 16, 20});
+            blend(x, y, per * (s.city ? 0.24f : 0.16f), s.port ? WorldRgb{70, 150, 226} : s.city ? WorldRgb{240, 206, 120} : WorldRgb{240, 236, 226});
+            blend(x, y, per * 0.07f, {214, 52, 44});
         }
         if (start >= 0) {
             blend(centreX(start), centreY(start), per * 0.28f, {20, 16, 4});

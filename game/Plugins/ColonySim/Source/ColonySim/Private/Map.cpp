@@ -355,6 +355,16 @@ void Map::noteWalkable(CellPos c) {
     }
 }
 
+void Map::setDeckHeight(CellPos c, float metres) {
+    if (!onGround(c)) {
+        return;
+    }
+    if (deckWant_.empty()) {
+        deckWant_.assign(groundHeight_.size(), std::numeric_limits<float>::lowest());
+    }
+    deckWant_[static_cast<size_t>(index(c))] = metres;
+}
+
 void Map::setDeck(CellPos c) {
     if (!onGround(c)) {
         return;
@@ -373,7 +383,7 @@ void Map::setDeck(CellPos c) {
         top = std::max(top, surface);
     }
     const bool had = !std::isnan(deck_[i]);
-    deck_[i] = top + kDeckLiftM;
+    deck_[i] = deckWant_.empty() ? top + kDeckLiftM : std::max(top + kDeckLiftM, deckWant_[i]);
     noteTerrain(c);
     if (!had) {
         ++deckCount_;

@@ -1,0 +1,26 @@
+[
+  {
+    "defName": "RailRules",
+    "source": "sneed 2026-12-23 (Thalassa has a train station and a railway to the towns, one of them with a port). RimWorld has no railways, so every number is ours; docs/design/railway.md.",
+    "curveM": 120,
+    "grade": 0.02,
+    "bedHalfM": 4.8,
+    "clearHalfM": 8,
+    "bridgeLiftM": 1.3,
+    "platformM": 5,
+    "platformUpM": 0.38,
+    "fieldM": 30,
+    "mapSize": 512,
+    "speed": 22,
+    "accel": 0.55,
+    "tileM": 1000,
+    "carM": 24,
+    "cars": 5,
+    "carTonnes": 40,
+    "headwayHours": 3,
+    "dwellMinutes": 15,
+    "ours": [
+      "everything"
+    ]
+  }
+]

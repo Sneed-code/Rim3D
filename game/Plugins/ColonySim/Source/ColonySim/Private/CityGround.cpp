@@ -97,6 +97,51 @@ void cityGroundRaise(const std::vector<district::Slope>& slopes, double ox, doub
     }
 }
 
+// The railway through the station (CityVenueStation.cpp): straight along the boulevard at street level, on past the map at both ends.
+// Trains leave to the one side; the other goes on to the sheds.
+void cityGroundRail(const district::Input& in, double ox, double oy, const DefDatabase& defs, Map& map, RailLayout& out) {
+    const auto at = std::find_if(in.venues.begin(), in.venues.end(), [](const district::Venue& v) { return v.type == "Station"; });
+    if (at == in.venues.end()) {
+        return;
+    }
+    const double x = at->x + ox;
+    const double y = at->y + oy;
+    const double dx = std::cos(at->yaw / kCityGroundDeg);
+    const double dy = std::sin(at->yaw / kCityGroundDeg);
+    const auto inside = [&](double t) {
+        const double px = x + dx * t;
+        const double py = y + dy * t;
+        return px >= 0.0 && py >= 0.0 && px <= map.width() && py <= map.height();
+    };
+    if (!inside(0.0)) {
+        return;
+    }
+    int back = 0;
+    int ahead = 0;
+    while (inside(-(back + 1) * static_cast<double>(kRailStepM))) {
+        ++back;
+    }
+    while (inside((ahead + 1) * static_cast<double>(kRailStepM))) {
+        ++ahead;
+    }
+    RailRoute line;
+    line.to = 2;
+    for (int i = -back; i <= ahead; ++i) {
+        line.x.push_back(static_cast<float>(x + dx * i * static_cast<double>(kRailStepM)));
+        line.y.push_back(static_cast<float>(y + dy * i * static_cast<double>(kRailStepM)));
+        line.z.push_back(map.groundHeight(0, 0) + 0.2f);
+        line.deck.push_back(0);
+    }
+    line.ownTo = static_cast<int>(line.x.size());
+    line.stopAt = static_cast<float>(back) * kRailStepM;
+    out.station = true;
+    out.city = true;
+    out.routes.push_back(std::move(line));
+    RailRules rules = RailRules::read(defs);
+    rules.platformM = 9.4f;  // up to the arcades
+    shapeRailway(map, out, rules);
+}
+
 }  // namespace
 
 CityRules CityRules::read(const DefDatabase& defs) {
@@ -180,6 +225,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
     }
     cityGroundRaise(city.slopes, ox, oy, map);
+    cityGroundRail(in, ox, oy, defs, map, out.rail);
     std::vector<SolidPlate> plates = district::placedSolids(city, book, how.focus, std::hypot(w, h) * 0.5);
     for (SolidPlate& p : plates) {
         for (std::size_t k = 0; k < p.corners; ++k) {

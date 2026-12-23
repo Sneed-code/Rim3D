@@ -38,6 +38,7 @@ struct WorldTile {
     uint8_t riverFlowsTo = kNoDirection;
     RoadKind road = RoadKind::None;       // best road on any edge of this tile
     bool water = false;            // ocean or lake (sea ice is water with a biome)
+    bool rail = false;             // the railway runs through it
     int32_t settlement = kNoSettlement;  // index into World::settlements()
 };
 
@@ -51,6 +52,18 @@ struct WorldRoad {  // one road edge between two neighbouring tiles
     int tileA = 0;
     int tileB = 0;
     RoadKind kind = RoadKind::Dirt;
+};
+
+struct WorldRail {  // one stretch of railway between two neighbouring tiles
+    int tileA = 0;
+    int tileB = 0;
+};
+
+// Where the trains stop (docs/design/railway.md). The first is the big city, where every line starts.
+struct WorldRailStop {
+    int tile = 0;
+    bool city = false;
+    bool port = false;  // the port town: its goods come and go by sea and rail
 };
 
 // What a map made for a tile needs to know about where it is (the S8 map generator reads this).
@@ -75,6 +88,15 @@ struct WorldSite {
     std::array<RiverSize, 8> riverEdges{};
     std::array<float, 8> riverCross{};
     uint8_t riverFlowsTo = kNoDirection;
+    // Where along its side each road crosses (as riverCross); the neighbour's map has it at the same place. 0: no matter.
+    std::array<float, 8> roadCross{};
+    // The railway over each side, and where it crosses. railWays are the ways trains go through, as pairs of sides
+    // (0..7): from the side towards the city to the side away from it; -1: the line starts or ends on this tile.
+    std::array<bool, 8> railEdges{};
+    std::array<float, 8> railCross{};
+    std::vector<std::array<int8_t, 2>> railWays;
+    bool railStop = false;
+    bool port = false;     // the port town
     bool planet = false;   // made by the planet generator: the map has the world's rivers and no others
     uint64_t mapSeed = 0;  // seeds the tile's 1 km map: same world and tile give the same map
 };
@@ -124,6 +146,14 @@ public:
     const std::vector<std::string>& biomeNames() const { return biomes_; }
     const std::vector<WorldSettlement>& settlements() const { return settlements_; }
     const std::vector<WorldRoad>& roads() const { return roads_; }
+    // The railway (docs/design/railway.md): empty on worlds without a city, and on the older noise worlds.
+    const std::vector<WorldRail>& rails() const { return rails_; }
+    const std::vector<WorldRailStop>& railStops() const { return railStops_; }
+    // Every line trains run on, as the tiles from the city to its last town.
+    const std::vector<std::vector<int>>& railLines() const { return railLines_; }
+    int portTile() const;  // -1: no port town
+    // The side (0..7) of tile `a` that `b` lies over; -1 when they aren't neighbours.
+    int directionTo(int a, int b) const;
     int landTileCount() const;
 
     // The start tile: -1 until chosen. A tile may start a colony when it is land, not impassable
@@ -152,10 +182,14 @@ private:
     std::vector<std::string> biomes_;
     std::vector<WorldSettlement> settlements_;
     std::vector<WorldRoad> roads_;
+    std::vector<WorldRail> rails_;
+    std::vector<WorldRailStop> railStops_;
+    std::vector<std::vector<int>> railLines_;
     int startTile_ = -1;
     int maxStartHilliness_ = 2;
 
     friend struct WorldBuilder;
+    friend struct WorldRouter;
 };
 
 }  // namespace colony
