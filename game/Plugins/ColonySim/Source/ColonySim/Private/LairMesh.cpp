@@ -423,9 +423,28 @@ std::vector<LairPiece> lairMouthRocks(const Map& map) {
                 const float fx = cx + 0.25f * static_cast<float>(s[0]);
                 const float fy = cy + 0.25f * static_cast<float>(s[1]);
                 int layer = 1;
-                for (float z = map.groundHeight(x + s[0], y + s[1]); z < top - 0.5f; z += 0.85f) {
+                // Up from the lower of the ground's two corners along this side.
+                const int ex = x + (s[0] > 0 ? 1 : 0);
+                const int ey = y + (s[1] > 0 ? 1 : 0);
+                const float low = std::min(map.groundHeight(ex, ey), map.groundHeight(ex + (s[0] == 0 ? 1 : 0), ey + (s[1] == 0 ? 1 : 0)));
+                for (float z = low; z < top - 0.4f; z += 0.85f) {
                     add(fx, fy, z, key, layer++);
                 }
+            }
+            // Where it falls away steeply, from the low corner to the high one, or it would show as a bare slab.
+            CellPos lowAt{x, y, 0};
+            CellPos highAt{x, y, 0};
+            for (int k = 1; k < 4; ++k) {
+                const CellPos c{x + k % 2, y + k / 2, 0};
+                lowAt = lairLidAt(map, c.x, c.y) < lairLidAt(map, lowAt.x, lowAt.y) ? c : lowAt;
+                highAt = lairLidAt(map, c.x, c.y) > lairLidAt(map, highAt.x, highAt.y) ? c : highAt;
+            }
+            const float foot = lairLidAt(map, lowAt.x, lowAt.y);
+            const float fall = lairLidAt(map, highAt.x, highAt.y) - foot;
+            int step = 20;
+            for (float up = 0.2f; fall > 1.2f && up < fall; up += 0.8f) {
+                const float t = up / fall;
+                add(static_cast<float>(lowAt.x) + t * static_cast<float>(highAt.x - lowAt.x), static_cast<float>(lowAt.y) + t * static_cast<float>(highAt.y - lowAt.y), foot + up, key, step++);
             }
             add(cx - 0.25f + 0.5f * lairMeshHash(x, y, 75), cy - 0.25f + 0.5f * lairMeshHash(x, y, 76), top, key, 0);
         }

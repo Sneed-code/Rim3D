@@ -692,6 +692,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     movement_->setBigBodies([this](std::vector<MovementSystem::BodyPost>& posts) {
         const Entity queen = lair_ != nullptr ? lair_->queen() : kNoEntity;
         const entt::registry& reg = things_->registry();
+        // Her guards while they stand: the big ones are not walked through either.
+        if (lair_ != nullptr) {
+            for (const Entity e : lair_->state().brood) {
+                const Mover* mover = things_->spawned(e) ? reg.try_get<Mover>(e) : nullptr;
+                const Health* health = mover != nullptr ? reg.try_get<Health>(e) : nullptr;
+                const float reach = mover != nullptr ? lair_->reachOf(reg.get<Thing>(e).def) : 0.0f;
+                if (reach > 1.0f && mover->path.empty() && health != nullptr && !health->dead && health->movingFactor > 0.0f) {
+                    const Position& at = reg.get<Position>(e);
+                    posts.push_back({e, at.x, at.y, 0.4f * reach, at.level});
+                }
+            }
+        }
         if (queen == kNoEntity || !things_->spawned(queen)) {
             return;
         }

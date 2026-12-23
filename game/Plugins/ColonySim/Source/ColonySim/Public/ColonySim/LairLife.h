@@ -63,6 +63,8 @@ public:
     // One of the lair's own, the queen included: MonsterSystem leaves them alone.
     bool owns(Entity insect) const;
     Entity queen() const { return state_.queen; }
+    // How far an insect of this kind reaches from its middle, metres: its legs, not only its body.
+    float reachOf(DefId kind) const;
 
     // Makes its insects now (a dev tool and test hook; else when somebody comes within `wakeM` of the hole).
     void fill();

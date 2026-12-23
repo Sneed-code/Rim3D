@@ -144,11 +144,21 @@ std::vector<LairSystem::Person> LairSystem::people() const {
 }
 
 // One insect of a kind in a chamber, on a free cell of it.
+float LairSystem::reachOf(DefId kind) const {
+    if (kind == queenDef_) {
+        return rules_.queenBodyM;
+    }
+    const double size = defs_.get(kind).number("race.baseBodySize", 1.0);
+    return size < 0.5 ? 0.6f : size < 1.3 ? 1.5f : 2.1f;
+}
+
 Entity LairSystem::hatch(DefId kind, const LairRoom& room) {
-    const auto clearOfBodies = [this](CellPos c) {
+    const float mine = kind == queenDef_ ? 2.0f : reachOf(kind);
+    const auto clearOfBodies = [this, mine](CellPos c) {
         for (const auto [e, mover, pos] : things_.registry().view<const Mover, const Position>().each()) {
             (void)mover;
-            const float space = e == state_.queen ? rules_.queenBodyM : 2.0f;
+            const Thing* thing = things_.registry().try_get<Thing>(e);
+            const float space = e == state_.queen ? rules_.queenBodyM : mine + (thing != nullptr && things_.registry().all_of<Animal>(e) ? reachOf(thing->def) : 0.6f);
             if (pos.level == c.level && std::hypot(pos.x - static_cast<float>(c.x) - 0.5f, pos.y - static_cast<float>(c.y) - 0.5f) < space) {
                 return false;
             }
@@ -164,8 +174,9 @@ Entity LairSystem::hatch(DefId kind, const LairRoom& room) {
                         static_cast<int>(std::floor(room.y + room.uy * along + room.ux * across)), Map::kDeepLevel};
         // Clear all round: they are big, and nobody hatches inside a neighbour.
         bool free = map_.inBounds(c);
-        for (int dy = -1; dy <= 1 && free; ++dy) {
-            for (int dx = -1; dx <= 1 && free; ++dx) {
+        const int round = std::max(1, static_cast<int>(mine));
+        for (int dy = -round; dy <= round && free; ++dy) {
+            for (int dx = -round; dx <= round && free; ++dx) {
                 const CellPos n{c.x + dx, c.y + dy, c.level};
                 free = map_.inBounds(n) && map_.walkable(n);
             }
