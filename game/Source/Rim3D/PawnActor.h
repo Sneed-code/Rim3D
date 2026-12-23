@@ -243,7 +243,11 @@ public:
 	 *  out of the pose it lies in back into the crawl over PawnPuntRecoverSeconds (the sim lies it still meanwhile). */
 	void PuntDowned(const FVector& Centre, float RadiusCm, float SpeedCmPerSecond);
 	/** In a punt's ragdoll (the pawn subsystem leaves it limp although the sim says it crawls). */
-	bool IsPunted() const { return bPunt; }
+	bool IsPunted() const { return bPunt || bTossed; }
+	/** In a beast's jaws, flung through the air or lying where it landed (thrown-bodies.md): limp but alive, led by the sim. */
+	bool IsTossed() const { return bTossed; }
+	int32 GetTosses() const { return Tosses; }
+	int32 GetTossRecoveries() const { return TossRecoveries; }
 	/** A punted body the sim now has dead or out cold: stays limp as any other. */
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
@@ -653,6 +657,25 @@ private:
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
+	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
+	void EaseOutOfRagdoll(float Seconds);
+	float RecoverSeconds = 1.3f;
+	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
+	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
+	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now);
+	void SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
+	void StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld);
+	bool bTossed = false;
+	bool bTossedInJaws = false;
+	float TossSeconds = 0.0f;
+	float TossSide = 1.0f;           // which way across the jaws its head hangs
+	float TossSpin = 0.0f;           // radians a second it still has to be given
+	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
+	bool bGetUpFromFront = false;    // the get-up drawn after a throw: from its front, or its back
+	bool bGetUpPicked = false;
+	int32 Tosses = 0;
+	int32 TossRecoveries = 0;
 	bool bRagdollCarried = false;
 	bool bRagdollGlued = false;
 	float RagdollSeconds = 0.0f;

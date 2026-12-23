@@ -23,6 +23,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
 
 #include <algorithm>
@@ -206,6 +207,9 @@ bool JobSystem::needsRescue(Entity pawn) const {
     }
     if (reg.all_of<HandCarried>(pawn)) {
         return false;  // the player's colonist has it on its back (pawn-carry.md)
+    }
+    if (reg.any_of<Held, Thrown>(pawn)) {
+        return false;  // in a beast's jaws or still in the air (thrown-bodies.md)
     }
     return health.downed && !health.dead && (faction == nullptr || faction->id == kPlayerFaction || reg.all_of<Prisoner>(pawn)) &&
            bedUnder(pawn) == kNoEntity && rescuerOf(reg, pawn) == kNoEntity;  // a fighter fetching it to cover (F10)

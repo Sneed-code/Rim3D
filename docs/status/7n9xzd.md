@@ -72,3 +72,17 @@ and 23 had five to eight, so the events themselves work.
 `spring`, `landPounce`), and have seven attack clips, two or more for each weapon; the T-rex has a third. Nothing new in the save
 file. Look at in Unreal: the leap's clip against the ground it covers (`PounceClipRate`), the landing beside the fallen person, the
 mauling bite reaching them.
+
+**The T-rex's grab and thrown bodies** (2026-12-23): it takes a pawn in its jaws, lifts, shakes and flings them; people struck by
+vehicles, mounts and charging beasts, and riders thrown off, fly by the same rule; the striker loses speed by weight. How:
+[thrown-bodies.md](../design/thrown-bodies.md). New save section `thrown` version 1, new events `BodyThrown` and `BodyImpact` at the end
+of the list, new def `Rules/ThrowRules`, `grab` on the TRex. The `riding` smoke covers the files. The clip is in the T-rex's
+prepared model, so the art step `animal-wild-prep` must run again.
+
+Only Unreal can prove, most likely to go wrong first:
+
+- the hips following the sim's path while the limbs are physics (jitter, stretching, the body turning over in the jaws)
+- the held pawn between the teeth and not inside the head; the held gun
+- the change from ragdoll to the get-up clip, on grass and on a slope
+- dust, thuds and camera shake: strength
+- a crowd run down at once: frame cost of many live ragdolls

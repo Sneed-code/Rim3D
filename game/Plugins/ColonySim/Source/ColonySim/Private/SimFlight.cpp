@@ -10,7 +10,9 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/TakeCover.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -87,10 +89,37 @@ bool Sim::magFieldUp(Entity pawn) const {
     return (time_.steps + offset) % (on + off) < on;
 }
 
-void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float speed) {
+void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
     putRiderDown(pawn, x, y);
     entt::registry& reg = things_->registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    const Rider* riding = reg.try_get<Rider>(pawn);
+    const uint32_t craft = riding != nullptr ? riding->craft : 0;
+    reg.remove<Rider>(pawn);  // off the wheel already: RidingSystem would only notice next step
+    // Whoever sat behind goes too, off the other side.
+    if (craft != 0) {
+        std::vector<Entity> behind;
+        for (const auto [other, seat] : reg.view<const Rider>().each()) {
+            if (seat.craft == craft) {
+                behind.push_back(other);
+            }
+        }
+        std::sort(behind.begin(), behind.end());
+        for (const Entity other : behind) {
+            if (reg.all_of<Rider>(other)) {
+                throwRiderDown(other, 2.0f * fromX - x, 2.0f * fromY - y, fromX, fromY, vx, vy);
+            }
+        }
+    }
+    // Over the bars or out of the saddle at the speed it had, and a little to the side it came off (thrown-bodies.md).
+    const ThrowRules& rules = thrown_->rules();
+    const float sx = x - fromX;
+    const float sy = y - fromY;
+    const float d = std::max(0.01f, std::sqrt(sx * sx + sy * sy));
+    if (thrown_->fling(pawn, vx * rules.riderKeep + sx / d * rules.riderSide, vy * rules.riderKeep + sy / d * rules.riderSide, rules.riderUp, 1.0f,
+                       ThrowCause::Rider, kNoEntity)) {
         return;
     }
     HitFrom from;
@@ -98,14 +127,7 @@ void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY
     from.x = fromX;
     from.y = fromY;
     from.blow = true;
-    combat_->knockDown(pawn, from, 4.0f + speed);
-    if (speed > 4.0f) {
-        // Tumbling off at speed: a bruise or two (sneed: falls off). The damage type is plain blunt.
-        const DefId blunt = health_->damageTypeId("Blunt");
-        if (blunt.valid()) {
-            health_->applyDamage(pawn, blunt, (speed - 4.0f) * 1.5f, -1, rng_);
-        }
-    }
+    combat_->knockDown(pawn, from, 4.0f);
 }
 
 void Sim::applyFlightCommand(const Command& command, uint64_t id) {

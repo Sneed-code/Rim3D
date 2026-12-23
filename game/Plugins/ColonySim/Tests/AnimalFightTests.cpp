@@ -13,6 +13,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <doctest.h>
 
@@ -598,6 +599,7 @@ TEST_CASE("Animal fights: a T-rex bites from where its mouth is, a young one fro
     sim->submit(DraftCommand{pawn, true});  // it stands its ground instead of running for shelter
     const bool enraged = sim->animals().enrage(rex, AnimalTemper::Manhunter, pawn);  // once: the macro reads its text twice
     FIGHT_REQUIRE(enraged);
+    sim->things().registry().emplace<Grab>(rex).readyAt = 1000000;  // this is about its bite: the grab has its own tests
     float bitFrom = 0.0f;
     for (int i = 0; i < 1500 && !fightInjured(*sim, pawn); ++i) {
         bitFrom = fightDistance(*sim, rex, pawn);

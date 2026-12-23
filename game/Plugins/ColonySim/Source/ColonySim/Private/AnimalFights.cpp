@@ -10,6 +10,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -586,6 +587,12 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now + 1;  // in the air: FighterSystem::pounceStep has it
         return true;
     }
+    if (thrown_ != nullptr && thrown_->grabbing(e)) {
+        fightStop(mover);  // someone in its jaws, or about to be: ThrowSystem has it
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
+        return true;
+    }
     const Entity enemy = a.enemy;
     const bool valid = enemy != kNoEntity && reg.valid(enemy) && reg.all_of<Position, Posture>(enemy) && things_.spawned(enemy);
     const bool dead = valid && fightDead(reg, enemy);
@@ -627,6 +634,18 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     };
     if (lost) {
         finish(false);
+        return true;
+    }
+    // A beast with a `grab` plunges at someone a few metres off, picks them up and flings them (thrown-bodies.md).
+    if (thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
+        fightStop(mover);
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
+        return true;
+    }
+    if (reg.any_of<Held, Thrown>(enemy)) {
+        fightStop(mover);  // in another's jaws, or still in the air: it waits
+        a.nextThink = now + 2;
         return true;
     }
     const Position& pos = reg.get<Position>(e);

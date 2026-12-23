@@ -177,6 +177,7 @@ private:
 	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
 	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
 	float PounceRate = 1.0f;
+	bool bGrabbing = false;  // its AttackGrab clip is on, kept to the sim's steps
 	FString LastStrikeRole;
 	/** Seconds until it next sniffs about or calls. */
 	float LookIn = 0.0f;

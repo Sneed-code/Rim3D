@@ -99,6 +99,7 @@ How they attack, roar, sleep and die (2026-12-22). Any animal can have the same:
   sim's blow is the same. Raptor teeth: a coiled bite that tears, or a run-in with two snaps; claws: a high leap with both feet,
   or a quicker raking one; head: the tackle. T-rex teeth: its own bite, or a scoop from low down that tosses its head up. Someone
   on the ground gets `Maul_Downed`. `Charge` is the spring's clip, paced to the length of the leap.
+- **The grab** (T-rex): takes someone in its jaws, lifts, shakes and flings them: [thrown-bodies.md](thrown-bodies.md) "The grab".
 - **Clip roles** beside the usual ones: `LieDown` and `WakeUp` before and after `Sleep` or `Rest`, `Roar`, `Drink`, and `Sniff`
   and `Call` now and then while it stands about. A model without one simply skips it. Moving off cuts them short; one hit while
   it lies doesn't flinch standing, and one that dies lying stays lying.

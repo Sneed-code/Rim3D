@@ -651,6 +651,32 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(BurrowClip, ESimAnimalPose::Attack);
 		}
 	}
+	// Its grab (docs/design/thrown-bodies.md): the sim counts the steps, and the clip keeps to them to the frame, so the
+	// drawn jaws are where the sim holds the body.
+	if (!Now.dead && !Now.downed && Now.grabStep > 0)
+	{
+		if (UAnimSequence* GrabClip = ExtraClip(TEXT("AttackGrab")))
+		{
+			if (!bGrabbing)
+			{
+				bGrabbing = true;
+				StrikeAtClip = -1.0f;
+				PlayOneShot(GrabClip, ESimAnimalPose::Attack);
+				Single = Body->GetSingleNodeInstance();
+			}
+			if (Single)
+			{
+				const float Want = (static_cast<float>(Now.grabStep - 1) + Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+				Single->SetPlayRate(FMath::Clamp(1.0f + (Want - Single->GetCurrentTime()) * 6.0f, 0.0f, 4.0f));
+			}
+			return;
+		}
+	}
+	else if (bGrabbing)
+	{
+		bGrabbing = false;
+		bOneShot = false;  // over, or cut short: back to what it was doing
+	}
 	if (!Now.dead && !Now.downed && Before)
 	{
 		const bool bStrike = Model.Attack && Now.meleePhase == colony::MeleePhase::Windup && Before->meleePhase != colony::MeleePhase::Windup;

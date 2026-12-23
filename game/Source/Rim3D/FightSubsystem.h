@@ -418,6 +418,8 @@ private:
 	void UpdateCasings(float GameDelta);
 	void OnProjectileHit(const colony::Event& Event);
 	void SpawnImpact(const FFightTracer& Tracer);
+	/** A flung body strikes a wall, the ground or someone, or is bitten and shaken (docs/design/thrown-bodies.md): dust, thud, shake. */
+	void OnBodyImpact(const colony::Event& Event);
 	void SpawnMetalDust(const FVector& At, const FVector& Back, float Strength);
 	/** A gun's muzzle flash: the photographed fire tongue (UBlastFxSubsystem) sized for the gun, and a short flash of
 	 *  light in the flash's colour (sneed 2026-12-09: "muzzle flash with realistic lighting"). */

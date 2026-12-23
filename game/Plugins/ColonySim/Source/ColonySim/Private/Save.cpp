@@ -99,6 +99,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/Version.h"
 #include "ColonySim/Zones.h"
@@ -540,6 +541,11 @@ struct SaveEntity {
     std::optional<MountUp> mountUp;         // section "riding"
     std::optional<GotOff> gotOff;           // section "riding"
     std::optional<Saddled> saddled;         // section "riding"
+    std::optional<Thrown> thrown;           // section "thrown" (thrown-bodies.md)
+    std::optional<Held> held;               // section "thrown"
+    std::optional<Grab> grab;               // section "thrown"
+    std::optional<RunDown> runDown;         // section "thrown"
+    std::optional<Checked> checked;         // section "thrown"
     std::optional<Perch> perch;             // section "parkour"
     std::optional<Hang> hang;               // section "parkour" (version 2)
     std::optional<RunMemory> runMemory;     // section "parkour" (version 2)
@@ -5526,6 +5532,42 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
         }
     });
+    ar.section("thrown", 1, [&] {  // bodies in the air, in a beast's jaws, struck by a vehicle (docs/design/thrown-bodies.md)
+        saveParts(ar, "thrown", e, &SaveEntity::thrown, [&](Thrown& t) {
+            ar.value("vx", t.vx);
+            ar.value("vy", t.vy);
+            ar.value("vz", t.vz);
+            ar.value("z", t.z);
+            ar.value("cause", t.cause);
+            ar.value("by", t.by);
+            ar.value("last", t.last);
+            ar.value("steps", t.steps);
+            ar.value("still", t.still);
+            ar.value("bounces", t.bounces);
+            ar.require(std::isfinite(t.vx) && std::isfinite(t.vy) && std::isfinite(t.vz) && std::isfinite(t.z) &&
+                           static_cast<int>(t.cause) <= static_cast<int>(ThrowCause::Rider),
+                       "the save file has a bad thrown body");
+        });
+        saveParts(ar, "held", e, &SaveEntity::held, [&](Held& h) {
+            ar.value("by", h.by);
+            ar.value("z", h.z);
+            ar.require(std::isfinite(h.z), "the save file has a bad held body");
+        });
+        saveParts(ar, "grabs", e, &SaveEntity::grab, [&](Grab& g) {
+            ar.value("prey", g.prey);
+            ar.value("step", g.step);
+            ar.value("readyAt", g.readyAt);
+            ar.value("caught", g.caught);
+            ar.value("health", g.health);
+            ar.value("slide", g.slide);
+            ar.require(g.step >= 0 && g.step < 100000 && std::isfinite(g.health) && std::isfinite(g.slide), "the save file has a bad grab");
+        });
+        saveParts(ar, "runDowns", e, &SaveEntity::runDown, [&](RunDown& r) { ar.value("until", r.until); });
+        saveParts(ar, "checked", e, &SaveEntity::checked, [&](Checked& c) {
+            ar.value("keep", c.keep);
+            ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
+        });
+    });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
@@ -6483,6 +6525,21 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const GotOff* gotOff = reg.try_get<GotOff>(e)) {
         out.gotOff = *gotOff;
     }
+    if (const Thrown* thrown = reg.try_get<Thrown>(e)) {
+        out.thrown = *thrown;
+    }
+    if (const Held* held = reg.try_get<Held>(e)) {
+        out.held = *held;
+    }
+    if (const Grab* grab = reg.try_get<Grab>(e)) {
+        out.grab = *grab;
+    }
+    if (const RunDown* runDown = reg.try_get<RunDown>(e)) {
+        out.runDown = *runDown;
+    }
+    if (const Checked* checked = reg.try_get<Checked>(e)) {
+        out.checked = *checked;
+    }
     if (reg.all_of<Saddled>(e)) {
         out.saddled = Saddled{};
     }
@@ -7281,6 +7338,21 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.gotOff) {
         reg.emplace<GotOff>(entity, *e.gotOff);
+    }
+    if (e.thrown) {
+        reg.emplace<Thrown>(entity, *e.thrown);
+    }
+    if (e.held) {
+        reg.emplace<Held>(entity, *e.held);
+    }
+    if (e.grab) {
+        reg.emplace<Grab>(entity, *e.grab);
+    }
+    if (e.runDown) {
+        reg.emplace<RunDown>(entity, *e.runDown);
+    }
+    if (e.checked) {
+        reg.emplace<Checked>(entity, *e.checked);
     }
     if (e.saddled) {
         reg.emplace<Saddled>(entity);

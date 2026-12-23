@@ -37,6 +37,10 @@ sim's roll.
 
 Test: `Tests/Batch19Tests.cpp`.
 
+## Hitting people
+
+Speed and weight decide it, both ways: [thrown-bodies.md](thrown-bodies.md) "Whoever hits pays for it".
+
 ## Not done
 
 - Bumps and jumps (it follows the ground), skids, carrying cargo, fuel.

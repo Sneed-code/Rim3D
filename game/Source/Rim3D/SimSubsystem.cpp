@@ -1295,6 +1295,11 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	{
 		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
 	}
+	// In a beast's jaws or flung through the air (thrown-bodies.md): the middle of the body, that high over the ground.
+	if (Newest->thrownLift > 0.0f || (Older && Older->thrownLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->thrownLift, Newest->thrownLift, BlendAlpha) : Newest->thrownLift) * 100.0f;
+	}
 	return true;
 }
 

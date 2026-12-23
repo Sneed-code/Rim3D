@@ -172,8 +172,8 @@ public:
     void setDefense(const DefenseSystem* defense) { defense_ = defense; }
     // Puts a pawn down at (x, y), on the nearest clear spot (Sim::putRiderDown).
     void setPutDown(std::function<void(Entity, float, float)> putDown) { putDown_ = std::move(putDown); }
-    // Throws a pawn to the ground at (x, y), away from (fromX, fromY), at `speed` metres a second (Sim::throwRiderDown).
-    void setThrow(std::function<void(Entity, float, float, float, float, float)> fling) { throw_ = std::move(fling); }
+    // Throws a pawn off, put down at (x, y), away from (fromX, fromY), going (vx, vy) metres a second (Sim::throwRiderDown).
+    void setThrow(std::function<void(Entity, float, float, float, float, float, float)> fling) { throw_ = std::move(fling); }
     // Whether something else has hold of the pawn (a vault, a load on its shoulder): it can't get on.
     void setBusy(std::function<bool(Entity)> busy) { busy_ = std::move(busy); }
     // Slows for the weather and the dark, as on foot.
@@ -266,7 +266,7 @@ private:
     const GameTime& time_;
     const DefenseSystem* defense_ = nullptr;
     std::function<void(Entity, float, float)> putDown_;
-    std::function<void(Entity, float, float, float, float, float)> throw_;
+    std::function<void(Entity, float, float, float, float, float, float)> throw_;
     std::function<bool(Entity)> busy_;
     std::function<float(CellPos)> groundFactor_;
     RidingRules rules_;

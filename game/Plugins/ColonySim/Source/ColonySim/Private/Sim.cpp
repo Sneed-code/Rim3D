@@ -107,6 +107,7 @@
 #include "ColonySim/Monsters.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/RoofCollapse.h"
 #include "ColonySim/PitchedRoofs.h"
@@ -896,8 +897,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return static_cast<float>(splitMix64(seed ^ 0xF1E1DULL) >> 40) / static_cast<float>(1ULL << 24) < chance;
     });
     aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
-    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float speed) {
-        throwRiderDown(pawn, x, y, fromX, fromY, speed);
+    aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
+        throwRiderDown(pawn, x, y, fromX, fromY, vx, vy);
     });
     combat_->setAirTargets(
         [this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& airId) {
@@ -1107,8 +1108,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     pawnCarrier_->setBusyCheck([this](Entity body) {
         const entt::registry& reg = things_->registry();
-        if (reg.all_of<Kidnapped>(body)) {
-            return true;
+        if (reg.any_of<Kidnapped, Held, Thrown>(body)) {
+            return true;  // carried off, in a beast's jaws or in the air
         }
         for (const auto [pawn, fighter] : reg.view<const Fighter>().each()) {
             if (fighter.mode == FightMode::Rescue && fighter.rescuing == body) {
@@ -4158,6 +4159,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
+    { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
@@ -5523,6 +5525,22 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.meleeCharging = melee_->charging(entity);
             view.meleeStunned = melee_->soulsStunned(entity);
         }
+        if (const Thrown* t = reg.try_get<Thrown>(entity)) {
+            view.thrown = true;
+            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y));
+            view.thrownVx = t->vx;
+            view.thrownVy = t->vy;
+            view.thrownVz = t->vz;
+            view.thrownSteps = t->steps;
+        }
+        if (const Held* held = reg.try_get<Held>(entity)) {
+            view.heldBy = held->by;
+            view.thrownLift = held->z;
+        }
+        if (const Grab* grab = reg.try_get<Grab>(entity)) {
+            view.grabStep = grab->step;
+            view.grabPrey = grab->prey;
+        }
         if (view.pouncing && view.meleeTarget == kNoEntity && reg.all_of<Animal>(entity)) {
             view.meleeTarget = reg.get<Animal>(entity).enemy;  // what it springs at, so its leap is drawn to land there
         }
@@ -6571,6 +6589,7 @@ uint64_t Sim::stateHash() const {
         mentalBreaks_->hashThing(e, h);
         inspirations_->hashThing(e, h);
         riding_->hashThing(e, h);
+        thrown_->hashThing(e, h);
     }
     riding_->hashState(h);
     apparel_->hashState(h);

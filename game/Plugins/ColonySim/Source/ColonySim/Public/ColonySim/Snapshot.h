@@ -473,6 +473,18 @@ struct ThingView {
     Entity meleeTarget = kNoEntity;
     bool blocking = false;
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
+    // Thrown bodies (thrown-bodies.md). Flung: in the air or tumbling, going thrownV metres a step, for `thrownSteps` steps
+    // now. In a beast's jaws: whose. `thrownLift`: the middle of the body over the ground, metres, for both. A beast at its grab: steps
+    // into it (0 not), and whom it is after or has.
+    bool thrown = false;
+    float thrownLift = 0.0f;
+    float thrownVx = 0.0f;
+    float thrownVy = 0.0f;
+    float thrownVz = 0.0f;
+    int thrownSteps = 0;
+    Entity heldBy = kNoEntity;
+    int grabStep = 0;
+    Entity grabPrey = kNoEntity;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius

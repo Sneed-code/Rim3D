@@ -51,6 +51,7 @@
 #include "SimSubsystem.h"
 #include "StrandHair.h"
 
+#include "ColonySim/BodyMass.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
@@ -502,6 +503,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
+	else if (bGetUpPicked && Now.knockedDown)
+	{
+		bHoldFacing = true;  // getting up from the way it was flung (UpdateTossed turned the clip to lie as it does)
+	}
 	else if (Now.motionClip.valid() && !bRagdoll && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// A clip the sim moves the body along plays facing the way the sim has the body face, not the way it is
@@ -687,8 +692,16 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
+	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
+	{
+		UpdateTossed(Bridge, Now, Location, DeltaTime, static_cast<float>(FMath::Max(Speed, 0)));
+	}
 	if (bRagdoll)
 	{
+		if (bTossed)
+		{
+			return;  // UpdateTossed led it
+		}
 		// Downed and dead alike (sneed 2026-11-28: a blow at a corpse came down where its feet had been): the body lies
 		// over the sim's spot, so the chest drawn is the chest the sim strikes and measures reach to. A body a blast threw
 		// is left where it flew.
@@ -3775,6 +3788,16 @@ bool ASimPawnActor::UpdateMotionClip(const USimSubsystem& Bridge, const colony::
 	USimPawnAnimInstance* Anim = GetAnim();
 	const colony::Sim* Sim = Bridge.GetSim();
 	const colony::MotionClip* Clip = Sim && Anim && !bRagdoll && Now.motionClip.valid() ? Sim->combat().motion().clip(Now.motionClip) : nullptr;
+	if (Clip && bGetUpPicked && Now.knockedDown && Bridge.GetDefs())
+	{
+		// Up from the way it really came to lie after a throw (both get-ups are as long, and stand up on the spot).
+		const colony::MotionClip* Own = Sim->combat().motion().clip(Bridge.GetDefs()->idOf("MotionClips", bGetUpFromFront ? "Motion_GetUpFront" : "Motion_GetUpBack"));
+		Clip = Own ? Own : Clip;
+	}
+	else if (!Now.knockedDown)
+	{
+		bGetUpPicked = false;
+	}
 	UAnimSequence* Asset = nullptr;
 	if (Clip && !Clip->anim.empty())
 	{
@@ -6836,11 +6859,20 @@ void ASimPawnActor::UpdatePunt(float DeltaTime)
 	{
 		return;
 	}
+	bPunt = false;
+	EaseOutOfRagdoll(PawnPuntRecoverSeconds);
+}
+
+void ASimPawnActor::EaseOutOfRagdoll(float Seconds)
+{
+	if (!bRagdoll || !Body)
+	{
+		return;
+	}
 	// Landed: the pose it lies in, as the mesh holds it now, kept for the ease back.
 	FPoseSnapshot Lying;
 	Body->SnapshotPose(Lying);
 	const FTransform LyingWorld = Body->GetComponentTransform();
-	bPunt = false;
 	StopRagdoll();
 	const FTransform DrawnWorld = Body->GetComponentTransform();
 	if (USimPawnAnimInstance* Anim = GetAnim(); Anim && Lying.bIsValid && Lying.LocalTransforms.Num() > 0)
@@ -6851,6 +6883,7 @@ void ASimPawnActor::UpdatePunt(float DeltaTime)
 		Anim->Inputs.RecoverPose = MoveTemp(Lying.LocalTransforms);
 		Anim->Inputs.RecoverBlend = 1.0f;
 		RecoverAge = 0.0f;
+		RecoverSeconds = FMath::Max(Seconds, 0.05f);
 		++PuntRecoveries;
 	}
 }
@@ -6863,7 +6896,7 @@ void ASimPawnActor::UpdatePuntRecover(float DeltaTime)
 	}
 	USimPawnAnimInstance* Anim = GetAnim();
 	RecoverAge += DeltaTime;
-	const float T = FMath::Clamp(RecoverAge / PawnPuntRecoverSeconds, 0.0f, 1.0f);
+	const float T = FMath::Clamp(RecoverAge / RecoverSeconds, 0.0f, 1.0f);
 	if (!Anim || T >= 1.0f || bRagdoll)
 	{
 		if (Anim)
@@ -6876,6 +6909,249 @@ void ASimPawnActor::UpdatePuntRecover(float DeltaTime)
 	}
 	// Eased both ends: it gathers itself slowly, moves, and settles into the crawl.
 	Anim->Inputs.RecoverBlend = 1.0f - MeleePose::EaseInOut(T);
+}
+
+namespace
+{
+	/** Out of the tumble into the get-up clip (s): its first pose is a body lying there, as this one does. */
+	constexpr float PawnTossRecoverSeconds = 0.55f;
+	/** The fastest its middle is pulled along (cm/s): a T-rex's shake moves its jaws at about 10 m/s. */
+	constexpr float PawnTossLeadSpeed = 2600.0f;
+	/** How high a lying body's hips are over the ground (cm). */
+	constexpr float PawnTossLyingCm = 13.0f;
+
+	/** The limbs that kick and flail, how hard (radians a second), how often (per second) and when each starts. */
+	struct FPawnTossLimb
+	{
+		const TCHAR* Bone;
+		float Held;
+		float Flown;
+		float Rate;
+		float Phase;
+	};
+	constexpr FPawnTossLimb PawnTossLimbs[] = {
+		{TEXT("thigh_l"), 7.0f, 3.0f, 1.9f, 0.0f}, {TEXT("thigh_r"), 7.0f, 3.0f, 1.9f, 0.5f},
+		{TEXT("calf_l"), 9.0f, 4.0f, 1.9f, 0.2f}, {TEXT("calf_r"), 9.0f, 4.0f, 1.9f, 0.7f},
+		{TEXT("upperarm_l"), 8.0f, 6.0f, 2.3f, 0.1f}, {TEXT("upperarm_r"), 8.0f, 6.0f, 2.7f, 0.6f},
+		{TEXT("lowerarm_l"), 9.0f, 6.0f, 2.3f, 0.35f}, {TEXT("lowerarm_r"), 9.0f, 6.0f, 2.7f, 0.85f}};
+}
+
+void ASimPawnActor::BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	if (USimPawnAnimInstance* Anim = GetAnim())
+	{
+		Anim->Inputs.RecoverBlend = 0.0f;
+		Anim->Inputs.RecoverPose.Reset();
+	}
+	RecoverAge = -1.0f;
+	bPunt = false;
+	if (Bridge.GetDefs() && Now.def.valid())
+	{
+		SetBodyMassKg(colony::bodyMassKg(Bridge.GetDefs()->get(Now.def), GetBodyScale()));
+	}
+	StartRagdoll(FVector::ZeroVector);
+	if (!bRagdoll)
+	{
+		return;
+	}
+	bTossed = true;
+	bTossedInJaws = false;
+	bGetUpPicked = false;
+	bRagdollBlastThrown = true;  // no tether to where its feet would stand
+	TossSeconds = 0.0f;
+	TossSpin = 0.0f;
+	TossLed = FVector::ZeroVector;
+	++Tosses;
+	// Shot at someone lying there already: the physics may be asleep.
+	Body->WakeAllRigidBodies();
+}
+
+void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed)
+{
+	const bool bHeld = Now.heldBy != colony::kNoEntity;
+	const bool bLed = bHeld || Now.thrown;
+	if (bLed && !bTossed)
+	{
+		BeginTossed(Bridge, Now);
+	}
+	if (!bTossed || !Body)
+	{
+		return;
+	}
+	if (!bRagdoll)
+	{
+		bTossed = false;  // something else (carried off, put on a bed) took it out of the physics
+		return;
+	}
+	TossSeconds += DeltaTime;
+	RagdollSeconds += DeltaTime;
+	if (bLed && Speed > 0.0f)
+	{
+		if (bHeld && !bTossedInJaws)
+		{
+			// Bitten across the middle: its head to whichever side of the jaws it is on already.
+			bTossedInJaws = true;
+			const FVector Along = (Body->GetSocketLocation(TEXT("spine_03")) - Body->GetSocketLocation(TEXT("pelvis"))).GetSafeNormal();
+			FVector Beast;
+			if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
+			{
+				const FVector Ahead = (Middle - Beast).GetSafeNormal2D();
+				TossSide = FVector::DotProduct(FVector(-Ahead.Y, Ahead.X, 0.0), Along) >= 0.0 ? 1.0f : -1.0f;
+			}
+		}
+		else if (!bHeld && (bTossedInJaws || TossSeconds <= DeltaTime * 1.5f))
+		{
+			// Off it goes, turning over as it flies: the faster the more, a different way each time.
+			bTossedInJaws = false;
+			const FVector Go(Now.thrownVx, Now.thrownVy, 0.0);
+			TossSpin = FMath::Clamp(static_cast<float>(Go.Size()) * 30.0f * 0.45f, 0.0f, 6.0f) * ((GetUniqueID() + Now.thrownSteps) % 3 == 0 ? -1.0f : 1.0f);
+		}
+		SteerTossed(Bridge, Now, Middle, DeltaTime, Speed);
+		if (!Now.dead && !(Now.downed && !Now.downedAwake))
+		{
+			StruggleTossed(Now, DeltaTime, bHeld);
+		}
+		return;
+	}
+	if (bLed)
+	{
+		return;  // the game is paused
+	}
+	// Landed, and lying there on its own. Dead, out cold or crawling it is as any other body; else it gets up with the sim.
+	UpdateRagdollRest(DeltaTime);
+	if (Now.dead || (Now.downed && !Now.crawling))
+	{
+		bTossed = false;
+		Body->bPauseAnims = true;
+		return;
+	}
+	if (Now.downed)
+	{
+		bTossed = false;
+		bPunt = true;  // hurt too badly to stand: it lies a moment, then eases into its crawl
+		PuntSeconds = 0.0f;
+		Body->bPauseAnims = false;
+		return;
+	}
+	if (Now.knockedDown && !Now.motionClip.valid())
+	{
+		return;
+	}
+	// The sim has it get up: from its back or its front, whichever way it lies, the clip turned to lie as it does.
+	const FVector Hips = Body->GetSocketLocation(TEXT("pelvis"));
+	const FVector Spine = Body->GetSocketLocation(TEXT("spine_03")) - Hips;
+	const FVector Right = Body->GetSocketLocation(TEXT("thigh_r")) - Body->GetSocketLocation(TEXT("thigh_l"));
+	const FVector Belly = FVector::CrossProduct(Right, Spine);
+	bGetUpFromFront = Belly.Z < 0.0;
+	bGetUpPicked = true;
+	const FVector Facing = bGetUpFromFront ? Spine : -Spine;  // on its front the head is ahead, on its back the feet
+	if (Facing.SizeSquared2D() > 25.0)
+	{
+		Yaw = DrawnYaw = static_cast<float>(Facing.Rotation().Yaw);
+		DrawnYawRate = 0.0f;
+		SetActorRotation(FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+	}
+	bTossed = false;
+	EaseOutOfRagdoll(PawnTossRecoverSeconds);
+	++TossRecoveries;
+}
+
+void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed)
+{
+	if (DeltaTime < UE_SMALL_NUMBER || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	Body->WakeAllRigidBodies();
+	FBodyInstance* Hips = Body->GetBodyInstance(TEXT("pelvis"));
+	FBodyInstance* Chest = Body->GetBodyInstance(TEXT("spine_03"));
+	if (!Hips || !Hips->IsInstanceSimulatingPhysics())
+	{
+		return;
+	}
+	const bool bHeld = Now.heldBy != colony::kNoEntity;
+	if (RagdollFloor && FVector::DistSquared2D(Middle, RagdollFloorAnchor) > 2500.0)
+	{
+		PlaceRagdollFloor(FVector(Middle.X, Middle.Y, RagdollFloorAnchor.Z));
+	}
+	const FVector Led = TossLed.IsZero() ? Middle : TossLed;
+	TossLed = Middle;
+	const FVector Going = (Middle - Led) / DeltaTime;  // as the sim moves it, whatever the game's speed
+	const auto Lead = [DeltaTime, &Going](FBodyInstance& Part, const FVector& To, float Pull)
+	{
+		// There within a few frames, moving as it moves: never a jump.
+		const FVector Off = To - Part.GetUnrealWorldTransform().GetLocation();
+		const FVector Want = Going + Off * FMath::Min(Pull, 1.0f / DeltaTime);
+		Part.SetLinearVelocity(Want.GetClampedToMaxSize(PawnTossLeadSpeed), false);
+	};
+	if (bHeld)
+	{
+		// Between the jaws: hips and chest held to either side of the bite, across it; the rest hangs, swings and whips.
+		FVector Beast;
+		FVector Across(0.0, 1.0, 0.0);
+		if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
+		{
+			const FVector Ahead = (Middle - Beast).GetSafeNormal2D();
+			Across = FVector(-Ahead.Y, Ahead.X, 0.0) * TossSide;
+		}
+		const float Size = GetBodyScale();
+		Lead(*Hips, Middle - Across * (16.0f * Size), 22.0f);
+		if (Chest && Chest->IsInstanceSimulatingPhysics())
+		{
+			Lead(*Chest, Middle + Across * (20.0f * Size), 22.0f);
+		}
+		return;
+	}
+	// In flight the whole body goes as the sim's does, every part keeping its own turning and swinging about the middle.
+	const FVector To = Middle + FVector(0.0, 0.0, Now.thrownLift < 0.35f ? PawnTossLyingCm : 0.0f);
+	const FVector Off = To - Hips->GetUnrealWorldTransform().GetLocation();
+	const FVector Change = (Going + Off * FMath::Min(9.0f, 1.0f / DeltaTime)).GetClampedToMaxSize(PawnTossLeadSpeed) - Hips->GetUnrealWorldVelocity();
+	const FVector Axis = FVector::CrossProduct(FVector::UpVector, FVector(Now.thrownVx, Now.thrownVy, 0.0)).GetSafeNormal();
+	const FVector Centre = Hips->GetUnrealWorldTransform().GetLocation();
+	for (FBodyInstance* Part : Body->Bodies)
+	{
+		if (!Part || !Part->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+		FVector Add = Change;
+		if (TossSpin != 0.0f)
+		{
+			Add += FVector::CrossProduct(Axis * TossSpin, Part->GetUnrealWorldTransform().GetLocation() - Centre);
+			Part->SetAngularVelocityInRadians(Axis * TossSpin, true);
+		}
+		Part->SetLinearVelocity(Add, true);
+	}
+	TossSpin = 0.0f;
+}
+
+void ASimPawnActor::StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld)
+{
+	// Kicking, clawing and bracing, as short swings on the limbs' own joints over the limp body: weaker the worse it is hurt
+	// and once it only slides along the ground.
+	const float Strength = FMath::Clamp(0.25f + 0.75f * Now.wholeHealth, 0.25f, 1.0f) * (!bHeld && Now.thrownLift < 0.3f ? 0.25f : 1.0f);
+	const FVector Spine = (Body->GetSocketLocation(TEXT("spine_03")) - Body->GetSocketLocation(TEXT("pelvis"))).GetSafeNormal();
+	const FVector Right = (Body->GetSocketLocation(TEXT("thigh_r")) - Body->GetSocketLocation(TEXT("thigh_l"))).GetSafeNormal();
+	if (Spine.IsNearlyZero() || Right.IsNearlyZero())
+	{
+		return;
+	}
+	for (const FPawnTossLimb& Limb : PawnTossLimbs)
+	{
+		FBodyInstance* Part = Body->GetBodyInstance(FName(Limb.Bone));
+		if (!Part || !Part->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+		// A uneven beat of its own, so no two limbs keep time.
+		const float T = TossSeconds * Limb.Rate + Limb.Phase;
+		const float Beat = FMath::Sin(UE_TWO_PI * T) + 0.5f * FMath::Sin(UE_TWO_PI * (T * 1.7f + Limb.Phase));
+		const FVector Want = Right * (Beat * (bHeld ? Limb.Held : Limb.Flown) * Strength);
+		const FVector Has = Part->GetUnrealWorldAngularVelocityInRadians();
+		// Eased toward it by about a tenth of a second of muscle, about the hips' own axis only: the rest is the physics'.
+		const double Short = FVector::DotProduct(Want - Has, Right);
+		Part->SetAngularVelocityInRadians(Right * (Short * FMath::Min(1.0f, DeltaTime * 9.0f)), true);
+	}
 }
 
 void ASimPawnActor::KickFlesh(const FVector& At, const FVector& Velocity, float RadiusCm)

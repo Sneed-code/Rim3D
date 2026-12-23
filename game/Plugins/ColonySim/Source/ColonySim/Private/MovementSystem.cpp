@@ -15,6 +15,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
@@ -365,8 +366,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float weatherFactor = weather_ != nullptr ? weather_->moveFactorAt(here) : 1.0f;
             const float geneSpeed = fx != nullptr ? fx->moveSpeed / static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
             const float traitSpeed = traits_ != nullptr ? traits_->of(a.entity).moveSpeedStep : 0.0f;
+            const Checked* checked = reg.try_get<Checked>(a.entity);  // it ran into someone (thrown-bodies.md)
             base = std::max(0.0f, mover.metresPerStep + geneSpeed + traitSpeed) * (health != nullptr ? health->movingFactor : 1.0f) *
-                   lightFactor * weatherFactor * (speedFactor_ ? speedFactor_(a.entity) : 1.0f) * (fx != nullptr ? fx->moveSpeedFactor : 1.0f);
+                   (checked != nullptr ? checked->keep : 1.0f) * lightFactor * weatherFactor * (speedFactor_ ? speedFactor_(a.entity) : 1.0f) * (fx != nullptr ? fx->moveSpeedFactor : 1.0f);
             mover.climbFactor = fx != nullptr ? fx->climbSpeed : 1.0f;
             stays = base <= 0.0f;
             mover.pace = base;

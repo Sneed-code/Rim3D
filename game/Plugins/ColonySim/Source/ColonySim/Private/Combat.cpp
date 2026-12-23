@@ -20,6 +20,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
@@ -3133,6 +3134,9 @@ void CombatSystem::step(Rng& rng) {
     }
     std::sort(scratch_.begin(), scratch_.end());
     for (const Entity pawn : scratch_) {
+        if (reg.any_of<Held, Thrown>(pawn)) {
+            continue;  // in a beast's jaws or the air: ThrowSystem has it, and says when it lies still
+        }
         KnockedDown& k = reg.get<KnockedDown>(pawn);
         if (k.side < 0 && !k.gettingUp) {
             k.side = motion_->knockdownSide(pawn);

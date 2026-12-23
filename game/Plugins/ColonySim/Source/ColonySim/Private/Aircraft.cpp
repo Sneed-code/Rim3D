@@ -1258,13 +1258,34 @@ void AircraftSystem::throwRiderOff(Aircraft& a, float speed) {
     const float ly = std::cos(a.yaw) * side;
     const float fx = std::cos(a.yaw);
     const float fy = std::sin(a.yaw);
-    const float carry = std::min(2.5f, speed * 0.25f);
-    const float x = a.x + lx * 1.5f + fx * carry;
-    const float y = a.y + ly * 1.5f + fy * carry;
+    const float x = a.x + lx * 0.6f;
+    const float y = a.y + ly * 0.6f;
     if (throwRider_) {
-        throwRider_(rider, x, y, a.x, a.y, speed);
+        throwRider_(rider, x, y, a.x, a.y, fx * speed, fy * speed);
     } else if (dropRider_) {
         dropRider_(rider, x, y);
+    }
+}
+
+void AircraftSystem::checkSpeed(uint32_t id, float lost) {
+    Aircraft* a = get(id);
+    const AircraftSpec* s = a != nullptr ? spec(a->def) : nullptr;
+    if (s == nullptr || !s->ground || lost <= 0.0f) {
+        return;
+    }
+    const float speed = std::sqrt(a->vx * a->vx + a->vy * a->vy);
+    if (speed < 0.01f) {
+        return;
+    }
+    const float keep = std::max(0.0f, speed - lost) / speed;
+    a->vx *= keep;
+    a->vy *= keep;
+    if (lost > s->crashSpeed) {
+        if (a->rider != kNoEntity) {
+            a->spinRoll = 0.001f;
+            throwRiderOff(*a, speed);
+        }
+        damage(id, (lost - s->crashSpeed) * 12.0f, kNoEntity);
     }
 }
 

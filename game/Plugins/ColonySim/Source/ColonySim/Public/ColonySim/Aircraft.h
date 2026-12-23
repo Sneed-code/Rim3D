@@ -269,8 +269,8 @@ public:
     // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
     void setDropRider(std::function<void(Entity pawn, float x, float y)> dropRider) { dropRider_ = std::move(dropRider); }
     // Throws a rider off (a ground vehicle tipping over or crashing): put down at (x, y), knocked down away from
-    // (fromX, fromY), hurt by how fast it was going (m/s). Unset: dropRider.
-    void setThrowRider(std::function<void(Entity pawn, float x, float y, float fromX, float fromY, float speed)> throwRider) {
+    // (fromX, fromY), going (vx, vy) metres a second as the vehicle did. Unset: dropRider.
+    void setThrowRider(std::function<void(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy)> throwRider) {
         throwRider_ = std::move(throwRider);
     }
     // Overturned ground vehicles so far, and riders thrown (tests, smoke).
@@ -306,6 +306,9 @@ public:
     bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id,
                  uint32_t aboard = 0) const;
     void damage(uint32_t id, float amount, Entity by);
+    // A ground vehicle ran into a body and lost `lost` metres a second of its speed: enough of that at once is a crash, as
+    // into a wall (docs/design/thrown-bodies.md).
+    void checkSpeed(uint32_t id, float lost);
     // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
     void repair(uint32_t id, float amount);
 
@@ -386,7 +389,7 @@ private:
     Map* map_ = nullptr;
     std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
     std::function<void(Entity, float, float)> dropRider_;
-    std::function<void(Entity, float, float, float, float, float)> throwRider_;
+    std::function<void(Entity, float, float, float, float, float, float)> throwRider_;
     uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;
     mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows

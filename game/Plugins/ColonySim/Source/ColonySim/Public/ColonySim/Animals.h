@@ -24,6 +24,7 @@ class CombatSystem;
 struct FireCell;
 class Fire;
 class FighterSystem;
+class ThrowSystem;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -313,6 +314,8 @@ public:
     void setCombat(CombatSystem* combat) { combat_ = combat; }
     // Carries a raptor's spring (`pounce`). Null: it runs all the way.
     void setFighters(FighterSystem* fighters) { fighters_ = fighters; }
+    // Grabs and flings (Thrown.h).
+    void setThrown(ThrowSystem* thrown) { thrown_ = thrown; }
     // Burrowers under the ground now (off the map), in id order.
     std::vector<BurrowView> burrows() const;
     // Whether the animal is in a dive, a tunnel or an emergence (its own moves are the burrow's then).
@@ -552,6 +555,7 @@ private:
     MeleeSystem* melee_ = nullptr;
     CombatSystem* combat_ = nullptr;
     FighterSystem* fighters_ = nullptr;
+    ThrowSystem* thrown_ = nullptr;
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
     std::vector<float> noise_;      // by DefId.value: a weapon's own `noiseRadius`, 0 for none

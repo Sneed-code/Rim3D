@@ -1,6 +1,7 @@
 // Riding, the Sim's side (docs/design/riding.md): the command, the mounts a raid brings, and riders in the snapshot.
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
+#include "ColonySim/BodyMass.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defense.h"
@@ -19,6 +20,8 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
+#include "ColonySim/Topple.h"
 #include "ColonySim/Weather.h"
 
 #include "MovementSystem.h"
@@ -34,9 +37,19 @@ namespace colony {
 void Sim::setUpRiding() {
     riding_ = std::make_unique<RidingSystem>(*things_, map_, *combat_, *health_, *fighters_, *animals_, *aircraft_, *defs_, time_);
     riding_->setDefense(defense_.get());
+    // Everyone flung through the air (docs/design/thrown-bodies.md).
+    thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
+    thrown_->setEventLog(&events_);
+    thrown_->setBump([this](Entity body, Entity building, float dx, float dy, float speed) {
+        const Thing* thing = things_->registry().try_get<Thing>(body);
+        if (thing != nullptr && things_->exists(building) && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
+            topple_->bump(building, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
+        }
+    });
+    animals_->setThrown(thrown_.get());
     riding_->setPutDown([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
-    riding_->setThrow([this](Entity pawn, float x, float y, float fromX, float fromY, float speed) {
-        throwRiderDown(pawn, x, y, fromX, fromY, speed);
+    riding_->setThrow([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
+        throwRiderDown(pawn, x, y, fromX, fromY, vx, vy);
     });
     riding_->setBusy([this](Entity pawn) { return parkour_->busy(pawn) || pawnCarrier_->carrying(pawn) != kNoEntity; });
     riding_->setGround([this](CellPos cell) { return weather_->moveFactorAt(cell); });

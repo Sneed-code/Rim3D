@@ -675,6 +675,10 @@ void UFightSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		OnProjectileHit(Event);
 	}
+	else if (Event.type == colony::EventType::BodyImpact)
+	{
+		OnBodyImpact(Event);
+	}
 	else if (Event.type == colony::EventType::PawnGibbed)
 	{
 		// A corpse's bare trunk burst (body-health.md part F, "Trunks burst"): its chunks fly and the body goes.
@@ -3279,6 +3283,54 @@ void UFightSubsystem::SpawnGroundSlam(colony::Entity Attacker, const FVector& Gr
 	if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
 	{
 		Sounds->PlayCue(Sounds->HasCue(TEXT("Impact_Ground")) ? TEXT("Impact_Ground") : TEXT("Zeus_Hit"), Ground);
+	}
+}
+
+void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// The sim's height, kept over the drawn ground.
+	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y);
+	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, 0);
+	const FVector At = Ground + FVector(0.0, 0.0, FMath::Max(0.0f, Event.z - GroundM) * 100.0f);
+	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
+	const bool bGround = What == TEXT("ground");
+	const bool bWall = What == TEXT("wall");
+	const bool bJaws = What == TEXT("jaws") || What == TEXT("shake") || What == TEXT("snap");
+	const float Hard = FMath::Clamp(Event.amount / 14.0f, 0.0f, 1.0f);  // metres a second, for the ones that strike something
+	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
+	if (bGround && Event.amount > 2.5f)
+	{
+		FLinearColor Tint;
+		bool bTint = false;
+		const EImpactDust Dust = FightImpactDust(Bridge, colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
+		if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+		{
+			Blast->AddSlamImpact(Ground, FVector::ZeroVector, 0.5f + 0.5f * Hard, Dust);
+		}
+	}
+	if (Sounds)
+	{
+		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		if (Event.amount > 1.5f || bJaws)
+		{
+			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);
+		}
+	}
+	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
+	{
+		const APlayerController* Controller = GetWorld()->GetFirstPlayerController();
+		const FVector Eye = Controller && Controller->PlayerCameraManager ? Controller->PlayerCameraManager->GetCameraLocation() : At;
+		const float Near = FMath::Clamp(1.0f - static_cast<float>(FVector::Dist(Eye, At)) / 1800.0f, 0.0f, 1.0f);
+		const float Shake = bJaws ? 0.6f : Hard;
+		if (Near * Shake > 0.05f)
+		{
+			Feel->AddShake(1.1f * Near * Shake, 0.25f, 16.0f);
+		}
 	}
 }
 
