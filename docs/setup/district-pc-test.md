@@ -8,12 +8,12 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
    `district` fails and names them.
 2. Developer travel (branch dugvkj, contained in this one) can go in before or together with it.
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
-   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; in project files
+   `data/city/district_files.json` (2,035 files, 1,292 MB, packed 614 MB in 36 parts of at most 24 MB; in project files
    `dhl24z/city-district-pack-2/`; the PC still holds the older first pack); `--check` says whether everything is there. The art step runs that check itself and
    stops with the names of what is missing.
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
 
-The pack holds only what the art step reads: 139 own pieces and 98 ready-made ones at four detail levels, their pictures, 28 scans.
+The pack holds only what the art step reads: 312 own pieces (117 of them the stadium's and garrison's) and about 100 ready-made ones at four detail levels, their pictures, 38 scans.
 Scans and models from Megascans stay out of Git.
 
 ## Cost, worked out in the cloud
@@ -35,8 +35,8 @@ The dearest things far off were roof tanks and roof huts, not the towers. Now no
 (4,800 for what is over 60 m), and pieces nobody on the map can get near enough to see are left out.
 If a setting is too slow, first look at: the 2,290 to 2,540 draws (kinds times materials; the stadium and garrison added about 650), then shadows, then `UR_Tank` and the palms.
 
-**The pack on the PC (12-23) is older than this:** it lacks the finer windows, lamps and clock and the slave market. `Rim3D_Codex/CityDistrict/kit` has to be
-exported and packed again (`export_kit.py`, `pack.py`) before the PC test, or the art step stops at the first missing model.
+**The pack on the PC (12-23) is older than this:** it lacks the finer windows, the slave market, the stadium and garrison, the far city's houses and wall
+pictures, and the ground plants. Unpack the pack above before the PC test, or the art step stops at the first missing model.
 
 ## What only Unreal can prove
 

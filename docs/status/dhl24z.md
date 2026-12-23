@@ -13,7 +13,7 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
 - Unreal side, **written and checked with uecheck only, never compiled or run**: `DistrictArtCommandlet` (models, five master
   materials), `UDistrictSubsystem` (draws a scene), smoke `district` (pictures and frame times at Low to Ultra), Debug scene
   "City district", art step `district-art`.
-- Needs on the PC first: `Rim3D_Codex/CityDistrict/{kit,borrowed,scans}` (about 0.9 GB, made by the scripts in
+- Needs on the PC first: `Rim3D_Codex/CityDistrict/{kit,borrowed,scans}` (about 1.3 GB, made by the scripts in
   `tools/citygen/district/`, see its README; they live only in the cloud container until copied) and the plant library's art
   step (branch zpm2gg) for palms, vines and shrubs. Without those plants the smoke fails with their names.
 - Only the PC can prove: that it compiles, the look of the materials, lamp brightness (first guess), frame rate per setting.
