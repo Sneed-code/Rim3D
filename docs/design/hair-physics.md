@@ -617,7 +617,9 @@ nape, its loose back hair must not swing round the head onto the face.
   air and stiffness are not the cause (stiffer was worse). It is listed `still` in `assets/hair_physics.json` (physics
   off, no regrow) until its own job finds why. Gravity is already turned into the head's frame by Unreal's solver graph:
   turning it in code as well blew hair sideways off the head.
-- Layered: bowing, the head-travel airflow pushed it over the face (10 % -> 1.6 % without it): `travelAir` 0 for it.
+- Layered bowing: 1-11 % run to run with the same settings, all just after standing up (hair falling back). The
+  `hair` smoke counts face cover only once the head has been upright for 1 s. `travelAir` in hair_physics.json can
+  scale a style's head-travel airflow (none listed).
 - Groom streaming reads (HairStrandsDatas.cpp FHairStreamingRequest) capture the asset's bulk data and nothing cancels
   them when a groom is swapped or freed: the game keeps every groom it loads or swaps off for 60 s
   (`Pawns.StrandHairHoldSeconds`, `StrandHairHold`).

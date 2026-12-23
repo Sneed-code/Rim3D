@@ -44,5 +44,7 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
 ## 2026-12-23: test 4 + live PC slot
 
 - Test 4: newgame crashed (groom freed while its strand data streamed in, during a 5 s hitch): grooms are now held 60 s.
-- Live slot: low ponytail made still (hair_physics.json "still"), layered gets no head-travel air ("travelAir").
+- Live slot: low ponytail made still (hair_physics.json "still"). Layered bow was noise (1-11 % run to run, same settings), all in the
+  frames just after standing up: face cover now counts only once the head has been upright for 1 s.
+- Smoke: face cover counts only after the head has been upright 1 s (hair falling back after a bow is natural).
 - Smoke: hair scenes take at most 0.1 s of their clock per frame (MaxFrameStep), -HairOnly= filter for tuning runs.

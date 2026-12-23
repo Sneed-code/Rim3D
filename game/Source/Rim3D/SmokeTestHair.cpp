@@ -39,6 +39,7 @@ namespace
 		TArray<float> FaceSamples;  // eye-to-mouth box share covered by hair, each paired frame the head was upright and steady
 		FQuat LastHead = FQuat::Identity;
 		bool bHeadSeen = false;
+		float UprightFor = 0;  // seconds the head has been upright and steady
 		int32 Frames = 0, Resets = 0, PeakPixels = 0, Clip = -1;
 		float Walk = 0, Peak = 0, Late = 0, Face = 0;
 		double Noise = 0, Baseline = 0;
@@ -281,6 +282,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 				Run->Mask.Init(0, HairRulePixels);
 				Run->FaceSamples.Reset();
 				Run->bHeadSeen = false;
+				Run->UprightFor = 0;
 				Run->Sheet.Init(FColor::Black, 5 * HairRulePixels);
 				Run->Resets = GetWorld()->GetSubsystem<UStrandHairSubsystem>()->GetHairResets();
 			};
@@ -513,7 +515,11 @@ void USmokeTestSubsystem::BuildHairPhases()
 				const float Spin = Run->bHeadSeen ? FMath::RadiansToDegrees(Run->LastHead.AngularDistance(Rotation)) / Dt : 0.f;
 				Run->LastHead = Rotation;
 				Run->bHeadSeen = true;
-				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Up.Z > 0.9 && Spin < 90.f);
+				// And only once the head has been upright for a second: hair that fell forward in a bow takes a moment to fall
+				// back as the body straightens, as anyone's does; the fault is hair that stays over the face (PC 2026-12-23:
+				// layered hair's bow scored 1 to 11 percent run to run, all of it in the frames just after standing up).
+				Run->UprightFor = Up.Z > 0.9 && Spin < 90.f ? Run->UprightFor + FMath::Min(Dt, 0.1f) : 0.f;
+				HairRuleMeasure(*Run, With, Without, T >= Active + 1.5f, bStill && T > 4.1f, Run->UprightFor >= 1.f);
 			};
 			Phase.Verify = [=, this]()
 			{
