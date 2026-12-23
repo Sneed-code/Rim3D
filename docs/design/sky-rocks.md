@@ -32,6 +32,9 @@ underside that tapers into hanging teeth.
 `Map::kSkyLevel` (4) is one more level over the storeys: `heightAt`, `walkable`, items, mining, orders, fights, saves
 all work there with the code every level uses. The way up is by air: a rider lands on a top and gets off.
 
+A place up there shut in by trees or ore counts as outdoors: it never becomes a room and gets no roof. A ridden craft may
+climb to 40 m over the highest rock on such a map (the skyrider's own ceiling is 30 m over the ground).
+
 Not possible, on purpose or for now:
 
 - No building on tops, and the trees there can't be felled.
@@ -42,14 +45,15 @@ Not possible, on purpose or for now:
 
 `skyDress` works out what a rock wears, from its shape and seed, never saved: scanned cliffs (the Megascans kit of
 `mountains.md`) in three sizes seated in the faces, the tops' forest (the sim's trees) and floor plants, a mantle of bushes and
-saplings down the upper faces in tongues, ivy sheets, curtains over the brims, lianas, forking roots, mist. Giants wear only a
-coarse skin and a forest. Fronts of waterfalls stay clear.
+saplings down the upper faces in tongues, ivy sheets, curtains over the brims, lianas, forking roots, mist. Climbers only grow where there is wall enough behind them. Giants
+wear only a coarse skin with great streaks, and a forest that runs down over the brow. Fronts of waterfalls stay clear.
 
 ## Drawn in Unreal
 
 `USkyRocksSubsystem` works each rock out on other threads and puts up one a frame. Skins have three levels of detail on
 the terrain's own material; scans are Nanite; small plants go at 160 to 900 m and are thinned by the foliage quality setting.
-Rocks and big plants cast shadows, giants don't. The falls are drawn by `UWaterfallSubsystem`. In the overseer's view a rock
+Rocks and big plants cast shadows, giants don't. The falls are drawn by
+`UWaterfallSubsystem`, from where the stream's bed turns steep. In the overseer's view a rock
 between the camera and the ground is hidden but keeps its shadow, and clicks go through it; from the side, orders can be given
 on tops. No new art step: every mesh and material is one another system already makes.
 

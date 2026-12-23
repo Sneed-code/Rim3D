@@ -351,11 +351,11 @@ private:
             // Down over the brow in tongues too, as on the near ones.
             const float upper = (s.at[2] - rocks_.beltM(id_)) / std::max(1.0f, rock_.topM - rocks_.beltM(id_));
             const bool face = s.n[2] < 0.62f;
-            if ((face && (s.n[2] < -0.1f || skyPatch(seed_ ^ 0xD4A9u, s.at, rock_.radiusM * 0.22f) + 0.42f * (upper - 0.55f) < 0.55f)) || !apart.take(s.at, face ? gap * 0.7f : gap)) {
+            if ((face && (s.n[2] < -0.1f || skyPatch(seed_ ^ 0xD4A9u, s.at, rock_.radiusM * 0.22f) + 0.42f * (upper - 0.4f) < 0.5f)) || !apart.take(s.at, face ? gap * 0.45f : gap * 0.8f)) {
                 continue;
             }
             const float bearing = rng_.unit() * kSkyTurn;
-            plant(rng_.below(5) == 0 ? SkyDressRules::Giant : SkyDressRules::Canopy, s.at, {std::cos(bearing), std::sin(bearing), 0.0f}, {0.0f, 0.0f, 1.0f}, gap / (face ? 14.0f : 9.0f) * rng_.range(0.7f, 1.2f), rng_.next());
+            plant(rng_.below(5) == 0 ? SkyDressRules::Giant : SkyDressRules::Canopy, s.at, {std::cos(bearing), std::sin(bearing), 0.0f}, {0.0f, 0.0f, 1.0f}, gap / (face ? 17.0f : 9.5f) * rng_.range(0.7f, 1.2f), rng_.next());
         }
     }
 

@@ -16,6 +16,7 @@ import os
 import struct
 import random
 import sys
+import tempfile
 
 import bpy
 import mathutils
@@ -114,7 +115,7 @@ def rock_mesh(r):
     return me
 
 
-def rock_material():
+def rock_material(far=False):
     """The rock itself: a tiling cliff scan on all sides, soil, litter and moss where it lies flat."""
     n = Nodes("sky_rock")
     pos = n.new("ShaderNodeNewGeometry").outputs["Position"]
@@ -131,6 +132,16 @@ def rock_material():
 
     rock = layer("xccibbi", 4.6)
     col, rough = C["rock_finish"](n, rock[0], rock[1], NO_TIDE, "sky", C["average"]("xccibbi"))
+    if far:  # a giant's great streaks: water stains down the faces, pale new breaks, green where it stays damp
+        def streak(wide, high, shift):
+            vec = n.new("ShaderNodeMapping")
+            vec.inputs["Scale"].default_value = (1 / wide, 1 / wide, 1 / high)
+            vec.inputs["Location"].default_value = (shift, 0, 0)
+            n.link(pos, vec.inputs["Vector"])
+            return n.noise(1.0, 7, vec.outputs["Vector"])
+        col = n.mix(n.ramp(streak(16.0, 120.0, 0.0), 0.5, 0.68, 0.0, 0.62), col, (0.045, 0.043, 0.038))
+        col = n.mix(n.ramp(streak(26.0, 60.0, 9.0), 0.58, 0.72, 0.0, 0.5), col, (0.42, 0.36, 0.28))
+        col = n.mix(n.ramp(streak(22.0, 85.0, 4.0), 0.5, 0.62, 0.0, 0.75), col, (0.045, 0.075, 0.018))
     jungle, leaf = layer("wdjkeed", 2.2), layer("vktfeilaw", 2.0)
     pick = n.ramp(n.noise(0.35, 5), 0.42, 0.58)
     soil = [n.mix(pick, jungle[k], leaf[k]) for k in range(3)]
@@ -374,18 +385,19 @@ def falls(j):
 def land(size, level, models):
     """A stand-in for the map under the rocks: karst hills under jungle. In the game this is the map itself."""
     rng = np.random.default_rng(3)
-    n = 220
+    n = 420
     g = np.linspace(-1, 1, n)
     g = np.sign(g) * np.abs(g) ** 2.2 * 9000
     x, y = np.meshgrid(g + size / 2, g + size / 2)
 
     def height(x, y):
+        rough = 1 + 0.16 * np.sin(x / 61 + 2 * np.sin(y / 83)) * np.sin(y / 47 + 1.7 * np.sin(x / 71)) + 0.09 * np.sin(x / 23 + y / 31) * np.sin(y / 19 - x / 37)
         z = 6 * np.sin(x / 97) * np.cos(y / 83) + 3 * np.sin(x / 31 + y / 47)
         d = np.hypot(x - size / 2, y - size / 2)
         for k in range(150):
             a, r = hill[k, 0] * 2 * math.pi, 380 + 7000 * hill[k, 1] ** 1.4
             cx, cy, w, h = size / 2 + r * math.cos(a), size / 2 + r * math.sin(a), 60 + 170 * hill[k, 2], (40 + 190 * hill[k, 3]) * min(1.0, 0.25 + r / 2600)
-            z = np.maximum(z, h * np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / w ** 2) ** 1.6) + z * 0.3)
+            z = np.maximum(z, h * np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / w ** 2 * rough) ** 1.6) * rough + z * 0.3)
         return level + z * np.clip(d / 500, 0.25, 1)
 
     hill = rng.random((150, 4))
@@ -399,7 +411,7 @@ def land(size, level, models):
     crowns = m.new("ShaderNodeTexVoronoi")
     crowns.inputs["Scale"].default_value = 0.085
     m.link(m.new("ShaderNodeNewGeometry").outputs["Position"], crowns.inputs["Vector"])
-    m.link(m.mix(m.noise(0.05, 6), (0.018, 0.035, 0.010), (0.055, 0.085, 0.022)), m.bsdf.inputs["Base Color"])
+    m.link(m.mix(m.noise(0.05, 6), (0.008, 0.017, 0.005), (0.026, 0.044, 0.011)), m.bsdf.inputs["Base Color"])
     m.link(0.85, m.bsdf.inputs["Roughness"])
     bump = m.new("ShaderNodeBump")
     bump.inputs["Distance"].default_value = 7.0
@@ -409,8 +421,8 @@ def land(size, level, models):
     link(me, Matrix(), "land")
     kinds = [("CanopyHardwood", "grown", 0), ("CanopyHardwood", "grown", 1), ("StranglerFig", "grown", 0), ("RainTree", "old", 0), ("CloudLaurel", "old", 0), ("CanopyHardwood", "grown", 2)]
     low = [("UnderstoreySapling", "old", 0), ("UnderstoreySapling", "old", 1), ("CloudLaurel", "grown", 1), ("TreeFern", "old", 0), ("Cecropia", "grown", 0), ("FeatherPalm", "grown", 0)]
-    count = 42000
-    r = rng.random(count) ** 0.62 * 1000
+    count = 74000
+    r = np.where(np.arange(count) < 46000, rng.random(count) ** 0.62 * 1000, 1000 + 3200 * rng.random(count) ** 0.8)
     a = rng.random(count) * 2 * math.pi
     px, py = size / 2 + r * np.cos(a), size / 2 + r * np.sin(a)
     pz = height(px, py)
@@ -419,7 +431,7 @@ def land(size, level, models):
         if math.hypot(px[k] - open_[0], py[k] - open_[1]) < 38:
             continue
         s, age, v = (low if k % 5 < 3 else kinds)[int(rng.integers(6))]
-        link(plant_mesh(s, age, v, 3, models), Matrix.LocRotScale((px[k], -py[k], pz[k] - 1), mathutils.Euler((0, 0, rng.random() * 6.28)), (0.8 + 0.6 * rng.random(),) * 3), "canopy")
+        link(plant_mesh(s, age, v, 3, models), Matrix.LocRotScale((px[k], -py[k], pz[k] - 1), mathutils.Euler((0, 0, rng.random() * 6.28)), (max(1.0, r[k] / 1150) * (0.8 + 0.6 * rng.random()),) * 3), "canopy")
 
 
 def lawn(at, models):
@@ -480,17 +492,17 @@ def main():
             me.materials.clear()
             me.materials.append(mat)
             me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
-    skin = rock_material()
+    skin, giant = rock_material(), rock_material(True)
     roots = []
     counts = [0, 0]
     for r in j["rocks"]:
         if only is not None and r["id"] not in only:
             continue
         me = rock_mesh(r)
-        me.materials.append(skin)
+        me.materials.append(giant if r["kind"] == 3 else skin)
         link(me, Matrix(), "rock")
     for key, d in j["dress"].items():
-        if key != "roots" and only is not None and int(key) not in only:
+        if only is not None and (len(only) < 2 if key == "roots" else int(key) not in only):
             continue
         for p in d["scans"]:
             at, out, up = Vector(p[3:6]), Vector(p[6:9]), Vector(p[9:12])
@@ -515,6 +527,7 @@ def main():
             counts[1] += 1
         roots += d["strands"]
     strands(roots)
+    j["falls"] = [f for f in j["falls"] if only is None or f["rock"] in only]
     falls(j)
     if "--no-land" not in ARGV:
         land(j["size"], 17.0, models)
@@ -530,11 +543,20 @@ def main():
     if arg("--save"):  # the dressed rocks as a file for another scene, their pictures inside; never for the public repo
         most = int(arg("--save-px", 1024))
         bpy.data.orphans_purge(do_recursive=True)
-        for image in bpy.data.images:
+        bpy.data.images.remove(s.world.node_tree.nodes["Environment Texture"].image)
+        s.world = None
+        scratch = tempfile.mkdtemp()
+        for k, image in enumerate(list(bpy.data.images)):
+            if not image.size[0]:
+                continue
+            clear = image.filepath.lower().endswith(".png") and "_diff" in image.filepath  # a leaf's cut-out is in its colour
             if image.size[0] > most:
                 image.scale(most, max(1, image.size[1] * most // image.size[0]))
-            if image.size[0]:
-                image.pack()
+            image.filepath_raw = f"{scratch}/{k}.{'png' if clear else 'jpg'}"
+            image.file_format = "PNG" if clear else "JPEG"
+            image.save(quality=88)
+            image.source = "FILE"
+            image.pack()
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(arg("--save")), compress=True)
         return
     cam = bpy.data.cameras.new("C")
