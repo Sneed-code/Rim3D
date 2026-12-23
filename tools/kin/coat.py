@@ -16,9 +16,9 @@ def fields(G,sex):
     d=unit(d-(d*N).sum(1)[:,None]*N)
     hr=np.hypot(Y[:,0],(Y[:,1]-3)); 
     L=.20+.32*ss(-2.4,1.5,y)
-    cheek=ss(3.8,6.2,np.abs(Y[:,0]))*ss(1.0,-1.5,z)*ss(-9.5,-6,z)*ss(.5,4,y)*ss(9,6,y); L=L+cheek*(2.6 if w else 3.6)
-    L=L+ss(3,7,z)*(.5 if w else .8)+ss(5,9,y)*ss(-10,-4,z)*(.5 if w else 1.2); thr=ss(-7,-10,z)*ss(-24,-13,z); L=L+thr*(1.5 if w else 3.4)
-    L=L+ss(8,11,y)*ss(-15,-9,z)*ss(1,-4,z)*(.6 if w else 1.3)
+    cheek=ss(3.8,6.2,np.abs(Y[:,0]))*ss(1.0,-1.5,z)*ss(-9.5,-6,z)*ss(.5,4,y)*ss(9,6,y); L=L+cheek*(3.3 if w else 4.4)
+    L=L+ss(3,7,z)*(.5 if w else .8)+ss(5,9,y)*ss(-10,-4,z)*(.5 if w else 1.2); thr=ss(-7,-10,z)*ss(-24,-13,z); L=L+thr*(2.0 if w else 3.9)
+    L=L+ss(8,11,y)*ss(-15,-9,z)*ss(1,-4,z)*(1.7 if w else 3.2)
     if KIN=='wolf': L=L*1.25+cheek*(1.6 if w else 2.2)+thr*(1.2 if w else 2.2)
     L=np.where(z<-20,.45 if w else .9,L)
     eye=ss(1.0,2.0,G['er']); L=L*(.25+.75*eye)
@@ -28,7 +28,7 @@ def fields(G,sex):
     vis=np.load('vis_'+sex+'.npy')
     eyes_=ss(2.9,2.4,G['er'])*(z>-2.2)*(y<4); far_=1-eyes_*ss(1.10,1.22,G['er']/G['S']['eye'])      # the fold beyond the lids keeps its fur
     bare=np.clip(np.maximum.reduce([nm*1.3,G['nostril']*1.5,(vis<.12)*G['near']*1.0*(G['ear']==0)*far_,ss(.98,.80,G['er']/G['S']['eye']*1.06)]),0,1)
-    lift=.10+.22*cheek+.20*thr
+    nape=ss(7,11,y)*ss(-18,-8,z)*ss(4,0,z); lift=.10+.34*cheek+.28*thr+.30*nape
     return dict(L=L,d=d,N=N,bare=bare,nose=nm,cheek=cheek,thr=thr,lift=lift,dl=dl)
 def sample(P,T,n,rng,w=None):
     A=np.linalg.norm(np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]),axis=1)

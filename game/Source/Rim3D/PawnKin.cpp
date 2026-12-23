@@ -210,6 +210,7 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 		if (Before > 0)
 		{
 			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sHead"), Kins[Before].Name), 0.0f, false);
+			MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Before].Name), 0.0f, false);
 		}
 	}
 	const FKinKind& Kind = Kins[Kin.Kin];
@@ -314,6 +315,8 @@ void ASimPawnActor::UpdateKinCover()
 	if (bOn)
 	{
 		MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sHead"), Kins[Kin.Kin].Name), Head, false);
+		// Its own shoulders, chest, wrists and ankles; clothes follow it as they follow every shape of the body.
+		MakeHumanMesh->SetMorphTarget(*FString::Printf(TEXT("Kin%sBody"), Kins[Kin.Kin].Name), bSuitDrawn ? 0.0f : 1.0f, false);
 	}
 	MakeHumanMesh->SetMorphTarget(TEXT("KinHands"), bOn && !bHands ? 1.0f : 0.0f, false);
 	MakeHumanMesh->SetMorphTarget(TEXT("KinFeet"), bOn && !bFeet ? 1.0f : 0.0f, false);

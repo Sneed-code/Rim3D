@@ -1,10 +1,10 @@
 from fit3 import *
 STY={ # how far each region goes from the pawn's own head (0) to the leopard's (1)
- 'CreatorFemale':dict(muz=.80,corner=.66,brow=.85,jaw=.70,eye=1.36,emv=(.50,-.22,.02),tilt=-12,nose=.92,chin=.85,wide=.15,low=2.1,wideskull=.45,short=1.15,cheek=1.0,nape=1.5,neck=.10,stern=.2,mz=(1.12,1.08,1.0),occ=.16),
- 'CreatorMale':dict(muz=1.0,corner=.92,brow=1.0,jaw=1.0,eye=1.34,emv=(.55,-.12,.0),tilt=-11,nose=1.06,chin=1.0,wide=.35,low=2.2,wideskull=.6,short=.9,cheek=1.45,stern=.8,nape=1.6,neck=.16,mz=(1.30,1.32,1.16),occ=.24)}
+ 'CreatorFemale':dict(muz=.88,corner=.72,brow=.90,jaw=.70,eye=1.33,emv=(.50,-.22,.02),tilt=-12,nose=.94,chin=.95,wide=.12,low=3.3,wideskull=.55,short=1.0,cheek=1.25,nape=2.3,neck=.20,stern=.2,mz=(1.24,1.24,1.08),occ=.30,pad=1.25,arch=.5),
+ 'CreatorMale':dict(muz=1.0,corner=.95,brow=1.0,jaw=1.0,eye=1.30,emv=(.55,-.12,.0),tilt=-11,nose=1.16,chin=1.0,wide=.28,low=3.6,wideskull=.8,short=.7,cheek=1.75,stern=.8,nape=2.9,neck=.32,mz=(1.36,1.42,1.20),occ=.38,pad=1.6,arch=.8)}
 if KIN=='wolf': STY={
- 'CreatorFemale':dict(muz=.97,corner=.70,brow=.80,jaw=.9,eye=1.30,emv=(.45,.38,.05),tilt=-13,nose=.95,chin=.9,wide=.15,low=2.0,wideskull=.4,short=.7,cheek=.7,nape=1.4,neck=.10,stern=.2,mz=(.92,.92,.86),occ=.14),
- 'CreatorMale':dict(muz=1.0,corner=.9,brow=1.0,jaw=1.0,eye=1.24,emv=(.5,.35,.0),tilt=-13,nose=1.1,chin=1.0,wide=.3,low=2.2,wideskull=.6,short=.5,cheek=1.0,nape=1.6,neck=.16,stern=.8,mz=(1.08,1.12,1.10),occ=.22)}
+ 'CreatorFemale':dict(muz=.97,corner=.76,brow=.88,jaw=.9,eye=1.28,emv=(.45,.38,.05),tilt=-13,nose=1.0,chin=.95,wide=.12,low=3.1,wideskull=.45,short=.6,cheek=1.0,nape=2.3,neck=.20,stern=.2,mz=(.98,.98,.94),occ=.28,pad=.7,arch=.6),
+ 'CreatorMale':dict(muz=1.0,corner=.95,brow=1.0,jaw=1.0,eye=1.22,emv=(.5,.35,.0),tilt=-13,nose=1.15,chin=1.0,wide=.25,low=3.5,wideskull=.7,short=.4,cheek=1.4,nape=2.9,neck=.32,stern=.8,mz=(1.12,1.18,1.18),occ=.38,pad=.9,arch=.9)}
 def fill(X,t,sel,A,order=2):
     "smooth skin over a patch, held by what lies round it"
     n=len(X); L,_=lap(n,t); M=(L.T@L if order==2 else -L).tocsr(); i=np.where(sel)[0]; o=np.where(~sel)[0]
@@ -60,7 +60,10 @@ def design(sex,**over):
     bag=near&(np.load('vis_'+sex+'.npy')<.12)&(ax<5.2)&(y<8)&(z<-3.2)&(z>-10.5); Y=V+fill(Y-V,T,bag,A,1)
     deep=ss(0,2.2,np.linalg.norm(Y-Y[fixl].mean(0)*[0,1,1],axis=1)-0)*bag; Y[:,0]*=1-.22*bag*ss(.0,2.0,V[:,1]+1.5)
     # whisker pads and the cleft between them
-    bump(1.55,ny+.7,(nz+lipz)/2,.95,1.4,.75,(.22,-.55*k,-.04))
+    q_=S['pad']; bump(1.55,ny+.7,(nz+lipz)/2,.95,1.4,.75,(.22*q_,-.55*k*q_,-.04))
+    # the bones under the coat: cheekbone from under the eye back to the ear, the hollow below it, the bridge of the nose, the chin
+    h_=S['arch']; bump(e2[0]+1.7,e2[1]+1.4,e2[2]-1.7,1.5,2.4,.75,(.40*h_,-.22*h_,.05),notlid); bump(e2[0]+1.1,e2[1]+1.2,e2[2]-3.7,1.0,1.6,.8,(-.30*h_,.10*h_,0),notlid)
+    bump(0,e2[1]-2.2,e2[2]-.9,.62,1.6,1.3,(0,-.30*h_,.06),notlid); bump(1.15,e2[1]-1.7,e2[2]-1.5,.42,1.2,.8,(-.10,.16*h_,0),notlid); bump(0,ny+1.6,lipz-1.7,.95,1.2,.8,(0,-.34*h_,-.14*h_))
     g=np.exp(-(r/.17)**2)*ss(nz+.1,nz-.25,Y[:,2])*ss(lipz-.35,lipz-.05,Y[:,2])*(Y[:,1]<ny+1.4)*(~inside)*near; Y[:,1]+=.34*g
     Y=(Y+Y[m]*[-1,1,1])/2
     ye=eyes_of(D,c,E)
@@ -70,7 +73,7 @@ def design(sex,**over):
         p=np.array(p,float); q=p.copy(); a=np.abs(p[:,0]); sg=np.sign(p[:,0])
         # a deeper, broader muzzle, grown from its root under the eyes; less back to the skull
         wm=ss(2.2,-1.6,p[:,1])*ss(-1.9,-3.6,p[:,2])*ss(-11.5,-8.5,p[:,2])*ss(5.2,3.2,a) if KIN=='panther' else ss(3.2,-4.,p[:,1])*ss(-11.5,-8.5,p[:,2]); mx,mz_,my=S['mz']; q[:,0]+=wm*p[:,0]*(mx-1); q[:,2]+=wm*(p[:,2]+4.6)*(mz_-1); q[:,1]+=wm*(p[:,1]-2.2)*(my-1)
-        q[:,1]-=S['occ']*np.maximum(p[:,1]-8.5,0)*ss(-9,-4,p[:,2])
+        q[:,1]-=S['occ']*np.maximum(p[:,1]-8.5,0)*ss(-9,-4,p[:,2]); q[:,2]-=2.0*ss(5.,13.,p[:,1])*ss(-2.,7.,p[:,2])*(1-np.clip(a/12,0,1)); q[:,1]-=1.5*ss(8,14,p[:,1])*ss(1,7,p[:,2])      # the back of the skull slopes into the neck
         # a lower, wider skull; a shorter face; broad cheeks
         q[:,2]-=S['low']*ss(1.5,9.5,p[:,2]); q[:,0]+=sg*S['wideskull']*ss(1.,4.,a)*np.exp(-((p[:,2]-4.)/3.2)**2)*ss(-2,2,p[:,1])*ss(13,8,p[:,1])
         q[:,2]+=S['short']*ss(-1,-9,p[:,2])*ss(-23,-11,p[:,2])

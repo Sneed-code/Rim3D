@@ -48,7 +48,7 @@ if __name__=='__main__':
         A,coat,fur=bake(s_); w=s_=='CreatorFemale'; K=KIN.capitalize()
         if w: Image.fromarray((coat.clip(0,1)*255).astype('u1')).save(f'{folder}/T_Kin{K}Coat.png')
         Image.fromarray((fur.clip(0,1)*255).astype('u1')).save(f'{folder}/T_Kin{K}Fur_{s_}.png')
-        Z=dict(np.load(f'{folder}/kin_{KIN}_{s_}.npz')); C,ti,b,Lr=locks(A,s_,5200 if w else 7600,rng)
+        Z=dict(np.load(f'{folder}/kin_{KIN}_{s_}.npz')); C,ti,b,Lr=locks(A,s_,7400 if w else 10400,rng)
         # the root's place on the skin sheet, for the coat's own colour there
         D=A['G']['D']; vu=np.zeros((len(D['body_co']),2)); vu[D['body_lv']]=D['body_uv']; q=vu[ti]; ok=(q.max(1)-q.min(1)).max(1)<.08; C,ti,b,Lr,q=C[ok],ti[ok],b[ok],Lr[ok],q[ok]
         Z.update(lock=(C/100).astype('f4'),lock_tri=ti.astype('i4'),lock_bary=b.astype('f4'),lock_uv=(q*b[...,None]).sum(1).astype('f4'),lock_len=(Lr/100).astype('f4'))
@@ -61,6 +61,6 @@ if __name__=='__main__':
         Z.update(tail=(TP/100).astype('f4'),tail_f=np.array(TF),tail_t=tl.astype('f4'),tail_len=ln/100,tail_lock=(C/100).astype('f4'),tail_lock_tri=ti,tail_lock_bary=b.astype('f4'),tail_bones=(J_/100).astype('f4'))
         # the ears' own fur: short outside, pale wisps inside
         Q,EF,out,vv,aa,up=animal_ear(w); et=tri(EF); en=vnorm(Q,et); en*=np.where((en[:,1]>0)==(out>.5),1,-1)[:,None]; e=unit(np.ones((len(Q),1))*up); e=unit(e-(e*en).sum(1)[:,None]*en); inw=unit(e*.7+unit(np.array([-.35,-.35,.9]))*.6)
-        a1=grow_fur(Q,et,dict(L=.5-.1*vv,d=e,N=en,bare=np.where(out>.5,0,1.),lift=.1*np.ones(len(Q))),420,rng,pts=5); a2=grow_fur(Q,et,dict(L=(1.2+1.6*np.abs(aa)**2*(1-vv))*(1-.8*vv),d=inw,N=en,bare=np.where(out<.5,np.clip(.45-.5*np.abs(aa),0,.45),1.),lift=.3*np.ones(len(Q))),520,rng,pts=5,clump=.6)
+        a1=grow_fur(Q,et,dict(L=.5-.1*vv,d=e,N=en,bare=np.where(out>.5,0,1.),lift=.1*np.ones(len(Q))),420,rng,pts=5); a2=grow_fur(Q,et,dict(L=(1.3+2.2*np.abs(aa)**2*(1-vv))*(1-.72*vv),d=inw,N=en,bare=np.where(out<.5,np.maximum(np.clip(.36-.62*np.abs(aa)-.15*(1-vv),0,.45),ss(.55,.9,ear.canal)),1.),lift=.3*np.ones(len(Q))),900,rng,pts=5,clump=.6)
         Z.update(ear_lock=(np.vstack([a1[0],a2[0]])/100+A['G']['c']).astype('f4'),ear_lock_wisp=np.r_[np.zeros(len(a1[0])),np.ones(len(a2[0]))].astype('f4'))
         np.savez_compressed(f'{folder}/kin_{KIN}_{s_}.npz',**Z); print(KIN,s_,'locks',len(Z['lock']),len(Z['tail_lock']),len(Z['ear_lock']))

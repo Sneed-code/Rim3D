@@ -7,7 +7,7 @@ parts=next(o for o in bpy.data.objects if o.type=='MESH');
 for m in list(parts.modifiers): parts.modifiers.remove(m)
 parts.parent=None; parts.shape_key_clear(); parts.scale=(.01,)*3
 P=D['body_co'].astype(float); 
-for n in('KinHead','KinHands','KinFeet'): P[Z[n+'_i']]+=Z[n+'_d']
+for n in('KinHead','KinBody','KinHands','KinFeet'): P[Z[n+'_i']]+=Z[n+'_d']
 ls=D['body_ls']; lv=D['body_lv']; st=np.r_[0,np.cumsum(ls)]; F=[tuple(map(int,lv[a:b])) for a,b in zip(st[:-1],st[1:])]
 def mesh(n,v,f,uv=None):
     me=bpy.data.meshes.new(n); me.from_pydata(v.tolist(),[],f); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); o=bpy.data.objects.new(n,me); s.collection.objects.link(o)

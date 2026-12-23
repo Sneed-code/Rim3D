@@ -213,7 +213,7 @@ def both_ears(kin):
     n = len(kin["ear"])
     kin["ear_f"] = np.r_[kin["ear_f"], kin["ear_f"][:, ::-1] + n]
     kin["ear"] = np.r_[kin["ear"], kin["ear"] * flip]
-    for k in ("ear_out", "ear_v", "ear_a", "ear_lock_wisp"):
+    for k in ("ear_out", "ear_v", "ear_a", "ear_canal", "ear_lock_wisp"):
         kin[k] = np.r_[kin[k], kin[k]]
     kin["ear_lock"] = np.r_[kin["ear_lock"], kin["ear_lock"] * flip]
     return kin
@@ -233,7 +233,7 @@ def assemble(body, kin, coat, name, share):
     if not np.array_equal(where, np.arange(len(kin["body"]))[::97]):
         raise SystemExit("kin: the body's points are in another order")
     skin = plain.copy()
-    for part in ("KinHead", "KinHands", "KinFeet"):
+    for part in ("KinHead", "KinBody", "KinHands", "KinFeet"):
         skin[kin[part + "_i"]] += kin[part + "_d"]
     c = kin["c"]
     out = Pieces()
@@ -300,7 +300,7 @@ def assemble(body, kin, coat, name, share):
         root, _ = point(ear[mine][kin["ear_v"][mine] < 0.08])
         root = np.unique(root)
         rng_root = rng.choice(root, 3) if len(root) >= 3 else np.repeat(root[:1], 3)
-        inside = 1 - kin["ear_out"][mine]
+        inside = (1 - kin["ear_out"][mine]) * (1 + kin["ear_canal"][mine])     # past 1: how deep in the canal
         base = ear[mine][kin["ear_v"][mine] < 0.08].mean(0)
 
         def flat(q, turn=np.radians(-62)):
@@ -308,7 +308,7 @@ def assemble(body, kin, coat, name, share):
             v = (q - base) * 0.85
             return base + np.c_[v[:, 0], v[:, 1] * np.cos(turn) - v[:, 2] * np.sin(turn), v[:, 1] * np.sin(turn) + v[:, 2] * np.cos(turn)] - q
 
-        colour = np.c_[0.5 * np.ones(len(mine)), np.zeros(len(mine)), np.zeros(len(mine)), (1 - inside) * np.clip(1.4 * kin["ear_v"][mine], 0, 1)]
+        colour = np.c_[0.5 * np.ones(len(mine)), np.zeros(len(mine)), np.zeros(len(mine)), kin["ear_out"][mine] * np.clip(1.4 * kin["ear_v"][mine], 0, 1)]
         out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 0.5 + 0.5, kin["ear_v"][mine]], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra={"KinEarsFlat": flat(ear[mine])}, cell=coarse)
         lines = kin["ear_lock"].astype(np.float64)
         pick = np.nonzero(lines[:, 0, 0] * side > 0)[0]

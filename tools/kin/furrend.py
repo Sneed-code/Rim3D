@@ -39,6 +39,7 @@ for n,q in J['meshes'].items():
         nt.links.new(src,b.inputs['Base Color']); nt.links.new(im.outputs['Alpha'],b.inputs['Alpha'])
         if q.get('nrm'): ni=nt.nodes.new('ShaderNodeTexImage'); ni.image=bpy.data.images.load(q['nrm']); ni.image.colorspace_settings.name='Non-Color'; nn=nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(ni.outputs[0],nn.inputs[1]); nt.links.new(nn.outputs[0],b.inputs['Normal'])
         md=o.modifiers.new('s','SUBSURF'); md.levels=md.render_levels=2; md=o.modifiers.new('t','SOLIDIFY'); md.thickness=q.get('thick',.001); md.offset=1
+    if q.get('sub'): md=o.modifiers.new('s','SUBSURF'); md.levels=md.render_levels=q['sub']
     if q.get('bump'):
         no=nt.nodes.new('ShaderNodeTexVoronoi'); no.inputs['Scale'].default_value=q['bump']; tx=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tx.outputs['Object'],no.inputs['Vector']); bu=nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=q.get('bs',.35); bu.inputs['Distance'].default_value=.0006; nt.links.new(no.outputs['Distance'],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
     me.materials.append(m)

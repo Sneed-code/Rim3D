@@ -4,7 +4,7 @@ FN=('thumb','index','middle','ring','pinky')
 def seg(P,a,b):
     d=b-a; L=np.linalg.norm(d); t=((P-a)@d)/L**2; return t,a+np.clip(t,0,1)[:,None]*d,d/L
 def unit3(a): return a/np.linalg.norm(a)
-def hands(V,W,g,B,Bt,thick=1.22,tip=1.18,short=.94):
+def hands(V,W,g,B,Bt,thick=1.36,tip=1.20,short=.86):
     Y=V.copy(); pad=np.zeros(len(V)); tips=[]
     for sd in('l','r'):
         hb=B['hand_'+sd]; mid=B['middle_01_'+sd]; ix=B['index_01_'+sd]; pk=B['pinky_01_'+sd]
@@ -34,7 +34,21 @@ def hands(V,W,g,B,Bt,thick=1.22,tip=1.18,short=.94):
         c=(ix+pk)/2*.55+hb*.45; q=V-c; h=np.linalg.norm(q-np.outer(q@pn,pn),axis=1); hw=W[:,[i for i,n in enumerate(g) if n.endswith('_'+sd) and n.split('_')[0] in FN+('hand',)]].sum(1)
         N=(q@pn); p=ss(3.0,2.0,h)*(N>.25)*(hw>.5); Y+=pn*(p*.25)[:,None]; pad=np.maximum(pad,p)
     return Y,pad,tips
-def feet(V,A,B,W,g,wide=1.20,toe=1.0):
+def build(V,W,g,B,kin,w):
+    '''the trunk and limbs of this kind of animal: a deep chest, high rolling shoulders, wrists and ankles as strong as the paws on them'''
+    Y=V.copy(); k=.62 if w else 1.; cat=kin=='panther'; ix=lambda *n:W[:,[i for i,q in enumerate(g) if q.startswith(n)]].sum(1); z=V[:,2]
+    for sd in('l','r'):
+        for a,b,names,r0,r1,r2 in(('upperarm','lowerarm',('upperarm_'+sd,'upperarm_twist_01_'+sd,'arm_soft_'+sd),.05,.05,.06),('lowerarm','hand',('lowerarm_'+sd,'lowerarm_twist_01_'+sd,'lowerarm_twist_02_'+sd),.06,.13 if cat else .09,.30 if cat else .20),('calf','foot',('calf_'+sd,'calf_twist_01_'+sd,'calf_twist_02_'+sd),.0,.05,.24 if cat else .16)):
+            i=np.where(ix(*names)>.02)[0]; t,c,d=seg(V[i],B[a+'_'+sd],B[b+'_'+sd]); u=np.clip(t,0,1); s=np.interp(u,[0,.15,.5,.85,1],[r0,r0,r1,(r1+r2)/2,r2])*k; Y[i]+=(V[i]-c)*(s*np.clip(ix(*names)[i],0,1))[:,None]
+        i=np.where(ix('hand_'+sd)>.02)[0]; t,c,d=seg(V[i],B['hand_'+sd],B['middle_01_'+sd]); Y[i]+=(V[i]-c)*(np.interp(np.clip(t,0,1),[0,.5,1],[.30 if cat else .20,.20,.12])*k*ix('hand_'+sd)[i])[:,None]
+    for sd,sg in(('l',1),('r',-1)):      # the ball of the shoulder, round on every side
+        c=B['upperarm_'+sd]*.8+B['lowerarm_'+sd]*.2; q=V-c; r=np.linalg.norm(q,axis=1); Y+=q/np.maximum(r,1e-6)[:,None]*(.45*k*np.exp(-(r/11.)**2)*(V[:,0]*sg>0))[:,None]
+    nk=B['neck_01']; up=B['upperarm_l']; ch=ss(nk[2]-34,nk[2]-16,z)*ss(nk[2]+1,nk[2]-8,z)*np.clip(ix('spine','clavicle'),0,1); soft=1-np.clip(ix('breast')*1.6,0,1)
+    mid=nk[1]+1.; Y[:,1]+=(V[:,1]-mid)*ch*(.10 if cat else .15)*k*np.where(V[:,1]<mid,soft,1); Y[:,0]+=V[:,0]*ch*(.03 if cat else -.02)*k
+    if not cat: Y[:,1]-=ch*soft*1.0*k*np.exp(-(V[:,0]/3.5)**2)*(V[:,1]<mid)                        # a wolf's keel
+    ax=np.abs(V[:,0]); tr=np.exp(-((ax-up[0]*.48)/(up[0]*.34))**2-((z-(up[2]+3.5))/5.)**2)*ss(-6,3,V[:,1]-nk[1]+3); Y[:,2]+=2.3*k*tr; Y[:,1]+=1.1*k*tr      # shoulders rise into the neck
+    return Y
+def feet(V,A,B,W,g,wide=1.30,toe=1.06):
     Y=V.copy(); pad=np.zeros(len(V)); tips=[]
     for sd,sg in(('l',1),('r',-1)):
         ft=np.where((V[:,2]<12)&(V[:,0]*sg>0)&(W[:,[g.index('foot_'+sd),g.index('ball_'+sd)]].sum(1)>.05))[0]; P=V[ft]; ball=B['ball_'+sd]; an=B['foot_'+sd]
