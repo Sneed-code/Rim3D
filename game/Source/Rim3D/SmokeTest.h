@@ -194,6 +194,7 @@ private:
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildRailwayPhases();      // SmokeTestRailway.cpp (the port town's stop, quay and a train, then Thalassa's station, docs/design/railway.md)
+	void BuildJoinedWalkPhases();    // SmokeTestJoinedWalk.cpp (over the line between two tiles of one connected world, docs/design/joined-world.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();

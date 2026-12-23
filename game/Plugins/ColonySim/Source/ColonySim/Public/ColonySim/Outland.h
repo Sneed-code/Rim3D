@@ -48,6 +48,12 @@ struct Outing {
     uint8_t blocked = 0;       // steps in a row it found no way forward out there
     bool byItself = false;     // it turned for home on its own (hungry, tired)
     PathTicket path;
+    // Walking round something out there: along its side, until the way on is open from nearer than where it was met.
+    int8_t follow = 0;     // 1 turning left with it on the right hand, -1 the other way, 0 going straight
+    uint8_t turns = 0;     // times it turned back to try the other way round
+    float heading = 0.0f;  // radians
+    float hitM = 0.0f;     // metres left to go where it met the thing
+    float followed = 0.0f;  // metres walked along it this way
 };
 
 // The numbers (OutlandRules in data/defs/Rules). All ours: RimWorld has no land past the map.
@@ -70,6 +76,8 @@ public:
     // that is out walks back in to that cell. Fails for a pawn that isn't a living, free colonist (controlled by the player,
     // downed, riding, in a caravan...), a point past the reach or one nobody can stand on.
     bool order(Entity pawn, float x, float y, std::string& error);
+    // Anybody else's walker off to (x, y) past the edge, whoever it is (an enemy after somebody who went over it).
+    bool send(Entity pawn, float x, float y);
     // Every step, after the movement system.
     void step();
     // Moves a pawn one step (at its walking speed) toward (tx, ty) over the land out there or the map, stepping round
@@ -91,7 +99,11 @@ private:
     void walkHome(Entity pawn, Outing& o, float speed);
     void walkPath(Entity pawn, Outing& o, CellPos goal, bool& arrived, bool& failed);
     bool steer(Entity pawn, float tx, float ty, float speed);
-    CellPos edgeCellToward(float x, float y) const;
+    // As steer, for a walker with an errand of its own: round cliffs and lakes too, however long.
+    bool guide(Entity pawn, Outing& o, float tx, float ty, float speed);
+    bool free(float x, float y) const;
+    // `reach`: only a cell somebody there can walk to; x -1: any.
+    CellPos edgeCellToward(float x, float y, CellPos reach = CellPos{-1, -1, 0});
     void startHome(Entity pawn, Outing& o, CellPos cell);
     void finish(Entity pawn);
 

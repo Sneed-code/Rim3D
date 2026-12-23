@@ -596,6 +596,10 @@ public:
 
     // Flying machines (Aircraft.h) bullets can hit: `test` finds the nearest along a step's stretch (its share 0 to 1
     // and the machine's id), `hit` gives that machine the damage (a rocket's blast damage too). Unset: none.
+    // A shot flying off the map's edge, as it is just past it (one connected world). Unset: it is gone there.
+    void setOverEdge(std::function<void(const Projectile&)> over) { overEdge_ = std::move(over); }
+    // A shot that came in over the edge from another map; its shooter isn't on this one.
+    void receive(Projectile shot);
     // A magnetic field round a pawn (the remnant seraph, docs/design/monsters.md "Seraph"): asked for every bullet about
     // to hit `target`, fired from (fromX, fromY); true turns it aside (no damage, a Field hit). Unset: never.
     void setFieldDeflect(std::function<bool(Entity target, float fromX, float fromY, uint64_t seed)> deflect) {
@@ -832,6 +836,7 @@ private:
     std::unique_ptr<BodyMotionSystem> motion_;
     std::vector<Event>* events_ = nullptr;
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
+    std::function<void(const Projectile&)> overEdge_;
     std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;

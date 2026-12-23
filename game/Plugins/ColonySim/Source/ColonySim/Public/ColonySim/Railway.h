@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace colony {
@@ -23,6 +24,7 @@ struct WorldSite;
 
 inline constexpr float kRailStepM = 2.0f;     // a point of a route every so many metres
 inline constexpr float kRailTrackM = 2.1f;    // each of the two tracks runs this far from the middle of the line
+inline constexpr float kRailOverBedM = 0.2f;  // the top of the rails over the ballast's
 inline constexpr float kRailPlatformM = 3.8f; // where a platform's edge begins, from the middle of the line
 
 struct RailRules {
@@ -114,7 +116,9 @@ struct RailLayout {
 };
 
 // Plans the line over a map: nothing is changed. `townSize` metres a side are kept free beside it for the town (0: no town).
-COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize);
+// `edgeZ` gives the height of the rails where the line leaves the map (one connected world: the next tile asks for the same).
+COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,
+                                  const std::function<float(float, float)>& edgeZ = {});
 // Shapes the ground: embankments, cuttings through rock, the level bed. Before plants and ore are put on the map.
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.

@@ -186,6 +186,10 @@ uint64_t Plants::cellHash(size_t i) const {
 }
 
 void Plants::set(size_t i, uint16_t kind, uint32_t growth, uint32_t age) {
+    if (natural_ && !growing_ && kind != kind_[i] && kind_[i] != 0 && kinds_[static_cast<size_t>(kind_[i]) - 1].isTree) {
+        ++treesTouched_;
+    }
+    touch(i);
     if (kind_[i] != 0) {
         hash_ ^= cellHash(i);
         --count_;
@@ -230,6 +234,7 @@ void Plants::setDamage(size_t i, uint16_t damage) {
     if (kind_[i] == 0) {
         return;
     }
+    touch(i);
     hash_ ^= cellHash(i);
     damage_[i] = damage;
     hash_ ^= cellHash(i);
@@ -473,6 +478,19 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
     const bool growing = hourOfDay >= growStartHour_ && hourOfDay < growEndHour_;
     const size_t begin = kind_.size() * static_cast<size_t>(slice) / static_cast<size_t>(slices);
     const size_t end = kind_.size() * static_cast<size_t>(slice + 1) / static_cast<size_t>(slices);
+    if (natural_) {
+        if (slices == PlantChanges::kSlices || slices == 1) {
+            const size_t first = slices == 1 ? 0 : static_cast<size_t>(slice);
+            const size_t last = slices == 1 ? hours_.size() : first + 1;
+            for (size_t s = first; s < last; ++s) {
+                ++hours_[s];
+                growingHours_[s] += growing ? 1 : 0;
+            }
+        } else {
+            natural_ = false;
+        }
+    }
+    growing_ = true;
     for (size_t i = begin; i < end; ++i) {
         if (kind_[i] == 0) {
             continue;
@@ -480,11 +498,20 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
         // No light under an upper floor: whatever was there dies.
         if (underUpperFloor(CellPos{static_cast<int>(i % static_cast<size_t>(map_.width())),
                                     static_cast<int>(i / static_cast<size_t>(map_.width())), 0})) {
+            if (natural_) {
+                touched_[i] = true;
+            }
             set(i, 0, 0, 0);
             continue;
         }
         const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
         const uint32_t age = age_[i] + 1;
+        uint32_t naturalGrowth = growth_[i];
+        uint32_t naturalAge = age_[i];
+        const bool own = natural_ && !touched_[i];
+        if (own) {
+            naturalHours(i, 1, growing ? 1 : 0, naturalGrowth, naturalAge);
+        }
         if (age >= k.lifespanHours) {
             set(i, 0, 0, 0);
             continue;
@@ -499,8 +526,114 @@ void Plants::growHourSlice(int hourOfDay, int slice, int slices) {
             const uint64_t step = static_cast<uint64_t>(std::llround(k.growthPerHour * rate * growthTuning_));
             growth = static_cast<uint32_t>(std::min<uint64_t>(kPlantFullGrowth, growth + step));
         }
+        if (own && growth != naturalGrowth) {
+            touched_[i] = true;  // warmth, a lamp, a pot: it goes its own way from here
+        }
         set(i, kind_[i], growth, age);
     }
+    growing_ = false;
+}
+
+bool Plants::naturalHours(size_t i, uint32_t hours, uint32_t growing, uint32_t& growth, uint32_t& age) const {
+    const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
+    if (hours > 0 && static_cast<uint64_t>(age) + hours >= k.lifespanHours) {
+        return false;
+    }
+    age += hours;
+    if (growing > 0 && growth < kPlantFullGrowth && fertility_[i] >= k.fertilityMin) {
+        const double rate = std::max(0.0, 1.0 + (static_cast<double>(fertility_[i]) - 1.0) * k.fertilitySensitivity);
+        const uint64_t step = static_cast<uint64_t>(std::llround(k.growthPerHour * rate * growthTuning_));
+        growth = static_cast<uint32_t>(std::min<uint64_t>(kPlantFullGrowth, growth + step * growing));
+    }
+    return true;
+}
+
+void Plants::beginNatural() {
+    natural_ = true;
+    origin_ = hash();
+    treesTouched_ = 0;
+    touched_.assign(kind_.size(), false);
+    hours_.assign(static_cast<size_t>(PlantChanges::kSlices), 0);
+    growingHours_.assign(static_cast<size_t>(PlantChanges::kSlices), 0);
+}
+
+bool Plants::changes(PlantChanges& out) const {
+    if (!natural_) {
+        return false;
+    }
+    out.origin = origin_;
+    out.hours = hours_;
+    out.growing = growingHours_;
+    out.plants.clear();
+    out.bare.clear();
+    for (size_t i = 0; i < touched_.size(); ++i) {
+        if (!touched_[i]) {
+            continue;
+        }
+        if (kind_[i] == 0) {
+            out.bare.push_back(static_cast<uint32_t>(i));
+        } else {
+            out.plants.push_back(PlantRecord{static_cast<int>(i), kinds_[static_cast<size_t>(kind_[i]) - 1].def, growth_[i], age_[i], damage_[i]});
+        }
+    }
+    return true;
+}
+
+bool Plants::restoreChanges(const PlantChanges& in, bool& sameLand) {
+    const size_t slices = static_cast<size_t>(PlantChanges::kSlices);
+    if (in.hours.size() != slices || in.growing.size() != slices) {
+        return false;
+    }
+    // A layer something was already done to since the seed made it is not the one the changes belong to.
+    sameLand = natural_ && hash() == in.origin;
+    beginNatural();
+    origin_ = in.origin;
+    hours_ = in.hours;
+    growingHours_ = in.growing;
+    bulkTrunks_ = trunks_ != nullptr;
+    growing_ = true;  // nothing here is a touch but what the save says
+    const auto done = [this](bool ok) {
+        growing_ = false;
+        if (trunks_ != nullptr) {
+            bulkTrunks_ = false;
+            attachTrunks(trunks_);
+        }
+        return ok;
+    };
+    for (const uint32_t cell : in.bare) {
+        if (cell >= kind_.size()) {
+            return done(false);
+        }
+        touched_[cell] = true;
+        set(cell, 0, 0, 0);
+    }
+    for (const PlantRecord& r : in.plants) {
+        const int k = kindOfDef(r.def);
+        if (k < 0 || r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || touched_[static_cast<size_t>(r.cell)] || r.growth > kPlantFullGrowth ||
+            r.damage >= static_cast<uint32_t>(kinds_[static_cast<size_t>(k)].maxHitPoints)) {
+            return done(false);
+        }
+        touched_[static_cast<size_t>(r.cell)] = true;
+        set(static_cast<size_t>(r.cell), 0, 0, 0);
+        set(static_cast<size_t>(r.cell), static_cast<uint16_t>(k + 1), r.growth, r.ageHours);
+        setDamage(static_cast<size_t>(r.cell), static_cast<uint16_t>(r.damage));
+    }
+    for (size_t s = 0; s < slices; ++s) {
+        const size_t end = kind_.size() * (s + 1) / slices;
+        for (size_t i = kind_.size() * s / slices; i < end; ++i) {
+            if (kind_[i] == 0 || touched_[i]) {
+                continue;
+            }
+            uint32_t growth = growth_[i];
+            uint32_t age = age_[i];
+            if (naturalHours(i, hours_[s], growingHours_[s], growth, age)) {
+                set(i, kind_[i], growth, age);
+            } else {
+                set(i, 0, 0, 0);
+            }
+        }
+    }
+    return done(true);
 }
 
 void Plants::generate(uint64_t seed, double density, const ForestPatches& patches, const TerrainDress* dress) {
@@ -619,6 +752,7 @@ bool Plants::restore(const std::vector<PlantRecord>& records) {
     std::fill(damage_.begin(), damage_.end(), uint16_t{0});
     count_ = 0;
     hash_ = 0;
+    natural_ = false;  // where these came from isn't known
     bulkTrunks_ = trunks_ != nullptr;  // the trunks follow at the end, all at once
     for (const PlantRecord& r : records) {
         const int k = kindOfDef(r.def);

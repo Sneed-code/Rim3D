@@ -5,6 +5,7 @@
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Riding.h"
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -63,7 +65,22 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
         return nullptr;
     }
     const RailRules rules = RailRules::read(*defs_);
-    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere()));
+    // One connected world: the bed lies on the shared land at the edge, or a bridge's height over its water.
+    std::function<float(float, float)> edge;
+    if (site_->joined) {
+        edge = [this, &rules](float x, float y) {
+            const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
+            float ground = map_.groundHeight(c);
+            float water = map_.waterSurface(c);
+            if (settings_.land != nullptr) {
+                const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
+                ground = p.ground - settings_.landZ;
+                water = p.waterLevel - settings_.landZ;
+            }
+            return !std::isnan(water) && water > ground ? water + rules.bridgeLiftM : ground + kRailOverBedM;
+        };
+    }
+    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), edge));
     if (!layout->any()) {
         return nullptr;
     }

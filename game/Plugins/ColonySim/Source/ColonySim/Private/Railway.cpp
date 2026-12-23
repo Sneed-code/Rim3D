@@ -62,6 +62,8 @@ RailStart railEntry(const Map& map, int dir, float cross) {
     return north ? RailStart{{w * cross, 0.0f}, 4} : RailStart{{w * cross, h}, 12};
 }
 
+constexpr float kUnderRail = kRailOverBedM;   // the ballast's top under the top of the rails
+
 struct RailRect {
     int x = 0, y = 0, size = 0;
     bool holds(float px, float py, float grow) const {
@@ -353,7 +355,8 @@ CellPos railCellAt(const Map& map, float x, float y) {
 
 // The height of the rails along a route: the land's own, smoothed, no steeper than the rules allow, clear over water.
 // `fixed`, when given, holds heights that are laid down already (another route's), NaN elsewhere.
-void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const std::vector<float>& fixed) {
+void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const std::vector<float>& fixed,
+                 const std::function<float(float, float)>& edge) {
     const size_t n = route.x.size();
     std::vector<float> z(n, 0.0f);
     std::vector<float> pin = fixed.empty() ? std::vector<float>(n, std::nanf("")) : fixed;
@@ -368,6 +371,23 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
             pin[i] = std::isnan(pin[i]) ? z[i] : pin[i];
         }
     }
+    // One connected world: where the line leaves the map it stands as high as the next tile's, whatever lies between.
+    std::vector<size_t> held;
+    for (size_t i = 0; edge && i < fixed.size(); ++i) {
+        if (!std::isnan(fixed[i])) {
+            held.push_back(i);
+        }
+    }
+    for (const size_t i : {size_t{0}, n - 1}) {
+        const float inX = std::min(route.x[i], static_cast<float>(map.width()) - route.x[i]);
+        const float inY = std::min(route.y[i], static_cast<float>(map.height()) - route.y[i]);
+        if (edge && std::min(inX, inY) < 2.0f) {
+            pin[i] = edge(route.x[i], route.y[i]);
+            held.push_back(i);
+        }
+    }
+    std::sort(held.begin(), held.end());
+    held.erase(std::unique(held.begin(), held.end()), held.end());
     for (int pass = 0; pass < 2; ++pass) {
         std::vector<float> sum(n + 1, 0.0f);
         for (size_t i = 0; i < n; ++i) {
@@ -380,7 +400,10 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
         }
     }
     // Between what the bridges and older lines pull it to, then no steeper than it may be.
-    const float rise = rules.grade * kRailStepM;
+    float rise = rules.grade * kRailStepM;
+    for (size_t k = 1; k < held.size(); ++k) {  // hilly land: steeper, if the line could not get there otherwise
+        rise = std::max(rise, 1.05f * std::fabs(pin[held[k]] - pin[held[k - 1]]) / static_cast<float>(held[k] - held[k - 1]));
+    }
     std::vector<float> lo(n, -1.0e9f);
     std::vector<float> hi(n, 1.0e9f);
     for (size_t i = 0; i < n; ++i) {
@@ -413,6 +436,12 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
         }
         for (size_t i = 0; i < n; ++i) {
             z[i] = 0.5f * (up[i] + down[i]);
+        }
+    }
+    for (size_t i = 0; i < n; ++i) {
+        for (const size_t k : held) {
+            const float most = rise * static_cast<float>(i > k ? i - k : k - i);
+            z[i] = std::clamp(z[i], pin[k] - most, pin[k] + most);
         }
     }
     route.z = std::move(z);
@@ -738,7 +767,8 @@ RailPose RailRoute::at(float s, float side) const {
     return p;
 }
 
-RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize) {
+RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,
+                       const std::function<float(float, float)>& edgeZ) {
     RailLayout out;
     out.width = map.width();
     if (site.railWays.empty() || std::min(map.width(), map.height()) < kRailMinMap) {
@@ -844,7 +874,7 @@ RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& r
         std::reverse(line.begin(), line.end());
     }
     railTake(first, line);
-    railHeights(map, first, rules, {});
+    railHeights(map, first, rules, {}, edgeZ);
     if (site.railStop) {
         first.stopAt = railStopAt(first, rules.platformLengthM(), 0.5f);
     }
@@ -931,7 +961,7 @@ RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& r
             fixed[apart] = main.z[apart];
             ++apart;
         }
-        railHeights(map, route, rules, fixed);
+        railHeights(map, route, rules, fixed, edgeZ);
         size_t own = 0;
         while (own < apart && railDistance(whole[own], RailPoint{main.x[own], main.y[own]}) < 0.05f) {
             ++own;
@@ -963,7 +993,6 @@ void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules) {
     layout.width = w;
     // Heights are corners: whole metres. The ballast is level across, then falls away to the land, one up to 1.6 out.
     constexpr float kReach = 34.0f;
-    constexpr float kUnderRail = 0.2f;   // the ballast's top under the top of the rails
     std::vector<RailNear> near;
     railNearest(w, h, layout, kReach, 0.0f, near);
     const auto stopping = [&](const RailNear& n, float grow) {

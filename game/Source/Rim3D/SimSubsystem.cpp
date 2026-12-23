@@ -33,6 +33,7 @@
 #include "ColonySim/Roads.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/OuterLand.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Version.h"
@@ -103,6 +104,8 @@ namespace
 	// Keys for on-screen messages that are replaced every frame.
 	constexpr uint64 SimBridgeMessageKey = 0x51317100;
 
+	TAutoConsoleVariable<int32> GSimBridgeJoined(
+		TEXT("World.Joined"), 0, TEXT("One connected world for games begun from now on: walk onto the next tile with no loading (docs/design/joined-world.md)."));
 	TAutoConsoleVariable<int32> GSimBridgeShowTimings(
 		TEXT("Sim.ShowTimings"), 0, TEXT("1 shows the sim's speed and cost on screen, 0 hides it (the default since L1)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GSimBridgeKeyHelp(
@@ -204,6 +207,7 @@ namespace
 		Options.WildAnimals = Options.bFlatMap ? 0 : 100;
 		FParse::Value(Line, TEXT("SimWildAnimals="), Options.WildAnimals);
 		Options.bWorld = FParse::Param(Line, TEXT("SimWorld"));
+		Options.bJoined = FParse::Param(Line, TEXT("SimJoined"));
 		int64 WorldSeed = 0;
 		if (FParse::Value(Line, TEXT("SimWorldSeed="), WorldSeed))
 		{
@@ -357,7 +361,8 @@ void USimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	double OriginX = bTitle ? SimBridgeTitleOriginX : 0.0;
 	if (FParse::Value(Line, TEXT("SimOriginX="), OriginX) || bTitle)
 	{
-		WorldOrigin = FVector(OriginX, 0.0, 0.0);
+		HomeOrigin = FVector(OriginX, 0.0, 0.0);
+		WorldOrigin = HomeOrigin;
 	}
 	if (bTitle)
 	{
@@ -433,12 +438,16 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.town = SimBridgeUtf8(Options.Town);
 	Settings.wildAnimals = Options.WildAnimals;
 	Settings.world.enabled = Options.bWorld;
+	Settings.world.joined = Options.bWorld && !Options.bTitle && (Options.bJoined || GSimBridgeJoined.GetValueOnGameThread() != 0);
 	Settings.world.seed = Options.WorldSeed;
 	Settings.world.width = Options.WorldWidth;
 	Settings.world.height = Options.WorldHeight;
 	Settings.world.startTile = Options.WorldStartTile;
 	Settings.world.generator = Options.WorldGenerator;
 	Settings.dayMinutes = FMath::Clamp(Options.DayMinutes, colony::kBaseDayMinutes, colony::kMaxDayMinutes);
+	// No hash of the whole game each game hour: it took one step of 35 ms or more for every map (docs/design/joined-world.md).
+	// A saved replay still carries its final hash.
+	Settings.checkpointEvery = 0;
 	Sim = Defs ? std::make_unique<colony::Sim>(Settings, Defs) : std::make_unique<colony::Sim>(Settings);
 	for (const std::string& Problem : Sim->setupErrors())
 	{
@@ -483,18 +492,123 @@ bool USimSubsystem::ViewMap(int32 Tile)
 	{
 		Deck->RememberOutside(*Sim->otherMap(Tile));  // while what stands round the ship is still drawn
 	}
+	const bool bSameLand = IsJoined() && IsJoinedTile(ViewedTile) && IsJoinedTile(Tile);
+	FSimCrossing Crossing;
+	Crossing.FromTile = ViewedTile;
+	Crossing.ToTile = Tile;
+	Crossing.FromGeneration = SimGeneration;
+	const FVector OldOrigin = WorldOrigin;
 	ViewedTile = Tile;
+	WorldOrigin = HomeOrigin + GetTileOffset(Tile);
+	const FVector ShiftCm = OldOrigin - WorldOrigin;
+	Crossing.ShiftM = FVector2D(ShiftCm.X, ShiftCm.Y) / 100.0;
 	++SimGeneration;
+	LandGeneration += bSameLand ? 0 : 1;
+	if (bSameLand)
+	{
+		for (const colony::Event& Event : Sim->events())
+		{
+			if (Event.type == colony::EventType::TileCrossed && static_cast<int32>(Event.count) == Crossing.FromTile && static_cast<int32>(Event.amount) == Tile)
+			{
+				Crossing.Pawns.Emplace(Event.target, Event.thing);
+			}
+		}
+	}
+	// Where the ones who went over were last drawn, for the blend: they walk on instead of standing still for a step.
+	TArray<colony::ThingView> Was;
+	for (const TPair<colony::Entity, colony::Entity>& P : Crossing.Pawns)
+	{
+		const colony::ThingView* const Last = Current.find(P.Key) ? Current.find(P.Key) : Previous.find(P.Key);
+		Was.Add(Last ? *Last : colony::ThingView());
+	}
 	WriteViewedSnapshot(Current);
+	for (int32 I = 0; I < Was.Num(); ++I)
+	{
+		for (colony::ThingView& View : Current.things)
+		{
+			const float X = Was[I].x + static_cast<float>(Crossing.ShiftM.X);
+			const float Y = Was[I].y + static_cast<float>(Crossing.ShiftM.Y);
+			if (View.id == Crossing.Pawns[I].Value && FMath::Abs(View.x - X) < 3.0f && FMath::Abs(View.y - Y) < 3.0f)
+			{
+				View.x = X;
+				View.y = Y;
+			}
+		}
+	}
 	Previous = Current;
+	LastCrossing = Crossing;
 	BlendAlpha = 0.0f;
 	UE_LOG(LogColonySim, Display, TEXT("Viewing %s"), Tile < 0 ? TEXT("the colony's map") : *FString::Printf(TEXT("the map of tile %d"), Tile));
+	if (bSameLand)
+	{
+		OnCrossed.Broadcast(LastCrossing);
+	}
 	return true;
+}
+
+bool USimSubsystem::IsJoined() const
+{
+	return Sim && Sim->settings().world.joined && Sim->outerLand() != nullptr;
+}
+
+bool USimSubsystem::IsJoinedTile(int32 Tile) const
+{
+	if (!IsJoined())
+	{
+		return false;
+	}
+	const colony::Sim* const Other = Tile >= 0 ? Sim->otherMap(Tile) : nullptr;
+	return Tile < 0 || (Other && Other->settings().world.joined);
+}
+
+FVector USimSubsystem::GetTileOffset(int32 Tile) const
+{
+	int X = 0;
+	int Y = 0;
+	int Size = 0;
+	if (Tile < 0 || !IsJoinedTile(Tile) || !Sim->tilePlace(Tile, X, Y, Size))
+	{
+		return FVector::ZeroVector;
+	}
+	return FVector(X * 100.0, Y * 100.0, Sim->tileRise(Tile) * 100.0);
+}
+
+void USimSubsystem::SetMadeAhead(std::function<void(int, const colony::Sim&)> Hook)
+{
+	MadeAhead = std::move(Hook);
+	if (Sim)
+	{
+		Sim->setMadeAhead(MadeAhead);
+	}
+}
+
+bool USimSubsystem::FollowCrossing()
+{
+	if (!bFollowProtagonist || !IsJoined())
+	{
+		return false;
+	}
+	for (const colony::Event& Event : Sim->events())
+	{
+		if (Event.type != colony::EventType::TileCrossed || static_cast<int32>(Event.count) != ViewedTile)
+		{
+			continue;
+		}
+		const int32 To = static_cast<int32>(Event.amount);
+		const colony::Sim* const There = To < 0 ? Sim.get() : Sim->otherMap(To);
+		const colony::Colonist* const Who = There ? There->colonistOf(Event.thing) : nullptr;
+		// The one in the player's hand; with nobody in hand, the main character.
+		if (Who && (There->controlledPawn() == Event.thing || (Who->protagonist && ViewedSim()->controlledPawn() == colony::kNoEntity)))
+		{
+			return ViewMap(To);
+		}
+	}
+	return false;
 }
 
 void USimSubsystem::FollowProtagonist()
 {
-	if (!Sim || !bFollowProtagonist)
+	if (!Sim || !bFollowProtagonist || (IsJoined() && ViewedSim()->controlledPawn() != colony::kNoEntity))
 	{
 		return;
 	}
@@ -532,7 +646,14 @@ void USimSubsystem::FollowProtagonist()
 void USimSubsystem::ResetAfterSimChange()
 {
 	++SimGeneration;
+	++LandGeneration;
 	ViewedTile = -1;
+	WorldOrigin = HomeOrigin;
+	LastCrossing = FSimCrossing();
+	if (MadeAhead)
+	{
+		Sim->setMadeAhead(MadeAhead);
+	}
 	// Both snapshots start as the current state, so nothing blends from an empty map.
 	Sim->writeSnapshot(Current);
 	Previous = Current;
@@ -630,6 +751,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 			ViewMap(-1);
 		}
 
+		FollowCrossing();
 		HandleEvents();
 
 		// Only the last two steps of a frame are ever shown, so only they are copied.
@@ -695,8 +817,13 @@ void USimSubsystem::HandleEvents()
 			}
 		}
 	}
+	const int64 OfColony = static_cast<int64>(Sim->events().size());
+	const bool bAway = ViewedSim() != Sim.get();
+	int64 At = 0;
 	for (const colony::Event* EventPtr : All)
 	{
+		bEventOfViewed = !bAway || At >= OfColony;
+		++At;
 		const colony::Event& Event = *EventPtr;
 		++EventCount;
 		if (Event.type == colony::EventType::CommandFailed)
@@ -717,6 +844,7 @@ void USimSubsystem::HandleEvents()
 		}
 		OnSimEvent.Broadcast(Event);
 	}
+	bEventOfViewed = true;
 }
 
 void USimSubsystem::AdvanceTimingWindow(double DeltaTime)
@@ -1030,6 +1158,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.bFlatMap = Settings.flatMap;
 	StartOptions.bInsectLair = Settings.insectLair;
 	StartOptions.bWorld = Settings.world.enabled;
+	StartOptions.bJoined = Settings.world.joined;
 	StartOptions.WorldSeed = Settings.world.seed;
 	StartOptions.WorldWidth = Settings.world.width;
 	StartOptions.WorldHeight = Settings.world.height;

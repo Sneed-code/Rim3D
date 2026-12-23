@@ -152,6 +152,7 @@ void USimPawnSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	if (USimSubsystem* Bridge = Collection.InitializeDependency<USimSubsystem>())
 	{
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &USimPawnSubsystem::OnSimEvent);
+		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &USimPawnSubsystem::OnCrossed);
 		EventSource = Bridge;
 	}
 }
@@ -161,6 +162,7 @@ void USimPawnSubsystem::Deinitialize()
 	if (USimSubsystem* Bridge = EventSource.Get())
 	{
 		Bridge->OnSimEvent.Remove(EventHandle);
+		Bridge->OnCrossed.Remove(CrossedHandle);
 	}
 	// The world is going away and takes the actors with it.
 	Pawns.Reset();
@@ -927,8 +929,46 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 	}
 }
 
+void USimPawnSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	const USimSubsystem* const Bridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim())
+	{
+		return;
+	}
+	// The bodies of the ones who walked over stay as they are, hair, clothes and stride: only their numbers are new. Making a
+	// person's body again is the longest single thing a crossing could do (docs/design/joined-world.md).
+	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
+	TMap<uint32, TObjectPtr<ASimPawnActor>> Kept;
+	TMap<uint32, TUniquePtr<FLooksMemo>> KeptMemos;
+	for (const TPair<colony::Entity, colony::Entity>& P : Crossing.Pawns)
+	{
+		TObjectPtr<ASimPawnActor> Drawn;
+		if (!Pawns.RemoveAndCopyValue(PawnKey(P.Key), Drawn) || !IsValid(Drawn))
+		{
+			continue;
+		}
+		const colony::ThingView* const View = Now.find(P.Value);
+		Drawn->Renumber(P.Value, View ? ApparelKey(Now, *View) : 0);
+		Kept.Add(PawnKey(P.Value), Drawn);
+		TUniquePtr<FLooksMemo> Memo;
+		if (LooksMemos.RemoveAndCopyValue(PawnKey(P.Key), Memo))
+		{
+			KeptMemos.Add(PawnKey(P.Value), MoveTemp(Memo));
+		}
+	}
+	RemoveAll();
+	Pawns = MoveTemp(Kept);
+	LooksMemos = MoveTemp(KeptMemos);
+	LastSim = Bridge->GetSim();
+}
+
 void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (const USimSubsystem* const Teller = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr; Teller && !Teller->IsEventOfViewedMap())
+	{
+		return;  // the colony's, while another map is drawn
+	}
 	if (Event.type != colony::EventType::PawnAction)
 	{
 		return;

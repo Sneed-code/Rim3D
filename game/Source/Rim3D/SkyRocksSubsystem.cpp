@@ -16,6 +16,7 @@
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "JoinedPictures.h"
 #include "ProceduralMeshComponent.h"
 
 #include "OverseerPawn.h"
@@ -361,7 +362,7 @@ void USkyRocksSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	// What is still being worked out holds its own copy of the rocks, and is dropped when done.

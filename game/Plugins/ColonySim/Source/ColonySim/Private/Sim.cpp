@@ -76,6 +76,7 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Travel.h"
@@ -272,11 +273,15 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
     return world;
 }
 
-std::optional<WorldSite> simStartSite(const World* world) {
+std::optional<WorldSite> simStartSite(const World* world, bool joined) {
     if (world == nullptr || world->startTile() < 0) {
         return std::nullopt;
     }
-    return world->siteFor(world->startTile());
+    WorldSite site = world->siteFor(world->startTile());
+    if (joined) {
+        joinedRouteSides(*world, world->startTile(), site);
+    }
+    return site;
 }
 
 // The map's size and seed, how wet the biome makes it (`mapGen` in the Biomes def) and how much of
@@ -320,6 +325,9 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
                            const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     simCoast(map, settings, site, rules);
+    map.land = settings.land;
+    map.landX = settings.landX;
+    map.landY = settings.landY;
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
@@ -490,7 +498,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       defs_(defs ? std::move(defs) : std::shared_ptr<const DefDatabase>(std::shared_ptr<const DefDatabase>(), &simEmptyDefs())),
       motionBook_(MotionBook::read(*defs_)),
       world_(simMakeWorld(settings_, *defs_)),
-      site_(simStartSite(world_.get())),
+      site_(simStartSite(world_.get(), settings.world.joined)),
       biome_(site_ && !site_->biome.empty() ? site_->biome : std::string("TemperateForest")),
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
@@ -513,6 +521,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
     fastTravelRules_ = FastTravelRules::read(*defs_);
+    if (settings_.land != nullptr && !settings_.flatMap) {
+        plants_->followLand(*settings_.land, settings_.landX, settings_.landY);
+    }
     if (!settings_.flatMap) {
         // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
         auto made = std::make_unique<Procgen>(*defs_, map_.seed());
@@ -533,6 +544,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
     }
+    plants_->beginNatural();
+    mineables_->beginNatural();
     time_.seconds = settings_.startSecond;
     time_.steps = settings_.startSecond;
     time_.dayMinutes = std::clamp(settings_.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
@@ -994,6 +1007,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
         if (!map_.inBounds(c)) {
+            if (settings_.world.joined && map_.outerLand() != nullptr && swimmerFitsAt(map_, x, y, 0.2f, 0)) {
+                return map_.heightAt(x, y);  // open land there, as on the map: something with wheels drives on (joined-world.md)
+            }
             return map_.outerLand() != nullptr ? map_.heightAt(x, y) + Map::kLevelHeightM : 0.0f;  // the land past the edge (outland.md)
         }
         return map_.heightAt(x, y) + Map::kLevelHeightM;
@@ -1002,6 +1018,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         aircraft_->setSolid([this](float x, float y, float z) { return map_.skyRocks().solidAt(x, y, z); });
     }
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
+    if (settings_.world.joined) {
+        aircraft_->setOutside([this](float x, float y) { return outerLand_ != nullptr && swimmerFitsAt(map_, x, y, riding_->rules().craftRadius, 0); });
+        combat_->setOverEdge([this](const Projectile& shot) { strays_.push_back(shot); });
+    }
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
     jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });
@@ -1796,10 +1816,31 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // The land past the map's edge (docs/design/outland.md), on generated maps of 192 m or more. Set up here, from the
     // map and plants as generated, before any scenario or save changes them, so a loaded game has the same land.
     outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
-    if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
+    if ((!settings_.flatMap || settings_.land != nullptr) && std::min(map_.width(), map_.height()) >= 192) {
         outerLand_ = std::make_unique<OuterLand>();
-        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed,
-                          outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_));
+        OuterLandSettings land = outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_);
+        if (settings_.land != nullptr) {
+            outerLand_->setupWithin(map_, plants_.get(), *settings_.land, settings_.landX, settings_.landY, settings_.landZ);
+        } else {
+            if (settings_.world.joined && world_ && site_) {
+                // Every tile's land is what the world map says it is, however far it lies: the home's own country only
+                // reaches as far into the next tile as it did when tiles were drawn further apart, and coasts stray little.
+                const double span = std::max(JoinedWorldRules::read(*defs_).tileMetres, map_.width());
+                const double nearer = std::min(1.0, span / land.tileSpanM);
+                land.regionFullM *= nearer;
+                land.regionFadeM *= nearer;
+                land.strayTiles = std::min(land.strayTiles, 0.25);
+                land.worldReach = std::max(world_->width() / 2, world_->height());
+                land.tileSpanM = span;
+                land.rowShift = (world_->tileY(site_->tile) & 1) != 0 ? -0.5 : 0.5;
+                land.railFullM = 10.0;  // the next tile lays its own
+                land.railGoneM = 60.0;
+            }
+            outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, land);
+            if (settings_.world.joined && world_ && site_) {
+                layCityFlat();
+            }
+        }
         map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
     }
     outland_->setBusy([this](Entity pawn) {
@@ -4845,6 +4886,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    if (joined()) {
+        SimLap lap(profile_, "joined");
+        stepJoined();
+    }
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }

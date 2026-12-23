@@ -278,6 +278,11 @@ public:
         boundW_ = width;
         boundH_ = height;
     }
+    // Past that edge, whether a ground vehicle can stand at (x, y) (one connected world). Unset: the edge stops it.
+    void setOutside(std::function<bool(float x, float y)> outside) { outside_ = std::move(outside); }
+    // A machine from another map, as it was there, under a new id; nobody is on it.
+    uint32_t bringOver(Aircraft a);
+    void seat(uint32_t id, Entity rider, const AircraftInput& input);  // straight onto its controls
     // Whether a pawn is an enemy of a side, alive, awake and worth shooting (Sim fills it in).
     void setEnemy(std::function<bool(uint32_t faction, Entity pawn)> enemy) { enemy_ = std::move(enemy); }
     // Whether nothing blocks the line between two points (metres). Robots hold their fire at a wall. Unset: always clear.
@@ -428,6 +433,7 @@ private:
     float seenFrom_ = 0.0f;  // how high the craft being looked after is; 0: the land itself
     void keepOutOfRock(Aircraft& a, float x, float y, float z);
     float boundW_ = 0.0f;  // 0: no edge
+    std::function<bool(float, float)> outside_;
     float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
     std::function<bool(Entity)> canRide_;

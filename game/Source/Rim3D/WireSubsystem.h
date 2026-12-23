@@ -148,6 +148,7 @@ private:
 	FAim Aim;
 	bool bLoaded = false;
 	const void* DrawnSim = nullptr;
+	int32 BuiltGeneration = -1;  // USimSubsystem::GetSimGeneration of what is drawn
 	uint64 WholeSignature = 0;
 	uint64 PiecesSignature = 0;
 	uint64 PlanShown = 0;

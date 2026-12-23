@@ -84,6 +84,12 @@ public:
     std::vector<MineableRecord> records() const;
     bool restore(const std::vector<MineableRecord>& records);
 
+    // As Plants: the rock is now as the seed makes it, and from here on it is known which cells changed. changes gives
+    // those that have rock (or ore) and those dug out, false if not known; restoreChanges puts them on a layer fresh from the seed.
+    void beginNatural() { touched_.assign(kind_.size(), false); }
+    bool changes(std::vector<MineableRecord>& rock, std::vector<uint32_t>& dug) const;
+    bool restoreChanges(const std::vector<MineableRecord>& rock, const std::vector<uint32_t>& dug);
+
 private:
     struct Kind {
         DefId def;
@@ -115,6 +121,7 @@ private:
     std::vector<uint16_t> hp_;
     size_t count_ = 0;
     uint64_t hash_ = 0;
+    std::vector<bool> touched_;  // empty: not known (an older save)
 };
 
 }  // namespace colony

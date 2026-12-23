@@ -16,6 +16,7 @@
 #include "CrashIntroSubsystem.h"
 #include "FlyModeSubsystem.h"
 #include "OverseerSubsystem.h"
+#include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
@@ -58,6 +59,8 @@ namespace
 	constexpr double HorNearBlockM = 160.0;
 	constexpr double HorTreeThinFromM = 400.0;
 	constexpr double HorShadowM = 400.0;
+	/** One connected world: the joined tiles are flat, so the land is too as far as anybody walks. */
+	constexpr double HorJoinedFlatM = 40000.0;
 	constexpr int32 HorMaxTilesInFlight = 96;
 	constexpr int32 HorMaxBlocksInFlight = 12;
 	constexpr int32 HorAppliesPerFrame = 32;
@@ -144,7 +147,7 @@ namespace
 		OutW2 = FVector2D(Gravel, Water);
 	}
 
-	TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe> HorBuildTile(const colony::OuterLand& Land, int32 Level, int64 I, int64 J, bool bTextured, bool bWaterSurface)
+	TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe> HorBuildTile(const colony::OuterLand& Land, const FHorizonShape& Shape, int32 Level, int64 I, int64 J, bool bTextured, bool bWaterSurface)
 	{
 		const double Start = FPlatformTime::Seconds();
 		TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe> Out = MakeShared<FHorizonTileData, ESPMode::ThreadSafe>();
@@ -179,7 +182,7 @@ namespace
 				{
 					Z = FMath::Max(Z, static_cast<double>(P.waterLevel));
 				}
-				Heights[(B + 1) * Side + (A + 1)] = (Z - Land.curvatureDrop(X, Y)) * 100.0;
+				Heights[(B + 1) * Side + (A + 1)] = (Z - Shape.Drop(Land, X, Y)) * 100.0;
 				if (A >= 0 && B >= 0 && A <= N && B <= N)
 				{
 					Points[B * (N + 1) + A] = P;
@@ -219,8 +222,16 @@ namespace
 				{
 					continue;
 				}
+				const FHorizonShape::FHole* const Hole = Shape.HoleOf(X0 + A * S, Y0 + B * S, X0 + (A + 1) * S, Y0 + (B + 1) * S);
+				if (Hole && Hole->bWater)
+				{
+					continue;
+				}
 				const int32 V = B * Row + A;
-				D.Triangles.Append({V, V + Row, V + 1, V + 1, V + Row, V + Row + 1});
+				if (!Hole)
+				{
+					D.Triangles.Append({V, V + Row, V + 1, V + 1, V + Row, V + Row + 1});
+				}
 				// Water over the quad where any corner is wet. A wet corner is at its own level, so a river coming down a
 				// slope is a sloping surface (at one level per quad it was a stair of shelves, edge-on from below); a dry
 				// corner (under the bank) takes the wet corners' mean.
@@ -249,7 +260,7 @@ namespace
 							const double Y = Y0 + QB * S;
 							const colony::OuterLandPoint& Q = Points[QB * Row + QA];
 							const float Surface = Q.hasWater() ? Q.waterLevel : Mean;
-							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Surface - Land.curvatureDrop(X, Y)) * 100.0));
+							D.WaterPositions.Add(FVector(QA * SCm, QB * SCm, (Surface - Shape.Drop(Land, X, Y)) * 100.0));
 							D.WaterUV0.Add(FVector2D(X, Y));
 							D.WaterUV2.Add(FVector2D(Surface - Q.ground, 0.0));
 						}
@@ -263,7 +274,7 @@ namespace
 		const double Skirt = SCm * 1.5 + 300.0;
 		const auto AddSkirt = [&](int32 VA, int32 VB, double XA, double YA, double XB, double YB)
 		{
-			if (Inside(XA, YA) && Inside(XB, YB))
+			if ((Inside(XA, YA) && Inside(XB, YB)) || Shape.HoleOf(FMath::Min(XA, XB), FMath::Min(YA, YB), FMath::Max(XA, XB), FMath::Max(YA, YB)))
 			{
 				return;
 			}
@@ -298,7 +309,7 @@ namespace
 		return Out;
 	}
 
-	TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe> HorBuildBlock(const colony::OuterLand& Land, const TArray<FHorizonKind>& Kinds, int64 BX, int64 BY,
+	TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe> HorBuildBlock(const colony::OuterLand& Land, const FHorizonShape& Shape, const TArray<FHorizonKind>& Kinds, int64 BX, int64 BY,
 		bool bNear, double CamX, double CamY)
 	{
 		TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe> Out = MakeShared<FHorizonBlockData, ESPMode::ThreadSafe>();
@@ -308,8 +319,12 @@ namespace
 		const int32 Y0 = static_cast<int32>(BY * HorBlockM);
 		const auto Place = [&](int32 Kind, double X, double Y, uint64 Hash)
 		{
+			if (Shape.InHole(X, Y, false))
+			{
+				return;
+			}
 			const FHorizonKind& K = Kinds[Kind];
-			const double Z = Land.at(X, Y).ground - Land.curvatureDrop(X, Y);
+			const double Z = Land.at(X, Y).ground - Shape.Drop(Land, X, Y);
 			const float Size = K.Scale * (1.0f + (HorUnit(Hash, 16) - 0.5f) * 2.0f * K.Jitter);
 			D.Instances[Kind].Add(FTransform(FRotator(0.0, HorUnit(Hash, 32) * 360.0f, 0.0), FVector((X - X0) * 100.0, (Y - Y0) * 100.0, Z * 100.0), FVector(Size)));
 		};
@@ -405,6 +420,18 @@ namespace
 	}
 }
 
+double FHorizonShape::Drop(const colony::OuterLand& Land, double X, double Y) const
+{
+	if (FlatM <= 0.0)
+	{
+		return Land.curvatureDrop(X, Y);
+	}
+	const double DX = FMath::Max3(-X, 0.0, X - Land.mapWidth());
+	const double DY = FMath::Max3(-Y, 0.0, Y - Land.mapHeight());
+	const double Past = FMath::Max(0.0, FMath::Sqrt(DX * DX + DY * DY) - FlatM);
+	return Past * Past / (2.0 * Land.settings().planetRadiusM) * Land.settings().curvatureScale;
+}
+
 bool UHorizonSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
@@ -452,6 +479,9 @@ void UHorizonSubsystem::Teardown()
 	WantedTiles.Reset();
 	WantedBlocks.Reset();
 	Land.Reset();
+	Shape.Reset();
+	StaleTiles.Reset();
+	StaleBlocks.Reset();
 	Kinds.Reset();
 	bBuilt = false;
 	BuiltGeneration = -1;
@@ -467,20 +497,24 @@ void UHorizonSubsystem::Setup()
 	const double Start = FPlatformTime::Seconds();
 	USimSubsystem* Sim = Bridge.Get();
 	UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
-	const colony::Sim& Core = *Sim->GetSim();
-	BuiltGeneration = Sim->GetSimGeneration();
-	BuiltOrigin = Sim->GetWorldOrigin();
+	// One connected world has one land, the colony's, whichever of its tiles is looked at.
+	const bool bJoined = Sim->IsJoined() && Sim->IsJoinedTile(Sim->GetViewedTile());
+	const colony::Sim& Core = bJoined ? *Sim->GetColonySim() : *Sim->GetSim();
+	BuiltGeneration = Sim->GetLandGeneration();
+	BuiltOrigin = bJoined ? Sim->GetHomeOrigin() : Sim->GetWorldOrigin();
 
 	const int32 Tile = Core.site() ? Core.site()->tile : -1;
-	colony::OuterLandSettings Settings = colony::outerLandSettingsFor(Core.world(), Tile, Core.defs());
+	colony::OuterLandSettings Settings = bJoined ? Core.outerLand()->settings() : colony::outerLandSettingsFor(Core.world(), Tile, Core.defs());
 	Settings.curvatureScale = FMath::Max(GHorizonCurvature.GetValueOnGameThread(), 0.0f);
-	if (GHorizonTileSpan.GetValueOnGameThread() > 0.0f)
+	if (GHorizonTileSpan.GetValueOnGameThread() > 0.0f && !bJoined)
 	{
 		Settings.tileSpanM = FMath::Max(GHorizonTileSpan.GetValueOnGameThread(), 1.0f) * 1000.0;
 	}
 	TSharedPtr<colony::OuterLand, ESPMode::ThreadSafe> NewLand = MakeShared<colony::OuterLand, ESPMode::ThreadSafe>();
 	NewLand->setup(Core.map(), &Core.plants(), Core.world(), Tile, Core.site() ? Core.site()->mapSeed : Core.seed(), Settings);
 	Land = NewLand;
+	Shape = MakeShared<FHorizonShape, ESPMode::ThreadSafe>();
+	Shape->FlatM = bJoined ? HorJoinedFlatM : 0.0;
 
 	TSharedPtr<TArray<FHorizonKind>, ESPMode::ThreadSafe> NewKinds = MakeShared<TArray<FHorizonKind>, ESPMode::ThreadSafe>();
 	if (Terrain)
@@ -593,6 +627,10 @@ void UHorizonSubsystem::CollectTiles(const FVector& Camera, TArray<uint64>& Out)
 		{
 			return;  // the map's own
 		}
+		if (const FHorizonShape::FHole* const Hole = Shape->HoleOf(X0, Y0, X1, Y1); Hole && Hole->bWater)
+		{
+			return;  // a joined tile's own
+		}
 		const double DX = FMath::Max3(X0 - Camera.X, 0.0, Camera.X - X1);
 		const double DY = FMath::Max3(Y0 - Camera.Y, 0.0, Camera.Y - Y1);
 		const double Dist = FMath::Sqrt(DX * DX + DY * DY + Up * Up);
@@ -601,7 +639,7 @@ void UHorizonSubsystem::CollectTiles(const FVector& Camera, TArray<uint64>& Out)
 			return;
 		}
 		const bool bOnEdge = X0 < MW && X1 > 0.0 && Y0 < MH && Y1 > 0.0;
-		const bool bSplit = Level > 0 && (Dist < Detail * T || (bOnEdge && Dist < HorEdgeExactM));
+		const bool bSplit = Level > 0 && (Dist < Detail * T || ((bOnEdge || Shape->OnHoleEdge(X0, Y0, X1, Y1)) && Dist < HorEdgeExactM));
 		if (!bSplit)
 		{
 			Out.Add(HorKey(Level, I, J));
@@ -649,7 +687,7 @@ void UHorizonSubsystem::CollectBlocks(const FVector& Camera, TArray<uint64>& Out
 			const double Y0 = static_cast<double>(J * HorBlockM);
 			const double X1 = X0 + HorBlockM;
 			const double Y1 = Y0 + HorBlockM;
-			if (X0 >= 0.0 && Y0 >= 0.0 && X1 <= MW && Y1 <= MH)
+			if ((X0 >= 0.0 && Y0 >= 0.0 && X1 <= MW && Y1 <= MH) || Shape->HoleOf(X0, Y0, X1, Y1))
 			{
 				continue;
 			}
@@ -811,12 +849,13 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 	const bool bWater = WaterMaterial != nullptr;
 	const bool bTex = bTextured;
 	TSharedPtr<colony::OuterLand, ESPMode::ThreadSafe> L = Land;
+	const TSharedPtr<FHorizonShape, ESPMode::ThreadSafe> S = Shape;
 	TSharedPtr<TArray<FHorizonKind>, ESPMode::ThreadSafe> KindList = Kinds;
 
 	TArray<uint64> NewTiles;
 	for (const uint64 Key : WantedTiles)
 	{
-		if (!Tiles.Contains(Key) && !PendingTiles.Contains(Key))
+		if ((!Tiles.Contains(Key) || StaleTiles.Contains(Key)) && !PendingTiles.Contains(Key))
 		{
 			NewTiles.Add(Key);
 		}
@@ -824,7 +863,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 	TArray<uint64> NewBlocks;
 	for (const uint64 Key : WantedBlocks)
 	{
-		if (!Blocks.Contains(Key) && !PendingBlocks.Contains(Key))
+		if ((!Blocks.Contains(Key) || StaleBlocks.Contains(Key)) && !PendingBlocks.Contains(Key))
 		{
 			NewBlocks.Add(Key);
 		}
@@ -839,10 +878,11 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 			int32 Level;
 			int64 I, J;
 			HorUnkey(NewTiles[K], Level, I, J);
-			TileData[K] = HorBuildTile(*L, Level, I, J, bTex, bWater);
+			TileData[K] = HorBuildTile(*L, *S, Level, I, J, bTex, bWater);
 		});
 		for (int32 K = 0; K < NewTiles.Num(); ++K)
 		{
+			RemoveTile(NewTiles[K]);
 			ApplyTile(NewTiles[K], *TileData[K]);
 		}
 		TArray<TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe>> BlockData;
@@ -852,12 +892,15 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 			int32 Flags;
 			int64 I, J;
 			HorUnkey(NewBlocks[K], Flags, I, J);
-			BlockData[K] = HorBuildBlock(*L, *KindList, I, J, (Flags & 1) != 0, Camera.X, Camera.Y);
+			BlockData[K] = HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, Camera.X, Camera.Y);
 		});
 		for (int32 K = 0; K < NewBlocks.Num(); ++K)
 		{
+			RemoveBlock(NewBlocks[K]);
 			ApplyBlock(NewBlocks[K], *BlockData[K]);
 		}
+		StaleTiles.Reset();
+		StaleBlocks.Reset();
 		return;
 	}
 	// Finest (nearest the camera) first.
@@ -872,7 +915,8 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		int32 Level;
 		int64 I, J;
 		HorUnkey(Key, Level, I, J);
-		PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, Level, I, J, bTex, bWater); }));
+		StaleTiles.Remove(Key);
+		PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
 	}
 	// Nearest the camera first, so a fast flight has what is under it before what is far off.
 	const auto BlockAway = [&Camera](uint64 Key)
@@ -895,8 +939,96 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		HorUnkey(Key, Flags, I, J);
 		const double CX = Camera.X;
 		const double CY = Camera.Y;
-		PendingBlocks.Add(Key, Async(EAsyncExecution::ThreadPool, [L, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+		StaleBlocks.Remove(Key);
+		PendingBlocks.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
 	}
+}
+
+void UHorizonSubsystem::UpdateHoles()
+{
+	const USimSubsystem* const Sim = Bridge.Get();
+	const UTerrainSubsystem* const Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
+	const UJoinedPictureSubsystem* const Stills = GetWorld()->GetSubsystem<UJoinedPictureSubsystem>();
+	if (!Sim || !Terrain || !Shape || Shape->FlatM <= 0.0)
+	{
+		return;
+	}
+	TArray<FTerrainPictureRect> Rects;
+	Terrain->GetJoinedPictures(Rects);
+	TArray<FHorizonShape::FHole> Holes;
+	for (const FTerrainPictureRect& R : Rects)
+	{
+		FHorizonShape::FHole& H = Holes.AddDefaulted_GetRef();
+		H.Tile = R.Tile;
+		H.X0 = R.X;
+		H.Y0 = R.Y;
+		H.X1 = R.X + R.Size;
+		H.Y1 = R.Y + R.Size;
+		H.bWater = R.Tile == Sim->GetViewedTile() || (Stills && Stills->HasPicture(R.Tile));
+	}
+	if (Holes == Shape->Holes)
+	{
+		return;
+	}
+	// Whatever touches a hole that came, went or changed is made again; the threads at work keep the shape they started with.
+	TArray<FHorizonShape::FHole> Changed;
+	for (const FHorizonShape::FHole& H : Holes)
+	{
+		if (!Shape->Holes.Contains(H))
+		{
+			Changed.Add(H);
+		}
+	}
+	for (const FHorizonShape::FHole& H : Shape->Holes)
+	{
+		if (!Holes.Contains(H))
+		{
+			Changed.Add(H);
+		}
+	}
+	const TSharedPtr<FHorizonShape, ESPMode::ThreadSafe> Next = MakeShared<FHorizonShape, ESPMode::ThreadSafe>();
+	Next->FlatM = Shape->FlatM;
+	Next->Holes = MoveTemp(Holes);
+	Shape = Next;
+	const auto Touches = [&Changed](double X, double Y, double Size)
+	{
+		return Changed.ContainsByPredicate([=](const FHorizonShape::FHole& H) { return X < H.X1 + 1.0 && X + Size > H.X0 - 1.0 && Y < H.Y1 + 1.0 && Y + Size > H.Y0 - 1.0; });
+	};
+	const auto StaleTile = [&](uint64 Key)
+	{
+		const FVector At = TileOrigin(Key) / 100.0;
+		if (Touches(At.X, At.Y, HorTileSize(static_cast<int32>(Key >> 58))))
+		{
+			StaleTiles.Add(Key);
+		}
+	};
+	const auto StaleBlock = [&](uint64 Key)
+	{
+		int32 Flags;
+		int64 I, J;
+		HorUnkey(Key, Flags, I, J);
+		if (Touches(static_cast<double>(I * HorBlockM), static_cast<double>(J * HorBlockM), static_cast<double>(HorBlockM)))
+		{
+			StaleBlocks.Add(Key);
+		}
+	};
+	for (const TPair<uint64, FTile>& T : Tiles)
+	{
+		StaleTile(T.Key);
+	}
+	for (const auto& T : PendingTiles)
+	{
+		StaleTile(T.Key);
+	}
+	for (const TPair<uint64, FBlock>& B : Blocks)
+	{
+		StaleBlock(B.Key);
+	}
+	for (const auto& B : PendingBlocks)
+	{
+		StaleBlock(B.Key);
+	}
+	bWantRefresh = true;
 }
 
 void UHorizonSubsystem::BuildEdgeLine()
@@ -1091,7 +1223,7 @@ bool UHorizonSubsystem::GetDrawnHeight(const FVector& World, double& OutZ) const
 	}
 	const FVector P = (World - BuiltOrigin) / 100.0;
 	const colony::OuterLandPoint Point = Land->at(P.X, P.Y);
-	OutZ = BuiltOrigin.Z + (Point.ground - Land->curvatureDrop(P.X, P.Y)) * 100.0;
+	OutZ = BuiltOrigin.Z + (Point.ground - (Shape ? Shape->Drop(*Land, P.X, P.Y) : 0.0)) * 100.0;
 	return true;
 }
 
@@ -1187,7 +1319,8 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	const bool bTerrainReady = Terrain->IsBuilt() && Terrain->GetBuiltGeneration() == Sim->GetSimGeneration();
-	if (bBuilt && (BuiltGeneration != Sim->GetSimGeneration() || !bTerrainReady))
+	// Over the line in one connected world the land stays the same: only a new game, a load or another land starts over.
+	if (bBuilt && (BuiltGeneration != Sim->GetLandGeneration() || !Terrain->IsBuilt()))
 	{
 		Teardown();
 	}
@@ -1206,12 +1339,14 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		UE_LOG(LogHorizon, Display, TEXT("Horizon: %d tiles (%lld vertices), %d plant blocks (%lld plants, %lld trees) in %.0f ms"), Tiles.Num(), Stats.Vertices,
 			Blocks.Num(), Stats.PlantInstances, Stats.TreeInstances, Stats.FirstBuildMs);
 	}
-	if (Sim->GetWorldOrigin() != BuiltOrigin && HorizonActor)
+	const FVector LandOrigin = Shape && Shape->FlatM > 0.0 ? Sim->GetHomeOrigin() : Sim->GetWorldOrigin();
+	if (LandOrigin != BuiltOrigin && HorizonActor)
 	{
-		BuiltOrigin = Sim->GetWorldOrigin();
+		BuiltOrigin = LandOrigin;
 		HorizonActor->SetActorLocation(BuiltOrigin);
 	}
 	UpdateEdgeLine();
+	UpdateHoles();
 
 	// Finished tiles and blocks.
 	int32 Applied = 0;
@@ -1249,6 +1384,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 	const FVector Camera = CameraSim();
 	UpdateSpeedLift(Camera, DeltaTime);
 	const bool bLiftChanged = (SpeedLift <= 0.0 && LastRefreshLift > 0.0) || FMath::Abs(SpeedLift - LastRefreshLift) > FMath::Max(10.0, LastRefreshLift * 0.25);
+	bWantRefresh = bWantRefresh || (PendingTiles.IsEmpty() && !StaleTiles.IsEmpty()) || (PendingBlocks.IsEmpty() && !StaleBlocks.IsEmpty());
 	if (bWantRefresh || (RefreshTimer > 0.2f && (bLiftChanged || FVector::Dist(Camera, LastRefreshCamera) > 4.0)))
 	{
 		RefreshTimer = 0.0f;
@@ -1265,6 +1401,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			if (!Want.Contains(T.Key))
 			{
+				StaleTiles.Remove(T.Key);
 				Drop.Add(T.Key);
 			}
 		}
@@ -1281,6 +1418,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			if (!Want.Contains(B.Key))
 			{
+				StaleBlocks.Remove(B.Key);
 				Drop.Add(B.Key);
 			}
 		}

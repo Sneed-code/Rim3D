@@ -69,6 +69,18 @@ struct OuterLandSettings {
     double ridgeM = 5000.0;
     double rangeSolid = 0.0;
     double strayTiles = 0.7;
+    // How far past the map's edge the railway's bed goes on: to its full width, and till it is gone.
+    double railFullM = 700.0;
+    double railGoneM = 1100.0;
+    // One connected world (docs/design/joined-world.md): the odd rows of tiles, counted from this one, lie this much of a tile over
+    // (0.5 or -0.5; 0: straight rows, as before)...
+    double rowShift = 0.0;
+    // ...and one square is level, for the big city's paving, with the land coming up to it over `rim` metres.
+    struct Flat {
+        double x = 0.0, y = 0.0, size = 0.0;  // no size: none
+        float height = 0.0f;
+        double rim = 160.0;
+    } flat;
 };
 
 // The settings for a map on a world tile: the defaults, but on the one start tile the world's own "outlook"
@@ -89,6 +101,8 @@ struct OuterLandPoint {
     float fertility = 1.0f;
     // How wooded it is: the share of cells with a tree, as the map's edge has it (far land scaled from the edge's mean).
     float trees = 0.0f;
+    // Of `ground`, the metres that are rock standing on it (a rock cell's block, a mountain).
+    float rockTop = 0.0f;
     // Metres outside the map (0 on it).
     float outside = 0.0f;
     // Near a river or lake running on past the edge: metres from its water line (negative in the water) and its
@@ -104,6 +118,9 @@ public:
     // then the land round is the map's own kind of plain and hills, with no sea).
     void setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
                const OuterLandSettings& settings = {});
+    // The land round a map that was itself cut out of `parent` with its corner at (x, y) there (docs/design/joined-world.md):
+    // on the map its own ground, off it the parent's, so every tile stands in one and the same land. `parent` must outlive it.
+    void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z = 0.0f);
     bool ready() const { return width_ > 0; }
 
     // The ground at a point in map metres (the map's corner is 0, 0). On the map it is the map's own ground as setup saw
@@ -128,6 +145,8 @@ public:
     float seaLevel() const { return seaLevel_; }
     const OuterLandSettings& settings() const { return settings_; }
 
+    void setFlat(const OuterLandSettings::Flat& flat) { settings_.flat = flat; }
+
 private:
     // One side of the map, by vertex along it (0..length): side 0 is y = 0 (outwards -y), 1 is x = width (outwards +x),
     // 2 is y = height (outwards +y), 3 is x = 0 (outwards -x).
@@ -150,6 +169,7 @@ private:
     };
     struct Far {
         float ground, sand, rock, snow, fertility, trees;
+        float rockTop;
         bool sea;
     };
 
@@ -161,12 +181,17 @@ private:
     bool regionAt(double x, double y, double outside, Far& out, double& share, float& lake) const;
     void tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const;
     OuterLandPoint mapPoint(int x, int y) const;
+    void copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell);
     OuterLandPoint landAt(double x, double y) const;  // without the railway
     void railOn(double x, double y, OuterLandPoint& p) const;
 
     std::vector<MapRailExit> railExits_;
 
     OuterLandSettings settings_;
+    const OuterLand* parent_ = nullptr;
+    int parentX_ = 0;
+    int parentY_ = 0;
+    float parentZ_ = 0.0f;  // the height this map calls 0
     int width_ = 0;
     int height_ = 0;
     uint64_t seed_ = 0;
@@ -179,12 +204,12 @@ private:
 
     // The world round the start tile, copied (5 x 5 tiles about it, wrapping east-west, clamped at the poles).
     bool hasWorld_ = false;
-    static constexpr int kWorldReach = 10;  // tiles each way, at most (OuterLandSettings::worldReach)
+    static constexpr int kWorldReach = 60;  // tiles each way, at most: right round our world (OuterLandSettings::worldReach)
     static constexpr int kWorldSide = kWorldReach * 2 + 1;
-    std::array<float, kWorldSide * kWorldSide> elevation_{};
-    std::array<float, kWorldSide * kWorldSide> hills_{};
-    std::array<float, kWorldSide * kWorldSide> rain_{};
-    std::array<float, kWorldSide * kWorldSide> temperature_{};
+    std::vector<float> elevation_;
+    std::vector<float> hills_;
+    std::vector<float> rain_;
+    std::vector<float> temperature_;
     float startElevation_ = 0.0f;
     float startRain_ = 2000.0f;
     float startTemperature_ = 26.0f;
@@ -195,6 +220,7 @@ private:
     std::vector<float> mapWater_;
     std::vector<uint8_t> mapKind_;  // 0 soil, 1 sand, 2 rock, 3 gravel, 4 water
     std::vector<float> mapFertility_;
+    std::vector<float> mapRockTop_;
 };
 
 }  // namespace colony

@@ -62,6 +62,7 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> HeadCars;
+	int32 BuiltGeneration = -1;  // USimSubsystem::GetSimGeneration of what is drawn
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;

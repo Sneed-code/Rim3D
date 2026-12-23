@@ -512,6 +512,14 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	SnapCamera();
 }
 
+void AProtagonistPawn::CarryOver(colony::Entity NewThing, const FVector2D& ShiftM)
+{
+	Thing = NewThing;
+	Position += ShiftM;
+	JetTarget += ShiftM;
+	SteerStairs = colony::kNoEntity;
+}
+
 void AProtagonistPawn::SetScriptedInput(double Right, double Forward, bool bWalk, bool bSprint)
 {
 	bScripted = true;

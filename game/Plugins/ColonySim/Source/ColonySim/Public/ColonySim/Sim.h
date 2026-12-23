@@ -30,6 +30,7 @@
 #include <limits>
 #include <cstdint>
 #include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -189,6 +190,9 @@ struct WorldSettings {
     // This sim is another map (W5, docs/design/other-maps.md): `startTile` is the visited tile, which may
     // hold a settlement, and the colony's own tile is not here.
     bool visit = false;
+    // One connected world (trial, docs/design/joined-world.md): the other tiles' maps are cut out of the land round the
+    // colony's, made as somebody walks up to them, and walked onto with no loading. Off: a map is only reached by a trip.
+    bool joined = false;
 };
 
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
@@ -235,6 +239,12 @@ struct SimSettings {
     // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
     bool insectLair = false;
     CellPos lairAt{-1, -1, 0};
+    // A joined tile's map (docs/design/joined-world.md): the colony's land it is cut out of, and where its corner lies on
+    // that, in metres from the colony's corner. Set by the colony's sim, not saved (the tile says it).
+    const OuterLand* land = nullptr;
+    int landX = 0;
+    int landY = 0;
+    float landZ = 0.0f;    // the land's height that this map calls 0
     bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
@@ -330,6 +340,45 @@ struct OtherMap {
 };
 
 struct TownPlan;  // TownGen.h
+struct JoinedPending;  // JoinedWorld.h
+struct JoinedWorldRules;
+struct JoinedPacking;
+
+// A joined tile's map with nobody of the player's near (docs/design/joined-world.md): kept as its save, not run. The time
+// that passed is made up for when somebody comes back.
+struct SleepingMap {
+    int tile = -1;
+    int64_t madeAt = 0;
+    int64_t seconds = 0;  // the game second it went to sleep
+    uint64_t hash = 0;    // its state then
+    std::vector<uint8_t> save;
+};
+
+// An enemy that went over a tile's edge after one of the player's people (docs/design/joined-world.md).
+struct JoinedChase {
+    int tile = -1;           // the map it is on now
+    Entity pawn = kNoEntity;
+    int from = -1;           // where it came from
+    int64_t until = 0;       // game second it gives up, unless it sees somebody again
+    bool back = false;       // on its way home
+};
+
+// What the joined world did, for tools and tests; not state.
+struct JoinedStats {
+    int made = 0;          // maps made on a worker thread
+    int woken = 0;
+    int slept = 0;
+    int dropped = 0;       // tiles nobody had changed: not kept, the seed makes them again
+    int crossings = 0;
+    int chasers = 0;       // of them, enemies after somebody
+    int shotsOver = 0;     // shots that flew on into the next tile
+    int waits = 0;         // times the game had to wait for a map that was not ready
+    double waitMs = 0.0;
+    double joinMs = 0.0;   // the longest a finished map took to be let in, on the game's thread
+    double crossMs = 0.0;  // the longest crossing
+    double sleepMs = 0.0;  // the longest putting to sleep
+    double workMs = 0.0;   // the last map's time on the worker thread
+};
 
 // The whole game state and its rules. Unreal sends commands, reads events and snapshots, and
 // never changes sim state directly (docs/design/bridge.md).
@@ -804,6 +853,17 @@ public:
     // only an `AwayPawn` part. Null / empty without a world, and on another map itself.
     const std::vector<OtherMap>& otherMaps() const { return otherMaps_; }
     const Sim* otherMap(int tile) const;
+    // One connected world (JoinedWorld.cpp): where a tile's map lies, its corner in metres from the colony's; false with
+    // no joined world. `size` gets the map's cells a side.
+    bool tilePlace(int tile, int& x, int& y, int& size) const;
+    float tileRise(int tile) const;  // how high its own height 0 lies in the colony's (only the big city's isn't 0)
+    const std::vector<SleepingMap>& sleepingMaps() const;
+    const JoinedStats& joinedStats() const { return joinedStats_; }
+    // For tools and tests: the tile's map now, kept awake with nobody there. Not saved.
+    Sim* holdJoinedMap(int tile);
+    // Called with each tile's map that is made or woken ahead, on its worker thread, before the map is let in: nobody else
+    // touches that map meanwhile, so a picture of it can be got ready there. Never part of the state.
+    void setMadeAhead(std::function<void(int tile, const Sim& map)> hook) { madeAhead_ = std::move(hook); }
     Sim* otherMap(int tile);
     // A tile's name: its settlement's, else its biome's label.
     std::string placeName(int tile) const;
@@ -1072,6 +1132,29 @@ private:
                    int& formed, std::string& error);
     // Steps every other map once, then takes over the caravans that left them.
     void stepOtherMaps();
+    // One connected world (JoinedWorld.cpp).
+    bool joined() const { return settings_.world.joined && !settings_.world.visit && outerLand_ != nullptr; }
+    SimSettings otherMapSettings(int tile) const;
+    void adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh);
+    void linkOtherMap(Sim& map);
+    void stepJoined();
+    // What people leave behind on a map: buildings, things, felled trees, dug rock and earth, floors and roads, zones. Not
+    // beasts, grass, blood or footprints.
+    uint64_t joinedPrint() const;
+    bool joinedPlace(int tile) const;  // a town, or a place somebody asked for
+    void prepareMap(int tile);
+    Sim* letInMap(int tile);
+    void finishPacking() const;  // waits for the maps being packed into their saves
+    void sleepMaps(const std::vector<int>& near);
+    void crossTiles();
+    void layCityFlat();
+    bool crossTo(int fromTile, Entity pawn, int toTile, float x, float y);
+    void callOver(int fromTile, int toTile, float x, float y, Entity prey);
+    void stepChases(const JoinedWorldRules& rules);
+    void passShots();
+    Sim* joinedMap(int tile);  // the colony's own too; null: not live
+    bool otherMapQuiet(const OtherMap& map) const;
+    void catchUp(int64_t fromSecond, int64_t toSecond, bool clock);
     void takeCaravanFrom(OtherMap& map, int caravan);
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
@@ -1111,6 +1194,8 @@ private:
     bool devTravel(int tile, std::string& error);
     // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
     Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
+    // And several together, in the same order; empty: they couldn't.
+    std::vector<Entity> bringAcross(int fromTile, const std::vector<Entity>& pawns, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
     // Developer events (DevEvents.cpp).
     void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
@@ -1354,6 +1439,16 @@ private:
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
+    // Joined tiles nobody is near, by tile, and those still being packed (finishPacking moves them over).
+    mutable std::vector<SleepingMap> sleeping_;
+    mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
+    std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
+    std::vector<int> held_;  // holdJoinedMap
+    std::function<void(int, const Sim&)> madeAhead_;  // setMadeAhead
+    std::vector<JoinedChase> chases_;
+    std::vector<Projectile> strays_;  // shots off this map's edge in this step, for the tile there
+    uint64_t freshPrint_ = 0;  // on a joined tile with nothing on it: joinedPrint when it was made. 0: always kept
+    JoinedStats joinedStats_;
     std::vector<ShuttleTrip> shuttleTrips_;
     const Sim* home_ = nullptr;               // on another map: the colony's own sim, which outlives it (shareThreat)
     AssaultState assault_;          // on a settlement's map (Assault.cpp)

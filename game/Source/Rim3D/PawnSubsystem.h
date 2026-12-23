@@ -11,6 +11,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/WorkMotions.h"
 
+struct FSimCrossing;
 class UMaterialInstanceDynamic;
 
 #include "PawnSubsystem.generated.h"
@@ -301,6 +302,7 @@ private:
 	TMap<int32, TObjectPtr<UAnimSequence>> MotionClips;  // by take; null: tried and missing
 	void LoadAssets();
 	void OnSimEvent(const colony::Event& Event);
+	void OnCrossed(const FSimCrossing& Crossing);
 	void AssignDetail(const FVector& CameraLocation);
 
 	UPROPERTY()
@@ -390,6 +392,7 @@ private:
 	bool bMetaHumansShown = false;
 	const colony::Sim* LastSim = nullptr;
 	FDelegateHandle EventHandle;
+	FDelegateHandle CrossedHandle;
 	TWeakObjectPtr<USimSubsystem> EventSource;
 	FSimPawnDetailCounts DetailCounts;
 	int32 ActionEvents = 0;

@@ -1,5 +1,6 @@
 #include "WreckSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
 #include "GeometryCollection/GeometryCollection.h"
@@ -149,7 +150,7 @@ void UWreckSubsystem::Teardown()
 	Wrecks.Reset();
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 }

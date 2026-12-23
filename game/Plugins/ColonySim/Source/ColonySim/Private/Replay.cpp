@@ -3124,6 +3124,9 @@ std::string writeReplay(const Replay& replay) {
         world["height"] = s.world.height;
         world["startTile"] = s.world.startTile;
         world["generator"] = s.world.generator;
+        if (s.world.joined) {
+            world["joined"] = 1;
+        }
         settings["world"] = world;
     }
 
@@ -3216,6 +3219,11 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
             !r.integer(*world, "generator", s.world.generator, at)) {
             return false;
         }
+        int joined = 0;
+        if (!r.integer(*world, "joined", joined, at)) {
+            return false;
+        }
+        s.world.joined = joined != 0;
         if (!worldSettingsValid(s.world)) {
             return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 3, startTile -1 or a tile of the world");
         }

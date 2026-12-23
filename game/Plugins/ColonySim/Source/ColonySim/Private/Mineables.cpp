@@ -126,6 +126,9 @@ uint64_t Mineables::cellHash(size_t i) const {
 }
 
 void Mineables::set(size_t i, uint8_t kind, uint16_t hp) {
+    if (!touched_.empty()) {
+        touched_[i] = true;
+    }
     if (kind_[i] != 0) {
         hash_ ^= cellHash(i);
         --count_;
@@ -293,10 +296,52 @@ std::vector<MineableRecord> Mineables::records() const {
     return out;
 }
 
+bool Mineables::changes(std::vector<MineableRecord>& rock, std::vector<uint32_t>& dug) const {
+    if (touched_.empty()) {
+        return false;
+    }
+    for (size_t i = 0; i < touched_.size(); ++i) {
+        if (!touched_[i]) {
+            continue;
+        }
+        if (kind_[i] != 0) {
+            rock.push_back(MineableRecord{static_cast<int>(i), kinds_[static_cast<size_t>(kind_[i]) - 1].def, hp_[i]});
+        } else {
+            dug.push_back(static_cast<uint32_t>(i));
+        }
+    }
+    return true;
+}
+
+bool Mineables::restoreChanges(const std::vector<MineableRecord>& rock, const std::vector<uint32_t>& dug) {
+    beginNatural();
+    for (const uint32_t cell : dug) {
+        if (cell >= kind_.size()) {
+            return false;
+        }
+        set(cell, 0, 0);
+        const CellPos c = map_.cellAt(static_cast<int>(cell));
+        if (map_.terrain(c) == Terrain::Rock) {
+            map_.setTerrain(c, Terrain::RoughStone);
+        }
+    }
+    for (const MineableRecord& r : rock) {
+        const int k = kindOfDef(r.def);
+        if (k < 0 || r.cell < 0 || static_cast<size_t>(r.cell) >= kind_.size() || r.hitPoints == 0 ||
+            r.hitPoints > kinds_[static_cast<size_t>(k)].hitPoints) {
+            return false;
+        }
+        set(static_cast<size_t>(r.cell), static_cast<uint8_t>(k + 1), r.hitPoints);
+        map_.setTerrain(map_.cellAt(r.cell), Terrain::Rock);
+    }
+    return true;
+}
+
 bool Mineables::restore(const std::vector<MineableRecord>& records) {
     // Rock cells with no record were mined (when the map has rock types at all, else the rock is
     // plain solid ground that was never in the layer); cells with one are rock (a test may have
     // placed it).
+    touched_.clear();  // where these came from isn't known
     std::vector<uint8_t> wasRock(kind_.size(), 0);
     for (size_t i = 0; i < kind_.size(); ++i) {
         wasRock[i] = map_.terrain(cellOfIndex(i)) == Terrain::Rock ? 1 : 0;
