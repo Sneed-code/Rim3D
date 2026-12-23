@@ -1890,6 +1890,18 @@ void UProtagonistSubsystem::DrawVitals(USimSubsystem& Bridge, float Left, float 
 	const float HealthHeight = 12.0f * Scale;
 	Bar(Top, HealthHeight, Health, HealthTrail, IM_COL32(170, 28, 24, 255), IM_COL32(230, 200, 120, 220));
 	Bar(Top + HealthHeight + 6.0f * Scale, 9.0f * Scale, Stamina, StaminaTrail, IM_COL32(48, 150, 60, 255), IM_COL32(200, 230, 150, 200));
+	// The machine under you that burns chemfuel: its tank, red when it is nearly dry (docs/design/oil.md).
+	for (const colony::AircraftView& Machine : Snap.aircraft)
+	{
+		if (Me->riding != 0 && Machine.id == Me->riding && Machine.fuel >= 0.0f)
+		{
+			const float Tank = FMath::Clamp(Machine.fuel, 0.0f, 1.0f);
+			const float TankTop = Top + HealthHeight + 21.0f * Scale;
+			Bar(TankTop, 9.0f * Scale, Tank, 0.0f, Tank < 0.15f ? IM_COL32(200, 40, 24, 255) : IM_COL32(205, 135, 40, 255), 0);
+			Draw->AddText(ImVec2(Left + Width + 8.0f * Scale, TankTop - 4.0f * Scale), IM_COL32(255, 255, 255, 220), Tank > 0.0f ? "Fuel" : "Out of fuel");
+			break;
+		}
+	}
 	++VitalsFramesDrawn;
 }
 
