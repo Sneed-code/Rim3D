@@ -98,6 +98,8 @@ public:
 
 	/** The land the tiles are drawn from (null before the first build): sample it for anything that must agree with the picture. */
 	const colony::OuterLand* GetOuterLand() const { return Land.Get(); }
+	/** What the land beyond the map is drawn with (hidden aboard the imperial ship); null while nothing is drawn. */
+	AActor* GetHorizonActor() const { return HorizonActor; }
 	const FHorizonStats& GetStats() const { return Stats; }
 	bool IsBuilt() const { return bBuilt; }
 	/** True while tiles or plant blocks are still being made for where the camera is. */

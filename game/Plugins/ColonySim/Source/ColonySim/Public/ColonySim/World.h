@@ -135,6 +135,8 @@ public:
     bool canVisit(int index) const;
     // Makes `index` the tile this world's sim is the map of, for a visit; false (and nothing changes) if it can't be visited.
     bool chooseVisitTile(int index);
+    // The same for the open water a ship floats over (ShipDeck.h): nobody can walk there, but one can be aboard.
+    bool boardTile(int index);
     int suggestStartTile(const StartCriteria& criteria) const;  // -1 if nothing matches
 
     WorldSite siteFor(int index) const;

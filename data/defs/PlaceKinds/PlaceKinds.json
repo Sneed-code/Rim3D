@@ -1,0 +1,12 @@
+[
+ {
+  "defName": "ConcordCruiser",
+  "label": "Concord cruiser",
+  "source": "ours (docs/design/imperial-ship.md \"Aboard\")",
+  "found": "The hangar field closes behind you. White plate, gold trim, the hum of a reactor under the deck. Somebody is on watch here.",
+  "guards": "Concord",
+  "garrison": ["ConcordJanissaryTrooper", "ConcordJanissaryAssault", "ConcordJanissaryTrooper", "ConcordJanissaryGunner"],
+  "noClaim": true,
+  "notes": "A place that stands on a map of its own (ShipDeck.h), so unlike the SiteKinds nothing generates it and no quest picks it. `garrison` are the PawnKinds who guard it, instead of the ones SiteRules sends for their side; no breaker, whose plasma gun holds its fire in narrow passages so as not to burn its own."
+ }
+]

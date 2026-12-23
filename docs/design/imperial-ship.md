@@ -37,7 +37,7 @@ Not placed over Thalassa yet: the city view (`UDistrictSubsystem`, branch dhl24z
 ## Inside
 Rooms are separate pieces so that the game loads only the one you are near.
 - **Hangar** 23 x 15 x 7 m, open to one side, crane, tie-downs, control windows, door to the corridor.
-- **Corridor** 3 x 3.1 m, ribs every 2 m, lit grating, doors, shrines, pipes.
+- **Passages** 3 x 3.1 m, ribs every 2 m, lit grating, pipes, a frame of its own round every door (`passages.py`).
 - **Bridge** same plan as the outside piece: ring of windows, twelve desks with crew seats, chart table with a world drawn in light,
   racks at the back, and the **command cradle** in the middle: a jointed spine out of the deck that carries a reclining shell, control
   arms, and behind the head the mind link, an open ring with probes (sneed 2026-12-22: no goofy throne, no crowns).
@@ -49,6 +49,24 @@ Rooms are separate pieces so that the game loads only the one you are near.
 - **Armoury** 7.4 x 10 x 3.3 m: six gun racks, mending bench, cage with five stands (`SUITS` in `decks.py`) for the guards' own suits,
   which are not part of the room's model.
 - These four are in `decks.py`, 70 to 190 thousand triangles each; walls, floors and doors of all rooms are in `roomkit.py`.
+
+## Aboard (sneed 2026-12-22: join the rooms, to walk and fight through them)
+The ship's inside is a place on the world map like a town: a map of 128 x 128 m on the water tile next to the big city.
+- **One plan, both sides.** `tools/imperial/deck_plan.py` lays the finished rooms and passages out, measures from the models what
+  stands in the way (10 cm squares, three heights) and writes `data/ships/imperial_deck.json`. The sim (`ShipDeck.h`) and Unreal
+  (`UImperialDeckSubsystem`) both read that file, so what stops a body or a bullet is what is drawn. After a change to a room: run it again.
+- **Layout:** hangar to port (you arrive at its mouth), a ring of passages round the armoury, mess to starboard, bridge forward, engine
+  room aft with crew quarters on both sides. 14 doors; no other gap in any wall (tested).
+- **One level.** Outside, the bridge sits in the tower; inside, it lies on the same deck as the rest, without stairs or a lift.
+- **Doors** `IS_DeckDoor` are ordinary doors of the sim, nobody's own, so everyone passes, and they stop bullets while shut.
+- **On watch:** a Site (`Sites.h`) of kind `ConcordCruiser` (`data/defs/PlaceKinds`): janissaries at the posts of the plan, loot in
+  armoury, mess and quarters, cleared when the bridge is reached and nobody on watch stands. It can't be claimed.
+- Numbers are in `data/defs/Rules/ShipDeckRules.json`. Roofed everywhere, constant light, no weather inside.
+- **Getting there:** so far only developer travel, "Go aboard the Concord cruiser". How the ship is reached in the story is open.
+- **Drawing:** instanced rooms, real lamps only for the nearest 24 to 96 by graphics setting, the sea 280 m below the panes.
+- **Not there:** breaking walls (outside parts only, sneed), a cut-away view from above (ceilings hide the rooms from the overseer camera), suits on
+  the armoury's stands.
+- Tests: `ShipDeckTests.cpp` (reachable only through doors, save and load, a squad fighting from the hangar to the bridge); smoke `aboard`.
 
 ## Still open
 What the ship does in the game besides floating and shooting is sneed's to decide.

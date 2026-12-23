@@ -6,13 +6,18 @@
 
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SiteGen.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Talents.h"
@@ -75,6 +80,9 @@ std::string Sim::placeName(int tile) const {
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
     }
+    if (t.water && tile == shipDeckTile(*world_, *defs_)) {
+        return ShipDeckRules::read(*defs_).name;
+    }
     const std::string& biome = world_->biomeName(t);
     const Def* def = defs_->find("Biomes", biome);
     return def != nullptr ? def->label() : biome;
@@ -106,6 +114,16 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
             s.flatMap = true;
             s.wildAnimals = 0;
         }
+        const bool aboard = world_->tile(tile).water && tile == shipDeckTile(*world_, *defs_);
+        if (aboard) {  // the imperial ship's inside (ShipDeck.h)
+            s.mapSize = shipDeckMapSize(*defs_);
+            s.flatMap = true;
+            s.wildAnimals = 0;
+            if (s.mapSize == 0) {
+                error = "the ship's deck plan can't be read";
+                return nullptr;
+            }
+        }
         auto sim = std::make_unique<Sim>(s, defs_);
         if (!sim->setupErrors().empty() || sim->site() == nullptr) {
             error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
@@ -119,7 +137,11 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
-        buildAskedSites(tile, *sim);
+        if (aboard) {
+            sim->furnishShipDeck();
+        } else {
+            buildAskedSites(tile, *sim);
+        }
         otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
         map = &otherMaps_.back();
         Event made;
@@ -130,6 +152,36 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         events_.push_back(std::move(made));
     }
     return map;
+}
+
+// Once, when the ship's map is made: its doors, and the people and stores aboard. All saved with the map from then on.
+void Sim::furnishShipDeck() {
+    if (shipDeck_ == nullptr) {
+        return;
+    }
+    const ShipDeckRules rules = ShipDeckRules::read(*defs_);
+    entt::registry& reg = things_->registry();
+    if (const DefId leaf = defs_->idOf("Things", rules.door); leaf.valid()) {
+        for (const ShipDeckDoor& d : shipDeck_->doors) {
+            const Entity door = things_->spawn(leaf, d.cell, 1, d.alongX ? Rot4::North : Rot4::East);
+            if (door == kNoEntity) {
+                continue;
+            }
+            if (const int hp = construction_->maxHitPoints(leaf, DefId{}); hp > 0) {
+                reg.emplace_or_replace<HitPoints>(door, HitPoints{hp, hp});
+            }
+            reg.emplace_or_replace<Unowned>(door);
+        }
+    }
+    if (const Def* kind = SiteSystem::kindDef(*defs_, rules.kind); kind != nullptr) {
+        SiteAsk ask;
+        ask.kind = rules.kind;
+        ask.guards = kind->text("guards");
+        ask.points = rules.points;
+        sites_->settle(shipDeckSite(*shipDeck_, map_), ask, splitMix64(settings_.seed ^ 0x6465636BULL));
+    }
+    rooms_->update();
+    lights_->update();
 }
 
 bool Sim::visitMap(int caravanId, std::string& error) {
