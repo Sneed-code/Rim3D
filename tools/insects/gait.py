@@ -100,9 +100,10 @@ class Walker:
         self.drawn = m
         return m
 
-    def pose(self, view_layer, extra=None):
+    def pose(self, view_layer, extra=None, strike=None):
         """Draws the body where the solver has it (`extra`: a matrix in model space on top: a rear, a lunge) and bends every
-        leg of the pose the armature has now to reach its foot. Keys nothing."""
+        leg of the pose the armature has now to reach its foot. `strike`: the ground's height; a leg the clip lifts well over it
+        stays the clip's own (as LegPlant.cpp does in the game). Keys nothing."""
         arm = self.arm
         arm.matrix_world = self.drawn @ (extra or mathutils.Matrix.Identity(4)) @ self.base
         view_layer.update()
@@ -117,6 +118,13 @@ class Walker:
             buf = floats(pts)
             self.lib.leg_bend(self.h, i, self.count, buf)
             new = [V(buf[j * 3:j * 3 + 3]) for j in range(self.count)]
+            if strike is not None:
+                t = min(max((pts[-1].z - strike - 0.08) / 0.14, 0), 1)
+                t = t * t * (3 - 2 * t)
+                bent = list(new)
+                for j in range(self.count - 1):
+                    clip = pts[j + 1] - pts[j]
+                    new[j + 1] = new[j] + (bent[j + 1] - bent[j]).lerp(clip, t).normalized() * clip.length
             for j, b in enumerate(bones):
                 old_dir = (back.to_3x3() @ (pts[j + 1] - pts[j])).normalized()
                 new_dir = (back.to_3x3() @ (new[j + 1] - new[j])).normalized()

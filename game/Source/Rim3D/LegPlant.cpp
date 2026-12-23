@@ -129,6 +129,25 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 		Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().TransformPosition(Leg.Tip)) - Origin));
 		const std::vector<colony::LegVec> Had = Joints;
 		Gait.bend(static_cast<size_t>(L), Joints);
+		if (bHold)
+		{
+			// A leg the strike lifts well off the ground is the clip's own while it is up (the front pair of a spider): its
+			// foot isn't pulled back down.
+			const FVector Tip = LegPlantFromSolver(Had.back());
+			const double Lift = (Tip.Z - Ground(Tip.X, Tip.Y)) / FMath::Max(DrawnScale, 0.01);
+			const float Free = static_cast<float>(FMath::SmoothStep(8.0, 22.0, Lift));
+			if (Free > 0.0f)
+			{
+				const std::vector<colony::LegVec> Bent = Joints;
+				for (size_t I = 0; I + 1 < Joints.size(); ++I)
+				{
+					const FVector Down = LegPlantFromSolver(Bent[I + 1] - Bent[I]);
+					const FVector Clip = LegPlantFromSolver(Had[I + 1] - Had[I]);
+					const FVector Way = FMath::Lerp(Down, Clip, static_cast<double>(Free)).GetSafeNormal() * Clip.Size();
+					Joints[I + 1] = LegPlantToSolver(LegPlantFromSolver(Joints[I]) + Way);
+				}
+			}
+		}
 		for (int32 J = 0; J < Bones.Num(); ++J)
 		{
 			const size_t I = static_cast<size_t>(J);
@@ -139,7 +158,7 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 			Bone.SetLocation(Component.InverseTransformPosition(LegPlantFromSolver(Joints[I]) + Origin));
 			Posed.SetBoneTransformByName(Leg.Bones[J], Bone, EBoneSpaces::ComponentSpace);  // hip first: the rest hangs from it
 		}
-		if (Gait.foot(static_cast<size_t>(L)).swing < 0.0f)
+		if (!bHold && Gait.foot(static_cast<size_t>(L)).swing < 0.0f)
 		{
 			WorstMissCm = FMath::Max(WorstMissCm, static_cast<float>(FVector::Dist(LegPlantFromSolver(Joints.back()), LegPlantFromSolver(Gait.foot(static_cast<size_t>(L)).at))));
 		}

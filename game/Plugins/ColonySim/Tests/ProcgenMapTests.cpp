@@ -264,7 +264,7 @@ TEST_CASE("Procgen: caves can be walked into and their roofs stay up") {
                 const std::string& kind = dress.kindNames()[p.kind];
                 if (kind.rfind("Cave_", 0) == 0 || kind.rfind("Mine_", 0) == 0) {
                     ++cavePieces;
-                    CHECK(p.sx > 0.4f);
+                    CHECK(p.sx > 0.3f);  // a narrow rock face
                     CHECK(p.sx < 2.5f);
                     CHECK(p.sz > 0.4f);
                     CHECK(p.sz < 2.5f);

@@ -2,7 +2,9 @@
 assets/animal_art.json). Its own mesh and leg bones; scaled up, faces -Y in metres, and clips keyed here: legs by the game's
 foot solver (gait.py), so walking far off looks as it does close by.
 
-blender -b -P tools/insects/stalker.py -- <hi-fi-spider.glb> <out.glb> <legs.json to add to>"""
+blender -b -P tools/insects/stalker.py -- <hi-fi-spider.glb> <out.glb> <legs.json to add to> [remake]
+The solver needs a C++ compiler, so the finished movements are kept in stalker_clips.npz and played from there; "remake" works
+them out again and rewrites that file (after a change here or in LegGait.cpp)."""
 import json
 import math
 import os
@@ -11,6 +13,7 @@ import sys
 import bmesh
 import bpy
 import mathutils
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gait  # noqa: E402
@@ -20,6 +23,8 @@ SPAN = 2.1  # metres across its legs
 FPS = 30
 NAME = "Chitinid_Stalker"
 V, M = mathutils.Vector, mathutils.Matrix
+CLIPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stalker_clips.npz")
+KEPT = {}
 
 
 def load():
@@ -134,13 +139,43 @@ def turn_bone(arm, name, axis, degrees):
     bpy.context.view_layer.update()
 
 
-def record(arm, walker, name, seconds, body, loop=False, speed=0.0, act=None, legs=True, lead=0.0):
-    """One clip. `body(t)`: (forward, up, pitch) of the body in metres and degrees; `act(t)` poses more bones after."""
+def new_action(arm, name):
     action = bpy.data.actions.new(name)
     arm.animation_data_create()
     arm.animation_data.action = action
     if arm.animation_data.action_slot is None and hasattr(action, "slots"):
         arm.animation_data.action_slot = action.slots.new("OBJECT", arm.name)
+    return action
+
+
+def store(arm, action):
+    action.use_fake_user = True
+    track = arm.animation_data.nla_tracks.new()
+    track.name = action.name
+    track.strips.new(action.name, 0, action)
+    arm.animation_data.action = None
+
+
+def replay(arm):
+    """The movements as they were worked out before."""
+    data = np.load(CLIPS)
+    bones = [arm.pose.bones[str(n)] for n in data["bones"]]
+    for name in [str(n) for n in data["clips"]]:
+        action = new_action(arm, name)
+        for f, pose in enumerate(data[name]):
+            for b, v in zip(bones, pose):
+                b.rotation_mode = "QUATERNION"
+                b.rotation_quaternion = [float(x) for x in v[:4]]
+                b.keyframe_insert("rotation_quaternion", frame=f)
+                if b.name == "cephalothorax_M" or b.name in LOCS:
+                    b.location = [float(x) for x in v[4:]]
+                    b.keyframe_insert("location", frame=f)
+        store(arm, action)
+
+
+def record(arm, walker, name, seconds, body, loop=False, speed=0.0, act=None, legs=True, lead=0.0):
+    """One clip. `body(t)`: (forward, up, pitch) of the body in metres and degrees; `act(t)` poses more bones after."""
+    action = new_action(arm, name)
     vl = bpy.context.view_layer
     frames = round(seconds * FPS)
     walker.reset((0, 0, 0), 0.0)
@@ -149,6 +184,7 @@ def record(arm, walker, name, seconds, body, loop=False, speed=0.0, act=None, le
         travel += speed / FPS
         walker.step(1 / FPS, (travel, 0, 0), 0.0)
     keyed = [b for b in arm.pose.bones]
+    KEPT[name] = []
     for f in range(frames + 1):
         t = f / FPS
         for b in arm.pose.bones:
@@ -186,11 +222,8 @@ def record(arm, walker, name, seconds, body, loop=False, speed=0.0, act=None, le
             b.keyframe_insert("rotation_quaternion", frame=f)
             if b.name == "cephalothorax_M" or b.name in LOCS:
                 b.keyframe_insert("location", frame=f)
-    action.use_fake_user = True
-    track = arm.animation_data.nla_tracks.new()
-    track.name = name
-    track.strips.new(name, 0, action)
-    arm.animation_data.action = None
+        KEPT[name].append([[*b.rotation_quaternion, *b.location] for b in keyed])
+    store(arm, action)
 
 
 LOCS = set()
@@ -202,6 +235,15 @@ def main():
     data = json.load(open(LEGS)) if os.path.exists(LEGS) else {}
     data[NAME] = chains
     json.dump(data, open(LEGS, "w"), indent=1)
+    if os.path.isfile(CLIPS) and "remake" not in sys.argv:
+        replay(arm)
+    else:
+        make_clips(arm, chains)
+        np.savez_compressed(CLIPS, bones=[b.name for b in arm.pose.bones], clips=list(KEPT), **{k: np.array(v, np.float16) for k, v in KEPT.items()})
+    save(arm, skin)
+
+
+def make_clips(arm, chains):
     walker = gait.Walker(arm, chains, lambda x, y, z: 0.0)
     still = lambda t: (0.0, 0.0, 0.0)
 
@@ -290,6 +332,8 @@ def main():
     # First the feet give, by the solver; then the clip's own curl.
     record(arm, walker, "Death", 3.0, lambda t: (0.0, curve(sink, t), 5 * math.sin(min(t, 1.2) * 7) * (1 - min(t, 1.2) / 1.2)), act=die, legs=False)
 
+
+def save(arm, skin):
     for tr in arm.animation_data.nla_tracks:
         tr.mute = False
     for b in arm.pose.bones:
